@@ -32,6 +32,13 @@ type Point = Readonly<{ x: number; y: number }>;
 
 const MARKER = 'vector-studio/fragment\n';
 const RED = { r: 1, g: 0, b: 0, a: 1 };
+/** The one fill a creation command's `fill` stores (V-35). */
+const solid = (color: typeof RED) => ({
+  paint: color,
+  visible: true,
+  opacity: 1,
+  blendMode: 'normal',
+});
 const BLUE = { r: 0.2, g: 0.4, b: 0.8, a: 1 };
 
 /**
@@ -298,7 +305,7 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
 
   // Tools. `T` (the text tool) joined the default keymap in M6b-U3; the expected chords below
   // come from the live keymap, so it is pressed here too, before `V` returns to the select tool.
-  // V-40 added the pencil on `Shift+P`.
+  // V-40 added the pencil on `Shift+P`, V-39 the eyedropper on `I`.
   for (const [chord, tool] of [
     ['R', 'rectangle'],
     ['O', 'ellipse'],
@@ -307,6 +314,7 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
     ['P', 'path'],
     ['Shift+P', 'pencil'],
     ['T', 'text'],
+    ['I', 'eyedropper'],
     ['V', 'select'],
   ] as const) {
     await step(chord);
@@ -465,6 +473,13 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
   expect(await snapshotOf(page)).toMatchObject({ scope: ids.F, selection: [ids.g] });
   await step('Escape');
   expect(await snapshotOf(page)).toMatchObject({ scope: null, selection: [ids.F] });
+
+  // V-34: Shift+A lays the selected frame out, Alt+Shift+A takes the auto layout off again.
+  await step('Shift+A');
+  expect((await readDocument(page)).nodes[ids.F]).toHaveProperty('autoLayout');
+  await step('Alt+Shift+A');
+  expect((await readDocument(page)).nodes[ids.F]).not.toHaveProperty('autoLayout');
+  expect((await snapshotOf(page)).selection).toEqual([ids.F]);
 
   // V-38 (contract, V38-C4): Shift+R toggles the rulers, Ctrl+Shift+$ the layout grids, and
   // each back again.
@@ -714,7 +729,7 @@ test('M2-A13: copy, cut and paste through the system clipboard, also in a second
   expect(document.nodes[pasted!]).toMatchObject({
     type: 'rectangle',
     frame: { x: 100, y: 100, width: 80, height: 60 },
-    fill: RED,
+    fills: [solid(RED)],
   });
 
   // Ctrl+X cuts `b` into the system clipboard in one undo step.
@@ -740,7 +755,7 @@ test('M2-A13: copy, cut and paste through the system clipboard, also in a second
   expect((await readDocument(other)).nodes[otherChildren[0]!]).toMatchObject({
     type: 'rectangle',
     frame: { x: 240, y: 100, width: 80, height: 60 },
-    fill: BLUE,
+    fills: [solid(BLUE)],
   });
   expect((await snapshotOf(other)).clipboard).toBeNull();
   // And back: the second tab moves its node to a new frame and copies it, which replaces the
