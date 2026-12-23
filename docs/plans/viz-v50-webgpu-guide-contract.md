@@ -64,6 +64,7 @@ The browser is read from the user agent, and Brave from `navigator.brave`. Whale
 - The addresses belong to the browsers and can change. A08 covers Chrome and Edge on the main PC; the other rows follow the browsers' documentation and are UNVERIFIED unless the record says otherwise.
 - A device lost after a successful start does not go through the factory, so it shows no panel.
 - An Android tablet in desktop-site mode can report a desktop browser and then gets an address that does not help.
+- The panel ignores a dropped file: use Import SVG or Open file. The canvas under it stays in the Tab order.
 - A missing adapter can have causes other than the setting, such as a blocked driver. The page cannot tell them apart, which is why the line about the driver is always there.
 - The panel is in next-host. An embedding host gets the longer message only; a reusable component in `@vector-studio/ui` is left for a host that needs it.
 
@@ -76,3 +77,6 @@ The browser is read from the user agent, and Brave from `navigator.brave`. Whale
 - Contract review r1 (2026-12-23) NOT READY on one item, the missing `docs/requirements.md` line. Adopted, with its should-fix items: criteria for the message hint and for the panel going away, the test set-ups, the Korean names and the panel's place in the tree. Disposition: the Primary accepted the contract with these text changes and ordered no second contract review.
 - V50-A08, main PC (DESKTOP-DKVUSAV), 2026-12-23, temporary profiles: met. Chrome 159.0.8154.113 shows the setting at `chrome://settings/system`. Edge 159.0.4402.78 shows it at `edge://settings/system/manageSystem`, and not at `edge://settings/system`, which the first draft named. Both were read in English and Korean. Whale and Firefox are not installed there: NOT RUN.
 - Container run on `84bfb1b` plus this change (2026-12-23, Node 22.24.0, headless Chromium 159 with a software adapter): `test:v50-webgpu-guide` 7 of 7. Screenshot in a Korean browser at 1440 px: [guide](../evidence/v50/chrome-korean-1440.png).
+- Other container results: V50-A01 and A02 unit tests pass; `test:unit` passes except the known Node 22 failure of `p3-b0r-identity`; `test:v46-topbar` 15 of 15, `test:v43-autosave` 5 of 5, `test:m8-next-host` 18 of 18, at `f9f0985`.
+- Diff review r1 (2026-12-23) READY at `f9f0985`, no blocking item. Adopted: the copy result is announced by a status element beside the button, a file dropped on the panel no longer opens in the browser, and the tests check the panel's end and an Android tablet.
+- Headed run of `test:v50-webgpu-guide` in Chrome and Edge on the main PC: NOT RUN yet.

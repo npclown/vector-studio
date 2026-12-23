@@ -53,6 +53,13 @@ describe('V-50 WebGPU guide', () => {
       },
     ],
     [
+      'Chrome on an Android tablet',
+      {
+        userAgent:
+          'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36',
+      },
+    ],
+    [
       'Chrome on an Android phone',
       {
         userAgent:

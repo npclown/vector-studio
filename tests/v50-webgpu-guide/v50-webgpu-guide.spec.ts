@@ -28,7 +28,7 @@ test('V50-A03: a missing adapter shows the steps and copies the address', async 
   await withoutAdapter(page);
   await page.goto(STUDIO);
   await expect(guide(page)).toContainText('Turn on graphics acceleration');
-  await expect(guide(page)).toContainText(CODE);
+  await expect(guide(page)).toHaveText(/capability\.adapter-unavailable: [^:]+$/);
   await expect(page.getByTestId('studio-status')).not.toContainText(ERROR);
   expect(await guide(page).boundingBox()).toEqual(
     await page.getByTestId('studio-canvas').boundingBox(),
@@ -40,6 +40,7 @@ test('V50-A03: a missing adapter shows the steps and copies the address', async 
   await expect(address(page)).toHaveText(expected);
   await copy(page).click();
   await expect(copy(page)).toHaveText('Copied');
+  await expect(guide(page).getByRole('status')).toHaveText('Copied');
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(expected);
   await expect(copy(page)).toHaveText('Copy address');
   // Presses on the panel stay the browser's own.

@@ -27,16 +27,19 @@ function SettingsAddress({ address }: { address: string }) {
     }
   };
   const keys = navigator.userAgent.includes('Macintosh') ? '⌘C' : 'Ctrl+C';
+  const said = result === 'copied' ? 'Copied' : result === 'refused' ? `Press ${keys}` : '';
   return (
     <span className="vs-guide-address">
       <code ref={text} data-testid="webgpu-guide-address">
         {address}
       </code>
       <button type="button" data-testid="webgpu-guide-copy" onClick={() => void copy()}>
-        <span role="status">
-          {result === 'copied' ? 'Copied' : result === 'refused' ? `Press ${keys}` : 'Copy address'}
-        </span>
+        {said === '' ? 'Copy address' : said}
       </button>
+      {/* A live region inside a button is not announced, so the result is repeated here. */}
+      <span role="status" className="vs-guide-said">
+        {said}
+      </span>
     </span>
   );
 }
@@ -45,7 +48,14 @@ export function WebGpuGuidePanel({ error }: { error: WebGpuUnavailableError }) {
   const { code, message } = error.diagnostic;
   const { title, text, setting } = webGpuGuide(code, navigator);
   return (
-    <section className="vs-guide" data-testid="webgpu-guide" aria-label={title}>
+    <section
+      className="vs-guide"
+      data-testid="webgpu-guide"
+      aria-label={title}
+      // A file dropped here must not replace the page, as the canvas below would have taken it.
+      onDragOver={(event) => event.preventDefault()}
+      onDrop={(event) => event.preventDefault()}
+    >
       <div className="vs-guide-card">
         <div role="alert">
           <h2>{title}</h2>

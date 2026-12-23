@@ -439,6 +439,7 @@ const STUDIO_CSS = `
 }
 .vs-studio .vs-guide-address button { padding: 4px 12px; background: var(--vs-text); color: #fff; }
 .vs-studio .vs-guide-address button:hover { background: #444; }
+.vs-guide-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .vs-guide-card .vs-guide-detail { margin: 0; color: var(--vs-muted); font-size: 11px; overflow-wrap: anywhere; }
 
 .vs-status {
