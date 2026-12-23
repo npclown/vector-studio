@@ -1,6 +1,6 @@
 # V-57 contract: shortcuts work after a panel press
 
-Status: r4, reviewed READY 2026-12-23; headed runs pending. Full tier (user-visible behaviour). Visualization-track item [V-57](d9-visualization-track.md#status-index). It follows from the user's approval of 2026-12-23 of the gap-audit fixes ("전체 진행해") and closes a limit disclosed in [V-49, section 8](viz-v49-text-styles-contract.md#8-disclosures).
+Status: DONE 2026-12-23 (#620; record in section 7). Full tier (user-visible behaviour). Visualization-track item [V-57](d9-visualization-track.md#status-index). It follows from the user's approval of 2026-12-23 of the gap-audit fixes ("전체 진행해") and closes a limit disclosed in [V-49, section 8](viz-v49-text-styles-contract.md#8-disclosures).
 
 ## 1. Cause
 
@@ -51,7 +51,7 @@ F1 to F4 are in `apps/next-host/src/v57-canvas-focus.ts`, on the studio's root e
 - A select closed without a new choice, a colour well closed without a pick, or a slider pressed at its present value sends no `change`, so it keeps focus until the next press.
 - B, I and U take focus only from a field. Pressed while another control, such as a select, has focus, they leave it there.
 - A rename confirmed with Enter in the layer tree still leaves focus nowhere, since no pointer was pressed.
-- The operating system's select popup and colour picker are not driven by the specs: the select case dispatches its events, and the colour well's `change` is dispatched.
+- The operating system's select popup and colour picker are not driven by the specs: the select case dispatches its events, and the colour well's `change` is dispatched. Section 7 has a separate check of both.
 
 ## 6. Amended documents
 
@@ -69,3 +69,5 @@ F1 to F4 are in `apps/next-host/src/v57-canvas-focus.ts`, on the studio's root e
 - Container run at `bc981fb` (2026-12-23, headless Chromium with V-52 and V-55 merged; not the headed evidence): v39 1, v42 2, v43 5, v46 17, v48 11 (1 skipped), v49 6, v50 7, v51 6, v55 1 (1 skipped), m6b 19 and m8 18 pass. `test:v38-rulers` passes 6 of 7: its canvas capture case finds no GPU backend in the container.
 - Review r4 (2026-12-23, `2ef71c5`): READY, three nits, two applied. The third, a picker that its own `change` removes, does not occur today.
 - Container run at `2ef71c5` (V-54 merged): `test:v57-canvas-focus` 11, v49 6, v50 7, v51 6 and `test:v54-copy-style` pass.
+- Headed run on the main PC (2026-12-23, `e1754605`): 114/114 in Chrome and 114/114 in Edge. Per browser: v57 11, m6b 19, m8 18, v38 7, v39 1, v42 2, v43 5, v46 17, v48 12, v49 6, v50 7, v51 6, v54 1 and v55 2.
+- System popups, same machine and revision, both browsers: after Multiply was chosen in Blend mode, focus was on the canvas and Ctrl+Z undid it; after a colour was changed in the colour well, a press on the Blend mode dropdown applied the colour and the dropdown was still open 1.5 s later. Items inside the popups were chosen through Windows accessibility; choosing them with the mouse by hand is NOT RUN.

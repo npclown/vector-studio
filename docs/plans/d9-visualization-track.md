@@ -67,7 +67,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-53 | Flip the selection horizontally and vertically: command, Shift+H and Shift+V, panel buttons and menu items (user approval 2026-12-23) | Full | Done | Done 2026-12-23 (#617), headed Chrome and Edge `test:v53-flip` 3/3, m2 6/6 and m8 18/18 each ([contract](viz-v53-flip-contract.md#7-record)) |
 | V-54 | Copy the style of one layer and paste it onto others, by menu and by Ctrl+Alt+C / Ctrl+Alt+V (Figma; user approval 2026-12-23) | Full | Done | Done 2026-12-23 (#618), headed Chrome and Edge 1/1 each, with m2 6/6 and m8 18/18 each ([contract](viz-v54-copy-style-contract.md)) |
 | V-50 | When WebGPU is unavailable the studio says why over the canvas, and for a missing adapter gives the browser's graphics acceleration setting with a button that copies its address (user request 2026-12-23) | Full | Done | Done 2026-12-23 (#614), headed Chrome and Edge 7/7 each ([contract](viz-v50-webgpu-guide-contract.md#6-review-and-record)) |
-| V-57 | Shortcuts such as undo work right after a mouse press on a studio panel, and typing goes on after B, I or U pressed from a panel field (user approval 2026-12-23) | Full | Active | In review ([contract](viz-v57-canvas-focus-contract.md)) |
+| V-57 | Shortcuts such as undo work right after a mouse press on a studio panel, and typing goes on after B, I or U pressed from a panel field (user approval 2026-12-23) | Full | Done | Done 2026-12-23 (#620), headed Chrome and Edge 11/11 each and 13 other suites ([contract](viz-v57-canvas-focus-contract.md#7-record)) |
 
 ## V-1: path appearance editing
 
