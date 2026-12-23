@@ -1,4 +1,5 @@
 import { type DocumentV8, type Frame, type NodeV8 } from '@vector-studio/model';
+import { autoLayoutOf } from './auto-layout.js';
 import { Draft, fail, type Failure } from './draft.js';
 import {
   drawIds,
@@ -17,12 +18,14 @@ import { rotate } from './geometry.js';
 import { hasInnerContentBox } from './content-box.js';
 import { boundsOf } from './hit-test.js';
 import { remappedOverrides } from './instance-text.js';
+import { mapNodeInPageSpace, mirrorContent, scaleAbout } from './resize.js';
 import {
   ancestors,
   childrenOf,
   documentTree,
   isContainer,
   isFrameLike,
+  isGroup,
   nodePath,
   pageOf,
   spaceOf,
@@ -208,6 +211,67 @@ export function distributeNodes(
   }
   if (draft.touched.size === 0) return unchangedResult(document);
   return success(finish(draft), draft, []);
+}
+
+/**
+ * What a flipped root turns over with (V53-E2): the free roots together (`''`), a direct child of
+ * an auto-layout frame alone, and the roots of one group that auto layout places together.
+ */
+function flipUnit(document: DocumentV8, id: string): string {
+  const parent = document.nodes[document.nodes[id]!.parent];
+  if (autoLayoutOf(parent) !== null) return id;
+  let up = parent;
+  while (isGroup(up)) up = document.nodes[up.parent];
+  return isGroup(parent) && autoLayoutOf(up) !== null ? parent.id : '';
+}
+
+/**
+ * `flipNodes` (V-53 contract, section 2): each root is mirrored about the centre of the union box
+ * of its flip unit, through its own parent space, by the V-24 rules (`reflectNode`). The roots are
+ * not marked as placed, so an auto-layout frame keeps their order (V53-E5).
+ */
+export function flipNodes(
+  document: DocumentV8,
+  command: Extract<DocumentCommand, { type: 'flipNodes' }>,
+  context: EditContext,
+  finish: Finish,
+): EditResult {
+  const axis = command.axis;
+  const checked = arranged(document, command.ids, context, () =>
+    axis === 'horizontal' || axis === 'vertical' ? null : fail('editor.invalid-command', '/axis'),
+  );
+  if ('ok' in checked) return checked;
+  const units = new Map<string, string[]>();
+  for (const id of checked.roots) {
+    const unit = flipUnit(document, id);
+    units.set(unit, [...(units.get(unit) ?? []), id]);
+  }
+  const horizontal = axis === 'horizontal';
+  const draft = new Draft(document);
+  for (const ids of units.values()) {
+    const box = boundsOf(document, ids)!;
+    const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const map = scaleAbout(horizontal ? -1 : 1, horizontal ? 1 : -1, centre);
+    for (const id of ids) {
+      const node = document.nodes[id]!;
+      mapNodeInPageSpace(draft, id, map);
+      // A variant flipped itself is mirrored, not only moved as a member of a flipped set (E3).
+      if (node.type === 'symbol' && document.nodes[node.parent]?.type === 'symbolSet') {
+        mirrorContent(draft, id, horizontal, !horizontal);
+      }
+      // Turned over about its own box, a node stays exactly where it is.
+      if (ids.length === 1 && !hasInnerContentBox(node, (child) => document.nodes[child])) {
+        draft.set({ ...draft.node(id)!, frame: node.frame });
+      }
+    }
+  }
+  const result = success(finish(draft), draft, []);
+  if (!result.ok) return result;
+  // The mirror rewrites every node it visits, so "no change" compares values (E6).
+  const same = [...draft.touched].every(
+    (id) => JSON.stringify(result.document.nodes[id]) === JSON.stringify(document.nodes[id]),
+  );
+  return same ? unchangedResult(document) : result;
 }
 
 /**

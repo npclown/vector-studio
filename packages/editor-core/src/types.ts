@@ -565,12 +565,17 @@ export type DocumentCommand =
   | Readonly<{ type: 'rotateNodes'; ids: readonly string[]; angle: number; pivot?: PagePoint }>
   // Arrange commands (MVP M2 contract, section 4.3), in page space: a node's box is the
   // page-aligned bounds of its rotated frame, and its move is a page vector turned into its
-  // parent space. `alignNodes`, `distributeNodes`, `reorderNodes` and `nudgeNodes` are relative
+  // parent space. `alignNodes`, `distributeNodes`, `flipNodes`, `reorderNodes` and `nudgeNodes` are relative
   // commands: inside a gesture they go through `replace`, never `update`.
   /** Aligns the boxes to the edge or centre of their union, or one node to its frame ancestor. */
   | Readonly<{ type: 'alignNodes'; ids: readonly string[]; edge: AlignEdge }>
   /** Spaces at least 3 boxes evenly between the outer two, which stay. */
   | Readonly<{ type: 'distributeNodes'; ids: readonly string[]; axis: DistributeAxis }>
+  /**
+   * Mirrors the nodes in place about the centre of their boxes (V-53): `horizontal` swaps left and
+   * right. Image fills, text, instance content and custom nodes keep their direction.
+   */
+  | Readonly<{ type: 'flipNodes'; ids: readonly string[]; axis: 'horizontal' | 'vertical' }>
   /** Moves the nodes within their own parents; the last child is on top. */
   | Readonly<{ type: 'reorderNodes'; ids: readonly string[]; op: ReorderOp }>
   /** Moves the nodes by the page vector `(dx, dy)`. */

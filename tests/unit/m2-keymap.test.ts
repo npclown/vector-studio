@@ -306,8 +306,10 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'Shift+ArrowRight',
       'Shift+ArrowUp',
       'Shift+KeyA',
+      'Shift+KeyH',
       'Shift+KeyP',
       'Shift+KeyR',
+      'Shift+KeyV',
     ]);
     expect(keymap.find((binding) => binding.chord === 'KeyR')).toEqual({
       chord: 'KeyR',
@@ -1036,6 +1038,9 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
     { chord: 'Mod+B', key: 'b', modifiers: mods('ctrl'), check: order(['a', 'b', 'c']) },
     { chord: 'Mod+I', key: 'i', modifiers: mods('ctrl'), check: order(['a', 'b', 'c']) },
     { chord: 'Mod+U', key: 'u', modifiers: mods('ctrl'), check: order(['a', 'b', 'c']) },
+    // V-53 contract, V53-K1: a no-op without a selection (tests/unit/v53-flip.test.ts has the rest).
+    { chord: 'Shift+H', key: 'H', modifiers: mods('shift'), check: order(['a', 'b', 'c']) },
+    { chord: 'Shift+V', key: 'V', modifiers: mods('shift'), check: order(['a', 'b', 'c']) },
     // V-54 contract, V54-E4 (tests/unit/v54-copy-style.test.ts has the rest).
     {
       chord: 'Mod+Alt+C',

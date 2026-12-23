@@ -64,6 +64,7 @@
     "test:v43-autosave": "playwright test --config playwright.v43-autosave.config.ts",
     "test:v47-drag-modifiers": "playwright test --config playwright.v47-drag-modifiers.config.ts",
     "test:v42-align": "playwright test --config playwright.v42-align.config.ts",
+    "test:v53-flip": "playwright test --config playwright.v53-flip.config.ts",
     "test:v54-copy-style": "playwright test --config playwright.v54-copy-style.config.ts",
     "test:v49-text-styles": "playwright test --config playwright.v49-text-styles.config.ts",
     "test:v57-canvas-focus": "playwright test --config playwright.v57-canvas-focus.config.ts",

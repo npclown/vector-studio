@@ -783,6 +783,12 @@ describe('M2-A05 to A07 failure order (section 4.4)', () => {
       (ids) => ({ type: 'distributeNodes', ids, axis: 'x' }) as unknown as Command,
     ],
     [
+      'flipNodes',
+      (ids) => ({ type: 'flipNodes', ids, axis: 'vertical' }) as Command,
+      '/axis',
+      (ids) => ({ type: 'flipNodes', ids, axis: 'x' }) as unknown as Command,
+    ],
+    [
       'reorderNodes',
       (ids) => ({ type: 'reorderNodes', ids, op: 'front' }) as Command,
       '/op',
@@ -884,6 +890,7 @@ describe('M2-A05 to A07 failure order (section 4.4)', () => {
     for (const command of [
       { type: 'alignNodes', ids: ['a', 'b'], edge: 'left' },
       { type: 'distributeNodes', ids: ['a', 'b', 'c'], axis: 'vertical' },
+      { type: 'flipNodes', ids: ['a', 'b'], axis: 'vertical' },
       { type: 'reorderNodes', ids: ['a'], op: 'front' },
       { type: 'nudgeNodes', ids: ['a'], dx: 1, dy: 0 },
     ] as const) {

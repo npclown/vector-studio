@@ -374,6 +374,13 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
     expect(await frameOf(page, ids.a)).toEqual({ ...before, x: before.x + dx, y: before.y + dy });
   }
 
+  // V-53: flip `a`; a solid rectangle alone turns over onto itself, so nothing changes.
+  for (const chord of ['Shift+H', 'Shift+V']) {
+    const before = await frameOf(page, ids.a);
+    await step(chord);
+    expect(await frameOf(page, ids.a)).toEqual(before);
+  }
+
   // Reorder `a` within the page.
   const index = async () => (await pageChildren(page)).indexOf(ids.a);
   const start = await index();
