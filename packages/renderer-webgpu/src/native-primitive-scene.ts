@@ -517,7 +517,8 @@ type LayerDrawPipelines = Readonly<
 type ShiftedLayerPipelines = LayerDrawPipelines &
   Readonly<{
     modules: number;
-    count: number;
+    /** The tracked names of its pipelines, in creation order. */
+    names: readonly string[];
     /** E41 U5c: the effect composite's clip variant for the main pass and E25 passes. */
     targetCompositeClip: GPURenderPipeline | null;
   }>;
@@ -1330,7 +1331,7 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
         : (1 + (paint.mesh === null ? 0 : 9)) * (paint.analyticClip === null ? 1 : 2)) +
       (layer === null ? 0 : 1 + analyticLayerModules + 9 * meshLayerModules) +
       textVariants +
-      (effect === null ? 0 : EFFECT_PASS_KINDS.length + effect.shifted.count);
+      (effect === null ? 0 : EFFECT_PASS_KINDS.length + effect.shifted.names.length);
     this.#device = device;
     this.#context = context;
     this.#format = format;
@@ -5749,6 +5750,18 @@ export function createNativePrimitiveSceneCreation(
     }
     if (disposed) throw new Error('Primitive scene creation completed after disposal.');
     track(`${prefix}/pipeline`, { category: 'render-pipeline' });
+    // V-59: from here each group of pipelines (mesh, clip, paint, layer, text, effect, blend)
+    // requests all of its pipelines at once and awaits them together, because the browser
+    // compiles requested pipelines in parallel. The groups stay in order: a later group needs to
+    // know whether the earlier ones are available. A group tracks its pipelines once all exist,
+    // so one that finishes after another failed is not left in the accounting.
+    // Only E10's count pipelines, a test hook, are still created one by one.
+    const createPipelineAsync = async (descriptor: GPURenderPipelineDescriptor) => {
+      // The cache starts a creation in a microtask, so an uncached one does too: the requests
+      // then reach the device in the order they are written.
+      await Promise.resolve();
+      return device.createRenderPipelineAsync(descriptor);
+    };
     // P3 V3 section f: the mesh pipeline is created here, at initialization and at each
     // recovery, next to the P1 pipeline, and never on the frame path.
     let mesh: MeshPipelineState | null = null;
@@ -5786,31 +5799,6 @@ export function createNativePrimitiveSceneCreation(
           });
           meshShaderModulesCreated = 1;
           trackMesh(`${prefix}/mesh-shader`, { category: 'shader-module' });
-          const meshPipeline = await pipelineCache.getOrCreate(
-            meshPipelineKey(format, sampleCount),
-            () =>
-              device.createRenderPipelineAsync(
-                createMeshPipelineDescriptor(meshShader, meshPipelineLayout, format, sampleCount),
-              ),
-          );
-          trackMesh(`${prefix}/mesh-pipeline`, { category: 'render-pipeline' });
-          // ST-U7 addendum, section 4.5: the joint pipeline, same module and layout. If either
-          // pipeline fails, the mesh path is unavailable for this generation: a joint path
-          // cannot fall back to two plain draws without opacity applied twice.
-          const jointPipeline = await pipelineCache.getOrCreate(
-            meshPipelineKey(format, sampleCount, 'joint'),
-            () =>
-              device.createRenderPipelineAsync(
-                createMeshPipelineDescriptor(
-                  meshShader,
-                  meshPipelineLayout,
-                  format,
-                  sampleCount,
-                  'joint',
-                ),
-              ),
-          );
-          trackMesh(`${prefix}/mesh-joint-pipeline`, { category: 'render-pipeline' });
           // E17 contract, section 3: the stencil reset draw, from its own small module.
           const resetShader = device.createShaderModule({
             label: `${prefix}/mesh-stencil-reset-shader`,
@@ -5818,28 +5806,7 @@ export function createNativePrimitiveSceneCreation(
           });
           meshShaderModulesCreated = 2;
           trackMesh(`${prefix}/mesh-stencil-reset-shader`, { category: 'shader-module' });
-          const resetPipeline = await device.createRenderPipelineAsync(
-            createMeshStencilResetPipelineDescriptor(
-              resetShader,
-              format,
-              sampleCount,
-              `vector-studio/p3-mesh-stencil-reset-${sampleCount}x`,
-            ),
-          );
-          trackMesh(`${prefix}/mesh-stencil-reset-pipeline`, { category: 'render-pipeline' });
-          // E39-R8: the stencil pass pipelines at the main format and the plain covers.
-          const stencilPipelines = await createMeshStencilPipelines(
-            pipelineCache,
-            device,
-            meshShader,
-            meshPipelineLayout,
-            format,
-            sampleCount,
-          );
-          for (const kind of MESH_STENCIL_KINDS) {
-            trackMesh(`${prefix}/mesh-stencil-${kind}-pipeline`, { category: 'render-pipeline' });
-          }
-          const coverPipelines = await createMeshCoverPipelines((kind) =>
+          const meshVariant = (kind: MeshPipelineKind) =>
             pipelineCache!.getOrCreate(meshPipelineKey(format, sampleCount, kind), () =>
               device.createRenderPipelineAsync(
                 createMeshPipelineDescriptor(
@@ -5850,10 +5817,46 @@ export function createNativePrimitiveSceneCreation(
                   kind,
                 ),
               ),
+            );
+          const [
+            meshPipeline,
+            // ST-U7 addendum, section 4.5: the joint pipeline, same module and layout. If either
+            // pipeline fails, the mesh path is unavailable for this generation: a joint path
+            // cannot fall back to two plain draws without opacity applied twice.
+            jointPipeline,
+            resetPipeline,
+            // E39-R8: the stencil pass pipelines at the main format and the plain covers.
+            stencilPipelines,
+            coverPipelines,
+          ] = await Promise.all([
+            meshVariant('fill'),
+            meshVariant('joint'),
+            createPipelineAsync(
+              createMeshStencilResetPipelineDescriptor(
+                resetShader,
+                format,
+                sampleCount,
+                `vector-studio/p3-mesh-stencil-reset-${sampleCount}x`,
+              ),
             ),
-          );
-          for (const rule of MESH_COVER_NAMES) {
-            trackMesh(`${prefix}/mesh-cover-${rule}-pipeline`, { category: 'render-pipeline' });
+            createMeshStencilPipelines(
+              pipelineCache,
+              device,
+              meshShader,
+              meshPipelineLayout,
+              format,
+              sampleCount,
+            ),
+            createMeshCoverPipelines(meshVariant),
+          ]);
+          for (const name of [
+            'mesh',
+            'mesh-joint',
+            'mesh-stencil-reset',
+            ...MESH_STENCIL_KINDS.map((kind) => `mesh-stencil-${kind}`),
+            ...MESH_COVER_NAMES.map((rule) => `mesh-cover-${rule}`),
+          ]) {
+            trackMesh(`${prefix}/${name}-pipeline`, { category: 'render-pipeline' });
           }
           mesh = Object.freeze({
             pipeline: meshPipeline,
@@ -5927,34 +5930,12 @@ export function createNativePrimitiveSceneCreation(
           code: PRIMITIVE_ANALYTIC_CLIP_SHADER,
         });
         trackClip(`${prefix}/clip-shader`, { category: 'shader-module' });
-        const analytic = await pipelineCache.getOrCreate(
-          clipVariantKey(primitivePipelineKey(format, sampleCount, stencil)),
-          () =>
-            device.createRenderPipelineAsync(
-              clipDescriptor(
-                createPrimitivePipelineDescriptor(
-                  clipShader,
-                  clipPipelineLayout,
-                  format,
-                  sampleCount,
-                  stencil,
-                ),
-              ),
-            ),
-        );
-        trackClip(`${prefix}/clip-pipeline`, { category: 'render-pipeline' });
         // U4: the mask passes' pipelines and the default mask texture.
         const maskShader = device.createShaderModule({
           label: `${prefix}/mask-shader`,
           code: PRIMITIVE_ANALYTIC_MASK_SHADER,
         });
         trackClip(`${prefix}/mask-shader`, { category: 'shader-module' });
-        const maskAnalytic = await device.createRenderPipelineAsync(
-          maskDescriptor(
-            createPrimitivePipelineDescriptor(maskShader, clipPipelineLayout, format, sampleCount),
-          ),
-        );
-        trackClip(`${prefix}/mask-pipeline`, { category: 'render-pipeline' });
         defaultMask = device.createTexture({
           label: `${prefix}/clip-default-mask`,
           size: { width: 1, height: 1 },
@@ -5971,16 +5952,38 @@ export function createNativePrimitiveSceneCreation(
           sampleCount: 1,
           bytesPerTexel: 1,
         });
-        let meshClip: GPURenderPipeline | null = null;
-        let meshJointClip: GPURenderPipeline | null = null;
-        let meshCoverClip: MeshCoverPipelines | null = null;
-        let maskMesh: GPURenderPipeline | null = null;
-        let maskStencil: GPURenderPipeline | null = null;
-        let maskCover: MeshMaskCoverPipelines | null = null;
-        if (mesh !== null) {
+        const createAnalytic = () =>
+          Promise.all([
+            pipelineCache!.getOrCreate(
+              clipVariantKey(primitivePipelineKey(format, sampleCount, stencil)),
+              () =>
+                device.createRenderPipelineAsync(
+                  clipDescriptor(
+                    createPrimitivePipelineDescriptor(
+                      clipShader,
+                      clipPipelineLayout,
+                      format,
+                      sampleCount,
+                      stencil,
+                    ),
+                  ),
+                ),
+            ),
+            createPipelineAsync(
+              maskDescriptor(
+                createPrimitivePipelineDescriptor(
+                  maskShader,
+                  clipPipelineLayout,
+                  format,
+                  sampleCount,
+                ),
+              ),
+            ),
+          ]);
+        const createMesh = async (meshBindGroupLayout: GPUBindGroupLayout) => {
           const meshClipLayout = device.createPipelineLayout({
             label: `${prefix}/mesh-clip-pipeline-layout`,
-            bindGroupLayouts: [mesh.bindGroupLayout, clipBindGroupLayout],
+            bindGroupLayouts: [meshBindGroupLayout, clipBindGroupLayout],
           });
           trackClip(`${prefix}/mesh-clip-pipeline-layout`, { category: 'pipeline-layout' });
           const meshClipShader = device.createShaderModule({
@@ -5988,6 +5991,11 @@ export function createNativePrimitiveSceneCreation(
             code: MESH_FILL_CLIP_SHADER,
           });
           trackClip(`${prefix}/mesh-clip-shader`, { category: 'shader-module' });
+          const maskMeshShader = device.createShaderModule({
+            label: `${prefix}/mask-mesh-shader`,
+            code: MESH_FILL_MASK_SHADER,
+          });
+          trackClip(`${prefix}/mask-mesh-shader`, { category: 'shader-module' });
           const meshVariant = (kind: MeshPipelineKind) =>
             pipelineCache!.getOrCreate(
               clipVariantKey(meshPipelineKey(format, sampleCount, kind)),
@@ -6004,45 +6012,8 @@ export function createNativePrimitiveSceneCreation(
                   ),
                 ),
             );
-          meshClip = await meshVariant('fill');
-          trackClip(`${prefix}/mesh-clip-pipeline`, { category: 'render-pipeline' });
-          meshJointClip = await meshVariant('joint');
-          trackClip(`${prefix}/mesh-joint-clip-pipeline`, { category: 'render-pipeline' });
-          meshCoverClip = await createMeshCoverPipelines(meshVariant);
-          for (const rule of MESH_COVER_NAMES) {
-            trackClip(`${prefix}/mesh-cover-${rule}-clip-pipeline`, {
-              category: 'render-pipeline',
-            });
-          }
-          const maskMeshShader = device.createShaderModule({
-            label: `${prefix}/mask-mesh-shader`,
-            code: MESH_FILL_MASK_SHADER,
-          });
-          trackClip(`${prefix}/mask-mesh-shader`, { category: 'shader-module' });
-          maskMesh = await device.createRenderPipelineAsync(
-            maskDescriptor(
-              createMeshPipelineDescriptor(
-                maskMeshShader,
-                meshClipLayout,
-                format,
-                sampleCount,
-                'fill',
-              ),
-            ),
-          );
-          trackClip(`${prefix}/mask-mesh-pipeline`, { category: 'render-pipeline' });
-          // E39-R7: a winding mask source's stencil pass and covers at the mask format.
-          maskStencil = await device.createRenderPipelineAsync(
-            createMeshStencilPipelineDescriptor(
-              maskMeshShader,
-              meshClipLayout,
-              CLIP_MASK_FORMAT,
-              sampleCount,
-              'winding',
-            ),
-          );
-          maskCover = await createMeshRuleCoverPipelines((kind) =>
-            device.createRenderPipelineAsync(
+          const maskVariant = (kind: MeshPipelineKind) =>
+            createPipelineAsync(
               maskDescriptor(
                 createMeshPipelineDescriptor(
                   maskMeshShader,
@@ -6052,11 +6023,47 @@ export function createNativePrimitiveSceneCreation(
                   kind,
                 ),
               ),
+            );
+          return Promise.all([
+            meshVariant('fill'),
+            meshVariant('joint'),
+            createMeshCoverPipelines(meshVariant),
+            maskVariant('fill'),
+            // E39-R7: a winding mask source's stencil pass and covers at the mask format.
+            createPipelineAsync(
+              createMeshStencilPipelineDescriptor(
+                maskMeshShader,
+                meshClipLayout,
+                CLIP_MASK_FORMAT,
+                sampleCount,
+                'winding',
+              ),
             ),
-          );
-          for (const name of ['stencil-winding', 'cover-nonzero', 'cover-evenodd']) {
-            trackClip(`${prefix}/mask-mesh-${name}-pipeline`, { category: 'render-pipeline' });
-          }
+            createMeshRuleCoverPipelines(maskVariant),
+          ]);
+        };
+        const [[analytic, maskAnalytic], meshPipelines] = await Promise.all([
+          createAnalytic(),
+          mesh === null ? null : createMesh(mesh.bindGroupLayout),
+        ]);
+        const [meshClip, meshJointClip, meshCoverClip, maskMesh, maskStencil, maskCover] =
+          meshPipelines ?? [null, null, null, null, null, null];
+        for (const name of [
+          'clip',
+          'mask',
+          ...(meshPipelines === null
+            ? []
+            : [
+                'mesh-clip',
+                'mesh-joint-clip',
+                ...MESH_COVER_NAMES.map((rule) => `mesh-cover-${rule}-clip`),
+                'mask-mesh',
+                'mask-mesh-stencil-winding',
+                'mask-mesh-cover-nonzero',
+                'mask-mesh-cover-evenodd',
+              ]),
+        ]) {
+          trackClip(`${prefix}/${name}-pipeline`, { category: 'render-pipeline' });
         }
         clip = Object.freeze({
           bindGroupLayout: clipBindGroupLayout,
@@ -6073,9 +6080,9 @@ export function createNativePrimitiveSceneCreation(
       } catch {
         defaultMask?.destroy();
         // E22-K5: no clip variant this attempt cached outlives the failure.
-        pipelineCache.evict(clipVariantKey(primitivePipelineKey(format, sampleCount, stencil)));
+        pipelineCache?.evict(clipVariantKey(primitivePipelineKey(format, sampleCount, stencil)));
         for (const kind of MESH_PIPELINE_KINDS) {
-          pipelineCache.evict(clipVariantKey(meshPipelineKey(format, sampleCount, kind)));
+          pipelineCache?.evict(clipVariantKey(meshPipelineKey(format, sampleCount, kind)));
         }
         for (const id of clipTracked) {
           tracked.delete(id);
@@ -6141,30 +6148,29 @@ export function createNativePrimitiveSceneCreation(
           emptyLayout,
           paintBindGroupLayout,
         ]);
-        const analytic = await pipelineCache.getOrCreate(paintVariantKey(analyticKey), () =>
-          device.createRenderPipelineAsync(
-            variantDescriptor(
-              createPrimitivePipelineDescriptor(
-                analyticShader,
-                analyticLayout,
-                format,
-                sampleCount,
-                stencil,
+        const createAnalytic = async () =>
+          pipelineCache!.getOrCreate(paintVariantKey(analyticKey), () =>
+            device.createRenderPipelineAsync(
+              variantDescriptor(
+                createPrimitivePipelineDescriptor(
+                  analyticShader,
+                  analyticLayout,
+                  format,
+                  sampleCount,
+                  stencil,
+                ),
+                '+paint-v1',
               ),
-              '+paint-v1',
             ),
-          ),
-        );
-        trackPaint(`${prefix}/paint-pipeline`, { category: 'render-pipeline' });
-        let analyticClip: GPURenderPipeline | null = null;
-        if (clip !== null) {
+          );
+        const createAnalyticClip = async (clip: ClipPipelineState) => {
           const clipShader = module('paint-clip-shader', PRIMITIVE_ANALYTIC_PAINT_CLIP_SHADER);
           const clipLayout = layout('paint-clip-pipeline-layout', [
             bindGroupLayout,
             clip.bindGroupLayout,
             paintBindGroupLayout,
           ]);
-          analyticClip = await pipelineCache.getOrCreate(paintClipVariantKey(analyticKey), () =>
+          return pipelineCache!.getOrCreate(paintClipVariantKey(analyticKey), () =>
             device.createRenderPipelineAsync(
               variantDescriptor(
                 createPrimitivePipelineDescriptor(
@@ -6178,8 +6184,7 @@ export function createNativePrimitiveSceneCreation(
               ),
             ),
           );
-          trackPaint(`${prefix}/paint-clip-pipeline`, { category: 'render-pipeline' });
-        }
+        };
         const meshVariants = async (
           shader: GPUShaderModule,
           pipelineLayout: GPUPipelineLayout,
@@ -6198,25 +6203,14 @@ export function createNativePrimitiveSceneCreation(
                 ),
             );
           };
-          const suffix = clipped ? 'paint-clip' : 'paint';
-          const fill = await variant('fill');
-          trackPaint(`${prefix}/mesh-${suffix}-pipeline`, { category: 'render-pipeline' });
-          const joint = await variant('joint');
-          trackPaint(`${prefix}/mesh-joint-${suffix}-pipeline`, { category: 'render-pipeline' });
-          const cover = await createMeshCoverPipelines(variant);
-          for (const rule of MESH_COVER_NAMES) {
-            trackPaint(`${prefix}/mesh-cover-${rule}-${suffix}-pipeline`, {
-              category: 'render-pipeline',
-            });
-          }
-          return [fill, joint, cover] as const;
+          return Promise.all([
+            variant('fill'),
+            variant('joint'),
+            createMeshCoverPipelines(variant),
+          ]);
         };
-        let meshPaint: readonly [GPURenderPipeline, GPURenderPipeline, MeshCoverPipelines] | null =
-          null;
-        let meshPaintClip:
-          readonly [GPURenderPipeline, GPURenderPipeline, MeshCoverPipelines] | null = null;
-        if (mesh !== null) {
-          meshPaint = await meshVariants(
+        const createMeshPaint = async (mesh: MeshPipelineState) =>
+          meshVariants(
             module('mesh-paint-shader', MESH_FILL_PAINT_SHADER),
             layout('mesh-paint-pipeline-layout', [
               mesh.bindGroupLayout,
@@ -6225,17 +6219,34 @@ export function createNativePrimitiveSceneCreation(
             ]),
             false,
           );
-          if (clip !== null) {
-            meshPaintClip = await meshVariants(
-              module('mesh-paint-clip-shader', MESH_FILL_PAINT_CLIP_SHADER),
-              layout('mesh-paint-clip-pipeline-layout', [
-                mesh.bindGroupLayout,
-                clip.bindGroupLayout,
-                paintBindGroupLayout,
-              ]),
-              true,
-            );
-          }
+        const createMeshPaintClip = async (mesh: MeshPipelineState, clip: ClipPipelineState) =>
+          meshVariants(
+            module('mesh-paint-clip-shader', MESH_FILL_PAINT_CLIP_SHADER),
+            layout('mesh-paint-clip-pipeline-layout', [
+              mesh.bindGroupLayout,
+              clip.bindGroupLayout,
+              paintBindGroupLayout,
+            ]),
+            true,
+          );
+        const [analytic, analyticClip, meshPaint, meshPaintClip] = await Promise.all([
+          createAnalytic(),
+          clip === null ? null : createAnalyticClip(clip),
+          mesh === null ? null : createMeshPaint(mesh),
+          mesh === null || clip === null ? null : createMeshPaintClip(mesh, clip),
+        ]);
+        const meshNames = (suffix: string) => [
+          `mesh-${suffix}`,
+          `mesh-joint-${suffix}`,
+          ...MESH_COVER_NAMES.map((rule) => `mesh-cover-${rule}-${suffix}`),
+        ];
+        for (const name of [
+          'paint',
+          ...(analyticClip === null ? [] : ['paint-clip']),
+          ...(meshPaint === null ? [] : meshNames('paint')),
+          ...(meshPaintClip === null ? [] : meshNames('paint-clip')),
+        ]) {
+          trackPaint(`${prefix}/${name}-pipeline`, { category: 'render-pipeline' });
         }
         paint = Object.freeze({
           bindGroupLayout: paintBindGroupLayout,
@@ -6252,11 +6263,11 @@ export function createNativePrimitiveSceneCreation(
         });
       } catch {
         // The E22-K5 rule: no paint variant this attempt cached outlives the failure.
-        pipelineCache.evict(paintVariantKey(analyticKey));
-        pipelineCache.evict(paintClipVariantKey(analyticKey));
+        pipelineCache?.evict(paintVariantKey(analyticKey));
+        pipelineCache?.evict(paintClipVariantKey(analyticKey));
         for (const kind of MESH_PIPELINE_KINDS) {
-          pipelineCache.evict(paintVariantKey(meshPipelineKey(format, sampleCount, kind)));
-          pipelineCache.evict(paintClipVariantKey(meshPipelineKey(format, sampleCount, kind)));
+          pipelineCache?.evict(paintVariantKey(meshPipelineKey(format, sampleCount, kind)));
+          pipelineCache?.evict(paintClipVariantKey(meshPipelineKey(format, sampleCount, kind)));
         }
         for (const id of paintTracked) {
           tracked.delete(id);
@@ -6325,9 +6336,8 @@ export function createNativePrimitiveSceneCreation(
           emptyLayout,
           emptyLayout,
         ]);
-        const composite = await pipelineCache.getOrCreate(
-          layerCompositePipelineKey(format, sampleCount, stencil),
-          () =>
+        const createComposite = async () =>
+          pipelineCache!.getOrCreate(layerCompositePipelineKey(format, sampleCount, stencil), () =>
             device.createRenderPipelineAsync(
               createLayerCompositePipelineDescriptor(
                 compositeModule,
@@ -6337,8 +6347,7 @@ export function createNativePrimitiveSceneCreation(
                 stencil,
               ),
             ),
-        );
-        trackLayer(`${prefix}/layer-composite-pipeline`, { category: 'render-pipeline' });
+          );
         const analyticVariant = async (
           kind: 'clip' | 'paint' | 'paint-clip',
           code: string,
@@ -6346,24 +6355,20 @@ export function createNativePrimitiveSceneCreation(
         ) => {
           const shader = module(`layer-${kind}-shader`, code);
           const pipelineLayout = layout(`layer-${kind}-pipeline-layout`, groups);
-          const created = await pipelineCache!.getOrCreate(
-            layerVariantBaseKey(analyticKey, kind),
-            () =>
-              device.createRenderPipelineAsync(
-                variantDescriptor(
-                  createPrimitivePipelineDescriptor(
-                    shader,
-                    pipelineLayout,
-                    format,
-                    sampleCount,
-                    stencil,
-                  ),
-                  `${kind === 'clip' ? '+clip-v0' : kind === 'paint' ? '+paint-v1' : '+paint-v1+clip-v0'}${LAYER_VARIANT_SUFFIX}`,
+          return pipelineCache!.getOrCreate(layerVariantBaseKey(analyticKey, kind), () =>
+            device.createRenderPipelineAsync(
+              variantDescriptor(
+                createPrimitivePipelineDescriptor(
+                  shader,
+                  pipelineLayout,
+                  format,
+                  sampleCount,
+                  stencil,
                 ),
+                `${kind === 'clip' ? '+clip-v0' : kind === 'paint' ? '+paint-v1' : '+paint-v1+clip-v0'}${LAYER_VARIANT_SUFFIX}`,
               ),
+            ),
           );
-          trackLayer(`${prefix}/layer-${kind}-pipeline`, { category: 'render-pipeline' });
-          return created;
         };
         const meshVariants = async (
           kind: LayerVariantBase,
@@ -6390,76 +6395,97 @@ export function createNativePrimitiveSceneCreation(
                   ),
                 ),
             );
-          const fill = await variant('fill');
-          trackLayer(`${prefix}/mesh-layer-${kind}-pipeline`, { category: 'render-pipeline' });
-          const joint = await variant('joint');
-          trackLayer(`${prefix}/mesh-joint-layer-${kind}-pipeline`, {
-            category: 'render-pipeline',
-          });
-          const cover = await createMeshCoverPipelines(variant);
-          for (const rule of MESH_COVER_NAMES) {
-            trackLayer(`${prefix}/mesh-cover-${rule}-layer-${kind}-pipeline`, {
-              category: 'render-pipeline',
-            });
-          }
-          return [fill, joint, cover] as const;
+          return Promise.all([
+            variant('fill'),
+            variant('joint'),
+            createMeshCoverPipelines(variant),
+          ]);
         };
-        const analyticClip =
-          clip === null
-            ? null
-            : await analyticVariant('clip', PRIMITIVE_ANALYTIC_CLIP_LAYER_SHADER, [
-                bindGroupLayout,
-                clip.bindGroupLayout,
-                emptyLayout,
-              ]);
-        const analyticPaint =
-          paint === null
-            ? null
-            : await analyticVariant('paint', PRIMITIVE_ANALYTIC_PAINT_LAYER_SHADER, [
-                bindGroupLayout,
-                emptyLayout,
-                paint.bindGroupLayout,
-              ]);
-        const analyticPaintClip =
-          paint === null || clip === null || paint.analyticClip === null
-            ? null
-            : await analyticVariant('paint-clip', PRIMITIVE_ANALYTIC_PAINT_CLIP_LAYER_SHADER, [
-                bindGroupLayout,
-                clip.bindGroupLayout,
-                paint.bindGroupLayout,
-              ]);
-        const meshPlain =
-          mesh === null
-            ? null
-            : await meshVariants('plain', MESH_FILL_LAYER_SHADER, [
-                mesh.bindGroupLayout,
-                emptyLayout,
-                emptyLayout,
-              ]);
-        const meshClip =
-          mesh === null || clip?.mesh == null
-            ? null
-            : await meshVariants('clip', MESH_FILL_CLIP_LAYER_SHADER, [
-                mesh.bindGroupLayout,
-                clip.bindGroupLayout,
-                emptyLayout,
-              ]);
-        const meshPaint =
-          mesh === null || paint?.mesh == null
-            ? null
-            : await meshVariants('paint', MESH_FILL_PAINT_LAYER_SHADER, [
-                mesh.bindGroupLayout,
-                emptyLayout,
-                paint.bindGroupLayout,
-              ]);
-        const meshPaintClip =
-          mesh === null || paint?.meshClip == null || clip === null
-            ? null
-            : await meshVariants('paint-clip', MESH_FILL_PAINT_CLIP_LAYER_SHADER, [
-                mesh.bindGroupLayout,
-                clip.bindGroupLayout,
-                paint.bindGroupLayout,
-              ]);
+        const {
+          composite,
+          analyticClip,
+          analyticPaint,
+          analyticPaintClip,
+          meshPlain,
+          meshClip,
+          meshPaint,
+          meshPaintClip,
+        } = await allNamed({
+          composite: createComposite(),
+          analyticClip:
+            clip === null
+              ? null
+              : analyticVariant('clip', PRIMITIVE_ANALYTIC_CLIP_LAYER_SHADER, [
+                  bindGroupLayout,
+                  clip.bindGroupLayout,
+                  emptyLayout,
+                ]),
+          analyticPaint:
+            paint === null
+              ? null
+              : analyticVariant('paint', PRIMITIVE_ANALYTIC_PAINT_LAYER_SHADER, [
+                  bindGroupLayout,
+                  emptyLayout,
+                  paint.bindGroupLayout,
+                ]),
+          analyticPaintClip:
+            paint === null || clip === null || paint.analyticClip === null
+              ? null
+              : analyticVariant('paint-clip', PRIMITIVE_ANALYTIC_PAINT_CLIP_LAYER_SHADER, [
+                  bindGroupLayout,
+                  clip.bindGroupLayout,
+                  paint.bindGroupLayout,
+                ]),
+          meshPlain:
+            mesh === null
+              ? null
+              : meshVariants('plain', MESH_FILL_LAYER_SHADER, [
+                  mesh.bindGroupLayout,
+                  emptyLayout,
+                  emptyLayout,
+                ]),
+          meshClip:
+            mesh === null || clip?.mesh == null
+              ? null
+              : meshVariants('clip', MESH_FILL_CLIP_LAYER_SHADER, [
+                  mesh.bindGroupLayout,
+                  clip.bindGroupLayout,
+                  emptyLayout,
+                ]),
+          meshPaint:
+            mesh === null || paint?.mesh == null
+              ? null
+              : meshVariants('paint', MESH_FILL_PAINT_LAYER_SHADER, [
+                  mesh.bindGroupLayout,
+                  emptyLayout,
+                  paint.bindGroupLayout,
+                ]),
+          meshPaintClip:
+            mesh === null || paint?.meshClip == null || clip === null
+              ? null
+              : meshVariants('paint-clip', MESH_FILL_PAINT_CLIP_LAYER_SHADER, [
+                  mesh.bindGroupLayout,
+                  clip.bindGroupLayout,
+                  paint.bindGroupLayout,
+                ]),
+        });
+        const meshNames = (kind: LayerVariantBase) => [
+          `mesh-layer-${kind}`,
+          `mesh-joint-layer-${kind}`,
+          ...MESH_COVER_NAMES.map((rule) => `mesh-cover-${rule}-layer-${kind}`),
+        ];
+        for (const name of [
+          'layer-composite',
+          ...(analyticClip === null ? [] : ['layer-clip']),
+          ...(analyticPaint === null ? [] : ['layer-paint']),
+          ...(analyticPaintClip === null ? [] : ['layer-paint-clip']),
+          ...(meshPlain === null ? [] : meshNames('plain')),
+          ...(meshClip === null ? [] : meshNames('clip')),
+          ...(meshPaint === null ? [] : meshNames('paint')),
+          ...(meshPaintClip === null ? [] : meshNames('paint-clip')),
+        ]) {
+          trackLayer(`${prefix}/${name}-pipeline`, { category: 'render-pipeline' });
+        }
         layer = Object.freeze({
           bindGroupLayout: layerBindGroupLayout,
           compositeBindGroupLayout,
@@ -6484,13 +6510,13 @@ export function createNativePrimitiveSceneCreation(
         });
       } catch {
         // The E22-K5 rule: no layer variant this attempt cached outlives the failure.
-        pipelineCache.evict(layerCompositePipelineKey(format, sampleCount, stencil));
+        pipelineCache?.evict(layerCompositePipelineKey(format, sampleCount, stencil));
         for (const kind of ['clip', 'paint', 'paint-clip'] as const) {
-          pipelineCache.evict(layerVariantBaseKey(analyticKey, kind));
+          pipelineCache?.evict(layerVariantBaseKey(analyticKey, kind));
         }
         for (const kind of ['plain', 'clip', 'paint', 'paint-clip'] as const) {
           for (const meshKind of MESH_PIPELINE_KINDS) {
-            pipelineCache.evict(
+            pipelineCache?.evict(
               layerVariantBaseKey(meshPipelineKey(format, sampleCount, meshKind), kind),
             );
           }
@@ -6522,6 +6548,7 @@ export function createNativePrimitiveSceneCreation(
           (clip !== null || (variant !== 'clip' && variant !== 'clip-layer')) &&
           (layer !== null || (variant !== 'layer' && variant !== 'clip-layer')),
       );
+      const textName = (variant: TextVariant) => (variant === 'plain' ? 'text' : `text-${variant}`);
       try {
         const textBindGroupLayout = device.createBindGroupLayout(
           createTextBindGroupLayoutDescriptor(),
@@ -6529,57 +6556,60 @@ export function createNativePrimitiveSceneCreation(
         trackText(`${prefix}/text-bind-group-layout`, { category: 'bind-group-layout' });
         const sampler = device.createSampler(createTextSamplerDescriptor());
         trackText(`${prefix}/text-sampler`, { category: 'sampler' });
-        const created = new Map<TextVariant, GPURenderPipeline>();
-        for (const variant of variants) {
-          const clipped = variant === 'clip' || variant === 'clip-layer';
-          const layered = variant === 'layer' || variant === 'clip-layer';
-          const empty = layer?.emptyLayout;
-          const groups: GPUBindGroupLayout[] = [textBindGroupLayout];
-          if (clipped) groups.push(clip!.bindGroupLayout);
-          if (layered) {
-            if (!clipped) groups.push(empty!);
-            groups.push(empty!, layer!.bindGroupLayout);
-          }
-          const name = variant === 'plain' ? 'text' : `text-${variant}`;
-          const pipelineLayout = device.createPipelineLayout({
-            label: `${prefix}/${name}-pipeline-layout`,
-            bindGroupLayouts: groups,
-          });
-          trackText(`${prefix}/${name}-pipeline-layout`, { category: 'pipeline-layout' });
-          const shader = device.createShaderModule({
-            label: `${prefix}/${name}-shader`,
-            code: textVariantSource(variant),
-          });
-          trackText(`${prefix}/${name}-shader`, { category: 'shader-module' });
-          const pipeline = await pipelineCache.getOrCreate(
-            textPipelineKey(format, sampleCount, stencil, variant),
-            () =>
-              device.createRenderPipelineAsync(
-                createTextPipelineDescriptor(
-                  shader,
-                  pipelineLayout,
-                  format,
-                  sampleCount,
-                  stencil,
-                  variant,
+        const created: Partial<Record<TextVariant, GPURenderPipeline>> = await createEach(
+          variants,
+          async (variant) => {
+            const clipped = variant === 'clip' || variant === 'clip-layer';
+            const layered = variant === 'layer' || variant === 'clip-layer';
+            const empty = layer?.emptyLayout;
+            const groups: GPUBindGroupLayout[] = [textBindGroupLayout];
+            if (clipped) groups.push(clip!.bindGroupLayout);
+            if (layered) {
+              if (!clipped) groups.push(empty!);
+              groups.push(empty!, layer!.bindGroupLayout);
+            }
+            const name = textName(variant);
+            const pipelineLayout = device.createPipelineLayout({
+              label: `${prefix}/${name}-pipeline-layout`,
+              bindGroupLayouts: groups,
+            });
+            trackText(`${prefix}/${name}-pipeline-layout`, { category: 'pipeline-layout' });
+            const shader = device.createShaderModule({
+              label: `${prefix}/${name}-shader`,
+              code: textVariantSource(variant),
+            });
+            trackText(`${prefix}/${name}-shader`, { category: 'shader-module' });
+            return pipelineCache!.getOrCreate(
+              textPipelineKey(format, sampleCount, stencil, variant),
+              () =>
+                device.createRenderPipelineAsync(
+                  createTextPipelineDescriptor(
+                    shader,
+                    pipelineLayout,
+                    format,
+                    sampleCount,
+                    stencil,
+                    variant,
+                  ),
                 ),
-              ),
-          );
-          trackText(`${prefix}/${name}-pipeline`, { category: 'render-pipeline' });
-          created.set(variant, pipeline);
+            );
+          },
+        );
+        for (const variant of variants) {
+          trackText(`${prefix}/${textName(variant)}-pipeline`, { category: 'render-pipeline' });
         }
         text = Object.freeze({
           bindGroupLayout: textBindGroupLayout,
           sampler,
-          plain: created.get('plain')!,
-          clip: created.get('clip') ?? null,
-          layer: created.get('layer') ?? null,
-          clipLayer: created.get('clip-layer') ?? null,
+          plain: created.plain!,
+          clip: created.clip ?? null,
+          layer: created.layer ?? null,
+          clipLayer: created['clip-layer'] ?? null,
         });
       } catch {
         // The E22-K5 rule: no text pipeline this attempt cached outlives the failure.
         for (const variant of TEXT_VARIANTS) {
-          pipelineCache.evict(textPipelineKey(format, sampleCount, stencil, variant));
+          pipelineCache?.evict(textPipelineKey(format, sampleCount, stencil, variant));
         }
         for (const id of textTracked) {
           tracked.delete(id);
@@ -6619,34 +6649,42 @@ export function createNativePrimitiveSceneCreation(
           code: EFFECT_SHADER,
         });
         trackEffect(`${prefix}/effect-shader`, { category: 'shader-module' });
-        const pipelines = new Map<EffectPassKind, GPURenderPipeline>();
-        for (const kind of EFFECT_PASS_KINDS) {
-          const created = await pipelineCache.getOrCreate(effectPipelineKey(format, kind), () =>
-            device.createRenderPipelineAsync(
-              createEffectPipelineDescriptor(shader, pipelineLayout, format, kind),
+        const [passes, shifted] = await Promise.all([
+          createEach(EFFECT_PASS_KINDS, (kind) =>
+            pipelineCache!.getOrCreate(effectPipelineKey(format, kind), () =>
+              device.createRenderPipelineAsync(
+                createEffectPipelineDescriptor(shader, pipelineLayout, format, kind),
+              ),
             ),
-          );
+          ),
+          createShiftedLayerPipelines(
+            device,
+            pipelineCache,
+            format,
+            sampleCount,
+            stencil,
+            prefix,
+            trackEffect,
+            shiftedKeys,
+            {
+              analytic: bindGroupLayout,
+              mesh: mesh?.bindGroupLayout ?? null,
+              clip: clip?.bindGroupLayout ?? null,
+              paint: paint?.bindGroupLayout ?? null,
+              text: text?.bindGroupLayout ?? null,
+            },
+            layer,
+            text,
+          ),
+        ]);
+        for (const kind of EFFECT_PASS_KINDS) {
           trackEffect(`${prefix}/effect-${kind}-pipeline`, { category: 'render-pipeline' });
-          pipelines.set(kind, created);
         }
-        const shifted = await createShiftedLayerPipelines(
-          device,
-          pipelineCache,
-          format,
-          sampleCount,
-          stencil,
-          prefix,
-          trackEffect,
-          shiftedKeys,
-          {
-            analytic: bindGroupLayout,
-            mesh: mesh?.bindGroupLayout ?? null,
-            clip: clip?.bindGroupLayout ?? null,
-            paint: paint?.bindGroupLayout ?? null,
-            text: text?.bindGroupLayout ?? null,
-          },
-          layer,
-          text,
+        for (const name of shifted.names) {
+          trackEffect(`${prefix}/${name}`, { category: 'render-pipeline' });
+        }
+        const pipelines = new Map<EffectPassKind, GPURenderPipeline>(
+          EFFECT_PASS_KINDS.map((kind) => [kind, passes[kind]]),
         );
         effect = Object.freeze({
           bindGroupLayout: effectBindGroupLayout,
@@ -6656,8 +6694,8 @@ export function createNativePrimitiveSceneCreation(
         });
       } catch {
         // The E22-K5 rule: no effect pipeline this attempt cached outlives the failure.
-        for (const kind of EFFECT_PASS_KINDS) pipelineCache.evict(effectPipelineKey(format, kind));
-        for (const key of shiftedKeys) pipelineCache.evict(key);
+        for (const kind of EFFECT_PASS_KINDS) pipelineCache?.evict(effectPipelineKey(format, kind));
+        for (const key of shiftedKeys) pipelineCache?.evict(key);
         for (const id of effectTracked) {
           tracked.delete(id);
           try {
@@ -6700,36 +6738,40 @@ export function createNativePrimitiveSceneCreation(
         trackBlend(`${prefix}/backdrop-snapshot-shader`, { category: 'shader-module' });
         const snapshotKey = backdropSnapshotPipelineKey(format, sampleCount);
         blendKeys.push(snapshotKey);
-        const snapshot = await pipelineCache.getOrCreate(snapshotKey, () =>
-          device.createRenderPipelineAsync(
-            createBackdropSnapshotPipelineDescriptor(
-              snapshotModule,
-              snapshotLayout,
-              format,
-              sampleCount,
+        const createSnapshot = async () =>
+          pipelineCache!.getOrCreate(snapshotKey, () =>
+            device.createRenderPipelineAsync(
+              createBackdropSnapshotPipelineDescriptor(
+                snapshotModule,
+                snapshotLayout,
+                format,
+                sampleCount,
+              ),
             ),
-          ),
-        );
-        trackBlend(`${prefix}/backdrop-snapshot-pipeline`, { category: 'render-pipeline' });
+          );
         const compositeBindGroupLayout = device.createBindGroupLayout(
           createBlendCompositeBindGroupLayoutDescriptor(),
         );
         trackBlend(`${prefix}/blend-composite-bind-group-layout`, {
           category: 'bind-group-layout',
         });
-        const created = new Map<BlendCompositeVariant, GPURenderPipeline>();
-        for (const variant of BLEND_COMPOSITE_VARIANTS) {
-          const clipped = variant === 'clip' || variant === 'clip-shifted';
-          const shifted = variant === 'shifted' || variant === 'clip-shifted';
-          if (clipped && clip === null) continue;
-          if (shifted && effect === null) continue;
+        const isClipped = (variant: BlendCompositeVariant) =>
+          variant === 'clip' || variant === 'clip-shifted';
+        const isShifted = (variant: BlendCompositeVariant) =>
+          variant === 'shifted' || variant === 'clip-shifted';
+        const variants = BLEND_COMPOSITE_VARIANTS.filter(
+          (variant) =>
+            (clip !== null || !isClipped(variant)) && (effect !== null || !isShifted(variant)),
+        );
+        const { emptyLayout, bindGroupLayout: layerBindGroupLayout } = layer;
+        const createComposite = async (variant: BlendCompositeVariant) => {
           const pipelineLayout = device.createPipelineLayout({
             label: `${prefix}/blend-composite-${variant}-pipeline-layout`,
             bindGroupLayouts: [
               compositeBindGroupLayout,
-              clipped ? clip!.bindGroupLayout : layer.emptyLayout,
-              layer.emptyLayout,
-              layer.bindGroupLayout,
+              isClipped(variant) ? clip!.bindGroupLayout : emptyLayout,
+              emptyLayout,
+              layerBindGroupLayout,
             ],
           });
           trackBlend(`${prefix}/blend-composite-${variant}-pipeline-layout`, {
@@ -6744,7 +6786,7 @@ export function createNativePrimitiveSceneCreation(
           });
           const key = blendCompositePipelineKey(format, sampleCount, stencil, variant);
           blendKeys.push(key);
-          const pipeline = await pipelineCache.getOrCreate(key, () =>
+          return pipelineCache!.getOrCreate(key, () =>
             device.createRenderPipelineAsync(
               createBlendCompositePipelineDescriptor(
                 module,
@@ -6756,23 +6798,29 @@ export function createNativePrimitiveSceneCreation(
               ),
             ),
           );
-          trackBlend(`${prefix}/blend-composite-${variant}-pipeline`, {
-            category: 'render-pipeline',
-          });
-          created.set(variant, pipeline);
+        };
+        const [snapshot, created]: [
+          GPURenderPipeline,
+          Partial<Record<BlendCompositeVariant, GPURenderPipeline>>,
+        ] = await Promise.all([createSnapshot(), createEach(variants, createComposite)]);
+        for (const name of [
+          'backdrop-snapshot',
+          ...variants.map((variant) => `blend-composite-${variant}`),
+        ]) {
+          trackBlend(`${prefix}/${name}-pipeline`, { category: 'render-pipeline' });
         }
         blend = Object.freeze({
           snapshotBindGroupLayout,
           snapshot,
           compositeBindGroupLayout,
-          plain: created.get('plain')!,
-          clip: created.get('clip') ?? null,
-          shifted: created.get('shifted') ?? null,
-          clipShifted: created.get('clip-shifted') ?? null,
+          plain: created.plain!,
+          clip: created.clip ?? null,
+          shifted: created.shifted ?? null,
+          clipShifted: created['clip-shifted'] ?? null,
         });
       } catch {
         // The E22-K5 rule: no blend pipeline this attempt cached outlives the failure.
-        for (const key of blendKeys) pipelineCache.evict(key);
+        for (const key of blendKeys) pipelineCache?.evict(key);
         for (const id of blendTracked) {
           tracked.delete(id);
           try {
@@ -6857,8 +6905,10 @@ function variantDescriptor(
 async function createMeshRuleCoverPipelines(
   variant: (kind: 'cover-nonzero' | 'cover-evenodd') => Promise<GPURenderPipeline>,
 ): Promise<MeshMaskCoverPipelines> {
-  const nonzero = await variant('cover-nonzero');
-  const evenodd = await variant('cover-evenodd');
+  const [nonzero, evenodd] = await Promise.all([
+    variant('cover-nonzero'),
+    variant('cover-evenodd'),
+  ]);
   return Object.freeze({ nonzero, evenodd });
 }
 
@@ -6866,10 +6916,37 @@ async function createMeshRuleCoverPipelines(
 async function createMeshCoverPipelines(
   variant: (kind: MeshPipelineKind) => Promise<GPURenderPipeline>,
 ): Promise<MeshCoverPipelines> {
-  const rules = await createMeshRuleCoverPipelines(variant);
-  const joint: Partial<Record<MeshJointCover, GPURenderPipeline>> = {};
-  for (const cover of MESH_JOINT_COVERS) joint[cover] = await variant(meshJointCoverKind(cover));
-  return Object.freeze({ ...rules, ...(joint as Record<MeshJointCover, GPURenderPipeline>) });
+  const [rules, joint] = await Promise.all([
+    createMeshRuleCoverPipelines(variant),
+    createEach(MESH_JOINT_COVERS, (cover) => variant(meshJointCoverKind(cover))),
+  ]);
+  return Object.freeze({ ...rules, ...joint });
+}
+
+/** V-59: `Promise.all` by name, so a result cannot land under its neighbour's name. */
+async function allNamed<T extends Readonly<Record<string, unknown>>>(
+  pending: T,
+): Promise<{ [K in keyof T]: Awaited<T[K]> }> {
+  const values = await Promise.all(Object.values(pending));
+  return Object.fromEntries(Object.keys(pending).map((name, index) => [name, values[index]])) as {
+    [K in keyof T]: Awaited<T[K]>;
+  };
+}
+
+/**
+ * V-59: one pipeline per name, all requested at once. The browser compiles requested pipelines on
+ * several threads, so a scene creation that awaits them one by one takes as long as the sum of
+ * them all. A throw while requesting one is a rejection, so no other request is left unobserved.
+ */
+async function createEach<K extends string>(
+  names: readonly K[],
+  create: (name: K) => Promise<GPURenderPipeline>,
+): Promise<Record<K, GPURenderPipeline>> {
+  const pipelines = await Promise.all(names.map(async (name) => create(name)));
+  return Object.fromEntries(names.map((name, index) => [name, pipelines[index]])) as Record<
+    K,
+    GPURenderPipeline
+  >;
 }
 
 /** The tracked names of a full cover set (two rule covers, five joint covers). */
@@ -6883,7 +6960,8 @@ const MESH_COVER_NAMES: readonly string[] = Object.freeze([
  * E41 U5b: the shifted layer variants (shifted-layer-pipeline.ts). A variant exists exactly when
  * E25's layer variant does, plus the plain analytic one and, with the mesh path, the stencil
  * pass pipelines over the plain mesh module. Each pipeline's key goes to `keys` before it is
- * created, so a failure can evict every one.
+ * created, so a failure can evict every one, and the caller tracks the pipelines by `names`
+ * once all exist (V-59).
  */
 async function createShiftedLayerPipelines(
   device: GPUDevice,
@@ -6906,7 +6984,7 @@ async function createShiftedLayerPipelines(
 ): Promise<ShiftedLayerPipelines> {
   const empty = layer.emptyLayout;
   let modules = 0;
-  let count = 0;
+  const names: string[] = [];
   const module = (name: string, code: string) => {
     const created = device.createShaderModule({ label: `${prefix}/${name}`, code });
     track(`${prefix}/${name}`, { category: 'shader-module' });
@@ -6927,12 +7005,8 @@ async function createShiftedLayerPipelines(
     descriptor: () => GPURenderPipelineDescriptor,
   ) => {
     keys.push(key);
-    const created = await pipelineCache.getOrCreate(key, () =>
-      device.createRenderPipelineAsync(descriptor()),
-    );
-    track(`${prefix}/${name}`, { category: 'render-pipeline' });
-    count += 1;
-    return created;
+    names.push(name);
+    return pipelineCache.getOrCreate(key, () => device.createRenderPipelineAsync(descriptor()));
   };
   const suffix = (kind: LayerVariantBase) =>
     `${kind === 'plain' ? '' : kind === 'clip' ? '+clip-v0' : kind === 'paint' ? '+paint-v1' : '+paint-v1+clip-v0'}${LAYER_VARIANT_SUFFIX}${SHIFTED_LAYER_VARIANT_SUFFIX}`;
@@ -6951,20 +7025,21 @@ async function createShiftedLayerPipelines(
     empty,
   ]);
   const compositeModule = module('shifted-composite-shader', LAYER_COMPOSITE_SHIFTED_SHADER);
-  const composite = await pipeline(
-    'shifted-composite-pipeline',
-    shiftedCompositeKey(layerCompositePipelineKey(format, sampleCount, stencil)),
-    () => ({
-      ...createLayerCompositePipelineDescriptor(
-        compositeModule,
-        compositeLayout,
-        format,
-        sampleCount,
-        stencil,
-      ),
-      label: `vector-studio/e25-layer-composite-${stencil ? 'stencil-' : ''}${sampleCount}x${SHIFTED_LAYER_VARIANT_SUFFIX}`,
-    }),
-  );
+  const createComposite = async () =>
+    pipeline(
+      'shifted-composite-pipeline',
+      shiftedCompositeKey(layerCompositePipelineKey(format, sampleCount, stencil)),
+      () => ({
+        ...createLayerCompositePipelineDescriptor(
+          compositeModule,
+          compositeLayout,
+          format,
+          sampleCount,
+          stencil,
+        ),
+        label: `vector-studio/e25-layer-composite-${stencil ? 'stencil-' : ''}${sampleCount}x${SHIFTED_LAYER_VARIANT_SUFFIX}`,
+      }),
+    );
 
   // E41 U5c: the effect composite's clip variants, for a pass of E25's (main or layer) and for
   // a shifted pass (a root inside a root); only with the clip variants.
@@ -6995,9 +7070,8 @@ async function createShiftedLayerPipelines(
         ),
     );
   };
-  const targetCompositeClip = layouts.clip === null ? null : await compositeClipVariant(false);
-  const compositeClip = layouts.clip === null ? null : await compositeClipVariant(true);
 
+  const { analytic: analyticLayout, mesh: meshLayout, clip, paint } = layouts;
   const analyticKey = primitivePipelineKey(format, sampleCount, stencil);
   const analyticVariant = async (
     kind: LayerVariantBase,
@@ -7016,37 +7090,6 @@ async function createShiftedLayerPipelines(
         ),
     );
   };
-  const { analytic: analyticLayout, mesh: meshLayout, clip, paint } = layouts;
-  const analytic = await analyticVariant('plain', PRIMITIVE_ANALYTIC_SHIFTED_SHADER, [
-    analyticLayout,
-    empty,
-    empty,
-  ]);
-  const analyticClip =
-    layer.analyticClip === null
-      ? null
-      : await analyticVariant('clip', PRIMITIVE_ANALYTIC_CLIP_SHIFTED_SHADER, [
-          analyticLayout,
-          clip!,
-          empty,
-        ]);
-  const analyticPaint =
-    layer.analyticPaint === null
-      ? null
-      : await analyticVariant('paint', PRIMITIVE_ANALYTIC_PAINT_SHIFTED_SHADER, [
-          analyticLayout,
-          empty,
-          paint!,
-        ]);
-  const analyticPaintClip =
-    layer.analyticPaintClip === null
-      ? null
-      : await analyticVariant('paint-clip', PRIMITIVE_ANALYTIC_PAINT_CLIP_SHIFTED_SHADER, [
-          analyticLayout,
-          clip!,
-          paint!,
-        ]);
-
   const meshVariants = async (
     kind: LayerVariantBase,
     code: string,
@@ -7064,55 +7107,27 @@ async function createShiftedLayerPipelines(
             suffix(kind),
           ),
       );
-    const fill = await variant('fill');
-    const joint = await variant('joint');
-    const cover = await createMeshCoverPipelines(variant);
-    return { fill, joint, cover, shader, layout };
-  };
-  const meshPlain =
-    layer.mesh === null || meshLayout === null
-      ? null
-      : await meshVariants('plain', MESH_FILL_SHIFTED_SHADER, [meshLayout, empty, empty]);
-  const meshClip =
-    layer.meshClip === null
-      ? null
-      : await meshVariants('clip', MESH_FILL_CLIP_SHIFTED_SHADER, [meshLayout!, clip!, empty]);
-  const meshPaint =
-    layer.meshPaint === null
-      ? null
-      : await meshVariants('paint', MESH_FILL_PAINT_SHIFTED_SHADER, [meshLayout!, empty, paint!]);
-  const meshPaintClip =
-    layer.meshPaintClip === null
-      ? null
-      : await meshVariants('paint-clip', MESH_FILL_PAINT_CLIP_SHIFTED_SHADER, [
-          meshLayout!,
-          clip!,
-          paint!,
-        ]);
-  // E39-R1: the stencil passes over the plain mesh module, with its full layout.
-  let meshStencil: MeshStencilPipelines | null = null;
-  if (meshPlain !== null) {
-    const created: Partial<Record<MeshStencilKind, GPURenderPipeline>> = {};
-    for (const kind of MESH_STENCIL_KINDS) {
-      created[kind] = await pipeline(
-        `shifted-mesh-stencil-${kind}-pipeline`,
-        shiftedLayerVariantKey(meshStencilPipelineKey(format, sampleCount, kind)),
+    // E39-R1: the stencil passes over the plain mesh module, with its full layout.
+    const stencilPass = (stencilKind: MeshStencilKind) =>
+      pipeline(
+        `shifted-mesh-stencil-${stencilKind}-pipeline`,
+        shiftedLayerVariantKey(meshStencilPipelineKey(format, sampleCount, stencilKind)),
         () =>
           variantDescriptor(
-            createMeshStencilPipelineDescriptor(
-              meshPlain.shader,
-              meshPlain.layout,
-              format,
-              sampleCount,
-              kind,
-            ),
+            createMeshStencilPipelineDescriptor(shader, layout, format, sampleCount, stencilKind),
             `${LAYER_VARIANT_SUFFIX}${SHIFTED_LAYER_VARIANT_SUFFIX}`,
           ),
       );
-    }
-    meshStencil = Object.freeze(created as Record<MeshStencilKind, GPURenderPipeline>);
-  }
-
+    const [fill, joint, cover, stencilPasses] = await Promise.all([
+      variant('fill'),
+      variant('joint'),
+      createMeshCoverPipelines(variant),
+      kind === 'plain'
+        ? createEach(MESH_STENCIL_KINDS, stencilPass).then((passes) => Object.freeze(passes))
+        : null,
+    ]);
+    return { fill, joint, cover, stencil: stencilPasses };
+  };
   const textVariant = async (variant: 'layer' | 'clip-layer') => {
     const clipped = variant === 'clip-layer';
     const shader = module(
@@ -7136,8 +7151,76 @@ async function createShiftedLayerPipelines(
         ),
     );
   };
-  const textPlain = text?.layer == null ? null : await textVariant('layer');
-  const textClip = text?.clipLayer == null ? null : await textVariant('clip-layer');
+  const {
+    composite,
+    targetCompositeClip,
+    compositeClip,
+    analytic,
+    analyticClip,
+    analyticPaint,
+    analyticPaintClip,
+    meshPlain,
+    meshClip,
+    meshPaint,
+    meshPaintClip,
+    textPlain,
+    textClip,
+  } = await allNamed({
+    composite: createComposite(),
+    targetCompositeClip: clip === null ? null : compositeClipVariant(false),
+    compositeClip: clip === null ? null : compositeClipVariant(true),
+    analytic: analyticVariant('plain', PRIMITIVE_ANALYTIC_SHIFTED_SHADER, [
+      analyticLayout,
+      empty,
+      empty,
+    ]),
+    analyticClip:
+      layer.analyticClip === null
+        ? null
+        : analyticVariant('clip', PRIMITIVE_ANALYTIC_CLIP_SHIFTED_SHADER, [
+            analyticLayout,
+            clip!,
+            empty,
+          ]),
+    analyticPaint:
+      layer.analyticPaint === null
+        ? null
+        : analyticVariant('paint', PRIMITIVE_ANALYTIC_PAINT_SHIFTED_SHADER, [
+            analyticLayout,
+            empty,
+            paint!,
+          ]),
+    analyticPaintClip:
+      layer.analyticPaintClip === null
+        ? null
+        : analyticVariant('paint-clip', PRIMITIVE_ANALYTIC_PAINT_CLIP_SHIFTED_SHADER, [
+            analyticLayout,
+            clip!,
+            paint!,
+          ]),
+    meshPlain:
+      layer.mesh === null || meshLayout === null
+        ? null
+        : meshVariants('plain', MESH_FILL_SHIFTED_SHADER, [meshLayout, empty, empty]),
+    meshClip:
+      layer.meshClip === null
+        ? null
+        : meshVariants('clip', MESH_FILL_CLIP_SHIFTED_SHADER, [meshLayout!, clip!, empty]),
+    meshPaint:
+      layer.meshPaint === null
+        ? null
+        : meshVariants('paint', MESH_FILL_PAINT_SHIFTED_SHADER, [meshLayout!, empty, paint!]),
+    meshPaintClip:
+      layer.meshPaintClip === null
+        ? null
+        : meshVariants('paint-clip', MESH_FILL_PAINT_CLIP_SHIFTED_SHADER, [
+            meshLayout!,
+            clip!,
+            paint!,
+          ]),
+    textPlain: text?.layer == null ? null : textVariant('layer'),
+    textClip: text?.clipLayer == null ? null : textVariant('clip-layer'),
+  });
 
   return Object.freeze({
     composite,
@@ -7159,12 +7242,12 @@ async function createShiftedLayerPipelines(
     meshCoverClip: meshClip?.cover ?? null,
     meshCoverPaint: meshPaint?.cover ?? null,
     meshCoverPaintClip: meshPaintClip?.cover ?? null,
-    stencil: meshStencil,
+    stencil: meshPlain?.stencil ?? null,
     text: textPlain,
     textClip,
     fullLayouts: true,
     modules,
-    count,
+    names,
   });
 }
 
@@ -7183,9 +7266,7 @@ async function createMeshStencilPipelines(
         createMeshStencilPipelineDescriptor(shader, layout, format, sampleCount, kind),
       ),
     );
-  const pipelines: Partial<Record<MeshStencilKind, GPURenderPipeline>> = {};
-  for (const kind of MESH_STENCIL_KINDS) pipelines[kind] = await create(kind);
-  return Object.freeze(pipelines as Record<MeshStencilKind, GPURenderPipeline>);
+  return Object.freeze(await createEach(MESH_STENCIL_KINDS, create));
 }
 
 /** P4 contract, U3: a clip variant's descriptor, labelled apart from its base pipeline. */
