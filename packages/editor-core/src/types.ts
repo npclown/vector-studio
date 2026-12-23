@@ -483,7 +483,18 @@ export type DocumentCommand =
       op: 'union' | 'subtract' | 'intersect' | 'exclude';
     }>
   | Readonly<{ type: 'ungroupNodes'; id: string }>
-  | Readonly<{ type: 'moveNodes'; ids: readonly string[]; parent: string; index: number }>
+  /**
+   * Moves the nodes into `parent` at `index` of its other children. Entering an auto-layout frame
+   * reorders them by their place on the page (V-34 section 4.1) unless `order` is `'index'`
+   * (V-48), which keeps `index`.
+   */
+  | Readonly<{
+      type: 'moveNodes';
+      ids: readonly string[];
+      parent: string;
+      index: number;
+      order?: 'drop' | 'index';
+    }>
   // Symbol commands (MVP M7 contract, section 5).
   /**
    * Makes a source of sibling nodes of the active page: one `frame` becomes a `symbol` in place

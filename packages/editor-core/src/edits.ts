@@ -508,6 +508,7 @@ export function applyEdit(
         const moved = relocate(child.frame, child.rotation, space, node.rotation, IDENTITY, 0);
         const opacity = node.opacity === 1 ? child.opacity : child.opacity * node.opacity;
         draft.set({ ...child, parent: owner, ...moved, opacity });
+        draft.keepIndex(id, false);
       }
       draft.setChildren(owner, [
         ...siblings.slice(0, at),
@@ -698,6 +699,7 @@ export function refitGesture(
   /** V-34 section 4.3: the gesture's placement targets and resizes, and the text layouter. */
   marks: Readonly<{
     placed?: Iterable<string>;
+    indexed?: ReadonlyMap<string, boolean>;
     resized?: ReadonlyMap<string, Frame>;
     layout?: TextLayouter | undefined;
   }> = {},
@@ -708,6 +710,7 @@ export function refitGesture(
     refit: true,
     placementBase: base,
     placed: marks.placed,
+    indexed: marks.indexed,
     resized: marks.resized,
     layout: marks.layout,
   });
@@ -1498,6 +1501,10 @@ function move(
   if (ids === null || ids.length === 0) return fail('editor.invalid-command', '/ids');
   if (typeof command.parent !== 'string') return fail('editor.invalid-command', '/parent');
   if (ids.some((id) => nodeOf(document, id) === undefined)) return fail('editor.unknown-node');
+  const order: unknown = command.order;
+  if (order !== undefined && order !== 'drop' && order !== 'index') {
+    return fail('editor.invalid-command', '/order');
+  }
   const tree = documentTree(document);
   const target = command.parent;
   const targetPage = tree.page(target) !== undefined ? target : pageOf(tree, target);
@@ -1518,15 +1525,16 @@ function move(
     return fail('editor.invalid-parent', '/parent');
   }
   // The moved nodes keep their document pre-order.
-  const order = new Map(
+  const position = new Map(
     document.pages
       .find((page) => page.id === targetPage)!
       .children.flatMap((child) => subtree(tree, child))
-      .map((id, position) => [id, position] as const),
+      .map((id, at) => [id, at] as const),
   );
-  roots.sort((a, b) => order.get(a)! - order.get(b)!);
+  roots.sort((a, b) => position.get(a)! - position.get(b)!);
   const to = spaceOf(tree, target);
   const draft = new Draft(document);
+  for (const id of roots) draft.keepIndex(id, order === 'index');
   for (const id of roots) {
     const owner = document.nodes[id]!.parent;
     draft.setChildren(

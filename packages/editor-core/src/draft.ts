@@ -79,6 +79,8 @@ export class Draft implements WritableTree {
   readonly layoutAware = true;
   /** Nodes a command targeted for placement (V-34 section 4.1): drop-order candidates. */
   readonly placed = new Set<string>();
+  /** V48-E1: nodes a command placed, with whether they keep the index it gave them. */
+  readonly indexed = new Map<string, boolean>();
   /** Nodes a command resized, with their frame before (V-34 section 4.2). */
   readonly resized = new Map<string, Frame>();
   private readonly nodes: Map<string, NodeV8>;
@@ -183,6 +185,12 @@ export class Draft implements WritableTree {
   /** Records a command's placement target (V-34 section 4.1). */
   markPlaced(id: string): void {
     this.placed.add(id);
+    this.indexed.set(id, false);
+  }
+
+  /** V48-E1: whether a moved node keeps its index in an auto-layout frame it enters. */
+  keepIndex(id: string, keep: boolean): void {
+    this.indexed.set(id, keep);
   }
 
   /** Records a node the command resized from `before` (V-34 section 4.2); the first wins. */
@@ -240,11 +248,13 @@ export class Draft implements WritableTree {
       layout?: TextLayouter | undefined;
       /** A gesture's accumulated placement targets and resizes (V-34 section 4.1). */
       placed?: Iterable<string> | undefined;
+      indexed?: ReadonlyMap<string, boolean> | undefined;
       resized?: ReadonlyMap<string, Frame> | undefined;
     }> = { refit: true },
   ): DocumentV8 | Failure {
     this.expansions = options.expansions;
     for (const id of options.placed ?? []) this.placed.add(id);
+    for (const [id, keep] of options.indexed ?? []) this.indexed.set(id, keep);
     for (const [id, frame] of options.resized ?? []) this.markResized(id, frame);
     this.deleteEmptyGroups();
     this.normalizeVariants();
@@ -602,7 +612,8 @@ export class Draft implements WritableTree {
         if (translated && !groups) {
           floating.add(id);
         } else {
-          if (entered || translated) {
+          // V48-E1: a node moved in with `order: 'index'` keeps its index.
+          if ((entered && this.indexed.get(id) !== true) || translated) {
             const list = candidates.get(owner) ?? [];
             list.push(id);
             candidates.set(owner, list);
