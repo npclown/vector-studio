@@ -13,6 +13,7 @@ import {
 import {
   parseEnvelope,
   serializeDocument,
+  serializeEnvelope,
   type DocumentV8,
   type PersistenceEnvelope,
 } from '@vector-studio/model';
@@ -61,7 +62,7 @@ const host = (await import(path.join(root, 'apps/next-host/src/m5-persistence.ts
       indexedDB?: IDBFactory;
       databaseName?: string;
       timers?: Timers;
-      baseRevision?: number;
+      baseDocument?: DocumentV8;
       onStatus?: (status: PersistStatus) => void;
       pressed?: () => boolean;
     },
@@ -624,17 +625,23 @@ describe('M5-A08 restore: content and last open page', () => {
     expect(editor.getSnapshot().tool).toBe('rectangle');
   });
 
-  it('replaces edits made during the read with the stored document; with no record it saves them', async () => {
+  it('keeps edits made during the read and the stored entry (V43-H5); with no record it saves them', async () => {
     const factory = new IDBFactory();
     const envelope = twoPageEnvelope();
     await store(factory, envelope);
     const h = await harness({ factory, wait: false });
     rect(h, 300);
     await h.session.ready;
-    expect(serializeDocument(h.editor.getSnapshot().document)).toBe(
-      serializeDocument(envelope.document),
-    );
+    expect(Object.keys(h.editor.getSnapshot().document.nodes)).toHaveLength(1);
+    expect(h.session.attached()).toBe(false);
+    expect(h.session.status()).toEqual({
+      state: 'error',
+      stage: 'restore',
+      code: 'persistence.conflict',
+      path: '',
+    });
     await expectNoWrite(h);
+    expect(await rawGet(factory)).toBe(serializeEnvelope(envelope));
     h.session.dispose();
 
     const empty = await harness({ wait: false });
@@ -928,8 +935,8 @@ describe('M5-A08 discard failure, cleanup during the read and a throwing restore
 });
 
 describe('M5-A08 composition: opt-in, strict-mode remount and the status', () => {
-  it('is off by default, on with ?persist=1, and wins over ?fixture=', () => {
-    expect(host.persistQuery('')).toEqual({ persist: false, fixtureIgnored: false });
+  it('is on in the studio (V43-H1) and with ?persist=1, and wins over ?fixture=', () => {
+    expect(host.persistQuery('')).toEqual({ persist: true, fixtureIgnored: false });
     expect(host.persistQuery('?fixture=containers')).toEqual({
       persist: false,
       fixtureIgnored: false,

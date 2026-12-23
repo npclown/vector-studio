@@ -116,11 +116,12 @@ afterEach(() => {
 });
 
 describe('M5-A04 store layout and codes', () => {
-  it('has the three persistence codes and the contract layout', () => {
+  it('has the persistence codes and the contract layout', () => {
     expect(PERSISTENCE_ERROR_CODES).toEqual([
       'persistence.unavailable',
       'persistence.read-failed',
       'persistence.write-failed',
+      'persistence.conflict',
     ]);
     expect([DEFAULT_DATABASE_NAME, DATABASE_VERSION, OBJECT_STORE_NAME, DEFAULT_KEY]).toEqual([
       'vector-studio',
