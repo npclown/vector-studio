@@ -16,6 +16,7 @@ import {
   type Editor,
   type EditorEvent,
 } from '../../packages/editor-core/src/index.js';
+import { expandInstance } from '../../packages/editor-core/src/expansion.js';
 import { RecordingRenderer } from '../support/p5-recording-renderer.js';
 
 // V-55 (docs/plans/viz-v55-duplicate-page-contract.md): `duplicatePage` copies a page exactly
@@ -119,6 +120,7 @@ function rich(): Raw {
     rect('n-right', 'auto', box(100, 0, 10, 10)),
     rect('n-left', 'auto', box(0, 0, 10, 10)),
     { ...text, id: 'label', name: 'label', parent: 'auto', sizing: 'autoWidth' },
+    instance('plain', 'page-1', 'sP', { overrides: { sP: { fills: [solid] } } }),
     instance('far', 'page-1', 'libSource', { textOverrides: {} }),
     node('libSource', 'lib', 'symbol', box(0, 0, 60, 30), {
       children: ['libRect'],
@@ -139,7 +141,7 @@ function rich(): Raw {
     pages: [
       {
         ...page,
-        children: [...page.children, 'outer', 'n-group', 'mask', 'auto', 'far'],
+        children: [...page.children, 'outer', 'n-group', 'mask', 'auto', 'plain', 'far'],
         guides: [{ axis: 'x', value: 12 }],
         background: ink,
         grid: { size: 8, color: ink },
@@ -202,7 +204,7 @@ describe('V55-A1 an exact copy', () => {
 
     expect(after.pages.map((page) => page.id)).toEqual(['page-1', copy, 'lib', 'last']);
     const ids = pairs(after, 'page-1', copy!);
-    expect(ids.size).toBe(23);
+    expect(ids.size).toBe(24);
     expect(after.pages[1]).toEqual({
       ...(rename(before.pages[0], ids) as object),
       name: 'Page 1 copy',
@@ -216,7 +218,7 @@ describe('V55-A1 an exact copy', () => {
 
     // The originals and the tables are the same objects.
     for (const id of Object.keys(before.nodes)) expect(after.nodes[id]).toBe(before.nodes[id]);
-    expect(Object.keys(after.nodes)).toHaveLength(Object.keys(before.nodes).length + 22);
+    expect(Object.keys(after.nodes)).toHaveLength(Object.keys(before.nodes).length + 23);
     expect(after.pages[0]).toBe(before.pages[0]);
     expect(after.colorStyles).toEqual(before.colorStyles);
     expect(after.images).toEqual(before.images);
@@ -259,6 +261,21 @@ describe('V55-A2 symbols', () => {
     expect(at(ids.get('far')!).symbol).toBe('libSource');
     expect(at('back').symbol).toBe('sP');
     expect(at('inst1').symbol).toBe('sA');
+
+    const plain = at(ids.get('plain')!);
+    expect(plain.symbol).toBe(ids.get('sP'));
+    expect(Object.keys(plain.overrides!)).toEqual([ids.get('sP')]);
+
+    // Editing a copied source changes what the copied instance shows, not the original one.
+    const shown = (id: string) => expandInstance(documentOf(editor), id);
+    const [original, copied] = [shown('inst1'), shown(ids.get('inst1')!)];
+    expect(copied).toMatchObject({ ok: true });
+    ok(editor, {
+      type: 'setFrames',
+      frames: [{ id: ids.get('r1')!, frame: box(0, 0, 25, 20) }],
+    });
+    expect(shown(ids.get('inst1')!)).not.toEqual(copied);
+    expect(shown('inst1')).toEqual(original);
 
     // Deleting the copied sources detaches the copied instances only.
     ok(editor, { type: 'deleteNodes', ids: [ids.get('set1')!] });

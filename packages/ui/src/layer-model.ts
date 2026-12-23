@@ -86,9 +86,9 @@ export function pageActions(pages: readonly PageV8[], active: string): readonly 
 }
 
 /**
- * Runs a page action; after a successful `addPage` or `duplicatePage` it activates the new page (`setActivePage`,
- * a session command, so the action stays one undo step). Returns the command's result, or null
- * for a disabled button (nothing is sent).
+ * Runs a page action; after a successful `addPage` or `duplicatePage` it activates the new page
+ * (`setActivePage`, a session command, so the action stays one undo step). Returns the command's
+ * result, or null for a disabled button (nothing is sent).
  */
 export function runPageAction(
   execute: (command: Command) => CommandResult,

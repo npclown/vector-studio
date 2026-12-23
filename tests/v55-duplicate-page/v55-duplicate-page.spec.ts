@@ -1,4 +1,5 @@
 import type { Command, DocumentV8, Editor } from '@vector-studio/editor-core';
+import { createHash } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 
 // V-55 contract (docs/plans/viz-v55-duplicate-page-contract.md), V55-A6: the studio's "duplicate
@@ -101,6 +102,9 @@ test('V55-A6: a page is duplicated with its layers, undone, redone and restored'
   await expect(pageRows(page)).toHaveText(['Page 1', 'Page 1 copy', 'Page 2']);
   await pageRows(page).nth(1).click();
   await expect(layerRows(page)).toHaveCount(2);
+  await layerRows(page).first().click();
+  const x = page.getByTestId('property-panel').getByRole('textbox', { name: 'X', exact: true });
+  await expect.poll(async () => Math.round(Number(await x.inputValue()))).toBe(xs[1]! + 10);
   expect(errors).toEqual([]);
 });
 
@@ -123,13 +127,11 @@ test('V55-A6: the copy draws as the original does', async ({ page }, info) => {
   await run({ type: 'createRectangle', frame, fill: red, stroke: null, rotation: 0.3 });
   await run({ type: 'createEllipse', frame: { ...frame, x: 160 }, stroke: null });
   await run({ type: 'setSelection', ids: [] });
+  let last: Buffer = Buffer.alloc(0);
   const shot = async () => {
     await page.getByRole('heading', { name: 'Pages' }).hover();
-    return (await canvasOf(page).screenshot()).toString('base64');
-  };
-  const blank = async () => {
-    await page.getByTestId('add-page').click();
-    await expect(layerRows(page)).toHaveCount(0);
+    last = await canvasOf(page).screenshot();
+    return createHash('sha256').update(last).digest('hex');
   };
 
   // The page is grey until the renderer is ready, about 8 s on the reference PC.
@@ -154,14 +156,21 @@ test('V55-A6: the copy draws as the original does', async ({ page }, info) => {
   };
   await expect.poll(redAt, { timeout: 30_000 }).toBe(true);
   const original = await shot();
+  await info.attach('original.png', { body: last, contentType: 'image/png' });
 
-  // An empty page in between, so the copy's pixels cannot be the original's left over.
-  await blank();
-  await expect.poll(shot, { timeout: 15_000 }).not.toBe(original);
+  await page.getByTestId('add-page').click();
   await pageRows(page).first().click();
   await duplicate(page).click();
   await expect(pageRows(page).nth(1)).toHaveAttribute('aria-pressed', 'true');
   await expect(layerRows(page)).toHaveCount(2);
-  await expect.poll(shot, { timeout: 15_000 }).toBe(original);
-  await page.screenshot({ path: info.outputPath('copy.png') });
+  // Through the empty page, so the copy's pixels cannot be the original's left over.
+  await pageRows(page).nth(2).click();
+  await expect(layerRows(page)).toHaveCount(0);
+  await expect.poll(shot, { timeout: 15_000 }).not.toBe(original);
+  await pageRows(page).nth(1).click();
+  try {
+    await expect.poll(shot, { timeout: 15_000 }).toBe(original);
+  } finally {
+    await info.attach('copy.png', { body: last, contentType: 'image/png' });
+  }
 });

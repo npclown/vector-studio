@@ -171,8 +171,8 @@ function Actions({
  * The page list (MVP M8 contract, M8-L2): exactly one button per page, in order, inside one
  * element (`data-testid="pages"`), the active one pressed (`setActivePage`); a double-click
  * replaces that page's button with a rename textbox (`renamePage` on Enter or blur, Escape
- * cancels). The add, duplicate and remove buttons (`add-page`, `duplicate-page`, `remove-page`) sit outside that element;
- * a refused command shows its code (`pages-refusal`).
+ * cancels). The add, duplicate and remove buttons (`add-page`, `duplicate-page`, `remove-page`)
+ * sit outside that element; a refused command shows its code (`pages-refusal`).
  */
 export function PageList() {
   const execute = useEditorCommands();
