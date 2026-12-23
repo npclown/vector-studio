@@ -57,6 +57,7 @@
     "test:v37-next-host": "playwright test --config playwright.v37-studio.config.ts",
     "test:v48-layer-drag": "playwright test --config playwright.v48-layer-drag.config.ts",
     "test:v39-styles": "playwright test --config playwright.v39-styles.config.ts",
+    "test:v50-webgpu-guide": "playwright test --config playwright.v50-webgpu-guide.config.ts",
     "test:v46-topbar": "playwright test --config playwright.v46-topbar.config.ts",
     "test:v51-new-document": "playwright test --config playwright.v51-new-document.config.ts",
     "test:v43-autosave": "playwright test --config playwright.v43-autosave.config.ts",
