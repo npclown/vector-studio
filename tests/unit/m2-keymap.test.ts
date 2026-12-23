@@ -252,7 +252,8 @@ describe('M2-A11 default bindings run their actions through input', () => {
     expect(chords).toEqual([...chords].sort());
     // M2-U4 adds duplicate, nudge and reorder, M2-U5 Enter and Escape (section 7), E41-U3 the
     // four booleans, V-31 lock and hide (V31-E5), V-38 the rulers and layout grid toggles, V-34 the
-    // two auto-layout bindings, V-49 bold, italic and underline.
+    // two auto-layout bindings, V-49 bold, italic and underline, V-54
+    // copy and paste style.
     expect(chords).toEqual([
       '-',
       '=',
@@ -262,10 +263,12 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'ArrowRight',
       'ArrowUp',
       'Backspace',
+      'Ctrl+Alt+KeyC',
       'Ctrl+Alt+KeyI',
       'Ctrl+Alt+KeyM',
       'Ctrl+Alt+KeyS',
       'Ctrl+Alt+KeyU',
+      'Ctrl+Alt+KeyV',
       'Ctrl+Alt+KeyX',
       'Ctrl+KeyA',
       'Ctrl+KeyB',
@@ -1033,6 +1036,24 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
     { chord: 'Mod+B', key: 'b', modifiers: mods('ctrl'), check: order(['a', 'b', 'c']) },
     { chord: 'Mod+I', key: 'i', modifiers: mods('ctrl'), check: order(['a', 'b', 'c']) },
     { chord: 'Mod+U', key: 'u', modifiers: mods('ctrl'), check: order(['a', 'b', 'c']) },
+    // V-54 contract, V54-E4 (tests/unit/v54-copy-style.test.ts has the rest).
+    {
+      chord: 'Mod+Alt+C',
+      key: 'c',
+      modifiers: mods('ctrl', 'alt'),
+      result: (s) => ({ ok: true, ids: [s.b], consumed: true }),
+      check: (s) => expect(s.target.query({ type: 'hasCopiedStyle' })).toBe(true),
+    },
+    {
+      chord: 'Mod+Alt+V',
+      key: 'v',
+      modifiers: mods('ctrl', 'alt'),
+      before: (s) => {
+        ok(s.target, { type: 'setStyle', ids: [s.a], style: { opacity: 0.5 } });
+        ok(s.target, { type: 'copyStyle', id: s.a });
+      },
+      check: (s) => expect(s.target.query({ type: 'node', id: s.b })?.opacity).toBe(0.5),
+    },
   ];
 
   it('the cases cover exactly the default bindings', () => {
