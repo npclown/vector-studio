@@ -274,6 +274,7 @@ export function EditorCanvas({
           input.doubleClick(event);
           onDouble.current?.(input.toPage(event.currentTarget, event.clientX, event.clientY));
         }}
+        onFocus={() => input.focused()}
         onKeyDown={(event) => input.keyDown(keyOf(event))}
         onKeyUp={(event) => input.keyUp(keyOf(event))}
       />

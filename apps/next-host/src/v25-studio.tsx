@@ -12,11 +12,12 @@ import {
   useEditorSelector,
   usePanelErrors,
 } from '@vector-studio/ui';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArtboardLabels, ArtboardList, ArtboardPresets } from './v25-artboards';
 import { PathDebugPanel } from './v25-path-debug';
 import { ViewToggles } from './v38-rulers';
 import { WebGpuGuidePanel } from './v50-webgpu-guide';
+import { useCanvasFocusReturn } from './v57-canvas-focus';
 
 export { studioLayout } from './v25-layout';
 
@@ -128,10 +129,12 @@ export type StudioShellProps = StudioStatusProps &
 /** The studio layout (V-25); see the module comment. */
 export function StudioShell({ canvas, fileControls, webGpuError, ...status }: StudioShellProps) {
   const [cell, size] = useSettledSize();
+  const root = useRef<HTMLDivElement>(null);
+  useCanvasFocusReturn(root);
   // V-39 U4: the Local styles panel takes the right column when nothing is selected.
   const nothingSelected = useEditorSelector((snapshot) => snapshot.selection.length === 0);
   return (
-    <div className="vs-studio" data-testid="studio">
+    <div ref={root} className="vs-studio" data-testid="studio">
       <style>{STUDIO_CSS}</style>
       <header className="vs-topbar">
         <div className="vs-topbar-start">

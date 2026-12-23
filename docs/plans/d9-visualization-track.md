@@ -63,6 +63,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-51 | A "New file" button in the studio that starts a blank document and asks before replacing the current one (user approval 2026-12-23) | Full | Done | Done 2026-12-23 (#613), headed Chrome and Edge 6/6 each and v46-topbar 16/16 each ([contract](viz-v51-new-document-contract.md)) |
 | V-48 | Reorder layers by dragging rows in the layer tree, also into and out of containers (Figma; user approval 2026-12-23) | Full | Done | Done 2026-12-23 (#608), headed Chrome and Edge `test:v48-layer-drag` 12/12 and m8 18/18 each ([contract](viz-v48-layer-drag-contract.md#7-record)) |
 | V-50 | When WebGPU is unavailable the studio says why over the canvas, and for a missing adapter gives the browser's graphics acceleration setting with a button that copies its address (user request 2026-12-23) | Full | Done | Done 2026-12-23 (#614), headed Chrome and Edge 7/7 each ([contract](viz-v50-webgpu-guide-contract.md#6-review-and-record)) |
+| V-57 | Shortcuts such as undo work right after a mouse press on a studio panel, and typing goes on after B, I or U pressed from a panel field (user approval 2026-12-23) | Full | Active | In review ([contract](viz-v57-canvas-focus-contract.md)) |
 
 ## V-1: path appearance editing
 

@@ -1,0 +1,66 @@
+# V-57 contract: shortcuts work after a panel press
+
+Status: r2, in review. Full tier (user-visible behaviour). Visualization-track item [V-57](d9-visualization-track.md#status-index). It follows from the user's approval of 2026-12-23 of the gap-audit fixes ("전체 진행해") and closes a limit disclosed in [V-49, section 8](viz-v49-text-styles-contract.md#8-disclosures).
+
+## 1. Cause
+
+`EditorCanvas` reads keys, copy, cut and paste only while its canvas or hidden text input has focus. A mouse press on a panel button moves focus to that button, so the next key goes to the button and Ctrl+Z does nothing until the canvas is pressed. The same happens after a press on a layer row, on an empty part of a panel (focus goes nowhere) and on a button that then becomes disabled. Reproduced on `6ad3b2a` in Chrome on the main PC and in the container's Chromium.
+
+## 2. Behaviour
+
+**V57-F1 return.** In next-host's studio layout, once a primary pointer press that began in the studio ends (a click, or a drag such as a layer row's) and its handlers have run synchronously, focus goes to the canvas when it is
+
+- on a button, checkbox, radio or file control, or a `summary`; or
+- nowhere (the body), unless text on the page is selected, so Ctrl+C still copies it.
+
+**V57-F2 keep.** Nothing moves while a menu in the studio is open, wherever focus is, so no shortcut runs under it; nor for focus in a dialog or in V-50's guide, whose address is there to copy. Focus also stays in a text or number field and on a host's own widget that is not one of F1's controls. A field that was being typed in still commits first, because the pressed button takes focus before it is handed on. Swatches and the other buttons that never take focus leave it where it was, in a field too.
+
+**V57-F3 pickers.** A select, colour well or slider gives focus back on its `change`, when a pointer and not a key was used last.
+
+**V57-F4 keyboard.** Enter or Space on a focused button, and arrow keys on a select or slider, never move focus, so keyboard users keep their place. Tab order is unchanged.
+
+**V57-F5 text edit mode.** When `EditorCanvas`'s canvas gets focus while text edit mode is set, it passes focus to its text input. So B, I or U pressed from a panel field commits the field, applies the style, keeps the text selection, and the next typed character goes to the text. This is a rule of `packages/react`, for any host; it adds no export or prop.
+
+After F1, Space pans and Enter acts on the canvas rather than pressing the same button again; a second mouse press still does. As before, a press on a control outside the text run controls ends text edit mode.
+
+## 3. Placement and alternatives
+
+F1 to F4 are in `apps/next-host/src/v57-canvas-focus.ts`, on the studio's root element. Where focus belongs is the host's decision: only it knows its page. `docs/host-api.md` says that shortcuts need focus on the canvas, that a host gives it back with `focus()` on the `<canvas>` that `EditorCanvas` renders, and points to the studio's code. The M8 layout is unchanged.
+
+- Listening for keys on the window: the editor would compete with a host page's own keys, and Space and Enter would still press the focused button.
+- Preventing focus on each button's mouse press: a field being typed in would not commit, and every panel control would need it.
+
+## 4. Acceptance
+
+| ID | Criterion | Evidence |
+| --- | --- | --- |
+| V57-A1 | Undo and redo work right after Align left; Delete after a layer row; undo after an empty part of a panel; Delete after a disabled button; undo after a layer row drag | `test:v57-canvas-focus` |
+| V57-A2 | The zoom menu keeps focus while open, a press on its edge then Delete deletes nothing, and the canvas has focus after a pick; the same after a pick in a style menu, a pointer Cancel of the New file dialog, a slider drag (then undo), and a select's change by pointer but not by key | `test:v57-canvas-focus` |
+| V57-A3 | A button pressed with Enter and Space keeps focus; a pressed field keeps focus, Delete there deletes no layer and a swatch leaves focus in it; a layer can be renamed by double-click; selected page text keeps focus off the canvas | `test:v57-canvas-focus` |
+| V57-A4 | In text edit mode, a size typed in the panel, then B, then typing: the size commits, the text is bold and the typed text replaces the selection | `test:v57-canvas-focus` |
+| V57-A5 | The decision table of F1 to F3. F5: canvas focus goes to the text input in text edit mode, without leaving it, and stays on the canvas otherwise | `tests/unit/v57-canvas-focus.test.ts` |
+| V57-A6 | With the guide shown, a layer selected and the clipboard refused, Ctrl+C copies the address | `test:v50-webgpu-guide` |
+| V57-A7 | Still pass: `test:m6b-next-host`, `test:m8-next-host`, `test:v38-rulers`, `test:v39-styles`, `test:v42-align`, `test:v48-layer-drag`, `test:v49-text-styles`, `test:v50-webgpu-guide`, `test:v51-new-document` | Headed on the main PC |
+
+`test:v57-canvas-focus` runs on `?test=1&layout=studio` in headed Chrome and Edge, with a headless smoke project.
+
+## 5. Limits
+
+- Assistive technology that activates a button without a mouse click (a click whose `detail` is 0) counts as keyboard use, so focus stays on the button.
+- After a pointer press, Tab goes on from the canvas instead of from the pressed control.
+- A select closed without a new choice, or a colour well closed without a pick, sends no `change`, so it keeps focus until the next press.
+- A rename confirmed with Enter in the layer tree still leaves focus nowhere, since no pointer was pressed.
+- The operating system's select popup and colour picker are not driven by the specs: the select case dispatches its events, and the colour well has only the decision table.
+
+## 6. Amended documents
+
+- [V-51](viz-v51-new-document-contract.md) H3 and A4: a pointer press on Cancel or Start new gives focus to the canvas; Escape and the keyboard still return it to New file.
+- [V-49](viz-v49-text-styles-contract.md) section 8: the limit about a button pressed from a panel field is lifted in the studio.
+- [M6b](mvp-m6b-text-editing-contract.md) M6b-H1: the text input also takes focus when the canvas is focused in text edit mode (F5).
+- `docs/requirements.md` (Editing behavior) and `docs/host-api.md` (The provider and the canvas).
+
+## 7. Record
+
+- Cause reproduced 2026-12-23 in the container: without the change the A1, A2 and undo cases of `test:v57-canvas-focus` fail.
+- Contract review r1 (2026-12-23): NOT READY, three blocking findings (V-51's focus rule, V-50's refused copy, keys reaching the canvas under an open menu), eight should-fix and five nits. All are applied in r2, or listed in section 5.
+- Container run of r2 (2026-12-23, headless Chromium, which is not the headed evidence): `test:v57-canvas-focus` 54/54 over six repeats; v39 1, v42 2, v43 5, v46 16, v48 11 (1 skipped), v49 6, v50 7 and m8 18 pass. `test:v38-rulers` passes 5 of 6: its canvas capture case finds no GPU backend in the container.
