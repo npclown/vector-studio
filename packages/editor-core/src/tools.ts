@@ -40,6 +40,7 @@ import {
   targetChain,
   type CustomGeometry,
 } from './hit-test.js';
+import { isModifierKey } from './keymap.js';
 import { canonicalRefs, hasRef, pathTargetAt, segmentParameter } from './path-edit.js';
 import { inSegment, outSegment, readAnchorModel } from './paths.js';
 import {
@@ -188,14 +189,10 @@ type BoxModifiers = Readonly<{ shift: boolean; alt: boolean }>;
 /** The pointer point and modifiers a box drag last used, repeated when a modifier key changes. */
 type LastPointer = Readonly<{ point: PagePoint; modifiers: Modifiers }>;
 
-/**
- * The modifiers of a Shift or Alt key event (V47-K1), else null: by `key`, or by `code` where the
- * platform reports another `key` (X11 gives `Meta` for Alt while Shift is held, an IME `Process`).
- */
+/** The modifiers of a Shift or Alt key event (V47-K1), else null. */
 function boxModifierKey(event: InputEvent): Modifiers | null {
   if (event.kind !== 'keydown' && event.kind !== 'keyup') return null;
-  const named = event.key === 'Shift' || event.key === 'Alt';
-  return named || /^(Shift|Alt)(Left|Right)$/.test(event.code ?? '') ? event.modifiers : null;
+  return isModifierKey(event, 'Shift') || isModifierKey(event, 'Alt') ? event.modifiers : null;
 }
 
 /** Whether `modifiers` shape the box differently from the pointer event `last`. */

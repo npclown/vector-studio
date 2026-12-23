@@ -8,6 +8,7 @@ import {
   type Editor,
   type Modifiers,
 } from '../../packages/editor-core/src/index.js';
+import { createFakeTextLayout } from '../support/fake-text-layout.js';
 
 // V-47 contract (docs/plans/viz-v47-drag-modifiers-contract.md): Shift and Alt while drawing and
 // resizing, through editor `input`.
@@ -127,6 +128,22 @@ describe('V47-A1 drawing', () => {
     expect(child.rotation).toBe(0);
     const side = 80 * Math.cos(Math.PI / 6);
     near(child.frame, box(200 - side / 2, 200 - side / 2, side, side));
+  });
+
+  it('is square in page axes when the frame under the press refuses the shape', () => {
+    const target = editor({ adoptIntoFrames: true });
+    const [outer] = ok(target, { type: 'createFrame', frame: box(0, 0, 400, 400) });
+    let parent = outer!;
+    for (;;) {
+      const next = target.execute({ type: 'createFrame', frame: box(0, 0, 400, 400), parent });
+      if (!next.ok) break;
+      parent = next.ids[0]!;
+    }
+    ok(target, { type: 'rotateNodes', ids: [outer!], angle: Math.PI / 6 });
+    ok(target, { type: 'setTool', tool: 'frame' });
+    drag(target, [200, 200], [240, 210], both);
+    expect(children(target)).toHaveLength(2);
+    near(frameOf(target, children(target)[1]!), box(160, 160, 80, 80));
   });
 
   it('keeps the modifiers when an arrow key changes the side count', () => {
@@ -343,16 +360,28 @@ describe('V47-A5 keys during a drag', () => {
     expect(node(target, id)).toEqual(node(reference.target, reference.id));
   });
 
-  it.each(steps)('draw: %s equals one move with the new modifiers', (_, kind, name, from, to) => {
-    const run = (first: Modifiers, press: boolean) => {
-      const target = editor();
-      ok(target, { type: 'setTool', tool: 'ellipse' });
-      pointer(target, 'pointerdown', [100, 50], first);
-      pointer(target, 'pointermove', [30, 60], first);
-      if (press) expect(key(target, kind, name, to)).toMatchObject({ consumed: true });
-      return document(target);
-    };
-    expect(run(from, true)).toEqual(run(to, false));
+  for (const tool of ['ellipse', 'polygon'] as const) {
+    it.each(steps)(`${tool}: %s equals one move with the new modifiers`, (...step) => {
+      const [, kind, name, from, to] = step;
+      const run = (first: Modifiers, press: boolean) => {
+        const target = editor();
+        ok(target, { type: 'setTool', tool });
+        pointer(target, 'pointerdown', [100, 50], first);
+        pointer(target, 'pointermove', [30, 60], first);
+        if (press) expect(key(target, kind, name, to)).toMatchObject({ consumed: true });
+        // A polygon is created again on each update, so its ID differs.
+        return Object.values(document(target).nodes).map((made) => ({ ...made, id: '' }));
+      };
+      expect(run(from, true)).toEqual(run(to, false));
+    });
+  }
+
+  it('lets a Shift key remapped to Escape cancel the drag', () => {
+    const { target, id } = selectedRect();
+    pointer(target, 'pointerdown', [100, 50]);
+    pointer(target, 'pointermove', [150, 50]);
+    key(target, 'keydown', 'Escape', none, 'ShiftLeft');
+    near(frameOf(target, id), box(0, 0, 100, 50));
   });
 
   it('recognises a key by its code when the platform names it otherwise', () => {
@@ -394,7 +423,7 @@ describe('V47-A5 keys during a drag', () => {
     expect(undoDepth(target)).toBe(depth);
   });
 
-  it('gives back a hug axis that Shift on an edge had made fixed', () => {
+  it.each(['key', 'move'])('gives back a hug axis Shift had made fixed (%s)', (how) => {
     const target = editor();
     const [frame] = ok(target, { type: 'createFrame', frame: box(0, 0, 100, 100) });
     rect(target, box(10, 10, 80, 80), { parent: frame! });
@@ -410,11 +439,37 @@ describe('V47-A5 keys during a drag', () => {
     pointer(target, 'pointerdown', [x + width, y + height / 2]);
     pointer(target, 'pointermove', [x + width + 50, y + height / 2], shift);
     expect(sizing()).toBeUndefined();
-    key(target, 'keyup', 'Shift', none);
+    if (how === 'key') key(target, 'keyup', 'Shift', none);
+    else pointer(target, 'pointermove', [x + width + 50, y + height / 2]);
     expect(sizing()).toEqual({ horizontal: 'fixed', vertical: 'hug' });
     pointer(target, 'pointerup', [x + width + 50, y + height / 2]);
     expect(sizing()).toEqual({ horizontal: 'fixed', vertical: 'hug' });
     near(frameOf(target, frame!), box(x, y, width + 50, height));
+  });
+
+  it('gives back the auto sizing of a text that Shift on an edge had made fixed', () => {
+    const target = createEditor({
+      ids: createCounterIdSource('n'),
+      textLayout: createFakeTextLayout(),
+    });
+    ok(target, { type: 'setSnapping', enabled: false });
+    const runs = [{ text: 'aaaa aaaa', family: 'Test', size: 40, color: red }];
+    const [id] = ok(target, {
+      type: 'createText',
+      frame: box(0, 0, 0, 0),
+      runs,
+      sizing: 'autoWidth',
+    });
+    const sizing = () => (node(target, id!) as Extract<NodeV8, { type: 'text' }>).sizing;
+    expect(sizing()).toBe('autoWidth');
+    const { width, height } = frameOf(target, id!);
+    ok(target, { type: 'setSelection', ids: [id!] });
+    pointer(target, 'pointerdown', [width, height / 2]);
+    pointer(target, 'pointermove', [width + 50, height / 2], shift);
+    expect(sizing()).toBe('fixed');
+    key(target, 'keyup', 'Shift', none);
+    expect(sizing()).toBe('autoHeight');
+    near(frameOf(target, id!), box(0, 0, width + 50, height));
   });
 
   it('leaves the keys of move and rotate drags alone', () => {
@@ -442,6 +497,21 @@ describe('V47-A5 keys during a drag', () => {
     expect(key(target, 'keyup', 'Alt', none)).toMatchObject({ consumed: true });
     expect(key(target, 'keyup', 'Alt', none)).toMatchObject({ consumed: false });
     drag(target, [-20, 25], [-30, 25], none);
+    expect(key(target, 'keyup', 'Alt', none)).toMatchObject({ consumed: false });
+  });
+
+  it('K2: ends at the next press, a pan included, and at pointercancel', () => {
+    const { target } = selectedRect();
+    drag(target, [100, 50], [120, 50], alt);
+    ok(target, {
+      type: 'input',
+      event: { kind: 'pointerdown', point: { x: 0, y: 0 }, button: 1, modifiers: alt },
+    });
+    pointer(target, 'pointerup', [0, 0], alt);
+    expect(key(target, 'keyup', 'Alt', none)).toMatchObject({ consumed: false });
+    ok(target, { type: 'undo' });
+    drag(target, [100, 50], [120, 50], alt);
+    ok(target, { type: 'input', event: { kind: 'pointercancel', modifiers: none } });
     expect(key(target, 'keyup', 'Alt', none)).toMatchObject({ consumed: false });
   });
 });

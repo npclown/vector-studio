@@ -56,6 +56,7 @@ import {
   DEFAULT_KEYMAP,
   effectiveKeymap,
   eventChord,
+  isModifierKey,
   isSpaceKey,
   validateLayer,
   type CanonicalBinding,
@@ -2008,6 +2009,7 @@ class EditorCore implements Editor {
         }
         break;
       case 'pointerdown': {
+        this.altHeld = false;
         if (this.pan !== null) return done(true);
         const button = event.button ?? 0;
         // Space pressed during a tool gesture starts no pan until that gesture ends.
@@ -2088,14 +2090,13 @@ class EditorCore implements Editor {
   }
 
   /**
-   * V47-K2: Alt held at the release of a drag stays consumed until its own key-up, so letting go
-   * of the pointer first does not hand the key to the browser's menu.
+   * V47-K2: Alt held at the release of a gesture stays consumed until its own key-up, so letting
+   * go of the pointer first does not hand the key to the browser's menu.
    */
   private altKey(event: InputEvent, dragging: boolean): boolean {
     if (event.kind === 'pointerup') this.altHeld = dragging && event.modifiers.alt;
-    else if (event.kind === 'pointerdown') this.altHeld = false;
     if (!this.altHeld || (event.kind !== 'keydown' && event.kind !== 'keyup')) return false;
-    if (event.key !== 'Alt' && event.code !== 'AltLeft' && event.code !== 'AltRight') return false;
+    if (!isModifierKey(event, 'Alt')) return false;
     if (event.kind === 'keyup') this.altHeld = false;
     return true;
   }

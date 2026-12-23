@@ -35,6 +35,15 @@ async function open(page: Page) {
   });
   if (children.length > 0) await run(page, { type: 'deleteNodes', ids: children });
   await run(page, { type: 'setSnapping', enabled: false });
+  await page.evaluate(() => {
+    const log: string[] = [];
+    (window as unknown as { __alt: string[] }).__alt = log;
+    for (const type of ['keydown', 'keyup'] as const) {
+      window.addEventListener(type, (event) => {
+        if (event.key === 'Alt') log.push(`${type} ${event.defaultPrevented}`);
+      });
+    }
+  });
   await run(page, { type: 'setViewport', camera: { position: { x: 0, y: 0 }, zoom: 1 } });
   const canvas = page.locator('[data-testid="canvas-host"] canvas');
   const box = await canvas.boundingBox();
@@ -56,11 +65,14 @@ async function open(page: Page) {
     await expect(canvas).toBeFocused();
     expect(await page.evaluate(() => document.hasFocus())).toBe(true);
   };
-  return { errors, move, frame, focused };
+  /** Each Alt event since the last call and whether its browser default was prevented. */
+  const altEvents = () =>
+    page.evaluate(() => (window as unknown as { __alt: string[] }).__alt.splice(0));
+  return { errors, move, frame, focused, altEvents };
 }
 
 test('Shift and Alt shape a rectangle while it is drawn', async ({ page }) => {
-  const { errors, move, frame, focused } = await open(page);
+  const { errors, move, frame, focused, altEvents } = await open(page);
   await run(page, { type: 'setTool', tool: 'rectangle' });
   await move(400, 300);
   await page.mouse.down();
@@ -74,6 +86,7 @@ test('Shift and Alt shape a rectangle while it is drawn', async ({ page }) => {
   expect(await frame()).toEqual([300, 260, 200, 80]);
   await page.keyboard.up('Alt');
   await focused();
+  expect(await altEvents()).toEqual(['keydown true', 'keyup true']);
   expect(await frame()).toEqual([400, 300, 100, 40]);
   await page.keyboard.down('Shift');
   await page.mouse.up();
@@ -83,7 +96,7 @@ test('Shift and Alt shape a rectangle while it is drawn', async ({ page }) => {
 });
 
 test('Shift and Alt shape a resize, and Alt released last keeps the focus', async ({ page }) => {
-  const { errors, move, frame, focused } = await open(page);
+  const { errors, move, frame, focused, altEvents } = await open(page);
   const [id] = await run(page, {
     type: 'createRectangle',
     frame: { x: 400, y: 300, width: 100, height: 50 },
@@ -102,6 +115,7 @@ test('Shift and Alt shape a resize, and Alt released last keeps the focus', asyn
   await page.mouse.up();
   await page.keyboard.up('Alt');
   await focused();
+  expect(await altEvents()).toEqual(['keydown true', 'keyup true']);
   expect(await frame()).toEqual([350, 295, 200, 60]);
 
   // Alt held before the press, on the right edge between its handles.
@@ -112,6 +126,8 @@ test('Shift and Alt shape a resize, and Alt released last keeps the focus', asyn
   await page.mouse.up();
   await page.keyboard.up('Alt');
   await focused();
+  // The key-down came before the press, outside any drag.
+  expect(await altEvents()).toEqual(['keydown false', 'keyup true']);
   expect(await frame()).toEqual([340, 295, 220, 60]);
 
   // One undo step each.
