@@ -1,6 +1,6 @@
 # V-54 contract: copy and paste layer styles
 
-Status: APPROVED 2026-12-23 (r2; review in section 8), Full tier (two editor commands, a snapshot field, two default key bindings, user-visible behavior). Visualization-track item [V-54](d9-visualization-track.md#status-index). The user approved the item on 2026-12-23 ("어 진행해", to the coordinator's list that names "스타일 복사"). Questions V54-Q1 to Q6 (section 6) take the recommended option under the user's standing rule of 2026-10-24 (추천안 자동 채택, recommended option auto-adopted).
+Status: DONE 2026-12-23 (#618; record in section 8), Full tier (two editor commands, a snapshot field, two default key bindings, user-visible behavior). Visualization-track item [V-54](d9-visualization-track.md#status-index). The user approved the item on 2026-12-23 ("어 진행해", to the coordinator's list that names "스타일 복사"). Questions V54-Q1 to Q6 (section 6) take the recommended option under the user's standing rule of 2026-10-24 (추천안 자동 채택, recommended option auto-adopted).
 
 ## 1. What a user can do
 
@@ -91,3 +91,4 @@ The implementation updates [`requirements.md`](../requirements.md), [`host-api.m
 - Contract review r1 (2026-12-23): NOT READY, three blocking findings (component sets in S3, image fills on instances in S5, bindings after `loadDocument` in S6), six should-fix and six nits. All applied in r2, mostly in the reviewer's wording; for image fills the option that stays inside this item was taken. The Primary accepted r2 without another contract review, since the changes are the reviewer's own proposals; the diff review checks them again.
 - Diff review (2026-12-23, at `28cddf3`): READY WITH FOLLOW-UPS, applied: a text is laid out again only when its typography changes, an instance keeps following its symbol's effects (S5 amended), four missing test cases, and wording. Also noted for a separate fix: `setStyle` refuses `passThrough` on a component set.
 - Container run (2026-12-23, Node 24.22.1, headless Chromium), all PASS: `test:unit` 6,821 tests, `test:v54-copy-style` 1, `test:m2-next-host` 6, `test:m8-next-host` 18. [Menu at 1280 × 900](../evidence/v54/context-menu-1280.png); at 720 px it scrolls, as before.
+- Headed record (main PC, 2026-12-23, at `cafb25c`), all PASS, the same in Chrome and in Edge: `test:v54-copy-style` 1, `test:m2-next-host` 6 and `test:m8-next-host` 18 (V54-A07, A08). On the real canvas, by script, the two keys drew two grey rectangles in the copied red and one undo turned both back. V54-A01 to A08 are met. NOT RUN: whether another program on a real desktop takes these chords first.
