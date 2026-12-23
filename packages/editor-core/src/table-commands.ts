@@ -120,7 +120,8 @@ function withBinding(
   return Object.keys(out).length === 0 ? undefined : out;
 }
 
-function setBindings(node: NodeV8, bindings: Bindings | undefined): NodeV8 {
+/** `node` with exactly `bindings`; undefined removes the field. */
+export function setBindings(node: NodeV8, bindings: Bindings | undefined): NodeV8 {
   const { bindings: _old, ...rest } = node;
   void _old;
   return bindings === undefined ? rest : { ...rest, bindings };

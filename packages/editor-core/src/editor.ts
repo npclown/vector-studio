@@ -25,6 +25,7 @@ import {
   pasteSource,
   pasteTargetOf,
 } from './clipboard.js';
+import { copiedStyle, type CopiedStyle } from './copy-style.js';
 import { buildExportScene, exportSceneToSvg, svgOmissions } from './export.js';
 import { isSvgText, svgToFragment, type SvgTextRun } from './svg-import.js';
 import { ExpansionCache, expansionFailure } from './expansion.js';
@@ -307,6 +308,8 @@ type HistoryEntry = Readonly<{
    * undo and redo; absent for every other step, which keeps the current selection.
    */
   selection?: Readonly<{ before: readonly string[]; after: readonly string[] }>;
+  /** V55-C6: the page an undo activates when it removes the active page (`duplicatePage`). */
+  undoPage?: string;
 }>;
 
 type TextCaretEntry = Readonly<{ id: string; before: TextCaret; after: TextCaret }>;
@@ -400,6 +403,7 @@ const DOCUMENT_COMMANDS = new Set([
   'setNodeProps',
   'setLayerState',
   'setStyle',
+  'pasteStyle',
   'deleteNodes',
   'groupNodes',
   'booleanNodes',
@@ -426,6 +430,7 @@ const DOCUMENT_COMMANDS = new Set([
   'setInstanceOverride',
   'resetInstanceOverrides',
   'addPage',
+  'duplicatePage',
   'removePage',
   'renamePage',
   'movePage',
@@ -864,6 +869,8 @@ class EditorCore implements Editor {
    * no snapshot field or event; it survives loads and page switches.
    */
   private clipboard: string | null = null;
+  /** The style `copyStyle` kept (V54-E3), apart from `clipboard`; it survives loads. */
+  private copiedStyle: CopiedStyle | null = null;
   /**
    * Whether `clipboard` holds the plain text of a text edit mode copy or cut (M6b section 9.2),
    * which `paste {}` inserts as plain text even when it starts with the fragment marker
@@ -1431,6 +1438,7 @@ class EditorCore implements Editor {
         drawn,
         caret: null,
         ...(selects ? { selection: { before: this.selection, after: selected } } : {}),
+        ...(command.type === 'duplicatePage' ? { undoPage: command.id } : {}),
       };
       this.undoStack.push(entry);
       this.redoStack = [];
@@ -1475,7 +1483,8 @@ class EditorCore implements Editor {
             ? null
             : { id: caret.id, caret: command.type === 'undo' ? caret.before : caret.after };
         try {
-          this.changeDocument(target, command.type, entry.touched, entry.projected);
+          const page = command.type === 'undo' ? entry.undoPage : undefined;
+          this.changeDocument(target, command.type, entry.touched, entry.projected, page);
         } finally {
           this.textCaretRestore = null;
         }
@@ -1501,6 +1510,8 @@ class EditorCore implements Editor {
         this.redoStack = [];
         // The clipboard survives a load, but its IDs may name other nodes now (section 6).
         this.clipboardGenerationValue += 1;
+        // V54-S6: so may the copied style's bindings.
+        if (this.copiedStyle !== null) this.copiedStyle = { ...this.copiedStyle, bindings: {} };
         this.changeDocument(deepFreeze(result.document), 'load', touched);
         return { ok: true, ids: [] };
       }
@@ -1656,6 +1667,8 @@ class EditorCore implements Editor {
         this.setScopeState(id);
         return { ok: true, ids: [] };
       }
+      case 'copyStyle':
+        return this.copyStyle(command.id);
       case 'copy':
       case 'cut': {
         const ids: unknown = command.ids;
@@ -1806,6 +1819,7 @@ class EditorCore implements Editor {
       activePage: this.activePage,
       refit,
       clipboard: this.clipboard,
+      copiedStyle: this.copiedStyle,
       clipboardLinks:
         this.clipboardCopiedIn === this.clipboardGenerationValue ? this.clipboardLinks : NO_LINKS,
       scope: this.scope,
@@ -1861,6 +1875,8 @@ class EditorCore implements Editor {
           return this.rulersVisible;
         case 'layoutGridsVisible':
           return this.layoutGridsVisible;
+        case 'hasCopiedStyle':
+          return this.copiedStyle !== null;
         case 'effectKinds':
           return this.projectEffects === 'v1' ? EFFECT_KINDS_V1 : EFFECT_KINDS_V0;
         case 'scope':
@@ -2307,6 +2323,11 @@ class EditorCore implements Editor {
         return this.run({ type: 'cut', ids: selection });
       case 'paste':
         return this.run({ type: 'paste' });
+      // V54-E4.
+      case 'copyStyle':
+        return this.run({ type: 'copyStyle' });
+      case 'pasteStyle':
+        return this.run({ type: 'pasteStyle' });
       // Outside path edit mode (M3 contract, section 4).
       case 'togglePathClosed':
         return nothing;
@@ -2711,6 +2732,7 @@ class EditorCore implements Editor {
     cause: DocumentChangeCause,
     touched: Iterable<string>,
     projected?: Iterable<string>,
+    fallbackPage?: string,
   ): void {
     const previous = this.document;
     this.document = document;
@@ -2721,14 +2743,15 @@ class EditorCore implements Editor {
     const ids = sorted(touched);
     const scene = projected === undefined ? ids : sorted(projected);
     // A load activates the first page; removing or undoing away the active page activates the
-    // page now at its index, else the last one (M1 contract, section 3).
+    // page now at its index, else the last one (M1 contract, section 3), unless the step names
+    // another (`fallbackPage`, V55-C6).
     const index = previous.pages.findIndex((page) => page.id === this.activePage);
     const page =
       cause === 'load'
         ? document.pages[0]!.id
         : document.pages.some((entry) => entry.id === this.activePage)
           ? this.activePage
-          : document.pages[Math.min(index, document.pages.length - 1)]!.id;
+          : (fallbackPage ?? document.pages[Math.min(index, document.pages.length - 1)]!.id);
     const pageChanged = page !== this.activePage;
     let selectionChanged: boolean;
     // A load clears the scope; so does deleting or undoing away the scoped node (section 5).
@@ -3124,6 +3147,20 @@ class EditorCore implements Editor {
       Object.keys(typing).length === 0 ? freezeTextEdit(edit, true) : { ...edit, typing },
     );
     return { ok: true, ids: [] };
+  }
+
+  /** `copyStyle { id? }` (V-54 contract, V54-E1): reads the live document, as `copy` does. */
+  private copyStyle(id: unknown): CommandResult {
+    if (id !== undefined && typeof id !== 'string') return failure('editor.invalid-command', '/id');
+    if (id === undefined && this.selection.length !== 1) return { ok: true, ids: [] };
+    const node = this.document.nodes[id ?? this.selection[0]!];
+    if (node === undefined || pageOf(documentTree(this.document), node.id) !== this.activePage) {
+      return failure('editor.unknown-node');
+    }
+    const first = this.copiedStyle === null;
+    this.copiedStyle = copiedStyle(this.document, node);
+    if (first) this.refresh({ type: 'session', field: 'hasCopiedStyle' });
+    return { ok: true, ids: [node.id] };
   }
 
   /** V49-E2 outside edit mode: every selected, unlocked text node's whole text, as one step. */
@@ -4038,6 +4075,7 @@ class EditorCore implements Editor {
       snapping: this.snapping,
       rulersVisible: this.rulersVisible,
       layoutGridsVisible: this.layoutGridsVisible,
+      hasCopiedStyle: this.copiedStyle !== null,
       scope: this.scope,
       pathEdit: this.pathEdit,
       textEdit: this.textEdit,

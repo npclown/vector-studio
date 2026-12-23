@@ -6,6 +6,7 @@ import {
   type NodeV8,
   type PathData,
 } from '@vector-studio/model';
+import type { CopiedStyle } from './copy-style.js';
 import { fail, type Draft, type Failure } from './draft.js';
 import { expansionFailure, type ExpansionCache } from './expansion.js';
 import type { CustomDefaults, CustomFailure } from './extensions.js';
@@ -77,6 +78,8 @@ export type EditContext = Readonly<{
    * has drawn since the copy. Absent or empty: rule (1) links nothing.
    */
   clipboardLinks?: ReadonlySet<string>;
+  /** The style `pasteStyle` applies (V54-E3), or null. */
+  copiedStyle?: CopiedStyle | null;
   scope?: string | null;
   selection?: readonly string[];
   /**

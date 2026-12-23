@@ -418,6 +418,11 @@ export type DocumentCommand =
    * contract, section 4.2); returns empty `ids`, and a change of no value records no step.
    */
   | Readonly<{ type: 'setStyle'; ids: readonly string[]; style: StyleProps }>
+  /**
+   * Applies the style of the last `copyStyle` to `ids`, by default the selected nodes that are not
+   * locked (V-54 contract, V54-E2); `editor.empty-clipboard` without one.
+   */
+  | Readonly<{ type: 'pasteStyle'; ids?: readonly string[] }>
   | Readonly<{ type: 'deleteNodes'; ids: readonly string[] }>
   | Readonly<{ type: 'groupNodes'; ids: readonly string[]; kind: 'group' | 'maskGroup' }>
   /**
@@ -765,6 +770,12 @@ export type DocumentCommand =
       ref: BindingRef | null;
     }>
   | Readonly<{ type: 'addPage'; name?: string; index?: number }>
+  /**
+   * Adds an exact copy of the page (its nodes with fresh IDs, guides, background and grid)
+   * directly after it, named `<name> copy` (V-55 contract); returns the new page's ID. The active
+   * page stays; undoing it while the copy is active activates the original.
+   */
+  | Readonly<{ type: 'duplicatePage'; id: string }>
   | Readonly<{ type: 'removePage'; id: string }>
   | Readonly<{ type: 'renamePage'; id: string; name: string }>
   /**
@@ -822,6 +833,11 @@ export type SessionCommand =
    * `[id]`, or nothing with a collapsed caret.
    */
   | Readonly<{ type: 'copy'; ids?: readonly string[] }>
+  /**
+   * Keeps the style of the node `id`, by default the one selected node, for `pasteStyle` (V-54
+   * contract, V54-E1); without `id` it does nothing unless exactly one node is selected.
+   */
+  | Readonly<{ type: 'copyStyle'; id?: string }>
   // Path edit mode (MVP M3 contract, section 4).
   /**
    * Enters edit mode on a `path` of the active page at any depth: cancels an active gesture,
@@ -997,6 +1013,8 @@ export type EditorSnapshot = Readonly<{
   rulersVisible: boolean;
   /** Whether layout grids show and snap (V38-C3, V38-N1); true by default. */
   layoutGridsVisible: boolean;
+  /** Whether `copyStyle` has kept a style for `pasteStyle` (V-54 contract, V54-E3). */
+  hasCopiedStyle: boolean;
   /** The entered container of the active page (M2 contract, section 5), or null. */
   scope: string | null;
   /** Path edit mode (M3 contract, section 4), or null. */
@@ -1038,6 +1056,8 @@ export type Query =
   /** V-38 contract, V38-C3. */
   | Readonly<{ type: 'rulersVisible' }>
   | Readonly<{ type: 'layoutGridsVisible' }>
+  /** Whether there is a copied style (V54-E3). */
+  | Readonly<{ type: 'hasCopiedStyle' }>
   /** The entered container, or null. */
   | Readonly<{ type: 'scope' }>
   /**
@@ -1225,7 +1245,13 @@ export type QueryResult<Q extends Query> = Q extends { type: 'document' | 'commi
                         ? readonly KeyBinding[]
                         : Q extends { type: 'snap' }
                           ? SnapOverlay | null
-                          : Q extends { type: 'snapping' | 'rulersVisible' | 'layoutGridsVisible' }
+                          : Q extends {
+                                type:
+                                  | 'snapping'
+                                  | 'rulersVisible'
+                                  | 'layoutGridsVisible'
+                                  | 'hasCopiedStyle';
+                              }
                             ? boolean
                             : Q extends { type: 'scope' }
                               ? string | null
@@ -1287,6 +1313,8 @@ export type EditorEvent =
         /** V-38 contract, V38-C3. */
         | 'rulersVisible'
         | 'layoutGridsVisible'
+        /** V-54 contract, V54-E3. */
+        | 'hasCopiedStyle'
         | 'scope'
         | 'pathEdit'
         /** The text layout port's generation changed (M6a contract, section 5). */

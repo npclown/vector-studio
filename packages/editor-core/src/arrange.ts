@@ -13,6 +13,7 @@ import {
   type EditContext,
   type EditResult,
 } from './edit-support.js';
+import type { ExpansionCache } from './expansion.js';
 import { rotate } from './geometry.js';
 import { hasInnerContentBox } from './content-box.js';
 import { boundsOf } from './hit-test.js';
@@ -448,20 +449,7 @@ function buildDuplicate(
   const draft = new Draft(document);
   for (const id of originals) {
     const node = document.nodes[id]!;
-    const copy: Record<string, unknown> = {
-      ...node,
-      id: copyOf.get(id)!,
-      parent: rootSet.has(id) ? node.parent : copyOf.get(node.parent)!,
-    };
-    if (isContainer(node)) copy.children = node.children.map((child) => copyOf.get(child)!);
-    // A copied instance refers to the copy of its source when the source is duplicated too,
-    // else to the same source (M7 contract, section 6, M7-Q10 (a)).
-    if (node.type === 'instance' && copyOf.has(node.symbol)) {
-      copy.symbol = copyOf.get(node.symbol);
-      // Its overrides then name the copies of the source's text nodes (M6a section 9, M7-T3).
-      copy.textOverrides = remappedOverrides(node.textOverrides, copyOf);
-      if (node.overrides !== undefined) copy.overrides = remappedOverrides(node.overrides, copyOf);
-    }
+    const copy = renamed(node, rootSet.has(id) ? node.parent : copyOf.get(node.parent)!, copyOf);
     if (rootSet.has(id)) copy.frame = translated(tree, node, offset.x, offset.y);
     draft.set(copy as NodeV8);
   }
@@ -487,4 +475,74 @@ function buildDuplicate(
   const placed = preorder(result.document, documentTree(result.document), page);
   const created = [...copies].sort((a, b) => placed.get(a)! - placed.get(b)!);
   return { ...result, created, ids: copies };
+}
+
+/**
+ * A copy of `node` under `parent` with its own ID and every node reference renamed by `copyOf`. A
+ * copied instance refers to the copy of its source when the source is copied too, else to the
+ * same source (M7 contract, section 6, M7-Q10 (a)).
+ */
+function renamed(
+  node: NodeV8,
+  parent: string,
+  copyOf: ReadonlyMap<string, string>,
+): Record<string, unknown> {
+  const copy: Record<string, unknown> = { ...node, id: copyOf.get(node.id)!, parent };
+  if (isContainer(node)) copy.children = node.children.map((child) => copyOf.get(child)!);
+  if (node.type === 'instance' && copyOf.has(node.symbol)) {
+    copy.symbol = copyOf.get(node.symbol);
+    // Its overrides then name the copies of the source's text nodes (M6a section 9, M7-T3).
+    copy.textOverrides = remappedOverrides(node.textOverrides, copyOf);
+    if (node.overrides !== undefined) copy.overrides = remappedOverrides(node.overrides, copyOf);
+  }
+  return copy;
+}
+
+/** V55-C4: `<name> copy`, then `<name> copy 2` and so on, the first that no page has. */
+function copyName(document: DocumentV8, name: string): string {
+  const taken = new Set(document.pages.map((page) => page.name));
+  let candidate = `${name} copy`;
+  for (let n = 2; taken.has(candidate); n += 1) candidate = `${name} copy ${n}`;
+  return candidate;
+}
+
+/**
+ * `duplicatePage` (V-55 contract): an exact copy of the page directly after it. The copied nodes
+ * are renamed copies of valid ones, so the build skips `Draft.finish`, whose refit and layout
+ * could change them, and passes the checks of `success` (V55-C5). As in `duplicateNodes`, these
+ * run on placeholder IDs first; IDs are drawn for the page, then its nodes in pre-order.
+ */
+export function duplicatePage(
+  document: DocumentV8,
+  command: Extract<DocumentCommand, { type: 'duplicatePage' }>,
+  context: EditContext,
+  expansions: ExpansionCache,
+): EditResult {
+  if (typeof command.id !== 'string') return fail('editor.invalid-command', '/id');
+  const index = document.pages.findIndex((entry) => entry.id === command.id);
+  if (index < 0) return fail('editor.unknown-page');
+  const page = document.pages[index]!;
+  const tree = documentTree(document);
+  const originals = [page.id, ...page.children.flatMap((child) => subtree(tree, child))];
+  const name = copyName(document, page.name);
+  const build = (ids: readonly string[]) => {
+    const copyOf = new Map(originals.map((id, i) => [id, ids[i]!] as const));
+    const draft = new Draft(document);
+    for (const id of originals.slice(1)) {
+      const node = document.nodes[id]!;
+      draft.setChecked(renamed(node, copyOf.get(node.parent)!, copyOf) as NodeV8, true);
+    }
+    const children = page.children.map((child) => copyOf.get(child)!);
+    const copy = { ...page, id: ids[0]!, name, children };
+    draft.setPages(inserted(document.pages, index + 1, [copy]));
+    // `finish` normally sets it, and `success` checks the expansions only when it is set.
+    draft.expansions = expansions;
+    return success(draft.document(), draft, [copy.id]);
+  };
+  const placeholders = placeholderIds(document, originals.length);
+  const trial = build(placeholders);
+  if (!trial.ok) return remapFailure(trial, placeholders, originals);
+  const ids = drawIds(document, context.ids, originals.length);
+  if (ids === null) return fail('editor.duplicate-id');
+  return build(ids);
 }

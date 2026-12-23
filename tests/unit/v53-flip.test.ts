@@ -461,7 +461,8 @@ describe('V53-A05 controls', () => {
     const id = triangle(target);
     ok(target, { type: 'setSelection', ids: [id] });
     const menu = contextMenuItems({ snapshot: target.getSnapshot(), point: { x: 0, y: 0 } });
-    const group = menu[2]!;
+    const at = menu.findIndex((group) => group[0]!.testId === 'context-front');
+    const group = menu[at + 1]!;
     expect(group.map(({ testId, label, shortcut }) => [testId, label, shortcut])).toEqual([
       ['context-flip-horizontal', 'Flip horizontal', 'Shift+H'],
       ['context-flip-vertical', 'Flip vertical', 'Shift+V'],
