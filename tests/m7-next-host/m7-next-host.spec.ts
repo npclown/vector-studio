@@ -79,7 +79,7 @@ const PAINTS: Readonly<Record<string, Rgb>> = {
   blue: [0, 0, 255],
   magenta: [255, 0, 255],
   grey: [128, 128, 128],
-  fill: [204, 204, 204],
+  fill: [43, 138, 62],
 };
 /** Outside every node at the fixture camera (page x -20..460, y -20..300 at zoom 2). */
 const EMPTY = { x: 440, y: 280 };
@@ -274,6 +274,16 @@ async function expectPaints(
   expect(classes, JSON.stringify(Object.fromEntries(names.map((n, i) => [n, samples[i]])))).toEqual(
     wanted,
   );
+  // V60-A4: the default fill is drawn as its own colour, not only nearest to it.
+  names.forEach((name, index) => {
+    if (wanted[name] !== 'fill') return;
+    samples[index]!.forEach((channel, i) => {
+      expect(
+        Math.abs(channel - PAINTS.fill![i]!),
+        `${name} ${samples[index]!.join()}`,
+      ).toBeLessThanOrEqual(6);
+    });
+  });
 }
 
 /** A node's descendants in pre-order (the node excluded). */
@@ -472,7 +482,7 @@ test('M7-A11: source edits reach instances; resize, detach, source delete and un
   if (rendering) await expectPaints(page, initial);
 
   // The page row's symbol and instance: a drawn rectangle is wrapped in a new source, and an
-  // instance of it is placed 40 to its right (section 5.1); both draw the default grey fill.
+  // instance of it is placed 40 to its right (section 5.1); both draw the default fill.
   await page.getByTestId('tool-rectangle').click();
   await drag(page, await screen(page, { x: 300, y: 200 }), await screen(page, { x: 360, y: 260 }));
   const drawn = await readDocument(page);

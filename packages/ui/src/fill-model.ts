@@ -19,7 +19,12 @@ import { parseNumber, type Common } from './appearance-model.js';
 export const PANEL_MAX_FILLS = 16;
 
 /** The fill `+` replaces a mixed selection's fills with: the editor's default paint (V35-C1). */
-export const PANEL_DEFAULT_FILL: Paint = Object.freeze({ r: 0.8, g: 0.8, b: 0.8, a: 1 });
+export const PANEL_DEFAULT_FILL: Paint = Object.freeze({
+  r: 43 / 255,
+  g: 138 / 255,
+  b: 62 / 255,
+  a: 1,
+});
 
 /** The fills the selected nodes share, or that they differ. */
 export type FillView =

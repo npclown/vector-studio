@@ -134,6 +134,7 @@ function nearFrame(actual: Frame, expected: Frame) {
 
 describe('M1-A11 ellipse and frame tools', () => {
   for (const [tool, type, fill] of [
+    ['rectangle', 'rectangle', DEFAULT_RECTANGLE_FILL], // V60-A1
     ['ellipse', 'ellipse', DEFAULT_RECTANGLE_FILL],
     ['frame', 'frame', DEFAULT_FRAME_FILL],
   ] as const) {

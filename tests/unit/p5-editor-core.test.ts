@@ -108,7 +108,7 @@ describe('P5-A01 creation through execute', () => {
     });
     const document = target.query({ type: 'document' });
     expect(document.nodes[rect!]).toMatchObject({
-      fills: [{ paint: { r: 0.8, g: 0.8, b: 0.8, a: 1 } }],
+      fills: [{ paint: { r: 43 / 255, g: 138 / 255, b: 62 / 255, a: 1 } }],
       stroke: null,
     });
     expect(document.nodes[line!]).toMatchObject({

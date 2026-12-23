@@ -39,7 +39,7 @@ A hook's value is stable between unrelated changes, so a component re-renders on
 
 ## Commands and queries
 
-Every edit is a command sent through `execute` (or `useEditorCommands`): the `Command` union, with `DocumentCommand` (one undo step each) and `SessionCommand` (selection, tool, viewport and other session state, never in history), is in [`types.ts`](../packages/editor-core/src/types.ts). The result is a `CommandResult`: `ok` with the IDs it created or touched, or a refusal with an `EditorErrorCode` and a path. A UI shows a refusal's code and leaves the document as it was.
+Every edit is a command sent through `execute` (or `useEditorCommands`): the `Command` union, with `DocumentCommand` (one undo step each) and `SessionCommand` (selection, tool, viewport and other session state, never in history), is in [`types.ts`](../packages/editor-core/src/types.ts). The result is a `CommandResult`: `ok` with the IDs it created or touched, or a refusal with an `EditorErrorCode` and a path. A UI shows a refusal's code and leaves the document as it was. A rectangle or ellipse created without a `fill`, and a fill added by `addFill`, get `DEFAULT_RECTANGLE_FILL`: `#2B8A3E` since 2026-12-23, light grey before ([V-60 contract](plans/viz-v60-default-shape-fill-contract.md)).
 
 `query` answers read-only questions: the `Query` union and `QueryResult` in the same file list them, from `document` and `node` to `handles`, `pathOverlay`, `textEditOverlay`, `snap`, `keymap` and `extensions`. A query never changes state or raises an event.
 

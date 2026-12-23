@@ -197,7 +197,13 @@ const RECOLOURED = (() => {
   };
   for (const command of RECOLOURS) {
     if (command.type !== 'setNodeProps') continue;
-    Object.assign(document.nodes[command.id]!, command.props);
+    // `fill` is the command's shorthand for one plain fill (V-35).
+    const { fill, ...props } = command.props as Record<string, unknown>;
+    const node = document.nodes[command.id]!;
+    Object.assign(node, props);
+    if (fill !== undefined) {
+      node.fills = [{ paint: fill, visible: true, opacity: 1, blendMode: 'normal' }];
+    }
   }
   return document as unknown as DocumentV8;
 })();
@@ -208,7 +214,7 @@ const PAINTS: Readonly<Record<string, Rgb>> = {
   magenta: [255, 0, 255],
   green: [0, 255, 0],
   orange: [255, 128, 0],
-  fill: [204, 204, 204],
+  fill: [43, 138, 62],
 };
 
 /** References for a classification: each must differ from the measured clear colour. */
@@ -380,10 +386,13 @@ test('M1-A12: the next-host page renders the M1 fixture and edits it', async ({ 
   });
   await expect(status).toHaveAttribute('data-nodes', '8');
   if (rendering) {
-    // The new rectangle has the default fill (0.8 grey).
+    // The new rectangle has the default fill (V-60).
     const [clear, filled] = await pixels(page, [SAMPLES.emptyCanvas, { x: 400, y: 50 }]);
     const references = referencesWith(clear!);
     expect(nearest(filled!, { fill: references.fill!, canvas: clear! })).toBe('fill');
+    filled!.forEach((channel, index) => {
+      expect(Math.abs(channel - PAINTS.fill![index]!), String(filled)).toBeLessThanOrEqual(6);
+    });
   }
 
   // Group: the rectangle and the ellipse, selected by click and shift-click.
