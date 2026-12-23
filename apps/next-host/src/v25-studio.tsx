@@ -200,7 +200,7 @@ const STUDIO_CSS = `
   inset: 0;
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr) 280px;
-  grid-template-rows: 44px minmax(0, 1fr) 24px;
+  grid-template-rows: auto minmax(0, 1fr) 24px;
   grid-template-areas: 'top top top' 'left canvas right' 'status status status';
   background: var(--vs-bg);
   color: var(--vs-text);
@@ -236,15 +236,20 @@ const STUDIO_CSS = `
 .vs-studio h2 { font-size: inherit; }
 
 .vs-topbar {
+  /* V-46: the side groups never shrink below their content; the toolbar shrinks and wraps. */
   grid-area: top;
+  position: relative;
+  box-sizing: border-box;
+  min-height: 44px;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   align-items: center;
   gap: 8px;
   padding: 0 8px;
   border-bottom: 1px solid var(--vs-border);
 }
-.vs-topbar-start, .vs-topbar-end { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.vs-topbar-start, .vs-topbar-end { display: flex; align-items: center; gap: 4px; }
+.vs-toolbar { flex-wrap: wrap; }
 .vs-topbar-end { justify-content: flex-end; }
 .vs-topbar-start button { white-space: nowrap; }
 .vs-brand { font-size: 13px; margin-right: 8px; white-space: nowrap; }
@@ -252,6 +257,41 @@ const STUDIO_CSS = `
 .vs-icon-text { font-size: 11px; max-width: 30px; overflow: hidden; text-overflow: ellipsis; }
 .vs-divider { width: 1px; height: 20px; margin: 0 4px; background: var(--vs-border); }
 .vs-refusal { color: var(--vs-danger); margin-left: 8px; white-space: nowrap; }
+/* V-46: notices lie just below the bar, out of the flow, so they never move a control. */
+.vs-notices, .vs-topbar-end > .vs-refusal {
+  position: absolute;
+  top: calc(100% + 4px);
+  z-index: 9;
+  box-sizing: border-box;
+  width: max-content;
+  padding: 4px 8px;
+  background: var(--vs-bg);
+  border: 1px solid var(--vs-border);
+  border-radius: 4px;
+  pointer-events: none;
+}
+.vs-notices {
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: min(480px, calc(100% - 16px));
+  display: flex;
+  flex-direction: column;
+}
+.vs-notices > output, .vs-topbar-end > .vs-refusal { margin: 0; white-space: normal; overflow-wrap: anywhere; }
+.vs-topbar-end > .vs-refusal { right: 8px; max-width: min(280px, calc(100% - 16px)); }
+/* V-46: a narrower bar drops the name, then puts the toolbar on its own row. */
+@media (max-width: 1469px) {
+  .vs-brand { display: none; }
+}
+@media (max-width: 1369px) {
+  .vs-brand { display: inline; }
+  .vs-topbar { grid-template-columns: 1fr auto; row-gap: 0; padding-block: 4px 3px; }
+  /* A bar of exactly 64 px (98 when wrapped): whole, so pointer events meet the canvas exactly,
+     and even, so the canvas keeps the parity it has under the 44 px bar. */
+  .vs-topbar-start, .vs-topbar-end { height: 24px; }
+  .vs-toolbar { grid-row: 2; grid-column: 1 / -1; }
+  .vs-toolbar .vs-divider { margin: 0 1px; }
+}
 .vs-zoom-button { min-width: 64px; }
 .vs-menu {
   display: flex;
