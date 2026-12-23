@@ -74,6 +74,7 @@ import {
   type ResizingSection as ResizingState,
 } from './layout-model.js';
 import { AppearancePanel } from './appearance-panel.js';
+import { AlignSection } from './align-section.js';
 import { CanvasSection } from './canvas-panel.js';
 import { ColorWell, Swatches } from './color-controls.js';
 import { Choice, Row, TextField } from './fields.js';
@@ -1531,8 +1532,9 @@ export function PropertySections() {
 }
 
 /**
- * The property panel (MVP M8 contract, section 7.3): the appearance panel as a section of the
- * right column (M8-R1, `AppearancePanel` with `layout="section"`), then `PropertySections`
+ * The property panel (MVP M8 contract, section 7.3): the align and distribute buttons (V-42),
+ * the appearance panel as a section of the right column (M8-R1, `AppearancePanel` with
+ * `layout="section"`), then `PropertySections`
  * (M8-R2 to M8-R5). A host that needs the appearance panel alone, as `?bench=1` does (M8-N5),
  * renders `AppearancePanel`.
  */
@@ -1540,6 +1542,7 @@ export function PropertyPanel() {
   countRender('properties');
   return (
     <section aria-label="Properties" data-testid="property-panel">
+      <AlignSection />
       <AppearancePanel layout="section" />
       <PropertySections />
       <CanvasSection />
