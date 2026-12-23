@@ -1,0 +1,408 @@
+import {
+  bindingKeyAllowed,
+  bindingRangeFits,
+  bindingTarget,
+  bindingTypeFits,
+  BINDING_KEYS,
+  isColor,
+  isImagePaint,
+  resolvedValue,
+  textStyleOf,
+  validateNode,
+  type BindingKey,
+  type BindingRef,
+  type Bindings,
+  type BindingTables,
+  type Color,
+  type ContainerBlendMode,
+  type CornerRadii,
+  type DocumentV8,
+  type Effect,
+  type Fill,
+  type ImageAsset,
+  type InstanceNodeV8,
+  type LineNodeV8,
+  type NodeOverride,
+  type NodeV8,
+  type Paint,
+  type Stroke,
+  type SymbolNodeV8,
+  type TextNodeV8,
+  type TextRunStyle,
+} from '@vector-studio/model';
+import { Draft, fail, type Failure } from './draft.js';
+import {
+  nodeOf,
+  success,
+  uniqueIds,
+  type CustomRules,
+  type EditContext,
+  type EditResult,
+} from './edit-support.js';
+import { sourceAppearance } from './expansion.js';
+import { paintFill } from './fills.js';
+import { deepFreeze } from './freeze.js';
+import { isLocked } from './hit-test.js';
+import { setBindings } from './table-commands.js';
+import { restyleText, textLength } from './text.js';
+import { documentTree, nodePath, pageOf } from './tree.js';
+import type { DocumentCommand } from './types.js';
+
+// V-54 contract (docs/plans/viz-v54-copy-style-contract.md): the style `copyStyle` takes from one
+// node and `pasteStyle` applies to others. The copied style is editor session state; this module
+// only reads it from a node and writes it to a draft.
+
+type Finish = (draft: Draft) => DocumentV8 | Failure;
+type Refs = Partial<Record<BindingKey, BindingRef>>;
+
+/** A copied style (V54-S1): a part is absent when the source's type does not have it. */
+export type CopiedStyle = Readonly<{
+  /** Whether the source takes `passThrough` (V54-S3). */
+  container: boolean;
+  opacity: number;
+  blendMode: ContainerBlendMode;
+  effects: readonly Effect[];
+  fills?: readonly Fill[];
+  stroke?: Stroke | null;
+  cornerRadii?: CornerRadii;
+  arrows?: Pick<LineNodeV8, 'startArrow' | 'endArrow'>;
+  text?: Readonly<{ run: TextRunStyle }> &
+    Pick<TextNodeV8, 'align' | 'letterSpacing' | 'lineHeight'>;
+  bindings: Bindings;
+  /** The image table entries the fills name (V54-S7). */
+  images: Readonly<Record<string, ImageAsset>>;
+}>;
+
+/**
+ * The model's `passThrough` types (V54-S3).
+ */
+const CONTAINERS: ReadonlySet<string> = new Set<NodeV8['type']>([
+  'group',
+  'maskGroup',
+  'frame',
+  'symbol',
+  'symbolSet',
+  'instance',
+]);
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+/** The style of `node` in `document` (V54-S1, S5 to S7), frozen. */
+export function copiedStyle(document: DocumentV8, node: NodeV8): CopiedStyle {
+  const source =
+    node.type === 'instance' ? (document.nodes[node.symbol] as SymbolNodeV8) : undefined;
+  const drawn =
+    node.type === 'instance' && source !== undefined
+      ? {
+          ...sourceAppearance(node, source),
+          effects: node.effects.length > 0 ? node.effects : source.effects,
+        }
+      : node;
+  const fills = 'fills' in drawn ? drawn.fills : undefined;
+  const images: Record<string, ImageAsset> = {};
+  for (const { paint } of fills ?? []) {
+    if (!isImagePaint(paint)) continue;
+    const asset = document.images?.[paint.image];
+    if (asset !== undefined) images[paint.image] = asset;
+  }
+  return deepFreeze({
+    container: CONTAINERS.has(node.type),
+    opacity: node.opacity,
+    blendMode: node.blendMode,
+    effects: drawn.effects,
+    ...(fills === undefined ? {} : { fills }),
+    ...('stroke' in drawn ? { stroke: drawn.stroke } : {}),
+    ...(node.type === 'rectangle' ? { cornerRadii: node.cornerRadii } : {}),
+    ...(node.type === 'line'
+      ? { arrows: { startArrow: node.startArrow, endArrow: node.endArrow } }
+      : {}),
+    ...(node.type === 'text'
+      ? {
+          text: {
+            run: textStyleOf(node.runs[0]!),
+            align: node.align,
+            letterSpacing: node.letterSpacing,
+            lineHeight: node.lineHeight,
+          },
+        }
+      : {}),
+    bindings:
+      node.type === 'instance' && source !== undefined
+        ? instanceBindings(node, source)
+        : { ...node.bindings },
+    images,
+  });
+}
+
+/** V54-S6: the symbol's bindings of what `instance` does not override, and its own opacity's. */
+function instanceBindings(instance: InstanceNodeV8, source: SymbolNodeV8): Bindings {
+  const overrides = instance.overrides;
+  const own =
+    overrides !== undefined && Object.hasOwn(overrides, source.id) ? overrides[source.id]! : {};
+  const refs: Refs = {};
+  const take = (key: BindingKey, ref: BindingRef | undefined) => {
+    if (ref !== undefined) refs[key] = ref;
+  };
+  if (own.fills === undefined) take('fill', source.bindings?.fill);
+  if (own.stroke === undefined) {
+    take('stroke', source.bindings?.stroke);
+    take('strokeWidth', source.bindings?.strokeWidth);
+  }
+  take('opacity', instance.bindings?.opacity);
+  return refs;
+}
+
+/**
+ * V54-S6: the style with each binding that `tables` still resolves set to its current value, and
+ * without the others.
+ */
+function resolved(style: CopiedStyle, tables: BindingTables): CopiedStyle {
+  let next = style;
+  const bindings: Refs = {};
+  for (const key of BINDING_KEYS) {
+    const ref = style.bindings[key];
+    const target = ref === undefined ? null : bindingTarget(tables, ref);
+    if (target === null || !bindingTypeFits(target, key) || !bindingRangeFits(target, key)) {
+      continue;
+    }
+    const value = resolvedValue(target, tables.variables?.mode);
+    if (value === undefined) continue;
+    next = withValue(next, key, value);
+    bindings[key] = ref!;
+  }
+  return { ...next, bindings };
+}
+
+/** The style with the part `key` binds set to `value`, whose kind `bindingTypeFits` checked. */
+function withValue(style: CopiedStyle, key: BindingKey, value: Paint | number): CopiedStyle {
+  switch (key) {
+    case 'fill': {
+      const top = style.fills?.at(-1);
+      if (top === undefined) return style;
+      return { ...style, fills: [...style.fills!.slice(0, -1), { ...top, paint: value as Paint }] };
+    }
+    case 'stroke':
+      return style.stroke
+        ? { ...style, stroke: { ...style.stroke, color: value as Paint } }
+        : style;
+    case 'strokeWidth':
+      return style.stroke
+        ? { ...style, stroke: { ...style.stroke, width: value as number } }
+        : style;
+    case 'opacity':
+      return { ...style, opacity: value as number };
+    case 'cornerRadius': {
+      const radius = value as number;
+      return { ...style, cornerRadii: [radius, radius, radius, radius] };
+    }
+    case 'text':
+      return style.text === undefined
+        ? style
+        : { ...style, text: { ...style.text, run: { ...style.text.run, color: value as Color } } };
+  }
+}
+
+/** V54-S3. */
+function blendFor(style: CopiedStyle, type: NodeV8['type']): ContainerBlendMode {
+  const container = CONTAINERS.has(type);
+  if (container === style.container) return style.blendMode;
+  if (container) return style.blendMode === 'normal' ? 'passThrough' : style.blendMode;
+  return style.blendMode === 'passThrough' ? 'normal' : style.blendMode;
+}
+
+/** V54-S4: the fills the style gives a shape, and the binding of its top one. */
+function fillPart(style: CopiedStyle): { fills: readonly Fill[]; ref?: BindingRef } | null {
+  if (style.text !== undefined) {
+    return { fills: [paintFill(style.text.run.color)], ...refOf(style.bindings.text) };
+  }
+  return style.fills === undefined ? null : { fills: style.fills, ...refOf(style.bindings.fill) };
+}
+
+/** V54-S4: the colour the style gives a text and its binding, or null when it gives none. */
+function colorPart(style: CopiedStyle): { color: Color; ref?: BindingRef } | null {
+  if (style.text !== undefined) {
+    return { color: style.text.run.color, ...refOf(style.bindings.text) };
+  }
+  const fills = style.fills ?? [];
+  const fill = [...fills].reverse().find((entry) => entry.visible);
+  if (fill === undefined || isImagePaint(fill.paint) || !isColor(fill.paint)) return null;
+  const { r, g, b, a } = fill.paint;
+  const unchanged = fill === fills.at(-1) && fill.opacity === 1;
+  return {
+    color: { r, g, b, a: a * fill.opacity },
+    ...(unchanged ? refOf(style.bindings.fill) : {}),
+  };
+}
+
+const refOf = (ref: BindingRef | undefined) => (ref === undefined ? {} : { ref });
+
+/** `node` with the parts of `style` its type takes, not validated; an instance's overrides apart. */
+function styled(node: NodeV8, style: CopiedStyle): NodeV8 {
+  const next: Record<string, unknown> = {
+    ...node,
+    opacity: style.opacity,
+    blendMode: blendFor(style, node.type),
+    effects: style.effects,
+  };
+  // The binding of every written part: undefined removes the target's own.
+  const written = new Map<BindingKey, BindingRef | undefined>([
+    ['opacity', style.bindings.opacity],
+  ]);
+  const fill = 'fills' in node ? fillPart(style) : null;
+  if (fill !== null) {
+    next.fills = fill.fills;
+    written.set('fill', fill.ref);
+  }
+  // V54-S2: a line keeps its stroke.
+  if (
+    'stroke' in node &&
+    style.stroke !== undefined &&
+    !(node.type === 'line' && style.stroke === null)
+  ) {
+    next.stroke = style.stroke;
+    written.set('stroke', style.bindings.stroke);
+    written.set('strokeWidth', style.bindings.strokeWidth);
+  }
+  if (node.type === 'rectangle' && style.cornerRadii !== undefined) {
+    next.cornerRadii = style.cornerRadii;
+    written.set('cornerRadius', style.bindings.cornerRadius);
+  }
+  if (node.type === 'line' && style.arrows !== undefined) Object.assign(next, style.arrows);
+  if (node.type === 'text') {
+    const color = colorPart(style);
+    if (style.text !== undefined) {
+      const { run, ...props } = style.text;
+      Object.assign(next, props, {
+        runs: restyleText(node.runs, 0, textLength(node.runs), {
+          bold: false,
+          italic: false,
+          underline: false,
+          ...run,
+        }),
+      });
+    } else if (color !== null) {
+      next.runs = restyleText(node.runs, 0, textLength(node.runs), { color: color.color });
+    }
+    if (color !== null) written.set('text', color.ref);
+  }
+  const bindings: Refs = {};
+  for (const key of BINDING_KEYS) {
+    const ref = written.has(key) ? written.get(key) : node.bindings?.[key];
+    if (ref !== undefined && bindingKeyAllowed(node.type, key)) bindings[key] = ref;
+  }
+  return setBindings(
+    next as unknown as NodeV8,
+    Object.keys(bindings).length === 0 ? undefined : bindings,
+  );
+}
+
+/**
+ * V54-S5: `instance` with the style's fills and stroke as its override of `source`'s root, and no
+ * effects of its own when they equal the source's, which it then draws (E41-S10).
+ */
+function withRootOverride(
+  instance: InstanceNodeV8,
+  source: SymbolNodeV8,
+  style: CopiedStyle,
+): InstanceNodeV8 {
+  const current = instance.overrides ?? {};
+  const own: { -readonly [K in keyof NodeOverride]: NodeOverride[K] } = {
+    ...(Object.hasOwn(current, source.id) ? current[source.id] : {}),
+  };
+  const fills = fillPart(style)?.fills;
+  // V54-S5: a style with an image fill leaves an instance's fills unchanged.
+  if (fills !== undefined && !fills.some((fill) => isImagePaint(fill.paint))) {
+    if (same(fills, source.fills)) delete own.fills;
+    else own.fills = fills;
+  }
+  if (style.stroke !== undefined) {
+    if (same(style.stroke, source.stroke)) delete own.stroke;
+    else own.stroke = style.stroke;
+  }
+  const overrides = Object.fromEntries(
+    [
+      ...Object.entries(current).filter(([key]) => key !== source.id),
+      ...(Object.keys(own).length === 0 ? [] : [[source.id, own] as const]),
+    ].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  );
+  const { overrides: _old, ...base } = instance;
+  void _old;
+  const rest = same(style.effects, source.effects) ? { ...base, effects: [] } : base;
+  return Object.keys(overrides).length === 0 ? rest : { ...rest, overrides };
+}
+
+/** What a text's layout depends on besides its characters: not its colours or underlines. */
+function typography({ runs, align, letterSpacing, lineHeight }: TextNodeV8): string {
+  const spans: { style: string; length: number }[] = [];
+  for (const { text, family, size, bold, italic } of runs) {
+    const style = JSON.stringify([family, size, bold === true, italic === true]);
+    const last = spans.at(-1);
+    if (last?.style === style) last.length += text.length;
+    else spans.push({ style, length: text.length });
+  }
+  return JSON.stringify([spans, align, letterSpacing, lineHeight]);
+}
+
+/** Whether two nodes are equal field by field, whatever their key order. */
+function sameNode(a: NodeV8, b: NodeV8): boolean {
+  const left = a as unknown as Record<string, unknown>;
+  const right = b as unknown as Record<string, unknown>;
+  return [...new Set([...Object.keys(left), ...Object.keys(right)])].every((key) =>
+    same(left[key], right[key]),
+  );
+}
+
+/** `pasteStyle { ids? }` (V54-E2). */
+export function pasteStyle(
+  document: DocumentV8,
+  command: Extract<DocumentCommand, { type: 'pasteStyle' }>,
+  context: EditContext,
+  custom: CustomRules,
+  finish: Finish,
+): EditResult {
+  const copied = context.copiedStyle ?? null;
+  if (copied === null) return fail('editor.empty-clipboard');
+  const unchanged: EditResult = { ok: true, document, touched: [], created: [] };
+  let ids: readonly string[] | null;
+  if (command.ids === undefined) {
+    ids = (context.selection ?? []).filter((id) => !isLocked(document, id));
+    if (ids.length === 0) return unchanged;
+  } else {
+    ids = uniqueIds(command.ids);
+    if (ids === null || ids.length === 0) return fail('editor.invalid-command', '/ids');
+  }
+  const tree = documentTree(document);
+  if (
+    ids.some((id) => nodeOf(document, id) === undefined || pageOf(tree, id) !== context.activePage)
+  ) {
+    return fail('editor.unknown-node');
+  }
+  const draft = new Draft(document);
+  const style = resolved(copied, draft.tables);
+  // V54-S5: instances last, so each compares with its symbol as the paste leaves it.
+  const nodes = ids.map((id) => document.nodes[id]!);
+  const isInstance = (node: NodeV8) => node.type === 'instance';
+  for (const node of [
+    ...nodes.filter((entry) => !isInstance(entry)),
+    ...nodes.filter((entry) => isInstance(entry)),
+  ]) {
+    let next = styled(node, style);
+    if (next.type === 'instance') {
+      next = withRootOverride(next, draft.node(next.symbol) as SymbolNodeV8, style);
+    }
+    const result = validateNode(next);
+    if (!result.ok) return fail(result.code, nodePath(node.id, result.path));
+    const rejected = custom.check(deepFreeze(result.node));
+    if (rejected !== null) return fail(rejected.code, nodePath(node.id, rejected.path));
+    if (sameNode(result.node, node)) continue;
+    draft.setChecked(result.node, true);
+    if (node.type === 'text' && typography(node) !== typography(result.node as TextNodeV8)) {
+      draft.markTextRefit(node.id);
+    }
+    if ('fills' in result.node && Object.keys(style.images).length > 0) {
+      draft.setImages({ ...draft.images, ...style.images });
+    }
+  }
+  if (draft.touched.size === 0) return unchanged;
+  return success(finish(draft), draft, []);
+}

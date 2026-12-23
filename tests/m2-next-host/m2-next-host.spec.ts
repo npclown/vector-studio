@@ -374,6 +374,13 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
     expect(await frameOf(page, ids.a)).toEqual({ ...before, x: before.x + dx, y: before.y + dy });
   }
 
+  // V-53: flip `a`; a solid rectangle alone turns over onto itself, so nothing changes.
+  for (const chord of ['Shift+H', 'Shift+V']) {
+    const before = await frameOf(page, ids.a);
+    await step(chord);
+    expect(await frameOf(page, ids.a)).toEqual(before);
+  }
+
   // Reorder `a` within the page.
   const index = async () => (await pageChildren(page)).indexOf(ids.a);
   const start = await index();
@@ -503,6 +510,18 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
   }
   for (let i = 0; i < 4; i += 1) await press(page, 'Mod+Z');
   expect((await readDocument(page)).nodes[text]).toBeUndefined();
+
+  // V-54 (contract, V54-E4): copy the style of `F` and paste it onto itself, which changes nothing.
+  const before = await readDocument(page);
+  await page.evaluate((id) => {
+    window.__p5Host!.editor.execute({ type: 'setSelection', ids: [id] });
+  }, ids.F);
+  await step('Mod+Alt+C');
+  expect(await page.evaluate(() => window.__p5Host!.editor.query({ type: 'hasCopiedStyle' }))).toBe(
+    true,
+  );
+  await step('Mod+Alt+V');
+  expect(await readDocument(page)).toEqual(before);
 
   // V-38 (contract, V38-C4): Shift+R toggles the rulers, Ctrl+Shift+$ the layout grids, and
   // each back again.

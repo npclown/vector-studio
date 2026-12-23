@@ -139,6 +139,13 @@ describe('M8-A10 page list model (M8-L2)', () => {
         selectAfter: null,
       },
       {
+        testId: 'duplicate-page',
+        label: 'duplicate page',
+        disabled: false,
+        command: { type: 'duplicatePage', id: 'p1' },
+        selectAfter: null,
+      },
+      {
         testId: 'remove-page',
         label: 'remove page',
         disabled: true,
@@ -166,6 +173,20 @@ describe('M8-A10 page list model (M8-L2)', () => {
     expect(depth(target)).toBe(2);
   });
 
+  it('duplicates the active page and activates the copy, in one step (V55-A5)', () => {
+    const { target } = scene();
+    const steps = depth(target);
+    const { document, activePage } = target.getSnapshot();
+    const button = find(pageActions(document.pages, activePage), 'duplicate-page');
+    const result = runPageAction((command) => target.execute(command), button);
+    const after = target.getSnapshot();
+    expect(result).toEqual({ ok: true, ids: [after.activePage] });
+    expect(after.document.pages.map((page) => page.name)).toEqual(['Page 1', 'Page 1 copy']);
+    expect(after.document.pages[1]!.id).toBe(after.activePage);
+    expect(rowsOf(target)).toHaveLength(document.pages[0]!.children.length);
+    expect(depth(target)).toBe(steps + 1);
+  });
+
   it('returns a refusal unchanged and activates nothing', () => {
     const target = editor();
     const stale: ActionButton = {
@@ -175,8 +196,13 @@ describe('M8-A10 page list model (M8-L2)', () => {
       command: { type: 'removePage', id: 'gone' },
       selectAfter: null,
     };
-    const result = runPageAction((command) => target.execute(command), stale);
-    expect(result).toMatchObject({ ok: false, code: 'editor.unknown-page' });
+    const run = (button: ActionButton) =>
+      runPageAction((command) => target.execute(command), button);
+    const refusal = { ok: false, code: 'editor.unknown-page' };
+    expect(run(stale)).toMatchObject(refusal);
+    expect(run({ ...stale, command: { type: 'duplicatePage', id: 'gone' } })).toMatchObject(
+      refusal,
+    );
     expect(target.getSnapshot().activePage).toBe('p1');
     expect(depth(target)).toBe(0);
   });
@@ -423,7 +449,7 @@ const markup = (target: Editor, component: ComponentType) =>
   renderToString(createElement(EditorProvider, { editor: target }, createElement(component)));
 
 describe('M8-A10 PageList and LayerTree markup (M8-L2 to L4)', () => {
-  it('renders exactly one button per page inside `pages`, add and remove outside it', () => {
+  it('renders exactly one button per page inside `pages`, the page actions outside it', () => {
     const target = editor();
     ok(target, { type: 'addPage', name: 'Two' });
     const html = markup(target, PageList);
@@ -438,6 +464,7 @@ describe('M8-A10 PageList and LayerTree markup (M8-L2 to L4)', () => {
       ['page-p1', false, 'true'],
       ['page-n1', false, 'false'],
       ['add-page', false, null],
+      ['duplicate-page', false, null],
       ['remove-page', false, null],
     ]);
     expect(
@@ -452,6 +479,7 @@ describe('M8-A10 PageList and LayerTree markup (M8-L2 to L4)', () => {
     expect(buttons(markup(target, PageList))).toEqual([
       ['page-p1', false, 'true'],
       ['add-page', false, null],
+      ['duplicate-page', false, null],
       ['remove-page', true, null],
     ]);
   });

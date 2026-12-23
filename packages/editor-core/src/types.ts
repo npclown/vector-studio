@@ -418,6 +418,11 @@ export type DocumentCommand =
    * contract, section 4.2); returns empty `ids`, and a change of no value records no step.
    */
   | Readonly<{ type: 'setStyle'; ids: readonly string[]; style: StyleProps }>
+  /**
+   * Applies the style of the last `copyStyle` to `ids`, by default the selected nodes that are not
+   * locked (V-54 contract, V54-E2); `editor.empty-clipboard` without one.
+   */
+  | Readonly<{ type: 'pasteStyle'; ids?: readonly string[] }>
   | Readonly<{ type: 'deleteNodes'; ids: readonly string[] }>
   | Readonly<{ type: 'groupNodes'; ids: readonly string[]; kind: 'group' | 'maskGroup' }>
   /**
@@ -560,12 +565,17 @@ export type DocumentCommand =
   | Readonly<{ type: 'rotateNodes'; ids: readonly string[]; angle: number; pivot?: PagePoint }>
   // Arrange commands (MVP M2 contract, section 4.3), in page space: a node's box is the
   // page-aligned bounds of its rotated frame, and its move is a page vector turned into its
-  // parent space. `alignNodes`, `distributeNodes`, `reorderNodes` and `nudgeNodes` are relative
+  // parent space. `alignNodes`, `distributeNodes`, `flipNodes`, `reorderNodes` and `nudgeNodes` are relative
   // commands: inside a gesture they go through `replace`, never `update`.
   /** Aligns the boxes to the edge or centre of their union, or one node to its frame ancestor. */
   | Readonly<{ type: 'alignNodes'; ids: readonly string[]; edge: AlignEdge }>
   /** Spaces at least 3 boxes evenly between the outer two, which stay. */
   | Readonly<{ type: 'distributeNodes'; ids: readonly string[]; axis: DistributeAxis }>
+  /**
+   * Mirrors the nodes in place about the centre of their boxes (V-53): `horizontal` swaps left and
+   * right. Image fills, text, instance content and custom nodes keep their direction.
+   */
+  | Readonly<{ type: 'flipNodes'; ids: readonly string[]; axis: 'horizontal' | 'vertical' }>
   /** Moves the nodes within their own parents; the last child is on top. */
   | Readonly<{ type: 'reorderNodes'; ids: readonly string[]; op: ReorderOp }>
   /** Moves the nodes by the page vector `(dx, dy)`. */
@@ -760,6 +770,12 @@ export type DocumentCommand =
       ref: BindingRef | null;
     }>
   | Readonly<{ type: 'addPage'; name?: string; index?: number }>
+  /**
+   * Adds an exact copy of the page (its nodes with fresh IDs, guides, background and grid)
+   * directly after it, named `<name> copy` (V-55 contract); returns the new page's ID. The active
+   * page stays; undoing it while the copy is active activates the original.
+   */
+  | Readonly<{ type: 'duplicatePage'; id: string }>
   | Readonly<{ type: 'removePage'; id: string }>
   | Readonly<{ type: 'renamePage'; id: string; name: string }>
   /**
@@ -817,6 +833,11 @@ export type SessionCommand =
    * `[id]`, or nothing with a collapsed caret.
    */
   | Readonly<{ type: 'copy'; ids?: readonly string[] }>
+  /**
+   * Keeps the style of the node `id`, by default the one selected node, for `pasteStyle` (V-54
+   * contract, V54-E1); without `id` it does nothing unless exactly one node is selected.
+   */
+  | Readonly<{ type: 'copyStyle'; id?: string }>
   // Path edit mode (MVP M3 contract, section 4).
   /**
    * Enters edit mode on a `path` of the active page at any depth: cancels an active gesture,
@@ -992,6 +1013,8 @@ export type EditorSnapshot = Readonly<{
   rulersVisible: boolean;
   /** Whether layout grids show and snap (V38-C3, V38-N1); true by default. */
   layoutGridsVisible: boolean;
+  /** Whether `copyStyle` has kept a style for `pasteStyle` (V-54 contract, V54-E3). */
+  hasCopiedStyle: boolean;
   /** The entered container of the active page (M2 contract, section 5), or null. */
   scope: string | null;
   /** Path edit mode (M3 contract, section 4), or null. */
@@ -1033,6 +1056,8 @@ export type Query =
   /** V-38 contract, V38-C3. */
   | Readonly<{ type: 'rulersVisible' }>
   | Readonly<{ type: 'layoutGridsVisible' }>
+  /** Whether there is a copied style (V54-E3). */
+  | Readonly<{ type: 'hasCopiedStyle' }>
   /** The entered container, or null. */
   | Readonly<{ type: 'scope' }>
   /**
@@ -1220,7 +1245,13 @@ export type QueryResult<Q extends Query> = Q extends { type: 'document' | 'commi
                         ? readonly KeyBinding[]
                         : Q extends { type: 'snap' }
                           ? SnapOverlay | null
-                          : Q extends { type: 'snapping' | 'rulersVisible' | 'layoutGridsVisible' }
+                          : Q extends {
+                                type:
+                                  | 'snapping'
+                                  | 'rulersVisible'
+                                  | 'layoutGridsVisible'
+                                  | 'hasCopiedStyle';
+                              }
                             ? boolean
                             : Q extends { type: 'scope' }
                               ? string | null
@@ -1282,6 +1313,8 @@ export type EditorEvent =
         /** V-38 contract, V38-C3. */
         | 'rulersVisible'
         | 'layoutGridsVisible'
+        /** V-54 contract, V54-E3. */
+        | 'hasCopiedStyle'
         | 'scope'
         | 'pathEdit'
         /** The text layout port's generation changed (M6a contract, section 5). */

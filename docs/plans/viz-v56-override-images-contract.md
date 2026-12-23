@@ -1,6 +1,6 @@
 # V-56 contract: images named only by an instance override
 
-Status: contract r2, 2026-12-23 (r1 review NOT READY; its findings are applied, section 5). Full tier (editor behaviour a host sees). Visualization-track item [V-56](d9-visualization-track.md#status-index). The user approved fixes of this kind on 2026-12-23 ("전체 진행해"); section 2 takes the recommended options under the standing rule (2026-12-23, 추천안 자동 채택). Both defects were found in the V-54 review and reproduced by `tests/unit/v56-override-images.test.ts` on 6ad3b2a.
+Status: DONE 2026-12-23 (#619); contract r2 (r1 review NOT READY; its findings are applied, section 5). Full tier (editor behaviour a host sees). Visualization-track item [V-56](d9-visualization-track.md#status-index). The user approved fixes of this kind on 2026-12-23 ("전체 진행해"); section 2 takes the recommended options under the standing rule (2026-12-23, 추천안 자동 채택). Both defects were found in the V-54 review and reproduced by `tests/unit/v56-override-images.test.ts` on 6ad3b2a.
 
 ## 1. Diagnosis
 
@@ -43,7 +43,7 @@ The document schema, the fragment format and the public types do not change. An 
 
 ## 4. Not in this item
 
-- An image choice in the "Layer overrides" controls.
+- An image choice in the "Layer overrides" controls, and pasting an image style onto an instance (V54-S5 still leaves its fills unchanged).
 - `editor.renderer-unsupported` for hosts without `projectImages` reads the source's own fills: an image override of the source itself raises nothing, and a source image that the override replaces still raises it.
 - Images already lost from a saved document. The key is the hash of the bytes, so inserting the original file again brings the entry back and the override draws again.
 
@@ -51,3 +51,4 @@ The document schema, the fragment format and the public types do not change. An 
 
 - Contract r1 (2026-12-23, independent reviewer): NOT READY, one blocking finding: R2 kept the refusal for implicit detaches. Applied as R2's second paragraph (the reviewer's recommended option, 추천안 자동 채택). The five should-fix findings (amendments in the owning documents, the track row, the check order, dangling fragments, more acceptance cases) and the nits are applied.
 - Implementation diff (2026-12-23, independent reviewer): no product code defect found; NOT READY for one lint error in the test. Applied with the should-fix findings (V-37 amendments, a `removePage` case) and the nits.
+- Final review (2026-12-23, at 5b39eb4): ACCEPTED. CI passed at 5b39eb4. The later merge of `main` (V-53, V-54, V-55) changed only comments and documents of this item.

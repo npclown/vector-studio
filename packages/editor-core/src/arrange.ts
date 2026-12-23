@@ -1,4 +1,5 @@
 import { type DocumentV8, type Frame, type NodeV8 } from '@vector-studio/model';
+import { autoLayoutOf } from './auto-layout.js';
 import { Draft, fail, type Failure } from './draft.js';
 import {
   drawIds,
@@ -12,16 +13,19 @@ import {
   type EditContext,
   type EditResult,
 } from './edit-support.js';
+import type { ExpansionCache } from './expansion.js';
 import { rotate } from './geometry.js';
 import { hasInnerContentBox } from './content-box.js';
 import { boundsOf } from './hit-test.js';
 import { remappedOverrides } from './instance-text.js';
+import { mapNodeInPageSpace, mirrorContent, scaleAbout } from './resize.js';
 import {
   ancestors,
   childrenOf,
   documentTree,
   isContainer,
   isFrameLike,
+  isGroup,
   nodePath,
   pageOf,
   spaceOf,
@@ -210,6 +214,67 @@ export function distributeNodes(
 }
 
 /**
+ * What a flipped root turns over with (V53-E2): the free roots together (`''`), a direct child of
+ * an auto-layout frame alone, and the roots of one group that auto layout places together.
+ */
+function flipUnit(document: DocumentV8, id: string): string {
+  const parent = document.nodes[document.nodes[id]!.parent];
+  if (autoLayoutOf(parent) !== null) return id;
+  let up = parent;
+  while (isGroup(up)) up = document.nodes[up.parent];
+  return isGroup(parent) && autoLayoutOf(up) !== null ? parent.id : '';
+}
+
+/**
+ * `flipNodes` (V-53 contract, section 2): each root is mirrored about the centre of the union box
+ * of its flip unit, through its own parent space, by the V-24 rules (`reflectNode`). The roots are
+ * not marked as placed, so an auto-layout frame keeps their order (V53-E5).
+ */
+export function flipNodes(
+  document: DocumentV8,
+  command: Extract<DocumentCommand, { type: 'flipNodes' }>,
+  context: EditContext,
+  finish: Finish,
+): EditResult {
+  const axis = command.axis;
+  const checked = arranged(document, command.ids, context, () =>
+    axis === 'horizontal' || axis === 'vertical' ? null : fail('editor.invalid-command', '/axis'),
+  );
+  if ('ok' in checked) return checked;
+  const units = new Map<string, string[]>();
+  for (const id of checked.roots) {
+    const unit = flipUnit(document, id);
+    units.set(unit, [...(units.get(unit) ?? []), id]);
+  }
+  const horizontal = axis === 'horizontal';
+  const draft = new Draft(document);
+  for (const ids of units.values()) {
+    const box = boundsOf(document, ids)!;
+    const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const map = scaleAbout(horizontal ? -1 : 1, horizontal ? 1 : -1, centre);
+    for (const id of ids) {
+      const node = document.nodes[id]!;
+      mapNodeInPageSpace(draft, id, map);
+      // A variant flipped itself is mirrored, not only moved as a member of a flipped set (E3).
+      if (node.type === 'symbol' && document.nodes[node.parent]?.type === 'symbolSet') {
+        mirrorContent(draft, id, horizontal, !horizontal);
+      }
+      // Turned over about its own box, a node stays exactly where it is.
+      if (ids.length === 1 && !hasInnerContentBox(node, (child) => document.nodes[child])) {
+        draft.set({ ...draft.node(id)!, frame: node.frame });
+      }
+    }
+  }
+  const result = success(finish(draft), draft, []);
+  if (!result.ok) return result;
+  // The mirror rewrites every node it visits, so "no change" compares values (E6).
+  const same = [...draft.touched].every(
+    (id) => JSON.stringify(result.document.nodes[id]) === JSON.stringify(document.nodes[id]),
+  );
+  return same ? unchangedResult(document) : result;
+}
+
+/**
  * The children of one parent after `op` on the `listed` ones: `front` and `back` move them to
  * the top or bottom in their relative order; `forward` moves each maximal run of listed children
  * above the next unlisted sibling above it, `backward` below the next one below it, so runs never
@@ -384,20 +449,7 @@ function buildDuplicate(
   const draft = new Draft(document);
   for (const id of originals) {
     const node = document.nodes[id]!;
-    const copy: Record<string, unknown> = {
-      ...node,
-      id: copyOf.get(id)!,
-      parent: rootSet.has(id) ? node.parent : copyOf.get(node.parent)!,
-    };
-    if (isContainer(node)) copy.children = node.children.map((child) => copyOf.get(child)!);
-    // A copied instance refers to the copy of its source when the source is duplicated too,
-    // else to the same source (M7 contract, section 6, M7-Q10 (a)).
-    if (node.type === 'instance' && copyOf.has(node.symbol)) {
-      copy.symbol = copyOf.get(node.symbol);
-      // Its overrides then name the copies of the source's text nodes (M6a section 9, M7-T3).
-      copy.textOverrides = remappedOverrides(node.textOverrides, copyOf);
-      if (node.overrides !== undefined) copy.overrides = remappedOverrides(node.overrides, copyOf);
-    }
+    const copy = renamed(node, rootSet.has(id) ? node.parent : copyOf.get(node.parent)!, copyOf);
     if (rootSet.has(id)) copy.frame = translated(tree, node, offset.x, offset.y);
     draft.set(copy as NodeV8);
   }
@@ -423,4 +475,74 @@ function buildDuplicate(
   const placed = preorder(result.document, documentTree(result.document), page);
   const created = [...copies].sort((a, b) => placed.get(a)! - placed.get(b)!);
   return { ...result, created, ids: copies };
+}
+
+/**
+ * A copy of `node` under `parent` with its own ID and every node reference renamed by `copyOf`. A
+ * copied instance refers to the copy of its source when the source is copied too, else to the
+ * same source (M7 contract, section 6, M7-Q10 (a)).
+ */
+function renamed(
+  node: NodeV8,
+  parent: string,
+  copyOf: ReadonlyMap<string, string>,
+): Record<string, unknown> {
+  const copy: Record<string, unknown> = { ...node, id: copyOf.get(node.id)!, parent };
+  if (isContainer(node)) copy.children = node.children.map((child) => copyOf.get(child)!);
+  if (node.type === 'instance' && copyOf.has(node.symbol)) {
+    copy.symbol = copyOf.get(node.symbol);
+    // Its overrides then name the copies of the source's text nodes (M6a section 9, M7-T3).
+    copy.textOverrides = remappedOverrides(node.textOverrides, copyOf);
+    if (node.overrides !== undefined) copy.overrides = remappedOverrides(node.overrides, copyOf);
+  }
+  return copy;
+}
+
+/** V55-C4: `<name> copy`, then `<name> copy 2` and so on, the first that no page has. */
+function copyName(document: DocumentV8, name: string): string {
+  const taken = new Set(document.pages.map((page) => page.name));
+  let candidate = `${name} copy`;
+  for (let n = 2; taken.has(candidate); n += 1) candidate = `${name} copy ${n}`;
+  return candidate;
+}
+
+/**
+ * `duplicatePage` (V-55 contract): an exact copy of the page directly after it. The copied nodes
+ * are renamed copies of valid ones, so the build skips `Draft.finish`, whose refit and layout
+ * could change them, and passes the checks of `success` (V55-C5). As in `duplicateNodes`, these
+ * run on placeholder IDs first; IDs are drawn for the page, then its nodes in pre-order.
+ */
+export function duplicatePage(
+  document: DocumentV8,
+  command: Extract<DocumentCommand, { type: 'duplicatePage' }>,
+  context: EditContext,
+  expansions: ExpansionCache,
+): EditResult {
+  if (typeof command.id !== 'string') return fail('editor.invalid-command', '/id');
+  const index = document.pages.findIndex((entry) => entry.id === command.id);
+  if (index < 0) return fail('editor.unknown-page');
+  const page = document.pages[index]!;
+  const tree = documentTree(document);
+  const originals = [page.id, ...page.children.flatMap((child) => subtree(tree, child))];
+  const name = copyName(document, page.name);
+  const build = (ids: readonly string[]) => {
+    const copyOf = new Map(originals.map((id, i) => [id, ids[i]!] as const));
+    const draft = new Draft(document);
+    for (const id of originals.slice(1)) {
+      const node = document.nodes[id]!;
+      draft.setChecked(renamed(node, copyOf.get(node.parent)!, copyOf) as NodeV8, true);
+    }
+    const children = page.children.map((child) => copyOf.get(child)!);
+    const copy = { ...page, id: ids[0]!, name, children };
+    draft.setPages(inserted(document.pages, index + 1, [copy]));
+    // `finish` normally sets it, and `success` checks the expansions only when it is set.
+    draft.expansions = expansions;
+    return success(draft.document(), draft, [copy.id]);
+  };
+  const placeholders = placeholderIds(document, originals.length);
+  const trial = build(placeholders);
+  if (!trial.ok) return remapFailure(trial, placeholders, originals);
+  const ids = drawIds(document, context.ids, originals.length);
+  if (ids === null) return fail('editor.duplicate-id');
+  return build(ids);
 }
