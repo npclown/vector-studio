@@ -148,5 +148,8 @@ test('V42-A05 a refusal shows its code until the selection changes or a click su
   await expect(refusal).toBeVisible();
   await ok(page, { type: 'setSelection', ids: ids.slice(0, 2) });
   await expect(refusal).toHaveCount(0);
+  await ok(page, { type: 'setSelection', ids });
+  await expect(page.getByTestId('distribute-horizontal')).toBeEnabled();
+  await expect(refusal).toHaveCount(0);
   expect(errors).toEqual([]);
 });

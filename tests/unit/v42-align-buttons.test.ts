@@ -137,6 +137,43 @@ describe('V42-A01 enabling', () => {
     expect(enabled(target, [f, ...free])).toEqual(BOTH);
   });
 
+  it('aligns one layer to a symbol or a component set, and is off in a laid-out mask group', () => {
+    const target = editor();
+    const symbols = [0, 100].map((x) => {
+      const child = rect(target, x, 0, 20);
+      return { child, symbol: ok(target, { type: 'createSymbol', ids: [child] })[0]! };
+    });
+    const [first, second] = symbols as [(typeof symbols)[0], (typeof symbols)[0]];
+    expect(enabled(target, [first.child])).toEqual(ALIGN);
+    expect(enabled(target, [first.symbol])).toEqual(NONE);
+    ok(target, { type: 'combineAsVariants', ids: [first.symbol, second.symbol] });
+    expect(enabled(target, [first.symbol])).toEqual(ALIGN);
+
+    const f = frame(target, 400);
+    const path = ok(target, {
+      type: 'createPath',
+      verbs: ['move', 'line', 'line', 'close'],
+      points: [0, 0, 50, 0, 50, 50],
+      parent: f,
+    })[0]!;
+    const masked = rect(target, 0, 0, 20, f);
+    ok(target, { type: 'groupNodes', ids: [path, masked], kind: 'maskGroup' });
+    ok(target, { type: 'addAutoLayout', ids: [f] });
+    expect(enabled(target, [masked])).toEqual(NONE);
+  });
+
+  it('sends the whole selection, a parent with its child included', () => {
+    const target = editor();
+    const f = frame(target, 300);
+    const ids = [rect(target, 10, 10, 10, f), f, rect(target, 0, 0, 10)];
+    const { document, keymap } = target.getSnapshot();
+    expect(alignButtons(document, ids, keymap).align[0]!.command).toEqual({
+      type: 'alignNodes',
+      ids,
+      edge: 'left',
+    });
+  });
+
   it('acts on locked layers, as the panel does', () => {
     const target = editor();
     const ids = [rect(target, 0, 0, 10), rect(target, 20, 0, 10)];
@@ -154,17 +191,26 @@ describe('V42-A02 section', () => {
     ok(target, { type: 'setSelection', ids });
     const html = panel(target);
     expect(html).toMatch(/data-testid="property-panel"><fieldset[^>]*><legend>Align<\/legend>/u);
-    const { align, distribute } = alignButtons(
-      target.getSnapshot().document,
-      ids,
-      target.getSnapshot().keymap,
+    // The U2 table, in order.
+    const names = [
+      ['align-left', 'Align left'],
+      ['align-hcenter', 'Align horizontal centres'],
+      ['align-right', 'Align right'],
+      ['align-top', 'Align top'],
+      ['align-vcenter', 'Align vertical centres'],
+      ['align-bottom', 'Align bottom'],
+      ['distribute-horizontal', 'Distribute horizontal spacing'],
+      ['distribute-vertical', 'Distribute vertical spacing'],
+    ] as const;
+    expect(html.match(/(?<=data-testid=")(?:align|distribute)-(?!row)[a-z]+/gu)).toEqual(
+      names.map(([testId]) => testId),
     );
-    for (const { testId, label } of [...align, ...distribute]) {
+    for (const [testId, label] of names) {
       expect(hasIcon(testId), testId).toBe(true);
-      expect(tag(html, testId)).toContain(`aria-label="${label}" title="${label}"`);
+      const button = tag(html, testId);
+      expect(button).toContain(`aria-label="${label}" title="${label}"`);
+      expect(button.includes('disabled'), testId).toBe(testId.startsWith('distribute'));
     }
-    for (const { testId } of align) expect(tag(html, testId)).not.toContain('disabled');
-    for (const { testId } of distribute) expect(tag(html, testId)).toContain('disabled');
   });
 
   it('shows a host-bound shortcut in the tooltip', () => {

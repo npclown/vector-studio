@@ -22,11 +22,12 @@ export function AlignSection() {
   const selection = useSelection();
   const document = useEditorSelector((snapshot) => snapshot.document);
   const keymap = useEditorSelector((snapshot) => snapshot.keymap);
-  // A refusal shows only while the selection it was made on stays selected.
-  const [refusal, setRefusal] = useState({ selection: '', text: '' });
-  if (selection.length === 0) return null;
+  // A refusal lasts until the selection changes (V42-U4): cleared during render, React's
+  // "previous render" state pattern, so reselecting the same layers does not bring it back.
   const key = JSON.stringify(selection);
-  const status = refusal.selection === key ? refusal.text : '';
+  const [refusal, setRefusal] = useState({ selection: key, text: '' });
+  if (refusal.selection !== key) setRefusal({ selection: key, text: '' });
+  if (selection.length === 0) return null;
   const { align, distribute } = alignButtons(document, selection, keymap);
   const button = ({ testId, label, title, command }: AlignButton) => (
     <button
@@ -63,9 +64,9 @@ export function AlignSection() {
         />
         {distribute.map(button)}
       </div>
-      {status !== '' && (
+      {refusal.text !== '' && (
         <p data-testid="align-refusal" role="status" style={{ color: '#b00' }}>
-          {status}
+          {refusal.text}
         </p>
       )}
     </fieldset>

@@ -60,4 +60,5 @@ Default keyboard shortcuts, context menu entries, a typed gap value ("tidy up"),
 
 - Contract review r1, 2026-12-23: NOT READY (layers in a group inside an auto-layout frame were enabled; wording and evidence gaps). All findings applied before implementation.
 - Implementation, 2026-12-23, cloud container (Linux, Node 24.22.1): V42-A01 and A02 pass in `tests/unit/v42-align-buttons.test.ts` (14 tests). The A03 and A05 spec passes 2/2 as a headless Chromium smoke run, which is not the headed evidence.
+- Implementation review, 2026-12-23: READY WITH FOLLOW-UPS, applied (a cleared refusal came back on reselecting; the names are now asserted literally; symbol, component set, mask group and parent-with-child cases added).
 - Pending: headed Chrome and Edge runs of A03, A05 and A04 on the main PC.
