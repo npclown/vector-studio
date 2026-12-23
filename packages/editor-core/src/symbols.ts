@@ -72,7 +72,7 @@ function detach(draft: Draft, document: DocumentV8, planned: Plan, ids: readonly
         parent: node.parent === source.id ? id : copyOf.get(node.parent)!,
       };
       if (isContainer(node)) copy.children = node.children.map((child) => copyOf.get(child)!);
-      draft.set(copy as NodeV8);
+      draft.setDetached(copy as NodeV8);
     }
     // V-34 section 4.2: detaching keeps the instance's `layoutSizing` (hug cannot apply).
     const sizing = (instance as { layoutSizing?: LayoutSizing }).layoutSizing;
@@ -85,7 +85,7 @@ function detach(draft: Draft, document: DocumentV8, planned: Plan, ids: readonly
               vertical: sizing.vertical === 'hug' ? 'fixed' : sizing.vertical,
             },
           };
-    draft.set({
+    draft.setDetached({
       ...kept,
       id,
       name: instance.name,
