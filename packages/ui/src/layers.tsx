@@ -131,6 +131,8 @@ function NameInput({
   onCancel: () => void;
 }>) {
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // V58-R2: this key belongs to the input method; a plain Enter may follow it.
+    if (event.nativeEvent.isComposing) return;
     if (event.key === 'Enter') onCommit();
     else if (event.key === 'Escape') onCancel();
   };
@@ -153,14 +155,17 @@ function NameInput({
 function Actions({
   buttons,
   onRun,
-}: Readonly<{ buttons: readonly ActionButton[]; onRun: (button: ActionButton) => void }>) {
+}: Readonly<{
+  buttons: readonly ActionButton[];
+  onRun: (button: ActionButton, event: MouseEvent) => void;
+}>) {
   return buttons.map((button) => (
     <button
       key={button.testId}
       type="button"
       data-testid={button.testId}
       disabled={button.disabled}
-      onClick={() => onRun(button)}
+      onClick={(event) => onRun(button, event)}
     >
       {button.label}
     </button>
@@ -173,6 +178,10 @@ function Actions({
  * replaces that page's button with a rename textbox (`renamePage` on Enter or blur, Escape
  * cancels). The add, duplicate and remove buttons (`add-page`, `duplicate-page`, `remove-page`)
  * sit outside that element; a refused command shows its code (`pages-refusal`).
+ *
+ * The list grows and shrinks under a pointer that has not moved, so the later clicks of a
+ * double-click can land on another control (V-58 contract, V58-P1 and P2). Their `detail` goes on
+ * counting: a page action ignores them, and a row takes them only if the first click was its own.
  */
 export function PageList() {
   const execute = useEditorCommands();
@@ -187,6 +196,8 @@ export function PageList() {
     (command) => show(execute(command)),
   );
   const { draft } = rename;
+  /** The row that took the first click of the current series, if one did. */
+  const clicked = useRef<string | null>(null);
   return (
     <div role="group" aria-label="pages" style={PAGES}>
       <nav data-testid="pages" style={ROW}>
@@ -206,8 +217,13 @@ export function PageList() {
               type="button"
               data-testid={button.testId}
               aria-pressed={button.pressed}
-              onClick={() => show(execute(button.command))}
-              onDoubleClick={() => rename.start(button.id, button.label)}
+              onClick={(event) => {
+                if (event.detail <= 1) clicked.current = button.id;
+                if (clicked.current === button.id) show(execute(button.command));
+              }}
+              onDoubleClick={() => {
+                if (clicked.current === button.id) rename.start(button.id, button.label);
+              }}
             >
               {button.label}
             </button>
@@ -216,7 +232,11 @@ export function PageList() {
       </nav>
       <Actions
         buttons={pageActions(pages, active)}
-        onRun={(button) => show(runPageAction(execute, button))}
+        onRun={(button, event) => {
+          if (event.detail > 1) return;
+          clicked.current = null;
+          show(runPageAction(execute, button));
+        }}
       />
       {refusal === null ? null : (
         <output role="status" data-testid="pages-refusal">

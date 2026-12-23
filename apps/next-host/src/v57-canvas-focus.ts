@@ -3,7 +3,9 @@ import { useEffect, type RefObject } from 'react';
 // V-57 (docs/plans/viz-v57-canvas-focus-contract.md): the editor reads its shortcuts from the
 // canvas, so a mouse press on a panel button, which leaves focus on that button, made the next
 // shortcut do nothing. After a pointer press anywhere in the studio, focus goes back to the canvas
-// unless it is somewhere that takes keys itself. Keyboard use of a control never moves focus.
+// unless it is somewhere that takes keys itself. Keyboard use of a control never moves focus, except
+// when Enter or Escape closes the text field it was pressed in (V-58,
+// docs/plans/viz-v58-rename-page-double-click-contract.md).
 
 /** Controls that have nothing left to do with the keyboard once a pointer has pressed them. */
 const PRESSED =
@@ -13,6 +15,8 @@ const DIALOG = 'dialog, [role="dialog"]';
 const GUIDE = '.vs-guide';
 /** Controls that a pointer goes on using after the press; they give focus back on `change`. */
 const PICKERS = 'select, input[type="color"], input[type="range"]';
+/** What a repeated mouse press does something in; elsewhere it only selects text. */
+const PRESSABLE = 'button, summary, label, input, select, textarea, canvas';
 
 /** What `returnsFocus` reads of an element. */
 type FocusedLike = Readonly<{
@@ -45,7 +49,10 @@ export function returnsFocus(
   return active.matches(PRESSED) || (picked && active.matches(PICKERS));
 }
 
-/** V-57: gives focus back to the studio's canvas after pointer presses in `root`. */
+/**
+ * V-57: gives focus back to the studio's canvas after pointer presses in `root`. V-58: also after
+ * Enter or Escape closed a text field there.
+ */
 export function useCanvasFocusReturn(root: RefObject<HTMLElement | null>): void {
   useEffect(() => {
     const element = root.current;
@@ -55,6 +62,12 @@ export function useCanvasFocusReturn(root: RefObject<HTMLElement | null>): void 
     let inside = false;
     /** Whether a pointer, not a key, was used last. */
     let pointer = false;
+    /** The text field in the studio that the current key-down went to. */
+    let field: HTMLInputElement | null = null;
+    /** The `code` of the key that closed a text field, while it is held. */
+    let closedBy: string | null = null;
+    /** Whether the current series of mouse presses began on a button. */
+    let onButton = false;
     const settle = (picked: boolean) => {
       const active = document.activeElement;
       const nowhere = active === null || active === document.body;
@@ -74,8 +87,47 @@ export function useCanvasFocusReturn(root: RefObject<HTMLElement | null>): void 
         target instanceof Element && element.contains(target) && target.closest(GUIDE) === null;
       pointer = true;
     };
-    const onKeyDown = () => {
+    // V58-R1: the canvas has focus once the field is gone, so the rest of a held key would reach it
+    // (a held Enter would open the renamed text layer and type over it).
+    const onKeyDown = (event: KeyboardEvent) => {
       pointer = false;
+      // Another key pressed meanwhile does not end the hold.
+      if (event.code === closedBy) {
+        if (event.repeat) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        closedBy = null;
+      }
+      const { target } = event;
+      field =
+        (event.key === 'Enter' || event.key === 'Escape') &&
+        target instanceof HTMLInputElement &&
+        element.contains(target)
+          ? target
+          : null;
+    };
+    // The window's bubble phase comes after React has handled the key and removed the field.
+    const onKeyDownHandled = (event: KeyboardEvent) => {
+      if (field === null || field.isConnected) return;
+      closedBy = event.code;
+      const active = document.activeElement;
+      if (active === null || active === document.body) settle(false);
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      if (event.code === closedBy) closedBy = null;
+    };
+    // V58-P3: a page action can move the layout, so the second press of a double-click on it lands
+    // on a heading. That is no wish to select its text, which would keep focus off the canvas.
+    const onMouseDown = (event: MouseEvent) => {
+      const { target } = event;
+      if (!(target instanceof Element) || !element.contains(target)) {
+        onButton = false;
+        return;
+      }
+      if (event.detail <= 1) onButton = target.closest('button') !== null;
+      else if (onButton && target.closest(PRESSABLE) === null) event.preventDefault();
     };
     // The window's bubble phase comes after React's handlers and the focus changes they make (a
     // menu that opens, a dialog that closes). A click made by a key has detail 0.
@@ -95,13 +147,19 @@ export function useCanvasFocusReturn(root: RefObject<HTMLElement | null>): void 
       });
     };
     window.addEventListener('pointerdown', onPointerDown, true);
+    window.addEventListener('mousedown', onMouseDown, true);
     window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keydown', onKeyDownHandled);
+    window.addEventListener('keyup', onKeyUp, true);
     window.addEventListener('click', onClick);
     window.addEventListener('pointerup', onPointerUp, true);
     element.addEventListener('change', onChange, true);
     return () => {
       window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('mousedown', onMouseDown, true);
       window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keydown', onKeyDownHandled);
+      window.removeEventListener('keyup', onKeyUp, true);
       window.removeEventListener('click', onClick);
       window.removeEventListener('pointerup', onPointerUp, true);
       element.removeEventListener('change', onChange, true);
