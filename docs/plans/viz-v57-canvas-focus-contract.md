@@ -1,6 +1,6 @@
 # V-57 contract: shortcuts work after a panel press
 
-Status: r4, in review. Full tier (user-visible behaviour). Visualization-track item [V-57](d9-visualization-track.md#status-index). It follows from the user's approval of 2026-12-23 of the gap-audit fixes ("전체 진행해") and closes a limit disclosed in [V-49, section 8](viz-v49-text-styles-contract.md#8-disclosures).
+Status: r4, reviewed READY 2026-12-23; headed runs pending. Full tier (user-visible behaviour). Visualization-track item [V-57](d9-visualization-track.md#status-index). It follows from the user's approval of 2026-12-23 of the gap-audit fixes ("전체 진행해") and closes a limit disclosed in [V-49, section 8](viz-v49-text-styles-contract.md#8-disclosures).
 
 ## 1. Cause
 
@@ -40,7 +40,7 @@ F1 to F4 are in `apps/next-host/src/v57-canvas-focus.ts`, on the studio's root e
 | V57-A4 | In text edit mode, a size typed in the panel, then B, then typing: the size commits, the text is bold and the typed text replaces the selection | `test:v57-canvas-focus` |
 | V57-A5 | The decision table of F1 to F3. F5: canvas focus goes to the text input in text edit mode, without leaving it, and stays on the canvas otherwise (the canvas's `onFocus` itself is covered by A4) | `tests/unit/v57-canvas-focus.test.ts` |
 | V57-A6 | With the guide shown, a layer selected and the clipboard refused, Ctrl+C copies the address | `test:v50-webgpu-guide` |
-| V57-A7 | Still pass: `test:m6b-next-host`, `test:m8-next-host`, `test:v38-rulers`, `test:v39-styles`, `test:v42-align`, `test:v43-autosave`, `test:v46-topbar`, `test:v48-layer-drag`, `test:v49-text-styles`, `test:v50-webgpu-guide`, `test:v51-new-document`, `test:v55-duplicate-page` | Headed on the main PC |
+| V57-A7 | Still pass: `test:m6b-next-host`, `test:m8-next-host`, `test:v38-rulers`, `test:v39-styles`, `test:v42-align`, `test:v43-autosave`, `test:v46-topbar`, `test:v48-layer-drag`, `test:v49-text-styles`, `test:v50-webgpu-guide`, `test:v51-new-document`, `test:v54-copy-style`, `test:v55-duplicate-page` | Headed on the main PC |
 
 `test:v57-canvas-focus` runs on `?test=1&layout=studio` in headed Chrome and Edge, with a headless smoke project.
 
@@ -67,3 +67,5 @@ F1 to F4 are in `apps/next-host/src/v57-canvas-focus.ts`, on the studio's root e
 - Review r2 of the contract and the code (2026-12-23, `6c031f7`): NOT READY, one blocking finding (a picker's late `change` took focus from another picker pressed since), four should-fix and seven nits; all applied, or listed in section 5.
 - Review r3 (2026-12-23, `bc981fb`): NOT READY, one blocking finding (a `change` of any field could move focus while the next press was held); applied with two regression cases that fail without the fix.
 - Container run at `bc981fb` (2026-12-23, headless Chromium with V-52 and V-55 merged; not the headed evidence): v39 1, v42 2, v43 5, v46 17, v48 11 (1 skipped), v49 6, v50 7, v51 6, v55 1 (1 skipped), m6b 19 and m8 18 pass. `test:v38-rulers` passes 6 of 7: its canvas capture case finds no GPU backend in the container.
+- Review r4 (2026-12-23, `2ef71c5`): READY, three nits, two applied. The third, a picker that its own `change` removes, does not occur today.
+- Container run at `2ef71c5` (V-54 merged): `test:v57-canvas-focus` 11, v49 6, v50 7, v51 6 and `test:v54-copy-style` pass.
