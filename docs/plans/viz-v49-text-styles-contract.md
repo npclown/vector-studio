@@ -82,7 +82,7 @@ A bar whose run is below 0.5 device px, or outside the target, is not emitted (a
 - Underlines of adjacent runs of different sizes sit at different heights.
 - A build from before this change rejects a document that uses a flag. No build has been released.
 - Strikethrough, other weights and underline styles are not included.
-- After a button pressed from a panel field, the focus is on that button until the canvas is pressed, so keys do not reach the text.
+- After a button pressed from a panel field, the focus is on that button until the canvas is pressed, so keys do not reach the text. Lifted in the studio by [V-57](viz-v57-canvas-focus-contract.md) (2026-12-23).
 - A host gesture that restyles the text at the caret and is then cancelled can drop the typing style.
 - A scene whose only text is underlined no-break spaces has no atlas page, so its bar is missing on the canvas but present in exports.
 - With an opacity below 1, a descender that crosses the bar is blended twice on the canvas.

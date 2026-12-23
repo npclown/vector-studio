@@ -24,6 +24,8 @@ Wrap the editor UI in `EditorProvider` with the editor; every hook and UI compon
 
 Focus leaving the canvas ends text edit mode, except for focus moving to the property panel's text run fields, which edit the text edit selection. The canvas and those fields recognize each other through a `data-text-edit-focus` attribute: an internal marker between `react` and `ui`, not an API for host controls. It is page-wide, so a page holds one editor.
 
+Shortcuts, copy, cut and paste reach the editor only while the canvas has focus, and a mouse press on a host button takes it away. The host gives it back by calling `focus()` on the `<canvas>` that `EditorCanvas` renders; in text edit mode the canvas passes focus on to its text input. next-host's studio does this after pointer presses, except where the user goes on in the page: a field, a menu, a dialog, selected text ([`v57-canvas-focus.ts`](../apps/next-host/src/v57-canvas-focus.ts), [V-57 contract](plans/viz-v57-canvas-focus-contract.md)).
+
 ## Hooks
 
 The hooks are in [`context.tsx`](../packages/react/src/context.tsx) and [`hooks.ts`](../packages/react/src/hooks.ts):

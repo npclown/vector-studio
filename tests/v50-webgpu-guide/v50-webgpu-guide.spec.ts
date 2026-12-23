@@ -66,6 +66,18 @@ test('V50-A04: a refused clipboard selects the address for Ctrl+C', async ({ pag
     Clipboard.prototype.writeText = () => Promise.reject(new Error('refused'));
   });
   await page.goto(STUDIO);
+  // V57-F2: a selected layer is not copied instead, since the guide keeps focus.
+  await page.waitForFunction(() => '__p5Host' in window);
+  await page.evaluate(() => {
+    const { editor } = (
+      window as unknown as {
+        __p5Host: { editor: { execute(command: object): { ids: string[] } } };
+      }
+    ).__p5Host;
+    const frame = { x: 0, y: 0, width: 10, height: 10 };
+    const { ids } = editor.execute({ type: 'createRectangle', frame });
+    editor.execute({ type: 'setSelection', ids });
+  });
   await copy(page).click();
   await expect(copy(page)).toHaveText(/^Press /);
   const expected = await address(page).innerText();

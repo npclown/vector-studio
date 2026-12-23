@@ -437,6 +437,14 @@ export class CanvasInput {
     if (result.consumed === true) event.preventDefault();
   }
 
+  /**
+   * The canvas got focus. In text edit mode the textarea takes the typing (M6b-H1), so a host that
+   * focuses the canvas gives the keyboard back to the text (V57-F5).
+   */
+  focused(): void {
+    if (this.text?.active === true) this.text.focusInput();
+  }
+
   keyDown(event: KeyLike): void {
     // V32-H3: the Place image shortcut, from this handler so the picker opens inside the user
     // activation; not in text edit mode, where the key belongs to the text.

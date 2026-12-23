@@ -51,7 +51,10 @@ test('V51-A4: a drawing is replaced only by "Start new"', async ({ page }) => {
     if (leave === 'Escape') await page.keyboard.press('Escape');
     else await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog).toBeHidden();
-    await expect(newFile(page)).toBeFocused();
+    // V57-F1: after a pointer press the canvas has focus, after a key the button.
+    await expect(
+      leave === 'Escape' ? newFile(page) : page.locator('.vs-canvas canvas'),
+    ).toBeFocused();
     await expectLayers(page, 1);
   }
 
