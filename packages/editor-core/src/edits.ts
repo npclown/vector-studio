@@ -131,7 +131,13 @@ export { deepFreeze };
 export type { CustomRules, EditContext, EditResult };
 
 /** Defaults for creation when the command gives no style (P5 plan section 14, M1 section 4.1). */
-export const DEFAULT_RECTANGLE_FILL = deepFreeze({ r: 0.8, g: 0.8, b: 0.8, a: 1 } as const);
+// V-60: `#2B8A3E`, apart from black, white and light grey, and from every overlay colour.
+export const DEFAULT_RECTANGLE_FILL = deepFreeze({
+  r: 43 / 255,
+  g: 138 / 255,
+  b: 62 / 255,
+  a: 1,
+} as const);
 export const DEFAULT_PATH_STROKE = deepFreeze({
   color: { r: 0, g: 0, b: 0, a: 1 },
   width: 1,

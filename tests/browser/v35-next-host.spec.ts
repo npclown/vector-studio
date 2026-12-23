@@ -182,8 +182,8 @@ test('V35-A08: three fills, reorder, hide, opacity, fill and node modes, undo', 
   const fills = async () =>
     ((await node(page, a!)) as unknown as { fills: unknown[] }).fills.length;
 
-  // Add: the default grey, normal, on top of the red.
-  await step('add fill', () => page.getByTestId('fill-add').click(), [204, 204, 204]);
+  // Add: the default fill (V-60), normal, on top of the red.
+  await step('add fill', () => page.getByTestId('fill-add').click(), [43, 138, 62]);
   expect(await fills()).toBe(2);
   // The top row is the new fill (display position 0): multiply over the red.
   await step(
@@ -191,24 +191,24 @@ test('V35-A08: three fills, reorder, hide, opacity, fill and node modes, undo', 
     async () => {
       await page.getByLabel('Fill blend mode', { exact: true }).selectOption('multiply');
     },
-    [204, 0, 0],
+    [43, 0, 0],
   );
   // Hide it: the red shows. Show it again.
   await step('hide', () => page.getByTestId('fill-0-visible').click(), [255, 0, 0]);
-  await step('show', () => page.getByTestId('fill-0-visible').click(), [204, 0, 0]);
+  await step('show', () => page.getByTestId('fill-0-visible').click(), [43, 0, 0]);
   // A third fill on top, normal: it covers the others.
-  await step('add third fill', () => page.getByTestId('fill-add').click(), [204, 204, 204]);
+  await step('add third fill', () => page.getByTestId('fill-add').click(), [43, 138, 62]);
   expect(await fills()).toBe(3);
   await expect(page.getByTestId('fill-row-2')).toBeVisible();
-  // Reorder: the multiply fill moves to the top, over the grey: 0.8 · 0.8.
-  await step('move down', () => page.getByTestId('fill-0-down').click(), [163, 163, 163]);
-  // Opacity 50 % on the top (multiply) fill: 0.8 · (0.5 + 0.5 · 0.8).
+  // Reorder: the multiply fill moves to the top, over the default: c · c.
+  await step('move down', () => page.getByTestId('fill-0-down').click(), [7, 75, 15]);
+  // Opacity 50 % on the top (multiply) fill: c · (0.5 + 0.5 · c).
   await step(
     'opacity',
     async () => {
       await commitField(page, 'Fill opacity', '50');
     },
-    [184, 184, 184],
+    [25, 106, 39],
   );
   // The node's own mode, multiply: the result over the blue backdrop keeps its blue channel only.
   await step(
@@ -216,7 +216,7 @@ test('V35-A08: three fills, reorder, hide, opacity, fill and node modes, undo', 
     async () => {
       await page.getByLabel('Blend mode', { exact: true }).selectOption('multiply');
     },
-    [0, 0, 184],
+    [0, 0, 39],
   );
   expect(((await node(page, a!)) as { blendMode: string }).blendMode).toBe('multiply');
 

@@ -15,7 +15,7 @@ type Json = Record<string, unknown>;
 const START = { horizontal: 'start', vertical: 'start' };
 const red = { r: 1, g: 0, b: 0, a: 1 };
 const blue = { r: 0, g: 0, b: 1, a: 1 };
-const grey = { r: 0.8, g: 0.8, b: 0.8, a: 1 };
+const added = { r: 43 / 255, g: 138 / 255, b: 62 / 255, a: 1 };
 
 const fill = (paint: unknown, extra: Json = {}) => ({
   paint,
@@ -106,8 +106,8 @@ describe('V35-C1 addFill, setFill, removeFill, moveFill', () => {
   it('adds the default fill on top, to the nodes that take fills, as one step', () => {
     const target = setup();
     ok(target, { type: 'addFill', ids: ['a', 'b', 'l'] });
-    expect(fillsOf(target, 'a')).toEqual([fill(red), fill(grey)]);
-    expect(fillsOf(target, 'b')).toEqual([fill(grey)]);
+    expect(fillsOf(target, 'a')).toEqual([fill(red), fill(added)]);
+    expect(fillsOf(target, 'b')).toEqual([fill(added)]);
     expect(fillsOf(target, 'l')).toBeUndefined();
     expect(depth(target)).toBe(1);
     ok(target, { type: 'undo' });
@@ -248,7 +248,7 @@ describe('V35-S5 and C1 setStyle, setNodeProps and the create commands', () => {
     const [e] = ok(target, { type: 'createEllipse', frame, fill: blue });
     const [f] = ok(target, { type: 'createFrame', frame, fills: [fill(red), fill(blue)] } as never);
     const [n] = ok(target, { type: 'createRectangle', frame, fill: null });
-    expect(fillsOf(target, r!)).toEqual([fill(grey)]);
+    expect(fillsOf(target, r!)).toEqual([fill(added)]);
     expect(fillsOf(target, e!)).toEqual([fill(blue)]);
     expect(fillsOf(target, f!)).toEqual([fill(red), fill(blue)]);
     expect(fillsOf(target, n!)).toEqual([]);
@@ -281,7 +281,7 @@ describe('V35-C4 paste, boolean, ungroup', () => {
     ok(target, { type: 'setStyle', ids: ['a'], style: { blendMode: 'darken' } as never });
     const [id] = ok(target, { type: 'booleanNodes', ids: ['a', 'b'], op: 'union' });
     const result = target.query({ type: 'node', id: id! }) as NodeV8 & Json;
-    expect(result.fills).toEqual([fill(red), fill(grey)]);
+    expect(result.fills).toEqual([fill(red), fill(added)]);
     expect(result.blendMode).toBe('darken');
   });
 

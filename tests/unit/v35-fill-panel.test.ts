@@ -185,8 +185,22 @@ describe('V35-C2 the commands of the controls', () => {
     ok(target, setFillCommand(holders(), 0, { paint: red }));
     ok(target, replaceFillsCommand(holders()));
     expect(holders().map((node) => node.fills)).toEqual([
-      [{ paint: { r: 0.8, g: 0.8, b: 0.8, a: 1 }, visible: true, opacity: 1, blendMode: 'normal' }],
-      [{ paint: { r: 0.8, g: 0.8, b: 0.8, a: 1 }, visible: true, opacity: 1, blendMode: 'normal' }],
+      [
+        {
+          paint: { r: 43 / 255, g: 138 / 255, b: 62 / 255, a: 1 },
+          visible: true,
+          opacity: 1,
+          blendMode: 'normal',
+        },
+      ],
+      [
+        {
+          paint: { r: 43 / 255, g: 138 / 255, b: 62 / 255, a: 1 },
+          visible: true,
+          opacity: 1,
+          blendMode: 'normal',
+        },
+      ],
     ]);
     for (let i = 0; i < 7; i += 1) ok(target, { type: 'undo' });
     expect(depth()).toBe(start);
