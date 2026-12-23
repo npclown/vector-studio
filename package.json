@@ -62,6 +62,7 @@
     "test:v43-autosave": "playwright test --config playwright.v43-autosave.config.ts",
     "test:v47-drag-modifiers": "playwright test --config playwright.v47-drag-modifiers.config.ts",
     "test:v42-align": "playwright test --config playwright.v42-align.config.ts",
+    "test:v54-copy-style": "playwright test --config playwright.v54-copy-style.config.ts",
     "test:v49-text-styles": "playwright test --config playwright.v49-text-styles.config.ts",
     "test:e26": "playwright test --config playwright.e26.config.ts",
     "test:e41-next-host": "playwright test --config playwright.e41-studio.config.ts",

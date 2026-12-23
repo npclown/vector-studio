@@ -26,6 +26,7 @@ import {
 } from './arrange.js';
 import { booleanNodes } from './boolean-command.js';
 import { paste } from './clipboard.js';
+import { pasteStyle } from './copy-style.js';
 import { addEffect, removeEffect, setEffect } from './effect-commands.js';
 import { addFill, moveFill, removeFill, setFill } from './fill-commands.js';
 import { insertImages, setImageFill, setImagePaint } from './image-commands.js';
@@ -383,6 +384,8 @@ export function applyEdit(
       return setLayerState(document, command, context, custom, finish);
     case 'setStyle':
       return setStyle(document, command, context, custom, finish);
+    case 'pasteStyle':
+      return pasteStyle(document, command, context, custom, finish);
     case 'deleteNodes': {
       const ids = uniqueIds(command.ids);
       if (ids === null || ids.length === 0) return fail('editor.invalid-command', '/ids');

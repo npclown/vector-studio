@@ -90,6 +90,14 @@ function thenSelect(command: Command): NonNullable<ContextMenuItem['run']> {
   };
 }
 
+/** Whether the node `id` is locked, by itself or by an ancestor (V31-E2). */
+function lockedInTree(document: EditorSnapshot['document'], id: string): boolean {
+  for (let node = document.nodes[id]; node !== undefined; node = document.nodes[node.parent]) {
+    if (node.locked === true) return true;
+  }
+  return false;
+}
+
 /**
  * The delete item. In path edit mode it removes the selected anchors, as the Delete key does
  * there (removing every anchor deletes the path, M3-Q4), and is disabled with none selected;
@@ -132,7 +140,7 @@ function pasteItem(keymap: readonly KeyBinding[], point: PagePoint): ContextMenu
 
 /**
  * The menu for the editor state (V-25 slice 10). With a selection: clipboard and edit items
- * (copy, cut, paste here, duplicate, delete), arrange (bring to front, forward, send backward,
+ * (copy, cut, paste here, duplicate, delete), copy and paste style (V-54), arrange (bring to front, forward, send backward,
  * to back), grouping (group, ungroup for one selected group or mask group, mask for two or
  * more), booleans (union, subtract, intersect, exclude, only when the selection qualifies,
  * E41), show or hide (hide when any selected node is visible) and lock or unlock (lock when any
@@ -213,6 +221,23 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
         thenSelect({ type: 'duplicateNodes', ids }),
       ),
       deleteItem(snapshot, shortcut('delete')),
+    ],
+    // V-54 contract, V54-U1: without IDs, so both act as their keys do.
+    [
+      item(
+        'copy-style',
+        'Copy style',
+        shortcut('copyStyle'),
+        ids.length === 1 ? single({ type: 'copyStyle' }) : null,
+      ),
+      item(
+        'paste-style',
+        'Paste style',
+        shortcut('pasteStyle'),
+        snapshot.hasCopiedStyle && ids.some((id) => !lockedInTree(document, id))
+          ? single({ type: 'pasteStyle' })
+          : null,
+      ),
     ],
     [
       reorder('front', 'Bring to front', 'front'),
