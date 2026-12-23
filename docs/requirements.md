@@ -149,6 +149,7 @@ Decided 2026-10-24 for P3 ([E11-Q3 (a)](plans/d9-e11-p3-c03-c05-closure-contract
 ## Platform and performance
 
 - Current desktop Chrome and Edge are the prototype target.
+- When WebGPU is unavailable, the next-host studio says why over the canvas. If the browser gives no graphics adapter, it names the browser's graphics acceleration setting and copies its address (since 2026-12-23, requested by the user; [V-50 contract](plans/viz-v50-webgpu-guide-contract.md))
 - A document may contain 10,000 nodes.
 - In a worst-case scene, all 10,000 nodes may be visible.
 - Typical editing targets 60 frames per second.

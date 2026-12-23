@@ -174,6 +174,12 @@ export function webGpuUnavailableMessage(diagnostic: RendererDiagnostic): string
   if (diagnostic.code === DIAGNOSTIC_CODES.API_UNAVAILABLE) {
     return `${base} Use a browser with WebGPU enabled, such as a current Chrome or Edge.`;
   }
+  if (diagnostic.code === DIAGNOSTIC_CODES.ADAPTER_UNAVAILABLE) {
+    return (
+      `${base} Turn on graphics (hardware) acceleration in the browser's settings and restart ` +
+      'the browser, or update the graphics driver.'
+    );
+  }
   return base;
 }
 
