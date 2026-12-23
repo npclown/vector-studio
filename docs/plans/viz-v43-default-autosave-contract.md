@@ -1,6 +1,6 @@
 # V-43 contract: the studio keeps your work across a reload
 
-Status: implemented and reviewed 2026-12-23, headed A6 and A7 pending (section 7), Full tier (user-visible behavior; additive options and one code in `persistence-idb`). Visualization-track item [V-43](d9-visualization-track.md#status-index). The user approved the fix on 2026-12-23 ("전체 진행해", all nine items of the 2026-12-23 gap audit; this is fix 1). Questions V43-Q1 to V43-Q5 (section 6) are adopted as recommended under the user's standing instruction of 2026-10-24 (추천안 자동 채택, recommended option auto-adopted).
+Status: DONE 2026-12-23 (#607; headed record in section 7), Full tier (user-visible behavior; additive options and one code in `persistence-idb`). Visualization-track item [V-43](d9-visualization-track.md#status-index). The user approved the fix on 2026-12-23 ("전체 진행해", all nine items of the 2026-12-23 gap audit; this is fix 1). Questions V43-Q1 to V43-Q5 (section 6) are adopted as recommended under the user's standing instruction of 2026-10-24 (추천안 자동 채택, recommended option auto-adopted).
 
 ## 1. Diagnosis
 
@@ -86,4 +86,5 @@ This item updates the requirement (`docs/requirements.md`, Persistence), dated a
 - Contract review r1 (2026-12-23): NOT READY, two blocking findings (a restore over early edits; an incomplete "unsaved" rule) and eight should-fix; applied in r2 (H5 added; H2 rewritten; guarded `clear`; "Save this version" always has an effect or stays; disclosures; A7 widened).
 - Contract review r2 (2026-12-23): READY, two document corrections and five nits, all applied.
 - Implementation review r1 (2026-12-23): READY WITH FOLLOW-UPS, no blocking finding; the three should-fix items (the drag defect disclosure, a failed read under "Save this version", the leave handler's flush) and the test and comment nits are applied.
-- Headless Chromium in the cloud (2026-12-23): `tests/v43-autosave` 5/5 and the M5 next-host spec's smoke project 5/5. Headed A6 and A7 on the main PC: pending.
+- Headless Chromium in the cloud (2026-12-23): `tests/v43-autosave` 5/5 and the M5 next-host spec's smoke project 5/5.
+- Headed record (main PC, 2026-12-23, at `e154522`, Chrome 159.0.8154.113 and Edge 159.0.4402.78), all PASS, per browser: `test:v43-autosave` 5, `test:m5-next-host` 5, the m4 and m7 `persist=1` reload tests 1 each, `V32-A08 paste` 1. A scripted check at `/` in a fresh profile, in both browsers: two shapes were there after a reload with no prompt, and a reload right after a third raised the prompt. A check by a person's hand: NOT RUN.
