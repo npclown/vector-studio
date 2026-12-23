@@ -33,6 +33,11 @@ export function isValidFamily(value: unknown): value is string {
   return true;
 }
 
+/** V49-L1: an optional boolean. */
+export function isFlag(value: unknown): value is boolean | undefined {
+  return value === undefined || typeof value === 'boolean';
+}
+
 const ALIGNS = new Set(['left', 'center', 'right']);
 
 /**
@@ -49,12 +54,14 @@ export function checkRequest(request: TextLayoutRequest): void {
   if (!Array.isArray(runs) || runs.length === 0) throw new TypeError('text-dom: no runs');
   for (const run of runs as readonly unknown[]) {
     if (typeof run !== 'object' || run === null) throw new TypeError('text-dom: invalid run');
-    const { text, family, size } = run as Record<string, unknown>;
+    const { text, family, size, bold, italic } = run as Record<string, unknown>;
     if (typeof text !== 'string') throw new TypeError('text-dom: invalid run text');
     if (!isValidFamily(family)) throw new TypeError('text-dom: invalid run family');
     if (typeof size !== 'number' || !(size > 0 && size <= SCENE_TEXT_MAX_SIZE)) {
       throw new TypeError('text-dom: invalid run size');
     }
+    if (!isFlag(bold)) throw new TypeError('text-dom: invalid run bold');
+    if (!isFlag(italic)) throw new TypeError('text-dom: invalid run italic');
   }
   if (width !== null && !(typeof width === 'number' && Number.isFinite(width) && width >= 0)) {
     throw new TypeError('text-dom: invalid width');

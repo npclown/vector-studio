@@ -5,7 +5,7 @@ import { nextGeneration } from './generation.js';
 import { createListeners } from './listeners.js';
 import { createMeasurer } from './measure.js';
 import { measurementScale, scaleRequest, unscaleResult } from './scale.js';
-import { checkRequest, isValidFamily, isValidLang } from './validate.js';
+import { checkRequest, isFlag, isValidFamily, isValidLang } from './validate.js';
 
 // `@vector-studio/text-dom` (docs/plans/mvp-m6a-text-model-contract.md, section 4): the browser
 // implementation of `TextLayoutPort`. The host composition creates it on the client and injects
@@ -17,6 +17,9 @@ export type TextDomFont = Readonly<{
   /** One family name (M6a-S3), registered as is. */
   family: string;
   source: TextDomFontSource;
+  /** V49-L2: the source is the family's bold or italic face; default its regular one. */
+  bold?: boolean;
+  italic?: boolean;
 }>;
 
 export type TextDomOptions = Readonly<{
@@ -283,6 +286,8 @@ export function createTextDom(options: TextDomOptions): TextDom {
         throw new TypeError('text-dom: the font is not an object');
       }
       if (!isValidFamily(font.family)) throw new TypeError('text-dom: invalid font family');
+      if (!isFlag(font.bold)) throw new TypeError('text-dom: invalid font bold');
+      if (!isFlag(font.italic)) throw new TypeError('text-dom: invalid font italic');
       const source = faceSource(font.source);
       const FontFaceConstructor = (view as { FontFace?: typeof FontFace }).FontFace;
       if (fonts === undefined || typeof FontFaceConstructor !== 'function') {
@@ -291,7 +296,13 @@ export function createTextDom(options: TextDomOptions): TextDom {
       let face: FontFace;
       try {
         // Chrome takes the constructor's family as the raw name, not as CSS (M6a-U4 notes).
-        face = new FontFaceConstructor(font.family, source);
+        face =
+          font.bold === true || font.italic === true
+            ? new FontFaceConstructor(font.family, source, {
+                ...(font.bold === true ? { weight: '700' } : {}),
+                ...(font.italic === true ? { style: 'italic' } : {}),
+              })
+            : new FontFaceConstructor(font.family, source);
         fonts.add(face);
       } catch {
         return Promise.resolve('error');

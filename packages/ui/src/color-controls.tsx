@@ -13,7 +13,7 @@ import { Icon } from './icons.js';
 export type TextEditFocus = Readonly<{ onLeave: () => void }>;
 
 /** Whether focus moved to an element of the canvas's text edit focus target (M8-R4). */
-function inTextEditFocus(node: EventTarget | null): boolean {
+export function inTextEditFocus(node: EventTarget | null): boolean {
   const element = node as { closest?: (selector: string) => unknown } | null;
   return (
     element !== null &&

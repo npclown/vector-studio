@@ -1,3 +1,4 @@
+import { sameTextStyle } from './text-style.js';
 import type {
   BindingKey,
   BindingRef,
@@ -212,17 +213,13 @@ export function bindingHolds(
   return samePaint(expected, actual);
 }
 
-function sameRunStyle(a: TextRun, b: TextRun): boolean {
-  return a.family === b.family && a.size === b.size && samePaint(a.color, b.color);
-}
-
 /** Runs with `color` everywhere, adjacent runs of one style merged (M6a-S1). */
 export function recolourRuns(runs: readonly TextRun[], color: Color): TextRun[] {
   const merged: TextRun[] = [];
   for (const run of runs) {
     const next = { ...run, color: { r: color.r, g: color.g, b: color.b, a: color.a } };
     const last = merged[merged.length - 1];
-    if (last !== undefined && sameRunStyle(last, next)) {
+    if (last !== undefined && sameTextStyle(last, next)) {
       merged[merged.length - 1] = { ...last, text: last.text + next.text };
     } else {
       merged.push(next);

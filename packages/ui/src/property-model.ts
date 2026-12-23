@@ -10,8 +10,10 @@ import type {
   NodeV8,
   SelectionHandles,
   TextEditState,
+  TextFlag,
   TextNodeV8,
   TextRun,
+  TextRunStyle,
 } from '@vector-studio/react';
 import { booleanNotice } from './boolean-model.js';
 import { effectNotice } from './effects-model.js';
@@ -403,11 +405,14 @@ export function runsIn(node: TextNodeV8, start: number, end: number): readonly T
   return found;
 }
 
-/** The run style fields: family, size and colour. */
+/** The run style fields: family, size, colour and the V-49 flags. */
 export type RunStyle = Readonly<{
   family: Common<string>;
   size: Common<number>;
   color: Common<Color>;
+  bold: Common<boolean>;
+  italic: Common<boolean>;
+  underline: Common<boolean>;
 }>;
 
 /**
@@ -419,22 +424,40 @@ export function textRunStyle(
   texts: readonly TextNodeV8[],
   textEdit: TextEditState | null,
 ): RunStyle {
+  // V49-U1: a caret's typing style, or a flag's value over the runs.
+  const typing = texts.some((node) => node.id === textEdit?.id) ? textEdit?.typing : undefined;
   const runs = texts.flatMap((node) => {
     const range = textRange(node, textEdit) ?? { start: textEdit!.focus, end: textEdit!.focus };
     return runsIn(node, range.start, range.end);
   });
+  const flag = (key: TextFlag): Common<boolean> => {
+    const value = typing?.[key];
+    return value === undefined
+      ? commonOf(runs, (run) => run[key] === true)
+      : { state: 'one', value };
+  };
   return {
     family: commonOf(runs, (run) => run.family),
     size: commonOf(runs, (run) => run.size),
     color: commonOf(runs, (run) => run.color),
+    bold: flag('bold'),
+    italic: flag('italic'),
+    underline: flag('underline'),
   };
 }
+
+/** V49-U1: the toggle buttons, in panel order. */
+export const TEXT_FLAG_BUTTONS: readonly Readonly<{ key: TextFlag; label: string }>[] = [
+  { key: 'bold', label: 'Bold' },
+  { key: 'italic', label: 'Italic' },
+  { key: 'underline', label: 'Underline' },
+];
 
 /** One run style edit over `range` as one `setTextStyle`. */
 export function textStyleCommand(
   node: TextNodeV8,
   range: Readonly<{ start: number; end: number }>,
-  style: Readonly<Partial<Pick<TextRun, 'family' | 'size' | 'color'>>>,
+  style: Readonly<Partial<TextRunStyle>>,
 ): Command {
   return { type: 'setTextStyle', id: node.id, start: range.start, end: range.end, style };
 }

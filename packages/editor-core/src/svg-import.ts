@@ -1,7 +1,11 @@
+import type { TextLayoutRequest } from '@vector-studio/contracts';
 import {
   MAX_DASH_ENTRIES,
   MAX_GRADIENT_STOPS,
   MAX_TEXT_LENGTH,
+  sameTextStyle,
+  textFlagsOf,
+  textStyleOf,
   type Color,
   type FillRule,
   type Frame,
@@ -12,6 +16,8 @@ import {
   type Stroke,
   type StrokeCap,
   type StrokeJoin,
+  type TextRun,
+  type TextRunStyle,
 } from '@vector-studio/model';
 import { fail, type Failure } from './draft.js';
 import {
@@ -24,6 +30,7 @@ import {
 } from './geometry.js';
 import type { Matrix } from './geometry.js';
 import { normalizeInputText } from './text-input.js';
+import { requestRun } from './text.js';
 import { FRAGMENT_MARKER } from './clipboard.js';
 import {
   ellipseOutline,
@@ -53,7 +60,7 @@ import { isElement, parseXml, XmlError, type XmlElement, type XmlNode } from './
 // document to clipboard fragment text, whose paste (M2 section 6) inserts it as editable nodes.
 
 /** One text run as the converter asks the layout to measure it. */
-export type SvgTextRun = Readonly<{ text: string; family: string; size: number }>;
+export type SvgTextRun = TextLayoutRequest['runs'][number];
 
 /** The size and first baseline of an `autoWidth` text node of `runs` (V33-C1). */
 export type SvgTextMeasure = Readonly<{ width: number; height: number; baseline: number }>;
@@ -150,7 +157,7 @@ type Converted =
       name: string;
       frame: Frame;
       rotation: number;
-      runs: { text: string; family: string; size: number; color: Color }[];
+      runs: TextRun[];
       align: 'left' | 'center' | 'right';
       opacity: number;
     }
@@ -1017,7 +1024,7 @@ class Converter {
     label: string,
     viewport: { width: number; height: number },
   ): Converted | null {
-    type Piece = { text: string; family: string; size: number; color: Color; newline: boolean };
+    type Piece = TextRunStyle & { text: string; newline: boolean };
     const pieces: Piece[] = [];
     let anchor: { x: number; y: number } | null = null;
     let lineY: number | null = null;
@@ -1030,7 +1037,7 @@ class Converter {
       for (const child of node.children) {
         if (!isElement(child)) {
           pieces.push({
-            ...this.runStyle(nodeStyle),
+            ...this.runStyle(node, nodeStyle),
             text: collapse(child.text, preserve),
             newline: false,
           });
@@ -1050,7 +1057,7 @@ class Converter {
           anchor = { x: x ?? 0, y: y ?? 0 };
           lineY = y;
         } else if (y !== null && lineY !== null && y !== lineY) {
-          pieces.push({ ...this.runStyle(childStyle), text: '', newline: true });
+          pieces.push({ ...this.runStyle(child, childStyle), text: '', newline: true });
           lineY = y;
         }
         const space = child.attributes.get('xml:space');
@@ -1068,7 +1075,7 @@ class Converter {
     if (style.stroke !== 'none') this.skip('text-stroke');
     // Join pieces: default whitespace collapses across pieces and trims the ends.
     const preserve = this.xmlSpace(element) === 'preserve';
-    const runs: { text: string; family: string; size: number; color: Color }[] = [];
+    const runs: (TextRunStyle & { text: string })[] = [];
     let total = '';
     for (const piece of pieces) {
       let text = piece.newline ? '\n' : piece.text;
@@ -1080,14 +1087,8 @@ class Converter {
       if (text === '' || piece.size <= 0) continue;
       total += text;
       const last = runs[runs.length - 1];
-      if (
-        last !== undefined &&
-        last.family === piece.family &&
-        last.size === piece.size &&
-        sameColor(last.color, piece.color)
-      ) {
-        last.text += text;
-      } else runs.push({ text, family: piece.family, size: piece.size, color: piece.color });
+      if (last !== undefined && sameTextStyle(last, piece)) last.text += text;
+      else runs.push({ text, ...textStyleOf(piece) });
     }
     if (!preserve) {
       while (runs.length > 0 && runs[runs.length - 1]!.text.endsWith(' ')) {
@@ -1116,21 +1117,15 @@ class Converter {
     const merged: typeof sized = [];
     for (const run of sized) {
       const last = merged[merged.length - 1];
-      if (
-        last !== undefined &&
-        last.family === run.family &&
-        last.size === run.size &&
-        sameColor(last.color, run.color)
-      ) {
-        last.text += run.text;
-      } else merged.push({ ...run });
+      if (last !== undefined && sameTextStyle(last, run)) last.text += run.text;
+      else merged.push({ ...run });
     }
     for (const run of merged) this.textUnits += run.text.length;
     if (this.textUnits > MAX_SVG_TEXT) throw new TooLarge();
     const key = JSON.stringify(merged);
     let measure = this.measured.get(key);
     if (measure === undefined) {
-      measure = this.measure(merged);
+      measure = this.measure(merged.map((run) => requestRun(run.text, run)));
       this.measured.set(key, measure);
     }
     const anchorValue = style['text-anchor'].trim();
@@ -1174,23 +1169,40 @@ class Converter {
     };
   }
 
-  /** Reports the text styles the model cannot hold (V33-M6), declared on `element` by any source. */
+  /**
+   * Reports the text styles the model cannot hold (V33-M6, V49-E4), declared on `element` by any
+   * source: weights other than 400 and 700, and decorations other than an underline.
+   */
   private styleSkips(element: XmlElement, style: Style): void {
-    for (const property of ['font-weight', 'font-style', 'text-decoration'] as const) {
-      // The nearest declaration on the element or an ancestor (the properties inherit).
-      let value: string | undefined;
-      for (
-        let at: XmlElement | undefined = element;
-        at !== undefined && (value === undefined || value === 'inherit');
-      ) {
-        value = declaredValue(at, property, this.sheet);
-        at = this.parents.get(at);
-      }
-      if (value !== undefined && value !== 'normal' && value !== 'none' && value !== '400') {
-        this.skip(property);
-      }
+    const weight = this.nearest(element, 'font-weight') ?? 'normal';
+    if (!['normal', 'bold', 'bolder', '400', '700'].includes(weight)) this.skip('font-weight');
+    const slant = this.nearest(element, 'font-style') ?? 'normal';
+    if (slant !== 'normal' && !/^(italic|oblique)\b/.test(slant)) this.skip('font-style');
+    for (const value of this.decorations(element)) {
+      if (value !== 'underline') this.skip('text-decoration');
     }
     if (style.stroke !== 'none') this.skip('text-stroke');
+  }
+
+  /** The nearest declaration on `element` or an ancestor of a property that inherits. */
+  private nearest(element: XmlElement, property: string): string | undefined {
+    for (let at: XmlElement | undefined = element; at !== undefined; at = this.parents.get(at)) {
+      const value = declaredValue(at, property, this.sheet)?.trim().toLowerCase();
+      if (value !== undefined && value !== 'inherit') return value;
+    }
+    return undefined;
+  }
+
+  /** The decoration keywords of `element` and its ancestors: they propagate (CSS), `none` included. */
+  private decorations(element: XmlElement): ReadonlySet<string> {
+    const found = new Set<string>();
+    for (let at: XmlElement | undefined = element; at !== undefined; at = this.parents.get(at)) {
+      const value = declaredValue(at, 'text-decoration', this.sheet)?.trim().toLowerCase() ?? '';
+      for (const word of value.split(/\s+/)) {
+        if (word !== '' && word !== 'none' && word !== 'inherit') found.add(word);
+      }
+    }
+    return found;
   }
 
   /** The inherited `xml:space` of `element`. */
@@ -1202,7 +1214,7 @@ class Converter {
     return 'default';
   }
 
-  private runStyle(style: Style): { family: string; size: number; color: Color } {
+  private runStyle(element: XmlElement, style: Style): TextRunStyle {
     const families = cssFamilies(style['font-family']);
     const firstFamily = families[0];
     const family =
@@ -1224,7 +1236,19 @@ class Converter {
         : this.paint(style.fill, style['fill-opacity'], style, IDENTITY, null, null);
     const color =
       fill === null ? { r: 0, g: 0, b: 0, a: 0 } : 'kind' in fill ? fill.stops[0]!.color : fill;
-    return { family, size: Number.isFinite(size) ? size : 16, color };
+    // V49-E4.
+    const weight = this.nearest(element, 'font-weight') ?? 'normal';
+    const slant = this.nearest(element, 'font-style') ?? 'normal';
+    return {
+      family,
+      size: Number.isFinite(size) ? size : 16,
+      color,
+      ...textFlagsOf({
+        bold: weight === 'bold' || weight === 'bolder' || Number(weight) >= 600,
+        italic: /^(italic|oblique)\b/.test(slant),
+        underline: this.decorations(element).has('underline'),
+      }),
+    };
   }
 
   private measure(runs: readonly SvgTextRun[]): SvgTextMeasure {
@@ -1253,10 +1277,6 @@ function cssFamilies(list: string): string[] {
     if (value !== '') out.push(value);
   }
   return out;
-}
-
-function sameColor(a: Color, b: Color): boolean {
-  return a.r === b.r && a.g === b.g && a.b === b.b && a.a === b.a;
 }
 
 /** The concatenated character data of an element's subtree. */

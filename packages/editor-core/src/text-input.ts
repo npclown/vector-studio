@@ -14,7 +14,8 @@ type KeyDown = Extract<InputEvent, { kind: 'keydown' }>;
  * What a text edit mode keydown does (section 5.1), by the first rule that matches:
  * `passThrough` (rules 1 and 2: left to text input), `edit` (rule 3: an edit action of the
  * section 4.2 table, consumed), `caret` (rule 4: a movement or Mod+A, consumed), `exit`, `undo`
- * and `redo` (rule 4, consumed), `consume` (rules 5 and 6: a consumed no-op) and `ignore` (rule
+ * and `redo` (rule 4, consumed), `style` (V49-E3, before rule 1: the binding of `chord` runs,
+ * also while composing; consumed), `consume` (rules 5 and 6: a consumed no-op) and `ignore` (rule
  * 6: not consumed, not passed through).
  */
 export type TextKeyRoute =
@@ -22,6 +23,7 @@ export type TextKeyRoute =
   | Readonly<{ type: 'edit'; action: Extract<TextEditKeyAction, { type: 'delete' | 'lineBreak' }> }>
   | Readonly<{ type: 'caret'; action: Extract<TextEditKeyAction, { type: 'move' | 'selectAll' }> }>
   | Readonly<{ type: 'exit' | 'undo' | 'redo' }>
+  | Readonly<{ type: 'style'; chord: string }>
   | Readonly<{ type: 'consume'; rule: 5 | 6 }>
   | Readonly<{ type: 'ignore' }>;
 
@@ -71,6 +73,9 @@ export function textKeyRoute(
   bound: (chord: string) => string | undefined,
 ): TextKeyRoute {
   const { key, modifiers } = event;
+  const chord = eventChord(event, modifiers);
+  const binding = chord === null ? undefined : bound(chord);
+  if (binding === 'toggleTextStyle') return { type: 'style', chord: chord! };
   // (1) Composing: `Process`, `isComposing` or keyCode 229.
   if (key === 'Process' || event.composing === true || event.ime === true) {
     return { type: 'passThrough', rule: 1 };
@@ -96,8 +101,6 @@ export function textKeyRoute(
   }
   // (6) A bound chord is a consumed no-op, except the clipboard actions, whose DOM events
   // must still fire (section 9); anything else is left to the browser.
-  const chord = eventChord(event, modifiers);
-  const binding = chord === null ? undefined : bound(chord);
   if (binding === undefined || binding === 'copy' || binding === 'cut' || binding === 'paste') {
     return { type: 'ignore' };
   }

@@ -135,7 +135,20 @@ export type SceneTextRun = Readonly<{
   size: number;
   color: SceneColor;
   clusters: readonly SceneTextCluster[];
+  /** V49-R1: the bold or italic face, present only when true. */
+  bold?: true;
+  italic?: true;
+  /** V49-R1: the underline bar, only on a run with a cluster. */
+  underline?: SceneTextUnderline;
 }>;
+/**
+ * V-49 contract (docs/plans/viz-v49-text-styles-contract.md), V49-R1: the bar's node-local start
+ * and width (> 0). Its top is `clusters[0].y + SCENE_TEXT_UNDERLINE_OFFSET * size` and its height
+ * `SCENE_TEXT_UNDERLINE_THICKNESS * size`.
+ */
+export type SceneTextUnderline = Readonly<{ x: number; width: number }>;
+export const SCENE_TEXT_UNDERLINE_OFFSET = 0.08;
+export const SCENE_TEXT_UNDERLINE_THICKNESS = 0.06;
 /** E28-S2 limits. */
 export const SCENE_TEXT_MAX_SIZE = 4096;
 export const SCENE_TEXT_MAX_CLUSTERS = 16_384;
