@@ -70,12 +70,22 @@ const selectedTypes = (snapshot: EditorSnapshot): readonly string[] =>
 const sameTypes = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((type, index) => type === b[index]);
 
+/** How long a refusal and the image notice show. */
+const NOTICE_MS = 4000;
+
+/** The last command's refusal text; it clears after `NOTICE_MS`, a repeat restarting the time (V-46). */
 function useRefusal(): [string | null, (result: CommandResult | null) => void] {
   const [refusal, setRefusal] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   return [
     refusal,
-    (result) =>
-      setRefusal(result !== null && !result.ok ? (booleanNotice(result) ?? result.code) : null),
+    (result) => {
+      clearTimeout(timer.current);
+      const refused = result !== null && !result.ok;
+      setRefusal(refused ? (booleanNotice(result) ?? result.code) : null);
+      if (refused) timer.current = setTimeout(() => setRefusal(null), NOTICE_MS);
+    },
   ];
 }
 
@@ -126,7 +136,7 @@ function useImageNotice(): string | null {
     const unsubscribe = subscribeImageNotices(editor, (value) => {
       setNotice(imageNoticeText(value.files, value.reason));
       clearTimeout(timer);
-      timer = setTimeout(() => setNotice(null), 4000);
+      timer = setTimeout(() => setNotice(null), NOTICE_MS);
     });
     return () => {
       unsubscribe();
@@ -176,12 +186,13 @@ export type EditorToolbarProps = Readonly<{
 }>;
 
 /**
- * The one-row icon toolbar (V-25): the built-in and extension tools (`tool-<id>`, the active one
+ * The icon toolbar (V-25): the built-in and extension tools (`tool-<id>`, the active one
  * pressed), then undo and redo, group, ungroup and mask, symbol, instance and detach, toggle
  * closed and delete, and the four booleans (`boolean-<op>`, E41-U3b, enabled for a selection
  * that qualifies), with the M8 rows' commands, enable rules and test IDs. Each button's
  * tooltip names it and its shortcut from the `keymap` query. A refused command shows its code
- * (`toolbar-refusal`). Host controls follow as `children`.
+ * (`toolbar-refusal`) for 4 s. Its notices share one `vs-notices` element, present only while
+ * there is one, so a host can place them outside the row (V-46). Host controls follow as `children`.
  */
 export function EditorToolbar({ children }: EditorToolbarProps) {
   const editor = useEditor();
@@ -274,20 +285,24 @@ export function EditorToolbar({ children }: EditorToolbarProps) {
         />
       </span>
       {children}
-      {imageNotice === null ? null : (
-        <output role="status" className="vs-refusal" data-testid="image-notice">
-          {imageNotice}
-        </output>
-      )}
-      {picked === null ? null : (
-        <output role="status" className="vs-notice" data-testid="eyedropper-notice">
-          {picked}
-        </output>
-      )}
-      {refusal === null ? null : (
-        <output role="status" className="vs-refusal" data-testid="toolbar-refusal">
-          {refusal}
-        </output>
+      {imageNotice === null && picked === null && refusal === null ? null : (
+        <div className="vs-notices">
+          {imageNotice === null ? null : (
+            <output role="status" className="vs-refusal" data-testid="image-notice">
+              {imageNotice}
+            </output>
+          )}
+          {picked === null ? null : (
+            <output role="status" className="vs-notice" data-testid="eyedropper-notice">
+              {picked}
+            </output>
+          )}
+          {refusal === null ? null : (
+            <output role="status" className="vs-refusal" data-testid="toolbar-refusal">
+              {refusal}
+            </output>
+          )}
+        </div>
       )}
     </div>
   );
@@ -349,7 +364,7 @@ function PolygonSidesField({ onResult }: Readonly<{ onResult: (result: CommandRe
  * (click, or ArrowDown on the button) focuses the first enabled item, ArrowUp, ArrowDown, Home
  * and End move between enabled items, Escape or a pick closes it with focus back on the button,
  * and Tab or a press outside closes it.
- * A refused command shows its code (`zoom-refusal`).
+ * A refused command shows its code (`zoom-refusal`) for 4 s, beside the `vs-zoom` element.
  */
 export function ZoomMenu() {
   const execute = useEditorCommands();
@@ -408,65 +423,67 @@ export function ZoomMenu() {
     focusItem(next);
   };
   return (
-    <div ref={root} className="vs-zoom" style={{ position: 'relative' }}>
-      <button
-        ref={trigger}
-        type="button"
-        className="vs-zoom-button"
-        data-testid="zoom"
-        data-zoom={zoom}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        title="Zoom"
-        onClick={() => setOpen((value) => !value)}
-        onKeyDown={(event) => {
-          if (event.key === 'ArrowDown' && !open) {
-            event.preventDefault();
-            setOpen(true);
-          }
-        }}
-      >
-        {zoomPercent(zoom)}
-        <span aria-hidden className="vs-caret">
-          ▾
-        </span>
-      </button>
-      {open ? (
-        <div
-          ref={menu}
-          role="menu"
-          aria-label="zoom"
-          className="vs-menu"
-          onKeyDown={onMenuKeyDown}
-          style={{ position: 'absolute', right: 0, zIndex: 10 }}
+    <>
+      <div ref={root} className="vs-zoom" style={{ position: 'relative' }}>
+        <button
+          ref={trigger}
+          type="button"
+          className="vs-zoom-button"
+          data-testid="zoom"
+          data-zoom={zoom}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          title="Zoom"
+          onClick={() => setOpen((value) => !value)}
+          onKeyDown={(event) => {
+            if (event.key === 'ArrowDown' && !open) {
+              event.preventDefault();
+              setOpen(true);
+            }
+          }}
         >
-          {buttons.map((button) => (
-            <button
-              key={button.testId}
-              type="button"
-              role="menuitem"
-              className="vs-menu-item"
-              data-testid={button.testId}
-              tabIndex={-1}
-              disabled={button.disabled}
-              onClick={() => {
-                show(runAction(execute, button));
-                close(true);
-              }}
-            >
-              <span>{actionName(button.testId)}</span>
-              <span className="vs-menu-shortcut">
-                {actionShortcut(button.testId, keymap) ?? ''}
-              </span>
-            </button>
-          ))}
-        </div>
-      ) : null}
+          {zoomPercent(zoom)}
+          <span aria-hidden className="vs-caret">
+            ▾
+          </span>
+        </button>
+        {open ? (
+          <div
+            ref={menu}
+            role="menu"
+            aria-label="zoom"
+            className="vs-menu"
+            onKeyDown={onMenuKeyDown}
+            style={{ position: 'absolute', right: 0, zIndex: 10 }}
+          >
+            {buttons.map((button) => (
+              <button
+                key={button.testId}
+                type="button"
+                role="menuitem"
+                className="vs-menu-item"
+                data-testid={button.testId}
+                tabIndex={-1}
+                disabled={button.disabled}
+                onClick={() => {
+                  show(runAction(execute, button));
+                  close(true);
+                }}
+              >
+                <span>{actionName(button.testId)}</span>
+                <span className="vs-menu-shortcut">
+                  {actionShortcut(button.testId, keymap) ?? ''}
+                </span>
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
       {refusal === null ? null : (
         <output role="status" className="vs-refusal" data-testid="zoom-refusal">
           {refusal}
         </output>
       )}
-    </div>
+    </>
   );
 }
