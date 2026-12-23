@@ -4,6 +4,7 @@ import {
   type Command,
   type Editor,
 } from '@vector-studio/editor-core';
+import { parseDocument, serializeDocument } from '@vector-studio/model';
 import { describe, expect, test } from 'vitest';
 import { colorHex } from '../../packages/ui/src/appearance-model.js';
 import { PANEL_DEFAULT_FILL } from '../../packages/ui/src/fill-model.js';
@@ -69,9 +70,11 @@ describe('V-60 default shape fill', () => {
     const grey = { r: 0.8, g: 0.8, b: 0.8, a: 1 };
     const target = createEditor();
     const id = run(target, { type: 'createRectangle', frame, fill: grey });
-    const text = JSON.stringify(target.getSnapshot().document);
-    const again = createEditor({ document: JSON.parse(text) as unknown });
-    expect(JSON.stringify(again.getSnapshot().document)).toBe(text);
+    const text = serializeDocument(target.getSnapshot().document);
+    const parsed = parseDocument(text);
+    if (!parsed.ok) throw new Error('the document does not parse');
+    expect(serializeDocument(parsed.document)).toBe(text);
+    const again = createEditor({ document: parsed.document });
     expect(paints(again, id)).toEqual([grey]);
   });
 });

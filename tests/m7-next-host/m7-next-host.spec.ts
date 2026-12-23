@@ -274,6 +274,16 @@ async function expectPaints(
   expect(classes, JSON.stringify(Object.fromEntries(names.map((n, i) => [n, samples[i]])))).toEqual(
     wanted,
   );
+  // V60-A4: the default fill is drawn as its own colour, not only nearest to it.
+  names.forEach((name, index) => {
+    if (wanted[name] !== 'fill') return;
+    samples[index]!.forEach((channel, i) => {
+      expect(
+        Math.abs(channel - PAINTS.fill![i]!),
+        `${name} ${samples[index]!.join()}`,
+      ).toBeLessThanOrEqual(6);
+    });
+  });
 }
 
 /** A node's descendants in pre-order (the node excluded). */

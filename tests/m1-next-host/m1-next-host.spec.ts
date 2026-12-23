@@ -197,12 +197,12 @@ const RECOLOURED = (() => {
   };
   for (const command of RECOLOURS) {
     if (command.type !== 'setNodeProps') continue;
-    // `fill` is the command's shorthand for the paint of the only fill (V-35).
+    // `fill` is the command's shorthand for one plain fill (V-35).
     const { fill, ...props } = command.props as Record<string, unknown>;
     const node = document.nodes[command.id]!;
     Object.assign(node, props);
     if (fill !== undefined) {
-      node.fills = [{ ...(node.fills as readonly object[])[0], paint: fill }];
+      node.fills = [{ paint: fill, visible: true, opacity: 1, blendMode: 'normal' }];
     }
   }
   return document as unknown as DocumentV8;
