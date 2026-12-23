@@ -17,7 +17,7 @@ Status: DONE 2026-12-23 (#620; record in section 7). Full tier (user-visible beh
 
 **V57-F3 pickers.** A select, colour well or slider gives focus back on its own `change`, when a pointer and not a key was used last. A `change` that arrives after another control took focus moves nothing.
 
-**V57-F4 keyboard.** Enter or Space on a focused button, and arrow keys on a select or slider, never move focus, so keyboard users keep their place. Tab order is unchanged.
+**V57-F4 keyboard.** Enter or Space on a focused button, and arrow keys on a select or slider, never move focus, so keyboard users keep their place. Tab order is unchanged. Amended by [V-58](viz-v58-rename-page-double-click-contract.md) (2026-12-23): Enter or Escape that closes the text field it was pressed in gives focus to the canvas.
 
 **V57-F5 text edit mode.** When `EditorCanvas`'s canvas gets focus while text edit mode is set, it passes focus to its text input. So B, I or U pressed from a panel field commits the field, applies the style, keeps the text selection, and the next typed character goes to the text. This is a rule of `packages/react`, for any host; it adds no export or prop.
 
@@ -50,7 +50,7 @@ F1 to F4 are in `apps/next-host/src/v57-canvas-focus.ts`, on the studio's root e
 - After a pointer press, Tab goes on from the canvas instead of from the pressed control.
 - A select closed without a new choice, a colour well closed without a pick, or a slider pressed at its present value sends no `change`, so it keeps focus until the next press.
 - B, I and U take focus only from a field. Pressed while another control, such as a select, has focus, they leave it there.
-- A rename confirmed with Enter in the layer tree still leaves focus nowhere, since no pointer was pressed.
+- A rename confirmed with Enter in the layer tree still leaves focus nowhere, since no pointer was pressed. Lifted by [V-58](viz-v58-rename-page-double-click-contract.md) (2026-12-23).
 - The operating system's select popup and colour picker are not driven by the specs: the select case dispatches its events, and the colour well's `change` is dispatched. Section 7 has a separate check of both.
 
 ## 6. Amended documents

@@ -198,6 +198,8 @@ export function ArtboardLabels() {
               style={style}
               onChange={(event) => setRenaming({ id: board.id, value: event.target.value })}
               onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
+                // V58-R2: this key belongs to the input method; a plain Enter may follow it.
+                if (event.nativeEvent.isComposing) return;
                 if (event.key === 'Enter') close(board, renaming.value, true);
                 else if (event.key === 'Escape') close(board, null, true);
               }}

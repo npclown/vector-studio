@@ -38,7 +38,7 @@ No schema or stored format changes.
 
 - Duplicating a page with a symbol source gives two sources of the same name, one per page.
 - Copying can take a document past the 10,000-node target of `docs/requirements.md`; nothing refuses it. A large page doubles the stored document except for its images, which are shared.
-- The buttons sit under the list, so a new page moves them down one row and a double-click on `duplicate page` can also press `add page`, as a double-click on `add page` can press the new page's row. Each is one undo step.
+- The buttons sit under the list, so a new page moves them down one row and a double-click on `duplicate page` can also press `add page`, as a double-click on `add page` can press the new page's row. Each is one undo step. Lifted by [V-58](viz-v58-rename-page-double-click-contract.md) (2026-12-23).
 - The page list has no right-click menu, so the button acts on the active page only.
 
 ## 5. Questions (adopted as recommended, 2026-12-23)

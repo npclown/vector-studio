@@ -122,7 +122,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Zoom and pan
 - Copy and paste
 - Undo and redo
-- Configurable shortcuts, which in the studio work right after a mouse press on a panel (since 2026-12-23; [V-57 contract](plans/viz-v57-canvas-focus-contract.md))
+- Configurable shortcuts, which in the studio work right after a mouse press on a panel or after Enter or Escape closes a rename field (since 2026-12-23; [V-57](plans/viz-v57-canvas-focus-contract.md) and [V-58](plans/viz-v58-rename-page-double-click-contract.md) contracts)
 - Alt-drag duplication and keyboard nudging
 - Overlap-selection cycling and frame-entry editing
 - Minimal layer and property panels
