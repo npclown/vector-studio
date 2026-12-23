@@ -128,6 +128,19 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
       <path d="M5.5 7 V5 A2.5 2.5 0 0 1 10.5 4" />
     </>
   ),
+  // V-42: two bars against the line they align to, and bars with even gaps between two lines.
+  'align-left': <path d="M2.5 2 V14 M5 4 H13.5 V6.5 H5 Z M5 9.5 H10 V12 H5 Z" />,
+  'align-hcenter': (
+    <path d="M8 1.5 V4 M8 6.5 V9.5 M8 12 V14.5 M3 4 H13 V6.5 H3 Z M5 9.5 H11 V12 H5 Z" />
+  ),
+  'align-right': <path d="M13.5 2 V14 M2.5 4 H11 V6.5 H2.5 Z M6 9.5 H11 V12 H6 Z" />,
+  'align-top': <path d="M2 2.5 H14 M4 5 V13.5 H6.5 V5 Z M9.5 5 V10 H12 V5 Z" />,
+  'align-vcenter': (
+    <path d="M1.5 8 H4 M6.5 8 H9.5 M12 8 H14.5 M4 3 V13 H6.5 V3 Z M9.5 5 V11 H12 V5 Z" />
+  ),
+  'align-bottom': <path d="M2 13.5 H14 M4 2.5 V11 H6.5 V2.5 Z M9.5 6 V11 H12 V6 Z" />,
+  'distribute-horizontal': <path d="M2.5 2 V14 M13.5 2 V14 M6.5 4.5 H9.5 V11.5 H6.5 Z" />,
+  'distribute-vertical': <path d="M2 2.5 H14 M2 13.5 H14 M4.5 6.5 H11.5 V9.5 H4.5 Z" />,
 };
 
 /** Whether `name` has an icon. */
