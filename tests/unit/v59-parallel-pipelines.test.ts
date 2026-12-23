@@ -24,7 +24,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 type Held = Readonly<{ label: string; resolve: () => void; reject: () => void }>;
 
 function heldCreation() {
-  const { device, context } = nativeFixture();
+  const { device, context, destroyed } = nativeFixture();
   let held: Held[] = [];
   device.createRenderPipelineAsync = vi.fn(
     ({ label = '' }: GPURenderPipelineDescriptor) =>
@@ -56,7 +56,7 @@ function heldCreation() {
     return taken;
   };
   const live = () => accounting.snapshot().byCategory['render-pipeline'].live;
-  return { creation, accounting, take, live };
+  return { creation, accounting, take, live, destroyed };
 }
 
 describe('V-59 parallel pipeline creation', () => {
@@ -90,7 +90,7 @@ describe('V-59 parallel pipeline creation', () => {
   ])(
     'a failure in the %s group keeps none of its pipelines, also those that finish later',
     async (group, before, after, fails) => {
-      const { creation, accounting, take, live } = heldCreation();
+      const { creation, accounting, take, live, destroyed } = heldCreation();
       let batch = await take();
       while (!batch.some(({ label }) => fails(label))) {
         for (const { resolve } of batch) resolve();
@@ -117,6 +117,7 @@ describe('V-59 parallel pipeline creation', () => {
       );
       // The later groups create the variants that need no pipeline of the failed group.
       expect(live()).toBe(after);
+      expect(destroyed).toEqual(group === 'clip' ? ['primitive/1/clip-default-mask'] : []);
       creation.dispose();
       expect(accounting.snapshot().live).toBe(0);
     },
@@ -129,7 +130,7 @@ describe('V-59 parallel pipeline creation', () => {
     expect(mesh).toHaveLength(14);
     creation.dispose();
     for (const { resolve } of mesh) resolve();
-    await expect(creation.result).rejects.toThrow();
+    await expect(creation.result).rejects.toThrow('completed after disposal');
     expect(accounting.snapshot().live).toBe(0);
   });
 });
