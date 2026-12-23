@@ -2,9 +2,9 @@
 
 Status: ADOPTED 2026-12-23 (추천안 자동 채택), Full tier (a public command, two default shortcuts and user-visible behaviour). Visualization-track item [V-53](d9-visualization-track.md#status-index). The user approved it on 2026-12-23 ("어 진행해", on the coordinator's list that names flipping left-right and up-down).
 
-Today a shape flips only when a resize handle is dragged past the opposite side (V-24, [M1 contract, section 4.4](mvp-m1-document-v2-contract.md)). This item adds a command that flips the selection in place, and reuses V-24's mirror rules (`reflectNode` and `mirrorContent` in `resize.ts`). The document schema does not change: a flip is baked into the content.
+Today a shape flips only when a resize handle is dragged past the opposite side (V-24, [M1 contract, section 4.4](mvp-m1-document-v2-contract.md)). This item adds a command that flips the selection in place, and reuses V-24's mirror rules (`reflectNode` and `mirrorContent` in `resize.ts`). The document schema does not change: a flip is baked into the content. V-24's resize flip shares the size-0 rule of E3.
 
-It amends the [M2 contract](mvp-m2-interaction-contract.md) (sections 4.3 and 7), [`requirements.md`](../requirements.md) and [`host-api.md`](../host-api.md) (the last with the implementation).
+It amends the [M2 contract](mvp-m2-interaction-contract.md) (sections 4.3 and 7), the M1 contract's section 4.4, [`requirements.md`](../requirements.md) and [`host-api.md`](../host-api.md) (the last with the implementation).
 
 ## 1. What the user can do
 
@@ -19,7 +19,7 @@ It amends the [M2 contract](mvp-m2-interaction-contract.md) (sections 4.3 and 7)
 
 A root that auto layout places does not count in that union, because the layout would put it back while the others moved across it. A direct child of an auto-layout frame turns over about its own box. Roots that reach an auto-layout frame through groups and mask groups only turn over about the union of the listed roots with the same parent group.
 
-**V53-E3 content.** What mirrors is V-24's list: path and line points, the four corner radii, fill and stroke gradients, and a container's children, whose `start` and `end` constraints swap on that axis when the container is a frame or symbol. In addition, a variant that is itself a flipped root has its content mirrored (an extra `mirrorContent` call; `reflectNode` still skips variants, so V-24 keeps its behaviour); as a member of a flipped set it is only moved (V-37). An axis on which a path or line has size 0 keeps its unit coordinates, so a vertical flip of a horizontal line changes nothing. Flipping a symbol changes its instances, as any edit of the source does. A mirrored gradient that came from a colour style loses that binding (V39-E4), and a second flip does not bring it back.
+**V53-E3 content.** What mirrors is V-24's list: path and line points, the four corner radii, fill and stroke gradients, and a container's children, whose `start` and `end` constraints swap on that axis when the container is a frame or symbol. In addition, a variant that is itself a flipped root has its content mirrored (an extra `mirrorContent` call; `reflectNode` still skips variants, so V-24 keeps its behaviour); as a member of a flipped set it is only moved (V-37). An axis on which a path or line has size 0 keeps its points and paints, so a vertical flip of a horizontal line changes nothing. Flipping a symbol changes its instances, as any edit of the source does. A mirrored gradient that came from a colour style loses that binding (V39-E4), and a second flip does not bring it back; that happens also when the mirrored gradient looks the same.
 
 **V53-E4 what does not mirror.** The model has no flip field, so image fills, text, instance content and custom nodes keep their own direction. They still move and take the reflected angle. A property override of an instance, such as its own gradient, is instance content. An image fill in an unrotated rectangle therefore looks the same after a flip (the V32-M6 limit). Shadows, layout grids and auto-layout padding keep their values.
 
@@ -53,7 +53,7 @@ Mirroring images, text and instances (needs a flip field in the schema, the rend
 | V53-A02 | E2: exact results for one node, several nodes, a rotated node, nodes in rotated and different parents, a curve whose handles leave its box, and a free layer mixed with laid-out ones (direct, and in a group); the selection's box stays; flipping twice restores the document (to 1e-9 where the arithmetic rounds) | Unit tests |
 | V53-A03 | E3 to E6: path, line, radii, gradient, group, frame constraints, a gradient from a style, a straight line, variant as root and in a set, image, text, instance, auto-layout child and frame, and no step without a change | Unit tests |
 | V53-A04 | K1: both chords (also with a Korean layout), repeat, empty selection, text editing, path editing, a missing `axis`, a host rebinding | Unit tests |
-| V53-A05 | U1 to U3: names, tooltips, commands, the note, the menu items | Unit tests (server render and model) |
+| V53-A05 | U1 to U3: names, tooltips, commands, what triggers the note, the menu items | Unit tests (server render and model); the note appearing and clearing is in A06 |
 | V53-A06 | On the real studio page: buttons, keys and menu items flip a triangle to its exact mirrored points, one undo restores it, both buttons share the rotation field's row inside the 280 px column, and the note appears for an image and clears on a selection change | `pnpm test:v53-flip`, headed Chrome and Edge on the main PC |
 | V53-A07 | A flipped triangle's drawn pixels are mirrored on the WebGPU canvas | The same headed run |
 | V53-A08 | `test:m2-next-host` (every default chord reaches the page; the spec gains the two chords) and `test:m8-next-host` pass | Headed on the main PC |
@@ -62,3 +62,4 @@ Mirroring images, text and instances (needs a flip field in the schema, the rend
 
 - Contract review r1, 2026-12-23: NOT READY (a selection mixing laid-out and free layers collapsed; eight wording and rule gaps). All findings applied before implementation; the note for the shortcut and the menu stays a stated limit.
 - Implementation, 2026-12-23, cloud container (Linux, Node 24.22.1): V53-A01 to A05 pass in `tests/unit/v53-flip.test.ts` (22 tests) with `m2-arrange`, `m2-keymap` and `v25-context-menu`. `test:v53-flip` 3/3 (pixel probes on SwiftShader), `test:m2-next-host` and `test:m8-next-host` pass as headless Chromium smoke runs, which are not the headed evidence for A06 to A08.
+- Implementation review, 2026-12-23: NOT READY for a conflict with `main` and the pending headed run; no blocking defect in the command. Applied: a size-0 axis also keeps its paints, stronger path-edit and key tests, and wording. Kept as stated: no note for a flipped component set of plain shapes, whose variants only move.

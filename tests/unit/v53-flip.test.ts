@@ -238,6 +238,12 @@ describe('V53-A03 content', () => {
     const target = editor();
     const id = rect(target, f(0, 0, 10, 10));
     const [style] = ok(target, { type: 'createColorStyle', name: 'G', paint: gradient });
+    // A flip across a straight line changes nothing, its stroke's style included.
+    const [line] = ok(target, { type: 'createLine', start: { x: 0, y: 5 }, end: { x: 9, y: 5 } });
+    ok(target, { type: 'bindProperty', ids: [line!], key: 'stroke', ref: { style: style! } });
+    const before = doc(target);
+    flip(target, [line!], 'vertical');
+    expect(doc(target)).toBe(before);
     ok(target, { type: 'bindProperty', ids: [id], key: 'fill', ref: { style: style! } });
     expect(doc(target).nodes[id]!.bindings).toBeDefined();
     flip(target, [id], 'horizontal');
@@ -362,12 +368,12 @@ describe('V53-A04 shortcuts', () => {
   it('Shift+H and Shift+V flip the selection, also on a Korean layout, once per press', () => {
     const target = editor();
     const id = triangle(target);
-    press(target, 'H');
+    expect(press(target, 'H')).toEqual(consumed);
     expect(points(target, id)).toEqual([0, 0, 1, 0, 1, 1]);
     ok(target, { type: 'setSelection', ids: [id] });
     press(target, 'H');
     expect(points(target, id)).toEqual([1, 0, 0, 0, 0, 1]);
-    press(target, 'H', { repeat: true });
+    expect(press(target, 'H', { repeat: true })).toEqual(consumed);
     expect(points(target, id)).toEqual([1, 0, 0, 0, 0, 1]);
     press(target, 'ㅗ', { code: 'KeyH' });
     expect(points(target, id)).toEqual([0, 0, 1, 0, 1, 1]);
@@ -381,7 +387,11 @@ describe('V53-A04 shortcuts', () => {
     const id = triangle(target);
     ok(target, { type: 'setSelection', ids: [id] });
     ok(target, { type: 'enterPathEdit', id });
+    const pointer = { point: { x: 10, y: 0 }, modifiers: none };
+    ok(target, { type: 'input', event: { kind: 'pointerdown', ...pointer } });
+    ok(target, { type: 'input', event: { kind: 'pointerup', ...pointer } });
     const edit = target.getSnapshot().pathEdit;
+    expect(edit!.anchors).toEqual([{ subpath: 0, anchor: 1 }]);
     press(target, 'H');
     expect(points(target, id)).toEqual([1, 0, 0, 0, 0, 1]);
     expect(target.getSnapshot().pathEdit).toMatchObject({ id, anchors: edit!.anchors });

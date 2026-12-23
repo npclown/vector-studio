@@ -200,20 +200,20 @@ export function mirrorContent(tree: WritableTree, id: string, mx: boolean, my: b
   }
   // A custom node's geometry lives in its `data`, which is not mirrored, so its paints stay too.
   if (node.type === 'custom') return;
+  // An axis of size 0 keeps its points and paints (V53-E3): mirroring them would show nothing.
+  const px = mx && node.frame.width !== 0;
+  const py = my && node.frame.height !== 0;
   let next: NodeV8 = node;
   if ('fills' in next && next.fills.length > 0) {
     next = {
       ...next,
-      fills: next.fills.map((fill) => ({ ...fill, paint: mirrorPaint(fill.paint, mx, my) })),
+      fills: next.fills.map((fill) => ({ ...fill, paint: mirrorPaint(fill.paint, px, py) })),
     };
   }
   if ('stroke' in next && next.stroke !== null) {
     const stroke = next.stroke as { color: Paint };
-    next = { ...next, stroke: { ...stroke, color: mirrorPaint(stroke.color, mx, my) } } as NodeV8;
+    next = { ...next, stroke: { ...stroke, color: mirrorPaint(stroke.color, px, py) } } as NodeV8;
   }
-  // An axis of size 0 keeps its unit coordinates (V53-E3): mirroring them would show nothing.
-  const px = mx && node.frame.width !== 0;
-  const py = my && node.frame.height !== 0;
   if (next.type === 'path') {
     next = { ...next, path: { ...next.path, points: mirrorUnit(next.path.points, px, py) } };
   } else if (next.type === 'line') {
