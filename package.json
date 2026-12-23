@@ -56,6 +56,7 @@
     "test:v38-rulers": "playwright test --config playwright.v38-rulers.config.ts",
     "test:v37-next-host": "playwright test --config playwright.v37-studio.config.ts",
     "test:v39-styles": "playwright test --config playwright.v39-styles.config.ts",
+    "test:v47-drag-modifiers": "playwright test --config playwright.v47-drag-modifiers.config.ts",
     "test:v42-align": "playwright test --config playwright.v42-align.config.ts",
     "test:e26": "playwright test --config playwright.e26.config.ts",
     "test:e41-next-host": "playwright test --config playwright.e41-studio.config.ts",
