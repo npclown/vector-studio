@@ -79,7 +79,7 @@ export default defineConfig({
   testDir: './tests/e26',
   testMatch: 'e26-harness.spec.ts',
   outputDir: './test-results/e26',
-  globalSetup: './tests/e26/setup.ts',
+  globalSetup: ['./tests/support/headed-wasm-setup.ts', './tests/e26/setup.ts'],
   fullyParallel: false,
   workers: 1,
   retries: 0,

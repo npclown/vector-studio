@@ -1,6 +1,6 @@
 # V-58 contract: shortcuts after a rename, and double-clicks in the page list
 
-Status: implemented, in review. Full tier (user-visible behaviour). Visualization-track item [V-58](d9-visualization-track.md#status-index). The user approved both fixes on 2026-12-23 ("진행해", to the coordinator's proposal). They close limits disclosed in [V-57, section 5](viz-v57-canvas-focus-contract.md#5-limits) and [V-55, section 4](viz-v55-duplicate-page-contract.md#4-disclosures).
+Status: DONE 2026-12-23 (#622; record in section 6). Full tier (user-visible behaviour). Visualization-track item [V-58](d9-visualization-track.md#status-index). The user approved both fixes on 2026-12-23 ("진행해", to the coordinator's proposal). They close limits disclosed in [V-57, section 5](viz-v57-canvas-focus-contract.md#5-limits) and [V-55, section 4](viz-v55-duplicate-page-contract.md#4-disclosures).
 
 ## 1. Cause
 
@@ -56,3 +56,6 @@ V-55 section 4 (limit lifted), V-57 F1, F4 and section 5 (limit lifted), M8 cont
 - Contract review r1 (2026-12-23): NOT READY, one blocking finding (a held Enter went on to the canvas and could replace a text layer's content), six should-fix and five nits. All are applied, or listed in section 4.
 - Container run on `1cedac7` plus this change (2026-12-23, Node 22.24.0, headless Chromium), PASS: `test:v58-rename-pages` 6, v57 11, v55 1 (1 skipped), v51 6, v49 6, v48 11 (1 skipped), v46 17, m6b 19 and m8 18. On the unchanged build A1, A3, A4 and A6 of `test:v58-rename-pages` fail. `test:unit`: every test but `p3-b0r-identity`, the known Node 22 failure. `test:v50-webgpu-guide` is NOT RUN to a result there: it needs the geometry kernel's WASM, which the container has not built.
 - Diff review (2026-12-23, at `d59311b`): READY WITH FOLLOW-UPS. Applied: another key pressed during the hold no longer ends the dropped repeats (A6 now presses Shift), and three text corrections.
+- Headed record (main PC, 2026-12-23, at `c1c4da4`, geometry WASM confirmed), 208/208 PASS. Per browser: v58 6, v57 11, v55 2, v51 6, v50 7, v49 6, v48 12, v46 17, m6b 19 and m8 18. V58-A1 to A7 are met (the unit suite in CI). Most v57 and v58 tests end before the first canvas draw, so they prove focus and commands, not painted colour.
+- An earlier headed v48 run at the same commit had 1 failure in Chrome: V48-A04, the drop line was not found after the `pointercancel` step. The cause is not proven; other test windows were opening then, and the real cursor was not recorded. With both left alone, v48 passed 12/12 and V48-A04 10/10 in each browser.
+- The first headed run was discarded, passes included: its clone had no geometry WASM, so nothing drew (V-61 now stops such a run).

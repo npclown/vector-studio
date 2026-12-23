@@ -49,6 +49,7 @@ const smoke: Project[] = [
 export default defineConfig({
   testDir: './tests/v48-layer-drag',
   outputDir: './test-results/v48-layer-drag',
+  globalSetup: './tests/support/headed-wasm-setup.ts',
   fullyParallel: false,
   workers: headedWorkers(),
   retries: 0,

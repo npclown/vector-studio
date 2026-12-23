@@ -49,6 +49,7 @@ const smoke: Project[] = [
 export default defineConfig({
   testDir: './tests/v33-svg-import',
   outputDir: './test-results/v33-svg-import',
+  globalSetup: './tests/support/headed-wasm-setup.ts',
   fullyParallel: false,
   workers: headedWorkers(),
   retries: 0,

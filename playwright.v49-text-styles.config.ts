@@ -50,6 +50,7 @@ const smoke: Project[] = [
 export default defineConfig({
   testDir: './tests/v49-text-styles',
   outputDir: './test-results/v49-text-styles',
+  globalSetup: './tests/support/headed-wasm-setup.ts',
   fullyParallel: false,
   workers: headedWorkers(),
   retries: 0,

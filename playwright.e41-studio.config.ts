@@ -61,6 +61,7 @@ const smoke: Project[] = [
 export default defineConfig({
   testDir: './tests/e41-next-host',
   outputDir: './test-results/e41-next-host',
+  globalSetup: './tests/support/headed-wasm-setup.ts',
   fullyParallel: false,
   workers: headedWorkers(),
   retries: 0,
