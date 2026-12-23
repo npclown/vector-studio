@@ -61,6 +61,7 @@ export default defineConfig({
   testDir: './tests/browser',
   testMatch: 'v35-next-host.spec.ts',
   outputDir: './test-results/v35-next-host',
+  globalSetup: './tests/support/headed-wasm-setup.ts',
   fullyParallel: false,
   workers: headedWorkers(),
   retries: 0,

@@ -114,6 +114,7 @@ const smoke: Project[] = [
 
 export default defineConfig({
   outputDir: './test-results/m6c-observe',
+  globalSetup: './tests/support/headed-wasm-setup.ts',
   fullyParallel: false,
   workers: 1,
   retries: 0,
