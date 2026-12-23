@@ -91,12 +91,15 @@ export function useCanvasFocusReturn(root: RefObject<HTMLElement | null>): void 
     // (a held Enter would open the renamed text layer and type over it).
     const onKeyDown = (event: KeyboardEvent) => {
       pointer = false;
-      if (event.repeat && event.code === closedBy) {
-        event.preventDefault();
-        event.stopPropagation();
-        return;
+      // Another key pressed meanwhile does not end the hold.
+      if (event.code === closedBy) {
+        if (event.repeat) {
+          event.preventDefault();
+          event.stopPropagation();
+          return;
+        }
+        closedBy = null;
       }
-      closedBy = null;
       const { target } = event;
       field =
         (event.key === 'Enter' || event.key === 'Escape') &&

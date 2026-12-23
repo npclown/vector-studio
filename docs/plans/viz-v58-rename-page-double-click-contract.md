@@ -11,7 +11,7 @@ Both were reproduced on `1cedac7` in the container's Chromium, in the studio lay
 
 ## 2. Behaviour
 
-**V58-R1 rename.** In next-host's studio, when Enter or Escape pressed in a text field removes that field and leaves focus nowhere, focus goes to the canvas as soon as the field is gone, under V-57's other conditions (no open menu, no selected page text). The rest of the same key press does nothing: until the key is released, its repeats are dropped, since a held Enter would otherwise enter the renamed frame, or open the renamed text and type over it, and a held Escape would clear the selection. A field that stays, such as one with an invalid name or a property field, keeps focus. If the host or a dialog moved focus elsewhere, it stays there. The rule is in V-57's hook, so it covers any field of the studio that closes this way; for the artboard name field, which already gives focus to the canvas itself, it adds the dropped repeats.
+**V58-R1 rename.** In next-host's studio, when Enter or Escape pressed in a text field removes that field and leaves focus nowhere, focus goes to the canvas as soon as the field is gone, under V-57's other conditions (no open menu, no selected page text). The rest of the same key press does nothing: until the key is released, its repeats are dropped, also when another key is pressed meanwhile, since a held Enter would otherwise enter the renamed frame, or open the renamed text and type over it, and a held Escape would clear the selection. A field that stays, such as one with an invalid name or a property field, keeps focus. If the host or a dialog moved focus elsewhere, it stays there. The rule is in V-57's hook, so it covers any `<input>` of the studio that closes this way; for the artboard name field, which already gives focus to the canvas itself, it adds the dropped repeats.
 
 **V58-R2 composition.** The rename fields of `PageList`, `LayerTree` and the studio's artboard names ignore Enter and Escape while an input method is composing (`isComposing`). Some browsers send a composing Enter and then a plain one for Korean text; without this rule the first would close the field and the second would now reach the canvas, where Enter enters the selected container or text.
 
@@ -37,13 +37,13 @@ Alternatives not taken: moving the page actions above the list or fixing their p
 | V58-A6 | Enter held after renaming a text layer, a frame and an artboard: the text, the scope and the selection stay as they were. Escape held in a rename keeps the selection | `test:v58-rename-pages` |
 | V58-A7 | Still pass: `test:unit` and `test:` `v57-canvas-focus`, `v55-duplicate-page`, `v51-new-document`, `v50-webgpu-guide`, `v49-text-styles`, `v48-layer-drag`, `v46-topbar`, `m6b-next-host`, `m8-next-host` | Container, then headed on the main PC |
 
-`test:v58-rename-pages` runs on `?test=1&layout=studio` in headed Chrome and Edge, with a headless smoke project. Without the change A1, A3 and A4 (add, duplicate, and the undo after remove) fail.
+`test:v58-rename-pages` runs on `?test=1&layout=studio` in headed Chrome and Edge, with a headless smoke project. Without the change A1, A3, A4 (add, duplicate, and the undo after remove) and A6 fail.
 
 ## 4. Limits
 
 - A run of quick clicks on a page action, each within the system's double-click time of the last, counts as one.
 - A series that began on a control outside `PageList` and whose later click lands on the page row clicked last before it still counts as that row's. No current control moves the list that way.
-- The classic M8 layout does not return focus to the canvas (as for V-57); P1, P2 and R2 apply there.
+- The classic M8 layout does not return focus to the canvas (as for V-57); P1, P2 and R2 apply there. Its page actions sit in a row, so the second click of a double-click on `remove page` still lands on the zoom buttons beside them.
 - A3 dispatches composing key events; a real input method is not driven by the spec. A browser that ends the composition before its confirming Enter (Safari) is not covered by R2.
 
 ## 5. Amended documents
@@ -55,3 +55,4 @@ V-55 section 4 (limit lifted), V-57 F1, F4 and section 5 (limit lifted), M8 cont
 - Cause reproduced 2026-12-23 in the container, with the focused element and the click series logged for each case of section 1.
 - Contract review r1 (2026-12-23): NOT READY, one blocking finding (a held Enter went on to the canvas and could replace a text layer's content), six should-fix and five nits. All are applied, or listed in section 4.
 - Container run on `1cedac7` plus this change (2026-12-23, Node 22.24.0, headless Chromium), PASS: `test:v58-rename-pages` 6, v57 11, v55 1 (1 skipped), v51 6, v49 6, v48 11 (1 skipped), v46 17, m6b 19 and m8 18. On the unchanged build A1, A3, A4 and A6 of `test:v58-rename-pages` fail. `test:unit`: every test but `p3-b0r-identity`, the known Node 22 failure. `test:v50-webgpu-guide` is NOT RUN to a result there: it needs the geometry kernel's WASM, which the container has not built.
+- Diff review (2026-12-23, at `d59311b`): READY WITH FOLLOW-UPS. Applied: another key pressed during the hold no longer ends the dropped repeats (A6 now presses Shift), and three text corrections.

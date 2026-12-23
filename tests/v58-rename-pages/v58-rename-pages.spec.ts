@@ -216,7 +216,10 @@ test('V58-A6: the rest of a held key does nothing', async ({ page }) => {
   ] as const) {
     await rename(page, row, field);
     const { scope } = await state(page);
-    for (let press = 0; press < 4; press += 1) await page.keyboard.down(key);
+    for (let press = 0; press < 3; press += 1) await page.keyboard.down(key);
+    // Another key pressed meanwhile does not end the hold.
+    await page.keyboard.press('Shift');
+    for (let press = 0; press < 2; press += 1) await page.keyboard.down(key);
     await page.keyboard.up(key);
     await expect(field).toHaveCount(0);
     expect(await focused(page)).toBe('canvas');
