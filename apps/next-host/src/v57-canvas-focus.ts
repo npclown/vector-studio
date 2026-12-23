@@ -8,8 +8,9 @@ import { useEffect, type RefObject } from 'react';
 /** Controls that have nothing left to do with the keyboard once a pointer has pressed them. */
 const PRESSED =
   'button, summary, input[type="button"], input[type="checkbox"], input[type="radio"], input[type="file"]';
-/** Dialogs, and V-50's guide, which stands in for the canvas and has text to copy. */
-const KEEPS = 'dialog, [role="dialog"], .vs-guide';
+const DIALOG = 'dialog, [role="dialog"]';
+/** V-50's guide, which stands in for the canvas and has text to copy. */
+const GUIDE = '.vs-guide';
 /** Controls that a pointer goes on using after the press; they give focus back on `change`. */
 const PICKERS = 'select, input[type="color"], input[type="range"]';
 
@@ -25,7 +26,7 @@ export type FocusSituation = Readonly<{
   textSelected: boolean;
   /** A menu is open, wherever focus is. */
   menuOpen: boolean;
-  /** A `PICKERS` control has just changed. */
+  /** The control with focus is a `PICKERS` control that has just changed. */
   picked: boolean;
 }>;
 
@@ -40,7 +41,7 @@ export function returnsFocus(
 ): boolean {
   if (menuOpen) return false;
   if (active === null) return !textSelected;
-  if (active.closest(KEEPS) !== null) return false;
+  if (active.closest(DIALOG) !== null) return false;
   return active.matches(PRESSED) || (picked && active.matches(PICKERS));
 }
 
@@ -50,25 +51,28 @@ export function useCanvasFocusReturn(root: RefObject<HTMLElement | null>): void 
     const element = root.current;
     if (element === null) return;
     const document = element.ownerDocument;
-    /** Whether the last press began in the studio. */
+    /** Whether the last press began in the studio, outside the guide. */
     let inside = false;
     /** Whether a pointer, not a key, was used last. */
     let pointer = false;
-    const settle = (picked: boolean) => {
+    /** `changed` is the picker that has just changed; another may have taken focus since. */
+    const settle = (changed: EventTarget | null) => {
       const active = document.activeElement;
       const nowhere = active === null || active === document.body;
       if (!nowhere && !element.contains(active)) return;
       const situation = {
         textSelected: document.getSelection()?.isCollapsed === false,
         menuOpen: element.querySelector('[role="menu"]') !== null,
-        picked,
+        picked: active !== null && active === changed,
       };
       if (!returnsFocus(nowhere ? null : active, situation)) return;
       // In text edit mode `EditorCanvas` passes the focus on to its text input.
       element.querySelector<HTMLElement>('.vs-canvas canvas')?.focus({ preventScroll: true });
     };
     const onPointerDown = (event: PointerEvent) => {
-      inside = event.target instanceof Node && element.contains(event.target);
+      const { target } = event;
+      inside =
+        target instanceof Element && element.contains(target) && target.closest(GUIDE) === null;
       pointer = true;
     };
     const onKeyDown = () => {
@@ -77,15 +81,14 @@ export function useCanvasFocusReturn(root: RefObject<HTMLElement | null>): void 
     // The window's bubble phase comes after React's handlers and the focus changes they make (a
     // menu that opens, a dialog that closes). A click made by a key has detail 0.
     const onClick = (event: MouseEvent) => {
-      if (inside && event.detail > 0) settle(false);
+      if (inside && event.detail > 0) settle(null);
     };
     // A press can end without a click: a layer row drag, a disabled button.
     const onPointerUp = (event: PointerEvent) => {
-      if (inside && event.button === 0) setTimeout(() => settle(false));
+      if (inside && event.button === 0) setTimeout(() => settle(null));
     };
-    const onChange = (event: Event) => {
-      if (!pointer || !(event.target instanceof Element) || !event.target.matches(PICKERS)) return;
-      setTimeout(() => settle(true));
+    const onChange = ({ target }: Event) => {
+      if (pointer) setTimeout(() => settle(target));
     };
     window.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('keydown', onKeyDown, true);

@@ -87,6 +87,7 @@ test('shortcuts work after a layer row, an empty part of a panel and a disabled 
 
   await run(page, { type: 'setSelection', ids: [first!] });
   await expect(page.getByTestId('distribute-horizontal')).toBeDisabled();
+  await page.getByTestId('zoom').focus();
   await page.getByTestId('distribute-horizontal').click({ force: true });
   await expect.poll(() => focused(page)).toBe('canvas');
   await page.keyboard.press('Delete');
@@ -140,10 +141,36 @@ test('menus, dialogs and selects return focus once they are done', async ({ page
   // Chosen with the keyboard, the select keeps focus; with the pointer, the canvas gets it.
   await select.focus();
   await page.keyboard.press('ArrowDown');
+  expect(await select.inputValue()).not.toBe(value);
   await page.waitForTimeout(50);
   expect(await focused(page)).not.toBe('canvas');
   await select.dispatchEvent('pointerdown');
   await select.selectOption(other);
+  await expect.poll(() => focused(page)).toBe('canvas');
+});
+
+test('a button that disables itself gives the keyboard back', async ({ page }) => {
+  await open(page);
+  const undo = page.getByTestId('undo');
+  while (await undo.isEnabled()) await undo.click();
+  expect((await state(page)).count).toBe(0);
+  await expect.poll(() => focused(page)).toBe('canvas');
+  await page.keyboard.press('Control+Shift+z');
+  expect((await state(page)).count).toBe(1);
+});
+
+test('a late change of one picker leaves focus on the one pressed since', async ({ page }) => {
+  await open(page);
+  const select = page.locator('.vs-right select:enabled').first();
+  const colour = page.locator('.vs-right input[type="color"]:enabled').first();
+  await colour.dispatchEvent('pointerdown');
+  await select.focus();
+  await colour.dispatchEvent('change');
+  await page.waitForTimeout(50);
+  expect(await select.evaluate((element) => element === document.activeElement)).toBe(true);
+  // Its own change gives focus back.
+  await colour.focus();
+  await colour.dispatchEvent('change');
   await expect.poll(() => focused(page)).toBe('canvas');
 });
 
@@ -213,6 +240,13 @@ test('fields and keyboard presses keep focus', async ({ page }) => {
   await page.keyboard.press('Space');
   await page.waitForTimeout(50);
   expect(await focused(page)).toBe('align-left');
+
+  // So does a slider moved by arrow keys.
+  const slider = page.locator('.vs-right input[type="range"]').first();
+  await slider.focus();
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForTimeout(50);
+  expect(await slider.evaluate((element) => element === document.activeElement)).toBe(true);
 
   // A pressed field keeps focus, and a shortcut key typed there stays text.
   await run(page, { type: 'setSelection', ids: [first!] });

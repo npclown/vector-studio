@@ -1,6 +1,6 @@
 # V-57 contract: shortcuts work after a panel press
 
-Status: r2, in review. Full tier (user-visible behaviour). Visualization-track item [V-57](d9-visualization-track.md#status-index). It follows from the user's approval of 2026-12-23 of the gap-audit fixes ("전체 진행해") and closes a limit disclosed in [V-49, section 8](viz-v49-text-styles-contract.md#8-disclosures).
+Status: r3, in review. Full tier (user-visible behaviour). Visualization-track item [V-57](d9-visualization-track.md#status-index). It follows from the user's approval of 2026-12-23 of the gap-audit fixes ("전체 진행해") and closes a limit disclosed in [V-49, section 8](viz-v49-text-styles-contract.md#8-disclosures).
 
 ## 1. Cause
 
@@ -13,9 +13,9 @@ Status: r2, in review. Full tier (user-visible behaviour). Visualization-track i
 - on a button, checkbox, radio or file control, or a `summary`; or
 - nowhere (the body), unless text on the page is selected, so Ctrl+C still copies it.
 
-**V57-F2 keep.** Nothing moves while a menu in the studio is open, wherever focus is, so no shortcut runs under it; nor for focus in a dialog or in V-50's guide, whose address is there to copy. Focus also stays in a text or number field and on a host's own widget that is not one of F1's controls. A field that was being typed in still commits first, because the pressed button takes focus before it is handed on. Swatches and the other buttons that never take focus leave it where it was, in a field too.
+**V57-F2 keep.** Nothing moves while a menu in the studio is open, wherever focus is, so no shortcut runs under it; nor for focus in a dialog, nor after a press in V-50's guide, which covers the canvas and has an address to copy. Focus also stays in a text or number field and on a host's own widget that is not one of F1's controls. A field that was being typed in still commits first, because the pressed button takes focus before it is handed on. Swatches and the other buttons that never take focus leave it where it was, in a field too.
 
-**V57-F3 pickers.** A select, colour well or slider gives focus back on its `change`, when a pointer and not a key was used last.
+**V57-F3 pickers.** A select, colour well or slider gives focus back on its own `change`, when a pointer and not a key was used last. A `change` that arrives after another control took focus moves nothing.
 
 **V57-F4 keyboard.** Enter or Space on a focused button, and arrow keys on a select or slider, never move focus, so keyboard users keep their place. Tab order is unchanged.
 
@@ -34,13 +34,13 @@ F1 to F4 are in `apps/next-host/src/v57-canvas-focus.ts`, on the studio's root e
 
 | ID | Criterion | Evidence |
 | --- | --- | --- |
-| V57-A1 | Undo and redo work right after Align left; Delete after a layer row; undo after an empty part of a panel; Delete after a disabled button; undo after a layer row drag | `test:v57-canvas-focus` |
-| V57-A2 | The zoom menu keeps focus while open, a press on its edge then Delete deletes nothing, and the canvas has focus after a pick; the same after a pick in a style menu, a pointer Cancel of the New file dialog, a slider drag (then undo), and a select's change by pointer but not by key | `test:v57-canvas-focus` |
-| V57-A3 | A button pressed with Enter and Space keeps focus; a pressed field keeps focus, Delete there deletes no layer and a swatch leaves focus in it; a layer can be renamed by double-click; selected page text keeps focus off the canvas | `test:v57-canvas-focus` |
+| V57-A1 | Undo and redo work right after Align left; Delete after a layer row; undo after an empty part of a panel; Delete after a disabled button; redo after the Undo button disabled itself; undo after a layer row drag | `test:v57-canvas-focus` |
+| V57-A2 | The zoom menu keeps focus while open, a press on its edge then Delete deletes nothing, and the canvas has focus after a pick; the same after a pick in a style menu, a pointer Cancel of the New file dialog, a slider drag (then undo), and a select's change by pointer but not by key. A colour well's late `change` leaves focus on a select pressed since | `test:v57-canvas-focus` |
+| V57-A3 | A button pressed with Enter and Space, and a slider moved by an arrow key, keep focus; a pressed field keeps focus, Delete there deletes no layer and a swatch leaves focus in it; a layer can be renamed by double-click; selected page text keeps focus off the canvas | `test:v57-canvas-focus` |
 | V57-A4 | In text edit mode, a size typed in the panel, then B, then typing: the size commits, the text is bold and the typed text replaces the selection | `test:v57-canvas-focus` |
-| V57-A5 | The decision table of F1 to F3. F5: canvas focus goes to the text input in text edit mode, without leaving it, and stays on the canvas otherwise | `tests/unit/v57-canvas-focus.test.ts` |
+| V57-A5 | The decision table of F1 to F3. F5: canvas focus goes to the text input in text edit mode, without leaving it, and stays on the canvas otherwise (the canvas's `onFocus` itself is covered by A4) | `tests/unit/v57-canvas-focus.test.ts` |
 | V57-A6 | With the guide shown, a layer selected and the clipboard refused, Ctrl+C copies the address | `test:v50-webgpu-guide` |
-| V57-A7 | Still pass: `test:m6b-next-host`, `test:m8-next-host`, `test:v38-rulers`, `test:v39-styles`, `test:v42-align`, `test:v48-layer-drag`, `test:v49-text-styles`, `test:v50-webgpu-guide`, `test:v51-new-document` | Headed on the main PC |
+| V57-A7 | Still pass: `test:m6b-next-host`, `test:m8-next-host`, `test:v38-rulers`, `test:v39-styles`, `test:v42-align`, `test:v46-topbar`, `test:v48-layer-drag`, `test:v49-text-styles`, `test:v50-webgpu-guide`, `test:v51-new-document`, `test:v55-duplicate-page` | Headed on the main PC |
 
 `test:v57-canvas-focus` runs on `?test=1&layout=studio` in headed Chrome and Edge, with a headless smoke project.
 
@@ -48,9 +48,10 @@ F1 to F4 are in `apps/next-host/src/v57-canvas-focus.ts`, on the studio's root e
 
 - Assistive technology that activates a button without a mouse click (a click whose `detail` is 0) counts as keyboard use, so focus stays on the button.
 - After a pointer press, Tab goes on from the canvas instead of from the pressed control.
-- A select closed without a new choice, or a colour well closed without a pick, sends no `change`, so it keeps focus until the next press.
+- A select closed without a new choice, a colour well closed without a pick, or a slider pressed at its present value sends no `change`, so it keeps focus until the next press.
+- B, I and U take focus only from a field. Pressed while another control, such as a select, has focus, they leave it there.
 - A rename confirmed with Enter in the layer tree still leaves focus nowhere, since no pointer was pressed.
-- The operating system's select popup and colour picker are not driven by the specs: the select case dispatches its events, and the colour well has only the decision table.
+- The operating system's select popup and colour picker are not driven by the specs: the select case dispatches its events, and the colour well's `change` is dispatched.
 
 ## 6. Amended documents
 

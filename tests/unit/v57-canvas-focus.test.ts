@@ -61,8 +61,8 @@ describe('returnsFocus', () => {
     expect(returnsFocus(element(['button']), { menuOpen: true })).toBe(false);
   });
 
-  test('a dialog and the WebGPU guide keep focus', () => {
-    for (const around of ['dialog', '[role="dialog"]', '.vs-guide']) {
+  test('a dialog keeps focus', () => {
+    for (const around of ['dialog', '[role="dialog"]']) {
       expect(returnsFocus(element(['button'], [around])), around).toBe(false);
     }
   });
