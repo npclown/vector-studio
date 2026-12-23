@@ -1,8 +1,13 @@
+import {
+  SCENE_TEXT_UNDERLINE_OFFSET,
+  SCENE_TEXT_UNDERLINE_THICKNESS,
+} from '@vector-studio/contracts';
 import type {
   PathStroke,
   RenderNodeSnapshot,
   SceneAffine,
   SceneTextCluster,
+  SceneTextRun,
 } from '@vector-studio/contracts';
 import { multiplyAffine } from './camera.js';
 
@@ -145,8 +150,22 @@ export function clusterLocalBounds(cluster: SceneTextCluster, size: number): Sce
   };
 }
 
+/** V49-R1: a run's underline bar in local units, or null without one. */
+export function underlineLocalBounds(run: SceneTextRun): SceneBounds | null {
+  const first = run.clusters[0];
+  if (run.underline === undefined || first === undefined) return null;
+  const minY = first.y + SCENE_TEXT_UNDERLINE_OFFSET * run.size;
+  return {
+    minX: run.underline.x,
+    minY,
+    maxX: run.underline.x + run.underline.width,
+    maxY: minY + SCENE_TEXT_UNDERLINE_THICKNESS * run.size,
+  };
+}
+
 /**
- * E28-K9: a text node's local bound, the union of its clusters' bounds; null without a cluster
+ * E28-K9: a text node's local bound, the union of its clusters' bounds and, since V-49, of its
+ * underlines; null without a cluster
  * or when the union is not finite.
  */
 export function getTextLocalBounds(
@@ -157,8 +176,10 @@ export function getTextLocalBounds(
   let maxX = Number.NEGATIVE_INFINITY;
   let maxY = Number.NEGATIVE_INFINITY;
   for (const run of node.runs) {
-    for (const cluster of run.clusters) {
-      const bound = clusterLocalBounds(cluster, run.size);
+    const bounds = run.clusters.map((cluster) => clusterLocalBounds(cluster, run.size));
+    const underline = underlineLocalBounds(run);
+    if (underline !== null) bounds.push(underline);
+    for (const bound of bounds) {
       minX = Math.min(minX, bound.minX);
       maxX = Math.max(maxX, bound.maxX);
       minY = Math.min(minY, bound.minY);

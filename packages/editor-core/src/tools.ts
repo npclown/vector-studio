@@ -40,6 +40,7 @@ import {
   targetChain,
   type CustomGeometry,
 } from './hit-test.js';
+import { isModifierKey } from './keymap.js';
 import { canonicalRefs, hasRef, pathTargetAt, segmentParameter } from './path-edit.js';
 import { inSegment, outSegment, readAnchorModel } from './paths.js';
 import {
@@ -182,6 +183,49 @@ function boxOf(a: PagePoint, b: PagePoint): Frame {
   };
 }
 
+/** The modifiers that shape a drawn or resized box (V-47 contract): Shift and Alt. */
+type BoxModifiers = Readonly<{ shift: boolean; alt: boolean }>;
+
+/** The pointer point and modifiers a box drag last used, repeated when a modifier key changes. */
+type LastPointer = Readonly<{ point: PagePoint; modifiers: Modifiers }>;
+
+/** The modifiers of a Shift or Alt key event (V47-K1), else null. */
+function boxModifierKey(event: InputEvent): Modifiers | null {
+  if (event.kind !== 'keydown' && event.kind !== 'keyup') return null;
+  return isModifierKey(event, 'Shift') || isModifierKey(event, 'Alt') ? event.modifiers : null;
+}
+
+/** Whether `modifiers` shape the box differently from the pointer event `last`. */
+function reshapes(last: LastPointer, modifiers: Modifiers): boolean {
+  return last.modifiers.shift !== modifiers.shift || last.modifiers.alt !== modifiers.alt;
+}
+
+/**
+ * The box of a drawing drag from the press point `a` to the corner `b` (V47-D1): with Shift a
+ * square of the larger side, on the side of `b`; with Alt centred on `a`.
+ */
+function dragBox(a: PagePoint, b: PagePoint, { shift, alt }: BoxModifiers): Frame {
+  let end = b;
+  if (shift) {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const side = Math.max(Math.abs(dx), Math.abs(dy));
+    end = { x: a.x + (dx < 0 ? -side : side), y: a.y + (dy < 0 ? -side : side) };
+  }
+  return boxOf(alt ? { x: 2 * a.x - end.x, y: 2 * a.y - end.y } : a, end);
+}
+
+/** The dragged corner of a drawn box: snapped, except with Shift (V47-D2). */
+function snappedCorner(
+  context: ToolContext,
+  point: PagePoint,
+  modifiers: Modifiers,
+  candidates: () => SnapSet,
+): { point: PagePoint; overlay: SnapOverlay | null } {
+  if (modifiers.shift) return { point, overlay: null };
+  return snappedPoint(context, point, modifiers, candidates);
+}
+
 /**
  * The drawing tools' options (V-25): `returnToSelect` (slice 3) hands over to `select` once a
  * node is created, `adoptIntoFrames` (slice 4) creates it in the innermost frame under the press
@@ -257,7 +301,10 @@ function drawTarget(
   };
 }
 
-/** The rectangle, ellipse and frame tools: a drag from a to b creates the box between them. */
+/**
+ * The rectangle, ellipse and frame tools: a drag from a to b creates the box between them; Shift
+ * makes it square and Alt centres it on a (V-47 contract, section 2).
+ */
 export function createBoxTool(
   type: 'createRectangle' | 'createEllipse' | 'createFrame' = 'createRectangle',
   options: DrawOptions = {},
@@ -267,9 +314,73 @@ export function createBoxTool(
     id: string | null;
     candidates: () => SnapSet;
     target: DrawTarget | null;
+    last: LastPointer | null;
   } | null = null;
+
+  /** Updates the box to the dragged corner `point`. */
+  function draw(context: ToolContext, point: PagePoint, modifiers: Modifiers): void {
+    if (drag === null) return;
+    drag.last = { point, modifiers };
+    // The dragged corner snaps (section 4.2).
+    const end = snappedCorner(context, point, modifiers, drag.candidates);
+    if (drag.id !== null || distance(end.point, drag.start) > 0) {
+      const target = drag.target;
+      if (target === null) {
+        const frame = dragBox(drag.start, end.point, modifiers);
+        if (drag.id === null) {
+          const result = context.gesture.update({ type, frame });
+          if (result.ok) drag.id = result.ids[0] ?? null;
+        } else {
+          context.gesture.update({ type: 'setFrames', frames: [{ id: drag.id, frame }] });
+        }
+      } else {
+        // V-25 slice 4: the box is drawn in the owner's axes; it is created from its page
+        // placement and then resized in the owner's space (`setFrames` is parent-local).
+        const a = apply(target.toLocal, drag.start.x, drag.start.y);
+        const b = apply(target.toLocal, end.point.x, end.point.y);
+        const local = dragBox(a, b, modifiers);
+        if (drag.id === null) {
+          const placed = relocate(local, 0, target.matrix, target.rotation, IDENTITY, 0);
+          const result = context.gesture.update({
+            type,
+            frame: placed.frame,
+            rotation: placed.rotation,
+            parent: target.parent,
+          });
+          if (result.ok) {
+            drag.id = result.ids[0] ?? null;
+            if (drag.id !== null) {
+              context.gesture.update({
+                type: 'setFrames',
+                frames: [{ id: drag.id, frame: local, rotation: 0 }],
+              });
+            }
+          } else {
+            // The owner refused it (clip or tree depth): the page holds it, as without
+            // adoption.
+            drag.target = null;
+            const frame = dragBox(drag.start, end.point, modifiers);
+            const page = context.gesture.update({ type, frame });
+            if (page.ok) drag.id = page.ids[0] ?? null;
+          }
+        } else {
+          context.gesture.update({ type: 'setFrames', frames: [{ id: drag.id, frame: local }] });
+        }
+      }
+      context.snap(end.overlay);
+    }
+  }
+
   return {
     input(event, context) {
+      const modifiers = boxModifierKey(event);
+      if (modifiers !== null) {
+        if (drag === null) return false;
+        if (drag.last !== null && reshapes(drag.last, modifiers)) {
+          draw(context, drag.last.point, modifiers);
+        }
+        return true;
+      }
       if (event.kind === 'keydown') {
         if (event.key === 'Escape' && drag !== null) {
           context.gesture.cancel();
@@ -285,59 +396,13 @@ export function createBoxTool(
           id: null,
           candidates: lazySnapSet(context, []),
           target: drawTarget(context, event.point, options),
+          last: null,
         };
         return true;
       }
       if (!isMoveOrUp(event) || drag === null) return false;
-      // The up point is the drag's end point b, so it updates like a move first. The dragged
-      // corner snaps (section 4.2).
-      const end = snappedPoint(context, event.point, event.modifiers, drag.candidates);
-      if (drag.id !== null || distance(end.point, drag.start) > 0) {
-        const target = drag.target;
-        if (target === null) {
-          const frame = boxOf(drag.start, end.point);
-          if (drag.id === null) {
-            const result = context.gesture.update({ type, frame });
-            if (result.ok) drag.id = result.ids[0] ?? null;
-          } else {
-            context.gesture.update({ type: 'setFrames', frames: [{ id: drag.id, frame }] });
-          }
-        } else {
-          // V-25 slice 4: the box is drawn in the owner's axes; it is created from its page
-          // placement and then resized in the owner's space (`setFrames` is parent-local).
-          const a = apply(target.toLocal, drag.start.x, drag.start.y);
-          const b = apply(target.toLocal, end.point.x, end.point.y);
-          const local = boxOf(a, b);
-          if (drag.id === null) {
-            const placed = relocate(local, 0, target.matrix, target.rotation, IDENTITY, 0);
-            const result = context.gesture.update({
-              type,
-              frame: placed.frame,
-              rotation: placed.rotation,
-              parent: target.parent,
-            });
-            if (result.ok) {
-              drag.id = result.ids[0] ?? null;
-              if (drag.id !== null) {
-                context.gesture.update({
-                  type: 'setFrames',
-                  frames: [{ id: drag.id, frame: local, rotation: 0 }],
-                });
-              }
-            } else {
-              // The owner refused it (clip or tree depth): the page holds it, as without
-              // adoption.
-              drag.target = null;
-              const frame = boxOf(drag.start, end.point);
-              const page = context.gesture.update({ type, frame });
-              if (page.ok) drag.id = page.ids[0] ?? null;
-            }
-          } else {
-            context.gesture.update({ type: 'setFrames', frames: [{ id: drag.id, frame: local }] });
-          }
-        }
-        context.snap(end.overlay);
-      }
+      // The up point is the drag's end point b, so it updates like a move first.
+      draw(context, event.point, event.modifiers);
       if (event.kind === 'pointerup') {
         // A click without movement made no update, so the commit creates nothing.
         const id = drag.id;
@@ -802,14 +867,15 @@ export type PolygonSides = Readonly<{ get(): number; set(sides: number): void }>
 /**
  * V-40 (contract section 4): the polygon tool. A drag from a to b creates a closed regular
  * polygon path that fills the box between them (`polygonPath`), first vertex at the top; Shift
- * makes the box square. ArrowUp and ArrowDown during the drag add or remove a side, and the count
- * stays for the next polygon (the session's `polygonSides`). Escape cancels the drag.
+ * makes the box square and Alt centres it on a (V-47 contract, section 2). ArrowUp and ArrowDown
+ * during the drag add or remove a side, and the count stays for the next polygon (the session's
+ * `polygonSides`). Escape cancels the drag.
  */
 export function createPolygonTool(sides: PolygonSides, options: DrawOptions = {}): Tool {
   let drag: {
     start: PagePoint;
     end: PagePoint;
-    shift: boolean;
+    last: LastPointer | null;
     candidates: () => SnapSet;
     parent: string | null;
     id: string | null;
@@ -817,17 +883,8 @@ export function createPolygonTool(sides: PolygonSides, options: DrawOptions = {}
 
   function show(context: ToolContext): void {
     if (drag === null) return;
-    let { end } = drag;
-    if (drag.shift) {
-      const dx = end.x - drag.start.x;
-      const dy = end.y - drag.start.y;
-      const side = Math.max(Math.abs(dx), Math.abs(dy));
-      end = {
-        x: drag.start.x + (dx < 0 ? -side : side),
-        y: drag.start.y + (dy < 0 ? -side : side),
-      };
-    }
-    const data = polygonPath(boxOf(drag.start, end), sides.get());
+    const box = dragBox(drag.start, drag.end, drag.last?.modifiers ?? { shift: false, alt: false });
+    const data = polygonPath(box, sides.get());
     if (data === null) {
       if (drag.id !== null) {
         context.gesture.replace([]);
@@ -854,8 +911,27 @@ export function createPolygonTool(sides: PolygonSides, options: DrawOptions = {}
     drag.id = result.ok ? (result.ids[0] ?? null) : null;
   }
 
+  /** Updates the polygon to the dragged corner `point`. */
+  function dragTo(context: ToolContext, point: PagePoint, modifiers: Modifiers): void {
+    if (drag === null) return;
+    // The dragged corner snaps (M2 section 4.2), as the box tools' does.
+    const end = snappedCorner(context, point, modifiers, drag.candidates);
+    drag.end = end.point;
+    drag.last = { point, modifiers };
+    show(context);
+    context.snap(end.overlay);
+  }
+
   return {
     input(event, context) {
+      const modifiers = boxModifierKey(event);
+      if (modifiers !== null) {
+        if (drag === null) return false;
+        if (drag.last !== null && reshapes(drag.last, modifiers)) {
+          dragTo(context, drag.last.point, modifiers);
+        }
+        return true;
+      }
       if (event.kind === 'keydown') {
         if (drag === null) return false;
         if (event.key === 'Escape') {
@@ -875,7 +951,7 @@ export function createPolygonTool(sides: PolygonSides, options: DrawOptions = {}
         drag = {
           start: event.point,
           end: event.point,
-          shift: false,
+          last: null,
           candidates: lazySnapSet(context, []),
           parent: drawTarget(context, event.point, options)?.parent ?? null,
           id: null,
@@ -883,16 +959,7 @@ export function createPolygonTool(sides: PolygonSides, options: DrawOptions = {}
         return true;
       }
       if (!isMoveOrUp(event) || drag === null) return false;
-      // The dragged corner snaps (M2 section 4.2), as the box tools' does; Shift squares the box
-      // instead, without snapping (as the line tool's Shift), so no guide marks a point the
-      // square's corner is not on.
-      const end = event.modifiers.shift
-        ? { point: event.point, overlay: null }
-        : snappedPoint(context, event.point, event.modifiers, drag.candidates);
-      drag.end = end.point;
-      drag.shift = event.modifiers.shift;
-      show(context);
-      context.snap(end.overlay);
+      dragTo(context, event.point, event.modifiers);
       if (event.kind === 'pointerup') {
         const id = drag.id;
         drag = null;
@@ -1001,6 +1068,8 @@ type SelectState =
        * content from its pre-gesture state, so dragging back unflips it.
        */
       flipped: boolean;
+      /** The pointer of the last update; null before the first movement (V47-K1). */
+      last: LastPointer | null;
       /** The pre-gesture page-aligned bounds when the handle box is page-aligned, else null. */
       bounds: Box | null;
       candidates: () => SnapSet;
@@ -1118,15 +1187,44 @@ function scaled(origin: number, value: number, scale: number): number {
 }
 
 /**
- * One axis of a box resize: the box scales about the opposite handle; an axis of size 0 or an
- * edge handle's other axis is not scaled. Dragging a handle past the opposite one gives a
- * negative scale: the box flips over the anchor and the handle keeps following the pointer.
+ * One axis of a box resize: the box scales about the opposite handle, or with `centred` (Alt)
+ * about its centre; an axis of size 0 or an edge handle's other axis is not scaled. Dragging a
+ * handle past the fixed point gives a negative scale: the box flips over it and the handle keeps
+ * following the pointer.
  */
-function axis(fraction: number, origin: number, size: number, delta: number) {
+function axis(fraction: number, origin: number, size: number, delta: number, centred: boolean) {
   if (fraction === 0.5 || size === 0) return { origin, scale: 1 };
-  const anchor = origin + (1 - fraction) * size;
+  const anchor = origin + (centred ? 0.5 : 1 - fraction) * size;
   const from = origin + fraction * size;
   return { origin: anchor, scale: (from + delta - anchor) / (from - anchor) };
+}
+
+/**
+ * Both axes of a box resize by the handle-box delta `(dx, dy)` (V-47 contract, section 3). With
+ * Shift both scale by the larger magnitude of the axes the handle moves, each keeping its sign;
+ * an edge handle's other axis scales by it about its centre.
+ */
+function resizeAxes(
+  box: Frame,
+  handle: Handle,
+  dx: number,
+  dy: number,
+  { shift, alt }: BoxModifiers,
+) {
+  const x = axis(handle[0], box.x, box.width, dx, alt);
+  const y = axis(handle[1], box.y, box.height, dy, alt);
+  if (!shift) return { x, y };
+  const movesX = handle[0] !== 0.5 && box.width > 0;
+  const movesY = handle[1] !== 0.5 && box.height > 0;
+  const size = Math.max(movesX ? Math.abs(x.scale) : 0, movesY ? Math.abs(y.scale) : 0);
+  const uniform = (moves: boolean, own: typeof x, centre: number) =>
+    moves
+      ? { origin: own.origin, scale: own.scale < 0 ? -size : size }
+      : { origin: centre, scale: size };
+  return {
+    x: uniform(movesX, x, box.x + box.width / 2),
+    y: uniform(movesY, y, box.y + box.height / 2),
+  };
 }
 
 /** A frame scaled about `(ox, oy)` by signed scales, with sizes at least 0. */
@@ -1570,6 +1668,7 @@ export function createSelectTool(
           moved: false,
           edge: onEdge ? event : null,
           flipped: false,
+          last: null,
           bounds: bounds === null ? null : boxOfFrame(bounds),
           candidates: lazySnapSet(context, selection),
         };
@@ -1708,7 +1807,8 @@ export function createSelectTool(
 
   /**
    * Snaps a page-aligned resize (section 4.2): only the edges the handle moves are offered, and
-   * the snapped box `B′` is the pre-gesture box with those edges moved.
+   * the snapped box `B′` is the pre-gesture box with those edges moved, and with Alt their
+   * opposite edges moved the other way. With Shift nothing snaps (V47-R4).
    */
   function snapResize(
     current: Extract<SelectState, { kind: 'resize' }>,
@@ -1718,14 +1818,17 @@ export function createSelectTool(
     context: ToolContext,
   ): { dx: number; dy: number; overlay: SnapOverlay | null } {
     const { bounds, handle, handles } = current;
-    if (bounds === null || !snapsOn(context, modifiers)) return { dx, dy, overlay: null };
+    if (bounds === null || modifiers.shift || !snapsOn(context, modifiers)) {
+      return { dx, dy, overlay: null };
+    }
     const edges = (fraction: number, size: number): ValueIndex[] =>
       fraction === 0.5 || size === 0 ? [] : [fraction === 0 ? 0 : 2];
     const x = edges(handle[0], handles.box.width);
     const y = edges(handle[1], handles.box.height);
     const moved = (low: number, high: number, index: readonly ValueIndex[], delta: number) => {
-      const a = index[0] === 0 ? low + delta : low;
-      const b = index[0] === 2 ? high + delta : high;
+      const other = modifiers.alt ? -delta : 0;
+      const a = index[0] === 0 ? low + delta : index[0] === 2 ? low + other : low;
+      const b = index[0] === 2 ? high + delta : index[0] === 0 ? high + other : high;
       return [Math.min(a, b), Math.max(a, b)] as const;
     };
     const result = snapBox(
@@ -1750,34 +1853,37 @@ export function createSelectTool(
     current: Extract<SelectState, { kind: 'resize' }>,
     dx: number,
     dy: number,
+    modifiers: BoxModifiers,
     context: ToolContext,
   ): void {
     const { handles, handle } = current;
     const { box } = handles;
     if (handles.mode === 'single') {
-      // In the node's own axes about the opposite handle (section 4.4, rotated node).
+      // In the node's own axes about the opposite handle (section 4.4, rotated node), or with Alt
+      // about the box's centre.
       const delta = rotate(-handles.turn, dx, dy);
-      const sx = axis(handle[0], 0, box.width, delta.x).scale;
-      const sy = axis(handle[1], 0, box.height, delta.y).scale;
+      const axes = resizeAxes(box, handle, delta.x, delta.y, modifiers);
+      const sx = axes.x.scale;
+      const sy = axes.y.scale;
+      const fixed = (at: number) => (modifiers.alt ? 0.5 : 1 - at);
       const node = context.query({ type: 'node', id: handles.id })!;
       const before = current.frames.get(handles.id)!;
-      // The opposite handle as a fraction of the frame: the handle box can be a path's curve box
+      // The fixed point as a fraction of the frame: the handle box can be a path's curve box
       // inside the frame (V-26).
       const fraction = (offset: number, size: number, frameSize: number) =>
         frameSize === 0 ? 0 : (offset + size) / frameSize;
       const frame = resizeInOwnAxes(
         before,
         node.rotation,
-        fraction(box.x, (1 - handle[0]) * box.width, before.width),
-        fraction(box.y, (1 - handle[1]) * box.height, before.height),
+        fraction(box.x, fixed(handle[0]) * box.width, before.width),
+        fraction(box.y, fixed(handle[1]) * box.height, before.height),
         sx,
         sy,
       );
       resizeFrames(current, [{ id: handles.id, frame }], sx < 0, sy < 0, context);
       return;
     }
-    const x = axis(handle[0], box.x, box.width, dx);
-    const y = axis(handle[1], box.y, box.height, dy);
+    const { x, y } = resizeAxes(box, handle, dx, dy, modifiers);
     if (handles.mode === 'map') {
       // Several nodes: each maps by the box scale as in a group resize (section 4.4); a negative
       // scale mirrors them about the anchor.
@@ -1932,8 +2038,16 @@ export function createSelectTool(
       return;
     }
     if (state.kind === 'resize') {
-      const snapped = snapResize(state, dx, dy, event.modifiers, context);
-      resize(state, snapped.dx, snapped.dy, context);
+      const { point, modifiers } = event;
+      if (state.last !== null && reshapes(state.last, modifiers)) {
+        // Shift or Alt changed: start again from the pre-gesture document, so what an update with
+        // the old modifiers made fixed (an auto-layout or text sizing) does not stay (V47-K1).
+        context.gesture.replace([]);
+        state.flipped = false;
+      }
+      state.last = { point, modifiers };
+      const snapped = snapResize(state, dx, dy, modifiers, context);
+      resize(state, snapped.dx, snapped.dy, modifiers, context);
       context.snap(snapped.overlay);
       return;
     }
@@ -2197,6 +2311,15 @@ export function createSelectTool(
 
   return {
     input(event, context) {
+      const modifiers = boxModifierKey(event);
+      if (modifiers !== null) {
+        if (state.kind !== 'resize') return false;
+        const { last } = state;
+        if (last !== null && reshapes(last, modifiers)) {
+          pointerMove({ kind: 'pointermove', point: last.point, modifiers }, context);
+        }
+        return true;
+      }
       if (event.kind === 'keydown') {
         if (event.key === 'Escape' && state.kind !== 'idle') {
           if (!passive(state.kind)) context.gesture.cancel();

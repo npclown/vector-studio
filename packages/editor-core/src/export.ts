@@ -10,7 +10,12 @@ import type {
   ScenePathGeometry,
   SceneTextRun,
 } from '@vector-studio/contracts';
-import { isSceneGradient, isSceneImagePaint } from '@vector-studio/contracts';
+import {
+  isSceneGradient,
+  isSceneImagePaint,
+  SCENE_TEXT_UNDERLINE_OFFSET,
+  SCENE_TEXT_UNDERLINE_THICKNESS,
+} from '@vector-studio/contracts';
 import type { DocumentV8, Frame, ImageAsset } from '@vector-studio/model';
 import type { ExpansionCache } from './expansion.js';
 import { apply, boundsOfPoints, invertRigid, multiply } from './geometry.js';
@@ -410,6 +415,20 @@ export function svgNumber(value: number): string {
   return String(rounded === 0 ? 0 : rounded);
 }
 
+/** V49-R1: a run's underline bar in node-local units, or null without one. */
+function textUnderlineRect(
+  run: SceneTextRun,
+): Readonly<{ x: number; y: number; width: number; height: number }> | null {
+  const first = run.clusters[0];
+  if (run.underline === undefined || first === undefined) return null;
+  return {
+    x: run.underline.x,
+    y: first.y + SCENE_TEXT_UNDERLINE_OFFSET * run.size,
+    width: run.underline.width,
+    height: SCENE_TEXT_UNDERLINE_THICKNESS * run.size,
+  };
+}
+
 function escapeXml(text: string): string {
   return text
     .replace(/&/g, '&amp;')
@@ -724,7 +743,17 @@ class SvgWriter {
               `<tspan x="${svgNumber(cluster.x)}" y="${svgNumber(cluster.y)}">${xmlText(cluster.text)}</tspan>`,
           )
           .join('');
-        return `<text font-family="${escapeXml(run.fontList)}" font-size="${svgNumber(run.size)}"${this.paint('fill', run.color)}>${spans}</text>`;
+        const fill = this.paint('fill', run.color);
+        // V49-E4: the face, and the underline as the bar the canvas draws, under the text.
+        const face =
+          (run.bold === true ? ' font-weight="bold"' : '') +
+          (run.italic === true ? ' font-style="italic"' : '');
+        const bar = textUnderlineRect(run);
+        const underline =
+          bar === null
+            ? ''
+            : `<rect x="${svgNumber(bar.x)}" y="${svgNumber(bar.y)}" width="${svgNumber(bar.width)}" height="${svgNumber(bar.height)}"${fill}/>`;
+        return `${underline}<text font-family="${escapeXml(run.fontList)}" font-size="${svgNumber(run.size)}"${face}${fill}>${spans}</text>`;
       })
       .join('');
   }

@@ -1,10 +1,16 @@
 import type { TextLayoutRequest } from '@vector-studio/contracts';
-import { validateNode, type DocumentV8, type TextNodeV8 } from '@vector-studio/model';
+import {
+  TEXT_FLAGS,
+  textStyleOf,
+  validateNode,
+  type DocumentV8,
+  type TextNodeV8,
+} from '@vector-studio/model';
 import { TEXT_LINE_HEIGHT } from './edits.js';
 import { deepFreeze } from './freeze.js';
 import { nodePlacement, type NodePlacement } from './path-edit.js';
 import type { CaretModel, CaretPosition, CaretSegment } from './text-caret.js';
-import { MIN_AUTHORED_TEXT_SIZE } from './text.js';
+import { MIN_AUTHORED_TEXT_SIZE, requestRun } from './text.js';
 import { documentTree, isContainer, pageOf } from './tree.js';
 import type {
   EditorErrorCode,
@@ -88,9 +94,8 @@ export function pendingParentHolds(document: DocumentV8, page: string, parent: s
  * width for `autoHeight`.
  */
 export function pendingRequest(pending: TextEditPending): TextLayoutRequest {
-  const { family, size } = pending.style;
   return {
-    runs: [{ text: '', family, size }],
+    runs: [requestRun('', pending.style)],
     width: pending.sizing === 'autoWidth' ? null : pending.frame.width,
     align: 'left',
     letterSpacing: 0,
@@ -177,7 +182,8 @@ type StyleFailure = Readonly<{ ok: false; code: EditorErrorCode; path: string }>
 
 /**
  * The check of `setTextToolStyle` and `EditorOptions.textStyle` (M6b-S2): an object with
- * exactly `family`, `size` and `color` (`editor.invalid-command` at the field), the model's run
+ * exactly `family`, `size`, `color` and V-49's optional flags (`editor.invalid-command` at the
+ * field), the model's run
  * rules (M6a-S3, reported under `/style`), then the authored size floor (M6a-Q19). Returns a
  * frozen plain copy.
  */
@@ -190,12 +196,14 @@ export function checkTextStyle(value: unknown): TextStyle | StyleFailure {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return invalid('/style');
   const record = value as Record<string, unknown>;
   for (const key of Object.keys(record)) {
-    if (key !== 'family' && key !== 'size' && key !== 'color') return invalid(`/style/${key}`);
+    if (!(['family', 'size', 'color', ...TEXT_FLAGS] as string[]).includes(key)) {
+      return invalid(`/style/${key}`);
+    }
   }
   for (const key of ['family', 'size', 'color']) {
     if (!Object.hasOwn(record, key)) return invalid(`/style/${key}`);
   }
-  const run = { text: '', family: record.family, size: record.size, color: record.color };
+  const run = { text: '', ...record };
   // A one-run probe node, so the model's own run rules (M6a-S3) judge the style.
   const result = validateNode({
     id: 'style',
@@ -221,6 +229,5 @@ export function checkTextStyle(value: unknown): TextStyle | StyleFailure {
   }
   const checked = (result.node as TextNodeV8).runs[0]!;
   if (checked.size < MIN_AUTHORED_TEXT_SIZE) return invalid('/style/size');
-  const { r, g, b, a } = checked.color;
-  return deepFreeze({ family: checked.family, size: checked.size, color: { r, g, b, a } });
+  return deepFreeze(textStyleOf(checked));
 }

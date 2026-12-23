@@ -217,6 +217,9 @@ export type E28Placement = Readonly<{
   fontList: string;
   lang: string;
   size: number;
+  /** V-49: the run's face; absent is regular. */
+  bold?: boolean;
+  italic?: boolean;
   /** The device pen origin `o` and the device size `s`. */
   origin: readonly [number, number];
   deviceSize: number;
@@ -529,6 +532,8 @@ function placements(snapshot: RenderSceneSnapshot, camera: RenderCamera): E28Pla
           fontList: run.fontList,
           lang: item.lang,
           size: run.size,
+          ...(run.bold === true ? { bold: true } : {}),
+          ...(run.italic === true ? { italic: true } : {}),
           origin: [ox, oy],
           deviceSize,
           bucket,

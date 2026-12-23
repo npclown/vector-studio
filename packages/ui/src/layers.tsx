@@ -37,8 +37,10 @@ import {
   type FieldEdit,
 } from './layer-model.js';
 import { Icon } from './icons.js';
+import { INDENT, insideAny } from './layer-drag.js';
 import { countRender } from './render-probe.js';
 import { runAction, type ActionButton } from './toolbar-model.js';
+import { useLayerDrag } from './use-layer-drag.js';
 
 // MVP M8 contract, section 7.2 (M8-L2 to L4, M8-Q7 (a)): the page list and the layer tree. Each
 // control commits through one public command, so a document edit is one undo step; an invalid
@@ -52,9 +54,20 @@ const PAGES = { display: 'flex', gap: 8, padding: '0 8px' } as const;
 const NAME_INPUT = { width: '8em' } as const;
 // M8-N3: the layer tree has a fixed height of 240 px by default; its list scrolls.
 const TREE_HEIGHT = 240;
-const LIST = { flex: 1, minHeight: 0, overflowY: 'auto', margin: 0, padding: 0 } as const;
+const LIST = {
+  flex: 1,
+  minHeight: 0,
+  overflowY: 'auto',
+  margin: 0,
+  padding: 0,
+  position: 'relative',
+  // V-48: a drag over the rows selects no text.
+  userSelect: 'none',
+} as const;
 const LIST_ROWS = { margin: 0, padding: 0 } as const;
-const INDENT = 12;
+// V48-D4: the host's accent colour, or the system's.
+const DROP_COLOR = 'var(--vs-accent, Highlight)';
+const DROP_LINE_PX = 2;
 
 const documentOf = (snapshot: EditorSnapshot) => snapshot.document;
 
@@ -244,6 +257,9 @@ type RowProps = Readonly<{
   height: number | null;
   /** The rename draft when it names this row, otherwise null. */
   draft: Draft | null;
+  /** V48-D4: the row moves with the drag; a drop would land inside it. */
+  dragging: boolean;
+  dropInside: boolean;
   actions: RowActions;
 }>;
 
@@ -258,6 +274,8 @@ const LayerRowItem = memo(function LayerRowItem({
   count,
   height,
   draft,
+  dragging,
+  dropInside,
   actions,
 }: RowProps) {
   countRender('layer-row');
@@ -273,6 +291,8 @@ const LayerRowItem = memo(function LayerRowItem({
       data-hidden={!row.visible}
       data-locked={row.locked}
       data-inherited={row.inherited ?? undefined}
+      data-dragging={dragging ? '' : undefined}
+      data-drop={dropInside ? 'inside' : undefined}
       data-index={index}
       aria-setsize={count}
       aria-posinset={index + 1}
@@ -282,7 +302,8 @@ const LayerRowItem = memo(function LayerRowItem({
         boxSizing: 'border-box',
         listStyle: 'none',
         paddingLeft: row.depth * INDENT,
-        opacity: row.visible && row.inherited === null ? 1 : 0.5,
+        opacity: (row.visible && row.inherited === null ? 1 : 0.5) * (dragging ? 0.5 : 1),
+        ...(dropInside ? { outline: `2px solid ${DROP_COLOR}`, outlineOffset: -2 } : null),
       }}
     >
       {row.expandable ? (
@@ -382,6 +403,9 @@ function rowIndexOf(target: EventTarget | null): number | null {
  * row). Before the measurement, and in `renderToString`, the first `UNMEASURED_ROWS` rows are
  * mounted in normal flow.
  *
+ * V-48: dragging a row moves it, or the selection it is in, to the shown line or into the outlined
+ * container, with one `moveNodes` (contract docs/plans/viz-v48-layer-drag-contract.md).
+ *
  * V-25: `height` sets the tree's height (default 240 px, M8-N3); a host that sizes the tree
  * itself passes `'100%'` and gives the parent a definite height.
  */
@@ -470,6 +494,17 @@ export function LayerTree({ height = TREE_HEIGHT }: LayerTreeProps = {}) {
     return () => observer.disconnect();
   }, []);
 
+  const { view: drag, onPointerDown } = useLayerDrag({
+    list,
+    document,
+    page: active,
+    rows,
+    rowHeight,
+    open: (id) => setExpanded((current) => (current.has(id) ? current : new Set([...current, id]))),
+    show,
+  });
+  const drop = drag?.drop ?? null;
+
   const count = rows.length;
   const range = windowRange(count, rowHeight, view.scrollTop, view.height);
   const indexOf = (id: string | null) => {
@@ -510,6 +545,7 @@ export function LayerTree({ height = TREE_HEIGHT }: LayerTreeProps = {}) {
               ? LIST_ROWS
               : { ...LIST_ROWS, position: 'relative', height: count * rowHeight }
           }
+          onPointerDown={onPointerDown}
           onFocus={(event) => {
             const index = rowIndexOf(event.target);
             setFocusedId(index === null ? null : (rows[index]?.id ?? null));
@@ -528,11 +564,32 @@ export function LayerTree({ height = TREE_HEIGHT }: LayerTreeProps = {}) {
                 count={count}
                 height={rowHeight}
                 draft={draft !== null && draft.id === row.id ? draft : null}
+                dragging={drag !== null && insideAny(document, drag.moved, row.id)}
+                dropInside={drop !== null && drop.kind === 'inside' && drop.parent === row.id}
                 actions={actions}
               />
             );
           })}
         </ul>
+        {drop === null || drop.kind !== 'gap' || rowHeight === null ? null : (
+          <div
+            data-testid="layer-drop-line"
+            data-gap={drop.gap}
+            data-depth={drop.depth}
+            style={{
+              position: 'absolute',
+              top: Math.max(
+                0,
+                Math.min(drop.gap * rowHeight - 1, count * rowHeight - DROP_LINE_PX),
+              ),
+              left: drop.depth * INDENT,
+              right: 0,
+              height: DROP_LINE_PX,
+              background: DROP_COLOR,
+              pointerEvents: 'none',
+            }}
+          />
+        )}
       </div>
     </section>
   );

@@ -7,6 +7,7 @@ export const PERSISTENCE_ERROR_CODES = [
   'persistence.unavailable',
   'persistence.read-failed',
   'persistence.write-failed',
+  'persistence.conflict',
 ] as const;
 
 export type PersistenceErrorCode = (typeof PERSISTENCE_ERROR_CODES)[number];

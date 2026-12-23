@@ -252,7 +252,7 @@ describe('M2-A11 default bindings run their actions through input', () => {
     expect(chords).toEqual([...chords].sort());
     // M2-U4 adds duplicate, nudge and reorder, M2-U5 Enter and Escape (section 7), E41-U3 the
     // four booleans, V-31 lock and hide (V31-E5), V-38 the rulers and layout grid toggles, V-34 the
-    // two auto-layout bindings.
+    // two auto-layout bindings, V-49 bold, italic and underline.
     expect(chords).toEqual([
       '-',
       '=',
@@ -268,8 +268,11 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'Ctrl+Alt+KeyU',
       'Ctrl+Alt+KeyX',
       'Ctrl+KeyA',
+      'Ctrl+KeyB',
       'Ctrl+KeyD',
       'Ctrl+KeyG',
+      'Ctrl+KeyI',
+      'Ctrl+KeyU',
       'Ctrl+KeyY',
       'Ctrl+KeyZ',
       'Ctrl+Shift+$',
@@ -1026,6 +1029,10 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
       modifiers: mods('ctrl', 'shift'),
       check: (s) => expect(s.target.query({ type: 'layoutGridsVisible' })).toBe(false),
     },
+    // V-49 contract, V49-E3: a no-op without a selected text (tests/unit/v49-*.test.ts has the rest).
+    { chord: 'Mod+B', key: 'b', modifiers: mods('ctrl'), check: order(['a', 'b', 'c']) },
+    { chord: 'Mod+I', key: 'i', modifiers: mods('ctrl'), check: order(['a', 'b', 'c']) },
+    { chord: 'Mod+U', key: 'u', modifiers: mods('ctrl'), check: order(['a', 'b', 'c']) },
   ];
 
   it('the cases cover exactly the default bindings', () => {

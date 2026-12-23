@@ -9,6 +9,9 @@ export interface GlyphRasterRequest {
   readonly text: string;
   readonly fontList: string;
   readonly lang: string;
+  /** V49-R3: the bold or italic face, present only when true; a port may ignore them. */
+  readonly bold?: true;
+  readonly italic?: true;
   /** The size bucket, in device px (E28-K2). */
   readonly pixelSize: number;
   /** The pen origin's offset inside its first pixel (E28-K3). */
@@ -51,13 +54,16 @@ export interface GlyphRasterPort {
 // M6a-A12 DPR or size-linearity checks fail, the implementation switches to a fixed reference
 // scale internally (requests multiplied, results divided); this interface does not change.
 
-/** One style run of a text node, without its colour (layout does not depend on it). */
+/** One style run of a text node, without its colour and underline, which do not affect layout. */
 export type TextLayoutRun = Readonly<{
   text: string;
   /** One family name (M6a-S3), never a CSS list; the port builds the font list. */
   family: string;
   /** Page units, in (0, SCENE_TEXT_MAX_SIZE]. */
   size: number;
+  /** V49-L1: the bold or italic face, present only when true; a port may ignore them. */
+  bold?: true;
+  italic?: true;
 }>;
 
 export type TextLayoutAlign = 'left' | 'center' | 'right';

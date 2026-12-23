@@ -15,6 +15,7 @@ import type {
   ScenePathVerb,
   SceneStroke,
   SceneTextRun,
+  SceneTextUnderline,
   TextLayoutResult,
 } from '@vector-studio/contracts';
 import type {
@@ -594,24 +595,36 @@ type TextContent = Pick<
 /**
  * M6c-P1: the scene content of text node `node` from its layout `layout` (M6a contract, section
  * 3.1): `generation` and `lang` of the result, and one scene run per maximal sequence of clusters
- * with the same run index on one line, in text order, with the run's font list, size and colour
- * (copied as fills are). Every cluster is emitted, whitespace included; an empty node has none.
+ * with the same run index on one line, in text order, with the run's font list, size, face, colour
+ * and underline (V49-R2), copied as fills are. Every cluster is emitted, whitespace included; an empty node has none.
  */
 export function textContent(node: TextNodeV8, layout: TextLayoutResult): TextContent {
   const text = nodeText(node.runs);
   const runs: SceneTextRun[] = [];
-  let current: { run: number; line: number; clusters: SceneTextRun['clusters'][number][] } | null =
-    null;
+  type Current = Readonly<{
+    run: number;
+    line: number;
+    clusters: SceneTextRun['clusters'][number][];
+  }>;
+  let current: Current | null = null;
+  const close = (done: Current) => {
+    const style = node.runs[done.run]!;
+    const underline =
+      style.underline === true ? underlineOf(done.clusters, layout.lines[done.line]!) : null;
+    runs.push({
+      fontList: layout.fontLists[done.run]!,
+      size: style.size,
+      color: style.color,
+      clusters: done.clusters,
+      ...(style.bold === true ? { bold: true } : {}),
+      ...(style.italic === true ? { italic: true } : {}),
+      ...(underline === null ? {} : { underline }),
+    });
+  };
   for (const cluster of layout.clusters) {
     if (current === null || current.run !== cluster.run || current.line !== cluster.line) {
-      const style = node.runs[cluster.run]!;
+      if (current !== null) close(current);
       current = { run: cluster.run, line: cluster.line, clusters: [] };
-      runs.push({
-        fontList: layout.fontLists[cluster.run]!,
-        size: style.size,
-        color: style.color,
-        clusters: current.clusters,
-      });
     }
     current.clusters.push({
       text: text.slice(cluster.start, cluster.end),
@@ -620,7 +633,26 @@ export function textContent(node: TextNodeV8, layout: TextLayoutResult): TextCon
       advance: cluster.advance,
     });
   }
+  if (current !== null) close(current);
   return { kind: 'text', generation: layout.generation, lang: layout.lang, runs };
+}
+
+/**
+ * V49-R2: the underline of one scene run: from the least to the greatest pen position of its
+ * clusters, cut at the line's content end, so hanging spaces are not underlined; null when empty.
+ */
+function underlineOf(
+  clusters: SceneTextRun['clusters'],
+  line: TextLayoutResult['lines'][number],
+): SceneTextUnderline | null {
+  let from = Infinity;
+  let to = -Infinity;
+  for (const { x, advance } of clusters) {
+    from = Math.min(from, x, x + advance);
+    to = Math.max(to, x, x + advance);
+  }
+  to = Math.min(to, line.left + line.width);
+  return to > from ? { x: from, width: to - from } : null;
 }
 
 /**

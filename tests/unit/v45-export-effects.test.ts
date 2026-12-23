@@ -184,6 +184,26 @@ describe('V45-A01 export scene', () => {
     expect(target.query({ type: 'exportSvg', ids: [empty] })).not.toContain('<path');
   });
 
+  it('holds the underline of a styled run (V-49) in the content box and the filtered group', () => {
+    const target = editor(true);
+    const run = { family: 'Noto Sans KR', size: 16, color: RED, bold: true, underline: true };
+    const text = ok(target, {
+      type: 'createText',
+      frame: { x: 0, y: 0, width: 100, height: 20 },
+      runs: [{ text: 'abc', ...run }],
+    });
+    effect(target, text, 'dropShadow');
+    const value = node(target, text);
+    const [drawn] = value.kind === 'text' ? value.runs : [];
+    const bar = drawn!.underline!;
+    const box = value.contentBounds!;
+    expect(box.x).toBeLessThanOrEqual(bar.x);
+    expect(box.x + box.width).toBeGreaterThanOrEqual(bar.x + bar.width);
+    expect(svg(target)).toMatch(
+      /<g[^>]* filter="[^"]+"[^>]*><path[^>]*><g [^>]*><rect [^>]*><text /,
+    );
+  });
+
   it('leaves a background blur out inside a layer of the export only', () => {
     const layers: ((target: Editor, id: string) => void)[] = [
       (target, id) => void props(target, id, { opacity: 0.5 }),

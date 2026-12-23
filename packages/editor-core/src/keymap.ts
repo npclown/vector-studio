@@ -1,4 +1,4 @@
-import type { JsonValue } from '@vector-studio/model';
+import { TEXT_FLAGS, type JsonValue } from '@vector-studio/model';
 import { deepFreeze } from './freeze.js';
 import type { InputEvent, KeyBinding, Modifiers, Platform, ToolName } from './types.js';
 
@@ -61,6 +61,8 @@ export const BUILTIN_ACTIONS: ReadonlySet<string> = new Set([
   // V-34 contract, section 5.
   'addAutoLayout',
   'removeAutoLayout',
+  // V-49 contract, V49-E3.
+  'toggleTextStyle',
 ]);
 
 /**
@@ -118,6 +120,10 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = deepFreeze([
   // V-38 contract, V38-C4 (US-layout key tokens; Ctrl on every platform, as Figma).
   { chord: 'Shift+R', action: 'toggleRulers' },
   { chord: 'Ctrl+Shift+$', action: 'toggleLayoutGrids' },
+  // V-49 contract, V49-E3; also in text edit mode.
+  { chord: 'Mod+B', action: 'toggleTextStyle', args: { key: 'bold' } },
+  { chord: 'Mod+I', action: 'toggleTextStyle', args: { key: 'italic' } },
+  { chord: 'Mod+U', action: 'toggleTextStyle', args: { key: 'underline' } },
 ]);
 
 const MODIFIER_ORDER = ['Ctrl', 'Meta', 'Alt', 'Shift'] as const;
@@ -219,6 +225,25 @@ export function isSpaceKey(event: Extract<InputEvent, { kind: 'keydown' | 'keyup
   return event.key === ' ' || eventToken(event) === 'Space';
 }
 
+/** The `key` values a platform may report for a modifier key instead of its own name. */
+const SUBSTITUTE_KEYS: ReadonlySet<string> = new Set(['Meta', 'Process', 'Unidentified']);
+
+/**
+ * Whether a key event is the Shift or Alt key (V-47 contract, V47-K1): by `key`, or by `code` when
+ * the platform reports a substitute (X11 gives `Meta` for Alt while Shift is held, an IME
+ * `Process`). Any other `key` wins over `code`, so a remapped key keeps its meaning.
+ */
+export function isModifierKey(
+  event: Extract<InputEvent, { kind: 'keydown' | 'keyup' }>,
+  name: 'Shift' | 'Alt',
+): boolean {
+  if (event.key === name) return true;
+  return (
+    SUBSTITUTE_KEYS.has(event.key) &&
+    (event.code === `${name}Left` || event.code === `${name}Right`)
+  );
+}
+
 /** A frozen JSON copy, or undefined when the value is not JSON (bounded depth). */
 function jsonCopy(value: unknown, depth = 0): JsonValue | undefined {
   if (depth > 64) return undefined;
@@ -256,7 +281,8 @@ const isFiniteNumber = (value: unknown) => typeof value === 'number' && Number.i
  * tool, or an extension tool `tool(id)` accepts),
  * `nudge { dx, dy }` (finite page units), `reorder { op }`, `align { edge }`,
  * `distribute { axis }`, `boolean { op }` (E41) and `duplicate { offset? }` with a finite page
- * vector. Other actions take any JSON `args` (an extension command validates its own).
+ * vector, `toggleTextStyle { key }` (V49-E3). Other actions take any JSON `args` (an extension
+ * command validates its own).
  */
 function argsValid(
   action: string,
@@ -289,6 +315,8 @@ function argsValid(
         record !== null &&
         ['union', 'subtract', 'intersect', 'exclude'].includes(record.op as string)
       );
+    case 'toggleTextStyle':
+      return record !== null && (TEXT_FLAGS as readonly unknown[]).includes(record.key);
     case 'duplicate': {
       if (args === undefined) return true;
       if (record === null) return false;
