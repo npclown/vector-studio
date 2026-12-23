@@ -8,8 +8,8 @@ type Hook = Readonly<{ editor: Editor }>;
 type Box = Readonly<{ x: number; y: number; width: number; height: number }>;
 
 const HEIGHT = 800;
-const ONE_ROW = [1920, 1470, 1469, 1400, 1370];
-const TWO_ROWS = [1369, 1366, 1280, 1024];
+const ONE_ROW = [1920, 1540, 1539, 1440];
+const TWO_ROWS = [1439, 1400, 1370, 1366, 1280, 1024];
 /** Here the toolbar wraps, at 900 px only with the Sides field. */
 const WRAPPED = [900, 768, 640];
 
@@ -67,8 +67,8 @@ for (const width of [...ONE_ROW, ...TWO_ROWS, ...WRAPPED]) {
       await page.getByTestId(tool).click();
       await expect(page.getByTestId('polygon-sides')).toHaveCount(tool === 'tool-polygon' ? 1 : 0);
       const bar = await barOf(page);
-      // File (2), tools, history, grouping, symbols, edit, booleans, image, view (2) and zoom.
-      expect(bar.controls.length).toBeGreaterThanOrEqual(tool === 'tool-polygon' ? 31 : 30);
+      // File (3), tools, history, grouping, symbols, edit, booleans, image, view (2) and zoom.
+      expect(bar.controls.length).toBeGreaterThanOrEqual(tool === 'tool-polygon' ? 32 : 31);
       expect(
         bar.controls.filter((control) => !control.inside || !control.hit),
         `${tool}: covered or outside`,

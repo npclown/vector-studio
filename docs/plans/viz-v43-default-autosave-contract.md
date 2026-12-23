@@ -69,7 +69,7 @@ The session (`apps/next-host/src/m5-persistence.ts`) turns `detectConflicts` on,
 - A known intermittent defect (README, "Known limitations": a drag stops applying and its release is lost) was seen twice, both times with an autosave write during the press. Its cause is not found; the 2026-12-23 audit's fix 2 works on a candidate. If autosave plays a part, more people meet it now. E26-U6a already holds autosave writes during a press.
 - A restore keeps the default camera, so work far from the origin needs a zoom to fit.
 - Storage is one document per browser profile and origin. The browser may evict it, or the person may clear it; "Save file" stays the durable copy.
-- A reload no longer gives an empty document. There is no "New document" control; until one exists, a fresh start needs deleting the content, `?persist=0`, or opening a file. Listed as follow-up work, not part of this item.
+- A reload no longer gives an empty document. There is no "New document" control; until one exists, a fresh start needs deleting the content, `?persist=0`, or opening a file. Listed as follow-up work, not part of this item. Done since by [V-51](viz-v51-new-document-contract.md).
 
 ## 6. Questions (adopted as recommended, 2026-12-23)
 

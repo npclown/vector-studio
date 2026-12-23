@@ -1,6 +1,6 @@
 # V-46: studio top bar on narrow windows
 
-Status: done (#611). Tier: full (user-visible editor layout). Requested by the user on 2026-12-23 (item 4 of the fix list: "at window widths of 1280 px and below, top bar buttons overlap and some cannot be clicked").
+Status: done (#611). Amended 2026-12-23 by [V-51](viz-v51-new-document-contract.md): its New file button raises both breakpoints by 70 px, so section 2's ranges start at 1540 and 1440 px, and A01 and A02 are checked at 1920, 1540, 1539 and 1440 px (one row), 1439, 1400, 1370, 1366, 1280 and 1024 px (two rows), and 900, 768 and 640 px as before. Tier: full (user-visible editor layout). Requested by the user on 2026-12-23 (item 4 of the fix list: "at window widths of 1280 px and below, top bar buttons overlap and some cannot be clicked").
 
 ## 1. Cause
 
