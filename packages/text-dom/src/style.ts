@@ -108,17 +108,22 @@ export type RunStyle = Readonly<{
   fontList: string;
   /** In px, as laid out. */
   size: number;
+  /** V49-L1: the bold or italic face; declared only when true. */
+  bold?: boolean;
+  italic?: boolean;
   /** In em (M6a-S2). */
   letterSpacing: number;
   /** Unitless, a multiple of the size. */
   lineHeight: number;
 }>;
 
-/** A run span's declarations: font list, size, letter spacing and line height. */
+/** A run span's declarations: font list, size, face (V49-L1), letter spacing and line height. */
 export function runDeclarations(style: RunStyle): StyleDeclarations {
   return freeze([
     ['font-family', style.fontList],
     ['font-size', `${style.size}px`],
+    ...(style.bold === true ? [['font-weight', '700'] as const] : []),
+    ...(style.italic === true ? [['font-style', 'italic'] as const] : []),
     ['letter-spacing', `${style.letterSpacing}em`],
     ['line-height', String(style.lineHeight)],
   ]);

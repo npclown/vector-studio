@@ -40,8 +40,11 @@ import type {
   ImageScaleMode,
   PathVerb,
   Stroke,
+  TextFlag,
+  TextFlags,
   TextNodeV8,
   TextRun,
+  TextRunStyle,
   Guide,
   PageGrid,
   LayoutGrid,
@@ -186,8 +189,8 @@ export type TextAffinity = 'downstream' | 'upstream';
  */
 export type TextCaret = Readonly<{ anchor: number; focus: number; affinity: TextAffinity }>;
 
-/** The style a new text node takes (M6b-S2): one run's family, size and colour. */
-export type TextStyle = Readonly<{ family: string; size: number; color: Color }>;
+/** The style a new text node takes (M6b-S2): one run's family, size, colour and V-49 flags. */
+export type TextStyle = Readonly<{ family: string; size: number; color: Color }> & TextFlags;
 
 /** A text node the text tool placed but nothing created yet (M6b contract, section 3.2). */
 export type TextEditPending = Readonly<{
@@ -210,6 +213,11 @@ export type TextEditState = Readonly<{
   focus: number;
   affinity: TextAffinity;
   composition: Readonly<{ start: number; end: number }> | null;
+  /**
+   * V-49 contract, V49-E2: the flags the next typed text takes instead of those of the character
+   * before the caret (an explicit `false` turns one off); absent when none differs.
+   */
+  typing?: TextFlags;
 }>;
 
 /** Four page points in order: a box's top-left, top-right, bottom-right and bottom-left. */
@@ -643,15 +651,25 @@ export type DocumentCommand =
       lineHeight?: number;
     }> &
       Placement)
-  /** Replaces `[start, end)` with `text` in the style of the character before `start`. */
-  | Readonly<{ type: 'setText'; id: string; start: number; end: number; text: string }>
-  /** Sets `family`, `size` or `color` over `[start, end)` (`0, 0` on an empty node only). */
+  /**
+   * Replaces `[start, end)` with `text` in the style of the character before `start`; `style`
+   * overrides fields of that style for the inserted text (V49-E1).
+   */
+  | Readonly<{
+      type: 'setText';
+      id: string;
+      start: number;
+      end: number;
+      text: string;
+      style?: Readonly<Partial<TextRunStyle>>;
+    }>
+  /** Sets `family`, `size`, `color`, `bold`, `italic` or `underline` over `[start, end)` (`0, 0` on an empty node only). */
   | Readonly<{
       type: 'setTextStyle';
       id: string;
       start: number;
       end: number;
-      style: Readonly<Partial<Pick<TextRun, 'family' | 'size' | 'color'>>>;
+      style: Readonly<Partial<TextRunStyle>>;
     }>
   /** Sets at least one of the node's text props; `autoWidth` drops the stored width. */
   | Readonly<{
@@ -828,6 +846,11 @@ export type SessionCommand =
   | Readonly<{ type: 'endComposition' }>
   /** Sets the text tool style (M6b-S2), a full `TextStyle`. */
   | Readonly<{ type: 'setTextToolStyle'; style: TextStyle }>
+  /**
+   * Turns `bold`, `italic` or `underline` on or off (V49-E2): over the text edit selection, for
+   * the next typed text at a caret, else over every selected, unlocked text node as one step.
+   */
+  | Readonly<{ type: 'toggleTextStyle'; key: TextFlag }>
   /** V-40: sets the polygon tool's side count, an integer from 3 to 60. */
   | Readonly<{ type: 'setPolygonSides'; sides: number }>;
 

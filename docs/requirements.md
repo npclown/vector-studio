@@ -61,6 +61,7 @@ Non-destructive boolean groups, stroke outlining, and path simplification are de
 
 - Multiple styled runs in a text node
 - Font family, size, and color per run
+- Bold, italic, and underline per run ([V-49](plans/viz-v49-text-styles-contract.md))
 - Wrapping and auto width/height
 - Letter spacing, line height, and paragraph alignment
 - Normal caret and selection behavior

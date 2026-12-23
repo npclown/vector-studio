@@ -9,7 +9,8 @@ import { stencilKeepState } from './primitive-pipeline.js';
 // text group; groups 1 to 3 keep their roles (clip or empty, empty, layer). Existing modules,
 // keys and pipelines are untouched (E28-A07).
 
-export const TEXT_SHADER_KEY = 'e28-text-v0';
+/** v1: V-49's solid mode. */
+export const TEXT_SHADER_KEY = 'e28-text-v1';
 export const TEXT_LAYOUT_KEY = 'e28-text-v0';
 const TEXT_VERTEX_LAYOUT_KEY = 'none-6-v0';
 const TEXT_RENDER_STATE_KEY = 'premultiplied-source-over/no-depth/no-cull/triangle-list-v1';
@@ -35,7 +36,8 @@ const VERTEX_VISIBILITY = 0x1;
  * coverage: in snapped mode (E28-K3) the quad lies on whole pixels with unit axes, so the pixel
  * at `floor(position − origin)` reads exactly that texel; in general mode the bitmap point is
  * interpolated and sampled bilinearly at level 0, clamped to the entry's rect inset by half a
- * texel so no neighbouring entry is read. The output is the colour times coverage (E28-K5).
+ * texel so no neighbouring entry is read. In solid mode (V49-R4, an underline) the quad is the bar
+ * outset by 1 px and the coverage is the box filter of the bar at the pixel, reading no texel. The output is the colour times coverage (E28-K5).
  */
 export const TEXT_SHADER = /* wgsl */ `
 struct TextTarget {
@@ -83,6 +85,12 @@ fn textCoverage(input: TextVertexOutput) -> f32 {
   let texel = textInstances[base + 1u].zw;
   let rect = textInstances[base + 2u];
   let size = rect.xy;
+  if (rect.w == 2.0) {
+    let low = max(input.bitmap - 0.5, vec2f(1.0));
+    let high = min(input.bitmap + 0.5, size - 1.0);
+    let covered = clamp(high - low, vec2f(0.0), vec2f(1.0));
+    return covered.x * covered.y;
+  }
   if (rect.w == 0.0) {
     let local = clamp(floor(input.position.xy - origin), vec2f(0.0), size - 1.0);
     return textureLoad(textPage, vec2i(texel + local), 0).r;

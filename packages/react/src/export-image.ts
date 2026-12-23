@@ -1,3 +1,7 @@
+import {
+  SCENE_TEXT_UNDERLINE_OFFSET,
+  SCENE_TEXT_UNDERLINE_THICKNESS,
+} from '@vector-studio/contracts';
 import type {
   Editor,
   ExportNode,
@@ -501,8 +505,18 @@ class Painter {
         context.textAlign = 'left';
         context.direction = 'ltr';
         for (const run of node.runs) {
-          context.font = `${run.size}px ${run.fontList}`;
+          // V49-E4: the face, and the underline under the text.
+          const face = `${run.italic === true ? 'italic ' : ''}${run.bold === true ? 'bold ' : ''}`;
+          context.font = `${face}${run.size}px ${run.fontList}`;
           context.fillStyle = cssColor(run.color);
+          if (run.underline !== undefined && run.clusters.length > 0) {
+            context.fillRect(
+              run.underline.x,
+              run.clusters[0]!.y + SCENE_TEXT_UNDERLINE_OFFSET * run.size,
+              run.underline.width,
+              SCENE_TEXT_UNDERLINE_THICKNESS * run.size,
+            );
+          }
           for (const cluster of run.clusters) context.fillText(cluster.text, cluster.x, cluster.y);
         }
         context.restore();

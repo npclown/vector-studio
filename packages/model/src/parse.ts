@@ -10,6 +10,7 @@ import {
   bindingTarget,
   type BindingTables,
 } from './bindings.js';
+import { sameTextStyle, TEXT_FLAGS, textFlagsOf } from './text-style.js';
 import type {
   AutoLayout,
   AxisSizing,
@@ -905,6 +906,8 @@ type Schema = Readonly<{
    * schema leaves it unset, so there the key is unknown and an absent table stays absent in the v8 result.
    */
   images?: 'read';
+  /** V-49 (V49-S3): the runs' optional `bold`, `italic` and `underline`, read only at v8. */
+  textFlags?: 'read';
 }>;
 
 const V4_TYPES = Object.keys(NODE_KEYS_V2) as Exclude<NodeTypeKey, 'symbolSet'>[];
@@ -979,6 +982,7 @@ const V8: Schema = {
   variants: 'read',
   autoLayout: 'read',
   images: 'read',
+  textFlags: 'read',
 };
 /** v8 nodes of an input below v6, already migrated: v8 fields, the older opacity rule. */
 const V8_OLDER_OPACITY: Schema = { ...V8, ...OLDER };
@@ -1229,33 +1233,29 @@ function readFamily(value: unknown, path: Path): string {
   return family;
 }
 
-function readRun(value: unknown, path: Path): TextRun {
-  const record = readRecord(value, ['text', 'family', 'size', 'color'], path);
+/** `flags`: whether the schema reads V-49's optional keys (V49-S3); `false` is dropped (S1). */
+function readRun(value: unknown, path: Path, flags: boolean): TextRun {
+  const present =
+    flags && isPlainObject(value) ? TEXT_FLAGS.filter((flag) => Object.hasOwn(value, flag)) : [];
+  const record = readRecord(value, ['text', 'family', 'size', 'color', ...present], path);
   const text = readString(record.text, [...path, 'text']);
   const family = readFamily(record.family, [...path, 'family']);
   const size = readNumber(record.size, [...path, 'size'], 0, 4096);
   if (size === 0) invalid([...path, 'size']);
-  return { text, family, size, color: readColor(record.color, [...path, 'color']) };
-}
-
-function sameStyle(a: TextRun, b: TextRun): boolean {
-  return (
-    a.family === b.family &&
-    a.size === b.size &&
-    a.color.r === b.color.r &&
-    a.color.g === b.color.g &&
-    a.color.b === b.color.b &&
-    a.color.a === b.color.a
+  const color = readColor(record.color, [...path, 'color']);
+  const on = Object.fromEntries(
+    present.map((flag) => [flag, readBoolean(record[flag], [...path, flag])]),
   );
+  return { text, family, size, color, ...textFlagsOf(on) };
 }
 
 /**
  * A text node's runs in the M6a contract's section 2 order: the array shape, each run's fields,
  * M6a-S4 over the whole node, the M6a-S1 scan run by run, then M6a-S2 run by run.
  */
-function readRuns(value: unknown, path: Path): TextRun[] {
+function readRuns(value: unknown, path: Path, flags: boolean): TextRun[] {
   if (!Array.isArray(value) || value.length === 0) invalid(path);
-  const runs = readArray(value, path, readRun);
+  const runs = readArray(value, path, (run, at) => readRun(run, at, flags));
   let length = 0;
   for (const run of runs) length += run.text.length;
   if (length > MAX_TEXT_LENGTH) invalid(path);
@@ -1264,7 +1264,7 @@ function readRuns(value: unknown, path: Path): TextRun[] {
   });
   runs.forEach((run, index) => {
     if (run.text.length === 0 && runs.length > 1) invalid([...path, index]);
-    if (index > 0 && sameStyle(runs[index - 1]!, run)) invalid([...path, index]);
+    if (index > 0 && sameTextStyle(runs[index - 1]!, run)) invalid([...path, index]);
   });
   return runs;
 }
@@ -1274,14 +1274,14 @@ function readRuns(value: unknown, path: Path): TextRun[] {
  * read in UTF-16 code unit order of the keys and returned in that order. Whether each key names a
  * text node of the instance's source is a tree rule (`readTree`).
  */
-function readOverrides(value: unknown, path: Path): Record<string, TextOverride> {
+function readOverrides(value: unknown, path: Path, flags: boolean): Record<string, TextOverride> {
   if (!isPlainObject(value)) invalid(path);
   const keys = Object.keys(value).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   // fromEntries defines own properties, so a "__proto__" key stays data.
   return Object.fromEntries(
     keys.map((key) => {
       const record = readRecord(value[key], ['runs'], [...path, key]);
-      return [key, { runs: readRuns(record.runs, [...path, key, 'runs']) }];
+      return [key, { runs: readRuns(record.runs, [...path, key, 'runs'], flags) }];
     }),
   );
 }
@@ -1983,7 +1983,11 @@ function readNodeFields(
       if (schema.overrides === 'none') return { ...base, type, symbol } as unknown as NodeV6;
       const textOverrides =
         schema.overrides === 'read'
-          ? readOverrides(record.textOverrides, [...path, 'textOverrides'])
+          ? readOverrides(
+              record.textOverrides,
+              [...path, 'textOverrides'],
+              schema.textFlags === 'read',
+            )
           : {};
       return { ...base, type, symbol, textOverrides };
     }
@@ -1991,7 +1995,7 @@ function readNodeFields(
       return {
         ...base,
         type,
-        runs: readRuns(record.runs, [...path, 'runs']),
+        runs: readRuns(record.runs, [...path, 'runs'], schema.textFlags === 'read'),
         sizing: readEnum(record.sizing, SIZINGS, [...path, 'sizing']),
         align: readEnum(record.align, ALIGNS, [...path, 'align']),
         letterSpacing: readNumber(record.letterSpacing, [...path, 'letterSpacing'], -1, 10),
