@@ -304,7 +304,7 @@ export type StrokePatch = Readonly<Partial<Stroke>>;
 export type StyleProps = Readonly<{
   fill?: FillPaint | null;
   fills?: readonly Fill[];
-  /** V35-C1: `passThrough` applies to groups, mask groups, frames, symbols and instances only. */
+  /** V35-C1: `passThrough` applies to groups, mask groups, frames, symbols, sets and instances only. */
   blendMode?: ContainerBlendMode;
   stroke?: StrokePatch | null;
   opacity?: number;

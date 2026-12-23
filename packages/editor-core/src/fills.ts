@@ -1,4 +1,4 @@
-import type { Fill, FillPaint, NodeV8 } from '@vector-studio/model';
+import { isImagePaint, type Fill, type FillPaint, type NodeV8 } from '@vector-studio/model';
 
 // V-35 contract (docs/plans/viz-v35-fills-blend-contract.md), section 2: helpers over a node's
 // `fills`, which replace v7's single `fill`.
@@ -16,6 +16,23 @@ export function fillsOf(paint: FillPaint | null): Fill[] {
 /** A node's fills, `[]` for a type without them. */
 export function nodeFills(node: NodeV8 | undefined): readonly Fill[] {
   return node !== undefined && 'fills' in node ? node.fills : [];
+}
+
+/**
+ * V56-R1: the image table keys `node` names: those of its own fills and, for an instance, of the
+ * fills its overrides hold.
+ */
+export function imageKeys(node: NodeV8 | undefined): readonly string[] {
+  if (node === undefined) return [];
+  const keys: string[] = [];
+  const add = (fills: readonly Fill[] | undefined) => {
+    for (const { paint } of fills ?? []) if (isImagePaint(paint)) keys.push(paint.image);
+  };
+  if ('fills' in node) add(node.fills);
+  else if (node.type === 'instance' && node.overrides !== undefined) {
+    for (const override of Object.values(node.overrides)) add(override.fills);
+  }
+  return keys;
 }
 
 /** V35-R5: whether a fill draws (visible, opacity above 0). */
@@ -37,6 +54,7 @@ export function defaultBlendMode(type: string): 'normal' | 'passThrough' {
     type === 'maskGroup' ||
     type === 'frame' ||
     type === 'symbol' ||
+    type === 'symbolSet' ||
     type === 'instance'
     ? 'passThrough'
     : 'normal';

@@ -74,8 +74,7 @@ export type CopiedStyle = Readonly<{
 }>;
 
 /**
- * The model's `passThrough` types (V54-S3). Not `defaultBlendMode` of `fills.ts`, which leaves the
- * component set out.
+ * The model's `passThrough` types (V54-S3).
  */
 const CONTAINERS: ReadonlySet<string> = new Set<NodeV8['type']>([
   'group',
@@ -311,7 +310,7 @@ function withRootOverride(
     ...(Object.hasOwn(current, source.id) ? current[source.id] : {}),
   };
   const fills = fillPart(style)?.fills;
-  // The image table does not count overrides as uses, so an image fill would lose its image.
+  // V54-S5: a style with an image fill leaves an instance's fills unchanged.
   if (fills !== undefined && !fills.some((fill) => isImagePaint(fill.paint))) {
     if (same(fills, source.fills)) delete own.fills;
     else own.fills = fills;
