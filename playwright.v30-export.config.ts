@@ -11,7 +11,7 @@ const viewport = { width: 1280, height: 900 };
 const chromium = process.env.M8_NEXT_HOST_CHROMIUM;
 const webGpuArguments = ['--enable-unsafe-webgpu'];
 // The smoke project draws Canvas 2D on SwiftShader's Vulkan: the software canvas approximates
-// `filter: blur()` with box blurs up to 6/255 off, past V45-A03's limits; a GPU canvas does not.
+// `filter: blur()` with box blurs up to about 11/255 off, past V45-A03's limits; a GPU canvas does not.
 const smokeArguments = [
   ...webGpuArguments,
   '--use-angle=vulkan',

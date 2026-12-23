@@ -12,6 +12,7 @@ import { deviceEffects, effectRect } from '../../packages/react/src/export-effec
 import { exportPng } from '../../packages/react/src/export-image.js';
 import { svgOmissionNote } from '../../packages/ui/src/export-model.js';
 import { createFakeTextLayout } from '../support/fake-text-layout.js';
+import { parseSvg } from '../support/svg-parse.js';
 
 // V-45 contract (docs/plans/viz-v45-export-effects-contract.md): V45-A01, A02, and the unit parts
 // of A06 and A07. The pixels are in tests/v30-export/v45-effects.spec.ts.
@@ -71,7 +72,11 @@ function node(target: Editor, id: string, ids?: readonly string[]): ExportNode {
   return scene(target, ids).nodes.get(id)!;
 }
 
-const svg = (target: Editor) => target.query({ type: 'exportSvg' })!;
+function svg(target: Editor): string {
+  const text = target.query({ type: 'exportSvg' })!;
+  parseSvg(text);
+  return text;
+}
 const omissions = (target: Editor, ids?: readonly string[]) =>
   target.query(
     ids === undefined ? { type: 'exportSvgOmissions' } : { type: 'exportSvgOmissions', ids },
@@ -94,7 +99,7 @@ describe('V45-A01 export scene', () => {
     expect(node(target, plain)).not.toHaveProperty('contentBounds');
   });
 
-  it('puts a frame and an instance effect on the outer container, inherited ones too', () => {
+  it("puts an inherited effect on the instance's outer container", () => {
     const target = editor();
     const inside = rectangle(target, [0, 0, 30, 20]);
     const symbol = ok(target, { type: 'createSymbol', ids: [inside] });
@@ -111,6 +116,21 @@ describe('V45-A01 export scene', () => {
     const root = node(target, instance, [instance]);
     expect(root.kind).toBe('container');
     expect(root.effects?.map(({ kind }) => kind)).toEqual(['dropShadow']);
+  });
+
+  it("puts a frame's effect on its outer container", () => {
+    const target = editor();
+    const frame = ok(target, {
+      type: 'createFrame',
+      frame: { x: 0, y: 0, width: 50, height: 50 },
+      fill: RED,
+    });
+    effect(target, frame, 'dropShadow');
+    const { nodes } = scene(target);
+    expect([...nodes].filter(([, each]) => each.effects !== undefined).map(([id]) => id)).toEqual([
+      frame,
+    ]);
+    expect(nodes.get(frame)).toMatchObject({ kind: 'container', clip: null });
   });
 
   it('bounds the content by strokes, nested effects and clips', () => {
@@ -272,6 +292,12 @@ describe('V45-A02 SVG', () => {
       type: 'setFrames',
       frames: [{ id, frame: { x: 90, y: 10, width: 20, height: 20 } }],
     });
+    // A box that crosses the edge may hold ink that does not.
+    expect(svg(target)).toContain('h1v1h-1z');
+    ok(target, {
+      type: 'setFrames',
+      frames: [{ id, frame: { x: 80, y: 10, width: 20, height: 20 } }],
+    });
     expect(svg(target)).not.toContain('h1v1h-1z');
   });
 
@@ -295,6 +321,26 @@ describe('V45-A02 SVG', () => {
     expect(omissions(target)).toEqual([]);
     props(target, parent, { opacity: 0 });
     expect(omissions(target)).toEqual([]);
+  });
+});
+
+/** The text `main` wrote for this scene before V-45 (b0ddd99). */
+const BASELINE = `<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="50" height="40" viewBox="0 0 50 40"><defs><clipPath id="c1"><rect x="0" y="0" width="50" height="40"/></clipPath></defs><g style="isolation: isolate"><g clip-path="url(#c1)"><path d="M0 0L50 0L50 40L0 40Z" fill="#ff0000" stroke="none"/><path transform="matrix(1 0 0 1 10 10)" opacity="0.5" style="mix-blend-mode: multiply" d="M0 0L20 0L20 20L0 20Z" fill="#ff0000" stroke="none"/></g></g></svg>
+`;
+
+describe('V45-A07 without effects', () => {
+  it('writes the SVG text V-30 wrote', () => {
+    const target = editor();
+    const frame = ok(target, {
+      type: 'createFrame',
+      frame: { x: 0, y: 0, width: 50, height: 40 },
+      fill: RED,
+      stroke: null,
+    });
+    const child = rectangle(target, [10, 10, 20, 20], { parent: frame });
+    props(target, child, { opacity: 0.5, blendMode: 'multiply' });
+    props(target, frame, { blendMode: 'normal' });
+    expect(svg(target)).toBe(BASELINE);
   });
 });
 

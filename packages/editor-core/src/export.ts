@@ -653,9 +653,10 @@ class SvgWriter {
   }
 
   /**
-   * V45-G4: an unpainted 1 × 1 path at the image's centre for a filtered node whose content lies
-   * wholly outside the image, else ''. Chromium leaves an element out of an SVG drawn as an
-   * image when its box misses the image, although its filter reaches in; this widens the box.
+   * V45-G4: an unpainted 1 × 1 path at the image's centre for a filtered node, or '' when its
+   * content box lies wholly inside the image. Chromium leaves an element out of an SVG drawn as
+   * an image when the element's own box misses the image, although its filter reaches in; this
+   * widens the box. The content box can be larger than the element's, so touching is no proof.
    */
   private anchor(node: ExportNode, page: SceneAffine): string {
     const content = node.contentBounds!;
@@ -669,10 +670,10 @@ class SvgWriter {
       apply(page, content.x, bottom),
     ])!;
     if (
-      box.x < bounds.x + bounds.width &&
-      box.x + box.width > bounds.x &&
-      box.y < bounds.y + bounds.height &&
-      box.y + box.height > bounds.y
+      box.x >= bounds.x &&
+      box.y >= bounds.y &&
+      box.x + box.width <= bounds.x + bounds.width &&
+      box.y + box.height <= bounds.y + bounds.height
     ) {
       return '';
     }

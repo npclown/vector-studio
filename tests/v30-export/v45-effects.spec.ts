@@ -458,6 +458,35 @@ test('V45-A04 a caster outside the image casts into it, and a cut side makes no 
     await ok(page, { type: 'deleteNodes', ids: [root] });
   }
 
+  // Casters whose conservative box touches the image and whose ink does not (G4).
+  const near = await board(page);
+  const text = await ok(page, {
+    type: 'createText',
+    frame: { x: 210, y: 40, width: 100, height: 40 },
+    runs: [{ text: 'HHH', family: 'Noto Sans KR', size: 32, color: RED }],
+    parent: near,
+  });
+  const curve = await ok(page, {
+    type: 'createPath',
+    verbs: ['move', 'cubic', 'close'],
+    points: [260, 90, 190, 90, 190, 150, 260, 150],
+    fill: RED,
+    parent: near,
+  });
+  for (const id of [text, curve]) await addEffects(page, id, [drop(4, -100, 0, BLACK)]);
+  const cast = await png(page, near, 1, 'near');
+  const ink = (y0: number, y1: number) => {
+    let count = 0;
+    for (let at = y0 * cast.width; at < y1 * cast.width; at += 1) {
+      if (cast.data[at * 4 + 3]! > 0.3) count += 1;
+    }
+    return count;
+  };
+  expect(ink(40, 85)).toBeGreaterThan(50);
+  expect(ink(90, 150)).toBeGreaterThan(500);
+  await matchesSvg(page, near, 'near', cast);
+  await ok(page, { type: 'deleteNodes', ids: [near] });
+
   const root = await board(page);
   const crossing = await rectangle(page, root, { x: 120, y: 40, width: 200, height: 80 }, WHITE);
   await addEffects(page, crossing, [inner(16, 0, 0, BLACK), layerBlur(10)]);
@@ -533,6 +562,30 @@ test('V45-A05b a wide blur is as wide as specified', async ({ page }) => {
   }
   console.log(`A05b inner shadow: ${worst.toFixed(2)}/255`);
   expect(worst).toBeLessThanOrEqual(6);
+});
+
+test('V45-A06 the panel reports a PNG that cannot be painted', async ({ page }) => {
+  const root = await board(page);
+  const id = await rectangle(page, root, { x: -9000, y: -9000, width: 19000, height: 19000 }, RED);
+  await addEffects(page, id, [layerBlur(1000)]);
+  await ok(page, {
+    type: 'setFrames',
+    frames: [{ id: root, frame: { ...BOARD, width: 3000, height: 3000 } }],
+  });
+  await ok(page, { type: 'setSelection', ids: [root] });
+  await page.getByLabel('Export scale').selectOption('4');
+  await page.getByTestId('export-button').click();
+  const message = page.getByTestId('export-message');
+  await expect(message).toHaveText('Image too large at 4x');
+
+  await page.evaluate(() => {
+    delete (CanvasRenderingContext2D.prototype as { filter?: string }).filter;
+  });
+  await page.getByLabel('Export scale').selectOption('1');
+  await page.getByTestId('export-button').click();
+  await expect(message).toHaveText(
+    'Export failed: this browser cannot draw shadows and blurs in a PNG',
+  );
 });
 
 test('V45-A06 the panel reports a background blur left out of an SVG', async ({ page }) => {
