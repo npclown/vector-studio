@@ -9,6 +9,9 @@ const viewport = { width: 1280, height: 900 };
 const chromium = process.env.M8_NEXT_HOST_CHROMIUM;
 const webGpuArguments = ['--enable-unsafe-webgpu'];
 
+// The shader check needs an adapter, which the headless run takes in software.
+const softwareGpu = ['--use-webgpu-adapter=swiftshader', '--enable-features=Vulkan'];
+
 const headed: Project[] = [
   {
     name: 'chrome',
@@ -39,7 +42,7 @@ const smoke: Project[] = [
       ...devices['Desktop Chrome'],
       viewport,
       headless: true,
-      launchOptions: { executablePath: chromium, args: webGpuArguments },
+      launchOptions: { executablePath: chromium, args: [...webGpuArguments, ...softwareGpu] },
     },
   },
 ];

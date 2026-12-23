@@ -9,6 +9,9 @@ import {
   type TextRun,
 } from '@vector-studio/model';
 import { RetainedSceneMirror } from '@vector-studio/renderer-core';
+import { EditorProvider, PropertySections } from '@vector-studio/ui';
+import { createElement, type ComponentType } from 'react';
+import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import {
   createCounterIdSource,
@@ -305,6 +308,22 @@ describe('V49-A4 atlas plan', () => {
     });
   });
 
+  it('repeats a frame with an underline without a raster call', () => {
+    const port = new FakeRaster();
+    const atlas = new GlyphAtlasPlan(port);
+    const base = textNode('t', [['a', 10]]);
+    if (base.kind !== 'text') throw new Error('text');
+    const leaf = { ...base, runs: [{ ...base.runs[0]!, underline: { x: 10, width: 8 } }] };
+    const frame = () =>
+      planTextFrame(atlas, [{ id: 't', node: leaf, world: IDENTITY }], true, camera, target);
+    const first = frame();
+    atlas.acknowledge(first.atlas, { pages: [Symbol('page')], clears: 0, uploads: 1 });
+    const second = frame();
+    expect(second.instances).toEqual(first.instances);
+    expect(second.draws).toEqual(first.draws);
+    expect(port.requests).toHaveLength(1);
+  });
+
   it('draws nothing for a bar inside one pixel, and none without an atlas page', () => {
     expect(plan({ underline: { x: 10.1, width: 0.2 } }).records).toHaveLength(1);
     expect(plan({ underline: { x: 0, width: 10 } }, undefined, ' ').records).toEqual([]);
@@ -492,6 +511,97 @@ describe('V49-A5 commands and keys', () => {
     expect([runsOf(target), runsOf(target, 'u')]).toEqual([[['ab', '']], [['cd', '']]]);
   });
 
+  it('a held key outside edit mode toggles once', () => {
+    const target = editor();
+    target.execute({ type: 'setSelection', ids: ['t'] });
+    press(target, 'b');
+    expect(press(target, 'b', { repeat: true })).toEqual(done);
+    expect(press(target, 'b', { repeat: true })).toEqual(done);
+    expect(runsOf(target)).toEqual([['ab cd', 'b']]);
+    expect(depth(target)).toBe(1);
+  });
+
+  it('a bare key a host binds to the action still types in edit mode', () => {
+    const target = createEditor({
+      document: doc([node('t', [run('ab')])]),
+      ids: createCounterIdSource('n'),
+      textLayout: createFakeTextLayout(),
+      keymap: [{ chord: 'B', action: 'toggleTextStyle', args: { key: 'bold' } }],
+    });
+    edit(target, 0, 2);
+    expect(press(target, 'b', { modifiers: none })).toMatchObject({ passThrough: true });
+    expect(runsOf(target)).toEqual([['ab', '']]);
+  });
+
+  it('drops typing flags that a document change makes redundant', () => {
+    const target = editor([node('t', [run('a'), run('bc', { bold: true })])]);
+    edit(target, 0);
+    toggle(target, 'bold');
+    toggle(target, 'italic');
+    // Deleting "a" leaves the caret at 0, now before bold text.
+    input(target, { kind: 'keydown', key: 'Delete', modifiers: none });
+    expect(runsOf(target)).toEqual([['bc', 'b']]);
+    expect(typing(target)).toEqual({ italic: true });
+
+    const undone = editor([node('t', [run('abcd')])]);
+    undone.execute({ type: 'setTextStyle', id: 't', start: 0, end: 4, style: { bold: true } });
+    edit(undone, 3);
+    toggle(undone, 'bold');
+    expect(typing(undone)).toEqual({ bold: false });
+    undone.execute({ type: 'undo' });
+    expect(typing(undone)).toBeUndefined();
+  });
+
+  it('a composition cancelled at the start of the text gives the typing style back', () => {
+    const target = editor();
+    edit(target, 0);
+    toggle(target, 'bold');
+    input(target, { kind: 'compositionstart' });
+    input(target, { kind: 'compositionupdate', data: 'ㄱ' });
+    input(target, { kind: 'compositionend', data: '' });
+    expect(typing(target)).toEqual({ bold: true });
+  });
+
+  it('the text tool style, a plain paste and copied text carry the flags', () => {
+    const target = editor([node('t', [run('ab', { bold: true, underline: true }), run('cd')])]);
+    const style = { family: 'Test', size: 10, color: black, italic: true };
+    expect(target.execute({ type: 'setTextToolStyle', style }).ok).toBe(true);
+    target.execute({ type: 'setViewportSize', width: 800, height: 600 });
+    const pasted = target.execute({ type: 'paste', text: 'plain' } as Command);
+    if (!pasted.ok) throw new Error(pasted.code);
+    expect(runsOf(target, pasted.ids[0])).toEqual([['plain', 'i']]);
+    target.execute({ type: 'setSelection', ids: ['t'] });
+    target.execute({ type: 'copy' } as Command);
+    const copied = target.execute({ type: 'paste' } as Command);
+    if (!copied.ok) throw new Error(copied.code);
+    expect(runsOf(target, copied.ids[0])).toEqual([
+      ['ab', 'bu'],
+      ['cd', ''],
+    ]);
+  });
+
+  it('an instance override that differs only in a flag is kept, and survives a round trip', () => {
+    const target = editor();
+    const make = (command: unknown) => {
+      const result = target.execute(command as Command);
+      if (!result.ok) throw new Error(`${result.code} ${result.path ?? ''}`);
+      return result.ids[0]!;
+    };
+    const symbol = make({ type: 'createSymbol', ids: ['t'] });
+    const instance = make({ type: 'createInstance', symbol, parent: 'p1', x: 200, y: 200 });
+    make({
+      type: 'setInstanceText',
+      id: instance,
+      node: 't',
+      runs: [run('ab cd', { bold: true })],
+    });
+    const parsed = parseDocument(serializeDocument(target.getSnapshot().document));
+    if (!parsed.ok) throw new Error(parsed.code);
+    expect(parsed.document.nodes[instance]).toMatchObject({
+      textOverrides: { t: { runs: [{ text: 'ab cd', bold: true }] } },
+    });
+  });
+
   it('keys act in edit mode, consume a repeat, and match a non-Latin layout by code', () => {
     const target = editor();
     edit(target, 0, 2);
@@ -577,10 +687,48 @@ describe('V49-A6 SVG and panel', () => {
       skipped: ['font-weight'],
       runs: [['a', false, false, false]],
     });
+    for (const style of ['text-decoration: underline solid', 'text-decoration-line: underline']) {
+      expect(one(`style="${style}"`), style).toEqual({
+        skipped: [],
+        runs: [['a', false, false, true]],
+      });
+    }
     expect(one('text-decoration="underline line-through"')).toEqual({
       skipped: ['text-decoration'],
       runs: [['a', false, false, true]],
     });
+  });
+
+  const markup = (target: Editor) =>
+    renderToString(
+      createElement(
+        EditorProvider as ComponentType<{ editor: Editor }>,
+        { editor: target },
+        createElement(PropertySections),
+      ),
+    );
+  const pressed = (target: Editor) => {
+    const html = markup(target);
+    return ['bold', 'italic', 'underline'].map((key) => {
+      const tag = html.match(new RegExp(`<button[^>]*data-testid="text-${key}"[^>]*>`, 'u'))?.[0];
+      return tag?.match(/aria-pressed="(\w+)"/u)?.[1];
+    });
+  };
+
+  it('the panel draws the three buttons, also on a pending node', () => {
+    const target = editor([node('t', [run('ab', { bold: true }), run('cd', { underline: true })])]);
+    target.execute({ type: 'setSelection', ids: ['t'] });
+    expect(pressed(target)).toEqual(['mixed', 'false', 'mixed']);
+    target.execute({ type: 'setSelection', ids: [] });
+    expect(pressed(target)).toEqual([undefined, undefined, undefined]);
+    target.execute({ type: 'setViewportSize', width: 800, height: 600 });
+    target.execute({ type: 'setTool', tool: 'text' });
+    for (const kind of ['pointerdown', 'pointerup']) {
+      input(target, { kind, point: { x: 300, y: 300 }, modifiers: none });
+    }
+    expect(pressed(target)).toEqual(['false', 'false', 'false']);
+    toggle(target, 'italic');
+    expect(pressed(target)).toEqual(['false', 'true', 'false']);
   });
 
   it('the panel shows the selection, a mix and the typing style', () => {

@@ -424,14 +424,15 @@ export function textRunStyle(
   texts: readonly TextNodeV8[],
   textEdit: TextEditState | null,
 ): RunStyle {
-  // V49-U1: a caret's typing style, or a flag's value over the runs.
+  // V49-U1: a pending node's style, a caret's typing style, or a flag's value over the runs.
+  const pending = textEdit?.pending?.style;
   const typing = texts.some((node) => node.id === textEdit?.id) ? textEdit?.typing : undefined;
   const runs = texts.flatMap((node) => {
     const range = textRange(node, textEdit) ?? { start: textEdit!.focus, end: textEdit!.focus };
     return runsIn(node, range.start, range.end);
   });
   const flag = (key: TextFlag): Common<boolean> => {
-    const value = typing?.[key];
+    const value = pending === undefined ? typing?.[key] : pending[key] === true;
     return value === undefined
       ? commonOf(runs, (run) => run[key] === true)
       : { state: 'one', value };

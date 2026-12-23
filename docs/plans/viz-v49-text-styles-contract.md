@@ -1,6 +1,6 @@
 # V-49 contract: bold, italic and underline text
 
-Status: DRAFT 2026-12-23, Full tier (optional run fields of schema v8, optional fields of three `contracts` types, an editor command and key bindings, product behavior). Visualization-track item [V-49](d9-visualization-track.md#status-index); it touches the rendering track's glyph atlas, so the review covers both tracks. Requested by the user on 2026-12-23 ("전체 진행해", to a list that names "글자 굵게·기울임·밑줄" and says it needs a document format change). It lifts the deferral recorded as M6-Q11 (a) in the [M6 text plan](mvp-m6-text-plan.md#12-open-questions). Questions V49-Q1 to Q6 (section 7) take the recommended option under the user's standing rule of 2026-10-24 (추천안 자동 채택).
+Status: APPROVED 2026-12-23 (r3; reviews in section 10), Full tier (optional run fields of schema v8, optional fields of three `contracts` types, an editor command and key bindings, product behavior). Visualization-track item [V-49](d9-visualization-track.md#status-index); it touches the rendering track's glyph atlas, so the review covers both tracks. Requested by the user on 2026-12-23 ("전체 진행해", to a list that names "글자 굵게·기울임·밑줄" and says it needs a document format change). It lifts the deferral recorded as M6-Q11 (a) in the [M6 text plan](mvp-m6-text-plan.md#12-open-questions). Questions V49-Q1 to Q6 (section 7) take the recommended option under the user's standing rule of 2026-10-24 (추천안 자동 채택).
 
 ## 1. What a user can do
 
@@ -43,28 +43,28 @@ A bar whose run is below 0.5 device px, or outside the target, is not emitted (a
 
 **V49-E2 `toggleTextStyle { key }`.** `key` is `bold`, `italic` or `underline` (else `editor.invalid-command` at `/key`).
 1. In text edit mode with a non-empty selection: the flag is set over the selection when any character lacks it, else cleared. One undo step; the selection stays.
-2. With a caret: the flag of the *typing style* flips against the style the next character would have. The typing style is session state, `textEdit.typing?: { bold?: boolean; italic?: boolean; underline?: boolean }`, holding only the flags that differ from the style before the caret (an explicit `false` clears an inherited flag) and absent when none does; no step. The next insertion, and every replace of the next composition, passes it as `setText`'s `style`. It is dropped when the caret or selection changes, text is inserted or edit mode ends; a composition cancelled with nothing inserted gives it back. Setting it breaks the undo merge (M6b section 8.2).
+2. With a caret: the flag of the *typing style* flips against the style the next character would have. The typing style is session state, `textEdit.typing?: { bold?: boolean; italic?: boolean; underline?: boolean }`, holding only the flags that differ from the style before the caret (an explicit `false` clears an inherited flag) and absent when none does; no step. The next insertion, and every replace of the next composition, passes it as `setText`'s `style`. It is dropped when the caret or selection changes, text is inserted or edit mode ends; a document change at an unmoved caret removes the flags that no longer differ; a composition cancelled with nothing inserted gives it back. Setting it breaks the undo merge (M6b section 8.2).
 3. On a pending node: the pending style's flag flips. The text tool style does not change. The frame keeps its height, which depends only on size and line height.
 4. During a composition: the composition commits first, as for every command (M6b section 7.3), then 1 or 2 applies.
 5. Outside edit mode: over the whole text of every selected text node that is not locked by itself or an ancestor, set when any run lacks the flag, else cleared, as one undo step. Without one, a no-op.
 
-**V49-E3 keys.** `toggleTextStyle` is a built-in action with `args: { key }`, bound to `Mod+B`, `Mod+I` and `Mod+U`. In edit mode M6b section 5.1 gains a rule before rule 1: a chord bound to this action runs it and is consumed, also while composing, so Ctrl+U never reaches the browser. A key repeat is consumed and does nothing. Hosts can rebind it.
+**V49-E3 keys.** `toggleTextStyle` is a built-in action with `args: { key }`, bound to `Mod+B`, `Mod+I` and `Mod+U`. In edit mode M6b section 5.1 gains a rule before rule 1: a chord bound to this action runs it and is consumed, also while composing, so Ctrl+U never reaches the browser. A chord without Ctrl or Meta (or one that types a character, as AltGr) stays with rule 2, so a bare key bound to the action still types in edit mode. In and outside edit mode, a key repeat is consumed and does nothing. Hosts can rebind it.
 
-**V49-E4 export and import.** SVG export writes `font-weight="bold"` and `font-style="italic"` on the run's `<text>`, and the underline as a `<rect>` of V49-R1's geometry before it; PNG export draws the same. SVG import (amends V33-M6) maps `font-weight` `bold`, `bolder` or a number of 600 and above to bold, and `font-style` `italic` or `oblique` to italic, from the nearest declaration. `text-decoration` propagates: `underline` on the element or any ancestor underlines, and a descendant's `none` does not remove it (CSS). `skipped` still reports a numeric weight other than 400 and 700, `lighter`, and any other decoration, also next to `underline`. `SvgTextRun` carries `bold` and `italic`, so the imported box is measured in the right face.
+**V49-E4 export and import.** SVG export writes `font-weight="bold"` and `font-style="italic"` on the run's `<text>`, and the underline as a `<rect>` of V49-R1's geometry before it; PNG export draws the same. SVG import (amends V33-M6) maps `font-weight` `bold`, `bolder` or a number of 600 and above to bold, and `font-style` `italic` or `oblique` to italic, from the nearest declaration. `text-decoration` propagates: `underline` on the element or any ancestor underlines, and a descendant's `none` does not remove it (CSS). `skipped` still reports a numeric weight other than 400 and 700, `lighter`, and any other decoration, also next to `underline`. `text-decoration-line` reads as `text-decoration`, whose `solid` and `auto` change nothing. `SvgTextRun` carries `bold` and `italic`, so the imported box is measured in the right face.
 
 ## 5. Panel (`ui`)
 
-**V49-U1.** The Text section gains three toggle buttons, `Bold`, `Italic` and `Underline` (`aria-pressed` `true`, `false` or `mixed`; test IDs `text-bold`, `text-italic`, `text-underline`), each running `toggleTextStyle`. They show the style of the selected text, at a caret the typing style, and on a pending node the pending style, and stay enabled there. Pressing one keeps focus and the text selection on the canvas.
+**V49-U1.** The Text section gains three toggle buttons, `Bold`, `Italic` and `Underline` (`aria-pressed` `true`, `false` or `mixed`; test IDs `text-bold`, `text-italic`, `text-underline`), each running `toggleTextStyle`. They show the style of the selected text, at a caret the typing style, and on a pending node the pending style, and stay enabled there. A pending node is not selected, so the panel then shows a Text section with these three buttons alone. Pressing one keeps focus and the text selection on the canvas; from a focused panel field it takes the focus, so the field commits first.
 
 ## 6. Acceptance criteria
 
 - **V49-A1** S1 to S3: round trip, key order, omission of `false`, bad values, v7 rejection, unchanged bytes for existing fixtures, canonical merge and split by each flag, overrides and clipboard.
 - **V49-A2** L1, L2: request flags and cache keys, span declarations with plain text unchanged, distinct ascents, `registerFont` descriptors.
 - **V49-A3** R1 to R3: scene validation, equality and bounds; projected underline spans (two lines, trailing space, mixed runs); a cut long grapheme, negative letter spacing; atlas keys separate the four faces (the E28 test oracle's request keys include the flags); canvas `font` strings.
-- **V49-A4** R4: instance records in snapped and general mode against the section 3 formula, its coverage at expected values, order before glyphs, no port call, page rule, frame repeat; the WGSL compiles in all four variants.
+- **V49-A4** R4: instance records in snapped and general mode against the section 3 formula, its coverage at expected values (drawn through the real shader at 1x and 4x in the V49-A7 spec), order before glyphs, no port call, page rule, frame repeat; the WGSL compiles in all four variants.
 - **V49-A5** E1 to E3: every E2 branch, undo steps, merge break, Korean composition with a typing style, locked nodes, keys inside and outside edit mode.
 - **V49-A6** E4 and U1: SVG strings, import mapping and `skipped`, the panel's states and commands.
-- **V49-A7** headed, main PC (Chrome and Edge, through the coordinator): in the studio, type text, apply each style by key and button, and check captured canvas pixels (bold adds ink, italic changes it, the underline is a full-coverage bar at the expected rows); existing `test:m6c-next-host`, `test:m6b-next-host`, `test:m8-next-host` and the E28 GPU spec still pass.
+- **V49-A7** headed, main PC (Chrome and Edge, through the coordinator): in the studio, type text, apply each style by key and button, and check captured canvas pixels (bold adds ink, italic changes it, the underline is a full-coverage bar at the expected rows and ends, on the canvas and in the export); existing `test:m6c-next-host`, `test:m6b-next-host`, `test:m8-next-host` and the E28 GPU spec still pass.
 
 ## 7. Questions (adopted as recommended, 2026-12-23)
 
@@ -82,15 +82,15 @@ A bar whose run is below 0.5 device px, or outside the target, is not emitted (a
 - Underlines of adjacent runs of different sizes sit at different heights.
 - A build from before this change rejects a document that uses a flag. No build has been released.
 - Strikethrough, other weights and underline styles are not included.
-
 - A scene whose only text is underlined no-break spaces has no atlas page, so its bar is missing on the canvas but present in exports.
 - With an opacity below 1, a descender that crosses the bar is blended twice on the canvas.
 - Style keys during a real Korean IME composition are covered by scripted events only (M6c-Q8 (c)).
 
 ## 9. Amended documents
 
-This contract owns the changes it makes to: M6a (S2, L1, section 6.1), M6b (S1, S2, 5.1, 7.3), E28 (S1, K9, K10, the raster port and the text shader), M8-Q9, V30-S5 and V33-M6. `requirements.md` (Text) and `host-api.md` are updated with the code, and E28 and M6a carry a pointer here.
+This contract owns the changes it makes to: M6a (S2, L1, section 6.1), M6b (S1, S2, 5.1, 7.3), E28 (S1, K9, K10, the raster port and the text shader), M8-Q9, V30-S5 and V33-M6. `requirements.md` (Text) and `host-api.md` are updated with the code, and E28, M6a, M6b and M8 carry a pointer here.
 
 ## 10. Record
 
 - Contract review r1 (2026-12-23): NOT READY, two blocking findings (underline span; general-mode geometry undefined), eight should-fix and five nits; all applied in r2.
+- Contract and implementation review r2 (2026-12-23, commit 5cb7b0f): NOT READY, one blocking finding (no buttons on a pending node), four should-fix (missing named tests, key repeat outside edit mode, stale typing flags, a loose underline check in the headed spec) and five nits; all applied in r3.

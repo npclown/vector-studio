@@ -1,5 +1,11 @@
 import type { Command, Editor, TextNodeV8 } from '@vector-studio/editor-core';
 import { expect, test, type Page } from '@playwright/test';
+import {
+  TEXT_CLIP_LAYER_SHADER,
+  TEXT_CLIP_SHADER,
+  TEXT_LAYER_SHADER,
+  TEXT_SHADER,
+} from '../../packages/renderer-webgpu/src/text-pipeline.js';
 
 // V-49 contract (docs/plans/viz-v49-text-styles-contract.md), V49-A7: in the studio, bold, italic
 // and underline by key and by button, at a selection and at a caret, checked in the document, a PNG
@@ -87,30 +93,46 @@ async function setup(page: Page): Promise<string> {
   return id!;
 }
 
+/** The underline bar: its rows, and its ends on the middle row, in page units from the text box. */
+type Bar = Readonly<{ top: number; rows: number; left: number; right: number }>;
 type Ink = Readonly<{
   /** Total ink in the text box, in px of full coverage at DPR 1. */
   total: number;
-  /** Rows, in page units from the box top, that are black over the middle of the text's width. */
-  bars: readonly number[];
+  /** The rows black over the middle of the text's width, or null; `rows` counts device rows. */
+  bar: Bar | null;
 }>;
 
 /** The ink of the text box in a captured frame, read outside edit mode and selection. */
 function inkOf(rgba: ArrayLike<number>, width: number, scale: number, x0: number, y0: number): Ink {
-  const columns = Math.floor(150 * scale);
+  const columns = Math.floor(190 * scale);
   const rows = Math.floor(SIZE * 1.3 * scale);
+  const at = (x: number, y: number) => 1 - rgba[((y0 + y) * width + x0 + x) * 4]! / 255;
   let total = 0;
   const bars: number[] = [];
   for (let y = 0; y < rows; y += 1) {
     let black = true;
     for (let x = 0; x < columns; x += 1) {
-      const offset = ((y0 + y) * width + x0 + x) * 4;
-      const ink = 1 - rgba[offset]! / 255;
+      const ink = at(x, y);
       total += ink;
       if (x > 10 * scale && x < 140 * scale && ink < 0.98) black = false;
     }
-    if (black) bars.push(y / scale);
+    if (black) bars.push(y);
   }
-  return { total: total / (scale * scale), bars };
+  let bar: Bar | null = null;
+  if (bars.length > 0) {
+    // One bar: its rows touch.
+    expect(bars.at(-1)! - bars[0]!).toBe(bars.length - 1);
+    const middle = bars[Math.floor(bars.length / 2)]!;
+    const inked = Array.from({ length: columns }, (_, x) => x).filter((x) => at(x, middle) > 0.5);
+    expect(inked.length).toBe(inked.at(-1)! - inked[0]! + 1);
+    bar = {
+      top: bars[0]! / scale,
+      rows: bars.length,
+      left: inked[0]! / scale,
+      right: (inked.at(-1)! + 1) / scale,
+    };
+  }
+  return { total: total / (scale * scale), bar };
 }
 
 /** The canvas's ink, or null in the smoke project (no WebGPU canvas). */
@@ -166,7 +188,9 @@ async function exportInk(page: Page): Promise<Ink> {
 
 const button = (page: Page, key: string) => page.getByTestId(`text-${key}`);
 
-test('V49-A7 keys and buttons restyle a selection; canvas and export agree', async ({ page }) => {
+test('V49-A7 keys and buttons restyle a selection; canvas and export both draw it', async ({
+  page,
+}) => {
   const errors = await open(page);
   const id = await setup(page);
   const measure = async () => {
@@ -206,6 +230,11 @@ test('V49-A7 keys and buttons restyle a selection; canvas and export agree', asy
   }
   await test.info().attach('ink', { body: JSON.stringify(results, null, 1) });
 
+  const layout = await page.evaluate((nodeId: string) => {
+    const { editor } = (window as unknown as { __p5Host: Hook }).__p5Host;
+    const value = editor.query({ type: 'textLayout', id: nodeId })!;
+    return { baseline: value.clusters[0]!.y, width: value.width, scale: devicePixelRatio };
+  }, id);
   for (const source of ['canvas', 'exported'] as const) {
     const plain = results.plain[source];
     if (plain === null) continue;
@@ -213,15 +242,16 @@ test('V49-A7 keys and buttons restyle a selection; canvas and export agree', asy
     const italic = results.italic![source]!;
     const underline = results.underline![source]!;
     expect(plain.total, source).toBeGreaterThan(100);
-    expect(plain.bars, source).toEqual([]);
+    expect(plain.bar, source).toBeNull();
     expect(bold.total, source).toBeGreaterThan(plain.total * 1.15);
     expect(Math.abs(italic.total - plain.total), source).toBeGreaterThan(1);
-    // The bar is 0.06 × 60 = 3.6 px, 4.8 px under the baseline: 3 or 4 full rows.
-    const rows = underline.bars.length;
-    expect(rows, source).toBeGreaterThanOrEqual(2);
-    // A 72 px line box (1.2 × 60): the baseline is near 0.95 × 60 with Arial's ascent.
-    expect(underline.bars[0]!, source).toBeGreaterThan(SIZE * 0.95);
-    expect(underline.bars[0]!, source).toBeLessThan(SIZE * 1.2);
+    // V49-R1: 0.08 × 60 = 4.8 under the baseline, 0.06 × 60 = 3.6 high, as wide as the text.
+    const bar = underline.bar!;
+    expect(Math.abs(bar.top - (layout.baseline + 4.8)), source).toBeLessThanOrEqual(1);
+    const height = source === 'canvas' ? Math.round(3.6 * layout.scale) : 3;
+    expect(Math.abs(bar.rows - height), source).toBeLessThanOrEqual(source === 'canvas' ? 0 : 1);
+    expect(Math.abs(bar.left), source).toBeLessThanOrEqual(1);
+    expect(Math.abs(bar.right - layout.width), source).toBeLessThanOrEqual(1);
   }
   expect(errors).toEqual([]);
 });
@@ -252,6 +282,155 @@ test('V49-A7 a caret takes a typing style, in the panel and in the next text', a
     ['ab', 'bold underline'],
   ]);
   expect(errors).toEqual([]);
+});
+
+test('V49-A7 a pending text node takes a style from the panel', async ({ page }) => {
+  const errors = await open(page);
+  await run(page, { type: 'setViewport', camera: { position: { x: 0, y: 0 }, zoom: 1 } });
+  await run(page, { type: 'setTool', tool: 'text' });
+  await page.locator('[data-testid="canvas-host"] canvas').click({ position: { x: LEFT, y: TOP } });
+  await button(page, 'bold').click();
+  await expect(button(page, 'bold')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.type('ab');
+  const id = await page.evaluate(
+    () => (window as unknown as { __p5Host: Hook }).__p5Host.editor.getSnapshot().selection[0]!,
+  );
+  expect(await runs(page, id)).toEqual([['ab', 'bold']]);
+  expect(errors).toEqual([]);
+});
+
+/** V49-R4's record of a bar at `(x, y)` with the width and height vectors `X` and `Y`. */
+function record([x, y]: number[], [xx, xy]: number[], [yx, yy]: number[]): number[] {
+  const X = Math.hypot(xx!, xy!);
+  const Y = Math.hypot(yx!, yy!);
+  const [ux, uy, vx, vy] = [xx! / X, xy! / X, yx! / Y, yy! / Y];
+  const origin = [x! - ux - vx, y! - uy - vy];
+  const axes = [xx! + 2 * ux, xy! + 2 * uy, yx! + 2 * vx, yy! + 2 * vy];
+  return [...origin, ...axes, 0, 0, X + 2, Y + 2, 0, 2, 1, 1, 1, 1];
+}
+
+// V49-A4: the four WGSL variants compile, and the solid mode covers the bar's area at 1x and 4x.
+test('V49-A4 the solid mode compiles and has the box-filter coverage', async ({ page }) => {
+  await page.goto('/?test=1&layout=studio');
+  const bars = {
+    snapped: { record: record([5, 5], [10, 0], [0, 3]), area: 30 },
+    thin: { record: record([4.3, 6.2], [9.5, 0], [0, 0.6]), area: 5.7 },
+    flipped: { record: record([15.25, 9], [-10, 0], [0, -1.5]), area: 15 },
+    rotated: { record: record([6, 6], [8.66, 5], [-1, 1.732]), area: 20 },
+  };
+  const out = await page.evaluate(
+    async ({ sources, records }) => {
+      const adapter = await navigator.gpu?.requestAdapter();
+      if (adapter == null) return null;
+      const device = await adapter.requestDevice();
+      const messages: string[] = [];
+      for (const code of sources) {
+        const info = await device.createShaderModule({ code }).getCompilationInfo();
+        messages.push(...info.messages.map((entry) => `${entry.type}: ${entry.message}`));
+      }
+      const extent = 24;
+      const code = sources[0]!;
+      const module = device.createShaderModule({ code });
+      const layout = device.createBindGroupLayout({
+        entries: [
+          { binding: 0, visibility: 3, buffer: { type: 'read-only-storage' } },
+          { binding: 1, visibility: 2, texture: {} },
+          { binding: 2, visibility: 2, sampler: {} },
+          { binding: 3, visibility: 3, buffer: { type: 'uniform' } },
+        ],
+      });
+      const texture = device.createTexture({ size: [4, 4], format: 'r8unorm', usage: 4 });
+      const target = device.createBuffer({ size: 16, usage: 0x48 });
+      device.queue.writeBuffer(target, 0, new Float32Array([extent, extent, 0, 0]));
+      const pixels: number[][] = [];
+      for (const values of records) {
+        for (const count of [1, 4]) {
+          const pipeline = device.createRenderPipeline({
+            layout: device.createPipelineLayout({ bindGroupLayouts: [layout] }),
+            vertex: { module, entryPoint: 'textVertexMain' },
+            fragment: {
+              module,
+              entryPoint: 'textFragmentMain',
+              targets: [{ format: 'rgba8unorm' }],
+            },
+            multisample: { count },
+          });
+          const instances = device.createBuffer({ size: 64, usage: 0x88 });
+          device.queue.writeBuffer(instances, 0, new Float32Array(values));
+          const group = device.createBindGroup({
+            layout,
+            entries: [
+              { binding: 0, resource: { buffer: instances } },
+              { binding: 1, resource: texture.createView() },
+              { binding: 2, resource: device.createSampler() },
+              { binding: 3, resource: { buffer: target } },
+            ],
+          });
+          const size = [extent, extent];
+          const single = device.createTexture({ size, format: 'rgba8unorm', usage: 0x11 });
+          const multi =
+            count === 1
+              ? null
+              : device.createTexture({ size, format: 'rgba8unorm', sampleCount: 4, usage: 0x10 });
+          const encoder = device.createCommandEncoder();
+          const pass = encoder.beginRenderPass({
+            colorAttachments: [
+              {
+                view: (multi ?? single).createView(),
+                ...(multi === null ? {} : { resolveTarget: single.createView() }),
+                loadOp: 'clear',
+                storeOp: 'store',
+              },
+            ],
+          });
+          pass.setPipeline(pipeline);
+          pass.setBindGroup(0, group);
+          pass.draw(6);
+          pass.end();
+          const read = device.createBuffer({ size: 256 * extent, usage: 9 });
+          encoder.copyTextureToBuffer(
+            { texture: single },
+            { buffer: read, bytesPerRow: 256 },
+            size,
+          );
+          device.queue.submit([encoder.finish()]);
+          await read.mapAsync(1);
+          const bytes = new Uint8Array(read.getMappedRange());
+          pixels.push(
+            Array.from(
+              { length: extent * extent },
+              (_, index) => bytes[Math.floor(index / extent) * 256 + (index % extent) * 4]! / 255,
+            ),
+          );
+        }
+      }
+      device.destroy();
+      return { messages, pixels };
+    },
+    {
+      sources: [TEXT_SHADER, TEXT_CLIP_SHADER, TEXT_LAYER_SHADER, TEXT_CLIP_LAYER_SHADER],
+      records: Object.values(bars).map((bar) => bar.record),
+    },
+  );
+  if (out === null) throw new Error('no WebGPU adapter');
+  expect(out.messages).toEqual([]);
+  Object.entries(bars).forEach(([name, { area }], index) => {
+    const single = out.pixels[index * 2]!;
+    const multi = out.pixels[index * 2 + 1]!;
+    const sum = single.reduce((total, value) => total + value, 0);
+    expect(Math.abs(sum - area), name).toBeLessThan(area * 0.02);
+    const apart = Math.max(...single.map((value, at) => Math.abs(value - multi[at]!)));
+    expect(apart, name).toBeLessThanOrEqual(2 / 255);
+  });
+  // Snapped: whole pixels, 10 × 3 at (5, 5).
+  const full = out.pixels[0]!.flatMap((value, at) =>
+    value > 0 ? [[at % 24, Math.floor(at / 24)]] : [],
+  );
+  expect(full).toHaveLength(30);
+  expect([full[0], full.at(-1)]).toEqual([
+    [5, 5],
+    [14, 7],
+  ]);
 });
 
 // The raster port (canvas-glyph-raster.ts) sizes a bitmap by the measured ink box plus 2 px. A

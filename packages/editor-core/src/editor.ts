@@ -2094,6 +2094,8 @@ class EditorCore implements Editor {
     // clipboard event alone (section 6).
     const clipboardAction = binding.action === 'copy' || binding.action === 'cut';
     if (clipboardAction && this.selection.length === 0) return done(false);
+    // V49-E3: a held key would flip the style back and forth.
+    if (binding.action === 'toggleTextStyle' && event.repeat === true) return done(true);
     return { ...this.runAction(binding), consumed: true };
   }
 
@@ -3881,6 +3883,34 @@ class EditorCore implements Editor {
    * load, which always ends it) the caret is clamped and moved down to stops (section 4.1).
    */
   private syncTextEdit(previous?: DocumentV8 | null): void {
+    this.placeTextEdit(previous);
+    if (previous !== undefined) this.trimTyping();
+  }
+
+  /**
+   * V49-E2: after a document change at an unmoved caret, the typing style keeps only the flags that
+   * still differ from the style the next character would take. Not while composing, whose own text
+   * already has the style.
+   */
+  private trimTyping(): void {
+    const edit = this.textEdit;
+    if (edit === null || edit.typing === undefined || edit.composition !== null) return;
+    const node =
+      edit.id === null ? undefined : editableText(this.document, this.activePage, edit.id);
+    if (node === undefined) return;
+    const base = styleBefore(node.runs, edit.focus);
+    const kept = Object.entries(edit.typing).filter(
+      ([flag, on]) => on !== (base[flag as TextFlag] === true),
+    );
+    if (kept.length === Object.keys(edit.typing).length) return;
+    this.setTextEditState(
+      kept.length === 0
+        ? freezeTextEdit(edit, true)
+        : { ...edit, typing: Object.fromEntries(kept) as NonNullable<TextEditState['typing']> },
+    );
+  }
+
+  private placeTextEdit(previous?: DocumentV8 | null): void {
     const edit = this.textEdit;
     if (edit === null) return;
     const selection = this.selection;

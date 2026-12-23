@@ -363,7 +363,12 @@ function TextFlagButtons({
             aria-pressed={value.state === 'one' ? value.value : 'mixed'}
             data-testid={`text-${key}`}
             data-text-edit-focus=""
-            onMouseDown={(event) => event.preventDefault()}
+            onMouseDown={(event) => {
+              // A focused field takes the blur, which commits what was typed in it.
+              if (!(event.currentTarget.ownerDocument.activeElement instanceof HTMLInputElement)) {
+                event.preventDefault();
+              }
+            }}
             onClick={() => toggle(key)}
             onBlur={(event) => {
               if (!inTextEditFocus(event.relatedTarget)) onLeaveTextEdit();
@@ -1502,7 +1507,28 @@ export function PropertySections() {
   // A refusal shows only while the selection it was made on stays selected.
   const [refusal, setRefusal] = useState({ selection: '', text: '' });
   const nodes = selectedNodes(document, selection);
-  if (nodes.length === 0) return null;
+  // M8-R4: a run field keeps the text edit selection while focused; leaving it for anything but
+  // the canvas, another run field or the window (Alt+Tab keeps edit mode, as M6b-H2) exits.
+  const exitTextEdit = () => {
+    if (textEdit !== null && globalThis.document?.hasFocus() === true) {
+      execute({ type: 'exitTextEdit' });
+    }
+  };
+  if (nodes.length === 0) {
+    // V49-U1: a pending text node is not selected yet, but its style can already change.
+    if (textEdit === null || textEdit.pending === null) return null;
+    return (
+      <Section legend="Text">
+        <Row>
+          <TextFlagButtons
+            style={textRunStyle([], textEdit)}
+            toggle={(flag) => void execute({ type: 'toggleTextStyle', key: flag })}
+            onLeaveTextEdit={exitTextEdit}
+          />
+        </Row>
+      </Section>
+    );
+  }
   const key = JSON.stringify(selection);
   const setStatus = (text: string) => setRefusal({ selection: key, text });
   const status = refusal.selection === key ? refusal.text : '';
@@ -1515,13 +1541,6 @@ export function PropertySections() {
     const result = execute(command);
     setStatus(refusalText(result));
     return result.ok ? { ok: true, ids: result.ids } : { ok: false, ids: [] };
-  };
-  // M8-R4: a run field keeps the text edit selection while focused; leaving it for anything but
-  // the canvas, another run field or the window (Alt+Tab keeps edit mode, as M6b-H2) exits.
-  const exitTextEdit = () => {
-    if (textEdit !== null && globalThis.document?.hasFocus() === true) {
-      execute({ type: 'exitTextEdit' });
-    }
   };
   // V-34 section 6: children of auto-layout frames take no constraints.
   const constrained = constrainedNodes(document, nodes).filter(

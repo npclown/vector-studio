@@ -1197,9 +1197,12 @@ class Converter {
   private decorations(element: XmlElement): ReadonlySet<string> {
     const found = new Set<string>();
     for (let at: XmlElement | undefined = element; at !== undefined; at = this.parents.get(at)) {
-      const value = declaredValue(at, 'text-decoration', this.sheet)?.trim().toLowerCase() ?? '';
-      for (const word of value.split(/\s+/)) {
-        if (word !== '' && word !== 'none' && word !== 'inherit') found.add(word);
+      for (const property of ['text-decoration', 'text-decoration-line']) {
+        const value = declaredValue(at, property, this.sheet)?.toLowerCase() ?? '';
+        for (const word of value.split(/\s+/)) {
+          // The initial style and thickness of the shorthand change nothing.
+          if (!['', 'none', 'inherit', 'solid', 'auto'].includes(word)) found.add(word);
+        }
       }
     }
     return found;
