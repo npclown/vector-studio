@@ -359,10 +359,11 @@ describe('V53-A03 content', () => {
 
 describe('V53-A04 shortcuts', () => {
   const press = (target: Editor, key: string, extra: object = {}) =>
-    ok(target, {
+    target.execute({
       type: 'input',
       event: { kind: 'keydown', key, modifiers: shift, ...extra },
     });
+  const consumed = { ok: true, ids: [], consumed: true };
   const points = (target: Editor, id: string) => node(target, id, 'path').path.points;
 
   it('Shift+H and Shift+V flip the selection, also on a Korean layout, once per press', () => {
