@@ -307,6 +307,8 @@ type HistoryEntry = Readonly<{
    * undo and redo; absent for every other step, which keeps the current selection.
    */
   selection?: Readonly<{ before: readonly string[]; after: readonly string[] }>;
+  /** V55-C6: the page an undo activates when it removes the active page (`duplicatePage`). */
+  undoPage?: string;
 }>;
 
 type TextCaretEntry = Readonly<{ id: string; before: TextCaret; after: TextCaret }>;
@@ -426,6 +428,7 @@ const DOCUMENT_COMMANDS = new Set([
   'setInstanceOverride',
   'resetInstanceOverrides',
   'addPage',
+  'duplicatePage',
   'removePage',
   'renamePage',
   'movePage',
@@ -1429,6 +1432,7 @@ class EditorCore implements Editor {
         drawn,
         caret: null,
         ...(selects ? { selection: { before: this.selection, after: selected } } : {}),
+        ...(command.type === 'duplicatePage' ? { undoPage: command.id } : {}),
       };
       this.undoStack.push(entry);
       this.redoStack = [];
@@ -1473,7 +1477,8 @@ class EditorCore implements Editor {
             ? null
             : { id: caret.id, caret: command.type === 'undo' ? caret.before : caret.after };
         try {
-          this.changeDocument(target, command.type, entry.touched, entry.projected);
+          const page = command.type === 'undo' ? entry.undoPage : undefined;
+          this.changeDocument(target, command.type, entry.touched, entry.projected, page);
         } finally {
           this.textCaretRestore = null;
         }
@@ -2702,6 +2707,7 @@ class EditorCore implements Editor {
     cause: DocumentChangeCause,
     touched: Iterable<string>,
     projected?: Iterable<string>,
+    fallbackPage?: string,
   ): void {
     const previous = this.document;
     this.document = document;
@@ -2712,14 +2718,15 @@ class EditorCore implements Editor {
     const ids = sorted(touched);
     const scene = projected === undefined ? ids : sorted(projected);
     // A load activates the first page; removing or undoing away the active page activates the
-    // page now at its index, else the last one (M1 contract, section 3).
+    // page now at its index, else the last one (M1 contract, section 3), unless the step names
+    // another (`fallbackPage`, V55-C6).
     const index = previous.pages.findIndex((page) => page.id === this.activePage);
     const page =
       cause === 'load'
         ? document.pages[0]!.id
         : document.pages.some((entry) => entry.id === this.activePage)
           ? this.activePage
-          : document.pages[Math.min(index, document.pages.length - 1)]!.id;
+          : (fallbackPage ?? document.pages[Math.min(index, document.pages.length - 1)]!.id);
     const pageChanged = page !== this.activePage;
     let selectionChanged: boolean;
     // A load clears the scope; so does deleting or undoing away the scoped node (section 5).
