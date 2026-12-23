@@ -80,6 +80,7 @@ import {
   readableTextStyle,
 } from '../src/v25-text-colour-default';
 import { textEditBox } from '../src/v25-text-box';
+import { NewFileButton } from '../src/v51-new-file-button';
 import { SelectionOverlay } from '../src/overlay';
 import { GridsAndGuides, Rulers, useGuideDrag } from '../src/v38-rulers';
 import { createWebGpuRenderer } from '../src/webgpu-renderer';
@@ -379,9 +380,16 @@ function RowHeightStrut() {
 /**
  * M5 contract, section 3: "Save file" downloads the envelope text of the committed document and
  * the active page; "Open file" restores a file through `restoreEnvelope` (section 5.2) and shows
- * `code path` on failure, loading nothing.
+ * `code path` on failure, loading nothing. The studio adds "New file" (V-51).
  */
-function FileControls({ onFileStatus }: { onFileStatus: (status: string) => void }) {
+function FileControls({
+  onFileStatus,
+  newFile,
+}: {
+  onFileStatus: (status: string) => void;
+  /** V-51: the persistence state "New file" depends on; absent, there is no such button. */
+  newFile?: Readonly<{ opening: boolean; conflict: boolean }>;
+}) {
   const editor = useEditor();
   const input = useRef<HTMLInputElement>(null);
   const save = () => {
@@ -409,6 +417,9 @@ function FileControls({ onFileStatus }: { onFileStatus: (status: string) => void
   };
   return (
     <span role="group" aria-label="file" style={{ display: 'flex', gap: 8 }}>
+      {newFile !== undefined && (
+        <NewFileButton {...newFile} onSave={save} onFileStatus={onFileStatus} />
+      )}
       <button type="button" data-testid="save-file" onClick={save}>
         Save file
       </button>
@@ -856,7 +867,15 @@ function Surface({
     return (
       <StudioShell
         canvas={canvasHost}
-        fileControls={<FileControls onFileStatus={setFile} />}
+        fileControls={
+          <FileControls
+            onFileStatus={setFile}
+            newFile={{
+              opening: persistence.status?.state === 'restoring',
+              conflict: offersOverwrite(persistence.status),
+            }}
+          />
+        }
         webGpuError={webGpuError}
         errors={errors}
         file={file}

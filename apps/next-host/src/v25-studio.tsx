@@ -275,10 +275,10 @@ const STUDIO_CSS = `
 .vs-notices > output, .vs-topbar-end > .vs-refusal { margin: 0; white-space: normal; overflow-wrap: anywhere; }
 .vs-topbar-end > .vs-refusal { right: 8px; max-width: min(280px, calc(100% - 16px)); }
 /* V-46: a narrower bar drops the name, then puts the toolbar on its own row. */
-@media (max-width: 1469px) {
+@media (max-width: 1539px) {
   .vs-brand { display: none; }
 }
-@media (max-width: 1369px) {
+@media (max-width: 1439px) {
   .vs-brand { display: inline; }
   .vs-topbar { grid-template-columns: 1fr auto; row-gap: 0; padding-block: 4px 3px; }
   /* A bar of exactly 64 px (98 when wrapped): whole, so pointer events meet the canvas exactly,
@@ -441,6 +441,25 @@ const STUDIO_CSS = `
 .vs-studio .vs-guide-address button:hover { background: #444; }
 .vs-guide-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .vs-guide-card .vs-guide-detail { margin: 0; color: var(--vs-muted); font-size: 11px; overflow-wrap: anywhere; }
+
+.vs-dialog {
+  box-sizing: border-box;
+  width: min(380px, calc(100vw - 32px));
+  padding: 16px;
+  border: 1px solid var(--vs-border);
+  border-radius: 8px;
+  background: var(--vs-bg);
+  color: var(--vs-text);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.24);
+}
+.vs-dialog::backdrop { background: rgba(0, 0, 0, 0.32); }
+.vs-dialog h2 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+.vs-dialog p { margin: 0 0 8px; }
+.vs-dialog-actions { display: flex; gap: 8px; margin-top: 16px; }
+.vs-dialog-actions button { padding: 5px 12px; border-color: var(--vs-border); }
+.vs-dialog-actions button:first-child { margin-right: auto; }
+.vs-studio .vs-dialog-danger { background: var(--vs-danger); border-color: var(--vs-danger); color: #fff; }
+.vs-studio .vs-dialog-danger:hover:not(:disabled) { background: #a32420; }
 
 .vs-status {
   grid-area: status;
