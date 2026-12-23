@@ -765,6 +765,12 @@ export type DocumentCommand =
       ref: BindingRef | null;
     }>
   | Readonly<{ type: 'addPage'; name?: string; index?: number }>
+  /**
+   * Adds an exact copy of the page (its nodes with fresh IDs, guides, background and grid)
+   * directly after it, named `<name> copy` (V-55 contract); returns the new page's ID. The active
+   * page stays; undoing it while the copy is active activates the original.
+   */
+  | Readonly<{ type: 'duplicatePage'; id: string }>
   | Readonly<{ type: 'removePage'; id: string }>
   | Readonly<{ type: 'renamePage'; id: string; name: string }>
   /**

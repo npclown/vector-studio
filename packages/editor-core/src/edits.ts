@@ -21,6 +21,7 @@ import {
   alignNodes,
   distributeNodes,
   duplicateNodes,
+  duplicatePage,
   nudgeNodes,
   reorderNodes,
 } from './arrange.js';
@@ -567,6 +568,8 @@ export function applyEdit(
       draft.setPages(inserted(document.pages, index, [page]));
       return success(finish(draft), draft, [id]);
     }
+    case 'duplicatePage':
+      return duplicatePage(document, command, context, expansions);
     case 'removePage': {
       if (typeof command.id !== 'string') return fail('editor.invalid-command', '/id');
       const page = document.pages.find((entry) => entry.id === command.id);
