@@ -1,6 +1,6 @@
 # V-42 contract: align and distribute buttons
 
-Status: APPROVED 2026-12-23 (independent review r1 NOT READY, all findings applied), Full tier (user-visible behaviour). Visualization-track item [V-42](d9-visualization-track.md#status-index). Requested by the user on 2026-12-23 ("전체 진행해" on the coordinator's list, whose first missing feature is align and distribute buttons). It gives the product requirement "Align and distribute" ([`requirements.md`](../requirements.md)) its controls.
+Status: DONE 2026-12-23 (#604; record in section 5), Full tier (user-visible behaviour). Visualization-track item [V-42](d9-visualization-track.md#status-index). Requested by the user on 2026-12-23 ("전체 진행해" on the coordinator's list, whose first missing feature is align and distribute buttons). It gives the product requirement "Align and distribute" ([`requirements.md`](../requirements.md)) its controls.
 
 The commands exist: `alignNodes` and `distributeNodes` ([M2 contract, section 4.3](mvp-m2-interaction-contract.md), done in M2-U4), and the `align` and `distribute` keymap actions, which have no default chord. This item changes code in `packages/ui` only, and amends the panel order of the [M8 contract, section 7.3](mvp-m8-host-api-ui-contract.md) and the panel's description in [`host-api.md`](../host-api.md). It changes no command, keymap, schema, geometry or public export.
 
@@ -61,4 +61,4 @@ Default keyboard shortcuts, context menu entries, a typed gap value ("tidy up"),
 - Contract review r1, 2026-12-23: NOT READY (layers in a group inside an auto-layout frame were enabled; wording and evidence gaps). All findings applied before implementation.
 - Implementation, 2026-12-23, cloud container (Linux, Node 24.22.1): V42-A01 and A02 pass in `tests/unit/v42-align-buttons.test.ts` (14 tests). The A03 and A05 spec passes 2/2 as a headless Chromium smoke run, which is not the headed evidence.
 - Implementation review, 2026-12-23: READY WITH FOLLOW-UPS, applied (a cleared refusal came back on reselecting; the names are now asserted literally; symbol, component set, mask group and parent-with-child cases added).
-- Pending: headed Chrome and Edge runs of A03, A05 and A04 on the main PC.
+- Headed run, 2026-12-23, main PC (Windows), at `80de8e2`: `test:v42-align` Chrome 2/2 and Edge 2/2 (V42-A03, A05); `test:m8-next-host` Chrome 18/18 and Edge 18/18 at both viewport heights, with the M8-N3 baseline (V42-A04). V42-A01 to A05 have evidence.
