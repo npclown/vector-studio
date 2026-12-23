@@ -55,7 +55,13 @@ test('V51-A4: a drawing is replaced only by "Start new"', async ({ page }) => {
     await expectLayers(page, 1);
   }
 
-  await newFile(page).click();
+  // A held Enter (a press and its repeats) opens the dialog and presses nothing in it.
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAccessibleDescription(/this cannot be undone/u);
   await expect(dialog.getByRole('status')).toBeEmpty();
   const downloading = page.waitForEvent('download');
   await save.click();

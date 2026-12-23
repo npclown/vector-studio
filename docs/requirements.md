@@ -132,7 +132,7 @@ All persistent changes occur through commands and transactions. Continuous point
 - Optional IndexedDB adapter with autosave
 - Restore document content and the last open page
 - The next-host studio autosaves by default, warns before leaving with unsaved work, and never lets one tab silently replace another tab's saved work (since 2026-12-23, [V-43](plans/viz-v43-default-autosave-contract.md))
-- The studio can start a new, blank document, and asks before it replaces a document that is not blank (since 2026-12-23, requested by the user; [V-51](plans/viz-v51-new-document-contract.md))
+- The studio can start a new, blank document, and asks before it replaces a document that is not blank (since 2026-12-23, approved by the user; [V-51](plans/viz-v51-new-document-contract.md))
 - Do not restore transient selection, hover, zoom, or panel state initially
 
 ## Path rendering failures

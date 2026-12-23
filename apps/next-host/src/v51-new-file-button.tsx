@@ -1,7 +1,12 @@
 import { useEditor } from '@vector-studio/react';
 import { clearInstanceFocus } from '@vector-studio/ui';
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { isBlankDocument, startNewDocument } from './v51-new-document';
+
+/** A held Enter presses once: focus moves between the button and the dialog under it. */
+const ignoreRepeat = (event: KeyboardEvent) => {
+  if (event.repeat && event.key === 'Enter') event.preventDefault();
+};
 
 /** Props of `NewFileButton`. */
 export type NewFileButtonProps = Readonly<{
@@ -23,6 +28,7 @@ export function NewFileButton({ opening, conflict, onSave, onFileStatus }: NewFi
   const dialog = useRef<HTMLDialogElement>(null);
   const [downloaded, setDownloaded] = useState(false);
   const title = useId();
+  const question = useId();
   const start = () => {
     const result = startNewDocument(editor);
     onFileStatus(result.ok ? '' : `error ${result.code} ${result.path}`.trimEnd());
@@ -40,7 +46,13 @@ export function NewFileButton({ opening, conflict, onSave, onFileStatus }: NewFi
   };
   return (
     <>
-      <button type="button" data-testid="new-file" disabled={opening} onClick={press}>
+      <button
+        type="button"
+        data-testid="new-file"
+        disabled={opening}
+        onKeyDown={ignoreRepeat}
+        onClick={press}
+      >
         New file
       </button>
       <dialog
@@ -48,18 +60,22 @@ export function NewFileButton({ opening, conflict, onSave, onFileStatus }: NewFi
         className="vs-dialog"
         data-testid="new-file-dialog"
         aria-labelledby={title}
+        aria-describedby={question}
+        onKeyDown={ignoreRepeat}
       >
         <h2 id={title}>Start a new file?</h2>
-        <p>
-          The current document will be replaced, and this cannot be undone. To keep it, save it to a
-          file first.
-        </p>
-        {conflict && (
+        <div id={question}>
           <p>
-            Other saved work exists in this browser. It is kept unless you press “Save this
-            version”.
+            The current document will be replaced, and this cannot be undone. To keep it, save it to
+            a file first.
           </p>
-        )}
+          {conflict && (
+            <p>
+              Other saved work exists in this browser. It is kept unless you press “Save this
+              version”.
+            </p>
+          )}
+        </div>
         <p role="status">
           {downloaded && 'Download started. Check that you have the file before you start new.'}
         </p>

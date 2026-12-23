@@ -10,7 +10,7 @@ Since V-43 the studio at `/` saves and restores the last document, so a reload n
 
 **V51-H1 button.** The studio's file controls gain **New file** (accessible name "New file") before "Save file". The M8 layout does not get it: its first row has no width left. It is disabled while saved work is being opened (`restoring`), since a new document then would meet V43-H5's conflict.
 
-**V51-H2 blank document.** A document is blank when it equals the one the studio starts with, IDs aside: one page named "Page 1" with no background, guides or other setting, no nodes, no styles, variables or images (a unit test holds the host's copy equal to a new editor's document). The check runs at the press, on the live document. On a blank document New file asks nothing and leaves the document and its undo history alone (an undone drawing can still be redone); it only resets the camera.
+**V51-H2 blank document.** A document is blank when it equals the one the studio starts with, IDs aside: one page named "Page 1" with no background, guides or other setting, no nodes, no styles, variables or images (a unit test holds the host's copy equal to a new editor's document). The check runs at the press, on the live document. On a blank document New file asks nothing and leaves the document and its undo history alone (an undone drawing can still be redone); it only resets the camera and clears the file status.
 
 **V51-H3 question.** Otherwise it opens a modal dialog, "Start a new file?", saying that the current document will be replaced and that this cannot be undone, with three buttons:
 
@@ -18,7 +18,7 @@ Since V-43 the studio at `/` saves and restores the last document, so a reload n
 - **Cancel** (or Escape) closes the dialog and changes nothing. Opening the dialog clears a focused instance layer (V-37), whose Escape would otherwise take the first press.
 - **Start new** does H4.
 
-While the persistence status is a conflict the dialog also says that other saved work exists in this browser and is kept unless "Save this version" is pressed. Focus starts on "Save file", so Enter does not discard anything, and returns to the New file button on closing.
+While the persistence status is a conflict the dialog also says that other saved work exists in this browser and is kept unless "Save this version" is pressed. Focus starts on "Save file", so Enter does not discard anything and a held Enter presses only once, and returns to the New file button on closing.
 
 **V51-H4 new document.** The studio loads the blank document through `loadDocument`, as "Open file" does: undo, selection and scope are cleared and the first page is active. The camera goes to the origin at 100%. A stale file status ("File opened") is cleared; a refused load shows its code there. The persistence session needs no change. With autosave attached and no conflict, the load schedules the usual write. In a conflict (V43-H3, V43-H5) the stored entry stays until "Save this version" is pressed, which then replaces it with the new document. After a failed open or restore autosave stays off, the stored entry stays and the new document is not saved, as the status bar already says.
 
@@ -53,7 +53,8 @@ No package, command, schema or stored format changes. The change is in `apps/nex
 
 This item updates `docs/requirements.md` (Persistence), the V-43 contract's "New document" disclosure, the V-46 contract (section 2 ranges, A01 and A02 widths) and the V-51 track row.
 
-- Contract review r1 (2026-12-23): NOT READY, one blocking finding (what happens to the stored work in a conflict or after a failed restore), five should-fix and eight nits; all applied in r2, mostly in the reviewer's wording.
+- Contract review r1 (2026-12-23): NOT READY, one blocking finding (what happens to the stored work in a conflict or after a failed restore), five should-fix and eight nits; all applied in r2, mostly in the reviewer's wording. The should-fix items: Escape under a focused instance layer (H3), the button's real width (H5), where A5 runs and its 1400 px width, unfinished work (H2, section 4), and behaviours without a criterion (A2, A4).
 - The Primary accepted r2 without another contract review, since the changes are the reviewer's own proposals; the diff review checks them again.
 - Container run (2026-12-23, Node 22.24.0, headless Chromium), all PASS: `test:v51-new-document` 6, `test:v46-topbar` 16, `test:v43-autosave` 5, `test:m8-next-host` 18, `test:v30-export` 18. `test:unit`: every test but `p3-b0r-identity`, the known Node 22 failure. Screenshot at 1280 px, after Save file: [dialog](../evidence/v51/dialog-1280.png); the canvas shows no fill because the container has no geometry kernel or GPU.
+- Diff review (2026-12-23, at `430d3b7`): READY WITH FOLLOW-UPS, nits only; applied: a held Enter pressed the dialog's buttons, the dialog had no accessible description, and wording here.
 - Headed Chrome and Edge on the main PC (V51-A4, A5): NOT RUN yet.
