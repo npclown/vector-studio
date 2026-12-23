@@ -71,7 +71,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-56 | An image that only an instance override names is kept through edits, copy and save; `setStyle` takes `passThrough` on a component set (V-54 review findings, user approval 2026-12-23) | Full | Done | Done 2026-12-23 (#619), no headed run needed ([contract](viz-v56-override-images-contract.md)) |
 | V-58 | Shortcuts work after Enter or Escape closes a rename field in the studio, and a double-click on a page list button acts once (V-55 and V-57 limits, user approval 2026-12-23) | Full | Done | Done 2026-12-23 (#622), headed Chrome and Edge 6/6 each and nine other suites ([contract](viz-v58-rename-page-double-click-contract.md#6-record)) |
 | V-61 | Headed next-host runs stop at once when the geometry WASM is missing (user report 2026-12-23); acceptance: `tests/unit/headed-wasm-setup.test.ts`, and a headed run without the file fails before a browser opens | Light | Done | [#623](https://github.com/npclown/vector-studio/pull/623) |
-| V-60 | New rectangles, ellipses, polygons and added fills are green (`#2B8A3E`) instead of light grey (user request 2026-12-23) | Full | Active | In review ([contract](viz-v60-default-shape-fill-contract.md)) |
+| V-60 | New rectangles, ellipses, polygons and added fills are green (`#2B8A3E`) instead of light grey (user request 2026-12-23) | Full | Done | Done 2026-12-23 (#624), headed Chrome and Edge 24/24 each ([contract](viz-v60-default-shape-fill-contract.md#7-record)) |
 
 ## V-1: path appearance editing
 
