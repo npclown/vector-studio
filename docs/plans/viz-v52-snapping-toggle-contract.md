@@ -1,6 +1,6 @@
 # V-52 contract: a Snap button in the studio
 
-Status: IN REVIEW 2026-12-23, Full tier (user-visible behavior). Visualization-track item [V-52](d9-visualization-track.md#status-index). The user approved it on 2026-12-23 ("어 진행해", to the coordinator's proposal of a snapping on/off button). The choices in section 4 are adopted as recommended under the user's standing instruction of 2026-10-24 (추천안 자동 채택, recommended option auto-adopted).
+Status: DONE 2026-12-23 (#615), Full tier (user-visible behavior). Visualization-track item [V-52](d9-visualization-track.md#status-index). The user approved it on 2026-12-23 ("어 진행해", to the coordinator's proposal of a snapping on/off button). The choices in section 4 are adopted as recommended under the user's standing instruction of 2026-10-24 (추천안 자동 채택, recommended option auto-adopted).
 
 ## 1. Need
 
@@ -40,4 +40,6 @@ This item updates `docs/requirements.md` (Editing behavior), the V-46 contract's
 - Order: the implementation was drafted before the contract review, to measure the button's width, so one independent review (2026-12-23) judged the contract and the diff together, with separate verdicts. This differs from the Full tier's order in `AGENTS.md`.
 - Review: contract and diff both READY WITH FOLLOW-UPS, nothing blocking. Applied: a 50 px rise instead of 40 (less than the button takes), A1 narrowed and Ctrl added to its test, the test's drag no longer starts at the aligned place, and wording here and in the requirements.
 - Container run (2026-12-23, Node 22.24.0, headless Chromium), all PASS: `test:v38-rulers` 7, `test:v46-topbar` 17, `test:m8-next-host` 18, and the format, lint, type and boundary checks. `test:unit`: 6786 of 6787, the one failure being `p3-b0r-identity`, the known Node 22 failure. Screenshot at 1600 px, on above off: [Snap](../evidence/v52/snap-on-off-1600.png).
-- Headed Chrome and Edge on the main PC: pending.
+- Headed record (main PC, 2026-12-23, at `c6213161`), all PASS, the same counts in Chrome and in Edge: `test:v46-topbar` 17, `test:v38-rulers` 7 and `test:m8-next-host` 18. V52-A1 to A3 are met.
+- With the polygon tool on, the main PC's bar has about 53 px of spare room at 1590 px and 48 px at 1490 px before it would wrap.
+- Merged with `6ad3b2ae` (V-50), headless in the container: the three suites pass with the same counts.
