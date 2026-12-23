@@ -60,6 +60,7 @@
     "test:v50-webgpu-guide": "playwright test --config playwright.v50-webgpu-guide.config.ts",
     "test:v46-topbar": "playwright test --config playwright.v46-topbar.config.ts",
     "test:v51-new-document": "playwright test --config playwright.v51-new-document.config.ts",
+    "test:v55-duplicate-page": "playwright test --config playwright.v55-duplicate-page.config.ts",
     "test:v43-autosave": "playwright test --config playwright.v43-autosave.config.ts",
     "test:v47-drag-modifiers": "playwright test --config playwright.v47-drag-modifiers.config.ts",
     "test:v42-align": "playwright test --config playwright.v42-align.config.ts",

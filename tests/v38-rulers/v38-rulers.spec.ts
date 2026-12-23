@@ -289,3 +289,46 @@ test('the Canvas section sets the background and grid colour; the frame clears t
   }
   expect(errors).toEqual([]);
 });
+
+test('V52-A1: the Snap button turns snapping off and on', async ({ page }) => {
+  const errors = await open(page);
+  await run(page, { type: 'setViewport', camera: { position: { x: 0, y: 0 }, zoom: 1 } });
+  await run(page, { type: 'createRectangle', frame: { x: 300, y: 100, width: 50, height: 40 } });
+  const [id] = await run(page, {
+    type: 'createRectangle',
+    frame: { x: 330, y: 300, width: 50, height: 40 },
+  });
+  await run(page, { type: 'setSelection', ids: [id!] });
+  const canvas = await origin(page);
+  const button = page.getByTestId('toggle-snapping');
+  const before = await state(page);
+  /** Drags the second rectangle from x = 330 to 303, 3 px from the first's x; returns its x. */
+  const dragged = async () => {
+    const frame = { x: 330, y: 300, width: 50, height: 40 };
+    await run(page, { type: 'setFrames', frames: [{ id: id!, frame }] });
+    await page.mouse.move(canvas.x + 355, canvas.y + 320);
+    await page.mouse.down();
+    await page.mouse.move(canvas.x + 328, canvas.y + 320, { steps: 4 });
+    await page.mouse.up();
+    return page.evaluate((node: string) => {
+      const { editor } = (window as unknown as { __p5Host: Hook }).__p5Host;
+      return editor.getSnapshot().document.nodes[node]!.frame.x;
+    }, id!);
+  };
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  await button.click();
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  expect((await state(page)).undo).toBe(before.undo);
+  expect(await dragged()).toBeCloseTo(303, 6);
+  // Ctrl pauses snapping; it does not turn it back on.
+  await page.keyboard.down('Control');
+  expect(await dragged()).toBeCloseTo(303, 6);
+  await page.keyboard.up('Control');
+  await button.click();
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+  expect(await dragged()).toBe(300);
+  // The button also shows a change made by a command.
+  await run(page, { type: 'setSnapping', enabled: false });
+  await expect(button).toHaveAttribute('aria-pressed', 'false');
+  expect(errors).toEqual([]);
+});
