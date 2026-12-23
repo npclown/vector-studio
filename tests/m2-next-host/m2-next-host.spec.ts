@@ -581,6 +581,108 @@ test('M2-A13: Alt-drag duplicates and Alt-click cycles an overlapping stack', as
   await expectClean(page, errors);
 });
 
+// V-44 contract, V44-A5: the window blur is dispatched; the canvas blur and the released capture
+// are the browser's own.
+test('V44-A5: a drag goes on through a blur or a lost capture; a missed release applies it', async ({
+  page,
+}) => {
+  const { errors, screen } = await open(page);
+  const ids = await build(page);
+  await setSnapping(page, false);
+  // The canvas really loses pointer capture in the third case.
+  await page.evaluate(() => {
+    const lost = { count: 0 };
+    (window as unknown as { __v44Lost: { count: number } }).__v44Lost = lost;
+    const canvas = document.querySelector('canvas')!;
+    canvas.addEventListener(
+      'pointerdown',
+      (event) => (canvas.dataset.pointer = `${event.pointerId}`),
+    );
+    canvas.addEventListener('lostpointercapture', () => (lost.count += 1));
+  });
+  const interruptions: [string, () => void][] = [
+    ['window blur', () => void window.dispatchEvent(new Event('blur'))],
+    ['canvas blur', () => document.querySelector('canvas')!.blur()],
+    [
+      'lost capture',
+      () => {
+        const canvas = document.querySelector('canvas')!;
+        canvas.releasePointerCapture(Number(canvas.dataset.pointer));
+      },
+    ],
+  ];
+  const start = await frameOf(page, ids.a);
+  for (const [name, interrupt] of interruptions) {
+    const { undoDepth } = (await snapshotOf(page)).history;
+    const from = await screen(AT.a);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 40, from.y + 10, { steps: 4 });
+    await page.evaluate(interrupt);
+    await page.mouse.move(from.x + 80, from.y + 30, { steps: 4 });
+    if (name === 'lost capture') {
+      const count = () =>
+        page.evaluate(
+          () => (window as unknown as { __v44Lost: { count: number } }).__v44Lost.count,
+        );
+      // One loss per earlier release, and this one before any release.
+      expect(await count(), name).toBe(3);
+      // Captured again: the drag follows the pointer off the canvas.
+      await page.mouse.move(from.x + 80, 2, { steps: 4 });
+      const away = await frameOf(page, ids.a);
+      expect(away!.y, name).toBeCloseTo(start!.y + (2 - from.y), 6);
+      await page.mouse.move(from.x + 80, from.y + 30, { steps: 4 });
+    }
+    await page.mouse.up();
+    expect(await frameOf(page, ids.a), name).toEqual({
+      ...start,
+      x: start!.x + 80,
+      y: start!.y + 30,
+    });
+    expect((await snapshotOf(page)).history.undoDepth, name).toBe(undoDepth + 1);
+    await page.getByTestId('undo').click();
+    expect(await frameOf(page, ids.a), name).toEqual(start);
+  }
+
+  // A middle-button pan too, then back to the camera the points above were read with.
+  const camera = await snapshotOf(page);
+  const grab = await screen(AT.empty);
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(grab.x - 20, grab.y, { steps: 2 });
+  await page.evaluate(() => void window.dispatchEvent(new Event('blur')));
+  await page.mouse.move(grab.x - 60, grab.y, { steps: 4 });
+  await page.mouse.up({ button: 'middle' });
+  expect((await snapshotOf(page)).position.x).toBeCloseTo(camera.position.x + 60 / camera.zoom, 6);
+  await page.evaluate(
+    ({ position, zoom }) =>
+      void window.__p5Host!.editor.execute({ type: 'setViewport', camera: { position, zoom } }),
+    camera,
+  );
+
+  // The release goes to another window: the next move here carries no button.
+  const { undoDepth } = (await snapshotOf(page)).history;
+  const from = await screen(AT.a);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 40, from.y + 10, { steps: 4 });
+  await page.evaluate(() => void window.dispatchEvent(new Event('blur')));
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchMouseEvent', {
+    type: 'mouseMoved',
+    x: from.x + 200,
+    y: from.y + 200,
+    button: 'none',
+    buttons: 0,
+  });
+  const applied = { ...start, x: start!.x + 40, y: start!.y + 10 };
+  await expect.poll(() => frameOf(page, ids.a)).toEqual(applied);
+  expect((await snapshotOf(page)).history.undoDepth).toBe(undoDepth + 1);
+  await page.mouse.up();
+  expect(await frameOf(page, ids.a)).toEqual(applied);
+  await expectClean(page, errors);
+});
+
 test('M2-A13: copy, cut and paste through the system clipboard, also in a second tab', async ({
   page,
   context,

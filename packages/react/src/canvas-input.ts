@@ -24,6 +24,8 @@ import type { BeforeInputLike, TextInputHost } from './text-input.js';
 // M6b-U8 (section 9): a DOM paste carries `pointer`, the last hover point over the canvas.
 // V-32 (image contract, V32-H2, H3): pasted and dropped image files become image rectangles, and
 // Ctrl or Cmd+Shift+K opens the Place image picker from the keydown, outside the editor keymap.
+// V-44 (drag focus-loss contract): a press outlives a blur and a lost pointer capture; the window's
+// pointer listeners capture the pointer again and end a press whose release was missed.
 
 /** Pixels per line for a wheel event in line mode (M2-I1). */
 export const WHEEL_LINE_PX = 16;
@@ -56,8 +58,16 @@ export type PointerLike = ModifierKeys &
     preventDefault(): void;
   }>;
 
+/** Which pointer an event belongs to; absent in older fakes, which then match any press. */
+type PointerRef = Readonly<{ pointerId?: number }>;
+
 export type MouseLike = ModifierKeys &
+  PointerRef &
   Readonly<{ clientX: number; clientY: number; currentTarget: CanvasLike }>;
+
+/** A pointer event as the window's capture listeners see it, whatever its target (V44-I5). */
+export type ViewPointerLike = ModifierKeys &
+  Readonly<{ type: string; pointerId: number; buttons: number; clientX: number; clientY: number }>;
 
 export type WheelLike = ModifierKeys &
   Readonly<{
@@ -137,11 +147,27 @@ function modifiersOf(event: ModifierKeys): Modifiers {
   return { shift: event.shiftKey, alt: event.altKey, meta: event.metaKey, ctrl: event.ctrlKey };
 }
 
+/** A forwarded press, from its `pointerdown` until the event that ends it (V-44 contract). */
+type Press = {
+  readonly pointerId: number;
+  /** The `PointerEvent.buttons` bit of the button that started it. */
+  readonly bit: number;
+  readonly canvas: PointerLike['currentTarget'];
+  /**
+   * The last forwarded pointer event: its offset in the canvas's content box, in CSS px, and its
+   * modifiers. A missed release ends the press there (V44-I3).
+   */
+  last: ModifierKeys & Readonly<{ x: number; y: number }>;
+  captured: boolean;
+  /** Set by a blur or a lost capture until an event shows the button still held. */
+  inDoubt: boolean;
+};
+
 const NO_MODIFIERS: Modifiers = { shift: false, alt: false, meta: false, ctrl: false };
 
 export class CanvasInput {
-  /** Whether a press was forwarded and its release has not come yet. */
-  private dragging = false;
+  /** The forwarded press whose release has not come yet. */
+  private press: Press | null = null;
   /**
    * Whether input was forwarded since the last reset. A window blur also blurs the canvas, so
    * the reset runs once for both; with nothing forwarded, nothing can be held.
@@ -157,7 +183,7 @@ export class CanvasInput {
   /**
    * E26 contract, section 5: told when a forwarded press starts (before the editor handles it)
    * and when it ends (after the editor handled the event that ends it): `pointerup`,
-   * `pointercancel`, a lost pointer capture, a reset, or unmount.
+   * `pointercancel`, a release found missed (V44-I3), or unmount.
    */
   onPressChange: ((pressed: boolean) => void) | null = null;
   /**
@@ -184,12 +210,19 @@ export class CanvasInput {
    * border the host styles on the canvas.
    */
   toPage(canvas: CanvasLike, clientX: number, clientY: number): PagePoint {
-    const { position, zoom } = this.editor.getSnapshot().viewport;
+    const { x, y } = this.offsetIn(canvas, clientX, clientY);
+    return this.pageAt(x, y);
+  }
+
+  /** A client point in the canvas's content box, in CSS px. */
+  private offsetIn(canvas: CanvasLike, clientX: number, clientY: number) {
     const rect = canvas.getBoundingClientRect();
-    return {
-      x: position.x + (clientX - rect.left - canvas.clientLeft) / zoom,
-      y: position.y + (clientY - rect.top - canvas.clientTop) / zoom,
-    };
+    return { x: clientX - rect.left - canvas.clientLeft, y: clientY - rect.top - canvas.clientTop };
+  }
+
+  private pageAt(x: number, y: number): PagePoint {
+    const { position, zoom } = this.editor.getSnapshot().viewport;
+    return { x: position.x + x / zoom, y: position.y + y / zoom };
   }
 
   private send(event: InputEvent): CommandResult {
@@ -200,6 +233,7 @@ export class CanvasInput {
   pointerDown(event: PointerLike): void {
     // Primary and middle buttons only; the middle press never starts the browser's autoscroll.
     if (event.button !== 0 && event.button !== 1) return;
+    if (!this.ownsPress(event)) return;
     if (event.button === 1) event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     // In text edit mode focus stays on the textarea (M6b-H1, section 7.2), so a press during a
@@ -209,10 +243,18 @@ export class CanvasInput {
     if (this.text === null || !this.text.active) {
       event.currentTarget.focus({ preventScroll: true });
     }
-    if (!this.dragging) {
-      this.dragging = true;
+    const last = this.lastOf(event);
+    if (this.press === null) {
+      this.press = {
+        pointerId: event.pointerId,
+        bit: event.button === 1 ? 4 : 1,
+        canvas: event.currentTarget,
+        last,
+        captured: true,
+        inDoubt: false,
+      };
       this.notifyPress(true);
-    }
+    } else this.press.last = last;
     this.send({
       kind: 'pointerdown',
       point: this.toPage(event.currentTarget, event.clientX, event.clientY),
@@ -226,6 +268,21 @@ export class CanvasInput {
       event.preventDefault();
       this.text.focusInput();
     }
+  }
+
+  /** Whether no press is held, or `event` is of the pointer that holds it (V44-I4). */
+  private ownsPress(event: PointerRef): boolean {
+    return (
+      this.press === null ||
+      event.pointerId === undefined ||
+      event.pointerId === this.press.pointerId
+    );
+  }
+
+  private lastOf(event: MouseLike): Press['last'] {
+    const { shiftKey, altKey, metaKey, ctrlKey } = event;
+    const offset = this.offsetIn(event.currentTarget, event.clientX, event.clientY);
+    return { ...offset, shiftKey, altKey, metaKey, ctrlKey };
   }
 
   /**
@@ -243,8 +300,10 @@ export class CanvasInput {
    * the paste `pointer` (section 9.3).
    */
   pointerMove(event: MouseLike): void {
+    if (!this.ownsPress(event)) return;
     this.hover = { clientX: event.clientX, clientY: event.clientY };
-    if (!this.dragging) return;
+    if (this.press === null) return;
+    this.press.last = this.lastOf(event);
     this.send({
       kind: 'pointermove',
       point: this.toPage(event.currentTarget, event.clientX, event.clientY),
@@ -253,20 +312,24 @@ export class CanvasInput {
   }
 
   /** The pointer left the canvas: a paste then has no `pointer` (section 9.3). */
-  pointerLeave(): void {
-    this.hover = null;
+  pointerLeave(event: PointerRef = {}): void {
+    if (this.ownsPress(event)) this.hover = null;
   }
 
   pointerUp(event: MouseLike): void {
-    if (!this.dragging) return;
-    this.dragging = false;
-    // The press ends even if the editor or a subscriber throws, so no autosave stays held.
+    if (this.press === null || !this.ownsPress(event)) return;
+    this.endPress({
+      kind: 'pointerup',
+      point: this.toPage(event.currentTarget, event.clientX, event.clientY),
+      modifiers: modifiersOf(event),
+    });
+  }
+
+  /** Ends the press, even if the editor or a subscriber throws, so no autosave stays held. */
+  private endPress(event: InputEvent): void {
+    this.press = null;
     try {
-      this.send({
-        kind: 'pointerup',
-        point: this.toPage(event.currentTarget, event.clientX, event.clientY),
-        modifiers: modifiersOf(event),
-      });
+      this.send(event);
     } finally {
       this.notifyPress(false);
     }
@@ -281,29 +344,73 @@ export class CanvasInput {
     }
   }
 
-  /** A cancelled pointer (pen or touch, lost capture) of a forwarded press. */
-  pointerCancel(event: ModifierKeys): void {
-    if (!this.dragging) return;
-    this.dragging = false;
-    try {
-      this.send({ kind: 'pointercancel', modifiers: modifiersOf(event) });
-    } finally {
-      this.notifyPress(false);
-    }
+  /** A pointer the browser cancelled (pen or touch, say) during its forwarded press. */
+  pointerCancel(event: ModifierKeys & PointerRef): void {
+    if (this.press === null || !this.ownsPress(event)) return;
+    this.endPress({ kind: 'pointercancel', modifiers: modifiersOf(event) });
   }
 
   /**
-   * E26 section 5 (amended M2-I4): the canvas lost pointer capture. After a `pointerup` it does
-   * nothing; while a press is forwarded it ends the press as a `pointercancel`.
+   * V44-I2: the canvas lost pointer capture. After a `pointerup` it does nothing; during a press
+   * the button may still be held, so the press stays and `viewPointer` finds out.
    */
-  lostPointerCapture(event: ModifierKeys): void {
-    this.pointerCancel(event);
+  lostPointerCapture(event: PointerRef): void {
+    if (this.press === null || !this.ownsPress(event)) return;
+    this.press.captured = false;
+    this.press.inDoubt = true;
+  }
+
+  /**
+   * V44-I2, I3: every pointer event in the window, before the canvas's handlers. During a press
+   * it ends one whose release was missed, at the last point the canvas saw; takes a lost capture
+   * back; and, without capture, ends the press on a release or cancel outside the canvas.
+   */
+  viewPointer(event: ViewPointerLike): void {
+    const press = this.press;
+    if (press === null) return;
+    const own = event.pointerId === press.pointerId;
+    if (event.type === 'pointerdown') {
+      if (own || press.inDoubt) this.endMissedPress(press);
+      return;
+    }
+    if (!own) return;
+    if (event.type === 'pointermove') {
+      const held = press.inDoubt ? (event.buttons & press.bit) !== 0 : event.buttons !== 0;
+      if (!held) {
+        this.endMissedPress(press);
+        return;
+      }
+      press.inDoubt = false;
+      if (!press.captured) {
+        try {
+          press.canvas.setPointerCapture(press.pointerId);
+          press.captured = true;
+        } catch {
+          // The browser refused; the next move tries again.
+        }
+      }
+    } else if (!press.captured) {
+      if (event.type === 'pointercancel') this.pointerCancel(event);
+      else {
+        const { clientX, clientY, shiftKey, altKey, metaKey, ctrlKey } = event;
+        const modifiers = { shiftKey, altKey, metaKey, ctrlKey };
+        this.pointerUp({ ...modifiers, clientX, clientY, currentTarget: press.canvas });
+      }
+    }
+  }
+
+  private endMissedPress({ last }: Press): void {
+    this.endPress({
+      kind: 'pointerup',
+      point: this.pageAt(last.x, last.y),
+      modifiers: modifiersOf(last),
+    });
   }
 
   /** E26 section 5: the component unmounts; a forwarded press ends without an editor event. */
   unmount(): void {
-    if (!this.dragging) return;
-    this.dragging = false;
+    if (this.press === null) return;
+    this.press = null;
     this.notifyPress(false);
   }
 
@@ -517,20 +624,16 @@ export class CanvasInput {
   }
 
   /**
-   * Focus left the canvas's focus target, or the window blurred: a lost key-up or release can
-   * no longer leave a drag running or Space held.
+   * Focus left the canvas's focus target, or the window blurred: a lost key-up can no longer
+   * leave Space held. A press goes on (V44-I1): its button may still be down, and `viewPointer`
+   * ends it if its release was missed.
    */
   reset(): void {
+    if (this.press !== null) this.press.inDoubt = true;
     if (!this.armed) return;
-    const pressed = this.dragging;
-    this.dragging = false;
-    try {
-      this.send({ kind: 'pointercancel', modifiers: NO_MODIFIERS });
-      this.send({ kind: 'keyup', key: ' ', code: 'Space', modifiers: NO_MODIFIERS });
-      this.armed = false;
-    } finally {
-      if (pressed) this.notifyPress(false);
-    }
+    if (this.press === null) this.send({ kind: 'pointercancel', modifiers: NO_MODIFIERS });
+    this.send({ kind: 'keyup', key: ' ', code: 'Space', modifiers: NO_MODIFIERS });
+    this.armed = false;
   }
 }
 
@@ -541,8 +644,14 @@ export type ListenerTarget = Readonly<{
     listener: (event: Event) => void,
     options?: AddEventListenerOptions,
   ): void;
-  removeEventListener(type: string, listener: (event: Event) => void): void;
+  removeEventListener(
+    type: string,
+    listener: (event: Event) => void,
+    options?: EventListenerOptions,
+  ): void;
 }>;
+
+const VIEW_POINTER_EVENTS = ['pointerdown', 'pointermove', 'pointerup', 'pointercancel'] as const;
 
 /** The viewport size effect: on mount and on every resize (M2 contract, section 3). */
 export function syncViewportSize(editor: Editor, width: number, height: number): void {
@@ -554,7 +663,8 @@ export function syncViewportSize(editor: Editor, width: number, height: number):
  * non-passive listener so that a consumed Ctrl+wheel or pinch can be prevented; `copy`, `cut`
  * and `paste` use the system clipboard through `clipboardData`. A window blur, or focus
  * leaving the canvas's focus target (`isFocusTarget` says whether a node belongs to it), resets
- * input, since a key-up or release may never arrive.
+ * input, since a key-up may never arrive. The window's capture-phase pointer listeners run
+ * before the canvas's handlers and keep a press alive or end it (V44-I5).
  */
 export function attachCanvasListeners(
   canvas: ListenerTarget,
@@ -567,7 +677,7 @@ export function attachCanvasListeners(
   const onWheel = (event: Event) => input.wheel(event as WheelEvent);
   // M6b-H2: the canvas and the textarea are one focus target; M6b-H5's own blur is neither a
   // reset nor an exit. A blur that leaves the target ends the host's composition (before the
-  // reset, whose pointercancel would otherwise end it as the editor's own forced end), resets
+  // reset, whose pointercancel without a press would end it as the editor's own forced end), resets
   // input, then exits edit mode when it is an element blur (text-input.ts). MVP M8 contract,
   // M8-R4: focus moving to a control that `keepsTextEdit` names (the property panel's text run
   // fields) ends the composition and resets input but keeps edit mode, so the control edits the
@@ -600,6 +710,10 @@ export function attachCanvasListeners(
   canvas.addEventListener('dragover', onDragOver);
   canvas.addEventListener('drop', onDrop);
   view.addEventListener('blur', onWindowBlur);
+  const onViewPointer = (event: Event) => input.viewPointer(event as PointerEvent);
+  for (const type of VIEW_POINTER_EVENTS) {
+    view.addEventListener(type, onViewPointer, { capture: true });
+  }
   // M6b-H2 and H3: the textarea's blur and clipboard listeners, `beforeinput` and composition.
   const text = textarea === null ? [] : textareaListeners(input);
   for (const [type, listener] of text) textarea?.addEventListener(type, listener);
@@ -616,6 +730,9 @@ export function attachCanvasListeners(
     canvas.removeEventListener('dragover', onDragOver);
     canvas.removeEventListener('drop', onDrop);
     view.removeEventListener('blur', onWindowBlur);
+    for (const type of VIEW_POINTER_EVENTS) {
+      view.removeEventListener(type, onViewPointer, { capture: true });
+    }
     for (const [type, listener] of text) textarea?.removeEventListener(type, listener);
     textarea?.removeEventListener('blur', onBlur);
     textarea?.removeEventListener('copy', onCopy);
