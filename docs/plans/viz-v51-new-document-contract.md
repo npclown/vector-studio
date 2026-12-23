@@ -1,6 +1,6 @@
 # V-51 contract: a "New file" button in the studio
 
-Status: implemented, headed run pending, Full tier (user-visible behavior). Visualization-track item [V-51](d9-visualization-track.md#status-index). The user approved the button on 2026-12-23 ("어 진행해", to the coordinator's proposal of a new-document button). Questions V51-Q1 to V51-Q3 (section 5) are adopted as recommended under the user's standing instruction of 2026-10-24 (추천안 자동 채택, recommended option auto-adopted).
+Status: DONE 2026-12-23 (#613), Full tier (user-visible behavior). Visualization-track item [V-51](d9-visualization-track.md#status-index). The user approved the button on 2026-12-23 ("어 진행해", to the coordinator's proposal of a new-document button). Questions V51-Q1 to V51-Q3 (section 5) are adopted as recommended under the user's standing instruction of 2026-10-24 (추천안 자동 채택, recommended option auto-adopted).
 
 ## 1. Need
 
@@ -57,4 +57,5 @@ This item updates `docs/requirements.md` (Persistence), the V-43 contract's "New
 - The Primary accepted r2 without another contract review, since the changes are the reviewer's own proposals; the diff review checks them again.
 - Container run (2026-12-23, Node 22.24.0, headless Chromium), all PASS: `test:v51-new-document` 6, `test:v46-topbar` 16, `test:v43-autosave` 5, `test:m8-next-host` 18, `test:v30-export` 18. `test:unit`: every test but `p3-b0r-identity`, the known Node 22 failure. Screenshot at 1280 px, after Save file: [dialog](../evidence/v51/dialog-1280.png); the canvas shows no fill because the container has no geometry kernel or GPU.
 - Diff review (2026-12-23, at `430d3b7`): READY WITH FOLLOW-UPS, nits only; applied: a held Enter pressed the dialog's buttons, the dialog had no accessible description, and wording here.
-- Headed Chrome and Edge on the main PC (V51-A4, A5): NOT RUN yet.
+- Headed record (main PC, 2026-12-23), all PASS, the same counts in Chrome and in Edge: at `430d3b7` `test:v51-new-document` 6, `test:v46-topbar` 16, `test:v43-autosave` 5 and `test:m8-next-host` 18; at `b6cc76f`, whose only product change is in the button and its dialog, `test:v51-new-document` 6. V51-A1 to A6 are met, with `test:v30-export` headless only (18).
+- With the polygon tool on, the gap between "Open file" and the toolbar is 8 px at 1540 px and 9 px at 1440 px on the main PC. A further top bar button needs both breakpoints raised again.
