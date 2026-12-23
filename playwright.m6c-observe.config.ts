@@ -41,6 +41,8 @@ const raster = {
   testDir: './tests/gpu',
   testMatch: 'e28-text-atlas.spec.ts',
   grep: /raster cost/u,
+  // These load the playground, whose WASM route the setup does not ask (V-61).
+  metadata: { nextHost: false },
   timeout: 300_000,
 };
 const rasterUse = { viewport: { width: 800, height: 500 }, baseURL: 'http://127.0.0.1:4190' };

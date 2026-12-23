@@ -1,5 +1,7 @@
-import type { FullConfig } from '@playwright/test';
+import type { FullConfig, PlaywrightTestConfig } from '@playwright/test';
 import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import headedWasmSetup from '../support/headed-wasm-setup.js';
 
@@ -42,15 +44,46 @@ describe('headedWasmSetup', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  test('every config that starts next-host and opens headed browsers uses it', () => {
-    const configs = readdirSync('.')
-      .filter((name) => /^playwright\..*\.ts$/u.test(name))
-      .map((name) => [name, readFileSync(name, 'utf8')] as const)
-      .filter(([, text]) => text.includes('next start') && text.includes('headless: false'));
-    expect(configs.length).toBeGreaterThan(30);
-    const without = configs.filter(
-      ([, text]) => !/globalSetup: .*'\.\/tests\/support\/headed-wasm-setup\.ts'/u.test(text),
-    );
-    expect(without.map(([name]) => name)).toEqual([]);
+  test('skips a project that loads another server', async () => {
+    const fetch = answer(new Uint8Array([0, 0x61, 0x73, 0x6d]));
+    const mixed = config(headed, { headless: false, baseURL: 'http://127.0.0.1:4190' });
+    Object.assign(mixed.projects[1]!, { metadata: { nextHost: false } });
+    await headedWasmSetup(mixed);
+    expect(fetch.mock.calls).toEqual([['http://127.0.0.1:4194/geometry-kernel.wasm']]);
+  });
+
+  test('every config that opens headed browsers on next-host uses it, for that server alone', async () => {
+    // Without their `*_CHROMIUM` variables the configs are headed; some set variables themselves.
+    const saved = { ...process.env };
+    for (const name of Object.keys(process.env)) {
+      if (name.endsWith('_CHROMIUM')) delete process.env[name];
+    }
+    const checked: string[] = [];
+    try {
+      for (const name of readdirSync('.')) {
+        // Other configs may need variables of their own to load.
+        if (!/^playwright\..*\.ts$/u.test(name)) continue;
+        if (!readFileSync(name, 'utf8').includes('next start')) continue;
+        const url = pathToFileURL(path.resolve(name)).href;
+        const loaded = ((await import(url)) as { default: PlaywrightTestConfig }).default;
+        const nextHost = [loaded.webServer ?? []]
+          .flat()
+          .filter((server) => server.command.includes('next start'))
+          .map((server) => new URL(server.url!).origin);
+        const uses = (loaded.projects ?? [])
+          .map((project) => ({ ...project, use: { ...loaded.use, ...project.use } }))
+          .filter((project) => project.use.headless === false);
+        if (nextHost.length === 0 || uses.length === 0) continue;
+        expect([loaded.globalSetup].flat(), name).toContain('./tests/support/headed-wasm-setup.ts');
+        const fetch = answer(new Uint8Array([0, 0x61, 0x73, 0x6d]));
+        await headedWasmSetup({ projects: uses } as unknown as FullConfig);
+        const asked = fetch.mock.calls.map(([wasm]) => new URL(wasm).origin);
+        expect(asked, name).toEqual(nextHost);
+        checked.push(name);
+      }
+    } finally {
+      process.env = saved;
+    }
+    expect(checked.length).toBeGreaterThan(30);
   });
 });
