@@ -132,22 +132,22 @@ Rules:
 
 Work runs in Claude Code. The Primary session owns plans, contracts, integration and acceptance. It may delegate bounded work to subagents defined in `.claude/agents/`:
 
-| Role                 | Agent         | Model                                                        | Use                                                                        |
-| -------------------- | ------------- | ------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| Primary              | main session  | The session's model, Opus 5.5 or a more capable model        | Plans, contracts, cross-module design, review disposition, acceptance      |
-| Independent reviewer | `reviewer`    | The `opus` alias in `.claude/agents/` (latest Opus)          | Fresh-context technical, contract or evidence review; read-only            |
-| Implementer          | `implementer` | The `sonnet` alias in `.claude/agents/` (latest Sonnet)      | A bounded implementation scope in named files, after its contract is fixed |
-| Command runner       | `runner`      | The `haiku` alias in `.claude/agents/` (latest Haiku)        | Running fixed validation commands and reporting their output               |
+| Role                 | Agent         | Model                                                                  | Use                                                                        |
+| -------------------- | ------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Primary              | main session  | The session's model, Opus 5.5 or a more capable model                  | Plans, contracts, cross-module design, review disposition, acceptance      |
+| Independent reviewer | `reviewer`    | The `opus` alias in `.claude/agents/` (current model for that alias)   | Fresh-context technical, contract or evidence review; read-only            |
+| Implementer          | `implementer` | The `sonnet` alias in `.claude/agents/` (current model for that alias) | A bounded implementation scope in named files, after its contract is fixed |
+| Command runner       | `runner`      | The `haiku` alias in `.claude/agents/` (current model for that alias)  | Running fixed validation commands and reporting their output               |
 
-The agent files name model aliases, not versions, so each role moves to the newest model of its family without a document change. The Primary may run a high-risk numeric or lifecycle implementation on Opus instead. Subagents do not delegate further. Their findings are inputs; the Primary decides adoption.
+The agent files name model aliases, not versions, so the table follows the installed Claude Code's mapping without a document change. The Primary may run a high-risk numeric or lifecycle implementation on Opus instead. Subagents do not delegate further. Their findings are inputs; the Primary decides adoption.
 
-**Agent working style.** These rules follow Anthropic's prompting guidance for the Claude 5 models and apply to the Primary and every subagent:
+**Agent working style.** These rules follow Anthropic's [prompting guidance for the Claude 5 models](https://platform.claude.com/docs/build-with-claude/prompt-engineering/prompting-claude-opus-5) and apply to the Primary and every subagent:
 
-- Deliver what was asked, at the scope intended. Make routine judgment calls yourself, and check in only when different readings would lead to materially different work. If a request seems mistaken or a better approach exists, say so in one sentence and continue with the task as asked rather than quietly narrowing, widening or transforming it.
+- Deliver what was asked, at the scope intended. Make routine judgment calls yourself, and check in only when different readings would lead to materially different work. If a request seems mistaken or a better approach exists, say so in one sentence and continue with the task as asked rather than quietly narrowing, widening or transforming it. If the request conflicts with a rule in this file, such as changing a requirement implicitly or weakening an acceptance criterion, stop and report instead.
 - Finish the whole scope. Do not leave stubs, placeholders or TODOs in place of assigned work, and do not add abstractions, options or error handling the task does not need.
-- Delegate to a subagent only for large, independent, parallelizable work such as a wide multi-file investigation or a long command batch. Do not delegate work you can finish in a handful of tool calls, and keep spawn counts low. The `reviewer` pass required by the change workflow is a governance gate, not self-verification; do not add further verification subagents or repeated re-check passes on top of it.
-- Match the length of written documents to what the task needs. Cover the substance without filler sections, redundant summaries or boilerplate.
-- Report outcome first: the first sentence of a summary says what happened or what was found, with detail after it. Correct an earlier statement only when the error would change code, conclusions or decisions.
+- Delegate to a subagent for the uses in the roles table above and for large, independent work such as a wide multi-file investigation. Do not delegate other work you can finish in a handful of tool calls, and keep spawn counts low. The independent reviews required by the change workflow, re-reviews after a NOT READY verdict, and the D9 verification lanes are governance gates and stay required. Beyond them, do not add extra self-verification subagents or repeated re-check passes.
+- Match the length of written documents to what the task needs. Cover the substance without filler sections, redundant summaries or boilerplate; required sections, such as the pull-request headings below, stay.
+- Report outcome first: the first sentence of a summary says what happened or what was found, with detail after it. In chat summaries, correct an earlier statement only when the error would change code, conclusions or decisions. Plans and evidence records are always corrected when wrong.
 - Write instructions in plain, direct sentences ("Use X when Y") rather than capitalized or emphatic commands; the Claude 5 models follow them without emphasis and can over-apply emphatic wording.
 
 **Tracks and lanes (D9).** After the MVP 1 cut there is still one Primary. Each track (rendering, visualization) has one development lane and one verification lane, four agents in total under the Primary. A verification lane runs the fixed validation commands for its track and never edits the code it verifies. The fresh-context `reviewer` stays the independent check. Ownership, the shared surface and the operating rules are in `docs/plans/d9-post-mvp1-tracks-proposal.md`.
