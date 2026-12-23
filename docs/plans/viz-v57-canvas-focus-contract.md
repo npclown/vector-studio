@@ -1,6 +1,6 @@
 # V-57 contract: shortcuts work after a panel press
 
-Status: r3, in review. Full tier (user-visible behaviour). Visualization-track item [V-57](d9-visualization-track.md#status-index). It follows from the user's approval of 2026-12-23 of the gap-audit fixes ("전체 진행해") and closes a limit disclosed in [V-49, section 8](viz-v49-text-styles-contract.md#8-disclosures).
+Status: r4, in review. Full tier (user-visible behaviour). Visualization-track item [V-57](d9-visualization-track.md#status-index). It follows from the user's approval of 2026-12-23 of the gap-audit fixes ("전체 진행해") and closes a limit disclosed in [V-49, section 8](viz-v49-text-styles-contract.md#8-disclosures).
 
 ## 1. Cause
 
@@ -35,12 +35,12 @@ F1 to F4 are in `apps/next-host/src/v57-canvas-focus.ts`, on the studio's root e
 | ID | Criterion | Evidence |
 | --- | --- | --- |
 | V57-A1 | Undo and redo work right after Align left; Delete after a layer row; undo after an empty part of a panel; Delete after a disabled button; redo after the Undo button disabled itself; undo after a layer row drag | `test:v57-canvas-focus` |
-| V57-A2 | The zoom menu keeps focus while open, a press on its edge then Delete deletes nothing, and the canvas has focus after a pick; the same after a pick in a style menu, a pointer Cancel of the New file dialog, a slider drag (then undo), and a select's change by pointer but not by key. A colour well's late `change` leaves focus on a select pressed since | `test:v57-canvas-focus` |
-| V57-A3 | A button pressed with Enter and Space, and a slider moved by an arrow key, keep focus; a pressed field keeps focus, Delete there deletes no layer and a swatch leaves focus in it; a layer can be renamed by double-click; selected page text keeps focus off the canvas | `test:v57-canvas-focus` |
+| V57-A2 | The zoom menu keeps focus while open, a press on its edge then Delete deletes nothing, and the canvas has focus after a pick; the same after a pick in a style menu, a pointer Cancel of the New file dialog, a slider drag (then undo), and a select's change by pointer but not by key. A colour well's late `change` leaves focus on a select or button pressed since | `test:v57-canvas-focus` |
+| V57-A3 | A button pressed with Enter and Space, and a slider moved by an arrow key, keep focus; a pressed field keeps focus, Delete there deletes no layer and a swatch leaves focus in it; a layer can be renamed by double-click; page text selected right after editing a field keeps focus off the canvas | `test:v57-canvas-focus` |
 | V57-A4 | In text edit mode, a size typed in the panel, then B, then typing: the size commits, the text is bold and the typed text replaces the selection | `test:v57-canvas-focus` |
 | V57-A5 | The decision table of F1 to F3. F5: canvas focus goes to the text input in text edit mode, without leaving it, and stays on the canvas otherwise (the canvas's `onFocus` itself is covered by A4) | `tests/unit/v57-canvas-focus.test.ts` |
 | V57-A6 | With the guide shown, a layer selected and the clipboard refused, Ctrl+C copies the address | `test:v50-webgpu-guide` |
-| V57-A7 | Still pass: `test:m6b-next-host`, `test:m8-next-host`, `test:v38-rulers`, `test:v39-styles`, `test:v42-align`, `test:v46-topbar`, `test:v48-layer-drag`, `test:v49-text-styles`, `test:v50-webgpu-guide`, `test:v51-new-document`, `test:v55-duplicate-page` | Headed on the main PC |
+| V57-A7 | Still pass: `test:m6b-next-host`, `test:m8-next-host`, `test:v38-rulers`, `test:v39-styles`, `test:v42-align`, `test:v43-autosave`, `test:v46-topbar`, `test:v48-layer-drag`, `test:v49-text-styles`, `test:v50-webgpu-guide`, `test:v51-new-document`, `test:v55-duplicate-page` | Headed on the main PC |
 
 `test:v57-canvas-focus` runs on `?test=1&layout=studio` in headed Chrome and Edge, with a headless smoke project.
 
@@ -64,4 +64,6 @@ F1 to F4 are in `apps/next-host/src/v57-canvas-focus.ts`, on the studio's root e
 
 - Cause reproduced 2026-12-23 in the container: without the change the A1, A2 and undo cases of `test:v57-canvas-focus` fail.
 - Contract review r1 (2026-12-23): NOT READY, three blocking findings (V-51's focus rule, V-50's refused copy, keys reaching the canvas under an open menu), eight should-fix and five nits. All are applied in r2, or listed in section 5.
-- Container run of r2 (2026-12-23, headless Chromium, which is not the headed evidence): `test:v57-canvas-focus` 54/54 over six repeats; v39 1, v42 2, v43 5, v46 16, v48 11 (1 skipped), v49 6, v50 7 and m8 18 pass. `test:v38-rulers` passes 5 of 6: its canvas capture case finds no GPU backend in the container.
+- Review r2 of the contract and the code (2026-12-23, `6c031f7`): NOT READY, one blocking finding (a picker's late `change` took focus from another picker pressed since), four should-fix and seven nits; all applied, or listed in section 5.
+- Review r3 (2026-12-23, `bc981fb`): NOT READY, one blocking finding (a `change` of any field could move focus while the next press was held); applied with two regression cases that fail without the fix.
+- Container run at `bc981fb` (2026-12-23, headless Chromium with V-52 and V-55 merged; not the headed evidence): v39 1, v42 2, v43 5, v46 17, v48 11 (1 skipped), v49 6, v50 7, v51 6, v55 1 (1 skipped), m6b 19 and m8 18 pass. `test:v38-rulers` passes 6 of 7: its canvas capture case finds no GPU backend in the container.

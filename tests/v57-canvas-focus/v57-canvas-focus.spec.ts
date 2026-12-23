@@ -168,6 +168,12 @@ test('a late change of one picker leaves focus on the one pressed since', async 
   await colour.dispatchEvent('change');
   await page.waitForTimeout(50);
   expect(await select.evaluate((element) => element === document.activeElement)).toBe(true);
+  // The same for a button pressed since.
+  const zoom = page.getByTestId('zoom');
+  await zoom.focus();
+  await colour.dispatchEvent('change');
+  await page.waitForTimeout(50);
+  await expect(zoom).toBeFocused();
   // Its own change gives focus back.
   await colour.focus();
   await colour.dispatchEvent('change');
@@ -217,6 +223,11 @@ test('a slider and a style menu return focus after a change', async ({ page }) =
 
 test('selected text on the page keeps focus off the canvas', async ({ page }) => {
   await open(page);
+  // A field edited just before sends its `change` while the mouse is down on the text.
+  await page
+    .locator('.vs-right input:not([type]):enabled, .vs-right input[type="text"]:enabled')
+    .first()
+    .fill('50');
   const heading = page.locator('.vs-pages h2');
   const box = (await heading.boundingBox())!;
   await page.mouse.move(box.x + 12, box.y + box.height / 2 + 2);

@@ -55,15 +55,14 @@ export function useCanvasFocusReturn(root: RefObject<HTMLElement | null>): void 
     let inside = false;
     /** Whether a pointer, not a key, was used last. */
     let pointer = false;
-    /** `changed` is the picker that has just changed; another may have taken focus since. */
-    const settle = (changed: EventTarget | null) => {
+    const settle = (picked: boolean) => {
       const active = document.activeElement;
       const nowhere = active === null || active === document.body;
       if (!nowhere && !element.contains(active)) return;
       const situation = {
         textSelected: document.getSelection()?.isCollapsed === false,
         menuOpen: element.querySelector('[role="menu"]') !== null,
-        picked: active !== null && active === changed,
+        picked,
       };
       if (!returnsFocus(nowhere ? null : active, situation)) return;
       // In text edit mode `EditorCanvas` passes the focus on to its text input.
@@ -81,14 +80,19 @@ export function useCanvasFocusReturn(root: RefObject<HTMLElement | null>): void 
     // The window's bubble phase comes after React's handlers and the focus changes they make (a
     // menu that opens, a dialog that closes). A click made by a key has detail 0.
     const onClick = (event: MouseEvent) => {
-      if (inside && event.detail > 0) settle(null);
+      if (inside && event.detail > 0) settle(false);
     };
     // A press can end without a click: a layer row drag, a disabled button.
     const onPointerUp = (event: PointerEvent) => {
-      if (inside && event.button === 0) setTimeout(() => settle(null));
+      if (inside && event.button === 0) setTimeout(() => settle(false));
     };
     const onChange = ({ target }: Event) => {
-      if (pointer) setTimeout(() => settle(target));
+      if (!pointer) return;
+      // A `change` can come late, or while the next press is held (a field that was edited):
+      // whatever has taken focus since keeps it.
+      setTimeout(() => {
+        if (document.activeElement === target) settle(true);
+      });
     };
     window.addEventListener('pointerdown', onPointerDown, true);
     window.addEventListener('keydown', onKeyDown, true);
