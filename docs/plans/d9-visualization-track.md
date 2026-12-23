@@ -62,6 +62,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | SEC-1 | Security patches for Next.js, Vite, Vitest and the lint toolchain (user 2026-12-23); acceptance: `pnpm audit` reports no known vulnerability and CI passes | Light | Done | Done 2026-12-23 (#606), tooling and the private next-host app only, no published package dependency changes |
 | V-51 | A "New file" button in the studio that starts a blank document and asks before replacing the current one (user approval 2026-12-23) | Full | Done | Done 2026-12-23 (#613), headed Chrome and Edge 6/6 each and v46-topbar 16/16 each ([contract](viz-v51-new-document-contract.md)) |
 | V-48 | Reorder layers by dragging rows in the layer tree, also into and out of containers (Figma; user approval 2026-12-23) | Full | Done | Done 2026-12-23 (#608), headed Chrome and Edge `test:v48-layer-drag` 12/12 and m8 18/18 each ([contract](viz-v48-layer-drag-contract.md#7-record)) |
+| V-53 | Flip the selection horizontally and vertically: command, Shift+H and Shift+V, panel buttons and menu items (user approval 2026-12-23) | Full | Active | Contract in review ([contract](viz-v53-flip-contract.md)) |
 
 ## V-1: path appearance editing
 

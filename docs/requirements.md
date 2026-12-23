@@ -112,6 +112,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Shift draws square boxes and keeps proportions while resizing; Alt draws and resizes from the centre (since 2026-12-23, requested by the user; [V-47 contract](plans/viz-v47-drag-modifiers-contract.md))
 - Grouping and layer reordering, also by dragging rows in the layer tree, within a container or into another ([V-48 contract](plans/viz-v48-layer-drag-contract.md))
 - Align and distribute
+- Flip horizontal and vertical, in place (since 2026-12-23, approved by the user; [V-53 contract](plans/viz-v53-flip-contract.md)); images, text and instances keep their own direction
 - Snapping to object/frame edges and centers, equal spacing, and rotation angles
 - Rulers, page guides and frame layout grids (grid, columns, rows), with snapping to guides and grid lines (since 2026-11-12, requested by the user; [V-38 contract](plans/viz-v38-rulers-guides-grids-contract.md))
 - A per-page canvas background colour and a canvas-wide grid with its colour and size, shown with the Grids toggle (since 2026-11-13, requested by the user; [V-41 contract](plans/viz-v41-canvas-background-grid-contract.md))
