@@ -26,6 +26,7 @@ import {
   ToolbarSecondaryRow,
   usePanelErrors,
 } from '@vector-studio/ui';
+import { WebGpuUnavailableError } from '@vector-studio/webgpu-host';
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { handleCursorAt, type HandleCursor } from '../src/m2-geometry';
 import { handleCursorCss } from '../src/v28-handle-cursor';
@@ -567,6 +568,8 @@ function Surface({
   const execute = useEditorCommands();
   const snapshot = useEditorSelector((value) => value);
   const [errors, setErrors] = useState<readonly string[]>([]);
+  // V-50: set while the canvas has no WebGPU; the studio's guide shows it instead of the status bar.
+  const [webGpuError, setWebGpuError] = useState<WebGpuUnavailableError | null>(null);
   const [renderer, setRenderer] = useState('pending');
   const [fixture, setFixture] = useState('none');
   const [file, setFile] = useState('');
@@ -815,9 +818,14 @@ function Surface({
         createRenderer={createRenderer}
         onRendererError={(error) => {
           setRenderer('error');
-          setErrors((list) => [...list, String(error)]);
+          const unavailable = error instanceof WebGpuUnavailableError;
+          setWebGpuError(unavailable ? error : null);
+          if (!studio || !unavailable) setErrors((list) => [...list, String(error)]);
         }}
-        onRendererReady={() => setRenderer('ready')}
+        onRendererReady={() => {
+          setRenderer('ready');
+          setWebGpuError(null);
+        }}
         onPressChange={persistence.onPressChange}
         onCanvasDoubleClick={(point) => focusInstanceAt(editor, point)}
         style={{ border: '1px solid #ccc' }}
@@ -849,6 +857,7 @@ function Surface({
       <StudioShell
         canvas={canvasHost}
         fileControls={<FileControls onFileStatus={setFile} />}
+        webGpuError={webGpuError}
         errors={errors}
         file={file}
         persistence={<StudioPersistence persistence={persistence} />}
