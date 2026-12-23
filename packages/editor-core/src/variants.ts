@@ -1,7 +1,9 @@
 import {
+  isImagePaint,
   validateDocument,
   validateNode,
   type DocumentV8,
+  type Fill,
   type Frame,
   type InstanceNodeV8,
   type NodeOverride,
@@ -429,9 +431,10 @@ function overridable(
  * (`editor.invalid-command` at `/id`, `/node`, `/props` or `/props/<key>`: an unknown or undefined
  * field), `editor.unknown-node` (also off the active page), `editor.not-an-instance`,
  * `editor.invalid-override` (`node` outside the source subtree, at `/node`), then V37-S3's values
- * and applicability (`document.invalid-field` at `/nodes/<id>/overrides/<node>/<field>`) and the
- * expansion. A field equal to the source node's own value removes that field's override; an
- * override left empty is removed.
+ * and applicability (`document.invalid-field` at `/nodes/<id>/overrides/<node>/<field>`), then an
+ * image fill the table has no entry for (`editor.image-invalid`, V56-R2) and the expansion. A
+ * field equal to the source node's own value removes that field's override; an override left
+ * empty is removed.
  */
 export function setInstanceOverride(
   document: DocumentV8,
@@ -462,6 +465,15 @@ export function setInstanceOverride(
   for (const field of OVERRIDE_FIELDS) {
     if (Object.hasOwn(props, field) && !applies(field, target!, root)) {
       return fail('document.invalid-field', nodePath(id, `/overrides/${escaped(node)}/${field}`));
+    }
+  }
+  // V56-R2: an image fill the command writes names an entry of the image table.
+  if (Object.hasOwn(props, 'fills')) {
+    for (const [index, { paint }] of (valid.fills as readonly Fill[]).entries()) {
+      if (isImagePaint(paint) && !Object.hasOwn(document.images ?? {}, paint.image)) {
+        const at = `/overrides/${escaped(node)}/fills/${index}/paint/image`;
+        return fail('editor.image-invalid', nodePath(id, at));
+      }
     }
   }
   // A value equal to the source node's own is no override.

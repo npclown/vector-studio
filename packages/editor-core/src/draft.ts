@@ -28,6 +28,7 @@ import {
   participantsOf,
 } from './auto-layout.js';
 import type { ExpansionCache } from './expansion.js';
+import { imageKeys } from './fills.js';
 import { rotatedBounds } from './geometry.js';
 import { deepFreeze } from './freeze.js';
 import { distinctVariant, namesOf, tupleKey, valueFromName } from './variant-names.js';
@@ -163,6 +164,22 @@ export class Draft implements WritableTree {
   }
 
   /**
+   * As `set`, for a node a detach writes: an override's fills become the node's own, without the
+   * image fills whose key the table does not hold, which drew nothing (V56-R2).
+   */
+  setDetached(node: NodeV8): void {
+    const table = this.imageState ?? {};
+    if (imageKeys(node).every((key) => Object.hasOwn(table, key)) || !('fills' in node)) {
+      this.set(node);
+      return;
+    }
+    const fills = node.fills.filter(
+      ({ paint }) => !isImagePaint(paint) || Object.hasOwn(table, paint.image),
+    );
+    this.set({ ...node, fills });
+  }
+
+  /**
    * Replaces or adds a node the command has already validated with the model's rules, and with
    * its extension when `custom` is true.
    */
@@ -286,9 +303,10 @@ export class Draft implements WritableTree {
   }
 
   /**
-   * V32-M4: every image paint of a touched node names an entry of the table (`editor.image-invalid`
-   * at the paint's `/image`); then, when a touched node of the base or the draft had an image
-   * paint, the entries no node names are dropped (a full scan, and an emptied table leaves the
+   * V32-M4: every image paint in a touched node's own fills names an entry of the table
+   * (`editor.image-invalid` at the paint's `/image`; an instance's overrides are not checked,
+   * V56-R2); then, when a touched node of the base or the draft named an image, the entries no
+   * node or override names (V56-R1) are dropped (a full scan, and an emptied table leaves the
    * key absent); the table's decoded total must then be within the limit
    * (`editor.image-too-large`, measured after pruning).
    */
@@ -297,11 +315,10 @@ export class Draft implements WritableTree {
     for (const id of this.touched) {
       const node = this.nodes.get(id);
       const before = Object.hasOwn(this.base.nodes, id) ? this.base.nodes[id] : undefined;
-      if (hasImagePaint(before)) held = true;
+      if (imageKeys(before).length > 0 || imageKeys(node).length > 0) held = true;
       if (node === undefined || !('fills' in node)) continue;
       for (const [index, fill] of node.fills.entries()) {
         if (!isImagePaint(fill.paint)) continue;
-        held = true;
         if (this.imageState === undefined || !Object.hasOwn(this.imageState, fill.paint.image)) {
           return fail('editor.image-invalid', nodePath(id, `/fills/${index}/paint/image`));
         }
@@ -310,10 +327,7 @@ export class Draft implements WritableTree {
     // A command that changed the table (a paste merging entries) prunes as well.
     if ((held || this.imageState !== this.base.images) && this.imageState !== undefined) {
       const named = new Set<string>();
-      for (const node of this.nodes.values()) {
-        if (!('fills' in node)) continue;
-        for (const fill of node.fills) if (isImagePaint(fill.paint)) named.add(fill.paint.image);
-      }
+      for (const node of this.nodes.values()) for (const key of imageKeys(node)) named.add(key);
       const keys = Object.keys(this.imageState);
       const kept = keys.filter((key) => named.has(key));
       if (kept.length !== keys.length) {
@@ -716,13 +730,6 @@ export function withSizing(node: NodeV8, sizing: LayoutFields['layoutSizing']): 
     copy.layoutSizing = sizing;
   }
   return copy;
-}
-
-/** Whether a node has a fill with an image paint. */
-function hasImagePaint(node: NodeV8 | undefined): boolean {
-  return (
-    node !== undefined && 'fills' in node && node.fills.some((fill) => isImagePaint(fill.paint))
-  );
 }
 
 const isSymbol = (node: NodeV8 | undefined): node is SymbolNodeV8 => node?.type === 'symbol';

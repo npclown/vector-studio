@@ -1,6 +1,5 @@
-import { frameSceneCount } from './fills.js';
+import { frameSceneCount, imageKeys } from './fills.js';
 import {
-  isImagePaint,
   isValidId,
   scanJson,
   serializeDocument,
@@ -187,22 +186,13 @@ export function copyFragment(
   // V32-E3: the table entries the copied and carried nodes name, in key order; absent without.
   const named = new Set<string>();
   for (const map of [nodes, carried]) {
-    for (const node of map.values()) {
-      if (!('fills' in node)) continue;
-      for (const fill of node.fills) if (isImagePaint(fill.paint)) named.add(fill.paint.image);
-    }
+    for (const node of map.values()) for (const key of imageKeys(node)) named.add(key);
   }
+  const table = document.images ?? {};
+  // An override may name a key the table does not hold (V56-R2).
+  const held = [...named].filter((key) => Object.hasOwn(table, key)).sort(byCodeUnits);
   const images =
-    named.size === 0 || document.images === undefined
-      ? {}
-      : {
-          images: Object.fromEntries(
-            [...named]
-              .filter((key) => Object.hasOwn(document.images!, key))
-              .sort(byCodeUnits)
-              .map((key) => [key, document.images![key]!]),
-          ),
-        };
+    held.length === 0 ? {} : { images: Object.fromEntries(held.map((key) => [key, table[key]!])) };
   const body = JSON.stringify({
     fragmentVersion: FRAGMENT_VERSION,
     schemaVersion: 8,
@@ -722,10 +712,7 @@ export function parseFragment(text: string, custom: CustomRules): Fragment | Fai
   if (images !== undefined) {
     const named = new Set<string>();
     for (const map of [validated.nodes, validatedSources.nodes]) {
-      for (const node of Object.values(map)) {
-        if (!('fills' in node)) continue;
-        for (const fill of node.fills) if (isImagePaint(fill.paint)) named.add(fill.paint.image);
-      }
+      for (const node of Object.values(map)) for (const key of imageKeys(node)) named.add(key);
     }
     for (const key of Object.keys(images)) {
       if (!named.has(key)) return fail('document.invalid-field', pointer(['images', key]));
@@ -1132,7 +1119,7 @@ export function paste(
           if (isContainer(expanded)) {
             inner.children = expanded.children.map((child) => map.get(child)!);
           }
-          draft.set(inner as NodeV8);
+          draft.setDetached(inner as NodeV8);
         }
         delete copy.symbol;
         delete copy.textOverrides;
@@ -1155,8 +1142,9 @@ export function paste(
       }
       // A root's mapped placement and a detached frame are validated again; the rest is as the
       // fragment checks left it.
-      if (root) draft.set({ ...copy, ...place(node) } as NodeV8);
-      else if (how?.kind === 'detached') draft.set(copy as NodeV8);
+      const placed = (root ? { ...copy, ...place(node) } : copy) as NodeV8;
+      if (how?.kind === 'detached') draft.setDetached(placed);
+      else if (root) draft.set(placed);
       else draft.setChecked(copy as NodeV8, true);
     }
     const copies = fragment.roots.map((id) => copyOf.get(id)!);
