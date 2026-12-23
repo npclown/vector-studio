@@ -443,13 +443,16 @@ test('V48-A05 the canvas stacking follows a drop', async ({ page }, info) => {
       const context = target.getContext('2d')!;
       context.drawImage(image, 0, 0);
       const [r, g] = context.getImageData(0, 0, 1, 1).data;
-      return r! > g! ? 'red' : 'green';
+      if (r! > 200 && g! < 60) return 'red';
+      if (g! > 200 && r! < 60) return 'green';
+      return `neither (${r}, ${g})`;
     }, shot.toString('base64'));
   };
   await expect(canvas).toBeVisible();
-  await expect.poll(overlap).toBe('green');
+  // The page is grey until the renderer is ready, about 8 s on the reference PC.
+  await expect.poll(overlap, { timeout: 30_000 }).toBe('green');
   await drop(page, 'red', 'green', 0.2);
   await select(page, []);
-  await expect.poll(overlap).toBe('red');
+  await expect.poll(overlap, { timeout: 15_000 }).toBe('red');
   await page.screenshot({ path: info.outputPath('stacking.png') });
 });
