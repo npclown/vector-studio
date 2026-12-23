@@ -8,7 +8,7 @@ import type {
 } from '@vector-studio/editor-core';
 import { layoutGridLines } from '@vector-studio/editor-core';
 import { DEFAULT_PAGE_GRID } from '@vector-studio/model';
-import { useEditorCommands, useEditorSelector } from '@vector-studio/react';
+import { useEditorCommands, useEditorSelector, useSnapping } from '@vector-studio/react';
 import {
   useCallback,
   useEffect,
@@ -38,7 +38,7 @@ import {
 
 // V-38 contract, section 5: next-host's rulers along the canvas's top and left (V38-H1), page
 // guides drawn over the canvas and dragged from the rulers (V38-H2), the layout grids of the
-// active page's frames (V38-H3), and the Rulers and Layout grids toggles of the top bar. The
+// active page's frames (V38-H3), and the Rulers, Layout grids and Snap toggles of the top bar. The
 // editor owns the guides (`setGuides`, one step per drag) and both flags; this module only draws
 // and turns a drag into one command. While a guide is dragged, pointer and key events stop here.
 
@@ -723,11 +723,12 @@ export function Rulers({
   );
 }
 
-/** The studio top bar's Rulers and Layout grids toggles (V38-U1), pressed while shown. */
+/** The studio top bar's Rulers and Layout grids toggles (V38-U1) and Snap (V52-H1), pressed while on. */
 export function ViewToggles() {
   const execute = useEditorCommands();
   const rulers = useEditorSelector((snapshot) => snapshot.rulersVisible);
   const grids = useEditorSelector((snapshot) => snapshot.layoutGridsVisible);
+  const snapping = useSnapping();
   return (
     <div role="group" aria-label="view" style={{ display: 'flex', gap: 2 }}>
       <button
@@ -747,6 +748,15 @@ export function ViewToggles() {
         onClick={() => execute({ type: 'setLayoutGridsVisible', visible: !grids })}
       >
         Grids
+      </button>
+      <button
+        type="button"
+        data-testid="toggle-snapping"
+        aria-pressed={snapping}
+        title={snapping ? 'Snapping (hold Ctrl or ⌘ while dragging to pause it)' : 'Snapping'}
+        onClick={() => execute({ type: 'setSnapping', enabled: !snapping })}
+      >
+        Snap
       </button>
     </div>
   );
