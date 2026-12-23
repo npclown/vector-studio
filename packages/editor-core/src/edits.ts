@@ -21,6 +21,7 @@ import {
   alignNodes,
   distributeNodes,
   duplicateNodes,
+  flipNodes,
   nudgeNodes,
   reorderNodes,
 } from './arrange.js';
@@ -526,6 +527,8 @@ export function applyEdit(
       return alignNodes(document, command, context, finish);
     case 'distributeNodes':
       return distributeNodes(document, command, context, finish);
+    case 'flipNodes':
+      return flipNodes(document, command, context, finish);
     case 'reorderNodes':
       return reorderNodes(document, command, context, finish);
     case 'nudgeNodes':

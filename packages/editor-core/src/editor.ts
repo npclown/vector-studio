@@ -434,6 +434,7 @@ const DOCUMENT_COMMANDS = new Set([
   'rotateNodes',
   'alignNodes',
   'distributeNodes',
+  'flipNodes',
   'reorderNodes',
   'nudgeNodes',
   'duplicateNodes',
@@ -476,6 +477,7 @@ const RELATIVE_COMMANDS: ReadonlySet<string> = new Set([
   'nudgeNodes',
   'alignNodes',
   'distributeNodes',
+  'flipNodes',
   'reorderNodes',
   // MVP M3 contract, section 3 (M3-Q10).
   'movePathAnchors',
@@ -2106,8 +2108,9 @@ class EditorCore implements Editor {
     // clipboard event alone (section 6).
     const clipboardAction = binding.action === 'copy' || binding.action === 'cut';
     if (clipboardAction && this.selection.length === 0) return done(false);
-    // V49-E3: a held key would flip the style back and forth.
-    if (binding.action === 'toggleTextStyle' && event.repeat === true) return done(true);
+    // V49-E3, V53-K1: a held key would switch back and forth.
+    const alternates = binding.action === 'toggleTextStyle' || binding.action === 'flip';
+    if (alternates && event.repeat === true) return done(true);
     return { ...this.runAction(binding), consumed: true };
   }
 
@@ -2274,6 +2277,12 @@ class EditorCore implements Editor {
         if (selection.length === 0) return nothing;
         const { axis } = binding.args as { axis: DistributeAxis };
         return this.run({ type: 'distributeNodes', ids: selection, axis });
+      }
+      case 'flip': {
+        // V53-K1.
+        if (selection.length === 0) return nothing;
+        const { axis } = binding.args as { axis: 'horizontal' | 'vertical' };
+        return this.run({ type: 'flipNodes', ids: selection, axis });
       }
       case 'zoomIn':
         return this.run({ type: 'zoomBy', factor: 2 });

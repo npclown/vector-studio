@@ -211,10 +211,13 @@ export function mirrorContent(tree: WritableTree, id: string, mx: boolean, my: b
     const stroke = next.stroke as { color: Paint };
     next = { ...next, stroke: { ...stroke, color: mirrorPaint(stroke.color, mx, my) } } as NodeV8;
   }
+  // An axis of size 0 keeps its unit coordinates (V53-E3): mirroring them would show nothing.
+  const px = mx && node.frame.width !== 0;
+  const py = my && node.frame.height !== 0;
   if (next.type === 'path') {
-    next = { ...next, path: { ...next.path, points: mirrorUnit(next.path.points, mx, my) } };
+    next = { ...next, path: { ...next.path, points: mirrorUnit(next.path.points, px, py) } };
   } else if (next.type === 'line') {
-    const [x0, y0, x1, y1] = mirrorUnit(next.points, mx, my);
+    const [x0, y0, x1, y1] = mirrorUnit(next.points, px, py);
     next = { ...next, points: [x0!, y0!, x1!, y1!] };
   } else if (next.type === 'rectangle') {
     let [tl, tr, br, bl] = next.cornerRadii;

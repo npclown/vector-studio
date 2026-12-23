@@ -87,6 +87,9 @@ describe('V-25 slice 10: the context menu items', () => {
       'context-forward',
       'context-backward',
       'context-back',
+      // V-53 contract, V53-U3.
+      'context-flip-horizontal',
+      'context-flip-vertical',
       'context-group',
       'context-ungroup',
       'context-mask',
@@ -309,8 +312,8 @@ describe('V-25 slice 10: CanvasContextMenu markup', () => {
     expect(html).toContain('data-testid="context-menu"');
     expect(html).toContain('data-testid="context-copy"');
     expect(html).toMatch(/data-testid="context-ungroup"[^>]*disabled=""/u);
-    // V-34 adds the auto layout group.
-    expect((html.match(/role="separator"/gu) ?? []).length).toBe(6);
+    // V-34 adds the auto layout group, V-53 the flip group.
+    expect((html.match(/role="separator"/gu) ?? []).length).toBe(7);
     expect(html).toContain('Bring to front');
     expect(html).toContain('Ctrl+G');
   });
