@@ -48,9 +48,9 @@ A bar whose run is below 0.5 device px, or outside the target, is not emitted (a
 4. During a composition: the composition commits first, as for every command (M6b section 7.3), then 1 or 2 applies.
 5. Outside edit mode: over the whole text of every selected text node that is not locked by itself or an ancestor, set when any run lacks the flag, else cleared, as one undo step. Without one, a no-op.
 
-**V49-E3 keys.** `toggleTextStyle` is a built-in action with `args: { key }`, bound to `Mod+B`, `Mod+I` and `Mod+U`. In edit mode M6b section 5.1 gains a rule before rule 1: a chord bound to this action runs it and is consumed, also while composing, so Ctrl+U never reaches the browser. A chord without Ctrl or Meta (or one that types a character, as AltGr) stays with rule 2, so a bare key bound to the action still types in edit mode. In and outside edit mode, a key repeat is consumed and does nothing. Hosts can rebind it.
+**V49-E3 keys.** `toggleTextStyle` is a built-in action with `args: { key }`, bound to `Mod+B`, `Mod+I` and `Mod+U`. In edit mode M6b section 5.1 gains a rule before rule 1: a chord bound to this action runs it and is consumed, also while composing, so Ctrl+U never reaches the browser. A chord that types a character (a bare or Shift key, or AltGr) stays with rules 1 and 2, so a letter bound to the action still types in edit mode. In and outside edit mode, a key repeat is consumed and does nothing. Hosts can rebind it.
 
-**V49-E4 export and import.** SVG export writes `font-weight="bold"` and `font-style="italic"` on the run's `<text>`, and the underline as a `<rect>` of V49-R1's geometry before it; PNG export draws the same. SVG import (amends V33-M6) maps `font-weight` `bold`, `bolder` or a number of 600 and above to bold, and `font-style` `italic` or `oblique` to italic, from the nearest declaration. `text-decoration` propagates: `underline` on the element or any ancestor underlines, and a descendant's `none` does not remove it (CSS). `skipped` still reports a numeric weight other than 400 and 700, `lighter`, and any other decoration, also next to `underline`. `text-decoration-line` reads as `text-decoration`, whose `solid` and `auto` change nothing. `SvgTextRun` carries `bold` and `italic`, so the imported box is measured in the right face.
+**V49-E4 export and import.** SVG export writes `font-weight="bold"` and `font-style="italic"` on the run's `<text>`, and the underline as a `<rect>` of V49-R1's geometry before it; PNG export draws the same. SVG import (amends V33-M6) maps `font-weight` `bold`, `bolder` or a number of 600 and above to bold, and `font-style` `italic` or `oblique` to italic, from the nearest declaration. `text-decoration` propagates: `underline` on the element or any ancestor underlines, and a descendant's `none` does not remove it (CSS). `skipped` still reports a numeric weight other than 400 and 700, `lighter`, and any other decoration, also next to `underline`. `text-decoration-line`, when declared, stands for the same element's `text-decoration`; the shorthand's initial values change nothing. `SvgTextRun` carries `bold` and `italic`, so the imported box is measured in the right face.
 
 ## 5. Panel (`ui`)
 
@@ -82,6 +82,8 @@ A bar whose run is below 0.5 device px, or outside the target, is not emitted (a
 - Underlines of adjacent runs of different sizes sit at different heights.
 - A build from before this change rejects a document that uses a flag. No build has been released.
 - Strikethrough, other weights and underline styles are not included.
+- After a button pressed from a panel field, the focus is on that button until the canvas is pressed, so keys do not reach the text.
+- A host gesture that restyles the text at the caret and is then cancelled can drop the typing style.
 - A scene whose only text is underlined no-break spaces has no atlas page, so its bar is missing on the canvas but present in exports.
 - With an opacity below 1, a descender that crosses the bar is blended twice on the canvas.
 - Style keys during a real Korean IME composition are covered by scripted events only (M6c-Q8 (c)).
@@ -94,3 +96,4 @@ This contract owns the changes it makes to: M6a (S2, L1, section 6.1), M6b (S1, 
 
 - Contract review r1 (2026-12-23): NOT READY, two blocking findings (underline span; general-mode geometry undefined), eight should-fix and five nits; all applied in r2.
 - Contract and implementation review r2 (2026-12-23, commit 5cb7b0f): NOT READY, one blocking finding (no buttons on a pending node), four should-fix (missing named tests, key repeat outside edit mode, stale typing flags, a loose underline check in the headed spec) and five nits; all applied in r3.
+- Review r3 (2026-12-23, commit 62a3b79): READY WITH FOLLOW-UPS, no blocking finding; the missing field-commit test and the key, import and status nits are applied, and the two focus and gesture cases are disclosed in section 8.

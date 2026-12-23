@@ -526,11 +526,20 @@ describe('V49-A5 commands and keys', () => {
       document: doc([node('t', [run('ab')])]),
       ids: createCounterIdSource('n'),
       textLayout: createFakeTextLayout(),
-      keymap: [{ chord: 'B', action: 'toggleTextStyle', args: { key: 'bold' } }],
+      keymap: [
+        { chord: 'B', action: 'toggleTextStyle', args: { key: 'bold' } },
+        { chord: 'F2', action: 'toggleTextStyle', args: { key: 'italic' } },
+      ],
     });
     edit(target, 0, 2);
     expect(press(target, 'b', { modifiers: none })).toMatchObject({ passThrough: true });
+    expect(
+      press(target, 'Process', { modifiers: none, code: 'KeyB', composing: true }),
+    ).toMatchObject({ passThrough: true });
     expect(runsOf(target)).toEqual([['ab', '']]);
+    // A key that types nothing acts.
+    expect(press(target, 'F2', { modifiers: none })).toEqual(done);
+    expect(runsOf(target)).toEqual([['ab', 'i']]);
   });
 
   it('drops typing flags that a document change makes redundant', () => {
@@ -687,7 +696,14 @@ describe('V49-A6 SVG and panel', () => {
       skipped: ['font-weight'],
       runs: [['a', false, false, false]],
     });
-    for (const style of ['text-decoration: underline solid', 'text-decoration-line: underline']) {
+    expect(one('style="text-decoration: underline; text-decoration-line: none"')).toEqual({
+      skipped: [],
+      runs: [['a', false, false, false]],
+    });
+    for (const style of [
+      'text-decoration: underline solid currentColor',
+      'text-decoration-line: underline',
+    ]) {
       expect(one(`style="${style}"`), style).toEqual({
         skipped: [],
         runs: [['a', false, false, true]],

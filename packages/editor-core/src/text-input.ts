@@ -75,8 +75,10 @@ export function textKeyRoute(
   const { key, modifiers } = event;
   const chord = eventChord(event, modifiers);
   const binding = chord === null ? undefined : bound(chord);
-  // (V49-E3) Only with Ctrl or Meta: a bare key bound to the action still types.
-  if (binding === 'toggleTextStyle' && !characterModifiers(modifiers, platform)) {
+  // (V49-E3) A key that types a character still types when a host binds it to the action.
+  const types =
+    characterModifiers(modifiers, platform) && (isOneGrapheme(key) || key === 'Process');
+  if (binding === 'toggleTextStyle' && !types) {
     return { type: 'style', chord: chord! };
   }
   // (1) Composing: `Process`, `isComposing` or keyCode 229.

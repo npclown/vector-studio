@@ -1197,12 +1197,13 @@ class Converter {
   private decorations(element: XmlElement): ReadonlySet<string> {
     const found = new Set<string>();
     for (let at: XmlElement | undefined = element; at !== undefined; at = this.parents.get(at)) {
-      for (const property of ['text-decoration', 'text-decoration-line']) {
-        const value = declaredValue(at, property, this.sheet)?.toLowerCase() ?? '';
-        for (const word of value.split(/\s+/)) {
-          // The initial style and thickness of the shorthand change nothing.
-          if (!['', 'none', 'inherit', 'solid', 'auto'].includes(word)) found.add(word);
-        }
+      // On one element the longhand, when given, stands for the shorthand's line.
+      const value =
+        declaredValue(at, 'text-decoration-line', this.sheet) ??
+        declaredValue(at, 'text-decoration', this.sheet) ??
+        '';
+      for (const word of value.toLowerCase().split(/\s+/)) {
+        if (word !== '' && !PLAIN_DECORATIONS.has(word)) found.add(word);
       }
     }
     return found;
@@ -1294,6 +1295,17 @@ function collapse(text: string, preserve: boolean): string {
   if (preserve) return text.replace(/[\r\n\t]/g, ' ');
   return text.replace(/\r?\n/g, '').replace(/\t/g, ' ').replace(/ {2,}/g, ' ');
 }
+
+/** `text-decoration` words that draw no line of their own: keywords and the shorthand's initials. */
+const PLAIN_DECORATIONS: ReadonlySet<string> = new Set([
+  'none',
+  'inherit',
+  'initial',
+  'unset',
+  'solid',
+  'auto',
+  'currentcolor',
+]);
 
 /** The value of `property` declared on `element` by its style attribute, a sheet rule or an attribute. */
 function declaredValue(

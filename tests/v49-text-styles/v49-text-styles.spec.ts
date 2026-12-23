@@ -284,6 +284,20 @@ test('V49-A7 a caret takes a typing style, in the panel and in the next text', a
   expect(errors).toEqual([]);
 });
 
+test('V49-A7 a button pressed from a panel field commits the field first', async ({ page }) => {
+  const errors = await open(page);
+  const id = await setup(page);
+  await page.getByLabel('Font size').fill('30');
+  await button(page, 'bold').click();
+  expect(await runs(page, id)).toEqual([['HHHH', 'bold']]);
+  const size = await page.evaluate((nodeId: string) => {
+    const { editor } = (window as unknown as { __p5Host: Hook }).__p5Host;
+    return (editor.query({ type: 'node', id: nodeId }) as TextNodeV8).runs[0]!.size;
+  }, id);
+  expect(size).toBe(30);
+  expect(errors).toEqual([]);
+});
+
 test('V49-A7 a pending text node takes a style from the panel', async ({ page }) => {
   const errors = await open(page);
   await run(page, { type: 'setViewport', camera: { position: { x: 0, y: 0 }, zoom: 1 } });
