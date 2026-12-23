@@ -96,6 +96,7 @@ Each control commits through one public command (one undo step for a document co
 
 ### 7.3 Property panel
 
+- **V-42 amendment (2026-12-23).** The panel starts with the Align section (align and distribute buttons), above the appearance panel ([V-42 contract](viz-v42-align-buttons-contract.md)).
 - **M8-R1 appearance.** The M4 panel unchanged (multi-node through `setStyle`), keeping its `complementary` landmark named "Appearance" (M8-Q11).
 - **M8-R2 transform.** X, Y, W and H of the stored parent-local frame and the rotation in degrees, through one `setFrames` (M8-Q8 (a)). **V-25 slice 9 amendment (2026-11-09):** the fields show the selection's handle box instead (for one node its content box, X and Y at its turned top-left corner in the parent's space; for several the box around them all, editable through `nudgeNodes` and `setFrames`), with the rules in the [V-25 plan, slice 9](viz-v25-editor-ui-plan.md#slice-9-design-xywh-of-the-selection-box).
 - **M8-R3 layer, line and constraints.** Name and visibility; line start and end arrows (`setNodeProps startArrow`, `endArrow`); constraints of a child of a frame or symbol (`setNodeProps constraints`).
