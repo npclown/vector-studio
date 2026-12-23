@@ -14,7 +14,7 @@
     "@vector-studio/text-dom": "workspace:*",
     "@vector-studio/ui": "workspace:*",
     "@vector-studio/webgpu-host": "workspace:*",
-    "next": "16.4.3",
+    "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

@@ -56,6 +56,7 @@ import {
   DEFAULT_KEYMAP,
   effectiveKeymap,
   eventChord,
+  isModifierKey,
   isSpaceKey,
   validateLayer,
   type CanonicalBinding,
@@ -807,6 +808,8 @@ class EditorCore implements Editor {
   private viewportSize: ViewportSize | null = null;
   /** Navigation state (M2 contract, section 3): Space held, and the grabbed page point of a pan. */
   private spaceHeld = false;
+  /** Whether Alt was held at the last drag's release and is not up yet (V47-K2). */
+  private altHeld = false;
   private pan: { grab: PagePoint } | null = null;
   private readonly platform: Platform;
   /** The defaults and extension layers, fixed at creation, and the host layer. */
@@ -2006,6 +2009,7 @@ class EditorCore implements Editor {
         }
         break;
       case 'pointerdown': {
+        this.altHeld = false;
         if (this.pan !== null) return done(true);
         const button = event.button ?? 0;
         // Space pressed during a tool gesture starts no pan until that gesture ends.
@@ -2039,6 +2043,7 @@ class EditorCore implements Editor {
           (this.tools.get(this.tool)?.overlay() ?? null) !== null;
         this.pan = null;
         this.spaceHeld = false;
+        this.altHeld = false;
         this.interrupt(true);
         return done(consumed);
       }
@@ -2062,13 +2067,15 @@ class EditorCore implements Editor {
       return { ...failure('editor.no-text-layout'), consumed: false };
     }
     const tool = this.tools.get(this.tool);
-    const consumed =
+    const dragging = this.gestureState !== null;
+    const handled =
       tool?.input(event, {
         execute: (next) => this.execute(next),
         query: (query) => this.query(query),
         gesture: this.gesture,
         snap: (overlay) => this.setSnap(overlay),
       }) ?? false;
+    const consumed = this.altKey(event, dragging) || handled;
     // (3) During a gesture only the tool sees events; (4) an unconsumed key-down goes to the
     // keymap; (5) a key-up, double-click and pointer events go to the tool only.
     if (consumed || this.gestureState !== null || event.kind !== 'keydown') return done(consumed);
@@ -2080,6 +2087,18 @@ class EditorCore implements Editor {
     const clipboardAction = binding.action === 'copy' || binding.action === 'cut';
     if (clipboardAction && this.selection.length === 0) return done(false);
     return { ...this.runAction(binding), consumed: true };
+  }
+
+  /**
+   * V47-K2: Alt held at the release of a gesture stays consumed until its own key-up, so letting
+   * go of the pointer first does not hand the key to the browser's menu.
+   */
+  private altKey(event: InputEvent, dragging: boolean): boolean {
+    if (event.kind === 'pointerup') this.altHeld = dragging && event.modifiers.alt;
+    if (!this.altHeld || (event.kind !== 'keydown' && event.kind !== 'keyup')) return false;
+    if (!isModifierKey(event, 'Alt')) return false;
+    if (event.kind === 'keyup') this.altHeld = false;
+    return true;
   }
 
   /**
