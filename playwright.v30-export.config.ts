@@ -10,6 +10,18 @@ import { headedReporter, headedWorkers } from './tooling/headed-run.mjs';
 const viewport = { width: 1280, height: 900 };
 const chromium = process.env.M8_NEXT_HOST_CHROMIUM;
 const webGpuArguments = ['--enable-unsafe-webgpu'];
+// The smoke project draws Canvas 2D on SwiftShader's Vulkan: the software canvas approximates
+// `filter: blur()` with box blurs up to 6/255 off, past V45-A03's limits; a GPU canvas does not.
+const smokeArguments = [
+  ...webGpuArguments,
+  '--use-angle=vulkan',
+  '--use-vulkan=swiftshader',
+  '--enable-features=Vulkan',
+  '--enable-unsafe-swiftshader',
+  '--enable-gpu',
+  '--ignore-gpu-blocklist',
+  '--enable-gpu-rasterization',
+];
 
 const headed: Project[] = [
   {
@@ -41,7 +53,7 @@ const smoke: Project[] = [
       ...devices['Desktop Chrome'],
       viewport,
       headless: true,
-      launchOptions: { executablePath: chromium, args: webGpuArguments },
+      launchOptions: { executablePath: chromium, args: smokeArguments },
     },
   },
 ];

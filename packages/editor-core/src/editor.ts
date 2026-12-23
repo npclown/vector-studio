@@ -22,7 +22,7 @@ import {
   pasteSource,
   pasteTargetOf,
 } from './clipboard.js';
-import { buildExportScene, exportSceneToSvg } from './export.js';
+import { buildExportScene, exportSceneToSvg, svgOmissions } from './export.js';
 import { isSvgText, svgToFragment, type SvgTextRun } from './svg-import.js';
 import { ExpansionCache, expansionFailure } from './expansion.js';
 import {
@@ -1890,9 +1890,11 @@ class EditorCore implements Editor {
           return instanceLayerCorners(this.document, id, node, this.expansions);
         }
         case 'exportScene':
-        case 'exportSvg': {
+        case 'exportSvg':
+        case 'exportSvgOmissions': {
+          const none = query.type === 'exportSvgOmissions' ? [] : null;
           const ids: unknown = query.ids;
-          if (ids !== undefined && !Array.isArray(ids)) return null;
+          if (ids !== undefined && !Array.isArray(ids)) return none;
           const scene = buildExportScene(
             {
               document: this.document,
@@ -1903,7 +1905,8 @@ class EditorCore implements Editor {
             },
             ids as readonly string[] | undefined,
           );
-          if (scene === null) return null;
+          if (scene === null) return none;
+          if (query.type === 'exportSvgOmissions') return svgOmissions(scene);
           return query.type === 'exportScene' ? scene : exportSceneToSvg(scene);
         }
         case 'sampleColor': {

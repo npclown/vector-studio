@@ -133,6 +133,7 @@ export type {
   EllipseNodeV6,
   EllipseNodeV8,
   ExportNode,
+  ExportOmission,
   ExportScene,
   Extension,
   ExtensionApi,

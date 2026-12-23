@@ -90,6 +90,7 @@ export type {
   EllipseNodeV6,
   EllipseNodeV8,
   ExportNode,
+  ExportOmission,
   ExportPngOptions,
   ExportScene,
   Extension,

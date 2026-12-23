@@ -13,6 +13,7 @@ import {
   exportButtonLabel,
   exportFileName,
   exportTargetName,
+  svgOmissionNote,
   type ExportFormat,
 } from './export-model.js';
 import { Row } from './fields.js';
@@ -45,7 +46,8 @@ function scaleLabel(scale: number): string {
  * The Export section (V30-U1): a format choice (PNG, SVG), a PNG scale (0.5x to 4x, disabled for
  * SVG) and a button that exports the selection, or the page when nothing is selected, as one
  * file. The button is disabled with nothing selected on an empty page; an export that draws
- * nothing (every target hidden) shows "Nothing to export".
+ * nothing (every target hidden) shows "Nothing to export", and an SVG that leaves out a
+ * background blur says so (V45-U1).
  */
 export function ExportPanel() {
   const editor = useEditor();
@@ -90,6 +92,10 @@ export function ExportPanel() {
           return;
         }
         download(new Blob([svg], { type: 'image/svg+xml' }), file);
+        const omitted = editor.query(
+          ids === undefined ? { type: 'exportSvgOmissions' } : { type: 'exportSvgOmissions', ids },
+        );
+        setMessage(svgOmissionNote(omitted.length));
       } else {
         const blob = await exportPng(editor, ids === undefined ? { scale } : { ids, scale });
         if (blob === null) {
