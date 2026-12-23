@@ -60,7 +60,9 @@ function pathBox(node: Extract<NodeV8, { type: 'path' }>): Box {
 }
 
 /** The renderer's growth of a stroked outline's point box: w/2 · k (see above). */
-function strokeGrowth(stroke: Stroke): number {
+export function strokeGrowth(
+  stroke: Pick<Stroke, 'width' | 'cap' | 'join' | 'miterLimit'>,
+): number {
   const k = Math.max(
     1,
     stroke.join === 'miter' ? Math.min(stroke.miterLimit, MITER_CAP) : 1,

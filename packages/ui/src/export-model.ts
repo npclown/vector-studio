@@ -38,6 +38,13 @@ export function exportTargetName(
   return 'export';
 }
 
+/** V45-U1: the note after an SVG that leaves out the background blur of `count` layers, or null. */
+export function svgOmissionNote(count: number): string | null {
+  if (count === 0) return null;
+  const layers = count === 1 ? '1 layer' : `${count} layers`;
+  return `Background blur is left out of SVG (${layers}). Use PNG to keep it.`;
+}
+
 /** The button text: what is exported. */
 export function exportButtonLabel(selection: readonly string[], name: string): string {
   if (selection.length === 0) return `Export page ${name}`;

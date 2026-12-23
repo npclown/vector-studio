@@ -5,6 +5,7 @@ import type {
   SceneAffine,
   SceneBlendMode,
   SceneClip,
+  SceneEffect,
   ScenePaint,
   ScenePathGeometry,
   SceneTextRun,
@@ -1065,6 +1066,11 @@ export type Query =
   /** The SVG text of the same export, or null (V30-S5). */
   | Readonly<{ type: 'exportSvg'; ids?: readonly string[] }>
   /**
+   * What `exportSvg` of the same `ids` leaves out, in paint order: background blurs, which SVG
+   * cannot express (V-45 contract, V45-G3). Empty when nothing is left out or nothing exports.
+   */
+  | Readonly<{ type: 'exportSvgOmissions'; ids?: readonly string[] }>
+  /**
    * The colour under the page point on the active page at the current zoom, or null (V-39
    * contract, E6): the paint of the topmost painted part, a gradient evaluated at the point,
    * node and ancestor opacity not applied.
@@ -1147,6 +1153,17 @@ export type ExportNode = Readonly<{
   opacity: number;
   /** V35-E1: the scene node's blend mode, absent for the default of its kind. */
   blendMode?: SceneBlendMode;
+  /**
+   * V45-S1: the node's visible effects in list order; present exactly on an effect root, which
+   * draws as one layer. A background blur inside another layer of the export is left out, as the
+   * canvas leaves it out (V45-S2), so the list can be empty.
+   */
+  effects?: readonly SceneEffect[];
+  /**
+   * V45-S3: a box in the node's own space that contains what its subtree draws, before the
+   * node's own effects; present with `effects`. Width and height are 0 when it draws nothing.
+   */
+  contentBounds?: Frame;
 }> &
   (
     | Readonly<{ kind: 'container'; children: readonly string[]; clip: SceneClip }>
@@ -1173,6 +1190,9 @@ export type ExportScene = Readonly<{
    */
   images?: Readonly<Record<string, ImageAsset>>;
 }>;
+
+/** V45-G3: an effect that the SVG export leaves out; `id` is the export scene node's. */
+export type ExportOmission = Readonly<{ id: string; effect: 'backgroundBlur' }>;
 
 export type QueryResult<Q extends Query> = Q extends { type: 'document' | 'committedDocument' }
   ? DocumentV8
@@ -1222,15 +1242,19 @@ export type QueryResult<Q extends Query> = Q extends { type: 'document' | 'commi
                                               ? ExportScene | null
                                               : Q extends { type: 'exportSvg' }
                                                 ? string | null
-                                                : Q extends { type: 'sampleColor' | 'pickedColor' }
-                                                  ? Color | null
-                                                  : Q extends { type: 'effectKinds' }
-                                                    ? readonly Effect['kind'][]
-                                                    : Q extends { type: 'instanceLayerAt' }
-                                                      ? string | null
-                                                      : Q extends { type: 'instanceLayerCorners' }
-                                                        ? readonly PagePoint[] | null
-                                                        : number;
+                                                : Q extends { type: 'exportSvgOmissions' }
+                                                  ? readonly ExportOmission[]
+                                                  : Q extends {
+                                                        type: 'sampleColor' | 'pickedColor';
+                                                      }
+                                                    ? Color | null
+                                                    : Q extends { type: 'effectKinds' }
+                                                      ? readonly Effect['kind'][]
+                                                      : Q extends { type: 'instanceLayerAt' }
+                                                        ? string | null
+                                                        : Q extends { type: 'instanceLayerCorners' }
+                                                          ? readonly PagePoint[] | null
+                                                          : number;
 
 export type DocumentChangeCause =
   'command' | 'gesture-update' | 'gesture-commit' | 'gesture-cancel' | 'undo' | 'redo' | 'load';
