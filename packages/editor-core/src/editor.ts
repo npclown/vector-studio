@@ -3906,7 +3906,7 @@ class EditorCore implements Editor {
     this.setTextEditState(
       kept.length === 0
         ? freezeTextEdit(edit, true)
-        : { ...edit, typing: Object.fromEntries(kept) as NonNullable<TextEditState['typing']> },
+        : { ...edit, typing: Object.fromEntries(kept) },
     );
   }
 

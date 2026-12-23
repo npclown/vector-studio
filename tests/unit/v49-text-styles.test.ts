@@ -567,12 +567,12 @@ describe('V49-A5 commands and keys', () => {
     const style = { family: 'Test', size: 10, color: black, italic: true };
     expect(target.execute({ type: 'setTextToolStyle', style }).ok).toBe(true);
     target.execute({ type: 'setViewportSize', width: 800, height: 600 });
-    const pasted = target.execute({ type: 'paste', text: 'plain' } as Command);
+    const pasted = target.execute({ type: 'paste', text: 'plain' });
     if (!pasted.ok) throw new Error(pasted.code);
     expect(runsOf(target, pasted.ids[0])).toEqual([['plain', 'i']]);
     target.execute({ type: 'setSelection', ids: ['t'] });
-    target.execute({ type: 'copy' } as Command);
-    const copied = target.execute({ type: 'paste' } as Command);
+    target.execute({ type: 'copy' });
+    const copied = target.execute({ type: 'paste' });
     if (!copied.ok) throw new Error(copied.code);
     expect(runsOf(target, copied.ids[0])).toEqual([
       ['ab', 'bu'],
