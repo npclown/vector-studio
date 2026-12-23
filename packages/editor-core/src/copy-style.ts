@@ -297,7 +297,10 @@ function styled(node: NodeV8, style: CopiedStyle): NodeV8 {
   );
 }
 
-/** V54-S5: `instance` with the style's fills and stroke as its override of `source`'s root. */
+/**
+ * V54-S5: `instance` with the style's fills and stroke as its override of `source`'s root, and no
+ * effects of its own when they equal the source's, which it then draws (E41-S10).
+ */
 function withRootOverride(
   instance: InstanceNodeV8,
   source: SymbolNodeV8,
@@ -323,9 +326,22 @@ function withRootOverride(
       ...(Object.keys(own).length === 0 ? [] : [[source.id, own] as const]),
     ].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
   );
-  const { overrides: _old, ...rest } = instance;
+  const { overrides: _old, ...base } = instance;
   void _old;
+  const rest = same(style.effects, source.effects) ? { ...base, effects: [] } : base;
   return Object.keys(overrides).length === 0 ? rest : { ...rest, overrides };
+}
+
+/** What a text's layout depends on besides its characters: not its colours or underlines. */
+function typography({ runs, align, letterSpacing, lineHeight }: TextNodeV8): string {
+  const spans: { style: string; length: number }[] = [];
+  for (const { text, family, size, bold, italic } of runs) {
+    const style = JSON.stringify([family, size, bold === true, italic === true]);
+    const last = spans.at(-1);
+    if (last?.style === style) last.length += text.length;
+    else spans.push({ style, length: text.length });
+  }
+  return JSON.stringify([spans, align, letterSpacing, lineHeight]);
 }
 
 /** Whether two nodes are equal field by field, whatever their key order. */
@@ -381,8 +397,9 @@ export function pasteStyle(
     if (rejected !== null) return fail(rejected.code, nodePath(node.id, rejected.path));
     if (sameNode(result.node, node)) continue;
     draft.setChecked(result.node, true);
-    // Only a text's style changes its layout; a colour alone does not.
-    if (node.type === 'text' && style.text !== undefined) draft.markTextRefit(node.id);
+    if (node.type === 'text' && typography(node) !== typography(result.node as TextNodeV8)) {
+      draft.markTextRefit(node.id);
+    }
     if ('fills' in result.node && Object.keys(style.images).length > 0) {
       draft.setImages({ ...draft.images, ...style.images });
     }

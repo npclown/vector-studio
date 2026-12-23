@@ -210,6 +210,18 @@ describe('V54-A01 shapes', () => {
     expect(node(target, a)).toMatchObject({ fills: LOOK.fills, blendMode: 'normal' });
     transfer(target, s.ellipse, a);
     expect(node(target, a).cornerRadii).toEqual(LOOK.cornerRadii);
+    for (const id of [s.path, s.frame, s.ellipse]) {
+      styleOf(target, id, { fills: [fill(GREEN)], stroke: STROKE, opacity: 0.2 });
+      const b = rect(target);
+      styleOf(target, b, { cornerRadii: [5, 5, 5, 5] });
+      transfer(target, id, b);
+      expect(node(target, b)).toMatchObject({
+        fills: [fill(GREEN)],
+        stroke: STROKE,
+        opacity: 0.2,
+        cornerRadii: [5, 5, 5, 5],
+      });
+    }
   });
 
   it('copies arrows between lines only', () => {
@@ -321,15 +333,23 @@ describe('V54-A02 text', () => {
     const source = editor();
     const from = text(source, [textRun('x', { size: 40 })]);
     const to = text(source, [textRun('ab')]);
+    const recoloured = text(source, [textRun('x', { color: BLUE, underline: true })]);
     const shape = rect(source);
     const bare = createEditor({ document: doc(source) });
     ok(bare, { type: 'copyStyle', id: shape });
     ok(bare, { type: 'pasteStyle', ids: [to] });
+    // Only the colour and the underline differ: no new layout.
+    ok(bare, { type: 'copyStyle', id: recoloured });
+    ok(bare, { type: 'pasteStyle', ids: [to] });
+    expect(node(bare, to).runs).toEqual([textRun('ab', { color: BLUE, underline: true })]);
+    // A new size needs one, and the failure refuses every target.
     ok(bare, { type: 'copyStyle', id: from });
-    expect(run(bare, { type: 'pasteStyle', ids: [to] })).toMatchObject({
+    const before = doc(bare);
+    expect(run(bare, { type: 'pasteStyle', ids: [shape, to] })).toMatchObject({
       ok: false,
       code: 'editor.no-text-layout',
     });
+    expect(doc(bare)).toBe(before);
   });
 });
 
@@ -375,7 +395,8 @@ describe('V54-A03 instances', () => {
       [inner]: { opacity: 0.3 },
       [symbol]: { fills: [fill(BLUE)] },
     });
-    expect(node(target, a)).toMatchObject({ opacity: 0.4, effects: [SHADOW] });
+    // The same shadow as the symbol's: the instance keeps following it.
+    expect(node(target, a)).toMatchObject({ opacity: 0.4, effects: [] });
 
     transfer(target, a, b);
     expect(overrides(target, b)).toEqual({ [symbol]: { fills: [fill(BLUE)] } });
@@ -383,6 +404,22 @@ describe('V54-A03 instances', () => {
     transfer(target, plain, a, b);
     expect(overrides(target, a)).toEqual({ [inner]: { opacity: 0.3 } });
     expect(overrides(target, b)).toBeUndefined();
+  });
+
+  it("keeps following the symbol's effects", () => {
+    const target = editor();
+    const { symbol, instances } = withInstances(target, 2);
+    const [a, b] = instances as [string, string];
+    addShadow(target, symbol);
+    const depth = undoDepth(target);
+    transfer(target, a, a, b);
+    expect(undoDepth(target)).toBe(depth);
+    addShadow(target, a);
+    ok(target, { type: 'setEffect', ids: [a], index: 0, patch: { radius: 9 } });
+    transfer(target, a, b);
+    expect(node(target, b).effects).toEqual(node(target, a).effects);
+    transfer(target, symbol, b);
+    expect(node(target, b).effects).toEqual([]);
   });
 
   it('compares with the symbol after the paste, in either order', () => {
@@ -630,6 +667,28 @@ describe('V54-A05 commands and keys', () => {
     ok(target, { type: 'pasteStyle', ids: [b, c, d] });
     expect([b, c, d].map((id) => node(target, id).opacity)).toEqual([0.6, 0.6, 0.6]);
     expect(undoDepth(target)).toBe(depth + 1);
+  });
+
+  it('reads the live node during a drag, survives undo and leaves the drag alone', () => {
+    const target = editor();
+    const a = rect(target);
+    styleOf(target, a, LOOK);
+    const pointer = (kind: 'pointerdown' | 'pointermove' | 'pointerup', x: number) =>
+      target.execute({ type: 'input', event: { kind, point: { x, y: 35 }, modifiers: none } });
+    ok(target, { type: 'setSnapping', enabled: false });
+    pointer('pointerdown', 30);
+    pointer('pointermove', 50);
+    expect(node(target, a).frame.x).toBe(30);
+    ok(target, { type: 'copyStyle', id: a });
+    pointer('pointermove', 60);
+    pointer('pointerup', 60);
+    expect(node(target, a).frame.x).toBe(40);
+    ok(target, { type: 'undo' });
+    expect(node(target, a).frame.x).toBe(10);
+    expect(target.query({ type: 'hasCopiedStyle' })).toBe(true);
+    const b = rect(target);
+    ok(target, { type: 'pasteStyle', ids: [b] });
+    expect(node(target, b)).toMatchObject(LOOK);
   });
 
   it('works on another page, beside the clipboard', () => {

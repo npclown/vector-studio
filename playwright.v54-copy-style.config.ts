@@ -3,8 +3,8 @@ import { headedReporter, headedWorkers } from './tooling/headed-run.mjs';
 
 // V-54 contract (docs/plans/viz-v54-copy-style-contract.md), V54-A07: copy and paste style in
 // the studio (`?test=1&layout=studio`), in headed Chrome and Edge at 1280 × 900. Needs
-// `pnpm build`. The spec reads the document and the page, not the
-// canvas, so M8_NEXT_HOST_CHROMIUM names a Chromium executable for one headless smoke project.
+// `pnpm build`. The spec reads the document and the page, not the canvas, so
+// M8_NEXT_HOST_CHROMIUM names a Chromium executable for one headless smoke project.
 const viewport = { width: 1280, height: 900 };
 const chromium = process.env.M8_NEXT_HOST_CHROMIUM;
 const webGpuArguments = ['--enable-unsafe-webgpu'];

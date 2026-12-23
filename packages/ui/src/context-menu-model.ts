@@ -140,8 +140,8 @@ function pasteItem(keymap: readonly KeyBinding[], point: PagePoint): ContextMenu
 
 /**
  * The menu for the editor state (V-25 slice 10). With a selection: clipboard and edit items
- * (copy, cut, paste here, duplicate, delete), copy and paste style (V-54), arrange (bring to front, forward, send backward,
- * to back), grouping (group, ungroup for one selected group or mask group, mask for two or
+ * (copy, cut, paste here, duplicate, delete), copy and paste style (V-54), arrange (bring to
+ * front, forward, send backward, to back), grouping (group, ungroup for one selected group or mask group, mask for two or
  * more), booleans (union, subtract, intersect, exclude, only when the selection qualifies,
  * E41), show or hide (hide when any selected node is visible) and lock or unlock (lock when any
  * selected node is unlocked, V31-U2), symbols (the toolbar's symbol,
