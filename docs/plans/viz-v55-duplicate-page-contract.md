@@ -1,6 +1,6 @@
 # V-55 contract: duplicate a page
 
-Status: APPROVED 2026-12-23 (independent review r1 READY WITH FOLLOW-UPS, applied), Full tier (a public command and user-visible behavior). Visualization-track item [V-55](d9-visualization-track.md#status-index). The user approved duplicating a page on 2026-12-23 ("어 진행해", to the coordinator's proposal of the next items). Questions V55-Q1 to V55-Q4 (section 5) are adopted as recommended under the user's standing instruction of 2026-10-24 (추천안 자동 채택, recommended option auto-adopted).
+Status: DONE 2026-12-23 (#616), Full tier (a public command and user-visible behavior). Visualization-track item [V-55](d9-visualization-track.md#status-index). The user approved duplicating a page on 2026-12-23 ("어 진행해", to the coordinator's proposal of the next items). Questions V55-Q1 to V55-Q4 (section 5) are adopted as recommended under the user's standing instruction of 2026-10-24 (추천안 자동 채택, recommended option auto-adopted).
 
 ## 1. Need
 
@@ -55,4 +55,4 @@ This item updates `docs/requirements.md` (Editing behavior), `docs/host-api.md` 
 - Contract review r1 (2026-12-23): READY WITH FOLLOW-UPS, no blocking finding; its six should-fix items (the skipped expansion check, `duplicate-id`, the node the cap names, a contradiction in A6, the undo's events, the missing track row) and its nits are applied above.
 - Container run (2026-12-23, Node 22.24.0, headless Chromium), all PASS: `test:v55-duplicate-page` 1 (the pixel test is skipped without WebGPU), `test:m8-next-host` 18. `test:unit`: every test but `p3-b0r-identity`, the known Node 22 failure. Screenshot: [page list](../evidence/v55/page-list.png).
 - Diff review (2026-12-23, at `e159a76`): READY WITH FOLLOW-UPS, no product-code defect. Applied: the pixel test now reaches the copy through an empty page, A2 edits a copied source and has a second instance, A6 reads the moved layer after the reload, and the double-click is disclosed. Its mutation probes confirm that A1 fails when the copy is refitted or laid out.
-- Headed run on the main PC: pending.
+- Headed record (main PC, 2026-12-23), all PASS: `test:v55-duplicate-page` 2/2 in Chrome and 2/2 in Edge at `fb13519`, and `test:m8-next-host` 18/18 in each at `e159a76`; the product code differs between the two only in comments. V55-A1 to A7 are met.
