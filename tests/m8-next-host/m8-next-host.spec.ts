@@ -402,6 +402,16 @@ test('M8-A14: add, rename, switch and remove pages', async ({ page }) => {
   expect((await session(page)).activePage).toBe(first.id);
   await expect(pages.getByRole('button')).toHaveCount(1);
   await expect(page.getByTestId('remove-page')).toBeDisabled();
+
+  // Duplicate (V55-U1): one `duplicatePage` step, then the copy is active.
+  await step(
+    page,
+    'duplicate page',
+    () => page.getByTestId('duplicate-page').click(),
+    (document) =>
+      expect(document.pages.map((entry) => entry.name)).toEqual([first.name, `${first.name} copy`]),
+  );
+  expect((await session(page)).activePage).toBe((await readDocument(page)).pages[1]!.id);
   expect(errors).toEqual([]);
 });
 

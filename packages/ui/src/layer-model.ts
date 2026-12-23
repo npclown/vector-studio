@@ -54,9 +54,10 @@ export function renamePageEdit(page: PageV8, name: string): FieldEdit {
 }
 
 /**
- * The add and remove buttons outside the page list: `add-page` (`addPage` at the end, then the
- * new page becomes active) and `remove-page` (`removePage` of the active page, disabled while it
- * is the only page). Neither changes the selection; `runPageAction` switches pages.
+ * The buttons outside the page list: `add-page` (`addPage` at the end), `duplicate-page`
+ * (`duplicatePage` of the active page, V-55), after either of which the new page becomes active,
+ * and `remove-page` (`removePage` of the active page, disabled while it is the only page). None
+ * sets the selection; `runPageAction` switches pages.
  */
 export function pageActions(pages: readonly PageV8[], active: string): readonly ActionButton[] {
   return [
@@ -65,6 +66,13 @@ export function pageActions(pages: readonly PageV8[], active: string): readonly 
       label: 'add page',
       disabled: false,
       command: { type: 'addPage' },
+      selectAfter: null,
+    },
+    {
+      testId: 'duplicate-page',
+      label: 'duplicate page',
+      disabled: false,
+      command: { type: 'duplicatePage', id: active },
       selectAfter: null,
     },
     {
@@ -78,8 +86,8 @@ export function pageActions(pages: readonly PageV8[], active: string): readonly 
 }
 
 /**
- * Runs a page action; after a successful `addPage` it activates the new page (`setActivePage`,
- * a session command, so the add stays one undo step). Returns the command's result, or null
+ * Runs a page action; after a successful `addPage` or `duplicatePage` it activates the new page (`setActivePage`,
+ * a session command, so the action stays one undo step). Returns the command's result, or null
  * for a disabled button (nothing is sent).
  */
 export function runPageAction(
@@ -88,7 +96,8 @@ export function runPageAction(
 ): CommandResult | null {
   if (button.command === null) return null;
   const result = execute(button.command);
-  if (result.ok && button.command.type === 'addPage' && result.ids[0] !== undefined) {
+  const adds = button.command.type === 'addPage' || button.command.type === 'duplicatePage';
+  if (result.ok && adds && result.ids[0] !== undefined) {
     execute({ type: 'setActivePage', id: result.ids[0] });
   }
   return result;
