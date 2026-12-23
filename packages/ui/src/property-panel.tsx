@@ -76,6 +76,8 @@ import {
 } from './layout-model.js';
 import { AppearancePanel } from './appearance-panel.js';
 import { AlignSection } from './align-section.js';
+import { FLIP_NOTE, flipActions, keepsDirection } from './flip-model.js';
+import { Icon } from './icons.js';
 import { CanvasSection } from './canvas-panel.js';
 import { ColorWell, inTextEditFocus, Swatches } from './color-controls.js';
 import { Choice, Row, TextField } from './fields.js';
@@ -191,12 +193,28 @@ const TRANSFORM_PREFIX: Readonly<Record<TransformKey, string>> = {
   rotation: '°',
 };
 
+/** The flip buttons in the cell beside the rotation field (V53-U1), V-42's button size. */
+const FLIP_BUTTON = {
+  width: 26,
+  height: 26,
+  padding: 0,
+  display: 'grid',
+  placeItems: 'center',
+  flex: 'none',
+} as const;
+
 function TransformSection({
+  document,
+  selection,
+  keymap,
   nodes,
   target,
   run,
   laidOut = false,
 }: {
+  document: DocumentV8;
+  selection: readonly string[];
+  keymap: readonly KeyBinding[];
   nodes: readonly NodeV8[];
   target: TransformTarget | null;
   run: Run;
@@ -205,6 +223,10 @@ function TransformSection({
 }) {
   // V-25 slice 9: X and Y, W and H, then the rotation, in a two-column grid (Figma), each with a
   // short visible label; values are the selection box's, editable for several nodes too.
+  // V53-U2: the note lasts until the selection changes, cleared during render as in AlignSection.
+  const key = JSON.stringify(selection);
+  const [note, setNote] = useState({ selection: key, shown: false });
+  if (note.selection !== key) setNote({ selection: key, shown: false });
   return (
     <Section legend="Transform">
       <div
@@ -239,7 +261,30 @@ function TransformSection({
             />
           </label>
         ))}
+        <div data-testid="flip-buttons" style={{ display: 'flex', gap: 2 }}>
+          {flipActions(selection, keymap).map(({ id, label, shortcut, command }) => (
+            <button
+              key={id}
+              type="button"
+              data-testid={id}
+              aria-label={label}
+              title={withShortcut(label, shortcut)}
+              style={FLIP_BUTTON}
+              onClick={() => {
+                const shown = run(command) && keepsDirection(document, selection);
+                setNote({ selection: key, shown });
+              }}
+            >
+              <Icon name={id} />
+            </button>
+          ))}
+        </div>
       </div>
+      {note.shown && (
+        <p data-testid="flip-note" role="status" style={{ margin: '6px 0 0', opacity: 0.7 }}>
+          {FLIP_NOTE}
+        </p>
+      )}
     </Section>
   );
 }
@@ -1555,6 +1600,9 @@ export function PropertySections() {
   return (
     <div style={{ fontSize: 13 }}>
       <TransformSection
+        document={document}
+        selection={selection}
+        keymap={keymap}
         nodes={nodes}
         target={transformTarget(nodes, handles, page)}
         run={run}
