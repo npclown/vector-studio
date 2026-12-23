@@ -60,7 +60,8 @@ export type EditorCanvasProps = Readonly<{
   /**
    * E26 contract, section 5: whether a pointer press on the canvas is held. True on a forwarded
    * `pointerdown`; false after the editor handled the `pointerup` or `pointercancel` that ends it,
-   * on a lost pointer capture, a blur reset, and unmount.
+   * after a release the page missed (V44-I3), and on unmount. A blur or a lost pointer capture
+   * does not end it (V-44).
    */
   onPressChange?: (pressed: boolean) => void;
   /**
@@ -265,7 +266,7 @@ export function EditorCanvas({
         onPointerDown={(event) => input.pointerDown(event)}
         onMouseDown={(event) => input.mouseDown(event)}
         onPointerMove={(event) => input.pointerMove(event)}
-        onPointerLeave={() => input.pointerLeave()}
+        onPointerLeave={(event) => input.pointerLeave(event)}
         onPointerUp={(event) => input.pointerUp(event)}
         onPointerCancel={(event) => input.pointerCancel(event)}
         onLostPointerCapture={(event) => input.lostPointerCapture(event)}

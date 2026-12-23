@@ -32,6 +32,13 @@ type Point = Readonly<{ x: number; y: number }>;
 
 const MARKER = 'vector-studio/fragment\n';
 const RED = { r: 1, g: 0, b: 0, a: 1 };
+/** The one fill a creation command's `fill` stores (V-35). */
+const solid = (color: typeof RED) => ({
+  paint: color,
+  visible: true,
+  opacity: 1,
+  blendMode: 'normal',
+});
 const BLUE = { r: 0.2, g: 0.4, b: 0.8, a: 1 };
 
 /**
@@ -298,7 +305,7 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
 
   // Tools. `T` (the text tool) joined the default keymap in M6b-U3; the expected chords below
   // come from the live keymap, so it is pressed here too, before `V` returns to the select tool.
-  // V-40 added the pencil on `Shift+P`.
+  // V-40 added the pencil on `Shift+P`, V-39 the eyedropper on `I`.
   for (const [chord, tool] of [
     ['R', 'rectangle'],
     ['O', 'ellipse'],
@@ -307,6 +314,7 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
     ['P', 'path'],
     ['Shift+P', 'pencil'],
     ['T', 'text'],
+    ['I', 'eyedropper'],
     ['V', 'select'],
   ] as const) {
     await step(chord);
@@ -466,6 +474,36 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
   await step('Escape');
   expect(await snapshotOf(page)).toMatchObject({ scope: null, selection: [ids.F] });
 
+  // V-34: Shift+A lays the selected frame out, Alt+Shift+A takes the auto layout off again.
+  await step('Shift+A');
+  expect((await readDocument(page)).nodes[ids.F]).toHaveProperty('autoLayout');
+  await step('Alt+Shift+A');
+  expect((await readDocument(page)).nodes[ids.F]).not.toHaveProperty('autoLayout');
+  expect((await snapshotOf(page)).selection).toEqual([ids.F]);
+
+  // V-49: bold, italic and underline on a selected text node, then undone with its creation.
+  const text = await page.evaluate(() => {
+    const { editor } = window.__p5Host!;
+    const result = editor.execute({
+      type: 'createText',
+      frame: { x: 700, y: 400, width: 120, height: 30 },
+      runs: [{ text: 'ab', family: 'sans-serif', size: 16, color: { r: 1, g: 1, b: 1, a: 1 } }],
+    });
+    if (!result.ok) throw new Error(`createText: ${result.code}`);
+    editor.execute({ type: 'setSelection', ids: result.ids });
+    return result.ids[0]!;
+  });
+  for (const [chord, flag] of [
+    ['Mod+B', 'bold'],
+    ['Mod+I', 'italic'],
+    ['Mod+U', 'underline'],
+  ] as const) {
+    await step(chord);
+    expect((await readDocument(page)).nodes[text]).toMatchObject({ runs: [{ [flag]: true }] });
+  }
+  for (let i = 0; i < 4; i += 1) await press(page, 'Mod+Z');
+  expect((await readDocument(page)).nodes[text]).toBeUndefined();
+
   // V-38 (contract, V38-C4): Shift+R toggles the rulers, Ctrl+Shift+$ the layout grids, and
   // each back again.
   const flags = () =>
@@ -581,6 +619,108 @@ test('M2-A13: Alt-drag duplicates and Alt-click cycles an overlapping stack', as
   await expectClean(page, errors);
 });
 
+// V-44 contract, V44-A5: the window blur is dispatched; the canvas blur and the released capture
+// are the browser's own.
+test('V44-A5: a drag goes on through a blur or a lost capture; a missed release applies it', async ({
+  page,
+}) => {
+  const { errors, screen } = await open(page);
+  const ids = await build(page);
+  await setSnapping(page, false);
+  // The canvas really loses pointer capture in the third case.
+  await page.evaluate(() => {
+    const lost = { count: 0 };
+    (window as unknown as { __v44Lost: { count: number } }).__v44Lost = lost;
+    const canvas = document.querySelector('canvas')!;
+    canvas.addEventListener(
+      'pointerdown',
+      (event) => (canvas.dataset.pointer = `${event.pointerId}`),
+    );
+    canvas.addEventListener('lostpointercapture', () => (lost.count += 1));
+  });
+  const interruptions: [string, () => void][] = [
+    ['window blur', () => void window.dispatchEvent(new Event('blur'))],
+    ['canvas blur', () => document.querySelector('canvas')!.blur()],
+    [
+      'lost capture',
+      () => {
+        const canvas = document.querySelector('canvas')!;
+        canvas.releasePointerCapture(Number(canvas.dataset.pointer));
+      },
+    ],
+  ];
+  const start = await frameOf(page, ids.a);
+  for (const [name, interrupt] of interruptions) {
+    const { undoDepth } = (await snapshotOf(page)).history;
+    const from = await screen(AT.a);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 40, from.y + 10, { steps: 4 });
+    await page.evaluate(interrupt);
+    await page.mouse.move(from.x + 80, from.y + 30, { steps: 4 });
+    if (name === 'lost capture') {
+      const count = () =>
+        page.evaluate(
+          () => (window as unknown as { __v44Lost: { count: number } }).__v44Lost.count,
+        );
+      // One loss per earlier release, and this one before any release.
+      expect(await count(), name).toBe(3);
+      // Captured again: the drag follows the pointer off the canvas.
+      await page.mouse.move(from.x + 80, 2, { steps: 4 });
+      const away = await frameOf(page, ids.a);
+      expect(away!.y, name).toBeCloseTo(start!.y + (2 - from.y), 6);
+      await page.mouse.move(from.x + 80, from.y + 30, { steps: 4 });
+    }
+    await page.mouse.up();
+    expect(await frameOf(page, ids.a), name).toEqual({
+      ...start,
+      x: start!.x + 80,
+      y: start!.y + 30,
+    });
+    expect((await snapshotOf(page)).history.undoDepth, name).toBe(undoDepth + 1);
+    await page.getByTestId('undo').click();
+    expect(await frameOf(page, ids.a), name).toEqual(start);
+  }
+
+  // A middle-button pan too, then back to the camera the points above were read with.
+  const camera = await snapshotOf(page);
+  const grab = await screen(AT.empty);
+  await page.mouse.move(grab.x, grab.y);
+  await page.mouse.down({ button: 'middle' });
+  await page.mouse.move(grab.x - 20, grab.y, { steps: 2 });
+  await page.evaluate(() => void window.dispatchEvent(new Event('blur')));
+  await page.mouse.move(grab.x - 60, grab.y, { steps: 4 });
+  await page.mouse.up({ button: 'middle' });
+  expect((await snapshotOf(page)).position.x).toBeCloseTo(camera.position.x + 60 / camera.zoom, 6);
+  await page.evaluate(
+    ({ position, zoom }) =>
+      void window.__p5Host!.editor.execute({ type: 'setViewport', camera: { position, zoom } }),
+    camera,
+  );
+
+  // The release goes to another window: the next move here carries no button.
+  const { undoDepth } = (await snapshotOf(page)).history;
+  const from = await screen(AT.a);
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 40, from.y + 10, { steps: 4 });
+  await page.evaluate(() => void window.dispatchEvent(new Event('blur')));
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchMouseEvent', {
+    type: 'mouseMoved',
+    x: from.x + 200,
+    y: from.y + 200,
+    button: 'none',
+    buttons: 0,
+  });
+  const applied = { ...start, x: start!.x + 40, y: start!.y + 10 };
+  await expect.poll(() => frameOf(page, ids.a)).toEqual(applied);
+  expect((await snapshotOf(page)).history.undoDepth).toBe(undoDepth + 1);
+  await page.mouse.up();
+  expect(await frameOf(page, ids.a)).toEqual(applied);
+  await expectClean(page, errors);
+});
+
 test('M2-A13: copy, cut and paste through the system clipboard, also in a second tab', async ({
   page,
   context,
@@ -612,7 +752,7 @@ test('M2-A13: copy, cut and paste through the system clipboard, also in a second
   expect(document.nodes[pasted!]).toMatchObject({
     type: 'rectangle',
     frame: { x: 100, y: 100, width: 80, height: 60 },
-    fill: RED,
+    fills: [solid(RED)],
   });
 
   // Ctrl+X cuts `b` into the system clipboard in one undo step.
@@ -638,7 +778,7 @@ test('M2-A13: copy, cut and paste through the system clipboard, also in a second
   expect((await readDocument(other)).nodes[otherChildren[0]!]).toMatchObject({
     type: 'rectangle',
     frame: { x: 240, y: 100, width: 80, height: 60 },
-    fill: BLUE,
+    fills: [solid(BLUE)],
   });
   expect((await snapshotOf(other)).clipboard).toBeNull();
   // And back: the second tab moves its node to a new frame and copies it, which replaces the

@@ -522,7 +522,7 @@ describe('M2-A01 EditorCanvas input (M2-I4)', () => {
     expect(sent).toEqual([{ kind: 'doubleclick', point: { x: 5, y: 5 }, modifiers: none }]);
   });
 
-  it('the blur reset sends pointercancel and a Space key-up, so Space is not left held', () => {
+  it('the blur reset during a pan releases Space only; the pan ends at its release (V-44)', () => {
     const { target, canvasInput, sent, key, pointer, mouse } = host();
     canvasInput.keyDown(key({ key: ' ', code: 'Space' }).event);
     canvasInput.pointerDown(pointer(0, 11, 21).event);
@@ -530,14 +530,14 @@ describe('M2-A01 EditorCanvas input (M2-I4)', () => {
     expect(target.query({ type: 'viewport' }).position).toEqual({ x: -10, y: 0 });
     canvasInput.reset();
     expect(sent.slice(-2)).toEqual([
-      { kind: 'pointercancel', modifiers: none },
+      { kind: 'pointermove', point: { x: 10, y: 0 }, modifiers: none },
       { kind: 'keyup', key: ' ', code: 'Space', modifiers: none },
     ]);
-    // The release after the blur is not ours, and a new press does not pan.
+    // The release after the blur ends the pan, and a new press does not pan.
     canvasInput.pointerUp(mouse(31, 21));
     canvasInput.pointerDown(pointer(0, 11, 21).event);
     canvasInput.pointerMove(mouse(41, 41));
-    expect(target.query({ type: 'viewport' }).position).toEqual({ x: -10, y: 0 });
+    expect(target.query({ type: 'viewport' }).position).toEqual({ x: -20, y: 0 });
     expect(target.query({ type: 'overlay' })?.kind).toBe('marquee');
   });
 });
@@ -573,19 +573,21 @@ describe('E26-U6a press state (section 5, amended M2-I4)', () => {
     expect(seen).toEqual(['press@0', 'release@3']);
   });
 
-  it('pointercancel and a lost pointer capture end the press once', () => {
+  it('pointercancel ends the press once; a lost pointer capture does not end it (V-44)', () => {
     const { canvasInput, sent, seen, pointer, mouse } = pressed();
     canvasInput.pointerDown(pointer(0, 50, 50).event);
     canvasInput.pointerCancel(keys);
-    canvasInput.lostPointerCapture(keys);
+    canvasInput.lostPointerCapture({ pointerId: 7 });
     canvasInput.pointerDown(pointer(0, 50, 50).event);
-    canvasInput.lostPointerCapture(keys);
+    canvasInput.lostPointerCapture({ pointerId: 7 });
+    expect(sent).toHaveLength(3);
+    expect(seen).toHaveLength(3);
     canvasInput.pointerUp(mouse(50, 50));
     expect(sent.map((event) => event.kind)).toEqual([
       'pointerdown',
       'pointercancel',
       'pointerdown',
-      'pointercancel',
+      'pointerup',
     ]);
     expect(seen).toEqual(['press@0', 'release@2', 'press@2', 'release@4']);
   });
@@ -594,19 +596,19 @@ describe('E26-U6a press state (section 5, amended M2-I4)', () => {
     const { canvasInput, sent, seen, pointer, mouse } = pressed();
     canvasInput.pointerDown(pointer(0, 50, 50).event);
     canvasInput.pointerUp(mouse(50, 50));
-    canvasInput.lostPointerCapture(keys);
+    canvasInput.lostPointerCapture({ pointerId: 7 });
     expect(sent.map((event) => event.kind)).toEqual(['pointerdown', 'pointerup']);
     expect(seen).toEqual(['press@0', 'release@2']);
   });
 
-  it('the blur reset ends a press after its sends; without a press it reports nothing', () => {
+  it('the blur reset does not end a press (V-44); without a press it reports nothing', () => {
     const { canvasInput, seen, pointer, key } = pressed();
     canvasInput.keyDown(key({ key: 'x', code: 'KeyX' }).event);
     canvasInput.reset();
     expect(seen).toEqual([]);
     canvasInput.pointerDown(pointer(0, 50, 50).event);
     canvasInput.reset();
-    expect(seen).toEqual(['press@3', 'release@6']);
+    expect(seen).toEqual(['press@3']);
   });
 
   it('unmount ends a press without an editor event', () => {
@@ -699,7 +701,14 @@ describe('M2-A01 EditorCanvas wiring (M2-I4)', () => {
       ['dragover', undefined],
       ['drop', undefined],
     ]);
-    expect(view.listeners.map(({ type }) => type)).toEqual(['blur']);
+    // V44-I5: the window's capture-phase pointer listeners.
+    expect(view.listeners.map(({ type, options }) => [type, options])).toEqual([
+      ['blur', undefined],
+      ...['pointerdown', 'pointermove', 'pointerup', 'pointercancel'].map((type) => [
+        type,
+        { capture: true },
+      ]),
+    ]);
     let prevented = false;
     canvas.fire('wheel', {
       ...keys,
