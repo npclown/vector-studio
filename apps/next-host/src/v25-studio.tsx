@@ -1,3 +1,4 @@
+import type { WebGpuUnavailableError } from '@vector-studio/webgpu-host';
 import {
   EditorPanels,
   EditorToolbar,
@@ -15,6 +16,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ArtboardLabels, ArtboardList, ArtboardPresets } from './v25-artboards';
 import { PathDebugPanel } from './v25-path-debug';
 import { ViewToggles } from './v38-rulers';
+import { WebGpuGuidePanel } from './v50-webgpu-guide';
 
 export { studioLayout } from './v25-layout';
 
@@ -119,10 +121,12 @@ export type StudioShellProps = StudioStatusProps &
     canvas: (size: StudioCanvasSize) => ReactNode;
     /** The host's file controls, at the start of the top bar. */
     fileControls: ReactNode;
+    /** V-50: why the canvas has no WebGPU, or null; shown over the canvas. */
+    webGpuError: WebGpuUnavailableError | null;
   }>;
 
 /** The studio layout (V-25); see the module comment. */
-export function StudioShell({ canvas, fileControls, ...status }: StudioShellProps) {
+export function StudioShell({ canvas, fileControls, webGpuError, ...status }: StudioShellProps) {
   const [cell, size] = useSettledSize();
   // V-39 U4: the Local styles panel takes the right column when nothing is selected.
   const nothingSelected = useEditorSelector((snapshot) => snapshot.selection.length === 0);
@@ -157,6 +161,7 @@ export function StudioShell({ canvas, fileControls, ...status }: StudioShellProp
       <div ref={cell} className="vs-canvas" data-testid="studio-canvas">
         {size === null ? null : canvas(size)}
         {size === null ? null : <ArtboardLabels />}
+        {webGpuError === null ? null : <WebGpuGuidePanel error={webGpuError} />}
       </div>
       <aside className="vs-right" aria-label="design">
         <ArtboardPresets />
@@ -398,6 +403,44 @@ const STUDIO_CSS = `
   background: var(--vs-canvas-bg);
 }
 .vs-canvas canvas { border: 0 !important; }
+/* V-50: over the canvas, rulers and artboard labels; the card scrolls in a small cell. */
+.vs-guide {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  overflow: auto;
+  padding: 16px;
+  background: var(--vs-canvas-bg);
+}
+.vs-guide-card {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 460px;
+  margin: auto;
+  padding: 20px 24px;
+  background: var(--vs-bg);
+  border: 1px solid var(--vs-border);
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.vs-guide-card h2 { margin: 0 0 8px; font-size: 16px; }
+.vs-guide-card p { margin: 0 0 12px; }
+.vs-guide-card ol { margin: 0 0 12px; padding-left: 20px; }
+.vs-guide-card li { margin-bottom: 8px; word-break: keep-all; }
+.vs-guide-address { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.vs-guide-address code {
+  padding: 4px 8px;
+  background: var(--vs-hover);
+  border-radius: 4px;
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+.vs-studio .vs-guide-address button { padding: 4px 12px; background: var(--vs-text); color: #fff; }
+.vs-studio .vs-guide-address button:hover { background: #444; }
+.vs-guide-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.vs-guide-card .vs-guide-detail { margin: 0; color: var(--vs-muted); font-size: 11px; overflow-wrap: anywhere; }
 
 .vs-dialog {
   box-sizing: border-box;
