@@ -651,11 +651,11 @@ describe('M2-A08 Alt-drag', () => {
   it('Alt on a resize handle resizes, and in the rotate zone rotates, without copying', () => {
     const resized = raw();
     select(resized.target, ['b']);
-    // b's bottom-right handle is at (50, 30).
+    // b's bottom-right handle is at (50, 30). V47-R1: Alt scales about its centre.
     pointer(resized.target, 'pointerdown', at(50, 30));
     pointer(resized.target, 'pointermove', at(60, 40));
     pointer(resized.target, 'pointerup', at(60, 40));
-    expect(nodeOf(resized.target, 'b').frame).toEqual(f(30, 20, 30, 20));
+    expect(nodeOf(resized.target, 'b').frame).toEqual(f(20, 10, 40, 30));
     expect(resized.drawn.drawn).toBe(0);
     expect(selection(resized.target)).toEqual(['b']);
     expect(undoDepth(resized.target)).toBe(1);
