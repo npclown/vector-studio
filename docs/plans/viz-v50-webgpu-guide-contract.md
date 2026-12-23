@@ -1,6 +1,6 @@
 # V-50: how to turn on graphics acceleration when WebGPU has no adapter
 
-Status: contract accepted, implementation in review. Tier: full (user-visible editor behaviour). Requested by the user on 2026-12-23, after their Chrome had graphics acceleration off and the studio showed only `WebGpuUnavailableError: WebGPU is not available: No WebGPU adapter is available.` in the status bar over an empty grey canvas. They asked for a guide per browser that gets them to the setting as directly as possible.
+Status: done (#614). Tier: full (user-visible editor behaviour). Requested by the user on 2026-12-23, after their Chrome had graphics acceleration off and the studio showed only `WebGpuUnavailableError: WebGPU is not available: No WebGPU adapter is available.` in the status bar over an empty grey canvas. They asked for a guide per browser that gets them to the setting as directly as possible.
 
 ## 1. Constraint
 
@@ -79,4 +79,4 @@ The browser is read from the user agent, and Brave from `navigator.brave`. Whale
 - Container run on `84bfb1b` plus this change (2026-12-23, Node 22.24.0, headless Chromium 159 with a software adapter): `test:v50-webgpu-guide` 7 of 7. Screenshot in a Korean browser at 1440 px: [guide](../evidence/v50/chrome-korean-1440.png).
 - Other container results: V50-A01 and A02 unit tests pass; `test:unit` passes except the known Node 22 failure of `p3-b0r-identity`; `test:v46-topbar` 15 of 15, `test:v43-autosave` 5 of 5, `test:m8-next-host` 18 of 18, at `f9f0985`.
 - Diff review r1 (2026-12-23) READY at `f9f0985`, no blocking item. Adopted: the copy result is announced by a status element beside the button, a file dropped on the panel no longer opens in the browser, and the tests check the panel's end and an Android tablet.
-- Headed run of `test:v50-webgpu-guide` in Chrome and Edge on the main PC: NOT RUN yet.
+- Headed run on the main PC at `878268e`, 2026-12-23: `test:v50-webgpu-guide` 7 of 7 in Chrome and 7 of 7 in Edge. In temporary profiles with acceleration really turned off, the guide appeared in both with the right address and setting name; with it on, the guide did not appear. V50-A01 to A08 are met.

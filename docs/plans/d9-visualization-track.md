@@ -61,7 +61,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-49 | Bold, italic and underline text (gap audit 2026-12-23, user approval the same day) | Full | Done | Done 2026-12-23 (#610), headed Chrome and Edge on the main PC with m6b, m6c, m8 and the E28 GPU spec ([contract](viz-v49-text-styles-contract.md#10-record)) |
 | SEC-1 | Security patches for Next.js, Vite, Vitest and the lint toolchain (user 2026-12-23); acceptance: `pnpm audit` reports no known vulnerability and CI passes | Light | Done | Done 2026-12-23 (#606), tooling and the private next-host app only, no published package dependency changes |
 | V-48 | Reorder layers by dragging rows in the layer tree, also into and out of containers (Figma; user approval 2026-12-23) | Full | Done | Done 2026-12-23 (#608), headed Chrome and Edge `test:v48-layer-drag` 12/12 and m8 18/18 each ([contract](viz-v48-layer-drag-contract.md#7-record)) |
-| V-50 | When WebGPU is unavailable the studio says why over the canvas, and for a missing adapter gives the browser's graphics acceleration setting with a button that copies its address (user request 2026-12-23) | Full | Active | In review ([contract](viz-v50-webgpu-guide-contract.md)) |
+| V-50 | When WebGPU is unavailable the studio says why over the canvas, and for a missing adapter gives the browser's graphics acceleration setting with a button that copies its address (user request 2026-12-23) | Full | Done | Done 2026-12-23 (#614), headed Chrome and Edge 7/7 each ([contract](viz-v50-webgpu-guide-contract.md#6-review-and-record)) |
 
 ## V-1: path appearance editing
 
