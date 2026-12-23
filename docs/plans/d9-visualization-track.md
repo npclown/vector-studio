@@ -69,6 +69,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-50 | When WebGPU is unavailable the studio says why over the canvas, and for a missing adapter gives the browser's graphics acceleration setting with a button that copies its address (user request 2026-12-23) | Full | Done | Done 2026-12-23 (#614), headed Chrome and Edge 7/7 each ([contract](viz-v50-webgpu-guide-contract.md#6-review-and-record)) |
 | V-57 | Shortcuts such as undo work right after a mouse press on a studio panel, and typing goes on after B, I or U pressed from a panel field (user approval 2026-12-23) | Full | Done | Done 2026-12-23 (#620), headed Chrome and Edge 11/11 each and 13 other suites ([contract](viz-v57-canvas-focus-contract.md#7-record)) |
 | V-56 | An image that only an instance override names is kept through edits, copy and save; `setStyle` takes `passThrough` on a component set (V-54 review findings, user approval 2026-12-23) | Full | Done | Done 2026-12-23 (#619), no headed run needed ([contract](viz-v56-override-images-contract.md)) |
+| V-59 | The studio canvas draws sooner on first open: the renderer asks the browser for its 156 pipelines in parallel, group by group, instead of one at a time (user approval 2026-12-23); acceptance: `tests/unit/v59-parallel-pipelines.test.ts` passes, the E10-A1 GPU calls differ in order only, and `tooling/measure-first-draw.mjs` on the main PC draws sooner than at `1cedac7` in Chrome and Edge | Light | In review | [V-59 record](../evidence/v59-first-draw-2026-12-23.md) |
 
 ## V-1: path appearance editing
 
