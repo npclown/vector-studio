@@ -59,6 +59,7 @@ import {
   DEFAULT_KEYMAP,
   effectiveKeymap,
   eventChord,
+  isModifierKey,
   isSpaceKey,
   validateLayer,
   type CanonicalBinding,
@@ -352,6 +353,8 @@ type Gesture = {
   /** V-34 section 4.1: placement targets and resizes of the updates, for the commit's pass. */
   placed: Set<string>;
   resized: Map<string, Frame>;
+  /** V48-E1: whether each placed node keeps its index at the commit's pass. */
+  indexed: Map<string, boolean>;
 };
 
 /**
@@ -820,6 +823,8 @@ class EditorCore implements Editor {
   private viewportSize: ViewportSize | null = null;
   /** Navigation state (M2 contract, section 3): Space held, and the grabbed page point of a pan. */
   private spaceHeld = false;
+  /** Whether Alt was held at the last drag's release and is not up yet (V47-K2). */
+  private altHeld = false;
   private pan: { grab: PagePoint } | null = null;
   private readonly platform: Platform;
   /** The defaults and extension layers, fixed at creation, and the host layer. */
@@ -2021,6 +2026,7 @@ class EditorCore implements Editor {
         }
         break;
       case 'pointerdown': {
+        this.altHeld = false;
         if (this.pan !== null) return done(true);
         const button = event.button ?? 0;
         // Space pressed during a tool gesture starts no pan until that gesture ends.
@@ -2054,6 +2060,7 @@ class EditorCore implements Editor {
           (this.tools.get(this.tool)?.overlay() ?? null) !== null;
         this.pan = null;
         this.spaceHeld = false;
+        this.altHeld = false;
         this.interrupt(true);
         return done(consumed);
       }
@@ -2077,13 +2084,15 @@ class EditorCore implements Editor {
       return { ...failure('editor.no-text-layout'), consumed: false };
     }
     const tool = this.tools.get(this.tool);
-    const consumed =
+    const dragging = this.gestureState !== null;
+    const handled =
       tool?.input(event, {
         execute: (next) => this.execute(next),
         query: (query) => this.query(query),
         gesture: this.gesture,
         snap: (overlay) => this.setSnap(overlay),
       }) ?? false;
+    const consumed = this.altKey(event, dragging) || handled;
     // (3) During a gesture only the tool sees events; (4) an unconsumed key-down goes to the
     // keymap; (5) a key-up, double-click and pointer events go to the tool only.
     if (consumed || this.gestureState !== null || event.kind !== 'keydown') return done(consumed);
@@ -2097,6 +2106,18 @@ class EditorCore implements Editor {
     // V49-E3: a held key would flip the style back and forth.
     if (binding.action === 'toggleTextStyle' && event.repeat === true) return done(true);
     return { ...this.runAction(binding), consumed: true };
+  }
+
+  /**
+   * V47-K2: Alt held at the release of a gesture stays consumed until its own key-up, so letting
+   * go of the pointer first does not hand the key to the browser's menu.
+   */
+  private altKey(event: InputEvent, dragging: boolean): boolean {
+    if (event.kind === 'pointerup') this.altHeld = dragging && event.modifiers.alt;
+    if (!this.altHeld || (event.kind !== 'keydown' && event.kind !== 'keyup')) return false;
+    if (!isModifierKey(event, 'Alt')) return false;
+    if (event.kind === 'keyup') this.altHeld = false;
+    return true;
   }
 
   /**
@@ -2435,6 +2456,7 @@ class EditorCore implements Editor {
       text,
       placed: new Set(),
       resized: new Map(),
+      indexed: new Map(),
     };
     return true;
   }
@@ -2467,6 +2489,7 @@ class EditorCore implements Editor {
     let document = gesture.base;
     const touched = new Set<string>();
     const created: string[] = [];
+    const indexed = new Map<string, boolean>();
     for (const [index, command] of (commands as readonly DocumentCommand[]).entries()) {
       if (typeof command !== 'object' || command === null) {
         return failure('editor.invalid-command', `/commands/${index}`);
@@ -2480,8 +2503,11 @@ class EditorCore implements Editor {
       document = result.document;
       result.touched.forEach((id) => touched.add(id));
       collectLayoutMarks(gesture, result);
+      result.indexed?.forEach(([id, keep]) => indexed.set(id, keep));
       created.push(...result.created);
     }
+    // V48-E1: the discarded updates' index flags go with them.
+    gesture.indexed = indexed;
     // Nodes an earlier update or replace changed return to their pre-gesture state, so they are
     // part of this change too; the event lists the nodes that differ from the live document.
     gesture.touched.forEach((id) => touched.add(id));
@@ -2513,6 +2539,7 @@ class EditorCore implements Editor {
       );
       if (!sized.ok) return sized;
       collectLayoutMarks(gesture, sized);
+      sized.indexed?.forEach(([id, keep]) => gesture.indexed.set(id, keep));
       document = sized.document;
       touched = sized.touched;
     }
@@ -2535,6 +2562,7 @@ class EditorCore implements Editor {
     if (!result.ok) return result;
     result.touched.forEach((id) => gesture.touched.add(id));
     collectLayoutMarks(gesture, result);
+    result.indexed?.forEach(([id, keep]) => gesture.indexed.set(id, keep));
     gesture.updated = true;
     this.changeDocument(result.document, 'gesture-update', result.touched);
     return { ok: true, ids: result.created };
@@ -2575,7 +2603,12 @@ class EditorCore implements Editor {
       gesture.touched,
       this.extensions,
       this.expansions,
-      { placed: gesture.placed, resized: gesture.resized, layout: this.layout },
+      {
+        placed: gesture.placed,
+        resized: gesture.resized,
+        indexed: gesture.indexed,
+        layout: this.layout,
+      },
     );
     // A refit that fails the model's rules (binary64 overflow) leaves the live document as is.
     const after = refit.ok ? refit.document : this.document;
