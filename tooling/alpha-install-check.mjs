@@ -46,7 +46,7 @@ const HOSTS = {
   vite: {
     dependencies: ['react@19.2.9', 'react-dom@19.2.9'],
     devDependencies: [
-      'vite@8.3.6',
+      'vite@8.3.7',
       '@vitejs/plugin-react@6.2.1',
       'typescript@5.9.3',
       '@types/react@19.3.0',
@@ -68,7 +68,7 @@ const HOSTS = {
     port: 4191,
   },
   next: {
-    dependencies: ['react@19.2.9', 'react-dom@19.2.9', 'next@16.4.3'],
+    dependencies: ['react@19.2.9', 'react-dom@19.2.9', 'next@16.4.6'],
     devDependencies: [
       'typescript@5.9.3',
       '@types/react@19.3.0',

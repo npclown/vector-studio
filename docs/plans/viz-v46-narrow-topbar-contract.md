@@ -1,6 +1,6 @@
 # V-46: studio top bar on narrow windows
 
-Status: contract. Tier: full (user-visible editor layout). Requested by the user on 2026-12-23 (item 4 of the fix list: "at window widths of 1280 px and below, top bar buttons overlap and some cannot be clicked").
+Status: implemented, headed run owed. Tier: full (user-visible editor layout). Requested by the user on 2026-12-23 (item 4 of the fix list: "at window widths of 1280 px and below, top bar buttons overlap and some cannot be clicked").
 
 ## 1. Cause
 
@@ -41,7 +41,7 @@ Alternatives not chosen: an overflow "more" menu hides tools and needs new keybo
 ## 4. Limits
 
 - Below 640 px the bar is not specified: the two sidebars alone take 520 px.
-- From about 900 to 993 px the Sides field adds a toolbar row, so choosing the polygon tool there makes the canvas 34 px shorter and recreates its renderer. Outside that range the row count is the same with both tools.
+- From 894 to 986 px (container fonts) the Sides field adds a toolbar row, so choosing the polygon tool there makes the canvas 34 px shorter and recreates its renderer. Outside that range the row count is the same with both tools.
 - In the two-row layout Tab still goes file controls, toolbar, view toggles, zoom: the DOM order is unchanged.
 
 ## 5. Documents to update with the change
@@ -51,7 +51,9 @@ Alternatives not chosen: an overflow "more" menu hides tools and needs new keybo
 ## 6. Review and record
 
 - Contract review r1 (2026-12-23) NOT READY: missing suites in A05, notices over the canvas underspecified, bar height wording. All adopted, with the 1024 px Sides field fix.
-- Contract review r2 (2026-12-23) NOT READY on one text item: the zoom refusal below its button would cover the toolbar row and could not reach the canvas. Adopted as the reviewer proposed, with the timer restart, the scope sentence and the test set-ups.
-- Container run on `81891be` plus this change (2026-12-23, Node 22.24.0, headless Chromium): `test:v46-topbar` 15 of 15; with the old studio styles its 1280 and 1024 px cases fail. The other A05 browser suites pass: m8 18, e41 8, v38 6, v33 3, v35 3, v30, v34, v37 and v39 1 each. `test:unit` 6510 of 6511, the one failure being the known Node 22 failure of `p3-b0r-identity`.
+- Contract review r2 (2026-12-23) NOT READY on one text item: the zoom refusal below its button would cover the toolbar row and could not reach the canvas. Adopted as the reviewer proposed, with the timer restart, the scope sentence and the test set-ups. Disposition: the Primary accepted the contract with these text changes, which are the reviewer's own wording, and ordered no third contract review.
+- Diff review r1 (2026-12-23) READY at `d167ab1`, no blocking item: the wrap range above (from its 1 px sweep) and this record corrected. A 640 px minimum is not added to `docs/requirements.md`: it is this layout's tested range, not a product promise.
+- Container run on `81891be` plus this change (2026-12-23, Node 22.24.0, headless Chromium): `test:v46-topbar` 15 of 15; with the old studio styles its 1280 and 1024 px cases fail and 1920 px passes (the other widths were not run with them). The other A05 browser suites pass: m8 18, e41 8, v38 6, v33 3, v35 3, v30, v34, v37 and v39 1 each. `test:unit` 6510 of 6511, the one failure being the known Node 22 failure of `p3-b0r-identity`.
 - Found while running A05: a bar of 63.8 px and then of 65 px made `test:e41-next-host` place images up to 0.8 px off, so the two-row bar is fixed at 64 px.
+- The browser suites were run again with the same counts after merging `b0ddd99` (Next.js 16.4.6). Screenshot at 1440, 1280, 1024 (polygon tool, a refusal) and 768 px: [topbar](../evidence/v46/topbar-1440-1280-1024-768.png).
 - Headed Chrome and Edge on the main PC: NOT RUN yet.
