@@ -63,6 +63,9 @@ export const BUILTIN_ACTIONS: ReadonlySet<string> = new Set([
   'removeAutoLayout',
   // V-49 contract, V49-E3.
   'toggleTextStyle',
+  // V-54 contract, V54-E4.
+  'copyStyle',
+  'pasteStyle',
 ]);
 
 /**
@@ -124,6 +127,9 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = deepFreeze([
   { chord: 'Mod+B', action: 'toggleTextStyle', args: { key: 'bold' } },
   { chord: 'Mod+I', action: 'toggleTextStyle', args: { key: 'italic' } },
   { chord: 'Mod+U', action: 'toggleTextStyle', args: { key: 'underline' } },
+  // V-54 contract, V54-E4.
+  { chord: 'Mod+Alt+C', action: 'copyStyle' },
+  { chord: 'Mod+Alt+V', action: 'pasteStyle' },
 ]);
 
 const MODIFIER_ORDER = ['Ctrl', 'Meta', 'Alt', 'Shift'] as const;
