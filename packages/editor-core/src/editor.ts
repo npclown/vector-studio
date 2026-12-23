@@ -342,6 +342,8 @@ type Gesture = {
   /** V-34 section 4.1: placement targets and resizes of the updates, for the commit's pass. */
   placed: Set<string>;
   resized: Map<string, Frame>;
+  /** V48-E1: whether each placed node keeps its index at the commit's pass. */
+  indexed: Map<string, boolean>;
 };
 
 /**
@@ -2431,6 +2433,7 @@ class EditorCore implements Editor {
       text,
       placed: new Set(),
       resized: new Map(),
+      indexed: new Map(),
     };
     return true;
   }
@@ -2463,6 +2466,7 @@ class EditorCore implements Editor {
     let document = gesture.base;
     const touched = new Set<string>();
     const created: string[] = [];
+    const indexed = new Map<string, boolean>();
     for (const [index, command] of (commands as readonly DocumentCommand[]).entries()) {
       if (typeof command !== 'object' || command === null) {
         return failure('editor.invalid-command', `/commands/${index}`);
@@ -2476,8 +2480,11 @@ class EditorCore implements Editor {
       document = result.document;
       result.touched.forEach((id) => touched.add(id));
       collectLayoutMarks(gesture, result);
+      result.indexed?.forEach(([id, keep]) => indexed.set(id, keep));
       created.push(...result.created);
     }
+    // V48-E1: the discarded updates' index flags go with them.
+    gesture.indexed = indexed;
     // Nodes an earlier update or replace changed return to their pre-gesture state, so they are
     // part of this change too; the event lists the nodes that differ from the live document.
     gesture.touched.forEach((id) => touched.add(id));
@@ -2509,6 +2516,7 @@ class EditorCore implements Editor {
       );
       if (!sized.ok) return sized;
       collectLayoutMarks(gesture, sized);
+      sized.indexed?.forEach(([id, keep]) => gesture.indexed.set(id, keep));
       document = sized.document;
       touched = sized.touched;
     }
@@ -2531,6 +2539,7 @@ class EditorCore implements Editor {
     if (!result.ok) return result;
     result.touched.forEach((id) => gesture.touched.add(id));
     collectLayoutMarks(gesture, result);
+    result.indexed?.forEach(([id, keep]) => gesture.indexed.set(id, keep));
     gesture.updated = true;
     this.changeDocument(result.document, 'gesture-update', result.touched);
     return { ok: true, ids: result.created };
@@ -2571,7 +2580,12 @@ class EditorCore implements Editor {
       gesture.touched,
       this.extensions,
       this.expansions,
-      { placed: gesture.placed, resized: gesture.resized, layout: this.layout },
+      {
+        placed: gesture.placed,
+        resized: gesture.resized,
+        indexed: gesture.indexed,
+        layout: this.layout,
+      },
     );
     // A refit that fails the model's rules (binary64 overflow) leaves the live document as is.
     const after = refit.ok ? refit.document : this.document;

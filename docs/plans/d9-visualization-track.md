@@ -56,6 +56,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-47 | Shift and Alt while drawing and resizing: squares and kept proportions, from the centre (Figma) | Full | Done | Done 2026-12-23 (#605), headed Chrome and Edge 2/2 each at 0656d81; native Windows Alt key UNVERIFIED ([contract](viz-v47-drag-modifiers-contract.md#7-review-and-record)) |
 | V-42 | Align and distribute buttons at the top of the property panel, over the existing M2 commands (user request 2026-12-23) | Full | Done | Done 2026-12-23 (#604), headed `test:v42-align` 2/2 and m8 18/18 in Chrome and Edge at 80de8e2 ([contract](viz-v42-align-buttons-contract.md#5-record)) |
 | SEC-1 | Security patches for Next.js, Vite, Vitest and the lint toolchain (user 2026-12-23); acceptance: `pnpm audit` reports no known vulnerability and CI passes | Light | Done | Done 2026-12-23 (#606), tooling and the private next-host app only, no published package dependency changes |
+| V-48 | Reorder layers by dragging rows in the layer tree, also into and out of containers (Figma; user approval 2026-12-23) | Full | Done | Done 2026-12-23 (#608), headed Chrome and Edge `test:v48-layer-drag` 12/12 and m8 18/18 each ([contract](viz-v48-layer-drag-contract.md#7-record)) |
 
 ## V-1: path appearance editing
 

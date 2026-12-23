@@ -109,7 +109,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Click, additive, and marquee selection
 - Move, resize, and rotate
 - Shift draws square boxes and keeps proportions while resizing; Alt draws and resizes from the centre (since 2026-12-23, requested by the user; [V-47 contract](plans/viz-v47-drag-modifiers-contract.md))
-- Grouping and layer reordering
+- Grouping and layer reordering, also by dragging rows in the layer tree, within a container or into another ([V-48 contract](plans/viz-v48-layer-drag-contract.md))
 - Align and distribute
 - Snapping to object/frame edges and centers, equal spacing, and rotation angles
 - Rulers, page guides and frame layout grids (grid, columns, rows), with snapping to guides and grid lines (since 2026-11-12, requested by the user; [V-38 contract](plans/viz-v38-rulers-guides-grids-contract.md))
