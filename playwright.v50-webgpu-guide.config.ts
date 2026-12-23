@@ -47,6 +47,7 @@ const smoke: Project[] = [
 export default defineConfig({
   testDir: './tests/v50-webgpu-guide',
   outputDir: './test-results/v50-webgpu-guide',
+  globalSetup: './tests/support/headed-wasm-setup.ts',
   fullyParallel: false,
   workers: headedWorkers(),
   retries: 0,

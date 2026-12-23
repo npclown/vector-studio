@@ -47,6 +47,7 @@ const smoke: Project[] = [
 export default defineConfig({
   testDir: './tests/v55-duplicate-page',
   outputDir: './test-results/v55-duplicate-page',
+  globalSetup: './tests/support/headed-wasm-setup.ts',
   fullyParallel: false,
   workers: headedWorkers(),
   retries: 0,

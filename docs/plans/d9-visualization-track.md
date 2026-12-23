@@ -69,7 +69,8 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-50 | When WebGPU is unavailable the studio says why over the canvas, and for a missing adapter gives the browser's graphics acceleration setting with a button that copies its address (user request 2026-12-23) | Full | Done | Done 2026-12-23 (#614), headed Chrome and Edge 7/7 each ([contract](viz-v50-webgpu-guide-contract.md#6-review-and-record)) |
 | V-57 | Shortcuts such as undo work right after a mouse press on a studio panel, and typing goes on after B, I or U pressed from a panel field (user approval 2026-12-23) | Full | Done | Done 2026-12-23 (#620), headed Chrome and Edge 11/11 each and 13 other suites ([contract](viz-v57-canvas-focus-contract.md#7-record)) |
 | V-56 | An image that only an instance override names is kept through edits, copy and save; `setStyle` takes `passThrough` on a component set (V-54 review findings, user approval 2026-12-23) | Full | Done | Done 2026-12-23 (#619), no headed run needed ([contract](viz-v56-override-images-contract.md)) |
-| V-58 | Shortcuts work after Enter or Escape closes a rename field in the studio, and a double-click on a page list button acts once (V-55 and V-57 limits, user approval 2026-12-23) | Full | Active | In review ([contract](viz-v58-rename-page-double-click-contract.md)) |
+| V-58 | Shortcuts work after Enter or Escape closes a rename field in the studio, and a double-click on a page list button acts once (V-55 and V-57 limits, user approval 2026-12-23) | Full | Done | Done 2026-12-23 (#622), headed Chrome and Edge 6/6 each and nine other suites ([contract](viz-v58-rename-page-double-click-contract.md#6-record)) |
+| V-61 | Headed next-host runs stop at once when the geometry WASM is missing (user report 2026-12-23); acceptance: `tests/unit/headed-wasm-setup.test.ts`, and a headed run without the file fails before a browser opens | Light | Active | In review |
 
 ## V-1: path appearance editing
 

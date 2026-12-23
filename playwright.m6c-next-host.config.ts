@@ -103,6 +103,7 @@ export default defineConfig({
   testIgnore: part === 'rest' ? ['m6c-observe.spec.ts', typingSpec] : 'm6c-observe.spec.ts',
   ...(part === 'typing' ? { testMatch: typingSpec } : {}),
   outputDir: './test-results/m6c-next-host',
+  globalSetup: './tests/support/headed-wasm-setup.ts',
   fullyParallel: false,
   workers: headedWorkers({ serial: part !== 'rest' }),
   retries: 0,
