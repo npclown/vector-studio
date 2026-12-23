@@ -116,6 +116,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Snapping to object/frame edges and centers, equal spacing, and rotation angles
 - Rulers, page guides and frame layout grids (grid, columns, rows), with snapping to guides and grid lines (since 2026-11-12, requested by the user; [V-38 contract](plans/viz-v38-rulers-guides-grids-contract.md))
 - A per-page canvas background colour and a canvas-wide grid with its colour and size, shown with the Grids toggle (since 2026-11-13, requested by the user; [V-41 contract](plans/viz-v41-canvas-background-grid-contract.md))
+- A studio button that turns all snapping off and on (since 2026-12-23, approved by the user; [V-52 contract](plans/viz-v52-snapping-toggle-contract.md))
 - Zoom and pan
 - Copy and paste
 - Undo and redo
@@ -149,6 +150,7 @@ Decided 2026-10-24 for P3 ([E11-Q3 (a)](plans/d9-e11-p3-c03-c05-closure-contract
 ## Platform and performance
 
 - Current desktop Chrome and Edge are the prototype target.
+- When WebGPU is unavailable, the next-host studio says why over the canvas. If the browser gives no graphics adapter, it names the browser's graphics acceleration setting and copies its address (since 2026-12-23, requested by the user; [V-50 contract](plans/viz-v50-webgpu-guide-contract.md))
 - A document may contain 10,000 nodes.
 - In a worst-case scene, all 10,000 nodes may be visible.
 - Typical editing targets 60 frames per second.

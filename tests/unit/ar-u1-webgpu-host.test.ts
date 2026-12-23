@@ -108,6 +108,14 @@ describe('AR-U1 webgpu-host entry', () => {
       message: 'The WebGPU API is unavailable.',
     } as never);
     expect(missing).toContain('Chrome or Edge');
+    // V50-A02: a missing adapter, and only that, names graphics acceleration.
+    const messageOf = (code: string) =>
+      webGpuUnavailableMessage({ code, message: 'Cause.' } as never);
+    for (const code of Object.values(DIAGNOSTIC_CODES)) {
+      expect(messageOf(code).includes('acceleration')).toBe(
+        code === DIAGNOSTIC_CODES.ADAPTER_UNAVAILABLE,
+      );
+    }
     const error = new WebGpuUnavailableError({
       code: DIAGNOSTIC_CODES.INSECURE_CONTEXT,
       message: 'WebGPU requires a secure context.',
