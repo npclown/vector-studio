@@ -31,11 +31,21 @@ export function placementRequest(placement: E28Placement): GlyphRasterRequest {
     lang: placement.lang,
     pixelSize: placement.bucket,
     phaseX: placement.phaseX as GlyphRasterRequest['phaseX'],
+    ...(placement.bold === true ? { bold: true } : {}),
+    ...(placement.italic === true ? { italic: true } : {}),
   };
 }
 
 export const requestKey = (request: GlyphRasterRequest) =>
-  JSON.stringify([request.text, request.fontList, request.lang, request.pixelSize, request.phaseX]);
+  JSON.stringify([
+    request.text,
+    request.fontList,
+    request.lang,
+    request.pixelSize,
+    request.phaseX,
+    request.bold === true,
+    request.italic === true,
+  ]);
 
 /** The distinct requests of some placements, in first-use order. */
 export function uniqueRequests(placements: readonly E28Placement[]): GlyphRasterRequest[] {

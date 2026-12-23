@@ -1,4 +1,5 @@
 import { BINDING_KEYS } from './bindings.js';
+import { textFlagsOf } from './text-style.js';
 import type {
   Color,
   VariableSet,
@@ -111,6 +112,7 @@ function runs(value: readonly TextRun[]): Ordered[] {
     family: run.family,
     size: run.size,
     color: color(run.color),
+    ...textFlagsOf(run),
   }));
 }
 
@@ -423,7 +425,8 @@ export function orderedDocument(document: DocumentV8): Ordered {
  * `cap`, `join`, `miterLimit`, `dash` (`null` or `pattern`, `phase`). A
  * symbol's keys are in a frame's order, an instance's in the base order followed by `symbol` and
  * `textOverrides` (its keys in code unit order, each value `{ runs }`), a text
- * node's in the base order followed by `runs` (each `text`, `family`, `size`, `color`),
+ * node's in the base order followed by `runs` (each `text`, `family`, `size`, `color`, then
+ * `bold`, `italic` and `underline` where on),
  * `sizing`, `align`, `letterSpacing`, `lineHeight`. Every node ends with `effects`, each effect in
  * the E41-S2 key order, then its V-39 `bindings` if any. A v8 node holds `fills` (each `paint`,
  * `visible`, `opacity`, `blendMode`) where v7 held `fill`, and `blendMode` before `effects`

@@ -38,6 +38,8 @@ export type EditResult =
       ids?: readonly string[];
       /** V-34 section 4.1: placement targets, which a gesture carries to its commit. */
       placed?: readonly string[];
+      /** V48-E1: whether the last placement of a node keeps its index, carried likewise. */
+      indexed?: readonly (readonly [string, boolean])[];
       /** V-34 section 4.2: resized nodes with their frames before, carried likewise. */
       resized?: readonly (readonly [string, Frame])[];
     }>
@@ -195,8 +197,15 @@ export function success(
   if (expansion !== null) return expansion;
   const result = { ok: true as const, document, touched: [...draft.touched], created };
   // V-34 section 4.1: a gesture accumulates its placement targets and resizes.
-  if (draft.placed.size === 0 && draft.resized.size === 0) return result;
-  return { ...result, placed: [...draft.placed], resized: [...draft.resized] };
+  if (draft.placed.size === 0 && draft.resized.size === 0 && draft.indexed.size === 0) {
+    return result;
+  }
+  return {
+    ...result,
+    placed: [...draft.placed],
+    indexed: [...draft.indexed],
+    resized: [...draft.resized],
+  };
 }
 
 export function isPoint(value: unknown): value is PagePoint {

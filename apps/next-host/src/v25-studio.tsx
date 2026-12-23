@@ -16,6 +16,8 @@ import { ArtboardLabels, ArtboardList, ArtboardPresets } from './v25-artboards';
 import { PathDebugPanel } from './v25-path-debug';
 import { ViewToggles } from './v38-rulers';
 
+export { studioLayout } from './v25-layout';
+
 // V-25 (editor UI usability, slice 1): next-host's full-window "studio" layout, the default for a
 // person opening the page. The canvas fills the space between a top bar (file controls, the
 // icon toolbar, the zoom menu), a left sidebar (pages, artboards, then the layer tree filling the
@@ -24,18 +26,6 @@ import { ViewToggles } from './v38-rulers';
 // `?test=1`, `?bench=1` and `?layout=legacy` keep the M8 layout, so every headed spec, the
 // M8-N3 budget and the bench measurements see the page they were written for. V-30:
 // `?test=1&layout=studio` shows the studio with the test hook, for the studio's own specs.
-
-/**
- * Whether the page shows the studio layout: not under `?test=1`, `?bench=1` or `?layout=legacy`,
- * except `?test=1&layout=studio` (V-30's export spec).
- */
-export function studioLayout(search: string): boolean {
-  const query = new URLSearchParams(search);
-  if (query.get('test') === '1' && query.get('layout') === 'studio') return true;
-  return (
-    query.get('test') !== '1' && query.get('bench') !== '1' && query.get('layout') !== 'legacy'
-  );
-}
 
 /** A canvas size in whole CSS px. */
 export type StudioCanvasSize = Readonly<{ width: number; height: number }>;

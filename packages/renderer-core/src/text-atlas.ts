@@ -1,13 +1,15 @@
 import {
   DIAGNOSTIC_CODES,
+  SCENE_TEXT_UNDERLINE_OFFSET,
   type DiagnosticInput,
   type GlyphRasterPhase,
   type GlyphRasterPort,
   type GlyphRasterResult,
   type RenderNodeSnapshot,
   type SceneAffine,
+  type SceneTextRun,
 } from '@vector-studio/contracts';
-import { clusterLocalBounds, type SceneBounds } from './scene-numeric.js';
+import { clusterLocalBounds, underlineLocalBounds, type SceneBounds } from './scene-numeric.js';
 
 export { clusterLocalBounds, getTextLocalBounds } from './scene-numeric.js';
 
@@ -186,6 +188,9 @@ export type AtlasRequest = Readonly<{
   generation: number;
   lang: string;
   fontList: string;
+  /** V49-R3: the face, present only when true. */
+  bold?: true;
+  italic?: true;
   text: string;
   bucket: number;
   phaseX: GlyphRasterPhase;
@@ -411,6 +416,7 @@ export class GlyphAtlasPlan {
         request.text,
         request.bucket,
         request.phaseX,
+        ...faceKey(request),
       ]),
     );
     const resolutions: (AtlasResolution | undefined)[] = requests.map((_, index) => {
@@ -918,6 +924,7 @@ export class GlyphAtlasPlan {
           text: request.text,
           fontList: request.fontList,
           lang: request.lang,
+          ...faceOf(request),
           pixelSize: request.bucket,
           phaseX: request.phaseX,
         }),
@@ -972,7 +979,29 @@ export class GlyphAtlasPlan {
 }
 
 function baseKey(request: AtlasRequest): string {
-  return JSON.stringify([request.generation, request.lang, request.fontList, request.text]);
+  return JSON.stringify([
+    request.generation,
+    request.lang,
+    request.fontList,
+    request.text,
+    ...faceKey(request),
+  ]);
+}
+
+type Face = Readonly<{ bold?: true; italic?: true }>;
+
+/** V49-R3: the face flags that are on. */
+function faceOf(value: Face): Face {
+  return {
+    ...(value.bold === true ? { bold: true } : {}),
+    ...(value.italic === true ? { italic: true } : {}),
+  };
+}
+
+/** The face's part of an atlas key; a regular cluster's keys stay E28's. */
+function faceKey(value: Face): readonly string[] {
+  if (value.bold !== true && value.italic !== true) return [];
+  return [`${value.bold === true ? 'b' : ''}${value.italic === true ? 'i' : ''}`];
 }
 
 function compareFallback(left: AtlasEntry, right: AtlasEntry, bucket: number): number {
@@ -1031,7 +1060,7 @@ export type TextLeaf = Readonly<{
 export type TextLeafDraw = Readonly<{ first: number; count: number; page: number }>;
 export type TextFrame = Readonly<{
   atlas: AtlasFrame;
-  /** `TEXT_INSTANCE_FLOATS` floats per drawn cluster. */
+  /** `TEXT_INSTANCE_FLOATS` floats per drawn cluster and underline (V49-R4). */
   instances: Float32Array;
   /** Per leaf, its draws in cluster order; empty when nothing of it is drawn. */
   draws: readonly (readonly TextLeafDraw[])[];
@@ -1049,6 +1078,76 @@ type Placed = Readonly<{
   color: readonly [number, number, number, number];
 }>;
 
+/** V49-R4: an underline's record, drawn before the cluster whose request index is `before`. */
+type Solid = Readonly<{ leaf: number; before: number; record: readonly number[] }>;
+
+/**
+ * V49-R4: the instance record of an underline bar whose top-left maps to `(x, y)` and whose
+ * width and height vectors map to `(xx, xy)` and `(yx, yy)`, in device px: the quad outset by
+ * 1 px along each axis, its lengths and mode 2.
+ */
+function solidRecord(
+  [x, y, xx, xy, yx, yy]: readonly [number, number, number, number, number, number],
+  color: Placed['color'],
+): readonly number[] {
+  const lengthX = Math.hypot(xx, xy);
+  const lengthY = Math.hypot(yx, yy);
+  const ux = xx / lengthX;
+  const uy = xy / lengthX;
+  const vx = yx / lengthY;
+  const vy = yy / lengthY;
+  return [
+    x - ux - vx,
+    y - uy - vy,
+    xx + 2 * ux,
+    xy + 2 * uy,
+    yx + 2 * vx,
+    yy + 2 * vy,
+    0,
+    0,
+    lengthX + 2,
+    lengthY + 2,
+    0,
+    2,
+    ...color,
+  ];
+}
+
+/** V49-R4: the record of a run's underline, or null when it draws nothing. */
+function underlineRecord(
+  run: SceneTextRun,
+  bar: SceneBounds,
+  map: SceneAffine,
+  sigma: number,
+  snapped: boolean,
+  color: Placed['color'],
+): readonly number[] | null {
+  const [a, b, c, d, e, f] = map;
+  const width = bar.maxX - bar.minX;
+  const height = bar.maxY - bar.minY;
+  if (!snapped) {
+    return solidRecord(
+      [
+        a * bar.minX + c * bar.minY + e,
+        b * bar.minX + d * bar.minY + f,
+        a * width,
+        b * width,
+        c * height,
+        d * height,
+      ],
+      color,
+    );
+  }
+  // The glyphs' snapped baseline (`snappedPlacement`), so the gap does not vary with the phase.
+  const baseline = roundHalfUp(b * run.clusters[0]!.x + d * run.clusters[0]!.y + f);
+  const left = roundHalfUp(a * bar.minX + c * bar.minY + e);
+  const right = roundHalfUp(a * bar.maxX + c * bar.minY + e);
+  if (right <= left) return null;
+  const offset = Math.max(1, roundHalfUp(SCENE_TEXT_UNDERLINE_OFFSET * run.size * sigma));
+  const thickness = Math.max(1, roundHalfUp(height * sigma));
+  return solidRecord([left, baseline + offset, right - left, 0, 0, thickness], color);
+}
+
 /**
  * Section 4: places every visible cluster (E28-K1 to K3), resolves it through the atlas and
  * builds the instance records. A cluster with `s < 0.5` or whose E28-K9 bound misses the target
@@ -1064,6 +1163,7 @@ export function planTextFrame(
 ): TextFrame {
   const requests: AtlasRequest[] = [];
   const placed: Placed[] = [];
+  const solids: Solid[] = [];
   // The 2 px guard of primitive culling.
   const guard = 2;
   leaves.forEach((leaf, leafIndex) => {
@@ -1079,6 +1179,12 @@ export function planTextFrame(
       const snapped = uniform && size <= E28_RASTER_CAP;
       const alpha = run.color.a * opacity;
       const color = [run.color.r * alpha, run.color.g * alpha, run.color.b * alpha, alpha] as const;
+      // V49-R4: the underline goes under the run's glyphs.
+      const bar = underlineLocalBounds(run);
+      if (bar !== null && deviceBoundMeets(map, bar, target.width, target.height, guard)) {
+        const record = underlineRecord(run, bar, map, sigma, snapped, color);
+        if (record !== null) solids.push({ leaf: leafIndex, before: requests.length, record });
+      }
       for (const cluster of run.clusters) {
         const bound = clusterLocalBounds(cluster, run.size);
         if (!deviceBoundMeets(map, bound, target.width, target.height, guard)) continue;
@@ -1091,6 +1197,7 @@ export function planTextFrame(
             generation: leaf.node.generation,
             lang: leaf.node.lang,
             fontList: run.fontList,
+            ...faceOf(run),
             text: cluster.text,
             bucket,
             phaseX: snap?.phaseX ?? 0,
@@ -1113,7 +1220,27 @@ export function planTextFrame(
   const frame = atlas.plan(target.generation, requests, holdsText, sceneGenerations);
   const records: number[] = [];
   const draws: TextLeafDraw[][] = leaves.map(() => []);
+  const addDraw = (leaf: number, first: number, page: number) => {
+    const list = draws[leaf]!;
+    const last = list.at(-1);
+    if (last !== undefined && last.page === page && last.first + last.count === first) {
+      list[list.length - 1] = { ...last, count: last.count + 1 };
+    } else {
+      list.push({ first, count: 1, page });
+    }
+  };
+  // A solid reads no texel, but its draw binds a page: page 0, and none without a page.
+  let nextSolid = 0;
+  const addSolids = (index: number) => {
+    for (; nextSolid < solids.length && solids[nextSolid]!.before <= index; nextSolid += 1) {
+      if (frame.pageCount === 0) continue;
+      const solid = solids[nextSolid]!;
+      addDraw(solid.leaf, records.length / TEXT_INSTANCE_FLOATS, 0);
+      records.push(...solid.record);
+    }
+  };
   frame.resolutions.forEach((resolution, index) => {
+    addSolids(index);
     if (resolution.kind !== 'entry') return;
     const entry = resolution.entry;
     const cluster = placed[index]!;
@@ -1153,14 +1280,9 @@ export function planTextFrame(
       general ? 1 : 0,
       ...cluster.color,
     );
-    const list = draws[cluster.leaf]!;
-    const last = list.at(-1);
-    if (last !== undefined && last.page === entry.page && last.first + last.count === first) {
-      list[list.length - 1] = { ...last, count: last.count + 1 };
-    } else {
-      list.push({ first, count: 1, page: entry.page });
-    }
+    addDraw(cluster.leaf, first, entry.page);
   });
+  addSolids(frame.resolutions.length);
   return Object.freeze({
     atlas: frame,
     instances: new Float32Array(records),

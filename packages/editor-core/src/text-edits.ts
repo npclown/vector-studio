@@ -1,4 +1,10 @@
-import { validateNode, type DocumentV8, type TextNodeV8 } from '@vector-studio/model';
+import {
+  TEXT_FLAGS,
+  validateNode,
+  type DocumentV8,
+  type TextNodeV8,
+  type TextRunStyle,
+} from '@vector-studio/model';
 import { layoutSizingOf } from './auto-layout.js';
 import { Draft, fail, withSizing, type Failure } from './draft.js';
 import { nodeOf, success, uniqueIds, type EditContext, type EditResult } from './edit-support.js';
@@ -24,7 +30,7 @@ import type { DocumentCommand } from './types.js';
 type Finish = (draft: Draft) => DocumentV8 | Failure;
 type TextCommand<T extends DocumentCommand['type']> = Extract<DocumentCommand, { type: T }>;
 
-const STYLE_KEYS: readonly string[] = ['family', 'size', 'color'];
+const STYLE_KEYS: readonly string[] = ['family', 'size', 'color', ...TEXT_FLAGS];
 const PROP_KEYS = ['sizing', 'align', 'letterSpacing', 'lineHeight'] as const;
 
 /** `id` names a text node: `editor.unknown-node`, then `editor.not-a-text-node` at `path`. */
@@ -75,24 +81,62 @@ function isFailure(value: object): value is Failure {
   return 'ok' in value;
 }
 
-/** `setText` (section 6.1). */
+/** The given fields of a partial run style: a non-empty object of known keys (section 6.1). */
+function givenStyle(style: unknown): Partial<TextRunStyle> | Failure {
+  if (typeof style !== 'object' || style === null || Array.isArray(style)) {
+    return fail('editor.invalid-command', '/style');
+  }
+  const keys = Object.keys(style);
+  if (keys.length === 0) return fail('editor.invalid-command', '/style');
+  for (const key of keys) {
+    if (!STYLE_KEYS.includes(key)) return fail('editor.invalid-command', `/style/${key}`);
+    // Checked here: building a run drops a flag that is not `true` (V49-S1).
+    const value = (style as Record<string, unknown>)[key];
+    if ((TEXT_FLAGS as readonly string[]).includes(key) && typeof value !== 'boolean') {
+      return fail('editor.invalid-command', `/style/${key}`);
+    }
+  }
+  // A plain copy; the model's rules judge the other values.
+  return Object.fromEntries(keys.map((key) => [key, (style as Record<string, unknown>)[key]]));
+}
+
+/** The authored size floor (M6a-Q19), after the model's rules. */
+function sizeFloorFailure(style: Partial<TextRunStyle>): Failure | null {
+  return style.size !== undefined && style.size < MIN_AUTHORED_TEXT_SIZE
+    ? fail('editor.invalid-command', '/style/size')
+    : null;
+}
+
+/** `setText` (section 6.1), with V49-E1's optional `style` over the inserted text. */
 export function setText(
   document: DocumentV8,
   command: TextCommand<'setText'>,
   context: EditContext,
   finish: Finish,
 ): EditResult {
-  const { id, start, end, text } = command as Record<string, unknown>;
+  const { id, start, end, text, style } = command as Record<string, unknown>;
   if (typeof id !== 'string') return fail('editor.invalid-command', '/id');
   if (typeof start !== 'number') return fail('editor.invalid-command', '/start');
   if (typeof end !== 'number') return fail('editor.invalid-command', '/end');
   if (typeof text !== 'string') return fail('editor.invalid-command', '/text');
+  const over = style === undefined ? {} : givenStyle(style);
+  if (isFailure(over)) return over;
   const node = textNodeOf(document, id, '/id');
   if (isFailure(node)) return node;
   const range = rangeFailure(node, start, end);
   if (range !== null) return range;
-  const next = validated({ ...node, runs: replaceText(node.runs, start, end, text) });
+  if (text.length === 0 && style !== undefined) {
+    // V49-E1: checked against the node, and otherwise ignored.
+    const probe = validated({ ...node, runs: [{ ...node.runs[0]!, ...over }] });
+    if (isFailure(probe)) return probe;
+  }
+  const next = validated({
+    ...node,
+    runs: replaceText(node.runs, start, end, text, text.length === 0 ? {} : over),
+  });
   if (isFailure(next)) return next;
+  const small = sizeFloorFailure(over);
+  if (small !== null) return small;
   return written(document, next, context, finish);
 }
 
@@ -107,14 +151,8 @@ export function setTextStyle(
   if (typeof id !== 'string') return fail('editor.invalid-command', '/id');
   if (typeof start !== 'number') return fail('editor.invalid-command', '/start');
   if (typeof end !== 'number') return fail('editor.invalid-command', '/end');
-  if (typeof style !== 'object' || style === null || Array.isArray(style)) {
-    return fail('editor.invalid-command', '/style');
-  }
-  const keys = Object.keys(style);
-  if (keys.length === 0) return fail('editor.invalid-command', '/style');
-  for (const key of keys) {
-    if (!STYLE_KEYS.includes(key)) return fail('editor.invalid-command', `/style/${key}`);
-  }
+  const given = givenStyle(style);
+  if (isFailure(given)) return given;
   const node = textNodeOf(document, id, '/id');
   if (isFailure(node)) return node;
   const range = rangeFailure(node, start, end);
@@ -123,18 +161,13 @@ export function setTextStyle(
   if (start === end && nodeText(node.runs).length > 0) {
     return fail('editor.invalid-text-range', '/end');
   }
-  const given = Object.fromEntries(
-    keys.map((key) => [key, (style as Record<string, unknown>)[key]]),
-  );
   const next = validated({
     ...node,
     runs: restyleText(node.runs, start, end, given),
   });
   if (isFailure(next)) return next;
-  // The authored size floor (M6a-Q19), after the model's rules.
-  if (keys.includes('size') && (given.size as number) < MIN_AUTHORED_TEXT_SIZE) {
-    return fail('editor.invalid-command', '/style/size');
-  }
+  const small = sizeFloorFailure(given);
+  if (small !== null) return small;
   return written(document, next, context, finish);
 }
 

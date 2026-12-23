@@ -14,6 +14,7 @@ import {
   type KeyBinding,
   type NodeV8,
   type TextEditState,
+  type TextFlag,
   type TextNodeV8,
 } from '@vector-studio/react';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -74,8 +75,9 @@ import {
   type ResizingSection as ResizingState,
 } from './layout-model.js';
 import { AppearancePanel } from './appearance-panel.js';
+import { AlignSection } from './align-section.js';
 import { CanvasSection } from './canvas-panel.js';
-import { ColorWell, Swatches } from './color-controls.js';
+import { ColorWell, inTextEditFocus, Swatches } from './color-controls.js';
 import { Choice, Row, TextField } from './fields.js';
 import {
   ARROWS,
@@ -83,6 +85,7 @@ import {
   LETTER_SPACING_RANGE,
   LINE_HEIGHT_RANGE,
   TEXT_ALIGNS,
+  TEXT_FLAG_BUTTONS,
   TEXT_SIZINGS,
   TRANSFORM_FIELDS,
   commonOf,
@@ -100,6 +103,7 @@ import {
   refusalText,
   runPropertyAction,
   textRunStyle,
+  type RunStyle,
   selectedNodes,
   symbolSection,
   textNodes,
@@ -337,6 +341,54 @@ function ConstraintSection({
   );
 }
 
+/** V49-U1: Bold, Italic and Underline; a press keeps the canvas's focus and text selection. */
+function TextFlagButtons({
+  style,
+  toggle,
+  onLeaveTextEdit,
+}: {
+  style: Pick<RunStyle, TextFlag>;
+  toggle: (key: TextFlag) => void;
+  onLeaveTextEdit: () => void;
+}) {
+  return (
+    <div role="group" aria-label="Text style" style={{ display: 'flex', gap: 4 }}>
+      {TEXT_FLAG_BUTTONS.map(({ key, label }) => {
+        const value = style[key];
+        return (
+          <button
+            key={key}
+            type="button"
+            aria-label={label}
+            title={label}
+            aria-pressed={value.state === 'one' ? value.value : 'mixed'}
+            data-testid={`text-${key}`}
+            data-text-edit-focus=""
+            onMouseDown={(event) => {
+              // A focused field takes the blur, which commits what was typed in it.
+              if (!(event.currentTarget.ownerDocument.activeElement instanceof HTMLInputElement)) {
+                event.preventDefault();
+              }
+            }}
+            onClick={() => toggle(key)}
+            onBlur={(event) => {
+              if (!inTextEditFocus(event.relatedTarget)) onLeaveTextEdit();
+            }}
+            style={{
+              width: 28,
+              fontWeight: key === 'bold' ? 700 : 400,
+              fontStyle: key === 'italic' ? 'italic' : 'normal',
+              textDecoration: key === 'underline' ? 'underline' : 'none',
+            }}
+          >
+            {label[0]}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 function TextSection({
   texts,
   editable,
@@ -361,7 +413,8 @@ function TextSection({
   // The run fields edit the text edit selection, the whole text without one, and are disabled
   // for a collapsed caret, where they show the caret's run (M8-Q9 (a)).
   const range = only === null ? null : textRange(only, textEdit);
-  const { family, size, color } = textRunStyle(texts, textEdit);
+  const runStyle = textRunStyle(texts, textEdit);
+  const { family, size, color } = runStyle;
   const runsDisabled = only === null || range === null;
   // The run fields' draft also resets when the text edit selection moves, since a canvas press
   // that commits a typed value can leave the caret on a run showing the old value (M8-R4).
@@ -435,6 +488,13 @@ function TextSection({
             if (lineHeight === null || only === null) return false;
             return run(textPropsCommand(only, { lineHeight }));
           }}
+        />
+      </Row>
+      <Row>
+        <TextFlagButtons
+          style={runStyle}
+          toggle={(key) => void run({ type: 'toggleTextStyle', key })}
+          onLeaveTextEdit={exitTextEdit}
         />
       </Row>
       <Row>
@@ -1448,7 +1508,28 @@ export function PropertySections() {
   // A refusal shows only while the selection it was made on stays selected.
   const [refusal, setRefusal] = useState({ selection: '', text: '' });
   const nodes = selectedNodes(document, selection);
-  if (nodes.length === 0) return null;
+  // M8-R4: a run field keeps the text edit selection while focused; leaving it for anything but
+  // the canvas, another run field or the window (Alt+Tab keeps edit mode, as M6b-H2) exits.
+  const exitTextEdit = () => {
+    if (textEdit !== null && globalThis.document?.hasFocus() === true) {
+      execute({ type: 'exitTextEdit' });
+    }
+  };
+  if (nodes.length === 0) {
+    // V49-U1: a pending text node is not selected yet, but its style can already change.
+    if (textEdit === null || textEdit.pending === null) return null;
+    return (
+      <Section legend="Text">
+        <Row>
+          <TextFlagButtons
+            style={textRunStyle([], textEdit)}
+            toggle={(flag) => void execute({ type: 'toggleTextStyle', key: flag })}
+            onLeaveTextEdit={exitTextEdit}
+          />
+        </Row>
+      </Section>
+    );
+  }
   const key = JSON.stringify(selection);
   const setStatus = (text: string) => setRefusal({ selection: key, text });
   const status = refusal.selection === key ? refusal.text : '';
@@ -1461,13 +1542,6 @@ export function PropertySections() {
     const result = execute(command);
     setStatus(refusalText(result));
     return result.ok ? { ok: true, ids: result.ids } : { ok: false, ids: [] };
-  };
-  // M8-R4: a run field keeps the text edit selection while focused; leaving it for anything but
-  // the canvas, another run field or the window (Alt+Tab keeps edit mode, as M6b-H2) exits.
-  const exitTextEdit = () => {
-    if (textEdit !== null && globalThis.document?.hasFocus() === true) {
-      execute({ type: 'exitTextEdit' });
-    }
   };
   // V-34 section 6: children of auto-layout frames take no constraints.
   const constrained = constrainedNodes(document, nodes).filter(
@@ -1531,8 +1605,9 @@ export function PropertySections() {
 }
 
 /**
- * The property panel (MVP M8 contract, section 7.3): the appearance panel as a section of the
- * right column (M8-R1, `AppearancePanel` with `layout="section"`), then `PropertySections`
+ * The property panel (MVP M8 contract, section 7.3): the align and distribute buttons (V-42),
+ * the appearance panel as a section of the right column (M8-R1, `AppearancePanel` with
+ * `layout="section"`), then `PropertySections`
  * (M8-R2 to M8-R5). A host that needs the appearance panel alone, as `?bench=1` does (M8-N5),
  * renders `AppearancePanel`.
  */
@@ -1540,6 +1615,7 @@ export function PropertyPanel() {
   countRender('properties');
   return (
     <section aria-label="Properties" data-testid="property-panel">
+      <AlignSection />
       <AppearancePanel layout="section" />
       <PropertySections />
       <CanvasSection />

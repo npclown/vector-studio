@@ -431,14 +431,21 @@ describe('V33-A03 mapping', () => {
     const text = Object.values(result.body.nodes)[0]!;
     expect(text.type).toBe('text');
     expect(text.runs).toEqual([
-      { text: 'Hi ', family: 'My Font', size: 32, color: { r: 0, g: 0, b: 0, a: 1 } },
-      { text: 'there', family: 'My Font', size: 32, color: { r: 1, g: 0, b: 0, a: 1 } },
-      { text: '\nnext', family: 'My Font', size: 32, color: { r: 0, g: 0, b: 0, a: 1 } },
+      { text: 'Hi ', family: 'My Font', size: 32, color: { r: 0, g: 0, b: 0, a: 1 }, bold: true },
+      { text: 'there', family: 'My Font', size: 32, color: { r: 1, g: 0, b: 0, a: 1 }, bold: true },
+      {
+        text: '\nnext',
+        family: 'My Font',
+        size: 32,
+        color: { r: 0, g: 0, b: 0, a: 1 },
+        bold: true,
+      },
     ]);
     // width 5 × 8 ("Hi there"), anchor middle: x = 100 − 20; y = 50 − baseline 9.
     expect(text.frame).toEqual({ x: 80, y: 41, width: 40, height: 24 });
     expect(text.align).toBe('center');
-    expect(result.skipped).toEqual(['font-weight']);
+    // V-49 maps bold; it is no longer skipped (V49-E4).
+    expect(result.skipped).toEqual([]);
     expect(result.hasText).toBe(true);
     const generic = only(svg('<text font-family="sans-serif">a</text>'));
     expect((generic.runs as { family: string }[])[0]!.family).toBe('Arial');
@@ -501,7 +508,7 @@ describe('V33-A03 mapping', () => {
     ).toBe(0.5);
     expect(convert(svg('<text font-weight="normal">a</text>')).skipped).toEqual([]);
     expect(
-      convert(svg('<style>.b{font-weight:bold}</style><text>a<tspan class="b">b</tspan></text>'))
+      convert(svg('<style>.b{font-weight:300}</style><text>a<tspan class="b">b</tspan></text>'))
         .skipped,
     ).toEqual(['font-weight']);
     expect(
@@ -559,11 +566,11 @@ describe('V33-A03 mapping', () => {
 
   it('detects SVG past a quoted ] in an entity value and reports inherited font weight', () => {
     expect(isSvgText('<!DOCTYPE svg [<!ENTITY a "x]y">]><svg>')).toBe(true);
-    expect(convert(svg('<g font-weight="bold"><text>a</text></g>')).skipped).toEqual([
+    expect(convert(svg('<g font-weight="300"><text>a</text></g>')).skipped).toEqual([
       'font-weight',
     ]);
     expect(
-      convert(svg('<g font-weight="bold"><text font-weight="inherit">a</text></g>')).skipped,
+      convert(svg('<g font-weight="300"><text font-weight="inherit">a</text></g>')).skipped,
     ).toEqual(['font-weight']);
   });
 

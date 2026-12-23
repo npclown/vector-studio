@@ -196,10 +196,17 @@ export type DocumentV3 = Readonly<{
 // Document schema v4 (MVP M6a contract, section 2): v3 plus the text leaf.
 
 /**
+ * The on/off styles of a run (V-49 contract, V49-S1), read only at v8. Absent means false; a
+ * validated run holds a key only when it is `true`.
+ */
+export type TextFlags = Readonly<{ bold?: boolean; italic?: boolean; underline?: boolean }>;
+
+/**
  * A style run (M6a-S1 to S3): `size` in page units in `(0, 4096]`, `color` straight alpha. The
  * node text is the concatenation of its runs' `text`.
  */
-export type TextRun = Readonly<{ text: string; family: string; size: number; color: Color }>;
+export type TextRun = Readonly<{ text: string; family: string; size: number; color: Color }> &
+  TextFlags;
 
 /**
  * A text leaf (M6a-S1 to S5): canonical runs (at least one; adjacent runs differ in style), at

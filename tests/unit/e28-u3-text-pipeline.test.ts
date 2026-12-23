@@ -199,10 +199,10 @@ describe('E28 U3 text modules (section 4, Text pipeline; E28-A07 hash part)', ()
       layer: hash(TEXT_LAYER_SHADER),
       clipLayer: hash(TEXT_CLIP_LAYER_SHADER),
     }).toEqual({
-      plain: '49df3e30d26b72e39e189395df937515d2bdd559e4f3b3539f22c353085c8f12',
-      clip: '4e4a35485daef8b0e692169581b8bde30345453a2fac262da7f1ab69f768cbea',
-      layer: 'fb255be84c0a0adc371de4d8446fa71ccb6ff486de203dd875740d18c330781c',
-      clipLayer: '1f030a8c4ec48ed015a7c12837f4d0ff244300865e21e403a87ea823b7a791d5',
+      plain: '7da39a8ecef9ccfb2a17c1394d52b531047d418467d96e41fc5806012c194103',
+      clip: '5de1217cf9f218c240631be67238463e134d71514b5f67df69be8161567d18d6',
+      layer: 'ac40eb0dc10e87c8da006770af997242416eaf0e66db975eb03578124fbc05a8',
+      clipLayer: '5384120bd60bb4e9ee7afa9ffe16a5424f7bdea83ef640c964e0fd359ee210f0',
     });
   });
 
@@ -225,9 +225,9 @@ describe('E28 U3 text modules (section 4, Text pipeline; E28-A07 hash part)', ()
     expect(TEXT_SHADER).toContain('clamp(input.bitmap, vec2f(0.5)');
   });
 
-  it('keys the variants under e28-text-v0 with the clip and layer suffixes', () => {
+  it('keys the variants under e28-text-v1 (V-49) with the clip and layer suffixes', () => {
     expect(textPipelineKey('bgra8unorm', 4, true)).toEqual({
-      shaderKey: 'e28-text-v0',
+      shaderKey: 'e28-text-v1',
       layoutKey: 'e28-text-v0',
       vertexLayoutKey: 'none-6-v0',
       targetFormat: 'bgra8unorm',
@@ -235,12 +235,12 @@ describe('E28 U3 text modules (section 4, Text pipeline; E28-A07 hash part)', ()
       sampleCount: 4,
     });
     expect(textPipelineKey('rgba8unorm', 1, false, 'clip-layer')).toMatchObject({
-      shaderKey: 'e28-text-v0+clip-v0+layer-v0',
+      shaderKey: 'e28-text-v1+clip-v0+layer-v0',
       layoutKey: 'e28-text-v0+p4-clip-v0+e25-layer-v0',
       renderStateKey: 'premultiplied-source-over/no-depth/no-cull/triangle-list-v1',
       sampleCount: 1,
     });
-    expect(textPipelineKey('bgra8unorm', 4, false, 'clip').shaderKey).toBe('e28-text-v0+clip-v0');
+    expect(textPipelineKey('bgra8unorm', 4, false, 'clip').shaderKey).toBe('e28-text-v1+clip-v0');
     expect(textPipelineKey('bgra8unorm', 4, false, 'layer').layoutKey).toBe(
       'e28-text-v0+e25-layer-v0',
     );
@@ -1037,6 +1037,19 @@ describe('E28 U3 canvas raster port (section 2; E28-A08 unit part)', () => {
     expect(fake.canvas.getContext).toHaveBeenCalledWith('2d', { willReadFrequently: true });
     // Identical requests give identical results.
     expect(port.rasterize(request)).toEqual(result);
+  });
+
+  it('puts the face before the size (V49-R3)', () => {
+    const fake = fakeCanvas({ left: 1, right: 7, ascent: 8, descent: 3 });
+    const port = createCanvasGlyphRaster({ createCanvas: fake.createCanvas });
+    port.rasterize({ ...request, bold: true });
+    port.rasterize({ ...request, italic: true });
+    port.rasterize({ ...request, bold: true, italic: true });
+    expect(fake.fills.map((fill) => fill[3])).toEqual([
+      'bold 16px "Arial", sans-serif',
+      'italic 16px "Arial", sans-serif',
+      'italic bold 16px "Arial", sans-serif',
+    ]);
   });
 
   it('returns empty for whitespace, too-large past 1,024 px, unavailable for a bad font list', () => {

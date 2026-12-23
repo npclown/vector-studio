@@ -15,6 +15,7 @@ import {
   type PersistenceErrorCode,
   type WriteResult,
 } from '@vector-studio/persistence-idb';
+import { studioLayout } from './v25-layout';
 
 // M5-U4 (MVP M5 contract, sections 3, 4.3 and 5): the next-host persistence composition, kept
 // free of React and the DOM so it is unit tested in Node with an injected IndexedDB factory.
@@ -120,17 +121,46 @@ export function persistStatusLabel(status: PersistStatus): string {
   }
 }
 
-/** "Discard stored document" is offered after a failed restore (M5-Q11 (a)) or a failed discard. */
-export function offersDiscard(status: PersistStatus | null): boolean {
-  return status?.state === 'error' && (status.stage === 'restore' || status.stage === 'discard');
+/** V43-H4: the studio's status bar text. */
+export function studioPersistLabel(status: PersistStatus): string {
+  if (status.state === 'restoring') return 'Opening saved work';
+  if (status.state !== 'error') return 'Autosave on (this browser)';
+  if (offersOverwrite(status)) {
+    return status.stage === 'restore'
+      ? 'Not saved: earlier saved work exists'
+      : 'Not saved: changed in another tab';
+  }
+  return `Not saved: ${status.code} ${status.path}`.trimEnd();
 }
 
-/** Section 5.3 (M5-Q12 (a)): persistence only with `?persist=1`; it wins over `?fixture=`. */
+/** V43-H3: "Save this version" is offered while the stored entry holds other work. */
+export function offersOverwrite(status: PersistStatus | null): boolean {
+  return status?.state === 'error' && status.code === 'persistence.conflict';
+}
+
+/** "Discard stored document" is offered after a failed restore (M5-Q11 (a)) or a failed discard. */
+export function offersDiscard(status: PersistStatus | null): boolean {
+  return (
+    status?.state === 'error' &&
+    !offersOverwrite(status) &&
+    (status.stage === 'restore' || status.stage === 'discard')
+  );
+}
+
+/**
+ * V43-H1 (amends M5-Q12): `?persist=1` turns persistence on and wins over `?fixture=`; any other
+ * `persist` value turns it off; without one it is on in the studio a person opens, not under
+ * `?test=1` or with a `?fixture=`.
+ */
 export function persistQuery(
   search: string,
 ): Readonly<{ persist: boolean; fixtureIgnored: boolean }> {
   const params = new URLSearchParams(search);
-  const persist = params.get('persist') === '1';
+  const asked = params.get('persist');
+  const persist =
+    asked === null
+      ? studioLayout(search) && params.get('test') !== '1' && !params.has('fixture')
+      : asked === '1';
   return { persist, fixtureIgnored: persist && params.get('fixture') !== null };
 }
 
@@ -142,8 +172,10 @@ export type PersistenceOptions = {
   delayMs?: number;
   maxWaitMs?: number;
   timers?: AutosaveTimers;
-  /** The revision when the page loaded; defaults to the revision at the call. */
-  baseRevision?: number;
+  /** The document when the page loaded; defaults to the document at the call. */
+  baseDocument?: PersistenceEnvelope['document'];
+  /** V43-S1; default true. The bench turns it off, so its writes keep the measured M5 path. */
+  detectConflicts?: boolean;
   onStatus?: (status: PersistStatus) => void;
   /** E26-U1b: the bench's write-start hook wraps the opened store (`?bench=1` only). */
   wrapStore?: (store: DocumentStore) => DocumentStore;
@@ -158,9 +190,13 @@ export type PersistenceSession = Readonly<{
   /** Resolves when the open and restore have finished or failed (and autosave is attached, if it is). */
   ready: Promise<void>;
   status(): PersistStatus;
-  /** Whether autosave is attached (never after a failed restore until a discard). */
+  /** Whether autosave is attached (after a failed restore, only by a choice). */
   attached(): boolean;
   flush(): Promise<void>;
+  /** V43-H2: whether leaving the page now would lose work. */
+  unsaved(): boolean;
+  /** V43-H3 "Save this version": writes this document over the entry. Only after a conflict. */
+  overwrite(): Promise<void>;
   /** "Discard stored document": `clear`, then autosave attaches. Only after a failed restore. */
   discard(): Promise<void>;
   /** E26-U6a: the press ended; starts a write the press held, if any. No-op otherwise. */
@@ -170,21 +206,27 @@ export type PersistenceSession = Readonly<{
 }>;
 
 /**
- * The `?persist=1` composition (section 5.3): open the store, restore (section 5.2), then create
+ * The persistence composition (section 5.3, V-43): open the store, restore (section 5.2), then create
  * the autosave and subscribe, in that order, so no autosave runs before the restore has finished
- * or failed. After a failed restore autosave stays off until "Discard stored document".
+ * or failed. After a failed restore autosave stays off until "Discard stored document"; after a
+ * restore that met earlier edits (V43-H5), until "Save this version".
  */
 export function attachPersistence(
   editor: Editor,
   options: PersistenceOptions = {},
 ): PersistenceSession {
-  const baseRevision = options.baseRevision ?? editor.getSnapshot().revision;
+  const committed = (): PersistenceEnvelope['document'] =>
+    editor.query({ type: 'committedDocument' });
+  const baseDocument = options.baseDocument ?? committed();
+  // V43-H2: the document last loaded or saved, and the one a write in flight holds.
+  let baseline = baseDocument;
+  let writing: PersistenceEnvelope['document'] | null = null;
   let disposed = false;
   let store: DocumentStore | null = null;
   let autosave: Autosave | null = null;
   let unsubscribe: (() => void) | null = null;
   let saved = 0;
-  let discarding = false;
+  let choosing = false;
   let current: PersistStatus = { state: 'restoring' };
 
   const report = (status: PersistStatus): void => {
@@ -196,6 +238,8 @@ export function attachPersistence(
     report({ state: 'error', stage, code: result.code, path: result.path });
 
   const onResult = (result: WriteResult): void => {
+    if (result.ok && writing !== null) baseline = writing;
+    writing = null;
     if (result.ok) {
       saved += 1;
       report({ state: 'saved', count: saved });
@@ -206,7 +250,11 @@ export function attachPersistence(
   const attach = (target: DocumentStore, empty: boolean): void => {
     const scheduler = createAutosave({
       store: target,
-      envelope: () => persistenceEnvelope(editor),
+      envelope: () => {
+        const envelope = persistenceEnvelope(editor);
+        writing = envelope.document;
+        return envelope;
+      },
       ...(options.delayMs === undefined ? {} : { delayMs: options.delayMs }),
       ...(options.maxWaitMs === undefined ? {} : { maxWaitMs: options.maxWaitMs }),
       ...(options.timers === undefined ? {} : { timers: options.timers }),
@@ -217,7 +265,7 @@ export function attachPersistence(
     unsubscribe = editor.subscribe((event) => {
       if (schedulesWrite(event)) scheduler.schedule();
     });
-    if (empty && editor.getSnapshot().revision !== baseRevision) scheduler.schedule();
+    if (empty && editor.query({ type: 'document' }) !== baseDocument) scheduler.schedule();
   };
 
   const start = async (): Promise<void> => {
@@ -226,6 +274,7 @@ export function attachPersistence(
       ...(options.indexedDB === undefined ? {} : { indexedDB: options.indexedDB }),
       databaseName: options.databaseName ?? PERSIST_DATABASE_NAME,
       ...(options.key === undefined ? {} : { key: options.key }),
+      detectConflicts: options.detectConflicts ?? true,
     });
     if (disposed) {
       if (opened.ok) opened.store.close();
@@ -247,11 +296,17 @@ export function attachPersistence(
       attach(store, true);
       return;
     }
+    if (editor.query({ type: 'document' }) !== baseDocument) {
+      // V43-H5: edits made during the read are never replaced; the person chooses.
+      failed('restore', { code: 'persistence.conflict', path: '' });
+      return;
+    }
     const loaded = loadEnvelope(editor, read.envelope);
     if (!loaded.ok) {
       failed('restore', loaded);
       return;
     }
+    baseline = committed();
     report({ state: 'restored' });
     attach(store, false);
   };
@@ -267,18 +322,42 @@ export function attachPersistence(
     status: () => current,
     attached: () => autosave !== null,
     flush: () => (autosave === null || disposed ? Promise.resolve() : autosave.flush()),
+    unsaved(): boolean {
+      const document = committed();
+      return (
+        document !== baseline ||
+        (writing !== null && writing !== document) ||
+        editor.query({ type: 'document' }) !== document
+      );
+    },
+    async overwrite(): Promise<void> {
+      const target = store;
+      if (disposed || choosing || target === null || !offersOverwrite(current)) return;
+      choosing = true;
+      try {
+        const read = await target.read();
+        // The conflict stays, so the button can be pressed again.
+        if (!read.ok && read.code.startsWith('persistence.')) return;
+        if (disposed) return;
+        if (autosave === null) attach(target, false);
+        autosave?.schedule();
+        await autosave?.flush();
+      } finally {
+        choosing = false;
+      }
+    },
     async discard(): Promise<void> {
       const target = store;
-      if (disposed || discarding || target === null || autosave !== null) return;
+      if (disposed || choosing || target === null || autosave !== null) return;
       if (!offersDiscard(current)) return;
-      discarding = true;
+      choosing = true;
       let cleared: Awaited<ReturnType<DocumentStore['clear']>>;
       try {
         cleared = await target.clear();
       } catch {
         cleared = { ok: false, code: 'persistence.write-failed', path: '' };
       } finally {
-        discarding = false;
+        choosing = false;
       }
       if (disposed) return;
       if (!cleared.ok) {
