@@ -7,12 +7,15 @@ import {
   DOCUMENT_ERROR_CODES,
   MAX_TEXT_LENGTH,
   isValidId,
+  TEXT_FLAGS,
+  textStyleOf,
   validateAnyDocument,
   type Color,
   type DocumentV8,
   type Effect,
   type Frame,
   type ParseResult,
+  type TextFlag,
   type TextNodeV8,
 } from '@vector-studio/model';
 import {
@@ -22,7 +25,7 @@ import {
   pasteSource,
   pasteTargetOf,
 } from './clipboard.js';
-import { buildExportScene, exportSceneToSvg } from './export.js';
+import { buildExportScene, exportSceneToSvg, svgOmissions } from './export.js';
 import { isSvgText, svgToFragment, type SvgTextRun } from './svg-import.js';
 import { ExpansionCache, expansionFailure } from './expansion.js';
 import {
@@ -62,7 +65,15 @@ import {
   type CanonicalBinding,
 } from './keymap.js';
 import { SceneProjector, type EffectProjection } from './projector.js';
-import { TextLayoutCache, layoutRequest, type TextLayouter } from './text.js';
+import {
+  flagOnOver,
+  TextLayoutCache,
+  layoutRequest,
+  requestRun,
+  styleBefore,
+  textLength,
+  type TextLayouter,
+} from './text.js';
 import { emptySplit, probeNow, textProbe, type RelayoutSplit } from './text-probe.js';
 import {
   caretAfterInsertion,
@@ -342,6 +353,8 @@ type Gesture = {
   /** V-34 section 4.1: placement targets and resizes of the updates, for the commit's pass. */
   placed: Set<string>;
   resized: Map<string, Frame>;
+  /** V48-E1: whether each placed node keeps its index at the commit's pass. */
+  indexed: Map<string, boolean>;
 };
 
 /**
@@ -477,8 +490,8 @@ const RELATIVE_COMMANDS: ReadonlySet<string> = new Set([
  * The commands that commit an active text gesture first by the forced end (M6b contract,
  * section 7.3), then run on the committed document: every document command, `undo`, `redo`,
  * `loadDocument`, `setTool`, `setSelection`, `setScope`, `enterTextEdit`, `enterPathEdit`,
- * `exitTextEdit`, `endComposition` and `setActivePage` (also to the current page). The input
- * paths (`pointercancel`, a press, an acting edit-mode key) end it in `dispatch`.
+ * `exitTextEdit`, `endComposition`, `setActivePage` (also to the current page) and
+ * `toggleTextStyle` (V49-E2). The input paths (`pointercancel`, a press, an acting edit-mode key) end it in `dispatch`.
  */
 const FORCED_END_COMMANDS: ReadonlySet<string> = new Set([
   ...DOCUMENT_COMMANDS,
@@ -493,6 +506,7 @@ const FORCED_END_COMMANDS: ReadonlySet<string> = new Set([
   'exitTextEdit',
   'endComposition',
   'setActivePage',
+  'toggleTextStyle',
 ]);
 
 /** Extension commands may nest this deep through `runCommand` (P5-U5). */
@@ -754,8 +768,8 @@ function emptyDocument(ids: IdSource): DocumentV8 {
   };
 }
 
-/** A frozen plain copy of a text edit state. */
-function freezeTextEdit(next: TextEditState): TextEditState {
+/** A frozen plain copy of `next`, without its typing style (V49-E2) when `dropTyping`. */
+function freezeTextEdit(next: TextEditState, dropTyping = false): TextEditState {
   return deepFreeze({
     id: next.id,
     pending:
@@ -770,6 +784,7 @@ function freezeTextEdit(next: TextEditState): TextEditState {
     focus: next.focus,
     affinity: next.affinity,
     composition: next.composition === null ? null : { ...next.composition },
+    ...(next.typing === undefined || dropTyping ? {} : { typing: { ...next.typing } }),
   });
 }
 
@@ -1716,6 +1731,8 @@ class EditorCore implements Editor {
       case 'endComposition':
         // The forced end above committed an active composition (M6b-H2); else a no-op.
         return { ok: true, ids: [] };
+      case 'toggleTextStyle':
+        return this.toggleTextStyle(command.key);
       case 'setPolygonSides':
         if (!isPolygonSides(command.sides)) return failure('editor.invalid-command', '/sides');
         this.setPolygonSides(command.sides);
@@ -1893,9 +1910,11 @@ class EditorCore implements Editor {
           return instanceLayerCorners(this.document, id, node, this.expansions);
         }
         case 'exportScene':
-        case 'exportSvg': {
+        case 'exportSvg':
+        case 'exportSvgOmissions': {
+          const none = query.type === 'exportSvgOmissions' ? [] : null;
           const ids: unknown = query.ids;
-          if (ids !== undefined && !Array.isArray(ids)) return null;
+          if (ids !== undefined && !Array.isArray(ids)) return none;
           const scene = buildExportScene(
             {
               document: this.document,
@@ -1906,7 +1925,8 @@ class EditorCore implements Editor {
             },
             ids as readonly string[] | undefined,
           );
-          if (scene === null) return null;
+          if (scene === null) return none;
+          if (query.type === 'exportSvgOmissions') return svgOmissions(scene);
           return query.type === 'exportScene' ? scene : exportSceneToSvg(scene);
         }
         case 'sampleColor': {
@@ -2086,6 +2106,8 @@ class EditorCore implements Editor {
     // clipboard event alone (section 6).
     const clipboardAction = binding.action === 'copy' || binding.action === 'cut';
     if (clipboardAction && this.selection.length === 0) return done(false);
+    // V49-E3: a held key would flip the style back and forth.
+    if (binding.action === 'toggleTextStyle' && event.repeat === true) return done(true);
     return { ...this.runAction(binding), consumed: true };
   }
 
@@ -2226,6 +2248,12 @@ class EditorCore implements Editor {
         const lock = selection.some((id) => this.document.nodes[id]?.locked !== true);
         return this.run({ type: 'setLayerState', ids: selection, locked: lock });
       }
+      case 'toggleTextStyle':
+        // V49-E3.
+        return this.run({
+          type: 'toggleTextStyle',
+          key: (binding.args as { key: TextFlag }).key,
+        });
       case 'toggleVisible': {
         // V31-E5: hide all when any selected node is visible, else show all; one step.
         if (selection.length === 0) return nothing;
@@ -2431,6 +2459,7 @@ class EditorCore implements Editor {
       text,
       placed: new Set(),
       resized: new Map(),
+      indexed: new Map(),
     };
     return true;
   }
@@ -2463,6 +2492,7 @@ class EditorCore implements Editor {
     let document = gesture.base;
     const touched = new Set<string>();
     const created: string[] = [];
+    const indexed = new Map<string, boolean>();
     for (const [index, command] of (commands as readonly DocumentCommand[]).entries()) {
       if (typeof command !== 'object' || command === null) {
         return failure('editor.invalid-command', `/commands/${index}`);
@@ -2476,8 +2506,11 @@ class EditorCore implements Editor {
       document = result.document;
       result.touched.forEach((id) => touched.add(id));
       collectLayoutMarks(gesture, result);
+      result.indexed?.forEach(([id, keep]) => indexed.set(id, keep));
       created.push(...result.created);
     }
+    // V48-E1: the discarded updates' index flags go with them.
+    gesture.indexed = indexed;
     // Nodes an earlier update or replace changed return to their pre-gesture state, so they are
     // part of this change too; the event lists the nodes that differ from the live document.
     gesture.touched.forEach((id) => touched.add(id));
@@ -2509,6 +2542,7 @@ class EditorCore implements Editor {
       );
       if (!sized.ok) return sized;
       collectLayoutMarks(gesture, sized);
+      sized.indexed?.forEach(([id, keep]) => gesture.indexed.set(id, keep));
       document = sized.document;
       touched = sized.touched;
     }
@@ -2531,6 +2565,7 @@ class EditorCore implements Editor {
     if (!result.ok) return result;
     result.touched.forEach((id) => gesture.touched.add(id));
     collectLayoutMarks(gesture, result);
+    result.indexed?.forEach(([id, keep]) => gesture.indexed.set(id, keep));
     gesture.updated = true;
     this.changeDocument(result.document, 'gesture-update', result.touched);
     return { ok: true, ids: result.created };
@@ -2571,7 +2606,12 @@ class EditorCore implements Editor {
       gesture.touched,
       this.extensions,
       this.expansions,
-      { placed: gesture.placed, resized: gesture.resized, layout: this.layout },
+      {
+        placed: gesture.placed,
+        resized: gesture.resized,
+        indexed: gesture.indexed,
+        layout: this.layout,
+      },
     );
     // A refit that fails the model's rules (binary64 overflow) leaves the live document as is.
     const after = refit.ok ? refit.document : this.document;
@@ -2930,7 +2970,7 @@ class EditorCore implements Editor {
     const result = this.run({
       type: 'createText',
       frame,
-      runs: [{ text, family: style.family, size: style.size, color: style.color }],
+      runs: [{ text, ...style }],
       sizing,
       parent,
       index: Math.min(pending.index, siblings),
@@ -3041,6 +3081,67 @@ class EditorCore implements Editor {
   }
 
   /**
+   * `toggleTextStyle` (V-49 contract, V49-E2). `run` has already committed an active composition
+   * (M6b section 7.3).
+   */
+  private toggleTextStyle(key: unknown): CommandResult {
+    if (!(TEXT_FLAGS as readonly unknown[]).includes(key)) {
+      return failure('editor.invalid-command', '/key');
+    }
+    const flag = key as TextFlag;
+    const edit = this.textEdit;
+    if (edit === null) return this.toggleSelectedTexts(flag);
+    if (edit.pending !== null) {
+      const { pending } = edit;
+      const style = textStyleOf({ ...pending.style, [flag]: pending.style[flag] !== true });
+      this.setTextEditState({ ...edit, pending: { ...pending, style } });
+      return { ok: true, ids: [] };
+    }
+    const node = editableText(this.document, this.activePage, edit.id!);
+    if (node === undefined) return { ok: true, ids: [] };
+    const start = Math.min(edit.anchor, edit.focus);
+    const end = Math.max(edit.anchor, edit.focus);
+    if (start < end) {
+      const on = !flagOnOver(node.runs, start, end, flag);
+      return this.run({ type: 'setTextStyle', id: node.id, start, end, style: { [flag]: on } });
+    }
+    // The typing style holds only what differs from the style the next character would take.
+    const base = styleBefore(node.runs, start)[flag] === true;
+    const typing: { bold?: boolean; italic?: boolean; underline?: boolean } = { ...edit.typing };
+    const on = !(typing[flag] ?? base);
+    if (on === base) delete typing[flag];
+    else typing[flag] = on;
+    this.setTextEditState(
+      Object.keys(typing).length === 0 ? freezeTextEdit(edit, true) : { ...edit, typing },
+    );
+    return { ok: true, ids: [] };
+  }
+
+  /** V49-E2 outside edit mode: every selected, unlocked text node's whole text, as one step. */
+  private toggleSelectedTexts(flag: TextFlag): CommandResult {
+    const nodes = this.selection.flatMap((id) => {
+      const node = editableText(this.document, this.activePage, id);
+      return node === undefined || isLocked(this.document, id) ? [] : [node];
+    });
+    if (nodes.length === 0) return { ok: true, ids: [] };
+    const on = !nodes.every((node) => node.runs.every((run) => run[flag] === true));
+    const commands = nodes.map((node): DocumentCommand => ({
+      type: 'setTextStyle',
+      id: node.id,
+      start: 0,
+      end: textLength(node.runs),
+      style: { [flag]: on },
+    }));
+    if (commands.length === 1) return this.run(commands[0]!);
+    this.interrupt();
+    this.beginGesture();
+    const result = this.replaceGesture(commands);
+    if (result.ok) this.commitGesture();
+    else this.cancelGesture();
+    return result;
+  }
+
+  /**
    * `setTextSelection` (section 3.1): the affinity's shape, `editor.no-text-edit`, then the
    * offsets on stops.
    */
@@ -3114,6 +3215,12 @@ class EditorCore implements Editor {
         return done(false);
       case 'consume':
         return done(true);
+      case 'style': {
+        // V49-E3; a key repeat would flip the style back and forth.
+        const binding = this.bindings.get(route.chord);
+        if (event.repeat === true || binding === undefined) return done(true);
+        return { ...this.runAction(binding), consumed: true };
+      }
       case 'exit':
         // Escape: edit mode ends, the node stays selected (section 3.3).
         this.run({ type: 'exitTextEdit' });
@@ -3301,13 +3408,22 @@ class EditorCore implements Editor {
     let command: DocumentCommand | null = null;
     if (pending === null) {
       const { start, end } = record;
-      command = { type: 'setText', id: record.edit.id!, start, end, text };
+      const { typing } = record.edit;
+      command = {
+        type: 'setText',
+        id: record.edit.id!,
+        start,
+        end,
+        text,
+        // V49-E2: every replace starts from the pre-gesture document, so each takes the style.
+        ...(typing === undefined ? {} : { style: typing }),
+      };
     } else if (text.length > 0) {
       const { parent, frame, sizing, style } = pending;
       command = {
         type: 'createText',
         frame,
-        runs: [{ text, family: style.family, size: style.size, color: style.color }],
+        runs: [{ text, ...style }],
         sizing,
         parent,
         // Clamped as `createPendingText` clamps it.
@@ -3590,12 +3706,11 @@ class EditorCore implements Editor {
     if (layouts === null) return failure('editor.no-text-layout');
     const centre = command.pointer ?? command.at ?? this.viewportCentre();
     if (centre === null) return failure('editor.no-viewport-size');
-    const { family, size, color } = this.textStyle;
     const laid =
       text.length > MAX_TEXT_LENGTH
         ? { width: 0, height: 0 }
         : layouts.layoutRequest({
-            runs: [{ text, family, size }],
+            runs: [requestRun(text, this.textStyle)],
             width: null,
             align: 'left',
             letterSpacing: 0,
@@ -3611,7 +3726,7 @@ class EditorCore implements Editor {
         width: laid.width,
         height: laid.height,
       },
-      runs: [{ text, family, size, color }],
+      runs: [{ text, ...this.textStyle }],
       sizing: 'autoWidth',
       parent,
     });
@@ -3642,7 +3757,14 @@ class EditorCore implements Editor {
     this.textCaretAfter = after;
     let result: CommandResult;
     try {
-      result = this.run({ type: 'setText', id, start, end, text });
+      result = this.run({
+        type: 'setText',
+        id,
+        start,
+        end,
+        text,
+        ...(edit.typing === undefined ? {} : { style: edit.typing }),
+      });
     } finally {
       this.textCaretAfter = null;
     }
@@ -3764,8 +3886,21 @@ class EditorCore implements Editor {
    * A text edit state equal to the current one raises no event (M6b-S1). Every call sets the
    * goal x (M6b-S3): `goalX` from a vertical move, else null, which clears it.
    */
-  private setTextEditState(next: TextEditState | null, goalX: number | null = null): void {
+  private setTextEditState(state: TextEditState | null, goalX: number | null = null): void {
     const current = this.textEdit;
+    let next = state;
+    if (
+      next !== null &&
+      next.typing !== undefined &&
+      next.typing === current?.typing &&
+      (next.id !== current.id ||
+        next.anchor !== current.anchor ||
+        next.focus !== current.focus ||
+        next.affinity !== current.affinity)
+    ) {
+      // V49-E2: a caret or selection change drops the typing style it carries over.
+      next = freezeTextEdit(next, true);
+    }
     this.goalX = next === null ? null : goalX;
     if (next === null) this.textScopeExit = false;
     if (JSON.stringify(next) === JSON.stringify(current)) return;
@@ -3784,6 +3919,34 @@ class EditorCore implements Editor {
    * load, which always ends it) the caret is clamped and moved down to stops (section 4.1).
    */
   private syncTextEdit(previous?: DocumentV8 | null): void {
+    this.placeTextEdit(previous);
+    if (previous !== undefined) this.trimTyping();
+  }
+
+  /**
+   * V49-E2: after a document change at an unmoved caret, the typing style keeps only the flags that
+   * still differ from the style the next character would take. Not while composing, whose own text
+   * already has the style.
+   */
+  private trimTyping(): void {
+    const edit = this.textEdit;
+    if (edit === null || edit.typing === undefined || edit.composition !== null) return;
+    const node =
+      edit.id === null ? undefined : editableText(this.document, this.activePage, edit.id);
+    if (node === undefined) return;
+    const base = styleBefore(node.runs, edit.focus);
+    const kept = Object.entries(edit.typing).filter(
+      ([flag, on]) => on !== (base[flag as TextFlag] === true),
+    );
+    if (kept.length === Object.keys(edit.typing).length) return;
+    this.setTextEditState(
+      kept.length === 0
+        ? freezeTextEdit(edit, true)
+        : { ...edit, typing: Object.fromEntries(kept) },
+    );
+  }
+
+  private placeTextEdit(previous?: DocumentV8 | null): void {
     const edit = this.textEdit;
     if (edit === null) return;
     const selection = this.selection;

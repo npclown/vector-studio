@@ -1,3 +1,7 @@
+import {
+  SCENE_TEXT_UNDERLINE_OFFSET,
+  SCENE_TEXT_UNDERLINE_THICKNESS,
+} from '@vector-studio/contracts';
 import type {
   Editor,
   ExportNode,
@@ -10,12 +14,24 @@ import type {
   ScenePaint,
   ScenePathGeometry,
 } from '@vector-studio/editor-core';
+import {
+  applyEffects,
+  blurBackdrop,
+  createLayer,
+  deviceEffects,
+  effectRect,
+  hardenedCoverage,
+  type Context,
+  type Layer,
+  type Surface,
+} from './export-effects.js';
 import { planDecode } from './image-source.js';
 
 // V-30 export contract (docs/plans/viz-v30-export-contract.md), section 3: a PNG of the export
 // scene painted with Canvas 2D in the page's document, so the fonts registered for text layout
 // draw as on the editor canvas. V-32 (image contract, V32-E4): image paints draw after their
-// images decode (`createImageBitmap`); a failed decode leaves that paint out.
+// images decode (`createImageBitmap`); a failed decode leaves that paint out. V-45: effects are
+// in export-effects.ts.
 
 /** V30-P1: the largest side and pixel count of an exported image. */
 export const EXPORT_MAX_SIDE = 16_384;
@@ -38,8 +54,6 @@ function cssBlendMode(mode: SceneBlendMode): string {
   return mode.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 }
 
-type Context = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
-type Surface = HTMLCanvasElement | OffscreenCanvas;
 type Matrix = SceneAffine;
 
 function multiply(m: Matrix, n: Matrix): Matrix {
@@ -234,26 +248,62 @@ class Painter {
     private readonly bitmaps: Bitmaps = new Map(),
   ) {}
 
-  layer(): { surface: Surface; context: Context } {
-    const surface = this.make(this.width, this.height);
-    // With some DOM lib versions (the reference PC's), `getContext('2d')` on the surface union
-    // includes the other context kinds (TS2322); with others the assertion is a no-op.
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
-    const context = surface.getContext('2d') as Context | null;
-    if (context === null) throw new Error('exportPng: no 2d context');
-    return { surface, context };
+  layer(): Layer {
+    return createLayer(this.make, this.width, this.height);
   }
 
-  /** Paints `layer` onto `context` at device scale, with `alpha` and blend mode `mode` (V35-E3). */
-  composite(context: Context, layer: Surface, alpha: number, mode?: SceneBlendMode): void {
+  /**
+   * Paints `layer` onto `context` at device scale with its origin at (`x`, `y`), with `alpha`
+   * and blend mode `mode` (V35-E3).
+   */
+  composite(
+    context: Context,
+    layer: Surface,
+    alpha: number,
+    mode?: SceneBlendMode,
+    x = 0,
+    y = 0,
+  ): void {
     context.save();
     context.setTransform(1, 0, 0, 1, 0, 0);
     context.globalAlpha = alpha;
     if (mode !== undefined && mode !== 'normal' && mode !== 'passThrough') {
       context.globalCompositeOperation = cssBlendMode(mode) as GlobalCompositeOperation;
     }
-    context.drawImage(layer, 0, 0);
+    context.drawImage(layer, x, y);
     context.restore();
+  }
+
+  /**
+   * V-45 contract, section 3: an effect root. Its content is painted by a painter of its own
+   * layer, so content outside this target still casts into it, and nothing inside is cut at it.
+   */
+  effectRoot(context: Context, node: ExportNode, m: Matrix): void {
+    const { effects, contentBounds } = node;
+    if (effects === undefined || contentBounds === undefined) return;
+    if (contentBounds.width === 0 && contentBounds.height === 0) return;
+    const device = deviceEffects(effects, m);
+    const rect = effectRect(contentBounds, m, device, this.width, this.height);
+    if (rect === null) return;
+    const inner = new Painter(rect.width, rect.height, this.make, this.scene, this.bitmaps);
+    const content = inner.layer();
+    inner.draw(content.context, node, multiply([1, 0, 0, 1, -rect.x, -rect.y], m));
+    let coverage: Layer | null = null;
+    const hard = () => (coverage ??= hardenedCoverage(this.make, content));
+    const result = applyEffects(this.make, content, device, hard);
+    if (device.backgroundBlur > 0) {
+      blurBackdrop(
+        this.make,
+        context,
+        this.width,
+        this.height,
+        rect,
+        hard(),
+        device.backgroundBlur,
+        node.opacity,
+      );
+    }
+    this.composite(context, result.surface, node.opacity, node.blendMode, rect.x, rect.y);
   }
 
   /**
@@ -452,6 +502,10 @@ class Painter {
     const node = this.scene.nodes.get(id);
     if (node === undefined || !(node.opacity > 0)) return;
     const m = multiply(parent, node.transform);
+    if (node.effects !== undefined) {
+      this.effectRoot(context, node, m);
+      return;
+    }
     // Isolated opacity (E25-K1, and the P3 joint draw of a leaf), a blend root or an isolating
     // container (V35-E3): one layer, composited once with the node's opacity and mode.
     const mode = node.blendMode;
@@ -501,8 +555,18 @@ class Painter {
         context.textAlign = 'left';
         context.direction = 'ltr';
         for (const run of node.runs) {
-          context.font = `${run.size}px ${run.fontList}`;
+          // V49-E4: the face, and the underline under the text.
+          const face = `${run.italic === true ? 'italic ' : ''}${run.bold === true ? 'bold ' : ''}`;
+          context.font = `${face}${run.size}px ${run.fontList}`;
           context.fillStyle = cssColor(run.color);
+          if (run.underline !== undefined && run.clusters.length > 0) {
+            context.fillRect(
+              run.underline.x,
+              run.clusters[0]!.y + SCENE_TEXT_UNDERLINE_OFFSET * run.size,
+              run.underline.width,
+              SCENE_TEXT_UNDERLINE_THICKNESS * run.size,
+            );
+          }
           for (const cluster of run.clusters) context.fillText(cluster.text, cluster.x, cluster.y);
         }
         context.restore();
@@ -545,7 +609,8 @@ export function exportPixelSize(
  * Paints the export scene of `ids` (or of the active page) at `scale` and returns it as a PNG
  * (V-30 export contract, section 3), or null when nothing would draw. Rejects with a
  * `RangeError` when the scale is out of (0, 16] or the image would exceed 16,384 px on a side or
- * 2^27 pixels, and with an `Error` when the browser cannot paint or encode it. Call it in the
+ * 2^27 pixels (an effect's layer: V-45 contract, V45-P6), and with an `Error` when the browser
+ * cannot paint its shadows and blurs, or cannot paint or encode it at all. Call it in the
  * browser, where the text layout port registered its fonts.
  */
 export async function exportPng(
@@ -571,6 +636,13 @@ export async function exportPng(
   try {
     const painter = new Painter(size.width, size.height, defaultSurface, scene, bitmaps);
     const { surface, context } = painter.layer();
+    // V45-P6: no effect is left out silently.
+    const blurs = [...scene.nodes.values()].some((node) =>
+      node.effects?.some((effect) => effect.sigma > 0),
+    );
+    if (blurs && !('filter' in context)) {
+      throw new Error('this browser cannot draw shadows and blurs in a PNG');
+    }
     const { x, y } = scene.bounds;
     const base: Matrix = [scale, 0, 0, scale, -x * scale, -y * scale];
     for (const id of scene.rootOrder) painter.node(context, id, base);

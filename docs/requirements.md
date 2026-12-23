@@ -61,6 +61,7 @@ Non-destructive boolean groups, stroke outlining, and path simplification are de
 
 - Multiple styled runs in a text node
 - Font family, size, and color per run
+- Bold, italic, and underline per run ([V-49](plans/viz-v49-text-styles-contract.md))
 - Wrapping and auto width/height
 - Letter spacing, line height, and paragraph alignment
 - Normal caret and selection behavior
@@ -109,7 +110,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Click, additive, and marquee selection
 - Move, resize, and rotate
 - Shift draws square boxes and keeps proportions while resizing; Alt draws and resizes from the centre (since 2026-12-23, requested by the user; [V-47 contract](plans/viz-v47-drag-modifiers-contract.md))
-- Grouping and layer reordering
+- Grouping and layer reordering, also by dragging rows in the layer tree, within a container or into another ([V-48 contract](plans/viz-v48-layer-drag-contract.md))
 - Align and distribute
 - Snapping to object/frame edges and centers, equal spacing, and rotation angles
 - Rulers, page guides and frame layout grids (grid, columns, rows), with snapping to guides and grid lines (since 2026-11-12, requested by the user; [V-38 contract](plans/viz-v38-rulers-guides-grids-contract.md))
@@ -130,6 +131,7 @@ All persistent changes occur through commands and transactions. Continuous point
 - Host-controlled persistence
 - Optional IndexedDB adapter with autosave
 - Restore document content and the last open page
+- The next-host studio autosaves by default, warns before leaving with unsaved work, and never lets one tab silently replace another tab's saved work (since 2026-12-23, [V-43](plans/viz-v43-default-autosave-contract.md))
 - Do not restore transient selection, hover, zoom, or panel state initially
 
 ## Path rendering failures
@@ -155,7 +157,7 @@ Decided 2026-10-24 for P3 ([E11-Q3 (a)](plans/d9-e11-p3-c03-c05-closure-contract
 
 Initially, trusted extensions are registered by the host at build time. They may contribute node definitions, tools, commands, shortcuts, and UI panels. Extensions use commands, queries, and events rather than mutating the store or renderer directly.
 
-Untrusted plugins, sandbox execution, a marketplace, import of formats other than SVG, raster editing, animation, and real-time collaboration are deferred. Export to PNG (at a scale) and SVG of the page, the selection or an artboard is supported since 2026-11-09 (requested by the user; [V-30 export contract](plans/viz-v30-export-contract.md)); other formats (JPEG, PDF) and export settings stored in the document stay deferred. SVG import is supported since 2026-11-12 (requested by the user): SVG markup pasted on the canvas, SVG files pasted, dropped on the canvas or chosen in an Import section become editable paths, rectangles, ellipses, groups, mask groups and text ([V-33 SVG import contract](plans/viz-v33-svg-import-contract.md)); raster content, patterns, masks, filters and markers in an SVG are dropped and reported.
+Untrusted plugins, sandbox execution, a marketplace, import of formats other than SVG, raster editing, animation, and real-time collaboration are deferred. Export to PNG (at a scale) and SVG of the page, the selection or an artboard is supported since 2026-11-09 (requested by the user; [V-30 export contract](plans/viz-v30-export-contract.md)), with shadows and blurs since 2026-12-23, except a background blur in SVG, which is left out and reported ([V-45 contract](plans/viz-v45-export-effects-contract.md)); other formats (JPEG, PDF) and export settings stored in the document stay deferred. SVG import is supported since 2026-11-12 (requested by the user): SVG markup pasted on the canvas, SVG files pasted, dropped on the canvas or chosen in an Import section become editable paths, rectangles, ellipses, groups, mask groups and text ([V-33 SVG import contract](plans/viz-v33-svg-import-contract.md)); raster content, patterns, masks, filters and markers in an SVG are dropped and reported.
 
 Future considerations (recorded 2026-11-04 at the user's request; no work is scheduled). Today's extension surface ([host API guide](host-api.md#extensions)) covers path-shaped custom node types that use the node's own fill and stroke, commands, tools, key bindings and UI panels; import or export (deferred above) could later be built as extension commands on the public commands and queries. These need engine or core changes first, because the scene contract or the extension boundary has no place for them:
 

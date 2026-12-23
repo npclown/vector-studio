@@ -1,5 +1,13 @@
 import type { TextLayoutPort, TextLayoutRequest, TextLayoutResult } from '@vector-studio/contracts';
-import type { Frame, TextNodeV8, TextRun } from '@vector-studio/model';
+import {
+  sameTextStyle,
+  textStyleOf,
+  type Frame,
+  type TextFlag,
+  type TextNodeV8,
+  type TextRun,
+  type TextRunStyle,
+} from '@vector-studio/model';
 import { deepFreeze } from './freeze.js';
 import { rotate } from './geometry.js';
 import { probeNow, type RelayoutSplit } from './text-probe.js';
@@ -21,13 +29,27 @@ export const TEXT_LAYOUT_CACHE_SIZE = 10_000;
 /** The size a command may author (M6a-Q19); derived sizes may go below it. */
 export const MIN_AUTHORED_TEXT_SIZE = 0.5;
 
+/** V49-L1: a request run of `text` in `style`: the family, size and face. */
+export function requestRun(
+  text: string,
+  style: Omit<TextRunStyle, 'color'>,
+): TextLayoutRequest['runs'][number] {
+  return {
+    text,
+    family: style.family,
+    size: style.size,
+    ...(style.bold === true ? { bold: true } : {}),
+    ...(style.italic === true ? { italic: true } : {}),
+  };
+}
+
 /**
- * The request of a node (section 5): its runs without colour, `width` null for `autoWidth`, else
+ * The request of a node (section 5): its runs without colour and underline, `width` null for `autoWidth`, else
  * the stored frame width, and its alignment, letter spacing and line height.
  */
 export function layoutRequest(node: TextNodeV8): TextLayoutRequest {
   return {
-    runs: node.runs.map((run) => ({ text: run.text, family: run.family, size: run.size })),
+    runs: node.runs.map((run) => requestRun(run.text, run)),
     width: node.sizing === 'autoWidth' ? null : node.frame.width,
     align: node.align,
     letterSpacing: node.letterSpacing,
@@ -339,7 +361,7 @@ export function scaledRuns(runs: readonly TextRun[], s: number): TextRun[] {
 
 // Run helpers of the text commands (section 6.1). Offsets are UTF-16 units into the node text.
 
-type Style = Pick<TextRun, 'family' | 'size' | 'color'>;
+type Style = TextRunStyle;
 
 export function textLength(runs: readonly TextRun[]): number {
   return runs.reduce((total, run) => total + run.text.length, 0);
@@ -347,21 +369,6 @@ export function textLength(runs: readonly TextRun[]): number {
 
 export function nodeText(runs: readonly TextRun[]): string {
   return runs.map((run) => run.text).join('');
-}
-
-function sameStyle(a: Style, b: Style): boolean {
-  return (
-    a.family === b.family &&
-    a.size === b.size &&
-    a.color.r === b.color.r &&
-    a.color.g === b.color.g &&
-    a.color.b === b.color.b &&
-    a.color.a === b.color.a
-  );
-}
-
-function styleOf(run: TextRun): Style {
-  return { family: run.family, size: run.size, color: run.color };
 }
 
 /** Whether offset `o` falls between the high and the low surrogate of a pair. */
@@ -377,9 +384,20 @@ export function styleBefore(runs: readonly TextRun[], offset: number): Style {
   let end = 0;
   for (const run of runs) {
     end += run.text.length;
-    if (offset - 1 < end) return styleOf(run);
+    if (offset - 1 < end) return textStyleOf(run);
   }
-  return styleOf(runs[runs.length - 1]!);
+  return textStyleOf(runs[runs.length - 1]!);
+}
+
+/** Whether every character of `[start, end)` has `flag` on; false for an empty range (V49-E2). */
+export function flagOnOver(
+  runs: readonly TextRun[],
+  start: number,
+  end: number,
+  flag: TextFlag,
+): boolean {
+  const covered = sliceRuns(runs, start, end);
+  return covered.length > 0 && covered.every((run) => run[flag] === true);
 }
 
 /** The runs cut to `[start, end)`, empty pieces dropped. */
@@ -404,7 +422,7 @@ export function canonicalRuns(runs: readonly TextRun[], fallback: Style): TextRu
   for (const run of runs) {
     if (run.text.length === 0) continue;
     const last = out[out.length - 1];
-    if (last !== undefined && sameStyle(last, run)) {
+    if (last !== undefined && sameTextStyle(last, run)) {
       out[out.length - 1] = { ...last, text: last.text + run.text };
     } else {
       out.push(run);
@@ -413,17 +431,21 @@ export function canonicalRuns(runs: readonly TextRun[], fallback: Style): TextRu
   return out.length === 0 ? [{ text: '', ...fallback }] : out;
 }
 
-/** `setText`: `[start, end)` replaced with `text` in the style of the character before `start`. */
+/**
+ * `setText`: `[start, end)` replaced with `text` in the style of the character before `start`,
+ * with `over` applied to the inserted text only (V49-E1).
+ */
 export function replaceText(
   runs: readonly TextRun[],
   start: number,
   end: number,
   text: string,
+  over: Partial<Style> = {},
 ): TextRun[] {
   const style = styleBefore(runs, start);
   const length = textLength(runs);
   return canonicalRuns(
-    [...sliceRuns(runs, 0, start), { text, ...style }, ...sliceRuns(runs, end, length)],
+    [...sliceRuns(runs, 0, start), { text, ...style, ...over }, ...sliceRuns(runs, end, length)],
     style,
   );
 }
@@ -443,6 +465,6 @@ export function restyleText(
   const middle = sliceRuns(runs, start, end).map((run) => ({ ...run, ...style }));
   return canonicalRuns(
     [...sliceRuns(runs, 0, start), ...middle, ...sliceRuns(runs, end, length)],
-    styleOf(runs[0]!),
+    textStyleOf(runs[0]!),
   );
 }

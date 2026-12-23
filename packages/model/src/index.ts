@@ -72,6 +72,14 @@ export {
 export { MAX_DEPTH, scanJson, type ScanFinding, type ScanOptions } from './json-scan.js';
 export { serializeDocument } from './serialize.js';
 export {
+  sameTextStyle,
+  TEXT_FLAGS,
+  textFlagsOf,
+  textStyleOf,
+  type TextFlag,
+  type TextRunStyle,
+} from './text-style.js';
+export {
   BINDING_KEYS,
   MAX_COLOR_STYLES,
   MAX_TABLE_NAME_LENGTH,

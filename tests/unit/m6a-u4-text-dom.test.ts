@@ -639,6 +639,7 @@ class ShimFontFace {
   constructor(
     readonly family: string,
     readonly source: string | ArrayBuffer,
+    readonly descriptors?: FontFaceDescriptors,
   ) {
     if (ShimFontFace.throwOnCreate) throw new SyntaxError('bad source');
     let settle: (outcome: Outcome) => void = () => {};
@@ -760,6 +761,27 @@ describe('M6a-U4 generation sources (M6a-L3)', () => {
     expect(calls).toHaveLength(4);
     first.dispose();
     second.dispose();
+  });
+
+  it('registers a bold or italic face with its descriptors (V49-L2)', () => {
+    const { document } = shim();
+    const dom = createTextDom({ document });
+    ShimFontFace.created = [];
+    const source = { url: 'a.woff2' };
+    void dom.registerFont({ family: 'F', source });
+    void dom.registerFont({ family: 'F', source, bold: false, italic: false });
+    void dom.registerFont({ family: 'F', source, bold: true });
+    void dom.registerFont({ family: 'F', source, italic: true });
+    void dom.registerFont({ family: 'F', source, bold: true, italic: true });
+    expect(ShimFontFace.created.map((face) => face.descriptors)).toEqual([
+      undefined,
+      undefined,
+      { weight: '700' },
+      { style: 'italic' },
+      { weight: '700', style: 'italic' },
+    ]);
+    expect(() => dom.registerFont({ family: 'F', source, bold: 1 as never })).toThrow(TypeError);
+    dom.dispose();
   });
 
   it('registers a font: a registry and a settle increment, one dispatch after the settle', async () => {

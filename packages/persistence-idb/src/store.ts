@@ -15,6 +15,12 @@ export type DocumentStoreOptions = {
   indexedDB?: IDBFactory;
   databaseName?: string;
   key?: string;
+  /**
+   * V43-S1: refuse a `write` or `clear` with `persistence.conflict` when the entry is no longer
+   * the one this store last read or wrote (another tab changed it). A new store knows an absent
+   * entry, so read before writing over an existing one. Default false: the last write wins.
+   */
+  detectConflicts?: boolean;
 };
 
 export type ReadResult =
@@ -83,18 +89,25 @@ export function openDocumentStore(options: DocumentStoreOptions = {}): Promise<O
         database.close();
         return;
       }
-      settle({ ok: true, store: createStore(database, key) });
+      settle({ ok: true, store: createStore(database, key, options.detectConflicts ?? false) });
     };
   });
 }
 
-function createStore(database: IDBDatabase, key: string): DocumentStore {
+/** V43-S1: an entry as compared; `undefined` is an absent entry and null one that is not a string. */
+function comparable(value: unknown): string | null | undefined {
+  return value === undefined || typeof value === 'string' ? value : null;
+}
+
+function createStore(database: IDBDatabase, key: string, detectConflicts: boolean): DocumentStore {
   let closed = false;
   // The last text known to be the entry's value; null means unknown, so the next write runs.
   let lastText: string | null = null;
   // Writes and clears created but not yet ended. The cache is consulted only when none is
   // pending, so a write is never skipped against a value a pending transaction may replace.
   let pending = 0;
+  // V43-S1: the entry this store last read or wrote; absent at first.
+  let known: string | null | undefined;
 
   const close = (): void => {
     if (closed) return;
@@ -133,6 +146,7 @@ function createStore(database: IDBDatabase, key: string): DocumentStore {
           if (settled) return;
           settled = true;
           const value: unknown = request.result;
+          known = comparable(value);
           if (value === undefined) {
             // No record: nothing is known to be stored.
             if (pending === 0) lastText = null;
@@ -164,14 +178,25 @@ function createStore(database: IDBDatabase, key: string): DocumentStore {
         lastText = null;
         return Promise.resolve(fail('persistence.write-failed'));
       }
-      if (pending === 0 && lastText !== null && text === lastText) {
+      if (!detectConflicts && pending === 0 && lastText !== null && text === lastText) {
         return Promise.resolve({ ok: true, written: false });
       }
       return new Promise<WriteResult>((resolve) => {
         let tx: IDBTransaction;
+        let outcome: 'written' | 'unchanged' | 'conflict' = 'written';
         try {
           tx = transaction('readwrite');
-          tx.objectStore(OBJECT_STORE_NAME).put(text, key);
+          const entries = tx.objectStore(OBJECT_STORE_NAME);
+          if (detectConflicts) {
+            const current = entries.get(key);
+            // An exception here aborts the transaction, which reports a failed write.
+            current.onsuccess = () => {
+              const entry = comparable(current.result);
+              if (entry === text) outcome = 'unchanged';
+              else if (entry === known) entries.put(text, key);
+              else outcome = 'conflict';
+            };
+          } else entries.put(text, key);
         } catch {
           lastText = null;
           resolve(fail('persistence.write-failed'));
@@ -192,10 +217,15 @@ function createStore(database: IDBDatabase, key: string): DocumentStore {
           if (settled) return;
           settled = true;
           pending -= 1;
+          if (outcome === 'conflict') {
+            resolve(fail('persistence.conflict'));
+            return;
+          }
+          known = text;
           // Read-write transactions on one store complete in creation order, so the last one
           // to complete leaves its text in the cache.
           if (!closed) lastText = text;
-          resolve({ ok: true, written: true });
+          resolve({ ok: true, written: outcome === 'written' });
         };
       });
     },
@@ -205,9 +235,17 @@ function createStore(database: IDBDatabase, key: string): DocumentStore {
       lastText = null;
       return new Promise<ClearResult>((resolve) => {
         let tx: IDBTransaction;
+        let conflict = false;
         try {
           tx = transaction('readwrite');
-          tx.objectStore(OBJECT_STORE_NAME).delete(key);
+          const entries = tx.objectStore(OBJECT_STORE_NAME);
+          if (detectConflicts) {
+            const current = entries.get(key);
+            current.onsuccess = () => {
+              if (comparable(current.result) === known) entries.delete(key);
+              else conflict = true;
+            };
+          } else entries.delete(key);
         } catch {
           resolve(fail('persistence.write-failed'));
           return;
@@ -223,7 +261,14 @@ function createStore(database: IDBDatabase, key: string): DocumentStore {
         };
         tx.onerror = () => end(fail('persistence.write-failed'));
         tx.onabort = () => end(fail('persistence.write-failed'));
-        tx.oncomplete = () => end({ ok: true });
+        tx.oncomplete = () => {
+          if (conflict) {
+            end(fail('persistence.conflict'));
+            return;
+          }
+          known = undefined;
+          end({ ok: true });
+        };
       });
     },
 

@@ -481,6 +481,29 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
   expect((await readDocument(page)).nodes[ids.F]).not.toHaveProperty('autoLayout');
   expect((await snapshotOf(page)).selection).toEqual([ids.F]);
 
+  // V-49: bold, italic and underline on a selected text node, then undone with its creation.
+  const text = await page.evaluate(() => {
+    const { editor } = window.__p5Host!;
+    const result = editor.execute({
+      type: 'createText',
+      frame: { x: 700, y: 400, width: 120, height: 30 },
+      runs: [{ text: 'ab', family: 'sans-serif', size: 16, color: { r: 1, g: 1, b: 1, a: 1 } }],
+    });
+    if (!result.ok) throw new Error(`createText: ${result.code}`);
+    editor.execute({ type: 'setSelection', ids: result.ids });
+    return result.ids[0]!;
+  });
+  for (const [chord, flag] of [
+    ['Mod+B', 'bold'],
+    ['Mod+I', 'italic'],
+    ['Mod+U', 'underline'],
+  ] as const) {
+    await step(chord);
+    expect((await readDocument(page)).nodes[text]).toMatchObject({ runs: [{ [flag]: true }] });
+  }
+  for (let i = 0; i < 4; i += 1) await press(page, 'Mod+Z');
+  expect((await readDocument(page)).nodes[text]).toBeUndefined();
+
   // V-38 (contract, V38-C4): Shift+R toggles the rulers, Ctrl+Shift+$ the layout grids, and
   // each back again.
   const flags = () =>

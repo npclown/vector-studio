@@ -1,5 +1,6 @@
 import { frameSceneCount, leafSceneCount } from './fills.js';
 import {
+  sameTextStyle,
   validateNode,
   type DocumentV8,
   type InstanceNodeV8,
@@ -112,21 +113,13 @@ function sameObjects(a: readonly NodeV8[], b: readonly NodeV8[]): boolean {
   return a.length === b.length && a.every((node, i) => node === b[i]);
 }
 
-/** Whether two run lists are equal by value (text, family, size and color of each run). */
+/** Whether two run lists are equal by value (the text and style of each run). */
 export function sameRuns(a: readonly TextRun[], b: readonly TextRun[]): boolean {
   return (
     a.length === b.length &&
     a.every((run, i) => {
       const other = b[i]!;
-      return (
-        run.text === other.text &&
-        run.family === other.family &&
-        run.size === other.size &&
-        run.color.r === other.color.r &&
-        run.color.g === other.color.g &&
-        run.color.b === other.color.b &&
-        run.color.a === other.color.a
-      );
+      return run.text === other.text && sameTextStyle(run, other);
     })
   );
 }

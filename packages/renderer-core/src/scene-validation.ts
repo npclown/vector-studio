@@ -24,6 +24,7 @@ import type {
   SceneStroke,
   SceneTextCluster,
   SceneTextRun,
+  SceneTextUnderline,
 } from '@vector-studio/contracts';
 import {
   SCENE_MAX_CLIP_DEPTH,
@@ -595,7 +596,11 @@ function copyLang(value: unknown): string | null {
 }
 
 function copyTextRun(value: unknown): SceneTextRun | null {
-  if (!hasExactFields(value, ['fontList', 'size', 'color', 'clusters'])) return null;
+  // V49-R1: the optional face flags, each exactly `true`, and the underline.
+  const optional = isRecord(value)
+    ? ['bold', 'italic', 'underline'].filter((field) => Object.hasOwn(value, field))
+    : [];
+  if (!hasExactFields(value, ['fontList', 'size', 'color', 'clusters', ...optional])) return null;
   const record = value as Record<string, unknown>;
   const fontList = record.fontList;
   const size = copyFiniteNumber(record.size);
@@ -613,7 +618,27 @@ function copyTextRun(value: unknown): SceneTextRun | null {
   ) {
     return null;
   }
-  return Object.freeze({ fontList, size, color, clusters });
+  const faces: { bold?: true; italic?: true } = {};
+  for (const field of ['bold', 'italic'] as const) {
+    if (!optional.includes(field)) continue;
+    if (record[field] !== true) return null;
+    faces[field] = true;
+  }
+  if (!optional.includes('underline')) {
+    return Object.freeze({ fontList, size, color, clusters, ...faces });
+  }
+  const underline = copyTextUnderline(record.underline);
+  if (underline === null || clusters.length === 0) return null;
+  return Object.freeze({ fontList, size, color, clusters, ...faces, underline });
+}
+
+/** V49-R1: a finite start and a finite width > 0. */
+function copyTextUnderline(value: unknown): SceneTextUnderline | null {
+  if (!hasExactFields(value, ['x', 'width'])) return null;
+  const record = value as Record<string, unknown>;
+  const x = copyFiniteNumber(record.x);
+  const width = copyFiniteNumber(record.width);
+  return x === null || width === null || !(width > 0) ? null : Object.freeze({ x, width });
 }
 
 function copyTextCluster(value: unknown): SceneTextCluster | null {
@@ -1248,6 +1273,10 @@ function textRunEquals(left: SceneTextRun, right: SceneTextRun): boolean {
     left.fontList === right.fontList &&
     left.size === right.size &&
     colorEquals(left.color, right.color) &&
+    left.bold === right.bold &&
+    left.italic === right.italic &&
+    left.underline?.x === right.underline?.x &&
+    left.underline?.width === right.underline?.width &&
     left.clusters.length === right.clusters.length &&
     left.clusters.every((cluster, index) => {
       const other = right.clusters[index]!;

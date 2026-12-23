@@ -5,6 +5,7 @@ import type {
   SceneAffine,
   SceneBlendMode,
   SceneClip,
+  SceneEffect,
   ScenePaint,
   ScenePathGeometry,
   SceneTextRun,
@@ -40,8 +41,11 @@ import type {
   ImageScaleMode,
   PathVerb,
   Stroke,
+  TextFlag,
+  TextFlags,
   TextNodeV8,
   TextRun,
+  TextRunStyle,
   Guide,
   PageGrid,
   LayoutGrid,
@@ -186,8 +190,8 @@ export type TextAffinity = 'downstream' | 'upstream';
  */
 export type TextCaret = Readonly<{ anchor: number; focus: number; affinity: TextAffinity }>;
 
-/** The style a new text node takes (M6b-S2): one run's family, size and colour. */
-export type TextStyle = Readonly<{ family: string; size: number; color: Color }>;
+/** The style a new text node takes (M6b-S2): one run's family, size, colour and V-49 flags. */
+export type TextStyle = Readonly<{ family: string; size: number; color: Color }> & TextFlags;
 
 /** A text node the text tool placed but nothing created yet (M6b contract, section 3.2). */
 export type TextEditPending = Readonly<{
@@ -210,6 +214,11 @@ export type TextEditState = Readonly<{
   focus: number;
   affinity: TextAffinity;
   composition: Readonly<{ start: number; end: number }> | null;
+  /**
+   * V-49 contract, V49-E2: the flags the next typed text takes instead of those of the character
+   * before the caret (an explicit `false` turns one off); absent when none differs.
+   */
+  typing?: TextFlags;
 }>;
 
 /** Four page points in order: a box's top-left, top-right, bottom-right and bottom-left. */
@@ -483,7 +492,18 @@ export type DocumentCommand =
       op: 'union' | 'subtract' | 'intersect' | 'exclude';
     }>
   | Readonly<{ type: 'ungroupNodes'; id: string }>
-  | Readonly<{ type: 'moveNodes'; ids: readonly string[]; parent: string; index: number }>
+  /**
+   * Moves the nodes into `parent` at `index` of its other children. Entering an auto-layout frame
+   * reorders them by their place on the page (V-34 section 4.1) unless `order` is `'index'`
+   * (V-48), which keeps `index`.
+   */
+  | Readonly<{
+      type: 'moveNodes';
+      ids: readonly string[];
+      parent: string;
+      index: number;
+      order?: 'drop' | 'index';
+    }>
   // Symbol commands (MVP M7 contract, section 5).
   /**
    * Makes a source of sibling nodes of the active page: one `frame` becomes a `symbol` in place
@@ -632,15 +652,25 @@ export type DocumentCommand =
       lineHeight?: number;
     }> &
       Placement)
-  /** Replaces `[start, end)` with `text` in the style of the character before `start`. */
-  | Readonly<{ type: 'setText'; id: string; start: number; end: number; text: string }>
-  /** Sets `family`, `size` or `color` over `[start, end)` (`0, 0` on an empty node only). */
+  /**
+   * Replaces `[start, end)` with `text` in the style of the character before `start`; `style`
+   * overrides fields of that style for the inserted text (V49-E1).
+   */
+  | Readonly<{
+      type: 'setText';
+      id: string;
+      start: number;
+      end: number;
+      text: string;
+      style?: Readonly<Partial<TextRunStyle>>;
+    }>
+  /** Sets `family`, `size`, `color`, `bold`, `italic` or `underline` over `[start, end)` (`0, 0` on an empty node only). */
   | Readonly<{
       type: 'setTextStyle';
       id: string;
       start: number;
       end: number;
-      style: Readonly<Partial<Pick<TextRun, 'family' | 'size' | 'color'>>>;
+      style: Readonly<Partial<TextRunStyle>>;
     }>
   /** Sets at least one of the node's text props; `autoWidth` drops the stored width. */
   | Readonly<{
@@ -817,6 +847,11 @@ export type SessionCommand =
   | Readonly<{ type: 'endComposition' }>
   /** Sets the text tool style (M6b-S2), a full `TextStyle`. */
   | Readonly<{ type: 'setTextToolStyle'; style: TextStyle }>
+  /**
+   * Turns `bold`, `italic` or `underline` on or off (V49-E2): over the text edit selection, for
+   * the next typed text at a caret, else over every selected, unlocked text node as one step.
+   */
+  | Readonly<{ type: 'toggleTextStyle'; key: TextFlag }>
   /** V-40: sets the polygon tool's side count, an integer from 3 to 60. */
   | Readonly<{ type: 'setPolygonSides'; sides: number }>;
 
@@ -1031,6 +1066,11 @@ export type Query =
   /** The SVG text of the same export, or null (V30-S5). */
   | Readonly<{ type: 'exportSvg'; ids?: readonly string[] }>
   /**
+   * What `exportSvg` of the same `ids` leaves out, in paint order: background blurs, which SVG
+   * cannot express (V-45 contract, V45-G3). Empty when nothing is left out or nothing exports.
+   */
+  | Readonly<{ type: 'exportSvgOmissions'; ids?: readonly string[] }>
+  /**
    * The colour under the page point on the active page at the current zoom, or null (V-39
    * contract, E6): the paint of the topmost painted part, a gradient evaluated at the point,
    * node and ancestor opacity not applied.
@@ -1113,6 +1153,17 @@ export type ExportNode = Readonly<{
   opacity: number;
   /** V35-E1: the scene node's blend mode, absent for the default of its kind. */
   blendMode?: SceneBlendMode;
+  /**
+   * V45-S1: the node's visible effects in list order; present exactly on an effect root, which
+   * draws as one layer. A background blur inside another layer of the export is left out, as the
+   * canvas leaves it out (V45-S2), so the list can be empty.
+   */
+  effects?: readonly SceneEffect[];
+  /**
+   * V45-S3: a box in the node's own space that contains what its subtree draws, before the
+   * node's own effects; present with `effects`. Width and height are 0 when it draws nothing.
+   */
+  contentBounds?: Frame;
 }> &
   (
     | Readonly<{ kind: 'container'; children: readonly string[]; clip: SceneClip }>
@@ -1139,6 +1190,9 @@ export type ExportScene = Readonly<{
    */
   images?: Readonly<Record<string, ImageAsset>>;
 }>;
+
+/** V45-G3: an effect that the SVG export leaves out; `id` is the export scene node's. */
+export type ExportOmission = Readonly<{ id: string; effect: 'backgroundBlur' }>;
 
 export type QueryResult<Q extends Query> = Q extends { type: 'document' | 'committedDocument' }
   ? DocumentV8
@@ -1188,15 +1242,19 @@ export type QueryResult<Q extends Query> = Q extends { type: 'document' | 'commi
                                               ? ExportScene | null
                                               : Q extends { type: 'exportSvg' }
                                                 ? string | null
-                                                : Q extends { type: 'sampleColor' | 'pickedColor' }
-                                                  ? Color | null
-                                                  : Q extends { type: 'effectKinds' }
-                                                    ? readonly Effect['kind'][]
-                                                    : Q extends { type: 'instanceLayerAt' }
-                                                      ? string | null
-                                                      : Q extends { type: 'instanceLayerCorners' }
-                                                        ? readonly PagePoint[] | null
-                                                        : number;
+                                                : Q extends { type: 'exportSvgOmissions' }
+                                                  ? readonly ExportOmission[]
+                                                  : Q extends {
+                                                        type: 'sampleColor' | 'pickedColor';
+                                                      }
+                                                    ? Color | null
+                                                    : Q extends { type: 'effectKinds' }
+                                                      ? readonly Effect['kind'][]
+                                                      : Q extends { type: 'instanceLayerAt' }
+                                                        ? string | null
+                                                        : Q extends { type: 'instanceLayerCorners' }
+                                                          ? readonly PagePoint[] | null
+                                                          : number;
 
 export type DocumentChangeCause =
   'command' | 'gesture-update' | 'gesture-commit' | 'gesture-cancel' | 'undo' | 'redo' | 'load';

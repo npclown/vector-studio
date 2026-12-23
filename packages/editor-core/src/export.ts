@@ -4,15 +4,21 @@ import type {
   SceneAffine,
   SceneBlendMode,
   SceneClip,
+  SceneEffect,
   SceneImagePaint,
   ScenePaint,
   ScenePathGeometry,
   SceneTextRun,
 } from '@vector-studio/contracts';
-import { isSceneGradient, isSceneImagePaint } from '@vector-studio/contracts';
+import {
+  isSceneGradient,
+  isSceneImagePaint,
+  SCENE_TEXT_UNDERLINE_OFFSET,
+  SCENE_TEXT_UNDERLINE_THICKNESS,
+} from '@vector-studio/contracts';
 import type { DocumentV8, Frame, ImageAsset } from '@vector-studio/model';
 import type { ExpansionCache } from './expansion.js';
-import { apply, boundsOfPoints, multiply } from './geometry.js';
+import { apply, boundsOfPoints, invertRigid, multiply } from './geometry.js';
 import {
   ellipseOutline,
   projectPage,
@@ -21,11 +27,12 @@ import {
 } from './projector.js';
 import type { TextLayouter } from './text.js';
 import { documentTree, isAncestor, pageOf, spaceOf } from './tree.js';
-import type { ExportNode, ExportScene } from './types.js';
-import { visualBounds } from './visual-bounds.js';
+import type { ExportNode, ExportOmission, ExportScene } from './types.js';
+import { strokeGrowth, visualBounds } from './visual-bounds.js';
 
 // V-30 export contract (docs/plans/viz-v30-export-contract.md), section 2: the export scene of
 // the active page or of some of its nodes, and its SVG text. Pure data and strings, no DOM.
+// V-45 contract (docs/plans/viz-v45-export-effects-contract.md): node effects in both.
 
 /** Primitive strokes take the SVG and Canvas default miter limit (V30-S3). */
 const PRIMITIVE_MITER_LIMIT = 4;
@@ -46,6 +53,7 @@ function exportNode(node: RenderNodeSnapshot, transform: SceneAffine): ExportNod
     transform,
     opacity: node.opacity,
     ...(node.blendMode === undefined ? {} : { blendMode: node.blendMode }),
+    ...(node.effects === undefined ? {} : { effects: node.effects }),
   };
   switch (node.kind) {
     case 'container':
@@ -110,6 +118,129 @@ function exportNode(node: RenderNodeSnapshot, transform: SceneAffine): ExportNod
   return null;
 }
 
+type Box = Readonly<{ minX: number; minY: number; maxX: number; maxY: number }>;
+
+function unionBox(a: Box | null, b: Box | null): Box | null {
+  if (a === null || b === null) return a ?? b;
+  return {
+    minX: Math.min(a.minX, b.minX),
+    minY: Math.min(a.minY, b.minY),
+    maxX: Math.max(a.maxX, b.maxX),
+    maxY: Math.max(a.maxY, b.maxY),
+  };
+}
+
+function growBox(box: Box, by: number): Box {
+  return {
+    minX: box.minX - by,
+    minY: box.minY - by,
+    maxX: box.maxX + by,
+    maxY: box.maxY + by,
+  };
+}
+
+/**
+ * V45-S4: how far `effects` draw past their content (`output`), and how far away content can
+ * change a pixel (`sample`, which counts inner shadows too), in the node's units.
+ */
+function effectReach(effects: readonly SceneEffect[]): { output: number; sample: number } {
+  let blur = 0;
+  let output = 0;
+  let sample = 0;
+  for (const effect of effects) {
+    if (effect.kind === 'layerBlur') blur = 3 * effect.sigma;
+    if (effect.kind !== 'dropShadow' && effect.kind !== 'innerShadow') continue;
+    const reach = 3 * effect.sigma + Math.max(Math.abs(effect.offsetX), Math.abs(effect.offsetY));
+    sample = Math.max(sample, reach);
+    if (effect.kind === 'dropShadow') output = Math.max(output, reach);
+  }
+  return { output: blur + output, sample: blur + sample };
+}
+
+/** V45-S3: the content box of node `id` in its own space, or null when it draws nothing. */
+function contentBox(
+  nodes: ReadonlyMap<string, ExportNode>,
+  id: string,
+  memo: Map<string, Box | null>,
+): Box | null {
+  const held = memo.get(id);
+  if (held !== undefined) return held;
+  const node = nodes.get(id);
+  let box: Box | null = null;
+  switch (node?.kind) {
+    case 'path': {
+      const stroked = node.stroke !== null && node.stroke.width > 0;
+      if (node.fill === null && !stroked) break;
+      const { points } = node.geometry;
+      for (let i = 0; i + 1 < points.length; i += 2) {
+        const x = points[i]!;
+        const y = points[i + 1]!;
+        box = unionBox(box, { minX: x, minY: y, maxX: x, maxY: y });
+      }
+      if (box !== null && stroked) box = growBox(box, strokeGrowth(node.stroke));
+      break;
+    }
+    case 'text':
+      // Glyph ink is not known here: twice the size on every side of the pen range covers it.
+      for (const run of node.runs) {
+        for (const { x, y, advance } of run.clusters) {
+          const pen = {
+            minX: Math.min(x, x + advance),
+            minY: y,
+            maxX: Math.max(x, x + advance),
+            maxY: y,
+          };
+          box = unionBox(box, growBox(pen, 2 * run.size));
+        }
+      }
+      break;
+    case 'container': {
+      const mask = node.clip?.kind === 'mask';
+      if (mask && nodes.get(node.children[0] ?? '')?.kind !== 'path') break;
+      for (const childId of mask ? node.children.slice(1) : node.children) {
+        const child = nodes.get(childId);
+        const inner = contentBox(nodes, childId, memo);
+        if (child === undefined || inner === null || !(child.opacity > 0)) continue;
+        const { minX, minY, maxX, maxY } = growBox(inner, effectReach(child.effects ?? []).output);
+        const mapped = boundsOfPoints([
+          apply(child.transform, minX, minY),
+          apply(child.transform, maxX, minY),
+          apply(child.transform, maxX, maxY),
+          apply(child.transform, minX, maxY),
+        ])!;
+        box = unionBox(box, {
+          minX: mapped.x,
+          minY: mapped.y,
+          maxX: mapped.x + mapped.width,
+          maxY: mapped.y + mapped.height,
+        });
+      }
+      if (box !== null && node.clip?.kind === 'rect') {
+        const { x, y, width, height } = node.clip;
+        const cut = {
+          minX: Math.max(box.minX, x),
+          minY: Math.max(box.minY, y),
+          maxX: Math.min(box.maxX, x + width),
+          maxY: Math.min(box.maxY, y + height),
+        };
+        box = cut.maxX > cut.minX && cut.maxY > cut.minY ? cut : null;
+      }
+      break;
+    }
+  }
+  memo.set(id, box);
+  return box;
+}
+
+/** Whether a container draws as a layer, inside which a background blur does not draw (V45-S2). */
+function isLayer(node: RenderNodeSnapshot): boolean {
+  return (
+    node.opacity < 1 ||
+    node.effects !== undefined ||
+    (node.blendMode !== undefined && node.blendMode !== 'passThrough')
+  );
+}
+
 /**
  * V30-S1 to S4: the export scene of `ids` (or the page's top-level nodes) on `source.pageId`, or
  * null when nothing is left to draw.
@@ -131,8 +262,9 @@ export function buildExportScene(
     source.expansions,
     undefined,
     source.layout,
-    // V35-E1: export carries the blend modes whatever the host's renderer draws.
-    false,
+    // V35-E1, V45-S1: export carries the effects and blend modes whatever the host's renderer
+    // draws.
+    'v1',
     true,
     // V32-S4: and always the images.
     true,
@@ -159,17 +291,23 @@ export function buildExportScene(
 
   const nodes = new Map<string, ExportNode>();
   // A mask source is kept whatever its visibility (P4-Q3): it is never painted, only clips.
-  const add = (id: string, transform: SceneAffine, maskSource = false): void => {
+  const add = (id: string, transform: SceneAffine, nested = false, maskSource = false): void => {
     const snapshot = projection.nodes.get(id);
     if (snapshot === undefined || (!snapshot.visible && !maskSource) || nodes.has(id)) return;
-    const node = exportNode(snapshot, transform);
+    let node = exportNode(snapshot, transform);
     if (node === null) return;
+    if (nested && node.effects !== undefined) {
+      // V45-S2: the canvas draws a background blur over the main pass only.
+      node = { ...node, effects: node.effects.filter(({ kind }) => kind !== 'backgroundBlur') };
+    }
     nodes.set(id, node);
     if (node.kind === 'container') {
-      node.children.forEach((child, index) => {
+      const { children, clip } = node;
+      const inLayer = nested || isLayer(snapshot);
+      children.forEach((child, index) => {
         const scene = projection.nodes.get(child);
         if (scene !== undefined) {
-          add(child, scene.transform, index === 0 && node.clip?.kind === 'mask');
+          add(child, scene.transform, inLayer, index === 0 && clip?.kind === 'mask');
         }
       });
     }
@@ -208,6 +346,21 @@ export function buildExportScene(
   const width = Math.max(1, Math.ceil(box.x + box.width) - x);
   const height = Math.max(1, Math.ceil(box.y + box.height) - y);
   if (![x, y, width, height].every(Number.isFinite)) return null;
+  const boxes = new Map<string, Box | null>();
+  for (const [id, node] of nodes) {
+    if (node.effects === undefined) continue;
+    const content = contentBox(nodes, id, boxes);
+    const contentBounds =
+      content === null
+        ? { x: 0, y: 0, width: 0, height: 0 }
+        : {
+            x: content.minX,
+            y: content.minY,
+            width: content.maxX - content.minX,
+            height: content.maxY - content.minY,
+          };
+    nodes.set(id, { ...node, contentBounds });
+  }
   // V32-E4: the table entries the export's image paints name.
   const named: Record<string, ImageAsset> = {};
   for (const node of nodes.values()) {
@@ -221,6 +374,38 @@ export function buildExportScene(
   return { bounds: { x, y, width, height }, nodes, rootOrder, ...images };
 }
 
+/** Whether an effect root's content draws nothing, so the root is not painted (V45-S3). */
+function drawsNothing(node: ExportNode): boolean {
+  const bounds = node.contentBounds;
+  return bounds !== undefined && bounds.width === 0 && bounds.height === 0;
+}
+
+/**
+ * V45-G3: the background blurs that the SVG of `scene` leaves out and the PNG shows, in paint
+ * order: those with something painted below them.
+ */
+export function svgOmissions(scene: ExportScene): readonly ExportOmission[] {
+  const out: ExportOmission[] = [];
+  let painted = false;
+  const visit = (id: string): void => {
+    const node = scene.nodes.get(id);
+    if (node === undefined || !(node.opacity > 0) || drawsNothing(node)) return;
+    const mask = node.kind === 'container' && node.clip?.kind === 'mask';
+    if (mask && scene.nodes.get(node.children[0] ?? '')?.kind !== 'path') return;
+    const blurs = node.effects?.some(
+      (effect) => effect.kind === 'backgroundBlur' && effect.sigma > 0,
+    );
+    if (painted && blurs === true) out.push({ id, effect: 'backgroundBlur' });
+    if (node.kind === 'container') {
+      (mask ? node.children.slice(1) : node.children).forEach(visit);
+    } else {
+      painted ||= node.kind === 'text' || node.fill !== null || node.stroke !== null;
+    }
+  };
+  scene.rootOrder.forEach(visit);
+  return out;
+}
+
 // --- SVG (V30-S5) ---
 
 /** At most 4 decimals, no trailing zeros, no negative zero. */
@@ -228,6 +413,20 @@ export function svgNumber(value: number): string {
   if (!(Math.abs(value) < 1e15)) return String(value);
   const rounded = Math.round(value * 10_000) / 10_000;
   return String(rounded === 0 ? 0 : rounded);
+}
+
+/** V49-R1: a run's underline bar in node-local units, or null without one. */
+function textUnderlineRect(
+  run: SceneTextRun,
+): Readonly<{ x: number; y: number; width: number; height: number }> | null {
+  const first = run.clusters[0];
+  if (run.underline === undefined || first === undefined) return null;
+  return {
+    x: run.underline.x,
+    y: first.y + SCENE_TEXT_UNDERLINE_OFFSET * run.size,
+    width: run.underline.width,
+    height: SCENE_TEXT_UNDERLINE_THICKNESS * run.size,
+  };
 }
 
 function escapeXml(text: string): string {
@@ -394,15 +593,111 @@ class SvgWriter {
 
   /**
    * V35-E2: `mix-blend-mode` for a mode other than `normal`, and `isolation: isolate` on a
-   * container that is an isolated layer (any mode but `passThrough`).
+   * container that is an isolated layer: any mode but `passThrough`, or an effect root without
+   * a filter (V45-G1; a filter isolates by itself).
    */
-  private blend(node: ExportNode): string {
-    const mode = node.blendMode;
-    if (mode === undefined || mode === 'passThrough') return '';
+  private blend(node: ExportNode, filter: string): string {
+    const mode = node.blendMode ?? 'passThrough';
     const parts: string[] = [];
-    if (mode !== 'normal') parts.push(`mix-blend-mode: ${cssBlendMode(mode)}`);
-    if (node.kind === 'container') parts.push('isolation: isolate');
+    const moded = mode !== 'passThrough';
+    if (moded && mode !== 'normal') parts.push(`mix-blend-mode: ${cssBlendMode(mode)}`);
+    if (node.kind === 'container' && (moded || (node.effects !== undefined && filter === ''))) {
+      parts.push('isolation: isolate');
+    }
     return parts.length === 0 ? '' : ` style="${parts.join('; ')}"`;
+  }
+
+  /**
+   * V45-G1, G2: the `filter` attribute of an effect root, or '' when no effect needs one. The
+   * region holds every pixel a primitive reads: SVG cuts each primitive's result to it.
+   */
+  private filter(node: ExportNode): string {
+    const { effects, contentBounds } = node;
+    if (effects === undefined || contentBounds === undefined) return '';
+    const steps: string[] = [];
+    let next = 0;
+    /** Adds a primitive reading `input`; returns the name of its result. */
+    const step = (tag: string, input: string, attributes: string): string => {
+      next += 1;
+      steps.push(`<${tag} in="${input}" ${attributes} result="r${next}"/>`);
+      return `r${next}`;
+    };
+    const blur = (input: string, sigma: number) =>
+      svgNumber(sigma) === '0'
+        ? input
+        : step('feGaussianBlur', input, `stdDeviation="${svgNumber(sigma)}"`);
+    const matrix = (input: string, rows: string) =>
+      step('feColorMatrix', input, `type="matrix" values="${rows}"`);
+    type Shadow = Extract<SceneEffect, { kind: 'dropShadow' | 'innerShadow' }>;
+    const cast = (input: string, { offsetX, offsetY, sigma }: Shadow) => {
+      const blurred = blur(input, sigma);
+      return offsetX === 0 && offsetY === 0
+        ? blurred
+        : step('feOffset', blurred, `dx="${svgNumber(offsetX)}" dy="${svgNumber(offsetY)}"`);
+    };
+    const tint = (input: string, { color }: Shadow) => {
+      const [r, g, b, a] = [color.r, color.g, color.b, color.a].map(svgNumber);
+      return matrix(input, `0 0 0 0 ${r} 0 0 0 0 ${g} 0 0 0 0 ${b} 0 0 0 ${a} 0`);
+    };
+    const under: string[] = [];
+    const over: string[] = [];
+    let hard: string | null = null;
+    for (const effect of effects) {
+      if (effect.kind === 'dropShadow') {
+        under.push(tint(cast('SourceAlpha', effect), effect));
+      } else if (effect.kind === 'innerShadow') {
+        // V-36 section 4.1's hardened coverage.
+        hard ??= matrix('SourceAlpha', '0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0');
+        const edge = step('feComposite', hard, `in2="${cast(hard, effect)}" operator="out"`);
+        over.push(tint(edge, effect));
+      }
+    }
+    let result = 'SourceGraphic';
+    if (under.length + over.length > 0) {
+      const merged = [...under, 'SourceGraphic', ...over]
+        .map((name) => `<feMergeNode in="${name}"/>`)
+        .join('');
+      steps.push(`<feMerge result="m">${merged}</feMerge>`);
+      result = 'm';
+    }
+    for (const effect of effects) if (effect.kind === 'layerBlur') blur(result, effect.sigma);
+    if (steps.length === 0) return '';
+    const id = this.id('f');
+    const by = effectReach(effects).sample + 1;
+    const { x, y, width, height } = contentBounds;
+    this.defs.push(
+      `<filter id="${id}" filterUnits="userSpaceOnUse" x="${svgNumber(x - by)}" y="${svgNumber(y - by)}" width="${svgNumber(width + 2 * by)}" height="${svgNumber(height + 2 * by)}" color-interpolation-filters="sRGB">${steps.join('')}</filter>`,
+    );
+    return ` filter="url(#${id})"`;
+  }
+
+  /**
+   * V45-G4: an unpainted 1 × 1 path at the image's centre for a filtered node, or '' when its
+   * content box lies wholly inside the image. Chromium leaves an element out of an SVG drawn as
+   * an image when the element's own box misses the image, although its filter reaches in; this
+   * widens the box. The content box can be larger than the element's, so touching is no proof.
+   */
+  private anchor(node: ExportNode, page: SceneAffine): string {
+    const content = node.contentBounds!;
+    const { bounds } = this.scene;
+    const right = content.x + content.width;
+    const bottom = content.y + content.height;
+    const box = boundsOfPoints([
+      apply(page, content.x, content.y),
+      apply(page, right, content.y),
+      apply(page, right, bottom),
+      apply(page, content.x, bottom),
+    ])!;
+    if (
+      box.x >= bounds.x &&
+      box.y >= bounds.y &&
+      box.x + box.width <= bounds.x + bounds.width &&
+      box.y + box.height <= bounds.y + bounds.height
+    ) {
+      return '';
+    }
+    const at = apply(invertRigid(page), bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    return `<path d="M${svgNumber(at.x)} ${svgNumber(at.y)}h1v1h-1z" fill="none"/>`;
   }
 
   /** The `clip-path` attribute of a container, or null when the clip covers nothing. */
@@ -448,21 +743,44 @@ class SvgWriter {
               `<tspan x="${svgNumber(cluster.x)}" y="${svgNumber(cluster.y)}">${xmlText(cluster.text)}</tspan>`,
           )
           .join('');
-        return `<text font-family="${escapeXml(run.fontList)}" font-size="${svgNumber(run.size)}"${this.paint('fill', run.color)}>${spans}</text>`;
+        const fill = this.paint('fill', run.color);
+        // V49-E4: the face, and the underline as the bar the canvas draws, under the text.
+        const face =
+          (run.bold === true ? ' font-weight="bold"' : '') +
+          (run.italic === true ? ' font-style="italic"' : '');
+        const bar = textUnderlineRect(run);
+        const underline =
+          bar === null
+            ? ''
+            : `<rect x="${svgNumber(bar.x)}" y="${svgNumber(bar.y)}" width="${svgNumber(bar.width)}" height="${svgNumber(bar.height)}"${fill}/>`;
+        return `${underline}<text font-family="${escapeXml(run.fontList)}" font-size="${svgNumber(run.size)}"${face}${fill}>${spans}</text>`;
       })
       .join('');
   }
 
-  node(id: string): string {
+  node(id: string, parent: SceneAffine): string {
     const node = this.scene.nodes.get(id);
-    if (node === undefined || !(node.opacity > 0)) return '';
-    const head = `${matrixAttribute(node.transform)}${this.opacity(node)}${this.blend(node)}`;
+    if (node === undefined || !(node.opacity > 0) || drawsNothing(node)) return '';
+    const filter = this.filter(node);
+    const head = `${matrixAttribute(node.transform)}${this.opacity(node)}${this.blend(node, filter)}${filter}`;
+    const page = multiply(parent, node.transform);
+    // A filter applies before its element's clip, and a container's own clip comes first (G1).
+    const anchor = filter === '' ? '' : this.anchor(node, page);
+    if (anchor !== '' || (filter !== '' && node.kind === 'container' && node.clip !== null)) {
+      const body = this.element(node, '', page);
+      return body === '' ? '' : `<g${head}>${anchor}${body}</g>`;
+    }
+    return this.element(node, head, page);
+  }
+
+  /** The element of `node` with the attributes `head`; `page` maps its space to the page. */
+  private element(node: ExportNode, head: string, page: SceneAffine): string {
     switch (node.kind) {
       case 'container': {
         const clip = this.clip(node.clip, node.children);
         if (clip === null) return '';
         const children = node.clip?.kind === 'mask' ? node.children.slice(1) : node.children;
-        const body = children.map((child) => this.node(child)).join('');
+        const body = children.map((child) => this.node(child, page)).join('');
         return body === '' ? '' : `<g${head}${clip}>${body}</g>`;
       }
       case 'path': {
@@ -491,7 +809,7 @@ class SvgWriter {
 
   write(): string {
     const { x, y, width, height } = this.scene.bounds;
-    const body = this.scene.rootOrder.map((id) => this.node(id)).join('');
+    const body = this.scene.rootOrder.map((id) => this.node(id, [1, 0, 0, 1, 0, 0])).join('');
     const defs = this.defs.length === 0 ? '' : `<defs>${this.defs.join('')}</defs>`;
     return (
       `<svg xmlns="http://www.w3.org/2000/svg"${this.xlink ? ' xmlns:xlink="http://www.w3.org/1999/xlink"' : ''} version="1.1" width="${width}" height="${height}" viewBox="${x} ${y} ${width} ${height}">` +

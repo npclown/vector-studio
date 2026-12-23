@@ -1,5 +1,7 @@
 # E28 contract: text through a browser-rasterized glyph atlas
 
+Amended 2026-12-23 by [V-49](viz-v49-text-styles-contract.md) (bold, italic and underline): the scene run (E28-S1), the text bound (E28-K9), the raster request and atlas keys (E28-K10) and the text shader.
+
 Status: DONE 2026-10-29 ([evidence index](../evidence/e28/README.md), U5); raster port amended to `canvas-2d/raster-v1` (black fill) 2026-10-31 by M6c-U3 (merged 2026-11-01, #432), rendering-track review 2026-11-01 (section 7); APPROVED 2026-10-29 after independent review round 2 (recommended options auto-adopted, section 10), Full tier. It touches shared surface:
 
 - a new `text` kind in `RenderNodeSnapshot` (`packages/contracts/src/scene.ts`);

@@ -555,6 +555,8 @@ describe('M5-A03 model stays unchanged and import-free', () => {
       'json-scan.ts',
       'parse.ts',
       'serialize.ts',
+      // V-49: the run style equality and flags.
+      'text-style.ts',
       'types.ts',
     ]);
     for (const file of sources) {

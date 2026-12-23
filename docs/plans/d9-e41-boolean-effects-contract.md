@@ -140,6 +140,8 @@ On the reference PC (GTX 1660 SUPER, Chrome, 1920 × 1080, DPR 1, 4x), scene `e4
 
 ### 5.7 Export
 
+Implemented by [V-45](viz-v45-export-effects-contract.md) (2026-12-23), which owns the export of effects and refines the mapping below: the PNG is painted with Canvas 2D, not the renderer.
+
 PNG export through the renderer includes effects. For SVG, wrap the node in a `<g>` outside its own `clip-path` (SVG filters apply before clip) with a filter in `color-interpolation-filters="sRGB"` and `filterUnits="userSpaceOnUse"`, its region the node's bound grown by section 5.5's margin: per shadow `feGaussianBlur(SourceAlpha, stdDeviation = radius / 2)` → `feOffset` → `feFlood` → `feComposite operator="in"`, then `feMerge` of the shadows in list order and `SourceGraphic` last; a layer blur is one more `feGaussianBlur` over the merge result. Browsers may approximate the Gaussian, so this is equivalent within tolerance, not exact. Booleans need nothing: the result is a plain path.
 
 ## 6. Editor

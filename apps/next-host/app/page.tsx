@@ -34,9 +34,11 @@ import {
   attachPersistence,
   createPressGate,
   offersDiscard,
+  offersOverwrite,
   PERSIST_DATABASE_NAME,
   persistQuery,
   persistStatusLabel,
+  studioPersistLabel,
   restoreEnvelope,
   saveFileText,
   SAVE_FILE_NAME,
@@ -100,8 +102,9 @@ import type {
 // toggle-closed button that runs what the unbound `togglePathClosed` action runs (M3-Q11), and
 // the M3 path-edit fixture with `?fixture=path-edit`, shown at zoom 1.
 // M5-U4 (M5 contract, sections 3 and 5.3): "Save file" and "Open file" (the envelope text), and
-// with `?persist=1` only the IndexedDB restore and autosave (src/m5-persistence.ts), its status,
-// "Discard stored document" after a failed restore, and the test hook's `persistence.flush`.
+// where `persistQuery` turns it on (the studio by default, V-43) the IndexedDB restore and
+// autosave (src/m5-persistence.ts), its status, "Discard stored document" after a failed restore,
+// "Save this version" after a conflict, and the test hook's `persistence.flush`.
 // M7-U6 (M7 contract, M7-A11): "symbol", "instance" and "detach" buttons for the `createSymbol`,
 // `createInstance` and `detachInstances` commands beside the page switcher (no key is bound),
 // and the M7 symbols fixture with `?fixture=symbols`, shown at zoom 2.
@@ -198,7 +201,7 @@ declare global {
     __p5Host?: Readonly<{
       editor: Editor;
       events: readonly EditorEvent[];
-      /** M5 contract, section 5.3; resolves at once without `?persist=1` or autosave. */
+      /** M5 contract, section 5.3; resolves at once without persistence or autosave. */
       persistence: Readonly<{ flush(): Promise<void> }>;
       /**
        * M6a contract, section 5: the editor's text-dom port and the test font; M6c contract,
@@ -264,9 +267,11 @@ function textReferenceHook(editor: Editor): TextReferenceHook {
 
 /** The page's persistence state for the toolbar and status (section 5.3). */
 type PersistenceView = Readonly<{
-  /** null without `?persist=1`. */
+  /** null where persistence is off (`persistQuery`). */
   status: PersistStatus | null;
   discard(): void;
+  /** V43-H3: "Save this version" over another tab's entry. */
+  overwrite(): void;
   /** E26-U6a: the canvas press state; a release starts a write the press held. */
   onPressChange(pressed: boolean): void;
 }>;
@@ -431,8 +436,18 @@ function StudioPersistence({ persistence }: { persistence: PersistenceView }) {
   const { status } = persistence;
   if (status === null) return null;
   return (
-    <span data-persist={status.state}>
-      {persistStatusLabel(status)}{' '}
+    <span
+      data-testid="studio-persist"
+      data-persist={status.state}
+      data-code={status.state === 'error' ? status.code : ''}
+      {...(status.state === 'error' ? { className: 'vs-error', role: 'alert' } : {})}
+    >
+      {studioPersistLabel(status)}{' '}
+      {offersOverwrite(status) && (
+        <button type="button" onClick={persistence.overwrite}>
+          Save this version
+        </button>
+      )}
       {offersDiscard(status) && (
         <button type="button" onClick={persistence.discard}>
           Discard stored document
@@ -505,6 +520,11 @@ function Status({
           {offersDiscard(persistence.status) && (
             <button type="button" data-testid="persist-discard" onClick={persistence.discard}>
               Discard stored document
+            </button>
+          )}
+          {offersOverwrite(persistence.status) && (
+            <button type="button" data-testid="persist-overwrite" onClick={persistence.overwrite}>
+              Save this version
             </button>
           )}
         </span>
@@ -863,13 +883,14 @@ function Surface({
 }
 
 /**
- * Section 5.3: with `?persist=1`, open the store, restore, then attach autosave. The effect's
- * cleanup unsubscribes, disposes the autosave and closes the store, so a strict-mode remount
- * leaves one subscription and one connection. A hidden page flushes, best effort.
+ * Section 5.3 and V-43: where persistence is on, open the store, restore, then attach autosave.
+ * The effect's cleanup unsubscribes, disposes the autosave and closes the store, so a strict-mode remount
+ * leaves one subscription and one connection. A hidden page flushes, best effort, and leaving with
+ * unsaved work asks first (V43-H2).
  */
 function usePersistence(
   editor: Editor,
-  baseRevision: number,
+  baseDocument: ReturnType<Editor['getSnapshot']>['document'],
 ): PersistenceView & Readonly<{ session: { current: PersistenceSession | null } }> {
   const [status, setStatus] = useState<PersistStatus | null>(null);
   const session = useRef<PersistenceSession | null>(null);
@@ -880,13 +901,14 @@ function usePersistence(
     // E26-U1b: a bench run restores from its own empty database and records its writes.
     const bench = pageBench();
     const current = attachPersistence(editor, {
-      baseRevision,
+      baseDocument,
       onStatus: setStatus,
       pressed: gate.pressed,
       ...(bench === null
         ? {}
         : {
             databaseName: benchDatabaseName(PERSIST_DATABASE_NAME),
+            detectConflicts: false,
             wrapStore: (store) => bench.wrapStore(store),
           }),
     });
@@ -895,16 +917,24 @@ function usePersistence(
       if (document.visibilityState === 'hidden') void current.flush();
     };
     document.addEventListener('visibilitychange', hidden);
+    const leaving = (event: BeforeUnloadEvent) => {
+      if (!current.unsaved()) return;
+      void current.flush();
+      event.preventDefault();
+    };
+    if (bench === null) window.addEventListener('beforeunload', leaving);
     return () => {
       document.removeEventListener('visibilitychange', hidden);
+      window.removeEventListener('beforeunload', leaving);
       gate.cancel();
       current.dispose();
       if (session.current === current) session.current = null;
     };
-  }, [editor, baseRevision, gate]);
+  }, [editor, baseDocument, gate]);
   return {
     status,
     discard: () => void session.current?.discard(),
+    overwrite: () => void session.current?.overwrite(),
     onPressChange: gate.onPressChange,
     session,
   };
@@ -913,9 +943,9 @@ function usePersistence(
 /** The page once its editor exists: the persistence, the test hook and the surface. */
 function Host({ state, textFont }: { state: HostCompositionState; textFont: TestFontStatus }) {
   const { editor } = state.composition;
-  // The revision when the page loaded (section 5.3: the attach saves edits made during the read).
-  const baseRevision = useMemo(() => editor.getSnapshot().revision, [editor]);
-  const persistence = usePersistence(editor, baseRevision);
+  // The document when the page loaded: edits made during the read are saved or kept (V43-H5).
+  const baseDocument = useMemo(() => editor.getSnapshot().document, [editor]);
+  const persistence = usePersistence(editor, baseDocument);
   const { session } = persistence;
   useEffect(() => {
     const bench = pageBench();

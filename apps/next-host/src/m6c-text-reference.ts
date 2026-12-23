@@ -1,4 +1,4 @@
-import type { Editor } from '@vector-studio/editor-core';
+import type { Editor, TextRun } from '@vector-studio/editor-core';
 import {
   referenceStyle,
   type ReferenceStyle,
@@ -397,6 +397,8 @@ export function placeReference(
       nodeText,
       fontList: layout.fontLists[run]!,
       size: drawn === undefined ? node.runs[run]!.size * scale : displayedSize(drawn, dpr),
+      bold: node.runs[run]!.bold === true,
+      italic: node.runs[run]!.italic === true,
       letterSpacing: node.letterSpacing,
       lineHeight: node.lineHeight,
     });
@@ -523,8 +525,8 @@ export async function readReference(pngBase64: string): Promise<FrameCrop> {
   }
 }
 
-function runKey(fontList: string, size: number): string {
-  return JSON.stringify([fontList, size]);
+function runKey(fontList: string, run: TextRun): string {
+  return JSON.stringify([fontList, run.size, run.bold === true, run.italic === true]);
 }
 
 /** The flowed DOM block of the leaf `id` at its displayed size (positions, recorded only). */
@@ -541,6 +543,8 @@ export function flowedReference(editor: Editor, id: string): FlowedReference {
       nodeText: node.runs.map((value) => value.text).join(''),
       fontList: layout.fontLists[run]!,
       size: node.runs[run]!.size * scale,
+      bold: node.runs[run]!.bold === true,
+      italic: node.runs[run]!.italic === true,
       letterSpacing: node.letterSpacing,
       lineHeight: node.lineHeight,
     });
@@ -554,7 +558,7 @@ export function flowedReference(editor: Editor, id: string): FlowedReference {
     samples.style.setProperty('white-space', 'pre');
     const pending: [string, Text, HTMLElement][] = [];
     node.runs.forEach((run, index) => {
-      const key = runKey(layout.fontLists[index]!, run.size);
+      const key = runKey(layout.fontLists[index]!, run);
       if (pending.some(([seen]) => seen === key)) return;
       // As text-dom's ascent samples: a run span, without the text declarations.
       const span = styledSpan(styleOf(index), styleOf(index).run);
@@ -597,9 +601,7 @@ export function flowedReference(editor: Editor, id: string): FlowedReference {
       if (rect === undefined) {
         throw new Error(`Cluster [${cluster.start}, ${cluster.end}) has no rect.`);
       }
-      const ascent = ascents.get(
-        runKey(layout.fontLists[cluster.run]!, node.runs[cluster.run]!.size),
-      );
+      const ascent = ascents.get(runKey(layout.fontLists[cluster.run]!, node.runs[cluster.run]!));
       if (ascent === undefined) throw new Error(`Run ${cluster.run} has no ascent.`);
       const breaks = pieces.filter(
         (value) => value.lf && value.start >= lastEnd && value.start < cluster.start,

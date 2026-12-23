@@ -70,7 +70,7 @@ Numbers are written with at most 4 decimals. Text stays live text: the file name
 - SVG text depends on the viewer's fonts; no outline-text option yet.
 - Bounds take a text node's frame (as `visualBounds` does), so lines of a `fixed` text box that overflow its frame are cut off in the export.
 - Each isolated-opacity layer and each gradient paint uses a scratch canvas the size of the whole image, so a large export with many gradients or nested translucent groups is memory heavy; a failed allocation shows `Export failed`.
-- Effects (drop shadow, layer blur) arrive with schema v7 and are not exported yet. The SVG writer emits per-node `<defs>` (gradients, clips), so the effect filters of the Boolean and effects contract (#547, section 5.7) fit the same place; the Canvas 2D painter would add them as layer filters. A follow-up when effects land.
+- Effects are exported since [V-45](viz-v45-export-effects-contract.md).
 - Export per artboard in one click (all artboards as separate files), JPEG, PDF and export settings stored in the document are not in V-30.
 
 ## 7. Questions (adopted as recommended, 2026-11-09)
@@ -86,4 +86,4 @@ Numbers are written with at most 4 decimals. Text stays live text: the file name
 - Implemented and merged 2026-11-09 (#550, `e739809`). Independent review r1 NOT READY (host-api heading list, gradient spread ends, size errors shown as "Nothing to export", hidden-group filter order: fixed; full-image scratch layers and fixed-text overflow: disclosed in section 6), r2 READY WITH FOLLOW-UPS (repeat gradients hold end colours to each cycle boundary: applied).
 - V30-A01 to A03, A05 (names) and A06: unit tests and the M8 export-list tests, CI green on the merged head.
 - V30-A04 and A05: `pnpm test:v30-export` passed 2/2 headed (Chrome and Edge) on the main PC at `e739809`; `pnpm test:m8-next-host` 36/36 there as the regression check. :4194 relaunched at `e739809`.
-- Follow-up: export of effects (E41, schema v7) when they land.
+- Follow-up: export of effects, taken up by [V-45](viz-v45-export-effects-contract.md) (2026-12-23).

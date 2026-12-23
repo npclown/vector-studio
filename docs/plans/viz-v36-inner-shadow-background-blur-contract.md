@@ -20,7 +20,7 @@ In scope:
 - Both on every node type that takes E41 effects, with E41's rules for mask sources (S4) and instances (S10).
 - Commands, limits, panel controls, the headed spec and a benchmark scene.
 
-Out of scope (backlog): shadow spread (both shadow kinds), background blur on a root whose parent is a layer texture (section 5.4), SVG and PNG export of effects (open since V-30; the E41 export follow-up owns it), effect-layer caching.
+Out of scope (backlog): shadow spread (both shadow kinds), background blur on a root whose parent is a layer texture (section 5.4), SVG and PNG export of effects (open since V-30; taken up by [V-45](viz-v45-export-effects-contract.md)), effect-layer caching.
 
 ## 2. Model (v8)
 
