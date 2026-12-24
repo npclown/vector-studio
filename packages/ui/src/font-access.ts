@@ -57,8 +57,18 @@ let installed: readonly string[] | null = null;
 /** The installed families, once `loadInstalled` got them; kept for the life of the page. */
 export const installedFamilies = (): readonly string[] | null => installed;
 
-/** Asks the browser for the installed families; it may ask the user first. */
-export async function loadInstalled(): Promise<'loaded' | 'blocked' | 'failed'> {
+type LoadResult = 'loaded' | 'blocked' | 'failed';
+let pending: Promise<LoadResult> | null = null;
+
+/** Asks the browser for the installed families, once at a time; it may ask the user first. */
+export function loadInstalled(): Promise<LoadResult> {
+  pending ??= askInstalled().finally(() => {
+    pending = null;
+  });
+  return pending;
+}
+
+async function askInstalled(): Promise<LoadResult> {
   try {
     const fonts = await (globalThis as FontWindow).queryLocalFonts!();
     if (fonts.length === 0) return 'failed';

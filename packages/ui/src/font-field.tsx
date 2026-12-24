@@ -66,10 +66,17 @@ const ROW_STYLE: CSSProperties = {
 };
 
 const rowKey = (group: Group, option: Option): string =>
-  option.kind === 'font' ? `${group.label ?? ''} ${option.entry.family}` : `# ${option.kind}`;
+  option.kind === 'font'
+    ? `${group.label ?? ''} ${foldName(option.entry.family)}`
+    : `# ${option.kind}`;
 
 /** What the browser and the document offered when the list opened (V69-F2). */
-type Offer = Readonly<{ list: FontList; canDraw: (family: string) => boolean }>;
+type Offer = Readonly<{
+  list: FontList;
+  canDraw: (family: string) => boolean;
+  /** The browser can still be asked for the installed fonts. */
+  askable: boolean;
+}>;
 
 export function FontField({
   label,
@@ -106,8 +113,6 @@ export function FontField({
   const fieldTop = useRef(0);
   /** A choice moves focus to the button; that blur is not the user leaving the field. */
   const choosing = useRef(false);
-  /** The browser has been asked for the installed fonts and has not answered. */
-  const asking = useRef(false);
   const id = useId();
 
   // As `TextField`: a new value or target replaces the draft, during render. A new target, or a
@@ -128,9 +133,8 @@ export function FontField({
   const filtering = draft !== shown && text !== '';
   const groups = useMemo((): readonly Group[] => {
     if (offer === null) return [];
-    const { list, canDraw } = offer;
-    const installed: Option[] =
-      canListInstalled() && installedFamilies() === null ? [{ kind: 'installed' }] : [];
+    const { list, canDraw, askable } = offer;
+    const installed: Option[] = askable ? [{ kind: 'installed' }] : [];
     if (!filtering) {
       return [
         { label: 'In this document', options: fonts(list.used) },
@@ -162,7 +166,9 @@ export function FontField({
     );
   };
   const movedTo = moved === null ? -1 : keys.indexOf(moved);
-  const active = movedTo >= 0 ? movedTo : typedRow();
+  // A highlighted row that a new list no longer has leaves no highlight: Enter must not take a row
+  // that the user did not choose.
+  const active = moved === null ? typedRow() : movedTo;
 
   /** Reads the browser's fonts again. */
   const read = (): Offer | null => {
@@ -175,7 +181,7 @@ export function FontField({
       installed: installedFamilies(),
       canDraw,
     });
-    return { list, canDraw };
+    return { list, canDraw, askable: canListInstalled() && installedFamilies() === null };
   };
   const openList = () => {
     setOffer(read());
@@ -256,11 +262,8 @@ export function FontField({
   /** Takes a row, by pointer or by Enter. */
   const choose = (option: Option, byPointer: boolean) => {
     if (option.kind === 'installed') {
-      if (asking.current) return;
-      asking.current = true;
       setNote(null);
       void loadInstalled().then((result) => {
-        asking.current = false;
         if (result !== 'loaded') setNote(result);
         // Closed meanwhile: the next opening reads the new fonts.
         else if (isOpen.current) setOffer(latest.current());
@@ -294,8 +297,8 @@ export function FontField({
       setDraft(shown);
       setInvalid(false);
     } else if (event.key === 'Enter') {
-      if (open && movedTo >= 0) {
-        choose(options[movedTo]!, false);
+      if (open && moved !== null) {
+        if (movedTo >= 0) choose(options[movedTo]!, false);
         return;
       }
       if (draft === shown) {

@@ -77,7 +77,7 @@ const active = (page: Page) => list(page).locator('[data-active]');
 /** Replaces the browser's own list of installed fonts, which would ask for a permission. */
 const stub = (
   page: Page,
-  answer: 'many' | 'refused' | 'empty',
+  answer: 'many' | 'other' | 'refused' | 'empty',
   { granted = false, delay = 0 } = {},
 ) =>
   page.addInitScript(
@@ -88,6 +88,7 @@ const stub = (
         await new Promise((resolve) => setTimeout(resolve, wait));
         if (kind === 'refused') throw new DOMException('no', 'NotAllowedError');
         if (kind === 'empty') return [];
+        if (kind === 'other') return [{ family: 'Vector Tested' }];
         return Array.from({ length: 1200 }, (_, index) => ({
           family: `Local ${String(Math.floor(index / 2)).padStart(3, '0')}`,
         }));
@@ -201,6 +202,10 @@ test('a window blur and a composition decide nothing', async ({ page }) => {
     element.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, isComposing: true }),
     );
+    // Safari's form.
+    element.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, keyCode: 229 }),
+    );
   });
   await page.waitForTimeout(50);
   await expect(list(page)).toBeVisible();
@@ -256,6 +261,28 @@ test('fonts that arrive late keep the highlighted row', async ({ page }) => {
   // Highlighted without typing, Enter takes the row.
   await page.keyboard.press('Enter');
   expect((await state(page, id)).runs).toEqual([`Hello world|${FAMILY}`]);
+});
+
+test('a highlighted row that the late fonts leave out is not replaced', async ({ page }) => {
+  await stub(page, 'other', { delay: 700 });
+  const id = await open(page);
+  await field(page).fill('vector test');
+  await page.keyboard.press('ArrowDown');
+  await expect(active(page)).toHaveAttribute('data-testid', 'font-use');
+  // Asked twice, the browser is called once; its answer removes the highlighted row.
+  await page.keyboard.press('ArrowDown');
+  await expect(active(page)).toHaveAttribute('data-testid', 'font-installed');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(row(page, 'Vector Tested')).toHaveCount(1);
+  expect(await page.evaluate(() => (window as unknown as Stub).__fontCalls)).toBe(1);
+  await expect(active(page)).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  expect((await state(page, id)).runs).toEqual(['Hello world|Arial']);
+  await expect(list(page)).toBeVisible();
+  // The arrow keys start again from the top.
+  await page.keyboard.press('ArrowDown');
+  await expect(active(page)).toHaveAttribute('data-index', '0');
 });
 
 test('Enter on an unchanged field, and a highlight that is left', async ({ page }) => {
