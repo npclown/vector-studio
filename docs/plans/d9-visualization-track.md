@@ -113,6 +113,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-98 | Command search: a box that finds an editor command by name and runs it, opened with `Ctrl+/` or from the status bar (inventory 2026-12-24) | Full | Done | Done 2026-12-25 (#670), headed Chrome and Edge 120/120; [contract](viz-v98-command-search-contract.md), [record](../evidence/v98/record.md) |
 | V-101 | A list of the document's components that places instances, and a menu that swaps an instance for another component through a new `swapInstance` command (comparison with Figma, 2026-12-24) | Full | Done | Done 2026-12-25 (#669), headed Chrome and Edge 84/84; [contract and record](viz-v101-component-list-swap-contract.md#8-documents-and-record) |
 | V-100 | Show the distances from the selection to the layer under the pointer while Alt is held, and to the sides of its frame (comparison with Figma, 2026-12-24) | Full | Done | Done 2026-12-25 (#671), headed Chrome and Edge 46/46; [contract and record](viz-v100-distances-contract.md#7-record) |
+| V-102 | From one selected layer, select the other layers of the page with the same fill, stroke, effects, font, text properties or component, from the right click menus (inventory 2026-12-24) | Full | Done | Done 2026-12-25 (#672), headed Chrome and Edge 54/54; [contract and record](viz-v102-select-same-contract.md#6-record) |
 
 ## V-1: path appearance editing
 

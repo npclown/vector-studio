@@ -86,6 +86,8 @@ describe('V-25 slice 10: the context menu items', () => {
       // V-54 contract, V54-U1.
       'context-copy-style',
       'context-paste-style',
+      // V-102 contract, V102-M1: the rectangle has a fill.
+      'context-select-same-fill',
       'context-front',
       'context-forward',
       'context-backward',
@@ -109,9 +111,11 @@ describe('V-25 slice 10: the context menu items', () => {
       'context-zoom-selection',
     ]);
     const disabled = [...one.values()].filter((entry) => entry.disabled).map((e) => e.testId);
-    // A single rectangle: no ungroup, no mask, no instance of a non-symbol, no detach.
+    // A single rectangle: no ungroup, no mask, no instance of a non-symbol, no detach, and no
+    // other layer with its fill.
     expect(disabled).toEqual([
       'context-paste-style',
+      'context-select-same-fill',
       'context-ungroup',
       'context-mask',
       'context-create-instance',
@@ -322,8 +326,9 @@ describe('V-25 slice 10: CanvasContextMenu markup', () => {
     expect(html).toContain('data-testid="context-menu"');
     expect(html).toContain('data-testid="context-copy"');
     expect(html).toMatch(/data-testid="context-ungroup"[^>]*disabled=""/u);
-    // V-34 adds the auto layout group, V-53 the flip group, V-54 the style group.
-    expect((html.match(/role="separator"/gu) ?? []).length).toBe(8);
+    // V-34 adds the auto layout group, V-53 the flip group, V-54 the style group, V-102 the
+    // "Select same" group.
+    expect((html.match(/role="separator"/gu) ?? []).length).toBe(9);
     expect(html).toContain('Bring to front');
     expect(html).toContain('Ctrl+G');
   });
