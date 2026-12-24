@@ -22,7 +22,7 @@ Amended 2026-12-24 by [V-70](viz-v70-text-formatting-contract.md): a copied text
 | Stroke: paint, width, caps, joins, dash, or none | nodes with a `stroke` field, instances (S5) | the same types |
 | Corner radii | rectangles | rectangles |
 | Line arrows | lines | lines |
-| Text: family, size, bold, italic, underline of the first run; alignment, letter spacing, line height | text | text, over all its runs |
+| Text: family, size, weight, italic, underline, strikethrough of the first run; alignment, letter spacing, line height | text | text, over all its runs |
 | Colour style and variable bindings | S6 | S6 |
 
 A part the source's type does not have leaves the target's own value. Except as S2, S4 and S5 say, a part it has but which is empty (no fill, no stroke, no effect) empties the target's, so the target ends up looking like the source. A target that takes no part is skipped without an error. When a part is not applied, the target's own bindings of it stay. Name, frame, rotation, constraints, visibility, lock, layout, layout grids, path data and a text's sizing mode and characters are never part of a style.

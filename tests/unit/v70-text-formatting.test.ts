@@ -31,6 +31,7 @@ import {
   planTextFrame,
   TEXT_INSTANCE_FLOATS,
 } from '../../packages/renderer-core/src/text-atlas.js';
+import { nodeEquals } from '../../packages/renderer-core/src/scene-validation.js';
 import { ascentKey } from '../../packages/text-dom/src/tree.js';
 import { runDeclarations } from '../../packages/text-dom/src/style.js';
 import { checkRequest } from '../../packages/text-dom/src/validate.js';
@@ -178,6 +179,72 @@ describe('V70-A1 document', () => {
     expect(old(node('t', [run('a', { strikethrough: true })]))).toBe(false);
     expect(old(node('t', [run('a')], { verticalAlign: 'middle' }))).toBe(false);
     expect(old(node('t', [run('a')], { paragraphs: [bullet] }))).toBe(false);
+  });
+
+  it('refuses the keys in a v7 document and a fragment below v8, overrides included', () => {
+    const source = editor([node('t', [run('a')])]);
+    const symbol = done(source, { type: 'createSymbol', ids: ['t'] });
+    const instance = done(source, {
+      type: 'createInstance',
+      symbol,
+      parent: 'p1',
+      x: 200,
+      y: 200,
+    } as unknown as Command);
+    done(source, { type: 'setInstanceText', id: instance, node: 't', runs: [run('b')] });
+    source.execute({ type: 'copy', ids: [instance] });
+    const written = String(source.query({ type: 'clipboard' }));
+    const split = written.indexOf('\n') + 1;
+    type Loose = Record<string, unknown> & {
+      type?: string;
+      runs: object[];
+      textOverrides: { t: { runs: object[] } };
+    };
+    type Change = (instance_: Loose, text: Loose) => void;
+    const paste = (version: number, change: Change) => {
+      const body = JSON.parse(written.slice(split)) as Record<string, Record<string, Loose>>;
+      const all = Object.values(body)
+        .flatMap((map) => (typeof map === 'object' ? Object.values(map) : []))
+        .filter((value) => typeof value.type === 'string');
+      if (version < 8) for (const value of all) delete value.blendMode;
+      change(
+        all.find((value) => value.type === 'instance')!,
+        all.find((value) => value.type === 'text')!,
+      );
+      return editor([]).execute({
+        type: 'paste',
+        text: written.slice(0, split) + JSON.stringify({ ...body, schemaVersion: version }),
+      });
+    };
+    expect(paste(7, () => undefined).ok).toBe(true);
+    const onRun = (value: object): Change => {
+      return (_, text) => void Object.assign(text.runs[0]!, value);
+    };
+    const changes: [string, Change][] = [
+      ['/runs/0/weight', onRun({ weight: 300 })],
+      ['/runs/0/bold', onRun({ bold: true })],
+      ['/runs/0/italic', onRun({ italic: true })],
+      ['/runs/0/strikethrough', onRun({ strikethrough: false })],
+      ['/verticalAlign', (_, text) => (text.verticalAlign = 'middle')],
+      ['/paragraphs', (_, text) => (text.paragraphs = [bullet])],
+      [
+        '/textOverrides/t/runs/0/weight',
+        ({ textOverrides }) => void Object.assign(textOverrides.t.runs[0]!, { weight: 300 }),
+      ],
+    ];
+    for (const [path, change] of changes) {
+      expect(paste(8, change).ok, path).toBe(true);
+      const refused = paste(7, change);
+      expect(refused, path).toMatchObject({ ok: false, code: 'document.invalid-field' });
+      expect(!refused.ok && refused.path?.endsWith(path), path).toBe(true);
+    }
+    const seven = (extra: Traits) => {
+      const { blendMode: _blend, ...text } = node('t', [run('a', extra)]);
+      void _blend;
+      return parse({ ...doc([text]), schemaVersion: 7 }).ok;
+    };
+    expect(seven({})).toBe(true);
+    expect(seven({ weight: 300 })).toBe(false);
   });
 
   it('compares styles by weight and strikethrough', () => {
@@ -331,6 +398,25 @@ describe('V70-A5 strikethrough in the scene', () => {
     }
   });
 
+  it('sees a change of the weight or the strikethrough alone', () => {
+    const scene_ = (extra: Partial<SceneTextRun>) => {
+      const base = textNode('t', [['a', 0]]);
+      if (base.kind !== 'text') throw new Error('text');
+      return { ...base, runs: [{ ...base.runs[0]!, ...extra }] };
+    };
+    const states: Partial<SceneTextRun>[] = [
+      {},
+      { weight: 500 },
+      { weight: 600 },
+      { strikethrough: { x: 0, width: 5 } },
+      { strikethrough: { x: 0, width: 4 } },
+      { strikethrough: { x: 1, width: 5 } },
+    ];
+    states.forEach((a, i) =>
+      states.forEach((b, j) => expect(nodeEquals(scene_(a), scene_(b)), `${i} ${j}`).toBe(i === j)),
+    );
+  });
+
   function plan(extra: Partial<SceneTextRun>, matrix = world, size = 20) {
     const base = textNode('t', [['a', 10]], { size, color: { r: 1, g: 0, b: 0, a: 1 } });
     if (base.kind !== 'text') throw new Error('text');
@@ -420,6 +506,7 @@ describe('V70-A6 commands and keys', () => {
       [{ weight: 450 }, '/style/weight'],
       [{ weight: '700' }, '/style/weight'],
       [{ weight: null }, '/style/weight'],
+      [{ weight: undefined }, '/style/weight'],
       [{ strikethrough: 1 }, '/style/strikethrough'],
       [{ bold: true }, '/style/bold'],
     ] as const;
@@ -477,6 +564,15 @@ describe('V70-A6 commands and keys', () => {
     target_.execute({ type: 'setSelection', ids: ['t'] });
     press(target_, 'X', { code: 'KeyX' });
     expect(traitsOf(target_)).toEqual([['ab cd', undefined, true]]);
+  });
+
+  it('at a caret in light text, a second Ctrl+B returns to its weight', () => {
+    const target_ = editor([node('t', [run('ab', { weight: 300 })])]);
+    edit(target_, 2);
+    target_.execute({ type: 'toggleTextStyle', key: 'bold' });
+    expect(target_.getSnapshot().textEdit!.typing).toEqual({ weight: 700 });
+    target_.execute({ type: 'toggleTextStyle', key: 'bold' });
+    expect(target_.getSnapshot().textEdit!.typing).toBeUndefined();
   });
 
   it('keeps one entry per paragraph through edits (V70-E6)', () => {

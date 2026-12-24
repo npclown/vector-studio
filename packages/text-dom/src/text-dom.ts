@@ -65,7 +65,6 @@ function isArrayBuffer(value: unknown): value is ArrayBuffer {
   return Object.prototype.toString.call(value) === '[object ArrayBuffer]';
 }
 
-/** The `FontFace` source argument for a validated font source, or a `TypeError`. */
 /** V70-L1: the `weight` descriptor, or null for none. */
 function fontWeight(value: unknown): string | null {
   if (value === undefined) return null;
@@ -79,6 +78,7 @@ function fontWeight(value: unknown): string | null {
   return low === high ? String(low) : `${low} ${high}`;
 }
 
+/** The `FontFace` source argument for a validated font source, or a `TypeError`. */
 function faceSource(source: unknown): string | ArrayBuffer {
   if (typeof source !== 'object' || source === null) {
     throw new TypeError('text-dom: the font source is not an object');

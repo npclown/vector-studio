@@ -56,7 +56,7 @@ The markers are a separate list of the placed layout. They are not clusters and 
 
 **V70-E1 styles.** Every command that takes a partial or whole run style takes `weight` and `strikethrough`, and `bold` no longer (`editor.invalid-command` at `/style/bold`; in `createText` runs, the model reads it as V70-S2). `weight: 400` and `strikethrough: false` clear. A value that is not one of the nine weights, or a flag that is not a boolean, is `editor.invalid-command` at `/style/weight` or `/style/strikethrough`, checked where `givenStyle` checks the flags, so no bad value is silently dropped. `checkTextStyle` makes the same check for `setTextToolStyle` and `EditorOptions.textStyle`. A bad value in `createText` runs is the model's `document.invalid-field` at the run's path.
 
-**V70-E2 `toggleTextStyle`.** `key` also takes `strikethrough`. For `bold`, "has the flag" means a weight of 600 or more; turning it on sets 700 and off sets 400. The typing style holds `weight` in place of `bold`, with V49-E2's rules. The key is `Mod+Shift+X`, with V49-E3's rules.
+**V70-E2 `toggleTextStyle`.** `key` also takes `strikethrough`. For `bold`, "has the flag" means a weight of 600 or more; turning it on sets 700 and off sets 400. The typing style holds `weight` in place of `bold`, with V49-E2's rules: it holds only what differs, so at a caret in lighter text a second press returns to that text's weight. The key is `Mod+Shift+X`, with V49-E3's rules.
 
 **V70-E3 props.** `setTextProps` and `createText` take `verticalAlign` (`top`, `middle`, `bottom`); `createText` also takes `paragraphs`. The model judges both, at the node's paths (`document.invalid-field` at `/nodes/<id>/verticalAlign`), as it does `align`. Copy style (V-54) copies `weight`, `strikethrough` and `verticalAlign`, and does not copy lists, which are content. A copied top or regular weight clears the target's value.
 
@@ -131,3 +131,4 @@ Units (2026-12-24): **U1** is the whole document part (S1 to S6, with E6 so that
 
 - Contract review r1 (2026-12-24): NOT READY, two blocking findings (a trailing empty plain paragraph lost its line; the composed layout's generation was undefined), nine should-fix and seven nits; all applied in r2, three of them as disclosures.
 - Contract review r2 (2026-12-24): READY WITH FOLLOW-UPS, no blocking finding; one should-fix (the error codes of whole run styles) and six nits, all applied in r3.
+- U1 implementation review (2026-12-24, commit 26207af): READY WITH FOLLOW-UPS, no blocking finding; two should-fix (clipboard fragments below v8 took the new run and node keys; no unit test of the scene equality and the PNG text) and eight nits, all applied.

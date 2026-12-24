@@ -220,9 +220,10 @@ export function checkTextStyle(value: unknown): TextStyle | StyleFailure {
     if (!Object.hasOwn(record, key)) return invalid(`/style/${key}`);
   }
   // V70-E1: one code for a bad trait in every style command.
-  if (record.weight !== undefined && !isTextWeight(record.weight)) return invalid('/style/weight');
+  if (Object.hasOwn(record, 'weight') && !isTextWeight(record.weight))
+    return invalid('/style/weight');
   for (const key of TEXT_FLAGS) {
-    if (record[key] !== undefined && typeof record[key] !== 'boolean') {
+    if (Object.hasOwn(record, key) && typeof record[key] !== 'boolean') {
       return invalid(`/style/${key}`);
     }
   }

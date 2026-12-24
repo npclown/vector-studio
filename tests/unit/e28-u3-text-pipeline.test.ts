@@ -1050,6 +1050,12 @@ describe('E28 U3 canvas raster port (section 2; E28-A08 unit part)', () => {
       'italic 16px "Arial", sans-serif',
       'italic 700 16px "Arial", sans-serif',
     ]);
+    fake.fills.length = 0;
+    const weights = [100, 200, 300, 500, 600, 700, 800, 900] as const;
+    for (const weight of weights) port.rasterize({ ...request, weight });
+    expect(fake.fills.map((fill) => fill[3])).toEqual(
+      weights.map((weight) => `${weight} 16px "Arial", sans-serif`),
+    );
   });
 
   it('returns empty for whitespace, too-large past 1,024 px, unavailable for a bad font list', () => {
