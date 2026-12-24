@@ -23,6 +23,7 @@ import { apply } from '../../packages/editor-core/src/geometry.js';
 import { composePaint } from '../../packages/editor-core/src/projector.js';
 import { anchoredFrame } from '../../packages/editor-core/src/text.js';
 import { FLIP_NOTE, keepsDirection } from '../../packages/ui/src/flip-model.js';
+import { imageOverrideCommand } from '../../packages/ui/src/variant-model.js';
 import { createFakeTextLayout } from '../support/fake-text-layout.js';
 import { entry, makeAsset } from '../support/v32-images.js';
 
@@ -642,6 +643,27 @@ describe('V67-A06 copied styles and the note', () => {
     ok(target, { type: 'copyStyle', id: label });
     ok(target, { type: 'pasteStyle', ids: [plain] });
     expect(flips(node(target, plain) as TextNodeV8)).toEqual([undefined, undefined]);
+  });
+
+  it('pastes an image style onto a flipped instance as it was drawn (V68-C2)', () => {
+    const target = editor();
+    const { instance, symbol } = component(target);
+    flip(target, [instance], 'horizontal');
+    const source = image(target);
+    const plain = paintOf(target, source);
+    ok(target, { type: 'copyStyle', id: source });
+    ok(target, { type: 'pasteStyle', ids: [instance] });
+    const stored = () => (node(target, instance) as InstanceNodeV8).overrides![symbol]!.fills![0]!;
+    expect(stored().paint).toEqual({ ...plain, flipX: true });
+    const shape = triangle(target, 500);
+    ok(target, { type: 'copyStyle', id: instance });
+    ok(target, { type: 'pasteStyle', ids: [shape] });
+    expect(paintOf(target, shape)).toEqual(plain);
+    // Another picture for the layer keeps the flip.
+    const asset = makeAsset(2, 10, 10);
+    ok(target, imageOverrideCommand(doc(target), instance, symbol, asset)!);
+    expect(stored().paint).toMatchObject({ image: asset.key, flipX: true });
+    expect('flipY' in stored().paint).toBe(false);
   });
 
   it('notes custom shapes only, through groups and symbols', () => {
