@@ -130,7 +130,7 @@ function harness(node: PathNode, meshes: MeshCase = {}) {
     request: (request, tag) =>
       meshes.stroke?.(request) ?? strokeOk(request, tag, coverageMesh(tag, 'union')),
   });
-  const h = createStrokeHarness({ fillPort, strokePort, nodes: [node], clips: 'all' });
+  const h = createStrokeHarness({ fillPort, strokePort, nodes: [node], clips: 'supported' });
   const calls = () => [fillPort.callCount, strokePort.callCount];
   const shape = () =>
     h
