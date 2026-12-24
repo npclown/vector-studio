@@ -41,7 +41,7 @@ A "Fill" image is scaled to cover its shape and centred, so the middle of the pi
 
 - `enterImageCrop { id }` needs a node of the active page that is drawn (it and its ancestors visible) and not locked (nor in a locked layer), and whose topmost fill is visible and an image with an entry in the table, in mode `fill`, in a box with no zero side. Otherwise the mode does not start: `editor.invalid-command` at `/id` for no string, `editor.unknown-node` for no node of the page, `editor.image-no-target` for the rest. It joins the commands that commit an active text composition first (M6b 7.3), also when it is then refused. It cancels any other gesture as `enterPathEdit` does, clears path and text edit mode itself (the selection may not change), sets the tool to `select` and the selection to `[id]`. Entering the current node again changes nothing.
 - `exitImageCrop` ends the mode and keeps the selection.
-- The mode ends by itself when one of the conditions above no longer holds, the selection is not `[id]`, the tool or the scope changes, a document is loaded, or path or text edit mode starts, on the same path too.
+- The mode ends by itself when one of the conditions above no longer holds, the selection is not `[id]`, the tool or the scope changes, a document is loaded, or path or text edit mode starts, on the same path too, or gradient edit mode ([V-91](viz-v91-gradient-handles-contract.md)).
 - However the mode ends, a crop drag in progress is cancelled, so it leaves no change to the document; what ended the mode wins, so a new selection or scope stays and the cancel does not bring the old one back.
 - Undo and redo keep it while the conditions hold. Cancelling a gesture keeps it.
 - Instances do not qualify (section 9).
