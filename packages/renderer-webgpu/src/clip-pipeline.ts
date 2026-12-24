@@ -95,18 +95,16 @@ fn clipRectangleDistance(point: vec2f, size: vec2f) -> f32 {
   return select(boundaryDistance, -boundaryDistance, inside);
 }
 
-// inward: the point's offset from a corner along its two edges, into the rectangle.
-fn clipCornerDistance(inward: vec2f, radius: f32) -> f32 {
-  let round = radius > 0.0 && inward.x < radius && inward.y < radius;
-  return select(-1e30, distance(inward, vec2f(radius)) - radius, round);
-}
-
+// One lane per corner, in the order of the radii: the offset from the point to the centre of the
+// corner's circle, along the box's two edges. Vectors keep this code, which is in every clipped
+// module, short.
 fn clipCornersDistance(point: vec2f, size: vec2f, radii: vec4f) -> f32 {
   let far = size - point;
-  return max(
-    max(clipCornerDistance(point, radii.x), clipCornerDistance(vec2f(far.x, point.y), radii.y)),
-    max(clipCornerDistance(far, radii.z), clipCornerDistance(vec2f(point.x, far.y), radii.w)),
-  );
+  let x = radii - vec4f(point.x, far.x, far.x, point.x);
+  let y = radii - vec4f(point.y, point.y, far.y, far.y);
+  let holds = (radii > vec4f(0.0)) & (x > vec4f(0.0)) & (y > vec4f(0.0));
+  let corners = select(vec4f(-1e30), sqrt(x * x + y * y) - radii, holds);
+  return max(max(corners.x, corners.y), max(corners.z, corners.w));
 }
 
 fn clipCoverage(pixel: vec2f) -> f32 {

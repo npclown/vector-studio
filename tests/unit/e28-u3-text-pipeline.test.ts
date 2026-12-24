@@ -201,9 +201,9 @@ describe('E28 U3 text modules (section 4, Text pipeline; E28-A07 hash part)', ()
       clipLayer: hash(TEXT_CLIP_LAYER_SHADER),
     }).toEqual({
       plain: '7da39a8ecef9ccfb2a17c1394d52b531047d418467d96e41fc5806012c194103',
-      clip: '840deed9f9d7ddea6c3cea1f89097cd1b66c2a76b0698cf7bdb5ac64a77b4872',
+      clip: '760816a726445053948a777dd24495e854179426b984063d72fa172e368b17fd',
       layer: 'ac40eb0dc10e87c8da006770af997242416eaf0e66db975eb03578124fbc05a8',
-      clipLayer: '05eb1f7aacbba7e197663ecabce7881e5644b92fcf426927fa554767f5237051',
+      clipLayer: 'b0f7e7281848900024b3c5efa1f0aff4b5860e9f80bbbe6d5f8e4933a5f4d7db',
     });
   });
 
