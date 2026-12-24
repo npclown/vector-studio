@@ -2404,7 +2404,8 @@ function alignedDraws(
   // An empty fill region has no inside, and everything is outside it.
   if (fill === undefined) return align === 'inside' ? [] : [stroke];
   if (fill.coverage !== 'winding' || stroke.coverage !== 'union') return null;
-  const both = align === 'inside' && node.opacity > 0 && node.opacity < 1;
+  // The shader reads the opacity as a 32-bit float.
+  const both = align === 'inside' && node.opacity > 0 && Math.fround(node.opacity) < 1;
   return [
     Object.freeze({
       ...fill,

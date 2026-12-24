@@ -1,4 +1,4 @@
-import type { FillMeshRequest, StrokeMeshRequest } from '@vector-studio/contracts';
+import type { FillMeshRequest, SceneClip, StrokeMeshRequest } from '@vector-studio/contracts';
 import { describe, expect, it } from 'vitest';
 
 import type { PathMeshNotice } from '../../packages/renderer-core/src/path-mesh-pipeline.js';
@@ -130,7 +130,7 @@ function harness(node: PathNode, meshes: MeshCase = {}) {
     request: (request, tag) =>
       meshes.stroke?.(request) ?? strokeOk(request, tag, coverageMesh(tag, 'union')),
   });
-  const h = createStrokeHarness({ fillPort, strokePort, nodes: [node] });
+  const h = createStrokeHarness({ fillPort, strokePort, nodes: [node], clips: 'all' });
   const calls = () => [fillPort.callCount, strokePort.callCount];
   const shape = () =>
     h
@@ -166,6 +166,8 @@ describe('V71-A05 meshes and draws', () => {
     for (const [align, opacity, expected] of [
       ['inside', 0.5, 'fill joint-fill inside both'],
       ['inside', 1, 'fill joint-fill inside'],
+      // 1 as the 32-bit float the shader reads.
+      ['inside', 0.99999999, 'fill joint-fill inside'],
       ['inside', 0, 'fill joint-fill inside'],
       ['outside', 0.5, 'fill joint-fill outside'],
     ] as const) {
@@ -254,6 +256,34 @@ describe('V71-K5 special meshes', () => {
     }
     h.replace([aligned('outside', { fill: null })]);
     expect(shape()).toEqual([]);
+  });
+
+  it('notifies again after the path was a mask source', () => {
+    const inside = aligned('inside', { parentId: 'm' });
+    const { h } = harness(strokedNode('unused', 0), {
+      fill: (request) => okResult(request, squareMesh()),
+    });
+    const show = (clip: SceneClip) => {
+      const result = h.replace([
+        {
+          id: 'm',
+          parentId: null,
+          transform: [1, 0, 0, 1, 0, 0],
+          visible: true,
+          opacity: 1,
+          kind: 'container',
+          clip,
+          children: ['a', 'b'],
+        },
+        inside,
+        strokedNode('b', 0, { parentId: 'm', stroke: null }),
+      ]);
+      expect(result.status).toBe('applied');
+      return h.prepare().notices;
+    };
+    expect(show(null)).toEqual([notice]);
+    expect(show({ kind: 'mask' })).toEqual([]);
+    expect(show(null)).toEqual([notice]);
   });
 
   it('a failed fill mesh hides a path without a fill paint (O1)', () => {

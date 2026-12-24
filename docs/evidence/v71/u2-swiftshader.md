@@ -2,7 +2,7 @@
 
 Contract: [V-71](../../plans/viz-v71-stroke-position-contract.md), V71-A06 (container half, hand-built scenes in V71-R2's shape). Functional evidence, no performance claim. The headed run on the main PC is a separate record.
 
-- Date: 2026-12-24. Tree: the U2 branch over main e83c6a62. Environment: cloud container, headless Chromium 159.0.8154.112, SwiftShader Vulkan, 4x MSAA, DPR 1. Geometry WASM built from the tree with `pnpm build:kernel`.
+- Date: 2026-12-24. Tree: 1570702e over main e83c6a62; passed again at 72b5e205. Later U2 commits change only the unsupported-mesh branch (V71-K5) and an opacity that rounds to 1. Environment: cloud container, headless Chromium 159.0.8154.112, SwiftShader Vulkan, 4x MSAA, DPR 1. Geometry WASM built from the tree with `pnpm build:kernel`.
 - Command: `V71_CHROMIUM=/opt/pw-browsers/chromium pnpm test:v71-swiftshader` (`tests/gpu/v71-stroke-position.spec.ts`): 2/2 passed in 3.6 min.
 - Each of 24 fixtures is drawn inside and outside at zoom 1.3 and 3 ('curved, two fills' at 1.3, 9 and 1.3 again): 98 frames.
 
