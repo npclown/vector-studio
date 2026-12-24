@@ -17,7 +17,15 @@ import {
   type TextWeight,
   type TextNodeV8,
 } from '@vector-studio/react';
-import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import {
   colorHex,
   fillPaintOf,
@@ -194,6 +202,7 @@ import {
   variantValueCommand,
   visibleOverrideCommand,
 } from './variant-model.js';
+import { componentOfInstance, componentRows, swapInstanceCommand } from './component-model.js';
 import { RowBinding, type Binder, type BindRun } from './style-controls.js';
 import {
   bindingState,
@@ -829,6 +838,12 @@ function SymbolSection({
   selection: readonly string[];
   runAction: (action: PropertyAction) => void;
 }) {
+  const activePage = useActivePage();
+  const components = useMemo(() => componentRows(document, activePage), [document, activePage]);
+  const labels = useMemo(
+    () => Object.fromEntries(components.map((row) => [row.id, row.label])),
+    [components],
+  );
   const section = symbolSection(document, selection);
   if (section === null) return null;
   const resetAll = resetAllAction(selection[0]!);
@@ -841,8 +856,27 @@ function SymbolSection({
       </Section>
     );
   }
+  const instance = selection[0]!;
   return (
     <Section legend="Instance">
+      {/* V101-S1: the instance's component; another one swaps it. */}
+      <Row>
+        <Choice
+          label="Instance component"
+          caption="Component"
+          value={componentOfInstance(document, instance)}
+          options={components.map((row) => row.id)}
+          names={labels}
+          format={(id) => labels[id] ?? id}
+          onChange={(symbol) =>
+            runAction({
+              label: 'Swap component',
+              command: swapInstanceCommand(instance, symbol),
+              selectResult: false,
+            })
+          }
+        />
+      </Row>
       <Row>
         <ActionButton action={section.detach} onRun={() => runAction(section.detach)} />
         <ActionButton action={resetAll} onRun={() => runAction(resetAll)} />

@@ -90,6 +90,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Instances can be detached.
 - Symbols can be combined into a component set of variants named by property values; an instance can switch its variant (V-37, 2026-11-12).
 - Instances can override the fill, stroke, opacity, visibility and effects of any layer of their content (V-37, 2026-11-12).
+- The studio lists the document's components, each placing an instance in the view, and an instance can be swapped for another component, keeping its place and the overrides of layers with matching names (since 2026-12-25; [V-101 contract](plans/viz-v101-component-list-swap-contract.md)).
 - Nested instances, component properties, and overrides of layer geometry or text style are deferred.
 
 ## Initial appearance model
@@ -121,6 +122,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Copying the style of one layer (fills, stroke, effects, opacity, blend mode, corner radii, text style) and pasting it onto others (since 2026-12-23, approved by the user; [V-54 contract](plans/viz-v54-copy-style-contract.md))
 - Duplicating a page with its layers, guides, background and grid (since 2026-12-23, approved by the user; [V-55 contract](plans/viz-v55-duplicate-page-contract.md))
 - Reordering pages by dragging a page in the page list, or with Alt and an arrow key on a focused page (since 2026-12-24, picked from the feature inventory under the user's request for new work; [V-97 contract](plans/viz-v97-page-reorder-contract.md))
+- Showing the distances from the selection to another layer, or to the sides of the frame round it, while Alt is held and the pointer is on that layer, or on the selection for its frame (since 2026-12-25, picked from the comparison with Figma under the user's request for new work; [V-100 contract](plans/viz-v100-distances-contract.md))
 - Align and distribute
 - Flip horizontal and vertical, in place (since 2026-12-23, approved by the user; [V-53 contract](plans/viz-v53-flip-contract.md)); images, text and instance content mirror too since 2026-12-24 ([V-67](plans/viz-v67-flip-content-contract.md)), and only custom shapes keep their direction
 - Outline stroke, which turns a stroke into an editable filled shape, and Simplify, which removes points of a path that its shape does not need (since 2026-12-24, picked from the feature inventory under the user's request for new work; [V-75 contract](plans/viz-v75-outline-simplify-contract.md))
@@ -134,6 +136,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Undo and redo
 - Configurable shortcuts, which in the studio work right after a mouse press on a panel or after Enter or Escape closes a rename field (since 2026-12-23; [V-57](plans/viz-v57-canvas-focus-contract.md) and [V-58](plans/viz-v58-rename-page-double-click-contract.md) contracts)
 - Since 2026-12-24 ([V-94 contract](plans/viz-v94-shortcuts-contract.md), picked from the feature inventory under the user's request for new work): a list of all shortcuts, opened from the status bar or with `Ctrl+Shift+?` and made from the live keymap, and shortcuts for aligning, renaming (`F2`), framing the selection and swapping fill and stroke
+- Command search (since 2026-12-25, picked from the feature inventory under the user's request for new work; [V-98 contract](plans/viz-v98-command-search-contract.md)): a search box, opened from the status bar or with `Ctrl+/`, that finds an editor command by name and runs it
 - Alt-drag duplication and keyboard nudging
 - Overlap-selection cycling and frame-entry editing
 - Minimal layer and property panels; every property field shows its name and every menu shows words, and by default the studio shows no debugging panel, and its sample Star panel only for a selected star (since 2026-12-24, [V-62](plans/viz-v62-panel-names-contract.md)); a number field also takes a simple calculation or a percentage, and the up and down arrow keys step it (since 2026-12-24, [V-92](plans/viz-v92-number-fields-contract.md))

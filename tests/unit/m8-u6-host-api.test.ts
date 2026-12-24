@@ -115,6 +115,9 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'LayoutLimitsPatch',
     // V-30 (export) adds the export scene types of the `exportScene` query.
     'ExportNode',
+    // V-100 (distances with Alt) adds the result of the `distances` query.
+    'DistanceLine',
+    'DistanceOverlay',
     // V-45 adds the omissions of the `exportSvgOmissions` query.
     'ExportOmission',
     'ExportScene',
@@ -212,6 +215,11 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'CanvasContextMenuProps',
     // V-41 (canvas background and grid).
     'CanvasSection',
+    // V-98 (the command search).
+    'CommandSearch',
+    'CommandSearchProps',
+    // V-101 (component list).
+    'ComponentList',
     'EditorPanels',
     // V-25 (editor UI usability) adds the icon toolbar, the zoom menu and the tree's props.
     'EditorToolbar',

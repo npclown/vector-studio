@@ -30,6 +30,10 @@ const OWN_VALUES = [
   'CanvasContextMenu',
   // V-41 (canvas background and grid).
   'CanvasSection',
+  // V-98 (the command search).
+  'CommandSearch',
+  // V-101 (component list).
+  'ComponentList',
   'EditorPanels',
   'EditorToolbar',
   // V-30 (export).
@@ -65,6 +69,8 @@ const OWN_TYPES = [
   'AppearancePanelProps',
   'CanvasContextMenuAt',
   'CanvasContextMenuProps',
+  // V-98 (the command search).
+  'CommandSearchProps',
   'EditorToolbarProps',
   'InstanceFocus',
   'LayerTreeProps',

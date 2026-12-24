@@ -66,6 +66,7 @@ import {
   type GradientTarget,
 } from './gradient-edit.js';
 import { boundsOf, instanceLayerAt, instanceLayerCorners, isLocked } from './hit-test.js';
+import { distanceOverlay, distanceTarget } from './distances.js';
 import { createEyedropperTool, sampleColor } from './eyedropper.js';
 import { createCounterIdSource } from './ids.js';
 import {
@@ -475,6 +476,7 @@ const DOCUMENT_COMMANDS = new Set([
   'combineAsVariants',
   'setVariantProperties',
   'setInstanceVariant',
+  'swapInstance',
   'setInstanceOverride',
   'resetInstanceOverrides',
   'addPage',
@@ -566,6 +568,8 @@ const ONCE_PER_PRESS: ReadonlySet<string> = new Set([
   'frameSelection',
   'swapFillStroke',
   'showShortcuts',
+  // V98-E1.
+  'showCommands',
 ]);
 
 /**
@@ -916,6 +920,8 @@ class EditorCore implements Editor {
   private viewportSize: ViewportSize | null = null;
   /** Navigation state (M2 contract, section 3): Space held, and the grabbed page point of a pan. */
   private spaceHeld = false;
+  /** V98-E3: a primary or middle press is held, whatever it does (a drag, a marquee, a pan). */
+  private pressHeld = false;
   /** Whether Alt was held at the last drag's release and is not up yet (V47-K2). */
   private altHeld = false;
   /** V93-K3: whether a Tab consumed here is still held, and whether Tab is the browser's. */
@@ -1935,6 +1941,8 @@ class EditorCore implements Editor {
         }
         return { ok: true, ids: [] };
       }
+      case 'runAction':
+        return this.runNamedAction(command);
       case 'runCommand': {
         const extension =
           typeof command.id === 'string' ? this.extensions.command(command.id) : undefined;
@@ -2150,6 +2158,28 @@ class EditorCore implements Editor {
         }
         case 'pickedColor':
           return this.pickedColor;
+        case 'distances': {
+          const point: unknown = query.point;
+          if (!isPoint(point)) return null;
+          // V100-Q1.
+          if (this.tool !== 'select' || this.selection.length === 0) return null;
+          if (this.gestureState !== null || this.textEdit !== null) return null;
+          if (this.pathEdit !== null || this.imageCrop !== null) return null;
+          if (this.gradientEdit !== null) return null;
+          const target = distanceTarget(
+            this.document,
+            this.activePage,
+            this.selection,
+            this.scope,
+            { x: point.x, y: point.y },
+            query.deep === true,
+            this.viewport.zoom,
+            (node) => this.extensions.geometry(node),
+            this.expansions,
+          );
+          if (target === null) return null;
+          return distanceOverlay(this.document, this.selection, target);
+        }
       }
     })();
     return value as QueryResult<Q>;
@@ -2213,6 +2243,14 @@ class EditorCore implements Editor {
     // Text input, composition, and keys in text edit mode, before everything else (M6b
     // sections 5 and 7).
     if (event.kind === 'textinput') return this.textInput(event);
+    if (event.kind === 'pointerdown') {
+      if (event.button === undefined || event.button === 0 || event.button === 1) {
+        this.pressHeld = true;
+      }
+    } else if (event.kind === 'pointerup' || event.kind === 'pointercancel') {
+      // A release names no button; `EditorCanvas` sends none for a secondary one.
+      this.pressHeld = false;
+    }
     if (
       event.kind === 'compositionstart' ||
       event.kind === 'compositionupdate' ||
@@ -2410,6 +2448,42 @@ class EditorCore implements Editor {
   }
 
   /**
+   * V98-E2 to E4: a built-in action without its key. What only a key event decides is left out:
+   * the pair of opacity digits, whether a key that does nothing stays the browser's, and what the
+   * active tool does with a key before the keymap sees it.
+   */
+  private runNamedAction(command: Extract<Command, { type: 'runAction' }>): CommandResult {
+    const nothing: CommandResult = { ok: true, ids: [] };
+    // Checked as a binding of this action on a key that no rule refuses.
+    const layer = validateLayer(
+      [{ chord: 'F1', action: command.action, args: command.args }],
+      this.platform,
+      () => false,
+      (id) => this.extensions.tool(id) !== undefined,
+    );
+    if (!layer.ok) {
+      return failure('editor.invalid-command', layer.path.endsWith('/args') ? '/args' : '/action');
+    }
+    const binding = layer.bindings[0]!;
+    if (binding.action === null) return failure('editor.invalid-command', '/action');
+    this.endTextGesture();
+    // A held press may still become a drag, or wait to select on its release (V93-D8).
+    if (this.gestureState !== null || this.pressHeld) return failure('editor.gesture-active');
+    if (binding.action === 'opacityDigit') {
+      return this.opacityDigit((binding.args as { digit: number }).digit, undefined);
+    }
+    this.opacityFirst = null;
+    if (binding.action === 'selectSibling') {
+      const { direction } = binding.args as { direction: 'next' | 'previous' };
+      const sibling = this.siblingOf(direction);
+      return sibling === null ? nothing : this.selectWithScope([sibling]);
+    }
+    const clipboardAction = binding.action === 'copy' || binding.action === 'cut';
+    if (clipboardAction && this.selection.length === 0) return nothing;
+    return this.runAction(binding);
+  }
+
+  /**
    * A bound action (M2 contract, section 7). Selection actions run their command on the current
    * selection and do nothing on an empty one; any other action is an extension command.
    */
@@ -2519,6 +2593,10 @@ class EditorCore implements Editor {
       case 'showShortcuts':
         // V94-K5.
         this.emit({ type: 'request', request: 'showShortcuts' });
+        return nothing;
+      case 'showCommands':
+        // V98-E1.
+        this.emit({ type: 'request', request: 'showCommands' });
         return nothing;
       case 'swapFillStroke':
         // V94-K4.

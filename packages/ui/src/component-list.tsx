@@ -1,0 +1,53 @@
+import {
+  useActivePage,
+  useEditor,
+  useEditorCommands,
+  useEditorSelector,
+} from '@vector-studio/react';
+import { useMemo, useState } from 'react';
+import { componentRows, insertComponentCommand } from './component-model.js';
+import { refusalText } from './property-model.js';
+
+/**
+ * V-101 contract, section 3: the document's components (test ID `components`), one button per
+ * component named `Insert <name>` that places an instance at the centre of the view and selects
+ * it. Renders nothing while the document has no component. A refusal shows its code below.
+ */
+export function ComponentList() {
+  const editor = useEditor();
+  const execute = useEditorCommands();
+  const document = useEditorSelector((snapshot) => snapshot.document);
+  const active = useActivePage();
+  const rows = useMemo(() => componentRows(document, active), [document, active]);
+  const [status, setStatus] = useState('');
+  if (rows.length === 0) return null;
+  return (
+    <div role="group" aria-label="components" data-testid="components">
+      <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+        {rows.map((row) => (
+          <li key={row.id}>
+            <button
+              type="button"
+              aria-label={`Insert ${row.label}`}
+              title={`Insert ${row.label}`}
+              data-testid={`component-${row.id}`}
+              style={{ width: '100%', textAlign: 'left' }}
+              onClick={() => {
+                const result = execute(
+                  insertComponentCommand(document, row.id, editor.getSnapshot()),
+                );
+                if (result.ok) execute({ type: 'setSelection', ids: result.ids });
+                setStatus(refusalText(result));
+              }}
+            >
+              {row.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <output role="status" data-testid="components-refusal">
+        {status}
+      </output>
+    </div>
+  );
+}
