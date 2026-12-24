@@ -393,14 +393,13 @@ describe('V72-A02 PDF', () => {
         fill: RED,
         fillRule: 'evenodd',
       });
-    const alone = triangle(0);
+    triangle(0);
     const source = triangle(100);
     const covered = rectangle(target, [100, 100, 40, 40], { fill: HALF });
     ok(target, { type: 'groupNodes', ids: [source, covered], kind: 'maskGroup' });
     const all = (await pdf(target)).join('\n');
     expect(all).toContain('/ShadingType 3 /ColorSpace /DeviceRGB /Coords [0 0 0 0 0 1]');
     expect(all).toContain('/Extend [true true]');
-    expect(alone).not.toBe('');
     expect(all).toMatch(/h\nf\*\nQ/);
     // The mask's path clips and is not painted: one fill of the triangles only.
     expect(all).toMatch(/h\nW\* n\n/);

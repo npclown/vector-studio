@@ -1,6 +1,6 @@
 # V-72 contract: several artboards at once, JPEG, PDF, and background blur in SVG
 
-Status: IMPLEMENTING 2026-12-24 (contract review 2's findings applied), Full tier. Visualization-track item [V-72](d9-visualization-track.md#status-index). The user asked for the remaining missing features on 2026-12-24 (item 6 of the updated gap list: batch artboard export, JPEG and PDF, background blur in SVG). It builds on [V-30](viz-v30-export-contract.md) (export) and [V-45](viz-v45-export-effects-contract.md) (effects), whose rules hold unless this contract names a change. The questions in section 8 take the recommended option under the user's standing instruction of 2026-10-24 (추천안 자동 채택 2026-12-24).
+Status: IMPLEMENTED 2026-12-24, review ACCEPTED, headed run open, Full tier. Visualization-track item [V-72](d9-visualization-track.md#status-index). The user asked for the remaining missing features on 2026-12-24 (item 6 of the updated gap list: batch artboard export, JPEG and PDF, background blur in SVG). It builds on [V-30](viz-v30-export-contract.md) (export) and [V-45](viz-v45-export-effects-contract.md) (effects), whose rules hold unless this contract names a change. The questions in section 8 take the recommended option under the user's standing instruction of 2026-10-24 (추천안 자동 채택 2026-12-24).
 
 It changes `editor-core` (the SVG writer, `exportSvgOmissions`, one SVG import rule), `react` (two functions) and `ui` (the Export section). It changes no scene contract, renderer, document schema, command or dependency.
 
@@ -105,6 +105,7 @@ The browser criteria run in headed Chrome and Edge on the reference PC (`pnpm te
 - SVG glass over a translucent backdrop (G4), and glass at an image edge over a detailed backdrop (G2), differ from the PNG.
 - SVG viewers that ignore filters draw the backdrop's copy sharp, which looks as if there were no blur.
 - A batch keeps every file in memory until the ZIP is written.
+- A batch reads each target when its turn comes, so an edit made while it runs shows in the later ones.
 - PDF colours are plain `DeviceRGB`; a print workflow may shift them.
 - An image shown much larger than its size may look different from the PNG, as each viewer smooths in its own way.
 - PDFium samples a gradient at 256 points, so a hard stop can sit up to a pixel off.
@@ -117,3 +118,4 @@ The browser criteria run in headed Chrome and Edge on the reference PC (`pnpm te
 - Contract review 2 (2026-12-24): NOT READY on one item, the backdrop box when an earlier glass lies in it; fixed as the reviewer proposed (P3, with a case in A03). Also applied: opacity and blend mode of a glass in the PDF, what G3 counts, the ZIP limit's message, the scope of V45-P6, and the wording nits.
 - Amendments during implementation (2026-12-24), all to how A01 and A03 compare, after seeing the first results: PDFium moves edges and pictures by up to a pixel and a JPEG spreads an edge over its block, so the fixed per-pixel limits failed on files that look the same. A03 now allows one pixel of movement and leaves no pixel out. Its block mean still sees what is missing: a missing 1-unit black line makes 32/255, and the 14-unit text of the test makes 50 to 77/255. Turned glass gets a wider reach because the PNG gives a half-covered pixel at its edge the whole blur. A rotated glass in A06 takes V45-A05's rule of a turned node.
 - Implementation review 1 (2026-12-24, independent reviewer): NOT READY. Blocking: in the PDF a blended child saw its parent's drop shadow; its content now has its own group (P2) and A03 has the scene. Also applied: the backdrop box added up the reach of every earlier glass, near or far, which made PDFs with many glasses slow and coarse (P3 amended); pictures are compressed one at a time, so a page does not hold them all; unit tests for the missing rows of P2's table; browser tests for the batch's left-out targets, messages and omission count; the comparison tool fails on a missing scene; and the nits on ties, file names, messages and A01's flat blocks.
+- Implementation review 2 (2026-12-24, at `da7cf11`): ACCEPTED, with four nits, all applied (one as a limit in section 9).

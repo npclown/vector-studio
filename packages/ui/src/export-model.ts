@@ -106,7 +106,7 @@ export function paintOrder(
   while (stack.length > 0) {
     const id = stack.pop()!;
     if (wanted.has(id)) out.push(id);
-    stack.push(...[...childrenOf(id)].reverse());
+    for (const child of [...childrenOf(id)].reverse()) stack.push(child);
   }
   return out;
 }
