@@ -114,7 +114,7 @@ A "Fill" image is scaled to cover its shape and centred, so the middle of the pi
 | Unit | Scope | Gate |
 | --- | --- | --- |
 | U1 | This contract, `requirements.md`, the track row | Independent review READY |
-| U2 | Everything else, in one pull request | A01 to A09; the document change comes after those of [V-71](viz-v71-stroke-position-contract.md), [V-78](viz-v78-auto-layout-options-contract.md) and V-81 (reusable text styles, contract in [#648](https://github.com/npclown/vector-studio/pull/648)), when the coordinator gives the turn |
+| U2 | Everything else, in the pull request of U1 ([#649](https://github.com/npclown/vector-studio/pull/649)) | A01 to A09; the document change comes after those of [V-71](viz-v71-stroke-position-contract.md) and the wrapping part of [V-78](viz-v78-auto-layout-options-contract.md), when the coordinator gives the turn |
 
 U2 also amends V32-M3, M5, S4 and E2, V68-C3's panel text, `docs/host-api.md`, and the "crop" entries of V-32's backlog.
 
@@ -123,3 +123,5 @@ U2 also amends V32-M3, M5, S4 and E2, V68-C3's panel text, `docs/host-api.md`, a
 - Contract review r1 (2026-12-24, independent reviewer): NOT READY, two blocking findings (an edit that moves nothing stored a crop; crop and path edit mode could both be on), nine should-fix and seven nits, all applied in r2.
 - Contract review r2 (2026-12-24): NOT READY, two blocking findings (P2a kept a stored centre that a new zoom draws elsewhere; rounding could still store a crop), one should-fix and three nits, all applied in r3 with the proposed fixes and test cases.
 - Contract review r3 (2026-12-24): READY WITH FOLLOW-UPS, one should-fix and three nits, applied.
+- Implementation review (2026-12-24, independent reviewer): READY WITH FOLLOW-UPS, three should-fix (crop mode outlived a scope lost to a document change; missing cases in A03 and A04) and six nits, applied; the panel keeps its own copy of E3's conditions, held to the command by a test.
+- U1 and U2 share one pull request to save a merge turn, and U2 goes before V-81 (coordinator, 2026-12-24).
