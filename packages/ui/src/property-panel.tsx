@@ -23,12 +23,15 @@ import {
   colorHex,
   fillPaintOf,
   isImagePaint,
+  leadGradient,
+  paintForKind,
   paintKind,
   parseNumber,
   PAINT_KIND_NAMES,
   type Common,
   type PaintKind,
 } from './appearance-model.js';
+import { GradientControls } from './appearance-panel.js';
 import { booleanActions } from './boolean-model.js';
 import {
   addEffectCommand,
@@ -101,7 +104,7 @@ import { FLIP_NOTE, flipActions, keepsDirection } from './flip-model.js';
 import { Icon } from './icons.js';
 import { pathActions, SIMPLIFY_NOTE } from './path-model.js';
 import { CanvasSection } from './canvas-panel.js';
-import { ColorWell, inTextEditFocus, Swatches } from './color-controls.js';
+import { ColorWell, Swatches, textEditButton } from './color-controls.js';
 import { Captioned, Choice, ColourPair, NARROW_FIELD, Row, TextField } from './fields.js';
 import { FontField } from './font-field.js';
 import {
@@ -473,17 +476,8 @@ function TextToggle({
       title={label}
       aria-pressed={value.state === 'one' ? value.value : 'mixed'}
       data-testid={`text-${name}`}
-      data-text-edit-focus=""
-      onMouseDown={(event) => {
-        // A focused field takes the blur, which commits what was typed in it.
-        if (!(event.currentTarget.ownerDocument.activeElement instanceof HTMLInputElement)) {
-          event.preventDefault();
-        }
-      }}
+      {...textEditButton(onLeaveTextEdit)}
       onClick={onClick}
-      onBlur={(event) => {
-        if (!inTextEditFocus(event.relatedTarget)) onLeaveTextEdit();
-      }}
       style={{ width: 28, ...style }}
     >
       {children}
@@ -543,6 +537,9 @@ function TextStyleButtons({
   );
 }
 
+/** V85-U1: the types of a text's paint. */
+const TEXT_PAINT_KINDS: readonly PaintKind[] = ['solid', 'linear', 'radial'];
+
 function TextSection({
   texts,
   editable,
@@ -568,7 +565,10 @@ function TextSection({
   // for a collapsed caret, where they show the caret's run (M8-Q9 (a)).
   const range = only === null ? null : textRange(only, textEdit);
   const runStyle = textRunStyle(texts, textEdit);
-  const { family, size, color, weight } = runStyle;
+  const { family, size, color, paints, weight } = runStyle;
+  // V85-U1: the runs' common paint kind, null when mixed.
+  const paintType = choiceOf(commonOf(paints, paintKind));
+  const lead = leadGradient(paints);
   const runsDisabled = only === null || range === null;
   // The run fields' draft also resets when the text edit selection moves, since a canvas press
   // that commits a typed value can leave the caret on a run showing the old value (M8-R4).
@@ -708,6 +708,8 @@ function TextSection({
             return value !== null && setStyle({ size: value });
           }}
         />
+      </Row>
+      <Row end>
         <Choice
           label="Font weight"
           caption="Weight"
@@ -718,25 +720,18 @@ function TextSection({
           onLeaveTextEdit={exitTextEdit}
           onChange={(value) => void setStyle({ weight: Number(value) as TextWeight })}
         />
-        {!colorBound && (
-          <TextField
-            identity={runIdentity}
-            label="Text colour"
-            caption="Colour"
-            value={colorValue}
-            disabled={runsDisabled}
-            onLeaveTextEdit={exitTextEdit}
-            commit={setColor}
-          />
-        )}
-        <ColorWell
-          label="Text colour picker"
-          testId="text-colour-picker"
-          value={colorValue}
+        <Choice
+          label="Text type"
+          caption="Type"
+          names={PAINT_KIND_NAMES}
+          value={paintType}
+          options={TEXT_PAINT_KINDS}
           disabled={runsDisabled}
-          textEdit={{ onLeave: exitTextEdit }}
-          onOpen={openPicker}
-          commit={pickColor}
+          onLeaveTextEdit={exitTextEdit}
+          onChange={(kind) => {
+            const paint = paintForKind(kind, paints[0] ?? null);
+            if (paint !== null) void setStyle({ color: paint });
+          }}
         />
         <RowBinding
           binder={{ tables, run: bindRun }}
@@ -745,16 +740,55 @@ function TextSection({
           label="Text colour style"
           testId="text-colour"
           paint={color.state === 'one' ? color.value : null}
+          onLeaveTextEdit={exitTextEdit}
         />
       </Row>
-      <Swatches
-        name="Text"
-        testId="text"
-        current={colorValue}
-        disabled={runsDisabled}
-        textEdit={{ onLeave: exitTextEdit }}
-        pick={(hex) => void setColor(hex)}
-      />
+      {paintType === 'solid' && (
+        <Row end>
+          {!colorBound && (
+            <TextField
+              identity={runIdentity}
+              label="Text colour"
+              caption="Colour"
+              value={colorValue}
+              disabled={runsDisabled}
+              onLeaveTextEdit={exitTextEdit}
+              commit={setColor}
+            />
+          )}
+          <ColorWell
+            label="Text colour picker"
+            testId="text-colour-picker"
+            value={colorValue}
+            disabled={runsDisabled}
+            textEdit={{ onLeave: exitTextEdit }}
+            onOpen={openPicker}
+            commit={pickColor}
+          />
+        </Row>
+      )}
+      {paintType === 'solid' && (
+        <Swatches
+          name="Text"
+          testId="text"
+          current={colorValue}
+          disabled={runsDisabled}
+          textEdit={{ onLeave: exitTextEdit }}
+          pick={(hex) => void setColor(hex)}
+        />
+      )}
+      {(paintType === 'linear' || paintType === 'radial') && lead !== null && !colorBound && (
+        <GradientControls
+          prefix="Text"
+          lower="text"
+          lead={lead}
+          paints={paints}
+          identity={runIdentity}
+          disabled={runsDisabled}
+          onLeaveTextEdit={exitTextEdit}
+          write={(paint) => setStyle({ color: paint })}
+        />
+      )}
     </Section>
   );
 }

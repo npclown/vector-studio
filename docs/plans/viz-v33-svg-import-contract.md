@@ -6,6 +6,8 @@ It changes `editor-core` (one function, one paste rule, two error codes), `react
 
 Amended 2026-12-24 by [V-70](viz-v70-text-formatting-contract.md): numeric font weights and `line-through` are imported (M6).
 
+Amended 2026-12-24 by [V-85](viz-v85-text-gradient-contract.md): a gradient `fill` on text is imported (V33-M6).
+
 ## 1. What a user can do
 
 - Paste SVG markup (copied from a text editor, a browser's "view source", an icon site or a design tool's "Copy as SVG") on the canvas with Ctrl+V or the context menu's Paste here.

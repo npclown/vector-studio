@@ -19,6 +19,7 @@ import {
   type FragmentTreeResult,
   type NodeResult,
   type ParseResult,
+  type Color,
 } from '@vector-studio/model';
 import { describe, expect, it } from 'vitest';
 
@@ -388,7 +389,7 @@ describe('M6a-A02 round trip and serialize order (section 2)', () => {
         t2: {
           lineHeight,
           runs: runs.map(({ text: t, family, size, color }) => ({
-            color: { a: color.a, b: color.b, g: color.g, r: color.r },
+            color: Object.fromEntries(Object.entries(color).reverse()) as unknown as Color,
             size,
             family,
             text: t,
@@ -593,7 +594,7 @@ describe('M6a-A01 M6a-S2 runs, M6a-S3 fields and M6a-S4 bounds', () => {
     expect(result.ok).toBe(true);
     const node = result.ok ? result.document.nodes.t : undefined;
     expect(Object.is(node?.type === 'text' && node.letterSpacing, 0)).toBe(true);
-    expect(Object.is(node?.type === 'text' && node.runs[0]!.color.r, 0)).toBe(true);
+    expect(Object.is(node?.type === 'text' && (node.runs[0]!.color as Color).r, 0)).toBe(true);
     expect(node?.type === 'text' && node.runs).not.toBe((value.nodes.t as { runs: unknown }).runs);
   });
 });

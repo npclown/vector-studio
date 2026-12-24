@@ -2,6 +2,7 @@ import {
   SCENE_TEXT_STRIKETHROUGH_RISE,
   SCENE_TEXT_UNDERLINE_OFFSET,
   SCENE_TEXT_UNDERLINE_THICKNESS,
+  type SceneTextRun,
 } from '@vector-studio/contracts';
 import type {
   ExportNode,
@@ -656,30 +657,39 @@ export class Painter {
         return;
       }
       case 'text': {
-        context.save();
-        setMatrix(context, m);
-        context.textBaseline = 'alphabetic';
-        context.textAlign = 'left';
-        context.direction = 'ltr';
-        for (const run of node.runs) {
-          // V49-E4, V70-E8: the face, the underline under the text and the strikethrough over it.
-          const face = `${run.italic === true ? 'italic ' : ''}${run.weight === undefined ? '' : `${run.weight} `}`;
-          context.font = `${face}${run.size}px ${run.fontList}`;
-          context.fillStyle = cssColor(run.color);
-          const fillBar = (bar: typeof run.underline, top: number) => {
-            if (bar === undefined || run.clusters.length === 0) return;
-            const y = run.clusters[0]!.y + top * run.size;
-            context.fillRect(bar.x, y, bar.width, SCENE_TEXT_UNDERLINE_THICKNESS * run.size);
-          };
-          fillBar(run.underline, SCENE_TEXT_UNDERLINE_OFFSET);
-          for (const cluster of run.clusters) context.fillText(cluster.text, cluster.x, cluster.y);
-          fillBar(run.strikethrough, -SCENE_TEXT_STRIKETHROUGH_RISE);
+        for (let first = 0; first < node.runs.length;) {
+          // V85-E4: consecutive runs of one composed gradient are painted together.
+          const color = node.runs[first]!.color;
+          let end = first + 1;
+          while (node.runs[end]?.color === color) end += 1;
+          const runs = node.runs.slice(first, end);
+          this.paint(context, color, m, (target) => {
+            for (const run of runs) textRun(target, run);
+          });
+          first = end;
         }
-        context.restore();
         return;
       }
     }
   }
+}
+
+/** Draws a run in the target's fill style: its glyphs and bars (V49-E4, V70-E8). */
+function textRun(target: Context, run: SceneTextRun): void {
+  target.textBaseline = 'alphabetic';
+  target.textAlign = 'left';
+  target.direction = 'ltr';
+  const face = `${run.italic === true ? 'italic ' : ''}${run.weight === undefined ? '' : `${run.weight} `}`;
+  target.font = `${face}${run.size}px ${run.fontList}`;
+  const fillBar = (bar: typeof run.underline, top: number) => {
+    if (bar === undefined || run.clusters.length === 0) return;
+    const y = run.clusters[0]!.y + top * run.size;
+    target.fillRect(bar.x, y, bar.width, SCENE_TEXT_UNDERLINE_THICKNESS * run.size);
+  };
+  // The underline goes under the text and the strikethrough over it.
+  fillBar(run.underline, SCENE_TEXT_UNDERLINE_OFFSET);
+  for (const cluster of run.clusters) target.fillText(cluster.text, cluster.x, cluster.y);
+  fillBar(run.strikethrough, -SCENE_TEXT_STRIKETHROUGH_RISE);
 }
 
 export function defaultSurface(width: number, height: number): Surface {

@@ -10,6 +10,7 @@ import {
   BOARD,
   exportFile,
   GLASS,
+  edges,
   matchesSvg,
   ok,
   opacity,
@@ -55,6 +56,12 @@ const gradient = (
   stops: stops.map(([offset, color]) => ({ offset, color })),
   spread,
 });
+
+const RAMP = [
+  [0, RED],
+  [0.4, BLUE],
+  [1, GOLD],
+] as const;
 
 const style = (page: Page, id: string, value: object) =>
   ok(page, { type: 'setStyle', ids: [id], style: value });
@@ -694,6 +701,40 @@ for (const [name, draw] of [
     const root = await board(page);
     await draw(page, root);
     await matchesSvg(page, root, `v89-${name}`, await png(page, root, 1));
+  });
+}
+
+for (const [name, paint, turn] of [
+  ['linear pad', gradient('linear', [0.7, 0.4, -0.4, 0.7, 0.1, 0.1], RAMP), 0],
+  [
+    'linear reflect, turned and flipped',
+    gradient('linear', [0.6, 0, 0, 1, 0, 0], RAMP, 'reflect'),
+    0.2,
+  ],
+  ['radial repeat', gradient('radial', [0.6, 0, 0, 0.6, 0.3, 0.4], RAMP, 'repeat'), 0],
+] as const) {
+  test(`V85-A7 the SVG of ${name} text is the PNG`, async ({ page }) => {
+    const root = await board(page);
+    // Stems and bars wide enough to have an inside: `matchesSvg` leaves out the edges.
+    const id = await text(page, root, BOARD, 'H', 150, {
+      color: paint,
+      weight: 900,
+      underline: true,
+    });
+    if (turn !== 0) {
+      await ok(page, { type: 'setFrames', frames: [{ id, frame: BOARD, rotation: turn }] });
+      await ok(page, { type: 'flipNodes', ids: [id], axis: 'horizontal' });
+    }
+    const image = await png(page, root, 1);
+    const edge = edges(image);
+    let compared = 0;
+    for (let y = 0; y < image.height; y += 1) {
+      for (let x = 0; x < image.width; x += 1) {
+        if (image.data[(y * image.width + x) * 4 + 3]! > 0.1 && !edge(x, y)) compared += 1;
+      }
+    }
+    expect(compared, 'inked pixels compared').toBeGreaterThan(2000);
+    await matchesSvg(page, root, `v85-${name.replaceAll(/\W+/g, '-')}`, image);
   });
 }
 

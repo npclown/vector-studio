@@ -96,6 +96,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-82 | A text box dragged out with the text tool keeps its size, so its text can be aligned vertically at once (V-70 follow-up, 2026-12-24) | Full | Done | Done 2026-12-24 (#648), headed Chrome and Edge ([record](viz-v82-dragged-text-box-contract.md#5-record)) |
 | V-84 | A "Clip content" switch for frames and components (V-78 backlog, 2026-12-24) | Full | Done | Done 2026-12-24 (#651); [contract](viz-v84-clip-content-contract.md), [record](../evidence/v84/record.md) |
 | V-86 | Several strokes on one layer, each with its own paint, width and position, as fills have (gap list, user request 2026-12-24) | Full | Done | Done 2026-12-24 (#653), headed Chrome and Edge; [contract](viz-v86-multiple-strokes-contract.md), [record](../evidence/v86/record.md) |
+| V-85 | Text takes a linear or radial gradient, as shapes do (M6a deferral, 2026-12-24) | Full | Done | Done 2026-12-24 (#654), headed Chrome and Edge 191/191 each at 4467ca6d ([contract](viz-v85-text-gradient-contract.md#11-record), [record](../evidence/v85/record.md)) |
 | V-89 | A dashed stroke of a closed shape has no notch at its start corner in an exported PDF (found in V-86, 2026-12-24); accepted by the `dashed-*` scenes of V72-A03 and unit tests | Full | In review | V72-P5 of the [V-72 contract](viz-v72-export-formats-contract.md), [record](../evidence/v89/record.md) |
 
 ## V-1: path appearance editing
