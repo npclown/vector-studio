@@ -22,7 +22,9 @@ Found while testing: a `close` event of the dialog can arrive after the next ope
 
 ## Main PC
 
-Headed Chrome and Edge: the results are in the description of the pull request, which merges only if they pass.
+Headed Chrome and Edge on the main PC, 2026-12-25 03:17:09 to 03:21:52 KST, at 943bf15a (this change merged with main at e4e7d6d, which holds V-95, V-96, V-97 and V-99): 120 of 120 passed in one round with no repeats. Each browser: `test:v98-command-search` 10, `test:v94-shortcuts` 6, `test:v57-canvas-focus` 12, `test:v95-drag-inside-selected` 2, `test:v96-layer-search-menu` 6, `test:m2-next-host` 6, `test:m8-next-host` 18. The WASM file was served with status 200 (570,676 bytes). No real user input was sent during the run.
+
+The merge of main at a8e4149a (V-101) after that run touched lists only (the track table, `package.json`, two export lists in unit tests) and no editor code; it was checked in the cloud (format, lint, typecheck, boundaries, build; unit 8369 passed with the one Node 22 failure named above; smoke v98 10, v101 3, v94 6) and by CI, not by a second headed run.
 
 First-draw timing: NOT RUN, since the renderer and its pipelines are unchanged.
 
