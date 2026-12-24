@@ -487,6 +487,47 @@ describe('V85-A5 copy style', () => {
     transform.forEach((lane, i) => expect(lane).toBeCloseTo(MIRRORED[i]!, 12));
   });
 
+  it('carries a gradient style and a text style together', () => {
+    const target = editor();
+    const typography = { family: 'Test', size: 30, letterSpacing: 1, lineHeight: 1.5 };
+    const [named] = ok(target, { type: 'createTextStyle', name: 'Title', style: typography });
+    const s = style(target, LINEAR);
+    const a = text(target, [run('ab', RED)]);
+    bind(target, a, s);
+    ok(target, { type: 'bindProperty', ids: [a], key: 'textStyle', ref: { style: named! } });
+    ok(target, { type: 'copyStyle', id: a });
+    // Both styles change between the copy and the paste.
+    ok(target, { type: 'updateColorStyle', id: s, paint: RADIAL });
+    ok(target, { type: 'updateTextStyle', id: named!, style: { size: 40 } });
+    const b = text(target, [run('cd', RED)]);
+    ok(target, { type: 'pasteStyle', ids: [b] });
+    for (const id of [a, b]) {
+      expect(textOf(target, id).bindings).toEqual({
+        text: { style: s },
+        textStyle: { style: named },
+      });
+      expect(textOf(target, id).runs[0]).toMatchObject({ size: 40, color: RADIAL });
+    }
+  });
+
+  it("keeps an instance text's gradients when it follows a text style", () => {
+    const { target, instance, label } = instanced();
+    ok(target, {
+      type: 'setInstanceText',
+      id: instance,
+      node: label,
+      runs: [run('c', RADIAL), run('d', RED)],
+    });
+    const typography = { family: 'Test', size: 30, letterSpacing: 0, lineHeight: 1.2 };
+    const [named] = ok(target, { type: 'createTextStyle', name: 'Title', style: typography });
+    ok(target, { type: 'bindProperty', ids: [label], key: 'textStyle', ref: { style: named! } });
+    const held = (doc(target).nodes[instance] as InstanceNodeV8).textOverrides[label]!.runs;
+    expect(held.map(({ size, color }) => [size, color])).toEqual([
+      [30, RADIAL],
+      [30, RED],
+    ]);
+  });
+
   it('carries a binding only where the stored paint is the style', () => {
     const target = editor();
     const s = style(target, LINEAR);
