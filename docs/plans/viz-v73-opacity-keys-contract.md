@@ -1,6 +1,6 @@
 # V-73 contract: set opacity with the number keys
 
-Status: IN PROGRESS, adopted 2026-12-24 (추천안 자동 채택, recommended option auto-adopted), Full tier (default shortcuts, an input field and user-visible behaviour). Visualization-track item [V-73](d9-visualization-track.md#status-index). The user asked on 2026-12-24 for the missing features on the coordinator's list, which names number keys for opacity.
+Status: DONE 2026-12-24 (#633; record in section 6), adopted 2026-12-24 (추천안 자동 채택, recommended option auto-adopted), Full tier (default shortcuts, an input field and user-visible behaviour). Visualization-track item [V-73](d9-visualization-track.md#status-index). The user asked on 2026-12-24 for the missing features on the coordinator's list, which names number keys for opacity.
 
 Today opacity changes only through the slider in the Appearance panel. This item amends the [M2 contract](mvp-m2-interaction-contract.md) (sections 2 and 7), [`requirements.md`](../requirements.md) and [`host-api.md`](../host-api.md). The document schema, the commands and the panel do not change.
 
@@ -50,3 +50,4 @@ Shift with digits for a fill's opacity, digits for the layer focused inside an i
 - Contract review, 2026-12-24: READY WITH FOLLOW-UPS, nothing blocking. Applied before implementation: the French layout rule, the touched nodes of the second digit, what ends a pair, the expected values in A02, and the limits of the number pad under an IME.
 - Implementation, 2026-12-24, cloud container (Linux, Node 24.24.0): V73-A01 to A05 pass in `tests/unit/v73-opacity-keys.test.ts` and `m2-keymap.test.ts`. As headless Chromium smoke runs, which are not the headed evidence for A06 and A07: `test:v73-opacity-keys` 2/2 with pixel probes on SwiftShader, `test:m8-next-host` 18/18, `test:m2-next-host` 6/6 (one after a repair of the spec's own chord spelling for digits).
 - Implementation review, 2026-12-24, at the first commit of #633: READY WITH FOLLOW-UPS, nothing blocking. Applied: the French layout rule covers only plain digit chords, so a host's `Alt+7` works on a Mac, and also covers ASCII characters while composing; an unneeded guard and reset removed; the field check in A06 reads the layer's width; wording here, in the M2 contract and in the track row.
+- Headed run, 2026-12-24, main PC (Windows), at `31f84183`: Chrome and Edge each `test:v73-opacity-keys` 2/2 (V73-A06), `test:m2-next-host` 6/6 and `test:m8-next-host` 18/18 (V73-A07), none flaky or skipped. V73-A01 to A07 have evidence. A later sync with `main` was checked by unit tests and CI, not headed.
