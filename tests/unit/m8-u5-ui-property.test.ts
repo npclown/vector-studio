@@ -237,7 +237,10 @@ describe('M8-R1: the moved M4 appearance panel', () => {
         (match) => match[1],
       );
     expect(names(section).length).toBeGreaterThan(5);
-    expect(names(section)).toEqual(names(aside));
+    // V99-Q5 amends M8-R1: the section alone has the opacity's percent field, before its slider.
+    const added = names(section).indexOf('Opacity value');
+    expect(names(section)[added + 1]).toBe('Opacity');
+    expect(names(section).filter((_, index) => index !== added)).toEqual(names(aside));
   });
 });
 

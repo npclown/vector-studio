@@ -119,6 +119,7 @@ import {
   strokePrefix,
   strokeView,
 } from './stroke-model.js';
+import { fieldIdentity } from './property-model.js';
 import { RowBinding, type Binder, type BindRun } from './style-controls.js';
 import { bindingState, tablesOfDocument } from './styles-model.js';
 
@@ -1190,7 +1191,11 @@ function FillSection({
   );
 }
 
-/** Opacity as a slider that commits on its `change` event only (no live preview, M4-Q13 (a)). */
+/**
+ * The layer opacity: a percent field (V-99) and a slider that commits on its `change` event only
+ * (no live preview, M4-Q13 (a)); both write the same `opacity` in [0, 1]. The Appearance aside
+ * keeps the slider and the read-only number it had (V62-N3).
+ */
 function OpacitySlider({
   value,
   commit,
@@ -1202,7 +1207,9 @@ function OpacitySlider({
   binder: Binder;
   nodes: readonly NodeV8[];
 }) {
+  const plain = useContext(PlainFields);
   const slider = useRef<HTMLInputElement>(null);
+  const mixed = value.state === 'mixed';
   const shown = value.state === 'one' ? value.value : 1;
   const latest = useRef(commit);
   latest.current = commit;
@@ -1222,22 +1229,34 @@ function OpacitySlider({
   }, [shown]);
   return (
     <Row end>
-      <Captioned caption="Opacity">
-        <input
-          ref={slider}
-          type="range"
-          aria-label="Opacity"
-          aria-valuetext={value.state === 'mixed' ? 'mixed' : numberText(shown)}
-          data-mixed={value.state === 'mixed' ? 'true' : undefined}
-          min={0}
-          max={1}
-          step={0.01}
-          defaultValue={shown}
+      {!plain && (
+        <TextField
+          label="Opacity value"
+          number={NUMBERS.opacity}
+          caption="Opacity"
+          suffix="%"
+          width={NARROW_FIELD}
+          identity={fieldIdentity(nodes)}
+          value={mixed ? null : percentText(shown)}
+          commit={(text) => {
+            const opacity = parsePercent(text);
+            return opacity !== null && commit({ opacity });
+          }}
         />
-      </Captioned>
-      <output aria-label="Opacity value">
-        {value.state === 'mixed' ? 'mixed' : numberText(shown)}
-      </output>
+      )}
+      <input
+        ref={slider}
+        type="range"
+        aria-label="Opacity"
+        aria-valuetext={mixed ? 'mixed' : plain ? numberText(shown) : `${percentText(shown)}%`}
+        data-mixed={mixed ? 'true' : undefined}
+        min={0}
+        max={1}
+        step={0.01}
+        defaultValue={shown}
+        style={plain ? undefined : { flex: '2 1 96px', minWidth: 0 }}
+      />
+      {plain && <output aria-label="Opacity value">{mixed ? 'mixed' : numberText(shown)}</output>}
       <RowBinding
         binder={binder}
         nodes={nodes}
