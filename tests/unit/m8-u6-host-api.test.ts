@@ -112,6 +112,7 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
   'editor-core': [
     // V-78 adds the auto layout patch of `setLayout`.
     'AutoLayoutPatch',
+    'LayoutLimitsPatch',
     // V-30 (export) adds the export scene types of the `exportScene` query.
     'ExportNode',
     // V-45 adds the omissions of the `exportSvgOmissions` query.

@@ -15,7 +15,6 @@ import {
   type Color,
   type DocumentV8,
   type Effect,
-  type Frame,
   type ParseResult,
   type TextFlag,
   type TextStyleKey,
@@ -348,14 +347,11 @@ type OpacityFirst = Readonly<{ digit: number; time: number; entry: HistoryEntry 
 /** V73-K3: the longest time from the first digit to the second, in milliseconds. */
 const OPACITY_PAIR_MS = 1000;
 
-/** Adds an update's V-34 placement targets and resizes to the gesture (section 4.1). */
+/** Adds an update's V-34 placement targets to the gesture (section 4.1). */
 function collectLayoutMarks(gesture: Gesture, result: EditResult): void {
   if (!result.ok) return;
   result.placed?.forEach((id) => gesture.placed.add(id));
   result.starts?.forEach((start, id) => gesture.starts.set(id, start));
-  result.resized?.forEach(([id, frame]) => {
-    if (!gesture.resized.has(id)) gesture.resized.set(id, frame);
-  });
 }
 
 type Gesture = {
@@ -373,11 +369,10 @@ type Gesture = {
   accepted: string[];
   /** The composition when this is the text gesture (M6b contract, section 7.1), else null. */
   text: TextGesture | null;
-  /** V-34 section 4.1: placement targets and resizes of the updates, for the commit's pass. */
+  /** V-34 section 4.1: placement targets of the updates, for the commit's pass. */
   placed: Set<string>;
   /** V78-P2: how the updates mapped absolute children. */
   starts: Map<string, AbsoluteStart>;
-  resized: Map<string, Frame>;
   /** V48-E1: whether each placed node keeps its index at the commit's pass. */
   indexed: Map<string, boolean>;
 };
@@ -2609,7 +2604,6 @@ class EditorCore implements Editor {
       text,
       placed: new Set(),
       starts: new Map(),
-      resized: new Map(),
       indexed: new Map(),
     };
     return true;
@@ -2688,7 +2682,7 @@ class EditorCore implements Editor {
     if (gesture === null) return failure('editor.invalid-command');
     let document = this.document;
     let touched: readonly string[] = [];
-    if (edit.kind === 'mirror') {
+    if (edit.kind === 'mirror' || edit.kind === 'resize') {
       // The resize's frames first, as `update` applies them, so the flipped frame and its
       // mirrored content land as one update (V-24).
       const frames = edit.frames;
@@ -2700,9 +2694,11 @@ class EditorCore implements Editor {
             ...this.context(false),
             resizeBase: gesture.base,
             gestureOrigin: { document: gesture.base, starts: gesture.starts },
+            resizing: edit.scaled,
           },
         ),
       );
+      if (edit.kind === 'resize') return this.applyGestureResult(gesture, sized);
       if (!sized.ok) return sized;
       collectLayoutMarks(gesture, sized);
       sized.indexed?.forEach(([id, keep]) => gesture.indexed.set(id, keep));
@@ -2772,7 +2768,6 @@ class EditorCore implements Editor {
       this.expansions,
       {
         placed: gesture.placed,
-        resized: gesture.resized,
         indexed: gesture.indexed,
         layout: this.layout,
       },

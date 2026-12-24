@@ -292,10 +292,9 @@ export class Draft implements WritableTree {
       placementBase?: DocumentV8;
       expansions?: ExpansionCache;
       layout?: TextLayouter | undefined;
-      /** A gesture's accumulated placement targets and resizes (V-34 section 4.1). */
+      /** A gesture's accumulated placement targets (V-34 section 4.1). */
       placed?: Iterable<string> | undefined;
       indexed?: ReadonlyMap<string, boolean> | undefined;
-      resized?: ReadonlyMap<string, Frame> | undefined;
       /** On a gesture update, where absolute children start from (V78-P2). */
       origin?: GestureOrigin | undefined;
     }> = { refit: true },
@@ -303,7 +302,6 @@ export class Draft implements WritableTree {
     this.expansions = options.expansions;
     for (const id of options.placed ?? []) this.placed.add(id);
     for (const [id, keep] of options.indexed ?? []) this.indexed.set(id, keep);
-    for (const [id, frame] of options.resized ?? []) this.markResized(id, frame);
     this.deleteEmptyGroups();
     this.normalizeVariants();
     const text = this.refitText(options.layout);
@@ -640,6 +638,7 @@ export class Draft implements WritableTree {
           autoLayoutOf(old) === null ||
           !sameValue((old as LayoutFields).autoLayout, (now as LayoutFields).autoLayout) ||
           !sameValue(layoutSizingOf(old), layoutSizingOf(now)) ||
+          !sameLimits(old, now) ||
           old.frame.width !== now.frame.width ||
           old.frame.height !== now.frame.height ||
           !sameChildren(old, now)
@@ -684,7 +683,8 @@ export class Draft implements WritableTree {
             !samePlacement(old, now) ||
             old.visible !== now.visible ||
             isAbsolute(old) !== isAbsolute(now) ||
-            !sameValue(layoutSizingOf(old), layoutSizingOf(now))
+            !sameValue(layoutSizingOf(old), layoutSizingOf(now)) ||
+            !sameLimits(old, now)
           ) {
             seed(owner);
           }
@@ -987,6 +987,11 @@ export class Draft implements WritableTree {
 /** Whether `node` is an absolute child of the auto-layout frame `parent` (V78-P1). */
 function outOfFlow(node: NodeV8, parent: NodeV8 | undefined): boolean {
   return isAbsolute(node) && autoLayoutOf(parent) !== null;
+}
+
+/** Whether two nodes have the same size limits (V78-E3). */
+function sameLimits(a: LayoutFields, b: LayoutFields): boolean {
+  return a.layoutLimits === b.layoutLimits || sameValue(a.layoutLimits, b.layoutLimits);
 }
 
 function sameNodes(a: readonly unknown[], b: readonly unknown[]): boolean {

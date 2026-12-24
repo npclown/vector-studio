@@ -1,4 +1,5 @@
 import {
+  LIMIT_KEYS,
   validateNode,
   type DocumentV8,
   type LayoutFields,
@@ -111,8 +112,8 @@ function commit(
 /**
  * `setLayout` (section 5): `autoLayout` patches the listed frames that have it (others are
  * unchanged; `null` removes it), `layoutSizing` patches every listed node with section 4.2's
- * text rules, `layoutPosition` then takes it out of the flow or back (V78-E7); a result the model
- * refuses refuses the command.
+ * text rules, `layoutPosition` then takes it out of the flow or back, and `layoutLimits` patches
+ * its size limits (V78-E7); a result the model refuses refuses the command.
  */
 export function setLayout(
   document: DocumentV8,
@@ -126,7 +127,8 @@ export function setLayout(
   const layout: unknown = command.autoLayout;
   const sizing: unknown = command.layoutSizing;
   const position: unknown = command.layoutPosition;
-  if (layout === undefined && sizing === undefined && position === undefined) {
+  const limits: unknown = command.layoutLimits;
+  if ([layout, sizing, position, limits].every((member) => member === undefined)) {
     return fail('editor.invalid-command');
   }
   if (position !== undefined && position !== 'auto' && position !== 'absolute') {
@@ -149,6 +151,16 @@ export function setLayout(
     for (const key of Object.keys(sizing)) {
       if (!(AXES as readonly string[]).includes(key)) {
         return fail('editor.invalid-command', `/layoutSizing/${key}`);
+      }
+    }
+  }
+  if (limits !== undefined) {
+    if (!isPlainRecord(limits) || Object.keys(limits).length === 0) {
+      return fail('editor.invalid-command', '/layoutLimits');
+    }
+    for (const key of Object.keys(limits)) {
+      if (!(LIMIT_KEYS as readonly string[]).includes(key)) {
+        return fail('editor.invalid-command', `/layoutLimits/${key}`);
       }
     }
   }
@@ -178,6 +190,11 @@ export function setLayout(
         });
       }
       node = withPosition(node, position === 'absolute');
+    }
+    if (limits !== undefined) {
+      const next = { ...(node as LayoutNode).layoutLimits, ...limits };
+      const kept = Object.entries(next).filter(([, value]) => value !== null);
+      node = { ...node, layoutLimits: Object.fromEntries(kept) };
     }
     if (node !== original) changed.push(node);
   }

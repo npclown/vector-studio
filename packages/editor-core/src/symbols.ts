@@ -4,7 +4,7 @@ import {
   type BindingRef,
   type DocumentV8,
   type InstanceNodeV8,
-  type LayoutSizing,
+  type NodeSizing,
   type NodeV8,
   type SymbolNodeV8,
 } from '@vector-studio/model';
@@ -75,8 +75,9 @@ function detach(draft: Draft, document: DocumentV8, planned: Plan, ids: readonly
       if (isContainer(node)) copy.children = node.children.map((child) => copyOf.get(child)!);
       draft.setDetached(copy as NodeV8);
     }
-    // V-34 section 4.2: detaching keeps the instance's `layoutSizing` (hug cannot apply).
-    const sizing = (instance as { layoutSizing?: LayoutSizing }).layoutSizing;
+    // V-34 section 4.2: detaching keeps the instance's `layoutSizing` (hug cannot apply),
+    // and V78-E4: its `layoutPosition` and `layoutLimits`.
+    const { layoutSizing: sizing, layoutLimits: limits } = instance as NodeSizing;
     const kept =
       sizing === undefined
         ? {}
@@ -89,6 +90,7 @@ function detach(draft: Draft, document: DocumentV8, planned: Plan, ids: readonly
     draft.setDetached({
       ...kept,
       ...(isAbsolute(instance) ? { layoutPosition: 'absolute' as const } : {}),
+      ...(limits === undefined ? {} : { layoutLimits: limits }),
       id,
       name: instance.name,
       parent: instance.parent,

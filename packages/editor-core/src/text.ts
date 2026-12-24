@@ -430,19 +430,24 @@ export function refitFrame(node: TextNodeV8, layout: TextLayoutResult): Frame {
   return anchoredFrame(node.frame, node.rotation, node.align, width, layout.height, node);
 }
 
+/** The axes a resize by hand scales. */
+export type ScaledAxes = Readonly<{ x: boolean; y: boolean }>;
+
 /**
  * The sizing mode after a frame change from `before` to `frame` with sizes unchanged (the
  * `setFrames` row of section 6.3): a height change makes an auto mode `fixed`; a width change
  * alone makes `autoWidth` `autoHeight` and refits the height; position and rotation alone keep
- * the mode. `refit` tells whether the node needs a refit.
+ * the mode. `refit` tells whether the node needs a refit. An axis that a resize by hand `scaled`
+ * counts as changed also where a limit holds its size (V78-E5).
  */
 export function frameRule(
   before: TextNodeV8,
   frame: Frame,
+  scaled: ScaledAxes = { x: false, y: false },
 ): Readonly<{ sizing: TextNodeV8['sizing']; refit: boolean }> {
   if (before.sizing === 'fixed') return { sizing: 'fixed', refit: false };
-  if (frame.height !== before.frame.height) return { sizing: 'fixed', refit: false };
-  if (frame.width !== before.frame.width) return { sizing: 'autoHeight', refit: true };
+  if (scaled.y || frame.height !== before.frame.height) return { sizing: 'fixed', refit: false };
+  if (scaled.x || frame.width !== before.frame.width) return { sizing: 'autoHeight', refit: true };
   return { sizing: before.sizing, refit: false };
 }
 

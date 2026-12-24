@@ -308,6 +308,7 @@ describe('V78-P2 absolute children follow their constraints', () => {
         frames: [{ id: 'f', frame: box(50, 100, 50, 20) }],
         x: true,
         y: false,
+        scaled: { x: true, y: false },
       });
       expect(flipped.ok).toBe(true);
       const mirrored = frameIn(target, 'z');
@@ -316,6 +317,7 @@ describe('V78-P2 absolute children follow their constraints', () => {
         frames: [{ id: 'f', frame: box(50, 100, 50, 20) }],
         x: true,
         y: false,
+        scaled: { x: true, y: false },
       });
       expect(frameIn(target, 'z')).toEqual(mirrored);
       gesture.update(size('f', box(100, 100, 90, 20)));

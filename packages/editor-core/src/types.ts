@@ -14,6 +14,7 @@ import type {
 } from '@vector-studio/contracts';
 import type {
   AutoLayout,
+  LayoutLimits,
   LayoutSizing,
   Arrow,
   BindingKey,
@@ -362,6 +363,9 @@ export type AutoLayoutPatch = Readonly<
   }
 >;
 
+/** `setLayout`'s patch of a node's size limits: `null` removes one (V-78 contract, V78-E7). */
+export type LayoutLimitsPatch = Readonly<{ [K in keyof LayoutLimits]?: number | null }>;
+
 /** Commands that change the document; each successful one is one transaction. */
 export type DocumentCommand =
   | (Readonly<{
@@ -510,6 +514,8 @@ export type DocumentCommand =
       layoutSizing?: Partial<LayoutSizing>;
       /** V78-E7: out of the flow of an auto-layout parent, or back in it. */
       layoutPosition?: 'auto' | 'absolute';
+      /** V78-E7: size limits; `null` removes one. */
+      layoutLimits?: LayoutLimitsPatch;
     }>
   /**
    * V-34 section 5: frames get an inferred auto layout; other nodes of one parent are wrapped in

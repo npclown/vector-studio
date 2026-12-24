@@ -1,4 +1,5 @@
 import { MAX_DEPTH, scanJson } from './json-scan.js';
+import { LIMIT_KEYS } from './layout-limits.js';
 import {
   BINDING_KEYS,
   MAX_COLOR_STYLES,
@@ -22,6 +23,7 @@ import type {
   AutoLayout,
   AxisSizing,
   LayoutFields,
+  LayoutLimits,
   Arrow,
   BindingKey,
   BindingRef,
@@ -1475,18 +1477,21 @@ function readNode(key: string, value: unknown, path: Path, schema: Schema): Node
   let autoLayout: unknown;
   let layoutSizing: unknown;
   let layoutPosition: unknown;
+  let layoutLimits: unknown;
   const layoutKeys = schema.autoLayout === 'read' && isPlainObject(raw);
   if (layoutKeys) {
     const {
       autoLayout: own,
       layoutSizing: sizing,
       layoutPosition: position,
+      layoutLimits: limits,
       ...rest
     } = raw as Record<string, unknown>;
     raw = rest;
     autoLayout = own;
     layoutSizing = sizing;
     layoutPosition = position;
+    layoutLimits = limits;
   }
   const legacy = schema.fills === 'read' ? readFillsShim(raw, path) : null;
   const node = readNodeFields(key, legacy === null ? raw : legacy.shim, path, schema);
@@ -1538,7 +1543,7 @@ function readNode(key: string, value: unknown, path: Path, schema: Schema): Node
     ? readLayoutFields(
         bound,
         value as Record<string, unknown>,
-        { autoLayout, layoutSizing, layoutPosition },
+        { autoLayout, layoutSizing, layoutPosition, layoutLimits },
         path,
       )
     : bound;
@@ -1705,6 +1710,8 @@ const PRIMARY_ALIGNS: readonly AutoLayout['primaryAlign'][] = [
   'spaceBetween',
 ];
 const COUNTER_ALIGNS: readonly AutoLayout['counterAlign'][] = ['start', 'center', 'end'];
+/** The greatest size limit (V78-S3). */
+const MAX_LAYOUT_LIMIT = 100000;
 const LAYOUT_POSITIONS = ['auto', 'absolute'] as const;
 const AXIS_SIZINGS: readonly AxisSizing[] = ['fixed', 'hug', 'fill'];
 /** V34-S3: the bound of `gap` (either sign) and of each padding. */
@@ -1717,7 +1724,12 @@ export const MAX_LAYOUT_SPACING = 10000;
 function readLayoutFields(
   node: NodeV8,
   value: Record<string, unknown>,
-  { autoLayout, layoutSizing, layoutPosition }: Readonly<Record<keyof LayoutFields, unknown>>,
+  {
+    autoLayout,
+    layoutSizing,
+    layoutPosition,
+    layoutLimits,
+  }: Readonly<Record<keyof LayoutFields, unknown>>,
   path: Path,
 ): NodeV8 {
   let out: NodeV8 & LayoutFields = node;
@@ -1780,6 +1792,19 @@ function readLayoutFields(
     readEnum(layoutPosition, LAYOUT_POSITIONS, [...path, 'layoutPosition']) === 'absolute'
   ) {
     out = { ...out, layoutPosition: 'absolute' };
+  }
+  // V78-S3: any of the four keys; an empty object is dropped.
+  if (Object.hasOwn(value, 'layoutLimits')) {
+    const at = [...path, 'layoutLimits'];
+    if (!isPlainObject(layoutLimits)) invalid(at);
+    const present = LIMIT_KEYS.filter((key) => Object.hasOwn(layoutLimits, key));
+    const record = readRecord(layoutLimits, present, at);
+    const limits: { -readonly [K in keyof LayoutLimits]: number } = {};
+    for (const key of present) {
+      const least = key === 'minWidth' || key === 'minHeight' ? 0 : 1;
+      limits[key] = readNumber(record[key], [...at, key], least, MAX_LAYOUT_LIMIT);
+    }
+    if (present.length > 0) out = { ...out, layoutLimits: limits };
   }
   return out;
 }

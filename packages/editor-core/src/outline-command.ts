@@ -212,12 +212,14 @@ function grouped(
   const {
     layoutSizing: _sizing,
     layoutPosition: _position,
+    layoutLimits: _limits,
     locked,
     bindings = {},
     ...shape
   } = node;
   void _sizing;
   void _position;
+  void _limits;
   const child = {
     parent: groupId,
     rotation: 0,

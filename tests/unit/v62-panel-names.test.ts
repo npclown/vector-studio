@@ -257,6 +257,8 @@ describe('V62-A1 visible names', () => {
       'Cross alignment',
       'Line gap',
       'Placement',
+      'Min width',
+      'Max height',
       'Height sizing',
       'Effect 1 kind',
       'Layout grid 3 alignment',

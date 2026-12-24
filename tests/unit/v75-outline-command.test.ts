@@ -618,6 +618,18 @@ describe('V75-A04: auto layout (O8)', () => {
     expect('layoutSizing' in get(target, id)).toBe(false);
   });
 
+  it('drops the size limits, which would squeeze the outline', () => {
+    const target = editor();
+    const frame = ok(target, { type: 'createFrame', frame: box(0, 0, 400, 100) })[0]!;
+    const both = rect(target, { parent: frame, frame: box(0, 0, 40, 40) });
+    const only = rect(target, { parent: frame, frame: box(50, 0, 40, 40), fill: null });
+    ok(target, { type: 'addAutoLayout', ids: [frame] });
+    ok(target, { type: 'setLayout', ids: [both, only], layoutLimits: { maxWidth: 40 } });
+    const made = outline(target, both, only);
+    for (const id of [...made, both]) expect('layoutLimits' in get(target, id)).toBe(false);
+    expect(made.map((id) => get(target, id).frame.width)).toEqual([44, 44]);
+  });
+
   it('keeps an absolute child absolute and leaves its siblings', () => {
     const target = editor();
     const frame = ok(target, { type: 'createFrame', frame: box(0, 0, 400, 100) })[0]!;

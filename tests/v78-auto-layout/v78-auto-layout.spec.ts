@@ -220,3 +220,66 @@ test('V78-A10 absolute: the Placement select, a drag, a resized frame and undo',
   expect(start.boxes.map((entry) => entry.x)).toEqual([0, 50, 100]);
   expect(errors).toEqual([]);
 });
+
+test('V78-A10 limits: filling children wrap at their minimum width, a held handle, undo', async ({
+  page,
+}) => {
+  const errors = await open(page);
+  const ids: string[] = [];
+  for (const x of [0, 110, 220]) {
+    const [id] = await ok(page, {
+      type: 'createRectangle',
+      frame: { x, y: 0, width: 100, height: 40 },
+      fill: { r: 0.2, g: 0.4, b: 0.9, a: 1 },
+      stroke: null,
+    });
+    ids.push(id!);
+  }
+  await ok(page, { type: 'setSelection', ids });
+  await page.locator('[data-testid="studio-canvas"] canvas').focus();
+  await page.keyboard.press('Shift+A');
+  const frameId = (await read(page)).selection[0]!;
+  await page.getByTestId('auto-layout-wrap').check();
+  await commitField(page, 'W', '350');
+
+  await ok(page, { type: 'setSelection', ids });
+  await page.getByTestId('resizing-horizontal').selectOption('fill');
+  await commitField(page, 'Min width', '100');
+  const line = await read(page, frameId);
+  expect(line.boxes.map((entry) => [entry.x, entry.y, entry.width])).toEqual([
+    [0, 0, 110],
+    [120, 0, 110],
+    [240, 0, 110],
+  ]);
+
+  // The right edge, dragged in to 210: two children fit in a line, the third fills its own.
+  await ok(page, { type: 'setSelection', ids: [frameId] });
+  await commitField(page, 'Min width', '210');
+  await ok(page, { type: 'zoomTo', target: 'selection' });
+  const from = await client(page, { x: 350, y: 20 });
+  const to = await client(page, { x: 120, y: 20 });
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move((from.x + to.x) / 2, from.y, { steps: 8 });
+  await page.mouse.move(to.x, to.y, { steps: 8 });
+  await page.mouse.up();
+  const narrow = await read(page, frameId);
+  expect(narrow.frame).toMatchObject({ x: 0, width: 210, height: 90 });
+  expect(narrow.boxes.map((entry) => [entry.x, entry.y, entry.width])).toEqual([
+    [0, 0, 100],
+    [110, 0, 100],
+    [0, 50, 210],
+  ]);
+  await expect(page.getByLabel('Min width', { exact: true })).toHaveValue('210');
+
+  await undo(page);
+  expect((await read(page, frameId)).boxes).toEqual(line.boxes);
+  await undo(page);
+  await expect(page.getByLabel('Min width', { exact: true })).toHaveValue('');
+  // The children's minimum, their fill, the width and wrap.
+  for (let i = 0; i < 4; i += 1) await undo(page);
+  const start = await read(page, frameId);
+  expect(start.autoLayout).not.toHaveProperty('wrap');
+  expect(start.boxes.map((entry) => entry.width)).toEqual([100, 100, 100]);
+  expect(errors).toEqual([]);
+});

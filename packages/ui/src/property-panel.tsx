@@ -78,6 +78,8 @@ import {
   gapCommand,
   inAutoLayout,
   layoutPatchCommand,
+  limitCommand,
+  limitFields,
   lineGapCommand,
   paddingCommand,
   placementCommand,
@@ -86,6 +88,7 @@ import {
   runAddAutoLayout,
   sizingCommand,
   type AutoLayoutSection as AutoLayoutState,
+  type LimitField,
   type Placement,
   type ResizingSection as ResizingState,
 } from './layout-model.js';
@@ -1218,50 +1221,80 @@ function PlacementSection({
   );
 }
 
+/** V-78 section 5: the four size limit fields; an emptied field removes the limit. */
+function LimitFields({
+  nodes,
+  fields,
+  run,
+}: {
+  nodes: readonly NodeV8[];
+  fields: readonly LimitField[];
+  run: Run;
+}) {
+  const identity = JSON.stringify(nodes.map((node) => node.id));
+  return (
+    <Row>
+      {fields.map(({ key, label, value, enabled }) => (
+        <TextField
+          key={key}
+          identity={identity}
+          label={label}
+          caption={label}
+          width={56}
+          disabled={!enabled}
+          value={value.state === 'one' ? String(value.value ?? '') : null}
+          commit={(text) => {
+            const command = limitCommand(nodes, key, text);
+            return command !== null && run(command);
+          }}
+        />
+      ))}
+    </Row>
+  );
+}
+
 /**
  * V-34 section 6: the "Resizing" W and H selects (Fixed / Hug / Fill), Fill disabled for the
  * nodes that count as fixed under it (groups, rotated nodes, zero-size paths).
  */
-function ResizingSection({ state, run }: { state: ResizingState; run: Run }) {
+function SizingSelects({ state, run }: { state: ResizingState; run: Run }) {
   return (
-    <Section legend="Resizing">
-      <Row>
-        {(['horizontal', 'vertical'] as const).map((axis) => {
-          const { value, choices } = state[axis];
-          return (
-            <Captioned key={axis} caption={axis === 'horizontal' ? 'Width' : 'Height'}>
-              <select
-                style={MENU_STYLE}
-                aria-label={axis === 'horizontal' ? 'Width sizing' : 'Height sizing'}
-                data-testid={`resizing-${axis}`}
-                data-mixed={value.state === 'one' ? undefined : 'true'}
-                value={value.state === 'one' ? value.value : ''}
-                onChange={(event) =>
-                  void run(
-                    sizingCommand(
-                      state.nodes,
-                      axis,
-                      event.currentTarget.value as 'fixed' | 'hug' | 'fill',
-                    ),
-                  )
-                }
-              >
-                {value.state !== 'one' && (
-                  <option value="" disabled>
-                    mixed
-                  </option>
-                )}
-                {choices.map((choice) => (
-                  <option key={choice.value} value={choice.value} disabled={!choice.enabled}>
-                    {SIZING_LABELS[choice.value]}
-                  </option>
-                ))}
-              </select>
-            </Captioned>
-          );
-        })}
-      </Row>
-    </Section>
+    <Row>
+      {(['horizontal', 'vertical'] as const).map((axis) => {
+        const { value, choices } = state[axis];
+        return (
+          <Captioned key={axis} caption={axis === 'horizontal' ? 'Width' : 'Height'}>
+            <select
+              style={MENU_STYLE}
+              aria-label={axis === 'horizontal' ? 'Width sizing' : 'Height sizing'}
+              data-testid={`resizing-${axis}`}
+              data-mixed={value.state === 'one' ? undefined : 'true'}
+              value={value.state === 'one' ? value.value : ''}
+              onChange={(event) =>
+                void run(
+                  sizingCommand(
+                    state.nodes,
+                    axis,
+                    event.currentTarget.value as 'fixed' | 'hug' | 'fill',
+                  ),
+                )
+              }
+            >
+              {value.state !== 'one' && (
+                <option value="" disabled>
+                  mixed
+                </option>
+              )}
+              {choices.map((choice) => (
+                <option key={choice.value} value={choice.value} disabled={!choice.enabled}>
+                  {SIZING_LABELS[choice.value]}
+                </option>
+              ))}
+            </select>
+          </Captioned>
+        );
+      })}
+    </Row>
   );
 }
 
@@ -1921,6 +1954,7 @@ export function PropertySections() {
   const autoLayout = autoLayoutSection(nodes);
   const placement = placementOf(document, nodes);
   const resizing = resizingSection(document, nodes);
+  const limits = limitFields(document, nodes);
   const texts = textNodes(nodes);
   const gridHolder = layoutGridTarget(nodes);
   return (
@@ -1954,7 +1988,12 @@ export function PropertySections() {
         <AutoLayoutSection state={autoLayout} keymap={keymap} run={run} execute={execute} />
       )}
       {placement !== null && <PlacementSection nodes={nodes} value={placement} run={run} />}
-      {resizing !== null && <ResizingSection state={resizing} run={run} />}
+      {(resizing !== null || limits !== null) && (
+        <Section legend="Resizing">
+          {resizing !== null && <SizingSelects state={resizing} run={run} />}
+          {limits !== null && <LimitFields nodes={nodes} fields={limits} run={run} />}
+        </Section>
+      )}
       <EffectsSection document={document} nodes={nodes} run={run} />
       {gridHolder !== null && <LayoutGridSection node={gridHolder} run={run} />}
       <BooleanSection document={document} selection={selection} keymap={keymap} run={run} />

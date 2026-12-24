@@ -2,7 +2,6 @@ import {
   isValidId,
   tableIds,
   type DocumentV8,
-  type Frame,
   type NodeV8,
   type PathData,
 } from '@vector-studio/model';
@@ -10,7 +9,7 @@ import type { CopiedStyle } from './copy-style.js';
 import { fail, type AbsoluteStart, type Draft, type Failure, type GestureOrigin } from './draft.js';
 import { expansionFailure, type ExpansionCache } from './expansion.js';
 import type { CustomDefaults, CustomFailure } from './extensions.js';
-import type { TextLayouter } from './text.js';
+import type { ScaledAxes, TextLayouter } from './text.js';
 import {
   clipDepthViolation,
   documentTree,
@@ -41,8 +40,6 @@ export type EditResult =
       placed?: readonly string[];
       /** V48-E1: whether the last placement of a node keeps its index, carried likewise. */
       indexed?: readonly (readonly [string, boolean])[];
-      /** V-34 section 4.2: resized nodes with their frames before, carried likewise. */
-      resized?: readonly (readonly [string, Frame])[];
       /** V78-P2: the absolute children the edit mapped, for the gesture's next update. */
       starts?: ReadonlyMap<string, AbsoluteStart>;
     }>
@@ -68,6 +65,8 @@ export type EditContext = Readonly<{
    * rules from its state there, so each update is independent of the ones before it.
    */
   resizeBase?: DocumentV8;
+  /** Set while `setFrames` resizes by hand: the axes the handle scales. */
+  resizing?: ScaledAxes;
   /** On a gesture update, where absolute children start from (V78-P2). */
   gestureOrigin?: GestureOrigin;
   /**
@@ -210,15 +209,12 @@ export function success(
     created,
     ...(starts.size === 0 ? {} : { starts }),
   };
-  // V-34 section 4.1: a gesture accumulates its placement targets and resizes.
-  if (draft.placed.size === 0 && draft.resized.size === 0 && draft.indexed.size === 0) {
-    return result;
-  }
+  // V-34 section 4.1: a gesture accumulates its placement targets.
+  if (draft.placed.size === 0 && draft.indexed.size === 0) return result;
   return {
     ...result,
     placed: [...draft.placed],
     indexed: [...draft.indexed],
-    resized: [...draft.resized],
   };
 }
 

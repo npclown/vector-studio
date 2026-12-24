@@ -143,6 +143,8 @@ export type {
   JsonValue,
   KeyBinding,
   LayerBlurEffect,
+  LayoutLimits,
+  LayoutLimitsPatch,
   LayoutSizing,
   LeafNodeV8,
   LineNodeV6,

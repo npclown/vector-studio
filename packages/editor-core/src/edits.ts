@@ -91,6 +91,7 @@ import {
   isAuto,
   MIN_AUTHORED_TEXT_SIZE,
   refitFrame,
+  type ScaledAxes,
   type TextLayouter,
 } from './text.js';
 import { refitText, setText, setTextList, setTextProps, setTextStyle } from './text-edits.js';
@@ -354,7 +355,8 @@ export function applyEdit(
           const origin =
             base !== undefined && Object.hasOwn(base.nodes, entry.id) ? base.nodes[entry.id] : node;
           const before = (origin?.type === 'text' ? origin : node) as TextNodeV8;
-          const rule = frameRule(before, result.node.frame);
+          const scaled = context.resizing;
+          const rule = frameRule(before, result.node.frame, scaled);
           if (rule.refit) refits.add(entry.id);
           next.push({ ...result.node, sizing: rule.sizing });
           continue;
@@ -365,7 +367,11 @@ export function applyEdit(
       // V-34 sections 4.1 and 4.2: the targets are placement candidates, and every node whose
       // size this command changes (against the pre-gesture state in a gesture) is resized.
       const sizeBase = context.resizeBase ?? document;
-      for (const node of next) draft.markPlaced(node.id);
+      // V-34 section 4.1: a node resized by hand is no candidate, also when a limit holds its size.
+      for (const node of next) {
+        if (context.resizing === undefined) draft.markPlaced(node.id);
+        else draft.fromBase.add(node.id);
+      }
       for (const node of next) {
         let before = draft.node(node.id)!.frame;
         draft.setChecked(node, true);
@@ -733,11 +739,10 @@ export function refitGesture(
   touched: Iterable<string>,
   custom: CustomRules = NO_CUSTOM,
   expansions: ExpansionCache = new ExpansionCache((node) => custom.check(node)),
-  /** V-34 section 4.3: the gesture's placement targets and resizes, and the text layouter. */
+  /** V-34 section 4.3: the gesture's placement targets and the text layouter. */
   marks: Readonly<{
     placed?: Iterable<string>;
     indexed?: ReadonlyMap<string, boolean>;
-    resized?: ReadonlyMap<string, Frame>;
     layout?: TextLayouter | undefined;
   }> = {},
 ): EditResult {
@@ -748,7 +753,6 @@ export function refitGesture(
     placementBase: base,
     placed: marks.placed,
     indexed: marks.indexed,
-    resized: marks.resized,
     layout: marks.layout,
   });
   if ('ok' in document) return document;
@@ -758,22 +762,27 @@ export function refitGesture(
   return { ok: true, document, touched: [...draft.touched], created: [] };
 }
 
+type ResizeFrames = readonly Readonly<{ id: string; frame: Frame }>[];
+
 /**
  * Package-internal gesture edits for the built-in tools, for placements no public command
  * expresses (M1 contract, section 4.4 and 7): `map` resizes a multi-selection by a page-space
  * scale, each node mapped from its pre-gesture state as in a group resize; `line` moves the
- * endpoints of a line to page points; `mirror` is a resize dragged past the opposite side: the
+ * endpoints of a line to page points; `resize` is `setFrames` by a handle, which scales the axes
+ * `scaled`; `mirror` is a resize dragged past the opposite side: the
  * editor applies `frames` as a `setFrames` update, then each node's content returns to its
  * pre-gesture state and is mirrored along the flipped own axes (`mirrorContent`), so updates do
- * not compound; both land as one update. `applyGestureEdit` itself applies only the mirror step.
+ * not compound; both land as one update. The editor applies `resize` and the frames of `mirror`.
  */
 export type GestureEdit =
   | Readonly<{ kind: 'map'; ids: readonly string[]; map: ScaleMap }>
+  | Readonly<{ kind: 'resize'; frames: ResizeFrames; scaled: ScaledAxes }>
   | Readonly<{
       kind: 'mirror';
-      frames: readonly Readonly<{ id: string; frame: Frame }>[];
+      frames: ResizeFrames;
       x: boolean;
       y: boolean;
+      scaled: ScaledAxes;
     }>
   | Readonly<{ kind: 'line'; id: string; start: PagePoint; end: PagePoint }>;
 
@@ -784,7 +793,7 @@ export type GestureEdit =
 export function applyGestureEdit(
   document: DocumentV8,
   base: DocumentV8,
-  edit: GestureEdit,
+  edit: Exclude<GestureEdit, { kind: 'resize' }>,
   custom: CustomRules = NO_CUSTOM,
   expansions: ExpansionCache = new ExpansionCache((node) => custom.check(node)),
   layout?: TextLayouter,

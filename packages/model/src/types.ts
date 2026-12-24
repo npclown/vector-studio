@@ -828,11 +828,24 @@ export type AxisSizing = 'fixed' | 'hug' | 'fill';
 /** A node's sizing (V34-S2); absent means fixed on both axes. */
 export type LayoutSizing = Readonly<{ horizontal: AxisSizing; vertical: AxisSizing }>;
 
+/** The least and greatest sizes of a node under auto layout (V78-S3); a minimum wins. */
+export type LayoutLimits = Readonly<{
+  minWidth?: number;
+  maxWidth?: number;
+  minHeight?: number;
+  maxHeight?: number;
+}>;
+
 /**
- * A node's sizing (V34-S2) and its place in an auto-layout parent (V78-S2): `absolute` takes it
- * out of the flow. Both do nothing under any other parent. On every v8 node.
+ * A node's sizing (V34-S2), its place in an auto-layout parent (V78-S2: `absolute` takes it out of
+ * the flow) and its size limits (V78-S3). The first two do nothing under any other parent, the
+ * limits also hold on an auto-layout frame itself. On every v8 node.
  */
-export type NodeSizing = Readonly<{ layoutSizing?: LayoutSizing; layoutPosition?: 'absolute' }>;
+export type NodeSizing = Readonly<{
+  layoutSizing?: LayoutSizing;
+  layoutPosition?: 'absolute';
+  layoutLimits?: LayoutLimits;
+}>;
 
 /** V-34's `autoLayout`, on v8 frames only (V34-S1). */
 export type FrameLayout = Readonly<{ autoLayout?: AutoLayout }>;

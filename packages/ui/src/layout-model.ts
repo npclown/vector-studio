@@ -5,6 +5,7 @@ import type {
   Command,
   CommandResult,
   DocumentV8,
+  LayoutLimits,
   LayoutSizing,
   NodeV8,
 } from '@vector-studio/react';
@@ -19,6 +20,7 @@ type LayoutNode = NodeV8 & {
   autoLayout?: AutoLayout;
   layoutSizing?: LayoutSizing;
   layoutPosition?: 'absolute';
+  layoutLimits?: LayoutLimits;
 };
 
 const FIXED: LayoutSizing = { horizontal: 'fixed', vertical: 'fixed' };
@@ -225,6 +227,66 @@ export function sizingCommand(
   value: AxisSizing,
 ): Command {
   return { type: 'setLayout', ids: nodes.map((n) => n.id), layoutSizing: { [axis]: value } };
+}
+
+/** The size limit fields of the "Resizing" section (V-78, section 5), in their order. */
+export const LIMITS = Object.freeze([
+  { key: 'minWidth', axis: 'horizontal', label: 'Min width' },
+  { key: 'maxWidth', axis: 'horizontal', label: 'Max width' },
+  { key: 'minHeight', axis: 'vertical', label: 'Min height' },
+  { key: 'maxHeight', axis: 'vertical', label: 'Max height' },
+] as const);
+
+export type LimitKey = (typeof LIMITS)[number]['key'];
+
+/** One limit field: the common limit, null for none, and whether it can be edited now. */
+export type LimitField = Readonly<{
+  key: LimitKey;
+  label: string;
+  value: Common<number | null>;
+  enabled: boolean;
+}>;
+
+/** Whether the limits of `node`, a frame with auto layout or a child of one, hold on `axis`. */
+function limitsHold(document: DocumentV8, node: NodeV8, axis: 'horizontal' | 'vertical'): boolean {
+  if (autoLayoutOf(node) !== null) return true;
+  if (fillDisabled(node, axis)) return false;
+  if (node.type !== 'text' || node.sizing === 'fixed') return true;
+  if (node.sizing === 'autoHeight' && axis === 'horizontal') return true;
+  // A text that sizes itself takes its limits only where it fills the axis.
+  const parent = parentOf(document, node)!;
+  const layout = autoLayoutOf(parent)!;
+  const wraps = layout.wrap === true && layout.direction === 'horizontal';
+  const inert = layoutSizingOf(parent)[axis] === 'hug' && !(wraps && axis === 'vertical');
+  return layoutSizingOf(node)[axis] === 'fill' && !inert;
+}
+
+/** The limit fields, or null unless every node is an auto-layout frame or laid out by one. */
+export function limitFields(
+  document: DocumentV8,
+  nodes: readonly NodeV8[],
+): readonly LimitField[] | null {
+  const offered = (node: NodeV8) =>
+    autoLayoutOf(node) !== null ||
+    (inAutoLayout(document, node) && node.type !== 'group' && node.type !== 'maskGroup');
+  if (nodes.length === 0 || !nodes.every(offered)) return null;
+  return LIMITS.map(({ key, axis, label }) => ({
+    key,
+    label,
+    value: commonOf(nodes, (node) => (node as LayoutNode).layoutLimits?.[key] ?? null),
+    enabled: nodes.every((node) => limitsHold(document, node, axis)),
+  }));
+}
+
+/** A limit edit; an empty text removes the limit, null when not a number. */
+export function limitCommand(
+  nodes: readonly NodeV8[],
+  key: LimitKey,
+  text: string,
+): Command | null {
+  const value = text.trim() === '' ? null : parseNumber(text);
+  if (value === null && text.trim() !== '') return null;
+  return { type: 'setLayout', ids: nodes.map((n) => n.id), layoutLimits: { [key]: value } };
 }
 
 /** The context menu's auto layout item: remove when a selected frame has it, else add. */

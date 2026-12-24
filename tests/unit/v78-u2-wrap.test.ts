@@ -642,6 +642,24 @@ describe('V78-A07 the panel’s wrap and line gap', () => {
   });
 });
 
+describe('V78-W6 a loaded document with old sizes', () => {
+  it('settles nested hugging frames before it breaks the lines', () => {
+    const hug = (id: string, parent: string, child: string, vertical: 'fill' | 'hug') =>
+      frame(id, parent, box(0, 0, 200, 20), [child], {
+        autoLayout: autoLayout(),
+        layoutSizing: sizing('hug', vertical),
+      });
+    const frames = laidOut([
+      frame('f', 'p1', box(0, 0, 100, 50), ['g', 'b'], { autoLayout: wrap() }),
+      hug('g', 'f', 'h', 'fill'),
+      hug('h', 'g', 'a', 'hug'),
+      rect('a', 'h', box(0, 0, 40, 20)),
+      rect('b', 'f', box(0, 0, 40, 20)),
+    ]);
+    expect([frames.g!.width, frames.h!.width, frames.b!.x, frames.b!.y]).toEqual([40, 40, 40, 0]);
+  });
+});
+
 describe('V78-A09 cost', () => {
   it('lays out 1,000 participants (100 fill) in lines', () => {
     const ids = Array.from({ length: 1000 }, (_, i) => `r${i}`);
