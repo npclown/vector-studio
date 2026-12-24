@@ -151,49 +151,90 @@ export function layerRows(
   selection: readonly string[],
   cache: LayerRowCache | null = null,
 ): readonly LayerRow[] {
+  return walkRows(document, activePage, selection, cache, expanded, null);
+}
+
+/**
+ * V96-S2: the query of a search text: without surrounding white space, in Unicode form NFC and
+ * lower case. Empty means no search.
+ */
+export function layerSearchQuery(text: string): string {
+  return text.trim().normalize('NFC').toLowerCase();
+}
+
+/**
+ * V96-S3: the rows of a search. Every node of the active page whose name contains `query` (a
+ * non-empty `layerSearchQuery`), at any depth and whatever is expanded, in the tree's order. The
+ * rows are flat: depth 0 and not expandable. Instance content is not listed, as in the tree.
+ */
+export function searchLayerRows(
+  document: DocumentV8,
+  activePage: string,
+  query: string,
+  selection: readonly string[],
+  cache: LayerRowCache | null = null,
+): readonly LayerRow[] {
+  return walkRows(document, activePage, selection, cache, null, query);
+}
+
+/** The walk of `layerRows` (`expanded` set, `query` null) and of `searchLayerRows` (the reverse). */
+function walkRows(
+  document: DocumentV8,
+  activePage: string,
+  selection: readonly string[],
+  cache: LayerRowCache | null,
+  expanded: ReadonlySet<string> | null,
+  query: string | null,
+): readonly LayerRow[] {
   const page = document.pages.find((entry) => entry.id === activePage);
   if (page === undefined) return [];
   const selected = new Set(selection);
   const rows: LayerRow[] = [];
   const next: LayerRowCache['entries'] = new Map();
-  const visit = (ids: readonly string[], depth: number, inherited: 'locked' | 'hidden' | null) => {
+  const visit = (ids: readonly string[], level: number, inherited: 'locked' | 'hidden' | null) => {
     for (let index = ids.length - 1; index >= 0; index -= 1) {
       const node = document.nodes[ids[index]!];
       if (node === undefined) continue;
       const children = childrenOf(node);
-      const open = children !== null && expanded.has(node.id);
-      const isSelected = selected.has(node.id);
-      const previous = cache?.entries.get(node.id);
-      const row =
-        previous !== undefined &&
-        previous.node === node &&
-        previous.row.depth === depth &&
-        previous.row.expanded === open &&
-        previous.row.selected === isSelected &&
-        previous.row.inherited === inherited
-          ? previous.row
-          : {
-              id: node.id,
-              testId: `layer-${node.id}`,
-              name: node.name,
-              type: node.type,
-              depth,
-              expandable: children !== null,
-              expanded: open,
-              selected: isSelected,
-              visible: node.visible,
-              locked: node.locked === true,
-              inherited,
-              image: hasImageFill(node),
-            };
-      if (cache !== null) next.set(node.id, { node, row });
-      rows.push(row);
-      if (open) {
+      const open = children !== null && expanded !== null && expanded.has(node.id);
+      const listed = query === null || layerSearchQuery(node.name).includes(query);
+      if (listed) {
+        const depth = query === null ? level : 0;
+        const expandable = query === null && children !== null;
+        const isSelected = selected.has(node.id);
+        const previous = cache?.entries.get(node.id);
+        const row =
+          previous !== undefined &&
+          previous.node === node &&
+          previous.row.depth === depth &&
+          previous.row.expandable === expandable &&
+          previous.row.expanded === open &&
+          previous.row.selected === isSelected &&
+          previous.row.inherited === inherited
+            ? previous.row
+            : {
+                id: node.id,
+                testId: `layer-${node.id}`,
+                name: node.name,
+                type: node.type,
+                depth,
+                expandable,
+                expanded: open,
+                selected: isSelected,
+                visible: node.visible,
+                locked: node.locked === true,
+                inherited,
+                image: hasImageFill(node),
+              };
+        if (cache !== null) next.set(node.id, { node, row });
+        rows.push(row);
+      }
+      if (children !== null && (open || query !== null)) {
         const below =
           inherited === 'locked' || node.locked === true
             ? 'locked'
             : (inherited ?? (node.visible ? null : 'hidden'));
-        visit(children, depth + 1, below);
+        visit(children, level + 1, below);
       }
     }
   };
@@ -202,9 +243,20 @@ export function layerRows(
   return rows;
 }
 
+/** The containers above the node `id`, nearest first; none for a child of the page. */
+export function ancestorIds(document: DocumentV8, id: string): readonly string[] {
+  const above: string[] = [];
+  const start = document.nodes[id];
+  if (start === undefined) return above;
+  for (let up = document.nodes[start.parent]; up !== undefined; up = document.nodes[up.parent]) {
+    above.push(up.id);
+  }
+  return above;
+}
+
 /**
  * V-20 contract, lever L2: the rows of the last `layerRows` call that used this cache. A row whose
- * node object, depth, expanded, selected and inherited state are unchanged is returned as the same object,
+ * node object, depth, expandable, expanded, selected and inherited state are unchanged is returned as the same object,
  * so a memoized row component skips its render. The walk itself runs on every call.
  */
 export type LayerRowCache = { entries: Map<string, Readonly<{ node: NodeV8; row: LayerRow }>> };
