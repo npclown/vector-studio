@@ -5,6 +5,8 @@ import { expect, test, type Page } from '@playwright/test';
 // canvas (`?test=1&layout=studio`) zoom and pan the view. The fingers are `Input.dispatchTouchEvent`
 // of the DevTools protocol, which reaches only this page; the browser turns them into the pointer
 // events a touch screen gives. Runs in playwright.v103-pinch-zoom.config.ts.
+// V-105 contract (docs/plans/viz-v105-pen-path-pinch-contract.md), V105-A04: a pinch keeps a pen
+// path that is being drawn.
 
 type Hook = Readonly<{ editor: Editor }>;
 type Finger = Readonly<{ id: number; x: number; y: number }>;
@@ -196,5 +198,49 @@ test('a trackpad pinch, which the browser sends as Ctrl+wheel, zooms about the p
   await expect.poll(async () => (await s.read()).viewport.zoom).toBeCloseTo(1, 9);
   near(await s.pageAt(400, 300), under);
   expect((await s.read()).pageScale).toBe(1);
+  expect(s.errors).toEqual([]);
+});
+
+test('V-105: a pinch in the middle of a pen path keeps its anchors', async ({ page }) => {
+  const s = await open(page);
+  const before = await s.read();
+  await run(page, { type: 'setTool', tool: 'path' });
+  const tap = async (x: number, y: number) => {
+    await s.touch({ id: 0, x, y });
+    await s.touch();
+  };
+  await tap(300, 300);
+  await tap(400, 300);
+  await tap(400, 400);
+  const pending = () =>
+    page.evaluate(() => {
+      const { editor } = (window as unknown as { __p5Host: Hook }).__p5Host;
+      const overlay = editor.query({ type: 'overlay' });
+      return overlay?.kind === 'path' ? overlay.anchors.map(({ point }) => [point.x, point.y]) : [];
+    });
+  const anchors = [
+    [200, 200],
+    [300, 200],
+    [300, 300],
+  ];
+  await expect.poll(pending).toEqual(anchors);
+  // The first finger of the pinch places a fourth anchor; the second takes it back.
+  await s.touch({ id: 0, x: 500, y: 450 });
+  await expect.poll(async () => (await pending()).length).toBe(4);
+  await s.touch({ id: 0, x: 500, y: 450 }, { id: 1, x: 600, y: 450 });
+  await expect.poll(pending).toEqual(anchors);
+  await s.touch({ id: 0, x: 450, y: 450 }, { id: 1, x: 650, y: 450 });
+  await expect.poll(async () => (await s.read()).viewport.zoom).toBeCloseTo(2, 6);
+  await s.touch();
+  expect(await pending()).toEqual(anchors);
+  expect((await s.read()).nodes).toBe(before.nodes);
+  // The path goes on: one more anchor under the new camera, then Enter.
+  const { position, zoom } = (await s.read()).viewport;
+  await tap((200 - position.x) * zoom, (300 - position.y) * zoom);
+  await expect.poll(pending).toEqual([...anchors, [200, 300]]);
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await s.read()).nodes).toBe(before.nodes + 1);
+  expect((await s.read()).undo).toBe(before.undo + 1);
+  expect(await pending()).toEqual([]);
   expect(s.errors).toEqual([]);
 });

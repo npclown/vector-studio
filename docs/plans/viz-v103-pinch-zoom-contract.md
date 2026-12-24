@@ -38,7 +38,7 @@ Checked at main `a8e4149a`:
 ## 4. Known limits
 
 - A real touch screen and a real trackpad are NOT RUN: the browser tests send the DevTools protocol's touch events and synthetic wheel events. Both are hand checks for the user.
-- **A pen path in progress is lost by a pinch.** The second finger cancels the first one's press, and a cancelled press resets the pen tool, so every anchor placed so far is gone, with no undo step to bring it back. Before V-103 a second finger was ignored, so this is a new way to lose work on a touch screen. Keeping the pending anchors through a pinch needs a change in `editor-core`'s `pointercancel` and is a follow-up.
+- A pen path in progress was lost by a pinch when this item merged: the second finger cancels the first one's press, and a cancelled press reset the pen tool. [V-105](viz-v105-pen-path-pinch-contract.md) repairs it: only the anchor of the cancelled press is taken back.
 - What else the first finger did at its press stays: a selection changed by the press, and in text edit mode a moved caret or the exit from edit mode. Only a drag is undone and a shape being drawn dropped.
 - Two fingers that come down within one frame still give a first-finger press and its cancel; nothing is drawn in between that stays.
 - The speed of a trackpad pinch is M2's, unchanged: the zoom doubles per 100 px of wheel delta. Chrome's own page pinch is `e` per 100, so the canvas zooms about 0.7 times as fast as a page does. A mouse wheel with Ctrl and a trackpad pinch cannot be told apart reliably, so one rule serves both.
