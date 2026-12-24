@@ -194,6 +194,7 @@ import {
   variantValueCommand,
   visibleOverrideCommand,
 } from './variant-model.js';
+import { componentOfInstance, componentRows, swapInstanceCommand } from './component-model.js';
 import { RowBinding, type Binder, type BindRun } from './style-controls.js';
 import {
   bindingState,
@@ -829,6 +830,7 @@ function SymbolSection({
   selection: readonly string[];
   runAction: (action: PropertyAction) => void;
 }) {
+  const activePage = useActivePage();
   const section = symbolSection(document, selection);
   if (section === null) return null;
   const resetAll = resetAllAction(selection[0]!);
@@ -841,8 +843,29 @@ function SymbolSection({
       </Section>
     );
   }
+  const instance = selection[0]!;
+  const components = componentRows(document, activePage);
+  const labels = Object.fromEntries(components.map((row) => [row.id, row.label]));
   return (
     <Section legend="Instance">
+      {/* V101-S1: the instance's component; another one swaps it. */}
+      <Row>
+        <Choice
+          label="Instance component"
+          caption="Component"
+          value={componentOfInstance(document, instance)}
+          options={components.map((row) => row.id)}
+          names={labels}
+          format={(id) => labels[id] ?? id}
+          onChange={(symbol) =>
+            runAction({
+              label: 'Swap component',
+              command: swapInstanceCommand(instance, symbol),
+              selectResult: false,
+            })
+          }
+        />
+      </Row>
       <Row>
         <ActionButton action={section.detach} onRun={() => runAction(section.detach)} />
         <ActionButton action={resetAll} onRun={() => runAction(resetAll)} />

@@ -475,6 +475,7 @@ const DOCUMENT_COMMANDS = new Set([
   'combineAsVariants',
   'setVariantProperties',
   'setInstanceVariant',
+  'swapInstance',
   'setInstanceOverride',
   'resetInstanceOverrides',
   'addPage',

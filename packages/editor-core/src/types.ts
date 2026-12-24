@@ -674,6 +674,13 @@ export type DocumentCommand =
    */
   | Readonly<{ type: 'setInstanceVariant'; id: string; values: Readonly<Record<string, string>> }>
   /**
+   * Makes instance `id` of the active page refer to the source `symbol` of any page (a set
+   * stands for its first variant): an unresized instance takes the new size, overrides carry by
+   * layer path, and an instance named as its source takes the new name (V-101 contract, section
+   * 2). Returns empty `ids`.
+   */
+  | Readonly<{ type: 'swapInstance'; id: string; symbol: string }>
+  /**
    * Sets property overrides of the source node `node` (the source itself included) inside
    * instance `id`; a value equal to the source node's removes that field. `assets` are images
    * that `props.fills` names, added to the image table in the same step (V-68). Returns empty

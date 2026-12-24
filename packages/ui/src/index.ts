@@ -371,3 +371,6 @@ export {
 
 // V-39 (styles and variables): the Local styles panel.
 export { StylesPanel } from './styles-panel.js';
+
+// V-101 (component list and instance swap): the document's components, each placing an instance.
+export { ComponentList } from './component-list.js';

@@ -1,5 +1,6 @@
 import type { WebGpuUnavailableError } from '@vector-studio/webgpu-host';
 import {
+  ComponentList,
   EditorPanels,
   EditorToolbar,
   ExportPanel,
@@ -26,7 +27,7 @@ export { studioLayout } from './v25-layout';
 
 // V-25 (editor UI usability, slice 1): next-host's full-window "studio" layout, the default for a
 // person opening the page. The canvas fills the space between a top bar (file controls, the
-// icon toolbar, the zoom menu), a left sidebar (pages, artboards, then the layer tree filling the
+// icon toolbar, the zoom menu), a left sidebar (pages, artboards, the components since V-101, then the layer tree filling the
 // rest; slice 2 adds the artboards, src/v25-artboards.tsx) and
 // a right sidebar (properties, import and export; the extension panels only as V-62 says), with a
 // one-line status bar below.
@@ -165,6 +166,12 @@ export function StudioShell({
     ({ selection, document }) =>
       selection.length === 1 && starData(document.nodes[selection[0]!] ?? null) !== null,
   );
+  // V101-L3: the Components section shows while the document has a symbol or a set.
+  const hasComponents = useEditorSelector(({ document }) =>
+    Object.values(document.nodes).some(
+      (node) => node.type === 'symbol' || node.type === 'symbolSet',
+    ),
+  );
   return (
     <div ref={root} className="vs-studio" data-testid="studio">
       <style>{STUDIO_CSS}</style>
@@ -189,6 +196,12 @@ export function StudioShell({
           <h2 className="vs-heading">Artboards</h2>
           <ArtboardList />
         </section>
+        {hasComponents && (
+          <section className="vs-components">
+            <h2 className="vs-heading">Components</h2>
+            <ComponentList />
+          </section>
+        )}
         <section className="vs-layers">
           <h2 className="vs-heading">Layers</h2>
           <LayerTree height="100%" search rowMenu />
@@ -378,6 +391,12 @@ const STUDIO_CSS = `
 .vs-muted { color: var(--vs-muted); font-size: 11px; }
 .vs-empty, .vs-hint { margin: 0; padding: 0 12px 6px; color: var(--vs-muted); }
 .vs-presets { border-bottom: 1px solid var(--vs-border); padding: 0 4px 8px; }
+.vs-components { border-bottom: 1px solid var(--vs-border); padding-bottom: 6px; }
+.vs-components ul { max-height: 160px; overflow-y: auto; padding: 0 4px !important; }
+.vs-components li button { padding: 4px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-components li button:hover { background: var(--vs-hover); }
+.vs-components output { display: block; padding: 0 12px; color: var(--vs-danger); }
+.vs-components output:empty { display: none; }
 .vs-presets .vs-heading { padding-left: 8px; padding-right: 8px; }
 .vs-presets .vs-hint { padding: 0 8px 4px; }
 .vs-artboard-label {

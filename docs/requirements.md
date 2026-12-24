@@ -90,6 +90,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Instances can be detached.
 - Symbols can be combined into a component set of variants named by property values; an instance can switch its variant (V-37, 2026-11-12).
 - Instances can override the fill, stroke, opacity, visibility and effects of any layer of their content (V-37, 2026-11-12).
+- The studio lists the document's components, each placing an instance in the view, and an instance can be swapped for another component, keeping its place and the overrides of layers with matching names (since 2026-12-25; [V-101 contract](plans/viz-v101-component-list-swap-contract.md)).
 - Nested instances, component properties, and overrides of layer geometry or text style are deferred.
 
 ## Initial appearance model

@@ -347,18 +347,63 @@ export function setInstanceVariant(
   if (target === undefined) return fail('editor.no-such-variant', '/values');
   if (target.id === source.id) return unchanged(document);
 
+  return retarget(document, instance, source, target, finish);
+}
+
+/**
+ * `instance` of `source` as an instance of `target` (V-37 section 4.1, V101-C3): an unresized
+ * instance takes the target's size, the overrides carry by layer path, and with `rename` an
+ * instance still named as its source takes the target's name.
+ */
+function retarget(
+  document: DocumentV8,
+  instance: InstanceNodeV8,
+  source: SymbolNodeV8,
+  target: SymbolNodeV8,
+  finish: Finish,
+  rename = false,
+): EditResult {
   const unresized =
     instance.frame.width === source.frame.width && instance.frame.height === source.frame.height;
   const frame: Frame = unresized
     ? { ...instance.frame, width: target.frame.width, height: target.frame.height }
     : instance.frame;
   const carried = carryOverrides(document, instance, source, target);
-  const next: Loose = { ...instance, symbol: target.id, frame, textOverrides: carried.text };
+  const name = rename && instance.name === source.name ? target.name : instance.name;
+  const next: Loose = { ...instance, name, symbol: target.id, frame, textOverrides: carried.text };
   if (carried.props === undefined) delete next.overrides;
   else next.overrides = carried.props;
   const draft = new Draft(document);
   draft.setChecked(next as unknown as NodeV8, true);
   return success(finish(draft), draft, []);
+}
+
+/**
+ * `swapInstance { id, symbol }` (V-101 contract, section 2): the checks in order are the shape
+ * (`editor.invalid-command` at `/id` or `/symbol`), `editor.unknown-node` (the instance missing
+ * or off the active page, or no node `symbol`), `editor.not-an-instance`, `editor.not-a-symbol`,
+ * then the checks of an edited instance. A set stands for its first child. The current source
+ * changes nothing and records no step.
+ */
+export function swapInstance(
+  document: DocumentV8,
+  command: Extract<DocumentCommand, { type: 'swapInstance' }>,
+  context: EditContext,
+  finish: Finish,
+): EditResult {
+  const { id, symbol } = command as Loose;
+  if (typeof id !== 'string') return fail('editor.invalid-command', '/id');
+  if (typeof symbol !== 'string') return fail('editor.invalid-command', '/symbol');
+  const instance = onPage(document, context, id);
+  let target = nodeOf(document, symbol);
+  if (instance === undefined || target === undefined) return fail('editor.unknown-node');
+  if (instance.type !== 'instance') return fail('editor.not-an-instance');
+  if (target.type === 'symbolSet') target = nodeOf(document, target.children[0]!);
+  if (target?.type !== 'symbol') return fail('editor.not-a-symbol');
+  const source = document.nodes[instance.symbol];
+  if (source?.type !== 'symbol') return fail('editor.not-a-symbol');
+  if (target.id === source.id) return unchanged(document);
+  return retarget(document, instance, source, target, finish, true);
 }
 
 const sortedCopy = (variant: Readonly<Record<string, string>>) =>
