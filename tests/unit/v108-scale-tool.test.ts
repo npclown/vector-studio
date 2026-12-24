@@ -196,14 +196,13 @@ describe('V108-A05: the tool', () => {
     drag(target, [100, 0], [200, 80]);
     near(frameOf(target, line), box(0, 0, 200, 0));
     expect((node(target, line) as Extract<NodeV8, { type: 'line' }>).stroke!.width).toBe(4);
-    // A drag along the flat axis alone scales nothing: neither the size nor the stroke.
-    for (const to of [
-      [100, 60],
-      [100, -60],
-    ] as const) {
-      drag(target, [100, 0], [100, to[1]]);
-      const now = node(target, line) as Extract<NodeV8, { type: 'line' }>;
-      expect([now.frame.width, now.frame.height, now.stroke!.width]).toEqual([200, 0, 4]);
+    // A drag of the end handle along the flat axis alone scales nothing and records no step.
+    const flat = node(target, line);
+    const depth = undoDepth(target);
+    for (const y of [60, -60]) {
+      drag(target, [200, 0], [200, y]);
+      expect(node(target, line)).toBe(flat);
+      expect(undoDepth(target)).toBe(depth);
     }
   });
 

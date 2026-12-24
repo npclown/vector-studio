@@ -457,11 +457,12 @@ describe('V108-A03: values', () => {
       id: 'ext.star.create',
       args: { frame: f(0, 0, 100, 100), points: 6 },
     })[0]!;
-    patch(e, id, { effects: [shadow] });
+    patch(e, id, { effects: [shadow], stroke: stroke(2) });
     const data = field(e, id, 'data');
     scale(e, [id], 2, { x: 0, y: 0 });
     expect(frameOf(e, id)).toEqual(f(0, 0, 200, 200));
     expect(field(e, id, 'effects')).toMatchObject([{ offsetX: 4, offsetY: -6, radius: 8 }]);
+    expect(field(e, id, 'stroke')).toMatchObject({ width: 4 });
     expect(field(e, id, 'data')).toEqual(data);
     expect(data).toMatchObject({ points: 6 });
   });

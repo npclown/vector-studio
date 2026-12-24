@@ -836,7 +836,8 @@ export type GestureEdit =
 
 /**
  * Applies a gesture edit to the live `document` of a gesture whose pre-gesture document is
- * `base`. Groups do not refit (that happens at commit, section 4.2).
+ * `base`; a `map` applies to `base` instead, so it discards the gesture's earlier updates
+ * (V-111). Groups do not refit (that happens at commit, section 4.2).
  */
 export function applyGestureEdit(
   document: DocumentV8,
