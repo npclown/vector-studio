@@ -74,6 +74,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-60 | New rectangles, ellipses, polygons and added fills are green (`#2B8A3E`) instead of light grey (user request 2026-12-23) | Full | Done | Done 2026-12-23 (#624), headed Chrome and Edge 24/24 each ([contract](viz-v60-default-shape-fill-contract.md#7-record)) |
 | V-59 | The studio canvas draws sooner on first open: the renderer asks the browser for its 156 pipelines in parallel, group by group, instead of one at a time (user approval 2026-12-23); acceptance: `tests/unit/v59-parallel-pipelines.test.ts` passes, the E10-A1 GPU calls differ in order only, and `tooling/measure-first-draw.mjs` on the main PC draws sooner than at `1cedac7` in Chrome and Edge | Light | Done | Done 2026-12-23 (#621), main PC first draw on a new profile Chrome 7.2 to 3.4 s and Edge 8.1 to 3.7 s, headed tier 2 393/395 with the existing M1-A12 spec failure ([V-59 record](../evidence/v59-first-draw-2026-12-23.md)) |
 | V-69 | A list to choose fonts from in the Text section: document, page and common fonts, and all installed fonts with the browser's permission (user request 2026-12-24) | Full | Active | In review ([contract](viz-v69-font-list-contract.md)) |
+| V-71 | Strokes inside or outside a shape's edge, beside today's centred stroke (user request 2026-12-24) | Full | Contract | Contract ADOPTED 2026-12-24; U2 (renderer) next, U3 (document, editor, exports, panel) after the format changes of V-67 and V-70 ([contract](viz-v71-stroke-position-contract.md)) |
 
 ## V-1: path appearance editing
 
