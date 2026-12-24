@@ -1,6 +1,6 @@
 # V-71 contract: strokes inside or outside the edge
 
-Status: DRAFT r1, Full tier (an optional document field, an optional scene field, a renderer draw, a diagnostic code, a panel control and exports). Visualization-track item [V-71](d9-visualization-track.md#status-index); its unit U2 changes the renderer, so the review covers both tracks. Requested by the user on 2026-12-24 (missing feature 5 of the gap list, "선을 도형 안쪽이나 바깥쪽에 두기"). The questions in section 9 take the recommended option under the user's standing rule of 2026-10-24 (추천안 자동 채택).
+Status: DRAFT r2, Full tier (an optional document field, an optional scene field, a renderer draw, a diagnostic code, a panel control and exports). Visualization-track item [V-71](d9-visualization-track.md#status-index). Its unit U2 changes the renderer packages, as V-49 and V-59 did from this track, so the review covers both tracks. Requested by the user on 2026-12-24 (missing feature 5 of the gap list, "선을 도형 안쪽이나 바깥쪽에 두기"). The questions in section 9 take the recommended option under the user's standing rule of 2026-10-24 (추천안 자동 채택).
 
 Today every stroke is centred on the shape's edge. This item adds a position to a stroke: centre, inside or outside.
 
@@ -17,7 +17,7 @@ Today every stroke is centred on the shape's edge. This item adds a position to 
 
 **V71-S2 where.** The key is read wherever a v8 stroke is read: nodes, instance overrides (V-37) and fragments. A v6 or v7 stroke that carries it fails as an unknown key, as today. No version bump ([v8 rule](viz-schema-v8.md)); the field is optional, so older inputs need no default.
 
-**V71-S3 effective position.** `align` is stored on any node with a stroke, lines included, and takes effect when the outline has at least one segment and every subpath with a segment ends in `close`. Otherwise the stroke draws centred and the value is kept, so closing a pen path applies it. One exported `editor-core` function decides this for the projector, hit testing, bounds and the panel.
+**V71-S3 effective position.** `align` is stored on any node with a stroke, lines included, and takes effect when the outline has at least one segment and every subpath with a segment ends in `close`. Otherwise the stroke draws centred and the value is kept, so closing a pen path applies it. One exported `editor-core` function decides this for the projector and hit testing, which have a custom shape's outline. Bounds and the panel do not have it (`visualBounds` takes no custom geometry), so there a custom shape counts as able to take a position: its bounds are G2's conservative ones, and the panel offers the control even when an extension's outline is open and draws centred.
 
 ## 3. Geometry
 
@@ -28,13 +28,19 @@ Today every stroke is centred on the shape's edge. This item adds a position to 
 - a join shapes only the side it is on: a `round` join rounds the outer corners of an outside stroke with radius `w` and leaves an inside stroke's inner corners sharp;
 - a dash keeps its length along the edge. A round or square cap extends a dash by `w`, not `w / 2`, since the cap belongs to the doubled stroke.
 
-**V71-G2 bounds.** An inside stroke adds nothing to a shape's bounds. An outside stroke adds what a centred stroke of width `2w` adds today. This holds for `visualBounds`, the export's content bounds (V45-S3), the renderer's culling and layer bounds, and frame, symbol and instance borders.
+**V71-G2 bounds.** An inside stroke adds nothing to a shape's bounds. An outside stroke adds what a centred stroke of width `2w` adds today. A custom shape's `visualBounds` keeps the centred growth for an inside stroke, since its outline may be open (S3), and takes `2w` for an outside one. This rule holds for `visualBounds`, the export's content bounds (V45-S3), the renderer's culling and layer bounds, and frame, symbol and instance borders.
 
 ## 4. Scene contract (`contracts`)
 
 **V71-R1.** `PathStroke` gains optional `align?: 'inside' | 'outside'`; `width` stays `w`. Scene validation accepts the two values, rejects others, and rejects a `2w` that is not finite (`invalid-value`). An aligned stroke of width above 0 needs both a fill port and a stroke port, whatever the fill, else it is `unsupported-feature`. The renderer applies G1 to any path, with open subpaths closed for `F` as the fill rule closes them; S3 is the projector's rule. `SceneStroke` (primitives) does not change.
 
-**V71-R2 projection.** A rectangle, an ellipse or a border with an effective `align` projects as its M4-P4 outline path, as a mitred or dashed one does today. An empty box stays a primitive, which draws nothing. Everything else projects as today, so a document without `align` gives the same scene.
+**V71-R2 projection.** With an effective `align` and a width above 0:
+
+- a rectangle, an ellipse or a border projects as its M4-P4 outline path, as a mitred or dashed one does today;
+- a rectangle's or ellipse's separate fill leaves (V35-P2: stacked, blended or translucent image fills) project as the same outline, so they take the same samples as the stroke leaf;
+- a frame's, symbol's, component set's or instance's background leaves project as the outline too, and become children of the outer container, below the content container, instead of children of the content container. They keep their IDs and paint order. The content container's rect clip is analytic, and under it the background would fade at a fractional pixel edge where the border cuts by sample.
+
+An empty box stays a primitive, which draws nothing. Everything else projects as today, so a document without `align` gives the same scene.
 
 ## 5. Drawing (`renderer-core`, `renderer-webgpu`)
 
@@ -54,13 +60,15 @@ After the trim, bit 7 is exactly G1's region per sample, so R6's covers composit
 
 **V71-K3 trim states.** Compare against reference 0 with read mask `0x7f` (nonzero) or `0x01` (even-odd): `equal` for inside, `not-equal` for outside. Pass writes `zero` under write mask `0x80`; fail keeps. The pipeline is the stencil pass's (group 0 only, colour write mask 0), so it serves the main, layer and count passes, clipped or not: four more pipelines per stencil pipeline set, created in the same parallel groups as the others (V-59).
 
-**V71-K4 edges.** Both regions come from the same samples of the same fill mesh. An outside stroke meets the fill with no gap and no overlap, and no fill colour shows around an inside stroke. The edges are 4x MSAA, as every path edge (E39-R10).
+**V71-K3b packet.** `MeshFillDraw` gains `strokeAlign?: 'inside' | 'outside'` and `jointBoth?: true`, set by `renderer-core` (`jointBoth` for an inside stroke at opacity below 1) and copied through the source's draws to the main, layer and count passes. Both are valid only on a `joint-fill` draw with `winding` coverage, `jointBoth` with `strokeAlign` only when it is `inside`; anything else fails the packet check as an invalid mesh draw. A joint draw without `strokeAlign` runs R6's steps as today. No buffer record changes, so `MESH_PACKET_LAYOUT_KEY` stays. `align` takes part in scene equality and in the bounds cache's stroke comparison, and is not part of the mesh key.
+
+**V71-K4 edges.** Both regions come from the same samples of the same outline, meshed at the same tolerance, also when R2 gives the fill and the stroke separate nodes. An outside stroke meets the fill with no gap and no overlap, and no fill colour shows around an inside stroke. The edges are 4x MSAA, as every path edge (E39-R10).
 
 **V71-K5 special meshes.**
 
 - The fill mesh is empty: an inside stroke draws nothing, an outside stroke is a plain draw of the doubled stroke.
 - The stroke mesh is empty: the fill draws alone, or nothing without a fill paint.
-- A fill that fell back to a partition mesh (E39-K5, winding bound of 120 or more), or a stroke mesh that is not a union mesh: the fill draws, the stroke does not, and one `render.path-mesh-failure` with the new code `stroke-align-unsupported` says so. A wrong position would be silent; this is not.
+- A fill that fell back to a partition mesh (E39-K5, winding bound of 120 or more), or a stroke mesh that is not a union mesh: the fill draws, the stroke does not, and one `render.path-mesh-failure` with the new code `stroke-align-unsupported` (renderer scope, paint `stroke`) says so, on the transition into that state. In `requirements.md` this is a new outcome, O4, "drawn without its positioned stroke".
 - A failed fill mesh of a path without a fill paint hides the path, as any failed paint does (O1).
 
 **V71-K6 unchanged.** A mask source ignores its stroke. A scene without `align` encodes the same passes, draws and packet bytes as before; only the pipelines of K3 are added.
@@ -69,33 +77,33 @@ After the trim, bit 7 is exactly G1's region per sample, so R6's covers composit
 
 **V71-E1 commands.** Stroke values in create commands, `updateNodes` and overrides take `align`. `setStyle`'s stroke patch gains `align: 'center' | 'inside' | 'outside'`; `'center'` removes the key. New strokes stay centred. Copy style, duplicate, clipboard, flip and boolean results carry it with the rest of the stroke; a stroke width variable sets `w`.
 
-**V71-E2 hit testing.** With an effective `align`, the stroke is hit within `max(w, 4 px)` of the edge on its own side and within 4 px on the other side. In paint mode (the eyedropper) it is hit within `w` on its own side only. The same applies to frame and instance borders. The path-segment pick radius uses `w` in place of `w / 2`.
+**V71-E2 hit testing.** With an effective `align`, the stroke is hit within `max(w, 4 px)` of the edge on its own side and within 4 px on the other side. In paint mode (the eyedropper) it is hit within `w` on its own side only. The same applies to frame and instance borders. Picking a segment in path editing uses the same side-aware distances.
 
 **V71-E3 export scene.** `ExportNode`'s path stroke keeps `align` and `w`. A format writer that does not know the field would draw a centred stroke, so every writer must handle it; V-72 adds JPEG and PDF, and whichever of V-71 and V-72 merges second covers the combination.
 
-**V71-E4 SVG.** SVG 1.1 has no stroke position. An aligned path is a `<g>` that holds the fill and then the stroke at `2w`: inside, under a `clipPath` of the shape with its `clip-rule`; outside, under a `mask` that is white over the stroke's bounds and black in the shape. The node's opacity, blend mode and filter stay on the `<g>`. A path without `align` writes the same text as before.
+**V71-E4 SVG.** SVG 1.1 has no stroke position. An aligned path is a `<g>` that holds the fill and then the stroke at `2w`: inside, under a `clipPath` of the shape with its `clip-rule`; outside, under a `mask` that is white over the stroke's bounds and black in the shape under its `fill-rule`. The mask has `maskUnits="userSpaceOnUse"` and G2's bounds plus 1 unit as its region, since the default region ignores the stroke width and would cut a wide stroke. The node's opacity, blend mode and filter stay on the `<g>`. A path without `align` writes the same text as before.
 
-**V71-E5 PNG (`react`).** The painter draws G1's regions in a layer of its own, so opacity applies once. An outside stroke is added to the fill's edge pixels by coverage, without a light seam. Around an inside stroke over a solid or gradient fill, no fill colour shows at the edge.
+**V71-E5 PNG (`react`).** For a path node that holds both paints, the painter draws G1's regions in a layer of its own, so opacity applies once. An outside stroke is added to the fill's edge pixels by coverage, without a light seam. Around an inside stroke over a solid or gradient fill, no fill colour shows at the edge. Fills and strokes on separate nodes (R2) are painted one after the other, with the limit of section 11.
 
 ## 7. Panel (`ui`)
 
-**V71-U1.** The Stroke section gains a `Stroke position` select with `center`, `inside` and `outside`, in the row with width, cap and join; layers that differ show the mixed state the other selects show. It shows when at least one selected stroked layer takes a position by S3 (custom shapes always do), and it writes to those layers only. [V-62](d9-visualization-track.md#status-index) is tidying this panel; the control follows the labels and layout that are on `main` when U3 is built.
+**V71-U1.** The Stroke section gains a `Stroke position` select with `center`, `inside` and `outside`, in the row with width, cap and join; layers that differ show the mixed state the other selects show. It shows when at least one selected stroked layer takes a position by S3 (custom shapes always do), and it writes to those layers only. V-62 is tidying this panel in parallel; the control follows the labels and layout that are on `main` when U3 is built.
 
 ## 8. Acceptance criteria
 
 | ID | Criterion | Evidence |
 | --- | --- | --- |
 | V71-A01 | S1, S2: round trip, key order, `'center'` dropped, bad values, v7 rejection, overrides and fragments, unchanged bytes of existing fixtures | Unit |
-| V71-A02 | S3, R2: closed, open, mixed and segment-free paths, lines, custom shapes, borders, empty boxes; a scene without `align` is equal to today's | Unit |
+| V71-A02 | S3, R2: closed, open, mixed and segment-free paths, lines, custom shapes with a closed and an open outline, borders, stacked fills, the moved backgrounds with their IDs and paint order, empty boxes, width 0; a scene without `align` is equal to today's | Unit |
 | V71-A03 | R1: accepted and rejected values, missing ports, equality, change sets | Unit |
-| V71-A04 | K2, K3: a per-sample stencil simulation over both fill rules, both positions, fill windings −3 to 119, stroke crossings 0 to 5 and opacities 0.25, 0.5 and 1, with and without a fill paint, equals `o · (stroke over fill)` on G1's regions and ends at stencil 0 | Unit |
-| V71-A05 | K1, K5, K6: port calls (none between inside and outside, none on pan), drawing when only the stroke is in view, each K5 case with its notice, and unchanged encoding without `align` in the main, layer and count passes | Unit, fake device |
-| V71-A06 | Pixels against G1, on the canvas at 4x: rectangle, rounded and rotated rectangle, ellipse, ring with a hole (both fill rules), self-crossing star, dashes, a stroke wider than the shape, no fill, gradient stroke, opacity 0.5, inside a clipping frame, inside a mask, and with a drop shadow. Pixels more than 1 px from a region edge are within 2/255; on the shared edge of an opaque outside stroke and an opaque fill alpha is at least 254/255 | SwiftShader in the cloud, then headed Chrome and Edge on the main PC |
-| V71-A07 | G2: `visualBounds`, export bounds and culling for the three positions | Unit |
-| V71-A08 | E1, E2: patch and removal, one undo step, copy style, flip, overrides; hits on both sides of the edge in both modes, borders included | Unit |
-| V71-A09 | E4, E5: SVG strings, and the exported PNG and the drawn SVG against G1 for A06's shapes: at most 6/255 more than 1 px from a region edge; in the PNG, the seam limit of A06 | Unit, browser `test:v30-export` |
+| V71-A04 | K2, K3: a per-sample stencil simulation over both fill rules, both positions, fill windings −119 to 119, stroke crossings 0 to 5 and opacities 0.25, 0.5 and 1, with and without a fill paint, equals `o · (stroke over fill)` on G1's regions and ends at stencil 0 | Unit |
+| V71-A05 | K1, K5, K6: port calls (none between inside and outside, none on pan), drawing when only the stroke is in view, each K5 case with its notice, malformed packets of K3b, the new `pipelinesCreated` totals, and unchanged encoding without `align` in the main, layer and count passes | Unit, fake device |
+| V71-A06 | Pixels against G1, on the canvas at 4x: rectangle, rounded and rotated rectangle, ellipse, ring with a hole (both fill rules), self-crossing star, dashes, a stroke wider than the shape, no fill, gradient stroke, opacity 0.5, inside a clipping frame, inside a mask, with a drop shadow, a rectangle with two fills, and a frame's and an instance's border, the last three with edges at fractional pixels. Pixels more than 1 px from a region edge are within 2/255; on the shared edge of an opaque outside stroke and an opaque fill alpha is at least 254/255, and no fill colour shows outside an opaque inside stroke | SwiftShader in the cloud, then headed Chrome and Edge on the main PC |
+| V71-A07 | G2: `visualBounds`, export bounds and culling for the three positions, a custom shape included | Unit |
+| V71-A08 | E1, E2: patch and removal, one undo step, copy style, flip, overrides; hits on both sides of the edge in both modes, borders and path segments included | Unit |
+| V71-A09 | E4, E5: SVG strings, a 20-unit square with a 10-unit outside stroke that the mask must not cut, and the exported PNG and the drawn SVG against G1 for A06's shapes: at most 6/255 more than 1 px from a region edge; in the PNG, the seam limit of A06 for single-node shapes; frames and stacked fills are drawn and their seam is recorded | Unit, browser `test:v30-export` |
 | V71-A10 | U1 in the studio: change the position of a rectangle, undo, a mixed selection, no control for a line or an open path, and the drawn pixels move to the right side | Headed `test:v71-stroke-position`, Chrome and Edge |
-| V71-A11 | Existing suites pass: `test:m4-next-host`, `test:m8-next-host`, `test:v30-export`, and the GPU specs of E39 and P4 | Headed, main PC |
+| V71-A11 | Existing suites pass: `test:m4-next-host`, `test:m8-next-host`, `test:v30-export`, and the GPU specs of E39 and P4; `tooling/measure-first-draw.mjs` on the main PC before and after U2, recorded with the difference | Headed, main PC |
 
 ## 9. Questions (recommended option first)
 
@@ -111,12 +119,14 @@ After the trim, bit 7 is exactly G1's region per sample, so R6's covers composit
 | --- | --- | --- |
 | U1 | This contract and the track row | Review READY |
 | U2 | Sections 4 and 5 without R2: the scene field, validation, bounds, meshes, trim, notice; the architecture and `Path rendering failures` texts. No document change, so it does not depend on V-70 | A03 to A05, A06 on SwiftShader, A07's renderer part |
-| U3 | Sections 2, 3, 6 and 7 and R2: schema, projector, hit testing, exports, panel; `requirements.md`, `host-api.md`. Starts after V-70's format change merges | The rest |
+| U3 | Sections 2, 3, 6 and 7 and R2: schema, projector, hit testing, exports, panel; `requirements.md`, `host-api.md`. Starts after the format changes of V-67 (flipped content) and then V-70 (text formatting) merge, since all three edit `model`'s types, parser and serializer; those items' own threads add their track rows | The rest |
 
 ## 11. Known limits
 
 - A rectangle or ellipse with an inside or outside stroke draws with path edges (4x MSAA), which are slightly coarser than the analytic edges of a centred round-join stroke.
 - An outside stroke on a new shape has rounded corners, because a new shape stroke has a `round` join; `miter` makes them sharp.
+- In a PNG or SVG, a frame, an instance or a shape with stacked fills shows a faint line at a fractional pixel edge: its fill and stroke are separate elements, antialiased one after the other. The same holds on the canvas for a fill that needs a layer of its own (a blend mode, or a translucent image).
+- On the canvas, content that reaches a frame's edge is clipped analytically and can show faintly outside an inside border at a fractional pixel edge.
 - An SVG with aligned strokes read back by SVG import does not become an aligned stroke: an inside one comes back as a mask group, and an outside one as a centred stroke of double width with `mask` reported as skipped.
 - SVG viewers antialias the clip or mask and the fill separately, so a faint line can show between an outside stroke and its fill.
 - A PNG's inside stroke over an image fill can show a trace of the image at the edge.
@@ -125,4 +135,4 @@ After the trim, bit 7 is exactly G1's region per sample, so R6's covers composit
 
 ## 12. Record
 
-- Contract review: pending.
+- Contract review r1 (2026-12-24, commit 3a7a478): NOT READY, one blocking finding (seams at frame borders and stacked fills, whose fill and stroke are separate nodes), six should-fix and five nits; all applied in r2 (R2, K3b, S3 and G2 for custom shapes, E2, E4, A02 to A11, sections 10 and 11). The reviewer's own simulation of K2 and K3 passed all 77,436 cases.
