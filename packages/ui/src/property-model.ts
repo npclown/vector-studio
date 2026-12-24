@@ -275,6 +275,31 @@ export function targetCommand(
 
 /** The line end arrows, in the model's order. */
 export const ARROWS: readonly Arrow[] = Object.freeze(['none', 'line', 'triangle']);
+/** V62-N2: the arrow menus' words. */
+export const ARROW_NAMES: Readonly<Record<Arrow, string>> = Object.freeze({
+  none: 'None',
+  line: 'Line',
+  triangle: 'Triangle',
+});
+/** V62-N2: the constraint menus' words, per axis. */
+export const CONSTRAINT_NAMES: Readonly<
+  Record<'horizontal' | 'vertical', Readonly<Record<Constraint, string>>>
+> = Object.freeze({
+  horizontal: Object.freeze({
+    start: 'Left',
+    end: 'Right',
+    startEnd: 'Left and right',
+    center: 'Centre',
+    scale: 'Scale',
+  }),
+  vertical: Object.freeze({
+    start: 'Top',
+    end: 'Bottom',
+    startEnd: 'Top and bottom',
+    center: 'Centre',
+    scale: 'Scale',
+  }),
+});
 /** The constraint values, in the model's order. */
 export const CONSTRAINTS: readonly Constraint[] = Object.freeze([
   'start',
@@ -351,6 +376,18 @@ export const TEXT_ALIGNS: readonly TextNodeV8['align'][] = Object.freeze([
   'center',
   'right',
 ]);
+/** V62-N2: the text sizing menu's words. */
+export const TEXT_SIZING_NAMES: Readonly<Record<TextNodeV8['sizing'], string>> = Object.freeze({
+  autoWidth: 'Auto width',
+  autoHeight: 'Auto height',
+  fixed: 'Fixed size',
+});
+/** V62-N2: the text alignment menu's words. */
+export const TEXT_ALIGN_NAMES: Readonly<Record<TextNodeV8['align'], string>> = Object.freeze({
+  left: 'Left',
+  center: 'Centre',
+  right: 'Right',
+});
 /** `letterSpacing` in em, `[-1, 10]`, and `lineHeight` as a multiple, `[0.1, 10]` (M6a-S1). */
 export const LETTER_SPACING_RANGE = Object.freeze([-1, 10] as const);
 export const LINE_HEIGHT_RANGE = Object.freeze([0.1, 10] as const);

@@ -4,9 +4,9 @@ import { useEditorSelector } from '@vector-studio/ui';
 import { useRef, useState } from 'react';
 
 // V-25 slice 8 debugging aid (user request 2026-11-06: "show the path data in the right panel when
-// a path is selected, I'll pass it on for debugging"). In the studio layout, one selected path
-// shows its node as JSON (path verbs and points, frame, rotation, fill, stroke, opacity, parent)
-// in a read-only box with a copy button. Host only; nothing in the editor changes.
+// a path is selected, I'll pass it on for debugging"). In the studio with `?debug=1`
+// (V-62), one selected path shows its node as JSON (path verbs and points, frame, rotation, fill,
+// stroke, opacity, parent) in a read-only box with a copy button. Host only; nothing in the editor changes.
 
 /** The one selected path node, or null. A module-level selector, so the store is made once. */
 function selectedPath(snapshot: EditorSnapshot): NodeV8 | null {

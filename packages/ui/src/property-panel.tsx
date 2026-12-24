@@ -41,8 +41,10 @@ import {
 import { shortcutFor, withShortcut } from './editor-toolbar-model.js';
 import {
   GRID_ALIGNS,
+  GRID_ALIGN_NAMES,
   GRID_NUMBER_LABELS,
   GRID_TYPES,
+  GRID_TYPE_NAMES,
   addGridCommand,
   gridAlignCommand,
   gridColorCommand,
@@ -80,15 +82,19 @@ import { FLIP_NOTE, flipActions, keepsDirection } from './flip-model.js';
 import { Icon } from './icons.js';
 import { CanvasSection } from './canvas-panel.js';
 import { ColorWell, inTextEditFocus, Swatches } from './color-controls.js';
-import { Choice, Row, TextField } from './fields.js';
+import { Captioned, Choice, ColourPair, NARROW_FIELD, Row, TextField } from './fields.js';
 import {
   ARROWS,
+  ARROW_NAMES,
+  CONSTRAINT_NAMES,
   CONSTRAINTS,
   LETTER_SPACING_RANGE,
   LINE_HEIGHT_RANGE,
   TEXT_ALIGNS,
+  TEXT_ALIGN_NAMES,
   TEXT_FLAG_BUTTONS,
   TEXT_SIZINGS,
+  TEXT_SIZING_NAMES,
   TRANSFORM_FIELDS,
   commonOf,
   commonText,
@@ -170,6 +176,10 @@ type Run = (command: Command) => boolean;
 
 /** `Row`'s style, for a row that is also a named group. */
 const ROW_STYLE = { display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' } as const;
+/** `ROW_STYLE` for a group with captioned fields (V62-N1). */
+const FIELDS_STYLE = { ...ROW_STYLE, alignItems: 'flex-end', marginBottom: 8 } as const;
+/** A menu that fills the width under its name. */
+const MENU_STYLE = { width: '100%', minWidth: 0 } as const;
 
 const Section = ({ legend, children }: { legend: string; children: ReactNode }) => (
   <fieldset>
@@ -299,10 +309,11 @@ function LayerSection({ nodes, run }: { nodes: readonly NodeV8[]; run: Run }) {
   }, [visible.state]);
   return (
     <Section legend="Name and visibility">
-      <Row>
+      <Row end>
         <TextField
           identity={fieldIdentity(nodes)}
           label="Name"
+          caption="Name"
           value={name.state === 'one' ? name.value : null}
           disabled={only === null}
           commit={(text) => only !== null && run(nameCommand(only, text))}
@@ -332,11 +343,13 @@ function LineSection({ nodes, run }: { nodes: readonly NodeV8[]; run: Run }) {
   const only = nodes.length === 1 ? lines[0] : undefined;
   return (
     <Section legend="Line">
-      <Row>
+      <Row end>
         {(['startArrow', 'endArrow'] as const).map((key) => (
           <Choice
             key={key}
             label={key === 'startArrow' ? 'Start arrow' : 'End arrow'}
+            caption={key === 'startArrow' ? 'Start arrow' : 'End arrow'}
+            names={ARROW_NAMES}
             value={choiceOf(commonOf(lines, (line) => line[key]))}
             options={ARROWS}
             disabled={only === undefined}
@@ -366,12 +379,14 @@ function ConstraintSection({
   const only = editable ? nodes[0] : undefined;
   return (
     <Section legend="Constraints">
-      <Row>
+      <Row end>
         {(['horizontal', 'vertical'] as const satisfies readonly (keyof Constraints)[]).map(
           (axis) => (
             <Choice
               key={axis}
               label={axis === 'horizontal' ? 'Horizontal constraint' : 'Vertical constraint'}
+              caption={axis === 'horizontal' ? 'Horizontal' : 'Vertical'}
+              names={CONSTRAINT_NAMES[axis]}
               value={choiceOf(commonOf(nodes, (node) => node.constraints[axis]))}
               options={CONSTRAINTS}
               disabled={only === undefined}
@@ -491,9 +506,11 @@ function TextSection({
   };
   return (
     <Section legend="Text">
-      <Row>
+      <Row end>
         <Choice
           label="Text sizing"
+          caption="Sizing"
+          names={TEXT_SIZING_NAMES}
           value={choiceOf(commonOf(texts, (node) => node.sizing))}
           options={TEXT_SIZINGS}
           disabled={only === null}
@@ -503,6 +520,8 @@ function TextSection({
         />
         <Choice
           label="Text align"
+          caption="Align"
+          names={TEXT_ALIGN_NAMES}
           value={choiceOf(commonOf(texts, (node) => node.align))}
           options={TEXT_ALIGNS}
           disabled={only === null}
@@ -511,10 +530,11 @@ function TextSection({
           }}
         />
       </Row>
-      <Row>
+      <Row end>
         <TextField
           identity={fieldIdentity(texts)}
           label="Letter spacing"
+          caption="Letter spacing"
           value={commonText(commonOf(texts, (node) => node.letterSpacing))}
           disabled={only === null}
           commit={(text) => {
@@ -526,6 +546,7 @@ function TextSection({
         <TextField
           identity={fieldIdentity(texts)}
           label="Line height"
+          caption="Line height"
           value={commonText(commonOf(texts, (node) => node.lineHeight))}
           disabled={only === null}
           commit={(text) => {
@@ -542,10 +563,11 @@ function TextSection({
           onLeaveTextEdit={exitTextEdit}
         />
       </Row>
-      <Row>
+      <Row end>
         <TextField
           identity={runIdentity}
           label="Font family"
+          caption="Family"
           value={family.state === 'one' ? family.value : null}
           disabled={runsDisabled}
           onLeaveTextEdit={exitTextEdit}
@@ -557,6 +579,7 @@ function TextSection({
         <TextField
           identity={runIdentity}
           label="Font size"
+          caption="Size"
           value={commonText(size)}
           disabled={runsDisabled}
           onLeaveTextEdit={exitTextEdit}
@@ -569,6 +592,7 @@ function TextSection({
           <TextField
             identity={runIdentity}
             label="Text colour"
+            caption="Colour"
             value={colorValue}
             disabled={runsDisabled}
             onLeaveTextEdit={exitTextEdit}
@@ -697,7 +721,7 @@ function EffectRowFields({
       aria-label={`${name} ${effectLabel(row.kind)}`}
       data-testid={`effect-${row.index}`}
       data-kind={row.kind}
-      style={{ ...ROW_STYLE, marginBottom: 4 }}
+      style={FIELDS_STYLE}
     >
       <input
         ref={box}
@@ -708,39 +732,49 @@ function EffectRowFields({
         disabled={disabled}
         onChange={() => void run(toggleEffectCommand(nodes, row))}
       />
-      <select
-        aria-label={`${name} kind`}
-        data-testid={`effect-${row.index}-kind`}
-        value={row.kind}
-        disabled={disabled || kinds.length < 2}
-        onChange={(event) => void run(effectKindCommand(nodes, row, event.target.value as Kind))}
-      >
-        {row.kind === 'mixed' && <option value="mixed">{effectLabel('mixed')}</option>}
-        {(kinds.length === 0 && row.kind !== 'mixed' ? [row.kind] : kinds).map((kind) => (
-          <option key={kind} value={kind}>
-            {effectLabel(kind)}
-          </option>
-        ))}
-      </select>
+      <Captioned caption="Kind" width={170}>
+        <select
+          style={MENU_STYLE}
+          aria-label={`${name} kind`}
+          data-testid={`effect-${row.index}-kind`}
+          value={row.kind}
+          disabled={disabled || kinds.length < 2}
+          onChange={(event) => void run(effectKindCommand(nodes, row, event.target.value as Kind))}
+        >
+          {row.kind === 'mixed' && <option value="mixed">{effectLabel('mixed')}</option>}
+          {(kinds.length === 0 && row.kind !== 'mixed' ? [row.kind] : kinds).map((kind) => (
+            <option key={kind} value={kind}>
+              {effectLabel(kind)}
+            </option>
+          ))}
+        </select>
+      </Captioned>
       {row.shadow && (
         <>
-          <TextField
-            identity={identity}
-            label={`${name} colour`}
-            value={colorValue}
-            disabled={disabled}
-            commit={setColor}
-          />
-          <ColorWell
-            label={`${name} colour picker`}
-            testId={`effect-${row.index}-colour-picker`}
-            value={colorValue}
-            disabled={disabled}
-            commit={setColor}
-          />
+          <ColourPair>
+            <TextField
+              identity={identity}
+              label={`${name} colour`}
+              caption="Colour"
+              width={72}
+              value={colorValue}
+              disabled={disabled}
+              commit={setColor}
+            />
+            <ColorWell
+              label={`${name} colour picker`}
+              testId={`effect-${row.index}-colour-picker`}
+              value={colorValue}
+              disabled={disabled}
+              commit={setColor}
+            />
+          </ColourPair>
           <TextField
             identity={identity}
             label={`${name} opacity`}
+            caption="Opacity"
+            suffix="%"
+            width={NARROW_FIELD}
             value={opacityText(row.color)}
             disabled={disabled || row.color.state !== 'one'}
             commit={(text) => {
@@ -917,26 +951,29 @@ function AutoLayoutSection({
     options: readonly T[],
     patch: (value: T) => Partial<AutoLayout>,
   ) => (
-    <select
-      aria-label={label}
-      data-testid={testId}
-      data-mixed={value.state === 'one' ? undefined : 'true'}
-      value={value.state === 'one' ? value.value : ''}
-      onChange={(event) =>
-        void run(layoutPatchCommand(state, patch(event.currentTarget.value as T)))
-      }
-    >
-      {value.state !== 'one' && (
-        <option value="" disabled>
-          mixed
-        </option>
-      )}
-      {options.map((option) => (
-        <option key={option} value={option}>
-          {ALIGN_LABELS[option] ?? option}
-        </option>
-      ))}
-    </select>
+    <Captioned caption={label}>
+      <select
+        style={MENU_STYLE}
+        aria-label={label}
+        data-testid={testId}
+        data-mixed={value.state === 'one' ? undefined : 'true'}
+        value={value.state === 'one' ? value.value : ''}
+        onChange={(event) =>
+          void run(layoutPatchCommand(state, patch(event.currentTarget.value as T)))
+        }
+      >
+        {value.state !== 'one' && (
+          <option value="" disabled>
+            mixed
+          </option>
+        )}
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {ALIGN_LABELS[option] ?? option}
+          </option>
+        ))}
+      </select>
+    </Captioned>
   );
   return (
     <Section legend="Auto layout">
@@ -1025,33 +1062,35 @@ function ResizingSection({ state, run }: { state: ResizingState; run: Run }) {
         {(['horizontal', 'vertical'] as const).map((axis) => {
           const { value, choices } = state[axis];
           return (
-            <select
-              key={axis}
-              aria-label={axis === 'horizontal' ? 'Width sizing' : 'Height sizing'}
-              data-testid={`resizing-${axis}`}
-              data-mixed={value.state === 'one' ? undefined : 'true'}
-              value={value.state === 'one' ? value.value : ''}
-              onChange={(event) =>
-                void run(
-                  sizingCommand(
-                    state.nodes,
-                    axis,
-                    event.currentTarget.value as 'fixed' | 'hug' | 'fill',
-                  ),
-                )
-              }
-            >
-              {value.state !== 'one' && (
-                <option value="" disabled>
-                  mixed
-                </option>
-              )}
-              {choices.map((choice) => (
-                <option key={choice.value} value={choice.value} disabled={!choice.enabled}>
-                  {`${axis === 'horizontal' ? 'W' : 'H'} ${SIZING_LABELS[choice.value]}`}
-                </option>
-              ))}
-            </select>
+            <Captioned key={axis} caption={axis === 'horizontal' ? 'Width' : 'Height'}>
+              <select
+                style={MENU_STYLE}
+                aria-label={axis === 'horizontal' ? 'Width sizing' : 'Height sizing'}
+                data-testid={`resizing-${axis}`}
+                data-mixed={value.state === 'one' ? undefined : 'true'}
+                value={value.state === 'one' ? value.value : ''}
+                onChange={(event) =>
+                  void run(
+                    sizingCommand(
+                      state.nodes,
+                      axis,
+                      event.currentTarget.value as 'fixed' | 'hug' | 'fill',
+                    ),
+                  )
+                }
+              >
+                {value.state !== 'one' && (
+                  <option value="" disabled>
+                    mixed
+                  </option>
+                )}
+                {choices.map((choice) => (
+                  <option key={choice.value} value={choice.value} disabled={!choice.enabled}>
+                    {SIZING_LABELS[choice.value]}
+                  </option>
+                ))}
+              </select>
+            </Captioned>
           );
         })}
       </Row>
@@ -1082,11 +1121,12 @@ function SetSection({
           key={property.name}
           role="group"
           aria-label={`Property ${property.name}`}
-          style={{ ...ROW_STYLE, marginBottom: 4 }}
+          style={FIELDS_STYLE}
         >
           <TextField
             identity={identity}
             label={`Property ${index + 1} name`}
+            caption="Name"
             value={property.name}
             commit={(text) => {
               const command = renamePropertyCommand(document, set, property.name, text);
@@ -1278,10 +1318,11 @@ function LayerControlsSection({
             <p data-testid="layer-fill-multiple">Multiple fills</p>
           )}
           {controls.fill && !('fills' in node && node.fills.length > 1) && (
-            <Row>
+            <Row end>
               <TextField
                 identity={`${identity} ${fill ?? ''}`}
                 label="Layer fill colour"
+                caption="Fill colour"
                 value={fill}
                 commit={setFill}
               />
@@ -1294,10 +1335,11 @@ function LayerControlsSection({
             </Row>
           )}
           {controls.stroke && (
-            <Row>
+            <Row end>
               <TextField
                 identity={`${identity} ${strokeText ?? ''}`}
                 label="Layer stroke colour"
+                caption="Stroke colour"
                 value={strokeText}
                 commit={setStroke}
               />
@@ -1310,10 +1352,12 @@ function LayerControlsSection({
             </Row>
           )}
           {controls.inner && (
-            <Row>
+            <Row end>
               <TextField
                 identity={`${identity} ${node.opacity}`}
                 label="Layer opacity"
+                caption="Opacity"
+                suffix="%"
                 value={opacityPercent(node.opacity)}
                 commit={(text) => {
                   const command = opacityOverrideCommand(id, layer, text);
@@ -1428,7 +1472,7 @@ function LayoutGridSection({ node, run }: { node: GridHolder; run: Run }) {
             aria-label={name}
             data-testid={`layout-grid-${index}`}
             data-type={grid.type}
-            style={{ ...ROW_STYLE, marginBottom: 4 }}
+            style={FIELDS_STYLE}
           >
             <input
               type="checkbox"
@@ -1439,6 +1483,9 @@ function LayoutGridSection({ node, run }: { node: GridHolder; run: Run }) {
             />
             <Choice
               label={`${name} type`}
+              caption="Type"
+              names={GRID_TYPE_NAMES}
+              width={NARROW_FIELD}
               value={grid.type}
               options={GRID_TYPES}
               onChange={(type) => void send(gridTypeCommand(node, index, type))}
@@ -1446,6 +1493,9 @@ function LayoutGridSection({ node, run }: { node: GridHolder; run: Run }) {
             {grid.type !== 'grid' && (
               <Choice
                 label={`${name} alignment`}
+                caption="Alignment"
+                names={GRID_ALIGN_NAMES[grid.type]}
+                width={NARROW_FIELD}
                 value={grid.align}
                 options={GRID_ALIGNS}
                 onChange={(align) => void send(gridAlignCommand(node, index, align))}
@@ -1464,21 +1514,28 @@ function LayoutGridSection({ node, run }: { node: GridHolder; run: Run }) {
                 />
               </label>
             ))}
-            <TextField
-              identity={identity}
-              label={`${name} colour`}
-              value={colour}
-              commit={(hex) => send(gridColorCommand(node, index, hex))}
-            />
-            <ColorWell
-              label={`${name} colour picker`}
-              testId={`layout-grid-${index}-colour-picker`}
-              value={colour}
-              commit={(hex) => send(gridColorCommand(node, index, hex))}
-            />
+            <ColourPair>
+              <TextField
+                identity={identity}
+                label={`${name} colour`}
+                caption="Colour"
+                width={72}
+                value={colour}
+                commit={(hex) => send(gridColorCommand(node, index, hex))}
+              />
+              <ColorWell
+                label={`${name} colour picker`}
+                testId={`layout-grid-${index}-colour-picker`}
+                value={colour}
+                commit={(hex) => send(gridColorCommand(node, index, hex))}
+              />
+            </ColourPair>
             <TextField
               identity={identity}
               label={`${name} opacity`}
+              caption="Opacity"
+              suffix="%"
+              width={NARROW_FIELD}
               value={gridOpacityText(grid)}
               commit={(text) => send(gridOpacityCommand(node, index, text))}
             />

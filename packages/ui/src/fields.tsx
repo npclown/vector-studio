@@ -1,4 +1,6 @@
 import {
+  createContext,
+  useContext,
   useState,
   type CSSProperties,
   type FocusEvent,
@@ -11,6 +13,72 @@ import {
 // Enter and on blur; when `commit` returns false (input that cannot be a value, or a refused
 // command) the field is marked `aria-invalid`. A mixed value shows as "mixed".
 
+/**
+ * V-62 contract, V62-N3: true inside the Appearance aside, whose fields keep the markup and option
+ * text they had before V-62 (`?bench=1` measures it, M8-N5).
+ */
+export const PlainFields = createContext(false);
+
+/** The least width of a captioned field in px: two fit a line of the studio's 280 px column. */
+const FIELD_WIDTH = 96;
+/** The least width of a captioned field in a row of three or more. */
+export const NARROW_FIELD = 56;
+
+/** A captioned control's own style: it fills the width its caption's box gets. */
+const FILL = { width: '100%', minWidth: 0, boxSizing: 'border-box' } as const;
+
+/**
+ * V62-N1: a control with its short visible name above it. The control keeps its own `aria-label`,
+ * which contains the name, so the name is hidden from assistive technology. A press on the name
+ * keeps focus where it is until the click moves it to the control: a blur first would end text
+ * edit mode and lose its selection (M8-R4).
+ */
+export function Captioned({
+  caption,
+  width = FIELD_WIDTH,
+  suffix,
+  children,
+}: {
+  caption: string | undefined;
+  width?: number;
+  /** A unit after the control, such as `%`. */
+  suffix?: string;
+  children: ReactNode;
+}) {
+  const plain = useContext(PlainFields);
+  if (plain || caption === undefined) return children;
+  return (
+    <label
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 2,
+        flex: `1 1 ${width}px`,
+        minWidth: 0,
+      }}
+      onMouseDown={(event) => {
+        if ((event.target as Element).closest('input, select') === null) event.preventDefault();
+      }}
+    >
+      <span
+        aria-hidden="true"
+        data-caption=""
+        style={{ fontSize: 11, opacity: 0.7, whiteSpace: 'nowrap' }}
+      >
+        {caption}
+      </span>
+      {suffix === undefined ? (
+        children
+      ) : (
+        <span style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+          {children}
+          <span aria-hidden="true">{suffix}</span>
+        </span>
+      )}
+    </label>
+  );
+}
+
 /** A text field that commits its text on Enter and on blur; `commit` returns false when invalid. */
 export function TextField({
   label,
@@ -20,8 +88,17 @@ export function TextField({
   commit,
   onLeaveTextEdit,
   inputStyle,
+  caption,
+  width,
+  suffix,
 }: {
   label: string;
+  /** V62-N1: the visible name above the field, a part of `label`; none without it. */
+  caption?: string;
+  /** The least width of a captioned field, in px. */
+  width?: number;
+  /** The unit after a captioned field. */
+  suffix?: string;
   /** The input's own style (V-25 slice 9: the transform grid's fields fill their cells). */
   inputStyle?: CSSProperties;
   /**
@@ -71,7 +148,8 @@ export function TextField({
     send();
     if (onLeaveTextEdit !== undefined && !inTextEditFocus(event.relatedTarget)) onLeaveTextEdit();
   };
-  return (
+  const plain = useContext(PlainFields);
+  const field = (
     <input
       type="text"
       aria-label={label}
@@ -81,12 +159,21 @@ export function TextField({
       value={draft}
       disabled={disabled}
       size={8}
-      style={inputStyle}
+      style={inputStyle ?? (caption === undefined || plain ? undefined : FILL)}
       onChange={(event) => setDraft(event.currentTarget.value)}
       onKeyDown={onKeyDown}
       onBlur={onBlur}
       data-text-edit-focus={onLeaveTextEdit === undefined ? undefined : ''}
     />
+  );
+  return (
+    <Captioned
+      caption={caption}
+      {...(width === undefined ? {} : { width })}
+      {...(suffix === undefined ? {} : { suffix })}
+    >
+      {field}
+    </Captioned>
   );
 }
 
@@ -107,6 +194,9 @@ export function Choice<T extends string>({
   options,
   disabled = false,
   format,
+  names,
+  caption,
+  width,
   onChange,
 }: {
   label: string;
@@ -115,30 +205,63 @@ export function Choice<T extends string>({
   disabled?: boolean;
   /** The text of an option; default the value itself. */
   format?: (value: T) => string;
+  /** V62-N2: the options' words, which replace `format` except in the Appearance aside. */
+  names?: Readonly<Record<T, string>>;
+  /** V62-N1: the visible name above the menu, a part of `label`; none without it. */
+  caption?: string;
+  /** The least width of a captioned menu, in px. */
+  width?: number;
   onChange: (value: T) => void;
 }) {
+  const plain = useContext(PlainFields);
+  const text = (option: T) =>
+    names !== undefined && !plain ? names[option] : format === undefined ? option : format(option);
   return (
-    <select
-      aria-label={label}
-      data-mixed={value === null ? 'true' : undefined}
-      value={value ?? ''}
-      disabled={disabled}
-      onChange={(event) => onChange(event.currentTarget.value as T)}
-    >
-      {value === null && (
-        <option value="" disabled>
-          mixed
-        </option>
-      )}
-      {options.map((option) => (
-        <option key={option} value={option}>
-          {format === undefined ? option : format(option)}
-        </option>
-      ))}
-    </select>
+    <Captioned caption={caption} {...(width === undefined ? {} : { width })}>
+      <select
+        aria-label={label}
+        data-mixed={value === null ? 'true' : undefined}
+        value={value ?? ''}
+        disabled={disabled}
+        style={caption === undefined || plain ? undefined : FILL}
+        onChange={(event) => onChange(event.currentTarget.value as T)}
+      >
+        {value === null && (
+          <option value="" disabled>
+            mixed
+          </option>
+        )}
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {text(option)}
+          </option>
+        ))}
+      </select>
+    </Captioned>
   );
 }
 
-export const Row = ({ children }: { children: ReactNode }) => (
-  <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>{children}</div>
+/** A colour's text field and its picker, which stay on one line (V-62). */
+export const ColourPair = ({ children }: { children: ReactNode }) => (
+  <span style={{ display: 'flex', gap: 4, alignItems: 'flex-end', flex: '1 1 140px', minWidth: 0 }}>
+    {children}
+  </span>
 );
+
+/** A row of controls; `end` lines its other controls up with captioned fields (V62-N1). */
+export const Row = ({ children, end = false }: { children: ReactNode; end?: boolean }) => {
+  const plain = useContext(PlainFields);
+  return (
+    <div
+      style={{
+        display: 'flex',
+        gap: 4,
+        alignItems: end && !plain ? 'flex-end' : 'center',
+        flexWrap: 'wrap',
+        ...(end && !plain ? { rowGap: 6, margin: '6px 0' } : {}),
+      }}
+    >
+      {children}
+    </div>
+  );
+};
