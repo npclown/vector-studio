@@ -68,7 +68,7 @@ The P0 runner accepts `--power-source`, `--power-mode`, `--background-load` and 
 2. Close unrelated GPU-heavy applications where practical and record unavoidable load.
 3. Keep the browser window visible and unobscured for reference hardware runs.
 4. Disable DevTools and tracing during measured repetitions unless the scenario explicitly measures with them.
-5. Warm the scene before sampling so shader/pipeline creation and first-load work are measured separately. Since V-64 the renderer is ready before all pipelines exist; the warm-up lasts until the `pipelinesCreated` statistic stops growing.
+5. Warm the scene before sampling so shader/pipeline creation and first-load work are measured separately. Since V-64 the renderer is ready before all pipelines exist; the warm-up lasts until the `pipelinesCreated` statistic reaches its final value (156 for the editor's renderer), which grows in steps as each group of pipelines is done.
 6. Run at least five measured repetitions for P0 reference results.
 7. Record every repetition; do not discard outliers without preserving and explaining them.
 8. Report median, p95, and p99 where sample count permits, plus minimum and maximum across repetitions.

@@ -269,8 +269,7 @@ describe('V-64 staged pipelines', () => {
     // A settled group asks for no frame when none was held (A3).
     expect(h.clock.asked).toBe(false);
     expect(h.backend.blendPipelineAvailable).toBe(true);
-    // The statistic leaves out the five blend pipelines, as it did before.
-    expect(h.backend.getStatistics().pipelinesCreated).toBe(151);
+    expect(h.backend.getStatistics().pipelinesCreated).toBe(156);
     expect(h.codes()).toEqual([]);
   });
 
@@ -312,6 +311,29 @@ describe('V-64 staged pipelines', () => {
       expect(h.codes()).toEqual([]);
     },
   );
+
+  it('holds a background blur until the snapshot pipelines are there too (A2)', async () => {
+    const h = start();
+    await h.base();
+    h.show([box('plain', 0), box('glass', 4, { effects: [blur('backgroundBlur')] })]);
+    for (const group of GROUPS) {
+      expect(h.frame().submitted, `before ${group}`).toBe(0);
+      await h.release();
+    }
+    expect(h.frame().submitted).toBe(1);
+    expect(h.backend.getBackgroundBlurSkippedForTesting()).toBe(0);
+  });
+
+  it('asks for no redraw once a later frame has replaced the held one (A3)', async () => {
+    const h = start();
+    await h.base();
+    h.show(SCENES.clip);
+    expect(h.frame().submitted).toBe(0);
+    h.show(PLAIN);
+    expect(h.frame().submitted).toBe(1);
+    await h.release();
+    expect(h.clock.asked).toBe(false);
+  });
 
   it('gives the attachment made while blending is pending the usage a snapshot needs (A3)', async () => {
     const h = start();
@@ -419,6 +441,29 @@ describe('V-64 staged pipelines', () => {
       expect(h.live()).toBe(0);
       expect(h.codes()).toEqual([DIAGNOSTIC_CODES.DISPOSAL_COMPLETED]);
       expect(h.clock.asked).toBe(false);
+    }
+  });
+
+  it('a disposal between the last pipeline and the settling destroys everything (A5)', async () => {
+    for (const [index, group] of GROUPS.entries()) {
+      for (let microtasks = 0; microtasks < 24; microtasks += 1) {
+        const h = start();
+        await h.base();
+        for (let before = 0; before < index; before += 1) await h.release();
+        for (const { resolve } of await h.take()) resolve();
+        for (let turn = 0; turn < microtasks; turn += 1) await Promise.resolve();
+        h.backend.dispose();
+        await settle();
+        const at = `${group}, ${microtasks} microtasks`;
+        expect(h.live(), at).toBe(0);
+        const names = h.recorder.log.map(([name]) => String(name));
+        const created = names.filter((name) => /\.create(Texture|Buffer)$/.test(name)).length;
+        const destroyed = new Set(
+          names.filter((name) => /^(Texture|Buffer)#\d+\.destroy$/.test(name)),
+        );
+        expect(destroyed.size, at).toBe(created);
+        expect(h.codes(), at).toEqual([DIAGNOSTIC_CODES.DISPOSAL_COMPLETED]);
+      }
     }
   });
 

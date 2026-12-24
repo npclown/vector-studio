@@ -498,7 +498,8 @@ export class WebGpuBackend implements RendererLifecycle<WebGpuSurface>, Renderer
   /**
    * V35-K7: whether this generation draws blend roots with their mode; false before
    * initialization, for a source that does not ask for them, while the blend pipelines are still
-   * being created (V64-K4; frames that need them wait), when they are unavailable, or when the canvas could not be configured to be read at 1x.
+   * being created (V64-K4; frames that need them wait), when they are unavailable, or when the
+   * canvas could not be configured to be read at 1x.
    */
   get blendPipelineAvailable(): boolean {
     const scene = this.#primitiveScene;

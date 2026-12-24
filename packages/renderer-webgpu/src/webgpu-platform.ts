@@ -77,7 +77,8 @@ export interface WebGpuPrimitiveScenePort extends PrimitivePacketConsumer {
   readonly pipelinesCreated: number;
   /**
    * V-64 contract, V64-K2: the requested groups a staged creation has not settled yet; absent or
-   * empty when every group is settled. A group in it is neither available nor unavailable, and a
+   * empty when every group is settled. A group in it is neither available nor unavailable (its
+   * `...PipelineAvailable` below is false, but nothing is drawn without it), and a
    * packet that needs it is not submitted (`not-ready`).
    */
   readonly pendingPipelineGroups?: ReadonlySet<DeferredPipelineGroup>;

@@ -27,11 +27,11 @@ What is made while a group is pending must stay right after it settles. The mult
 
 **V64-K3 redraw.** When a group settles and the latest frame was held, the renderer asks for a new frame. That frame can be held again for a later group. Without a held frame, a settling group causes no redraw.
 
-**V64-K4 failures.** The fallback of an unavailable group does not change: clipped, gradient, text and layer content is not drawn, effects are left out, blend modes draw as normal. The diagnostics `CLIP_UNAVAILABLE`, `PAINT_UNAVAILABLE` and `TEXT_UNAVAILABLE` are still reported once per generation, but when the group settles, which can be after the renderer reported ready. `blendPipelineAvailable` and `effectPipelineAvailable` of the backend are false while their group is pending, so a host that reads them right after ready must not report a missing feature; the statistics count a group's shader modules and pipelines when it settles. Device errors are reported once the renderer is ready, so an invalid shader or an out-of-memory error in a later group is now also reported as `VALIDATION_ERROR` or `OUT_OF_MEMORY`; before, the creation hid it. This is accepted: it names the cause.
+**V64-K4 failures.** The fallback of an unavailable group does not change: clipped, gradient, text and layer content is not drawn, effects are left out, blend modes draw as normal. The diagnostics `CLIP_UNAVAILABLE`, `PAINT_UNAVAILABLE` and `TEXT_UNAVAILABLE` are still reported once per generation, but when the group settles, which can be after the renderer reported ready. `blendPipelineAvailable` and `effectPipelineAvailable` of the backend are false while their group is pending, so a host that reads them right after ready must not report a missing feature; the statistics count a group's shader modules and pipelines when it settles, now with the blend group's, which they left out. Device errors are reported once the renderer is ready, so an invalid shader or an out-of-memory error in a later group is now also reported as `VALIDATION_ERROR` or `OUT_OF_MEMORY`; before, the creation hid it. This is accepted: it names the cause.
 
 **V64-K5 disposal and device loss.** Disposing the renderer, or losing the device, while groups are pending releases what they created or tracked, now or when they finish, and reports nothing for them. A recovered generation is staged too.
 
-**V64-K6 test hooks.** With frame capture or a forced sample count, or another backend test hook, the creation is not staged: ready means that every group is settled, as before.
+**V64-K6 test hooks.** With frame capture, a forced sample count or another backend test hook that applies to the source, the creation is not staged: ready means that every group is settled, as before.
 
 ## 3. Alternatives
 
@@ -48,7 +48,7 @@ What is made while a group is pending must stay right after it settles. The mult
 | V64-A2 | For each group, a packet that needs it is not submitted while the group is pending and is submitted once it is settled, with the same GPU calls as in a scene that was not staged | Unit test |
 | V64-A3 | The backend redraws after a held frame and only then; the packets of a held frame ask for effects, blending and backdrops; the attachment has the K2 usage | Unit test |
 | V64-A4 | A group that fails late gives the same fallback and one diagnostic; the held frame is then drawn without it; a clipped effect root, held and then drawn after the effect group failed, gives the mask levels, clip states and layer bounds of one that was first shown after the failure | Unit test |
-| V64-A5 | A disposal at each stage releases every tracked resource and reports nothing afterwards; statistics end at the same counts as before | Unit test |
+| V64-A5 | A disposal at each stage releases every tracked resource and reports nothing afterwards; statistics end at the same counts as without staging | Unit test |
 | V64-A6 | On the main PC, `tooling/measure-first-draw.mjs` draws an empty document sooner than at the parent commit in Chrome and Edge, new profile and reopened: the slowest open after the change is faster than the fastest before | Observation in `docs/evidence/`; not a benchmark claim |
 | V64-A7 | On the studio's normal page (`/`, no test hook, so staged), with the pipelines after the mesh group held back by the test: plain shapes are drawn; a layer with a blur, a blend mode and text then changes no pixel until the pipelines are released, and afterwards shows the same pixels as a page that did not hold them | `test:v64-first-draw`, browser screenshots, headed in Chrome and Edge |
 | V64-A8 | `test:unit` passes, and headed tier 2 passes on the main PC in Chrome and Edge. Most tier 2 pages set `?test=1` and are not staged (K6), so A7 covers staging on a real device | CI; headed |
@@ -59,11 +59,13 @@ What is made while a group is pending must stay right after it settles. The mult
 - For the first 2 to 3 s of a new profile, adding such content holds the canvas until its group is ready. Moving and zooming are held too while a document that needs a pending group is open; the selection outline and the rulers, which are drawn outside this canvas, still move.
 - Each held frame costs its preparation, and its glyphs are planned again.
 - The pipelines compile while the first frames are drawn, so those frames can be less smooth. Before, nothing was drawn in that time.
+- If a browser rejected the pending pipelines of a lost device before it reported the loss, a group would be reported unavailable first. In headless Chromium the loss comes first.
 - The time before the canvas is configured (page load, adapter and device, about 1 s on a new profile) does not change.
 
 ## 6. Amended documents
 
 - The pipeline creation rule in [graphics-engine-architecture.md](../graphics-engine-architecture.md#gpu-resource-strategy).
+- The host-facing note on readiness in [host-api.md](../host-api.md).
 - The warm-up step in [the benchmark method](../benchmarks/README.md#run-protocol).
 - When the unavailability diagnostics are emitted: E22-K4 ([E22](d9-e22-clip-follow-ups-contract.md)), section 5 of [E23](d9-e23-gradient-paint-contract.md) and E28-D1 say "when the scene comes up"; K4 above replaces that moment, not the once-per-generation rule.
 - V35-K7's `blendPipelineAvailable` flag: false also while pending.
@@ -72,6 +74,7 @@ Touched packages: `renderer-webgpu`, and a comment in `webgpu-host`.
 
 ## 7. Record
 
-- Cloud container (2026-12-24, Chromium headless on SwiftShader): `test:v64-first-draw` 2/2.
+- Diff review (2026-12-24, on `f3c4dbd`): READY WITH FOLLOW-UPS, no product defect, five should-fix (a race in the browser test, the warm-up rule, three test gaps) and seven nits, all applied; the order of a device loss is listed in section 5.
+- Cloud container (2026-12-24, Chromium headless on SwiftShader): `test:v64-first-draw` 12/12 (six runs of its two tests). Its screenshots leave out the SVG selection overlay, whose edges differ by one colour level between pages with or without held pipelines; the drawing itself was the same in all eight control runs.
 - Contract review (2026-12-24): READY WITH FOLLOW-UPS, six should-fix and seven nits, all applied above. A resized canvas stays a limit; V-63 works on resizing.
 - Prototype in the cloud container (2026-12-24, SwiftShader, empty document, two runs): first drawn at 1.1 s on a new profile and 0.6 s reopened, against 4.1 s and 3.2 s at `c9133e2`. These times only show the order of the work.

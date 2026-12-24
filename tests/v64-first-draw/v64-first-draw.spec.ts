@@ -69,10 +69,14 @@ async function draw(page: Page, tool: string, at: number, size: number) {
 /** Left out on each side of a screenshot: the canvas's focus outline comes and goes. */
 const INSET = 4;
 
-/** The canvas as shown, selection overlay included. */
+/**
+ * The canvas as shown, without the SVG selection overlay: the browser blends its edges one colour
+ * level apart from page to page, with or without held pipelines.
+ */
 async function shot(page: Page) {
   const { x, y, width, height } = (await canvas(page).boundingBox())!;
   return page.screenshot({
+    style: 'svg { visibility: hidden !important; }',
     clip: {
       x: x + INSET,
       y: y + INSET,
@@ -173,6 +177,8 @@ test('V64-A7: a stored document shows nothing until all it needs is ready', asyn
   await page.keyboard.type('Vector');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('studio-status')).toContainText('3 layers');
+  // `saved` stays up until the next save starts, so wait past the autosave delay (500 ms) first.
+  await page.waitForTimeout(1_000);
   await expect(page.getByTestId('studio-persist')).toHaveAttribute('data-persist', 'saved');
 
   await open(page);
@@ -190,6 +196,6 @@ test('V64-A7: a stored document shows nothing until all it needs is ready', asyn
   expect(await colourAt(page, 180)).toEqual([232, 232, 232]);
   await release(page);
   await expect.poll(async () => near(await colourAt(page, 180)), { timeout: 30_000 }).toBe(true);
-  // The first frame that shows the shapes shows everything.
+  // It ends as the page that held nothing back; that no frame comes before is a unit test's.
   expect((await steady(page)).equals(expected)).toBe(true);
 });

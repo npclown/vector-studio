@@ -1306,6 +1306,7 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
     const layer = this.#layer;
     const text = this.#text;
     const effect = this.#effect;
+    const blend = this.#blend;
     // E10 contract, section 5: one count module (two at 4x, with the readout) and two count
     // pipelines (three at 4x); none without the countPass option. E17 section 3: the mesh path
     // adds the reset pipeline, and the count pass its own reset pipeline over the same module.
@@ -1344,6 +1345,14 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
         : [text.plain, text.clip, text.layer, text.clipLayer].filter(
             (pipeline) => pipeline !== null,
           ).length;
+    // V-35, V35-K4 and K5: the snapshot and each blend composite variant, one module and one
+    // pipeline each.
+    const blendPipelines =
+      blend === null
+        ? 0
+        : [blend.snapshot, blend.plain, blend.clip, blend.shifted, blend.clipShifted].filter(
+            (pipeline) => pipeline !== null,
+          ).length;
     const modules =
       1 +
       this.#meshShaderModulesCreated +
@@ -1352,7 +1361,8 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
       paintModules +
       layerModules +
       textVariants +
-      (effect === null ? 0 : 1 + effect.shifted.modules);
+      (effect === null ? 0 : 1 + effect.shifted.modules) +
+      blendPipelines;
     const pipelines =
       // E39-R8: with the mesh path, four stencil pass pipelines per target (two plain, two
       // joint) and seven covers per mesh variant (two rules, five joint covers; plain, clip,
@@ -1365,7 +1375,8 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
         : (1 + (paint.mesh === null ? 0 : 9)) * (paint.analyticClip === null ? 1 : 2)) +
       (layer === null ? 0 : 1 + analyticLayerModules + 9 * meshLayerModules) +
       textVariants +
-      (effect === null ? 0 : EFFECT_PASS_KINDS.length + effect.shifted.names.length);
+      (effect === null ? 0 : EFFECT_PASS_KINDS.length + effect.shifted.names.length) +
+      blendPipelines;
     return { modules, pipelines };
   }
 
@@ -5760,6 +5771,13 @@ export function createNativePrimitiveSceneCreation(
   };
 
   let staged: WebGpuPrimitiveSceneResult | undefined;
+  const notifySettled = (group: DeferredPipelineGroup) => {
+    try {
+      options.onPipelineGroupSettled?.(group);
+    } catch {
+      // A listener's error must not keep the later groups from being created.
+    }
+  };
   const create = async (
     resolveStaged: (result: WebGpuPrimitiveSceneResult) => void,
   ): Promise<WebGpuPrimitiveSceneResult> => {
@@ -6041,11 +6059,7 @@ export function createNativePrimitiveSceneCreation(
         return;
       }
       scene!.settlePipelineGroup(group, state);
-      try {
-        settled(group);
-      } catch {
-        // A listener's error must not keep the later groups from being created.
-      }
+      notifySettled(group);
     };
     // P4 contract, U3: the clip variants, created here like the mesh path and never on the
     // frame path. A failure leaves them unavailable: unclipped draws are unaffected, and a
@@ -7025,8 +7039,9 @@ export function createNativePrimitiveSceneCreation(
       else {
         // V64-K1: no group stays pending, or the frames that need it would be held for good.
         for (const group of [...scene!.pendingPipelineGroups]) {
+          if (disposed) break;
           scene!.settlePipelineGroup(group, {});
-          options.onPipelineGroupSettled?.(group);
+          notifySettled(group);
         }
       }
       reject(
