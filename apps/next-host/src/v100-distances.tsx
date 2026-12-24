@@ -82,7 +82,13 @@ export function DistanceShapes({ overlay, camera }: { overlay: DistanceOverlay; 
   const strokes = lines.flatMap(({ line, ticks }) => [line, ...ticks]);
   return (
     <g data-testid="distances" data-target={overlay.target}>
-      <rect {...box} fill="none" stroke={LINE_COLOUR} strokeWidth={1} />
+      <rect
+        data-testid="distance-target"
+        {...box}
+        fill="none"
+        stroke={LINE_COLOUR}
+        strokeWidth={1}
+      />
       {extensions.map((extension, index) => (
         <line
           key={`extension-${index}`}
@@ -191,13 +197,15 @@ export function useDistancePointer(editor: Editor, platform: Platform) {
   live.current = { sync, keys };
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
-      if (event.key !== 'Alt' && event.key !== 'Control' && event.key !== 'Meta') return;
+      // V47-K1: a platform can report Alt as another key (an IME, X11 with Shift held).
+      const alt = event.key === 'Alt' || event.code === 'AltLeft' || event.code === 'AltRight';
+      if (!alt && event.key !== 'Control' && event.key !== 'Meta') return;
       const held = kept.current.shown;
       live.current.keys(event);
       live.current.sync();
       // H4: a key-down after which a measurement shows, and every Alt event of a hold that has
       // shown one, its key-up included.
-      if (event.key === 'Alt' && (held || kept.current.shown)) event.preventDefault();
+      if (alt && (held || kept.current.shown)) event.preventDefault();
     };
     const press = () => {
       kept.current.place = null;
@@ -221,6 +229,13 @@ export function useDistancePointer(editor: Editor, platform: Platform) {
   }, []);
   return {
     place,
+    /**
+     * A render drew a measurement for `place`. One can come up without a pointer or key event,
+     * by a wheel pan or a change of the document under the pointer at rest, and counts for H4.
+     */
+    drawn() {
+      if (kept.current.alt) kept.current.shown = true;
+    },
     /** Every `pointermove` on the canvas host. */
     onPointerMove(event: ReactPointerEvent<HTMLElement>) {
       keys(event);

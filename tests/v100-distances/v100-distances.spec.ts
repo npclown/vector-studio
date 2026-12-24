@@ -149,6 +149,23 @@ test('the lines follow the camera and end with a press, a leave and a blur', asy
   await expect.poll(async () => (await viewport()).position.y).toBe(-100);
   expect(await shown()).toEqual({ target: ids.b, lengths: [50] });
 
+  await page.keyboard.up('Alt');
+  expect(await altEvents()).toEqual(['keydown true', 'keyup true']);
+
+  // Alt over empty canvas, then a pan that brings b under the pointer at rest: the key-up of
+  // that hold is kept from the browser although no pointer or key event showed the lines.
+  await page.mouse.wheel(0, 100);
+  await expect.poll(async () => (await viewport()).position.y).toBe(0);
+  await page.keyboard.down('Alt');
+  expect(await shown()).toBeNull();
+  await page.mouse.wheel(0, -100);
+  await expect.poll(async () => (await viewport()).position.y).toBe(-100);
+  expect(await shown()).toEqual({ target: ids.b, lengths: [50] });
+  await expect(page.getByTestId('distance-target')).toHaveCount(1);
+  await page.keyboard.up('Alt');
+  expect(await altEvents()).toEqual(['keydown false', 'keyup true']);
+  await page.keyboard.down('Alt');
+
   // Over the top ruler nothing shows, although r lies under it; just below it r is measured.
   await page.mouse.move(box.x + 300, box.y + 8, { steps: 3 });
   expect(await shown()).toBeNull();

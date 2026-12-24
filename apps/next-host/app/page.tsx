@@ -888,6 +888,10 @@ function Surface({
           point: placePagePoint(distancePointer.place, snapshot.viewport),
           deep: distancePointer.place.deep,
         });
+  const measured = distances !== null;
+  useEffect(() => {
+    if (measured) distancePointer.drawn();
+  });
   // V-25: the canvas host, at the fixed size of the M8 layout or the studio's measured size.
   const canvasHost = (size: StudioCanvasSize) => (
     <div

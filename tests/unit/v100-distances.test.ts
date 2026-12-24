@@ -167,13 +167,33 @@ describe('V100-A01 the lines between two boxes', () => {
       [50, 20, 50, 0, 20],
       [50, 120, 50, 200, 80],
     ]);
-    expect(between(outer, box(20, 50, 100, 0)).lines).toHaveLength(4);
+    expect(between(outer, box(20, 50, 100, 0)).lines).toEqual([
+      [0, 50, 20, 50, 20],
+      [200, 50, 120, 50, 80],
+      [70, 0, 70, 50, 50],
+      [70, 200, 70, 50, 150],
+    ]);
+    expect(between(outer, box(50, 20, 0, 100)).lines).toEqual([
+      [0, 70, 50, 70, 50],
+      [200, 70, 50, 70, 150],
+      [50, 0, 50, 20, 20],
+      [50, 200, 50, 120, 80],
+    ]);
     // Beside a box, within its height: the gap alone, at the line's own height.
     expect(between(S, box(150, 20, 100, 0))).toEqual({
       lines: [[100, 20, 150, 20, 50]],
       extensions: [],
     });
     expect(between(box(150, 20, 100, 0), S).lines).toEqual([[150, 20, 100, 20, 50]]);
+    // An upright line beside the box, and one below it.
+    expect(between(S, box(150, 20, 0, 40)).lines).toEqual([[100, 40, 150, 40, 50]]);
+    expect(between(S, box(30, 120, 0, 40)).lines).toEqual([[30, 100, 30, 120, 20]]);
+    // A line on the box's own side is within it (section 5): its far side and its ends count.
+    expect(between(S, box(100, 20, 0, 40)).lines).toEqual([
+      [0, 40, 100, 40, 100],
+      [100, 0, 100, 20, 20],
+      [100, 100, 100, 60, 40],
+    ]);
     // On the frame's own side: the far side is still measured.
     expect(between(box(0, 50, 0, 20), outer).lines).toEqual([
       [0, 60, 200, 60, 200],
@@ -462,5 +482,9 @@ describe('V100-A04 what the host draws', () => {
     // Each line and its two ticks have a white casing.
     expect(html.match(/stroke="#fff" stroke-width="3"/gu)).toHaveLength(6);
     expect(html).toContain('data-distance="50"');
+    // The outline of the node measured to.
+    expect(html).toMatch(
+      /<rect data-testid="distance-target" x="320" y="360" width="120" height="80" fill="none"/u,
+    );
   });
 });
