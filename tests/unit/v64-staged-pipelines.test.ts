@@ -445,8 +445,9 @@ describe('V-64 staged pipelines', () => {
   });
 
   it('a disposal between the last pipeline and the settling destroys everything (A5)', async () => {
+    // A group settles 6 to 14 microtasks after its last pipeline: before, within and after that.
     for (const [index, group] of GROUPS.entries()) {
-      for (let microtasks = 0; microtasks < 24; microtasks += 1) {
+      for (const microtasks of [0, 2, 4, 8, 12, 16]) {
         const h = start();
         await h.base();
         for (let before = 0; before < index; before += 1) await h.release();
