@@ -1,6 +1,6 @@
 # V-76 contract: saved files carry the document's name, and a delete can be undone
 
-Status: contract accepted, implementation in progress (2026-12-24), Full tier (user-visible behavior). Visualization-track item [V-76](d9-visualization-track.md#status-index), a follow-up of [V-66](viz-v66-stored-files-contract.md) picked under the user's request of 2026-12-24 to keep starting new work with the recommended options. Questions V76-Q1 to V76-Q3 (section 5) are adopted that way (추천안 자동 채택, recommended option auto-adopted).
+Status: done (2026-12-24, PR #640), Full tier (user-visible behavior). Visualization-track item [V-76](d9-visualization-track.md#status-index), a follow-up of [V-66](viz-v66-stored-files-contract.md) picked under the user's request of 2026-12-24 to keep starting new work with the recommended options. Questions V76-Q1 to V76-Q3 (section 5) are adopted that way (추천안 자동 채택, recommended option auto-adopted).
 
 ## 1. Need
 
@@ -50,5 +50,6 @@ No package, schema, stored format or command changes. The change is in `apps/nex
 This item updates `docs/requirements.md` (Persistence), notes in the V-66 contract (H4, H6 and section 5) and the M5 contract (section 3), and the V-76 track row.
 
 - Contract review (2026-12-24): NOT READY, two blocking findings (a criterion that could not pass; the record and a conflict on undo), six should-fix and five nits; all applied, for which the reviewer asked no second review.
-- Cloud checks (2026-12-24): format, lint, typecheck and boundaries pass. The full unit suite ran once: 7,080 of 7,085 passed; the five failures (four from a mistake in the new tests, one from the M8 row's pinned source text) were fixed and their two files then passed (75). Headless Chromium: `test:v66-stored-files` 11, `test:v51-new-document` 6, `test:v43-autosave` 5, `test:m5-next-host` 5. The deleted file's Undo: [screenshot](../evidence/v76/undo-1280.png). Headed Chrome and Edge: pending.
+- Cloud checks (2026-12-24): format, lint, typecheck and boundaries pass. The full unit suite ran once: 7,080 of 7,085 passed; the five failures (four from a mistake in the new tests, one from the M8 row's pinned source text) were fixed and their two files then passed (75). Headless Chromium: `test:v66-stored-files` 11, `test:v51-new-document` 6, `test:v43-autosave` 5, `test:m5-next-host` 5. The deleted file's Undo: [screenshot](../evidence/v76/undo-1280.png).
 - Diff review of `c61cc90b` (2026-12-24): READY WITH FOLLOW-UPS, no blocking finding. Applied: a delete pressed twice lost the name on undo; an undo that ended late could remove a newer Undo; the V-66 disclosure; browser cases for a failed, refused and conflicting undo, an unreadable entry and a dialog closed meanwhile; clearer messages, a description on the Undo button and a fresh list after reopening. Afterwards typecheck, lint, the two unit test files (77) and headless `test:v66-stored-files` 13 and `test:v51-new-document` 6 pass.
+- Headed run on the main PC (2026-12-24) at `aa2714f1`, fresh clone: 48 of 48. Chrome and Edge each: `test:v66-stored-files` 13, `test:v51-new-document` 6, `test:m5-next-host` 5.
