@@ -1,5 +1,12 @@
-import type { CopyAsNotice, JsonValue, KeyBinding, ToolId } from '@vector-studio/react';
+import type {
+  CopyAsNotice,
+  ExtensionSummary,
+  JsonValue,
+  KeyBinding,
+  ToolId,
+} from '@vector-studio/react';
 import { svgOmissionNote } from './export-model.js';
+import { toolbarTools } from './toolbar-model.js';
 
 // V-25 (editor UI usability, slice 1): the pure parts of `EditorToolbar` and `ZoomMenu`. Names,
 // shortcut hints and groups only; the commands and enable rules are toolbar-model.ts's.
@@ -16,8 +23,28 @@ export const TOOL_NAMES: Readonly<Record<string, string>> = Object.freeze({
   text: 'Text',
   pencil: 'Pencil',
   polygon: 'Polygon',
+  star: 'Star',
   eyedropper: 'Eyedropper',
 });
+
+/**
+ * V-110: whether the editor has the `star` tool, which exists when an extension registered the
+ * `ext.star` node type.
+ */
+export function hasStarTool(extensions: readonly ExtensionSummary[]): boolean {
+  return extensions.some((extension) => extension.nodeTypes.includes('ext.star'));
+}
+
+/**
+ * V-110: `EditorToolbar`'s tools, which are `toolbarTools` with `star` after `polygon` when the
+ * editor has that tool. The M8 row (`rowTools`) has no room for another tool (M8-N3).
+ */
+export function editorToolbarTools(extensions: readonly ExtensionSummary[]): readonly ToolId[] {
+  const tools = toolbarTools(extensions);
+  if (!hasStarTool(extensions)) return tools;
+  const at = tools.indexOf('polygon') + 1;
+  return [...tools.slice(0, at), 'star', ...tools.slice(at)];
+}
 
 /** The display names of the action buttons, by test ID. */
 export const ACTION_NAMES: Readonly<Record<string, string>> = Object.freeze({

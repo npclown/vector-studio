@@ -227,6 +227,11 @@ export class ExtensionRegistry {
     return this.toolMap.get(id);
   }
 
+  /** Whether an extension registered the custom node type `customType`. */
+  hasNodeType(customType: string): boolean {
+    return this.types.has(customType);
+  }
+
   /** The default data of a custom type; a throw or an `undefined` result is invalid data. */
   defaults(customType: string): CustomDefaults {
     const type = this.types.get(customType);

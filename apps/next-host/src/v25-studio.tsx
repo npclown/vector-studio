@@ -362,10 +362,10 @@ const STUDIO_CSS = `
 .vs-notices > output, .vs-topbar-end > .vs-refusal { margin: 0; white-space: normal; overflow-wrap: anywhere; }
 .vs-topbar-end > .vs-refusal { right: 8px; max-width: min(280px, calc(100% - 16px)); }
 /* V-46: a narrower bar drops the name, then puts the toolbar on its own row. */
-@media (max-width: 1619px) {
+@media (max-width: 1659px) {
   .vs-brand { display: none; }
 }
-@media (max-width: 1519px) {
+@media (max-width: 1559px) {
   .vs-brand { display: inline; }
   .vs-topbar { grid-template-columns: 1fr auto; row-gap: 0; padding-block: 4px 3px; }
   /* A bar of exactly 64 px (98 when wrapped): whole, so pointer events meet the canvas exactly,
@@ -373,6 +373,13 @@ const STUDIO_CSS = `
   .vs-topbar-start, .vs-topbar-end { height: 24px; }
   .vs-toolbar { grid-row: 2; grid-column: 1 / -1; }
   .vs-toolbar .vs-divider { margin: 0 1px; }
+}
+/* V-110: with the Scale and Star buttons the toolbar's row is 68 px longer, so below
+   1100 px its buttons are 3 px narrower (the height stays), which keeps the widths where it
+   wraps about where they were. */
+@media (max-width: 1099px) {
+  .vs-toolbar .vs-icon-button { width: 29px; }
+  .vs-toolbar .vs-icon-text { max-width: 27px; }
 }
 .vs-zoom-button { min-width: 64px; }
 .vs-menu {
