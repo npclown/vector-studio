@@ -6,6 +6,7 @@ import type {
   RendererSceneSynchronization,
   SceneApplyResult,
   SceneBlendMode,
+  SceneAffine,
   SceneEffect,
   SceneIdentity,
   SceneImagePaint,
@@ -23,6 +24,7 @@ import type {
   DocumentV8,
   Effect,
   Fill,
+  ContentFlip,
   FillPaint,
   Frame,
   ImageAsset,
@@ -41,7 +43,7 @@ import {
   type Expansion,
   type ExpansionResult,
 } from './expansion.js';
-import { localTransform } from './geometry.js';
+import { localTransform, multiply, type Matrix } from './geometry.js';
 import { lineDashes, type LineDash } from './line-dash.js';
 import { nodeText, type TextLayouter } from './text.js';
 import type { DiagnosticEvent } from './types.js';
@@ -250,9 +252,30 @@ export function composePaint(
  * `fill` the image scaled by `max(w/iw, h/ih)` and centred, `fit` by `min` and centred; `tile`
  * `iw·scale × ih·scale` from the top-left. Wraps: `stretch`, `fill` extend on both axes; `fit`
  * extends on the axis the image spans and decals the letterboxed one (both extend when the
- * aspects match); `tile` repeats on both. Null for a zero-size axis, no table or no entry.
+ * aspects match); `tile` repeats on both. A flipped paint is then
+ * mirrored (V67-E2). Null for a zero-size axis, no table or no entry.
  */
 function composeImagePaint(
+  paint: Extract<FillPaint, { kind: 'image' }>,
+  width: number,
+  height: number,
+  images: ImageProjection,
+): SceneImagePaint | null {
+  const upright = uprightImagePaint(paint, width, height, images);
+  if (upright === null || (paint.flipX !== true && paint.flipY !== true)) return upright;
+  // V67-E2: the placed image mirrored in the node's box.
+  const transform = multiply(flipTransform(paint, width, height), upright.transform);
+  return { ...upright, transform: transform.map((v) => v + 0) as unknown as SceneAffine };
+}
+
+/** V67-S1: the mirror of a `width` by `height` box by `flip`, in the box's own axes. */
+function flipTransform(flip: ContentFlip, width: number, height: number): Matrix {
+  const x = flip.flipX === true;
+  const y = flip.flipY === true;
+  return [x ? -1 : 1, 0, 0, y ? -1 : 1, x ? width : 0, y ? height : 0];
+}
+
+function uprightImagePaint(
   paint: Extract<FillPaint, { kind: 'image' }>,
   width: number,
   height: number,
@@ -841,6 +864,34 @@ function filledContent(
   }
 }
 
+/**
+ * V67-R1: the transform of a flipped text, whose layout is mirrored in its frame, and its effects
+ * with each mirrored axis's shadow offset negated, since the renderer maps offsets through that
+ * transform and a shadow keeps its side.
+ */
+function mirroredText(
+  node: TextNodeV8,
+  emit: EffectProjection,
+): { transform: SceneAffine; effects?: readonly SceneEffect[] } {
+  const { width, height } = node.frame;
+  const effects = node.effects.map((effect) =>
+    'offsetX' in effect
+      ? {
+          ...effect,
+          offsetX: node.flipX === true ? 0 - effect.offsetX : effect.offsetX,
+          offsetY: node.flipY === true ? 0 - effect.offsetY : effect.offsetY,
+        }
+      : effect,
+  );
+  return {
+    transform: multiply(
+      localTransform(node.frame, node.rotation),
+      flipTransform(node, width, height),
+    ),
+    ...effectField(effects, emit),
+  };
+}
+
 /** The scene ID of fill `index` of an expanded leaf (V35-P2). */
 export function fillLeafId(nodeId: string, index: number): string {
   return `${nodeId}\u0000fill${index}`;
@@ -908,6 +959,7 @@ export function projectLeaf(
         : [
             {
               ...base,
+              ...(node.flipX === true || node.flipY === true ? mirroredText(node, effects) : {}),
               ...blendField(node.blendMode, false, blend),
               ...textContent(node, layout(node)),
             },

@@ -159,6 +159,7 @@ export type {
   IdSource,
   ImageAsset,
   ImageAssetInput,
+  ContentFlip,
   ImagePaint,
   ImageScaleMode,
   FillPaint,

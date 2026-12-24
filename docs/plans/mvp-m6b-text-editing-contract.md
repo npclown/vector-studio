@@ -99,6 +99,8 @@ Shift+Backspace deletes as Backspace on both platforms; Shift+Delete is not an e
 
 ### 4.3 Geometry (fake and real port alike)
 
+On a mirrored text, points and overlay shapes of sections 4.3 to 4.5 map through the mirror of its box ([V-67](viz-v67-flip-content-contract.md), 2026-12-24); the rules below are in the unmirrored layout.
+
 From the node's `TextLayoutResult` `R` (the editor's cache, M6a section 5), node-local, y down:
 
 - **Caret x at offset `o` on line `L`.** Over `L`'s clusters with M6a-L1's long-cluster pieces joined into their grapheme (so a long grapheme's end takes its whole advance): the `x` of the first cluster on `L` with `start = o`; else the `x + advance` of the last cluster on `L` with `end = o`; else (an empty line) `L.left`. Hanging spaces count, so a caret after trailing spaces may lie past the box width; for wrapping modes it is clamped to `R.width` (disclosed; Chrome does the same in a textarea).
