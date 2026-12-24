@@ -122,12 +122,20 @@ export type StudioShellProps = StudioStatusProps &
     canvas: (size: StudioCanvasSize) => ReactNode;
     /** The host's file controls, at the start of the top bar. */
     fileControls: ReactNode;
+    /** V-66: the "File" section at the top of the left sidebar, where the browser stores files. */
+    files: ReactNode;
     /** V-50: why the canvas has no WebGPU, or null; shown over the canvas. */
     webGpuError: WebGpuUnavailableError | null;
   }>;
 
 /** The studio layout (V-25); see the module comment. */
-export function StudioShell({ canvas, fileControls, webGpuError, ...status }: StudioShellProps) {
+export function StudioShell({
+  canvas,
+  fileControls,
+  files,
+  webGpuError,
+  ...status
+}: StudioShellProps) {
   const [cell, size] = useSettledSize();
   const root = useRef<HTMLDivElement>(null);
   useCanvasFocusReturn(root);
@@ -148,6 +156,7 @@ export function StudioShell({ canvas, fileControls, webGpuError, ...status }: St
         </div>
       </header>
       <aside className="vs-left" aria-label="pages, artboards and layers">
+        {files}
         <section className="vs-pages">
           <h2 className="vs-heading">Pages</h2>
           <PageList />
@@ -463,6 +472,21 @@ const STUDIO_CSS = `
 .vs-dialog-actions button:first-child { margin-right: auto; }
 .vs-studio .vs-dialog-danger { background: var(--vs-danger); border-color: var(--vs-danger); color: #fff; }
 .vs-studio .vs-dialog-danger:hover:not(:disabled) { background: #a32420; }
+
+.vs-files { border-bottom: 1px solid var(--vs-border); padding: 0 4px 6px; }
+.vs-files > .vs-heading { padding-left: 8px; }
+.vs-files > button, .vs-studio .vs-file-open { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; text-align: left; padding: 4px 8px; }
+.vs-files > button { width: 100%; }
+.vs-file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-files .vs-muted { flex: none; }
+.vs-files-dialog { width: min(520px, calc(100vw - 32px)); }
+.vs-files-dialog ul { list-style: none; margin: 0 0 8px; padding: 0; max-height: 50vh; overflow-y: auto; }
+.vs-files-dialog li { display: flex; align-items: center; gap: 4px; min-height: 32px; border-radius: 4px; }
+.vs-files-dialog li:hover { background: var(--vs-hover); }
+.vs-files-dialog li[data-current='true'] { background: var(--vs-accent-soft); }
+.vs-files-dialog li > .vs-file-name { flex: 1; padding-left: 8px; }
+.vs-files-dialog li > input { flex: 1; margin-left: 4px; }
+.vs-file-open { flex: 1; min-width: 0; }
 
 .vs-status {
   grid-area: status;

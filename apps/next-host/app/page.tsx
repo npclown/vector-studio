@@ -81,6 +81,9 @@ import {
 } from '../src/v25-text-colour-default';
 import { textEditBox } from '../src/v25-text-box';
 import { NewFileButton } from '../src/v51-new-file-button';
+import { browserFileRecords } from '../src/v66-file-records';
+import { FileSection, useFileChanges, type FileChanges } from '../src/v66-files';
+import { attachStoredFiles, UNTITLED, type StoredFiles } from '../src/v66-stored-files';
 import { SelectionOverlay } from '../src/overlay';
 import { GridsAndGuides, Rulers, useGuideDrag } from '../src/v38-rulers';
 import { createWebGpuRenderer } from '../src/webgpu-renderer';
@@ -276,6 +279,8 @@ type PersistenceView = Readonly<{
   overwrite(): void;
   /** E26-U6a: the canvas press state; a release starts a write the press held. */
   onPressChange(pressed: boolean): void;
+  /** V-66: the files stored in this browser, and the open one's name; null outside the studio. */
+  files: Readonly<{ stored: StoredFiles; name: string }> | null;
 }>;
 
 /**
@@ -377,31 +382,46 @@ function RowHeightStrut() {
   );
 }
 
+/** Downloads the envelope text of the committed document and the active page. */
+function downloadFile(editor: Editor, onFileStatus: (status: string) => void) {
+  const blob = new Blob([saveFileText(editor)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = SAVE_FILE_NAME;
+  link.click();
+  // Revoke well after the click has started the download.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  onFileStatus('saved');
+}
+
 /**
  * M5 contract, section 3: "Save file" downloads the envelope text of the committed document and
  * the active page; "Open file" restores a file through `restoreEnvelope` (section 5.2) and shows
- * `code path` on failure, loading nothing. The studio adds "New file" (V-51).
+ * `code path` on failure, loading nothing. The studio adds "New file" (V-51), and where the
+ * browser stores files both make a new one (V66-H6).
  */
 function FileControls({
   onFileStatus,
-  newFile,
+  studio,
 }: {
   onFileStatus: (status: string) => void;
-  /** V-51: the persistence state "New file" depends on; absent, there is no such button. */
-  newFile?: Readonly<{ opening: boolean; conflict: boolean }>;
+  /** Absent outside the studio, which alone has "New file". */
+  studio?: Readonly<{
+    /** Saved work is being opened. */
+    opening: boolean;
+    files: StoredFiles | null;
+    changes: FileChanges;
+  }>;
 }) {
   const editor = useEditor();
   const input = useRef<HTMLInputElement>(null);
-  const save = () => {
-    const blob = new Blob([saveFileText(editor)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = SAVE_FILE_NAME;
-    link.click();
-    // Revoke well after the click has started the download.
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-    onFileStatus('saved');
+  const save = () => downloadFile(editor, onFileStatus);
+  const files = studio?.files ?? null;
+  const create = async () => {
+    const result = await studio?.changes.run((leaving) => files!.create(leaving));
+    if (result == null) return;
+    onFileStatus(result.ok ? '' : `error ${result.code} ${result.path}`.trimEnd());
   };
   const open = async (file: File) => {
     let text: string;
@@ -412,18 +432,32 @@ function FileControls({
       onFileStatus('error file.read-failed');
       return;
     }
-    const result = restoreEnvelope(editor, text);
+    const result =
+      files === null || studio === undefined
+        ? restoreEnvelope(editor, text)
+        : await studio.changes.run((leaving) => files.openText(text, file.name, leaving));
+    if (result === null) return;
     onFileStatus(result.ok ? 'opened' : `error ${result.code} ${result.path}`.trimEnd());
   };
   return (
     <span role="group" aria-label="file" style={{ display: 'flex', gap: 8 }}>
-      {newFile !== undefined && (
-        <NewFileButton {...newFile} onSave={save} onFileStatus={onFileStatus} />
+      {studio !== undefined && (
+        <NewFileButton
+          opening={studio.opening}
+          onNew={files === null ? undefined : () => void create()}
+          onSave={save}
+          onFileStatus={onFileStatus}
+        />
       )}
       <button type="button" data-testid="save-file" onClick={save}>
         Save file
       </button>
-      <button type="button" data-testid="open-file-button" onClick={() => input.current?.click()}>
+      <button
+        type="button"
+        data-testid="open-file-button"
+        disabled={studio?.opening === true}
+        onClick={() => input.current?.click()}
+      >
         Open file
       </button>
       <input
@@ -694,6 +728,12 @@ function Surface({
   }, [bench, execute, testFont]);
   // V-25: the studio layout for a person opening the page; the M8 layout for specs and benches.
   const studio = useMemo(() => bench === null && studioLayout(window.location.search), [bench]);
+  // V-66: opening, making and leaving the files stored in this browser.
+  const fileChanges = useFileChanges({
+    conflict: offersOverwrite(persistence.status),
+    onSave: () => downloadFile(editor, setFile),
+    onFileStatus: setFile,
+  });
   // The handle box follows the snapshot: this component re-renders on every editor change.
   const handles = editor.query({ type: 'handles' });
   const pathOverlay = usePathOverlay();
@@ -864,17 +904,30 @@ function Surface({
     </div>
   );
   if (studio) {
+    const opening = persistence.status?.state === 'restoring';
+    const { files } = persistence;
     return (
       <StudioShell
         canvas={canvasHost}
         fileControls={
           <FileControls
             onFileStatus={setFile}
-            newFile={{
-              opening: persistence.status?.state === 'restoring',
-              conflict: offersOverwrite(persistence.status),
-            }}
+            studio={{ opening, files: files?.stored ?? null, changes: fileChanges }}
           />
+        }
+        files={
+          files === null ? null : (
+            <>
+              <FileSection
+                files={files.stored}
+                name={files.name}
+                opening={opening}
+                changes={fileChanges}
+                onFileStatus={setFile}
+              />
+              {fileChanges.question}
+            </>
+          )
         }
         webGpuError={webGpuError}
         errors={errors}
@@ -922,24 +975,32 @@ function usePersistence(
 ): PersistenceView & Readonly<{ session: { current: PersistenceSession | null } }> {
   const [status, setStatus] = useState<PersistStatus | null>(null);
   const session = useRef<PersistenceSession | null>(null);
+  const [stored, setStored] = useState<StoredFiles | null>(null);
+  const [name, setName] = useState(UNTITLED);
   // E26-U6a: no autosave write starts while a canvas press is in progress.
   const gate = useMemo(() => createPressGate(() => session.current), []);
   useEffect(() => {
     if (!persistQuery(window.location.search).persist) return;
     // E26-U1b: a bench run restores from its own empty database and records its writes.
     const bench = pageBench();
-    const current = attachPersistence(editor, {
-      baseDocument,
-      onStatus: setStatus,
-      pressed: gate.pressed,
-      ...(bench === null
-        ? {}
-        : {
-            databaseName: benchDatabaseName(PERSIST_DATABASE_NAME),
-            detectConflicts: false,
-            wrapStore: (store) => bench.wrapStore(store),
-          }),
-    });
+    const shared = { baseDocument, onStatus: setStatus, pressed: gate.pressed };
+    // V-66: the studio keeps several files; elsewhere there is the one entry `default`.
+    const files = studioLayout(window.location.search)
+      ? attachStoredFiles(editor, { ...shared, records: browserFileRecords(), onName: setName })
+      : null;
+    const current =
+      files ??
+      attachPersistence(editor, {
+        ...shared,
+        ...(bench === null
+          ? {}
+          : {
+              databaseName: benchDatabaseName(PERSIST_DATABASE_NAME),
+              detectConflicts: false,
+              wrapStore: (store) => bench.wrapStore(store),
+            }),
+      });
+    setStored(files);
     session.current = current;
     const hidden = () => {
       if (document.visibilityState === 'hidden') void current.flush();
@@ -964,6 +1025,7 @@ function usePersistence(
     discard: () => void session.current?.discard(),
     overwrite: () => void session.current?.overwrite(),
     onPressChange: gate.onPressChange,
+    files: stored === null ? null : { stored, name },
     session,
   };
 }

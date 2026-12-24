@@ -1,0 +1,400 @@
+import type { DocumentV8, Editor } from '@vector-studio/editor-core';
+import { parseEnvelope, type PersistenceEnvelope } from '@vector-studio/model';
+import {
+  DEFAULT_KEY,
+  listDocumentKeys,
+  openDocumentStore,
+  type DocumentStore,
+} from '@vector-studio/persistence-idb';
+import {
+  attachPersistence,
+  loadEnvelope,
+  PERSIST_DATABASE_NAME,
+  type OpenedStore,
+  type PersistenceCode,
+  type PersistenceOptions,
+  type PersistenceSession,
+  type PersistStatus,
+} from './m5-persistence';
+import { BLANK_ENVELOPE, isBlankDocument, ORIGIN_CAMERA } from './v51-new-document';
+import type { Camera, FileRecords } from './v66-file-records';
+
+// V-66 contract (docs/plans/viz-v66-stored-files-contract.md): several files in one browser, each
+// an entry of the page's database under its own key, with one persistence session at a time on the
+// file on screen. Free of React and the DOM; the section and its dialog are in v66-files.tsx.
+
+export const UNTITLED = 'Untitled';
+export const MAX_NAME_LENGTH = 100;
+const VIEW_DELAY_MS = 200;
+
+export type StoredFile = Readonly<{
+  key: string;
+  name: string;
+  /** When it was last opened or saved, in ms since the epoch; null when that is not known. */
+  used: number | null;
+  current: boolean;
+  /** Whether it has an entry; only the current file is listed without one. */
+  stored: boolean;
+}>;
+
+type Failure = Readonly<{
+  ok: false;
+  code: PersistenceCode | 'file.busy' | 'file.missing' | 'file.current' | 'file.name-not-saved';
+  path: string;
+}>;
+/** Work would be lost; `document` is what "Leave" then covers (V66-H7). */
+export type Unsaved = Readonly<{ ok: false; code: 'file.unsaved'; document: DocumentV8 }>;
+export type FileResult = Readonly<{ ok: true }> | Failure;
+export type LeaveResult = FileResult | Unsaved;
+export type FileList = Readonly<{ ok: true; files: readonly StoredFile[] }> | Failure;
+/** The question before a delete, which holds the entry as it was when asked. */
+export type Removal =
+  Readonly<{ ok: true; confirm(): Promise<FileResult>; cancel(): void }> | Failure;
+
+export type StoredFiles = PersistenceSession &
+  Readonly<{
+    list(): Promise<FileList>;
+    /** Each may answer `file.unsaved`; `leaving` is that answer's document once agreed to. */
+    open(key: string, leaving?: DocumentV8): Promise<LeaveResult>;
+    create(leaving?: DocumentV8): Promise<LeaveResult>;
+    openText(text: string, fileName: string, leaving?: DocumentV8): Promise<LeaveResult>;
+    rename(key: string, name: string): FileResult;
+    askRemoval(key: string): Promise<Removal>;
+  }>;
+
+export type StoredFilesOptions = Pick<
+  PersistenceOptions,
+  'indexedDB' | 'databaseName' | 'timers' | 'baseDocument' | 'onStatus' | 'pressed'
+> & {
+  records: FileRecords;
+  /** The name of the file on screen, whenever it changes. */
+  onName?: (name: string) => void;
+  now?: () => number;
+};
+
+const fail = (code: Failure['code'], path = ''): Failure => ({ ok: false, code, path });
+
+/** Random, so that two tabs never pick the same key; `randomUUID` needs a secure context. */
+function randomKey(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return `file-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** `name`, or `name 2` and so on when that is taken. */
+function freeName(name: string, taken: ReadonlySet<string>): string {
+  if (!taken.has(name)) return name;
+  let count = 2;
+  while (taken.has(`${name} ${count}`)) count += 1;
+  return `${name} ${count}`;
+}
+
+const cleanName = (name: string): string => name.trim().slice(0, MAX_NAME_LENGTH).trim();
+
+/** V66-H2: the file a page load opens. */
+function firstFile(keys: readonly string[], records: FileRecords): string {
+  const tab = records.tabFile();
+  if (tab !== null && keys.includes(tab)) return tab;
+  let last: string | null = null;
+  let time = -Infinity;
+  for (const key of keys) {
+    const { used } = records.get(key);
+    if (used !== undefined && used > time) [last, time] = [key, used];
+  }
+  return last ?? (keys.includes(DEFAULT_KEY) ? DEFAULT_KEY : (keys[0] ?? DEFAULT_KEY));
+}
+
+/** A file ready to be shown: its store is open and read. */
+type Target = Readonly<{
+  key: string;
+  name: string;
+  envelope: PersistenceEnvelope;
+  camera: Camera;
+  opened: OpenedStore;
+  /** It has no entry yet, so it is written at once and is unsaved until then. */
+  fresh: boolean;
+}>;
+
+export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): StoredFiles {
+  const { records } = options;
+  const now = options.now ?? Date.now;
+  const timers = options.timers ?? {
+    set: (run: () => void, ms: number): unknown => setTimeout(run, ms),
+    clear: (handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>),
+  };
+  const place = {
+    ...(options.indexedDB === undefined ? {} : { indexedDB: options.indexedDB }),
+    databaseName: options.databaseName ?? PERSIST_DATABASE_NAME,
+  };
+  const committed = (): DocumentV8 => editor.query({ type: 'committedDocument' });
+  const shown = (): DocumentV8 => editor.query({ type: 'document' });
+  const baseDocument = options.baseDocument ?? committed();
+
+  let disposed = false;
+  /** The page load has settled on a file and restored it, or failed to. */
+  let settled = false;
+  /** A change of file is running. */
+  let changing = false;
+  /** The editor is being given another file's document and camera. */
+  let loading = false;
+  let session: PersistenceSession | null = null;
+  let key = DEFAULT_KEY;
+  let name = UNTITLED;
+  /** The file on screen has an entry, as far as this tab knows. */
+  let stored = false;
+  let viewTimer: { handle: unknown } | null = null;
+
+  const setName = (next: string): void => {
+    name = next;
+    options.onName?.(next);
+  };
+  const setCamera = (camera: Camera): void => {
+    if (!editor.execute({ type: 'setViewport', camera }).ok) {
+      editor.execute({ type: 'setViewport', camera: ORIGIN_CAMERA });
+    }
+  };
+
+  // V66-H3: the view of the file on screen.
+  const recordView = (): void => {
+    if (viewTimer === null) return;
+    timers.clear(viewTimer.handle);
+    viewTimer = null;
+    records.update(key, { camera: editor.getSnapshot().viewport });
+  };
+  const unsubscribe = editor.subscribe((event) => {
+    if (event.type !== 'session' || event.field !== 'viewport') return;
+    if (loading || !stored || session?.attached() !== true) return;
+    if (viewTimer !== null) timers.clear(viewTimer.handle);
+    viewTimer = { handle: timers.set(recordView, VIEW_DELAY_MS) };
+  });
+
+  const onStatus = (status: PersistStatus): void => {
+    if (status.state === 'restored') {
+      records.update(key, { used: now() });
+      stored = true;
+    } else if (status.state === 'saved') {
+      const { name: recorded, camera } = records.get(key);
+      records.update(key, {
+        used: now(),
+        ...(recorded === undefined ? { name } : {}),
+        ...(camera === undefined ? { camera: editor.getSnapshot().viewport } : {}),
+      });
+      stored = true;
+    } else if (status.state === 'empty') stored = false;
+    options.onStatus?.(status);
+  };
+  const sessionOptions = (): PersistenceOptions => ({
+    ...place,
+    key,
+    onStatus,
+    ...(options.timers === undefined ? {} : { timers: options.timers }),
+    ...(options.pressed === undefined ? {} : { pressed: options.pressed }),
+  });
+
+  const start = async (): Promise<void> => {
+    options.onStatus?.({ state: 'restoring' });
+    const listed = await listDocumentKeys(place);
+    if (disposed) return;
+    key = firstFile(listed.ok ? listed.keys : [], records);
+    records.setTabFile(key);
+    const { name: recorded, camera } = records.get(key);
+    setName(recorded ?? UNTITLED);
+    const load: PersistenceOptions = {
+      ...sessionOptions(),
+      baseDocument,
+      onStatus: (status) => {
+        if (status.state === 'restored' && !settled && camera !== undefined) setCamera(camera);
+        onStatus(status);
+      },
+    };
+    session = attachPersistence(editor, load);
+    await session.ready;
+    settled = true;
+  };
+  const ready = start();
+
+  const openStore = async (at: string): Promise<OpenedStore> => {
+    const open = await openDocumentStore({ ...place, key: at, detectConflicts: true });
+    if (!open.ok) return { open };
+    return { open, read: await open.store.read() };
+  };
+  const closeStore = ({ open }: OpenedStore): void => {
+    if (open.ok) open.store.close();
+  };
+
+  /** Nothing would be lost by leaving, or the person agreed to lose exactly this document. */
+  const mayLeave = (leaving: DocumentV8 | undefined): boolean => {
+    const document = shown();
+    return document === leaving || isBlankDocument(document) || session?.unsaved() !== true;
+  };
+
+  /** V66-H5 step 3; runs in one task, so no edit falls between the check and the change. */
+  const show = (target: Target): FileResult => {
+    const before = shown();
+    recordView();
+    loading = true;
+    try {
+      const loaded = loadEnvelope(editor, target.envelope);
+      if (!loaded.ok) return loaded;
+      setCamera(target.camera);
+    } finally {
+      loading = false;
+    }
+    // The load has just scheduled a write under the old key; this drops it.
+    session?.dispose();
+    key = target.key;
+    stored = false;
+    records.setTabFile(key);
+    setName(target.name);
+    // A blank document that cannot be stored is nothing to lose.
+    const unsaved = target.fresh && (target.opened.open.ok || !isBlankDocument(shown()));
+    session = attachPersistence(editor, {
+      ...sessionOptions(),
+      opened: target.opened,
+      ...(unsaved ? { baseDocument: before } : {}),
+    });
+    if (target.fresh) void session.flush();
+    return { ok: true };
+  };
+
+  /** V66-H5: one change at a time, from the target's read to its display. */
+  const change = async (
+    prepare: () => Promise<Target | Failure>,
+    leaving: DocumentV8 | undefined,
+  ): Promise<LeaveResult> => {
+    if (disposed || !settled || changing) return fail('file.busy');
+    changing = true;
+    let target: Target | null = null;
+    let used = false;
+    try {
+      const prepared = await prepare();
+      if ('ok' in prepared) return prepared;
+      target = prepared;
+      if (!disposed) await session?.flush();
+      if (disposed) return fail('file.busy');
+      if (!mayLeave(leaving)) return { ok: false, code: 'file.unsaved', document: shown() };
+      const result = show(target);
+      used = result.ok;
+      return result;
+    } finally {
+      changing = false;
+      if (target !== null && !used) closeStore(target.opened);
+    }
+  };
+
+  const list = async (): Promise<FileList> => {
+    const listed = await listDocumentKeys(place);
+    if (!listed.ok) return fail(listed.code, listed.path);
+    const recorded = records.get(key).name;
+    if (recorded !== undefined && recorded !== name) setName(recorded);
+    const files = [...new Set([key, ...listed.keys])].map((at): StoredFile => {
+      const record = records.get(at);
+      return {
+        key: at,
+        name: at === key ? name : (record.name ?? UNTITLED),
+        used: record.used ?? null,
+        current: at === key,
+        stored: listed.keys.includes(at),
+      };
+    });
+    return { ok: true, files: files.sort((a, b) => (b.used ?? 0) - (a.used ?? 0)) };
+  };
+
+  const fresh = async (envelope: PersistenceEnvelope, wanted: string): Promise<Target> => {
+    const at = randomKey();
+    const [opened, listed] = await Promise.all([openStore(at), list()]);
+    const names = new Set(listed.ok ? listed.files.map((file) => file.name) : [name]);
+    const free = freeName(cleanName(wanted) || UNTITLED, names);
+    return { key: at, name: free, envelope, camera: ORIGIN_CAMERA, opened, fresh: true };
+  };
+
+  return {
+    ready,
+    status: () => session?.status() ?? { state: 'restoring' },
+    attached: () => session?.attached() ?? false,
+    flush: () => {
+      recordView();
+      return session?.flush() ?? Promise.resolve();
+    },
+    unsaved: () => session?.unsaved() ?? (committed() !== baseDocument || shown() !== committed()),
+    overwrite: () => session?.overwrite() ?? Promise.resolve(),
+    discard: () => session?.discard() ?? Promise.resolve(),
+    release: () => session?.release(),
+    dispose(): void {
+      if (disposed) return;
+      recordView();
+      disposed = true;
+      unsubscribe();
+      session?.dispose();
+    },
+    list,
+    open(at, leaving) {
+      if (at === key) return Promise.resolve({ ok: true });
+      return change(async () => {
+        const opened = await openStore(at);
+        if (!opened.open.ok) return fail(opened.open.code, opened.open.path);
+        const { read } = opened as Extract<OpenedStore, { read: object }>;
+        const gone = read.ok && read.envelope === null;
+        if (gone || (!read.ok && read.code.startsWith('persistence.'))) {
+          closeStore(opened);
+          return read.ok ? fail('file.missing') : fail(read.code, read.path);
+        }
+        const record = records.get(at);
+        return {
+          key: at,
+          name: record.name ?? UNTITLED,
+          // An entry that cannot be parsed opens over a blank canvas, with M5's choices.
+          envelope: (read.ok ? read.envelope : null) ?? BLANK_ENVELOPE,
+          camera: (read.ok ? record.camera : undefined) ?? ORIGIN_CAMERA,
+          opened,
+          fresh: false,
+        };
+      }, leaving);
+    },
+    create(leaving) {
+      const kept = session?.attached() === true && session.status().state !== 'error';
+      if (kept && settled && !changing && isBlankDocument(shown())) {
+        setCamera(ORIGIN_CAMERA);
+        return Promise.resolve({ ok: true });
+      }
+      return change(() => fresh(BLANK_ENVELOPE, UNTITLED), leaving);
+    },
+    async openText(text, fileName, leaving) {
+      const parsed = parseEnvelope(text);
+      if (!parsed.ok) return fail(parsed.code, parsed.path);
+      const base = fileName.replace(/(\.vstudio)?\.json$/iu, '');
+      return change(() => fresh(parsed.envelope, base), leaving);
+    },
+    rename(at, wanted) {
+      const next = cleanName(wanted);
+      if (next === '') return { ok: true };
+      // The record of a file without an entry begins with its first save, which adds the name.
+      const kept = at === key && !stored;
+      if (!kept && !records.update(at, { name: next })) return fail('file.name-not-saved');
+      if (at === key) setName(next);
+      return { ok: true };
+    },
+    async askRemoval(at) {
+      if (at === key) return fail('file.current');
+      const opened = await openStore(at);
+      if (!opened.open.ok) return fail(opened.open.code, opened.open.path);
+      const store: DocumentStore = opened.open.store;
+      const { read } = opened as Extract<OpenedStore, { read: object }>;
+      if (read.ok ? read.envelope === null : read.code.startsWith('persistence.')) {
+        store.close();
+        return read.ok ? fail('file.missing') : fail(read.code, read.path);
+      }
+      return {
+        ok: true,
+        async confirm() {
+          if (at === key) return fail('file.current');
+          const cleared = await store.clear();
+          store.close();
+          if (!cleared.ok) return fail(cleared.code, cleared.path);
+          records.remove(at);
+          return { ok: true };
+        },
+        cancel: () => store.close(),
+      };
+    },
+  };
+}

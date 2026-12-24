@@ -12,8 +12,11 @@ const ignoreRepeat = (event: KeyboardEvent) => {
 export type NewFileButtonProps = Readonly<{
   /** Saved work is being opened: a new document now would conflict with it (V43-H5). */
   opening: boolean;
-  /** The browser holds other saved work (V43-H3), which the question then mentions. */
-  conflict: boolean;
+  /**
+   * V66-H6: where the browser stores files, makes a new one in place of the question and the
+   * replacement below.
+   */
+  onNew: (() => void) | undefined;
   /** Downloads the current document. */
   onSave: () => void;
   onFileStatus: (status: string) => void;
@@ -23,7 +26,7 @@ export type NewFileButtonProps = Readonly<{
  * V-51: "New file". It asks before it replaces a document that is not blank; the question's own
  * "Save file" never goes on by itself, since a page cannot tell whether a download was kept.
  */
-export function NewFileButton({ opening, conflict, onSave, onFileStatus }: NewFileButtonProps) {
+export function NewFileButton({ opening, onNew, onSave, onFileStatus }: NewFileButtonProps) {
   const editor = useEditor();
   const dialog = useRef<HTMLDialogElement>(null);
   const [downloaded, setDownloaded] = useState(false);
@@ -35,6 +38,11 @@ export function NewFileButton({ opening, conflict, onSave, onFileStatus }: NewFi
     dialog.current?.close();
   };
   const press = () => {
+    if (onNew !== undefined) {
+      clearInstanceFocus(editor);
+      onNew();
+      return;
+    }
     if (isBlankDocument(editor.getSnapshot().document)) {
       start();
       return;
@@ -69,12 +77,6 @@ export function NewFileButton({ opening, conflict, onSave, onFileStatus }: NewFi
             The current document will be replaced, and this cannot be undone. To keep it, save it to
             a file first.
           </p>
-          {conflict && (
-            <p>
-              Other saved work exists in this browser. It is kept unless you press “Save this
-              version”.
-            </p>
-          )}
         </div>
         <p role="status">
           {downloaded && 'Download started. Check that you have the file before you start new.'}

@@ -102,6 +102,8 @@ function createAutosave(options: {
 
 ### 5.1 What is restored
 
+*V-66 amendment (2026-12-24, [V-66 contract](viz-v66-stored-files-contract.md)):* the studio also restores the camera of each file (V66-H3), keeps several entries in the store, and "Open file" (section 3) adds one there (V66-H6). The M8 layout and the bench keep this section and the one entry `default`.
+
 Document content (the envelope's document) and the last open page. After a restore the editor state is that of `loadDocument` followed by `setActivePage`: history empty, selection empty (`restoreEnvelope` runs `setSelection { ids: [] }` after `loadDocument`, because a load that keeps the active page keeps surviving selected IDs, `editor.ts:1699-1707`), the active tool kept but reset, scope and path edit mode null, viewport and `snapping` unchanged (not restored; at the page's start the camera is `{ position: { x: 0, y: 0 }, zoom: 1 }`, `DEFAULT_VIEWPORT`, `editor.ts:180`, and `snapping` is true), overlay and snap null. Hover and panels are host state and are not restored.
 
 ### 5.2 Restore order and failure
