@@ -90,7 +90,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-75 | Outline strokes (a stroke becomes an editable filled shape) and simplify paths (fewer points, same shape), by menu, panel and Ctrl+Alt+O (feature inventory, user request 2026-12-24) | Full | Done | Done 2026-12-24 (#642), headed Chrome and Edge `test:v75-outline-simplify` 5/5, m2 6/6 and m8 18/18 each ([contract](viz-v75-outline-simplify-contract.md#10-record)) |
 | V-78 | Auto layout: wrapping lines, absolute children, and minimum and maximum sizes (V-34 backlog, 2026-12-24) | Full | In progress | U1 (contract) done 2026-12-24 (#645); U2 (wrap) next ([contract](viz-v78-auto-layout-options-contract.md#8-units)) |
 | V-81 | Reusable text styles: a named font, size, weight and spacing that several texts share (V-39 limit, 2026-12-24) | Full | In progress | Contract adopted 2026-12-24; U1 (document, editor) waits for V-71 and V-78's document changes ([contract](viz-v81-text-styles-contract.md#8-amended-documents-and-units)) |
-| V-82 | A text box dragged out with the text tool keeps its size, so its text can be aligned vertically at once (V-70 follow-up, 2026-12-24) | Full | In progress | Implemented, headed run pending ([contract](viz-v82-dragged-text-box-contract.md)) |
+| V-82 | A text box dragged out with the text tool keeps its size, so its text can be aligned vertically at once (V-70 follow-up, 2026-12-24) | Full | Done | Done 2026-12-24 (#648), headed Chrome and Edge ([record](viz-v82-dragged-text-box-contract.md#5-record)) |
 
 ## V-1: path appearance editing
 

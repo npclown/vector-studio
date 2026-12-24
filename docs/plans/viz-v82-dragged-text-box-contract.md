@@ -34,5 +34,7 @@ A click, and a box of width 0, still make an `autoWidth` node. The first text cr
 
 - 2026-12-24, one independent review covered this contract and its implementation together, after the code was written; the full tier asks for the contract review first, and that order was not kept. NOT READY: the product code was found correct, three unit tests were wrong and the frame cases and this record were missing. All findings were applied.
 - V82-A1 and A2: `tests/unit/m6b-u3-text-tool.test.ts` passes.
-- V82-A3: the spec (in `tests/v70-text-formatting`) passes headless in the cloud, export only; NOT RUN yet in headed Chrome and Edge (main PC).
+- V82-A3: passes headless in the cloud (export only) and headed on the main PC in Chrome and Edge at 73db7a56, canvas and export.
+- 2026-12-24, headed on the main PC at 73db7a56: 83 of 86. Per browser: v70-text-formatting 6/6, m8 18/18, m6b Chrome 19/19 and Edge 16/19. The three Edge failures (`tests/m6b-next-host/m6b-next-host.spec.ts`, M6b-A12 click, M6b-A12 Up and Down, M6b-A13 real keys) each had the caret one position to the right. In two of them the page log holds an ArrowRight key press that the test did not send, while the PC recorded real key input: someone was using the PC. The third keeps no log; the same cause is probable there, not proven. V-82's code does not run in any of the three.
+- Repeat of the three tests with nobody using the PC, 5 rounds each in Chrome and Edge: 30 of 30 at 73db7a56 and 30 of 30 on main 95c53572. So every test of the three suites has passed at 73db7a56 in both browsers; the whole m6b suite was not rerun.
 
