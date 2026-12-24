@@ -1,6 +1,6 @@
 # V-65 contract: a selection outline that shows on any colour
 
-Status: in review. Full tier (user-visible behaviour). Visualization-track item [V-65](d9-visualization-track.md#status-index). The user asked on 2026-12-24 for the remaining inconveniences of the gap audit to be fixed; this is number 6 of the list given to them that day (the first limit in [V-60, section 5](viz-v60-default-shape-fill-contract.md#5-limits)). The choices in section 3 are adopted as recommended under the user's standing instruction of 2026-10-24 (추천안 자동 채택, recommended option auto-adopted).
+Status: DONE 2026-12-24 (#627). Full tier (user-visible behaviour). Visualization-track item [V-65](d9-visualization-track.md#status-index). The user asked on 2026-12-24 for the remaining inconveniences of the gap audit to be fixed; this is number 6 of the list given to them that day (the first limit in [V-60, section 5](viz-v60-default-shape-fill-contract.md#5-limits)). The choices in section 3 are adopted as recommended under the user's standing instruction of 2026-10-24 (추천안 자동 채택, recommended option auto-adopted).
 
 ## 1. Need
 
@@ -42,3 +42,4 @@ By the WCAG formula the blue has a contrast ratio of 4.0 against the white besid
 - Screenshots of the running studio (headless Chromium on SwiftShader, 2026-12-24), enlarged: [before above after](../evidence/v65/outline-before-after.png), on black and white pages at a pixel ratio of 1, then of 2; [zoomed, zoomed and rotated, and a 4 px line](../evidence/v65/outline-zoom-rotate.png) at a ratio of 1, before above after. The "before" pictures are the same page with the old widths set on the overlay.
 - Review r2 (2026-12-24): contract READY, diff READY WITH FOLLOW-UPS. Applied: a 0.01 px tolerance for a box without width or height, which rounding needs when several lines are selected, and a vertical line in the test.
 - Container run (2026-12-24, Node 22.24.0, headless Chromium), all PASS: `test:m1-next-host` 1, `test:m8-next-host` 18, and the format, lint, type and boundary checks. `test:unit` ran before the review changes: 6911 of 6912, the one failure being `p3-b0r-identity`, the known Node 22 failure; the test files around the overlay ran again after them. The browser runs came after review r1 and before the tolerance of r2.
+- Headed on the main PC (2026-12-24, `4308e220`), all PASS, the same counts in Chrome and in Edge: `test:m1-next-host` 1 and `test:m8-next-host` 18. V65-A1 to A3 are met.
