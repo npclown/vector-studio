@@ -135,7 +135,7 @@ const GROUPS: readonly (readonly [title: string, entries: readonly Entry[]])[] =
 
 /**
  * The bindings that work on the canvas, with the keys that need none (V94-U2): the clipboard's,
- * unless the keymap uses the action or the chord, and Place image, which comes before the keymap.
+ * unless the keymap uses the action or the chord, and Space and Place image, which come before it.
  */
 function workingBindings(keymap: readonly KeyBinding[], placeImage: boolean): KeyBinding[] {
   const mod = macKeymap(keymap) ? 'Meta' : 'Ctrl';
@@ -144,9 +144,10 @@ function workingBindings(keymap: readonly KeyBinding[], placeImage: boolean): Ke
     ['cut', 'X'],
     ['paste', 'V'],
   ] as const;
-  const image = `${mod}+Shift+KeyK`;
+  // The canvas takes these before the keymap; Place image with Ctrl and Meta on every platform.
+  const before = ['Space', ...(placeImage ? ['Ctrl+Shift+KeyK', 'Meta+Shift+KeyK'] : [])];
   return [
-    ...(placeImage ? keymap.filter(({ chord }) => chord !== image) : keymap),
+    ...keymap.filter(({ chord }) => !before.includes(chord)),
     { chord: 'Space', action: 'pan' },
     ...clipboard
       .map(([action, key]) => ({ chord: `${mod}+Key${key}`, action }))
@@ -154,7 +155,7 @@ function workingBindings(keymap: readonly KeyBinding[], placeImage: boolean): Ke
         ({ chord, action }) =>
           !keymap.some((binding) => binding.action === action || binding.chord === chord),
       ),
-    ...(placeImage ? [{ chord: image, action: 'placeImage' }] : []),
+    ...(placeImage ? [{ chord: `${mod}+Shift+KeyK`, action: 'placeImage' }] : []),
   ];
 }
 

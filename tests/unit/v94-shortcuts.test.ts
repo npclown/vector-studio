@@ -678,8 +678,10 @@ describe('V94-A06 the list', () => {
       ...keymap,
       { chord: 'Ctrl+KeyC', action: 'duplicate' },
       { chord: 'Ctrl+Shift+KeyK', action: 'undo' },
+      { chord: 'Space', action: 'undo' },
     ];
-    // EditorCanvas takes the Place image key before the keymap, the clipboard's after it.
+    // EditorCanvas takes the Place image key before the keymap, the clipboard's after it; the
+    // editor takes Space before it.
     const placing = shortcutGroups(taken);
     expect(row(placing, 'Copy')).toBeUndefined();
     expect(row(placing, 'Duplicate')).toEqual(['Ctrl+D', 'Ctrl+C']);

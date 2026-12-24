@@ -2,7 +2,7 @@
 
 Status: ADOPTED 2026-12-24 (r2; review in section 9). Full tier (keymap actions, a command, an event, user-visible behaviour). Visualization-track item [V-94](d9-visualization-track.md#status-index), from the feature inventory of 2026-12-24 under the user's request of that day to keep starting new work ("새로운 일을 계속 진행해"). Figma is the model. The questions in section 7 take the recommended option (추천안 자동 채택 2026-12-24).
 
-It amends the default keymap of the [M2 contract](mvp-m2-interaction-contract.md), section 7, and closes the limit of the [V-93 contract](viz-v93-select-inner-contract.md) that no list shows `Ctrl+M`. It builds on V-93's branch. No change to the document format, the renderer, the scene contract or dependencies.
+It amends the default keymap of the [M2 contract](mvp-m2-interaction-contract.md), section 7, and closes the limit of the [V-93 contract](viz-v93-select-inner-contract.md) that no list shows `Ctrl+M`. It builds on V-93. No change to the document format, the renderer, the scene contract or dependencies.
 
 ## 1. What a user gets
 
@@ -44,7 +44,7 @@ It amends the default keymap of the [M2 contract](mvp-m2-interaction-contract.md
 ## 4. Interface
 
 - **V94-U1 `ShortcutList` (`ui`)** shows the live `keymap` of the editor, so rebound, unbound and extension shortcuts are right without more work. Rows are grouped (Tools, View, Selection, Edit, Arrange, Groups and layout, Shape, Text), with a name and one or more chords, written as in the tooltips (`chordLabel`). Bindings with one name share a row (`Del`, `Backspace`); a chord that reads the same twice shows once; the opacity digits show as `0` to `9` in one chord when all ten are bound to their own digit. A binding without a name of its own, such as an extension's command, stands under "Other" with its action's ID.
-- **V94-U2 fixed rows.** Copy, cut and paste (the browser's chords, unless bound), Place image (`Ctrl+Shift+K`) and Space for panning are not in the keymap; they are added by name. A host that turns the Place image key off passes `placeImageShortcut={false}`, as to `EditorCanvas`.
+- **V94-U2 fixed rows.** Copy, cut and paste (the browser's chords, unless bound), Place image (`Ctrl+Shift+K`) and Space for panning are not in the keymap; they are added by name. Space and Place image come before the keymap, so a binding on their chord never runs and is not listed; a clipboard row goes when the keymap uses its chord or its action. A host that turns the Place image key off passes `placeImageShortcut={false}`, as to `EditorCanvas`.
 - **V94-U3 the studio** shows it in a modal `dialog` with a heading, the scrolling list in two columns (one on a narrow window) and a Close button. Opening it clears a focused instance layer, which would take the first Escape (as V-51 does). Escape or Close closes it. The focus then goes to the canvas, unless the button was pressed by key, where it goes back to the button; Close pressed with the mouse gives it to the canvas in both cases (V-57). While another dialog is open the request does nothing. The status bar button works in every state of the canvas and is never cut off; the messages beside it shrink instead.
 - **V94-U4 `LayerTree`** answers the `rename` request: it opens the containers above the layer, brings the row into view and opens its name field, as a double-click on the row does. Enter and Escape go back to the canvas (V-58). The whole name is selected when a name field of the layer or the page list opens, also after a double-click, so typing replaces it.
 - **V94-U5 `CanvasContextMenu`** has "Frame selection" after "Group selection". Tooltips and menus read their chords from the keymap already.
@@ -88,4 +88,5 @@ It amends the default keymap of the [M2 contract](mvp-m2-interaction-contract.md
 ## 9. Record
 
 - Contract review r1 (2026-12-24, independent reviewer): READY WITH FOLLOW-UPS, no blocking finding, ten should-fix and eight nits, all applied in r2.
+- Implementation reviews (`reviewer`, 2026-12-24): READY WITH FOLLOW-UPS at f7e314af (`F2` on a name field that is still open, extension bindings with string or list args, missing tests) and at 3413a67d (this wording and the record), no blocking finding; all taken.
 - Checks: the [record](../evidence/v94/record.md).
