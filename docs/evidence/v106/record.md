@@ -23,6 +23,8 @@ Picture from the run, looked at: [New file found](command-search-studio.png).
 
 Headed Chrome and Edge on the main PC, 2026-12-25 05:04:43 to 05:08:50 KST, at 462d34c4 (this change merged with main at 3b93a652): 110 of 110 passed in one round with no repeats. Each browser: `test:v106-command-search-studio` 6, `test:v98-command-search` 10, `test:v102-select-same` 2, `test:v51-new-document` 6, `test:v66-stored-files` 13, `test:m8-next-host` 18. The WASM file was served with status 200 (570,676 bytes). No real user input was sent during the run.
 
+That run was before the last sync. The merge of main at 4ff36070 (V-103 and V-104) after it had conflicts in `package.json`, `command-search-model.ts` and `command-search.tsx`, where V-104 added its Copy as entries and a `copyAsPng` parameter beside this change's; both sides were kept, with the host's commands as the fourth parameter of `commandEntries` after `copyAsPng`. It was checked in the cloud (format, lint, typecheck, boundaries, build; unit 8454 passed with the one Node 22 failure named above; headless v106 6, v98 10, v104 3, v102 2) and by CI, not by a second headed run.
+
 ## Not run
 
 - A real file picker chosen by hand and a real download kept by the browser: NOT RUN beyond Playwright's file chooser and download events.
