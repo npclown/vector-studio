@@ -54,6 +54,9 @@ export const BUILTIN_ACTIONS: ReadonlySet<string> = new Set([
   'togglePathClosed',
   // E41 contract, section 6: `boolean { op }`.
   'boolean',
+  // V-75 contract, V75-K1.
+  'outlineStroke',
+  'simplify',
   // V-31 contract, V31-E5.
   'toggleLocked',
   'toggleVisible',
@@ -102,6 +105,8 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = deepFreeze([
   { chord: 'Mod+Alt+S', action: 'boolean', args: { op: 'subtract' } },
   { chord: 'Mod+Alt+I', action: 'boolean', args: { op: 'intersect' } },
   { chord: 'Mod+Alt+X', action: 'boolean', args: { op: 'exclude' } },
+  // V-75 contract, V75-K1 (Figma); `simplify` has no default chord.
+  { chord: 'Mod+Alt+O', action: 'outlineStroke' },
   { chord: 'Shift+A', action: 'addAutoLayout' },
   { chord: 'Shift+Alt+A', action: 'removeAutoLayout' },
   { chord: 'Mod+D', action: 'duplicate' },

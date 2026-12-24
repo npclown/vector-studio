@@ -67,6 +67,7 @@
     "test:v47-drag-modifiers": "playwright test --config playwright.v47-drag-modifiers.config.ts",
     "test:v42-align": "playwright test --config playwright.v42-align.config.ts",
     "test:v53-flip": "playwright test --config playwright.v53-flip.config.ts",
+    "test:v75-outline-simplify": "playwright test --config playwright.v75-outline-simplify.config.ts",
     "test:v54-copy-style": "playwright test --config playwright.v54-copy-style.config.ts",
     "test:v68-instance-image": "playwright test --config playwright.v68-instance-image.config.ts",
     "test:v83-image-crop": "playwright test --config playwright.v83-image-crop.config.ts",

@@ -43,6 +43,8 @@ import {
   withoutAutoLayout,
 } from './layout-commands.js';
 import { Draft, fail, withSizing, type Failure } from './draft.js';
+import { outlineStrokes } from './outline-command.js';
+import { simplifyPaths } from './simplify-command.js';
 import { ExpansionCache, expansionFailure } from './expansion.js';
 import {
   freshId,
@@ -429,6 +431,10 @@ export function applyEdit(
       return group(document, command, context, finish);
     case 'booleanNodes':
       return booleanNodes(document, command, context, custom, finish);
+    case 'outlineStrokes':
+      return outlineStrokes(document, command, context, custom, finish);
+    case 'simplifyPaths':
+      return simplifyPaths(document, command, finish);
     case 'addEffect':
       return addEffect(document, command, context, custom, finish);
     case 'setLayout':

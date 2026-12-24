@@ -8,4 +8,16 @@ export {
 } from './engine.js';
 export type { BFillRule, BShape, BooleanFailure, BooleanOp, BooleanResult } from './engine.js';
 export type { BBox, BCubic, BLine, BPoint, BSegment } from './segment.js';
-export { signedArea } from './segment.js';
+export {
+  boxesOverlap,
+  closestParam,
+  controlBox,
+  derivativeAt,
+  distance,
+  pointAt,
+  rayCrossings,
+  signedArea,
+  splitCubic,
+  subSegment,
+  tangentAt,
+} from './segment.js';
