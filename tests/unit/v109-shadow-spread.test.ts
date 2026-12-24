@@ -889,6 +889,12 @@ describe('V109-A03 the isolation rule counts every shape of a layer that shows s
       { type: 'addEffect', ids: ['s'], kind: 'layerBlur' },
     ],
     [
+      // R5b's closed gap: no spread anywhere.
+      'a drop shadow on a component with a mode',
+      (depth) => under(depth, [instance()], [node('s', 'p', 'symbol', { blendMode: 'multiply' })]),
+      { type: 'addEffect', ids: ['s'], kind: 'dropShadow' },
+    ],
+    [
       'a spread on a layered rectangle with a blended fill inside a component',
       (depth) =>
         under(

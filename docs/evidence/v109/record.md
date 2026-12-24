@@ -6,8 +6,8 @@ Contract: [viz-v109-shadow-spread-contract.md](../../plans/viz-v109-shadow-sprea
 
 On the branch merged with main at 0dce031:
 
-- `pnpm check`: PASS. Format, lint, typecheck, 384 unit files with 8,482 tests, boundaries.
-- `tests/unit/v109-shadow-spread.test.ts` (V109-A01 to A06): 53 of 53.
+- `pnpm check`: PASS. Format, lint, typecheck, 384 unit files with 8,483 tests, boundaries.
+- `tests/unit/v109-shadow-spread.test.ts` (V109-A01 to A06): 54 of 54.
 - `M8_NEXT_HOST_CHROMIUM=/opt/pw-browsers/chromium pnpm test:v109-shadow-spread --workers=2 --fully-parallel`: 28 of 28.
 
 Worst difference per channel, of 255, outside the steep neighbourhoods (the excluded share was 1.5 to 9.3 %, limit 15 %):

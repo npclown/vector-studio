@@ -603,12 +603,14 @@ export function documentIsolationViolation(document: DocumentV8): string | null 
 /** Whether a change from `before` to `node` touches what the isolation levels read. */
 function restyled(before: NodeV8, node: NodeV8): boolean {
   const look = (entry: NodeV8) => entry as { fills?: unknown; clipContent?: unknown };
+  // A validated node gets new lists, so the lists are compared by content.
+  const differs = (a: unknown, b: unknown) => a !== b && JSON.stringify(a) !== JSON.stringify(b);
   return (
-    before.effects !== node.effects ||
     before.opacity !== node.opacity ||
     before.blendMode !== node.blendMode ||
-    look(before).fills !== look(node).fills ||
-    look(before).clipContent !== look(node).clipContent
+    look(before).clipContent !== look(node).clipContent ||
+    differs(before.effects, node.effects) ||
+    differs(look(before).fills, look(node).fills)
   );
 }
 
