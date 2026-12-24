@@ -24,7 +24,9 @@ import {
   isImagePaint,
   paintKind,
   parseNumber,
+  PAINT_KIND_NAMES,
   type Common,
+  type PaintKind,
 } from './appearance-model.js';
 import { booleanActions } from './boolean-model.js';
 import {
@@ -493,7 +495,7 @@ function TextSection({
     only !== null && range !== null && run(textStyleCommand(only, range, style));
   // V-25 slice 5: the hex field, the colour picker and the swatches write the run colour with
   // the shown colour's alpha (opaque when mixed), one `setTextStyle` each.
-  const colorValue = color.state === 'one' ? colorHex(color.value) : null;
+  const colorValue = choiceOf(runStyle.hex);
   // V-39 U2: the text colour row's binding; bound to one style or variable, the chip replaces
   // the hex field.
   const tables = tablesOfDocument(document);
@@ -715,7 +717,7 @@ function EffectRowFields({
   useEffect(() => {
     if (box.current !== null) box.current.indeterminate = row.visible.state === 'mixed';
   });
-  const colorValue = row.color.state === 'one' ? colorHex(row.color.value) : null;
+  const colorValue = choiceOf(row.hex);
   const setColor = (hex: string) => {
     const command = effectColorCommand(nodes, row, hex);
     return command !== null && run(command);
@@ -785,8 +787,8 @@ function EffectRowFields({
             caption="Opacity"
             suffix="%"
             width={NARROW_FIELD}
-            value={opacityText(row.color)}
-            disabled={disabled || row.color.state !== 'one'}
+            value={opacityText(row.alpha)}
+            disabled={disabled || row.hex.state !== 'one'}
             commit={(text) => {
               const command = effectOpacityCommand(nodes, row, text);
               return command !== null && run(command);
@@ -1278,6 +1280,10 @@ function InstanceLayersSection({
   );
 }
 
+/** V77-N1: a layer colour field's placeholder, the paint's kind when it is no solid colour. */
+const placeholderOf = (kind: PaintKind) =>
+  kind === 'solid' ? {} : { none: PAINT_KIND_NAMES[kind] };
+
 /**
  * V-37 section 6.2: the focused layer's controls: fill and stroke colour, opacity, visibility,
  * the effects list and "Reset". Each writes `setInstanceOverride`; opacity, visibility and
@@ -1314,6 +1320,7 @@ function LayerControlsSection({
   const strokeShown = 'stroke' in node ? node.stroke : null;
   const fill = fillText(fillShown);
   const strokeText = strokeShown === null ? '' : fillText(strokeShown.color);
+  const strokeKind = paintKind(strokeShown === null ? null : strokeShown.color);
   const identity = `${id}/${layer}`;
   const singleFill = controls.fill && !('fills' in node && node.fills.length > 1);
   const reset = resetLayerAction(id, layer);
@@ -1346,6 +1353,7 @@ function LayerControlsSection({
                 label="Layer fill colour"
                 caption="Fill colour"
                 value={fill}
+                {...placeholderOf(paintKind(fillShown))}
                 commit={setFill}
               />
               <ColorWell
@@ -1384,10 +1392,11 @@ function LayerControlsSection({
           {controls.stroke && (
             <Row end>
               <TextField
-                identity={`${identity} ${strokeText ?? ''}`}
+                identity={`${identity} ${strokeText ?? ''} ${strokeKind}`}
                 label="Layer stroke colour"
                 caption="Stroke colour"
                 value={strokeText}
+                {...placeholderOf(strokeKind)}
                 commit={setStroke}
               />
               <ColorWell
