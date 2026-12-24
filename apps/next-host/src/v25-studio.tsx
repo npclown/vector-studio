@@ -546,6 +546,7 @@ const STUDIO_CSS = `
 .vs-command-group { color: var(--vs-muted); font-size: 11px; white-space: nowrap; }
 .vs-command-search kbd { padding: 1px 5px; border: 1px solid var(--vs-border); border-radius: 4px; background: var(--vs-hover); font: inherit; font-size: 11px; white-space: nowrap; }
 .vs-command-empty { margin: 8px 10px 4px; color: var(--vs-muted); }
+.vs-command-empty:empty { display: none; }
 .vs-shortcuts-dialog { width: min(760px, calc(100vw - 32px)); }
 .vs-shortcuts-scroll { max-height: calc(100vh - 160px); overflow-y: auto; }
 .vs-shortcuts-scroll:focus-visible { outline: 2px solid var(--vs-accent); outline-offset: 2px; }

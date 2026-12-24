@@ -44,6 +44,10 @@ export function useCommandSearchDialog() {
         data-testid="command-dialog"
         aria-label="Search commands"
         onKeyDown={onKeyDown}
+        // A press on the box's edge would take the focus from the field.
+        onMouseDown={(event) => {
+          if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+        }}
         // A busy page can deliver this after the next opening: it then says nothing about that one.
         onClose={() => {
           if (dialog.current?.open !== true) setOpen(false);

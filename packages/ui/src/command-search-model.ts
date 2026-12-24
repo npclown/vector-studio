@@ -41,6 +41,7 @@ export const NEEDS_SELECTION: ReadonlySet<string> = new Set([
   'zoomToSelection',
   'enterScope',
   'selectParent',
+  'selectSibling',
   'copy',
   'cut',
   'duplicate',
@@ -64,6 +65,9 @@ export const NEEDS_SELECTION: ReadonlySet<string> = new Set([
   'boolean',
   'outlineStroke',
   'simplify',
+  // In text edit mode the edited layer is the selection.
+  'toggleTextStyle',
+  'toggleTextList',
 ]);
 
 const CLIPBOARD_KEYS: Readonly<Record<string, string>> = { copy: 'C', cut: 'X', paste: 'V' };
@@ -84,7 +88,28 @@ function disabled(input: CommandSearchInput, action: string): boolean {
   }
 }
 
-const slug = (action: string, args: Readonly<Record<string, JsonValue>> = {}) =>
+type Args = Readonly<Record<string, JsonValue>>;
+
+/**
+ * The chord of `action` with exactly `args`: a host's binding of the action with other args, such
+ * as a duplicate with an offset, does something else than the entry.
+ */
+function exactShortcut(input: CommandSearchInput, action: string, args: Args = {}): string | null {
+  const wanted = JSON.stringify(Object.entries(args).sort());
+  const same = (value: JsonValue | undefined) =>
+    value === undefined || value === null
+      ? wanted === '[]'
+      : typeof value === 'object' &&
+        !Array.isArray(value) &&
+        JSON.stringify(Object.entries(value).sort()) === wanted;
+  return shortcutFor(
+    input.keymap.filter((binding) => binding.action !== action || same(binding.args)),
+    action,
+    args,
+  );
+}
+
+const slug = (action: string, args: Args = {}) =>
   [action, ...Object.values(args).map(String)].join('-');
 
 /**
@@ -116,7 +141,9 @@ export function commandEntries(input: CommandSearchInput, placeImage = true): Co
       label,
       group,
       shortcut:
-        key === undefined ? shortcutFor(keymap, action, args) : clipboardChord(keymap, action, key),
+        key === undefined
+          ? exactShortcut(input, action, args)
+          : clipboardChord(keymap, action, key),
       disabled: disabled(input, action),
       run: (execute) =>
         execute({ type: 'runAction', action, ...(args === undefined ? {} : { args }) }),

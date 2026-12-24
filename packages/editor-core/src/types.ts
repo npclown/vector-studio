@@ -1000,8 +1000,9 @@ export type SessionCommand =
   /** Replaces the host keymap layer. */
   | Readonly<{ type: 'setKeymap'; bindings: readonly KeyBinding[] }>
   /**
-   * Runs a built-in keymap action as its key would, bound or not (V-98 contract, V98-E2 to E4);
-   * `args` as in a binding. An extension's command is run with `runCommand`.
+   * Runs a built-in keymap action as the keymap does for a key, bound or not (V-98 contract, V98-E2
+   * to E4); `args` as in a binding. It fails with `editor.gesture-active` while a press is held.
+   * An extension's command is run with `runCommand`.
    */
   | Readonly<{ type: 'runAction'; action: string; args?: JsonValue }>
   /** Turns snapping on or off (M2 contract, section 4.2); Ctrl or Meta held also disables it. */

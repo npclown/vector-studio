@@ -918,6 +918,8 @@ class EditorCore implements Editor {
   private viewportSize: ViewportSize | null = null;
   /** Navigation state (M2 contract, section 3): Space held, and the grabbed page point of a pan. */
   private spaceHeld = false;
+  /** V98-E3: a primary or middle press is held, whatever it does (a drag, a marquee, a pan). */
+  private pressHeld = false;
   /** Whether Alt was held at the last drag's release and is not up yet (V47-K2). */
   private altHeld = false;
   /** V93-K3: whether a Tab consumed here is still held, and whether Tab is the browser's. */
@@ -2217,6 +2219,13 @@ class EditorCore implements Editor {
     // Text input, composition, and keys in text edit mode, before everything else (M6b
     // sections 5 and 7).
     if (event.kind === 'textinput') return this.textInput(event);
+    if (event.kind === 'pointerdown') {
+      if (event.button === undefined || event.button === 0 || event.button === 1) {
+        this.pressHeld = true;
+      }
+    } else if (event.kind === 'pointerup' || event.kind === 'pointercancel') {
+      this.pressHeld = false;
+    }
     if (
       event.kind === 'compositionstart' ||
       event.kind === 'compositionupdate' ||
@@ -2415,7 +2424,8 @@ class EditorCore implements Editor {
 
   /**
    * V98-E2 to E4: a built-in action without its key. What only a key event decides is left out:
-   * the pair of opacity digits, and whether a key that does nothing stays the browser's.
+   * the pair of opacity digits, whether a key that does nothing stays the browser's, and what the
+   * active tool does with a key before the keymap sees it.
    */
   private runNamedAction(command: Extract<Command, { type: 'runAction' }>): CommandResult {
     const nothing: CommandResult = { ok: true, ids: [] };
@@ -2432,7 +2442,8 @@ class EditorCore implements Editor {
     const binding = layer.bindings[0]!;
     if (binding.action === null) return failure('editor.invalid-command', '/action');
     this.endTextGesture();
-    if (this.gestureState !== null || this.pan !== null) return failure('editor.gesture-active');
+    // A held press may still become a drag, or wait to select on its release (V93-D8).
+    if (this.gestureState !== null || this.pressHeld) return failure('editor.gesture-active');
     if (binding.action === 'opacityDigit') {
       return this.opacityDigit((binding.args as { digit: number }).digit, undefined);
     }

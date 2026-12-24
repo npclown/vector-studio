@@ -208,3 +208,64 @@ test('a held Enter or Escape acts once', async ({ page }) => {
   await expect(canvas(page)).toBeFocused();
   expect((await snapshot(page)).selection).toHaveLength(2);
 });
+
+test('the pointer makes a row active, and the field keeps the focus', async ({ page }) => {
+  await openStudio(page);
+  await openByKey(page);
+  await page.keyboard.type('zoom');
+  await row(page, 'zoomToFit').hover();
+  await expect(row(page, 'zoomToFit')).toHaveAttribute('aria-selected', 'true');
+  await expect(row(page, 'zoomIn')).toHaveAttribute('aria-selected', 'false');
+  // A greyed row does not become active.
+  await row(page, 'zoomToSelection').hover();
+  await expect(row(page, 'zoomToFit')).toHaveAttribute('aria-selected', 'true');
+  // A press on the edge of the box, and on the text of an empty list.
+  await dialog(page).click({ position: { x: 3, y: 3 } });
+  await expect(field(page)).toBeFocused();
+  await field(page).fill('no such thing');
+  await dialog(page).getByRole('status').click();
+  await expect(field(page)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(canvas(page)).toBeFocused();
+});
+
+test('keys that an input method takes run and move nothing', async ({ page }) => {
+  await openStudio(page);
+  await openByKey(page);
+  await page.keyboard.type('zoom');
+  // Playwright cannot compose; these are the events a composition's keys carry.
+  for (const key of ['ArrowDown', 'Enter', 'Escape']) {
+    await field(page).evaluate((input, pressed) => {
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', { key: pressed, isComposing: true, bubbles: true }),
+      );
+    }, key);
+  }
+  await expect(dialog(page)).toBeVisible();
+  await expect(row(page, 'zoomIn')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Escape');
+});
+
+test('Place image opens the file picker', async ({ page }) => {
+  // Asked for before the page opens: a key is faster than Playwright's start of listening.
+  const chooser = page.waitForEvent('filechooser');
+  await openStudio(page);
+  await openByKey(page);
+  await page.keyboard.type('place');
+  await expect(row(page, 'placeImage')).toContainText('Ctrl+Shift+K');
+  await page.keyboard.press('Enter');
+  expect((await chooser).isMultiple()).toBe(true);
+  await expect(dialog(page)).toBeHidden();
+});
+
+test('a focused instance layer does not take the Escape of the box', async ({ page }) => {
+  await page.goto('/?test=1&layout=studio&fixture=v37-variants');
+  await page.getByTestId('layer-name-inst').click();
+  // As in V51-A4: page point (-40, -40) is at the canvas origin, at zoom 2.
+  await canvas(page).dblclick({ position: { x: 180, y: 320 } });
+  await expect(page.getByTestId('instance-focus')).toHaveCount(1);
+  await openByKey(page);
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toBeHidden();
+  await expect(canvas(page)).toBeFocused();
+});

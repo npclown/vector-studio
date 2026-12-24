@@ -371,9 +371,58 @@ describe('V98-A03 modes, drags and what a key adds', () => {
   it('acts on the edited text in text edit mode, after a composition is committed', () => {
     const target = editorOf(LAYERS);
     ok(target, { type: 'enterTextEdit', id: 't' });
+    const input = (event: object) => target.execute({ type: 'input', event } as Command);
+    input({ kind: 'compositionstart' });
+    input({ kind: 'compositionupdate', data: '가' });
+    expect(target.getSnapshot().textEdit?.composition).not.toBeNull();
     expect(act(target, 'toggleTextStyle', { key: 'bold' })).toMatchObject({ ok: true });
-    expect(target.getSnapshot().textEdit?.id).toBe('t');
-    expect(JSON.stringify(target.query({ type: 'node', id: 't' }))).toContain('"weight":700');
+    expect(target.getSnapshot().textEdit).toMatchObject({ id: 't', composition: null });
+    const edited = JSON.stringify(target.query({ type: 'node', id: 't' }));
+    expect(edited).toContain('가');
+  });
+
+  it('fails while a press is held that is no drag yet: a marquee, a waiting press', () => {
+    const refused = { ok: false, code: 'editor.gesture-active' };
+    const point = (target: Editor, kind: string, x: number, y: number, ctrl = false) =>
+      target.execute({
+        type: 'input',
+        event: { kind, point: { x, y }, button: 0, modifiers: { ...none, ctrl } } as never,
+      });
+    // A marquee from an empty place.
+    const marquee = editorOf(LAYERS);
+    point(marquee, 'pointerdown', 600, 400);
+    point(marquee, 'pointermove', 650, 450);
+    expect(act(marquee, 'selectAll')).toEqual(refused);
+    point(marquee, 'pointerup', 650, 450);
+    expect(act(marquee, 'selectAll')).toMatchObject({ ok: true });
+    // V93-D8: a press with Ctrl on a layer waits for its release.
+    const waiting = editorOf(LAYERS);
+    select(waiting, 'g');
+    point(waiting, 'pointerdown', 410, 10, true);
+    const before = waiting.getSnapshot().document;
+    expect(act(waiting, 'delete')).toEqual(refused);
+    expect(waiting.getSnapshot().document).toBe(before);
+    point(waiting, 'pointerup', 410, 10, true);
+    expect(waiting.getSnapshot().selection).toEqual(['in']);
+    expect(act(waiting, 'delete')).toMatchObject({ ok: true });
+    // A press that the page lost.
+    const lost = editorOf(LAYERS);
+    point(lost, 'pointerdown', 600, 400);
+    expect(
+      lost.execute({ type: 'input', event: { kind: 'pointercancel', modifiers: none } }),
+    ).toMatchObject({
+      ok: true,
+    });
+    expect(act(lost, 'selectAll')).toMatchObject({ ok: true });
+  });
+
+  it("leaves the active tool's own keys to the tool", () => {
+    // Escape in the eyedropper goes back to Select; the action is the keymap's, on the selection.
+    const target = editorOf(LAYERS);
+    select(target, 'a');
+    ok(target, { type: 'setTool', tool: 'eyedropper' });
+    expect(act(target, 'exitScope')).toEqual(nothing);
+    expect(target.getSnapshot()).toMatchObject({ tool: 'eyedropper', selection: [] });
   });
 });
 
@@ -468,6 +517,23 @@ describe('V98-A04 the list', () => {
     });
     expect(entry(entriesOf(target), 'align-left').shortcut).toBe('Ctrl+J');
     expect(entry(entriesOf(target), 'copy').shortcut).toBe('Ctrl+Shift+C');
+    // A binding of the action with other args does something else than the entry.
+    ok(target, {
+      type: 'setKeymap',
+      bindings: [{ chord: 'Mod+J', action: 'duplicate', args: { offset: { x: 50, y: 0 } } }],
+    });
+    expect(entry(entriesOf(target), 'duplicate').shortcut).toBe('Ctrl+D');
+    ok(target, {
+      type: 'setKeymap',
+      bindings: [
+        { chord: 'Mod+D', action: null },
+        { chord: 'Mod+J', action: 'duplicate', args: { offset: { x: 50, y: 0 } } },
+        { chord: 'Mod+K', action: 'align', args: { edge: 'right' } },
+      ],
+    });
+    expect(entry(entriesOf(target), 'duplicate').shortcut).toBeNull();
+    expect(entry(entriesOf(target), 'align-left').shortcut).toBe('Alt+A');
+    expect(entry(entriesOf(target), 'align-right').shortcut).toBe('Alt+D');
   });
 
   it("lists an extension's bindings under Other and runs them", () => {
@@ -548,6 +614,9 @@ describe('V98-A05 greyed entries', () => {
       'redo',
       'togglePathClosed',
       'pasteStyle',
+      'selectSibling-next',
+      'toggleTextStyle-bold',
+      'toggleTextList-bullet',
     ]) {
       expect(off.has(id), id).toBe(true);
     }

@@ -57,16 +57,25 @@ export function CommandSearch({ onRun, placeImageShortcut = true }: CommandSearc
     else entry.run((command) => editor.execute(command));
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    // A key that an input method takes, to choose a candidate or to confirm, is not ours.
+    if (event.nativeEvent.isComposing) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       setPicked(nextCommandIndex(matches, active, event.key === 'ArrowDown' ? 1 : -1));
-    } else if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+    } else if (event.key === 'Enter') {
       event.preventDefault();
       if (!event.repeat) run(matches[active]);
     }
   };
   return (
-    <div className="vs-command-search" data-testid="command-search">
+    <div
+      className="vs-command-search"
+      data-testid="command-search"
+      // The field keeps the focus, whatever else is pressed.
+      onMouseDown={(event) => {
+        if (!(event.target instanceof HTMLInputElement)) event.preventDefault();
+      }}
+    >
       <input
         type="text"
         role="combobox"
@@ -95,8 +104,6 @@ export function CommandSearch({ onRun, placeImageShortcut = true }: CommandSearc
             aria-selected={index === active}
             aria-disabled={entry.disabled}
             data-testid={`command-${entry.id}`}
-            // The field keeps the focus.
-            onMouseDown={(event) => event.preventDefault()}
             onMouseMove={() => {
               if (!entry.disabled && index !== active) setPicked(index);
             }}
@@ -108,11 +115,10 @@ export function CommandSearch({ onRun, placeImageShortcut = true }: CommandSearc
           </li>
         ))}
       </ul>
-      {matches.length === 0 ? (
-        <p className="vs-command-empty" role="status">
-          No command matches
-        </p>
-      ) : null}
+      {/* Always there, so that a screen reader says the text when it comes. */}
+      <p className="vs-command-empty" role="status">
+        {matches.length === 0 ? 'No command matches' : ''}
+      </p>
     </div>
   );
 }

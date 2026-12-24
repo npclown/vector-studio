@@ -8,12 +8,12 @@ Linux container, no GPU: Node 22.24.0 (the repository pins 24.22.1, which CI run
 
 | Check | Criterion | Result |
 | --- | --- | --- |
-| `vitest run tests/unit/v98-command-search.test.ts` | A01 to A06 | 98 passed |
-| `pnpm test:unit`, whole suite | A08 | 8310 passed, 1 failed: `p3-b0r-identity`, which fails under Node 22 without this change too |
+| `vitest run tests/unit/v98-command-search.test.ts` | A01 to A06 | 100 passed |
+| `pnpm test:unit`, whole suite | A08 | 8311 passed, 2 failed: `p3-b0r-identity`, which fails under Node 22 without this change too, and the time limit of `v34-u2-auto-layout` A08 on the loaded container, which passed when run by itself (45 passed) |
 | `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm check:boundaries`, `pnpm build` | A08 | passed |
-| `pnpm test:v98-command-search` | A07 | 6 passed |
+| `pnpm test:v98-command-search` | A07 | 10 passed, three times in a row |
 | `pnpm test:m2-next-host`, each default chord pressed | A07 | 6 passed |
-| m8, v57 and v94 specs; v58 and v46 too, for the focus rules and the status bar | A08 | 18, 12, 6, 6 and 17 passed |
+| m8, v57 and v94 specs; v58, v46 and v93 too, for the focus rules, the status bar and the waiting press | A08 | 18, 12, 6, 6, 17 and 4 passed |
 
 Pictures from the last run, looked at: [one match](command-search.png), [a greyed entry](command-search-greyed.png).
 
@@ -29,7 +29,9 @@ First-draw timing: NOT RUN, since the renderer and its pipelines are unchanged.
 
 - By hand with a physical keyboard: that Chrome and Edge give the page `Ctrl+/` before they use it. NOT RUN: Playwright sends keys to the page directly.
 - A Mac: NOT RUN, none available.
-- Place image from the box with a real file picker: NOT RUN; the entry calls the toolbar button's function.
+- A real input method and a screen reader: NOT RUN; the composing keys are sent as events.
 
 ## Reviews
+
+- r1 (`reviewer`, 2026-12-25, at 50f27659, contract and code together): NOT READY. One blocking finding: `runAction` did not refuse while a press was held that was no drag yet (a marquee, a waiting Ctrl+press), and the contract claimed "as its key would" where the active tool takes a key first. Thirteen should-fix and nit findings: a missing composition test, entries left enabled without a selection, a chord shown for a binding with other args, the focus lost by a press on the box's edge, missing browser tests, limits to state, wording. All taken in r2: the editor now refuses while a press is held, the contract and the host guide say that a tool's own keys are no actions, and the tests were added.
 
