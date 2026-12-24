@@ -1068,6 +1068,16 @@ type SelectState =
        */
       hit: string | null;
       leaves: boolean;
+      /**
+       * A press on a layer inside a selected one (V95-D1): nothing moves before the pointer is
+       * `DRAG_THRESHOLD` away, so a click there still selects that layer.
+       */
+      slack: boolean;
+      /**
+       * With `slack`: the session scope lies below a selected node, so the drag leaves it, as a
+       * drag by that node's own background does (V95-D2); a click keeps it.
+       */
+      exits: boolean;
       /** The moving nodes' page-aligned bounds before the gesture, and the snap candidates. */
       bounds: Box | null;
       candidates: () => SnapSet;
@@ -1135,6 +1145,9 @@ type SelectState =
        * (snapping with it) and `leaves` applies only to a click.
        */
       container: boolean;
+      /** As a move's `slack` and `exits` (V95-D3): no copy is made before the threshold. */
+      slack: boolean;
+      exits: boolean;
       /**
        * The copies' duplicated frames, parent-chain rotations and snap candidates; null before
        * the first movement.
@@ -1842,8 +1855,22 @@ export function createSelectTool(
     // moves; otherwise a handle wins over the node under it.
     const reach = (4 * HANDLE_RADIUS) / zoom;
     const small = handles !== null && (handles.box.width < reach || handles.box.height < reach);
+    // V95-D1: a layer inside a selected one, which a drag moves in its place.
+    const tree = documentTree(document);
+    const within =
+      hit !== null &&
+      !event.modifiers.shift &&
+      !selection.includes(hit) &&
+      selection.some((id) => isAncestor(tree, id, hit));
+    // The scope lies below a selected node: the drag leaves it.
+    const session = context.query({ type: 'scope' });
+    const exits =
+      within && session !== null && selection.some((id) => isAncestor(tree, id, session));
     const movesSmall =
-      small && hit !== null && selection.includes(hit) && insideHandles(handles, event.point);
+      small &&
+      hit !== null &&
+      (selection.includes(hit) || within) &&
+      insideHandles(handles, event.point);
     // V-29: an edge between the handles resizes from on or just outside the box (inside it a
     // press keeps acting on the node or the selection there, V-27).
     const edgesOn = !edgesOff && handles !== null && !insideHandles(handles, event.point);
@@ -1930,6 +1957,8 @@ export function createSelectTool(
             selection,
             inBox: true,
             container: false,
+            slack: false,
+            exits: false,
             copies: null,
           };
         }
@@ -1953,7 +1982,7 @@ export function createSelectTool(
       // Alt-drag: the selection and scope changes wait for the first movement or the release
       // (sections 4.3 and 5).
       if (context.gesture.begin()) {
-        const moveSet = selection.includes(hit) || container ? selection : [hit];
+        const moveSet = selection.includes(hit) || container || within ? selection : [hit];
         const bounds = boundsOf(document, moveSet);
         state = {
           kind: 'duplicate',
@@ -1966,6 +1995,8 @@ export function createSelectTool(
           selection,
           inBox: false,
           container,
+          slack: within,
+          exits,
           copies: null,
         };
       }
@@ -1975,6 +2006,12 @@ export function createSelectTool(
     if (event.modifiers.shift) {
       const ids = held.includes(hit) ? held.filter((id) => id !== hit) : [...held, hit];
       context.execute({ type: 'setSelection', ids });
+      return;
+    }
+    // V-95 (Figma): a drag from a layer inside a selected one (a child of a selected top-level
+    // frame or component, for example) moves the selection; a click still selects that layer.
+    if (within) {
+      beginMove(event, context, hit, false, exits ? 'exits' : 'slack');
       return;
     }
     if (!selection.includes(hit)) context.execute({ type: 'setSelection', ids: [hit] });
@@ -1987,6 +2024,8 @@ export function createSelectTool(
     context: ToolContext,
     hit: string | null,
     leaves: boolean,
+    /** V95-D2: a press on a layer inside a selected node; `exits` when its drag leaves the scope. */
+    inside: 'slack' | 'exits' | null = null,
   ): void {
     if (context.gesture.begin()) {
       const ids = context.query({ type: 'selection' });
@@ -2001,8 +2040,11 @@ export function createSelectTool(
         moved: false,
         hit,
         leaves,
+        slack: inside !== null,
+        exits: inside === 'exits',
         bounds: bounds === null ? null : boxOfFrame(bounds),
-        candidates: lazySnapSet(context, ids),
+        candidates:
+          inside === 'exits' ? lazySnapSet(context, ids, null) : lazySnapSet(context, ids),
       };
     }
   }
@@ -2226,6 +2268,14 @@ export function createSelectTool(
     const dx = event.point.x - state.start.x;
     const dy = event.point.y - state.start.y;
     if (!state.moved && dx === 0 && dy === 0) return;
+    if (
+      !state.moved &&
+      (state.kind === 'move' || state.kind === 'duplicate') &&
+      state.slack &&
+      distance(event.point, state.start) < DRAG_THRESHOLD / zoomOf(context)
+    ) {
+      return;
+    }
     state.moved = true;
     if (state.kind === 'crop') {
       cropMove(state, event, context);
@@ -2320,7 +2370,7 @@ export function createSelectTool(
           candidates: lazySnapSet(
             context,
             ids,
-            state.container ? context.query({ type: 'scope' }) : state.scope,
+            state.exits ? null : state.container ? context.query({ type: 'scope' }) : state.scope,
           ),
         };
       }
@@ -2439,7 +2489,8 @@ export function createSelectTool(
           const drop = dropAdoption(
             document,
             context.query({ type: 'activePage' }),
-            context.query({ type: 'scope' }),
+            // V95-D2: the scope that the drag leaves does not take the drop.
+            current.exits ? null : context.query({ type: 'scope' }),
             [...moving.keys()],
             event.point,
             current.start,
@@ -2466,6 +2517,9 @@ export function createSelectTool(
       }
       // An Alt-drag commits the duplicate and the move as one step.
       context.gesture.commit();
+      if ((current.kind === 'move' || current.kind === 'duplicate') && current.moved) {
+        leavesScope ||= current.exits;
+      }
       if (leavesScope) context.execute({ type: 'setScope', id: null });
       // A click without movement selects the target hit, even inside a larger selection; on
       // empty space inside the box (V-27) it acts as a click on empty canvas.

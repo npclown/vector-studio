@@ -308,7 +308,7 @@ describe('V92-A3 the number fields', () => {
       ...names(['Fill stop 2 offset', 'Stroke stop 2 offset'], 'factor 0.01 0.1 1'),
       ...names(['Fill opacity', 'Fill 2 opacity', 'Effect 1 opacity'], OPACITY),
       ...names(['Layout grid 1 opacity', 'Layout grid 2 opacity'], OPACITY),
-      ...names(['Layer opacity', 'Canvas grid opacity'], OPACITY),
+      ...names(['Layer opacity', 'Canvas grid opacity', 'Opacity value'], OPACITY),
       'Tile scale': 'percent 1 1 10000',
       'Image zoom': 'percent 1 100 10000',
       ...names(['Effect 1 X', 'Effect 1 Y', 'Gap', 'Line gap'], OFFSET),

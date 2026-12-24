@@ -366,6 +366,40 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
   ];
 }
 
+/**
+ * V96-M2: the menu of a layer row. The canvas menu's items for the selection, without "Paste
+ * here" (a row names no place on the page), and after the first group "Rename"
+ * (`context-rename`), enabled for exactly one selected layer, with the chord of the keymap's
+ * `rename` action; it calls `rename` with the layer's ID and sends no command. Empty without a
+ * selection.
+ */
+export function layerMenuItems(
+  snapshot: EditorSnapshot,
+  rename: (id: string) => void,
+): ContextMenuModel {
+  const { selection } = snapshot;
+  if (selection.length === 0) return [];
+  const [edit, ...rest] = contextMenuItems({ snapshot, point: { x: 0, y: 0 } });
+  const only = selection.length === 1 ? selection[0]! : null;
+  return [
+    edit!.filter((entry) => entry.clipboard !== 'paste'),
+    [
+      item(
+        'rename',
+        'Rename',
+        shortcutFor(snapshot.keymap, 'rename'),
+        only === null
+          ? null
+          : () => {
+              rename(only);
+              return null;
+            },
+      ),
+    ],
+    ...rest,
+  ];
+}
+
 /** Page units, at zoom 1, around the selection box that still count as inside it. */
 const BOX_MARGIN = 8;
 

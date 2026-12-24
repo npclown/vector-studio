@@ -208,7 +208,7 @@ export function StudioShell({
         </section>
         <section className="vs-layers">
           <h2 className="vs-heading">Layers</h2>
-          <LayerTree height="100%" />
+          <LayerTree height="100%" search rowMenu />
         </section>
       </aside>
       <div ref={cell} className="vs-canvas" data-testid="studio-canvas">
@@ -407,6 +407,8 @@ const STUDIO_CSS = `
 .vs-layers > [data-testid='layers'] { flex: 1; min-height: 0; }
 .vs-layers [role='toolbar'][aria-label='arrange'] { padding: 0 8px 4px; gap: 2px !important; flex-wrap: wrap; }
 .vs-layers [role='toolbar'][aria-label='arrange'] button { color: var(--vs-muted); }
+.vs-layers [role='search'] { padding: 0 8px 4px; gap: 2px !important; align-items: center; }
+.vs-layers [data-testid='layer-search-count'] { padding: 0 8px 4px; color: var(--vs-muted); font-size: 11px; }
 .vs-layers li { align-items: center; gap: 4px !important; padding-right: 4px; }
 .vs-layers li:hover { background: var(--vs-hover); }
 .vs-layers li[data-selected='true'] { background: var(--vs-accent-soft); }
