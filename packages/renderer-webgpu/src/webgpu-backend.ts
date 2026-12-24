@@ -43,7 +43,9 @@ import {
   type FoundationExperimentSnapshot,
 } from './foundation-experiment.js';
 import {
+  DEFERRED_PIPELINE_GROUPS,
   createBrowserWebGpuPlatform,
+  type DeferredPipelineGroup,
   type WebGpuCanvasContextPort,
   type WebGpuDevicePort,
   type WebGpuDeviceError,
@@ -53,6 +55,7 @@ import {
   type WebGpuPlatform,
   type WebGpuPrimitiveSceneCreationPort,
   type WebGpuPrimitiveScenePort,
+  type WebGpuPrimitiveSceneResult,
   type WebGpuSceneCaptureForTesting,
 } from './webgpu-platform.js';
 
@@ -214,6 +217,10 @@ export class WebGpuBackend implements RendererLifecycle<WebGpuSurface>, Renderer
   #primitiveMode = false;
   #primitiveCreation: WebGpuPrimitiveSceneCreationPort | undefined;
   #primitiveScene: WebGpuPrimitiveScenePort | undefined;
+  /** What the statistics have counted of the current scene (V-64: its groups settle later). */
+  #scenePipelineTotals = { modules: 0, pipelines: 0 };
+  /** V-64 contract, V64-K3: a frame was not submitted because a pipeline group is pending. */
+  #frameHeld = false;
   #capabilityResult: RendererCapabilityResult | undefined;
   #canvas: HTMLCanvasElement | undefined;
   #context: WebGpuCanvasContextPort | undefined;
@@ -490,8 +497,9 @@ export class WebGpuBackend implements RendererLifecycle<WebGpuSurface>, Renderer
 
   /**
    * V35-K7: whether this generation draws blend roots with their mode; false before
-   * initialization, for a source that does not ask for them, when the blend pipelines are
-   * unavailable, or when the canvas could not be configured to be read at 1x.
+   * initialization, for a source that does not ask for them, while the blend pipelines are still
+   * being created (V64-K4; frames that need them wait), when they are unavailable, or when the
+   * canvas could not be configured to be read at 1x.
    */
   get blendPipelineAvailable(): boolean {
     const scene = this.#primitiveScene;
@@ -512,7 +520,8 @@ export class WebGpuBackend implements RendererLifecycle<WebGpuSurface>, Renderer
 
   /**
    * E41 section 5.3: whether this generation draws effects; false before initialization, for a
-   * source that does not ask for them, or when the effect pipelines are unavailable.
+   * source that does not ask for them, while the effect pipelines are still being created
+   * (V64-K4; frames that need them wait), or when they are unavailable.
    */
   get effectPipelineAvailable(): boolean {
     return this.#primitiveScene?.effectPipelineAvailable === true;
@@ -879,7 +888,7 @@ export class WebGpuBackend implements RendererLifecycle<WebGpuSurface>, Renderer
     }
 
     let foundation;
-    let primitive;
+    let primitive: WebGpuPrimitiveSceneResult | undefined;
     try {
       if (!this.#primitiveMode) {
         const experiment =
@@ -923,6 +932,15 @@ export class WebGpuBackend implements RendererLifecycle<WebGpuSurface>, Renderer
             ? { effectContentForTesting: true }
             : {}),
         };
+        // V-64 contract, V64-K1: the frame waits only for the pipelines it draws with. Under a
+        // test hook every pipeline comes with the scene, as a hook's checks below need them.
+        const staged =
+          !this.#hooksSet() &&
+          Object.keys(hooks).length === 0 &&
+          (this.#clipPipelineRequired ||
+            this.#paintPipelineRequired ||
+            this.#layerPipelineRequired ||
+            this.#textPipelineRequired);
         primitiveCreation =
           this.#meshPipelineRequired ||
           this.#clipPipelineRequired ||
@@ -948,6 +966,21 @@ export class WebGpuBackend implements RendererLifecycle<WebGpuSurface>, Renderer
                 ...((this.#blendPipelineRequired || this.#backdropSnapshotRequired) &&
                 this.#layerPipelineRequired
                   ? { blendPipeline: true }
+                  : {}),
+                ...(staged
+                  ? {
+                      onPipelineGroupSettled: (group) => {
+                        if (
+                          primitive === undefined ||
+                          this.#primitiveScene !== primitive.scene ||
+                          this.#state !== 'ready' ||
+                          this.#generation !== generation
+                        ) {
+                          return;
+                        }
+                        this.#pipelineGroupSettled(primitive.scene, group, generation);
+                      },
+                    }
                   : {}),
                 ...hooks,
               })
@@ -1030,8 +1063,9 @@ export class WebGpuBackend implements RendererLifecycle<WebGpuSurface>, Renderer
         this.#primitiveCreation = primitiveCreation;
         this.#primitiveScene = primitive.scene;
         this.#setPrimitiveTarget(primitive.scene, generation, format);
-        this.#shaderModulesCreated += primitive.scene.shaderModulesCreated;
-        this.#pipelinesCreated += primitive.scene.pipelinesCreated;
+        this.#frameHeld = false;
+        this.#scenePipelineTotals = { modules: 0, pipelines: 0 };
+        this.#countPipelines(primitive.scene);
       } else if (foundation !== undefined) {
         this.#foundationCreation = creation;
         this.#scene = foundation.scene;
@@ -1110,60 +1144,10 @@ export class WebGpuBackend implements RendererLifecycle<WebGpuSurface>, Renderer
       }
     }
 
-    // E22-K4: once per generation, when the scene comes up without the clip variants a source
-    // that draws clips asked for; its clipped draws are not drawn (P4 U3, fail closed). A
-    // backend test hook has already failed the generation above.
-    if (
-      primitive !== undefined &&
-      this.#clipPipelineRequired &&
-      primitive.scene.clipPipelineAvailable !== true
-    ) {
-      this.#emit(
-        DIAGNOSTIC_CODES.CLIP_UNAVAILABLE,
-        'The clip pipelines are unavailable; clipped and masked content is not drawn.',
-        'warning',
-        generation,
-      );
-      if (!this.#isCurrent(token)) {
-        releaseAttempt();
-        if (this.#pendingAttemptRelease === releaseAttempt) {
-          this.#pendingAttemptRelease = undefined;
-        }
-        return this.#stale(generation);
-      }
-    }
-
-    // E23 contract, section 5 (the E22-K4 rule): once per generation, when the scene comes up
-    // without the paint variants a source that draws gradients asked for; its gradient draws
-    // are not drawn (fail closed). A backend test hook has already failed the generation above.
-    if (
-      primitive !== undefined &&
-      this.#paintPipelineRequired &&
-      primitive.scene.paintPipelineAvailable !== true
-    ) {
-      this.#emit(
-        DIAGNOSTIC_CODES.PAINT_UNAVAILABLE,
-        'The paint pipelines are unavailable; content with a gradient paint is not drawn.',
-        'warning',
-        generation,
-      );
-      if (!this.#isCurrent(token)) {
-        releaseAttempt();
-        if (this.#pendingAttemptRelease === releaseAttempt) {
-          this.#pendingAttemptRelease = undefined;
-        }
-        return this.#stale(generation);
-      }
-    }
-
-    // E28-D1: once per generation, when the scene comes up without the text pipelines a source
-    // that draws text asked for; its text is not drawn (fail closed).
-    if (
-      primitive !== undefined &&
-      this.#textPipelineRequired &&
-      primitive.scene.textPipelineAvailable !== true
-    ) {
-      this.#emitTextUnavailable('pipeline', generation);
+    // V-64 contract, V64-K4: a group a staged creation has not settled is reported when it is.
+    for (const group of DEFERRED_PIPELINE_GROUPS) {
+      if (primitive === undefined || primitive.scene.pendingPipelineGroups?.has(group)) continue;
+      if (!this.#reportGroupUnavailable(primitive.scene, group, generation)) continue;
       if (!this.#isCurrent(token)) {
         releaseAttempt();
         if (this.#pendingAttemptRelease === releaseAttempt) {
@@ -1195,6 +1179,66 @@ export class WebGpuBackend implements RendererLifecycle<WebGpuSurface>, Renderer
       this.invalidate({ reason: 'initialization' });
     }
     return result;
+  }
+
+  /**
+   * Reports, once per generation, a pipeline group the source asked for and the scene came up
+   * without; true when it did. A backend test hook has already failed the generation instead.
+   * The layer, effect and blend groups have no diagnostic (their contracts' fallbacks apply).
+   */
+  #reportGroupUnavailable(
+    scene: WebGpuPrimitiveScenePort,
+    group: DeferredPipelineGroup,
+    generation: number,
+  ): boolean {
+    if (group === 'clip' && this.#clipPipelineRequired && scene.clipPipelineAvailable !== true) {
+      // E22-K4: the source's clipped draws are not drawn (P4 U3, fail closed).
+      this.#emit(
+        DIAGNOSTIC_CODES.CLIP_UNAVAILABLE,
+        'The clip pipelines are unavailable; clipped and masked content is not drawn.',
+        'warning',
+        generation,
+      );
+      return true;
+    }
+    if (group === 'paint' && this.#paintPipelineRequired && scene.paintPipelineAvailable !== true) {
+      // E23 contract, section 5 (the E22-K4 rule): gradient draws are not drawn (fail closed).
+      this.#emit(
+        DIAGNOSTIC_CODES.PAINT_UNAVAILABLE,
+        'The paint pipelines are unavailable; content with a gradient paint is not drawn.',
+        'warning',
+        generation,
+      );
+      return true;
+    }
+    if (group === 'text' && this.#textPipelineRequired && scene.textPipelineAvailable !== true) {
+      // E28-D1: the source's text is not drawn (fail closed).
+      this.#emitTextUnavailable('pipeline', generation);
+      return true;
+    }
+    return false;
+  }
+
+  /** V-64 contract, V64-K3 and K4: a group of the current scene settled after `ready`. */
+  #pipelineGroupSettled(
+    scene: WebGpuPrimitiveScenePort,
+    group: DeferredPipelineGroup,
+    generation: number,
+  ): void {
+    this.#countPipelines(scene);
+    // Cleared first: a diagnostic listener may dispose the backend or render.
+    const held = this.#frameHeld;
+    this.#frameHeld = false;
+    this.#reportGroupUnavailable(scene, group, generation);
+    if (held) this.invalidate({ reason: 'initialization' });
+  }
+
+  /** Adds what the scene has created since the last call to the statistics. */
+  #countPipelines(scene: WebGpuPrimitiveScenePort): void {
+    const { shaderModulesCreated: modules, pipelinesCreated: pipelines } = scene;
+    this.#shaderModulesCreated += modules - this.#scenePipelineTotals.modules;
+    this.#pipelinesCreated += pipelines - this.#scenePipelineTotals.pipelines;
+    this.#scenePipelineTotals = { modules, pipelines };
   }
 
   #attachDeviceObservers(device: WebGpuDevicePort, generation: number): void {
@@ -1601,6 +1645,8 @@ export class WebGpuBackend implements RendererLifecycle<WebGpuSurface>, Renderer
           this.#emitTextUnavailable('page-allocation', generation);
         }
         if (submission.status !== 'submitted') {
+          this.#frameHeld =
+            submission.status === 'not-ready' && (scene.pendingPipelineGroups?.size ?? 0) > 0;
           this.#reportPrimitiveSubmission(submission);
           return;
         }
@@ -1613,6 +1659,7 @@ export class WebGpuBackend implements RendererLifecycle<WebGpuSurface>, Renderer
           return;
         }
         const acknowledgeStart = measuring ? this.#now() : 0;
+        this.#frameHeld = false;
         source.acknowledge(submission.receipt);
         if (measuring) {
           frameMeasure(E30_FRAME_MEASURES.acknowledge, acknowledgeStart, this.#now());
@@ -1744,6 +1791,11 @@ export class WebGpuBackend implements RendererLifecycle<WebGpuSurface>, Renderer
     ) {
       throw new Error('Primitive target metadata is unavailable.');
     }
+    // V-64 contract, V64-K2: a pending group counts as there, so the packet asks for what it
+    // needs and is held, instead of leaving it out. A group that then fails counts as missing.
+    const pending = scene.pendingPipelineGroups;
+    const effects = scene.effectPipelineAvailable === true || pending?.has('effect') === true;
+    const blends = scene.blendPipelineAvailable === true || pending?.has('blend') === true;
     return Object.freeze({
       generation: this.#generation,
       surfaceRevision: this.#surfaceRevision,
@@ -1757,20 +1809,16 @@ export class WebGpuBackend implements RendererLifecycle<WebGpuSurface>, Renderer
         ? { maxTextureDimension2D: scene.maxTextureDimension2D }
         : {}),
       // E41 U5b: effect layers may reach past the target once the shifted variants exist.
-      ...(this.#effectPipelineRequired && scene.effectPipelineAvailable
-        ? { offTargetEffectLayers: true }
-        : {}),
+      ...(this.#effectPipelineRequired && effects ? { offTargetEffectLayers: true } : {}),
       // V35-K7: blend roots draw with their mode once the blend pipeline exists and the main
       // pass's attachment can be read (the canvas at 1x, the multisample attachment at 4x).
-      ...(this.#blendPipelineRequired &&
-      scene.blendPipelineAvailable === true &&
-      (scene.sampleCount === 4 || this.#canvasReadable)
+      ...(this.#blendPipelineRequired && blends && (scene.sampleCount === 4 || this.#canvasReadable)
         ? { blendLayers: true }
         : {}),
       // V-36 section 5.2: background blur snapshots the main target under the same conditions.
       ...(this.#backdropSnapshotRequired &&
-      scene.effectPipelineAvailable === true &&
-      scene.blendPipelineAvailable === true &&
+      effects &&
+      blends &&
       (scene.sampleCount === 4 || this.#canvasReadable)
         ? { backdropSnapshots: true }
         : {}),

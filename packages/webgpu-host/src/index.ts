@@ -47,8 +47,9 @@ export type EditorRendererOptions = Readonly<
  * (`EditorOptions.projectEffects` `true` or off) draws as before. `blend: 'v0'` (V-35, V35-K2)
  * draws node and fill blend modes; a scene without one draws exactly as on 'none' (V35-A06), and
  * a backend that cannot create the blend pipeline reports `blendPipelineAvailable` false and
- * falls back by itself (V35-K7), so an editor that does not project blend modes
- * (`EditorOptions.projectBlend` off) draws as before. With an `imageSource` (V-32,
+ * falls back by itself (V35-K7; it is also false for the first seconds, while the pipelines are
+ * still being created and frames that need them wait, V-64), so an editor that does not project
+ * blend modes (`EditorOptions.projectBlend` off) draws as before. With an `imageSource` (V-32,
  * V32-H1: `createImageSource` of `@vector-studio/react`) the paints are `'image'`, gradients and
  * image fills, which an editor created with `projectImages: true` projects; a scene without image
  * paints draws exactly as on 'gradient' (V32-A09).
