@@ -60,15 +60,15 @@ function heldCreation() {
 }
 
 describe('V-59 parallel pipeline creation', () => {
-  it('asks for the 156 editor pipelines in one batch per group', async () => {
+  it('asks for the 164 editor pipelines in one batch per group', async () => {
     const { creation, accounting, take, live } = heldCreation();
     const batches: number[] = [];
     for (let batch = await take(); batch.length > 0; batch = await take()) {
       batches.push(batch.length);
       for (const { resolve } of batch) resolve();
     }
-    // Primitive, mesh, clip, paint, layer, text, effect, blend.
-    expect(batches).toEqual([1, 14, 15, 20, 40, 4, 57, 5]);
+    // Primitive, mesh, clip, paint, layer, text, effect, blend, V-71's trims.
+    expect(batches).toEqual([1, 14, 15, 20, 40, 4, 57, 5, 8]);
     const { scene } = await creation.result;
     expect(scene).toMatchObject({
       meshPipelineAvailable: true,
@@ -79,14 +79,14 @@ describe('V-59 parallel pipeline creation', () => {
       effectPipelineAvailable: true,
       blendPipelineAvailable: true,
     });
-    expect(live()).toBe(156);
+    expect(live()).toBe(164);
     creation.dispose();
     expect(accounting.snapshot().live).toBe(0);
   });
 
   it.each([
-    ['clip', 1 + 14, 84, (label: string) => label.endsWith('p3-mesh-fill-4x+clip-v0')],
-    ['effect', 1 + 14 + 15 + 20 + 40 + 4, 97, (label: string) => label.endsWith('effect-blur')],
+    ['clip', 1 + 14, 92, (label: string) => label.endsWith('p3-mesh-fill-4x+clip-v0')],
+    ['effect', 1 + 14 + 15 + 20 + 40 + 4, 101, (label: string) => label.endsWith('effect-blur')],
   ])(
     'a failure in the %s group keeps none of its pipelines, also those that finish later',
     async (group, before, after, fails) => {
