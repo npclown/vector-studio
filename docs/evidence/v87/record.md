@@ -7,6 +7,10 @@ At 6e9963e0, a fresh clone after install and build:
 - **V87-A03** (`tests/gpu/v87-rounded-clip.spec.ts`): Chrome 2/2, Edge 2/2. 25 scenes at 1x and 4x against the CPU oracle, interior at most 1.00/255 (limit 2), edges at most 0.91/255 (limit 4), the same in both browsers.
 - **V87-A04** (`tests/gpu/p4-clip-mask.spec.ts`): Chrome 9/9, Edge 9/9.
 
+At 256e13ef, all suites, 264 of 264 (each browser): `test:v87-frame-corners` 8/8, `test:v84-clip-content` 5/5, `test:v83-image-crop` 1/1, `test:v53-flip` 5/5, `test:v54-copy-style` 1/1, `test:v39-styles` 5/5, `test:v62-panel-names` 5/5, `test:v37-next-host` 1/1, m1 1/1, m2 6/6, m4 5/5, m7 2/2, m8 18/18, `test:v30-export` 58/58, and the GPU specs `v87-rounded-clip` 2/2 (interior 1.00, edges 0.91 of 255) and `p4-clip-mask` 9/9. SVG against PNG at most 2.00 of 255, canvas against PNG at most 5.00.
+
+That run showed a seam between an image and an outside border at a round corner: white of 82 on the canvas and 63 in the PNG. V87-R6 removes it; the later head's run is below.
+
 ### First draw (V87-A05)
 
 `tooling/measure-first-draw.mjs`, main e62757a3 (before V-85, V-86 and V-87) and the branch alternating, two rounds with the server ports swapped, ten runs per side after a discarded warm-up. AMD Ryzen 7 3700X, GeForce GTX 1660 SUPER. Medians of `firstDrawn` in ms; both sides create 156 pipelines from 42 modules.
@@ -35,10 +39,11 @@ A05 v87-drop shadow: 3.00/255 at (201, 145) channel 2: 170.0 for 173.0, 4.5 % ex
 A10 drop shadow, canvas against PNG: 5.00/255 at (194, 164) channel 0: 218.0 for 223.0
 A05 v87-inner shadow: 1.00/255 at (60, 83) channel 2: 147.0 for 148.0, 4.3 % excluded, draws 1.00
 A10 inner shadow, canvas against PNG: 5.00/255 at (82, 46) channel 0: 139.0 for 134.0
-A05 v87-outside border: 0.00/255 at , 6.0 % excluded, draws 0.00
-A10 outside border, canvas against PNG: 5.00/255 at (108, 159) channel 1: 5.0 for 0.0
+A05 v87-outside border: 0.00/255 at , 5.7 % excluded, draws 0.00
+A10 outside border, canvas against PNG: 1.00/255 at (52, 81) channel 1: 178.0 for 179.0
 A10 frame against rectangle: 0.00/255 at
-A10 seam, white showing through of 255: {"png":{"corner":64,"elsewhere":0},"canvas":{"corner":83,"elsewhere":0}}
+A10 seam, white showing through of 255: {"png":{"corner":0,"elsewhere":0},"canvas":{"corner":0,"elsewhere":0}}
+A10 seam of a rectangle: {"png":{"corner":0,"elsewhere":0},"canvas":{"corner":0,"elsewhere":0}}
 ```
 
-**The seam** (contract section 9). In a frame without a fill, whose image covers its whole box and whose border lies outside, the white board behind shows through the antialiased line between image and border along a round corner: at most 64 of 255 in the PNG and 83 of 255 on the canvas, within 1.5 units of the edge and nowhere else. A frame with a fill shows its own fill there.
+**The seam.** Before V87-R6 up to 64 of 255 showed through in the PNG and 83 on the canvas, within 1.5 units of the edge; with it nothing does, as for a rounded rectangle with the same image and border.

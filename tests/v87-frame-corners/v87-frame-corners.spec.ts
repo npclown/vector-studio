@@ -247,9 +247,15 @@ test('V87-A10 JPEG and PDF cut with the same outline', async ({ page }) => {
   expect(square.filter((clip) => clip === 're')).toHaveLength(2);
 });
 
-test('V87-A10 the seam between an image and an outside border is recorded', async ({ page }) => {
+test('V87-A10 no seam shows between an image and an outside border', async ({ page }) => {
   await openCanvas(page);
   const own = await board(page, BOARD, WHITE);
+  const asset = quarterPicture(['blue', 'blue', 'blue', 'blue']);
+  const radii = [48, 48, 48, 48] as const;
+  const dress = async (id: string) => {
+    await ok(page, { type: 'setNodeProps', id, props: { cornerRadii: radii } });
+    await ok(page, { type: 'setStyle', ids: [id], style: { stroke: border(BLUE, 10) } });
+  };
   const id = await ok(page, {
     type: 'createFrame',
     frame: CARD,
@@ -258,11 +264,8 @@ test('V87-A10 the seam between an image and an outside border is recorded', asyn
     parent: own,
   });
   const image = await rectangle(page, id, CARD, WHITE);
-  const asset = quarterPicture(['blue', 'blue', 'blue', 'blue']);
   await ok(page, { type: 'setImageFill', ids: [image], asset });
-  const radii = [48, 48, 48, 48] as const;
-  await ok(page, { type: 'setNodeProps', id, props: { cornerRadii: radii } });
-  await ok(page, { type: 'setStyle', ids: [id], style: { stroke: border(BLUE, 10) } });
+  await dress(id);
   // Everything within the border's outer edge is blue, so red is the white board showing through.
   const seam = (picture: OracleImage) => {
     let [corner, elsewhere] = [0, 0];
@@ -281,9 +284,17 @@ test('V87-A10 the seam between an image and an outside border is recorded', asyn
   save('seam.png', await exportFile(page, own, 'png', 2));
   const found = { png: seam(await png(page, own, 1)), canvas: seam(await onCanvas(page)) };
   save('seam-canvas.png', await page.screenshot());
+  // The same picture as a rounded rectangle with an image fill and the same border.
+  await visible(page, id, false);
+  const alone = await rectangle(page, own, CARD, WHITE);
+  await ok(page, { type: 'setImageFill', ids: [alone], asset });
+  await dress(alone);
+  const same = { png: seam(await png(page, own, 1)), canvas: seam(await onCanvas(page)) };
   console.log(`A10 seam, white showing through of 255: ${JSON.stringify(found)}`);
-  expect(found.png.elsewhere).toBeLessThanOrEqual(1);
-  expect(found.canvas.elsewhere).toBeLessThanOrEqual(1);
+  console.log(`A10 seam of a rectangle: ${JSON.stringify(same)}`);
+  for (const { corner, elsewhere } of [found.png, found.canvas]) {
+    expect(Math.max(corner, elsewhere)).toBeLessThanOrEqual(2);
+  }
 });
 
 test('V87-A11 the fields in the panel: type a radius, see and click the cut corner, undo', async ({

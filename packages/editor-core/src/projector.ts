@@ -19,6 +19,7 @@ import type {
   SceneTextRun,
   SceneTextUnderline,
   TextLayoutResult,
+  SceneClip,
 } from '@vector-studio/contracts';
 import { SCENE_TEXT_MAX_CLUSTERS } from '@vector-studio/contracts';
 import type {
@@ -1258,6 +1259,34 @@ type FrameUnit = Readonly<{
 }>;
 
 /**
+ * The clip of a rounded frame's content. Under a solid, opaque border outside the edge it reaches
+ * to the middle of that border, which is drawn over it (V87-R6): cut at the edge itself, content
+ * and border would each cover a part of the edge's pixels and let what lies behind show through.
+ */
+function roundedClip(
+  width: number,
+  height: number,
+  radii: CornerRadii,
+  strokes: readonly Stroke[],
+): SceneClip {
+  const covering = strokes.filter(
+    ({ align, dash, color }) =>
+      align === 'outside' && dash === null && !('stops' in color) && color.a === 1,
+  );
+  const grow = Math.max(0, ...covering.map((stroke) => stroke.width / 2));
+  const [tl, tr, br, bl] = radii;
+  return {
+    kind: 'rect',
+    x: -grow || 0,
+    y: -grow || 0,
+    width: width + 2 * grow,
+    height: height + 2 * grow,
+    // Also at a square corner, so that a bevelled border still covers it.
+    cornerRadii: [tl + grow, tr + grow, br + grow, bl + grow],
+  };
+}
+
+/**
  * The scene nodes of a frame (section 5), outer first: the outer container, its content
  * container (rect clip, none when the frame is open: V84-R1) holding the background and `children`,
  * and a border per stroke. The paints are composed in the unit's own box (M4-P1): an instance's in
@@ -1346,7 +1375,9 @@ function frameSnapshots(
       // V84-R1: an open frame's content is not cut.
       clip: open
         ? null
-        : { kind: 'rect', x: 0, y: 0, width, height, ...(round ? { cornerRadii: radii } : {}) },
+        : round
+          ? roundedClip(width, height, radii, strokes)
+          : { kind: 'rect', x: 0, y: 0, width, height },
     },
   ];
   snapshots.push(...backgrounds, ...borders);

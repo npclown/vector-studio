@@ -267,6 +267,33 @@ describe('V87-A06 projection', () => {
     }
   });
 
+  it('R6: an opaque outside border covers the edge of the clip, and only such a border', () => {
+    const clipOf = (extra: object, more: object = {}) =>
+      clipIn(card({ ...ROUND, stroke: stroke({ width: 8, align: 'outside', ...extra }), ...more }));
+    const edge = { kind: 'rect', x: 0, y: 0, width: 100, height: 100 };
+    const grown = { kind: 'rect', x: -4, y: -4, width: 108, height: 108 };
+    expect(clipOf({})).toEqual({ ...grown, cornerRadii: [14, 24, 34, 44] });
+    // A square corner stays inside the border whatever its join.
+    expect(clipOf({ join: 'bevel' }, { cornerRadii: [10, 0, 0, 0] })).toEqual({
+      ...grown,
+      cornerRadii: [14, 4, 4, 4],
+    });
+    // Any one of several strokes does, and the widest counts.
+    const thin = { moreStrokes: [stroke({ width: 2, align: 'outside' })] };
+    expect(clipOf({}, thin)).toMatchObject(grown);
+    const kept = { ...edge, cornerRadii: ROUND.cornerRadii };
+    for (const extra of [
+      { align: 'inside' },
+      { color: { ...black, a: 0.5 } },
+      { dash: { pattern: [4, 4], phase: 0 } },
+    ]) {
+      expect(clipOf(extra), JSON.stringify(extra)).toEqual(kept);
+    }
+    expect(clipIn(card({ ...ROUND, stroke: stroke({ width: 8 }) }))).toEqual(kept);
+    // A square frame draws as before V-87.
+    expect(clipIn(card({ stroke: stroke({ width: 8, align: 'outside' }) }))).toEqual(edge);
+  });
+
   it('S3: the drawn radii fit the box, the stored ones stay', () => {
     const nodes = card({ cornerRadii: [150, 50, 0, 0] });
     expect(clipIn(nodes)).toMatchObject({ cornerRadii: [75, 25, 0, 0] });

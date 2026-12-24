@@ -34,6 +34,7 @@ Out of scope: component sets, a radius override on one instance, corner smoothin
 - **V87-R3 border.** The border is drawn as the stroke of a rectangle with the same size, radii and stroke would be, as a primitive or as an outline. A border inside or outside the edge keeps V71-R2's arrangement, with the background a rounded outline.
 - **V87-R4 rest.** A square frame projects exactly today's nodes. IDs, order and counts of nodes never change. Opacity, blend modes and effects act on what is drawn, so a drop shadow, an inner shadow and a background blur follow the round corners. `visualBounds` and export sizes stay those of the box.
 - **V87-R5 exports.** SVG, PNG, JPEG and PDF cut with a path of the rounded rectangle instead of a rectangle. A square clip writes the bytes it writes today.
+- **V87-R6 under an outside border** (added 2026-12-24). When a rounded frame has a stroke outside the edge that is solid, opaque and not dashed, the content's clip reaches to the middle of the widest such stroke: the box and all four radii grow by half its width. The borders are drawn over the content, so the visible edge is the border's inner edge, and nothing behind the frame shows between the two. Hits do not change. A square frame, and any other border, keep the clip of R1.
 
 ## 5. Editing
 
@@ -62,7 +63,7 @@ Out of scope: component sets, a radius override on one instance, corner smoothin
 | V87-A07 | E1, E5, E6: corner points at a frame's background, border and content, nested frames, an instance, an open frame, a rotated one, an inside and an outside border; the crop overlay's outline | Unit |
 | V87-A08 | E2 to E4, C1: adoption in a cut corner, every edit of V84-E4 with all three ways to detach, flips, copied styles both ways, undo, no step without a change, refusals | Unit |
 | V87-A09 | C2: when the fields show, linked, unlinked and mixed edits, variable row, V-62's name test | Unit (ui) |
-| V87-A10 | R5: PNG, JPEG, PDF and SVG cut an image and a coloured child at the corners and match the canvas, also with a drop shadow and with an outside border. A frame with no fill, an image over its whole box and an outside border is captured, and what shows through between image and border is recorded; a square clip's SVG and PDF text is unchanged | Browser, `test:v87-frame-corners`; unit |
+| V87-A10 | R5: PNG, JPEG, PDF and SVG cut an image and a coloured child at the corners and match the canvas, also with a drop shadow and with an outside border. A frame with no fill, an image over its whole box and an opaque outside border shows nothing behind it between image and border (R6), as a rounded rectangle does; a square clip's SVG and PDF text is unchanged | Browser, `test:v87-frame-corners`; unit |
 | V87-A11 | In the studio: a card with a child over its corner, the radius typed, the corner cut, a click there reaching the page, undo | Headed `test:v87-frame-corners`, Chrome and Edge |
 
 Existing unit tests pass unchanged, but for tables that list the types or keys taking radii, the size of the clip state record, the pinned hashes of the clipped shaders, the list of the model's files, a refusal case of `m7-u4-commands.test.ts` that used the key on a component, and two assertions of `v54-copy-style.test.ts` that E4 changes on purpose: a frame now takes a rectangle's radii, and a square frame's style now squares a rectangle. No claim is made about frame time with many rounded clips.
@@ -79,7 +80,7 @@ Existing unit tests pass unchanged, but for tables that list the types or keys t
 
 - The clip code of every clipped shader changes (K2 and its amendment); A05 watches the start.
 - The larger state record costs memory (about 0.7 MB more at 1,300 clipping frames) and a larger write where many records change at once.
-- An image or child that ends on the frame's edge is antialiased over the background there, so a thin rim of the background, or of what lies behind a frame without a fill, can show along a round corner, as along any clip edge today. With an outside border the content is cut by the shader and the border by 4x samples (V71-R2), so a thin seam between them can show at the corners.
+- An image or child that ends on the frame's edge is antialiased over the background there, so a thin rim of the background, or of what lies behind a frame without a fill, can show along a round corner, as along any clip edge today. With a border outside the edge that is dashed or not opaque, the content is cut by the shader and the border by 4x samples (V71-R2), so a thin seam between them can show at the corners; R6 avoids it for the others.
 - A layout grid is drawn over the box, so its cells show in the cut corners.
 - SVG viewers antialias a clip path in their own way; A10 leaves out the edge pixels.
 
@@ -90,3 +91,4 @@ One pull request: this contract; `requirements.md`, `host-api.md`, the Clipping 
 - 2026-12-24 r1 (`reviewer`): READY WITH FOLLOW-UPS, 5 should-fix and 8 smaller findings, all taken into the text above. The questions of section 8 take option (a), 추천안 자동 채택 2026-12-24.
 - 2026-12-24 implementation review (`reviewer`): READY WITH FOLLOW-UPS, no code defect; the missing tests of A02, A07, A08 and A10, a stale type comment and the record's gaps are taken in.
 - 2026-12-24 amendment of K2 (추천안 자동 채택): the first timing (A05) showed 40 to 60 ms more on a reopened page, inside the limit but close to it together with V-85. The code in every clipped shader was shortened instead of adding pipelines: the box distance in closed form, and the corners as one vector expression. The captured P4 scenes draw the same bytes (A04). Reviewed separately (`reviewer`, READY WITH FOLLOW-UPS): the same function; where 32-bit results differ, at large sizes or coordinates, the new ones are closer to the exact value on average. A point more than about 1.8e19 units outside a clip overflows; accepted.
+- 2026-12-24 amendment R6 (추천안 자동 채택): the main PC run at 256e13ef showed white through the seam between an image and an outside border at a round corner, up to 82 of 255 on the canvas, where a rounded rectangle with the same image and border shows none.
