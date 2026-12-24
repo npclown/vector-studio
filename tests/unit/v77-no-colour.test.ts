@@ -1,7 +1,7 @@
 // V-77 contract (docs/plans/viz-v77-no-colour-contract.md), V77-A1 to A3: colour fields and pickers
 // of the property panel without a single colour, and colour and alpha compared apart.
 import { createCounterIdSource, createEditor, type Command } from '@vector-studio/editor-core';
-import type { Color, NodeV8 } from '@vector-studio/model';
+import type { Color, NodeV8, TextNodeV8 } from '@vector-studio/model';
 import { EditorProvider, PropertyPanel, setInstanceFocus } from '@vector-studio/ui';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
@@ -11,6 +11,11 @@ import {
   effectOpacityCommand,
   effectRows,
 } from '../../packages/ui/src/effects-model.js';
+import {
+  pickedColorCommand,
+  runColor,
+  textRunStyle,
+} from '../../packages/ui/src/property-model.js';
 import { createFakeTextLayout } from '../support/fake-text-layout.js';
 import { makeAsset } from '../support/v32-images.js';
 
@@ -62,6 +67,8 @@ function covered(html: string, label: string): boolean {
   expect(picker.includes('aria-description="No single colour"')).toBe(cover);
   return cover;
 }
+
+const isText = (node: NodeV8): node is TextNodeV8 => node.type === 'text';
 
 const gradient = (kind: 'linear' | 'radial') => ({
   kind,
@@ -188,5 +195,15 @@ describe('V77-A2, A3 text', () => {
     expect(value(html, 'Text colour')).toBe(hex ?? '');
     expect(placeholder(html, 'Text colour')).toBe(hex === null ? 'mixed' : undefined);
     expect(covered(html, 'Text colour picker')).toBe(hex === null);
+
+    // A colour written over runs that differ in colour or alpha is opaque.
+    const node = Object.values(target.getSnapshot().document.nodes).find(isText)!;
+    const shown = textRunStyle([node], null).color;
+    const range = { id: node.id, start: 0, end: 4 };
+    expect(runColor('#00ff00', shown)).toEqual({ r: 0, g: 1, b: 0, a: 1 });
+    expect(pickedColorCommand({ ...range, shown }, '#00ff00')).toMatchObject({
+      type: 'setTextStyle',
+      style: { color: { r: 0, g: 1, b: 0, a: 1 } },
+    });
   });
 });

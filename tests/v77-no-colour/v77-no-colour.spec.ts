@@ -17,6 +17,8 @@ const IMAGE = {
   height: 1,
   data: PNG,
 } as const;
+/** The cover's line, #767676. */
+const LINE = 0x76;
 const SHOTS = process.env.V77_SHOTS;
 
 async function ok(page: Page, command: Command): Promise<readonly string[]> {
@@ -27,6 +29,13 @@ async function ok(page: Page, command: Command): Promise<readonly string[]> {
   }, JSON.stringify(command));
   expect(result.code, command.type).toBe('');
   return result.ids;
+}
+
+async function open(page: Page) {
+  await page.goto('/?test=1&layout=studio');
+  await page.waitForFunction(
+    () => (window as unknown as { __p5Host?: Hook }).__p5Host !== undefined,
+  );
 }
 
 const documentText = (page: Page) =>
@@ -56,10 +65,7 @@ test('V77-A5 the picker over an image layer is covered until a colour is picked'
 }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/?test=1&layout=studio');
-  await page.waitForFunction(
-    () => (window as unknown as { __p5Host?: Hook }).__p5Host !== undefined,
-  );
+  await open(page);
   const frame = { x: 40, y: 40, width: 120, height: 80 };
   const ids = await ok(page, { type: 'createRectangle', frame });
   await ok(page, { type: 'setImageFill', ids, asset: IMAGE });
@@ -74,8 +80,7 @@ test('V77-A5 the picker over an image layer is covered until a colour is picked'
   await expect(field).toHaveAttribute('placeholder', 'Image');
   await expect(cover).toBeVisible();
   await page.mouse.move(0, 0);
-  // The cover's line is #767676.
-  expect(await darkest(page, await picker.screenshot())).toBeGreaterThan(100);
+  expect(await darkest(page, await picker.screenshot())).toBeGreaterThanOrEqual(LINE);
   if (SHOTS !== undefined) {
     await page
       .getByTestId('layer-controls')
@@ -112,4 +117,46 @@ test('V77-A5 the picker over an image layer is covered until a colour is picked'
   expect(await documentText(page)).toBe(before);
   expect(await picker.evaluate((now, old) => now === old, element)).toBe(true);
   expect(errors).toEqual([]);
+});
+
+test('V77-A5 the disabled picker for texts of two colours is covered', async ({ page }) => {
+  await open(page);
+  const ids: string[] = [];
+  for (const [i, color] of [
+    { r: 1, g: 0, b: 0, a: 1 },
+    { r: 0, g: 0, b: 1, a: 1 },
+  ].entries()) {
+    const frame = { x: 40, y: 40 + 60 * i, width: 120, height: 40 };
+    const runs = [{ text: 'abc', family: 'Arial', size: 16, color }];
+    ids.push(...(await ok(page, { type: 'createText', frame, runs })));
+  }
+  await ok(page, { type: 'setSelection', ids });
+  const picker = page.getByTestId('text-colour-picker');
+  await expect(picker).toBeDisabled();
+  await expect(page.getByTestId('text-colour-picker-none')).toBeVisible();
+  await page.mouse.move(0, 0);
+  expect(await darkest(page, await picker.screenshot())).toBeGreaterThanOrEqual(LINE);
+});
+
+test('V77-A3 a colour written over runs of one colour and two alphas is opaque', async ({
+  page,
+}) => {
+  await open(page);
+  const run = { text: 'abc', family: 'Arial' };
+  const runs = [
+    { ...run, size: 16, color: { r: 1, g: 0, b: 0, a: 1 } },
+    { ...run, size: 18, color: { r: 1, g: 0, b: 0, a: 0.5 } },
+  ];
+  const frame = { x: 40, y: 40, width: 120, height: 40 };
+  const ids = await ok(page, { type: 'createText', frame, runs });
+  await ok(page, { type: 'setSelection', ids });
+  const field = page.getByLabel('Text colour', { exact: true });
+  await expect(field).toHaveValue('#ff0000');
+  await expect(page.getByTestId('text-colour-picker-none')).toHaveCount(0);
+  await field.fill('#0000ff');
+  await field.press('Enter');
+  await expect(field).toHaveValue('#0000ff');
+  const { nodes } = JSON.parse(await documentText(page)) as { nodes: Record<string, unknown> };
+  const blue = { r: 0, g: 0, b: 1, a: 1 };
+  expect(nodes[ids[0]!]).toMatchObject({ runs: [{ color: blue }, { color: blue }] });
 });

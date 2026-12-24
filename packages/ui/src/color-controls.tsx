@@ -27,9 +27,9 @@ export function inTextEditFocus(node: EventTarget | null): boolean {
  * The browser's colour picker beside a hex field. It shows the colour live while the picker is
  * open but commits once, on the input's native `change` (the picker closes or the choice is
  * confirmed), so one pick is one command and one undo step (M4-Q13 (a): no live preview in the
- * document). Without a single colour it
- * is covered by a line (V77-N2; the Appearance aside shows black); a new document value drops the shown draft, but the
- * pick itself (`pending`) still commits when `change` comes.
+ * document). Without a single colour it is covered by a line (V77-N2; the Appearance aside shows
+ * black). A new document value drops the shown draft, but the pick itself (`pending`) still
+ * commits when `change` comes.
  */
 export function ColorWell({
   label,
@@ -150,15 +150,17 @@ export function ColorWell({
   const well = plain ? (
     picker
   ) : (
-    <span style={{ position: 'relative', display: 'inline-flex', flex: 'none' }}>
+    // Dimmed as a whole: a see-through cover would let the input's black show.
+    <span
+      style={{
+        position: 'relative',
+        display: 'inline-flex',
+        flex: 'none',
+        opacity: covered && disabled ? 0.4 : 1,
+      }}
+    >
       {picker}
-      {covered && (
-        <span
-          aria-hidden="true"
-          data-testid={`${testId}-none`}
-          style={{ ...COVER, opacity: disabled ? 0.4 : 1 }}
-        />
-      )}
+      {covered && <span aria-hidden="true" data-testid={`${testId}-none`} style={COVER} />}
     </span>
   );
   // The well stays the fragment's first child, so React keeps its element (and the native
