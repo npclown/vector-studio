@@ -58,7 +58,14 @@ E39-R6 already draws a fill and a stroke of one path together: the stroke marks 
 
 After the trim, bit 7 is exactly G1's region per sample, so R6's covers composite the stroke over the fill once at the path's opacity, and every sample they touch ends at 0. Step 3 is left out at opacity 1, where its formula divides by zero under an opaque stroke and step 4 paints the same samples; for an outside stroke it would paint nothing.
 
-**V71-K3 trim states.** Compare against reference 0 with read mask `0x7f` (nonzero) or `0x01` (even-odd): `equal` for inside, `not-equal` for outside. Pass writes `zero` under write mask `0x80`; fail keeps. The pipeline is the stencil pass's (group 0 only, colour write mask 0), so it serves the main, layer and count passes, clipped or not: four more pipelines per stencil pipeline set, created in the same parallel groups as the others (V-59).
+**V71-K3 trim states.** Compare against reference 0 with read mask `0x7f` (nonzero) or `0x01` (even-odd): `equal` for inside, `not-equal` for outside. Pass writes `zero` under write mask `0x80`; fail keeps. The pipeline is the stencil pass's (group 0 only, colour write mask 0), so it serves the main, layer and count passes, clipped or not: four more pipelines per stencil pipeline set (K3c).
+
+**V71-K3c trims on demand** (amended 2026-12-24, 추천안 자동 채택). The trims are created when a frame first needs them, not with the renderer. Creating them up front made the main PC's browsers draw 0.3 to 0.4 s later on a reopened page, because the older pipelines were then no longer served from the shader cache ([record](../evidence/v71/first-draw.md)); most documents have no such stroke. In a staged creation ([V-64](viz-v64-staged-first-draw-contract.md)):
+
+- The first packet with a `strokeAlign` draw, once no other group it needs is pending, asks for the four plain trims, and for the four shifted ones when an effect layer and a layer with such a draw are both in the packet and the effect group exists. A later packet that needs the other set asks for that one. All are requested at once.
+- Until they exist, V64-K2 and K3 hold: a packet that needs them is not submitted, the canvas keeps what it shows, and the renderer redraws when they are done. Other packets are drawn. They are asked for once per set and generation, and stay.
+- If one fails, that set is unavailable for the generation: paths with an aligned stroke are left out where the set is used, without a diagnostic, as V-64 leaves a missing layer group. Nothing of the set stays cached or tracked.
+- Without staging (V64-K6) all trims come with the scene, after the other groups, and the E10 count pass keeps its own four.
 
 **V71-K3b packet.** `MeshFillDraw` gains `strokeAlign?: 'inside' | 'outside'` and `jointBoth?: true`, set by `renderer-core` (`jointBoth` for an inside stroke at opacity below 1) and copied through the source's draws to the main, layer and count passes. Both are valid only on a `joint-fill` draw with `winding` coverage, `jointBoth` with `strokeAlign` only when it is `inside`; anything else fails the packet check as an invalid mesh draw. A joint draw without `strokeAlign` runs R6's steps as today. No buffer record changes, so `MESH_PACKET_LAYOUT_KEY` stays. `align` takes part in scene equality and in the bounds cache's stroke comparison, and is not part of the mesh key.
 
@@ -71,7 +78,7 @@ After the trim, bit 7 is exactly G1's region per sample, so R6's covers composit
 - A fill that fell back to a partition mesh (E39-K5, winding bound of 120 or more), or a stroke mesh that is not a union mesh: the fill draws, the stroke does not, and one `render.path-mesh-failure` with the new code `stroke-align-unsupported` (renderer scope, paint `stroke`) says so, on the transition into that state. In `requirements.md` this is a new outcome, O4, "drawn without its positioned stroke".
 - A failed fill mesh of a path without a fill paint hides the path, as any failed paint does (O1).
 
-**V71-K6 unchanged.** A mask source ignores its stroke. A scene without `align` encodes the same passes, draws and packet bytes as before; only the pipelines of K3 are added.
+**V71-K6 unchanged.** A mask source ignores its stroke. A scene without `align` encodes the same passes, draws and packet bytes as before; in a staged scene no pipeline is added either (K3c).
 
 ## 6. Editor (`editor-core`)
 
@@ -97,13 +104,13 @@ After the trim, bit 7 is exactly G1's region per sample, so R6's covers composit
 | V71-A02 | S3, R2: closed, open, mixed and segment-free paths, lines, custom shapes with a closed and an open outline, borders, stacked fills, the moved backgrounds with their IDs and paint order, empty boxes, width 0; a scene without `align` is equal to today's | Unit |
 | V71-A03 | R1: accepted and rejected values, missing ports, equality, change sets | Unit |
 | V71-A04 | K2, K3: a per-sample stencil simulation over both fill rules, both positions, fill windings −119 to 119, stroke crossings 0 to 5 and opacities 0.25, 0.5 and 1, with and without a fill paint, equals `o · (stroke over fill)` on G1's regions and ends at stencil 0 | Unit |
-| V71-A05 | K1, K5, K6: port calls (none between inside and outside, none on pan), drawing when only the stroke is in view, each K5 case with its notice, malformed packets of K3b, the new `pipelinesCreated` totals, and unchanged encoding without `align` in the main, layer and count passes | Unit, fake device |
+| V71-A05 | K1, K5, K6: port calls (none between inside and outside, none on pan), drawing when only the stroke is in view, each K5 case with its notice, malformed packets of K3b, the new `pipelinesCreated` totals, K3c's requests, held frame, redraw, failure, disposal and recovery, and unchanged encoding without `align` in the main, layer and count passes | Unit, fake device |
 | V71-A06 | Pixels against G1, on the canvas at 4x: rectangle, rounded and rotated rectangle, ellipse, ring with a hole (both fill rules), self-crossing star, dashes, a stroke wider than the shape, no fill, gradient stroke, opacity 0.5, inside a clipping frame, inside a mask, with a drop shadow, a rectangle with two fills, and a frame's and an instance's border, the last three with edges at fractional pixels. The seam limits below are checked away from clip and mask edges. Pixels more than 1 px from a region edge are within 2/255; on the shared edge of an opaque outside stroke and an opaque fill alpha is at least 254/255, and no fill colour shows outside an opaque inside stroke. A curved path with two fills is also drawn after zooming in and back out, and its seam is recorded | SwiftShader in the cloud, then headed Chrome and Edge on the main PC |
 | V71-A07 | G2: `visualBounds`, export bounds and culling for the three positions, a custom shape included | Unit |
 | V71-A08 | E1, E2: patch and removal, one undo step, copy style, flip, overrides; hits on both sides of the edge in both modes, borders and path segments included | Unit |
 | V71-A09 | E4, E5: SVG strings, a 20-unit square with a 10-unit outside stroke that the mask must not cut, and the exported PNG and the drawn SVG against G1 for A06's shapes: at most 6/255 more than 1 px from a region edge; in the PNG, the seam limit of A06 for single-node shapes; frames and stacked fills are drawn and their seam is recorded | Unit, browser `test:v30-export` |
 | V71-A10 | U1 in the studio: change the position of a rectangle, undo, a mixed selection, no control for a line or an open path, and the drawn pixels move to the right side | Headed `test:v71-stroke-position`, Chrome and Edge |
-| V71-A11 | Existing suites pass: `test:m4-next-host`, `test:m8-next-host`, `test:v30-export`, and the GPU specs of E39 and P4; `tooling/measure-first-draw.mjs` on the main PC before and after U2, recorded with the difference | Headed, main PC |
+| V71-A11 | Existing suites pass: `test:m4-next-host`, `test:m8-next-host`, `test:v30-export`, and the GPU specs of E39 and P4; `tooling/measure-first-draw.mjs` on the main PC before and after U2, recorded with the difference: with K3c no slower than `main` on a new profile or a reopened page | Headed, main PC |
 
 ## 9. Questions (recommended option first)
 
@@ -135,6 +142,7 @@ After the trim, bit 7 is exactly G1's region per sample, so R6's covers composit
 - A path whose winding bound reaches 120 draws without its aligned stroke (K5).
 - A gradient too large for its record (E23-K8) hides both paints of a path with an aligned stroke, as it does for a path at opacity below 1; with a centred stroke at opacity 1 it hides only its own paint.
 - The E10 count image counts the transparent fill of a path without a fill paint (K1).
+- The first aligned stroke of a session holds the canvas until its trims exist (K3c). A document with one can also open more slowly on later visits, because its extra pipelines take room in the browser's shader cache.
 
 ## 12. Record
 
@@ -144,3 +152,4 @@ After the trim, bit 7 is exactly G1's region per sample, so R6's covers composit
 - U2 review r1 (2026-12-24, commit 1570702e): NOT READY. One blocking defect (a failed mesh on a path with an aligned stroke and no fill paint made every later frame throw) and a K5 notice lost when the path lost its stroke in between; both fixed with tests that failed before. The record now says that the frame border fixture stands for an instance's, O4 names both meshes, and section 11 has the gradient limit.
 - U2 review r2 (2026-12-24, commit 72b5e205): NOT READY. The r1 fixes hold; the reviewer's randomized comparison against a pipeline without reuse found that a path entering the K5 state by an edit lost its fill for one frame. Fixed, with that comparison kept in `tests/unit/v71-stroke-align-reuse.test.ts`; the reviewer's larger version then passed 1,500 of 1,500 runs.
 - U2 review r3 (2026-12-24, commit 624344e7): READY WITH FOLLOW-UPS, no blocking finding. Applied: a test for a path that was a mask source, `jointBoth` on the 32-bit opacity, the E11-U4 table row, the evidence's commit. Not changed: the playground's V-1 and V-2 pages, which cannot make such a stroke; and the cost of an unsupported path, which turns whole-frame reuse off while it is in view.
+- Main PC (2026-12-24, commit 32efe729): GPU specs 30/30 in Chrome and Edge (V-71 2/2, E39 4/4, P4 9/9 each). The first draw of a reopened page was 330 to 420 ms later than on `main`, so U2 was not merged; K3c is the fix ([record](../evidence/v71/first-draw.md)). The 164 pipelines of the U2 entry above are now created only without staging.
