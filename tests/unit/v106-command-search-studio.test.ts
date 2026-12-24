@@ -46,7 +46,7 @@ describe('V106-A01 host commands in the list', () => {
 
   it('stand after the named entries and before Other, in the order given', () => {
     const before = commandEntries(snapshot());
-    const entries = commandEntries(snapshot(), true, host);
+    const entries = commandEntries(snapshot(), true, true, host);
     const ids = entries.map(({ id }) => id);
     const at = ids.indexOf('host-new-file');
     expect(ids.slice(at, at + 4)).toEqual([
@@ -64,7 +64,7 @@ describe('V106-A01 host commands in the list', () => {
   });
 
   it('are found by name and by group, and run without an editor command', () => {
-    const entries = commandEntries(snapshot(), true, host);
+    const entries = commandEntries(snapshot(), true, true, host);
     expect(searchCommands(entries, 'new fi').map(({ id }) => id)).toEqual(['host-new-file']);
     const byGroup = searchCommands(entries, 'pages').map(({ id }) => id);
     expect(byGroup).toContain('host-add-page');
@@ -79,7 +79,7 @@ describe('V106-A01 host commands in the list', () => {
   });
 
   it('skips a disabled one with the arrow keys', () => {
-    const matches = searchCommands(commandEntries(snapshot(), true, host), 'file');
+    const matches = searchCommands(commandEntries(snapshot(), true, true, host), 'file');
     const ids = matches.map(({ id }) => id);
     const print = ids.indexOf('host-print');
     expect(print).toBeGreaterThan(0);

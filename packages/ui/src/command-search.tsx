@@ -1,4 +1,5 @@
 import {
+  copyAs,
   placeImagesFromPicker,
   useEditor,
   useEditorSelector,
@@ -22,6 +23,8 @@ export type CommandSearchProps = Readonly<{
   onRun: () => void;
   /** `EditorCanvas`'s prop of that name: whether Ctrl or Cmd+Shift+K places an image. */
   placeImageShortcut?: boolean;
+  /** `EditorCanvas`'s prop of that name: whether Ctrl or Cmd+Shift+C copies as a PNG (V-104). */
+  copyAsPngShortcut?: boolean;
   /**
    * V106-U1: the host's own commands, such as a file menu's, listed after the editor's named
    * entries and before "Other". Pass a
@@ -42,14 +45,15 @@ const whole = (snapshot: EditorSnapshot) => snapshot;
 export function CommandSearch({
   onRun,
   placeImageShortcut = true,
+  copyAsPngShortcut = true,
   commands = NO_COMMANDS,
 }: CommandSearchProps) {
   const editor = useEditor();
   const snapshot = useEditorSelector(whole);
   const [query, setQuery] = useState('');
   const entries = useMemo(
-    () => commandEntries(snapshot, placeImageShortcut, commands),
-    [snapshot, placeImageShortcut, commands],
+    () => commandEntries(snapshot, placeImageShortcut, copyAsPngShortcut, commands),
+    [snapshot, placeImageShortcut, copyAsPngShortcut, commands],
   );
   const matches = useMemo(() => searchCommands(entries, query), [entries, query]);
   const [picked, setPicked] = useState<number | null>(null);
@@ -67,6 +71,8 @@ export function CommandSearch({
     if (entry === undefined || entry.disabled) return;
     onRun();
     if (entry.placeImage === true) void placeImagesFromPicker(editor).catch(() => undefined);
+    // V-104: the outcome goes to the subscribers of `subscribeCopyAsNotices`.
+    else if (entry.copyAs !== undefined) void copyAs(editor, entry.copyAs);
     else entry.run((command) => editor.execute(command));
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
