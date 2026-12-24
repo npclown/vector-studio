@@ -196,6 +196,15 @@ describe('V108-A05: the tool', () => {
     drag(target, [100, 0], [200, 80]);
     near(frameOf(target, line), box(0, 0, 200, 0));
     expect((node(target, line) as Extract<NodeV8, { type: 'line' }>).stroke!.width).toBe(4);
+    // A drag along the flat axis alone scales nothing: neither the size nor the stroke.
+    for (const to of [
+      [100, 60],
+      [100, -60],
+    ] as const) {
+      drag(target, [100, 0], [100, to[1]]);
+      const now = node(target, line) as Extract<NodeV8, { type: 'line' }>;
+      expect([now.frame.width, now.frame.height, now.stroke!.width]).toEqual([200, 0, 4]);
+    }
   });
 
   it('scales a rotated layer in its own axes about its opposite corner', () => {
