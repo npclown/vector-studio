@@ -180,6 +180,10 @@ describe('V54-A01 shapes', () => {
     transfer(target, a, ...Object.values(s));
     for (const id of [s.ellipse, s.frame, s.path]) {
       expect(node(target, id)).toMatchObject({ fills: LOOK.fills, stroke: STROKE, opacity: 0.6 });
+    }
+    // V87-E4: a frame takes a rectangle's radii.
+    expect(node(target, s.frame).cornerRadii).toEqual(LOOK.cornerRadii);
+    for (const id of [s.ellipse, s.path]) {
       expect(node(target, id)).not.toHaveProperty('cornerRadii');
     }
     expect(node(target, s.line)).toMatchObject({ stroke: STROKE, opacity: 0.6 });
@@ -219,7 +223,8 @@ describe('V54-A01 shapes', () => {
         fills: [fill(GREEN)],
         stroke: STROKE,
         opacity: 0.2,
-        cornerRadii: [5, 5, 5, 5],
+        // V87-E4: a square frame's style squares a rectangle.
+        cornerRadii: id === s.frame ? [0, 0, 0, 0] : [5, 5, 5, 5],
       });
     }
   });

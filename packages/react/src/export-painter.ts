@@ -588,6 +588,10 @@ export class Painter {
     if (clip === null) return true;
     if (clip.kind === 'rect') {
       setMatrix(context, m);
+      if (node.clipOutline !== undefined) {
+        context.clip(pathOf(node.clipOutline));
+        return true;
+      }
       context.beginPath();
       context.rect(clip.x, clip.y, clip.width, clip.height);
       context.clip();

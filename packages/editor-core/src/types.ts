@@ -1319,7 +1319,13 @@ export type ExportNode = Readonly<{
   contentBounds?: Frame;
 }> &
   (
-    | Readonly<{ kind: 'container'; children: readonly string[]; clip: SceneClip }>
+    | Readonly<{
+        kind: 'container';
+        children: readonly string[];
+        clip: SceneClip;
+        /** V87-R5: the outline a `rect` clip with round corners cuts along; absent when square. */
+        clipOutline?: ScenePathGeometry;
+      }>
     | Readonly<{
         kind: 'path';
         geometry: ScenePathGeometry;

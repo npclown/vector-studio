@@ -21,6 +21,7 @@ import type {
 } from '@vector-studio/contracts';
 import { SCENE_TEXT_MAX_CLUSTERS } from '@vector-studio/contracts';
 import type {
+  CornerRadii,
   ContainerBlendMode,
   DocumentV8,
   Effect,
@@ -885,7 +886,13 @@ export function fillOutline(
   const { width, height } = node.frame;
   switch (node.type) {
     case 'rectangle':
-      return rectangleOutline(width, height, clampedRadii(node.cornerRadii, width, height));
+    case 'frame':
+    case 'symbol':
+      return rectangleOutline(
+        width,
+        height,
+        clampedRadii(node.cornerRadii ?? ZERO_RADII, width, height),
+      );
     case 'ellipse':
       return ellipseOutline(width, height);
     case 'path':
@@ -895,7 +902,7 @@ export function fillOutline(
       return geometry === null ? null : pathGeometry(geometry, 1, 1);
     }
     default:
-      return rectangleOutline(width, height, [0, 0, 0, 0]);
+      return rectangleOutline(width, height, ZERO_RADII);
   }
 }
 
@@ -1208,6 +1215,8 @@ type FrameUnit = Readonly<{
   blendMode: ContainerBlendMode;
   /** V84-S1: `false` when the content shows outside the box; an instance's is its source's. */
   clipContent?: false;
+  /** V87-S2: the stored radii; an instance's are its source's, mirrored. Absent when square. */
+  cornerRadii?: CornerRadii;
 }>;
 
 /**
@@ -1216,6 +1225,8 @@ type FrameUnit = Readonly<{
  * composed in the unit's own box (M4-P1): an instance's in the instance's frame, not the source's.
  * With a border inside or outside the edge the background is the border's outline too, below the
  * content container instead of in it, whose clip has other edges (V71-R2).
+ * Round corners (V87-R1, R2) are cut from a clipping frame's content, the square background with
+ * it, so one edge is antialiased once; an open frame's background is itself round.
  */
 function frameSnapshots(
   node: FrameUnit,
@@ -1228,9 +1239,13 @@ function frameSnapshots(
   const { width, height } = node.frame;
   const content = frameContentId(node.id);
   const inner = { transform: IDENTITY_TRANSFORM, visible: true, opacity: 1 };
-  const rectangle = { kind: 'rectangle' as const, width, height, cornerRadii: ZERO_RADII };
+  const radii = clampedRadii(node.cornerRadii ?? ZERO_RADII, width, height);
+  const round = radii.some((radius) => radius > 0);
+  const open = node.clipContent === false;
+  const box = (cornerRadii: CornerRadii) =>
+    ({ kind: 'rectangle', width, height, cornerRadii }) as const;
   const outlined = boxOutlined(node.stroke, width, height);
-  const outline = () => rectangleOutline(width, height, ZERO_RADII);
+  const outline = () => rectangleOutline(width, height, radii);
   // V35-P3: one background leaf per drawing fill, the first one under today's ID.
   const backgrounds: RenderNodeSnapshot[] = [];
   node.fills.forEach((fill, index) => {
@@ -1243,7 +1258,7 @@ function frameSnapshots(
       ...blendField(fill.blendMode, false, blend),
       ...(outlined
         ? { kind: 'path', geometry: outline() }
-        : { kind: 'primitive', geometry: rectangle }),
+        : { kind: 'primitive', geometry: box(open ? radii : ZERO_RADII) }),
       style: { fill: composeFillPaint(fill, width, height, images), stroke: null },
     });
   });
@@ -1257,7 +1272,7 @@ function frameSnapshots(
             parentId: node.id,
             ...inner,
             kind: 'primitive',
-            geometry: rectangle,
+            geometry: box(radii),
             style: { fill: null, stroke: primitiveStroke(node.stroke, width, height) },
           }
         : {
@@ -1293,7 +1308,9 @@ function frameSnapshots(
       kind: 'container',
       children: outlined ? children : [...backgroundIds, ...children],
       // V84-R1: an open frame's content is not cut.
-      clip: node.clipContent === false ? null : { kind: 'rect', x: 0, y: 0, width, height },
+      clip: open
+        ? null
+        : { kind: 'rect', x: 0, y: 0, width, height, ...(round ? { cornerRadii: radii } : {}) },
     },
   ];
   snapshots.push(...backgrounds);
@@ -1744,7 +1761,15 @@ function keepEqual(
 function sameClip(a: ContainerSnapshot['clip'], b: ContainerSnapshot['clip']): boolean {
   if (a === null || b === null) return a === b;
   if (a.kind === 'mask' || b.kind === 'mask') return a.kind === b.kind;
-  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+  const { cornerRadii: left = ZERO_RADII } = a;
+  const { cornerRadii: right = ZERO_RADII } = b;
+  return (
+    a.x === b.x &&
+    a.y === b.y &&
+    a.width === b.width &&
+    a.height === b.height &&
+    left.every((radius, corner) => radius === right[corner])
+  );
 }
 
 function sameEffects(

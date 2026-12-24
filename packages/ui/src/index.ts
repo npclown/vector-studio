@@ -158,6 +158,7 @@ export type {
   NodeBaseV2,
   NodeBindings,
   NodeClip,
+  FrameCorners,
   NodeEffects,
   NodeFills,
   BlendMode,

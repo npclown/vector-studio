@@ -1,5 +1,6 @@
 import { hasVisibleFill } from './fills.js';
 import type { DocumentV8, Frame, NodeV8, PathData, PathVerb } from '@vector-studio/model';
+import { cornerRadiiOf } from '@vector-studio/model';
 import {
   apply,
   boundsOfPoints,
@@ -528,13 +529,17 @@ function visitHits(
     let content: readonly string[] = [];
     let within = view;
     let as = owner;
-    const inside = insideBox(local, box);
+    const source = node.type === 'instance' ? tree.node(node.symbol) : undefined;
+    const own =
+      node.type === 'instance' && source?.type === 'symbol' ? sourceAppearance(node, source) : null;
+    // V87-E1: a rounded frame is hit inside its outline only.
+    const stored = node.type === 'instance' ? own?.cornerRadii : cornerRadiiOf(node);
+    const radii = stored ? clampedRadii(stored, box.width, box.height) : null;
+    const inside = radii === null ? insideBox(local, box) : insideRounded(local, box, radii);
     // V84-E1: whether the content is hit here; an open frame's also outside its box.
     let shown = inside;
     if (node.type === 'instance') {
-      const source = tree.node(node.symbol);
       shown ||= isOpen(source);
-      const own = source?.type === 'symbol' ? sourceAppearance(node, source) : null;
       fill = own !== null && hasVisibleFill(own.fills);
       stroke = own === null ? null : own.stroke;
       // The paints as drawn: overridden (V37-X1) and mirrored (V67-E4).
@@ -562,7 +567,11 @@ function visitHits(
       );
       if (
         radius > 0 &&
-        nearOutline(local, [rectangleOutline(box)], radius) &&
+        nearOutline(
+          local,
+          [radii === null ? rectangleOutline(box) : roundedOutline(box, radii, 0.25 / zoom)],
+          radius,
+        ) &&
         hit(painted, 'stroke', unit)
       ) {
         return true;

@@ -29,6 +29,9 @@ import {
   type SymbolNodeV8,
   type TextNodeV8,
   type TextRunStyle,
+  cornerRadiiOf,
+  takesCorners,
+  withCornerRadii,
 } from '@vector-studio/model';
 import { Draft, fail, type Failure } from './draft.js';
 import {
@@ -39,7 +42,7 @@ import {
   type EditContext,
   type EditResult,
 } from './edit-support.js';
-import { mirroredAppearance, sourceAppearance } from './expansion.js';
+import { mirroredAppearance, sourceAppearance, type SourceAppearance } from './expansion.js';
 import { paintFill } from './fills.js';
 import { deepFreeze } from './freeze.js';
 import { withAssets } from './image-commands.js';
@@ -100,6 +103,11 @@ export function copiedStyle(document: DocumentV8, node: NodeV8): CopiedStyle {
         }
       : node;
   const fills = 'fills' in drawn ? drawn.fills : undefined;
+  // V87-E4: a square frame gives four zeros, an instance the radii it draws.
+  const radii =
+    source === undefined
+      ? cornerRadiiOf(node)
+      : ((drawn as SourceAppearance).cornerRadii ?? ([0, 0, 0, 0] as const));
   const images: Record<string, ImageAsset> = {};
   for (const { paint } of fills ?? []) {
     if (!isImagePaint(paint)) continue;
@@ -113,7 +121,7 @@ export function copiedStyle(document: DocumentV8, node: NodeV8): CopiedStyle {
     effects: drawn.effects,
     ...(fills === undefined ? {} : { fills }),
     ...('stroke' in drawn ? { stroke: drawn.stroke } : {}),
-    ...(node.type === 'rectangle' ? { cornerRadii: node.cornerRadii } : {}),
+    ...(radii === null ? {} : { cornerRadii: radii }),
     ...(node.type === 'line'
       ? { arrows: { startArrow: node.startArrow, endArrow: node.endArrow } }
       : {}),
@@ -157,6 +165,7 @@ function instanceBindings(
     if (same(drawn.stroke, source.stroke)) take('stroke', source.bindings?.stroke);
     take('strokeWidth', source.bindings?.strokeWidth);
   }
+  take('cornerRadius', source.bindings?.cornerRadius);
   take('opacity', instance.bindings?.opacity);
   return refs;
 }
@@ -272,8 +281,10 @@ function styled(node: NodeV8, style: CopiedStyle): NodeV8 {
     written.set('stroke', style.bindings.stroke);
     written.set('strokeWidth', style.bindings.strokeWidth);
   }
-  if (node.type === 'rectangle' && style.cornerRadii !== undefined) {
-    next.cornerRadii = style.cornerRadii;
+  if (takesCorners(node) && style.cornerRadii !== undefined) {
+    const { cornerRadii } = withCornerRadii(node, style.cornerRadii);
+    if (cornerRadii === undefined) delete next.cornerRadii;
+    else next.cornerRadii = cornerRadii;
     written.set('cornerRadius', style.bindings.cornerRadius);
   }
   if (node.type === 'line' && style.arrows !== undefined) Object.assign(next, style.arrows);

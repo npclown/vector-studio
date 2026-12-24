@@ -354,7 +354,8 @@ function readFields(
     }
     // Below schema v8 a node has no `autoLayout` or `layoutSizing` (V-34 contract, section 2):
     // both are unknown keys there, and absent means no auto layout and fixed sizing. So are a
-    // text's and an instance's flips (V67-S2) and a frame's `clipContent` (V84-S1).
+    // text's and an instance's flips (V67-S2), a frame's `clipContent` (V84-S1) and its
+    // `cornerRadii`, which a rectangle had before (V87-S1).
     const layoutWritten =
       schemaVersion < 8 && isRecord(raw)
         ? (
@@ -364,6 +365,7 @@ function readFields(
               'layoutPosition',
               'layoutLimits',
               'clipContent',
+              ...(raw.type === 'rectangle' ? [] : (['cornerRadii'] as const)),
               'flipX',
               'flipY',
             ] as const

@@ -45,6 +45,7 @@ import {
   parseHex,
   parseNumber,
   radiiFor,
+  radiiOf,
   removeStop,
   solidFromHex,
   strokeOf,
@@ -983,8 +984,8 @@ function RadiiControls({
   binder: Binder;
 }) {
   const [linked, setLinked] = useState(true);
-  const rectangles = nodes.filter((node) => node.type === 'rectangle');
-  const lead = rectangles[0]!.cornerRadii;
+  const takers = nodes.filter((node) => radiiOf(node) !== null);
+  const radii = takers.map((node) => radiiOf(node)!);
   return (
     <fieldset>
       <legend>Corner radii</legend>
@@ -998,7 +999,7 @@ function RadiiControls({
           link
         </button>
         {CORNERS.map((corner, index) => {
-          const values = new Set(rectangles.map((node) => node.cornerRadii[index]!));
+          const values = new Set(radii.map((each) => each[index]!));
           return (
             <TextField
               key={corner}
@@ -1008,14 +1009,14 @@ function RadiiControls({
               commit={(text) => {
                 const radius = parseNumber(text, 0);
                 if (radius === null) return false;
-                return commit({ cornerRadii: radiiFor(lead, index, radius, linked) });
+                return commit({ cornerRadii: radiiFor(radii[0]!, index, radius, linked) });
               }}
             />
           );
         })}
         <RowBinding
           binder={binder}
-          nodes={rectangles}
+          nodes={takers}
           bindingKey="cornerRadius"
           label="Corner radius variable"
           testId="corner-radius"
@@ -1163,7 +1164,7 @@ export function AppearancePanel({ layout = 'aside' }: AppearancePanelProps) {
                 />
               </Row>
             </fieldset>
-            {nodes.some((node) => node.type === 'rectangle') && (
+            {nodes.some((node) => radiiOf(node) !== null) && (
               <RadiiControls nodes={nodes} commit={commit} binder={binder} />
             )}
           </>

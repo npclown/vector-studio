@@ -1,5 +1,6 @@
 import type { PagePoint, TextStyle } from '@vector-studio/editor-core';
 import {
+  cornerRadiiOf,
   DEFAULT_PAGE_BACKGROUND,
   isImagePaint,
   type Color,
@@ -12,11 +13,11 @@ import { nodePageCorners } from './m2-geometry';
 // V-25 slice 7 (readable default text colour): in the studio layout a text tool press picks the
 // text tool's colour from what lies under it, so new text is readable: white on a dark backdrop,
 // black on a light one. The backdrop is the frontmost visible frame, rectangle or ellipse whose
-// box holds the point and that has a mostly opaque fill (a frame hides its children outside its box
-// unless `clipContent` is false, groups are searched through, symbols, instances and other leaves
-// are not), else the empty canvas, which
-// the WebGPU renderer clears to opaque black. Only the two automatic colours are switched: a
-// colour the user set some other way is kept. Host only; the editor is unchanged.
+// outline (round corners included, V87-E5) holds the point and that has a mostly opaque fill (a
+// frame hides its children outside its outline unless `clipContent` is false, groups are searched
+// through, symbols, instances and other leaves are not), else the empty canvas, which the WebGPU
+// renderer clears to opaque black. Only the two automatic colours are switched: a colour the user
+// set some other way is kept. Host only; the editor is unchanged.
 
 /** The canvas of a page without a background: the default page background (V41-S1). */
 export const CANVAS_BACKDROP: Color = DEFAULT_PAGE_BACKGROUND;
@@ -69,7 +70,35 @@ function inside(document: DocumentV8, node: NodeV8, point: PagePoint): boolean {
     const dy = (local.y - height / 2) / (height / 2);
     return dx * dx + dy * dy <= 1;
   }
-  return local.x >= 0 && local.y >= 0 && local.x <= width && local.y <= height;
+  if (local.x < 0 || local.y < 0 || local.x > width || local.y > height) return false;
+  return !inCutCorner(node, local);
+}
+
+/** Whether a point of the node's box lies outside one of its round corners, drawn as they fit. */
+function inCutCorner(node: NodeV8, { x, y }: PagePoint): boolean {
+  const radii = cornerRadiiOf(node);
+  if (radii === null || radii.every((radius) => radius === 0)) return false;
+  const { width, height } = node.frame;
+  const [tl, tr, br, bl] = radii;
+  const fit = (size: number, sum: number) => (sum > size ? size / sum : 1);
+  const factor = Math.min(
+    fit(width, tl + tr),
+    fit(width, bl + br),
+    fit(height, tl + bl),
+    fit(height, tr + br),
+  );
+  // Each corner with the point's offset from it, into the box.
+  return (
+    [
+      [tl, x, y],
+      [tr, width - x, y],
+      [br, width - x, height - y],
+      [bl, x, height - y],
+    ] as const
+  ).some(([radius, dx, dy]) => {
+    const r = radius * factor;
+    return dx < r && dy < r && Math.hypot(r - dx, r - dy) > r;
+  });
 }
 
 /** A node's fill colour when mostly opaque (its and its ancestors' opacity included), else null. */

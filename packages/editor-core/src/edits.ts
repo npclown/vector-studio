@@ -230,10 +230,11 @@ const PROPS: Readonly<Record<NodeV8['type'], readonly string[]>> = {
   group: COMMON_PROPS,
   maskGroup: COMMON_PROPS,
   // V-38 contract, V38-C2: a frame's or symbol's `layoutGrids`.
-  frame: [...COMMON_PROPS, 'fill', 'fills', 'stroke', 'layoutGrids', 'clipContent'],
+  // V-84 and V-87: and whether it clips, and its corner radii.
+  frame: [...COMMON_PROPS, 'fill', 'fills', 'stroke', 'layoutGrids', 'clipContent', 'cornerRadii'],
   // M7 contract: a symbol has a frame's props (section 1.2), an instance only the common ones
   // (section 5.1; its opacity any in `[0, 1]` since M4-U3, M4 contract, section 5).
-  symbol: [...COMMON_PROPS, 'fill', 'fills', 'stroke', 'layoutGrids', 'clipContent'],
+  symbol: [...COMMON_PROPS, 'fill', 'fills', 'stroke', 'layoutGrids', 'clipContent', 'cornerRadii'],
   // V-37 contract, section 2.1: a set has a frame's props.
   symbolSet: [...COMMON_PROPS, 'fill', 'fills', 'stroke'],
   instance: COMMON_PROPS,

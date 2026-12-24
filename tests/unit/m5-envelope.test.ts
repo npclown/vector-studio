@@ -550,6 +550,8 @@ describe('M5-A03 model stays unchanged and import-free', () => {
     expect(sources).toEqual([
       // V-39: the binding rules, type imports only.
       'bindings.ts',
+      // V-87: the corner radii of a node, type imports only.
+      'corners.ts',
       'envelope.ts',
       'index.ts',
       'json-scan.ts',
