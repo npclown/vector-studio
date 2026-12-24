@@ -443,6 +443,9 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
   // This page has no shortcut list: the keys only reach the editor.
   await step('Ctrl+Shift+?');
   await step('Ctrl+Shift+Slash');
+  // V-98: nor a command search.
+  await step('Mod+/');
+  await step('Mod+Slash');
 
   // V-73: each digit sets the opacity of `a`; the undo between them keeps them single.
   const opacityOf = async (id: string) => (await readDocument(page)).nodes[id]!.opacity;

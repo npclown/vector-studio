@@ -218,6 +218,9 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'CanvasContextMenuProps',
     // V-41 (canvas background and grid).
     'CanvasSection',
+    // V-98 (the command search).
+    'CommandSearch',
+    'CommandSearchProps',
     // V-101 (component list).
     'ComponentList',
     'EditorPanels',

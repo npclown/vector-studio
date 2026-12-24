@@ -45,6 +45,7 @@ const GROUPS: readonly (readonly [title: string, entries: readonly Entry[]])[] =
       ['Show or hide rulers', 'toggleRulers'],
       ['Show or hide layout grids', 'toggleLayoutGrids'],
       ['Keyboard shortcuts', 'showShortcuts'],
+      ['Search commands', 'showCommands'],
     ],
   ],
   [
@@ -137,6 +138,24 @@ const GROUPS: readonly (readonly [title: string, entries: readonly Entry[]])[] =
   ],
 ];
 
+/** One name of the list with its group; `pan` and `placeImage` are keys outside the keymap. */
+export type NamedAction = Readonly<{ group: string; label: string; action: string; args?: Args }>;
+
+/** V98-U1: every name of the list, in its order. */
+export const NAMED_ACTIONS: readonly NamedAction[] = GROUPS.flatMap(([group, entries]) =>
+  entries.map(([label, action, args]) => ({
+    group,
+    label,
+    action,
+    ...(args === undefined ? {} : { args }),
+  })),
+);
+
+/** Whether the list has a name for `binding`; one without stands under "Other". */
+export function isNamed(binding: KeyBinding): boolean {
+  return GROUPS.some(([, entries]) => entries.some((entry) => fits(binding, entry)));
+}
+
 /**
  * The bindings that work on the canvas, with the keys that need none (V94-U2): the clipboard's,
  * unless the keymap uses the action or the chord, and Space, Place image and Copy as PNG
@@ -178,7 +197,7 @@ const plainDigit = ({ chord, action, args }: KeyBinding) =>
   action === 'opacityDigit' && chord === `Digit${(args as { digit: number }).digit}`;
 
 /** The name of a binding that no entry names: an extension's tool or command. */
-function ownName({ action, args }: KeyBinding): string {
+export function ownName({ action, args }: KeyBinding): string {
   return action === 'setTool' ? (args as { tool: string }).tool : (action ?? '');
 }
 
