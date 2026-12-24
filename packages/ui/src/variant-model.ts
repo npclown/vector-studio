@@ -1,8 +1,11 @@
 import type {
   Command,
   DocumentV8,
+  Editor,
   Effect,
+  Fill,
   FillPaint,
+  ImageAssetInput,
   InstanceNodeV8,
   NodeOverride,
   NodeV8,
@@ -12,12 +15,14 @@ import type {
 } from '@vector-studio/react';
 import {
   colorHex,
+  isImagePaint,
   isSolid,
   numberText,
   parseHex,
   parseNumber,
   styleKeys,
 } from './appearance-model.js';
+import { chooseImageAsset } from './image-choice.js';
 import { layerInSource, sourceOf } from './instance-focus.js';
 import type { PropertyAction } from './property-model.js';
 
@@ -360,6 +365,79 @@ export function fillOverrideCommand(
     : overrideCommand(id, layer, {
         fills: [{ paint: color, visible: true, opacity: 1, blendMode: 'normal' }],
       });
+}
+
+/** The one fill layer `layer` of instance `id` shows (null: none), or undefined when it has none to
+ * edit: the layer is gone, takes no fills or shows several (V35-S5). */
+function shownFill(document: DocumentV8, id: string, layer: string): Fill | null | undefined {
+  const controls = layerControls(document, id, layer);
+  if (controls === null || !controls.fill || !('fills' in controls.node)) return undefined;
+  const { fills } = controls.node;
+  return fills.length > 1 ? undefined : (fills[0] ?? null);
+}
+
+/**
+ * V68-C3: `asset` as the layer's fill, brought into the image table by the same command. As with
+ * `setImageFill`, a shown fill keeps its visibility, opacity and blend mode, and a shown image its
+ * scale mode. Null when the layer has no single fill to replace.
+ */
+export function imageOverrideCommand(
+  document: DocumentV8,
+  id: string,
+  layer: string,
+  asset: ImageAssetInput,
+): Command | null {
+  const shown = shownFill(document, id, layer);
+  if (shown === undefined) return null;
+  const paint: FillPaint = {
+    kind: 'image',
+    image: asset.key,
+    scaleMode: shown !== null && isImagePaint(shown.paint) ? shown.paint.scaleMode : 'fill',
+    scale: 1,
+  };
+  const base = shown ?? { visible: true, opacity: 1, blendMode: 'normal' as const };
+  return {
+    type: 'setInstanceOverride',
+    id,
+    node: layer,
+    props: { fills: [{ ...base, paint }] },
+    assets: [asset],
+  };
+}
+
+/**
+ * V68-C3: the override that a `setImagePaint` (as the image controls build it) becomes for a
+ * layer whose one fill is an image. Null for any other command or fill.
+ */
+export function imagePaintOverrideCommand(
+  document: DocumentV8,
+  id: string,
+  layer: string,
+  command: Command,
+): Command | null {
+  const shown = shownFill(document, id, layer);
+  if (command.type !== 'setImagePaint' || !shown || !isImagePaint(shown.paint)) return null;
+  const { scaleMode = shown.paint.scaleMode, scale = shown.paint.scale } = command;
+  return overrideCommand(id, layer, {
+    fills: [{ ...shown, paint: { ...shown.paint, scaleMode, scale } }],
+  });
+}
+
+/**
+ * V68-C3: "Choose image…" of a focused layer. The layer's fill is read after the file, so an edit
+ * made meanwhile is not undone.
+ */
+export async function chooseLayerImage(
+  editor: Editor,
+  id: string,
+  layer: string,
+  run: (command: Command) => boolean,
+  pick?: Parameters<typeof chooseImageAsset>[1],
+): Promise<void> {
+  const asset = await chooseImageAsset(editor, pick);
+  if (asset === null) return;
+  const command = imageOverrideCommand(editor.getSnapshot().document, id, layer, asset);
+  if (command !== null) run(command);
 }
 
 /** The stroke a colour edit starts from when the layer has none. */

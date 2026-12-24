@@ -33,7 +33,7 @@ import type {
   Stroke,
   TextNodeV8,
 } from '@vector-studio/model';
-import { fillDraws } from './fills.js';
+import { fillDraws, imageKeys } from './fills.js';
 import { DEFAULT_PAGE_BACKGROUND, MAX_FILLS, isImagePaint } from '@vector-studio/model';
 import {
   ExpansionCache,
@@ -1721,6 +1721,35 @@ export class SceneProjector {
     this.clearSent = key;
   }
 
+  /** The image table of the last projection's document. */
+  private table: DocumentV8['images'];
+
+  /**
+   * V68-C1: an instance override may name an image the table does not hold (V56-R2). When entries
+   * come or go, the instances whose overrides name one are projected again past the identity-keyed
+   * memo, which does not see the table; they keep their other expanded entries, as in `relayout`.
+   */
+  private syncImageTable(document: DocumentV8): void {
+    const before = this.table ?? {};
+    const after = document.images ?? {};
+    if (!this.images || this.table === document.images) return;
+    this.table = document.images;
+    const at = (table: typeof after, key: string) =>
+      Object.hasOwn(table, key) ? table[key] : undefined;
+    const keys = [...Object.keys(before), ...Object.keys(after)];
+    const changed = new Set(keys.filter((key) => at(before, key) !== at(after, key)));
+    if (changed.size === 0) return;
+    const names = (node: NodeV8) => imageKeys(node).some((key) => changed.has(key));
+    for (const [id, entry] of this.memo) {
+      if (entry.instance === undefined || !names(entry.node)) continue;
+      const expanded = new Map(
+        [...entry.instance.expanded].filter(([, held]) => !names(held.node)),
+      );
+      this.memo.set(id, { ...entry, instance: { ...entry.instance, result: null, expanded } });
+      this.scoped = false;
+    }
+  }
+
   /** The full snapshot of `replace`, also after `resync-required` and a bookkeeping retry. */
   private sendSnapshot(
     document: DocumentV8,
@@ -1729,6 +1758,7 @@ export class SceneProjector {
     retried = false,
   ): void {
     if (this.disposed) return;
+    this.syncImageTable(document);
     this.page = page;
     this.release(document, touched);
     this.scoped = false;
@@ -1823,6 +1853,7 @@ export class SceneProjector {
 
   private changeScene(document: DocumentV8, page: string, touched: readonly string[]): void {
     if (this.disposed) return;
+    this.syncImageTable(document);
     const excluded = this.excluded.size;
     const retry = this.release(document, touched);
     if (this.excluded.size !== excluded) this.scoped = false;
@@ -2523,8 +2554,8 @@ export class SceneProjector {
    * V32-S4: without the images option, the first projection of the page that holds a visible
    * image fill raises `editor.renderer-unsupported` (`unsupported-feature`) with those document
    * node IDs, sorted; later ones raise nothing until `replace` (attach, load, page switch). An
-   * instance counts through its source's fills and its expansion (a symbol of any page); mask
-   * sources do not count, since they project as coverage.
+   * instance counts through its effective root fills (V68-C4) and its expansion (a symbol of any
+   * page); mask sources do not count, since they project as coverage.
    */
   private noteImages(document: DocumentV8, units: readonly string[]): void {
     if (this.images || this.imagesReported) return;
@@ -2554,7 +2585,9 @@ export class SceneProjector {
               draws(inner, (key) => expansion.expansion.nodes.get(key)),
             )
           : false;
-      if ((source !== undefined && draws(source, own)) || expanded) named.push(id);
+      const root =
+        source?.type === 'symbol' ? { ...source, ...sourceAppearance(node, source) } : undefined;
+      if ((root !== undefined && draws(root, own)) || expanded) named.push(id);
     }
     if (named.length === 0) return;
     this.imagesReported = true;
