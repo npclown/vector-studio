@@ -153,10 +153,34 @@ describe('V96-A01 the search rows (V96-S3)', () => {
   });
 
   it('gives a long result list the window of the tree', () => {
+    // 2,000 layers as plain document data, copies of one created rectangle: 2,000 commands
+    // would take seconds, since each costs more the more layers the page has.
     const target = editor();
-    for (let index = 0; index < 2000; index += 1) rect(target, `Item ${index}`);
-    const rows = search(target, 'item');
+    const first = rect(target, 'Item 0');
+    const { document, activePage } = target.getSnapshot();
+    const source = document.nodes[first]!;
+    const ids = Array.from({ length: 2000 }, (_, index) => `copy-${index}`);
+    const long = {
+      ...document,
+      pages: document.pages.map((page) =>
+        page.id === activePage ? { ...page, children: ids } : page,
+      ),
+      nodes: Object.fromEntries(
+        ids.map((id, index) => [id, { ...source, id, name: `Item ${index}` }]),
+      ),
+    };
+    // With a cache, as the tree always passes one.
+    const rows = searchLayerRows(
+      long,
+      activePage,
+      layerSearchQuery('item'),
+      [],
+      createLayerRowCache(),
+    );
     expect(rows).toHaveLength(2000);
+    // Front first: the last child leads.
+    expect([rows[0]!.name, rows[1999]!.name]).toEqual(['Item 1999', 'Item 0']);
+    expect(searchLayerRows(long, activePage, layerSearchQuery('item 199'), [])).toHaveLength(11);
     const range = windowRange(rows.length, 24, 0, 240);
     expect(mountedIndexes(range, rows.length, true, null, null).length).toBeLessThan(40);
   });
