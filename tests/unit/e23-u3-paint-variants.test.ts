@@ -815,7 +815,10 @@ describe('E23 U3 render.paint-unavailable and the service option (E23-A07)', () 
   it('the backend creates the scene with paintPipeline only when asked', async () => {
     const asked = fakeDevice(true);
     const one = await start('gradient', [asked]);
-    expect(asked.createPrimitiveScene.mock.calls[0]).toContainEqual({ paintPipeline: true });
+    expect(asked.createPrimitiveScene.mock.calls[0]).toContainEqual({
+      paintPipeline: true,
+      onPipelineGroupSettled: expect.any(Function) as unknown,
+    });
     one.backend.dispose();
     one.service.dispose();
     const solid = fakeDevice(false);

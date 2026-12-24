@@ -907,6 +907,7 @@ describe('E28 U3 backend wiring and diagnostics (E28-D1 to D3)', () => {
     expect(device.createPrimitiveScene.mock.calls[0]).toContainEqual({
       clipPipeline: true,
       textPipeline: true,
+      onPipelineGroupSettled: expect.any(Function) as unknown,
     });
     backend.dispose();
     service.dispose();
