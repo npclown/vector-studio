@@ -113,7 +113,11 @@ export function inRotateZone(handles: SelectionHandles, point: PagePoint, zoom: 
  * from the box: a resize cursor is a double arrow along it, a rotate cursor curls around it. Null
  * shows the default cursor.
  */
-export type HandleCursor = Readonly<{ kind: 'resize' | 'rotate'; angle: number }>;
+export type HandleCursor = Readonly<{
+  /** `move` (V-83, over a cropped picture) has angle 0. */
+  kind: 'resize' | 'rotate' | 'move';
+  angle: number;
+}>;
 
 export function handleCursorAt(
   handles: SelectionHandles,

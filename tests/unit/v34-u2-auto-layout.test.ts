@@ -1050,7 +1050,7 @@ describe('V34-A04 commands (section 5)', () => {
       { type: 'setLayout', ids: ['a'], layoutSizing: { horizontal: 'hug' } },
       { type: 'setLayout', ids: ['f'], autoLayout: { gap: 20000 } },
       { type: 'setLayout', ids: ['f'], autoLayout: { padding: [-1, 0, 0, 0] } },
-      { type: 'setLayout', ids: ['f'], autoLayout: { wrap: true } },
+      { type: 'setLayout', ids: ['f'], autoLayout: { rows: true } },
     ] as unknown as Command[]) {
       expect(target.execute(bad).ok).toBe(false);
       expect(serialized(target)).toBe(after);

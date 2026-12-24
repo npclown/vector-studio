@@ -31,6 +31,9 @@ export {
 } from './hooks.js';
 // V-30 export contract, section 3: a PNG of the page or of some nodes.
 export { exportPng, type ExportPngOptions } from './export-image.js';
+// V-72 contract, sections 2 and 3: the same as a JPEG, and a PDF with a page per entry.
+export { exportJpeg, type ExportJpegOptions } from './export-image.js';
+export { exportPdf, type ExportPdfOptions } from './export-pdf.js';
 
 // V-32 image contract: the image source port (H1), the E1 header parser, and pasted, dropped and
 // picked image files (H2, H3).
@@ -94,6 +97,7 @@ export type {
   BindingRef,
   Bindings,
   AutoLayout,
+  AutoLayoutPatch,
   AxisSizing,
   CameraApplyResult,
   Color,
@@ -157,6 +161,10 @@ export type {
   ImageAsset,
   ImageAssetInput,
   ContentFlip,
+  ImageCrop,
+  ImageCropOverlay,
+  ImageCropPatch,
+  ImageCropState,
   ImagePaint,
   ImageScaleMode,
   FillPaint,
@@ -167,6 +175,8 @@ export type {
   JsonValue,
   KeyBinding,
   LayerBlurEffect,
+  LayoutLimits,
+  LayoutLimitsPatch,
   LayoutSizing,
   LeafNodeV8,
   LineNodeV6,
@@ -202,6 +212,7 @@ export type {
   PathAnchorRef,
   PathData,
   PathEditAnchor,
+  PageCorners,
   PathEditOverlay,
   PathEditState,
   PathNodeV6,
@@ -261,6 +272,7 @@ export type {
   SnapOverlay,
   StarCreateArgs,
   Stroke,
+  StrokeAlign,
   StrokeCap,
   StrokeJoin,
   StrokePatch,

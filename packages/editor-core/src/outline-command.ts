@@ -1,0 +1,404 @@
+import type {
+  Bindings,
+  DocumentV8,
+  Fill,
+  InstanceNodeV8,
+  NodeOverride,
+  NodeV8,
+  Paint,
+  PathNodeV8,
+  Stroke,
+} from '@vector-studio/model';
+import { contoursPath, remapPaint } from './boolean-command.js';
+import { Draft, fail, type Failure } from './draft.js';
+import {
+  drawIds,
+  nodeOf,
+  placeholderIds,
+  remapFailure,
+  success,
+  uniqueIds,
+  type CustomRules,
+  type EditContext,
+  type EditResult,
+} from './edit-support.js';
+import { fillDraws, paintFill } from './fills.js';
+import type { Matrix } from './geometry.js';
+import { localOf, localPoint, renormalize } from './paths.js';
+import { clampedRadii, ellipseOutline, lineContent, rectangleOutline } from './projector.js';
+import {
+  fillOutline,
+  OUTLINE_MAX_SEGMENTS,
+  strokeOutline,
+  type Contour,
+  type OutlineResult,
+} from './stroke-outline.js';
+import { effectiveStrokeAlign } from './stroke-align.js';
+import { childrenOf, documentTree, nodePath, subtree, treeDepthViolation } from './tree.js';
+import type { DocumentCommand } from './types.js';
+
+// V-75 contract (docs/plans/viz-v75-outline-simplify-contract.md), section 2: `outlineStrokes`
+// replaces the stroke of a shape by a filled path that covers the same region.
+
+type Finish = (draft: Draft) => DocumentV8 | Failure;
+type Stroked = Extract<NodeV8, { type: 'rectangle' | 'ellipse' | 'line' | 'path' | 'custom' }>;
+
+const START = { horizontal: 'start', vertical: 'start' } as const;
+
+/** Whether `node` is of a type O1 takes and has a stroke that can draw. */
+function isStroked(node: NodeV8 | undefined): node is Stroked & { stroke: Stroke } {
+  switch (node?.type) {
+    case 'rectangle':
+    case 'ellipse':
+    case 'line':
+    case 'path':
+    case 'custom':
+      return node.stroke !== null && node.stroke.width > 0;
+    default:
+      return false;
+  }
+}
+
+/** The nodes of `ids` and below them, each once, page by page in paint order. */
+export function listedSubtrees(document: DocumentV8, ids: readonly string[]): readonly string[] {
+  const tree = documentTree(document);
+  const listed = new Set(ids);
+  const inside = new Set(ids.flatMap((id) => subtree(tree, id)));
+  if (inside.size === listed.size && listed.size === 1) return ids;
+  return document.pages.flatMap((page) =>
+    page.children.flatMap((child) => subtree(tree, child)).filter((id) => inside.has(id)),
+  );
+}
+
+/** V75-O1: the layers whose stroke `outlineStrokes { ids }` takes, in paint order. */
+export function outlineTargets(document: DocumentV8, ids: readonly string[]): readonly string[] {
+  return listedSubtrees(document, ids).filter((id) => {
+    const node = nodeOf(document, id);
+    if (!isStroked(node)) return false;
+    const parent = nodeOf(document, node.parent);
+    return parent?.type !== 'maskGroup' || parent.children[0] !== id;
+  });
+}
+
+/** V75-O2: the node-local region of the stroke of `node`. */
+function strokeRegion(node: Stroked & { stroke: Stroke }, custom: CustomRules): OutlineResult {
+  const { width, height } = node.frame;
+  const nothing: OutlineResult = { ok: false, code: 'empty' };
+  switch (node.type) {
+    case 'rectangle':
+    case 'ellipse':
+      // An empty box draws nothing (P1's degenerate rule, M4-P3).
+      if (width === 0 || height === 0) return nothing;
+      return strokeOutline(
+        node.type === 'ellipse'
+          ? ellipseOutline(width, height)
+          : rectangleOutline(width, height, clampedRadii(node.cornerRadii, width, height)),
+        node.stroke,
+        effectiveStrokeAlign(node.stroke, null),
+      );
+    case 'line': {
+      const { geometry, style } = lineContent(node);
+      return style.stroke === null
+        ? fillOutline(geometry, node.stroke.width)
+        : strokeOutline(geometry, node.stroke);
+    }
+    case 'path':
+      return strokeOutline(
+        {
+          verbs: node.path.verbs,
+          points: node.path.points.map((value, i) => value * (i % 2 === 0 ? width : height)),
+          fillRule: node.path.fillRule,
+        },
+        node.stroke,
+        effectiveStrokeAlign(node.stroke, node.path.verbs),
+      );
+    case 'custom': {
+      const geometry = custom.geometry?.(node) ?? null;
+      if (geometry === null) return nothing;
+      return strokeOutline(
+        geometry,
+        node.stroke,
+        effectiveStrokeAlign(node.stroke, geometry.verbs),
+      );
+    }
+  }
+}
+
+/** One layer to replace: its outline, and what its instances' overrides need. */
+type Conversion = Readonly<{
+  node: Stroked & { stroke: Stroke };
+  /** The outline's node, still without an ID, in the space of `node`'s parent. */
+  outline: Omit<PathNodeV8, 'id'>;
+  /** The outline's box in the node's own axes. */
+  box: Readonly<{ x: number; y: number; width: number; height: number }>;
+  /** A paint of the stroke as a paint of the outline (O4). */
+  paint(paint: Paint): Paint;
+  /** O5: whether the shape has a drawing fill and stays, in a group. */
+  keeps: boolean;
+}>;
+
+/** `bindings` as an optional field: absent when none is left (V39-S4). */
+function bindingsField(bindings: Bindings): { bindings?: Bindings } {
+  const kept = Object.entries(bindings).filter(([, ref]) => ref !== undefined);
+  return kept.length === 0 ? {} : { bindings: Object.fromEntries(kept) };
+}
+
+/** O8: an absolute child of an auto layout frame stays one (V78-S2). */
+function positionField({ layoutPosition }: NodeV8): Pick<NodeV8, 'layoutPosition'> {
+  return layoutPosition === undefined ? {} : { layoutPosition };
+}
+
+function conversion(node: Stroked & { stroke: Stroke }, contours: readonly Contour[]): Conversion {
+  const { verbs, points } = contoursPath(contours);
+  const local = [];
+  for (let i = 0; i < points.length; i += 2) local.push(localPoint(points[i]!, points[i + 1]!));
+  const { frame, unit } = renormalize(local, node.frame, node.rotation);
+  let x = Infinity;
+  let y = Infinity;
+  for (const point of local) {
+    const p = localOf(point, 1, 1);
+    x = Math.min(x, p.x);
+    y = Math.min(y, p.y);
+  }
+  const box = { x: x + 0, y: y + 0, width: frame.width, height: frame.height };
+  // The projector counts an axis of size 0 as 1 (`composePaint`).
+  const from: Matrix = [node.frame.width || 1, 0, 0, node.frame.height || 1, 0, 0];
+  const to: Matrix = [box.width, 0, 0, box.height, box.x, box.y];
+  const paint = (value: Paint) => remapPaint(value, from, to);
+  const bindings = node.bindings ?? {};
+  return {
+    node,
+    box,
+    paint,
+    keeps: 'fills' in node && node.fills.some(fillDraws),
+    outline: {
+      parent: node.parent,
+      name: node.name,
+      type: 'path',
+      frame,
+      rotation: node.rotation,
+      constraints: node.constraints,
+      opacity: node.opacity,
+      visible: node.visible,
+      ...positionField(node),
+      ...(node.locked === undefined ? {} : { locked: node.locked }),
+      effects: node.effects,
+      blendMode: node.blendMode,
+      path: { verbs, points: unit, fillRule: 'nonzero' },
+      fills: [paintFill(paint(node.stroke.color))],
+      stroke: null,
+      // O5b: the draft drops a colour binding that the remap ended.
+      ...bindingsField({ fill: bindings.stroke, opacity: bindings.opacity } as Bindings),
+    },
+  };
+}
+
+/** O5: the group with the shape and its outline, as `[group, shape, outline]`. */
+function grouped(
+  { node, outline, box }: Conversion,
+  groupId: string,
+  outlineId: string,
+): readonly NodeV8[] {
+  const { width, height } = node.frame;
+  const left = Math.min(0, box.x);
+  const top = Math.min(0, box.y);
+  const right = Math.max(width, box.x + box.width);
+  const bottom = Math.max(height, box.y + box.height);
+  const { frame } = renormalize(
+    [localPoint(left, top), localPoint(right, bottom)],
+    node.frame,
+    node.rotation,
+  );
+  const {
+    layoutSizing: _sizing,
+    layoutPosition: _position,
+    layoutLimits: _limits,
+    locked,
+    bindings = {},
+    ...shape
+  } = node;
+  void _sizing;
+  void _position;
+  void _limits;
+  const child = {
+    parent: groupId,
+    rotation: 0,
+    constraints: START,
+    opacity: 1,
+    visible: true,
+    effects: [],
+    blendMode: 'normal',
+  } as const;
+  const {
+    layoutPosition: _outlinePosition,
+    locked: _locked,
+    bindings: outlineBindings = {},
+    ...path
+  } = outline;
+  void _outlinePosition;
+  void _locked;
+  return [
+    {
+      id: groupId,
+      type: 'group',
+      parent: node.parent,
+      name: node.name,
+      frame,
+      rotation: node.rotation,
+      constraints: node.constraints,
+      opacity: node.opacity,
+      visible: node.visible,
+      ...positionField(node),
+      ...(locked === undefined ? {} : { locked }),
+      effects: node.effects,
+      blendMode: node.blendMode === 'normal' ? 'passThrough' : node.blendMode,
+      children: [node.id, outlineId],
+      ...bindingsField({ opacity: bindings.opacity } as Bindings),
+    },
+    {
+      ...shape,
+      ...child,
+      frame: { x: 0 - left, y: 0 - top, width, height },
+      stroke: null,
+      ...bindingsField({
+        fill: bindings.fill,
+        cornerRadius: bindings.cornerRadius,
+      } as Bindings),
+    },
+    {
+      ...path,
+      ...child,
+      id: outlineId,
+      name: `${node.name} stroke`,
+      frame: { x: box.x - left, y: box.y - top, width: box.width, height: box.height },
+      ...bindingsField({ fill: outlineBindings.fill } as Bindings),
+    },
+  ];
+}
+
+/** O7: the overrides of a converted layer on the nodes that took over what they change. */
+function movedOverrides(
+  override: NodeOverride,
+  { node, paint, keeps }: Conversion,
+  /** The node with the opacity and effects, and the outline: one node in O4. */
+  whole: string,
+  outline: string,
+): Record<string, NodeOverride> {
+  const { fills, stroke, ...appearance } = override;
+  const out: Record<string, NodeOverride> = {};
+  const add = (id: string, fields: NodeOverride) => {
+    if (Object.keys(fields).length > 0) out[id] = { ...out[id], ...fields };
+  };
+  add(whole, appearance);
+  if (keeps && fills !== undefined) add(node.id, { fills });
+  if (stroke !== undefined) {
+    const outlined: Fill[] =
+      stroke === null || stroke.width === 0 ? [] : [paintFill(paint(stroke.color))];
+    add(outline, { fills: outlined });
+  }
+  return out;
+}
+
+/** `outlineStrokes` (section 2). */
+export function outlineStrokes(
+  document: DocumentV8,
+  command: Extract<DocumentCommand, { type: 'outlineStrokes' }>,
+  context: EditContext,
+  custom: CustomRules,
+  finish: Finish,
+): EditResult {
+  const ids = uniqueIds(command.ids);
+  if (ids === null || ids.length === 0) return fail('editor.invalid-command', '/ids');
+  if (ids.some((id) => nodeOf(document, id) === undefined)) return fail('editor.unknown-node');
+  const conversions: Conversion[] = [];
+  let size = 0;
+  for (const id of outlineTargets(document, ids)) {
+    const node = document.nodes[id] as Stroked & { stroke: Stroke };
+    const region = strokeRegion(node, custom);
+    if (!region.ok) {
+      if (region.code === 'empty') continue;
+      return fail(
+        region.code === 'too-large' ? 'editor.outline-too-large' : 'editor.outline-failed',
+        nodePath(id),
+      );
+    }
+    size += region.contours.reduce((sum, contour) => sum + contour.length, 0);
+    if (size > OUTLINE_MAX_SEGMENTS) return fail('editor.outline-too-large', nodePath(id));
+    conversions.push(conversion(node, region.contours));
+  }
+  if (conversions.length === 0) return fail('editor.no-stroke');
+  const instances = Object.values(document.nodes).filter(
+    (node): node is InstanceNodeV8 => node.type === 'instance' && node.overrides !== undefined,
+  );
+
+  const build = (fresh: readonly string[]): EditResult => {
+    const draft = new Draft(document);
+    const replaced = new Map<string, string>();
+    const outlines = new Map<string, string>();
+    const groups: string[] = [];
+    let next = 0;
+    for (const item of conversions) {
+      const { node, keeps } = item;
+      const whole = fresh[next]!;
+      const outline = keeps ? fresh[next + 1]! : whole;
+      next += keeps ? 2 : 1;
+      replaced.set(node.id, whole);
+      outlines.set(node.id, outline);
+      if (keeps) {
+        for (const part of grouped(item, whole, outline)) draft.set(part);
+        groups.push(whole);
+      } else {
+        draft.remove(node.id);
+        draft.set({ ...item.outline, id: whole });
+      }
+      draft.setChildren(
+        node.parent,
+        childrenOf(draft, node.parent).map((child) => (child === node.id ? whole : child)),
+      );
+      // O8: the converted layer keeps its index in an auto-layout frame.
+      draft.keepIndex(whole, true);
+    }
+    for (const instance of instances) {
+      const held = conversions.filter(({ node }) => Object.hasOwn(instance.overrides!, node.id));
+      if (held.length === 0) continue;
+      const overrides: Record<string, NodeOverride> = { ...instance.overrides };
+      for (const item of held) {
+        const { id } = item.node;
+        const override = overrides[id]!;
+        delete overrides[id];
+        Object.assign(
+          overrides,
+          movedOverrides(override, item, replaced.get(id)!, outlines.get(id)!),
+        );
+      }
+      const { overrides: _old, ...rest } = instance;
+      void _old;
+      draft.set(Object.keys(overrides).length === 0 ? rest : { ...rest, overrides });
+    }
+    const deep = treeDepthViolation(draft, groups);
+    if (deep !== null) return fail('document.invalid-field', nodePath(deep, '/parent'));
+    const result = success(finish(draft), draft, fresh, groups);
+    if (!result.ok) return result;
+    const inside = new Set(
+      ids.flatMap((id) => subtree(documentTree(document), id).filter((below) => below !== id)),
+    );
+    // O6: the listed IDs, each replaced node's exchanged for its replacement's.
+    return {
+      ...result,
+      ids: ids.filter((id) => !inside.has(id)).map((id) => replaced.get(id) ?? id),
+    };
+  };
+  // Every check runs with placeholder IDs first, so a failed command draws no ID (M2 S8).
+  const count = conversions.reduce((sum, { keeps }) => sum + (keeps ? 2 : 1), 0);
+  const placeholders = placeholderIds(document, count);
+  const trial = build(placeholders);
+  if (!trial.ok) {
+    const owners = conversions.flatMap(({ node, keeps }) =>
+      keeps ? [node.id, node.id] : [node.id],
+    );
+    return remapFailure(trial, placeholders, owners);
+  }
+  const drawn = drawIds(document, context.ids, count);
+  if (drawn === null) return fail('editor.duplicate-id');
+  return build(drawn);
+}

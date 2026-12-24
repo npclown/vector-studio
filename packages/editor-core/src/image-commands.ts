@@ -7,6 +7,7 @@ import {
   type Fill,
   type FillPaint,
   type ImageAsset,
+  type ImageCrop,
   type ImagePaint,
   type ImageScaleMode,
   type NodeV8,
@@ -26,8 +27,9 @@ import {
 import { paintFill } from './fills.js';
 import { deepFreeze } from './freeze.js';
 import { IDENTITY, relocate } from './geometry.js';
+import { DEFAULT_IMAGE_CROP } from './image-placement.js';
 import { childrenOf, documentTree, nodePath, pageOf, spaceOf, treeDepth } from './tree.js';
-import type { DocumentCommand } from './types.js';
+import type { DocumentCommand, ImageCropPatch } from './types.js';
 
 // V-32 contract (docs/plans/viz-v32-image-contract.md), V32-E1, E2: the image commands.
 // `insertImages` adds one rectangle per asset with the image as its fill, `setImageFill` sets the
@@ -240,7 +242,7 @@ export function insertImages(
  * `setImageFill`: the topmost fill's paint of each listed fill-capable node becomes the image
  * (a node without fills gets one fill; visibility, opacity and blend mode of a replaced fill are
  * kept). Nodes without fills are skipped; none qualifying is `editor.image-no-target`. Mode
- * defaults to `fill`, scale to 1.
+ * defaults to `fill`, scale to 1. The old image's crop goes with it (V83-E2).
  */
 export function setImageFill(
   document: DocumentV8,
@@ -290,8 +292,30 @@ export function setImageFill(
 }
 
 /**
- * `setImagePaint`: sets the mode and/or scale of the topmost fill of each listed node whose
- * topmost fill is an image paint; none is `editor.image-no-target`. A value out of range fails
+ * V83-E1: a crop patch without its `undefined` members, null for a removal, undefined when the
+ * command has none, or `'invalid'` for another value, an unknown key or an empty patch.
+ */
+function cropOf(value: unknown): ImageCropPatch | null | undefined | 'invalid' {
+  if (value === undefined || value === null) return value;
+  if (!isPlainRecord(value)) return 'invalid';
+  if (Object.keys(value).some((key) => key !== 'x' && key !== 'y' && key !== 'zoom')) {
+    return 'invalid';
+  }
+  const given = Object.entries(value).filter(([, member]) => member !== undefined);
+  return given.length === 0 ? 'invalid' : Object.fromEntries(given);
+}
+
+/** V83-E1: `paint` with `patch` merged into its crop, or without a crop for null. */
+function withCrop(paint: ImagePaint, patch: ImageCropPatch | null): ImagePaint {
+  const { crop, ...rest } = paint;
+  if (patch === null) return rest;
+  const merged: ImageCrop = { ...DEFAULT_IMAGE_CROP, ...crop, ...patch };
+  return { ...rest, crop: merged };
+}
+
+/**
+ * `setImagePaint`: sets the mode, the scale and/or the crop (V83-E1) of the topmost fill of each
+ * listed node whose topmost fill is an image paint; none is `editor.image-no-target`. A value out of range fails
  * the model's check at the paint (`/fills/<i>/paint/scale`).
  */
 export function setImagePaint(
@@ -306,7 +330,9 @@ export function setImagePaint(
   const mode = modeOf(command.scaleMode);
   if (mode === null) return fail('editor.invalid-command', '/scaleMode');
   const scale: unknown = command.scale;
-  if (mode === undefined && scale === undefined)
+  const crop = cropOf(command.crop);
+  if (crop === 'invalid') return fail('editor.invalid-command', '/crop');
+  if (mode === undefined && scale === undefined && crop === undefined)
     return fail('editor.invalid-command', '/scaleMode');
   const targets = nodes.filter(
     (node): node is Filled =>
@@ -324,7 +350,7 @@ export function setImagePaint(
           ? {
               ...fill,
               paint: {
-                ...fill.paint,
+                ...(crop === undefined ? fill.paint : withCrop(fill.paint, crop)),
                 ...(mode === undefined ? {} : { scaleMode: mode }),
                 ...(scale === undefined ? {} : { scale: scale as number }),
               },

@@ -18,14 +18,16 @@ import {
   type TextWeight,
   type TextNodeV8,
 } from '@vector-studio/react';
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import {
   colorHex,
   fillPaintOf,
   isImagePaint,
   paintKind,
   parseNumber,
+  PAINT_KIND_NAMES,
   type Common,
+  type PaintKind,
 } from './appearance-model.js';
 import { booleanActions } from './boolean-model.js';
 import {
@@ -71,23 +73,33 @@ import {
   ALIGN_LABELS,
   COUNTER_ALIGNS,
   PADDING_SIDES,
+  PLACEMENT_LABELS,
   PRIMARY_ALIGNS,
   SIZING_LABELS,
   autoLayoutSection,
   gapCommand,
   inAutoLayout,
   layoutPatchCommand,
+  limitCommand,
+  limitFields,
+  lineGapCommand,
   paddingCommand,
+  placementCommand,
+  placementOf,
   resizingSection,
   runAddAutoLayout,
   sizingCommand,
   type AutoLayoutSection as AutoLayoutState,
+  type LimitField,
+  type Placement,
   type ResizingSection as ResizingState,
 } from './layout-model.js';
 import { AppearancePanel, ImageControls, type ImageSupport } from './appearance-panel.js';
 import { AlignSection } from './align-section.js';
+import { lockedInTree } from './context-menu-model.js';
 import { FLIP_NOTE, flipActions, keepsDirection } from './flip-model.js';
 import { Icon } from './icons.js';
+import { pathActions, SIMPLIFY_NOTE } from './path-model.js';
 import { CanvasSection } from './canvas-panel.js';
 import { ColorWell, inTextEditFocus, Swatches } from './color-controls.js';
 import { Captioned, Choice, ColourPair, NARROW_FIELD, Row, TextField } from './fields.js';
@@ -120,7 +132,9 @@ import {
   refusalText,
   runPropertyAction,
   textRunStyle,
-  type RunStyle,
+  textListState,
+  TEXT_VERTICAL_ALIGNS,
+  TEXT_VERTICAL_ALIGN_NAMES,
   selectedNodes,
   symbolSection,
   textNodes,
@@ -415,55 +429,97 @@ function ConstraintSection({
 
 const TEXT_WEIGHTS = Object.keys(TEXT_WEIGHT_NAMES) as (keyof typeof TEXT_WEIGHT_NAMES)[];
 
-/** V49-U1, V70-U1: Bold, Italic, Underline and Strikethrough; a press keeps the canvas's focus and text selection. */
-function TextFlagButtons({
-  style,
-  toggle,
+/** A toggle of the text; a press keeps the canvas's focus and text selection (V49-U1). */
+function TextToggle({
+  name,
+  label,
+  value,
+  onClick,
   onLeaveTextEdit,
+  style,
+  children,
 }: {
-  style: Pick<RunStyle, TextStyleKey>;
-  toggle: (key: TextStyleKey) => void;
+  name: string;
+  label: string;
+  value: Common<boolean>;
+  onClick: () => void;
   onLeaveTextEdit: () => void;
+  style?: CSSProperties;
+  children: ReactNode;
 }) {
   return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={value.state === 'one' ? value.value : 'mixed'}
+      data-testid={`text-${name}`}
+      data-text-edit-focus=""
+      onMouseDown={(event) => {
+        // A focused field takes the blur, which commits what was typed in it.
+        if (!(event.currentTarget.ownerDocument.activeElement instanceof HTMLInputElement)) {
+          event.preventDefault();
+        }
+      }}
+      onClick={onClick}
+      onBlur={(event) => {
+        if (!inTextEditFocus(event.relatedTarget)) onLeaveTextEdit();
+      }}
+      style={{ width: 28, ...style }}
+    >
+      {children}
+    </button>
+  );
+}
+
+const TEXT_FLAG_STYLES: Readonly<Record<TextStyleKey, CSSProperties>> = {
+  bold: { fontWeight: 700 },
+  italic: { fontWeight: 400, fontStyle: 'italic' },
+  underline: { fontWeight: 400, textDecoration: 'underline' },
+  strikethrough: { fontWeight: 400, textDecoration: 'line-through' },
+};
+
+/** V49-U1, V70-U1: Bold, Italic, Underline and Strikethrough, then Bullet list. */
+function TextStyleButtons({
+  document,
+  texts,
+  textEdit,
+  execute,
+  onLeaveTextEdit,
+}: {
+  document: DocumentV8;
+  texts: readonly TextNodeV8[];
+  textEdit: TextEditState | null;
+  execute: (command: Command) => unknown;
+  onLeaveTextEdit: () => void;
+}) {
+  const style = textRunStyle(texts, textEdit);
+  // V70-E5: the toggle leaves locked texts alone.
+  const free = texts.filter((node) => !lockedInTree(document, node.id));
+  return (
     <div role="group" aria-label="Text style" style={{ display: 'flex', gap: 4 }}>
-      {TEXT_FLAG_BUTTONS.map(({ key, label }) => {
-        const value = style[key];
-        return (
-          <button
-            key={key}
-            type="button"
-            aria-label={label}
-            title={label}
-            aria-pressed={value.state === 'one' ? value.value : 'mixed'}
-            data-testid={`text-${key}`}
-            data-text-edit-focus=""
-            onMouseDown={(event) => {
-              // A focused field takes the blur, which commits what was typed in it.
-              if (!(event.currentTarget.ownerDocument.activeElement instanceof HTMLInputElement)) {
-                event.preventDefault();
-              }
-            }}
-            onClick={() => toggle(key)}
-            onBlur={(event) => {
-              if (!inTextEditFocus(event.relatedTarget)) onLeaveTextEdit();
-            }}
-            style={{
-              width: 28,
-              fontWeight: key === 'bold' ? 700 : 400,
-              fontStyle: key === 'italic' ? 'italic' : 'normal',
-              textDecoration:
-                key === 'underline'
-                  ? 'underline'
-                  : key === 'strikethrough'
-                    ? 'line-through'
-                    : 'none',
-            }}
-          >
-            {label[0]}
-          </button>
-        );
-      })}
+      {TEXT_FLAG_BUTTONS.map(({ key, label }) => (
+        <TextToggle
+          key={key}
+          name={key}
+          label={label}
+          value={style[key]}
+          onClick={() => void execute({ type: 'toggleTextStyle', key })}
+          onLeaveTextEdit={onLeaveTextEdit}
+          style={TEXT_FLAG_STYLES[key]}
+        >
+          {label[0]}
+        </TextToggle>
+      ))}
+      <TextToggle
+        name="bullet-list"
+        label="Bullet list"
+        value={textListState(free, textEdit)}
+        onClick={() => void execute({ type: 'toggleTextList', list: 'bullet' })}
+        onLeaveTextEdit={onLeaveTextEdit}
+      >
+        <Icon name="bullet-list" />
+      </TextToggle>
     </div>
   );
 }
@@ -501,8 +557,8 @@ function TextSection({
   const setStyle = (style: Parameters<typeof textStyleCommand>[2]) =>
     only !== null && range !== null && run(textStyleCommand(only, range, style));
   // V-25 slice 5: the hex field, the colour picker and the swatches write the run colour with
-  // the shown colour's alpha (opaque when mixed), one `setTextStyle` each.
-  const colorValue = color.state === 'one' ? colorHex(color.value) : null;
+  // the shown colour's alpha (opaque when colour or alpha differ), one `setTextStyle` each.
+  const colorValue = choiceOf(runStyle.hex);
   // V-39 U2: the text colour row's binding; bound to one style or variable, the chip replaces
   // the hex field.
   const tables = tablesOfDocument(document);
@@ -548,6 +604,18 @@ function TextSection({
             if (only !== null) void run(textPropsCommand(only, { align }));
           }}
         />
+        <Choice
+          label="Vertical align"
+          caption="Vertical"
+          names={TEXT_VERTICAL_ALIGN_NAMES}
+          value={choiceOf(commonOf(texts, (node) => node.verticalAlign ?? 'top'))}
+          options={TEXT_VERTICAL_ALIGNS}
+          // V70-U2: it has an effect in a box of a fixed size only.
+          disabled={only?.sizing !== 'fixed'}
+          onChange={(verticalAlign) => {
+            if (only !== null) void run(textPropsCommand(only, { verticalAlign }));
+          }}
+        />
       </Row>
       <Row end>
         <TextField
@@ -576,9 +644,11 @@ function TextSection({
         />
       </Row>
       <Row>
-        <TextFlagButtons
-          style={runStyle}
-          toggle={(key) => void run({ type: 'toggleTextStyle', key })}
+        <TextStyleButtons
+          document={document}
+          texts={texts}
+          textEdit={textEdit}
+          execute={run}
           onLeaveTextEdit={exitTextEdit}
         />
       </Row>
@@ -732,7 +802,7 @@ function EffectRowFields({
   useEffect(() => {
     if (box.current !== null) box.current.indeterminate = row.visible.state === 'mixed';
   });
-  const colorValue = row.color.state === 'one' ? colorHex(row.color.value) : null;
+  const colorValue = choiceOf(row.hex);
   const setColor = (hex: string) => {
     const command = effectColorCommand(nodes, row, hex);
     return command !== null && run(command);
@@ -802,8 +872,8 @@ function EffectRowFields({
             caption="Opacity"
             suffix="%"
             width={NARROW_FIELD}
-            value={opacityText(row.color)}
-            disabled={disabled || row.color.state !== 'one'}
+            value={opacityText(row.alpha)}
+            disabled={disabled || row.hex.state !== 'one'}
             commit={(text) => {
               const command = effectOpacityCommand(nodes, row, text);
               return command !== null && run(command);
@@ -940,7 +1010,7 @@ function Toggle<T extends string>({
 }
 
 /**
- * V-34 section 6: the "Auto layout" section for a selection with frames: "+" when none has auto
+ * V-34 section 6, V-78 section 5 (wrap and line gap): the "Auto layout" section for a selection with frames: "+" when none has auto
  * layout; otherwise direction, gap, padding, main and cross alignment and "−", "mixed" where the
  * frames differ. Each edit is one `setLayout`.
  */
@@ -1040,6 +1110,42 @@ function AutoLayoutSection({
           −
         </button>
       </Row>
+      {state.wrap !== null && (
+        <Row>
+          <label>
+            <input
+              type="checkbox"
+              aria-label="Wrap"
+              data-testid="auto-layout-wrap"
+              data-mixed={state.wrap.state === 'one' ? undefined : 'true'}
+              ref={(input) => {
+                if (input !== null) input.indeterminate = state.wrap?.state === 'mixed';
+              }}
+              checked={state.wrap.state === 'one' && state.wrap.value}
+              onChange={(event) =>
+                void run(layoutPatchCommand(state, { wrap: event.currentTarget.checked }))
+              }
+            />{' '}
+            Wrap
+          </label>
+          {state.lineGap !== null && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+              <span aria-hidden="true" style={{ opacity: 0.6 }}>
+                Line gap
+              </span>
+              <TextField
+                identity={identity}
+                label="Line gap"
+                value={commonText(state.lineGap)}
+                commit={(text) => {
+                  const command = lineGapCommand(state, text);
+                  return command !== null && run(command);
+                }}
+              />
+            </label>
+          )}
+        </Row>
+      )}
       <Row>
         {PADDING_SIDES.map((side, index) => (
           <label key={side} style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
@@ -1078,50 +1184,119 @@ function AutoLayoutSection({
   );
 }
 
+/** V-78 section 5: whether the selected children of auto-layout frames are in the flow. */
+function PlacementSection({
+  nodes,
+  value,
+  run,
+}: {
+  nodes: readonly NodeV8[];
+  value: Common<Placement>;
+  run: Run;
+}) {
+  return (
+    <Section legend="Position in layout">
+      <Captioned caption="Placement">
+        <select
+          style={MENU_STYLE}
+          aria-label="Placement"
+          data-testid="layout-placement"
+          data-mixed={value.state === 'one' ? undefined : 'true'}
+          value={value.state === 'one' ? value.value : ''}
+          onChange={(event) =>
+            void run(placementCommand(nodes, event.currentTarget.value as Placement))
+          }
+        >
+          {value.state !== 'one' && (
+            <option value="" disabled>
+              mixed
+            </option>
+          )}
+          {(['auto', 'absolute'] as const).map((choice) => (
+            <option key={choice} value={choice}>
+              {PLACEMENT_LABELS[choice]}
+            </option>
+          ))}
+        </select>
+      </Captioned>
+    </Section>
+  );
+}
+
+/** V-78 section 5: the four size limit fields; an emptied field removes the limit. */
+function LimitFields({
+  nodes,
+  fields,
+  run,
+}: {
+  nodes: readonly NodeV8[];
+  fields: readonly LimitField[];
+  run: Run;
+}) {
+  const identity = JSON.stringify(nodes.map((node) => node.id));
+  return (
+    <Row>
+      {fields.map(({ key, label, value, enabled }) => (
+        <TextField
+          key={key}
+          identity={identity}
+          label={label}
+          caption={label}
+          width={56}
+          disabled={!enabled}
+          value={value.state === 'one' ? String(value.value ?? '') : null}
+          commit={(text) => {
+            const command = limitCommand(nodes, key, text);
+            return command !== null && run(command);
+          }}
+        />
+      ))}
+    </Row>
+  );
+}
+
 /**
  * V-34 section 6: the "Resizing" W and H selects (Fixed / Hug / Fill), Fill disabled for the
  * nodes that count as fixed under it (groups, rotated nodes, zero-size paths).
  */
-function ResizingSection({ state, run }: { state: ResizingState; run: Run }) {
+function SizingSelects({ state, run }: { state: ResizingState; run: Run }) {
   return (
-    <Section legend="Resizing">
-      <Row>
-        {(['horizontal', 'vertical'] as const).map((axis) => {
-          const { value, choices } = state[axis];
-          return (
-            <Captioned key={axis} caption={axis === 'horizontal' ? 'Width' : 'Height'}>
-              <select
-                style={MENU_STYLE}
-                aria-label={axis === 'horizontal' ? 'Width sizing' : 'Height sizing'}
-                data-testid={`resizing-${axis}`}
-                data-mixed={value.state === 'one' ? undefined : 'true'}
-                value={value.state === 'one' ? value.value : ''}
-                onChange={(event) =>
-                  void run(
-                    sizingCommand(
-                      state.nodes,
-                      axis,
-                      event.currentTarget.value as 'fixed' | 'hug' | 'fill',
-                    ),
-                  )
-                }
-              >
-                {value.state !== 'one' && (
-                  <option value="" disabled>
-                    mixed
-                  </option>
-                )}
-                {choices.map((choice) => (
-                  <option key={choice.value} value={choice.value} disabled={!choice.enabled}>
-                    {SIZING_LABELS[choice.value]}
-                  </option>
-                ))}
-              </select>
-            </Captioned>
-          );
-        })}
-      </Row>
-    </Section>
+    <Row>
+      {(['horizontal', 'vertical'] as const).map((axis) => {
+        const { value, choices } = state[axis];
+        return (
+          <Captioned key={axis} caption={axis === 'horizontal' ? 'Width' : 'Height'}>
+            <select
+              style={MENU_STYLE}
+              aria-label={axis === 'horizontal' ? 'Width sizing' : 'Height sizing'}
+              data-testid={`resizing-${axis}`}
+              data-mixed={value.state === 'one' ? undefined : 'true'}
+              value={value.state === 'one' ? value.value : ''}
+              onChange={(event) =>
+                void run(
+                  sizingCommand(
+                    state.nodes,
+                    axis,
+                    event.currentTarget.value as 'fixed' | 'hug' | 'fill',
+                  ),
+                )
+              }
+            >
+              {value.state !== 'one' && (
+                <option value="" disabled>
+                  mixed
+                </option>
+              )}
+              {choices.map((choice) => (
+                <option key={choice.value} value={choice.value} disabled={!choice.enabled}>
+                  {SIZING_LABELS[choice.value]}
+                </option>
+              ))}
+            </select>
+          </Captioned>
+        );
+      })}
+    </Row>
   );
 }
 
@@ -1295,6 +1470,10 @@ function InstanceLayersSection({
   );
 }
 
+/** V77-N1: a layer colour field's placeholder, the paint's kind when it is no solid colour. */
+const placeholderOf = (kind: PaintKind) =>
+  kind === 'solid' ? {} : { none: PAINT_KIND_NAMES[kind] };
+
 /**
  * V-37 section 6.2: the focused layer's controls: fill and stroke colour, opacity, visibility,
  * the effects list and "Reset". Each writes `setInstanceOverride`; opacity, visibility and
@@ -1331,6 +1510,7 @@ function LayerControlsSection({
   const strokeShown = 'stroke' in node ? node.stroke : null;
   const fill = fillText(fillShown);
   const strokeText = strokeShown === null ? '' : fillText(strokeShown.color);
+  const strokeKind = paintKind(strokeShown === null ? null : strokeShown.color);
   const identity = `${id}/${layer}`;
   const singleFill = controls.fill && !('fills' in node && node.fills.length > 1);
   const reset = resetLayerAction(id, layer);
@@ -1363,6 +1543,7 @@ function LayerControlsSection({
                 label="Layer fill colour"
                 caption="Fill colour"
                 value={fill}
+                {...placeholderOf(paintKind(fillShown))}
                 commit={setFill}
               />
               <ColorWell
@@ -1401,10 +1582,11 @@ function LayerControlsSection({
           {controls.stroke && (
             <Row end>
               <TextField
-                identity={`${identity} ${strokeText ?? ''}`}
+                identity={`${identity} ${strokeText ?? ''} ${strokeKind}`}
                 label="Layer stroke colour"
                 caption="Stroke colour"
                 value={strokeText}
+                {...placeholderOf(strokeKind)}
                 commit={setStroke}
               />
               <ColorWell
@@ -1656,6 +1838,68 @@ function BooleanSection({
 }
 
 /**
+ * V75-U2: the point count of the selected paths, "Outline stroke" and "Simplify", for a selection
+ * that holds a stroke or a path at any depth.
+ */
+function PathSection({
+  document,
+  selection,
+  keymap,
+  bindRun,
+}: {
+  document: DocumentV8;
+  selection: readonly string[];
+  keymap: readonly KeyBinding[];
+  bindRun: BindRun;
+}) {
+  const zoom = useEditorSelector((snapshot) => snapshot.viewport.zoom);
+  // The note shows until the selection or the document changes.
+  const [note, setNote] = useState<{ selection: string; document: DocumentV8 } | null>(null);
+  const { points, outline, simplify } = pathActions(document, selection, keymap, zoom);
+  if (outline === null && simplify === null) return null;
+  const key = JSON.stringify(selection);
+  return (
+    <Section legend="Path">
+      <Row>
+        {outline !== null && (
+          <button
+            type="button"
+            data-testid="path-outline"
+            title={withShortcut('Outline stroke', outline.shortcut)}
+            onClick={() => bindRun(outline.command)}
+          >
+            Outline stroke
+          </button>
+        )}
+        {simplify !== null && (
+          <button
+            type="button"
+            data-testid="path-simplify"
+            title={withShortcut('Simplify path', simplify.shortcut)}
+            onClick={() => {
+              const result = bindRun(simplify.command);
+              setNote(result.ok && result.ids.length === 0 ? { selection: key, document } : null);
+            }}
+          >
+            Simplify
+          </button>
+        )}
+        {points !== null && (
+          <span data-testid="path-points" style={{ opacity: 0.7 }}>
+            {points === 1 ? '1 point' : `${points} points`}
+          </span>
+        )}
+      </Row>
+      {note !== null && note.selection === key && note.document === document && (
+        <p data-testid="path-note" role="status" style={{ margin: '6px 0 0', opacity: 0.7 }}>
+          {SIMPLIFY_NOTE}
+        </p>
+      )}
+    </Section>
+  );
+}
+
+/**
  * The transform, layer, line, constraint, text and symbol sections of the property panel
  * (MVP M8 contract, M8-R2 to M8-R5), without the appearance panel. Each section shows when a
  * selected node has its fields; a field is editable for one selected node and shows the common
@@ -1687,9 +1931,11 @@ export function PropertySections() {
     return (
       <Section legend="Text">
         <Row>
-          <TextFlagButtons
-            style={textRunStyle([], textEdit)}
-            toggle={(flag) => void execute({ type: 'toggleTextStyle', key: flag })}
+          <TextStyleButtons
+            document={document}
+            texts={[]}
+            textEdit={textEdit}
+            execute={execute}
             onLeaveTextEdit={exitTextEdit}
           />
         </Row>
@@ -1709,13 +1955,15 @@ export function PropertySections() {
     setStatus(refusalText(result));
     return result.ok ? { ok: true, ids: result.ids } : { ok: false, ids: [] };
   };
-  // V-34 section 6: children of auto-layout frames take no constraints.
+  // V-34 section 6: the children auto layout places take no constraints.
   const constrained = constrainedNodes(document, nodes).filter(
     (node) => !inAutoLayout(document, node),
   );
   const laidOut = nodes.some((node) => inAutoLayout(document, node));
   const autoLayout = autoLayoutSection(nodes);
+  const placement = placementOf(document, nodes);
   const resizing = resizingSection(document, nodes);
+  const limits = limitFields(document, nodes);
   const texts = textNodes(nodes);
   const gridHolder = layoutGridTarget(nodes);
   return (
@@ -1748,10 +1996,17 @@ export function PropertySections() {
       {autoLayout !== null && (
         <AutoLayoutSection state={autoLayout} keymap={keymap} run={run} execute={execute} />
       )}
-      {resizing !== null && <ResizingSection state={resizing} run={run} />}
+      {placement !== null && <PlacementSection nodes={nodes} value={placement} run={run} />}
+      {(resizing !== null || limits !== null) && (
+        <Section legend="Resizing">
+          {resizing !== null && <SizingSelects state={resizing} run={run} />}
+          {limits !== null && <LimitFields nodes={nodes} fields={limits} run={run} />}
+        </Section>
+      )}
       <EffectsSection document={document} nodes={nodes} run={run} />
       {gridHolder !== null && <LayoutGridSection node={gridHolder} run={run} />}
       <BooleanSection document={document} selection={selection} keymap={keymap} run={run} />
+      <PathSection document={document} selection={selection} keymap={keymap} bindRun={bindRun} />
       <SymbolSection
         document={document}
         selection={selection}

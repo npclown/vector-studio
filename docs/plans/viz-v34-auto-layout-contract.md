@@ -98,7 +98,7 @@ The child's frame takes the new size with its top-left corner kept, then:
 
 ### 4.2 Sizing changes by the user (V34-Q4)
 
-- **Resized set.** The draft records nodes the command itself resized (`markResized`): `setFrames` targets whose size changed, descendants that `resizeContainer` or `mapNode` resized outside the pass (a group scale, a parent's constraints, the multi-select map gesture). A hug axis of a resized F whose size changed becomes `fixed` in the same step, and F keeps the new size; a fill axis of a resized child likewise. Sizes changed by the pass never count, so a child resize gesture under a hug F leaves F hug and a fill sibling fill.
+- **Resized set.** The draft records nodes the command itself resized (`markResized`): `setFrames` targets whose size changed, descendants that `resizeContainer` or `mapNode` resized outside the pass (a group scale, a parent's constraints, the multi-select map gesture). A hug axis of a resized F whose size changed becomes `fixed` in the same step, and F keeps the new size; a fill axis of a resized child likewise. Sizes changed by the pass never count, so a child resize gesture under a hug F leaves F hug and a fill sibling fill. In a gesture each update applies this rule itself, and the commit does not apply it again: it could not tell a size the layout gave during the gesture from the user's (corrected 2026-12-24 with V-78).
 - `fill` on the horizontal axis of an `autoWidth` text sets its sizing to `autoHeight`; `fill` on the vertical axis of a non-`fixed` text sets `fixed`. `setTextProps` changing the sizing to `autoWidth` turns a `fill` on either axis into `fixed` (it sizes both axes), and to `autoHeight` a vertical `fill`, so the pass does not undo the change.
 - Removing `autoLayout` by any command turns F's hug axes into `fixed`. `createSymbol` on a single auto-layout frame drops `autoLayout` and turns hug into fixed (V34-Q2). Detaching an instance keeps its `layoutSizing`.
 
@@ -109,7 +109,7 @@ The child's frame takes the new size with its top-left corner kept, then:
 - **Seeds**, computed once from the command's changes: an auto-layout frame that is new, whose `autoLayout`, `layoutSizing`, size or `children` list changed, or that has a child that entered, left, has candidates (4.1), or changed placement, `visible` or `layoutSizing`; and the groups seeded today.
 - **Propagation.** A pending group refits; a pending auto-layout frame lays out (section 3). Either one whose own frame changed makes its parent pending. A layout's changes to its children never seed it again.
 - **Bound.** Each node lays out or refits at most once from the pending set (inline top-down layouts of 3.3 are separate). The pass therefore ends.
-- **Gesture updates** (no group refit) run the pass with 4.1's float rule; the commit (`refitGesture`) runs it fully with the gesture's sets and the text layouter. If the commit's finish fails, the live document stays, as today (disclosed).
+- **Gesture updates** (no group refit) run the pass with 4.1's float rule; the commit (`refitGesture`) runs it fully with the gesture's placement targets and the text layouter. If the commit's finish fails, the live document stays, as today (disclosed).
 - Frames without `autoLayout` are never pending, so every edit of a document without auto layout gives the same result as before (V34-A07).
 - **Constraints.** In the edit draft, resizing an auto-layout frame skips `applyConstraints` and the pass lays it out. Instance expansion keeps applying constraints (4.4).
 

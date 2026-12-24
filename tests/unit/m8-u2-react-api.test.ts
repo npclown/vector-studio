@@ -157,6 +157,8 @@ describe('M8-A02 react re-exports the editor-core types and one value (M8-T2, T3
       // V-32 (image contract, V32-H1 to H3).
       'createImageSource',
       // V-30 (export contract, section 3).
+      'exportJpeg',
+      'exportPdf',
       'exportPng',
       'extensionCommand',
       'imageAssetFromBlob',
@@ -417,10 +419,11 @@ describe('M8-A03 the named hooks over their store adapters (M8-H1, H4)', () => {
 });
 
 describe('M8-A03 useEditorQuery over its store adapter (M8-H3, H4)', () => {
-  it('uses structural equality for the five listed queries and Object.is for the rest', () => {
+  it('uses structural equality for the six listed queries and Object.is for the rest', () => {
     expect([...STRUCTURAL_QUERIES].sort()).toEqual([
       'extensions',
       'handles',
+      'imageCropOverlay',
       'pathOverlay',
       'snap',
       'textEditOverlay',
@@ -446,6 +449,8 @@ describe('M8-A03 useEditorQuery over its store adapter (M8-H3, H4)', () => {
       { type: 'clipboard' },
       { type: 'pathEdit' },
       { type: 'pathOverlay' },
+      { type: 'imageCrop' },
+      { type: 'imageCropOverlay' },
       { type: 'textLayout', id: 't1' },
       { type: 'textEdit' },
       { type: 'textEditOverlay' },

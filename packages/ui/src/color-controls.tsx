@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type FocusEvent } from 'react';
+import { useContext, useEffect, useRef, useState, type FocusEvent } from 'react';
 import { PANEL_SWATCHES } from './appearance-model.js';
+import { PlainFields } from './fields.js';
 import { Icon } from './icons.js';
 
 // V-25 colour controls, shared by the appearance panel's solid paints (slice 3) and the text
@@ -26,8 +27,9 @@ export function inTextEditFocus(node: EventTarget | null): boolean {
  * The browser's colour picker beside a hex field. It shows the colour live while the picker is
  * open but commits once, on the input's native `change` (the picker closes or the choice is
  * confirmed), so one pick is one command and one undo step (M4-Q13 (a): no live preview in the
- * document). A mixed value shows black; a new document value drops the shown draft, but the
- * pick itself (`pending`) still commits when `change` comes.
+ * document). Without a single colour it is covered by a line (V77-N2; the Appearance aside shows
+ * black). A new document value drops the shown draft, but the pick itself (`pending`) still
+ * commits when `change` comes.
  */
 export function ColorWell({
   label,
@@ -40,7 +42,7 @@ export function ColorWell({
 }: {
   label: string;
   testId: string;
-  /** `#rrggbb`, or null when mixed. */
+  /** `#rrggbb`, or null without a single colour (mixed, none, a gradient or an image). */
   value: string | null;
   disabled?: boolean;
   textEdit?: TextEditFocus;
@@ -119,18 +121,25 @@ export function ColorWell({
         // Escape or a lost focus cancels the pick; nothing changes.
       });
   };
-  const well = (
+  const plain = useContext(PlainFields);
+  const covered = !plain && value === null && draft === null;
+  const picker = (
     <input
       ref={input}
       type="color"
       aria-label={label}
       data-testid={testId}
       title={label}
+      aria-description={covered ? 'No single colour' : undefined}
       disabled={disabled}
-      value={draft ?? value ?? '#000000'}
+      value={draft ?? value ?? (plain ? '#000000' : NO_COLOUR)}
       onChange={(event) => {
-        pending.current = event.target.value;
-        setDraft(event.target.value);
+        const hex = event.target.value;
+        // A cancel (Escape) sends the starting value again and no `change`: no pick, so the cover
+        // comes back.
+        const cancelled = !plain && value === null && hex === NO_COLOUR;
+        pending.current = cancelled ? null : hex;
+        setDraft(cancelled ? null : hex);
       }}
       onFocus={focus}
       onClick={click}
@@ -140,6 +149,23 @@ export function ColorWell({
       data-text-edit-focus={textEdit === undefined ? undefined : ''}
       style={{ width: 28, height: 24, padding: 0, border: 'none', background: 'none' }}
     />
+  );
+  // The wrapper is there with and without the cover, so the input keeps its element.
+  const well = plain ? (
+    picker
+  ) : (
+    // Dimmed as a whole: a see-through cover would let the input's own dark colour show.
+    <span
+      style={{
+        position: 'relative',
+        display: 'inline-flex',
+        flex: 'none',
+        opacity: covered && disabled ? 0.4 : 1,
+      }}
+    >
+      {picker}
+      {covered && <span aria-hidden="true" data-testid={`${testId}-none`} style={COVER} />}
+    </span>
   );
   // The well stays the fragment's first child, so React keeps its element (and the native
   // `change` listener above) when the button appears after mount. A pick that resolves after
@@ -168,6 +194,23 @@ export function ColorWell({
     </>
   );
 }
+
+/**
+ * The input's value under the cover: a colour input always has one. The browser confirms no pick
+ * that ends on its starting value, so it is the grey next to black, not black (V77-N2).
+ */
+const NO_COLOUR = '#010101';
+
+/** V77-N2: the cover of a picker without a single colour, inside the input's own border. */
+const COVER = {
+  position: 'absolute',
+  inset: '4px 2px',
+  boxSizing: 'border-box',
+  border: '1px solid #767676',
+  background:
+    'linear-gradient(to top right, transparent calc(50% - 1px), #767676 calc(50% - 1px), #767676 calc(50% + 1px), transparent calc(50% + 1px)), #fff',
+  pointerEvents: 'none',
+} as const;
 
 type EyeDropperLike = new () => { open(): Promise<{ sRGBHex: string }> };
 

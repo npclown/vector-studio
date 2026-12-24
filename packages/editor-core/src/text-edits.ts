@@ -4,6 +4,7 @@ import {
   validateNode,
   type DocumentV8,
   type TextNodeV8,
+  type TextParagraph,
   type TextRunStyle,
 } from '@vector-studio/model';
 import { layoutSizingOf } from './auto-layout.js';
@@ -17,6 +18,7 @@ import {
   replaceText,
   restyleText,
   splitsPair,
+  touchedParagraphs,
   nodeText,
 } from './text.js';
 import { nodePath } from './tree.js';
@@ -33,7 +35,7 @@ type Finish = (draft: Draft) => DocumentV8 | Failure;
 type TextCommand<T extends DocumentCommand['type']> = Extract<DocumentCommand, { type: T }>;
 
 const STYLE_KEYS: readonly string[] = ['family', 'size', 'color', 'weight', ...TEXT_FLAGS];
-const PROP_KEYS = ['sizing', 'align', 'letterSpacing', 'lineHeight'] as const;
+const PROP_KEYS = ['sizing', 'align', 'letterSpacing', 'lineHeight', 'verticalAlign'] as const;
 
 /** `id` names a text node: `editor.unknown-node`, then `editor.not-a-text-node` at `path`. */
 function textNodeOf(document: DocumentV8, id: string, path: string): TextNodeV8 | Failure {
@@ -179,6 +181,37 @@ export function setTextStyle(
   if (isFailure(next)) return next;
   const small = sizeFloorFailure(given);
   if (small !== null) return small;
+  return written(document, next, context, finish);
+}
+
+/** `setTextList` (V70-E4): the list of the paragraphs a range touches; no step without a change. */
+export function setTextList(
+  document: DocumentV8,
+  command: TextCommand<'setTextList'>,
+  context: EditContext,
+  finish: Finish,
+): EditResult {
+  const { id, start, end, list } = command as Record<string, unknown>;
+  if (typeof id !== 'string') return fail('editor.invalid-command', '/id');
+  if (typeof start !== 'number') return fail('editor.invalid-command', '/start');
+  if (typeof end !== 'number') return fail('editor.invalid-command', '/end');
+  if (list !== 'bullet' && list !== null) return fail('editor.invalid-command', '/list');
+  const node = textNodeOf(document, id, '/id');
+  if (isFailure(node)) return node;
+  const range = rangeFailure(node, start, end);
+  if (range !== null) return range;
+  const text = nodeText(node.runs);
+  const { first, last } = touchedParagraphs(text, start, end);
+  const before = node.paragraphs ?? text.split('\n').map((): TextParagraph => ({}));
+  const value = list ?? undefined;
+  if (before.slice(first, last + 1).every((paragraph) => paragraph.list === value)) {
+    return { ok: true, document, touched: [], created: [] };
+  }
+  const paragraphs = before.map((paragraph, index): TextParagraph =>
+    index < first || index > last ? paragraph : list === null ? {} : { list },
+  );
+  const next = validated({ ...node, paragraphs });
+  if (isFailure(next)) return next;
   return written(document, next, context, finish);
 }
 

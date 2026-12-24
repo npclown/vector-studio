@@ -318,6 +318,9 @@ export type Paint = Color | Gradient;
  */
 export type Dash = Readonly<{ pattern: readonly number[]; phase: number }>;
 
+/** The side of a closed outline a stroke lies on (V71-S1); a centred stroke has none. */
+export type StrokeAlign = 'inside' | 'outside';
+
 /** The one stroke type of every stroked node (M4-S3, M4-Q1 (a)); `color` holds a paint. */
 export type Stroke = Readonly<{
   color: Paint;
@@ -326,6 +329,8 @@ export type Stroke = Readonly<{
   join: StrokeJoin;
   miterLimit: number;
   dash: Dash | null;
+  /** v8 only (V71-S1); absent: centred on the outline. */
+  align?: StrokeAlign;
 }>;
 
 export type RectangleNodeV6 = NodeBaseV2 &
@@ -565,7 +570,16 @@ export type ImagePaint = Readonly<{
   scaleMode: ImageScaleMode;
   scale: number;
 }> &
-  ContentFlip;
+  ContentFlip &
+  Readonly<{ crop?: ImageCrop }>;
+
+/**
+ * V-83 contract (docs/plans/viz-v83-image-crop-contract.md), V83-S1: which part of an image shows
+ * in mode `fill`. `x` and `y` in `[0, 1]` are the point of the unflipped image, in fractions of
+ * its size, at the centre of the box; `zoom` in `[1, 100]` multiplies the scale at which the image
+ * just covers the box. A validated paint has no `crop` when it is the default, 0.5, 0.5 and 1.
+ */
+export type ImageCrop = Readonly<{ x: number; y: number; zoom: number }>;
 
 /** V-32 (V32-M3): the paint of a fill slot; strokes keep `Paint`. */
 export type FillPaint = Paint | ImagePaint;
@@ -802,13 +816,19 @@ export type BindingKey = 'fill' | 'stroke' | 'text' | 'opacity' | 'strokeWidth' 
 export type Bindings = Readonly<Partial<Record<BindingKey, BindingRef>>>;
 // V-34 auto layout (contract sections 2 and 3): optional fields on the unreleased v8.
 
-/** A frame's auto layout (V34-S1): padding is top, right, bottom, left. */
+/**
+ * A frame's auto layout (V34-S1): padding is top, right, bottom, left. `wrap` and `counterGap`
+ * (V78-S1) take effect only while `direction` is `horizontal`; `counterGap`, the space between
+ * lines, is `gap` when absent.
+ */
 export type AutoLayout = Readonly<{
   direction: 'horizontal' | 'vertical';
   gap: number;
   padding: readonly [number, number, number, number];
   primaryAlign: 'start' | 'center' | 'end' | 'spaceBetween';
   counterAlign: 'start' | 'center' | 'end';
+  wrap?: true;
+  counterGap?: number;
 }>;
 
 /** One axis of a node's sizing (V34-S2). */
@@ -817,11 +837,27 @@ export type AxisSizing = 'fixed' | 'hug' | 'fill';
 /** A node's sizing (V34-S2); absent means fixed on both axes. */
 export type LayoutSizing = Readonly<{ horizontal: AxisSizing; vertical: AxisSizing }>;
 
-/** V-34's `layoutSizing`, on every v8 node (V34-S2). */
-export type NodeSizing = Readonly<{ layoutSizing?: LayoutSizing }>;
+/** The least and greatest sizes of a node under auto layout (V78-S3); a minimum wins. */
+export type LayoutLimits = Readonly<{
+  minWidth?: number;
+  maxWidth?: number;
+  minHeight?: number;
+  maxHeight?: number;
+}>;
+
+/**
+ * A node's sizing (V34-S2), its place in an auto-layout parent (V78-S2: `absolute` takes it out of
+ * the flow) and its size limits (V78-S3). The first two do nothing under any other parent, the
+ * limits also hold on an auto-layout frame itself. On every v8 node.
+ */
+export type NodeSizing = Readonly<{
+  layoutSizing?: LayoutSizing;
+  layoutPosition?: 'absolute';
+  layoutLimits?: LayoutLimits;
+}>;
 
 /** V-34's `autoLayout`, on v8 frames only (V34-S1). */
 export type FrameLayout = Readonly<{ autoLayout?: AutoLayout }>;
 
-/** The V-34 fields: `autoLayout` on frames only, `layoutSizing` on every node. */
-export type LayoutFields = Readonly<{ autoLayout?: AutoLayout; layoutSizing?: LayoutSizing }>;
+/** The auto layout fields: `autoLayout` on frames only, the others on every node. */
+export type LayoutFields = Readonly<{ autoLayout?: AutoLayout }> & NodeSizing;

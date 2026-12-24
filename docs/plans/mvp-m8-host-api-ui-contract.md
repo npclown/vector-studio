@@ -4,7 +4,7 @@ Amended 2026-12-24 by [V-69](viz-v69-font-list-contract.md) (font list): the Fon
 
 Amended 2026-12-23 by [V-49](viz-v49-text-styles-contract.md) (bold, italic and underline): M8-Q9 (bold, italic and underline have a typing style at a caret; family, size and colour do not).
 
-Amended 2026-12-24 by [V-70](viz-v70-text-formatting-contract.md): the Font weight field and the Strikethrough button of the Text section.
+Amended 2026-12-24 by [V-70](viz-v70-text-formatting-contract.md): the Font weight and Vertical align fields and the Strikethrough and Bullet list buttons of the Text section.
 
 Status: APPROVED 2026-11-01 (#437, `24564c0`); independent review r1 NOT READY (B1 to B3, should-fix 1 to 10, nits), applied; r2 NOT READY (B1, B2), applied; r3 READY WITH FOLLOW-UPS, applied. M8-Q1 to M8-Q14 adopted as (a) (추천안 자동 채택 2026-11-01). Full tier (public API of `editor-core` and `react`, a new package and boundary-policy entry, product behavior of the panels). Visualization-track item V-18 in the [track status index](d9-visualization-track.md#status-index), milestone M8 of the [MVP editor plan](mvp-editor-plan.md#m8-host-api-and-minimal-ui). The user accepted the M6 exit ([exit record](../evidence/m6-exit-2026-11-01.md)) on 2026-11-01 at 08:54Z, recorded by status PR #436. Open questions M8-Q1 to M8-Q14 are in section 13.
 

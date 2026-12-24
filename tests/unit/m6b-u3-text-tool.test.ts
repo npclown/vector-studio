@@ -273,6 +273,107 @@ describe('M6b-A04 click and drag pending nodes (section 3.2)', () => {
     expect(history(target)).toEqual({ undoDepth: 0, redoDepth: 0 });
   });
 
+  // V-82 contract (docs/plans/viz-v82-dragged-text-box-contract.md), V82-A1 and A2.
+  it.each([
+    [30, 'fixed', 30],
+    [19.2, 'fixed', 19.2],
+    [19, 'autoHeight', 19.2],
+    [0, 'autoHeight', 19.2],
+  ] as const)('V82-A1 a drag %s high makes a pending %s node', (height, sizing, shown) => {
+    for (const reversed of [false, true]) {
+      const target = editor();
+      target.execute({ type: 'setSnapping', enabled: false });
+      target.execute({ type: 'setTool', tool: 'text' });
+      const corners = [at(50, 0), at(90, height)];
+      if (reversed) corners.reverse();
+      down(target, corners[0]!);
+      up(target, corners[1]!);
+      expect(target.query({ type: 'textEdit' })).toEqual(
+        pendingState({ parent: 'p1', index: 4, frame: f(50, 0, 40, shown), sizing, style: ARIAL }),
+      );
+      expect(history(target)).toEqual({ undoDepth: 0, redoDepth: 0 });
+    }
+  });
+
+  it('V82-A1 a dragged box takes its snapped corner', () => {
+    const target = editor();
+    target.execute({ type: 'setTool', tool: 'text' });
+    down(target, at(50, 40));
+    // 3 page units short of the rectangle's corner at (100, 100).
+    up(target, at(97, 97));
+    expect(target.query({ type: 'textEdit' })!.pending).toMatchObject({
+      frame: f(50, 40, 50, 60),
+      sizing: 'fixed',
+    });
+  });
+
+  it.each(['typing', 'composition', 'paste'])('V82-A1 %s creates the dragged box', (how) => {
+    const target = editor();
+    target.execute({ type: 'setSnapping', enabled: false });
+    target.execute({ type: 'setTool', tool: 'text' });
+    down(target, at(50, 50));
+    up(target, at(90, 150));
+    if (how === 'typing') type(target, 'ab ab ab');
+    else if (how === 'paste') {
+      expect(target.execute({ type: 'paste', text: 'ab ab ab' }).ok).toBe(true);
+    } else {
+      input(target, { kind: 'compositionstart' });
+      input(target, { kind: 'compositionupdate', data: 'ab ab' });
+      input(target, { kind: 'compositionend', data: 'ab ab ab' });
+    }
+    // Every composition update draws a new ID.
+    const id = target.query({ type: 'selection' })[0]!;
+    expect(target.query({ type: 'node', id })).toMatchObject({
+      frame: f(50, 50, 40, 100),
+      sizing: 'fixed',
+      runs: [{ text: 'ab ab ab' }],
+    });
+    expect(history(target)).toEqual({ undoDepth: 1, redoDepth: 0 });
+    target.execute({ type: 'undo' });
+    expect(target.query({ type: 'node', id })).toBeNull();
+  });
+
+  it('V82-A1 a dragged box in a frame and in a hugging auto-layout frame', () => {
+    for (const hug of [false, true]) {
+      const target = editor();
+      target.execute({ type: 'setSnapping', enabled: false });
+      if (hug) {
+        expect(target.execute({ type: 'addAutoLayout', ids: ['fr'] }).ok).toBe(true);
+        const layoutSizing = { horizontal: 'hug', vertical: 'hug' } as const;
+        expect(target.execute({ type: 'setLayout', ids: ['fr'], layoutSizing }).ok).toBe(true);
+      }
+      target.execute({ type: 'setScope', id: 'fr' });
+      target.execute({ type: 'setTool', tool: 'text' });
+      down(target, at(210, 10));
+      up(target, at(250, 60));
+      type(target, 'a');
+      const id = target.query({ type: 'selection' })[0]!;
+      const node = target.query({ type: 'node', id })!;
+      expect(node).toMatchObject({ parent: 'fr', sizing: 'fixed' });
+      expect(node.frame).toMatchObject({ width: 40, height: 50 });
+      if (!hug) expect(node.frame).toEqual(f(10, 10, 40, 50));
+      else {
+        const { height } = target.query({ type: 'node', id: 'fr' })!.frame;
+        expect(height).toBeCloseTo(50 + 2 * node.frame.y);
+      }
+    }
+  });
+
+  it('V82-A2 a press low in the empty dragged box stays in edit mode, one outside ends it', () => {
+    const target = editor();
+    target.execute({ type: 'setSnapping', enabled: false });
+    target.execute({ type: 'setTool', tool: 'text' });
+    down(target, at(50, 200));
+    up(target, at(90, 300));
+    down(target, at(70, 290));
+    up(target, at(70, 290));
+    expect(target.query({ type: 'textEdit' })!.pending!.sizing).toBe('fixed');
+    down(target, at(400, 400));
+    up(target, at(400, 400));
+    expect(target.query({ type: 'textEdit' })).toBeNull();
+    expect(history(target)).toEqual({ undoDepth: 0, redoDepth: 0 });
+  });
+
   it('a raw movement under SNAP_PX / zoom is a click, also beside a snap candidate', () => {
     const target = editor();
     // Hand jitter of 0.5 makes no 0.5-wide autoHeight node.
@@ -345,7 +446,7 @@ describe('M6b-A04 click and drag pending nodes (section 3.2)', () => {
     expect(target.query({ type: 'snap' })).not.toBeNull();
     up(target, at(97, 140));
     expect(target.query({ type: 'snap' })).toBeNull();
-    expect(target.query({ type: 'textEdit' })!.pending!.frame).toEqual(f(50, 60, 50, 19.2));
+    expect(target.query({ type: 'textEdit' })!.pending!.frame).toEqual(f(50, 60, 50, 80));
   });
 
   it('takes the session textStyle (M6b-Q7 (a))', () => {
@@ -526,12 +627,12 @@ describe('M6b-A04 the first text creates the node in one step (section 7.1)', ()
     expect(target.query({ type: 'textEdit' })).toBeNull();
   });
 
-  it('a drag pending node is created autoHeight at its width', () => {
+  it('a drag pending node is created autoHeight at its width when lower than a line', () => {
     const target = editor();
     target.execute({ type: 'setSnapping', enabled: false });
     target.execute({ type: 'setTool', tool: 'text' });
     down(target, at(50, 50));
-    up(target, at(90, 70));
+    up(target, at(90, 60));
     // "ab ab " fills 36 of the 40 units, so the last "ab" wraps to a second line.
     type(target, 'ab ab ab');
     expect(target.query({ type: 'node', id: 'n1' })).toMatchObject({

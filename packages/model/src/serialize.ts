@@ -1,4 +1,5 @@
 import { BINDING_KEYS } from './bindings.js';
+import { LIMIT_KEYS } from './layout-limits.js';
 import { textTraitsOf } from './text-style.js';
 import type {
   Color,
@@ -55,7 +56,7 @@ function flips(value: ContentFlip): Ordered {
   };
 }
 
-/** V32-M3 key order: `kind, image, scaleMode, scale`, then the flips (V67-S3). */
+/** V32-M3 key order: `kind, image, scaleMode, scale`, then the flips (V67-S3) and the crop (V83-S2). */
 function imagePaint(value: ImagePaint): Ordered {
   return {
     kind: 'image',
@@ -63,6 +64,9 @@ function imagePaint(value: ImagePaint): Ordered {
     scaleMode: value.scaleMode,
     scale: value.scale,
     ...flips(value),
+    ...(value.crop !== undefined && {
+      crop: { x: value.crop.x, y: value.crop.y, zoom: value.crop.zoom },
+    }),
   };
 }
 
@@ -82,6 +86,7 @@ function stroke(value: Stroke): Ordered {
     join: value.join,
     miterLimit: value.miterLimit,
     dash: nullable(value.dash, dash),
+    ...(value.align === undefined ? {} : { align: value.align }),
   };
 }
 
@@ -165,9 +170,9 @@ function fill(value: Fill): Ordered {
 
 /**
  * A v8 node: the v6 fields with `fills` in `fill`'s place (V35-S2), then `layoutGrids` (V38-S2),
- * `blendMode` (V35-S2), `effects` (E41-S1), `autoLayout` and `layoutSizing` when present
- * (V34-S4), `locked` only when true (V31-S1), a text's or instance's flips (V67-S3), then
- * `bindings` when present (V39-S7).
+ * `blendMode` (V35-S2), `effects` (E41-S1), `autoLayout`, `layoutSizing`, `layoutPosition` and
+ * `layoutLimits` when present (V34-S4, V78-S2, V78-S3), `locked` only when true (V31-S1), a
+ * text's or instance's flips (V67-S3), then `bindings` when present (V39-S7).
  */
 function nodeV8(value: NodeV8): Ordered {
   const fills = 'fills' in value ? value.fills : null;
@@ -198,6 +203,8 @@ function nodeV8(value: NodeV8): Ordered {
       padding: [...a.padding],
       primaryAlign: a.primaryAlign,
       counterAlign: a.counterAlign,
+      ...(a.wrap === true ? { wrap: true } : {}),
+      ...(a.counterGap === undefined ? {} : { counterGap: a.counterGap }),
     };
   }
   if (layout.layoutSizing !== undefined) {
@@ -205,6 +212,14 @@ function nodeV8(value: NodeV8): Ordered {
       horizontal: layout.layoutSizing.horizontal,
       vertical: layout.layoutSizing.vertical,
     };
+  }
+  if (layout.layoutPosition !== undefined) node.layoutPosition = layout.layoutPosition;
+  if (layout.layoutLimits !== undefined) {
+    const limits: Ordered = {};
+    for (const key of LIMIT_KEYS) {
+      if (layout.layoutLimits[key] !== undefined) limits[key] = layout.layoutLimits[key];
+    }
+    node.layoutLimits = limits;
   }
   if (value.locked === true) node.locked = true;
   if (value.type === 'text' || value.type === 'instance') Object.assign(node, flips(value));
@@ -443,7 +458,7 @@ export function orderedDocument(document: DocumentV8): Ordered {
  * contract, sections 2 and 9; M4 contract, section 2; E41 contract, section 3): two-space indentation, fixed key order and
  * a final newline. A paint is written as a colour (`r, g, b, a`) or a gradient (`kind`,
  * `transform`, `stops`, each `offset`, `color`, then `spread`), a stroke as `color`, `width`,
- * `cap`, `join`, `miterLimit`, `dash` (`null` or `pattern`, `phase`). A
+ * `cap`, `join`, `miterLimit`, `dash` (`null` or `pattern`, `phase`), then `align` when not centred (V71-S1). A
  * symbol's keys are in a frame's order, an instance's in the base order followed by `symbol` and
  * `textOverrides` (its keys in code unit order, each value `{ runs }`), a text
  * node's in the base order followed by `runs` (each `text`, `family`, `size`, `color`, then

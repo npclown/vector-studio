@@ -162,6 +162,16 @@ const CASES: Readonly<Record<string, () => Control[]>> = {
       ok(target, { type: 'setNodeProps', id, props: { layoutGrids } });
       return [id];
     }),
+  'a frame with wrapping auto layout': () =>
+    shown((target) => {
+      const id = frame(target);
+      ok(target, {
+        type: 'setLayout',
+        ids: [id],
+        autoLayout: { direction: 'horizontal', wrap: true },
+      });
+      return [id];
+    }),
   'a child of an auto layout frame': () => shown((target) => rect(target, frame(target))),
   'a child of a frame': () =>
     shown((target) => {
@@ -245,6 +255,10 @@ describe('V62-A1 visible names', () => {
       'Line height',
       'Font family',
       'Cross alignment',
+      'Line gap',
+      'Placement',
+      'Min width',
+      'Max height',
       'Height sizing',
       'Effect 1 kind',
       'Layout grid 3 alignment',
@@ -287,6 +301,15 @@ describe('V62-A2 option words', () => {
         ['butt', 'Butt'],
         ['round', 'Round'],
         ['square', 'Square'],
+      ],
+    ],
+    [
+      'a dashed rectangle',
+      'Stroke position',
+      [
+        ['center', 'Centre'],
+        ['inside', 'Inside'],
+        ['outside', 'Outside'],
       ],
     ],
     [

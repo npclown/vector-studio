@@ -4,6 +4,7 @@ import {
   type Stroke,
   type DocumentV8,
   type Frame,
+  type NodeV8,
   type PathNodeV8,
 } from '@vector-studio/model';
 import type { Tool, ToolContext } from './editor.js';
@@ -40,6 +41,14 @@ import {
   targetChain,
   type CustomGeometry,
 } from './hit-test.js';
+import {
+  cropCommand,
+  cropHit,
+  movedCrop,
+  scaledCrop,
+  type CropCorner,
+  type CropTarget,
+} from './image-crop.js';
 import { isModifierKey } from './keymap.js';
 import { canonicalRefs, hasRef, pathTargetAt, segmentParameter } from './path-edit.js';
 import { inSegment, outSegment, readAnchorModel } from './paths.js';
@@ -51,7 +60,9 @@ import {
   type TextEditTarget,
   type TextToolSupport,
 } from './text-edit.js';
+import { autoLayoutOf, isAbsolute, takesLimits, withinLimits } from './auto-layout.js';
 import { resizeInOwnAxes, scaleAbout } from './resize.js';
+import type { ScaledAxes } from './text.js';
 import {
   SNAP_PX,
   boxOfFrame,
@@ -558,8 +569,9 @@ function clampedInto(target: TextEditTarget, point: PagePoint): PagePoint {
  * drops it. It is a click while the raw pointer has moved less than the click threshold
  * `SNAP_PX / zoom` from the press point (section 3.2), else a drag, whose corner snaps
  * (M2 section 4.2). At release a click, or a drag whose snapped box has width 0, makes a pending
- * `autoWidth` node at the press point, and any other drag a pending `autoHeight` node of the
- * snapped box's width at its top-left; the tool becomes `select` there too.
+ * `autoWidth` node at the press point, and any other drag a pending node of the snapped box at
+ * its top-left, `fixed` when at least one line high, else `autoHeight` (V82-R1); the tool
+ * becomes `select` there too.
  */
 export function createTextTool(
   custom: CustomGeometry,
@@ -636,7 +648,7 @@ export function createTextTool(
         drag = null;
         // The gesture made no update, so its commit records nothing and clears the snap.
         context.gesture.commit();
-        if (box !== null && box.width > 0) text.startPending({ x: box.x, y: box.y }, box.width);
+        if (box !== null && box.width > 0) text.startPending({ x: box.x, y: box.y }, box);
         else text.startPending(start, null);
       }
       return true;
@@ -1166,6 +1178,19 @@ type SelectState =
       side: 'in' | 'out';
       anchor: PagePoint;
     }
+  | {
+      /**
+       * A drag in crop mode (V-83 contract, section 5): of the image, or of its corner `corner`.
+       * `target` is the crop at the press, from which every update starts.
+       */
+      kind: 'crop';
+      start: PagePoint;
+      moved: boolean;
+      target: CropTarget;
+      corner: CropCorner | null;
+      /** The pointer of the last update; null before the first movement. */
+      last: LastPointer | null;
+    }
   /** A press that starts no drag (a Shift press on an anchor): later moves are ignored. */
   | { kind: 'held' }
   | {
@@ -1227,6 +1252,12 @@ function resizeAxes(
   };
 }
 
+/** The axes that a resize scales, before a limit holds them. */
+const scaledAxes = ({ x, y }: ReturnType<typeof resizeAxes>): ScaledAxes => ({
+  x: x.scale !== 1,
+  y: y.scale !== 1,
+});
+
 /** A frame scaled about `(ox, oy)` by signed scales, with sizes at least 0. */
 function scaledFrame(frame: Frame, ox: number, sx: number, oy: number, sy: number): Frame {
   const x = scaled(ox, frame.x, sx);
@@ -1241,6 +1272,16 @@ function scaledFrame(frame: Frame, ox: number, sx: number, oy: number, sy: numbe
   };
 }
 
+/** What the select tool needs of crop mode (V-83 contract, section 5). */
+export type ImageCropSupport = Readonly<{
+  /** The cropped fill as it is now, or null outside crop mode. */
+  target(): CropTarget | null;
+  /** Whether a double-click on `node` starts crop mode (V83-T6). */
+  accepts(node: NodeV8): boolean;
+  /** Begins the gesture of a crop drag, which ends with the mode. */
+  begin(): boolean;
+}>;
+
 /**
  * The select tool. `expansions` is the editor's expansion cache, which hit testing shares with
  * the projector (MVP M7 contract, M7-X4); by default the tool has its own.
@@ -1251,6 +1292,7 @@ export function createSelectTool(
   text: TextEditSupport | null = null,
   /** V-25 slice 4: a finished move drops its nodes into the frame under the pointer. */
   adoptIntoFrames = false,
+  crop: ImageCropSupport | null = null,
 ): Tool {
   let state: SelectState = { kind: 'idle' };
 
@@ -1432,11 +1474,46 @@ export function createSelectTool(
       const range = word === null ? {} : { anchor: word.start, focus: word.end };
       return context.execute({ type: 'enterTextEdit', id: target, ...range }).ok;
     }
-    if (!isContainer(document.nodes[target])) return false;
+    const node = document.nodes[target];
+    if (node !== undefined && crop?.accepts(node) === true) {
+      return context.execute({ type: 'enterImageCrop', id: target }).ok;
+    }
+    if (!isContainer(node)) return false;
     context.execute({ type: 'setScope', id: target });
     const next = chain.length >= 2 ? [chain[chain.length - 2]!] : [];
     context.execute({ type: 'setSelection', ids: next });
     return true;
+  }
+
+  /**
+   * A press in crop mode (V83-T1): a corner of the image scales it, the rest of it moves it;
+   * outside it the mode ends and the M2 rules run without handles.
+   */
+  function cropDown(event: Pointer, context: ToolContext, target: CropTarget): void {
+    const hit = cropHit(target, event.point, HANDLE_RADIUS / zoomOf(context));
+    if (hit === null) {
+      context.execute({ type: 'exitImageCrop' });
+      pointerDown(event, context, true);
+      return;
+    }
+    if (crop?.begin() !== true) return;
+    const corner = hit === 'inside' ? null : hit;
+    state = { kind: 'crop', start: event.point, moved: false, target, corner, last: null };
+  }
+
+  /** V83-T2, T3: the crop of a drag at `point`, from the crop at the press. */
+  function cropMove(
+    current: Extract<SelectState, { kind: 'crop' }>,
+    { point, modifiers }: LastPointer,
+    context: ToolContext,
+  ): void {
+    current.last = { point, modifiers };
+    const { target, start, corner } = current;
+    const patch =
+      corner === null
+        ? movedCrop(target, start, point)
+        : scaledCrop(target, corner, start, point, modifiers.alt);
+    context.gesture.replace(patch === null ? [] : [cropCommand(target, patch)]);
   }
 
   /**
@@ -1849,6 +1926,30 @@ export function createSelectTool(
     return { dx: dx + result.ox, dy: dy + result.oy, overlay: result.overlay };
   }
 
+  /**
+   * `axes` with each scale held so that the size of the one resized node stays within its limits
+   * (V78-E5): the fixed point stays, and a flip keeps its sign. The resize ends an automatic text
+   * size on the axis it scales, so a text takes its limits there.
+   */
+  function withLimits(
+    axes: ReturnType<typeof resizeAxes>,
+    current: Extract<SelectState, { kind: 'resize' }>,
+    context: ToolContext,
+  ): ReturnType<typeof resizeAxes> {
+    const [id, ...others] = current.frames.keys();
+    if (id === undefined || others.length > 0) return axes;
+    const { nodes } = context.query({ type: 'document' });
+    const node = nodes[id]!;
+    const participant = autoLayoutOf(nodes[node.parent]) !== null && !isAbsolute(node);
+    const { width, height } = current.frames.get(id)!;
+    const held = (own: typeof axes.x, on: 'horizontal' | 'vertical', size: number) => {
+      if (own.scale === 1 || size === 0 || !takesLimits(node, on, participant, true)) return own;
+      const next = withinLimits(node, on, Math.abs(own.scale) * size) / size;
+      return { ...own, scale: own.scale < 0 ? -next : next };
+    };
+    return { x: held(axes.x, 'horizontal', width), y: held(axes.y, 'vertical', height) };
+  }
+
   function resize(
     current: Extract<SelectState, { kind: 'resize' }>,
     dx: number,
@@ -1862,7 +1963,9 @@ export function createSelectTool(
       // In the node's own axes about the opposite handle (section 4.4, rotated node), or with Alt
       // about the box's centre.
       const delta = rotate(-handles.turn, dx, dy);
-      const axes = resizeAxes(box, handle, delta.x, delta.y, modifiers);
+      const own = resizeAxes(box, handle, delta.x, delta.y, modifiers);
+      const scaled = scaledAxes(own);
+      const axes = withLimits(own, current, context);
       const sx = axes.x.scale;
       const sy = axes.y.scale;
       const fixed = (at: number) => (modifiers.alt ? 0.5 : 1 - at);
@@ -1880,10 +1983,11 @@ export function createSelectTool(
         sx,
         sy,
       );
-      resizeFrames(current, [{ id: handles.id, frame }], sx < 0, sy < 0, context);
+      resizeFrames(current, [{ id: handles.id, frame }], axes, scaled, context);
       return;
     }
-    const { x, y } = resizeAxes(box, handle, dx, dy, modifiers);
+    const own = resizeAxes(box, handle, dx, dy, modifiers);
+    const { x, y } = withLimits(own, current, context);
     if (handles.mode === 'map') {
       // Several nodes: each maps by the box scale as in a group resize (section 4.4); a negative
       // scale mirrors them about the anchor.
@@ -1895,24 +1999,26 @@ export function createSelectTool(
       id,
       frame: scaledFrame(frame, x.origin, x.scale, y.origin, y.scale),
     }));
-    resizeFrames(current, frames, x.scale < 0, y.scale < 0, context);
+    resizeFrames(current, frames, { x, y }, scaledAxes(own), context);
   }
 
   /**
-   * A `setFrames` resize update; once a gesture has flipped an axis (V-24), a `mirror` edit
-   * instead, which applies the frames and sets the content again from the pre-gesture state,
+   * A `resize` update, `setFrames` by hand; once a gesture has flipped an axis (V-24), a `mirror`
+   * edit instead, which applies the frames and sets the content again from the pre-gesture state,
    * mirrored along the flipped axes, in one update, so dragging back restores it.
    */
   function resizeFrames(
     current: Extract<SelectState, { kind: 'resize' }>,
     frames: readonly { id: string; frame: Frame }[],
-    x: boolean,
-    y: boolean,
+    axes: ReturnType<typeof resizeAxes>,
+    scaled: ScaledAxes,
     context: ToolContext,
   ): void {
+    const x = axes.x.scale < 0;
+    const y = axes.y.scale < 0;
     if (x || y) current.flipped = true;
-    if (current.flipped) context.gesture.edit({ kind: 'mirror', frames, x, y });
-    else context.gesture.update({ type: 'setFrames', frames });
+    if (current.flipped) context.gesture.edit({ kind: 'mirror', frames, x, y, scaled });
+    else context.gesture.edit({ kind: 'resize', frames, scaled });
   }
 
   /**
@@ -1988,6 +2094,10 @@ export function createSelectTool(
     const dy = event.point.y - state.start.y;
     if (!state.moved && dx === 0 && dy === 0) return;
     state.moved = true;
+    if (state.kind === 'crop') {
+      cropMove(state, event, context);
+      return;
+    }
     if (state.kind === 'anchors') {
       // The raw page delta plus the pressed anchor's snap offset; a delta of exactly (0, 0)
       // gives back the pre-gesture document (M3 contract, section 5).
@@ -2153,7 +2263,8 @@ export function createSelectTool(
       kind === 'duplicate' ||
       kind === 'anchors' ||
       kind === 'handle' ||
-      kind === 'pull';
+      kind === 'pull' ||
+      kind === 'crop';
     if (gesture(state.kind)) pointerMove(event, context);
     const current = state;
     state = { kind: 'idle' };
@@ -2313,6 +2424,11 @@ export function createSelectTool(
     input(event, context) {
       const modifiers = boxModifierKey(event);
       if (modifiers !== null) {
+        if (state.kind === 'crop') {
+          // V83-T3: Alt changes the fixed point at the last pointer position.
+          if (state.last !== null) cropMove(state, { ...state.last, modifiers }, context);
+          return true;
+        }
         if (state.kind !== 'resize') return false;
         const { last } = state;
         if (last !== null && reshapes(last, modifiers)) {
@@ -2331,13 +2447,18 @@ export function createSelectTool(
       if (event.kind === 'pointerdown') {
         if (state.kind !== 'idle') return false;
         const edit = context.query({ type: 'pathEdit' });
-        if (context.query({ type: 'textEdit' }) !== null) textDown(event, context);
+        const cropped = crop?.target() ?? null;
+        if (cropped !== null) cropDown(event, context, cropped);
+        else if (context.query({ type: 'textEdit' }) !== null) textDown(event, context);
         else if (edit === null) pointerDown(event, context);
         else editDown(event, context, edit);
         return true;
       }
       if (event.kind === 'doubleclick') {
         if (state.kind !== 'idle') return false;
+        // V83-T1: a double-click on the cropped image does nothing.
+        const cropped = crop?.target() ?? null;
+        if (cropped !== null && cropHit(cropped, event.point, 0) !== null) return true;
         // In text edit mode a double-click inside the box selects the word at the point.
         const target = text?.current() ?? null;
         if (target !== null && insideEdited(target, event.point, context)) {

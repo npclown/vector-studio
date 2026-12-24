@@ -1,5 +1,6 @@
 import type {
   EditorSnapshot,
+  ImageCropOverlay,
   PagePoint,
   PathEditOverlay,
   SelectionHandles,
@@ -9,6 +10,7 @@ import type {
 import { degreesLabel, nodePageCorners } from './m2-geometry';
 import { pathMarkers, pathOutline } from './m3-path-overlay';
 import { penPreview } from './v25-pen-preview';
+import { ImageCropShapes } from './v83-image-crop';
 import type { TextEditMarkers } from './m6b-text-edit';
 
 // P5-U6: the host's selection and tool overlay (P5 plan, section 4.5). It is drawn in CSS pixels
@@ -39,6 +41,8 @@ type Props = Readonly<{
   height: number;
   /** The `pathOverlay` query result for `snapshot` (null outside path edit mode). */
   pathOverlay?: PathEditOverlay | null;
+  /** The `imageCropOverlay` query result for `snapshot` (V-83; null outside crop mode). */
+  imageCrop?: ImageCropOverlay | null;
   /** The `textEditOverlay` query result in CSS px (null outside text edit mode). */
   textEdit?: TextEditMarkers | null;
   /** V-25 slice 6: the edited text's box outline in CSS px (studio layout only, else null). */
@@ -378,6 +382,7 @@ export function SelectionOverlay({
   width,
   height,
   pathOverlay = null,
+  imageCrop = null,
   textEdit = null,
   textBox = null,
   caretColour = '#000',
@@ -466,6 +471,15 @@ export function SelectionOverlay({
           stroke="#1e78ff"
         />
       ))}
+      {imageCrop === null ? null : (
+        <ImageCropShapes
+          overlay={imageCrop}
+          asset={snapshot.document.images?.[imageCrop.image]}
+          camera={snapshot.viewport}
+          width={width}
+          height={height}
+        />
+      )}
       {pathOverlay === null ? null : <PathShapes overlay={pathOverlay} snapshot={snapshot} />}
       {textBox === null ? null : (
         <polygon

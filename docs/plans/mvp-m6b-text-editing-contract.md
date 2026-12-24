@@ -2,7 +2,7 @@
 
 Amended 2026-12-23 by [V-49](viz-v49-text-styles-contract.md) (bold, italic and underline): the text edit state and commands (M6b-S1, S2), key routing (5.1, a style chord acts before rule 1) and the forced end (7.3).
 
-Amended 2026-12-24 by [V-70](viz-v70-text-formatting-contract.md): the typing style holds `weight`, and `Mod+Shift+X` is a style chord.
+Amended 2026-12-24 by [V-70](viz-v70-text-formatting-contract.md): the typing style holds `weight`, `Mod+Shift+X` is a style chord, `Mod+Shift+*` and `Mod+Shift+8` are list chords, a pending node may be a list, and Enter and Backspace can end a list item (V70-E5, E7).
 
 Status: APPROVED 2026-10-30 (#392, 09d8a2a; review r1 NOT READY applied, r2 READY WITH FOLLOW-UPS applied). Review r1 NOT READY: B1 edit-mode pointer rules, B2 forced end on every cancel path, B3 host ordering; should-fix 1 to 12; minors. Full tier (input model and key routing, public commands, session state and codes, history semantics, a host-side input sink, product behavior, an architecture paragraph). Not a shared-surface change under D9: `contracts`, the scene projection and the renderer are untouched (M6b projects nothing new). Visualization-track item [V-16](d9-visualization-track.md#status-index), milestone M6b of the [M6 text plan](mvp-m6-text-plan.md#8-milestone-split-and-units-m6-q1) and of [MVP plan M6](mvp-editor-plan.md#m6-text). Open questions M6b-Q1 to M6b-Q16 are in section 13; appendix A lists the synthetic traces and the CDP limits.
 
@@ -40,7 +40,7 @@ Out of scope: visible text (GPU text is M6c: M6b's headed specs read state throu
 type TextCaret = Readonly<{ anchor: number; focus: number; affinity: 'downstream' | 'upstream' }>;
 type TextEditState = Readonly<{
   id: string | null;                       // null while pending
-  pending: Readonly<{ parent: string; index: number; frame: Frame; sizing: 'autoWidth' | 'autoHeight'; style: TextStyle }> | null;
+  pending: Readonly<{ parent: string; index: number; frame: Frame; sizing: 'autoWidth' | 'autoHeight' | 'fixed'; style: TextStyle }> | null;
   anchor: number; focus: number;           // UTF-16 offsets on grapheme boundaries
   affinity: 'downstream' | 'upstream';     // only meaningful when collapsed at a soft wrap
   composition: Readonly<{ start: number; end: number }> | null;
@@ -70,7 +70,7 @@ A hidden node (itself or an ancestor not `visible`) may be entered by the comman
 
 - **Double-click** (select tool): when the M1 and M2 selection target is a text node, enter edit mode with the caret at the double-click point (section 4.3), then select the word there (M6-E6); a container target keeps the M2 scope entry first, so text in a group needs two double-clicks. In edit mode the pointer follows section 4.4.
 - **Enter** (`enterScope` action) on one selected text node: `enterTextEdit` with all text selected (M6b-Q4).
-- **Text tool** (`ToolName` gains `'text'`; default binding `T`; extension tools unchanged): a press on a hittable text node enters edit mode on it at the point. Otherwise a click (raw pointer movement from the press point under the click threshold `SNAP_PX / zoom`, 6 screen px, M6b-U3; M2 defines none) makes a pending `autoWidth` node with a zero-width frame at the point (the M6a `createText` anchor rule then grows it by `align`, `left` by default) and a drag a pending `autoHeight` node with the dragged box's width and its top-left at the box's top-left (the dragged corner snaps as M2 section 4.2; a snapped box of width 0 gives the click's `autoWidth` node); the parent is the scope if set, else the page; `index` on top. The press ends at release; the caret is drawn from `pending` (section 4.3, an empty layout in `textStyle`). The tool becomes `select` once edit mode starts, so the text tool is one-shot (M6b-Q5).
+- **Text tool** (`ToolName` gains `'text'`; default binding `T`; extension tools unchanged): a press on a hittable text node enters edit mode on it at the point. Otherwise a click (raw pointer movement from the press point under the click threshold `SNAP_PX / zoom`, 6 screen px, M6b-U3; M2 defines none) makes a pending `autoWidth` node with a zero-width frame at the point (the M6a `createText` anchor rule then grows it by `align`, `left` by default) and a drag a pending node at the dragged box's top-left, `fixed` with the box's size when that is at least one line high and else `autoHeight` with its width ([V-82](viz-v82-dragged-text-box-contract.md); the dragged corner snaps as M2 section 4.2; a snapped box of width 0 gives the click's `autoWidth` node); the parent is the scope if set, else the page; `index` on top. The press ends at release; the caret is drawn from `pending` (section 4.3, an empty layout in `textStyle`). The tool becomes `select` once edit mode starts, so the text tool is one-shot (M6b-Q5).
 
 ### 3.3 Exit
 

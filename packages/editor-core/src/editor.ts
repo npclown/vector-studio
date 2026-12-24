@@ -15,13 +15,14 @@ import {
   type Color,
   type DocumentV8,
   type Effect,
-  type Frame,
   type ParseResult,
   type TextFlag,
   type TextStyleKey,
   type TextTraits,
   type TextNodeV8,
+  type NodeV8,
 } from '@vector-studio/model';
+import type { AbsoluteStart } from './draft.js';
 import {
   copyFragment,
   fragmentPlainText,
@@ -49,6 +50,13 @@ import {
   toolOverlay,
   type RegisteredTool,
 } from './extensions.js';
+import {
+  cropCommand,
+  cropTarget,
+  imageCropOverlay,
+  movedCrop,
+  type CropTarget,
+} from './image-crop.js';
 import { boundsOf, instanceLayerAt, instanceLayerCorners, isLocked } from './hit-test.js';
 import { createEyedropperTool, sampleColor } from './eyedropper.js';
 import { createCounterIdSource } from './ids.js';
@@ -70,14 +78,17 @@ import {
   validateLayer,
   type CanonicalBinding,
 } from './keymap.js';
-import { SceneProjector, type EffectProjection } from './projector.js';
+import { SceneProjector, fillOutline, type EffectProjection } from './projector.js';
 import {
   styleKeyOnOver,
   TextLayoutCache,
   layoutRequest,
+  nodeText,
+  paragraphAt,
   requestRun,
   styleBefore,
   textLength,
+  touchedParagraphs,
   type TextLayouter,
 } from './text.js';
 import { emptySplit, probeNow, textProbe, type RelayoutSplit } from './text-probe.js';
@@ -98,7 +109,8 @@ import {
   editableText,
   nodeTarget,
   pendingParentHolds,
-  pendingRequest,
+  pendingNode,
+  pendingParagraphs,
   pendingTarget,
   textEditOverlay,
   type TextEditTarget,
@@ -115,6 +127,7 @@ import {
   createSelectTool,
   createTextTool,
   selectionHandles,
+  type ImageCropSupport,
 } from './tools.js';
 import {
   ancestors,
@@ -146,6 +159,7 @@ import type {
   KeyBinding,
   PagePoint,
   PathAnchorRef,
+  ImageCropState,
   PathEditState,
   Platform,
   Query,
@@ -343,13 +357,11 @@ type OpacityFirst = Readonly<{ digit: number; time: number; entry: HistoryEntry 
 /** V73-K3: the longest time from the first digit to the second, in milliseconds. */
 const OPACITY_PAIR_MS = 1000;
 
-/** Adds an update's V-34 placement targets and resizes to the gesture (section 4.1). */
+/** Adds an update's V-34 placement targets to the gesture (section 4.1). */
 function collectLayoutMarks(gesture: Gesture, result: EditResult): void {
   if (!result.ok) return;
   result.placed?.forEach((id) => gesture.placed.add(id));
-  result.resized?.forEach(([id, frame]) => {
-    if (!gesture.resized.has(id)) gesture.resized.set(id, frame);
-  });
+  result.starts?.forEach((start, id) => gesture.starts.set(id, start));
 }
 
 type Gesture = {
@@ -360,6 +372,8 @@ type Gesture = {
   selection: readonly string[];
   /** Path edit mode when the gesture began; its anchor selection is restored on cancel. */
   pathEdit: PathEditState | null;
+  /** Whether this is a drag of crop mode, which ends with the mode (V83-E3). */
+  crop: boolean;
   /**
    * The IDs the gesture's updates and replaces accepted, each judged against the document its
    * draw ran on (M7 contract, section 6), discarded steps included.
@@ -367,9 +381,10 @@ type Gesture = {
   accepted: string[];
   /** The composition when this is the text gesture (M6b contract, section 7.1), else null. */
   text: TextGesture | null;
-  /** V-34 section 4.1: placement targets and resizes of the updates, for the commit's pass. */
+  /** V-34 section 4.1: placement targets of the updates, for the commit's pass. */
   placed: Set<string>;
-  resized: Map<string, Frame>;
+  /** V78-P2: how the updates mapped absolute children. */
+  starts: Map<string, AbsoluteStart>;
   /** V48-E1: whether each placed node keeps its index at the commit's pass. */
   indexed: Map<string, boolean>;
 };
@@ -421,6 +436,8 @@ const DOCUMENT_COMMANDS = new Set([
   'deleteNodes',
   'groupNodes',
   'booleanNodes',
+  'outlineStrokes',
+  'simplifyPaths',
   'addEffect',
   'setEffect',
   'removeEffect',
@@ -467,6 +484,7 @@ const DOCUMENT_COMMANDS = new Set([
   'createText',
   'setText',
   'setTextStyle',
+  'setTextList',
   'setTextProps',
   'refitText',
   // V-32 contract, V32-E2.
@@ -498,6 +516,7 @@ const RELATIVE_COMMANDS: ReadonlySet<string> = new Set([
   'distributeNodes',
   'flipNodes',
   'reorderNodes',
+  'simplifyPaths',
   // MVP M3 contract, section 3 (M3-Q10).
   'movePathAnchors',
   'setPathHandle',
@@ -507,12 +526,22 @@ const RELATIVE_COMMANDS: ReadonlySet<string> = new Set([
   'openPathSubpath',
 ]);
 
+/** The actions a key repeat does not run again; it is consumed. */
+const ONCE_PER_PRESS: ReadonlySet<string> = new Set([
+  'toggleTextStyle',
+  'toggleTextList',
+  'flip',
+  'outlineStroke',
+  'simplify',
+]);
+
 /**
  * The commands that commit an active text gesture first by the forced end (M6b contract,
  * section 7.3), then run on the committed document: every document command, `undo`, `redo`,
  * `loadDocument`, `setTool`, `setSelection`, `setScope`, `enterTextEdit`, `enterPathEdit`,
- * `exitTextEdit`, `endComposition`, `setActivePage` (also to the current page) and
- * `toggleTextStyle` (V49-E2). The input paths (`pointercancel`, a press, an acting edit-mode key) end it in `dispatch`.
+ * `enterImageCrop` (V83-E3), `exitTextEdit`, `endComposition`, `setActivePage` (also to the
+ * current page), `toggleTextStyle` (V49-E2) and `toggleTextList` (V70-E5). The input paths
+ * (`pointercancel`, a press, an acting edit-mode key) end it in `dispatch`.
  */
 const FORCED_END_COMMANDS: ReadonlySet<string> = new Set([
   ...DOCUMENT_COMMANDS,
@@ -524,10 +553,12 @@ const FORCED_END_COMMANDS: ReadonlySet<string> = new Set([
   'setScope',
   'enterTextEdit',
   'enterPathEdit',
+  'enterImageCrop',
   'exitTextEdit',
   'endComposition',
   'setActivePage',
   'toggleTextStyle',
+  'toggleTextList',
 ]);
 
 /** Extension commands may nest this deep through `runCommand` (P5-U5). */
@@ -579,6 +610,9 @@ const ERROR_CODES: ReadonlySet<string> = new Set<EditorErrorCode>([
   'editor.boolean-empty',
   'editor.boolean-too-large',
   'editor.boolean-failed',
+  'editor.no-stroke',
+  'editor.outline-too-large',
+  'editor.outline-failed',
   'editor.effect-limit',
   'editor.fill-limit',
   'editor.image-invalid',
@@ -916,6 +950,8 @@ class EditorCore implements Editor {
    * tool is `select`; every change that breaks either ends it.
    */
   private pathEdit: PathEditState | null = null;
+  /** Crop mode (V-83 contract, V83-E3), or null. */
+  private imageCrop: ImageCropState | null = null;
   /**
    * The edited path whose edit mode a scope change ended; the exit is raised at the next
    * selection change or when the top-level command ends, so a frame entry keeps its scope and
@@ -1100,6 +1136,7 @@ class EditorCore implements Editor {
         this.expansions,
         this.textSupport,
         options.adoptIntoFrames === true,
+        this.cropSupport,
       ),
     );
     const draw = {
@@ -1445,9 +1482,13 @@ class EditorCore implements Editor {
       // E41-B3: the boolean result becomes the selection, and undo restores the inputs'. A
       // result on another page than the active one is not selectable (`normalizeSelection`).
       // V32-E2: the inserted rectangles become the selection, and undo restores the old one.
-      const selects = command.type === 'booleanNodes' || command.type === 'insertImages';
+      // V75-O6: the listed layers stay selected, the replaced ones as their replacements.
+      const selects =
+        command.type === 'booleanNodes' ||
+        command.type === 'insertImages' ||
+        command.type === 'outlineStrokes';
       const selected = selects
-        ? (normalizeSelection(result.document, this.activePage, result.created) ?? [])
+        ? (normalizeSelection(result.document, this.activePage, result.ids ?? result.created) ?? [])
         : result.created;
       const entry: HistoryEntry = {
         before: base,
@@ -1566,6 +1607,7 @@ class EditorCore implements Editor {
           diagnostics.forEach((event) => this.emit(event));
           // The cleared selection ends path edit mode; the page switch ends text edit mode.
           this.syncPathEdit();
+          this.syncImageCrop();
           this.syncTextEdit();
         }
         return { ok: true, ids: [] };
@@ -1581,6 +1623,7 @@ class EditorCore implements Editor {
           this.refresh({ type: 'session', field: 'tool' });
           // Another tool ends path and text edit mode (M3 section 4, M6b section 3.3).
           this.syncPathEdit();
+          this.syncImageCrop();
           this.syncTextEdit();
         }
         return { ok: true, ids: [] };
@@ -1729,6 +1772,7 @@ class EditorCore implements Editor {
         }
         this.interrupt();
         if (this.tool !== 'select') this.run({ type: 'setTool', tool: 'select' });
+        this.endImageCrop();
         // Set first, so the selection change to `[id]` keeps it; the event follows the
         // selection's (section 4).
         this.pathEdit = deepFreeze({ id, anchors: [] });
@@ -1739,6 +1783,31 @@ class EditorCore implements Editor {
       }
       case 'exitPathEdit':
         this.setPathEditState(null);
+        return { ok: true, ids: [] };
+      case 'enterImageCrop': {
+        const { id } = command;
+        if (typeof id !== 'string') return failure('editor.invalid-command', '/id');
+        // As `enterPathEdit`, checked on the document a cancelled gesture leaves.
+        const base = this.gestureState?.base ?? this.document;
+        if (nodeIn(base, id) === undefined || pageOf(documentTree(base), id) !== this.activePage) {
+          return failure('editor.unknown-node');
+        }
+        if (cropTarget(base, this.activePage, id) === null) {
+          return failure('editor.image-no-target', '/id');
+        }
+        if (this.imageCrop?.id === id) return { ok: true, ids: [] };
+        this.endImageCrop();
+        this.interrupt();
+        if (this.tool !== 'select') this.run({ type: 'setTool', tool: 'select' });
+        this.setPathEditState(null);
+        if (this.textEdit !== null) this.run({ type: 'exitTextEdit' });
+        this.imageCrop = deepFreeze({ id });
+        this.setSelectionState([id]);
+        this.refresh({ type: 'session', field: 'imageCrop' });
+        return { ok: true, ids: [] };
+      }
+      case 'exitImageCrop':
+        this.endImageCrop();
         return { ok: true, ids: [] };
       case 'setPathSelection': {
         const refs: unknown = command.anchors;
@@ -1766,6 +1835,8 @@ class EditorCore implements Editor {
         return { ok: true, ids: [] };
       case 'toggleTextStyle':
         return this.toggleTextStyle(command.key);
+      case 'toggleTextList':
+        return this.toggleTextList(command.list);
       case 'setPolygonSides':
         if (!isPolygonSides(command.sides)) return failure('editor.invalid-command', '/sides');
         this.setPolygonSides(command.sides);
@@ -1877,8 +1948,8 @@ class EditorCore implements Editor {
         case 'pages':
           return this.document.pages;
         case 'handles':
-          // Null in path and text edit mode (M3 section 4, M6b-S1).
-          return this.pathEdit === null && this.textEdit === null
+          // Null in path and text edit mode (M3 section 4, M6b-S1) and crop mode (V83-E5).
+          return this.pathEdit === null && this.textEdit === null && this.imageCrop === null
             ? selectionHandles(this.document, this.activePage, this.selection)
             : null;
         case 'viewportSize':
@@ -1905,6 +1976,18 @@ class EditorCore implements Editor {
           return this.pathEdit;
         case 'pathOverlay':
           return this.pathEdit === null ? null : pathEditOverlay(this.document, this.pathEdit);
+        case 'imageCrop':
+          return this.imageCrop;
+        case 'imageCropOverlay': {
+          const target = this.cropTarget();
+          return target === null
+            ? null
+            : imageCropOverlay(
+                this.document,
+                target,
+                fillOutline(target.node, (node) => this.extensions.geometry(node)),
+              );
+        }
         case 'textLayout': {
           const id: unknown = query.id;
           const node =
@@ -2149,9 +2232,8 @@ class EditorCore implements Editor {
     // clipboard event alone (section 6).
     const clipboardAction = binding.action === 'copy' || binding.action === 'cut';
     if (clipboardAction && this.selection.length === 0) return done(false);
-    // V49-E3, V53-K1: a held key would switch back and forth.
-    const alternates = binding.action === 'toggleTextStyle' || binding.action === 'flip';
-    if (alternates && event.repeat === true) return done(true);
+    // V49-E3, V53-K1: a held key would switch back and forth. V75-K1: it would act again.
+    if (event.repeat === true && ONCE_PER_PRESS.has(binding.action ?? '')) return done(true);
     return { ...this.runAction(binding), consumed: true };
   }
 
@@ -2178,6 +2260,16 @@ class EditorCore implements Editor {
     if (edit !== null) {
       const result = this.runPathEditAction(binding, edit);
       if (result !== null) return result;
+    }
+    if (this.imageCrop !== null) {
+      // V83-T5: the arrow keys move the image, Enter and Escape end the mode.
+      if (binding.action === 'nudge') {
+        return this.nudgeCrop(binding.args as { dx: number; dy: number });
+      }
+      if (binding.action === 'enterScope' || binding.action === 'exitScope') {
+        this.endImageCrop();
+        return nothing;
+      }
     }
     switch (binding.action) {
       case 'setTool':
@@ -2211,6 +2303,10 @@ class EditorCore implements Editor {
         if (node?.type === 'path') return this.run({ type: 'enterPathEdit', id: node.id });
         // One selected text node enters text edit mode, all text selected (M6b section 3.2).
         if (node?.type === 'text') return this.run({ type: 'enterTextEdit', id: node.id });
+        // V83-T6: one selected shape filled with an image enters crop mode.
+        if (node !== undefined && this.canDoubleClickCrop(node)) {
+          return this.run({ type: 'enterImageCrop', id: node.id });
+        }
         if (!isContainer(node)) return nothing;
         this.run({ type: 'setScope', id: node.id });
         return this.run({ type: 'setSelection', ids: node.children });
@@ -2246,6 +2342,15 @@ class EditorCore implements Editor {
         const op = (binding.args as { op: 'union' | 'subtract' | 'intersect' | 'exclude' }).op;
         return this.run({ type: 'booleanNodes', ids: selection, op });
       }
+      // V75-K1: one screen pixel at the current zoom is the strength of Simplify.
+      case 'outlineStroke':
+        return selection.length === 0
+          ? nothing
+          : this.run({ type: 'outlineStrokes', ids: selection });
+      case 'simplify':
+        return selection.length === 0
+          ? nothing
+          : this.run({ type: 'simplifyPaths', ids: selection, tolerance: 1 / this.viewport.zoom });
       case 'addAutoLayout': {
         // V-34 section 5: a wrapping frame becomes the selection.
         if (selection.length === 0) return nothing;
@@ -2298,6 +2403,9 @@ class EditorCore implements Editor {
           type: 'toggleTextStyle',
           key: (binding.args as { key: TextStyleKey }).key,
         });
+      case 'toggleTextList':
+        // V70-E5.
+        return this.run({ type: 'toggleTextList', list: 'bullet' });
       case 'toggleVisible': {
         // V31-E5: hide all when any selected node is visible, else show all; one step.
         if (selection.length === 0) return nothing;
@@ -2564,9 +2672,10 @@ class EditorCore implements Editor {
       accepted: [],
       selection: this.selection,
       pathEdit: this.pathEdit,
+      crop: false,
       text,
       placed: new Set(),
-      resized: new Map(),
+      starts: new Map(),
       indexed: new Map(),
     };
     return true;
@@ -2583,7 +2692,11 @@ class EditorCore implements Editor {
     // Groups refit only at commit (M1 contract, section 4.2). Its draws run on the live document.
     const live = this.document;
     const result = this.gestureStep(gesture, live, () =>
-      applyEdit(live, command, { ...this.context(false), resizeBase: gesture.base }),
+      applyEdit(live, command, {
+        ...this.context(false),
+        resizeBase: gesture.base,
+        gestureOrigin: { document: gesture.base, starts: gesture.starts },
+      }),
     );
     return this.applyGestureResult(gesture, result);
   }
@@ -2608,7 +2721,11 @@ class EditorCore implements Editor {
       // Each step draws on the document the steps before it made.
       const on = document;
       const result = this.gestureStep(gesture, on, () =>
-        applyEdit(on, command, { ...this.context(false), resizeBase: gesture.base }),
+        applyEdit(on, command, {
+          ...this.context(false),
+          resizeBase: gesture.base,
+          gestureOrigin: { document: gesture.base, starts: gesture.starts },
+        }),
       );
       if (!result.ok) return result;
       document = result.document;
@@ -2637,7 +2754,7 @@ class EditorCore implements Editor {
     if (gesture === null) return failure('editor.invalid-command');
     let document = this.document;
     let touched: readonly string[] = [];
-    if (edit.kind === 'mirror') {
+    if (edit.kind === 'mirror' || edit.kind === 'resize') {
       // The resize's frames first, as `update` applies them, so the flipped frame and its
       // mirrored content land as one update (V-24).
       const frames = edit.frames;
@@ -2645,9 +2762,15 @@ class EditorCore implements Editor {
         applyEdit(
           document,
           { type: 'setFrames', frames },
-          { ...this.context(false), resizeBase: gesture.base },
+          {
+            ...this.context(false),
+            resizeBase: gesture.base,
+            gestureOrigin: { document: gesture.base, starts: gesture.starts },
+            resizing: edit.scaled,
+          },
         ),
       );
+      if (edit.kind === 'resize') return this.applyGestureResult(gesture, sized);
       if (!sized.ok) return sized;
       collectLayoutMarks(gesture, sized);
       sized.indexed?.forEach(([id, keep]) => gesture.indexed.set(id, keep));
@@ -2661,6 +2784,7 @@ class EditorCore implements Editor {
       this.extensions,
       this.expansions,
       this.layout,
+      gesture.starts,
     );
     if (!result.ok || touched.length === 0) return this.applyGestureResult(gesture, result);
     return this.applyGestureResult(gesture, {
@@ -2716,7 +2840,6 @@ class EditorCore implements Editor {
       this.expansions,
       {
         placed: gesture.placed,
-        resized: gesture.resized,
         indexed: gesture.indexed,
         layout: this.layout,
       },
@@ -2870,6 +2993,7 @@ class EditorCore implements Editor {
     if (scopeChanged) this.emit({ type: 'session', field: 'scope' });
     diagnostics.forEach((event) => this.emit(event));
     this.syncPathEdit(cause === 'load' ? null : previous);
+    this.syncImageCrop(cause === 'load' || scopeChanged);
     this.syncTextEdit(cause === 'load' ? null : previous);
   }
 
@@ -2925,8 +3049,9 @@ class EditorCore implements Editor {
     this.opacityFirst = null;
     this.selection = Object.freeze([...ids]);
     this.refresh({ type: 'session', field: 'selection' });
-    // A selection other than `[id]` ends path and text edit mode.
+    // A selection other than `[id]` ends path and text edit mode, and crop mode.
     this.syncPathEdit();
+    this.syncImageCrop();
     this.syncTextEdit();
   }
 
@@ -2935,6 +3060,7 @@ class EditorCore implements Editor {
     if (scope === this.scope) return;
     this.scope = scope;
     this.refresh({ type: 'session', field: 'scope' });
+    this.endImageCrop();
     if (this.pathEdit !== null) {
       this.scopeExit = this.pathEdit.id;
       if (!this.holding) this.syncPathEdit();
@@ -2997,6 +3123,67 @@ class EditorCore implements Editor {
     }
   }
 
+  /** Crop mode's target in the current document, or null outside the mode. */
+  private cropTarget(): CropTarget | null {
+    return this.imageCrop === null
+      ? null
+      : cropTarget(this.document, this.activePage, this.imageCrop.id);
+  }
+
+  /** V83-T6: whether a double-click or Enter on `node` starts crop mode. */
+  private canDoubleClickCrop(node: NodeV8): boolean {
+    return (
+      (node.type === 'rectangle' || node.type === 'ellipse' || node.type === 'custom') &&
+      cropTarget(this.document, this.activePage, node.id) !== null
+    );
+  }
+
+  /** V83-T5: moves the image by a page delta, one step, or none when it cannot move. */
+  private nudgeCrop({ dx, dy }: Readonly<{ dx: number; dy: number }>): CommandResult {
+    const target = this.cropTarget();
+    const patch = target === null ? null : movedCrop(target, { x: 0, y: 0 }, { x: dx, y: dy });
+    if (target === null || patch === null) return { ok: true, ids: [] };
+    return this.run(cropCommand(target, patch));
+  }
+
+  /**
+   * Ends crop mode (V83-E3). A drag of the mode is cancelled; the selection and the scope stay as
+   * they are now, since a change of them may be what ended the mode.
+   */
+  private endImageCrop(): void {
+    if (this.imageCrop === null) return;
+    this.imageCrop = null;
+    if (this.gestureState?.crop === true) {
+      this.gestureState.selection = this.selection;
+      this.interrupt();
+    }
+    this.refresh({ type: 'session', field: 'imageCrop' });
+  }
+
+  /** Ends crop mode when its rules no longer hold (V83-E3), or always with `end` (a load). */
+  private syncImageCrop(end = false): void {
+    if (this.imageCrop === null) return;
+    const { id } = this.imageCrop;
+    const kept =
+      !end &&
+      this.tool === 'select' &&
+      this.selection.length === 1 &&
+      this.selection[0] === id &&
+      this.cropTarget() !== null;
+    if (!kept) this.endImageCrop();
+  }
+
+  /** What the select tool reads of crop mode (V-83 contract, section 5). */
+  private readonly cropSupport: ImageCropSupport = {
+    target: () => this.cropTarget(),
+    accepts: (node) => this.canDoubleClickCrop(node),
+    begin: () => {
+      if (!this.beginGesture()) return false;
+      this.gestureState!.crop = true;
+      return true;
+    },
+  };
+
   /**
    * What the select tool reads of text edit mode (M6b section 4.4), and what the text tool
    * reads and starts (section 3.2).
@@ -3007,19 +3194,22 @@ class EditorCore implements Editor {
       const node = editableText(this.document, this.activePage, id);
       return node === undefined ? null : this.nodeTextTarget(node);
     },
-    startPending: (origin, width) => this.startPending(origin, width),
+    startPending: (origin, box) => this.startPending(origin, box),
   };
 
   /**
    * The text tool's pending node (M6b contract, section 3.2): edit mode on a node not yet
    * created, at `origin` (page space, rotation 0), `autoWidth` with a zero-width frame when
-   * `width` is null, else `autoHeight` of that width, its height its empty layout's (section
-   * 4.3), in the scope if set, else on the active page, on top, in the session `textStyle`
-   * (M6b-Q7 (a)). As `enterTextEdit`, it ends an active gesture and sets the tool to `select`
+   * `box` is null, else `fixed` of its size when that is at least its empty layout's height, else
+   * `autoHeight` of its width (V82-R1), an automatic height its empty layout's (section 4.3), in
+   * the scope if set, else on the active page, on top, in the session `textStyle` (M6b-Q7 (a)). As `enterTextEdit`, it ends an active gesture and sets the tool to `select`
    * (M6b-Q5 (a)); the selection becomes empty. Events: `tool`, `selection` (when either
    * changes), then `textEdit`. Nothing is created and no step recorded (M6-Q19 (a)).
    */
-  private startPending(origin: PagePoint, width: number | null): boolean {
+  private startPending(
+    origin: PagePoint,
+    box: Readonly<{ width: number; height: number }> | null,
+  ): boolean {
     const cache = this.textLayouts;
     if (cache === null) return false;
     // An active text gesture commits by section 7.3 (through `cancelGesture`), any other is
@@ -3028,15 +3218,16 @@ class EditorCore implements Editor {
     if (this.tool !== 'select') this.run({ type: 'setTool', tool: 'select' });
     const parent = this.scope ?? this.activePage;
     const index = childrenOf(documentTree(this.document), parent).length;
-    const sizing: TextEditPending['sizing'] = width === null ? 'autoWidth' : 'autoHeight';
+    const auto = box === null ? 'autoWidth' : 'autoHeight';
     const style = this.textStyle;
-    const frame = { x: origin.x + 0, y: origin.y + 0, width: (width ?? 0) + 0, height: 0 };
-    const empty = cache.layoutRequest(pendingRequest({ parent, index, frame, sizing, style }));
+    const frame = { x: origin.x + 0, y: origin.y + 0, width: (box?.width ?? 0) + 0, height: 0 };
+    const empty = cache.layout(pendingNode({ parent, index, frame, sizing: auto, style }));
+    const fixed = box !== null && box.height >= empty.height;
     const pending: TextEditPending = {
       parent,
       index,
-      frame: { ...frame, height: empty.height },
-      sizing,
+      frame: { ...frame, height: fixed ? box.height : empty.height },
+      sizing: fixed ? 'fixed' : auto,
       style,
     };
     // Set first, so the selection change to `[]` keeps it; the event follows the selection's.
@@ -3083,6 +3274,7 @@ class EditorCore implements Editor {
       type: 'createText',
       frame,
       runs: [{ text, ...style }],
+      ...pendingParagraphs(pending, text),
       sizing,
       parent,
       index: Math.min(pending.index, siblings),
@@ -3123,10 +3315,10 @@ class EditorCore implements Editor {
     const cache = this.textLayouts;
     if (edit === null || cache === null) return null;
     if (edit.pending !== null) {
-      const request = pendingRequest(edit.pending);
+      const node = pendingNode(edit.pending);
       return pendingTarget(
         edit.pending,
-        this.caretModel(cache.layoutRequest(request), () => request),
+        this.caretModel(cache.layout(node), () => layoutRequest(node)),
       );
     }
     const node = editableText(this.document, this.activePage, edit.id!);
@@ -3233,6 +3425,45 @@ class EditorCore implements Editor {
     return { ok: true, ids: [] };
   }
 
+  /**
+   * `toggleTextList` (V-70 contract, V70-E5). `run` has already committed an active composition
+   * (M6b section 7.3).
+   */
+  private toggleTextList(list: unknown): CommandResult {
+    if (list !== 'bullet') return failure('editor.invalid-command', '/list');
+    const edit = this.textEdit;
+    if (edit !== null && edit.pending !== null) {
+      this.setPendingList(edit, edit.pending.list === undefined);
+      return { ok: true, ids: [] };
+    }
+    const nodes = edit === null ? this.freeTexts() : [this.document.nodes[edit.id!] as TextNodeV8];
+    const ranges = nodes.map((node) => ({
+      node,
+      start: edit === null ? 0 : Math.min(edit.anchor, edit.focus),
+      end: edit === null ? textLength(node.runs) : Math.max(edit.anchor, edit.focus),
+    }));
+    const listed = ranges.every(({ node, start, end }) => {
+      const { first, last } = touchedParagraphs(nodeText(node.runs), start, end);
+      const touched = node.paragraphs?.slice(first, last + 1);
+      return touched !== undefined && touched.every((paragraph) => paragraph.list === 'bullet');
+    });
+    const commands = ranges.map(({ node, start, end }): DocumentCommand => ({
+      type: 'setTextList',
+      id: node.id,
+      start,
+      end,
+      list: listed ? null : 'bullet',
+    }));
+    return this.runTogether(commands);
+  }
+
+  /** V70-E5: turns a pending node's list on or off; no step. */
+  private setPendingList(edit: TextEditState, on: boolean): void {
+    const { list: _list, ...pending } = edit.pending!;
+    void _list;
+    this.setTextEditState({ ...edit, pending: on ? { ...pending, list: 'bullet' } : pending });
+  }
+
   /** `copyStyle { id? }` (V-54 contract, V54-E1): reads the live document, as `copy` does. */
   private copyStyle(id: unknown): CommandResult {
     if (id !== undefined && typeof id !== 'string') return failure('editor.invalid-command', '/id');
@@ -3247,13 +3478,17 @@ class EditorCore implements Editor {
     return { ok: true, ids: [node.id] };
   }
 
-  /** V49-E2 outside edit mode: every selected, unlocked text node's whole text, as one step. */
-  private toggleSelectedTexts(key: TextStyleKey): CommandResult {
-    const nodes = this.selection.flatMap((id) => {
+  /** The selected text nodes that are not locked. */
+  private freeTexts(): TextNodeV8[] {
+    return this.selection.flatMap((id) => {
       const node = editableText(this.document, this.activePage, id);
       return node === undefined || isLocked(this.document, id) ? [] : [node];
     });
-    if (nodes.length === 0) return { ok: true, ids: [] };
+  }
+
+  /** V49-E2 outside edit mode: every selected, unlocked text node's whole text, as one step. */
+  private toggleSelectedTexts(key: TextStyleKey): CommandResult {
+    const nodes = this.freeTexts();
     const on = !nodes.every((node) => node.runs.every((run) => textStyleKeyOn(run, key)));
     const commands = nodes.map((node): DocumentCommand => ({
       type: 'setTextStyle',
@@ -3262,6 +3497,12 @@ class EditorCore implements Editor {
       end: textLength(node.runs),
       style: textStyleKeyPatch(key, on),
     }));
+    return this.runTogether(commands);
+  }
+
+  /** Runs `commands` as one step; nothing for none. */
+  private runTogether(commands: readonly DocumentCommand[]): CommandResult {
+    if (commands.length === 0) return { ok: true, ids: [] };
     if (commands.length === 1) return this.run(commands[0]!);
     this.interrupt();
     this.beginGesture();
@@ -3402,12 +3643,21 @@ class EditorCore implements Editor {
     const target = this.textTarget();
     if (target === null) return { ok: true, ids: [] };
     // On a pending node an LF creates the node (section 7.1); a deletion has nothing to remove.
+    // While its list is on, Enter and Backspace turn it off (V70-E5).
     if (edit.pending !== null) {
+      if (
+        edit.pending.list !== undefined &&
+        (action.type === 'lineBreak' || action.movement === 'left')
+      ) {
+        this.setPendingList(edit, false);
+        return { ok: true, ids: [] };
+      }
       return action.type === 'lineBreak'
         ? this.createPendingText(edit.pending, '\n')
         : { ok: true, ids: [] };
     }
     if (edit.id === null) return { ok: true, ids: [] };
+    if (this.endsBullet(edit, action)) return this.clearBullet(edit.id, edit.focus);
     if (action.type === 'lineBreak') {
       const start = Math.min(edit.anchor, edit.focus);
       return this.editText(edit.id, start, Math.max(edit.anchor, edit.focus), '\n', 'own');
@@ -3425,6 +3675,32 @@ class EditorCore implements Editor {
             ? 'forward'
             : 'own';
     return this.editText(edit.id, range.start, range.end, '', kind);
+  }
+
+  /**
+   * V70-E7: whether the action, at a collapsed caret, is Enter in an empty bullet paragraph or a
+   * character-wise Backspace at the first offset of a bullet paragraph.
+   */
+  private endsBullet(
+    { id, anchor, focus }: TextEditState,
+    action: Extract<TextEditKeyAction, { type: 'delete' | 'lineBreak' }>,
+  ): boolean {
+    const node = this.document.nodes[id!] as TextNodeV8;
+    if (anchor !== focus || node.paragraphs === undefined) return false;
+    const text = nodeText(node.runs);
+    if (node.paragraphs[paragraphAt(text, focus)]?.list !== 'bullet') return false;
+    if (focus > 0 && text[focus - 1] !== '\n') return false;
+    if (action.type === 'delete') return action.movement === 'left';
+    return focus === text.length || text[focus] === '\n';
+  }
+
+  /** V70-E7: clears the list of the paragraph at `offset`, as a step of its own. */
+  private clearBullet(id: string, offset: number): CommandResult {
+    const { anchor, focus, affinity } = this.textEdit!;
+    const depth = this.undoStack.length;
+    const result = this.run({ type: 'setTextList', id, start: offset, end: offset, list: null });
+    if (result.ok) this.recordTextStep(depth, id, 'own', { anchor, focus, affinity }, false);
+    return result;
   }
 
   /**
@@ -3554,6 +3830,7 @@ class EditorCore implements Editor {
         type: 'createText',
         frame,
         runs: [{ text, ...style }],
+        ...pendingParagraphs(pending, text),
         sizing,
         parent,
         // Clamped as `createPendingText` clamps it.
@@ -4164,6 +4441,7 @@ class EditorCore implements Editor {
       hasCopiedStyle: this.copiedStyle !== null,
       scope: this.scope,
       pathEdit: this.pathEdit,
+      imageCrop: this.imageCrop,
       textEdit: this.textEdit,
       textStyle: this.textStyle,
       polygonSides: this.polygonSides,

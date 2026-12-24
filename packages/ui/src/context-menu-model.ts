@@ -9,6 +9,7 @@ import type {
 import { booleanActions } from './boolean-model.js';
 import { chordLabel, macKeymap, shortcutFor } from './editor-toolbar-model.js';
 import { flipActions } from './flip-model.js';
+import { pathActions } from './path-model.js';
 import { combineAction } from './variant-model.js';
 import { autoLayoutMenuAction, runAddAutoLayout } from './layout-model.js';
 import { runAction, symbolActions, type ActionButton } from './toolbar-model.js';
@@ -92,7 +93,7 @@ function thenSelect(command: Command): NonNullable<ContextMenuItem['run']> {
 }
 
 /** Whether the node `id` is locked, by itself or by an ancestor (V31-E2). */
-function lockedInTree(document: EditorSnapshot['document'], id: string): boolean {
+export function lockedInTree(document: EditorSnapshot['document'], id: string): boolean {
   for (let node = document.nodes[id]; node !== undefined; node = document.nodes[node.parent]) {
     if (node.locked === true) return true;
   }
@@ -142,7 +143,8 @@ function pasteItem(keymap: readonly KeyBinding[], point: PagePoint): ContextMenu
 /**
  * The menu for the editor state (V-25 slice 10). With a selection: clipboard and edit items
  * (copy, cut, paste here, duplicate, delete), copy and paste style (V-54), arrange (bring to
- * front, forward, send backward, to back), flip horizontal and vertical (V-53), grouping (group,
+ * front, forward, send backward, to back), flip horizontal and vertical (V-53), outline
+ * stroke and simplify path (V-75, only for a stroke or a path), grouping (group,
  * ungroup for one selected group or mask group, mask for two or
  * more), booleans (union, subtract, intersect, exclude, only when the selection qualifies,
  * E41), show or hide (hide when any selected node is visible) and lock or unlock (lock when any
@@ -202,6 +204,7 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
   const symbols = new Map(symbolActions(ids, types).map((button) => [button.testId, button]));
   const booleans = booleanActions(document, ids, keymap);
   const combine = combineAction(document, ids);
+  const { outline, simplify } = pathActions(document, ids, keymap, snapshot.viewport.zoom);
   const layoutAction = autoLayoutMenuAction(nodes);
   const symbolItem = (id: string, label: string) =>
     item(id, label, null, fromButton(symbols.get(id)!));
@@ -251,6 +254,26 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
     flipActions(ids, keymap).map((flip) =>
       item(flip.id, flip.label, flip.shortcut, single(flip.command)),
     ),
+    // V-75 contract, V75-U1: each only when the selection holds a layer it takes.
+    ...(outline === null && simplify === null
+      ? []
+      : [
+          [
+            ...(outline === null
+              ? []
+              : [
+                  item(
+                    'outline-stroke',
+                    'Outline stroke',
+                    outline.shortcut,
+                    single(outline.command),
+                  ),
+                ]),
+            ...(simplify === null
+              ? []
+              : [item('simplify', 'Simplify path', simplify.shortcut, single(simplify.command))]),
+          ],
+        ]),
     [
       item(
         'group',
@@ -359,8 +382,8 @@ export function insideSelectionBox(
 
 /**
  * Whether a right click at `point` first selects what lies under it, as a plain left click
- * there would (Figma): with the select tool, outside path and text edit mode, unless it lands
- * on or within `8 / zoom` page units of the selection box, where the selection stays (so a
+ * there would (Figma): with the select tool, outside path edit, text edit and crop mode, unless it
+ * lands on or within `8 / zoom` page units of the selection box, where the selection stays (so a
  * right click on one node of a multiple selection keeps the whole selection).
  */
 export function contextClickSelects(
@@ -368,9 +391,9 @@ export function contextClickSelects(
   handles: SelectionHandles | null,
   point: PagePoint,
 ): boolean {
-  if (snapshot.tool !== 'select' || snapshot.pathEdit !== null || snapshot.textEdit !== null) {
+  const { tool, pathEdit, textEdit, imageCrop } = snapshot;
+  if (tool !== 'select' || pathEdit !== null || textEdit !== null || imageCrop !== null)
     return false;
-  }
   if (handles === null || snapshot.selection.length === 0) return true;
   return !insideSelectionBox(handles, point, BOX_MARGIN / snapshot.viewport.zoom);
 }

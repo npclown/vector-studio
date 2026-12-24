@@ -54,6 +54,9 @@ export const BUILTIN_ACTIONS: ReadonlySet<string> = new Set([
   'togglePathClosed',
   // E41 contract, section 6: `boolean { op }`.
   'boolean',
+  // V-75 contract, V75-K1.
+  'outlineStroke',
+  'simplify',
   // V-31 contract, V31-E5.
   'toggleLocked',
   'toggleVisible',
@@ -65,6 +68,8 @@ export const BUILTIN_ACTIONS: ReadonlySet<string> = new Set([
   'removeAutoLayout',
   // V-49 contract, V49-E3.
   'toggleTextStyle',
+  // V-70 contract, V70-E5.
+  'toggleTextList',
   // V-54 contract, V54-E4.
   'copyStyle',
   'pasteStyle',
@@ -100,6 +105,8 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = deepFreeze([
   { chord: 'Mod+Alt+S', action: 'boolean', args: { op: 'subtract' } },
   { chord: 'Mod+Alt+I', action: 'boolean', args: { op: 'intersect' } },
   { chord: 'Mod+Alt+X', action: 'boolean', args: { op: 'exclude' } },
+  // V-75 contract, V75-K1 (Figma); `simplify` has no default chord.
+  { chord: 'Mod+Alt+O', action: 'outlineStroke' },
   { chord: 'Shift+A', action: 'addAutoLayout' },
   { chord: 'Shift+Alt+A', action: 'removeAutoLayout' },
   { chord: 'Mod+D', action: 'duplicate' },
@@ -133,6 +140,9 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = deepFreeze([
   { chord: 'Mod+U', action: 'toggleTextStyle', args: { key: 'underline' } },
   // V-70 contract, V70-E2 (Figma).
   { chord: 'Mod+Shift+X', action: 'toggleTextStyle', args: { key: 'strikethrough' } },
+  // V70-E5: Shift+8 by its character, and by its key while composing.
+  { chord: 'Mod+Shift+*', action: 'toggleTextList', args: { list: 'bullet' } },
+  { chord: 'Mod+Shift+8', action: 'toggleTextList', args: { list: 'bullet' } },
   // V-53 contract, V53-K1 (Figma).
   { chord: 'Shift+H', action: 'flip', args: { axis: 'horizontal' } },
   { chord: 'Shift+V', action: 'flip', args: { axis: 'vertical' } },
@@ -318,7 +328,8 @@ const isFiniteNumber = (value: unknown) => typeof value === 'number' && Number.i
  * tool, or an extension tool `tool(id)` accepts),
  * `nudge { dx, dy }` (finite page units), `reorder { op }`, `align { edge }`,
  * `distribute { axis }`, `flip { axis }` (V-53), `boolean { op }` (E41) and `duplicate { offset? }` with a finite page
- * vector, `toggleTextStyle { key }` (V49-E3), `opacityDigit { digit }` (V73-K1). Other actions take any JSON `args` (an extension
+ * vector, `toggleTextStyle { key }` (V49-E3), `toggleTextList { list }` (V70-E5),
+ * `opacityDigit { digit }` (V73-K1). Other actions take any JSON `args` (an extension
  * command validates its own).
  */
 function argsValid(
@@ -355,6 +366,8 @@ function argsValid(
       );
     case 'toggleTextStyle':
       return record !== null && (TEXT_STYLE_KEYS as readonly unknown[]).includes(record.key);
+    case 'toggleTextList':
+      return record !== null && record.list === 'bullet';
     case 'opacityDigit': {
       const digit = record?.digit;
       return Number.isInteger(digit) && (digit as number) >= 0 && (digit as number) <= 9;

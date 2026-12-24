@@ -13,6 +13,7 @@ import {
 } from '@vector-studio/model';
 import { deepFreeze } from './freeze.js';
 import { rotate } from './geometry.js';
+import { composeLists, finishPlaced, listSegments, verticalShift } from './text-lists.js';
 import { probeNow, type RelayoutSplit } from './text-probe.js';
 
 // Text layout in the editor (MVP M6a contract, sections 5 and 6.2): the request built from a
@@ -124,16 +125,57 @@ function affected(result: TextLayoutResult, changed: ReadonlySet<string>): boole
   );
 }
 
+/** One port request of a node's layout, with its cache key. */
+type Part = Readonly<{ key: string; request: TextLayoutRequest }>;
+
+/**
+ * V70-L2: how a node's layout is made. `parts` are its port requests, a list segment's marker
+ * right after it; `key` is null when the port's result is the node's, without lists or a vertical
+ * alignment.
+ */
+type LayoutPlan = Readonly<{
+  parts: readonly Part[];
+  segments: ReturnType<typeof listSegments> | null;
+  key: string | null;
+}>;
+
+const partOf = (request: TextLayoutRequest): Part => ({ key: JSON.stringify(request), request });
+
+function layoutPlan(node: TextNodeV8): LayoutPlan {
+  const whole = partOf(layoutRequest(node));
+  const align = node.sizing === 'fixed' ? node.verticalAlign : undefined;
+  const at = align === undefined ? null : [align, node.frame.height];
+  if (node.paragraphs === undefined) {
+    const key = at === null ? null : JSON.stringify([whole.key, at]);
+    return { parts: [whole], segments: null, key };
+  }
+  const segments = listSegments(node, whole.request);
+  return {
+    parts: segments.flatMap(({ request, marker }) =>
+      marker === null ? [partOf(request)] : [partOf(request), partOf(marker.request)],
+    ),
+    segments,
+    key: JSON.stringify([whole.key, at, node.paragraphs]),
+  };
+}
+
 /**
  * The editor's layout cache (section 5): a node object maps to its request key in a `WeakMap`,
  * and request keys map to results in a least-recently-used map of `TEXT_LAYOUT_CACHE_SIZE`
  * entries, so nodes with equal requests share one layout. A generation change drops the
  * results it can affect (V-21, section 4.2: those whose font lists name a family the port's
- * `changedSince` returns, or all of them); a kept result keeps its older generation.
+ * `changedSince` returns, or all of them); a kept result keeps its older generation. A node with
+ * lists or a vertical alignment gets a layout placed from several results (V70-L2), one object
+ * while those results are held.
  */
 export class TextLayoutCache {
-  private readonly keys = new WeakMap<TextNodeV8, string>();
+  private readonly plans = new WeakMap<TextNodeV8, LayoutPlan>();
   private results = new Map<string, TextLayoutResult>();
+  /** V70-L2: the placed layouts by plan key, each with the results it was made from. */
+  private readonly placed = new Map<
+    string,
+    Readonly<{ parts: readonly TextLayoutResult[]; layout: TextLayoutResult }>
+  >();
   /** The generation the cache last synced to (kept results may be older). */
   private generation: number;
   /**
@@ -181,6 +223,7 @@ export class TextLayoutCache {
     this.previous = this.split === null ? null : new Map(this.results);
     if (changed === null) {
       this.results = new Map();
+      this.placed.clear();
       this.dropped = null;
       return;
     }
@@ -190,6 +233,9 @@ export class TextLayoutCache {
       if (!affected(result, families)) continue;
       this.results.delete(key);
       this.dropped?.add(key);
+    }
+    for (const [key, { layout }] of this.placed) {
+      if (affected(layout, families)) this.placed.delete(key);
     }
   }
 
@@ -203,10 +249,8 @@ export class TextLayoutCache {
     this.dropped = new Set();
     this.changedSinceTake = false;
     if (dropped === null) return null;
-    return (node) => {
-      const key = this.keys.get(node) ?? JSON.stringify(layoutRequest(node));
-      return dropped.has(key) || !this.results.has(key);
-    };
+    return (node) =>
+      this.planOf(node).parts.some(({ key }) => dropped.has(key) || !this.results.has(key));
   }
 
   /**
@@ -222,23 +266,40 @@ export class TextLayoutCache {
   }
 
   layout(node: TextNodeV8): TextLayoutResult {
-    let key = this.keys.get(node);
-    if (key === undefined) {
-      key = JSON.stringify(layoutRequest(node));
-      this.keys.set(node, key);
+    const { parts, segments, key } = this.planOf(node);
+    const results = parts.map((part) => this.lookup(part));
+    if (key === null) return results[0]!;
+    const held = this.placed.get(key);
+    let layout = held?.layout;
+    if (held === undefined || held.parts.some((part, k) => part !== results[k])) {
+      layout = placedLayout(node, segments, results);
     }
-    return this.lookup(key, () => layoutRequest(node));
+    // Most recently used last.
+    this.placed.delete(key);
+    this.placed.set(key, { parts: results, layout: layout! });
+    if (this.placed.size > TEXT_LAYOUT_CACHE_SIZE) {
+      this.placed.delete(this.placed.keys().next().value!);
+    }
+    return layout!;
+  }
+
+  private planOf(node: TextNodeV8): LayoutPlan {
+    let plan = this.plans.get(node);
+    if (plan === undefined) {
+      plan = layoutPlan(node);
+      this.plans.set(node, plan);
+    }
+    return plan;
   }
 
   /**
-   * A request that names no node (a pending node's empty layout, MVP M6b contract, section
-   * 4.3), through the same cache.
+   * A request that names no node, through the same cache.
    */
   layoutRequest(request: TextLayoutRequest): TextLayoutResult {
-    return this.lookup(JSON.stringify(request), () => request);
+    return this.lookup(partOf(request));
   }
 
-  private lookup(key: string, request: () => TextLayoutRequest): TextLayoutResult {
+  private lookup({ key, request }: Part): TextLayoutResult {
     const generation = this.port.generation;
     this.sync(generation);
     const cached = this.results.get(key);
@@ -250,7 +311,7 @@ export class TextLayoutCache {
     }
     const split = this.split;
     const started = split === null ? 0 : probeNow();
-    const result = frozenCopy(this.port.layout(request()));
+    const result = frozenCopy(this.port.layout(request));
     if (split !== null) {
       split.layoutCalls += 1;
       split.layoutMs += probeNow() - started;
@@ -275,6 +336,29 @@ export class TextLayoutCache {
   get size(): number {
     return this.results.size;
   }
+}
+
+/** V70-L3 and L4: a node's layout from the results of its plan's parts. */
+function placedLayout(
+  node: TextNodeV8,
+  segments: LayoutPlan['segments'],
+  results: readonly TextLayoutResult[],
+): TextLayoutResult {
+  if (segments === null) {
+    const [layout] = results;
+    const dy = verticalShift(node, layout!.height);
+    return dy === 0 ? layout! : finishPlaced({ layout: layout!, markers: [] }, dy);
+  }
+  let next = 0;
+  const lists = composeLists(
+    node,
+    segments,
+    segments.map(({ marker }) => ({
+      layout: results[next++]!,
+      marker: marker === null ? null : results[next++]!,
+    })),
+  );
+  return finishPlaced(lists, verticalShift(node, lists.layout.height));
 }
 
 /** V21-U1: whether two results lay out alike (the generation aside). */
@@ -346,19 +430,24 @@ export function refitFrame(node: TextNodeV8, layout: TextLayoutResult): Frame {
   return anchoredFrame(node.frame, node.rotation, node.align, width, layout.height, node);
 }
 
+/** The axes a resize by hand scales. */
+export type ScaledAxes = Readonly<{ x: boolean; y: boolean }>;
+
 /**
  * The sizing mode after a frame change from `before` to `frame` with sizes unchanged (the
  * `setFrames` row of section 6.3): a height change makes an auto mode `fixed`; a width change
  * alone makes `autoWidth` `autoHeight` and refits the height; position and rotation alone keep
- * the mode. `refit` tells whether the node needs a refit.
+ * the mode. `refit` tells whether the node needs a refit. An axis that a resize by hand `scaled`
+ * counts as changed also where a limit holds its size (V78-E5).
  */
 export function frameRule(
   before: TextNodeV8,
   frame: Frame,
+  scaled: ScaledAxes = { x: false, y: false },
 ): Readonly<{ sizing: TextNodeV8['sizing']; refit: boolean }> {
   if (before.sizing === 'fixed') return { sizing: 'fixed', refit: false };
-  if (frame.height !== before.frame.height) return { sizing: 'fixed', refit: false };
-  if (frame.width !== before.frame.width) return { sizing: 'autoHeight', refit: true };
+  if (scaled.y || frame.height !== before.frame.height) return { sizing: 'fixed', refit: false };
+  if (scaled.x || frame.width !== before.frame.width) return { sizing: 'autoHeight', refit: true };
   return { sizing: before.sizing, refit: false };
 }
 
@@ -504,4 +593,19 @@ export function replaceParagraphs(
   const entry = paragraphs[text.length === 0 && lineStart ? last : first]!;
   const added = Array.from({ length: text.split('\n').length }, () => entry);
   return [...paragraphs.slice(0, first), ...added, ...paragraphs.slice(last + 1)];
+}
+
+/**
+ * V70-E4: the first and last paragraph `[start, end)` touches: from the one holding `start` to the
+ * one holding `end`, except the last when the range is not empty and `end` is its first offset.
+ */
+export function touchedParagraphs(
+  text: string,
+  start: number,
+  end: number,
+): Readonly<{ first: number; last: number }> {
+  const first = paragraphAt(text, start);
+  const last = paragraphAt(text, end);
+  const before = end > start && last > first && text.charCodeAt(end - 1) === 10;
+  return { first, last: before ? last - 1 : last };
 }

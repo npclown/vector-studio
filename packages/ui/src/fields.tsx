@@ -83,6 +83,7 @@ export function Captioned({
 export function TextField({
   label,
   value,
+  none,
   disabled = false,
   identity,
   commit,
@@ -109,6 +110,8 @@ export function TextField({
   identity?: string;
   /** The shown text, or null when mixed. */
   value: string | null;
+  /** V77-N1: what an empty field stands for, as its placeholder; the field is then not mixed. */
+  none?: string;
   disabled?: boolean;
   commit: (text: string) => boolean;
   /**
@@ -154,8 +157,8 @@ export function TextField({
       type="text"
       aria-label={label}
       aria-invalid={invalid}
-      data-mixed={value === null ? 'true' : undefined}
-      placeholder={value === null ? 'mixed' : undefined}
+      data-mixed={value === null && none === undefined ? 'true' : undefined}
+      placeholder={none ?? (value === null ? 'mixed' : undefined)}
       value={draft}
       disabled={disabled}
       size={8}
