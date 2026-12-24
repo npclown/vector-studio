@@ -302,7 +302,7 @@ function cropOf(value: unknown): ImageCropPatch | null | undefined | 'invalid' {
     return 'invalid';
   }
   const given = Object.entries(value).filter(([, member]) => member !== undefined);
-  return given.length === 0 ? 'invalid' : (Object.fromEntries(given));
+  return given.length === 0 ? 'invalid' : Object.fromEntries(given);
 }
 
 /** V83-E1: `paint` with `patch` merged into its crop, or without a crop for null. */
