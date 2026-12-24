@@ -1,6 +1,7 @@
 import { useEditor } from '@vector-studio/react';
-import { CommandSearch, clearInstanceFocus } from '@vector-studio/ui';
+import { CommandSearch, clearInstanceFocus, type HostCommand } from '@vector-studio/ui';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { studioCommands } from './v106-studio-commands';
 
 /**
  * V-98 contract, V98-U5: the studio's command search. Returns its dialog and what opens it; the
@@ -9,12 +10,14 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 're
 export function useCommandSearchDialog() {
   const editor = useEditor();
   const dialog = useRef<HTMLDialogElement>(null);
-  const [open, setOpen] = useState(false);
+  // V106-U3: the studio's own commands, read from its controls when the box opens; null while closed.
+  const [commands, setCommands] = useState<readonly HostCommand[] | null>(null);
   const show = useCallback(() => {
     if (document.querySelector('dialog[open]') !== null) return;
     // A focused instance layer would take the dialog's first Escape.
     clearInstanceFocus(editor);
-    setOpen(true);
+    const studio = dialog.current?.closest('.vs-studio');
+    setCommands(studio == null ? [] : studioCommands(studio));
     dialog.current?.showModal();
   }, [editor]);
   useEffect(
@@ -27,7 +30,7 @@ export function useCommandSearchDialog() {
   );
   // The field goes at once, so the rest of a held Enter or Escape does not reach the canvas (V58-R1).
   const close = () => {
-    setOpen(false);
+    setCommands(null);
     dialog.current?.close();
   };
   const onKeyDown = (event: KeyboardEvent) => {
@@ -50,11 +53,12 @@ export function useCommandSearchDialog() {
         }}
         // A busy page can deliver this after the next opening: it then says nothing about that one.
         onClose={() => {
-          if (dialog.current?.open !== true) setOpen(false);
+          if (dialog.current?.open !== true) setCommands(null);
         }}
       >
-        {open && (
+        {commands !== null && (
           <CommandSearch
+            commands={commands}
             onRun={() => {
               close();
               // Also when the button was pressed by key, so the command's shortcuts follow.

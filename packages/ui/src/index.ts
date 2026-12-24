@@ -13,6 +13,7 @@
 export {
   EditorCanvas,
   EditorProvider,
+  copyAs,
   createImageSource,
   exportJpeg,
   exportPdf,
@@ -27,6 +28,7 @@ export {
   placeImagesFromPicker,
   raiseImageNotice,
   readImageHeader,
+  subscribeCopyAsNotices,
   subscribeImageNotices,
   SVG_FILE_OFFSET,
   useActivePage,
@@ -62,6 +64,9 @@ export type {
   Constraint,
   Constraints,
   ContainerNodeV8,
+  CopyAsFormat,
+  CopyAsNotice,
+  CopyAsOptions,
   CornerRadii,
   CustomNodeType,
   CustomNodeV6,
@@ -349,6 +354,7 @@ export { EditorToolbar, ZoomMenu, type EditorToolbarProps } from './editor-toolb
 export { ShortcutList, type ShortcutListProps } from './shortcut-list.js';
 // V-98: a field that finds an editor command by name and runs it.
 export { CommandSearch, type CommandSearchProps } from './command-search.js';
+export type { HostCommand } from './command-search-model.js';
 
 // V-25 slice 10: the canvas's right click menu.
 export {

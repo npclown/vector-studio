@@ -1,5 +1,6 @@
 import {
   placeImagesFromPicker,
+  subscribeCopyAsNotices,
   subscribeImageNotices,
   useEditor,
   useEditorCommands,
@@ -25,6 +26,7 @@ import {
   actionName,
   actionShortcut,
   actionTitle,
+  copyAsNoticeText,
   imageNoticeText,
   macKeymap,
   nextMenuIndex,
@@ -146,6 +148,28 @@ function useImageNotice(): string | null {
   return notice;
 }
 
+/**
+ * V104-N1: the outcome of a copy as PNG or SVG, from the menus or the canvas's key, for 4 s;
+ * `copied` tells whether it is a success (a notice) or not (shown as a refusal).
+ */
+function useCopyAsNotice(): Readonly<{ text: string; copied: boolean }> | null {
+  const editor = useEditor();
+  const [notice, setNotice] = useState<Readonly<{ text: string; copied: boolean }> | null>(null);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const unsubscribe = subscribeCopyAsNotices(editor, (value) => {
+      setNotice({ text: copyAsNoticeText(value), copied: value.outcome === 'copied' });
+      clearTimeout(timer);
+      timer = setTimeout(() => setNotice(null), NOTICE_MS);
+    });
+    return () => {
+      unsubscribe();
+      clearTimeout(timer);
+    };
+  }, [editor]);
+  return notice;
+}
+
 function IconButton({
   testId,
   name,
@@ -191,7 +215,8 @@ export type EditorToolbarProps = Readonly<{
  * closed and delete, and the four booleans (`boolean-<op>`, E41-U3b, enabled for a selection
  * that qualifies), with the M8 rows' commands, enable rules and test IDs. Each button's
  * tooltip names it and its shortcut from the `keymap` query. A refused command shows its code
- * (`toolbar-refusal`) for 4 s. Its notices share one `vs-notices` element, present only while
+ * (`toolbar-refusal`) for 4 s, and the outcome of a copy as PNG or SVG shows as
+ * `copy-as-notice` for 4 s (V104-N1). Its notices share one `vs-notices` element, present only while
  * there is one, so a host can place them outside the row (V-46). Host controls follow as `children`.
  */
 export function EditorToolbar({ children }: EditorToolbarProps) {
@@ -208,6 +233,7 @@ export function EditorToolbar({ children }: EditorToolbarProps) {
   const [refusal, show] = useRefusal();
   const picked = usePickNotice();
   const imageNotice = useImageNotice();
+  const copyNotice = useCopyAsNotice();
   const edits = editActions({ selection, history, first, pathOverlay });
   const byId = new Map(
     [...edits, ...symbolActions(selection, types)].map((button) => [button.testId, button]),
@@ -287,8 +313,18 @@ export function EditorToolbar({ children }: EditorToolbarProps) {
         />
       </span>
       {children}
-      {imageNotice === null && picked === null && refusal === null ? null : (
+      {imageNotice === null && copyNotice === null && picked === null && refusal === null ? null : (
         <div className="vs-notices">
+          {copyNotice === null ? null : (
+            <output
+              role="status"
+              className={copyNotice.copied ? 'vs-notice' : 'vs-refusal'}
+              data-testid="copy-as-notice"
+              data-outcome={copyNotice.copied ? 'copied' : 'not-copied'}
+            >
+              {copyNotice.text}
+            </output>
+          )}
           {imageNotice === null ? null : (
             <output role="status" className="vs-refusal" data-testid="image-notice">
               {imageNotice}

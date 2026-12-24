@@ -760,7 +760,10 @@ describe('V54-A05 commands and keys', () => {
 
 describe('V54-A06 context menu', () => {
   const group = (target: Editor) =>
-    contextMenuItems({ snapshot: target.getSnapshot(), point: { x: 0, y: 0 } })[1]!;
+    // By its first item: V-104 put the "Copy as" group before it.
+    contextMenuItems({ snapshot: target.getSnapshot(), point: { x: 0, y: 0 } }).find(
+      ([entry]) => entry!.testId === 'context-copy-style',
+    )!;
   const enabled = (target: Editor) => group(target).map((entry) => !entry.disabled);
 
   it('offers both in their own group, with shortcuts and commands', () => {
