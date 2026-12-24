@@ -1,6 +1,6 @@
 # V-101 contract: component list and instance swap
 
-Status: IN REVIEW 2026-12-25, Full tier (a new public command and user-visible behavior). Visualization-track item [V-101](d9-visualization-track.md#status-index), picked from the ranked gap list under the user's instruction of 2026-12-24 to keep starting new work. Questions V101-Q1 to V101-Q6 (section 6) are adopted as recommended under the user's standing instruction of 2026-10-24 (recommended option auto-adopted).
+Status: DONE 2026-12-25 (#669), Full tier (a new public command and user-visible behavior). Visualization-track item [V-101](d9-visualization-track.md#status-index), picked from the ranked gap list under the user's instruction of 2026-12-24 to keep starting new work. Questions V101-Q1 to V101-Q6 (section 6) are adopted as recommended under the user's standing instruction of 2026-10-24 (recommended option auto-adopted).
 
 ## 1. Need
 
@@ -70,3 +70,4 @@ This item updates `docs/requirements.md` (Symbols), `docs/host-api.md` (the comm
 
 - Review r1 (2026-12-25, independent, contract and diff): READY WITH FOLLOW-UPS, no blocking finding. Applied: the name rule covers a name kept through a variant switch (with a test); the focus sentence of V101-S1 corrected and disclosed; the component section's height bound to a fifth of the sidebar so the layer list keeps room (with a browser check); the component scan done once per document value; tests for the unchanged fields, the depth refusal, the menu's page names and the legacy layout; the host-api paragraph and the track row moved; the `test:v37-next-host` script name.
 - Container run (2026-12-25, Node 22.24.0, headless Chromium), all PASS: `test:v101-component-list` 3, `test:m8-next-host` 18, `test:v96-layer-search-menu` 6, `test:v48-layer-drag` 11 (1 skipped). `pnpm check`: format, lint, typecheck and boundaries pass; `test:unit` passes but for `p3-b0r-identity`, the known Node 22 failure. The screenshot's canvas is blank in the container; it records the list and the panel.
+- Headed record (main PC, 2026-12-25 02:52 to 02:56 KST, at `f9286904`), all PASS in one round, 84 of 84: in Chrome and in Edge each `test:v101-component-list` 3/3, `test:v37-next-host` 1/1, `test:m7-next-host` 2/2, `test:v96-layer-search-menu` 6/6, `test:v48-layer-drag` 12/12 and `test:m8-next-host` 18/18. The server answered the geometry kernel's WASM (570,676 bytes), and nobody used the PC during the run. V101-A1 to A5 are met.
