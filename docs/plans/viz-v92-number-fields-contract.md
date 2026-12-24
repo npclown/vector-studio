@@ -38,7 +38,7 @@ Today a number field takes only a plain number: `100+20` in W is refused, and th
 | Layout grid gutter and margin | value | 1 | 0 to 10,000,000 |
 | Canvas grid size | value | 1 | above 0, to 10,000 |
 
-The dash pattern is a list, not a number, and stays as it is. So do the layer opacity slider and the polygon tool's side count, which already step.
+The dash pattern is a list, not a number, and stays as it is. So do the layer opacity slider and the polygon tool's side count, which already step. Since [V-99](viz-v99-opacity-percent-contract.md) the layer opacity also has a percent field, `Opacity value`, with the opacity rule.
 
 **V92-F2 calculation.** A blank text and a plain number read as today; in a size limit and the line gap a blank text still clears the value. Any other text may be a calculation of decimal numbers (`5`, `.5`, `5.`, `1e3`) with `+`, `-`, `*`, `/`, parentheses, signs and spaces, with the usual precedence. The result is rounded to 12 significant digits, so `0.1+0.2` is `0.3`, and then goes through the field's own checks: a result outside the field's range is refused as the same plain number is. A malformed text, a division by zero and a calculation over 256 characters are refused.
 

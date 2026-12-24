@@ -84,16 +84,16 @@ test('V73-A06 digits set the opacity, the panel follows, and one undo restores i
   const id = await square(page);
   const { undo } = await state(page, id);
   const shown = page.getByLabel('Opacity value', { exact: true });
-  await expect(shown).toHaveText('1');
+  await expect(shown).toHaveValue('100');
 
   await canvas(page).focus();
   await page.keyboard.press('4');
   await page.keyboard.press('5');
   expect(await state(page, id)).toEqual({ opacity: 0.45, width: 100, undo: undo + 1 });
-  await expect(shown).toHaveText('0.45');
+  await expect(shown).toHaveValue('45');
   await page.keyboard.press('ControlOrMeta+Z');
   expect(await state(page, id)).toEqual({ opacity: 1, width: 100, undo });
-  await expect(shown).toHaveText('1');
+  await expect(shown).toHaveValue('100');
 
   // After a pause the next digit is a number of its own.
   await page.keyboard.press('4');
