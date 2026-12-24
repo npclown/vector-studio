@@ -129,7 +129,9 @@ export function detachedBindings(
 ): { bindings?: Partial<Record<BindingKey, BindingRef>> } {
   const out: Partial<Record<BindingKey, BindingRef>> = {};
   for (const key of BINDING_KEYS) {
-    const ref = instance.bindings?.[key] ?? source.bindings?.[key];
+    // V88-E5: an instance with effects of its own does not draw its source's style.
+    const own = key === 'effectStyle' && instance.effects.length > 0;
+    const ref = instance.bindings?.[key] ?? (own ? undefined : source.bindings?.[key]);
     if (ref !== undefined) out[key] = ref;
   }
   return Object.keys(out).length === 0 ? {} : { bindings: out };

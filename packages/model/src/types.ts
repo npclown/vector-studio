@@ -771,6 +771,8 @@ export type DocumentV8 = Readonly<{
   colorStyles?: readonly ColorStyle[];
   /** V-81 (V81-S1): named typographies, 1 to 1,000 when present, in panel order. */
   textStyles?: readonly NamedTextStyle[];
+  /** V-88 (V88-S1): named effect lists, 1 to 1,000 when present, in panel order. */
+  effectStyles?: readonly EffectStyle[];
   /** V-39 (V39-S2): the variables and their modes, present only with a variable. */
   variables?: VariableSet;
   /** One or more pages. */
@@ -806,6 +808,9 @@ export type Typography = Readonly<{
 /** A named typography (V81-S1). */
 export type NamedTextStyle = Readonly<{ id: string; name: string }> & Typography;
 
+/** A named list of one or more effects (V88-S1). */
+export type EffectStyle = Readonly<{ id: string; name: string; effects: readonly Effect[] }>;
+
 /** One mode of the variable set (V39-S2). */
 export type VariableMode = Readonly<{ id: string; name: string }>;
 
@@ -831,7 +836,14 @@ export type BindingRef = Readonly<{ style: string }> | Readonly<{ variable: stri
 
 /** The node properties a binding can hold (V39-S4), in canonical order. */
 export type BindingKey =
-  'fill' | 'stroke' | 'text' | 'opacity' | 'strokeWidth' | 'cornerRadius' | 'textStyle';
+  | 'fill'
+  | 'stroke'
+  | 'text'
+  | 'opacity'
+  | 'strokeWidth'
+  | 'cornerRadius'
+  | 'textStyle'
+  | 'effectStyle';
 
 /** A node's bindings (V39-S4): never empty when present. */
 export type Bindings = Readonly<Partial<Record<BindingKey, BindingRef>>>;

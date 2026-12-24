@@ -144,7 +144,7 @@ export class Draft implements WritableTree {
     this.tableState = tablesOf(base);
   }
 
-  /** The draft's colour styles, text styles and variables (V-39, V-81). */
+  /** The draft's colour, text and effect styles and variables (V-39, V-81, V-88). */
   get tables(): BindingTables {
     return this.tableState;
   }
@@ -154,6 +154,7 @@ export class Draft implements WritableTree {
     this.tableState = {
       ...(tables.colorStyles === undefined ? {} : { colorStyles: tables.colorStyles }),
       ...(tables.textStyles === undefined ? {} : { textStyles: tables.textStyles }),
+      ...(tables.effectStyles === undefined ? {} : { effectStyles: tables.effectStyles }),
       ...(tables.variables === undefined ? {} : { variables: tables.variables }),
     };
   }

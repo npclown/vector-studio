@@ -188,7 +188,11 @@ function conversion(node: Stroked & { stroke: Stroke }, contours: readonly Conto
       fills: [paintFill(paint(node.stroke.color))],
       stroke: null,
       // O5b: the draft drops a colour binding that the remap ended.
-      ...bindingsField({ fill: bindings.stroke, opacity: bindings.opacity } as Bindings),
+      ...bindingsField({
+        fill: bindings.stroke,
+        opacity: bindings.opacity,
+        effectStyle: bindings.effectStyle,
+      } as Bindings),
     },
   };
 }
@@ -253,7 +257,10 @@ function grouped(
       effects: node.effects,
       blendMode: node.blendMode === 'normal' ? 'passThrough' : node.blendMode,
       children: [node.id, outlineId],
-      ...bindingsField({ opacity: bindings.opacity } as Bindings),
+      ...bindingsField({
+        opacity: bindings.opacity,
+        effectStyle: bindings.effectStyle,
+      } as Bindings),
     },
     {
       ...shape,

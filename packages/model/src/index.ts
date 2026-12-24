@@ -45,6 +45,7 @@ export {
   validateImageAsset,
   validateNode,
   validatePaint,
+  validateStyleEffects,
   validateTypography,
   type DocumentErrorCode,
   type FragmentTreeResult,
@@ -98,6 +99,7 @@ export {
 export {
   BINDING_KEYS,
   MAX_COLOR_STYLES,
+  MAX_EFFECT_STYLES,
   MAX_TEXT_STYLES,
   MAX_TABLE_NAME_LENGTH,
   MAX_VARIABLE_MODES,

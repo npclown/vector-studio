@@ -1,6 +1,7 @@
 import {
   BINDING_KEYS,
   MAX_COLOR_STYLES,
+  MAX_EFFECT_STYLES,
   MAX_TABLE_NAME_LENGTH,
   MAX_TEXT_STYLES,
   MAX_VARIABLE_MODES,
@@ -19,6 +20,7 @@ import {
   runTypography,
   sameRunTypography,
   validatePaint,
+  validateStyleEffects,
   validateTypography,
   withBoundValue,
   withRunTypography,
@@ -29,6 +31,8 @@ import {
   type Color,
   type ColorStyle,
   type DocumentV8,
+  type Effect,
+  type EffectStyle,
   type NamedTextStyle,
   type NodeV8,
   type TextNodeV8,
@@ -63,6 +67,9 @@ export type TableCommand = Extract<
       | 'createTextStyle'
       | 'updateTextStyle'
       | 'removeTextStyle'
+      | 'createEffectStyle'
+      | 'updateEffectStyle'
+      | 'removeEffectStyle'
       | 'createVariable'
       | 'updateVariable'
       | 'removeVariable'
@@ -81,6 +88,9 @@ export const TABLE_COMMANDS: ReadonlySet<string> = new Set([
   'createTextStyle',
   'updateTextStyle',
   'removeTextStyle',
+  'createEffectStyle',
+  'updateEffectStyle',
+  'removeEffectStyle',
   'createVariable',
   'updateVariable',
   'removeVariable',
@@ -161,6 +171,22 @@ function givenTypography(style: unknown, base: Typography | null): Typography | 
   return checked;
 }
 
+/** V88-E2: the effect list a command gives, or its failure. */
+function givenEffects(value: unknown): readonly Effect[] | Failure {
+  const effects = validateStyleEffects(value);
+  if (!('bad' in effects)) return effects;
+  return effects.bad === 'limit'
+    ? fail('editor.effect-limit', '/effects')
+    : fail('editor.invalid-command', `/effects${effects.path}`);
+}
+
+/** V88-E2: the `ids` of an update command, `[]` when absent, or their failure. */
+function givenIds(value: unknown): readonly string[] | Failure {
+  if (value === undefined) return [];
+  const ids = uniqueIds(value);
+  return ids === null || ids.length === 0 ? fail('editor.invalid-command', '/ids') : ids;
+}
+
 /** Whether a text's typography changed: some run's or the node's own fields. */
 function retypeset(before: TextNodeV8, after: TextNodeV8): boolean {
   return (
@@ -235,6 +261,50 @@ function resync(draft: Draft, defaultStroke: DefaultStroke): void {
   followTypography(draft, texts);
 }
 
+/** Whether every ID names a node on the active page. */
+function onActivePage(document: DocumentV8, ids: readonly string[], context: EditContext): boolean {
+  const tree = documentTree(document);
+  return ids.every(
+    (id) => Object.hasOwn(document.nodes, id) && pageOf(tree, id) === context.activePage,
+  );
+}
+
+/**
+ * V88-E1b: binds the listed nodes that take `key` to the style `id` as the draft's tables still
+ * have it, so that the resync after the update restyles them with its other users. Returns the
+ * nodes it bound, as they were, or a failure.
+ */
+function adopt(
+  document: DocumentV8,
+  draft: Draft,
+  ids: readonly string[],
+  key: 'textStyle' | 'effectStyle',
+  id: string,
+  context: EditContext,
+  defaultStroke: DefaultStroke,
+): readonly NodeV8[] | Failure {
+  if (ids.length === 0) return [];
+  if (!onActivePage(document, ids, context)) return fail('editor.unknown-node');
+  const nodes = ids
+    .map((node) => document.nodes[node]!)
+    .filter((node) => bindingKeyAllowed(node.type, key));
+  if (nodes.length === 0) return fail('editor.invalid-command', '/ids');
+  const ref = { style: id };
+  const value = resolvedValue(bindingTarget(draft.tables, ref)!, undefined)!;
+  for (const node of nodes) {
+    const next = withBoundValue(node, key, value, defaultStroke)!;
+    draft.set(setBindings(next, withBinding(node.bindings, key, ref)));
+  }
+  followTypography(draft, nodes);
+  return nodes;
+}
+
+/** The IDs of `nodes` that the draft changed. */
+const changedIds = (draft: Draft, nodes: readonly NodeV8[]): string[] =>
+  nodes
+    .filter((node) => JSON.stringify(draft.node(node.id)) !== JSON.stringify(node))
+    .map((node) => node.id);
+
 /** Every node of the draft whose binding names `ref`, with its keys. */
 function users(draft: Draft, matches: (ref: BindingRef) => boolean): [NodeV8, BindingKey[]][] {
   const out: [NodeV8, BindingKey[]][] = [];
@@ -285,6 +355,7 @@ export function tableCommand(
   const tables = draft.tables;
   const styles = tables.colorStyles ?? [];
   const textStyles = tables.textStyles ?? [];
+  const effectStyles = tables.effectStyles ?? [];
   const set = tables.variables;
   const fresh = (): string | Failure =>
     freshId(document, context.ids) ?? fail('editor.duplicate-id');
@@ -354,14 +425,18 @@ export function tableCommand(
       const { id, name, ...current } = textStyles[index] ?? UNKNOWN_TEXT_STYLE;
       const style = command.style === undefined ? current : givenTypography(command.style, current);
       if ('ok' in style) return style;
+      const ids = givenIds(command.ids);
+      if ('ok' in ids) return ids;
       if (index < 0) return fail('editor.unknown-style');
+      const bound = adopt(document, draft, ids, 'textStyle', id, context, defaultStroke);
+      if ('ok' in bound) return bound;
       const next: NamedTextStyle = { id, name: command.name ?? name, ...style };
       draft.setTables({
         ...tables,
         textStyles: textStyles.map((entry, i) => (i === index ? next : entry)),
       });
       resync(draft, defaultStroke);
-      return done(document, draft, finish);
+      return done(document, draft, finish, changedIds(draft, bound));
     }
     case 'removeTextStyle': {
       const remaining = textStyles.filter((entry) => entry.id !== command.id);
@@ -369,6 +444,50 @@ export function tableCommand(
       const { textStyles: _old, ...rest } = tables;
       void _old;
       draft.setTables(remaining.length === 0 ? rest : { ...rest, textStyles: remaining });
+      resync(draft, defaultStroke);
+      return done(document, draft, finish);
+    }
+    case 'createEffectStyle': {
+      if (!validName(command.name)) return fail('editor.invalid-command', '/name');
+      const effects = givenEffects(command.effects);
+      if ('ok' in effects) return effects;
+      if (effectStyles.length >= MAX_EFFECT_STYLES) return fail('editor.table-limit');
+      const id = fresh();
+      if (typeof id !== 'string') return id;
+      const entry: EffectStyle = { id, name: command.name, effects };
+      draft.setTables({ ...tables, effectStyles: [...effectStyles, entry] });
+      return done(document, draft, finish, [id]);
+    }
+    case 'updateEffectStyle': {
+      if (command.name !== undefined && !validName(command.name)) {
+        return fail('editor.invalid-command', '/name');
+      }
+      const effects = command.effects === undefined ? undefined : givenEffects(command.effects);
+      if (effects !== undefined && 'ok' in effects) return effects;
+      const ids = givenIds(command.ids);
+      if ('ok' in ids) return ids;
+      const style = effectStyles.find((entry) => entry.id === command.id);
+      if (style === undefined) return fail('editor.unknown-style');
+      const bound = adopt(document, draft, ids, 'effectStyle', style.id, context, defaultStroke);
+      if ('ok' in bound) return bound;
+      const next: EffectStyle = {
+        id: style.id,
+        name: command.name ?? style.name,
+        effects: effects ?? style.effects,
+      };
+      draft.setTables({
+        ...tables,
+        effectStyles: effectStyles.map((entry) => (entry === style ? next : entry)),
+      });
+      resync(draft, defaultStroke);
+      return done(document, draft, finish, changedIds(draft, bound));
+    }
+    case 'removeEffectStyle': {
+      const remaining = effectStyles.filter((entry) => entry.id !== command.id);
+      if (remaining.length === effectStyles.length) return fail('editor.unknown-style');
+      const { effectStyles: _old, ...rest } = tables;
+      void _old;
+      draft.setTables(remaining.length === 0 ? rest : { ...rest, effectStyles: remaining });
       resync(draft, defaultStroke);
       return done(document, draft, finish);
     }
@@ -525,12 +644,7 @@ function bindProperty(
       ((typeof ref.style === 'string' && isValidId(ref.style)) ||
         (typeof ref.variable === 'string' && isValidId(ref.variable))));
   if (!shaped) return fail('editor.invalid-command', '/ref');
-  const tree = documentTree(document);
-  if (
-    ids.some((id) => !Object.hasOwn(document.nodes, id) || pageOf(tree, id) !== context.activePage)
-  ) {
-    return fail('editor.unknown-node');
-  }
+  if (!onActivePage(document, ids, context)) return fail('editor.unknown-node');
   const nodes = ids.map((id) => document.nodes[id]!);
   const carriers = nodes.filter(
     (node) =>
