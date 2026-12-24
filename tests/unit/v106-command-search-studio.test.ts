@@ -8,9 +8,11 @@ import {
   type HostCommand,
 } from '../../packages/ui/src/command-search-model.js';
 import { createFakeTextLayout } from '../support/fake-text-layout.js';
-import { documentOf } from '../support/v78-layout-documents.js';
+import { box, documentOf, ok, rect, text, type Loose } from '../support/v78-layout-documents.js';
+import { contextMenuItems } from '../../packages/ui/src/context-menu-model.js';
+import { NAMED_ACTIONS } from '../../packages/ui/src/shortcut-model.js';
 
-// V-106 contract (docs/plans/viz-v106-command-search-studio-contract.md): V106-A01 and A03.
+// V-106 contract (docs/plans/viz-v106-command-search-studio-contract.md): V106-A01 to A03.
 
 const snapshot = () =>
   createEditor({
@@ -159,5 +161,101 @@ describe('V106-A03 the commands of the studio', () => {
     controls['add-page'] = next;
     run('add-page');
     expect(next.clicks).toBe(1);
+  });
+});
+
+const RED = { r: 1, g: 0, b: 0, a: 1 };
+const BLUE = { r: 0, g: 0, b: 1, a: 1 };
+const solid = (color: typeof RED) => ({ fill: color });
+const SAME_IDS = ['fill', 'stroke', 'effect', 'font', 'text', 'component'].map(
+  (property) => `select-same-${property}`,
+);
+
+describe('V106-A02 the "Select same" entries', () => {
+  const layers: Loose[] = [
+    rect('a', 'p1', box(0, 0, 40, 20), solid(RED)),
+    rect('b', 'p1', box(100, 0, 40, 20), solid(RED)),
+    rect('c', 'p1', box(200, 0, 40, 20), solid(BLUE)),
+    text('t', 'p1', box(0, 200, 40, 20), 'abcd'),
+  ];
+  const editorOf = () =>
+    createEditor({
+      document: documentOf(layers),
+      ids: createCounterIdSource('n'),
+      textLayout: createFakeTextLayout(),
+      platform: 'other',
+    });
+  const sames = (target: ReturnType<typeof editorOf>) =>
+    commandEntries(target.getSnapshot()).filter(({ id }) => id.startsWith('select-same-'));
+
+  it("lists six entries in the menu's order under Selection, after its names", () => {
+    const entries = commandEntries(editorOf().getSnapshot());
+    const ids = entries.map(({ id }) => id);
+    const at = ids.indexOf('select-same-fill');
+    expect(ids.slice(at, at + 6)).toEqual(SAME_IDS);
+    expect(
+      entries.slice(at, at + 6).map(({ label, group, shortcut }) => [label, group, shortcut]),
+    ).toEqual([
+      ['Select same fill', 'Selection', null],
+      ['Select same stroke', 'Selection', null],
+      ['Select same effects', 'Selection', null],
+      ['Select same font', 'Selection', null],
+      ['Select same text properties', 'Selection', null],
+      ['Select same component', 'Selection', null],
+    ]);
+    expect(entries[at - 1]!.group).toBe('Selection');
+    expect(entries[at + 6]!.group).not.toBe('Selection');
+    // Every name of Selection that is searched stands before them.
+    const named = NAMED_ACTIONS.filter(({ group }) => group === 'Selection').map(
+      ({ label }) => label,
+    );
+    const before = new Set(entries.slice(0, at).map(({ label }) => label));
+    expect(named.filter((label) => !before.has(label)).length).toBeLessThan(named.length);
+    expect(entries.slice(at + 6).some(({ label }) => named.includes(label))).toBe(false);
+  });
+
+  it('is disabled with none or two layers selected, without the property and without a match', () => {
+    const target = editorOf();
+    expect(sames(target).map(({ disabled }) => disabled)).toEqual(Array(6).fill(true));
+    ok(target, { type: 'setSelection', ids: ['a', 'b'] });
+    expect(sames(target).map(({ disabled }) => disabled)).toEqual(Array(6).fill(true));
+    // One red rectangle of two: the fill matches; it has no stroke, effect, font or component.
+    ok(target, { type: 'setSelection', ids: ['a'] });
+    expect(sames(target).map(({ disabled }) => disabled)).toEqual([
+      false,
+      true,
+      true,
+      true,
+      true,
+      true,
+    ]);
+    // The only blue one has the property and no match.
+    ok(target, { type: 'setSelection', ids: ['c'] });
+    expect(sames(target)[0]!.disabled).toBe(true);
+    const before = target.getSnapshot();
+    expect(sames(target)[0]!.run((command) => target.execute(command))).toBeNull();
+    expect(target.getSnapshot()).toBe(before);
+  });
+
+  it('agrees with the menu on which items can run, and selects what the item selects', () => {
+    for (const id of ['a', 'c', 't']) {
+      const target = editorOf();
+      ok(target, { type: 'setSelection', ids: [id] });
+      const snapshot = target.getSnapshot();
+      const menu = contextMenuItems({ snapshot, point: { x: 0, y: 0 } }).flat();
+      for (const entry of sames(target)) {
+        const item = menu.find((value) => value.testId === `context-${entry.id}`);
+        expect([id, entry.id, entry.disabled]).toEqual([
+          id,
+          entry.id,
+          item === undefined || item.disabled,
+        ]);
+      }
+    }
+    const target = editorOf();
+    ok(target, { type: 'setSelection', ids: ['a'] });
+    const result = sames(target)[0]!.run((command) => target.execute(command));
+    expect(result).toMatchObject({ ok: true });
+    expect([...target.getSnapshot().selection].sort()).toEqual(['a', 'b']);
   });
 });

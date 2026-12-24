@@ -124,6 +124,31 @@ test('the page commands act, and Remove page is greyed with one page', async ({ 
   await expect(canvas(page)).toBeFocused();
 });
 
+test('"Select same fill" selects the layers of one fill, and is greyed without a match', async ({
+  page,
+}) => {
+  await openStudio(page);
+  const a = await square(page, 0);
+  const b = await square(page, 100);
+  const c = await square(page, 200, { r: 0, g: 0, b: 1, a: 1 });
+  await ok(page, { type: 'setSelection', ids: [c] });
+  await canvas(page).focus();
+  await page.keyboard.press('ControlOrMeta+/');
+  await page.keyboard.type('same fill');
+  await expect(row(page, 'select-same-fill')).toHaveAttribute('aria-disabled', 'true');
+  await expect(row(page, 'select-same-fill')).toContainText('Selection');
+  await page.keyboard.press('Escape');
+
+  await ok(page, { type: 'setSelection', ids: [a] });
+  await find(page, 'same fill', 'select-same-fill');
+  await page.keyboard.press('Enter');
+  await expect(dialog(page)).toBeHidden();
+  expect((await state(page)).selection.sort()).toEqual([a, b].sort());
+  // The canvas has the keys: the two layers go.
+  await page.keyboard.press('Delete');
+  expect((await state(page)).layers).toBe(1);
+});
+
 test('the list of files opens where the browser stores files, and is no entry elsewhere', async ({
   page,
 }) => {

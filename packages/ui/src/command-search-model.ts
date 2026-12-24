@@ -1,6 +1,7 @@
 import type { Command, CommandResult, EditorSnapshot, JsonValue } from '@vector-studio/react';
 import { clipboardChord } from './context-menu-model.js';
 import { ACTION_NAMES, chordLabel, macKeymap, shortcutFor } from './editor-toolbar-model.js';
+import { SAME_LABELS, SAME_PROPERTIES, selectSameActions } from './select-same-model.js';
 import { NAMED_ACTIONS, isNamed, ownName } from './shortcut-model.js';
 import { runAction, symbolActions } from './toolbar-model.js';
 
@@ -39,7 +40,14 @@ export type HostCommand = Readonly<{
 /** What the list depends on. */
 export type CommandSearchInput = Pick<
   EditorSnapshot,
-  'document' | 'selection' | 'keymap' | 'history' | 'pathEdit' | 'hasCopiedStyle' | 'snapping'
+  | 'document'
+  | 'activePage'
+  | 'selection'
+  | 'keymap'
+  | 'history'
+  | 'pathEdit'
+  | 'hasCopiedStyle'
+  | 'snapping'
 >;
 
 /** V98-U1: the names of the shortcut list that are keys to hold or press, not commands to pick. */
@@ -84,6 +92,9 @@ export const NEEDS_SELECTION: ReadonlySet<string> = new Set([
   'toggleTextStyle',
   'toggleTextList',
 ]);
+
+/** The group of the shortcut list that the "Select same ..." entries join. */
+const SELECTION = 'Selection';
 
 const CLIPBOARD_KEYS: Readonly<Record<string, string>> = { copy: 'C', cut: 'X', paste: 'V' };
 
@@ -140,7 +151,13 @@ export function commandEntries(
   const { keymap, selection, document } = input;
   const mac = macKeymap(keymap);
   const entries: CommandEntry[] = [];
-  for (const { group, label, action, args } of NAMED_ACTIONS) {
+  // V106-U2: the menu's "Select same ..." items, after the last name of Selection.
+  const lastSelection = NAMED_ACTIONS.filter(
+    ({ group, action }) => group === SELECTION && !NOT_SEARCHED.has(action),
+  ).at(-1);
+  const sames = selectSameActions(document, input.activePage, selection);
+  for (const named of NAMED_ACTIONS) {
+    const { group, label, action, args } = named;
     if (NOT_SEARCHED.has(action)) continue;
     if (action === 'placeImage') {
       entries.push({
@@ -176,6 +193,19 @@ export function commandEntries(
         disabled: false,
         run: (execute) => execute({ type: 'setSnapping', enabled: !input.snapping }),
       });
+    }
+    if (named === lastSelection) {
+      for (const property of SAME_PROPERTIES) {
+        const ids = sames.find((same) => same.property === property)?.ids ?? null;
+        entries.push({
+          id: `select-same-${property}`,
+          label: SAME_LABELS[property],
+          group,
+          shortcut: null,
+          disabled: ids === null,
+          run: (execute) => (ids === null ? null : execute({ type: 'setSelection', ids })),
+        });
+      }
     }
   }
   const types = selection.map((id) => document.nodes[id]?.type ?? '');

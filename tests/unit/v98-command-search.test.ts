@@ -705,6 +705,8 @@ describe('V98-A06 search', () => {
   it("matches a group's name after the names", () => {
     expect(labels('text')).toEqual([
       'Text',
+      // V-106: a name that holds the word comes before the matches by group.
+      'Select same text properties',
       'Bold',
       'Italic',
       'Underline',
@@ -712,7 +714,12 @@ describe('V98-A06 search', () => {
       'Bullet list',
     ]);
     expect(labels('rectangle tool')).toEqual(['Rectangle']);
-    expect(labels('component')).toEqual(['Create symbol', 'Create instance', 'Detach instance']);
+    expect(labels('component')).toEqual([
+      'Select same component',
+      'Create symbol',
+      'Create instance',
+      'Detach instance',
+    ]);
   });
 
   it('gives nothing when a word matches nowhere', () => {
