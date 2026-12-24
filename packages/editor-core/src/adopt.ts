@@ -31,7 +31,8 @@ function insideFrame(tree: TreeView, id: string, point: PagePoint): boolean {
  * The innermost visible frame of `owner`'s subtree whose box contains `point`, front first (a
  * frame's children before the frame, a later sibling before an earlier one), searching through
  * groups. Outside a frame that clips, its children are not searched; outside an open one they are,
- * and the frame itself is no answer (V84-E3).
+ * and the frame itself is no answer (V84-E3). With `sets`, for dragged symbols, a symbol set counts
+ * as a frame does (V-37 contract, section 2.1).
  * Nodes in `exclude`, and their subtrees, are skipped.
  */
 function frameIn(
@@ -40,6 +41,7 @@ function frameIn(
   owner: string,
   point: PagePoint,
   exclude: ReadonlySet<string>,
+  sets = false,
 ): string | null {
   const children = childrenOf(tree, owner);
   for (let i = children.length - 1; i >= 0; i -= 1) {
@@ -52,11 +54,13 @@ function frameIn(
     if (node.type === 'frame') {
       const inside = insideFrame(tree, id, point);
       if (!inside && !isOpen(node)) continue;
-      const found = frameIn(document, tree, id, point, exclude);
+      const found = frameIn(document, tree, id, point, exclude, sets);
       if (found !== null) return found;
       if (inside) return id;
+    } else if (node.type === 'symbolSet') {
+      if (sets && insideFrame(tree, id, point)) return id;
     } else if (node.type === 'group') {
-      const found = frameIn(document, tree, id, point, exclude);
+      const found = frameIn(document, tree, id, point, exclude, sets);
       if (found !== null) return found;
     }
   }
@@ -74,33 +78,6 @@ function visibleAt(tree: TreeView, id: string, point: PagePoint): boolean {
   );
 }
 
-/**
- * The innermost visible symbol set of `owner`'s subtree whose box contains `point`, searching
- * through groups but not frames (the owner is already the innermost frame there), front first;
- * V-37 contract, section 2.1: a dragged symbol is adopted into it.
- */
-function setIn(
-  document: DocumentV8,
-  tree: TreeView,
-  owner: string,
-  point: PagePoint,
-  exclude: ReadonlySet<string>,
-): string | null {
-  const children = childrenOf(tree, owner);
-  for (let i = children.length - 1; i >= 0; i -= 1) {
-    const id = children[i]!;
-    const node = document.nodes[id];
-    if (node === undefined || exclude.has(id) || node.visible === false) continue;
-    if (node.type === 'symbolSet') {
-      if (insideFrame(tree, id, point)) return id;
-    } else if (node.type === 'group') {
-      const found = setIn(document, tree, id, point, exclude);
-      if (found !== null) return found;
-    }
-  }
-  return null;
-}
-
 /** Whether a node lies in a symbol source (its contents follow the M7 rules, not adoption). */
 function inSymbol(tree: TreeView, id: string): boolean {
   return [tree.node(id), ...ancestors(tree, id)].some((node) => node?.type === 'symbol');
@@ -111,7 +88,7 @@ function inSymbol(tree: TreeView, id: string): boolean {
  * session scope when the point is in the scope's visible part (no clipping frame among it and its
  * ancestors hides it), else on the page; the scope itself (a frame only inside its box, V84-E3; a
  * group scope holds any such point, as the text tool's pending node), or the page, when no frame
- * is there.
+ * is there. With `sets`, a symbol set counts as a frame does.
  */
 export function adoptionOwner(
   document: DocumentV8,
@@ -119,6 +96,7 @@ export function adoptionOwner(
   scope: string | null,
   point: PagePoint,
   exclude: ReadonlySet<string> = new Set(),
+  sets = false,
 ): string {
   const tree = documentTree(document);
   // A set takes no node a tool draws: its scope draws into the set's parent (V-37 contract,
@@ -131,11 +109,11 @@ export function adoptionOwner(
     !exclude.has(scope) &&
     visibleAt(tree, scope, point)
   ) {
-    const found = frameIn(document, tree, scope, point, exclude);
+    const found = frameIn(document, tree, scope, point, exclude, sets);
     if (found !== null) return found;
     if (tree.node(scope)!.type !== 'frame' || insideFrame(tree, scope, point)) return scope;
   }
-  return frameIn(document, tree, page, point, exclude) ?? page;
+  return frameIn(document, tree, page, point, exclude, sets) ?? page;
 }
 
 /** Whether a frame's whole box lies inside the frame `owner` at their page placements. */
@@ -196,9 +174,10 @@ export function dropAdoption(
   const roots = ids.filter(
     (id) => !ids.some((other) => other !== id && isAncestor(tree, other, id)),
   );
-  const set = roots.every((id) => tree.node(id)?.type === 'symbol')
-    ? setIn(document, tree, outer, point, moved)
-    : null;
+  const joined = roots.every((id) => tree.node(id)?.type === 'symbol')
+    ? adoptionOwner(document, page, scope, point, moved, true)
+    : outer;
+  const set = tree.node(joined)?.type === 'symbolSet' ? joined : null;
   const parent = set ?? outer;
   const target = tree.node(parent);
   const pressed = adoptionOwner(document, page, scope, press, moved);
