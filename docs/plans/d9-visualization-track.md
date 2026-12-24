@@ -83,7 +83,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-65 | The selection outline is easy to see on new green shapes and on any other colour: a 2 px blue line with a white edge (user request 2026-12-24) | Full | Done | Done 2026-12-24 (#627), headed Chrome and Edge 19/19 each ([contract](viz-v65-selection-outline-contract.md#6-record)) |
 | V-70 | Strikethrough, nine font weights, vertical alignment and bullet lists (gap list feature 4, user request 2026-12-24) | Full | In progress | U1 (document, weights, strikethrough) in review; U2 (vertical alignment, lists) next ([contract](viz-v70-text-formatting-contract.md#11-record)) |
 | V-71 | Strokes inside or outside a shape's edge, beside today's centred stroke (user request 2026-12-24) | Full | In progress | U2 (renderer) done 2026-12-24 (#636); U3 (document, editor, exports, panel) next, after V-70's format change ([contract](viz-v71-stroke-position-contract.md#12-record)) |
-| V-75 | Outline strokes (a stroke becomes an editable filled shape) and simplify paths (fewer points, same shape), by menu, panel and Ctrl+Alt+O (feature inventory, user request 2026-12-24) | Full | In progress | Contract ADOPTED 2026-12-24, implementation in review ([contract](viz-v75-outline-simplify-contract.md)) |
+| V-75 | Outline strokes (a stroke becomes an editable filled shape) and simplify paths (fewer points, same shape), by menu, panel and Ctrl+Alt+O (feature inventory, user request 2026-12-24) | Full | Done | Done 2026-12-24 (#642), headed Chrome and Edge `test:v75-outline-simplify` 5/5, m2 6/6 and m8 18/18 each ([contract](viz-v75-outline-simplify-contract.md#10-record)) |
 
 ## V-1: path appearance editing
 
