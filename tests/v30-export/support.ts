@@ -222,6 +222,7 @@ export async function matchesSvg(
     '<style>html, body { margin: 0; background: transparent } img { display: block }</style>',
   );
   const source = `data:image/svg+xml;base64,${svg.toString('base64')}`;
+  let shot: Buffer = Buffer.alloc(0);
   const draw = async () => {
     await viewer.evaluate(async (src) => {
       const next = new Image();
@@ -230,7 +231,7 @@ export async function matchesSvg(
       document.body.replaceChildren(next);
     }, source);
     await viewer.waitForTimeout(500);
-    const shot = await viewer.screenshot({
+    shot = await viewer.screenshot({
       omitBackground: true,
       clip: { x: 0, y: 0, width: image.width, height: image.height },
     });
@@ -238,15 +239,21 @@ export async function matchesSvg(
     const drawn = await pixels(page, shot);
     return shifted ? outsideNeighbours(drawn, image) : difference(drawn, image, edges(image));
   };
-  // Chromium draws a page in software, with the approximate blur, while its GPU context is not
-  // ready, and never again while nothing changes. The same file then looks one of two ways, however
-  // long the wait (V-72), so the image is put in again. A wrong SVG is wrong each time.
+  // Chromium draws the same file one of two ways now and then, probably in software with an
+  // approximate blur, and keeps that picture however long the wait (V-72). So a near miss is drawn
+  // again. An SVG that is wrong in every draw fails all five; one that is wrong in some draws only
+  // can pass, so every reading is printed and the pictures over the limit are kept.
+  const readings: string[] = [];
   let result = await draw();
-  let draws = 1;
-  for (; result.worst > 6 && draws < 5; draws += 1) result = await draw();
+  readings.push(result.worst.toFixed(2));
+  while (result.worst > 6 && result.worst <= 10 && readings.length < 5) {
+    save(`${name}.over-${readings.length}.svg.png`, shot);
+    result = await draw();
+    readings.push(result.worst.toFixed(2));
+  }
   await viewer.close();
   console.log(
-    `A05 ${name}: ${result.worst.toFixed(2)}/255 at ${result.at}, ${(result.skipped * 100).toFixed(1)} % excluded, drawn ${draws}x`,
+    `A05 ${name}: ${result.worst.toFixed(2)}/255 at ${result.at}, ${(result.skipped * 100).toFixed(1)} % excluded, draws ${readings.join(' ')}`,
   );
   expect(result.worst, result.at).toBeLessThanOrEqual(6);
   expect(result.skipped).toBeLessThanOrEqual(0.15);

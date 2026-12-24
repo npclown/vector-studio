@@ -16,7 +16,7 @@ half-covered pixel at the edge of turned glass the whole blur, and at 4 pixels p
 thinner.
 
 `flipped-content` is drawn 8 times larger and reduced: PDFium places a turned, mirrored image up to
-half a pixel off, whatever the zoom, and that is not in the file.
+half a pixel of its drawing off, which is not in the file and shrinks with a larger drawing.
 
 Every scene of SCENES must be there, and no other, so start with an empty directory.
 """

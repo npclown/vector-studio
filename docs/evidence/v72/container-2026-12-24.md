@@ -8,7 +8,7 @@ The PDF comparison of [V72-A03](../../plans/viz-v72-export-formats-contract.md#7
 
 ## A03: PDFs drawn by PDFium against the 2x PNG
 
-"Outside" is the largest distance of a channel from the range of its neighbourhood in the PNG, and "block" the largest difference of a 16 × 16 block's mean, both in 1/255. The limits are 8 (16 for text and images) and 16.
+"Outside" is the largest distance of a channel from the range of its neighbourhood in the PNG, and "block" the largest difference of a 16 × 16 block's mean, both in 1/255. The limits are 8 (16 for text, images and flipped content) and 16.
 
 | Scene | Outside | Block |
 | --- | --- | --- |
@@ -29,6 +29,10 @@ The PDF comparison of [V72-A03](../../plans/viz-v72-export-formats-contract.md#7
 | strokes | 0.0 | 2.4 |
 | text | 15.0 | 11.2 |
 
+`flipped-content` is drawn 8 times larger and reduced. At the normal 2 px per unit it reads 59/255, with 183 pixels over 16, all at a sharp edge inside the turned, mirrored image: PDFium puts that image up to half a pixel of its drawing off. At twice that size it already reads 12/255. The offset of the image, by least squares, is 0.28 px at the normal size and 0.03 px in the finer drawing, so it is not in the file.
+
+The table was measured again after the merge of V-70 (#639, with `b6a99d3` as the source), with a bold, struck-through line added to `text`: the rows are the same.
+
 ## Smoke run
 
 - A01: flat blocks within 4.00/255 at 1x and 2x; block means within 8.96/255 (1x) and 11.13/255 (2x).
@@ -40,9 +44,11 @@ The PDF comparison of [V72-A03](../../plans/viz-v72-export-formats-contract.md#7
 This V-45 case compares the exported SVG, drawn by the browser, with the PNG at a limit of 6/255. It reads either 1.00 or 7.00 (at (138, 67), channel 1, 110 for 103) and nothing between.
 
 - It is not caused by V-72: `c9133e2`, `main` before it, failed 26 of 32 repeats here in the same place with the same value, and its SVG and PNG files are byte-identical to this branch's.
-- Cause: Chromium draws the same SVG file in two ways. Outside the spec, repeated screenshots of one page all gave one of two pictures, and which one was settled when the page was first drawn. The likely reason is that a page is drawn in software, with an approximate blur, while its GPU context is not ready, and is not drawn again while nothing changes.
-- A longer wait is therefore no remedy: with 1,500 ms, 7 of 16 repeats still failed. An earlier version of this record said that it was.
-- The spec now puts the image in again, up to five draws, while the difference is over the limit, and prints the number of draws. The limit is unchanged. 48 of 48 repeats passed, most on the second draw. What this gives up: an SVG that Chromium draws right only some of the time passes.
+- Observed: Chromium draws the same SVG file in two ways. Outside the spec, repeated screenshots of one page all gave one of two pictures (within 1/255 and 7/255 of the PNG), and which one was settled when the page was first drawn.
+- Inferred, not shown: that a page is drawn in software, with an approximate blur, while its GPU context is not ready, and is not drawn again while nothing changes. The trials ran on SwiftShader; that headed Edge on the PC does the same is a second inference, from the same place and value.
+- A longer wait is no remedy: with 1,500 ms, 7 of 16 repeats still failed. An earlier version of this record said that it was.
+- The spec now puts the image in again, up to five draws, while the difference is over 6 and at most 10/255. The limit is unchanged. It prints the reading of every draw and keeps the pictures over the limit. 48 of 48 repeats passed with the loop, most on the second draw. An export that is wrong in every draw still fails all five. What this gives up: an SVG that is a few levels off in some draws only passes.
+- Commands: `playwright test --config playwright.v30-export.config.ts v45 -g inner-shadow-2-sigma --repeat-each 16 --workers 4`, twice on `c9133e2`, once on `9c163bb1` and three times on `4a958e5`.
 
 ## Not checked
 

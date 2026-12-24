@@ -67,11 +67,18 @@ const stroke = (color: Rgb | Gradient, width: number, extra: object = {}) => ({
   dash: null,
   ...extra,
 });
-const text = (page: Page, parent: string, frame: Frame, content: string, size: number) =>
+const text = (
+  page: Page,
+  parent: string,
+  frame: Frame,
+  content: string,
+  size: number,
+  extra: object = {},
+) =>
   ok(page, {
     type: 'createText',
     frame,
-    runs: [{ text: content, family: 'Noto Sans KR', size, color: BLACK }],
+    runs: [{ text: content, family: 'Noto Sans KR', size, color: BLACK, ...extra }],
     parent,
   });
 const blend = (page: Page, id: string, mode: SceneBlendMode) =>
@@ -358,7 +365,16 @@ const SCENES: Readonly<Record<string, (page: Page, root: string) => Promise<unkn
   text: async (page, root) => {
     await text(page, root, { x: 10, y: 4, width: 180, height: 24 }, 'Small text 가나다', 14);
     await text(page, root, { x: 10, y: 16, width: 180, height: 130 }, 'H가', 120);
-    const pale = await text(page, root, { x: 10, y: 130, width: 180, height: 30 }, 'Pale', 20);
+    // The weight and the strikethrough of V-70.
+    const face = { weight: 700, strikethrough: true };
+    const pale = await text(
+      page,
+      root,
+      { x: 10, y: 130, width: 180, height: 30 },
+      'Pale',
+      20,
+      face,
+    );
     await opacity(page, pale, 0.5);
   },
   shadows: async (page, root) => {
