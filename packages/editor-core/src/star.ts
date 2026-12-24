@@ -6,6 +6,9 @@ import type { Extension, ExtensionApi } from './types.js';
 
 type StarData = Readonly<{ points: number; innerRatio: number }>;
 
+/** The custom node type of a star, which the built-in `star` tool draws (V-110). */
+export const STAR_TYPE = 'ext.star';
+
 /**
  * The arguments of the `ext.star.create` command of `starExtension` (MVP M8 contract, M8-X2):
  * the star's frame, its number of points (an integer from 3 to 32, default 5) and the ratio of
@@ -69,9 +72,6 @@ function starPath(data: JsonValue, frame: Frame) {
   };
 }
 
-/** The custom node type of a star. */
-export const STAR_TYPE = 'ext.star';
-
 /**
  * `ext.star`, the sample extension: the custom node type `ext.star` and the command
  * `ext.star.create`, whose arguments are `StarCreateArgs`.
@@ -80,7 +80,7 @@ export const starExtension: Extension = Object.freeze({
   id: 'ext.star',
   nodeTypes: Object.freeze([
     Object.freeze({
-      customType: 'ext.star',
+      customType: STAR_TYPE,
       validate: isStarData,
       defaults: () => ({ points: 5, innerRatio: 0.5 }),
       toScene: starPath,
@@ -100,7 +100,7 @@ export const starExtension: Extension = Object.freeze({
         };
         return api.execute({
           type: 'createCustomNode',
-          customType: 'ext.star',
+          customType: STAR_TYPE,
           frame: input.frame as unknown as Frame,
           data,
           name: 'Star',

@@ -12,7 +12,7 @@ A star could be made only by the "Create star" button of the `ext.star` sample p
 
 ## 2. The tool (`editor-core`)
 
-**V110-T1 name.** `star` joins `ToolName`. The editor has the tool when an extension registered the custom node type `ext.star` (`starExtension` does); without it `setTool` answers `editor.unknown-tool`, as for any unknown name. The extension itself is unchanged: its summary lists no tool.
+**V110-T1 name.** `star` joins `ToolName`. The editor has the tool when an extension registered the custom node type `ext.star` (`starExtension` does); without it `setTool` answers `editor.unknown-tool`, as for any unknown name. The extension itself is unchanged: its summary lists no tool. As every built-in name, `star` is reserved in every editor: an extension cannot register a tool of that ID, with or without the node type. A host key binding to `setTool { tool: 'star' }` passes the keymap's check without the node type too, and then answers `editor.unknown-tool` when pressed.
 
 **V110-T2 drag.** The tool is the box tool of the rectangle and ellipse (M2 section 4, V-47 section 2, V-25 slices 3 and 4) with another create command: `createCustomNode { customType: 'ext.star', name: 'Star', fill: <the default rectangle fill>, stroke: null }` and no `data`, so the star has the type's defaults (5 points, inner ratio 0.5). Everything else is the box tool's: nothing is created by a click, the frame follows the drag through `setFrames`, `adoptIntoFrames` puts the star in the frame under the press and `returnToSelect` hands over to the select tool.
 
@@ -24,9 +24,9 @@ A star could be made only by the "Create star" button of the `ext.star` sample p
 
 **V110-U2 command search.** "Star" stands after "Polygon" in the Tools group and runs `runAction setTool { tool: 'star' }`; an editor without the tool does not list it. The shortcut list shows it when a host bound a chord.
 
-**V110-U3 top bar (amends V46-A01, A02).** The button and its gap take about 34 px, so both V-46 breakpoints rise by 40 px: the name is hidden below 1630 px and the toolbar has its own row below 1530 px. The toolbar now wraps to a third row at 900 px with any tool, where before only the polygon tool's Sides field made it wrap.
+**V110-U3 top bar (amends V46-A01, A02).** The button and its gap take about 34 px, so both V-46 breakpoints rise by 40 px: the name is hidden below 1630 px and the toolbar has its own row below 1530 px. The toolbar now wraps to a third row at 900 px with any tool, where before only the polygon tool's Sides field made it wrap, and with the Sides field it wraps up to about 1020 px (before, 986 px): at 1024 px about 4 px are left in headless Chromium.
 
-**V110-U4 star panel.** In a Points or Inner ratio field, ArrowUp and ArrowDown change the value by 1 point or 0.01 (ten times that with Shift), from the typed text when it is a number and else from the star's value, kept within 3 to 32 and 0.01 to 0.99 and rounded to a whole number or two decimals, and commit it as Enter does (one undo step per press). In the studio the two fields wrap inside the column, which was cutting the second one off.
+**V110-U4 star panel.** In a Points or Inner ratio field, ArrowUp and ArrowDown change the value by 1 point or 0.01 (ten times that with Shift), from the typed text when it is a number and else from the star's value, kept within 3 to 32 and 0.01 to 0.99 and rounded to a whole number or two decimals, and commit it as Enter does (one undo step per press). A press that the range's end would turn against the arrow (0.995 and ArrowUp) does nothing, and so does one with Ctrl, Alt or Meta. In the studio the two fields wrap inside the column, which was cutting the second one off.
 
 ## 4. Acceptance criteria
 
@@ -49,6 +49,8 @@ A star could be made only by the "Create star" button of the `ext.star` sample p
 ## 6. Limits and backlog
 
 - The star does not touch all four sides of its box: its points lie on the ellipse inscribed in it, so a five-pointed star ends above the box's lower side (as `ext.star` always drew it).
+- A drag straight along one axis makes a star without width or height, which is selected and draws nothing, as the rectangle tool makes such a rectangle (the polygon tool makes nothing there).
+- The shortcut list shows a host's chord for the tool also in an editor without it.
 - The number of points and the ratio are not changed during the drag, and the tool does not remember the last star's values.
 - The Star panel stands below Effects, its fields are plain ones (no calculations as in V-92, the ratio as a factor and not a percentage), and the layer list calls the layer "custom".
 - A star has no corner radius, no path editing and no boolean without first being outlined, as before.
@@ -57,3 +59,6 @@ A star could be made only by the "Create star" button of the `ext.star` sample p
 ## 7. Record
 
 - As V-95 and the items after it, the contract and the implementation are in one pull request and were reviewed together, by the coordinator's process for the overnight work (a deviation from the Full tier's review before implementation).
+- Review r1 (2026-12-25, independent reviewer, bbfb556): READY WITH FOLLOW-UPS, no blocking finding; the generalised box tool sends the same commands as before for the existing tools, and stars of zero, one-pixel and extreme sizes raised no renderer diagnostic. Applied: the requirement line in [requirements.md](../requirements.md), the reserved name and the host chord without the node type (T1), the wider wrapping range with the Sides field (U3), an arrow press that would move against its direction or carries Ctrl, Alt or Meta does nothing (U4), a flat drag and the shortcut list in section 6, tests for Shift pressed late and the reserved name. Left as is: `commandEntries` lists the tool unless told otherwise.
+- Cloud (2026-12-25): `pnpm check` (389 unit files, 8537 tests, lint, typecheck, format, boundaries) and `pnpm build` pass. Headless on SwiftShader: `test:v110-star-tool` 1/1 with both screenshots looked at, `test:v46-topbar` 18/18, `test:v62-panel-names` 5/5, `test:v98-command-search` 10/10, `test:v47-drag-modifiers` 2/2. `test:m2-next-host` and `test:m8-next-host` NOT RUN in the cloud (headed suites).
+- Main PC, headed Chrome and Edge: NOT RUN yet; the result is added here before the item is marked done.

@@ -73,8 +73,9 @@ const LIMITS: Readonly<Record<StarField, readonly [number, number]>> = {
 };
 
 /**
- * V-110: the text of a field after ArrowUp or ArrowDown, from its valid text or else the star's
- * value, kept inside the field's range; null for another key.
+ * V-110: the text of a field after ArrowUp or ArrowDown, from its text when that is a number and
+ * else from the star's value, kept inside the field's range; null for another key, and where
+ * the range's end would move the value against the arrow (0.995 and ArrowUp).
  */
 export function starFieldStep(
   data: StarData,
@@ -89,6 +90,7 @@ export function starFieldStep(
   const step = STEPS[field] * (shift ? 10 : 1) * (key === 'ArrowUp' ? 1 : -1);
   const [min, max] = LIMITS[field];
   const next = Math.min(max, Math.max(min, from + step));
+  if (step > 0 ? next < from : next > from) return null;
   return String(field === 'points' ? Math.round(next) : Math.round(next * 100) / 100);
 }
 
@@ -122,7 +124,8 @@ function StarFieldInput({
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') commit();
-    // V-110: the arrow keys step the value and apply it at once.
+    // V-110: the arrow keys step the value and apply it at once; Shift alone changes the step.
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
     const stepped = starFieldStep(
       data,
       field,

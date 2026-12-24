@@ -163,7 +163,11 @@ describe('V110-A01 the star tool draws a star in the dragged box', () => {
     expect(stars(centred)[0]!.frame).toEqual({ x: 70, y: 80, width: 60, height: 40 });
     key(centred, 'keyup', 'Alt', none);
     expect(stars(centred)[0]!.frame).toEqual({ x: 100, y: 100, width: 30, height: 20 });
+    key(centred, 'keydown', 'Shift', shift);
+    expect(stars(centred)[0]!.frame).toEqual({ x: 100, y: 100, width: 30, height: 30 });
+    key(centred, 'keyup', 'Shift', none);
     send(centred, 'pointerup', { x: 130, y: 120 });
+    expect(stars(centred)[0]!.frame).toEqual({ x: 100, y: 100, width: 30, height: 20 });
     expect(centred.getSnapshot().history.undoDepth).toBe(1);
   });
 
@@ -235,6 +239,13 @@ describe('V110-A02 the tool exists with the star node type only', () => {
     });
     key(target, 'keydown', 'S', { ...none, shift: true });
     expect(target.getSnapshot().tool).toBe('star');
+  });
+
+  it('keeps the name `star` from an extension, with or without the node type', () => {
+    const own = { id: 'star', input: () => false, reset: () => undefined };
+    expect(() => createEditor({ extensions: [{ id: 'star', tools: [own] }] })).toThrow(
+      /cannot register tool star/u,
+    );
   });
 
   it('adds nothing to the extension summary', () => {
@@ -342,6 +353,12 @@ describe('V110-A04 the arrow keys of the star panel', () => {
     ['innerRatio', '0.01', 'ArrowDown', false, '0.01'],
     ['innerRatio', '0.382', 'ArrowUp', false, '0.39'],
     ['innerRatio', '7', 'ArrowDown', false, '0.99'],
+    // The range's end never moves a value against the arrow.
+    ['innerRatio', '0.995', 'ArrowUp', false, null],
+    ['innerRatio', '0.005', 'ArrowDown', false, null],
+    ['innerRatio', '0.995', 'ArrowDown', false, '0.99'],
+    ['points', '40', 'ArrowUp', false, null],
+    ['points', '40', 'ArrowDown', false, '32'],
   ])('%s "%s" %s shift %s gives %s', (field, text, name, shift, expected) => {
     expect(panel.starFieldStep(data, field, text, name, shift)).toBe(expected);
   });
@@ -351,7 +368,7 @@ describe('V110-A04 the arrow keys of the star panel', () => {
       for (const name of ['ArrowUp', 'ArrowDown']) {
         let text = String(data[field]);
         for (let i = 0; i < 120; i += 1) {
-          text = panel.starFieldStep(data, field, text, name, i % 7 === 0)!;
+          text = panel.starFieldStep(data, field, text, name, i % 7 === 0) ?? text;
           expect(panel.starFieldEdit('n1', data, field, text).invalid).toBe(false);
         }
       }
