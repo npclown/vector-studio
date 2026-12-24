@@ -40,6 +40,7 @@ The other fields of the panel were read for the same faults and have none.
 ## 5. Not included
 
 - The opacity slider rests at 100 % when the selected values differ; the text beside it says `mixed`.
+- Known limit: moving only the hue slider of a picker without a single colour, then confirming, picks black. Chrome and Edge round the hidden near-black to `#000000` after a few steps (main PC, 2026-12-24, by keyboard; a mouse drag was not tried). Any other grey would be picked the same way, so the value stays. Undo brings the paint back.
 
 ## 6. Record
 
@@ -50,4 +51,4 @@ The other fields of the panel were read for the same faults and have none.
 - V77-A6, headless: v62 5/5, v68 1/1, v57 11/11, e41 8/8, v37 1/1, v49 6/6, m8 18/18, run before that review's fix (the cover's opacity); v62 and v57 again after it.
 - V77-A5 and A6, headed on the main PC (2026-12-24, at `33506183`): PASS, 53 of 53 each in Chrome and Edge: v77 3, v62 5, v68 1, m8 18, v57 11, e41 8, v37 1, v49 6.
 - The hand check of that run found that Escape left the picker black without its cover, in both browsers. Fixed, with the event sequence it recorded as a test; headed again at `a5a7a2e2`: `test:v77-no-colour` 3/3 each in Chrome and Edge, and after Escape the cover comes back with the document unchanged, also the second time. The other suites were not rerun headed after the fix. Independent review of the fix at `5f20bc93`: READY; its asked test, black confirmed after another colour, is added.
-- Black pick (follow-up to #641, 2026-12-24): on the main PC at `a5a7a2e2`, another colour, then black, then Enter sent no event in Chrome or Edge. The hidden value is `#010101` since. Headless `test:v77-no-colour` 3/3, which sends its own events; the check in the real pickers is NOT RUN yet: black first, black after another colour, Escape, only the hue moved, and opening then closing the picker without a pick, which must change nothing. Independent review at `b6e3ce25`: READY, its notes applied.
+- Black pick (follow-up to #641, 2026-12-24): on the main PC at `a5a7a2e2`, another colour, then black, then Enter sent no event in Chrome or Edge. The hidden value is `#010101` since. Headless `test:v77-no-colour` 3/3, which sends its own events; headed on the main PC at `23924084`: `test:v77-no-colour` 3/3 each in Chrome and Edge, and in the real pickers, by keyboard, black commits at first and after another colour, Escape and closing without a pick (Enter, a click outside) change nothing. Independent review at `b6e3ce25`: READY, its notes applied.

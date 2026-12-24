@@ -197,7 +197,7 @@ export function ColorWell({
 
 /**
  * The input's value under the cover: a colour input always has one. The browser confirms no pick
- * that ends on its starting value, so it is not black but the next grey, which moving only the hue leaves alone (V77-N2).
+ * that ends on its starting value, so it is the grey next to black, not black (V77-N2).
  */
 const NO_COLOUR = '#010101';
 
