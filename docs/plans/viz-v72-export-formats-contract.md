@@ -110,6 +110,8 @@ The browser criteria run in headed Chrome and Edge on the reference PC (`pnpm te
 - PDF colours are plain `DeviceRGB`; a print workflow may shift them.
 - An image shown much larger than its size may look different from the PNG, as each viewer smooths in its own way.
 - PDFium samples a gradient at 256 points, so a hard stop can sit up to a pixel off.
+- PDFium cuts a nick into the inside of a corner when a dash goes on past it by less than half the stroke's width.
+- Where a dash meets a closed outline's start, a round or square cap of the first dash can show beyond a bevel join, and a square one a little beyond the join of an obtuse corner; the PNG has the join only.
 - Other PDF viewers than PDFium are not checked.
 - A glass and the layers it copies carry an `id`, which SVG import takes as the layer's name.
 
@@ -123,3 +125,4 @@ The browser criteria run in headed Chrome and Edge on the reference PC (`pnpm te
 - Flipped content (2026-12-24): V-67 (#634) mirrors images, text and instances by transforms and geometry, which the PDF, the JPEG and the SVG's glass draw without a change. A03 and A06 have a scene each. PDFium places a turned, mirrored image up to half a pixel of its drawing off, so A03 draws that scene finer and reduces it.
 - Headed run (2026-12-24, `9c163bb1`): 133 of 134 in Chrome and Edge ([record](../evidence/v72/headed-2026-12-24.md)). The failure is a V-45 case that also fails on `main` from before V-72, because Chromium draws the same SVG file in two ways. V-45's and A06's comparison now draws the image again, up to five times, while it is over the limit by at most 4/255; the limit stays. This run is from before that change and before the merge of #639 (font weights and strikethrough), so `test:v30-export` ran headed again at `880b8c43`: 92 of 92, each SVG on its first draw.
 - Strokes inside and outside the edge (2026-12-24, with V-71's U3): P2 has a row for them and A03 two scenes. 추천안 자동 채택: `inside-stroke-over-fill` may lie 64/255 outside, because the fill and the clip of the stroke are antialiased one after the other, which leaves at most a quarter of the fill (V-71 contract, section 11); `aligned-strokes` keeps the plain limit ([record](../evidence/v71/u3-swiftshader.md)).
+- V-89 (2026-12-24): PDFium does not join the last dash of a closed outline to the first one, so a dashed stroke had a notch at the start corner; the canvas and the PNG join them (E24-K4). The PDF now lets the outline of a dashed stroke run on past its start, over the first dash and no further than the stroke's width. The exported SVG was right already. Acceptance: A03's new scene `dashed-corners`, which fails without the change, and its SVG against the PNG ([record](../evidence/v89/record.md)).

@@ -37,6 +37,7 @@ SCENES = {
     "aligned-strokes",
     "clips-and-mask",
     "cropped-images",
+    "dashed-corners",
     "flipped-content",
     "glass-edge-opacity",
     "glass-middle",

@@ -294,6 +294,80 @@ describe('V72-A02 PDF', () => {
   };
   const pageOf = (objects: string[]) => objects.filter((body) => body.includes('/Type /Page '));
 
+  it('runs a dashed outline on over the dash at its start, which PDFium does not join (V-89)', async () => {
+    const outline = async (
+      dash: { pattern: number[]; phase: number } | null,
+      {
+        width = 4,
+        points = [0, 0, 40, 0, 40, 20, 0, 20],
+        align = undefined as 'inside' | undefined,
+      } = {},
+    ) => {
+      const target = editor();
+      const stroke = {
+        color: RED,
+        width,
+        cap: 'butt',
+        join: 'miter',
+        miterLimit: 4,
+        dash,
+      } as const;
+      ok(target, {
+        type: 'createPath',
+        verbs: ['move', ...Array<'line'>(points.length / 2 - 1).fill('line'), 'close'],
+        points,
+        fill: null,
+        stroke: align === undefined ? stroke : { ...stroke, align },
+      });
+      const content = (await pdf(target)).join('\n');
+      return / d\n([^S]*)\nS/.exec(content)?.[1] ?? / M\n([^S]*)\nS/.exec(content)![1]!;
+    };
+    const closed = '0 0 m\n40 0 l\n40 20 l\n0 20 l\nh';
+    const over = (x: number) => `0 0 m\n40 0 l\n40 20 l\n0 20 l\n0 0 l\n${x} 0 l`;
+    expect(await outline(null)).toBe(closed);
+    // No further than the stroke is wide, nor than the dash goes on.
+    expect(await outline({ pattern: [8, 5], phase: 0 })).toBe(over(4));
+    expect(await outline({ pattern: [8, 5], phase: 5 })).toBe(over(3));
+    expect(await outline({ pattern: [8, 5], phase: -10 })).toBe(over(4));
+    expect(await outline({ pattern: [8, 5], phase: 0 }, { align: 'inside' })).toBe(over(4));
+    // An odd list swaps dashes and gaps in its second round.
+    expect(await outline({ pattern: [8, 5, 3], phase: 22 })).toBe(closed);
+    expect(await outline({ pattern: [8, 5, 3], phase: 25 })).toBe(over(4));
+    // In a gap at the start, at a dash's end, and with a dash of no length.
+    expect(await outline({ pattern: [8, 5], phase: 10 })).toBe(closed);
+    expect(await outline({ pattern: [8, 5], phase: 8 })).toBe(closed);
+    expect(await outline({ pattern: [0, 5], phase: 0 })).toBe(closed);
+    // Not past the first segment, and past one of no length.
+    const short = [0, 0, 0, 0, 2, 0, 40, 20];
+    expect(await outline({ pattern: [8, 5], phase: 0 }, { points: short })).toBe(
+      '0 0 m\n0 0 l\n2 0 l\n40 20 l\n0 0 l\n2 0 l',
+    );
+  });
+
+  it('runs on along the first curve and leaves open subpaths as they are (V-89)', async () => {
+    const target = editor();
+    const stroke = {
+      color: RED,
+      width: 3,
+      cap: 'butt',
+      join: 'miter',
+      miterLimit: 4,
+      dash: { pattern: [8, 5], phase: 0 },
+    } as const;
+    ok(target, {
+      type: 'createPath',
+      verbs: ['move', 'cubic', 'line', 'close', 'move', 'line', 'line'],
+      points: [0, 0, 10, 0, 20, 0, 30, 0, 0, 30, 50, 0, 60, 0, 60, 30],
+      fill: null,
+      stroke,
+    });
+    const content = (await pdf(target)).join('\n');
+    // A tenth of the curve, which its control polygon bounds at the stroke's width of 3.
+    expect(content).toContain(
+      '0 0 m\n10 0 20 0 30 0 c\n0 30 l\n0 0 l\n1 0 2 0 3 0 c\n50 0 m\n60 0 l\n60 30 l\nS',
+    );
+  });
+
   it('writes shapes, strokes, clips and groups as operators', async () => {
     const target = editor();
     const board = frame(target, [10, 20, 100, 50]);

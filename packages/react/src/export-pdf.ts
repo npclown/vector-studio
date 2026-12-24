@@ -45,7 +45,13 @@ const PICTURE_MAX_PIXELS = 2 ** 24;
 /** How far outside the unit square a shape still counts as inside a gradient or image. */
 const UNIT_SLACK = 1e-4;
 
+/** The least length that a dashed outline runs on past its start (`dashedOutline`). */
+const MIN_RUN_ON = 0.01;
+
 const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
+
+type Point = readonly [number, number];
+type Dash = NonNullable<PathStroke['dash']>;
 
 type Box = Readonly<{ minX: number; minY: number; maxX: number; maxY: number }>;
 type PathNode = Extract<ExportNode, { kind: 'path' }>;
@@ -145,6 +151,93 @@ function pathOperators({ verbs, points }: ScenePathGeometry, m: Matrix = IDENTIT
     else parts.push('h');
   }
   return parts.join('\n');
+}
+
+/** How much of a dash is left where a subpath starts, 0 in a gap (the pattern at E24-K1's phase). */
+function dashAtStart({ pattern, phase }: Dash): number {
+  const lengths = pattern.length % 2 === 1 ? [...pattern, ...pattern] : pattern;
+  const period = lengths.reduce((total, length) => total + length, 0);
+  if (!(period > 0)) return 0;
+  let at = ((phase % period) + period) % period;
+  for (const [index, length] of lengths.entries()) {
+    if (at < length) return index % 2 === 0 ? length - at : 0;
+    at -= length;
+  }
+  return 0;
+}
+
+/** The first `length` or less of the segment from `p` through `rest`, with the verb's points. */
+function beginning(p: Point, rest: readonly Point[], length: number): Point[] | null {
+  const legs = rest.map(([x, y], i) => {
+    const [fromX, fromY] = i === 0 ? p : rest[i - 1]!;
+    return Math.hypot(x - fromX, y - fromY);
+  });
+  // A curve is no longer than its degree times the longest leg of its control polygon.
+  const bound = rest.length * Math.max(...legs);
+  if (!(bound > 0)) return null;
+  const t = Math.min(1, length / bound);
+  const out: Point[] = [];
+  let points: readonly Point[] = [p, ...rest];
+  while (points.length > 1) {
+    const [first, ...others] = points;
+    points = others.map(([x, y], i): Point => {
+      const [fromX, fromY] = i === 0 ? first! : others[i - 1]!;
+      return [fromX + (x - fromX) * t, fromY + (y - fromY) * t];
+    });
+    out.push(points[0]!);
+  }
+  return out;
+}
+
+/**
+ * The outline that a dashed stroke follows. PDFium does not join the last dash of a closed subpath
+ * to the first one, as the canvas and the PNG do (E24-K4), and leaves a notch in the corner. So
+ * where a dash is drawn at the start point, the subpath is not closed but runs on over a part of
+ * that dash: the last dash turns the corner, and nothing new is painted. In a gap at the start
+ * there is nothing to join.
+ */
+function dashedOutline(geometry: ScenePathGeometry, stroke: PathStroke): ScenePathGeometry {
+  const { dash } = stroke;
+  const over = Math.min(dash == null ? 0 : dashAtStart(dash), stroke.width);
+  if (!(over >= MIN_RUN_ON)) return geometry;
+  const verbs: ScenePathGeometry['verbs'][number][] = [];
+  const points: number[] = [];
+  let next = 0;
+  let start: Point = [0, 0];
+  let at = start;
+  let first: Point[] | null = null;
+  for (const verb of geometry.verbs) {
+    if (verb === 'close') {
+      if (first === null) {
+        verbs.push(verb);
+      } else {
+        if (at[0] !== start[0] || at[1] !== start[1]) {
+          verbs.push('line');
+          points.push(...start);
+        }
+        verbs.push(first.length === 1 ? 'line' : 'cubic');
+        points.push(...first.flat());
+      }
+      at = start;
+      continue;
+    }
+    const count = verb === 'cubic' ? 3 : 1;
+    const own = Array.from({ length: count }, (_, i): Point => [
+      geometry.points[next + 2 * i]!,
+      geometry.points[next + 2 * i + 1]!,
+    ]);
+    next += 2 * count;
+    if (verb === 'move') {
+      start = own[0]!;
+      first = null;
+    } else {
+      first ??= beginning(at, own, over);
+    }
+    at = own[count - 1]!;
+    verbs.push(verb);
+    points.push(...own.flat());
+  }
+  return { ...geometry, verbs, points };
 }
 
 const channel = (value: number) => pdfNumber(Math.min(1, Math.max(0, value)));
@@ -477,7 +570,7 @@ class PageWriter {
         toOrigin,
         page,
         true,
-        `${strokeOperators(stroke)}\n${path}\nS`,
+        `${strokeOperators(stroke)}\n${pathOperators(dashedOutline(node.geometry, stroke))}\nS`,
       );
     }
   }
@@ -497,7 +590,8 @@ class PageWriter {
     if (box === null) return;
     const path = pathOperators(node.geometry);
     const evenOdd = node.geometry.fillRule === 'evenodd' ? '*' : '';
-    const draw = `${strokeOperators({ ...stroke, width: 2 * stroke.width })}\n${path}\nS`;
+    const outline = pathOperators(dashedOutline(node.geometry, stroke));
+    const draw = `${strokeOperators({ ...stroke, width: 2 * stroke.width })}\n${outline}\nS`;
     out.push('q');
     if (stroke.align === 'inside') {
       out.push(`${path}\nW${evenOdd} n`);
