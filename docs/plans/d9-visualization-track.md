@@ -89,7 +89,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-71 | Strokes inside or outside a shape's edge, beside today's centred stroke (user request 2026-12-24) | Full | Done | U2 (renderer) #636 and U3 (document, editor, exports, panel) #644 2026-12-24, headed Chrome and Edge 98/98 at b58a4800 ([record](viz-v71-stroke-position-contract.md#12-record)) |
 | V-75 | Outline strokes (a stroke becomes an editable filled shape) and simplify paths (fewer points, same shape), by menu, panel and Ctrl+Alt+O (feature inventory, user request 2026-12-24) | Full | Done | Done 2026-12-24 (#642), headed Chrome and Edge `test:v75-outline-simplify` 5/5, m2 6/6 and m8 18/18 each ([contract](viz-v75-outline-simplify-contract.md#10-record)) |
 | V-78 | Auto layout: wrapping lines, absolute children, and minimum and maximum sizes (V-34 backlog, 2026-12-24) | Full | In progress | U1 (contract) done 2026-12-24 (#645); U2 (wrap) next ([contract](viz-v78-auto-layout-options-contract.md#8-units)) |
-| V-83 | Crop an image inside its shape: move and scale the picture behind the shape (V-32 backlog, 2026-12-24) | Full | In progress | U2 (implementation) in review, after the document changes of V-71 and V-78's wrapping ([contract](viz-v83-image-crop-contract.md#10-units)) |
+| V-83 | Crop an image inside its shape: move and scale the picture behind the shape (V-32 backlog, 2026-12-24) | Full | Done | U1 and U2 done 2026-12-24 (#649); [contract](viz-v83-image-crop-contract.md), [record](../evidence/v83/record.md) |
 
 ## V-1: path appearance editing
 
