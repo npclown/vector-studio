@@ -247,7 +247,7 @@ export type GradientOverlay = Readonly<{
 /**
  * The `cornerHandles` query (V107-H3), in page space: the handle inside each corner of the one
  * selected rectangle, frame or component, in the order of `cornerRadii`, with the radii as drawn
- * and their limit, half the shorter side.
+ * and `max`, half the shorter side: the limit of a drag of all four corners.
  */
 export type CornerHandles = Readonly<{
   id: string;

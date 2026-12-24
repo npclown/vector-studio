@@ -2322,8 +2322,9 @@ export function createSelectTool(
     if (!state.moved && dx === 0 && dy === 0) return;
     if (
       !state.moved &&
-      (state.kind === 'move' || state.kind === 'duplicate') &&
-      state.slack &&
+      // V107-T4: nor does a corner radius handle round anything before it.
+      (((state.kind === 'move' || state.kind === 'duplicate') && state.slack) ||
+        state.kind === 'corner') &&
       distance(event.point, state.start) < DRAG_THRESHOLD / zoomOf(context)
     ) {
       return;
@@ -2521,16 +2522,18 @@ export function createSelectTool(
       }
     }
     // V107-T4: so does a click on a corner radius handle, without those handles.
-    if (state.kind === 'corner' && !state.moved) {
-      const at = event.point;
-      if (at.x === state.start.x && at.y === state.start.y) {
-        const { press } = state;
-        context.gesture.cancel();
-        state = { kind: 'idle' };
-        pointerDown(press, context, false, false, true, true);
-        if (state.kind !== 'idle') pointerUp(event, context);
-        return;
-      }
+    if (
+      state.kind === 'corner' &&
+      !state.moved &&
+      distance(event.point, state.start) < DRAG_THRESHOLD / zoomOf(context)
+    ) {
+      const { press } = state;
+      context.gesture.cancel();
+      state = { kind: 'idle' };
+      pointerDown(press, context, false, false, true, true);
+      // The release ends the replayed press where it began, as a click.
+      if (state.kind !== 'idle') pointerUp({ ...event, point: press.point }, context);
+      return;
     }
     // The up point ends the drag, so it updates like a move first.
     const gesture = (kind: SelectState['kind']) =>

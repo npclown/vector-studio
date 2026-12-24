@@ -122,6 +122,24 @@ describe('V107-A01 the handles', () => {
     });
   });
 
+  it('keep a radius above half the shorter side that is drawn so', () => {
+    const target = editorOf(scene({ r: { cornerRadii: [80, 0, 0, 0] } }));
+    select(target, 'r');
+    expect(handles(target)).toMatchObject({ radii: [80, 0, 0, 0], max: 50 });
+    expect(handles(target)!.points[0]).toEqual(at(180, 180));
+  });
+
+  it('need 64 screen pixels on both sides', () => {
+    const target = editorOf(scene({ s: { frame: box(900, 0, 64, 200) } }));
+    select(target, 's');
+    expect(handles(target)).not.toBeNull();
+    const under = editorOf(scene({ s: { frame: box(900, 0, 63.9, 200) } }));
+    select(under, 's');
+    expect(handles(under)).toBeNull();
+    zoom(under, 64 / 63.9);
+    expect(handles(under)).not.toBeNull();
+  });
+
   it('exist for a frame and a component', () => {
     const target = editorOf(scene({ f: { cornerRadii: [20, 20, 20, 20] } }));
     select(target, 'f');
@@ -250,6 +268,37 @@ describe('V107-A02 the press', () => {
     expect(node(target, 'f').frame).toEqual(box(420, 0, 200, 200));
   });
 
+  it('reaches 8 screen pixels, and takes the nearer of two handles', () => {
+    const target = editorOf();
+    select(target, 'r');
+    drag(target, [at(124, 116), at(134, 126)]);
+    expect(radii(target, 'r')).toEqual([10, 10, 10, 10]);
+    ok(target, { type: 'undo' });
+    drag(target, [at(124.1, 116), at(134.1, 126)]);
+    expect(radii(target, 'r')).toEqual([0, 0, 0, 0]);
+    expect(node(target, 'r').frame).toEqual(box(110, 110, 200, 100));
+    zoom(target, 2);
+    drag(target, [at(114.1, 126), at(124.1, 136)]);
+    expect(radii(target, 'r')).toEqual([0, 0, 0, 0]);
+    // Handles 8 apart at (128, 128) and (136, 128): a press between them takes the nearer one.
+    for (const [x, corner] of [
+      [131, 0],
+      [133, 1],
+    ] as const) {
+      const near = editorOf(
+        scene({ s: { frame: box(100, 100, 64, 200), cornerRadii: [28, 28, 28, 28] } }),
+      );
+      select(near, 's');
+      expect(handles(near)!.points.slice(0, 2)).toEqual([at(128, 128), at(136, 128)]);
+      // Toward the top-left corner: its radius shrinks, the top-right one's grows to its limit.
+      drag(near, [at(x, 128), at(x - 10, 118)], alt);
+      const expected = [28, 28, 28, 28];
+      expected[corner] = corner === 0 ? 18 : 28;
+      expect(radii(near, 's')).toEqual(expected);
+      expect(depth(near)).toBe(corner === 0 ? 1 : 0);
+    }
+  });
+
   it('takes, of handles at one place, the one whose corner is nearest', () => {
     for (const [dx, dy, corner] of [
       [-3, -3, 0],
@@ -316,8 +365,18 @@ describe('V107-A03 the drag', () => {
     expect(depth(odd)).toBe(1);
   });
 
-  it('works in the axes of a rotated layer', () => {
-    const target = editorOf(scene({ r: { rotation: Math.PI / 2 } }));
+  it('works in the axes of a rotated layer in a rotated frame, and on a component', () => {
+    const part = editorOf();
+    select(part, 'c');
+    drag(part, [at(716, 16), at(726, 26)]);
+    expect(radii(part, 'c')).toEqual([10, 10, 10, 10]);
+
+    const target = editorOf(
+      scene({
+        f: { rotation: Math.PI / 2, children: ['k', 'r'] },
+        r: { parent: 'f', frame: box(0, 0, 200, 100), rotation: 0.4 },
+      }),
+    );
     select(target, 'r');
     const { points } = handles(target)!;
     const [from, , opposite] = points;
@@ -376,7 +435,7 @@ describe('V107-A03 the drag', () => {
     expect(target.query({ type: 'document' })).toBe(before);
     expect(depth(target)).toBe(0);
     // A movement too small to change the value leaves the other corners as they are.
-    drag(target, [at(116, 116), at(116.4, 116.4)]);
+    drag(target, [at(116, 116), at(120, 120), at(116.4, 116.4)]);
     expect(radii(target, 'r')).toEqual([6, 0, 0, 0]);
     expect(depth(target)).toBe(0);
     send(target, 'pointerdown', at(116, 116));
@@ -394,6 +453,88 @@ describe('V107-A03 the drag', () => {
   });
 });
 
+describe('V107-A03 radii that are not whole or above the limits', () => {
+  it('restores them after a drag out and back, and across the diagonal', () => {
+    for (const stored of [
+      [10.4, 10.4, 10.4, 10.4],
+      [10.5, 10.5, 10.5, 10.5],
+      [80, 0, 0, 0],
+      [90, 30, 60, 20],
+      [999, 999, 999, 999],
+    ]) {
+      for (const modifiers of [none, alt]) {
+        const target = editorOf(scene({ r: { cornerRadii: stored } }));
+        select(target, 'r');
+        const before = target.query({ type: 'document' });
+        const from = handles(target)!.points[0];
+        drag(target, [from, plus(from, 20, 20), from], modifiers);
+        expect(target.query({ type: 'document' })).toBe(before);
+        drag(target, [from, plus(from, 20, 20), plus(from, 9, -9)], modifiers);
+        expect(target.query({ type: 'document' })).toBe(before);
+        // Under half a unit along the diagonal.
+        drag(target, [from, plus(from, 20, 20), plus(from, 0.4, 0.4)], modifiers);
+        expect(target.query({ type: 'document' })).toBe(before);
+        expect(depth(target)).toBe(0);
+      }
+    }
+  });
+
+  it('rounds from a radius that is not whole', () => {
+    const target = editorOf(scene({ r: { cornerRadii: [10.4, 10.4, 10.4, 10.4] } }));
+    select(target, 'r');
+    send(target, 'pointerdown', at(116, 116));
+    send(target, 'pointermove', at(126, 126));
+    expect(radii(target, 'r')).toEqual([20, 20, 20, 20]);
+    send(target, 'pointermove', at(115.4, 115.4));
+    expect(radii(target, 'r')).toEqual([10, 10, 10, 10]);
+    send(target, 'pointermove', at(116.5, 116.5));
+    expect(radii(target, 'r')).toEqual([11, 11, 11, 11]);
+    send(target, 'pointerup', at(116.5, 116.5));
+  });
+
+  it('with Alt, writes what is drawn and stops at the neighbours', () => {
+    // A pill by a large number: the corner follows the pointer, the others keep their look.
+    for (const stored of [100, 999]) {
+      const target = editorOf(scene({ r: { cornerRadii: [stored, stored, stored, stored] } }));
+      select(target, 'r');
+      drag(target, [at(150, 150), at(140, 140)], alt);
+      expect(radii(target, 'r')).toEqual([40, 50, 50, 50]);
+      expect(handles(target)!.points[0]).toEqual(at(140, 140));
+      expect(handles(target)!.radii).toEqual([40, 50, 50, 50]);
+    }
+    // Alone a corner passes half the shorter side, up to the arcs of its neighbours.
+    const target = editorOf(scene({ r: { cornerRadii: [80, 30, 0, 10] } }));
+    select(target, 'r');
+    drag(target, [at(180, 180), at(176, 176)], alt);
+    expect(radii(target, 'r')).toEqual([76, 30, 0, 10]);
+    drag(target, [at(176, 176), at(300, 300)], alt);
+    expect(radii(target, 'r')).toEqual([90, 30, 0, 10]);
+    // Without Alt all four come to half the shorter side at most.
+    drag(target, [at(190, 190), at(186, 186)]);
+    expect(radii(target, 'r')).toEqual([50, 50, 50, 50]);
+  });
+
+  it('changes nothing within 4 screen pixels of the press', () => {
+    const target = editorOf();
+    select(target, 'r');
+    send(target, 'pointerdown', at(116, 116));
+    send(target, 'pointermove', at(118.5, 118.5));
+    expect(radii(target, 'r')).toEqual([0, 0, 0, 0]);
+    send(target, 'pointermove', at(119, 119));
+    expect(radii(target, 'r')).toEqual([3, 3, 3, 3]);
+    send(target, 'pointerup', at(119, 119));
+    expect(depth(target)).toBe(1);
+    zoom(target, 2);
+    send(target, 'pointerdown', at(108, 108));
+    send(target, 'pointermove', at(109, 109));
+    expect(radii(target, 'r')).toEqual([3, 3, 3, 3]);
+    send(target, 'pointermove', at(110, 110));
+    expect(radii(target, 'r')).toEqual([5, 5, 5, 5]);
+    send(target, 'pointerup', at(110, 110));
+    expect(depth(target)).toBe(2);
+  });
+});
+
 describe('V107-A04 a click on a handle', () => {
   it('selects the layer under it in a selected frame', () => {
     const target = editorOf();
@@ -401,6 +542,26 @@ describe('V107-A04 a click on a handle', () => {
     drag(target, [at(416, 16)]);
     expect(selected(target)).toEqual(['k']);
     expect(depth(target)).toBe(0);
+  });
+
+  it('selects it when the pointer slips, and acts with Shift and the deep key as beside it', () => {
+    const target = editorOf();
+    select(target, 'f');
+    send(target, 'pointerdown', at(416, 16));
+    send(target, 'pointermove', at(418, 18));
+    send(target, 'pointerup', at(418.5, 18.5));
+    expect(selected(target)).toEqual(['k']);
+    expect(radii(target, 'f')).toBeUndefined();
+    expect(depth(target)).toBe(0);
+    for (const modifiers of [{ ...none, shift: true }, ctrl, alt]) {
+      const [on, beside] = [at(416, 16), at(450, 50)].map((point) => {
+        const probe = editorOf();
+        select(probe, 'f');
+        drag(probe, [point], modifiers);
+        return [selected(probe), probe.query({ type: 'scope' }), depth(probe)];
+      });
+      expect(on).toEqual(beside);
+    }
   });
 
   it('keeps a selected rectangle, and clears the selection on a frame without a fill', () => {

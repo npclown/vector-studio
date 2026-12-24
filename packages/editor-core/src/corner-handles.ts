@@ -28,11 +28,9 @@ export type CornerIndex = 0 | 1 | 2 | 3;
 /** The layer whose corners have handles, as a corner drag reads it at the press. */
 export type CornerTarget = Readonly<{
   id: string;
-  /** The stored radii, four zeros for a square frame. */
-  stored: CornerRadii;
   /** The radii as drawn (`clampedRadii`). */
   drawn: CornerRadii;
-  /** Half the shorter side. */
+  /** Half the shorter side: the limit of a drag of all four corners. */
   max: number;
   width: number;
   height: number;
@@ -61,7 +59,6 @@ export function cornerTarget(
   const space = spaceOf(documentTree(document), node.parent);
   return {
     id,
-    stored,
     drawn: clampedRadii(stored, width, height),
     max: Math.min(width, height) / 2,
     width,
@@ -73,9 +70,10 @@ export function cornerTarget(
 
 /** V107-H2: the four handles in page space. */
 export function cornerPoints(target: CornerTarget, zoom: number): PageCorners {
-  const { width, height, matrix, max } = target;
+  const { width, height, matrix } = target;
   const at = (index: CornerIndex) => {
-    const d = Math.min(Math.max(target.drawn[index], CORNER_INSET / zoom), max);
+    // A side is at least `CORNER_MIN_SIDE`, so the inset stays in the corner's quarter.
+    const d = Math.max(target.drawn[index], CORNER_INSET / zoom);
     const [sx, sy] = INWARD[index];
     return apply(matrix, sx > 0 ? d : width - d, sy > 0 ? d : height - d);
   };
@@ -146,14 +144,18 @@ export function cornerDrag(
 ): DocumentCommand | null {
   const local = rotate(-target.turn, point.x - start.x, point.y - start.y);
   const [sx, sy] = INWARD[index];
-  const before = target.drawn[index];
-  const radius = Math.min(
-    Math.max(Math.round(before + (local.x * sx + local.y * sy) / 2), 0),
-    target.max,
-  );
+  const t = (local.x * sx + local.y * sy) / 2;
+  // Less than half a unit along the diagonal is no change, whatever the radius rounds to.
+  if (Math.abs(t) < 0.5) return null;
+  const { drawn, width, height } = target;
+  const before = drawn[index];
+  // Alone, a corner may grow until it meets the drawn arcs of its two neighbours.
+  const across = drawn[index ^ 1]!;
+  const along = drawn[3 - index]!;
+  const limit = single ? Math.min(width - across, height - along) : target.max;
+  const radius = Math.min(Math.max(Math.round(before + t), 0), limit);
   if (radius === before) return null;
-  const [a, b, c, d] = target.stored.map((stored, corner) =>
-    single && corner !== index ? stored : radius,
-  );
+  // With `single` the others take their drawn radii, so that the result is drawn as stored.
+  const [a, b, c, d] = drawn.map((other, corner) => (single && corner !== index ? other : radius));
   return { type: 'setStyle', ids: [target.id], style: { cornerRadii: [a!, b!, c!, d!] } };
 }
