@@ -34,6 +34,14 @@ export { exportPng, type ExportPngOptions } from './export-image.js';
 // V-72 contract, sections 2 and 3: the same as a JPEG, and a PDF with a page per entry.
 export { exportJpeg, type ExportJpegOptions } from './export-image.js';
 export { exportPdf, type ExportPdfOptions } from './export-pdf.js';
+// V-104 contract, section 2: an export written to the system clipboard, as PNG or as SVG text.
+export {
+  copyAs,
+  subscribeCopyAsNotices,
+  type CopyAsFormat,
+  type CopyAsNotice,
+  type CopyAsOptions,
+} from './export-clipboard.js';
 
 // V-32 image contract: the image source port (H1), the E1 header parser, and pasted, dropped and
 // picked image files (H2, H3).
@@ -159,6 +167,7 @@ export type {
   GradientEditState,
   GradientKind,
   GradientOverlay,
+  CornerHandles,
   GradientSlot,
   GradientSpread,
   GradientStop,

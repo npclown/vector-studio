@@ -17,7 +17,8 @@ export const SAME_PROPERTIES: readonly SameProperty[] = [
   'component',
 ];
 
-const LABELS: Readonly<Record<SameProperty, string>> = Object.freeze({
+/** The items' names, as the menu and the command search show them. */
+export const SAME_LABELS: Readonly<Record<SameProperty, string>> = Object.freeze({
   fill: 'Select same fill',
   stroke: 'Select same stroke',
   effect: 'Select same effects',
@@ -182,7 +183,7 @@ export function selectSameActions(
     }
     actions.push({
       property,
-      label: LABELS[property],
+      label: SAME_LABELS[property],
       ids: taken.size === 0 ? null : [reference.id, ...taken],
     });
   }

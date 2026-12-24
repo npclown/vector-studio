@@ -122,6 +122,7 @@ export const STRUCTURAL_QUERIES: ReadonlySet<Query['type']> = new Set<Query['typ
   'pathOverlay',
   'imageCropOverlay',
   'gradientOverlay',
+  'cornerHandles',
   'textEditOverlay',
   'snap',
   'extensions',

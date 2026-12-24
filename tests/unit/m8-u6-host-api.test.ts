@@ -113,6 +113,8 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     // V-78 adds the auto layout patch of `setLayout`.
     'AutoLayoutPatch',
     'LayoutLimitsPatch',
+    // V-107 (corner radius handles) adds the result of the `cornerHandles` query.
+    'CornerHandles',
     // V-30 (export) adds the export scene types of the `exportScene` query.
     'ExportNode',
     // V-100 (distances with Alt) adds the result of the `distances` query.
@@ -157,6 +159,10 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'svgToFragment',
   ],
   react: [
+    // V-104 adds the copy of an export to the system clipboard.
+    'CopyAsFormat',
+    'CopyAsNotice',
+    'CopyAsOptions',
     // V-30 (export) adds the PNG export.
     'ExportPngOptions',
     // V-72 adds the JPEG and PDF exports.
@@ -180,6 +186,7 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'SVG_FILE_OFFSET',
     'SvgFileImport',
     'SvgFileLike',
+    'copyAs',
     'createImageSource',
     'exportJpeg',
     'exportPdf',
@@ -194,6 +201,7 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'placeImagesFromPicker',
     'raiseImageNotice',
     'readImageHeader',
+    'subscribeCopyAsNotices',
     'subscribeImageNotices',
     'useActivePage',
     'useEditorQuery',
@@ -226,6 +234,8 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'EditorToolbarProps',
     // V-30 (export).
     'ExportPanel',
+    // V-106 (the host's commands in the command search).
+    'HostCommand',
     // V-33 (SVG import).
     'ImportPanel',
     // V-37 (the focused layer of an instance).

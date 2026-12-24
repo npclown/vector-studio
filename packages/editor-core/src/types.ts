@@ -244,6 +244,18 @@ export type GradientOverlay = Readonly<{
   box: PageCorners;
 }>;
 
+/**
+ * The `cornerHandles` query (V107-H3), in page space: the handle inside each corner of the one
+ * selected rectangle, frame or component, in the order of `cornerRadii`, with the radii as drawn
+ * and `max`, half the shorter side: the limit of a drag of all four corners.
+ */
+export type CornerHandles = Readonly<{
+  id: string;
+  points: PageCorners;
+  radii: CornerRadii;
+  max: number;
+}>;
+
 /** Which line a caret at a soft wrap is drawn on (MVP M6b contract, section 2). */
 export type TextAffinity = 'downstream' | 'upstream';
 
@@ -1327,6 +1339,12 @@ export type Query =
   /** The edited gradient's line and stops in page space, or null outside the mode (V91-E2). */
   | Readonly<{ type: 'gradientOverlay' }>
   /**
+   * The corner radius handles of the selection (V-107 contract, V107-H3), or null: with another
+   * tool than `select`, without exactly one unlocked rectangle, frame or component selected, for
+   * one under 64 screen pixels on a side, and in path edit, text edit, crop and gradient edit mode.
+   */
+  | Readonly<{ type: 'cornerHandles' }>
+  /**
    * The layout of a text node through the editor's cache (M6a contract, section 5), or null
    * without a port or for an ID that names no text node.
    */
@@ -1539,39 +1557,42 @@ export type QueryResult<Q extends Query> = Q extends { type: 'document' | 'commi
                                         ? GradientEditState | null
                                         : Q extends { type: 'gradientOverlay' }
                                           ? GradientOverlay | null
-                                          : Q extends { type: 'pathOverlay' }
-                                            ? PathEditOverlay | null
-                                            : Q extends { type: 'textLayout' }
-                                              ? TextLayoutResult | null
-                                              : Q extends { type: 'textEdit' }
-                                                ? TextEditState | null
-                                                : Q extends { type: 'textEditOverlay' }
-                                                  ? TextEditOverlay | null
-                                                  : Q extends { type: 'extensions' }
-                                                    ? readonly ExtensionSummary[]
-                                                    : Q extends { type: 'exportScene' }
-                                                      ? ExportScene | null
-                                                      : Q extends { type: 'exportSvg' }
-                                                        ? string | null
-                                                        : Q extends { type: 'exportSvgOmissions' }
-                                                          ? readonly ExportOmission[]
-                                                          : Q extends {
-                                                                type: 'sampleColor' | 'pickedColor';
-                                                              }
-                                                            ? Color | null
-                                                            : Q extends { type: 'distances' }
-                                                              ? DistanceOverlay | null
-                                                              : Q extends { type: 'effectKinds' }
-                                                                ? readonly Effect['kind'][]
-                                                                : Q extends {
-                                                                      type: 'instanceLayerAt';
-                                                                    }
-                                                                  ? string | null
+                                          : Q extends { type: 'cornerHandles' }
+                                            ? CornerHandles | null
+                                            : Q extends { type: 'pathOverlay' }
+                                              ? PathEditOverlay | null
+                                              : Q extends { type: 'textLayout' }
+                                                ? TextLayoutResult | null
+                                                : Q extends { type: 'textEdit' }
+                                                  ? TextEditState | null
+                                                  : Q extends { type: 'textEditOverlay' }
+                                                    ? TextEditOverlay | null
+                                                    : Q extends { type: 'extensions' }
+                                                      ? readonly ExtensionSummary[]
+                                                      : Q extends { type: 'exportScene' }
+                                                        ? ExportScene | null
+                                                        : Q extends { type: 'exportSvg' }
+                                                          ? string | null
+                                                          : Q extends { type: 'exportSvgOmissions' }
+                                                            ? readonly ExportOmission[]
+                                                            : Q extends {
+                                                                  type:
+                                                                    'sampleColor' | 'pickedColor';
+                                                                }
+                                                              ? Color | null
+                                                              : Q extends { type: 'distances' }
+                                                                ? DistanceOverlay | null
+                                                                : Q extends { type: 'effectKinds' }
+                                                                  ? readonly Effect['kind'][]
                                                                   : Q extends {
-                                                                        type: 'instanceLayerCorners';
+                                                                        type: 'instanceLayerAt';
                                                                       }
-                                                                    ? readonly PagePoint[] | null
-                                                                    : number;
+                                                                    ? string | null
+                                                                    : Q extends {
+                                                                          type: 'instanceLayerCorners';
+                                                                        }
+                                                                      ? readonly PagePoint[] | null
+                                                                      : number;
 
 export type DocumentChangeCause =
   'command' | 'gesture-update' | 'gesture-commit' | 'gesture-cancel' | 'undo' | 'redo' | 'load';
