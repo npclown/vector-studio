@@ -7,7 +7,9 @@ import {
   DOCUMENT_ERROR_CODES,
   MAX_TEXT_LENGTH,
   isValidId,
-  TEXT_FLAGS,
+  TEXT_STYLE_KEYS,
+  textStyleKeyOn,
+  textStyleKeyPatch,
   textStyleOf,
   validateAnyDocument,
   type Color,
@@ -16,6 +18,8 @@ import {
   type Frame,
   type ParseResult,
   type TextFlag,
+  type TextStyleKey,
+  type TextTraits,
   type TextNodeV8,
 } from '@vector-studio/model';
 import {
@@ -67,7 +71,7 @@ import {
 } from './keymap.js';
 import { SceneProjector, type EffectProjection } from './projector.js';
 import {
-  flagOnOver,
+  styleKeyOnOver,
   TextLayoutCache,
   layoutRequest,
   requestRun,
@@ -2271,7 +2275,7 @@ class EditorCore implements Editor {
         // V49-E3.
         return this.run({
           type: 'toggleTextStyle',
-          key: (binding.args as { key: TextFlag }).key,
+          key: (binding.args as { key: TextStyleKey }).key,
         });
       case 'toggleVisible': {
         // V31-E5: hide all when any selected node is visible, else show all; one step.
@@ -3117,15 +3121,16 @@ class EditorCore implements Editor {
    * (M6b section 7.3).
    */
   private toggleTextStyle(key: unknown): CommandResult {
-    if (!(TEXT_FLAGS as readonly unknown[]).includes(key)) {
+    if (!(TEXT_STYLE_KEYS as readonly unknown[]).includes(key)) {
       return failure('editor.invalid-command', '/key');
     }
-    const flag = key as TextFlag;
+    const styleKey = key as TextStyleKey;
     const edit = this.textEdit;
-    if (edit === null) return this.toggleSelectedTexts(flag);
+    if (edit === null) return this.toggleSelectedTexts(styleKey);
     if (edit.pending !== null) {
       const { pending } = edit;
-      const style = textStyleOf({ ...pending.style, [flag]: pending.style[flag] !== true });
+      const patch = textStyleKeyPatch(styleKey, !textStyleKeyOn(pending.style, styleKey));
+      const style = textStyleOf({ ...pending.style, ...patch });
       this.setTextEditState({ ...edit, pending: { ...pending, style } });
       return { ok: true, ids: [] };
     }
@@ -3134,15 +3139,18 @@ class EditorCore implements Editor {
     const start = Math.min(edit.anchor, edit.focus);
     const end = Math.max(edit.anchor, edit.focus);
     if (start < end) {
-      const on = !flagOnOver(node.runs, start, end, flag);
-      return this.run({ type: 'setTextStyle', id: node.id, start, end, style: { [flag]: on } });
+      const style = textStyleKeyPatch(styleKey, !styleKeyOnOver(node.runs, start, end, styleKey));
+      return this.run({ type: 'setTextStyle', id: node.id, start, end, style });
     }
     // The typing style holds only what differs from the style the next character would take.
-    const base = styleBefore(node.runs, start)[flag] === true;
-    const typing: { bold?: boolean; italic?: boolean; underline?: boolean } = { ...edit.typing };
-    const on = !(typing[flag] ?? base);
-    if (on === base) delete typing[flag];
-    else typing[flag] = on;
+    const base = styleBefore(node.runs, start);
+    const on = !textStyleKeyOn({ ...base, ...edit.typing }, styleKey);
+    const { [styleKey === 'bold' ? 'weight' : styleKey]: _old, ...rest } = edit.typing ?? {};
+    void _old;
+    const typing: TextTraits =
+      on === textStyleKeyOn(base, styleKey)
+        ? rest
+        : { ...rest, ...textStyleKeyPatch(styleKey, on) };
     this.setTextEditState(
       Object.keys(typing).length === 0 ? freezeTextEdit(edit, true) : { ...edit, typing },
     );
@@ -3164,19 +3172,19 @@ class EditorCore implements Editor {
   }
 
   /** V49-E2 outside edit mode: every selected, unlocked text node's whole text, as one step. */
-  private toggleSelectedTexts(flag: TextFlag): CommandResult {
+  private toggleSelectedTexts(key: TextStyleKey): CommandResult {
     const nodes = this.selection.flatMap((id) => {
       const node = editableText(this.document, this.activePage, id);
       return node === undefined || isLocked(this.document, id) ? [] : [node];
     });
     if (nodes.length === 0) return { ok: true, ids: [] };
-    const on = !nodes.every((node) => node.runs.every((run) => run[flag] === true));
+    const on = !nodes.every((node) => node.runs.every((run) => textStyleKeyOn(run, key)));
     const commands = nodes.map((node): DocumentCommand => ({
       type: 'setTextStyle',
       id: node.id,
       start: 0,
       end: textLength(node.runs),
-      style: { [flag]: on },
+      style: textStyleKeyPatch(key, on),
     }));
     if (commands.length === 1) return this.run(commands[0]!);
     this.interrupt();
@@ -3970,7 +3978,7 @@ class EditorCore implements Editor {
   }
 
   /**
-   * V49-E2: after a document change at an unmoved caret, the typing style keeps only the flags that
+   * V49-E2: after a document change at an unmoved caret, the typing style keeps only the fields that
    * still differ from the style the next character would take. Not while composing, whose own text
    * already has the style.
    */
@@ -3981,8 +3989,10 @@ class EditorCore implements Editor {
       edit.id === null ? undefined : editableText(this.document, this.activePage, edit.id);
     if (node === undefined) return;
     const base = styleBefore(node.runs, edit.focus);
-    const kept = Object.entries(edit.typing).filter(
-      ([flag, on]) => on !== (base[flag as TextFlag] === true),
+    const kept = Object.entries(edit.typing).filter(([key, value]) =>
+      key === 'weight'
+        ? value !== (base.weight ?? 400)
+        : value !== (base[key as TextFlag] === true),
     );
     if (kept.length === Object.keys(edit.typing).length) return;
     this.setTextEditState(

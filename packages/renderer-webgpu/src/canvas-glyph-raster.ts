@@ -60,7 +60,7 @@ export function createCanvasGlyphRaster(options: CanvasGlyphRasterOptions = {}):
     ctx.font = SENTINEL_FONT;
     const sentinel = ctx.font;
     // V49-R3: the face; the browser synthesizes one the family lacks, as in the DOM.
-    const face = `${request.italic === true ? 'italic ' : ''}${request.bold === true ? 'bold ' : ''}`;
+    const face = `${request.italic === true ? 'italic ' : ''}${request.weight === undefined ? '' : `${request.weight} `}`;
     ctx.font = `${face}${request.pixelSize}px ${request.fontList}`;
     if (ctx.font === sentinel) return false;
     if ('lang' in ctx) ctx.lang = request.lang;

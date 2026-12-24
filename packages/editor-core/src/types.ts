@@ -41,8 +41,8 @@ import type {
   ImageScaleMode,
   PathVerb,
   Stroke,
-  TextFlag,
-  TextFlags,
+  TextStyleKey,
+  TextTraits,
   TextNodeV8,
   TextRun,
   TextRunStyle,
@@ -190,8 +190,8 @@ export type TextAffinity = 'downstream' | 'upstream';
  */
 export type TextCaret = Readonly<{ anchor: number; focus: number; affinity: TextAffinity }>;
 
-/** The style a new text node takes (M6b-S2): one run's family, size, colour and V-49 flags. */
-export type TextStyle = Readonly<{ family: string; size: number; color: Color }> & TextFlags;
+/** The style a new text node takes (M6b-S2): one run's family, size, colour, weight and flags. */
+export type TextStyle = Readonly<{ family: string; size: number; color: Color }> & TextTraits;
 
 /** A text node the text tool placed but nothing created yet (M6b contract, section 3.2). */
 export type TextEditPending = Readonly<{
@@ -215,10 +215,10 @@ export type TextEditState = Readonly<{
   affinity: TextAffinity;
   composition: Readonly<{ start: number; end: number }> | null;
   /**
-   * V-49 contract, V49-E2: the flags the next typed text takes instead of those of the character
+   * V-49 contract, V49-E2: the weight and flags the next typed text takes instead of those of the character
    * before the caret (an explicit `false` turns one off); absent when none differs.
    */
-  typing?: TextFlags;
+  typing?: TextTraits;
 }>;
 
 /** Four page points in order: a box's top-left, top-right, bottom-right and bottom-left. */
@@ -683,7 +683,7 @@ export type DocumentCommand =
       text: string;
       style?: Readonly<Partial<TextRunStyle>>;
     }>
-  /** Sets `family`, `size`, `color`, `bold`, `italic` or `underline` over `[start, end)` (`0, 0` on an empty node only). */
+  /** Sets `family`, `size`, `color`, `weight`, `italic`, `underline` or `strikethrough` over `[start, end)` (`0, 0` on an empty node only). */
   | Readonly<{
       type: 'setTextStyle';
       id: string;
@@ -878,10 +878,10 @@ export type SessionCommand =
   /** Sets the text tool style (M6b-S2), a full `TextStyle`. */
   | Readonly<{ type: 'setTextToolStyle'; style: TextStyle }>
   /**
-   * Turns `bold`, `italic` or `underline` on or off (V49-E2): over the text edit selection, for
+   * Turns `bold` (a weight of 700), `italic`, `underline` or `strikethrough` on or off (V49-E2): over the text edit selection, for
    * the next typed text at a caret, else over every selected, unlocked text node as one step.
    */
-  | Readonly<{ type: 'toggleTextStyle'; key: TextFlag }>
+  | Readonly<{ type: 'toggleTextStyle'; key: TextStyleKey }>
   /** V-40: sets the polygon tool's side count, an integer from 3 to 60. */
   | Readonly<{ type: 'setPolygonSides'; sides: number }>;
 

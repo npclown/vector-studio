@@ -488,7 +488,7 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
   expect((await readDocument(page)).nodes[ids.F]).not.toHaveProperty('autoLayout');
   expect((await snapshotOf(page)).selection).toEqual([ids.F]);
 
-  // V-49: bold, italic and underline on a selected text node, then undone with its creation.
+  // V-49, V-70: bold, italic, underline and strikethrough on a selected text node, then undone with its creation.
   const text = await page.evaluate(() => {
     const { editor } = window.__p5Host!;
     const result = editor.execute({
@@ -500,15 +500,16 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
     editor.execute({ type: 'setSelection', ids: result.ids });
     return result.ids[0]!;
   });
-  for (const [chord, flag] of [
-    ['Mod+B', 'bold'],
-    ['Mod+I', 'italic'],
-    ['Mod+U', 'underline'],
+  for (const [chord, style] of [
+    ['Mod+B', { weight: 700 }],
+    ['Mod+I', { italic: true }],
+    ['Mod+U', { underline: true }],
+    ['Mod+Shift+X', { strikethrough: true }],
   ] as const) {
     await step(chord);
-    expect((await readDocument(page)).nodes[text]).toMatchObject({ runs: [{ [flag]: true }] });
+    expect((await readDocument(page)).nodes[text]).toMatchObject({ runs: [style] });
   }
-  for (let i = 0; i < 4; i += 1) await press(page, 'Mod+Z');
+  for (let i = 0; i < 5; i += 1) await press(page, 'Mod+Z');
   expect((await readDocument(page)).nodes[text]).toBeUndefined();
 
   // V-54 (contract, V54-E4): copy the style of `F` and paste it onto itself, which changes nothing.

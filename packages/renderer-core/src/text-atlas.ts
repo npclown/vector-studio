@@ -1,5 +1,6 @@
 import {
   DIAGNOSTIC_CODES,
+  SCENE_TEXT_STRIKETHROUGH_RISE,
   SCENE_TEXT_UNDERLINE_OFFSET,
   type DiagnosticInput,
   type GlyphRasterPhase,
@@ -8,8 +9,9 @@ import {
   type RenderNodeSnapshot,
   type SceneAffine,
   type SceneTextRun,
+  type TextFaceWeight,
 } from '@vector-studio/contracts';
-import { clusterLocalBounds, underlineLocalBounds, type SceneBounds } from './scene-numeric.js';
+import { clusterLocalBounds, textBarLocalBounds, type SceneBounds } from './scene-numeric.js';
 
 export { clusterLocalBounds, getTextLocalBounds } from './scene-numeric.js';
 
@@ -188,8 +190,8 @@ export type AtlasRequest = Readonly<{
   generation: number;
   lang: string;
   fontList: string;
-  /** V49-R3: the face, present only when true. */
-  bold?: true;
+  /** V49-R3, V70-L1: the face, present only when not regular or upright. */
+  weight?: TextFaceWeight;
   italic?: true;
   text: string;
   bucket: number;
@@ -988,20 +990,20 @@ function baseKey(request: AtlasRequest): string {
   ]);
 }
 
-type Face = Readonly<{ bold?: true; italic?: true }>;
+type Face = Readonly<{ weight?: TextFaceWeight; italic?: true }>;
 
-/** V49-R3: the face flags that are on. */
+/** V49-R3: the face fields that are set. */
 function faceOf(value: Face): Face {
   return {
-    ...(value.bold === true ? { bold: true } : {}),
+    ...(value.weight === undefined ? {} : { weight: value.weight }),
     ...(value.italic === true ? { italic: true } : {}),
   };
 }
 
 /** The face's part of an atlas key; a regular cluster's keys stay E28's. */
 function faceKey(value: Face): readonly string[] {
-  if (value.bold !== true && value.italic !== true) return [];
-  return [`${value.bold === true ? 'b' : ''}${value.italic === true ? 'i' : ''}`];
+  if (value.weight === undefined && value.italic !== true) return [];
+  return [`${value.weight ?? ''}${value.italic === true ? 'i' : ''}`];
 }
 
 function compareFallback(left: AtlasEntry, right: AtlasEntry, bucket: number): number {
@@ -1060,7 +1062,7 @@ export type TextLeaf = Readonly<{
 export type TextLeafDraw = Readonly<{ first: number; count: number; page: number }>;
 export type TextFrame = Readonly<{
   atlas: AtlasFrame;
-  /** `TEXT_INSTANCE_FLOATS` floats per drawn cluster and underline (V49-R4). */
+  /** `TEXT_INSTANCE_FLOATS` floats per drawn cluster and bar (V49-R4, V70-R2). */
   instances: Float32Array;
   /** Per leaf, its draws in cluster order; empty when nothing of it is drawn. */
   draws: readonly (readonly TextLeafDraw[])[];
@@ -1078,11 +1080,11 @@ type Placed = Readonly<{
   color: readonly [number, number, number, number];
 }>;
 
-/** V49-R4: an underline's record, drawn before the cluster whose request index is `before`. */
+/** V49-R4, V70-R2: a bar's record, drawn before the cluster whose request index is `before`. */
 type Solid = Readonly<{ leaf: number; before: number; record: readonly number[] }>;
 
 /**
- * V49-R4: the instance record of an underline bar whose top-left maps to `(x, y)` and whose
+ * V49-R4: the instance record of an underline or strikethrough bar whose top-left maps to `(x, y)` and whose
  * width and height vectors map to `(xx, xy)` and `(yx, yy)`, in device px: the quad outset by
  * 1 px along each axis, its lengths and mode 2.
  */
@@ -1113,9 +1115,10 @@ function solidRecord(
   ];
 }
 
-/** V49-R4: the record of a run's underline, or null when it draws nothing. */
-function underlineRecord(
+/** V49-R4, V70-R2: the record of one of a run's bars, or null when it draws nothing. */
+function barRecord(
   run: SceneTextRun,
+  kind: 'underline' | 'strikethrough',
   bar: SceneBounds,
   map: SceneAffine,
   sigma: number,
@@ -1143,7 +1146,10 @@ function underlineRecord(
   const left = roundHalfUp(a * bar.minX + c * bar.minY + e);
   const right = roundHalfUp(a * bar.maxX + c * bar.minY + e);
   if (right <= left) return null;
-  const offset = Math.max(1, roundHalfUp(SCENE_TEXT_UNDERLINE_OFFSET * run.size * sigma));
+  const offset =
+    kind === 'underline'
+      ? Math.max(1, roundHalfUp(SCENE_TEXT_UNDERLINE_OFFSET * run.size * sigma))
+      : -Math.max(1, roundHalfUp(SCENE_TEXT_STRIKETHROUGH_RISE * run.size * sigma));
   const thickness = Math.max(1, roundHalfUp(height * sigma));
   return solidRecord([left, baseline + offset, right - left, 0, 0, thickness], color);
 }
@@ -1179,12 +1185,14 @@ export function planTextFrame(
       const snapped = uniform && size <= E28_RASTER_CAP;
       const alpha = run.color.a * opacity;
       const color = [run.color.r * alpha, run.color.g * alpha, run.color.b * alpha, alpha] as const;
-      // V49-R4: the underline goes under the run's glyphs.
-      const bar = underlineLocalBounds(run);
-      if (bar !== null && deviceBoundMeets(map, bar, target.width, target.height, guard)) {
-        const record = underlineRecord(run, bar, map, sigma, snapped, color);
+      // V49-R4, V70-R2: the underline goes under the run's glyphs and the strikethrough over them.
+      const addBar = (kind: 'underline' | 'strikethrough') => {
+        const bar = textBarLocalBounds(run, kind);
+        if (bar === null || !deviceBoundMeets(map, bar, target.width, target.height, guard)) return;
+        const record = barRecord(run, kind, bar, map, sigma, snapped, color);
         if (record !== null) solids.push({ leaf: leafIndex, before: requests.length, record });
-      }
+      };
+      addBar('underline');
       for (const cluster of run.clusters) {
         const bound = clusterLocalBounds(cluster, run.size);
         if (!deviceBoundMeets(map, bound, target.width, target.height, guard)) continue;
@@ -1215,6 +1223,7 @@ export function planTextFrame(
           color,
         });
       }
+      addBar('strikethrough');
     }
   });
   const frame = atlas.plan(target.generation, requests, holdsText, sceneGenerations);

@@ -14,7 +14,8 @@ import {
   type KeyBinding,
   type NodeV8,
   type TextEditState,
-  type TextFlag,
+  type TextStyleKey,
+  type TextWeight,
   type TextNodeV8,
 } from '@vector-studio/react';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -95,6 +96,7 @@ import {
   LINE_HEIGHT_RANGE,
   TEXT_ALIGNS,
   TEXT_FLAG_BUTTONS,
+  TEXT_WEIGHT_NAMES,
   TEXT_SIZINGS,
   TRANSFORM_FIELDS,
   commonOf,
@@ -396,14 +398,16 @@ function ConstraintSection({
   );
 }
 
-/** V49-U1: Bold, Italic and Underline; a press keeps the canvas's focus and text selection. */
+const TEXT_WEIGHTS = Object.keys(TEXT_WEIGHT_NAMES) as (keyof typeof TEXT_WEIGHT_NAMES)[];
+
+/** V49-U1, V70-U1: Bold, Italic, Underline and Strikethrough; a press keeps the canvas's focus and text selection. */
 function TextFlagButtons({
   style,
   toggle,
   onLeaveTextEdit,
 }: {
-  style: Pick<RunStyle, TextFlag>;
-  toggle: (key: TextFlag) => void;
+  style: Pick<RunStyle, TextStyleKey>;
+  toggle: (key: TextStyleKey) => void;
   onLeaveTextEdit: () => void;
 }) {
   return (
@@ -433,7 +437,12 @@ function TextFlagButtons({
               width: 28,
               fontWeight: key === 'bold' ? 700 : 400,
               fontStyle: key === 'italic' ? 'italic' : 'normal',
-              textDecoration: key === 'underline' ? 'underline' : 'none',
+              textDecoration:
+                key === 'underline'
+                  ? 'underline'
+                  : key === 'strikethrough'
+                    ? 'line-through'
+                    : 'none',
             }}
           >
             {label[0]}
@@ -469,7 +478,7 @@ function TextSection({
   // for a collapsed caret, where they show the caret's run (M8-Q9 (a)).
   const range = only === null ? null : textRange(only, textEdit);
   const runStyle = textRunStyle(texts, textEdit);
-  const { family, size, color } = runStyle;
+  const { family, size, color, weight } = runStyle;
   const runsDisabled = only === null || range === null;
   // The run fields' draft also resets when the text edit selection moves, since a canvas press
   // that commits a typed value can leave the caret on a run showing the old value (M8-R4).
@@ -574,6 +583,15 @@ function TextSection({
             const value = parseFontSize(text);
             return value !== null && setStyle({ size: value });
           }}
+        />
+        <Choice
+          label="Font weight"
+          value={weight.state === 'one' ? (`${weight.value}` as const) : null}
+          options={TEXT_WEIGHTS}
+          format={(value) => TEXT_WEIGHT_NAMES[value]}
+          disabled={runsDisabled}
+          onLeaveTextEdit={exitTextEdit}
+          onChange={(value) => void setStyle({ weight: Number(value) as TextWeight })}
         />
         {!colorBound && (
           <TextField

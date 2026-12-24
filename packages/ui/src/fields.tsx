@@ -108,6 +108,7 @@ export function Choice<T extends string>({
   disabled = false,
   format,
   onChange,
+  onLeaveTextEdit,
 }: {
   label: string;
   value: T | null;
@@ -116,6 +117,8 @@ export function Choice<T extends string>({
   /** The text of an option; default the value itself. */
   format?: (value: T) => string;
   onChange: (value: T) => void;
+  /** As `TextField`'s (M8-R4), for a menu of the text run fields. */
+  onLeaveTextEdit?: () => void;
 }) {
   return (
     <select
@@ -124,6 +127,12 @@ export function Choice<T extends string>({
       value={value ?? ''}
       disabled={disabled}
       onChange={(event) => onChange(event.currentTarget.value as T)}
+      onBlur={(event) => {
+        if (onLeaveTextEdit !== undefined && !inTextEditFocus(event.relatedTarget)) {
+          onLeaveTextEdit();
+        }
+      }}
+      data-text-edit-focus={onLeaveTextEdit === undefined ? undefined : ''}
     >
       {value === null && (
         <option value="" disabled>
