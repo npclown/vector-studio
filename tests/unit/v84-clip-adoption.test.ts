@@ -215,14 +215,15 @@ describe('V84-A05 dragging by the part outside', () => {
     expect(copyOf(at(240, 85))).toBe('q');
   });
 
+  const variant = (id: string, parent: string, bounds: Box, value?: string): Loose => ({
+    ...frame(id, parent, bounds, []),
+    type: 'symbol',
+    fill: { r: 0, g: 0, b: 1, a: 1 },
+    ...(value === undefined ? {} : { variant: { Kind: value } }),
+  });
+
   it('a component dropped on a set joins it first', () => {
     const set: Box = box(210, 60, 200, 60);
-    const variant = (id: string, parent: string, bounds: Box, value?: string): Loose => ({
-      ...frame(id, parent, bounds, []),
-      type: 'symbol',
-      fill: { r: 0, g: 0, b: 1, a: 1 },
-      ...(value === undefined ? {} : { variant: { Kind: value } }),
-    });
     const nodes = [
       frame('f', 'p1', box(100, 100, 100, 100), ['a'], OPEN),
       variant('a', 'f', box(80, -20, 40, 40)),
@@ -230,5 +231,43 @@ describe('V84-A05 dragging by the part outside', () => {
       variant('v', 's', box(150, 10, 20, 20), 'One'),
     ];
     expect(moved(nodes, at(205, 90), at(215, 90))).toBe('s');
+  });
+
+  // V-90: card f (100..200 square) with set s at 150..350 × 120..180, and component a below it.
+  const hanging = (extra: Record<string, unknown>, more: readonly Loose[] = []): Loose[] => [
+    frame('f', 'p1', box(100, 100, 100, 100), ['s'], extra),
+    { ...frame('s', 'f', box(50, 20, 200, 60), ['v', 'w']), type: 'symbolSet' },
+    variant('v', 's', box(10, 10, 20, 20), 'One'),
+    variant('w', 's', box(150, 10, 20, 20), 'Two'),
+    variant('a', 'p1', box(300, 400, 20, 20)),
+    ...more,
+  ];
+
+  it('a component dropped on the part of a set outside its open frame joins it (V-90)', () => {
+    expect(moved(hanging(OPEN), at(310, 410), at(180, 160))).toBe('s');
+    expect(moved(hanging(OPEN), at(310, 410), at(260, 160))).toBe('s');
+    expect(moved(hanging(OPEN), at(310, 410), at(260, 200))).toBe('p1');
+    // Nothing shows there when the card clips.
+    expect(moved(hanging({}), at(310, 410), at(180, 160))).toBe('s');
+    expect(moved(hanging({}), at(310, 410), at(260, 160))).toBe('p1');
+  });
+
+  it('whatever lies in front takes it, and only components join a set (V-90)', () => {
+    const behind = frame('q', 'p1', box(220, 0, 300, 300), []);
+    // The page's order is the list's: q in front of the card, then behind it.
+    expect(moved(hanging(OPEN, [behind]), at(310, 410), at(260, 160))).toBe('p1');
+    expect(moved([behind, ...hanging(OPEN)], at(310, 410), at(260, 160))).toBe('s');
+    const plain = hanging(OPEN).filter(({ id }) => id !== 'a');
+    const shape = rect('a', 'p1', box(300, 400, 20, 20));
+    expect(moved([...plain, shape], at(310, 410), at(260, 160))).toBe('p1');
+    const locked = hanging(OPEN).map((n) => (n.id === 's' ? { ...n, locked: true } : n));
+    expect(moved(locked, at(310, 410), at(260, 160))).toBe('p1');
+  });
+
+  it('a variant moved within the part outside stays in its set (V-90)', () => {
+    const target = editorOf(hanging(OPEN));
+    ok(target, { type: 'setSelection', ids: ['w'] });
+    drag(target, at(310, 140), at(280, 145));
+    expect(nodeIn(target, 'w').parent).toBe('s');
   });
 });

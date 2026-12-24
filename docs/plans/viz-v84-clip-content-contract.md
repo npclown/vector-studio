@@ -37,7 +37,7 @@ Out of scope: rounded frame corners, a switch on component sets or on one instan
   - An artboard still moves into a frame only when its whole box lies inside that frame's own box, open or not, and no clipping ancestor of that frame hides a corner.
   - **Drag by the outside part.** A dragged node keeps its open parent frame when the press was outside that frame's box, the node's page bounds still meet the frame's, and the innermost owner at the release is the one at the press, or an ancestor of the parent, or the page. So nudging a badge by the part that hangs out leaves it in its card, also across an artboard's edge; dragging it clear of the card, or into another frame, moves it out. The copies of an Alt-drag follow the same rule, only the copies left out of the search. A component that joins a set (V-37) does so first.
   - Otherwise as today: a badge pressed inside the card and dropped with the pointer outside leaves the card.
-  - Components, sets and instances are entered no more than today.
+  - Components and instances are entered no more than today. A set takes a dragged component (V-37) wherever the set shows and is the front-most frame or set under the pointer, so also on the part that hangs out of an open frame, and over a frame behind it (V-90, 2026-12-24). A locked set takes none, as a locked frame does (V31-E4).
 - **V84-E4 kept by edits.** The field stays with the frame through copy, duplicate and page copies, `createSymbol` of one frame (the symbol gets it), detaching an instance by command, by deleting its component, or by pasting it where its component is missing (the frame gets the source's), auto layout on or off, and every resize. A symbol made around several nodes clips, as today.
 
 ## 5. Command and panel
@@ -74,7 +74,6 @@ All existing unit tests pass unchanged, but for the style table of `m4-u4-next-h
 - Content far outside an open frame makes its opacity, blend or effect layer larger, as with a group.
 - A component set always clips, so on the canvas a variant's hanging part can be cut there while its instances show it whole.
 - Text that runs over its own box is drawn past an open frame's edge but not counted in the size of an export, as in a group today.
-- A component dropped on the part of a component set that hangs out of an open frame goes to the page: sets are entered no more than before. Backlog.
 - Zoom to fit uses the frames' boxes, so a page's outermost hanging content can lie outside the view.
 
 ## 9. Units and record
