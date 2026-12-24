@@ -105,7 +105,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-88 | Reusable effect styles (shadows and blurs), and updating a text or effect style from the selection (V-81 limits, 2026-12-24) | Full | Done | Done 2026-12-24 (#656), headed Chrome and Edge 102/102; [contract](viz-v88-effect-styles-contract.md) |
 | V-93 | Select inner layers directly: Ctrl+click, Shift+Enter for the parent, Tab for the siblings (inventory 2026-12-24) | Full | Done | Done 2026-12-24 (#662), headed Chrome and Edge ([contract and record](viz-v93-select-inner-contract.md#7-record)) |
 | V-94 | A list of all shortcuts, and shortcuts for aligning, renaming, framing the selection and swapping fill and stroke (inventory 2026-12-24) | Full | Done | Done 2026-12-25 (#663); [contract](viz-v94-shortcuts-contract.md), [record](../evidence/v94/record.md) |
-| V-96 | Search in the layer list by name, and a right click menu on its rows with the canvas menu's items and Rename (comparison with Figma, 2026-12-24) | Full | In review | In review 2026-12-24; [contract](viz-v96-layer-search-menu-contract.md) |
+| V-96 | Search in the layer list by name, and a right click menu on its rows with the canvas menu's items and Rename (comparison with Figma, 2026-12-24) | Full | Done | Done 2026-12-25 (#666), headed Chrome and Edge 168/168; [contract and record](viz-v96-layer-search-menu-contract.md#8-record) |
 | V-97 | Reorder pages in the page list by dragging a page's button or with Alt+arrow keys, through the existing `movePage` (inventory 2026-12-24) | Full | Done | Done 2026-12-25 (#664), headed Chrome and Edge 118/118; [contract and record](viz-v97-page-reorder-contract.md#6-documents-and-record) |
 
 ## V-1: path appearance editing
