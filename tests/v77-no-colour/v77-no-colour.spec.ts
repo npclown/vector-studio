@@ -101,7 +101,7 @@ test('V77-A5 the picker over an image layer is covered until a colour is picked'
     );
   // Not black: the browser confirms no pick that ends on the starting value.
   const start = await picker.inputValue();
-  expect(start).toBe('#000001');
+  expect(start).toBe('#010101');
   await picker.focus();
   await send('input', '#ff8a00');
   await expect(cover).toHaveCount(0);
@@ -128,7 +128,13 @@ test('V77-A5 the picker over an image layer is covered until a colour is picked'
   expect(await documentText(page)).toBe(before);
   expect(await picker.evaluate((now, old) => now === old, element)).toBe(true);
 
-  // Black is a pick like any other.
+  // Black is a pick like any other, at first and after another colour.
+  await send('input', '#000000');
+  await expect(cover).toHaveCount(0);
+  await send('change', '#000000');
+  await expect(field).toHaveValue('#000000');
+  await ok(page, { type: 'undo' });
+  await expect(cover).toBeVisible();
   await send('input', '#ff8a00');
   await send('input', '#000000');
   await expect(cover).toHaveCount(0);

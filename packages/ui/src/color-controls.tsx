@@ -154,7 +154,7 @@ export function ColorWell({
   const well = plain ? (
     picker
   ) : (
-    // Dimmed as a whole: a see-through cover would let the input's black show.
+    // Dimmed as a whole: a see-through cover would let the input's own dark colour show.
     <span
       style={{
         position: 'relative',
@@ -197,9 +197,9 @@ export function ColorWell({
 
 /**
  * The input's value under the cover: a colour input always has one. The browser confirms no pick
- * that ends on its starting value, so it is a near-black that nobody picks, not black (V77-N2).
+ * that ends on its starting value, so it is not black but the next grey, which moving only the hue leaves alone (V77-N2).
  */
-const NO_COLOUR = '#000001';
+const NO_COLOUR = '#010101';
 
 /** V77-N2: the cover of a picker without a single colour, inside the input's own border. */
 const COVER = {
