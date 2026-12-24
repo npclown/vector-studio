@@ -57,6 +57,13 @@ import {
   type GradientHandle,
   type GradientTarget,
 } from './gradient-edit.js';
+import {
+  cornerDrag,
+  cornerHit,
+  cornerTarget,
+  type CornerIndex,
+  type CornerTarget,
+} from './corner-handles.js';
 import { isModifierKey } from './keymap.js';
 import { canonicalRefs, hasRef, pathTargetAt, segmentParameter } from './path-edit.js';
 import { inSegment, outSegment, readAnchorModel } from './paths.js';
@@ -1243,6 +1250,20 @@ type SelectState =
       /** The pointer of the last update; null before the first movement. */
       last: LastPointer | null;
     }
+  | {
+      /**
+       * A drag of a corner radius handle (V-107 contract, section 3). `target` is the layer at the
+       * press, from which every update starts; `press` is replayed by a click (V107-T4).
+       */
+      kind: 'corner';
+      start: PagePoint;
+      moved: boolean;
+      target: CornerTarget;
+      corner: CornerIndex;
+      press: Pointer;
+      /** The pointer of the last update; null before the first movement. */
+      last: LastPointer | null;
+    }
   /**
    * A press with the deep key that waits (V93-D2): a release selects the inner node, a drag runs
    * `event` as the press without that key's meaning. Tool state, not a gesture.
@@ -1804,6 +1825,18 @@ export function createSelectTool(
     context.execute({ type: 'setTextSelection', anchor: edit.anchor, focus: offset, affinity });
   }
 
+  /** V107-T2, T3: the radii of a corner drag at `point`, from the layer at the press. */
+  function cornerMove(
+    current: Extract<SelectState, { kind: 'corner' }>,
+    { point, modifiers }: LastPointer,
+    context: ToolContext,
+  ): void {
+    current.last = { point, modifiers };
+    const { target, corner, start } = current;
+    const command = cornerDrag(target, corner, start, point, modifiers.alt);
+    context.gesture.replace(command === null ? [] : [command]);
+  }
+
   /** V93-D1: the platform's `Mod` without Alt. */
   const isDeep = ({ ctrl, meta, alt }: Modifiers) => (platform === 'mac' ? meta : ctrl) && !alt;
 
@@ -1847,6 +1880,8 @@ export function createSelectTool(
     edgesOff = false,
     /** Whether a deep-key press is one (V93-D2); false when its drag runs it as a plain press. */
     deep = true,
+    /** V107-T4: a click on a corner radius handle replays its press without those handles. */
+    cornersOff = false,
   ): void {
     if (state.kind !== 'idle') return;
     const document = context.query({ type: 'document' });
@@ -1912,6 +1947,23 @@ export function createSelectTool(
           last: null,
           bounds: bounds === null ? null : boxOfFrame(bounds),
           candidates: lazySnapSet(context, selection),
+        };
+      }
+      return;
+    }
+    // V107-T1: then a corner radius handle, inside the box, over any node under it.
+    const rounded = handles === null || cornersOff ? null : cornerTarget(document, selection, zoom);
+    const corner = rounded === null ? null : cornerHit(rounded, event.point, zoom);
+    if (rounded !== null && corner !== null) {
+      if (context.gesture.begin()) {
+        state = {
+          kind: 'corner',
+          start: event.point,
+          moved: false,
+          target: rounded,
+          corner,
+          press: event,
+          last: null,
         };
       }
       return;
@@ -2287,8 +2339,9 @@ export function createSelectTool(
     if (!state.moved && dx === 0 && dy === 0) return;
     if (
       !state.moved &&
-      (state.kind === 'move' || state.kind === 'duplicate') &&
-      state.slack &&
+      // V107-T4: nor does a corner radius handle round anything before it.
+      (((state.kind === 'move' || state.kind === 'duplicate') && state.slack) ||
+        state.kind === 'corner') &&
       distance(event.point, state.start) < DRAG_THRESHOLD / zoomOf(context)
     ) {
       return;
@@ -2300,6 +2353,10 @@ export function createSelectTool(
     }
     if (state.kind === 'gradient') {
       gradientMove(state, event, context);
+      return;
+    }
+    if (state.kind === 'corner') {
+      cornerMove(state, event, context);
       return;
     }
     if (state.kind === 'anchors') {
@@ -2481,6 +2538,20 @@ export function createSelectTool(
         return;
       }
     }
+    // V107-T4: so does a click on a corner radius handle, without those handles.
+    if (
+      state.kind === 'corner' &&
+      !state.moved &&
+      distance(event.point, state.start) < DRAG_THRESHOLD / zoomOf(context)
+    ) {
+      const { press } = state;
+      context.gesture.cancel();
+      state = { kind: 'idle' };
+      pointerDown(press, context, false, false, true, true);
+      // The release ends the replayed press where it began, as a click.
+      if (state.kind !== 'idle') pointerUp({ ...event, point: press.point }, context);
+      return;
+    }
     // The up point ends the drag, so it updates like a move first.
     const gesture = (kind: SelectState['kind']) =>
       kind === 'move' ||
@@ -2491,7 +2562,8 @@ export function createSelectTool(
       kind === 'handle' ||
       kind === 'pull' ||
       kind === 'crop' ||
-      kind === 'gradient';
+      kind === 'gradient' ||
+      kind === 'corner';
     if (gesture(state.kind)) pointerMove(event, context);
     const current = state;
     state = { kind: 'idle' };
@@ -2668,6 +2740,11 @@ export function createSelectTool(
         if (state.kind === 'gradient') {
           // V91-T2: Shift acts at the last pointer position.
           if (state.last !== null) gradientMove(state, { ...state.last, modifiers }, context);
+          return true;
+        }
+        if (state.kind === 'corner') {
+          // V107-T2: Alt acts at the last pointer position.
+          if (state.last !== null) cornerMove(state, { ...state.last, modifiers }, context);
           return true;
         }
         if (state.kind === 'deep') return true;

@@ -8,7 +8,7 @@ Only a rectangle has corner radii. A card made as a frame has square corners, an
 
 In scope: the document field, the rounded clip in the renderer, drawing, hit testing, exports, components and their instances, flips, copied styles, radius variables, the panel.
 
-Out of scope: component sets, a radius override on one instance, corner smoothing, canvas handles for radii, a radius that scales with a resize.
+Out of scope: component sets, a radius override on one instance, corner smoothing, canvas handles for radii (since added by [V-107](viz-v107-corner-handles-contract.md)), a radius that scales with a resize.
 
 "A **rounded** frame" below is a frame or symbol whose drawn radii (S3) are not all 0, or an instance of such a symbol.
 

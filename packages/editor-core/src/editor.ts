@@ -65,6 +65,7 @@ import {
   sameSlot,
   type GradientTarget,
 } from './gradient-edit.js';
+import { cornerHandles, cornerTarget } from './corner-handles.js';
 import { boundsOf, instanceLayerAt, instanceLayerCorners, isLocked } from './hit-test.js';
 import { distanceOverlay, distanceTarget } from './distances.js';
 import { createEyedropperTool, sampleColor } from './eyedropper.js';
@@ -2084,6 +2085,19 @@ class EditorCore implements Editor {
         case 'gradientOverlay': {
           const target = this.gradientTarget();
           return target === null ? null : gradientOverlay(this.document, target);
+        }
+        case 'cornerHandles': {
+          // V107-H1: with the select tool, outside the modes in which `handles` is null.
+          const { zoom } = this.viewport;
+          const target =
+            this.tool === 'select' &&
+            this.pathEdit === null &&
+            this.textEdit === null &&
+            this.imageCrop === null &&
+            this.gradientEdit === null
+              ? cornerTarget(this.document, this.selection, zoom)
+              : null;
+          return target === null ? null : deepFreeze(cornerHandles(target, zoom));
         }
         case 'imageCrop':
           return this.imageCrop;
