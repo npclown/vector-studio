@@ -38,8 +38,6 @@ export type StudioCanvasSize = Readonly<{ width: number; height: number }>;
 
 /** The smallest canvas the studio creates, so a collapsed window keeps a renderer. */
 const MIN_CANVAS = 64;
-/** Resizes settle this long before the canvas follows (each size change recreates its renderer). */
-const RESIZE_SETTLE_MS = 120;
 
 /** The whole-pixel canvas size for a cell of `width` × `height` CSS px. */
 export function canvasSizeFor(width: number, height: number): StudioCanvasSize {
@@ -49,8 +47,8 @@ export function canvasSizeFor(width: number, height: number): StudioCanvasSize {
   };
 }
 
-/** The element's content size, following resizes once they settle; null before it is measured. */
-function useSettledSize(): [(element: HTMLDivElement | null) => void, StudioCanvasSize | null] {
+/** The element's content size, following every resize; null before it is measured. */
+function useElementSize(): [(element: HTMLDivElement | null) => void, StudioCanvasSize | null] {
   const [element, setElement] = useState<HTMLDivElement | null>(null);
   const [size, setSize] = useState<StudioCanvasSize | null>(null);
   useEffect(() => {
@@ -66,8 +64,12 @@ function useSettledSize(): [(element: HTMLDivElement | null) => void, StudioCanv
     };
     measure();
     const observer = new ResizeObserver(() => {
-      if (timer !== null) clearTimeout(timer);
-      timer = setTimeout(measure, RESIZE_SETTLE_MS);
+      // V63-D4: measured in a task of its own, so the canvas changes between two frames. A change
+      // made here, after the frame's animation callbacks, would show the cleared canvas once.
+      timer ??= setTimeout(() => {
+        timer = null;
+        measure();
+      }, 0);
     });
     observer.observe(element);
     return () => {
@@ -131,7 +133,7 @@ export type StudioShellProps = StudioStatusProps &
 
 /** The studio layout (V-25); see the module comment. */
 export function StudioShell({ canvas, fileControls, webGpuError, ...status }: StudioShellProps) {
-  const [cell, size] = useSettledSize();
+  const [cell, size] = useElementSize();
   const root = useRef<HTMLDivElement>(null);
   useCanvasFocusReturn(root);
   // V-39 U4: the Local styles panel takes the right column when nothing is selected.

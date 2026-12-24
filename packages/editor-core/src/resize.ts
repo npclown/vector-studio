@@ -1,10 +1,12 @@
 import {
   normalizeRotation,
   type Constraint,
+  type ContentFlip,
+  type Fill,
   type Frame,
   type NodeV8,
   type FillPaint,
-  type Paint,
+  type Stroke,
   type TextNodeV8,
 } from '@vector-studio/model';
 import {
@@ -148,15 +150,34 @@ export function resizeInOwnAxes(
   };
 }
 
-/** A paint mirrored in the unit box: a gradient's transform flips, a colour stays. */
+/** V67-E1: `value` with its `flipX` toggled when `mx` and its `flipY` when `my`. */
+function toggleFlip<T extends ContentFlip>(value: T, mx: boolean, my: boolean): T {
+  const { flipX, flipY, ...rest } = value;
+  return {
+    ...rest,
+    ...((flipX === true) !== mx ? { flipX: true } : {}),
+    ...((flipY === true) !== my ? { flipY: true } : {}),
+  } as T;
+}
+
+/** A paint mirrored in the unit box: a gradient's transform or an image's flips, a colour stays. */
 function mirrorPaint<P extends FillPaint>(paint: P, mx: boolean, my: boolean): P {
-  // V32-M6: an image paint is not mirrored; its scale mode re-fits it.
-  if (!('kind' in paint) || paint.kind === 'image') return paint;
+  if (!('kind' in paint)) return paint;
+  if (paint.kind === 'image') return toggleFlip<FillPaint & ContentFlip>(paint, mx, my) as P;
   const [a, b, c, d, e, f] = paint.transform;
   return {
     ...paint,
     transform: [mx ? -a : a, my ? -b : b, mx ? -c : c, my ? -d : d, mx ? 1 - e : e, my ? 1 - f : f],
   };
+}
+
+/** Fills and a stroke whose paints are mirrored in the unit box. */
+export function mirrorFills(fills: readonly Fill[], mx: boolean, my: boolean): readonly Fill[] {
+  return fills.map((fill) => ({ ...fill, paint: mirrorPaint(fill.paint, mx, my) }));
+}
+
+export function mirrorStroke(stroke: Stroke | null, mx: boolean, my: boolean): Stroke | null {
+  return stroke === null ? null : { ...stroke, color: mirrorPaint(stroke.color, mx, my) };
 }
 
 function swapEnds(constraint: Constraint): Constraint {
@@ -168,35 +189,71 @@ function mirrorUnit(points: readonly number[], mx: boolean, my: boolean): number
   return points.map((value, i) => ((i % 2 === 0 ? mx : my) ? 1 - value : value));
 }
 
+function sizeOf({ frame }: NodeV8): { width: number; height: number } {
+  return { width: frame.width, height: frame.height };
+}
+
+/**
+ * A frame child keeps its mirrored layout under later resizes: `start` and `end` swap on each
+ * mirrored axis.
+ */
+function swapConstraints(tree: WritableTree, id: string, mx: boolean, my: boolean): void {
+  const node = tree.node(id)!;
+  const { horizontal, vertical } = node.constraints;
+  const constraints = {
+    horizontal: mx ? swapEnds(horizontal) : horizontal,
+    vertical: my ? swapEnds(vertical) : vertical,
+  };
+  if (constraints.horizontal !== horizontal || constraints.vertical !== vertical) {
+    tree.set({ ...node, constraints });
+  }
+}
+
+/**
+ * Mirrors child `id` of a symbol about the centre of the `width` by `height` box of a flipped
+ * instance (V67-E4), as `mirrorContent` mirrors a frame's child.
+ */
+export function mirrorSymbolChild(
+  tree: WritableTree,
+  id: string,
+  width: number,
+  height: number,
+  mx: boolean,
+  my: boolean,
+): void {
+  reflectNode(tree, id, 0, { x: width / 2, y: height / 2 }, mx, my);
+  swapConstraints(tree, id, mx, my);
+}
+
 /**
  * Mirrors the content of node `id` inside its own box along its own x axis (`mx`) and/or y axis
  * (`my`), keeping its frame and rotation: path and line points, corner radii and gradient paints
  * flip, and a container's children are reflected about its box's centre (`reflectNode`), a frame
- * child's `start` and `end` constraints swapping on each mirrored axis. Text glyphs, instance
- * content and custom nodes (data and paints) are not mirrored: the model has no flip, so those
- * keep their own orientation; reflected as children they move and take the reflected angle.
+ * child's `start` and `end` constraints swapping on each mirrored axis. A text and an instance
+ * toggle their `flipX` and `flipY` (V67-E1). Custom nodes (data and paints) are not mirrored:
+ * they keep their own orientation; reflected as children they move and take the reflected angle.
  */
 export function mirrorContent(tree: WritableTree, id: string, mx: boolean, my: boolean): void {
   const node = tree.node(id);
   if (node === undefined || (!mx && !my)) return;
   if (isGroup(node) || isFrameLike(node)) {
-    const centre = { x: node.frame.width / 2, y: node.frame.height / 2 };
+    // V67-E4: an expansion has no layout pass, so the children of an auto-layout frame turn
+    // over in their slots there, where the pass would put them back.
+    const slots =
+      tree.layoutAware !== true && 'autoLayout' in node && node.autoLayout !== undefined;
     for (const child of node.children) {
+      const placed = tree.node(child);
+      if (placed === undefined) continue;
+      const box = slots ? placed.frame : { x: 0, y: 0, ...sizeOf(node) };
+      const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
       reflectNode(tree, child, 0, centre, mx, my);
-      // A frame child keeps its mirrored layout under later resizes: `start` and `end` swap
-      // on each mirrored axis.
-      const reflected = tree.node(child);
-      if (isFrameLike(node) && node.type !== 'symbolSet' && reflected !== undefined) {
-        const { horizontal, vertical } = reflected.constraints;
-        const constraints = {
-          horizontal: mx ? swapEnds(horizontal) : horizontal,
-          vertical: my ? swapEnds(vertical) : vertical,
-        };
-        if (constraints.horizontal !== horizontal || constraints.vertical !== vertical) {
-          tree.set({ ...reflected, constraints });
-        }
-      }
+      if (slots) tree.set({ ...tree.node(child)!, frame: placed.frame });
+      if (isFrameLike(node) && node.type !== 'symbolSet') swapConstraints(tree, child, mx, my);
     }
+  }
+  if (node.type === 'text' || node.type === 'instance') {
+    tree.set(toggleFlip(node, mx, my));
+    return;
   }
   // A custom node's geometry lives in its `data`, which is not mirrored, so its paints stay too.
   if (node.type === 'custom') return;
@@ -205,14 +262,10 @@ export function mirrorContent(tree: WritableTree, id: string, mx: boolean, my: b
   const py = my && node.frame.height !== 0;
   let next: NodeV8 = node;
   if ('fills' in next && next.fills.length > 0) {
-    next = {
-      ...next,
-      fills: next.fills.map((fill) => ({ ...fill, paint: mirrorPaint(fill.paint, px, py) })),
-    };
+    next = { ...next, fills: mirrorFills(next.fills, px, py) };
   }
   if ('stroke' in next && next.stroke !== null) {
-    const stroke = next.stroke as { color: Paint };
-    next = { ...next, stroke: { ...stroke, color: mirrorPaint(stroke.color, px, py) } } as NodeV8;
+    next = { ...next, stroke: mirrorStroke(next.stroke, px, py) };
   }
   if (next.type === 'path') {
     next = { ...next, path: { ...next.path, points: mirrorUnit(next.path.points, px, py) } };
