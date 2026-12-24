@@ -11,11 +11,20 @@ import {
   type NodeV8,
   type Paint,
   type Gradient,
+  type GradientEditState,
   type Stroke,
   type StrokePatch,
   type StyleProps,
 } from '@vector-studio/react';
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from 'react';
 import {
   addStop,
   colorHex,
@@ -95,6 +104,7 @@ import {
   setFillCommand,
   singleFillCommand,
 } from './fill-model.js';
+import { editsGradient, gradientEditTarget } from './gradient-model.js';
 import { countRender } from './render-probe.js';
 import {
   addStrokeCommand,
@@ -139,6 +149,7 @@ function PaintControls({
   binder,
   nodes,
   image,
+  editGradient,
 }: {
   /** 'Fill', 'Stroke', or a fill row's 'Fill 2' and so on (labels use it, test IDs its slug). */
   prefix: string;
@@ -155,6 +166,8 @@ function PaintControls({
   nodes: readonly NodeV8[];
   /** V32-H3: the fill's image controls; absent for the stroke, which takes no image. */
   image?: ImageSupport;
+  /** V91-U2: "Edit on canvas" of the gradient. */
+  editGradient?: GradientToggle | undefined;
 }) {
   const kindValue = useMemo(() => {
     const values = new Set(paints.map(paintKind));
@@ -266,11 +279,33 @@ function PaintControls({
           lead={lead}
           paints={paints}
           write={write}
+          edit={editGradient}
         />
       )}
     </>
   );
 }
+
+/** V91-U2: "Edit on canvas" of one gradient; `active` while the canvas has its handles. */
+export type GradientToggle = Readonly<{ active: boolean; toggle: () => void }>;
+
+/** The toggle of the gradient `target` names, which `run` enters or leaves; none for null. */
+export function gradientToggle(
+  target: GradientEditState | null,
+  state: GradientEditState | null,
+  run: (command: Command) => unknown,
+): GradientToggle | undefined {
+  if (target === null) return undefined;
+  const active = editsGradient(state, target);
+  return {
+    active,
+    toggle: () =>
+      void run(active ? { type: 'exitGradientEdit' } : { type: 'enterGradientEdit', ...target }),
+  };
+}
+
+/** What a fill or stroke row needs for its gradient's toggle: that of the one at `index`. */
+type GradientToggles = (kind: 'fill' | 'stroke', index: number) => GradientToggle | undefined;
 
 /** What the fill's image controls need (V32-H3). */
 export type ImageSupport = Readonly<{
@@ -418,8 +453,8 @@ export function ImageControls({
 }
 
 /**
- * The stop rows, "add stop", the linear angle and the spread of the selected gradients. For a
- * text's runs (V85-U2) the fields belong to the text edit focus target, as `TextField`'s.
+ * The stop rows, "add stop", "Edit on canvas", the linear angle and the spread of the selected
+ * gradients. For a text's runs (V85-U2) the fields belong to the text edit focus target, as `TextField`'s.
  */
 export function GradientControls({
   prefix,
@@ -430,6 +465,7 @@ export function GradientControls({
   identity,
   disabled = false,
   onLeaveTextEdit,
+  edit,
 }: {
   prefix: string;
   lower: string;
@@ -440,7 +476,24 @@ export function GradientControls({
   identity?: string;
   disabled?: boolean;
   onLeaveTextEdit?: () => void;
+  edit?: GradientToggle | undefined;
 }) {
+  // V91-U3: the stop a key has just removed. The focus moves before the browser sees it lost.
+  const removed = useRef<number | null>(null);
+  const removeButtons = useRef<(HTMLButtonElement | null)[]>([]);
+  const addButton = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const index = removed.current;
+    if (index === null) return;
+    removed.current = null;
+    const last = lead.stops.length - 1;
+    const next = last < 1 ? addButton.current : removeButtons.current[Math.min(index, last)];
+    next?.focus();
+  }, [lead]);
+  // A held Enter would click whatever button the focus has moved to.
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.repeat && event.key === 'Enter') event.preventDefault();
+  };
   const field = {
     disabled,
     ...(identity === undefined ? {} : { identity }),
@@ -500,9 +553,17 @@ export function GradientControls({
               <button
                 type="button"
                 {...button}
+                ref={(element) => {
+                  removeButtons.current[index] = element;
+                }}
                 aria-label={`Remove ${lower} stop ${n}`}
                 disabled={disabled || lead.stops.length <= 1}
-                onClick={() => void write(removeStop(lead, index))}
+                onKeyDown={onKeyDown}
+                onClick={(event) => {
+                  // A click made by a key has detail 0.
+                  if (event.detail === 0) removed.current = index;
+                  if (!write(removeStop(lead, index))) removed.current = null;
+                }}
               >
                 −
               </button>
@@ -513,12 +574,27 @@ export function GradientControls({
         <button
           type="button"
           {...button}
+          ref={addButton}
           aria-label={`Add ${lower} stop`}
           disabled={disabled || lead.stops.length >= PANEL_MAX_STOPS}
+          onKeyDown={onKeyDown}
           onClick={() => void write(addStop(lead))}
         >
           add stop
         </button>
+        {edit !== undefined && (
+          <button
+            type="button"
+            {...button}
+            aria-label={`${edit.active ? 'Done' : 'Edit on canvas'}: ${lower}`}
+            aria-pressed={edit.active}
+            data-testid={`${lower.replaceAll(' ', '-')}-gradient-edit`}
+            disabled={disabled}
+            onClick={edit.toggle}
+          >
+            {edit.active ? 'Done' : 'Edit on canvas'}
+          </button>
+        )}
         {lead.kind === 'linear' && (
           <TextField
             {...field}
@@ -563,6 +639,7 @@ function StrokeFields({
   position,
   patch,
   binder,
+  editGradient,
 }: {
   nodes: readonly NodeV8[];
   /** The strokes the fields write, in `nodes` order; at least one. */
@@ -572,6 +649,7 @@ function StrokeFields({
   patch: (value: StrokePatch, nodes?: readonly NodeV8[]) => boolean;
   /** Absent for a stroke above the bottom one, which takes no binding (V86-S4). */
   binder?: Binder;
+  editGradient?: GradientToggle | undefined;
 }) {
   const same = (read: (stroke: Stroke) => string) => {
     const values = new Set(strokes.map(read));
@@ -592,6 +670,7 @@ function StrokeFields({
         kinds={['solid', 'linear', 'radial']}
         write={(paint) => paint !== null && patch({ color: paint })}
         nodes={nodes}
+        editGradient={editGradient}
         {...(binder === undefined ? {} : { binder })}
       />
       <Row end>
@@ -685,12 +764,14 @@ function StrokeRow({
   position,
   run,
   binder,
+  toggles,
 }: {
   nodes: readonly NodeV8[];
   strokes: readonly Stroke[];
   position: number;
   run: (command: Command | null) => boolean;
   binder: Binder;
+  toggles: GradientToggles;
 }) {
   const index = modelIndex(strokes.length, position);
   const lower = strokePrefix(position).toLowerCase();
@@ -732,6 +813,7 @@ function StrokeRow({
         strokes={nodes.map(() => strokes[index]!)}
         position={position}
         patch={(value, only = nodes) => run(setStrokeCommand(only, index, value))}
+        editGradient={toggles('stroke', index)}
         {...(index === 0 ? { binder } : {})}
       />
     </div>
@@ -748,11 +830,13 @@ function StrokeSection({
   run,
   commit,
   binder,
+  toggles,
 }: {
   nodes: readonly NodeV8[];
   run: (command: Command | null) => boolean;
   commit: Commit;
   binder: Binder;
+  toggles: GradientToggles;
 }) {
   const holders = strokeHolders(nodes);
   const view = strokeView(holders);
@@ -809,6 +893,7 @@ function StrokeSection({
             position={position}
             run={run}
             binder={binder}
+            toggles={toggles}
           />
         ))
       ) : (
@@ -824,6 +909,7 @@ function StrokeSection({
               )
             }
             binder={binder}
+            editGradient={toggles('stroke', 0)}
           />
         )
       )}
@@ -898,6 +984,7 @@ function FillRow({
   run,
   binder,
   image,
+  toggles,
 }: {
   nodes: readonly NodeV8[];
   fills: readonly Fill[];
@@ -905,6 +992,7 @@ function FillRow({
   run: (command: Command | null) => boolean;
   binder?: Binder;
   image?: ImageSupport;
+  toggles: GradientToggles;
 }) {
   const plain = useContext(PlainFields);
   const index = modelIndex(fills.length, position);
@@ -991,6 +1079,7 @@ function FillRow({
           )
         }
         nodes={nodes}
+        editGradient={toggles('fill', index)}
         {...(binder === undefined ? {} : { binder })}
         {...(image === undefined ? {} : { image })}
       />
@@ -1009,6 +1098,7 @@ function FillSection({
   commit,
   binder,
   image,
+  toggles,
 }: {
   nodes: readonly NodeV8[];
   run: (command: Command | null) => boolean;
@@ -1016,6 +1106,7 @@ function FillSection({
   binder: Binder;
   /** V32-H3: the image controls, offered where the edit addresses the top fill. */
   image: ImageSupport;
+  toggles: GradientToggles;
 }) {
   const holders = fillHolders(nodes);
   const view = fillView(holders);
@@ -1055,6 +1146,7 @@ function FillSection({
           binder={binder}
           nodes={holders}
           image={image}
+          editGradient={toggles('fill', holders[0]!.fills.length - 1)}
         />
       ) : view.fills.length === 0 ? (
         <PaintControls
@@ -1074,6 +1166,7 @@ function FillSection({
             fills={view.fills}
             position={position}
             run={run}
+            toggles={toggles}
             // V-39: the top row binds the `fill` binding (the top fill's paint); V32-H3: the
             // image commands address the top fill, so only its row offers the image controls.
             {...(position === 0 ? { binder, image } : {})}
@@ -1228,6 +1321,7 @@ export function AppearancePanel({ layout = 'aside' }: AppearancePanelProps) {
   const selection = useEditorSelector((snapshot) => snapshot.selection);
   const content = useEditorSelector((snapshot) => snapshot.document);
   const cropped = useEditorSelector((snapshot) => snapshot.imageCrop?.id ?? null);
+  const graded = useEditorSelector((snapshot) => snapshot.gradientEdit);
   const nodes = useMemo(
     () =>
       selection.flatMap((id) =>
@@ -1263,6 +1357,11 @@ export function AppearancePanel({ layout = 'aside' }: AppearancePanelProps) {
   const fillIds = fillTakers.map((node) => node.id);
   const leadMode = leadImage(fillTakers.map(fillPaintOf))?.scaleMode;
   const only = nodes.length === 1 ? nodes[0]! : null;
+  // V91-U2: one layer's gradient has handles on the canvas. The aside stays as it was (V62-A3).
+  const toggles: GradientToggles = (kind, index) =>
+    only === null || layout === 'aside'
+      ? undefined
+      : gradientToggle(gradientEditTarget(content, only, { kind, index }), graded, runCommand);
   const image: ImageSupport = {
     ...(only !== null && offersCrop(content, only)
       ? {
@@ -1317,10 +1416,17 @@ export function AppearancePanel({ layout = 'aside' }: AppearancePanelProps) {
                 commit={commit}
                 binder={binder}
                 image={image}
+                toggles={toggles}
               />
             )}
             {nodes.some((node) => idsTaking([node], 'stroke').length > 0) && (
-              <StrokeSection nodes={nodes} run={runCommand} commit={commit} binder={binder} />
+              <StrokeSection
+                nodes={nodes}
+                run={runCommand}
+                commit={commit}
+                binder={binder}
+                toggles={toggles}
+              />
             )}
             <fieldset>
               <legend>Layer</legend>

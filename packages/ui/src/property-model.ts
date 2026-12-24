@@ -437,6 +437,10 @@ export function parseFontSize(text: string): number | null {
   return size === null || size === 0 ? null : size;
 }
 
+/** What the run fields read of text edit mode, or of gradient edit mode on a range (V91-U2). */
+export type TextSelectionLike = Pick<TextEditState, 'id' | 'anchor' | 'focus'> &
+  Partial<Pick<TextEditState, 'pending' | 'typing'>>;
+
 /**
  * The range the run fields edit (M8-R4, M8-Q9 (a)): the text edit selection of this node when
  * it is not collapsed (start before end), null for a collapsed caret (the run fields are
@@ -444,7 +448,7 @@ export function parseFontSize(text: string): number | null {
  */
 export function textRange(
   node: TextNodeV8,
-  textEdit: TextEditState | null,
+  textEdit: TextSelectionLike | null,
 ): Readonly<{ start: number; end: number }> | null {
   if (textEdit !== null && textEdit.id === node.id) {
     if (textEdit.anchor === textEdit.focus) return null;
@@ -496,7 +500,7 @@ export type RunStyle = Readonly<{
  */
 export function textRunStyle(
   texts: readonly TextNodeV8[],
-  textEdit: TextEditState | null,
+  textEdit: TextSelectionLike | null,
 ): RunStyle {
   // V49-U1: a pending node's style, a caret's typing style, or a flag's value over the runs.
   const pending = textEdit?.pending?.style;
