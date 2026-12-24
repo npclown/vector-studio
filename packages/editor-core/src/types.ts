@@ -233,7 +233,8 @@ export type TextEditPending = Readonly<{
   index: number;
   /** Page space, rotation 0. */
   frame: Frame;
-  sizing: 'autoWidth' | 'autoHeight';
+  /** `fixed` for a dragged box at least one line high (V82-R1). */
+  sizing: TextNodeV8['sizing'];
   style: TextStyle;
   /** V70-E5: the first text's paragraphs are bullets. */
   list?: 'bullet';

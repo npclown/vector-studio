@@ -569,8 +569,9 @@ function clampedInto(target: TextEditTarget, point: PagePoint): PagePoint {
  * drops it. It is a click while the raw pointer has moved less than the click threshold
  * `SNAP_PX / zoom` from the press point (section 3.2), else a drag, whose corner snaps
  * (M2 section 4.2). At release a click, or a drag whose snapped box has width 0, makes a pending
- * `autoWidth` node at the press point, and any other drag a pending `autoHeight` node of the
- * snapped box's width at its top-left; the tool becomes `select` there too.
+ * `autoWidth` node at the press point, and any other drag a pending node of the snapped box at
+ * its top-left, `fixed` when at least one line high, else `autoHeight` (V82-R1); the tool
+ * becomes `select` there too.
  */
 export function createTextTool(
   custom: CustomGeometry,
@@ -647,7 +648,7 @@ export function createTextTool(
         drag = null;
         // The gesture made no update, so its commit records nothing and clears the snap.
         context.gesture.commit();
-        if (box !== null && box.width > 0) text.startPending({ x: box.x, y: box.y }, box.width);
+        if (box !== null && box.width > 0) text.startPending({ x: box.x, y: box.y }, box);
         else text.startPending(start, null);
       }
       return true;
