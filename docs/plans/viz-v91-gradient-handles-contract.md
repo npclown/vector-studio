@@ -100,4 +100,4 @@ One pull request holds this contract and the implementation. It adds the V-91 ro
 - Contract review r1 (2026-12-24, independent reviewer): NOT READY, one blocking finding (after an undo of typing the mode could write other letters), eleven should-fix and eight nits, all applied in r2.
 - Contract review r2 (2026-12-24): READY WITH FOLLOW-UPS, four should-fix and four nits, applied, but for the tolerance far from the origin (a spurious undo step in a layer of size 1 near coordinate 1e7), which is accepted.
 - Implementation review (2026-12-24, independent reviewer): READY WITH FOLLOW-UPS, no defect against the contract; four should-fix (three rules without a test that fails, the state of A07 in the record) and nine nits, applied, but for the comparison of paints in the panel by their text, which holds since the model writes their keys in one order. The reach of a stop became its whole square.
-
+- Main PC (2026-12-24): 132 of 132 headed at 8f3dd448, [record](../evidence/v91/record.md).

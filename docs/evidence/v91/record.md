@@ -18,4 +18,6 @@ Pictures from the last run, looked at: [a linear gradient turned by its end](lin
 
 ## Main PC
 
-NOT RUN yet: the headed runs of A06 and A07 wait for their turn on that machine.
+Headed Chrome and Edge at 8f3dd448, 2026-12-24, with real input on the machine during the run: 132 of 132 passed (A06, A07). In each browser: v91 4, v85 3, v83 1, v86 1, v57 12, v38 7, m3 1, m6b 19, m8 18. Only documents changed after that commit.
+
+First-draw timing: NOT RUN, since the renderer and its pipelines are unchanged.
