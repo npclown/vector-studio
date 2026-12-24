@@ -10,7 +10,7 @@ With one or more layers selected, a number key sets their opacity: `5` is 50%, `
 
 ## 2. Behaviour
 
-**V73-K1 action.** A keymap action `opacityDigit { digit }`, `digit` an integer from 0 to 9 (`editor.invalid-keymap` at `args` otherwise), bound by default from `0` to `9`. The number pad's digits produce the same key values, so they work too, except while an IME reports the key as `Process` (its `code` is then `Numpad5`, which matches no chord). A key whose character is not ASCII and not a decimal digit never runs the action, although section 7 of the M2 contract matches it by `code`: on a French layout the unshifted `é` key would otherwise set 20% while its neighbours do nothing. An extension's or the host's binding of a digit wins, as for every default. Shift, Ctrl, Meta and Alt with a digit stay what they are today.
+**V73-K1 action.** A keymap action `opacityDigit { digit }`, `digit` an integer from 0 to 9 (`editor.invalid-keymap` at `args` otherwise), bound by default from `0` to `9`. The number pad's digits produce the same key values, so they work too, except while an IME reports the key as `Process` (its `code` is then `Numpad5`, which matches no chord). A plain digit chord that matched by `code` (M2 contract, section 7) does not run the action when the key types a character other than a decimal digit: on a French layout the unshifted `é` key would otherwise set 20% while its neighbours do nothing. An extension's or the host's binding of a digit wins, as for every default. Shift, Ctrl, Meta and Alt with a digit stay what they are today.
 
 **V73-K2 one digit.** It runs `setStyle { opacity }` on the whole selection at once, without waiting for a second digit: `digit / 10`, and 1 for `0`. All rules of `setStyle` apply: every node type takes it, a changed node loses a variable bound to its opacity, a failure changes nothing, and no changed value records no step.
 
@@ -37,11 +37,11 @@ Shift with digits for a fill's opacity, digits for the layer focused inside an i
 
 | ID | Criterion | Evidence |
 | --- | --- | --- |
-| V73-A01 | K1, K2: the exact value for each of the ten digits, several layers, all changed in one step; a variable binding dropped; malformed `digit`; a host rebinding and unbinding; Shift, Ctrl and Alt with a digit do not run it; `é` on `Digit2` does not, `Process` on `Digit2` does | Unit tests |
+| V73-A01 | K1, K2: the exact value for each of the ten digits, several layers, all changed in one step; a variable binding dropped; malformed `digit`; a host rebinding and unbinding; Shift, Ctrl and Alt with a digit do not run it; `é` on `Digit2` does not, `Process` on `Digit2` does, `¶` on a host's `Alt+7` does | Unit tests |
 | V73-A02 | K3: through `input`, values and undo depth: 45, 05, 00 and 10 (one step), 456 and 100 (two steps); a pair at 1000 ms and across an ignored repeat; no pair at 1001 ms, with time going back, without `time`, or with a changed selection, an edit, an undo, an undo with its redo, or a zoom key between the digits | Unit tests |
 | V73-A03 | K4: one step, undo restores the document from before the first digit, redo gives the result; a result equal to the start leaves no step, also with several layers of which some change, where the event lists both layers; a failing second digit | Unit tests |
 | V73-A04 | K5, K6: empty selection, repeat, text editing, path editing, a locked layer, an instance | Unit tests |
-| V73-A05 | I1: a malformed `time` is refused; `EditorCanvas` passes `timeStamp` | Unit tests |
+| V73-A05 | I1: a malformed `time` is refused; `EditorCanvas` passes `timeStamp` | Unit tests; the component's own mapping of the DOM event in A06, where two digits only pair with it |
 | V73-A06 | On the real studio page, `4` `5` typed on the canvas gives 45%, the panel shows it, and the drawn colour changes to match; one undo restores both; digits typed in a panel field change only the field | `pnpm test:v73-opacity-keys`, headed Chrome and Edge on the main PC |
 | V73-A07 | `test:m2-next-host` (every default chord reaches the page; the spec gains the ten digits) and `test:m8-next-host` pass | Headed on the main PC |
 
@@ -49,3 +49,4 @@ Shift with digits for a fill's opacity, digits for the layer focused inside an i
 
 - Contract review, 2026-12-24: READY WITH FOLLOW-UPS, nothing blocking. Applied before implementation: the French layout rule, the touched nodes of the second digit, what ends a pair, the expected values in A02, and the limits of the number pad under an IME.
 - Implementation, 2026-12-24, cloud container (Linux, Node 24.24.0): V73-A01 to A05 pass in `tests/unit/v73-opacity-keys.test.ts` and `m2-keymap.test.ts`. As headless Chromium smoke runs, which are not the headed evidence for A06 and A07: `test:v73-opacity-keys` 2/2 with pixel probes on SwiftShader, `test:m8-next-host` 18/18, `test:m2-next-host` 6/6 (one after a repair of the spec's own chord spelling for digits).
+- Implementation review, 2026-12-24, at the first commit of #633: READY WITH FOLLOW-UPS, nothing blocking. Applied: the French layout rule covers only plain digit chords, so a host's `Alt+7` works on a Mac, and also covers ASCII characters while composing; an unneeded guard and reset removed; the field check in A06 reads the layer's width; wording here, in the M2 contract and in the track row.

@@ -49,7 +49,8 @@ const state = (page: Page, id: string) =>
     const { document, history } = (
       window as unknown as { __p5Host: Hook }
     ).__p5Host.editor.getSnapshot();
-    return { opacity: document.nodes[key]!.opacity, undo: history.undoDepth };
+    const { opacity, frame } = document.nodes[key]!;
+    return { opacity, width: frame.width, undo: history.undoDepth };
   }, id);
 
 /** The colour at the page point, from the next presented frame (E10 capture hook). */
@@ -88,25 +89,26 @@ test('V73-A06 digits set the opacity, the panel follows, and one undo restores i
   await canvas(page).focus();
   await page.keyboard.press('4');
   await page.keyboard.press('5');
-  expect(await state(page, id)).toEqual({ opacity: 0.45, undo: undo + 1 });
+  expect(await state(page, id)).toEqual({ opacity: 0.45, width: 100, undo: undo + 1 });
   await expect(shown).toHaveText('0.45');
   await page.keyboard.press('ControlOrMeta+Z');
-  expect(await state(page, id)).toEqual({ opacity: 1, undo });
+  expect(await state(page, id)).toEqual({ opacity: 1, width: 100, undo });
   await expect(shown).toHaveText('1');
 
   // After a pause the next digit is a number of its own.
   await page.keyboard.press('4');
   await page.waitForTimeout(1200);
   await page.keyboard.press('5');
-  expect(await state(page, id)).toEqual({ opacity: 0.5, undo: undo + 2 });
+  expect(await state(page, id)).toEqual({ opacity: 0.5, width: 100, undo: undo + 2 });
 
   // A field keeps its digits.
   const width = page.getByLabel('W', { exact: true });
   await width.fill('');
   await width.pressSequentially('73');
   await expect(width).toHaveValue('73');
+  expect(await state(page, id)).toEqual({ opacity: 0.5, width: 100, undo: undo + 2 });
   await width.press('Enter');
-  expect(await state(page, id)).toEqual({ opacity: 0.5, undo: undo + 3 });
+  expect(await state(page, id)).toEqual({ opacity: 0.5, width: 73, undo: undo + 3 });
   expect(errors).toEqual([]);
 });
 

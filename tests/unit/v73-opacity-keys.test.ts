@@ -132,8 +132,12 @@ describe('V73-A01 one digit', () => {
     expect(target.getSnapshot().tool).toBe('frame');
     expect(press(target, '6')).toMatchObject({ consumed: false });
     expect(doc(target)).toBe(before);
-    press(target, '7', undefined, { modifiers: { ...none, alt: true } });
-    expect(opacity(target, id)).toBe(0.7);
+    // Option+7 on a Mac types `¶`; the chord then matches by `code`, as for any action.
+    for (const key of ['7', '¶']) {
+      press(target, '9');
+      press(target, key, undefined, { code: 'Digit7', modifiers: { ...none, alt: true } });
+      expect(opacity(target, id)).toBe(0.7);
+    }
   });
 
   it.each(['shift', 'ctrl', 'alt', 'meta'])('does not run with %s', (modifier) => {
@@ -147,6 +151,9 @@ describe('V73-A01 one digit', () => {
     const { target, id, before } = one();
     // The French `é` key is `Digit2`; its neighbours type ASCII characters and do nothing either.
     expect(press(target, 'é', undefined, { code: 'Digit2' })).toMatchObject({ consumed: false });
+    expect(press(target, '&', undefined, { code: 'Digit1', composing: true })).toMatchObject({
+      consumed: false,
+    });
     expect(doc(target)).toBe(before);
     press(target, 'Process', undefined, { code: 'Digit2' });
     expect(opacity(target, id)).toBe(0.2);

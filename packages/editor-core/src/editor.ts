@@ -62,7 +62,7 @@ import {
   eventChord,
   isModifierKey,
   isSpaceKey,
-  typesOtherCharacter,
+  typesOtherOnDigit,
   validateLayer,
   type CanonicalBinding,
 } from './keymap.js';
@@ -2135,7 +2135,7 @@ class EditorCore implements Editor {
     const binding = chord === null ? undefined : this.bindings.get(chord);
     if (binding === undefined) return done(false);
     if (binding.action === 'opacityDigit') {
-      if (typesOtherCharacter(event)) return done(false);
+      if (typesOtherOnDigit(event, binding.chord)) return done(false);
       if (event.repeat === true) return done(true);
       const { digit } = binding.args as { digit: number };
       return { ...this.opacityDigit(digit, event.time), consumed: true };
@@ -2378,13 +2378,10 @@ class EditorCore implements Editor {
       const command = set((10 * first.digit + digit) / 100);
       return first.entry === null ? this.run(command) : this.replaceStep(first.entry, command);
     }
-    const { document, revision, selection } = this;
+    const { document } = this;
     const result = this.run(set(digit === 0 ? 1 : digit / 10));
-    const changed = this.document !== document;
-    // A listener of this very change may have edited or selected something: then no pair opens.
-    const untouched =
-      this.revision === revision + (changed ? 1 : 0) && this.selection === selection;
-    if (result.ok && time !== undefined && untouched) {
+    if (result.ok && time !== undefined) {
+      const changed = this.document !== document;
       this.opacityFirst = { digit, time, entry: changed ? this.undoStack.at(-1)! : null };
     }
     return result;
@@ -2878,7 +2875,6 @@ class EditorCore implements Editor {
    */
   private switchPage(page: string, reset = true): void {
     this.activePage = page;
-    this.opacityFirst = null;
     this.selection = Object.freeze([]);
     this.scope = null;
     if (reset) this.tools.get(this.tool)?.reset();

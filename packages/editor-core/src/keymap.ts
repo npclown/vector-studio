@@ -245,11 +245,14 @@ export function eventToken(
 }
 
 /**
- * Whether the key types a non-ASCII character that is no decimal digit, such as `é` on the French
- * `Digit2` key: its `code` token must not run `opacityDigit` (V73-K1).
+ * Whether the event matched a plain digit chord by its `code` while its key types another
+ * character, such as `é` on the French `Digit2` key; `opacityDigit` leaves it alone (V73-K1).
  */
-export function typesOtherCharacter(event: Extract<InputEvent, { kind: 'keydown' }>): boolean {
-  return isNonAsciiCharacter(event.key) && !/^\p{Nd}$/u.test(event.key);
+export function typesOtherOnDigit(
+  event: Extract<InputEvent, { kind: 'keydown' }>,
+  chord: string,
+): boolean {
+  return /^Digit[0-9]$/u.test(chord) && [...event.key].length === 1 && !/^\p{Nd}$/u.test(event.key);
 }
 
 /** Space belongs to navigation (M2 contract, section 3), also under an IME (`code` Space). */
