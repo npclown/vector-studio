@@ -102,6 +102,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-89 | A dashed stroke of a closed shape has no notch at its start corner in an exported PDF (found in V-86, 2026-12-24); accepted by the `dashed-*` scenes of V72-A03 and unit tests | Full | Done | Done 2026-12-24 (#658), headed Chrome and Edge; V72-P5 of the [V-72 contract](viz-v72-export-formats-contract.md), [record](../evidence/v89/record.md) |
 | V-90 | A component dropped on the part of a component set that hangs out of an open frame joins the set (V-84 backlog, 2026-12-24); accepted by unit tests on the drop's owner | Light | Done | Done 2026-12-24 (#659), headed Chrome and Edge; V84-E3 and [section 9](viz-v84-clip-content-contract.md#9-units-and-record) of the V-84 contract |
 | V-92 | Number fields take simple calculations and percentages, and the arrow keys step them (comparison with Figma, 2026-12-24) | Full | Done | Done 2026-12-24 (#661), headed Chrome and Edge; [contract](viz-v92-number-fields-contract.md) |
+| V-93 | Select inner layers directly: Ctrl+click, Shift+Enter for the parent, Tab for the siblings (inventory 2026-12-24) | Full | Done | Done 2026-12-24 (#662), headed Chrome and Edge ([contract and record](viz-v93-select-inner-contract.md#7-record)) |
 
 ## V-1: path appearance editing
 

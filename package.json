@@ -83,6 +83,7 @@
     "test:v78-auto-layout": "playwright test --config playwright.v78-auto-layout.config.ts",
     "test:v84-clip-content": "playwright test --config playwright.v84-clip-content.config.ts",
     "test:v87-frame-corners": "playwright test --config playwright.v87-frame-corners.config.ts",
+    "test:v93-select-inner": "playwright test --config playwright.v93-select-inner.config.ts",
     "test:e26": "playwright test --config playwright.e26.config.ts",
     "test:e41-next-host": "playwright test --config playwright.e41-studio.config.ts",
     "test:v34-next-host": "playwright test --config playwright.v34-studio.config.ts",

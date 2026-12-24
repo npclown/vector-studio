@@ -75,6 +75,10 @@ export const BUILTIN_ACTIONS: ReadonlySet<string> = new Set([
   'pasteStyle',
   // V-73 contract, V73-K1: `opacityDigit { digit }`.
   'opacityDigit',
+  // V-93 contract, section 3: `selectSibling { direction }`.
+  'selectParent',
+  'selectSibling',
+  'releaseTab',
 ]);
 
 /**
@@ -131,6 +135,11 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = deepFreeze([
   { chord: 'Shift+)', action: 'zoomTo100' },
   { chord: 'Enter', action: 'enterScope' },
   { chord: 'Escape', action: 'exitScope' },
+  // V-93 contract, section 3 (Figma; `releaseTab` on Ctrl on every platform).
+  { chord: 'Shift+Enter', action: 'selectParent' },
+  { chord: 'Tab', action: 'selectSibling', args: { direction: 'next' } },
+  { chord: 'Shift+Tab', action: 'selectSibling', args: { direction: 'previous' } },
+  { chord: 'Ctrl+M', action: 'releaseTab' },
   // V-38 contract, V38-C4 (US-layout key tokens; Ctrl on every platform, as Figma).
   { chord: 'Shift+R', action: 'toggleRulers' },
   { chord: 'Ctrl+Shift+$', action: 'toggleLayoutGrids' },
@@ -329,7 +338,7 @@ const isFiniteNumber = (value: unknown) => typeof value === 'number' && Number.i
  * `nudge { dx, dy }` (finite page units), `reorder { op }`, `align { edge }`,
  * `distribute { axis }`, `flip { axis }` (V-53), `boolean { op }` (E41) and `duplicate { offset? }` with a finite page
  * vector, `toggleTextStyle { key }` (V49-E3), `toggleTextList { list }` (V70-E5),
- * `opacityDigit { digit }` (V73-K1). Other actions take any JSON `args` (an extension
+ * `opacityDigit { digit }` (V73-K1), `selectSibling { direction }` (V93-K2). Other actions take any JSON `args` (an extension
  * command validates its own).
  */
 function argsValid(
@@ -359,6 +368,8 @@ function argsValid(
     case 'distribute':
     case 'flip':
       return record !== null && (record.axis === 'horizontal' || record.axis === 'vertical');
+    case 'selectSibling':
+      return record !== null && (record.direction === 'next' || record.direction === 'previous');
     case 'boolean':
       return (
         record !== null &&

@@ -85,7 +85,7 @@ import {
 } from './snap.js';
 import { contentBox, hasInnerContentBox } from './content-box.js';
 import { freehandPath, freehandPreview, polygonPath, type PathData } from './freehand.js';
-import { childrenOf, documentTree, isAncestor, isContainer, spaceOf } from './tree.js';
+import { childrenOf, documentTree, isAncestor, isContainer, scopeAbove, spaceOf } from './tree.js';
 import type {
   DocumentCommand,
   InputEvent,
@@ -94,6 +94,7 @@ import type {
   PathAnchor,
   PathAnchorRef,
   PathEditState,
+  Platform,
   SelectionHandles,
   SnapOverlay,
   TextEditPending,
@@ -142,7 +143,7 @@ const CLOSE_RADIUS = 4;
  * anchor). A click's hand jitter made a cubic with handles about 1 px long, which the renderer
  * draws as nothing (fill and stroke), so the path looked empty.
  */
-const PEN_DRAG_THRESHOLD = 4;
+const DRAG_THRESHOLD = 4;
 
 function distance(a: PagePoint, b: PagePoint): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
@@ -747,9 +748,9 @@ export function createPathTool(options: DrawOptions = {}): Tool {
           return true;
         }
         // A second press on the last anchor (a double click) adds no anchor; V-25 slice 8 follow-up 4: within
-        // PEN_DRAG_THRESHOLD CSS px, so a double click's hand jitter adds none either.
+        // DRAG_THRESHOLD CSS px, so a double click's hand jitter adds none either.
         const last = anchors[anchors.length - 1];
-        const near = PEN_DRAG_THRESHOLD / zoomOf(context);
+        const near = DRAG_THRESHOLD / zoomOf(context);
         if (last !== undefined && distance(event.point, last.point) < near) return false;
         pressed = { point: event.point, in: null, out: null };
         anchors.push(pressed);
@@ -768,8 +769,8 @@ export function createPathTool(options: DrawOptions = {}): Tool {
         // only the out handle follows, so the curve turns a corner at the anchor.
         const { point } = pressed;
         // Not latched: a drag that comes back within the threshold is a click again, so the pen
-        // never makes a handle shorter than PEN_DRAG_THRESHOLD.
-        const moved = distance(event.point, point) * zoomOf(context) >= PEN_DRAG_THRESHOLD;
+        // never makes a handle shorter than DRAG_THRESHOLD.
+        const moved = distance(event.point, point) * zoomOf(context) >= DRAG_THRESHOLD;
         pressed.out = moved ? event.point : null;
         if (!event.modifiers.alt || !moved) {
           pressed.in = moved
@@ -1212,6 +1213,11 @@ type SelectState =
       /** The pointer of the last update; null before the first movement. */
       last: LastPointer | null;
     }
+  /**
+   * A press with the deep key that waits (V93-D2): a release selects the inner node, a drag runs
+   * `event` as the press without that key's meaning. Tool state, not a gesture.
+   */
+  | { kind: 'deep'; event: Pointer; handlesOff: boolean; edgesOff: boolean }
   /** A press that starts no drag (a Shift press on an anchor): later moves are ignored. */
   | { kind: 'held' }
   | {
@@ -1323,6 +1329,7 @@ export function createSelectTool(
   adoptIntoFrames = false,
   crop: ImageCropSupport | null = null,
   gradient: GradientSupport | null = null,
+  platform: Platform = 'other',
 ): Tool {
   let state: SelectState = { kind: 'idle' };
 
@@ -1767,12 +1774,49 @@ export function createSelectTool(
     context.execute({ type: 'setTextSelection', anchor: edit.anchor, focus: offset, affinity });
   }
 
+  /** V93-D1: the platform's `Mod` without Alt. */
+  const isDeep = ({ ctrl, meta, alt }: Modifiers) => (platform === 'mac' ? meta : ctrl) && !alt;
+
+  /** The deepest node hit at `point`, the session scope node included. */
+  const innermostAt = (point: PagePoint, context: ToolContext) =>
+    deepestHit(
+      context.query({ type: 'document' }),
+      context.query({ type: 'activePage' }),
+      point,
+      zoomOf(context),
+      custom,
+      expansions,
+    );
+
+  /** A click with the deep key (V93-D4 to D6). */
+  function deepClick({ point, modifiers }: Pointer, context: ToolContext): void {
+    const id = innermostAt(point, context);
+    if (id === null) return;
+    const tree = documentTree(context.query({ type: 'document' }));
+    if (!modifiers.shift) {
+      context.execute({ type: 'setSelection', ids: [id] });
+      context.execute({ type: 'setScope', id: scopeAbove(tree, id) });
+      return;
+    }
+    const held = context.query({ type: 'selection' });
+    const ids = held.includes(id)
+      ? held.filter((other) => other !== id)
+      : [...held.filter((other) => !isAncestor(tree, other, id)), id];
+    context.execute({ type: 'setSelection', ids });
+    const scope = context.query({ type: 'scope' });
+    if (scope !== null && !ids.every((other) => isAncestor(tree, scope, other))) {
+      context.execute({ type: 'setScope', id: null });
+    }
+  }
+
   /** `handlesOff`: a press that just ended path edit mode on another node gets no handles. */
   function pointerDown(
     event: Pointer,
     context: ToolContext,
     handlesOff = false,
     edgesOff = false,
+    /** Whether a deep-key press is one (V93-D2); false when its drag runs it as a plain press. */
+    deep = true,
   ): void {
     if (state.kind !== 'idle') return;
     const document = context.query({ type: 'document' });
@@ -1846,6 +1890,11 @@ export function createSelectTool(
           candidates: lazySnapSet(context, selection),
         };
       }
+      return;
+    }
+    // V93-D2: not `pressed`, which leaves out the scope node.
+    if (deep && isDeep(event.modifiers) && innermostAt(event.point, context) !== null) {
+      state = { kind: 'deep', event, handlesOff, edgesOff };
       return;
     }
     // V-27 (Figma): a drag from no node strictly inside the handle box moves the selection, and
@@ -2161,11 +2210,19 @@ export function createSelectTool(
   }
 
   function pointerMove(event: Pointer, context: ToolContext): void {
+    if (state.kind === 'deep' && !dragDeep(state, event, context)) return;
     if (state.kind === 'marquee' || state.kind === 'anchorMarquee') {
       state.current = event.point;
       return;
     }
-    if (state.kind === 'idle' || state.kind === 'held' || state.kind === 'textDrag') return;
+    if (
+      state.kind === 'idle' ||
+      state.kind === 'held' ||
+      state.kind === 'textDrag' ||
+      state.kind === 'deep'
+    ) {
+      return;
+    }
     const dx = event.point.x - state.start.x;
     const dy = event.point.y - state.start.y;
     if (!state.moved && dx === 0 && dy === 0) return;
@@ -2309,6 +2366,19 @@ export function createSelectTool(
     context.snap(overlay);
   }
 
+  /** V93-D3: past the threshold the waiting press runs as a plain one; whether it did. */
+  function dragDeep(
+    current: Extract<SelectState, { kind: 'deep' }>,
+    { point }: Pointer,
+    context: ToolContext,
+  ): boolean {
+    const { event, handlesOff, edgesOff } = current;
+    if (distance(point, event.point) < DRAG_THRESHOLD / zoomOf(context)) return false;
+    state = { kind: 'idle' };
+    pointerDown(event, context, handlesOff, edgesOff, false);
+    return true;
+  }
+
   /** Whether `container` is an ancestor of every node of `ids` (V-27). */
   function containsAll(document: DocumentV8, container: string, ids: readonly string[]): boolean {
     const tree = documentTree(document);
@@ -2322,6 +2392,15 @@ export function createSelectTool(
   }
 
   function pointerUp(event: Pointer, context: ToolContext): void {
+    if (state.kind === 'deep') {
+      // The release counts as a move first (V93-D3).
+      const press = state.event;
+      if (!dragDeep(state, event, context)) {
+        state = { kind: 'idle' };
+        deepClick(press, context);
+        return;
+      }
+    }
     // V-29: a click (no movement) on an edge between the handles is not a resize; it replays
     // the press with edges off, so it selects, cycles or clears as it did before.
     if (state.kind === 'resize' && state.edge !== null && !state.moved) {
@@ -2500,7 +2579,11 @@ export function createSelectTool(
 
   /** States with no gesture of their own. */
   const passive = (kind: SelectState['kind']) =>
-    kind === 'marquee' || kind === 'anchorMarquee' || kind === 'held' || kind === 'textDrag';
+    kind === 'marquee' ||
+    kind === 'anchorMarquee' ||
+    kind === 'held' ||
+    kind === 'textDrag' ||
+    kind === 'deep';
 
   return {
     input(event, context) {
@@ -2516,6 +2599,7 @@ export function createSelectTool(
           if (state.last !== null) gradientMove(state, { ...state.last, modifiers }, context);
           return true;
         }
+        if (state.kind === 'deep') return true;
         if (state.kind !== 'resize') return false;
         const { last } = state;
         if (last !== null && reshapes(last, modifiers)) {
@@ -2529,7 +2613,8 @@ export function createSelectTool(
           state = { kind: 'idle' };
           return true;
         }
-        return false;
+        // V93-D8: no shortcut changes the document or selection under a waiting press.
+        return state.kind === 'deep';
       }
       if (event.kind === 'pointerdown') {
         if (state.kind !== 'idle') return false;
