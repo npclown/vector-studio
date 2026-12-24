@@ -1,6 +1,6 @@
 # V-77 contract: a field without one colour does not say "mixed" or show black
 
-Status: implemented 2026-12-24, in review. Full tier (user-visible behaviour). Visualization-track item [V-77](d9-visualization-track.md#status-index). The check of [V-62](viz-v62-panel-names-contract.md) on the main PC found it, and the user asked on 2026-12-24 that new work goes on with the recommended options. The independent contract review (NOT READY, one blocking finding, 2026-12-24) is applied. The choices in section 4 are adopted that way (추천안 자동 채택, recommended option auto-adopted).
+Status: DONE 2026-12-24 (#641). Full tier (user-visible behaviour). Visualization-track item [V-77](d9-visualization-track.md#status-index). The check of [V-62](viz-v62-panel-names-contract.md) on the main PC found it, and the user asked on 2026-12-24 that new work goes on with the recommended options. The independent contract review (NOT READY, one blocking finding, 2026-12-24) is applied. The choices in section 4 are adopted that way (추천안 자동 채택, recommended option auto-adopted).
 
 ## 1. Need
 
@@ -14,7 +14,7 @@ The other fields of the panel were read for the same faults and have none.
 
 **V77-N1 placeholder.** "Layer fill colour" and "Layer stroke colour" stay empty when the paint is no solid colour, and their placeholder names the paint with the words of the "Type" menu: None, Linear gradient, Radial gradient, Image. They have no `data-mixed`. What a typed colour, an emptied field and "Reset" do is unchanged. This replaces the sentence in [V68-C3](viz-v68-instance-image-fill-contract.md) that gives the field the `mixed` placeholder, and what V68-A04 and its unit test expect of it. A draft in the stroke field is dropped when the paint's kind changes, as in the fill field.
 
-**V77-N2 picker.** A colour picker of the property panel that has no single colour is covered by a white field with a grey diagonal line, paler when the picker is disabled, and its accessible description is "No single colour". The cover lets the pointer through. It goes at the first colour picked in the open picker, whose colour then shows, and comes back when no colour is committed. A cancelled pick (Escape) reports only the hidden value again, so the cover also returns while black is tried; black still commits if the browser confirms it. The `<input>` stays the same element throughout, since the browser's open picker and the commit's listener belong to it, and its hidden value stays `#000000`. It opens, picks and commits as before.
+**V77-N2 picker.** A colour picker of the property panel that has no single colour is covered by a white field with a grey diagonal line, paler when the picker is disabled, and its accessible description is "No single colour". The cover lets the pointer through. It goes at the first colour picked in the open picker, whose colour then shows, and comes back when no colour is committed. A cancelled pick (Escape) reports only the hidden value again, so the cover also returns while black is tried; black still commits if the browser confirms it (Chrome and Edge do not, section 5). The `<input>` stays the same element throughout, since the browser's open picker and the commit's listener belong to it, and its hidden value stays `#000000`. It opens, picks and commits as before.
 
 **V77-N3 colour and alpha apart.** Effects and Text show a colour as `mixed` only when its `#rrggbb` differs, and an effect's opacity only when the alphas differ. The opacity of effects with different colours is shown but stays read-only, since one command writes the whole colour. A colour written to several effects keeps their shared alpha, else it is opaque; before, it was opaque whenever anything differed. For text, a colour written over runs that differ in colour or alpha stays opaque as before.
 
@@ -40,7 +40,7 @@ The other fields of the panel were read for the same faults and have none.
 ## 5. Not included
 
 - The opacity slider rests at 100 % when the selected values differ; the text beside it says `mixed`.
-- Chrome is taken to send no event when the picker opens on black and black is the only colour picked, so black cannot be picked that way while there is no single colour (read from the code, not tried). A typed `#000000` works, as does the swatch in Fill, Stroke and Text. This was so before.
+- Known limit: black cannot be picked in a picker without a single colour. Chrome and Edge confirm no pick that ends on the hidden starting value, also after another colour was tried (main PC, 2026-12-24). A typed `#000000` works, as does the swatch in Fill, Stroke and Text. This was so before.
 
 ## 6. Record
 
@@ -50,4 +50,4 @@ The other fields of the panel were read for the same faults and have none.
 - V77-A5 and the browser case of V77-A3, headless: 3/3. [The panel for an image layer without a stroke](../evidence/v77/image-layer.png).
 - V77-A6, headless: v62 5/5, v68 1/1, v57 11/11, e41 8/8, v37 1/1, v49 6/6, m8 18/18, run before that review's fix (the cover's opacity); v62 and v57 again after it.
 - V77-A5 and A6, headed on the main PC (2026-12-24, at `33506183`): PASS, 53 of 53 each in Chrome and Edge: v77 3, v62 5, v68 1, m8 18, v57 11, e41 8, v37 1, v49 6.
-- The hand check of that run found that Escape left the picker black without its cover, in both browsers. Fixed, with the event sequence it recorded as a test; the headed rerun of `test:v77-no-colour` and of the Escape check is NOT RUN yet. Independent review of the fix at `5f20bc93`: READY; its asked test, black confirmed after another colour, is added.
+- The hand check of that run found that Escape left the picker black without its cover, in both browsers. Fixed, with the event sequence it recorded as a test; headed again at `a5a7a2e2`: `test:v77-no-colour` 3/3 each in Chrome and Edge, and after Escape the cover comes back with the document unchanged, also the second time. The other suites were not rerun headed after the fix. Independent review of the fix at `5f20bc93`: READY; its asked test, black confirmed after another colour, is added.
