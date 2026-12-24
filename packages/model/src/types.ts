@@ -565,7 +565,16 @@ export type ImagePaint = Readonly<{
   scaleMode: ImageScaleMode;
   scale: number;
 }> &
-  ContentFlip;
+  ContentFlip &
+  Readonly<{ crop?: ImageCrop }>;
+
+/**
+ * V-83 contract (docs/plans/viz-v83-image-crop-contract.md), V83-S1: which part of an image shows
+ * in mode `fill`. `x` and `y` in `[0, 1]` are the point of the unflipped image, in fractions of
+ * its size, at the centre of the box; `zoom` in `[1, 100]` multiplies the scale at which the image
+ * just covers the box. A validated paint has no `crop` when it is the default, 0.5, 0.5 and 1.
+ */
+export type ImageCrop = Readonly<{ x: number; y: number; zoom: number }>;
 
 /** V-32 (V32-M3): the paint of a fill slot; strokes keep `Paint`. */
 export type FillPaint = Paint | ImagePaint;

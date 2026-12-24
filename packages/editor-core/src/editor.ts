@@ -21,6 +21,7 @@ import {
   type TextStyleKey,
   type TextTraits,
   type TextNodeV8,
+  type NodeV8,
 } from '@vector-studio/model';
 import {
   copyFragment,
@@ -49,6 +50,13 @@ import {
   toolOverlay,
   type RegisteredTool,
 } from './extensions.js';
+import {
+  cropCommand,
+  cropTarget,
+  imageCropOverlay,
+  movedCrop,
+  type CropTarget,
+} from './image-crop.js';
 import { boundsOf, instanceLayerAt, instanceLayerCorners, isLocked } from './hit-test.js';
 import { createEyedropperTool, sampleColor } from './eyedropper.js';
 import { createCounterIdSource } from './ids.js';
@@ -70,7 +78,7 @@ import {
   validateLayer,
   type CanonicalBinding,
 } from './keymap.js';
-import { SceneProjector, type EffectProjection } from './projector.js';
+import { SceneProjector, fillOutline, type EffectProjection } from './projector.js';
 import {
   styleKeyOnOver,
   TextLayoutCache,
@@ -119,6 +127,7 @@ import {
   createSelectTool,
   createTextTool,
   selectionHandles,
+  type ImageCropSupport,
 } from './tools.js';
 import {
   ancestors,
@@ -150,6 +159,7 @@ import type {
   KeyBinding,
   PagePoint,
   PathAnchorRef,
+  ImageCropState,
   PathEditState,
   Platform,
   Query,
@@ -364,6 +374,8 @@ type Gesture = {
   selection: readonly string[];
   /** Path edit mode when the gesture began; its anchor selection is restored on cancel. */
   pathEdit: PathEditState | null;
+  /** Whether this is a drag of crop mode, which ends with the mode (V83-E3). */
+  crop: boolean;
   /**
    * The IDs the gesture's updates and replaces accepted, each judged against the document its
    * draw ran on (M7 contract, section 6), discarded steps included.
@@ -516,7 +528,7 @@ const RELATIVE_COMMANDS: ReadonlySet<string> = new Set([
  * The commands that commit an active text gesture first by the forced end (M6b contract,
  * section 7.3), then run on the committed document: every document command, `undo`, `redo`,
  * `loadDocument`, `setTool`, `setSelection`, `setScope`, `enterTextEdit`, `enterPathEdit`,
- * `exitTextEdit`, `endComposition`, `setActivePage` (also to the current page) and
+ * `enterImageCrop` (V83-E3), `exitTextEdit`, `endComposition`, `setActivePage` (also to the current page) and
  * `toggleTextStyle` (V49-E2), `toggleTextList` (V70-E5). The input paths (`pointercancel`, a press, an acting edit-mode key) end it in `dispatch`.
  */
 const FORCED_END_COMMANDS: ReadonlySet<string> = new Set([
@@ -529,6 +541,7 @@ const FORCED_END_COMMANDS: ReadonlySet<string> = new Set([
   'setScope',
   'enterTextEdit',
   'enterPathEdit',
+  'enterImageCrop',
   'exitTextEdit',
   'endComposition',
   'setActivePage',
@@ -922,6 +935,8 @@ class EditorCore implements Editor {
    * tool is `select`; every change that breaks either ends it.
    */
   private pathEdit: PathEditState | null = null;
+  /** Crop mode (V-83 contract, V83-E3), or null. */
+  private imageCrop: ImageCropState | null = null;
   /**
    * The edited path whose edit mode a scope change ended; the exit is raised at the next
    * selection change or when the top-level command ends, so a frame entry keeps its scope and
@@ -1106,6 +1121,7 @@ class EditorCore implements Editor {
         this.expansions,
         this.textSupport,
         options.adoptIntoFrames === true,
+        this.cropSupport,
       ),
     );
     const draw = {
@@ -1572,6 +1588,7 @@ class EditorCore implements Editor {
           diagnostics.forEach((event) => this.emit(event));
           // The cleared selection ends path edit mode; the page switch ends text edit mode.
           this.syncPathEdit();
+          this.syncImageCrop();
           this.syncTextEdit();
         }
         return { ok: true, ids: [] };
@@ -1587,6 +1604,7 @@ class EditorCore implements Editor {
           this.refresh({ type: 'session', field: 'tool' });
           // Another tool ends path and text edit mode (M3 section 4, M6b section 3.3).
           this.syncPathEdit();
+          this.syncImageCrop();
           this.syncTextEdit();
         }
         return { ok: true, ids: [] };
@@ -1735,6 +1753,7 @@ class EditorCore implements Editor {
         }
         this.interrupt();
         if (this.tool !== 'select') this.run({ type: 'setTool', tool: 'select' });
+        this.endImageCrop();
         // Set first, so the selection change to `[id]` keeps it; the event follows the
         // selection's (section 4).
         this.pathEdit = deepFreeze({ id, anchors: [] });
@@ -1745,6 +1764,31 @@ class EditorCore implements Editor {
       }
       case 'exitPathEdit':
         this.setPathEditState(null);
+        return { ok: true, ids: [] };
+      case 'enterImageCrop': {
+        const { id } = command;
+        if (typeof id !== 'string') return failure('editor.invalid-command', '/id');
+        // As `enterPathEdit`, checked on the document a cancelled gesture leaves.
+        const base = this.gestureState?.base ?? this.document;
+        if (nodeIn(base, id) === undefined || pageOf(documentTree(base), id) !== this.activePage) {
+          return failure('editor.unknown-node');
+        }
+        if (cropTarget(base, this.activePage, id) === null) {
+          return failure('editor.image-no-target', '/id');
+        }
+        if (this.imageCrop?.id === id) return { ok: true, ids: [] };
+        this.endImageCrop();
+        this.interrupt();
+        if (this.tool !== 'select') this.run({ type: 'setTool', tool: 'select' });
+        this.setPathEditState(null);
+        if (this.textEdit !== null) this.run({ type: 'exitTextEdit' });
+        this.imageCrop = deepFreeze({ id });
+        this.setSelectionState([id]);
+        this.refresh({ type: 'session', field: 'imageCrop' });
+        return { ok: true, ids: [] };
+      }
+      case 'exitImageCrop':
+        this.endImageCrop();
         return { ok: true, ids: [] };
       case 'setPathSelection': {
         const refs: unknown = command.anchors;
@@ -1885,8 +1929,8 @@ class EditorCore implements Editor {
         case 'pages':
           return this.document.pages;
         case 'handles':
-          // Null in path and text edit mode (M3 section 4, M6b-S1).
-          return this.pathEdit === null && this.textEdit === null
+          // Null in path and text edit mode (M3 section 4, M6b-S1) and crop mode (V83-E5).
+          return this.pathEdit === null && this.textEdit === null && this.imageCrop === null
             ? selectionHandles(this.document, this.activePage, this.selection)
             : null;
         case 'viewportSize':
@@ -1913,6 +1957,18 @@ class EditorCore implements Editor {
           return this.pathEdit;
         case 'pathOverlay':
           return this.pathEdit === null ? null : pathEditOverlay(this.document, this.pathEdit);
+        case 'imageCrop':
+          return this.imageCrop;
+        case 'imageCropOverlay': {
+          const target = this.cropTarget();
+          return target === null
+            ? null
+            : imageCropOverlay(
+                this.document,
+                target,
+                fillOutline(target.node, (node) => this.extensions.geometry(node)),
+              );
+        }
         case 'textLayout': {
           const id: unknown = query.id;
           const node =
@@ -2190,6 +2246,16 @@ class EditorCore implements Editor {
       const result = this.runPathEditAction(binding, edit);
       if (result !== null) return result;
     }
+    if (this.imageCrop !== null) {
+      // V83-T5: the arrow keys move the image, Enter and Escape end the mode.
+      if (binding.action === 'nudge') {
+        return this.nudgeCrop(binding.args as { dx: number; dy: number });
+      }
+      if (binding.action === 'enterScope' || binding.action === 'exitScope') {
+        this.endImageCrop();
+        return nothing;
+      }
+    }
     switch (binding.action) {
       case 'setTool':
         return this.run({
@@ -2222,6 +2288,10 @@ class EditorCore implements Editor {
         if (node?.type === 'path') return this.run({ type: 'enterPathEdit', id: node.id });
         // One selected text node enters text edit mode, all text selected (M6b section 3.2).
         if (node?.type === 'text') return this.run({ type: 'enterTextEdit', id: node.id });
+        // V83-T6: one selected shape filled with an image enters crop mode.
+        if (node !== undefined && this.canDoubleClickCrop(node)) {
+          return this.run({ type: 'enterImageCrop', id: node.id });
+        }
         if (!isContainer(node)) return nothing;
         this.run({ type: 'setScope', id: node.id });
         return this.run({ type: 'setSelection', ids: node.children });
@@ -2578,6 +2648,7 @@ class EditorCore implements Editor {
       accepted: [],
       selection: this.selection,
       pathEdit: this.pathEdit,
+      crop: false,
       text,
       placed: new Set(),
       resized: new Map(),
@@ -2884,6 +2955,7 @@ class EditorCore implements Editor {
     if (scopeChanged) this.emit({ type: 'session', field: 'scope' });
     diagnostics.forEach((event) => this.emit(event));
     this.syncPathEdit(cause === 'load' ? null : previous);
+    this.syncImageCrop(cause === 'load');
     this.syncTextEdit(cause === 'load' ? null : previous);
   }
 
@@ -2939,8 +3011,9 @@ class EditorCore implements Editor {
     this.opacityFirst = null;
     this.selection = Object.freeze([...ids]);
     this.refresh({ type: 'session', field: 'selection' });
-    // A selection other than `[id]` ends path and text edit mode.
+    // A selection other than `[id]` ends path and text edit mode, and crop mode.
     this.syncPathEdit();
+    this.syncImageCrop();
     this.syncTextEdit();
   }
 
@@ -2949,6 +3022,7 @@ class EditorCore implements Editor {
     if (scope === this.scope) return;
     this.scope = scope;
     this.refresh({ type: 'session', field: 'scope' });
+    this.endImageCrop();
     if (this.pathEdit !== null) {
       this.scopeExit = this.pathEdit.id;
       if (!this.holding) this.syncPathEdit();
@@ -3010,6 +3084,67 @@ class EditorCore implements Editor {
       this.setPathEditState({ id: edit.id, anchors: [] });
     }
   }
+
+  /** Crop mode's target in the current document, or null outside the mode. */
+  private cropTarget(): CropTarget | null {
+    return this.imageCrop === null
+      ? null
+      : cropTarget(this.document, this.activePage, this.imageCrop.id);
+  }
+
+  /** V83-T6: whether a double-click or Enter on `node` starts crop mode. */
+  private canDoubleClickCrop(node: NodeV8): boolean {
+    return (
+      (node.type === 'rectangle' || node.type === 'ellipse' || node.type === 'custom') &&
+      cropTarget(this.document, this.activePage, node.id) !== null
+    );
+  }
+
+  /** V83-T5: moves the image by a page delta, one step, or none when it cannot move. */
+  private nudgeCrop({ dx, dy }: Readonly<{ dx: number; dy: number }>): CommandResult {
+    const target = this.cropTarget();
+    const patch = target === null ? null : movedCrop(target, { x: 0, y: 0 }, { x: dx, y: dy });
+    if (target === null || patch === null) return { ok: true, ids: [] };
+    return this.run(cropCommand(target, patch));
+  }
+
+  /**
+   * Ends crop mode (V83-E3). A drag of the mode is cancelled; the selection and the scope stay as
+   * they are now, since a change of them may be what ended the mode.
+   */
+  private endImageCrop(): void {
+    if (this.imageCrop === null) return;
+    this.imageCrop = null;
+    if (this.gestureState?.crop === true) {
+      this.gestureState.selection = this.selection;
+      this.interrupt();
+    }
+    this.refresh({ type: 'session', field: 'imageCrop' });
+  }
+
+  /** Ends crop mode when its rules no longer hold (V83-E3), or always with `end` (a load). */
+  private syncImageCrop(end = false): void {
+    if (this.imageCrop === null) return;
+    const { id } = this.imageCrop;
+    const kept =
+      !end &&
+      this.tool === 'select' &&
+      this.selection.length === 1 &&
+      this.selection[0] === id &&
+      this.cropTarget() !== null;
+    if (!kept) this.endImageCrop();
+  }
+
+  /** What the select tool reads of crop mode (V-83 contract, section 5). */
+  private readonly cropSupport: ImageCropSupport = {
+    target: () => this.cropTarget(),
+    accepts: (node) => this.canDoubleClickCrop(node),
+    begin: () => {
+      if (!this.beginGesture()) return false;
+      this.gestureState!.crop = true;
+      return true;
+    },
+  };
 
   /**
    * What the select tool reads of text edit mode (M6b section 4.4), and what the text tool
@@ -4264,6 +4399,7 @@ class EditorCore implements Editor {
       hasCopiedStyle: this.copiedStyle !== null,
       scope: this.scope,
       pathEdit: this.pathEdit,
+      imageCrop: this.imageCrop,
       textEdit: this.textEdit,
       textStyle: this.textStyle,
       polygonSides: this.polygonSides,

@@ -187,8 +187,27 @@ async function flippedContent(page: Page, root: string) {
   await ok(page, { type: 'flipNodes', ids: [instance], axis: 'horizontal' });
 }
 
+/** Two cropped pictures, a turned and mirrored rectangle's and an ellipse's (V-83). */
+async function croppedImages(page: Page, root: string) {
+  const turned = await rectangle(page, root, { x: 15, y: 20, width: 90, height: 40 }, WHITE, 0.3);
+  const round = await ok(page, {
+    type: 'createEllipse',
+    frame: { x: 110, y: 70, width: 80, height: 80 },
+    parent: root,
+  });
+  await ok(page, {
+    type: 'setImageFill',
+    ids: [turned, round],
+    asset: await asset(page, 'photo'),
+  });
+  await ok(page, { type: 'setImagePaint', ids: [turned], crop: { x: 0.8, y: 0.1, zoom: 1.5 } });
+  await ok(page, { type: 'setImagePaint', ids: [round], crop: { x: 0.9, zoom: 2 } });
+  await ok(page, { type: 'flipNodes', ids: [turned], axis: 'horizontal' });
+}
+
 /** V72-A03's scenes, each drawn into a 200 × 160 board without a fill. */
 const SCENES: Readonly<Record<string, (page: Page, root: string) => Promise<unknown>>> = {
+  'cropped-images': croppedImages,
   'flipped-content': flippedContent,
   'gradients-linear': async (page, root) => {
     const pad = await rectangle(page, root, { x: 10, y: 10, width: 180, height: 40 }, RED);
@@ -487,6 +506,12 @@ for (const [name, build] of Object.entries(SCENES)) {
     expect(contents[0]).toContain(' cm');
   });
 }
+
+test('V83-A06 the SVG of cropped pictures is the PNG', async ({ page }) => {
+  const root = await board(page);
+  await croppedImages(page, root);
+  await matchesSvg(page, root, 'v83-cropped-images', await png(page, root, 1));
+});
 
 test('V72-A01 a JPEG is the PNG on white', async ({ page }) => {
   const root = await board(page);

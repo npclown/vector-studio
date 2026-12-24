@@ -4,6 +4,7 @@ import {
   type Stroke,
   type DocumentV8,
   type Frame,
+  type NodeV8,
   type PathNodeV8,
 } from '@vector-studio/model';
 import type { Tool, ToolContext } from './editor.js';
@@ -40,6 +41,14 @@ import {
   targetChain,
   type CustomGeometry,
 } from './hit-test.js';
+import {
+  cropCommand,
+  cropHit,
+  movedCrop,
+  scaledCrop,
+  type CropCorner,
+  type CropTarget,
+} from './image-crop.js';
 import { isModifierKey } from './keymap.js';
 import { canonicalRefs, hasRef, pathTargetAt, segmentParameter } from './path-edit.js';
 import { inSegment, outSegment, readAnchorModel } from './paths.js';
@@ -1166,6 +1175,19 @@ type SelectState =
       side: 'in' | 'out';
       anchor: PagePoint;
     }
+  | {
+      /**
+       * A drag in crop mode (V-83 contract, section 5): of the image, or of its corner `corner`.
+       * `target` is the crop at the press, from which every update starts.
+       */
+      kind: 'crop';
+      start: PagePoint;
+      moved: boolean;
+      target: CropTarget;
+      corner: CropCorner | null;
+      /** The pointer of the last update; null before the first movement. */
+      last: LastPointer | null;
+    }
   /** A press that starts no drag (a Shift press on an anchor): later moves are ignored. */
   | { kind: 'held' }
   | {
@@ -1241,6 +1263,16 @@ function scaledFrame(frame: Frame, ox: number, sx: number, oy: number, sy: numbe
   };
 }
 
+/** What the select tool needs of crop mode (V-83 contract, section 5). */
+export type ImageCropSupport = Readonly<{
+  /** The cropped fill as it is now, or null outside crop mode. */
+  target(): CropTarget | null;
+  /** Whether a double-click on `node` starts crop mode (V83-T6). */
+  accepts(node: NodeV8): boolean;
+  /** Begins the gesture of a crop drag, which ends with the mode. */
+  begin(): boolean;
+}>;
+
 /**
  * The select tool. `expansions` is the editor's expansion cache, which hit testing shares with
  * the projector (MVP M7 contract, M7-X4); by default the tool has its own.
@@ -1251,6 +1283,7 @@ export function createSelectTool(
   text: TextEditSupport | null = null,
   /** V-25 slice 4: a finished move drops its nodes into the frame under the pointer. */
   adoptIntoFrames = false,
+  crop: ImageCropSupport | null = null,
 ): Tool {
   let state: SelectState = { kind: 'idle' };
 
@@ -1432,11 +1465,46 @@ export function createSelectTool(
       const range = word === null ? {} : { anchor: word.start, focus: word.end };
       return context.execute({ type: 'enterTextEdit', id: target, ...range }).ok;
     }
-    if (!isContainer(document.nodes[target])) return false;
+    const node = document.nodes[target];
+    if (node !== undefined && crop?.accepts(node) === true) {
+      return context.execute({ type: 'enterImageCrop', id: target }).ok;
+    }
+    if (!isContainer(node)) return false;
     context.execute({ type: 'setScope', id: target });
     const next = chain.length >= 2 ? [chain[chain.length - 2]!] : [];
     context.execute({ type: 'setSelection', ids: next });
     return true;
+  }
+
+  /**
+   * A press in crop mode (V83-T1): a corner of the image scales it, the rest of it moves it;
+   * outside it the mode ends and the M2 rules run without handles.
+   */
+  function cropDown(event: Pointer, context: ToolContext, target: CropTarget): void {
+    const hit = cropHit(target, event.point, HANDLE_RADIUS / zoomOf(context));
+    if (hit === null) {
+      context.execute({ type: 'exitImageCrop' });
+      pointerDown(event, context, true);
+      return;
+    }
+    if (crop?.begin() !== true) return;
+    const corner = hit === 'inside' ? null : hit;
+    state = { kind: 'crop', start: event.point, moved: false, target, corner, last: null };
+  }
+
+  /** V83-T2, T3: the crop of a drag at `point`, from the crop at the press. */
+  function cropMove(
+    current: Extract<SelectState, { kind: 'crop' }>,
+    { point, modifiers }: LastPointer,
+    context: ToolContext,
+  ): void {
+    current.last = { point, modifiers };
+    const { target, start, corner } = current;
+    const patch =
+      corner === null
+        ? movedCrop(target, start, point)
+        : scaledCrop(target, corner, start, point, modifiers.alt);
+    context.gesture.replace(patch === null ? [] : [cropCommand(target, patch)]);
   }
 
   /**
@@ -1988,6 +2056,10 @@ export function createSelectTool(
     const dy = event.point.y - state.start.y;
     if (!state.moved && dx === 0 && dy === 0) return;
     state.moved = true;
+    if (state.kind === 'crop') {
+      cropMove(state, event, context);
+      return;
+    }
     if (state.kind === 'anchors') {
       // The raw page delta plus the pressed anchor's snap offset; a delta of exactly (0, 0)
       // gives back the pre-gesture document (M3 contract, section 5).
@@ -2153,7 +2225,8 @@ export function createSelectTool(
       kind === 'duplicate' ||
       kind === 'anchors' ||
       kind === 'handle' ||
-      kind === 'pull';
+      kind === 'pull' ||
+      kind === 'crop';
     if (gesture(state.kind)) pointerMove(event, context);
     const current = state;
     state = { kind: 'idle' };
@@ -2313,6 +2386,11 @@ export function createSelectTool(
     input(event, context) {
       const modifiers = boxModifierKey(event);
       if (modifiers !== null) {
+        if (state.kind === 'crop') {
+          // V83-T3: Alt changes the fixed point at the last pointer position.
+          if (state.last !== null) cropMove(state, { ...state.last, modifiers }, context);
+          return true;
+        }
         if (state.kind !== 'resize') return false;
         const { last } = state;
         if (last !== null && reshapes(last, modifiers)) {
@@ -2331,13 +2409,18 @@ export function createSelectTool(
       if (event.kind === 'pointerdown') {
         if (state.kind !== 'idle') return false;
         const edit = context.query({ type: 'pathEdit' });
-        if (context.query({ type: 'textEdit' }) !== null) textDown(event, context);
+        const cropped = crop?.target() ?? null;
+        if (cropped !== null) cropDown(event, context, cropped);
+        else if (context.query({ type: 'textEdit' }) !== null) textDown(event, context);
         else if (edit === null) pointerDown(event, context);
         else editDown(event, context, edit);
         return true;
       }
       if (event.kind === 'doubleclick') {
         if (state.kind !== 'idle') return false;
+        // V83-T1: a double-click on the cropped image does nothing.
+        const cropped = crop?.target() ?? null;
+        if (cropped !== null && cropHit(cropped, event.point, 0) !== null) return true;
         // In text edit mode a double-click inside the box selects the word at the point.
         const target = text?.current() ?? null;
         if (target !== null && insideEdited(target, event.point, context)) {

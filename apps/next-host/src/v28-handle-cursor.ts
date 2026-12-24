@@ -36,6 +36,7 @@ export function standardResizeCursor(angle: number): string {
 /** The CSS `cursor` value for a handle cursor, or undefined for the default cursor. */
 export function handleCursorCss(cursor: HandleCursor | null): string | undefined {
   if (cursor === null) return undefined;
+  if (cursor.kind === 'move') return 'move';
   const angle = (((Math.round(cursor.angle / STEP) * STEP) % 360) + 360) % 360;
   const key = `${cursor.kind}:${angle}`;
   const hit = cache.get(key);

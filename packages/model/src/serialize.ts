@@ -55,7 +55,7 @@ function flips(value: ContentFlip): Ordered {
   };
 }
 
-/** V32-M3 key order: `kind, image, scaleMode, scale`, then the flips (V67-S3). */
+/** V32-M3 key order: `kind, image, scaleMode, scale`, then the flips (V67-S3) and the crop (V83-S2). */
 function imagePaint(value: ImagePaint): Ordered {
   return {
     kind: 'image',
@@ -63,6 +63,9 @@ function imagePaint(value: ImagePaint): Ordered {
     scaleMode: value.scaleMode,
     scale: value.scale,
     ...flips(value),
+    ...(value.crop !== undefined && {
+      crop: { x: value.crop.x, y: value.crop.y, zoom: value.crop.zoom },
+    }),
   };
 }
 

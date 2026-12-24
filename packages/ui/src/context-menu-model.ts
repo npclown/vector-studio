@@ -359,7 +359,7 @@ export function insideSelectionBox(
 
 /**
  * Whether a right click at `point` first selects what lies under it, as a plain left click
- * there would (Figma): with the select tool, outside path and text edit mode, unless it lands
+ * there would (Figma): with the select tool, outside path edit, text edit and crop mode, unless it lands
  * on or within `8 / zoom` page units of the selection box, where the selection stays (so a
  * right click on one node of a multiple selection keeps the whole selection).
  */
@@ -368,9 +368,9 @@ export function contextClickSelects(
   handles: SelectionHandles | null,
   point: PagePoint,
 ): boolean {
-  if (snapshot.tool !== 'select' || snapshot.pathEdit !== null || snapshot.textEdit !== null) {
+  const { tool, pathEdit, textEdit, imageCrop } = snapshot;
+  if (tool !== 'select' || pathEdit !== null || textEdit !== null || imageCrop !== null)
     return false;
-  }
   if (handles === null || snapshot.selection.length === 0) return true;
   return !insideSelectionBox(handles, point, BOX_MARGIN / snapshot.viewport.zoom);
 }
