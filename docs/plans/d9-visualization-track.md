@@ -116,6 +116,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-100 | Show the distances from the selection to the layer under the pointer while Alt is held, and to the sides of its frame (comparison with Figma, 2026-12-24) | Full | Done | Done 2026-12-25 (#671), headed Chrome and Edge 46/46; [contract and record](viz-v100-distances-contract.md#7-record) |
 | V-102 | From one selected layer, select the other layers of the page with the same fill, stroke, effects, font, text properties or component, from the right click menus (inventory 2026-12-24) | Full | Done | Done 2026-12-25 (#672), headed Chrome and Edge 54/54; [contract and record](viz-v102-select-same-contract.md#6-record) |
 | V-103 | Two fingers on a touch screen zoom and pan the canvas; the trackpad pinch (Ctrl+wheel) that M2 has is pinned by tests (comparison with Figma, 2026-12-24) | Full | Done | Done 2026-12-25 (#674), headed Chrome and Edge reported 34/34; [contract and record](viz-v103-pinch-zoom-contract.md#7-record) |
+| V-109 | A spread value for drop shadows and inner shadows, in the document, the canvas, the panel and the exports (ranked gap list 2026-12-24) | Full | In progress | Implemented 2026-12-25, waiting for the headed run; [contract and record](viz-v109-shadow-spread-contract.md#9-record) |
 
 ## V-1: path appearance editing
 

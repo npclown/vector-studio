@@ -735,7 +735,7 @@ describe('V109-A04 the nodes of a layer that shows spread (R2 to R6)', () => {
     expect(check(chain(32, [INNER]))).toBeNull();
     expect(check(chain(32, [spread(INNER, 2)]))).toBe('a');
     // Typing the spread there is refused, as any edit that passes the clip depth is.
-    const target = createEditor({ document: chain(32, [INNER]), ids: createCounterIdSource() });
+    const target = createEditor({ document: chain(32, [INNER]), ids: createCounterIdSource('n') });
     const typed = target.execute(patch('a', { spread: 2 }));
     expect(typed).toMatchObject({ ok: false, code: 'editor.clip-depth' });
     expect(target.execute(patch('a', { radius: 2 }))).toMatchObject({ ok: true });
@@ -756,7 +756,7 @@ describe('V109-A04 the nodes of a layer that shows spread (R2 to R6)', () => {
       const breaks = isolationBreaks(after, after.node('a')!, isolationCount(after, 'a'));
       const result = createEditor({
         document: plain.document,
-        ids: createCounterIdSource(),
+        ids: createCounterIdSource('n'),
       }).execute(patch('a', { spread: 2 }));
       expect([depth, result.ok]).toEqual([depth, !breaks]);
       outcomes.add(result.ok ? 'ok' : result.code);
