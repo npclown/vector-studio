@@ -102,7 +102,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Stroke join and cap
 - Stroke position on a closed outline: centred on the edge, inside it or outside it (since 2026-12-24, requested by the user; [V-71 contract](plans/viz-v71-stroke-position-contract.md)). An open path or a line keeps the value and draws centred
 - Several strokes per layer, up to 16, each with its own paint, width, position, join, cap and dash (since 2026-12-24, requested by the user; [V-86 contract](plans/viz-v86-multiple-strokes-contract.md))
-- Opacity
+- Opacity, shown and typed in percent in the property panel (since 2026-12-25, picked from the feature inventory under the user's request for new work; [V-99 contract](plans/viz-v99-opacity-percent-contract.md))
 - Independent corner radii of rectangles, and of frames and components since V-87
 
 - Drop shadows and layer blur ([E41](plans/d9-e41-boolean-effects-contract.md))
