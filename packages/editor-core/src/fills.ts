@@ -1,4 +1,11 @@
-import { isImagePaint, type Fill, type FillPaint, type NodeV8 } from '@vector-studio/model';
+import {
+  isImagePaint,
+  type Fill,
+  type FillPaint,
+  type NodeV8,
+  type Stroke,
+} from '@vector-studio/model';
+import { nodeStrokes } from './strokes.js';
 
 // V-35 contract (docs/plans/viz-v35-fills-blend-contract.md), section 2: helpers over a node's
 // `fills`, which replace v7's single `fill`.
@@ -69,25 +76,28 @@ export function drawingFills(fills: readonly Fill[]): number {
 
 /**
  * Scene nodes of a frame unit (frame, symbol, or an instance with its source's fills and
- * stroke): the outer and content nodes, one background per drawing fill (V35-P3) and the border.
+ * strokes): the outer and content nodes, one background per drawing fill (V35-P3) and one border
+ * per stroke (V86-R2).
  */
-export function frameSceneCount(fills: readonly Fill[], stroke: unknown): number {
-  return 2 + drawingFills(fills) + (stroke === null ? 0 : 1);
+export function frameSceneCount(fills: readonly Fill[], strokes: readonly Stroke[]): number {
+  return 2 + drawingFills(fills) + strokes.length;
 }
 
 /**
  * Scene nodes a leaf projects as (V35-P1, P2): one, or its container, a leaf per drawing fill
- * and a stroke leaf when it has more than one drawing fill or a non-normal one.
+ * and one per stroke when it has more than one drawing fill, a non-normal one, or more than one
+ * stroke (V86-R1).
  */
 export function leafSceneCount(node: NodeV8): number {
-  if (!('fills' in node) || node.type === 'frame' || node.type === 'symbol') return 1;
+  if (node.type === 'frame' || node.type === 'symbol') return 1;
+  const strokes = nodeStrokes(node).length;
   let drawing = 0;
   let blended = false;
-  for (const fill of node.fills) {
+  for (const fill of nodeFills(node)) {
     if (!fillDraws(fill)) continue;
     drawing += 1;
     if (fill.blendMode !== 'normal') blended = true;
   }
-  if (drawing <= 1 && !blended) return 1;
-  return 1 + drawing + (node.stroke === null ? 0 : 1);
+  if (drawing <= 1 && !blended && strokes <= 1) return 1;
+  return 1 + drawing + strokes;
 }
