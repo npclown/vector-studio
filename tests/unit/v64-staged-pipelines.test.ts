@@ -678,6 +678,31 @@ describe('V71-K3c trims on demand', () => {
     expect(h.backend.getStatistics().pipelinesCreated).toBe(156);
   });
 
+  it('the shifted trims needed while the plain ones are pending follow them, and may fail', async () => {
+    const h = await settled();
+    h.show([aligned('a', 20, 'inside')]);
+    h.frame();
+    const plain = await requested(h);
+    h.show([aligned('soft', 20, 'inside', { effects: [blur('layerBlur')] })]);
+    expect(h.frame().submitted).toBe(0);
+    expect((await requested(h)).labels).toEqual([]);
+    for (const { resolve } of plain.batch) resolve();
+    await settle();
+    expect(h.clock.asked).toBe(true);
+    expect(h.frame().submitted).toBe(0);
+    const shifted = await requested(h);
+    expect(shifted.labels).toEqual(label(SHIFTED));
+    for (const { reject } of shifted.batch) reject();
+    await settle();
+    expect(h.frame().submitted).toBe(1);
+    expect(h.backend.getStatistics().pipelinesCreated).toBe(160);
+    // The plain set still serves the paths outside effects.
+    h.show([aligned('a', 20, 'outside')]);
+    const drawn = h.frame();
+    expect(drawn.calls.some((call) => call.includes(label()[2]!))).toBe(true);
+    expect((await requested(h)).labels).toEqual([]);
+  });
+
   it('a disposal while they are pending keeps nothing', async () => {
     for (const microtasks of [0, 2, 4, 6, 8, 12]) {
       const h = await settled();

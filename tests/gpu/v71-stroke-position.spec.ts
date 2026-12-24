@@ -652,10 +652,10 @@ function sceneOf(fixture: Fixture, zoom: number): E39Scene {
   };
 }
 
-async function open(page: Page): Promise<string[]> {
+async function open(page: Page, query = ''): Promise<string[]> {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/e39-painted-once.html?samples=4&dpr=1&features=all');
+  await page.goto(`/e39-painted-once.html?samples=4&dpr=1&features=all${query}`);
   await page.waitForFunction(() => window.__vectorStudioE39 !== undefined, undefined, {
     timeout: 60_000,
   });
@@ -711,3 +711,67 @@ for (const align of ['inside', 'outside'] as const) {
     expect(failures, JSON.stringify(failures, null, 2)).toEqual({});
   });
 }
+
+test('V71-K3c trims created on demand draw the same pixels as trims created with the scene', async ({
+  browser,
+}) => {
+  test.setTimeout(600_000);
+  // One page is staged as in a host, the other has every pipeline before its first frame.
+  const context = await browser.newContext({ viewport: { width: 800, height: 500 } });
+  await context.addInitScript(() => {
+    const labels: string[] = [];
+    Object.assign(window, { trimLabels: labels });
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- called with the device below
+    const create = GPUDevice.prototype.createRenderPipelineAsync;
+    GPUDevice.prototype.createRenderPipelineAsync = function (descriptor) {
+      if (descriptor.label?.includes('-trim-') === true) labels.push(descriptor.label);
+      return create.call(this, descriptor);
+    };
+  });
+  const trims = (page: Page) =>
+    page.evaluate(() => (window as unknown as { trimLabels: string[] }).trimLabels.length);
+  const staged = await context.newPage();
+  const errors = await open(staged, '&hooks=none');
+  const eager = await context.newPage();
+  errors.push(...(await open(eager)));
+  // The four trims of each target set, and the E10 count pass's four.
+  expect(await trims(eager)).toBe(12);
+  const show = async (page: Page, scene: E39Scene) => {
+    await page.bringToFront();
+    const codes = await page.evaluate((input) => window.__vectorStudioE39.show(input), scene);
+    return { codes, png: await page.locator('canvas').screenshot() };
+  };
+  for (const align of ['inside', 'outside'] as const) {
+    const fixtures = fixturesFor(align);
+    const plain = fixtures.find(({ id }) => id === `ellipse ${align}`)!;
+    const shadow = fixtures.find(({ id }) => id === `drop shadow ${align}`)!;
+    const centred: E39Scene = {
+      ...sceneOf(plain, 1.3),
+      nodes: plain.nodes.map((node) => {
+        if (node.kind !== 'path' || node.style.stroke === null) return node;
+        const stroke = { ...node.style.stroke };
+        delete (stroke as { align?: Align }).align;
+        return { ...node, style: { ...node.style, stroke } };
+      }),
+    };
+    const first = align === 'inside';
+    const pictures = new Set<string>();
+    for (const [scene, created] of [
+      [centred, first ? 0 : 8],
+      [sceneOf(plain, 1.3), first ? 4 : 8],
+      [sceneOf(shadow, 1.3), 8],
+    ] as const) {
+      const drawn = await show(staged, scene);
+      const expected = await show(eager, scene);
+      expect(drawn.codes).toEqual([]);
+      expect(expected.codes).toEqual([]);
+      expect(await trims(staged)).toBe(created);
+      expect(drawn.png.equals(expected.png), `${align}, ${created} trims`).toBe(true);
+      pictures.add(drawn.png.toString('base64'));
+    }
+    // Different scenes, so not an empty canvas on both pages.
+    expect(pictures.size).toBe(3);
+  }
+  expect(errors).toEqual([]);
+  await context.close();
+});

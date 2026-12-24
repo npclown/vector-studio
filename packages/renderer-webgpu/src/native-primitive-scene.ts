@@ -1477,8 +1477,9 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
 
   /**
    * V-71 contract, V71-K3c: whether the packet waits for trims, which it asks for when it is the
-   * first to need them. Most documents have no stroke cut to one side, and every pipeline a
-   * browser compiles takes room in its shader cache, so they are not created up front.
+   * first to need them. Most documents have no stroke cut to one side, and creating these
+   * up front made reopened pages draw later, probably because older pipelines left the browser's
+   * shader cache.
    */
   #needsTrims(packet: PrimitivePacket): boolean {
     if (this.#requestTrims === null || this.#mesh === null) return false;
@@ -1487,8 +1488,13 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
     const shifted = this.#trims.shifted === undefined && effect !== null;
     if (!plain && !shifted) return false;
     const layers = packet.layers?.layers ?? [];
+    // A malformed draw is left to the packet check, which runs after this.
     const aligned = (draws: readonly MeshFillDraw[] | undefined) =>
-      draws?.some((draw) => draw.strokeAlign !== undefined) === true;
+      Array.isArray(draws) &&
+      draws.some(
+        (draw: MeshFillDraw | null) =>
+          draw?.strokeAlign === 'inside' || draw?.strokeAlign === 'outside',
+      );
     const inLayer = layers.some((layer) => aligned(layer.meshDraws));
     if (!inLayer && !aligned(packet.mesh?.draws)) return false;
     // Only a layer in or of an effect root draws through the shifted set.

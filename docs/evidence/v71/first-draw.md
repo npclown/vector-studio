@@ -21,8 +21,8 @@ Machine: Ryzen 7 3700X (8 cores), GTX 1660 SUPER, driver 32.0.16.1088. `node too
 
 Most of the added time is in pipelines that `main` creates too. On a reopened page, `e39-mesh-stencil-winding`, `-union`, `-joint-stroke` and `-joint-fill`, which are requested before the first trim, take 4 to 6 ms each on `main` and 46 to 59 ms on the branch in every run. That is close to their time on a new profile (56 to 75 ms). So they look compiled again rather than read from the browser's shader cache, as if the 8 extra pipelines no longer fit beside the 156. The browser does not report cache hits, so this is an inference.
 
-It does not come from the page's own work: in the cloud container on SwiftShader, three alternating runs per side of the same two builds gave 3068 to 3171 ms on `main` and 3147 to 3229 ms on the branch for a reopened page.
+The page's own work is an unlikely cause: in the cloud container on SwiftShader, three alternating runs per side of the same two builds gave 3068 to 3171 ms on `main` and 3147 to 3229 ms on the branch for a reopened page, a difference of about 50 ms ([output](container-32efe729-detail.jsonl.txt); port 4301 is `main`, 4302 the branch).
 
 ## Trims created on demand (V71-K3c)
 
-NOT RUN yet. An empty document then requests the same pipelines as `main`. The main PC repeats the comparison before the merge, and the result is added here.
+NOT RUN yet. An empty document then requests the same pipelines as `main`. The main PC compares the branch with a `main` that has V-64, which alone makes the first draw earlier, before the merge. It also compares `pipelineEnd`, because with V-64 the first draw of an empty page no longer waits for the later groups. The result is added here.

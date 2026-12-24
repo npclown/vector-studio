@@ -84,7 +84,8 @@ export interface WebGpuPrimitiveScenePort extends PrimitivePacketConsumer {
    * V-64 contract, V64-K2: the requested groups a staged creation has not settled yet; absent or
    * empty when every group is settled. A group in it is neither available nor unavailable (its
    * `...PipelineAvailable` below is false, but nothing is drawn without it), and a
-   * packet that needs it is not submitted (`not-ready`).
+   * packet that needs it is not submitted (`not-ready`). `trim` is in it only while its pipelines
+   * are being created, and has no availability flag.
    */
   readonly pendingPipelineGroups?: ReadonlySet<DeferredPipelineGroup>;
   /**
@@ -264,7 +265,8 @@ export interface WebGpuPrimitiveSceneOptions {
    * V-64 contract, V64-K1: makes the creation staged. The result then settles once the primitive
    * and mesh pipelines exist, and the other requested groups follow in the background. Called
    * once per requested group, after the scene has it or it has failed; never after a disposal.
-   * The `trim` group is created when a packet first needs it, so its call can come at any time.
+   * The `trim` group is created when a packet first needs it, so its call can come at any time,
+   * and twice: the trims of effect layers can be needed later than the others.
    */
   readonly onPipelineGroupSettled?: (group: DeferredPipelineGroup) => void;
   /** @internal Tests only (E10 contract, section 5): creates the count pipelines. */
