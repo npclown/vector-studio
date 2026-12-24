@@ -1,6 +1,6 @@
 # V-74 contract: pen and path-edit lines that show on any colour
 
-Status: recommended options adopted 2026-12-24; implemented, headed run pending. Full tier (user-visible behaviour). Visualization-track item [V-74](d9-visualization-track.md#status-index). It takes the pen and path-edit lines out of the limits of [V-65](viz-v65-selection-outline-contract.md#5-limits). The user asked on 2026-12-24 for new work to go on with the recommended options, without waiting for an approval; the choices in section 3 are adopted that way (추천안 자동 채택, recommended option auto-adopted).
+Status: DONE 2026-12-24 (#638). Full tier (user-visible behaviour). Visualization-track item [V-74](d9-visualization-track.md#status-index). It takes the pen and path-edit lines out of the limits of [V-65](viz-v65-selection-outline-contract.md#5-limits). The user asked on 2026-12-24 for new work to go on with the recommended options, without waiting for an approval; the choices in section 3 are adopted that way (추천안 자동 채택, recommended option auto-adopted).
 
 ## 1. Need
 
@@ -43,3 +43,4 @@ While the pen tool draws, the pending path, the segment to the pointer and the h
 - Screenshots of the running studio (headless Chromium on SwiftShader, 2026-12-24): before above after, with the pen drawing, the pen over its first anchor, and path edit; [pixel ratio 1](../evidence/v74/pen-path-edit-1x.png), [pixel ratio 2](../evidence/v74/pen-path-edit-2x.png), both on a black page, and on a white page at [ratio 1](../evidence/v74/pen-path-edit-white-1x.png) and [ratio 2](../evidence/v74/pen-path-edit-white-2x.png).
 - Review r1 (2026-12-24): contract and diff both READY WITH FOLLOW-UPS, nothing blocking. Applied: the "before" and ratio 2 pictures on white, round joins and the closing segment in the test, exact handle counts, and the missing limits and wording. The order above is accepted, since the draft was one small file.
 - Container run (2026-12-24, Node 22.24.0, headless Chromium): `test:m3-next-host` 1 and `test:m8-next-host` 18, format, lint, type and boundary checks, all PASS. `test:unit` ran before the review changes: 6991 of 6992, the one failure being `p3-b0r-identity`, the known Node 22 failure; the test files around the overlay ran again after them, 41 PASS.
+- Headed on the main PC (2026-12-24, `ec96db78`), all PASS, the same counts in Chrome and in Edge: `test:m3-next-host` 1 and `test:m8-next-host` 18. No picture of the lines was taken there (NOT RUN); the look rests on the container screenshots. V74-A1 to A3 are met.
