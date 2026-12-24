@@ -9,6 +9,7 @@ import {
   createStrokeHarness,
   pathStroke,
   ScriptedStrokeMeshPort,
+  strokeFailed,
   strokedNode,
   strokeOk,
 } from '../support/st-u6-stroke-harness.js';
@@ -244,6 +245,13 @@ describe('V71-K5 special meshes', () => {
     expect(shape()).toEqual(['fill', 'stroke']);
     h.replace([aligned('outside')]);
     expect(h.prepare().notices).toEqual([notice]);
+    // Losing the stroke leaves the state too, with a fill paint or without.
+    for (const fill of [undefined, null]) {
+      h.replace([aligned('outside', { stroke: null, ...(fill === null ? { fill } : {}) })]);
+      expect(h.prepare().notices).toEqual([]);
+      h.replace([aligned('outside')]);
+      expect(h.prepare().notices).toEqual([notice]);
+    }
     h.replace([aligned('outside', { fill: null })]);
     expect(shape()).toEqual([]);
   });
@@ -255,5 +263,17 @@ describe('V71-K5 special meshes', () => {
     const frame = h.prepare();
     expect(frame.draws).toEqual([]);
     expect(frame.notices).toMatchObject([{ failureCode: 'work-limit', paint: 'fill' }]);
+    // The kept failure is replayed in the frames after it.
+    for (let i = 0; i < 4; i += 1) expect(h.prepare()).toEqual({ draws: [], notices: [] });
+  });
+
+  it('a failed stroke mesh without a fill paint stays hidden over a zoom', () => {
+    const { h } = harness(aligned('outside', { fill: null }), {
+      stroke: (request) => strokeFailed(request, 'invalid-stroke'),
+    });
+    for (const zoom of [1, 64]) {
+      h.setZoom(zoom);
+      for (let i = 0; i < 4; i += 1) expect(h.prepare().draws).toEqual([]);
+    }
   });
 });

@@ -864,6 +864,14 @@ export class PathMeshPipeline {
       // Evaluated afresh: the kept outcome goes, so it holds no entry the budget has evicted. A
       // clean outcome of this evaluation is kept again below.
       this.#pathFrames.delete(path.id);
+      // V71-K5: a path that lost its stroke has left the state, so a stroke set again notifies.
+      const strokeState = stateKey(path.id, 'stroke');
+      if (
+        this.#states.get(strokeState)?.code === 'stroke-align-unsupported' &&
+        !isAlignedStroke(node.style.stroke)
+      ) {
+        frameStates.set(strokeState, null);
+      }
       // B2 section 9.2: the fill is V3's drawable paint; the stroke is drawable with a stroke,
       // width > 0 and stroke world bounds meeting the viewport. A path is culled only when
       // neither paint's bounds meet it.
@@ -927,7 +935,7 @@ export class PathMeshPipeline {
         // One state code per node, paint and prepare, in a fixed order: the exact bucket ranges
         // of section c, the f32 orientation check of the packed lanes, then the stroke's dash
         // expansion (E24-K8), which does not depend on the camera.
-        const key = aligned && paint === 'fill' ? fillKeyOf(node) : pathPaintKey(path, paint)!;
+        const key = evaluatedPaintKey(path, paint);
         const expansion =
           key.paint === 'stroke' && key.dash !== null
             ? this.#dashExpansion(path.id, revision, node, key.dash)
@@ -1261,7 +1269,7 @@ export class PathMeshPipeline {
       if (this.#lookup(item.paint, path.id, item.e) !== undefined) continue;
       const port = readings[item.paint];
       if (port === undefined || !port.ok) return false;
-      const key = pathPaintKey(path, item.paint)!;
+      const key = evaluatedPaintKey(path, item.paint);
       if (!this.#consultMemo(path.id, revision, key, item.e, port.operationId, now)) return false;
       failed = true;
     }
@@ -2411,6 +2419,14 @@ const MASK_SOURCE_COLOR: SceneColor = Object.freeze({ r: 1, g: 1, b: 1, a: 1 });
 function pathPaintKey(path: DerivedPath, paint: PathPaint): PaintKey | null {
   if (path.maskSource !== true) return paintKeyOf(path.node, paint);
   return paint === 'fill' ? fillKeyOf(path.node) : null;
+}
+
+/**
+ * The key of a paint a path was evaluated with. V71-K1: its fill mesh may be drawable without a
+ * fill paint, so `pathPaintKey` is not asked for it.
+ */
+function evaluatedPaintKey(path: DerivedPath, paint: PathPaint): PaintKey {
+  return paint === 'fill' ? fillKeyOf(path.node) : pathPaintKey(path, paint)!;
 }
 
 /** The fill key, whatever the fill paint. */

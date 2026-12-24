@@ -14,8 +14,10 @@ Contract: [V-71](../../plans/viz-v71-stroke-position-contract.md), V71-A06 (cont
 
 The two seam rows cover 27,670 edge pixels, among them the separate nodes of a rectangle with two fills and of a frame border at fractional pixels. The curved shape with two fills, whose seam is only recorded (contract section 11), showed none, also after zooming in and back out.
 
+An instance's border, which A06 also names, has no fixture of its own: V71-R2 projects it as the same nodes as the frame border drawn here. U3 draws both through the projector.
+
 The shadow fixture uses 2 px because a shadow is a resampled texture moved by a fraction of a pixel, so its edge is wider than a path edge.
 
 ![Inside (rows 1 and 3) and outside (rows 2 and 4) at zoom 1.3](u2-swiftshader.png)
 
-Columns, rows 1 and 2: rectangle, mitred, rounded and rotated rectangle, ellipse, ring (even-odd), star (nonzero, even-odd), dashes. Rows 3 and 4: stroke wider than the shape, no fill, gradient stroke, opacity 0.5, clipping frame, mask, drop shadow, two fills, frame border.
+Columns, rows 1 and 2: rectangle, mitred, rounded and rotated rectangle, ellipse, ring (even-odd), star (nonzero, even-odd), dashes. Rows 3 and 4: stroke wider than the shape, no fill, gradient stroke, opacity 0.5, clipping frame, mask, drop shadow, two fills, frame border. The fractional rectangle, the nonzero ring, the curved shape with two fills and the other opacity fixtures were drawn and checked but are not in the picture.

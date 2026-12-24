@@ -1339,8 +1339,9 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
       (effect === null ? 0 : 1 + effect.shifted.modules);
     this.pipelinesCreated =
       // E39-R8: with the mesh path, eight stencil pass pipelines per target (two plain, two
-      // joint, V71-K3's four trims) and seven covers per mesh variant (two rules, five joint covers; plain, clip,
-      // paint, layer) and in the count pass; the mask pass has one stencil and two covers.
+      // joint, V71-K3's four trims) and seven covers per mesh variant (two rules, five joint
+      // covers; plain, clip, paint, layer) and in the count pass; the mask pass has one stencil
+      // and two covers.
       (mesh === null ? 1 : 19) +
       (count === null ? 0 : countModules + 17) +
       (clip === null ? 0 : clip.mesh === null ? 2 : 15) +

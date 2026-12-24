@@ -133,6 +133,7 @@ After the trim, bit 7 is exactly G1's region per sample, so R6's covers composit
 - SVG viewers antialias the clip or mask and the fill separately, so a faint line can show between an outside stroke and its fill.
 - A PNG's inside stroke over an image fill can show a trace of the image at the edge.
 - A path whose winding bound reaches 120 draws without its aligned stroke (K5).
+- A gradient too large for its record (E23-K8) hides both paints of a path with an aligned stroke, as it does for a path at opacity below 1; with a centred stroke at opacity 1 it hides only its own paint.
 - The E10 count image counts the transparent fill of a path without a fill paint (K1).
 
 ## 12. Record
@@ -140,3 +141,4 @@ After the trim, bit 7 is exactly G1's region per sample, so R6's covers composit
 - Contract review r1 (2026-12-24, commit 3a7a478): NOT READY, one blocking finding (seams at frame borders and stacked fills, whose fill and stroke are separate nodes), six should-fix and five nits; all applied in r2 (R2, K3b, S3 and G2 for custom shapes, E2, E4, A02 to A11, sections 10 and 11). The reviewer's own simulation of K2 and K3 passed all 77,436 cases.
 - Contract review r2 (2026-12-24, commit a504ce4): READY WITH FOLLOW-UPS, no blocking finding. Applied in r3: K4 limited to where it holds, with the clip-edge and cached-tolerance cases in section 11; E5 for stroke-only nodes; U2's hand-built scenes; four nits. V71-Q1 to Q5 take option (a), 추천안 자동 채택 2026-12-24.
 - U2 (2026-12-24): implemented. A03, A04, A05 and the renderer part of A07: `tests/unit/v71-stroke-align.test.ts` and `tests/unit/v71-stroke-trim.test.ts`. A06 on SwiftShader with hand-built scenes: [evidence](../evidence/v71/u2-swiftshader.md). A full editor generation now creates 164 pipelines instead of 156 (four trims for the canvas format and four for E41's shifted layer passes), and the E10 count pass 17 instead of 13. Still open for U2: the headed runs of A06 and A11 on the main PC, with the first-draw measurement before and after.
+- U2 review r1 (2026-12-24, commit 1570702e): NOT READY. One blocking defect (a failed mesh on a path with an aligned stroke and no fill paint made every later frame throw) and a K5 notice lost when the path lost its stroke in between; both fixed with tests that failed before. The record now says that the frame border fixture stands for an instance's, O4 names both meshes, and section 11 has the gradient limit.
