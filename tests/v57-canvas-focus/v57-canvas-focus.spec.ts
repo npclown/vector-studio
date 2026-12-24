@@ -310,3 +310,21 @@ test('typing goes on after Bold is pressed from a panel field', async ({ page })
   }, id!);
   expect(runs).toEqual([expect.objectContaining({ text: 'ab', size: 30, weight: 700 })]);
 });
+
+test('a press settles before the next key, however late its timer runs', async ({ page }) => {
+  const [first] = await open(page);
+  await run(page, { type: 'setSelection', ids: [first!] });
+  // A busy page runs input before timers: here timers without a delay run 300 ms late.
+  await page.evaluate(() => {
+    const later = window.setTimeout.bind(window);
+    window.setTimeout = ((handler: () => void, delay = 0) =>
+      later(handler, delay === 0 ? 300 : delay)) as typeof window.setTimeout;
+  });
+  await page.getByTestId('fill-bind').click();
+  await expect(page.getByTestId('fill-menu')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('fill-menu')).toBeHidden();
+  // V57-F4: Escape gave focus to the menu's button, and the press before it takes it no more.
+  await page.waitForTimeout(500);
+  expect(await focused(page)).toBe('fill-bind');
+});
