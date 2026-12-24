@@ -1,16 +1,19 @@
 # V-89 dashed corners in an exported PDF
 
-Item: [V-89](../../plans/d9-visualization-track.md#status-index), against V72-A03 of the [V-72 contract](../../plans/viz-v72-export-formats-contract.md). Functional evidence, no performance claim.
+Item: [V-89](../../plans/d9-visualization-track.md#status-index), against V72-P5 and V72-A03 of the [V-72 contract](../../plans/viz-v72-export-formats-contract.md). Functional evidence, no performance claim.
 
 - Date: 2026-12-24, on main 05ca0ffb. Environment: cloud container, headless Chromium 159.0.8154.112 on SwiftShader, pypdfium2 5.16.0.
-- Scene `dashed-corners` in `tests/v30-export/v72-formats.spec.ts`: six rectangles (miter and round joins, butt and round caps, inside, outside, a gap at the start), a triangle with square caps and an ellipse, all but one half transparent.
+- Scenes in `tests/v30-export/v72-formats.spec.ts`: `dashed-corners` (six rectangles with a dash across the start or a gap there, inside, outside, a triangle, an ellipse), `dashed-ends` (a dash that ends exactly at the start; a dash without length) and `dashed-short-start` (a first segment shorter than the stroke is wide).
+- Worst values of `tooling/compare-export-pdf.py`, pixel (limit 8) and block (limit 16):
 
-| Check | Without the change | With it |
-| --- | --- | --- |
-| `tooling/compare-export-pdf.py`, `dashed-corners` | FAIL: pixel 114.9 (limit 8), block 114.9 (limit 16) | PASS: pixel 0.1, block 3.2 |
-| The other 21 scenes | PASS | PASS |
-| `V-89 the SVG of dashed corners is the PNG` | PASS: 0.00/255 (limit 6) | PASS: 0.00/255 |
+| Scene | `main` | First version (`78ef63db`) | Now |
+| --- | --- | --- | --- |
+| `dashed-corners` | FAIL 114.9, 114.9 | PASS 0.1, 3.2 | PASS 0.1, 3.1 |
+| `dashed-ends` | FAIL 114.9, 43.1 | FAIL 114.9, 28.7 | PASS 0.1, 0.1 |
+| `dashed-short-start` | FAIL 115.0, 20.7 | FAIL 115.0, 25.9 | PASS 0.1, 1.0 |
 
-The SVG needed no change. Drawn by Chromium, dashed closed outlines from an SVG and from Canvas 2D were also equal in a separate comparison of 288 cases (four shapes, three caps, three joins, four patterns, two scales).
+The other 21 scenes pass now too. The exported SVG of the three scenes matches the PNG (tests `V-89 the SVG of …`); the SVG writer did not change.
+
+Unit tests (`tests/unit/v89-joined-dashes.test.ts`) hold `joinedDashes` to `expandDash` of `renderer-core` on 60 random closed outlines and to exact results for the boundary cases, one dash around a whole outline among them: there the PNG itself has the notch (Chromium's 2D canvas), so no scene compares it.
 
 Not checked: PDF viewers other than PDFium, and SVG viewers other than Chromium.

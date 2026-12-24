@@ -38,6 +38,8 @@ SCENES = {
     "clips-and-mask",
     "cropped-images",
     "dashed-corners",
+    "dashed-ends",
+    "dashed-short-start",
     "flipped-content",
     "glass-edge-opacity",
     "glass-middle",
