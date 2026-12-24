@@ -26,6 +26,7 @@ import type { BeforeInputLike, TextInputHost } from './text-input.js';
 // Ctrl or Cmd+Shift+K opens the Place image picker from the keydown, outside the editor keymap.
 // V-44 (drag focus-loss contract): a press outlives a blur and a lost pointer capture; the window's
 // pointer listeners capture the pointer again and end a press whose release was missed.
+// V-103 (pinch contract): two touches on the canvas pan and zoom the view; they are no press.
 
 /** Pixels per line for a wheel event in line mode (M2-I1). */
 export const WHEEL_LINE_PX = 16;
@@ -50,6 +51,10 @@ export type PointerLike = ModifierKeys &
     clientX: number;
     clientY: number;
     pointerId: number;
+    /** `PointerEvent.pointerType`; `'touch'` is a finger (V103-I1). Absent in older fakes. */
+    pointerType?: string;
+    /** `PointerEvent.isPrimary`: for a touch, the first finger of a new contact (V103-I6). */
+    isPrimary?: boolean;
     currentTarget: CanvasLike &
       Readonly<{
         setPointerCapture(id: number): void;
@@ -67,7 +72,16 @@ export type MouseLike = ModifierKeys &
 
 /** A pointer event as the window's capture listeners see it, whatever its target (V44-I5). */
 export type ViewPointerLike = ModifierKeys &
-  Readonly<{ type: string; pointerId: number; buttons: number; clientX: number; clientY: number }>;
+  Readonly<{
+    type: string;
+    pointerId: number;
+    buttons: number;
+    clientX: number;
+    clientY: number;
+    /** As in `PointerLike` (V103-I6); absent in older fakes. */
+    pointerType?: string;
+    isPrimary?: boolean;
+  }>;
 
 export type WheelLike = ModifierKeys &
   Readonly<{
@@ -165,6 +179,24 @@ type Press = {
   inDoubt: boolean;
 };
 
+/**
+ * Two fingers pinching (V-103 contract): the two pointers, and the middle between them (in the
+ * canvas's content box, CSS px) and their distance at the last move applied.
+ */
+type Pinch = {
+  readonly a: number;
+  readonly b: number;
+  readonly canvas: CanvasLike;
+  centre: Readonly<{ x: number; y: number }>;
+  distance: number;
+};
+
+/**
+ * Fingers closer than this, in CSS px, pan but do not zoom (V103-I3): the ratio of two tiny
+ * distances is noise.
+ */
+export const PINCH_MIN_DISTANCE = 8;
+
 const NO_MODIFIERS: Modifiers = { shift: false, alt: false, meta: false, ctrl: false };
 
 export class CanvasInput {
@@ -180,6 +212,10 @@ export class CanvasInput {
    * `pointer` of a DOM paste (MVP M6b contract, section 9.3), mapped at paste time.
    */
   private hover: Readonly<{ clientX: number; clientY: number }> | null = null;
+  /** Every finger down on the canvas, by pointer id, with its last client point (V103-I1). */
+  private readonly touches = new Map<number, Readonly<{ clientX: number; clientY: number }>>();
+  /** The pinch that the first two of them make, until one lifts. */
+  private pinch: Pinch | null = null;
   /** The hidden textarea's host (M6b-H1 to H5), when the component renders one. */
   text: TextInputHost | null = null;
   /**
@@ -235,7 +271,10 @@ export class CanvasInput {
   pointerDown(event: PointerLike): void {
     // Primary and middle buttons only; the middle press never starts the browser's autoscroll.
     if (event.button !== 0 && event.button !== 1) return;
+    if (event.pointerType === 'touch' && this.touchDown(event)) return;
     if (!this.ownsPress(event)) return;
+    // V103-I5: a mouse or pen press ends a pinch; the fingers wait as during any such press.
+    if (this.press === null) this.pinch = null;
     if (event.button === 1) event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     // In text edit mode focus stays on the textarea (M6b-H1, section 7.2), so a press during a
@@ -272,6 +311,91 @@ export class CanvasInput {
     }
   }
 
+  /**
+   * V103-I1, I2: a finger came down on the canvas. Returns whether it is not a press: the second
+   * finger cancels the first one's press and starts a pinch, and further fingers do nothing.
+   */
+  private touchDown(event: PointerLike): boolean {
+    // A primary touch is the first finger of a new contact, so anything kept is stale (V103-I6).
+    if (event.isPrimary === true) {
+      this.touches.clear();
+      this.pinch = null;
+    }
+    this.touches.set(event.pointerId, { clientX: event.clientX, clientY: event.clientY });
+    if (this.touches.size === 1) return false;
+    // A press of a mouse or pen goes on; the fingers wait.
+    if (this.touches.size > 2 || (this.press !== null && !this.touches.has(this.press.pointerId))) {
+      return true;
+    }
+    if (this.press !== null) {
+      this.endPress({ kind: 'pointercancel', modifiers: modifiersOf(event) });
+    }
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // A finger is captured by the element it came down on anyway.
+    }
+    const [a, b] = [...this.touches.keys()] as [number, number];
+    this.pinch = { a, b, canvas: event.currentTarget, ...this.pinchAt(event.currentTarget, a, b) };
+    return true;
+  }
+
+  /** The middle between two fingers in the canvas's content box, and their distance, in CSS px. */
+  private pinchAt(canvas: CanvasLike, a: number, b: number): Pick<Pinch, 'centre' | 'distance'> {
+    const first = this.touches.get(a)!;
+    const second = this.touches.get(b)!;
+    const centre = this.offsetIn(
+      canvas,
+      (first.clientX + second.clientX) / 2,
+      (first.clientY + second.clientY) / 2,
+    );
+    const distance = Math.hypot(second.clientX - first.clientX, second.clientY - first.clientY);
+    return { centre, distance };
+  }
+
+  /**
+   * V103-I3: a finger moved. Returns whether it is a tracked finger that is not the press. A
+   * finger of the pinch zooms by the change of the distance and keeps the page point that was
+   * under the middle of the fingers under their new middle.
+   */
+  private touchMove(event: MouseLike): boolean {
+    const id = event.pointerId;
+    if (id === undefined || !this.touches.has(id)) return false;
+    this.touches.set(id, { clientX: event.clientX, clientY: event.clientY });
+    const pinch = this.pinch;
+    if (pinch === null) return this.press?.pointerId !== id;
+    if (id !== pinch.a && id !== pinch.b) return true;
+    const next = this.pinchAt(pinch.canvas, pinch.a, pinch.b);
+    const about = this.pageAt(pinch.centre.x, pinch.centre.y);
+    if (
+      pinch.distance >= PINCH_MIN_DISTANCE &&
+      next.distance >= PINCH_MIN_DISTANCE &&
+      next.distance !== pinch.distance
+    ) {
+      this.editor.execute({ type: 'zoomBy', factor: next.distance / pinch.distance, about });
+    }
+    const { position, zoom } = this.editor.getSnapshot().viewport;
+    const x = about.x - next.centre.x / zoom;
+    const y = about.y - next.centre.y / zoom;
+    if (x !== position.x || y !== position.y) {
+      this.editor.execute({ type: 'setViewport', camera: { position: { x, y }, zoom } });
+    }
+    pinch.centre = next.centre;
+    pinch.distance = next.distance;
+    return true;
+  }
+
+  /**
+   * V103-I4: a finger lifted or was cancelled. Returns whether it was a tracked finger that is
+   * not the press. A finger of the pinch ends the pinch; the one left does nothing more.
+   */
+  private touchEnd(event: PointerRef): boolean {
+    const id = event.pointerId;
+    if (id === undefined || !this.touches.delete(id)) return false;
+    if (this.pinch !== null && (id === this.pinch.a || id === this.pinch.b)) this.pinch = null;
+    return this.press?.pointerId !== id;
+  }
+
   /** Whether no press is held, or `event` is of the pointer that holds it (V44-I4). */
   private ownsPress(event: PointerRef): boolean {
     return (
@@ -302,6 +426,7 @@ export class CanvasInput {
    * the paste `pointer` (section 9.3).
    */
   pointerMove(event: MouseLike): void {
+    if (this.touchMove(event)) return;
     if (!this.ownsPress(event)) return;
     this.hover = { clientX: event.clientX, clientY: event.clientY };
     if (this.press === null) return;
@@ -319,6 +444,7 @@ export class CanvasInput {
   }
 
   pointerUp(event: MouseLike): void {
+    if (this.touchEnd(event)) return;
     if (this.press === null || !this.ownsPress(event)) return;
     this.endPress({
       kind: 'pointerup',
@@ -348,6 +474,7 @@ export class CanvasInput {
 
   /** A pointer the browser cancelled (pen or touch, say) during its forwarded press. */
   pointerCancel(event: ModifierKeys & PointerRef): void {
+    if (this.touchEnd(event)) return;
     if (this.press === null || !this.ownsPress(event)) return;
     this.endPress({ kind: 'pointercancel', modifiers: modifiersOf(event) });
   }
@@ -372,7 +499,12 @@ export class CanvasInput {
     if (press === null) return;
     const own = event.pointerId === press.pointerId;
     if (event.type === 'pointerdown') {
-      if (own || press.inDoubt) this.endMissedPress(press);
+      // V103-I6: a further finger beside a finger's press does not show that press released.
+      const beside =
+        event.pointerType === 'touch' &&
+        event.isPrimary === false &&
+        this.touches.has(press.pointerId);
+      if (own || (press.inDoubt && !beside)) this.endMissedPress(press);
       return;
     }
     if (!own) return;
@@ -396,12 +528,14 @@ export class CanvasInput {
       else {
         const { clientX, clientY, shiftKey, altKey, metaKey, ctrlKey } = event;
         const modifiers = { shiftKey, altKey, metaKey, ctrlKey };
-        this.pointerUp({ ...modifiers, clientX, clientY, currentTarget: press.canvas });
+        const { pointerId } = event;
+        this.pointerUp({ ...modifiers, pointerId, clientX, clientY, currentTarget: press.canvas });
       }
     }
   }
 
-  private endMissedPress({ last }: Press): void {
+  private endMissedPress({ last, pointerId }: Press): void {
+    this.touches.delete(pointerId);
     this.endPress({
       kind: 'pointerup',
       point: this.pageAt(last.x, last.y),
@@ -411,6 +545,8 @@ export class CanvasInput {
 
   /** E26 section 5: the component unmounts; a forwarded press ends without an editor event. */
   unmount(): void {
+    this.touches.clear();
+    this.pinch = null;
     if (this.press === null) return;
     this.press = null;
     this.notifyPress(false);
