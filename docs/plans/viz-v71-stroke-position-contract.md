@@ -1,6 +1,6 @@
 # V-71 contract: strokes inside or outside the edge
 
-Status: DRAFT r2, Full tier (an optional document field, an optional scene field, a renderer draw, a diagnostic code, a panel control and exports). Visualization-track item [V-71](d9-visualization-track.md#status-index). Its unit U2 changes the renderer packages, as V-49 and V-59 did from this track, so the review covers both tracks. Requested by the user on 2026-12-24 (missing feature 5 of the gap list, "선을 도형 안쪽이나 바깥쪽에 두기"). The questions in section 9 take the recommended option under the user's standing rule of 2026-10-24 (추천안 자동 채택).
+Status: ADOPTED 2026-12-24 (r3; reviews in section 12), Full tier (an optional document field, an optional scene field, a renderer draw, a diagnostic code, a panel control and exports). Visualization-track item [V-71](d9-visualization-track.md#status-index). Its unit U2 changes the renderer packages, as V-49 and V-59 did from this track, so the review covers both tracks. Requested by the user on 2026-12-24 (missing feature 5 of the gap list, "선을 도형 안쪽이나 바깥쪽에 두기"). The questions in section 9 take the recommended option under the user's standing rule of 2026-10-24 (추천안 자동 채택).
 
 Today every stroke is centred on the shape's edge. This item adds a position to a stroke: centre, inside or outside.
 
@@ -40,7 +40,7 @@ Today every stroke is centred on the shape's edge. This item adds a position to 
 - a rectangle's or ellipse's separate fill leaves (V35-P2: stacked, blended or translucent image fills) project as the same outline, so they take the same samples as the stroke leaf;
 - a frame's, symbol's, component set's or instance's background leaves project as the outline too, and become children of the outer container, below the content container, instead of children of the content container. They keep their IDs and paint order. The content container's rect clip is analytic, and under it the background would fade at a fractional pixel edge where the border cuts by sample.
 
-An empty box stays a primitive, which draws nothing. Everything else projects as today, so a document without `align` gives the same scene.
+An empty box keeps today's projection, primitives and parents included, and draws nothing. Everything else projects as today, so a document without `align` gives the same scene.
 
 ## 5. Drawing (`renderer-core`, `renderer-webgpu`)
 
@@ -62,7 +62,7 @@ After the trim, bit 7 is exactly G1's region per sample, so R6's covers composit
 
 **V71-K3b packet.** `MeshFillDraw` gains `strokeAlign?: 'inside' | 'outside'` and `jointBoth?: true`, set by `renderer-core` (`jointBoth` for an inside stroke at opacity below 1) and copied through the source's draws to the main, layer and count passes. Both are valid only on a `joint-fill` draw with `winding` coverage, `jointBoth` with `strokeAlign` only when it is `inside`; anything else fails the packet check as an invalid mesh draw. A joint draw without `strokeAlign` runs R6's steps as today. No buffer record changes, so `MESH_PACKET_LAYOUT_KEY` stays. `align` takes part in scene equality and in the bounds cache's stroke comparison, and is not part of the mesh key.
 
-**V71-K4 edges.** Both regions come from the same samples of the same outline, meshed at the same tolerance, also when R2 gives the fill and the stroke separate nodes. An outside stroke meets the fill with no gap and no overlap, and no fill colour shows around an inside stroke. The edges are 4x MSAA, as every path edge (E39-R10).
+**V71-K4 edges.** On one path node both regions come from the same samples of the same fill mesh. Where no clip or mask edge crosses, an outside stroke meets the fill with no gap and no overlap, and no fill colour shows around an inside stroke. The same holds for separate nodes (R2) with straight edges, whose meshes do not depend on the tolerance; for curved ones it holds when both nodes serve the same tolerance (section 11). The edges are 4x MSAA, as every path edge (E39-R10).
 
 **V71-K5 special meshes.**
 
@@ -83,7 +83,7 @@ After the trim, bit 7 is exactly G1's region per sample, so R6's covers composit
 
 **V71-E4 SVG.** SVG 1.1 has no stroke position. An aligned path is a `<g>` that holds the fill and then the stroke at `2w`: inside, under a `clipPath` of the shape with its `clip-rule`; outside, under a `mask` that is white over the stroke's bounds and black in the shape under its `fill-rule`. The mask has `maskUnits="userSpaceOnUse"` and G2's bounds plus 1 unit as its region, since the default region ignores the stroke width and would cut a wide stroke. The node's opacity, blend mode and filter stay on the `<g>`. A path without `align` writes the same text as before.
 
-**V71-E5 PNG (`react`).** For a path node that holds both paints, the painter draws G1's regions in a layer of its own, so opacity applies once. An outside stroke is added to the fill's edge pixels by coverage, without a light seam. Around an inside stroke over a solid or gradient fill, no fill colour shows at the edge. Fills and strokes on separate nodes (R2) are painted one after the other, with the limit of section 11.
+**V71-E5 PNG (`react`).** The painter draws every aligned stroke in a layer of its own, with the fill of the same node if it has one, so opacity applies once and cutting the doubled stroke never erases what lies below. On a node with both paints: an outside stroke is added to the fill's edge pixels by coverage, without a light seam, and around an inside stroke over a solid or gradient fill no fill colour shows at the edge. Fills and strokes on separate nodes (R2) are painted one after the other, with the limit of section 11.
 
 ## 7. Panel (`ui`)
 
@@ -98,7 +98,7 @@ After the trim, bit 7 is exactly G1's region per sample, so R6's covers composit
 | V71-A03 | R1: accepted and rejected values, missing ports, equality, change sets | Unit |
 | V71-A04 | K2, K3: a per-sample stencil simulation over both fill rules, both positions, fill windings −119 to 119, stroke crossings 0 to 5 and opacities 0.25, 0.5 and 1, with and without a fill paint, equals `o · (stroke over fill)` on G1's regions and ends at stencil 0 | Unit |
 | V71-A05 | K1, K5, K6: port calls (none between inside and outside, none on pan), drawing when only the stroke is in view, each K5 case with its notice, malformed packets of K3b, the new `pipelinesCreated` totals, and unchanged encoding without `align` in the main, layer and count passes | Unit, fake device |
-| V71-A06 | Pixels against G1, on the canvas at 4x: rectangle, rounded and rotated rectangle, ellipse, ring with a hole (both fill rules), self-crossing star, dashes, a stroke wider than the shape, no fill, gradient stroke, opacity 0.5, inside a clipping frame, inside a mask, with a drop shadow, a rectangle with two fills, and a frame's and an instance's border, the last three with edges at fractional pixels. Pixels more than 1 px from a region edge are within 2/255; on the shared edge of an opaque outside stroke and an opaque fill alpha is at least 254/255, and no fill colour shows outside an opaque inside stroke | SwiftShader in the cloud, then headed Chrome and Edge on the main PC |
+| V71-A06 | Pixels against G1, on the canvas at 4x: rectangle, rounded and rotated rectangle, ellipse, ring with a hole (both fill rules), self-crossing star, dashes, a stroke wider than the shape, no fill, gradient stroke, opacity 0.5, inside a clipping frame, inside a mask, with a drop shadow, a rectangle with two fills, and a frame's and an instance's border, the last three with edges at fractional pixels. The seam limits below are checked away from clip and mask edges. Pixels more than 1 px from a region edge are within 2/255; on the shared edge of an opaque outside stroke and an opaque fill alpha is at least 254/255, and no fill colour shows outside an opaque inside stroke. A curved path with two fills is also drawn after zooming in and back out, and its seam is recorded | SwiftShader in the cloud, then headed Chrome and Edge on the main PC |
 | V71-A07 | G2: `visualBounds`, export bounds and culling for the three positions, a custom shape included | Unit |
 | V71-A08 | E1, E2: patch and removal, one undo step, copy style, flip, overrides; hits on both sides of the edge in both modes, borders and path segments included | Unit |
 | V71-A09 | E4, E5: SVG strings, a 20-unit square with a 10-unit outside stroke that the mask must not cut, and the exported PNG and the drawn SVG against G1 for A06's shapes: at most 6/255 more than 1 px from a region edge; in the PNG, the seam limit of A06 for single-node shapes; frames and stacked fills are drawn and their seam is recorded | Unit, browser `test:v30-export` |
@@ -118,15 +118,17 @@ After the trim, bit 7 is exactly G1's region per sample, so R6's covers composit
 | Unit | Scope | Gate |
 | --- | --- | --- |
 | U1 | This contract and the track row | Review READY |
-| U2 | Sections 4 and 5 without R2: the scene field, validation, bounds, meshes, trim, notice; the architecture and `Path rendering failures` texts. No document change, so it does not depend on V-70 | A03 to A05, A06 on SwiftShader, A07's renderer part |
-| U3 | Sections 2, 3, 6 and 7 and R2: schema, projector, hit testing, exports, panel; `requirements.md`, `host-api.md`. Starts after the format changes of V-67 (flipped content) and then V-70 (text formatting) merge, since all three edit `model`'s types, parser and serializer; those items' own threads add their track rows | The rest |
+| U2 | Sections 4 and 5 without R2: the scene field, validation, bounds, meshes, trim, notice; the architecture and `Path rendering failures` texts. No document change, so it does not depend on V-70 | A03 to A05, A06 on SwiftShader with hand-built scenes in R2's shape, A07's renderer part |
+| U3 | Sections 2, 3, 6 and 7 and R2: schema, projector, hit testing, exports, panel; `requirements.md`, `host-api.md`; A06's cases again through the projector. Starts after the format changes of V-67 (flipped content) and then V-70 (text formatting) merge, since all three edit `model`'s types, parser and serializer; those items' own threads add their track rows | The rest |
 
 ## 11. Known limits
 
 - A rectangle or ellipse with an inside or outside stroke draws with path edges (4x MSAA), which are slightly coarser than the analytic edges of a centred round-join stroke.
 - An outside stroke on a new shape has rounded corners, because a new shape stroke has a `round` join; `miter` makes them sharp.
-- In a PNG or SVG, a frame, an instance or a shape with stacked fills shows a faint line at a fractional pixel edge: its fill and stroke are separate elements, antialiased one after the other. The same holds on the canvas for a fill that needs a layer of its own (a blend mode, or a translucent image).
-- On the canvas, content that reaches a frame's edge is clipped analytically and can show faintly outside an inside border at a fractional pixel edge.
+- In a PNG or SVG, a frame, an instance or a shape with stacked fills shows a faint line at a fractional pixel edge: its fill and stroke are separate elements, antialiased one after the other. The same holds on the canvas for a fill that needs a layer of its own (a blend mode).
+- On the canvas, content that reaches a frame's edge is clipped analytically and can show faintly outside an inside border, or leave a faint line against an outside one, at a fractional pixel edge.
+- Where a clip or mask edge at a fractional pixel runs along a shape's edge, a trace of the fill shows through an inside stroke, as it does through a centred stroke today.
+- A curved shape with stacked fills can show a hairline between a fill and the stroke after zooming, while the two nodes hold meshes of different tolerance (a cached mesh up to two buckets finer is reused).
 - An SVG with aligned strokes read back by SVG import does not become an aligned stroke: an inside one comes back as a mask group, and an outside one as a centred stroke of double width with `mask` reported as skipped.
 - SVG viewers antialias the clip or mask and the fill separately, so a faint line can show between an outside stroke and its fill.
 - A PNG's inside stroke over an image fill can show a trace of the image at the edge.
@@ -136,3 +138,4 @@ After the trim, bit 7 is exactly G1's region per sample, so R6's covers composit
 ## 12. Record
 
 - Contract review r1 (2026-12-24, commit 3a7a478): NOT READY, one blocking finding (seams at frame borders and stacked fills, whose fill and stroke are separate nodes), six should-fix and five nits; all applied in r2 (R2, K3b, S3 and G2 for custom shapes, E2, E4, A02 to A11, sections 10 and 11). The reviewer's own simulation of K2 and K3 passed all 77,436 cases.
+- Contract review r2 (2026-12-24, commit a504ce4): READY WITH FOLLOW-UPS, no blocking finding. Applied in r3: K4 limited to where it holds, with the clip-edge and cached-tolerance cases in section 11; E5 for stroke-only nodes; U2's hand-built scenes; four nits. V71-Q1 to Q5 take option (a), 추천안 자동 채택 2026-12-24.
