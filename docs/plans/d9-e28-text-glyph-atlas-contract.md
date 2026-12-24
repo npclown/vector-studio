@@ -4,6 +4,8 @@ Amended 2026-12-23 by [V-49](viz-v49-text-styles-contract.md) (bold, italic and 
 
 Amended 2026-12-24 by [V-70](viz-v70-text-formatting-contract.md): `weight` replaces `bold` in the scene run, the raster request and the atlas keys, and a run may carry a strikethrough bar.
 
+Amended 2026-12-24 by [V-85](viz-v85-text-gradient-contract.md): a scene run's colour may be a gradient (E28-S1), drawn from records in front of the text instances with the same pipelines (section 4).
+
 Status: DONE 2026-10-29 ([evidence index](../evidence/e28/README.md), U5); raster port amended to `canvas-2d/raster-v1` (black fill) 2026-10-31 by M6c-U3 (merged 2026-11-01, #432), rendering-track review 2026-11-01 (section 7); APPROVED 2026-10-29 after independent review round 2 (recommended options auto-adopted, section 10), Full tier. It touches shared surface:
 
 - a new `text` kind in `RenderNodeSnapshot` (`packages/contracts/src/scene.ts`);

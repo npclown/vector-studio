@@ -384,12 +384,16 @@ describe('M4-A01 schema v6 rules (M4-S1 to M4-S5)', () => {
     expect(Object.is(read.stroke.dash.phase, 0)).toBe(true);
   });
 
-  it('keeps text run colours as colours: a gradient in a run fails at the run colour', () => {
-    const value = JSON.parse(APPEARANCE) as Json;
-    (value.nodes.t1!.runs as Loose[])[0]!.color = LINEAR;
-    expect(everyEntryPoint(value)).toEqual(
-      Array(5).fill({ code: 'document.invalid-field', path: '/nodes/t1/runs/0/color/r' }),
+  it('keeps text run colours as colours below v8: a gradient fails at the run colour (V85-S2)', () => {
+    const withGradient = (value: Json) => {
+      (value.nodes.t1!.runs as Loose[])[0]!.color = LINEAR;
+      return value;
+    };
+    const old = withGradient(JSON.parse(read('m4-appearance/appearance.v6.json')) as Json);
+    expect(everyEntryPoint(old)).toEqual(
+      Array(3).fill({ code: 'document.invalid-field', path: '/nodes/t1/runs/0/color/r' }),
     );
+    expect(validateDocument(withGradient(JSON.parse(APPEARANCE) as Json)).ok).toBe(true);
   });
 });
 

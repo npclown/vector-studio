@@ -1,5 +1,7 @@
 # V-67 contract: flips mirror images, text and instance content
 
+Amended 2026-12-24 by [V-85](viz-v85-text-gradient-contract.md): a text's gradient is mirrored with its content, also when a style is pasted (V67-E6).
+
 Status: ADOPTED 2026-12-24 (추천안 자동 채택), Full tier (document format, user-visible behaviour). Visualization-track item [V-67](d9-visualization-track.md#status-index). The user asked for it on 2026-12-24 ("빠진 기능들도 … 동시에 작업해", on the coordinator's list whose first missing feature is flipping the content of images, text and instances).
 
 [V-53](viz-v53-flip-contract.md) flips layers in place but leaves images, text and instance content facing their old way, because the document had no field to say otherwise. This item adds that field and makes every consumer honour it. It replaces V53-E4 for these three, V32-M6's flip sentence ([V-32](viz-v32-image-contract.md)) and the same exclusion in V-24 ([M1 contract, section 4.4](mvp-m1-document-v2-contract.md)), so a resize handle dragged past the opposite side mirrors them too.

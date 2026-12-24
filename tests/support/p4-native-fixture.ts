@@ -1,6 +1,7 @@
 import type { ImageSourcePort } from '@vector-studio/contracts';
 import {
   ResourceAccounting,
+  type PrimitiveReceipt,
   type PrimitiveSubmitResult,
   type PrimitiveTarget,
 } from '@vector-studio/renderer-core';
@@ -242,7 +243,7 @@ export async function nativeScene(
   return { scene, creation, accounting, target };
 }
 
-export function submitted(result: PrimitiveSubmitResult) {
+export function submitted(result: PrimitiveSubmitResult): PrimitiveReceipt {
   if (result.status !== 'submitted') throw new Error(`not submitted: ${JSON.stringify(result)}`);
   return result.receipt;
 }

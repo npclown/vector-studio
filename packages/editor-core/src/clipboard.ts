@@ -434,7 +434,8 @@ function readFields(
 
 /**
  * The path in a valid node of the first text key that schema v8 adds (V49-S3, V70-S6), in its runs,
- * its own fields or its text overrides; null when it has none.
+ * its own fields or its text overrides, or of a run's gradient, as an older document reads it
+ * (V85-S2); null when it has none.
  */
 function textStyleKeyIn(node: Record<string, unknown>): string | null {
   const inRuns = (runs: unknown, path: string): string | null => {
@@ -442,6 +443,9 @@ function textStyleKeyIn(node: Record<string, unknown>): string | null {
     for (const [index, run] of (runs as readonly object[]).entries()) {
       const key = ['weight', 'bold', ...TEXT_FLAGS].find((field) => Object.hasOwn(run, field));
       if (key !== undefined) return `${path}/runs/${index}/${key}`;
+      const at = `${path}/runs/${index}/color`;
+      const color = keyFailure((run as { color: unknown }).color, COLOR_KEYS, at);
+      if (color !== null) return color;
     }
     return null;
   };

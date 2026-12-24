@@ -136,13 +136,14 @@ export const SCENE_MAX_ISOLATION_DEPTH = 32;
  * alignment and letter spacing already applied by layout; `advance` is used for bounds only.
  */
 export type SceneTextCluster = Readonly<{ text: string; x: number; y: number; advance: number }>;
-/** E28-S1: a run of clusters in one font list, size and solid colour. */
+/** E28-S1: a run of clusters in one font list, size and colour. */
 export type SceneTextRun = Readonly<{
   /** The M6-F2 CSS font-family list, exactly as layout used it. */
   fontList: string;
   /** Node-local units, in (0, SCENE_TEXT_MAX_SIZE]. */
   size: number;
-  color: SceneColor;
+  /** A colour, or a gradient in the node's local space (V85-P1). */
+  color: SceneColor | SceneGradient;
   clusters: readonly SceneTextCluster[];
   /** V49-R1, V70-L1: the face, present only when not regular or upright. */
   weight?: TextFaceWeight;
