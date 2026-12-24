@@ -83,6 +83,9 @@ describe('V-25 slice 10: the context menu items', () => {
       'context-paste',
       'context-duplicate',
       'context-delete',
+      // V-104 contract, V104-M1.
+      'context-copy-as-png',
+      'context-copy-as-svg',
       // V-54 contract, V54-U1.
       'context-copy-style',
       'context-paste-style',
@@ -322,8 +325,9 @@ describe('V-25 slice 10: CanvasContextMenu markup', () => {
     expect(html).toContain('data-testid="context-menu"');
     expect(html).toContain('data-testid="context-copy"');
     expect(html).toMatch(/data-testid="context-ungroup"[^>]*disabled=""/u);
-    // V-34 adds the auto layout group, V-53 the flip group, V-54 the style group.
-    expect((html.match(/role="separator"/gu) ?? []).length).toBe(8);
+    // V-34 adds the auto layout group, V-53 the flip group, V-54 the style group, V-104 the
+    // "Copy as" group.
+    expect((html.match(/role="separator"/gu) ?? []).length).toBe(9);
     expect(html).toContain('Bring to front');
     expect(html).toContain('Ctrl+G');
   });

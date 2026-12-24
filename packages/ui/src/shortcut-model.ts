@@ -27,7 +27,10 @@ const nudges = (label: string, by: number): Entry[] => [
   [label, 'nudge', { dx: 0, dy: by }],
 ];
 
-/** Rows with one label merge. `pan` and `placeImage` stand for keys outside the keymap (U2). */
+/**
+ * Rows with one label merge. `pan`, `placeImage` and `copyAsPng` stand for keys outside the
+ * keymap (U2, V104-K2).
+ */
 const GROUPS: readonly (readonly [title: string, entries: readonly Entry[]])[] = [
   ['Tools', Object.entries(TOOL_NAMES).map(([tool, name]): Entry => [name, 'setTool', { tool }])],
   [
@@ -66,6 +69,7 @@ const GROUPS: readonly (readonly [title: string, entries: readonly Entry[]])[] =
       ['Paste', 'paste'],
       ['Duplicate', 'duplicate'],
       [ACTION_NAMES.delete!, 'delete'],
+      ['Copy as PNG', 'copyAsPng'],
       ['Copy style', 'copyStyle'],
       ['Paste style', 'pasteStyle'],
       ['Rename', 'rename'],
@@ -135,17 +139,27 @@ const GROUPS: readonly (readonly [title: string, entries: readonly Entry[]])[] =
 
 /**
  * The bindings that work on the canvas, with the keys that need none (V94-U2): the clipboard's,
- * unless the keymap uses the action or the chord, and Space and Place image, which come before it.
+ * unless the keymap uses the action or the chord, and Space, Place image and Copy as PNG
+ * (V104-K2), which come before it.
  */
-function workingBindings(keymap: readonly KeyBinding[], placeImage: boolean): KeyBinding[] {
+function workingBindings(
+  keymap: readonly KeyBinding[],
+  placeImage: boolean,
+  copyAsPng: boolean,
+): KeyBinding[] {
   const mod = macKeymap(keymap) ? 'Meta' : 'Ctrl';
   const clipboard = [
     ['copy', 'C'],
     ['cut', 'X'],
     ['paste', 'V'],
   ] as const;
-  // The canvas takes these before the keymap; Place image with Ctrl and Meta on every platform.
-  const before = ['Space', ...(placeImage ? ['Ctrl+Shift+KeyK', 'Meta+Shift+KeyK'] : [])];
+  // The canvas takes these before the keymap; Place image and Copy as PNG with Ctrl and Meta on
+  // every platform.
+  const before = [
+    'Space',
+    ...(placeImage ? ['Ctrl+Shift+KeyK', 'Meta+Shift+KeyK'] : []),
+    ...(copyAsPng ? ['Ctrl+Shift+KeyC', 'Meta+Shift+KeyC'] : []),
+  ];
   return [
     ...keymap.filter(({ chord }) => !before.includes(chord)),
     { chord: 'Space', action: 'pan' },
@@ -156,6 +170,7 @@ function workingBindings(keymap: readonly KeyBinding[], placeImage: boolean): Ke
           !keymap.some((binding) => binding.action === action || binding.chord === chord),
       ),
     ...(placeImage ? [{ chord: `${mod}+Shift+KeyK`, action: 'placeImage' }] : []),
+    ...(copyAsPng ? [{ chord: `${mod}+Shift+KeyC`, action: 'copyAsPng' }] : []),
   ];
 }
 
@@ -174,9 +189,10 @@ function ownName({ action, args }: KeyBinding): string {
 export function shortcutGroups(
   keymap: readonly KeyBinding[],
   placeImage = true,
+  copyAsPng = true,
 ): readonly ShortcutGroup[] {
   const mac = macKeymap(keymap);
-  const left = new Set(workingBindings(keymap, placeImage));
+  const left = new Set(workingBindings(keymap, placeImage, copyAsPng));
   const allDigits = keymap.filter(plainDigit).length === 10;
   const take = (rows: Map<string, Set<string>>, label: string, binding: KeyBinding) => {
     left.delete(binding);

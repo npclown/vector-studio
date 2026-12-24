@@ -111,6 +111,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-99 | The layer opacity in the property panel is shown and typed in percent, beside its slider; the stored value stays a number from 0 to 1 (inventory 2026-12-24) | Full | Done | Done 2026-12-25 (#667), headed Chrome and Edge 92/92; [contract and record](viz-v99-opacity-percent-contract.md#6-record) |
 | V-20-T1 | The V20-A04 browser test counts three Tab stops per layer row (name, lock, visibility), as rows have had since V-31, instead of two; acceptance: `pnpm test:v20-count` 5/5 | Light | Done | Done 2026-12-25 (#668) |
 | V-101 | A list of the document's components that places instances, and a menu that swaps an instance for another component through a new `swapInstance` command (comparison with Figma, 2026-12-24) | Full | Done | Done 2026-12-25 (#669), headed Chrome and Edge 84/84; [contract and record](viz-v101-component-list-swap-contract.md#8-documents-and-record) |
+| V-104 | Copy the selected layers to the system clipboard as a PNG image or as SVG text, from the right click menus and with Ctrl+Shift+C (comparison with Figma, 2026-12-24) | Full | Implemented, review pending | [contract and record](viz-v104-copy-as-contract.md#7-record) |
 
 ## V-1: path appearance editing
 

@@ -1,4 +1,5 @@
 import {
+  copyAs,
   useEditor,
   useEditorCommands,
   useEditorSelector,
@@ -73,7 +74,8 @@ function systemClipboard(): Clipboard | undefined {
  * Runs an item. Copy and cut also write the in-memory text to the system clipboard; paste reads
  * the system clipboard's text first (as a Ctrl+V on the canvas pastes it) and falls back to the
  * in-memory clipboard when it cannot be read (no permission, or not a secure page). Both are
- * best effort.
+ * best effort. A "Copy as" item (V104-M1) sends no command: it copies the selection's export
+ * with `copyAs`, whose outcome goes to the subscribers of `subscribeCopyAsNotices`.
  */
 export async function runItem(
   editor: Editor,
@@ -82,6 +84,10 @@ export async function runItem(
   point: PagePoint,
 ): Promise<CommandResult | null> {
   if (entry.run === null) return null;
+  if (entry.copyAs !== undefined) {
+    await copyAs(editor, entry.copyAs);
+    return null;
+  }
   if (entry.clipboard === 'paste') {
     let text: string | null;
     try {

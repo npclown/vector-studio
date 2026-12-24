@@ -193,6 +193,12 @@ export class CanvasInput {
    * it runs inside the keydown's user activation. The key never reaches the editor keymap.
    */
   placeImage: (() => void) | null = null;
+  /**
+   * V104-K1: what Ctrl or Cmd+Shift+C runs, when the host sets one: it copies the selection as a
+   * PNG, so the clipboard write starts inside the keydown's user activation. The key never
+   * reaches the editor keymap.
+   */
+  copyAsPng: (() => void) | null = null;
 
   /**
    * `height` is the canvas height in CSS px, the size of a wheel page; `canvas` returns the
@@ -461,6 +467,20 @@ export class CanvasInput {
     ) {
       event.preventDefault();
       if (!event.repeat) this.placeImage();
+      return;
+    }
+    // V104-K1: Copy as PNG, in the same way and under the same conditions.
+    if (
+      this.copyAsPng !== null &&
+      event.shiftKey &&
+      (event.ctrlKey || event.metaKey) &&
+      !event.altKey &&
+      !event.isComposing &&
+      event.code === 'KeyC' &&
+      this.editor.getSnapshot().textEdit === null
+    ) {
+      event.preventDefault();
+      if (!event.repeat) this.copyAsPng();
       return;
     }
     const keydown = {

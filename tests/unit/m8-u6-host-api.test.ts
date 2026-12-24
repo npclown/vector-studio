@@ -85,6 +85,10 @@ const AT_17A2B0A: Readonly<Record<'editor-core' | 'react' | 'ui', readonly strin
     'starExtension',
   ],
   react: [
+    // V-104 adds the copy of an export to the system clipboard.
+    'CopyAsFormat',
+    'CopyAsNotice',
+    'CopyAsOptions',
     'CanvasSize',
     'EditorCanvas',
     'EditorCanvasProps',
@@ -177,6 +181,7 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'SVG_FILE_OFFSET',
     'SvgFileImport',
     'SvgFileLike',
+    'copyAs',
     'createImageSource',
     'exportJpeg',
     'exportPdf',
@@ -191,6 +196,7 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'placeImagesFromPicker',
     'raiseImageNotice',
     'readImageHeader',
+    'subscribeCopyAsNotices',
     'subscribeImageNotices',
     'useActivePage',
     'useEditorQuery',
