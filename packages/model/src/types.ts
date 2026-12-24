@@ -215,10 +215,11 @@ export type TextTraits = Readonly<{ weight?: TextWeight }> & TextFlags;
 export type TextParagraph = Readonly<{ list?: 'bullet' }>;
 
 /**
- * A style run (M6a-S1 to S3): `size` in page units in `(0, 4096]`, `color` straight alpha. The
- * node text is the concatenation of its runs' `text`.
+ * A style run (M6a-S1 to S3): `size` in page units in `(0, 4096]`; `color` straight alpha, or since
+ * v8 a gradient in the unit box of the node's frame (V85-S1). The node text is the concatenation of
+ * its runs' `text`.
  */
-export type TextRun = Readonly<{ text: string; family: string; size: number; color: Color }> &
+export type TextRun = Readonly<{ text: string; family: string; size: number; color: Paint }> &
   TextTraits;
 
 /**
@@ -290,7 +291,8 @@ export type DocumentV5 = Readonly<{
 }>;
 
 // Document schema v6 (MVP M4 contract, section 2): v5 with paints, gradients, one stroke type and
-// dashes on every filled and stroked node. Text runs keep `Color` and instances carry no paint.
+// dashes on every filled and stroked node. Text runs keep `Color` until V-85 and instances carry no
+// paint.
 
 /** One gradient stop: `offset` in `[0, 1]`, `color` straight alpha. */
 export type GradientStop = Readonly<{ offset: number; color: Color }>;

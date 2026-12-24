@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState, type FocusEvent } from 'react';
+import { useContext, useEffect, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
 import { PANEL_SWATCHES } from './appearance-model.js';
 import { PlainFields } from './fields.js';
 import { Icon } from './icons.js';
@@ -22,6 +22,23 @@ export function inTextEditFocus(node: EventTarget | null): boolean {
     element.closest('[data-text-edit-focus]') != null
   );
 }
+
+/**
+ * The attributes of a button in the canvas's text edit focus target: a press keeps the canvas's
+ * focus and with it the selection, and `onLeave` runs when focus leaves the target.
+ */
+export const textEditButton = (onLeave: () => void) => ({
+  'data-text-edit-focus': '',
+  onMouseDown: (event: MouseEvent<HTMLButtonElement>) => {
+    // A focused field takes the blur, which commits what was typed in it.
+    if (!(event.currentTarget.ownerDocument.activeElement instanceof HTMLInputElement)) {
+      event.preventDefault();
+    }
+  },
+  onBlur: (event: FocusEvent<HTMLButtonElement>) => {
+    if (!inTextEditFocus(event.relatedTarget)) onLeave();
+  },
+});
 
 /**
  * The browser's colour picker beside a hex field. It shows the colour live while the picker is

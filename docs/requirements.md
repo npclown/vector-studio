@@ -60,7 +60,7 @@ Non-destructive boolean groups, stroke outlining, and path simplification are de
 ## Text
 
 - Multiple styled runs in a text node
-- Font family, size, and color per run
+- Font family, size, and color per run; the color is solid or, since 2026-12-24, a linear or radial gradient over the text's box ([V-85](plans/viz-v85-text-gradient-contract.md))
 - Nine font weights, italic, underline, and strikethrough per run ([V-49](plans/viz-v49-text-styles-contract.md), [V-70](plans/viz-v70-text-formatting-contract.md))
 - Wrapping and auto width/height
 - Letter spacing, line height, and paragraph alignment

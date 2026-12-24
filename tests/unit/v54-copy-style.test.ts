@@ -273,14 +273,14 @@ describe('V54-A01 shapes', () => {
 });
 
 describe('V54-A02 text', () => {
-  it('colours a text by the topmost visible solid fill', () => {
+  it('colours a text by the topmost visible fill', () => {
     const target = editor();
     const a = rect(target);
     const cases: [readonly Fill[], object][] = [
       [[fill(RED)], RED],
       [[fill(GREEN), fill(color(0, 0, 1, 0.5), { opacity: 0.5 })], color(0, 0, 1, 0.25)],
       [[fill(RED), fill(BLUE, { visible: false })], RED],
-      [[fill(RED), fill(GRADIENT)], GREEN],
+      [[fill(RED), fill(GRADIENT)], GRADIENT],
       [[], GREEN],
     ];
     for (const [fills, expected] of cases) {

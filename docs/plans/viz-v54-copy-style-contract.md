@@ -6,6 +6,8 @@ Amended 2026-12-24 by [V-81](viz-v81-text-styles-contract.md): a copied text car
 
 Amended 2026-12-24 by [V-70](viz-v70-text-formatting-contract.md): a copied text style carries the weight, the strikethrough and the vertical alignment (S2).
 
+Amended 2026-12-24 by [V-85](viz-v85-text-gradient-contract.md): a gradient crosses between fills and text (V54-S4), so the limit in section 7 that says otherwise no longer holds.
+
 ## 1. What a user can do
 
 - Select one layer and choose **Copy style** in the right click menu, or press Ctrl+Alt+C (⌥⌘C on a Mac).

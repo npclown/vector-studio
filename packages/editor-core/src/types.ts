@@ -226,7 +226,7 @@ export type TextAffinity = 'downstream' | 'upstream';
 export type TextCaret = Readonly<{ anchor: number; focus: number; affinity: TextAffinity }>;
 
 /** The style a new text node takes (M6b-S2): one run's family, size, colour, weight and flags. */
-export type TextStyle = Readonly<{ family: string; size: number; color: Color }> & TextTraits;
+export type TextStyle = Readonly<{ family: string; size: number; color: Paint }> & TextTraits;
 
 /** A typography as a command takes it (V81-E1): `weight` 400 and `italic` `false` are dropped. */
 export type TypographyInput = Omit<Typography, 'italic'> & Readonly<{ italic?: boolean }>;

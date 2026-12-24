@@ -8,6 +8,7 @@ import type {
   SceneBlendMode,
   SceneAffine,
   SceneEffect,
+  SceneGradient,
   SceneIdentity,
   SceneImagePaint,
   SceneRejectionReason,
@@ -29,6 +30,7 @@ import type {
   ContentFlip,
   FillPaint,
   Frame,
+  Gradient,
   ImageAsset,
   LineNodeV8,
   NodeV8,
@@ -248,6 +250,10 @@ export function composePaint(
 ): ScenePaint | null {
   if (!('kind' in paint)) return paint;
   if (paint.kind === 'image') return composeImagePaint(paint, width, height, images);
+  return composeGradient(paint, width, height);
+}
+
+function composeGradient(paint: Gradient, width: number, height: number): SceneGradient {
   const sx = width > 0 ? width : 1;
   const sy = height > 0 ? height : 1;
   const [a, b, c, d, e, f] = paint.transform;
@@ -685,6 +691,10 @@ type TextContent = Pick<
 export function textContent(node: TextNodeV8, layout: TextLayoutResult): TextContent {
   const text = nodeText(node.runs);
   const runs: SceneTextRun[] = [];
+  // V85-P2: one composed gradient per run of the node, for each of its scene runs.
+  const colors = node.runs.map(({ color }) =>
+    'kind' in color ? composeGradient(color, node.frame.width, node.frame.height) : color,
+  );
   type Current = Readonly<{
     run: number;
     line: number;
@@ -700,7 +710,7 @@ export function textContent(node: TextNodeV8, layout: TextLayoutResult): TextCon
     runs.push({
       fontList: layout.fontLists[done.run]!,
       size: style.size,
-      color: style.color,
+      color: colors[done.run]!,
       clusters: done.clusters,
       ...(style.weight === undefined || style.weight === 400 ? {} : { weight: style.weight }),
       ...(style.italic === true ? { italic: true } : {}),
@@ -716,11 +726,11 @@ export function textContent(node: TextNodeV8, layout: TextLayoutResult): TextCon
   const mark = (line: number) => {
     for (; marked < markers.length && markers[marked]!.line <= line; marked += 1) {
       const { text: glyph, run, x, y, advance, fontList } = markers[marked]!;
-      const { size, color, weight, italic } = node.runs[run]!;
+      const { size, weight, italic } = node.runs[run]!;
       runs.push({
         fontList,
         size,
-        color,
+        color: colors[run]!,
         clusters: [{ text: glyph, x, y, advance }],
         ...(weight === undefined || weight === 400 ? {} : { weight }),
         ...(italic === true ? { italic: true } : {}),

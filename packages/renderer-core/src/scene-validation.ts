@@ -485,7 +485,14 @@ function copyNode(value: unknown, pathNodes: PathSupport): ValidatedNode | null 
     });
     return Object.freeze({
       node,
-      unsupported: pathNodes.textNodes !== 'supported' || effectsUnsupported || blendUnsupported,
+      unsupported:
+        pathNodes.textNodes !== 'supported' ||
+        !paintsSupported(
+          runs.map(({ color }) => color),
+          pathNodes,
+        ) ||
+        effectsUnsupported ||
+        blendUnsupported,
     });
   }
 
@@ -609,7 +616,8 @@ function copyTextRun(value: unknown): SceneTextRun | null {
   const record = value as Record<string, unknown>;
   const fontList = record.fontList;
   const size = copyFiniteNumber(record.size);
-  const color = copyColor(record.color);
+  // V85-P1: a colour or a gradient.
+  const color = copyPaint(record.color);
   const clusters = copyArray(record.clusters, copyTextCluster);
   if (
     typeof fontList !== 'string' ||
@@ -618,6 +626,7 @@ function copyTextRun(value: unknown): SceneTextRun | null {
     size === null ||
     !(size > 0 && size <= SCENE_TEXT_MAX_SIZE) ||
     color === null ||
+    isSceneImagePaint(color) ||
     clusters === null ||
     clusters.length > SCENE_TEXT_MAX_CLUSTERS
   ) {
@@ -1313,7 +1322,7 @@ function textRunEquals(left: SceneTextRun, right: SceneTextRun): boolean {
   return (
     left.fontList === right.fontList &&
     left.size === right.size &&
-    colorEquals(left.color, right.color) &&
+    paintEquals(left.color, right.color) &&
     left.weight === right.weight &&
     left.italic === right.italic &&
     left.underline?.x === right.underline?.x &&
