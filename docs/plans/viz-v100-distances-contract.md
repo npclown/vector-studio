@@ -87,4 +87,5 @@ Both layouts of the host get it, as they share the canvas host and the overlay.
 - Implementation review (`reviewer`), 2026-12-25: READY WITH FOLLOW-UPS on ab39f91. Taken: a measurement that comes up at rest counts for H4, Alt is also known by `code`, tests for the outline and for upright straight lines, the two limits above, and this record. It ran 300,000 random box pairs through Q6 to Q9 without a violation.
 - Cloud container, 2026-12-25, Node 24.22.1, headless Chromium with SwiftShader: `pnpm check` exit 0; `test:v100-distances` 2/2; `test:v47-drag-modifiers` 2/2, `test:m2-next-host` 6/6, `test:v93-select-inner` 4/4, `test:v95-drag-inside-selected` 2/2. `test:v38-rulers` 6/7: the test that captures a frame fails there with and without V-100, as V-93's record says.
 - V100-A06: three screenshots from that container ([beside](../evidence/v100/side.png), [the frame's four sides](../evidence/v100/frame.png), [diagonal](../evidence/v100/diagonal.png)).
-- NOT RUN: headed Chrome and Edge on the main PC (pending); a real Alt key on Windows, a hand check for the user; a Mac.
+- Main PC, 2026-12-25, headed Chrome and Edge at 9acc7a65: 46/46 in one round. Each browser: v100 2/2, v47 2/2, v38 7/7, v95 2/2, v93 4/4, m2 6/6.
+- NOT RUN: a real Alt key on Windows, a hand check for the user; a Mac.
