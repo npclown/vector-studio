@@ -388,7 +388,13 @@ describe('M8-R4: text fields (M8-Q9 (a))', () => {
 
   // V49-U1.
   const off = { state: 'one', value: false };
-  const FLAGS_OFF = { bold: off, italic: off, underline: off };
+  const FLAGS_OFF = {
+    weight: { state: 'one', value: 400 },
+    bold: off,
+    italic: off,
+    underline: off,
+    strikethrough: off,
+  };
 
   it('the run fields edit the non-collapsed selection, else the whole text; a caret disables them', () => {
     const t = parsed().nodes.t as TextNodeV8;

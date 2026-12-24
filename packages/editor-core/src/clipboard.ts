@@ -3,6 +3,7 @@ import {
   isValidId,
   scanJson,
   serializeDocument,
+  TEXT_FLAGS,
   validateFragmentTree,
   validateNode,
   type DocumentV8,
@@ -403,10 +404,39 @@ function readFields(
     if (layoutWritten !== undefined) {
       return fail('document.invalid-field', mapPath(name, key, `/${layoutWritten}`));
     }
+    const styleWritten = schemaVersion < 8 && isRecord(raw) ? textStyleKeyIn(raw) : null;
+    if (styleWritten !== null) {
+      return fail('document.invalid-field', mapPath(name, key, styleWritten));
+    }
     if (result.node.id !== key) return fail('document.invalid-field', mapPath(name, key, '/id'));
     read.push([key, result.node]);
   }
   return { read, unparented, holder };
+}
+
+/**
+ * The path in a valid node of the first text key that schema v8 adds (V49-S3, V70-S6), in its runs,
+ * its own fields or its text overrides; null when it has none.
+ */
+function textStyleKeyIn(node: Record<string, unknown>): string | null {
+  const inRuns = (runs: unknown, path: string): string | null => {
+    if (!Array.isArray(runs)) return null;
+    for (const [index, run] of (runs as readonly object[]).entries()) {
+      const key = ['weight', 'bold', ...TEXT_FLAGS].find((field) => Object.hasOwn(run, field));
+      if (key !== undefined) return `${path}/runs/${index}/${key}`;
+    }
+    return null;
+  };
+  if (node.type === 'text') {
+    const key = ['verticalAlign', 'paragraphs'].find((field) => Object.hasOwn(node, field));
+    return inRuns(node.runs, '') ?? (key === undefined ? null : `/${key}`);
+  }
+  if (node.type !== 'instance' || !isRecord(node.textOverrides)) return null;
+  for (const [id, override] of Object.entries(node.textOverrides)) {
+    const found = inRuns((override as { runs: unknown }).runs, `/textOverrides${pointer([id])}`);
+    if (found !== null) return found;
+  }
+  return null;
 }
 
 /**

@@ -1,4 +1,5 @@
 import {
+  isTextWeight,
   TEXT_FLAGS,
   validateNode,
   type DocumentV8,
@@ -12,6 +13,7 @@ import {
   isAuto,
   MIN_AUTHORED_TEXT_SIZE,
   refitFrame,
+  replaceParagraphs,
   replaceText,
   restyleText,
   splitsPair,
@@ -30,7 +32,7 @@ import type { DocumentCommand } from './types.js';
 type Finish = (draft: Draft) => DocumentV8 | Failure;
 type TextCommand<T extends DocumentCommand['type']> = Extract<DocumentCommand, { type: T }>;
 
-const STYLE_KEYS: readonly string[] = ['family', 'size', 'color', ...TEXT_FLAGS];
+const STYLE_KEYS: readonly string[] = ['family', 'size', 'color', 'weight', ...TEXT_FLAGS];
 const PROP_KEYS = ['sizing', 'align', 'letterSpacing', 'lineHeight'] as const;
 
 /** `id` names a text node: `editor.unknown-node`, then `editor.not-a-text-node` at `path`. */
@@ -90,10 +92,13 @@ function givenStyle(style: unknown): Partial<TextRunStyle> | Failure {
   if (keys.length === 0) return fail('editor.invalid-command', '/style');
   for (const key of keys) {
     if (!STYLE_KEYS.includes(key)) return fail('editor.invalid-command', `/style/${key}`);
-    // Checked here: building a run drops a flag that is not `true` (V49-S1).
+    // Checked here: building a run drops a flag that is not `true` (V49-S1, V70-E1).
     const value = (style as Record<string, unknown>)[key];
     if ((TEXT_FLAGS as readonly string[]).includes(key) && typeof value !== 'boolean') {
       return fail('editor.invalid-command', `/style/${key}`);
+    }
+    if (key === 'weight' && !isTextWeight(value)) {
+      return fail('editor.invalid-command', '/style/weight');
     }
   }
   // A plain copy; the model's rules judge the other values.
@@ -133,6 +138,12 @@ export function setText(
   const next = validated({
     ...node,
     runs: replaceText(node.runs, start, end, text, text.length === 0 ? {} : over),
+    // V70-E6.
+    ...(node.paragraphs === undefined
+      ? {}
+      : {
+          paragraphs: replaceParagraphs(node.paragraphs, nodeText(node.runs), start, end, text),
+        }),
   });
   if (isFailure(next)) return next;
   const small = sizeFloorFailure(over);

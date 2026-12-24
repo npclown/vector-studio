@@ -300,7 +300,7 @@ describe('V54-A02 text', () => {
   it('gives a text the first run style and the paragraph props, laid out again', () => {
     const target = editor();
     const from = text(target, [
-      textRun('x', { family: 'serif', size: 40, color: BLUE, bold: true }),
+      textRun('x', { family: 'serif', size: 40, color: BLUE, weight: 700 }),
       textRun('y', { italic: true }),
     ]);
     ok(target, {
@@ -314,7 +314,7 @@ describe('V54-A02 text', () => {
     const fixed = text(target, [textRun('ab')], { sizing: 'fixed' });
     const before = [node(target, to), node(target, fixed)];
     transfer(target, from, to, fixed);
-    const restyled = { family: 'serif', size: 40, color: BLUE, bold: true };
+    const restyled = { family: 'serif', size: 40, color: BLUE, weight: 700 };
     expect(node(target, to)).toMatchObject({
       align: 'right',
       letterSpacing: 0.1,

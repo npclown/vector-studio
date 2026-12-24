@@ -769,10 +769,10 @@ describe('M6a-U4 generation sources (M6a-L3)', () => {
     ShimFontFace.created = [];
     const source = { url: 'a.woff2' };
     void dom.registerFont({ family: 'F', source });
-    void dom.registerFont({ family: 'F', source, bold: false, italic: false });
-    void dom.registerFont({ family: 'F', source, bold: true });
+    void dom.registerFont({ family: 'F', source, italic: false });
+    void dom.registerFont({ family: 'F', source, weight: 700 });
     void dom.registerFont({ family: 'F', source, italic: true });
-    void dom.registerFont({ family: 'F', source, bold: true, italic: true });
+    void dom.registerFont({ family: 'F', source, weight: 700, italic: true });
     expect(ShimFontFace.created.map((face) => face.descriptors)).toEqual([
       undefined,
       undefined,
@@ -780,7 +780,25 @@ describe('M6a-U4 generation sources (M6a-L3)', () => {
       { style: 'italic' },
       { weight: '700', style: 'italic' },
     ]);
-    expect(() => dom.registerFont({ family: 'F', source, bold: 1 as never })).toThrow(TypeError);
+    expect(() => dom.registerFont({ family: 'F', source, bold: true } as never)).toThrow(TypeError);
+    // V70-L1: any weight from 1 to 1000, or a variable font's range.
+    ShimFontFace.created = [];
+    for (const weight of [1, 450, 1000, [100, 900], [400, 400]] as const) {
+      void dom.registerFont({ family: 'F', source, weight });
+    }
+    expect(ShimFontFace.created.map((face) => face.descriptors?.weight)).toEqual([
+      '1',
+      '450',
+      '1000',
+      '100 900',
+      '400',
+    ]);
+    for (const weight of [0, 1001, 400.5, '700', null, [900, 100], [100], [0, 900]]) {
+      expect(
+        () => dom.registerFont({ family: 'F', source, weight } as never),
+        JSON.stringify(weight),
+      ).toThrow(TypeError);
+    }
     dom.dispose();
   });
 

@@ -38,6 +38,7 @@ import {
   SCENE_TEXT_MAX_CLUSTER_UNITS,
   SCENE_TEXT_MAX_CLUSTERS,
   SCENE_TEXT_MAX_RUNS,
+  TEXT_FACE_WEIGHTS,
   SCENE_TEXT_MAX_FONT_LIST,
   SCENE_TEXT_MAX_LANG,
   SCENE_TEXT_MAX_SIZE,
@@ -598,9 +599,11 @@ function copyLang(value: unknown): string | null {
 }
 
 function copyTextRun(value: unknown): SceneTextRun | null {
-  // V49-R1: the optional face flags, each exactly `true`, and the underline.
+  // V49-R1: the optional face, the underline and (V70-R1) the strikethrough.
   const optional = isRecord(value)
-    ? ['bold', 'italic', 'underline'].filter((field) => Object.hasOwn(value, field))
+    ? ['weight', 'italic', 'underline', 'strikethrough'].filter((field) =>
+        Object.hasOwn(value, field),
+      )
     : [];
   if (!hasExactFields(value, ['fontList', 'size', 'color', 'clusters', ...optional])) return null;
   const record = value as Record<string, unknown>;
@@ -620,22 +623,29 @@ function copyTextRun(value: unknown): SceneTextRun | null {
   ) {
     return null;
   }
-  const faces: { bold?: true; italic?: true } = {};
-  for (const field of ['bold', 'italic'] as const) {
+  const extra: {
+    -readonly [K in 'weight' | 'italic' | 'underline' | 'strikethrough']?: SceneTextRun[K];
+  } = {};
+  if (optional.includes('weight')) {
+    const weight = TEXT_FACE_WEIGHTS.find((one) => one === record.weight);
+    if (weight === undefined) return null;
+    extra.weight = weight;
+  }
+  if (optional.includes('italic')) {
+    if (record.italic !== true) return null;
+    extra.italic = true;
+  }
+  for (const field of ['underline', 'strikethrough'] as const) {
     if (!optional.includes(field)) continue;
-    if (record[field] !== true) return null;
-    faces[field] = true;
+    const bar = copyTextBar(record[field]);
+    if (bar === null || clusters.length === 0) return null;
+    extra[field] = bar;
   }
-  if (!optional.includes('underline')) {
-    return Object.freeze({ fontList, size, color, clusters, ...faces });
-  }
-  const underline = copyTextUnderline(record.underline);
-  if (underline === null || clusters.length === 0) return null;
-  return Object.freeze({ fontList, size, color, clusters, ...faces, underline });
+  return Object.freeze({ fontList, size, color, clusters, ...extra });
 }
 
 /** V49-R1: a finite start and a finite width > 0. */
-function copyTextUnderline(value: unknown): SceneTextUnderline | null {
+function copyTextBar(value: unknown): SceneTextUnderline | null {
   if (!hasExactFields(value, ['x', 'width'])) return null;
   const record = value as Record<string, unknown>;
   const x = copyFiniteNumber(record.x);
@@ -1290,10 +1300,12 @@ function textRunEquals(left: SceneTextRun, right: SceneTextRun): boolean {
     left.fontList === right.fontList &&
     left.size === right.size &&
     colorEquals(left.color, right.color) &&
-    left.bold === right.bold &&
+    left.weight === right.weight &&
     left.italic === right.italic &&
     left.underline?.x === right.underline?.x &&
     left.underline?.width === right.underline?.width &&
+    left.strikethrough?.x === right.strikethrough?.x &&
+    left.strikethrough?.width === right.strikethrough?.width &&
     left.clusters.length === right.clusters.length &&
     left.clusters.every((cluster, index) => {
       const other = right.clusters[index]!;
