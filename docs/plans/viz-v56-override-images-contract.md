@@ -19,7 +19,7 @@ The studio's own "Layer overrides" controls write solid fills only, so the state
 
 **V56-R1 use.** The image paints of a node are those of its `fills` and, for an instance, of the `fills` of every entry of `overrides`. V32-M4's pruning (both its trigger and its scan) and V32-E3's fragment entries (copy, and the check that a fragment holds no unnamed entry) count all of them.
 
-**V56-R2 dangling keys.** `setInstanceOverride` whose `props.fills` names a key the table does not hold fails with `editor.image-invalid` at `/nodes/<id>/overrides/<node>/fills/<index>/paint/image` (`<node>` escaped as in a JSON Pointer). The check follows V37-S3's values and applicability and precedes the expansion. Nothing else checks an override's key: `parseDocument`, `validateFragmentTree` and the other commands accept a dangling one, which draws as no fill, as today. Documents saved while the defect existed hold such keys, and refusing them would lock the user out of the whole file. A fragment copied by an older build can bring one along in the same way.
+**V56-R2 dangling keys.** `setInstanceOverride` whose `props.fills` names a key the table does not hold fails with `editor.image-invalid` at `/nodes/<id>/overrides/<node>/fills/<index>/paint/image` (`<node>` escaped as in a JSON Pointer). The check follows V37-S3's values and applicability and precedes the expansion. `pasteStyle` checks it too when it changes an instance's fills ([V-68](viz-v68-instance-image-fill-contract.md), C2). Nothing else checks an override's key: `parseDocument`, `validateFragmentTree` and the other commands accept a dangling one, which draws as no fill, as today. Documents saved while the defect existed hold such keys, and refusing them would lock the user out of the whole file. A fragment copied by an older build can bring one along in the same way.
 
 When an override becomes a node's own fill (`detachInstances`, the detach that deleting, cutting or removing a source's page causes, and a paste without the source), an image fill whose key the table does not hold is left out. It drew nothing, so no pixel changes (the interior it made clickable no longer is). Before, the command failed with `editor.image-invalid`, and one damaged instance could keep a component on another page from being deleted.
 
@@ -43,9 +43,9 @@ The document schema, the fragment format and the public types do not change. An 
 
 ## 4. Not in this item
 
-- An image choice in the "Layer overrides" controls, and pasting an image style onto an instance (V54-S5 still leaves its fills unchanged).
-- `editor.renderer-unsupported` for hosts without `projectImages` reads the source's own fills: an image override of the source itself raises nothing, and a source image that the override replaces still raises it.
-- Images already lost from a saved document. The key is the hash of the bytes, so inserting the original file again brings the entry back and the override draws again.
+- An image choice in the "Layer overrides" controls, and pasting an image style onto an instance (V54-S5 still leaves its fills unchanged). Done since by [V-68](viz-v68-instance-image-fill-contract.md).
+- `editor.renderer-unsupported` for hosts without `projectImages` reads the source's own fills: an image override of the source itself raises nothing, and a source image that the override replaces still raises it. Changed since by [V-68](viz-v68-instance-image-fill-contract.md).
+- Images already lost from a saved document. The key is the hash of the bytes, so inserting the original file again brings the entry back and the override draws again (without a reload since [V-68](viz-v68-instance-image-fill-contract.md)).
 
 ## 5. Review and record
 

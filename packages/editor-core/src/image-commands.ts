@@ -46,13 +46,13 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-type ReadAsset = Readonly<{ key: string; asset: ImageAsset }>;
+export type ReadAsset = Readonly<{ key: string; asset: ImageAsset }>;
 
 /**
  * V32-E1: an `ImageAssetInput` checked with the model's table rules (V32-M1, M2: key, magic
  * bytes, sizes), or `editor.image-invalid` at `path`.
  */
-function readAsset(value: unknown, path: string): ReadAsset | Failure {
+export function readAsset(value: unknown, path: string): ReadAsset | Failure {
   if (!isPlainRecord(value)) return fail('editor.image-invalid', path);
   const { key, mimeType, width, height, data } = value;
   const asset = validateImageAsset(key, { mimeType, width, height, data });
@@ -63,7 +63,7 @@ function readAsset(value: unknown, path: string): ReadAsset | Failure {
  * The table with `reads` added (V32-E1): a key already present with another entry is
  * `editor.image-invalid` at the asset's path; an identical entry is a no-op.
  */
-function withAssets(
+export function withAssets(
   table: DocumentV8['images'],
   reads: readonly ReadAsset[],
   paths: readonly string[],
