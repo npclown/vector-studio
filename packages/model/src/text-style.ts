@@ -1,3 +1,4 @@
+import { samePaint } from './paint.js';
 import type { TextFlags, TextParagraph, TextRun, TextTraits, TextWeight } from './types.js';
 
 // The style of a text run (V-49 contract, docs/plans/viz-v49-text-styles-contract.md, S1, S2; V-70
@@ -50,10 +51,7 @@ export function sameTextStyle(a: TextRunStyle, b: TextRunStyle): boolean {
   return (
     a.family === b.family &&
     a.size === b.size &&
-    a.color.r === b.color.r &&
-    a.color.g === b.color.g &&
-    a.color.b === b.color.b &&
-    a.color.a === b.color.a &&
+    samePaint(a.color, b.color) &&
     (a.weight ?? 400) === (b.weight ?? 400) &&
     TEXT_FLAGS.every((flag) => (a[flag] === true) === (b[flag] === true))
   );

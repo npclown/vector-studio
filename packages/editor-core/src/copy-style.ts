@@ -4,17 +4,17 @@ import {
   bindingTarget,
   bindingTypeFits,
   BINDING_KEYS,
-  isColor,
   isImagePaint,
   resolvedValue,
+  samePaint,
   textStyleOf,
   validateNode,
   type BindingKey,
   type BindingRef,
   type Bindings,
   type BindingTables,
-  type Color,
   type ContainerBlendMode,
+  type ContentFlip,
   type CornerRadii,
   type DocumentV8,
   type Effect,
@@ -44,6 +44,7 @@ import { paintFill } from './fills.js';
 import { deepFreeze } from './freeze.js';
 import { withAssets } from './image-commands.js';
 import { isLocked } from './hit-test.js';
+import { mirrorPaint } from './resize.js';
 import { setBindings } from './table-commands.js';
 import { restyleText, textLength } from './text.js';
 import { documentTree, nodePath, pageOf } from './tree.js';
@@ -86,6 +87,12 @@ const CONTAINERS: ReadonlySet<string> = new Set<NodeV8['type']>([
   'instance',
 ]);
 
+/** V85-E2: `paint` as a text with `flip` draws it, or back: the gradient mirrored in its box. */
+const flipped = (paint: Paint, flip: ContentFlip): Paint =>
+  flip.flipX === true || flip.flipY === true
+    ? mirrorPaint(paint, flip.flipX === true, flip.flipY === true)
+    : paint;
+
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The style of `node` in `document` (V54-S1, S5 to S7), frozen. */
@@ -106,6 +113,11 @@ export function copiedStyle(document: DocumentV8, node: NodeV8): CopiedStyle {
     const asset = document.images?.[paint.image];
     if (asset !== undefined) images[paint.image] = asset;
   }
+  const run = node.type === 'text' ? node.runs[0]! : undefined;
+  const color = run === undefined ? undefined : flipped(run.color, node as TextNodeV8);
+  const { text: textRef, ...otherRefs } = node.bindings ?? {};
+  // V85-E2: a paint the flip mirrored is no longer its style's.
+  const keepsText = textRef !== undefined && color !== undefined && samePaint(run!.color, color);
   return deepFreeze({
     container: CONTAINERS.has(node.type),
     opacity: node.opacity,
@@ -120,7 +132,7 @@ export function copiedStyle(document: DocumentV8, node: NodeV8): CopiedStyle {
     ...(node.type === 'text'
       ? {
           text: {
-            run: textStyleOf(node.runs[0]!),
+            run: { ...textStyleOf(run!), color: color! },
             align: node.align,
             letterSpacing: node.letterSpacing,
             lineHeight: node.lineHeight,
@@ -131,7 +143,7 @@ export function copiedStyle(document: DocumentV8, node: NodeV8): CopiedStyle {
     bindings:
       node.type === 'instance' && source !== undefined
         ? instanceBindings(node, source, drawn as SymbolNodeV8)
-        : { ...node.bindings },
+        : { ...otherRefs, ...(keepsText ? { text: textRef } : {}) },
     images,
   });
 }
@@ -207,7 +219,7 @@ function withValue(style: CopiedStyle, key: BindingKey, value: Paint | number): 
     case 'text':
       return style.text === undefined
         ? style
-        : { ...style, text: { ...style.text, run: { ...style.text.run, color: value as Color } } };
+        : { ...style, text: { ...style.text, run: { ...style.text.run, color: value as Paint } } };
   }
 }
 
@@ -227,20 +239,29 @@ function fillPart(style: CopiedStyle): { fills: readonly Fill[]; ref?: BindingRe
   return style.fills === undefined ? null : { fills: style.fills, ...refOf(style.bindings.fill) };
 }
 
-/** V54-S4: the colour the style gives a text and its binding, or null when it gives none. */
-function colorPart(style: CopiedStyle): { color: Color; ref?: BindingRef } | null {
+/** V54-S4, V85-E2: the paint the style gives a text and its binding, or null when it gives none. */
+function colorPart(style: CopiedStyle): { color: Paint; ref?: BindingRef } | null {
   if (style.text !== undefined) {
     return { color: style.text.run.color, ...refOf(style.bindings.text) };
   }
   const fills = style.fills ?? [];
   const fill = [...fills].reverse().find((entry) => entry.visible);
-  if (fill === undefined || isImagePaint(fill.paint) || !isColor(fill.paint)) return null;
-  const { r, g, b, a } = fill.paint;
+  if (fill === undefined || isImagePaint(fill.paint)) return null;
   const unchanged = fill === fills.at(-1) && fill.opacity === 1;
   return {
-    color: { r, g, b, a: a * fill.opacity },
+    color: fadedPaint(fill.paint, fill.opacity),
     ...(unchanged ? refOf(style.bindings.fill) : {}),
   };
+}
+
+/** `paint` with every alpha times `opacity`. */
+function fadedPaint(paint: Paint, opacity: number): Paint {
+  if (!('kind' in paint)) return { ...paint, a: paint.a * opacity };
+  const stops = paint.stops.map(({ offset, color }) => ({
+    offset,
+    color: { ...color, a: color.a * opacity },
+  }));
+  return { ...paint, stops };
 }
 
 const refOf = (ref: BindingRef | undefined) => (ref === undefined ? {} : { ref });
@@ -278,9 +299,19 @@ function styled(node: NodeV8, style: CopiedStyle): NodeV8 {
   }
   if (node.type === 'line' && style.arrows !== undefined) Object.assign(next, style.arrows);
   if (node.type === 'text') {
-    const color = colorPart(style);
+    const part = colorPart(style);
+    // V85-E2: a flipped text that already draws the paint keeps its colours, which mirroring back
+    // could round, and its binding.
+    const flips = node.flipX === true || node.flipY === true;
+    const keeps =
+      part !== null &&
+      flips &&
+      node.runs.every((entry) => samePaint(flipped(entry.color, node), part.color));
+    const color = part === null || keeps ? null : { ...part, color: flipped(part.color, node) };
     if (style.text !== undefined) {
-      const { run, ...props } = style.text;
+      const { run: copied, ...props } = style.text;
+      const { color: _drawn, ...run } = copied;
+      void _drawn;
       // V70-E3: a copied top clears the target's alignment.
       delete next.verticalAlign;
       Object.assign(next, props, {
@@ -290,6 +321,7 @@ function styled(node: NodeV8, style: CopiedStyle): NodeV8 {
           underline: false,
           strikethrough: false,
           ...run,
+          ...(color === null ? {} : { color: color.color }),
         }),
       });
     } else if (color !== null) {

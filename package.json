@@ -90,6 +90,8 @@
     "test:v35-swiftshader": "playwright test --config playwright.v35-swiftshader.config.ts",
     "test:v71-stroke-position": "playwright test --config playwright.v71-stroke-position.config.ts",
     "test:v71-swiftshader": "playwright test --config playwright.v71-swiftshader.config.ts",
+    "test:v85-swiftshader": "playwright test --config playwright.v85-swiftshader.config.ts",
+    "test:v85-text-gradient": "playwright test --config playwright.v85-text-gradient.config.ts",
     "test:v20-count": "playwright test --config playwright.v20-count.config.ts",
     "test:v21-count": "playwright test --config playwright.v21-count.config.ts",
     "measure:m8-n3": "node tooling/m8-n3-measure.mjs",

@@ -225,7 +225,7 @@ export type TextAffinity = 'downstream' | 'upstream';
 export type TextCaret = Readonly<{ anchor: number; focus: number; affinity: TextAffinity }>;
 
 /** The style a new text node takes (M6b-S2): one run's family, size, colour, weight and flags. */
-export type TextStyle = Readonly<{ family: string; size: number; color: Color }> & TextTraits;
+export type TextStyle = Readonly<{ family: string; size: number; color: Paint }> & TextTraits;
 
 /** A text node the text tool placed but nothing created yet (M6b contract, section 3.2). */
 export type TextEditPending = Readonly<{

@@ -170,7 +170,6 @@ function users(draft: Draft, matches: (ref: BindingRef) => boolean): [NodeV8, Bi
   return out;
 }
 
-const styleRef = (id: string) => (ref: BindingRef) => 'style' in ref && ref.style === id;
 const variableRef = (id: string) => (ref: BindingRef) => 'variable' in ref && ref.variable === id;
 
 function done(document: DocumentV8, draft: Draft, finish: Finish, ids: readonly string[] = []) {
@@ -216,14 +215,6 @@ export function tableCommand(
       if (paint === null) return fail('editor.invalid-command', '/paint');
       const index = styles.findIndex((style) => style.id === command.id);
       if (index < 0) return fail('editor.unknown-style');
-      // B2: a gradient cannot recolour a text binding.
-      if (
-        paint !== undefined &&
-        !isColor(paint) &&
-        users(draft, styleRef(command.id)).some(([, keys]) => keys.includes('text'))
-      ) {
-        return fail('editor.binding-type');
-      }
       const style = styles[index]!;
       const next: ColorStyle = {
         id: style.id,

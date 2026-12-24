@@ -680,6 +680,16 @@ class SvgWriter {
   }
 
   private text(runs: readonly SceneTextRun[]): string {
+    // V85-E4: the runs and bars of one composed gradient share its element.
+    const fills = new Map<ScenePaint, string>();
+    const fillOf = (paint: ScenePaint) => {
+      let fill = fills.get(paint);
+      if (fill === undefined) {
+        fill = this.paint('fill', paint);
+        fills.set(paint, fill);
+      }
+      return fill;
+    };
     return runs
       .map((run) => {
         const spans = run.clusters
@@ -688,7 +698,7 @@ class SvgWriter {
               `<tspan x="${svgNumber(cluster.x)}" y="${svgNumber(cluster.y)}">${xmlText(cluster.text)}</tspan>`,
           )
           .join('');
-        const fill = this.paint('fill', run.color);
+        const fill = fillOf(run.color);
         // V49-E4, V70-E8: the face, and the bars the canvas draws under and over the text.
         const face =
           (run.weight === undefined ? '' : ` font-weight="${run.weight}"`) +

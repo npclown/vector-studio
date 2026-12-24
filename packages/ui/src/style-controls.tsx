@@ -347,7 +347,7 @@ export function RowBinding({
       <BindMenu
         label={label}
         testId={testId}
-        options={paintRow ? paintOptions(tables, bindingKey) : numberOptions(tables, bindingKey)}
+        options={paintRow ? paintOptions(tables) : numberOptions(tables, bindingKey)}
         bound={state.state !== 'none'}
         disabled={ids.length === 0}
         bind={(ref) => void run(bindCommand(ids, bindingKey, ref))}

@@ -1,6 +1,7 @@
 import {
   isImagePaint,
   type Color,
+  type ContentFlip,
   type DocumentV8,
   type Gradient,
   type NodeV8,
@@ -94,7 +95,13 @@ export function sampleColor(
     return hitPaint(found) !== null;
   });
   if (hit === null) return null;
-  return paintColorAt(hitPaint(hit)!, hit.unit);
+  const { node, unit } = hit;
+  // V85-E3: a flipped text draws its gradient mirrored.
+  const flip: ContentFlip = node.type === 'text' ? node : {};
+  return paintColorAt(hitPaint(hit)!, {
+    x: flip.flipX === true ? 1 - unit.x : unit.x,
+    y: flip.flipY === true ? 1 - unit.y : unit.y,
+  });
 }
 
 /** Whether a node takes the picked colour as a fill (E7), else as a stroke colour. */

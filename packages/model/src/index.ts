@@ -101,11 +101,9 @@ export {
   bindingTarget,
   bindingTypeFits,
   boundValue,
-  isColor,
   isPaintKey,
   recolourRuns,
   resolvedValue,
-  samePaint,
   tableIds,
   tablesOf,
   withBoundValue,
@@ -113,3 +111,4 @@ export {
   type BindingTarget,
 } from './bindings.js';
 export type * from './types.js';
+export { isColor, samePaint } from './paint.js';

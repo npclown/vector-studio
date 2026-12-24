@@ -835,7 +835,7 @@ function freezeTextEdit(next: TextEditState, dropTyping = false): TextEditState 
         : {
             ...next.pending,
             frame: { ...next.pending.frame },
-            style: { ...next.pending.style, color: { ...next.pending.style.color } },
+            style: { ...next.pending.style },
           },
     anchor: next.anchor,
     focus: next.focus,

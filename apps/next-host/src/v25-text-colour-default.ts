@@ -138,6 +138,8 @@ export function readableTextStyle(
   point: PagePoint,
   style: TextStyle,
 ): TextStyle | null {
+  // V85-U4: a gradient is not one of the two automatic colours.
+  if ('kind' in style.color) return null;
   if (!same(style.color, BLACK) && !same(style.color, WHITE)) return null;
   const color = luminance(backdropColor(document, page, point)) < 0.179 ? WHITE : BLACK;
   return same(color, style.color) ? null : { ...style, color };
@@ -149,7 +151,7 @@ export function readableTextStyle(
  * text edit mode uses the tool style, so it reads on the canvas too.
  */
 export function canvasTextStyle(style: TextStyle): TextStyle | null {
-  return same(style.color, BLACK) ? { ...style, color: WHITE } : null;
+  return !('kind' in style.color) && same(style.color, BLACK) ? { ...style, color: WHITE } : null;
 }
 
 /**
