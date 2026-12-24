@@ -16,7 +16,7 @@ Recorded seams (contract section 11), worst pixel at 1x and 2x: in an SVG with a
 
 A09 also draws the rotated rectangle with a red image in place of the red fill. In the PNG a tiled image's seam against an outside stroke is 255 (limit 254), and that of an image that ends at the shape's edge is 247 at worst (limit 240; contract section 11 has a worse case outside these fixtures). The same rectangle with a gradient fill of the same red keeps the plain limits; the painter before the review failed that fixture and the image ones.
 
-**PDF (V72-A03).** The scenes of `tests/v30-export/v72-formats.spec.ts`, drawn by PDFium and compared with the PNG by `tooling/compare-export-pdf.py`, at the commit that adds this paragraph: all 18 passed. `aligned-strokes`: pixel 2.6 (limit 8), block 2.8 (limit 16). `inside-stroke-over-fill`: pixel 45.0 (limit 64), block 3.2.
+**PDF (V72-A03).** The scenes of `tests/v30-export/v72-formats.spec.ts`, drawn by PDFium and compared with the PNG by `tooling/compare-export-pdf.py`, at fbfde25d: all 19 passed. `aligned-strokes`: pixel 2.6 (limit 8), block 2.8 (limit 16). `inside-stroke-over-fill`: pixel 45.0 (limit 64), block 3.2.
 
 **The two pixels.** At 2x, two corners of the rotated rectangle show 38/255 of the red fill under the inside stroke. A plain opaque Canvas 2D stroke of the same rectangle, without V-71's code, covers those two pixels to 192/255 in the same browser with GPU rasterization, and to 255 without it, so the browser misses one of four samples where two sides of the stroke join.
 
