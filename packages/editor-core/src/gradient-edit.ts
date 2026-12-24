@@ -201,6 +201,9 @@ export function gradientHit(
   const { start, end, stops, normal, stopDistance } = gradientOverlay(document, target);
   const reach = PICK_RADIUS / zoom;
   const distance = (x: number, y: number) => Math.hypot(point.x - x, point.y - y);
+  // A stop's square is upright on the screen, so its reach is one too.
+  const fromSquare = (x: number, y: number) =>
+    Math.max(Math.abs(point.x - x), Math.abs(point.y - y));
   const shift = stopDistance / zoom;
   let best: GradientHandle | null = null;
   let nearest = reach;
@@ -210,7 +213,7 @@ export function gradientHit(
     nearest = value;
   };
   stops.forEach((stop, index) =>
-    offer(index, distance(stop.point.x + shift * normal.x, stop.point.y + shift * normal.y)),
+    offer(index, fromSquare(stop.point.x + shift * normal.x, stop.point.y + shift * normal.y)),
   );
   if (best !== null) return best;
   offer('start', distance(start.x, start.y));

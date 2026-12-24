@@ -39,7 +39,7 @@ A gradient can be placed only through the panel: an angle for a linear one, noth
 
 ## 4. Select tool in the mode
 
-**V91-T1 press.** Within 8 screen pixels (more than the 6 of other handles, to cover the squares' corners) of the centre of a stop's square, the nearest one and the later one of two at the same place, starts a stop drag; else within 8 of an end, the nearest one and the end before the start at the same place, an end drag. Else a press inside the node's box, or within 8 of the line between the ends, is consumed and does nothing, so a near miss does not end the mode or move the layer. Any other press ends the mode and acts by the usual rules, without the selection's handles for this press. A double-click where a press would not end the mode is consumed.
+**V91-T1 press.** In the 16 px square of a stop, the nearest one and the later one of two at the same place, starts a stop drag; else within 8 screen pixels of an end (more than the 6 of other handles, to cover its disc), the nearest one and the end before the start at the same place, an end drag. Else a press inside the node's box, or within 8 of the line between the ends, is consumed and does nothing, so a near miss does not end the mode or move the layer. Any other press ends the mode and acts by the usual rules, without the selection's handles for this press. A double-click where a press would not end the mode is consumed.
 
 **V91-T2 ends.** The grabbed handle keeps its offset from the pointer. The other end stays and G2 gives the new transform; dragging the start of a radial gradient moves start and end together. With Shift the line goes to the nearest 45° direction on the page, from the end that stays, as long as the distance from there to the pointer (its grab offset removed); for the start of a radial gradient Shift does nothing. Pressing or releasing Shift re-applies at the last pointer position. An end may leave the layer. Nothing snaps.
 
@@ -57,7 +57,7 @@ A gradient can be placed only through the panel: an angle for a linear one, noth
 
 While the mode is on a range of a text, the family, size, weight, type, colour and gradient fields show and write that range. The formatting buttons, the bullet list and the Style menu show and act on the whole text, as they do outside text edit.
 
-**V91-U3 focus.** When the button that removes a stop has been pressed with a key, the focus goes to the remove button that now has its number, to the last one when there is none, and to "add stop" when only one stop is left, since that stop cannot be removed. In text edit the text edit goes on. A held Enter acts once on these buttons, so it does not run through the stops. After a pointer press the focus returns to the canvas, as before (V-57).
+**V91-U3 focus.** When the button that removes a stop has been pressed with a key, the focus goes to the remove button that now has its number, to the last one when there is none, and to "add stop" when only one stop is left, since that stop cannot be removed. In text edit the text edit goes on. A held Enter acts once on these buttons, so it does not run through the stops, and once on "Edit on canvas". After a pointer press the focus returns to the canvas, as before (V-57).
 
 The state, the overlay type and the commands are exported where the crop ones are, and [host-api.md](../host-api.md) lists them. No menu entry and no key binding is added.
 
@@ -88,7 +88,7 @@ The state, the overlay type and the commands are exported where the crop ones ar
 - Not for several layers at once, nor for a layer inside an instance.
 - Adding the last possible stop (the 16th) by key still loses the focus, since that button is then disabled.
 - At an equal offset only the later stop can be grabbed; it can be moved away to reach the other.
-- Ending the mode does not bring a selection of letters back; to edit the same letters again, select them again.
+- Ending the mode does not bring a selection of letters back; to edit the same letters again, select them again. When the text then has several paints, its gradient controls go away, and with them the focus, if "Done" was pressed with a key.
 - In a layer with a side of 0, as a horizontal line's stroke, the gradient is stored against a side of 1, so giving that side a size later stretches the gradient, which must then be placed again.
 
 ## 9. Documents and pull request
@@ -99,4 +99,5 @@ One pull request holds this contract and the implementation. It adds the V-91 ro
 
 - Contract review r1 (2026-12-24, independent reviewer): NOT READY, one blocking finding (after an undo of typing the mode could write other letters), eleven should-fix and eight nits, all applied in r2.
 - Contract review r2 (2026-12-24): READY WITH FOLLOW-UPS, four should-fix and four nits, applied, but for the tolerance far from the origin (a spurious undo step in a layer of size 1 near coordinate 1e7), which is accepted.
+- Implementation review (2026-12-24, independent reviewer): READY WITH FOLLOW-UPS, no defect against the contract; four should-fix (three rules without a test that fails, the state of A07 in the record) and nine nits, applied, but for the comparison of paints in the panel by their text, which holds since the model writes their keys in one order. The reach of a stop became its whole square.
 

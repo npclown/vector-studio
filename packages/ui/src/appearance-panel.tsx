@@ -590,6 +590,7 @@ export function GradientControls({
             aria-pressed={edit.active}
             data-testid={`${lower.replaceAll(' ', '-')}-gradient-edit`}
             disabled={disabled}
+            onKeyDown={onKeyDown}
             onClick={edit.toggle}
           >
             {edit.active ? 'Done' : 'Edit on canvas'}

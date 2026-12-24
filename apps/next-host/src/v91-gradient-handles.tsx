@@ -29,7 +29,11 @@ export function gradientCursorAt(
     overlay.end,
     ...overlay.stops.map((stop) => stopHandle(overlay, stop, zoom)),
   ];
-  const over = handles.some(({ x, y }) => Math.hypot(point.x - x, point.y - y) <= PICK_PX / zoom);
+  const over = handles.some(({ x, y }, index) => {
+    const [dx, dy] = [Math.abs(point.x - x), Math.abs(point.y - y)];
+    // The ends are round and the stops square.
+    return (index < 2 ? Math.hypot(dx, dy) : Math.max(dx, dy)) <= PICK_PX / zoom;
+  });
   return over ? { kind: 'move', angle: 0 } : null;
 }
 

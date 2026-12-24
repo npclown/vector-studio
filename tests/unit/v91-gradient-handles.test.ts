@@ -163,16 +163,19 @@ describe('V91-A01 the line', () => {
     close(overlay(target).start, start);
   });
 
-  it('is mirrored in a flipped text', () => {
+  it.each(['horizontal', 'vertical'] as const)('is mirrored in a text flipped %s', (axis) => {
+    const across = axis === 'horizontal';
     const target = make();
     const id = text(target, 'abcd', linear());
-    ok(target, { type: 'flipNodes', ids: [id], axis: 'horizontal' } as never);
-    const { frame, flipX } = node<TextNodeV8>(target, id);
-    expect(flipX).toBe(true);
+    ok(target, { type: 'flipNodes', ids: [id], axis });
+    const { frame, flipX, flipY } = node<TextNodeV8>(target, id);
+    expect([flipX, flipY]).toEqual(across ? [true, undefined] : [undefined, true]);
     enter(target, id, { kind: 'text', start: 0, end: 4 });
     const { start, end } = overlay(target);
-    close(start, { x: frame.x + frame.width, y: frame.y });
-    close(end, { x: frame.x, y: frame.y });
+    const y = across ? frame.y : frame.y + frame.height;
+    const [left, right] = [frame.x, frame.x + frame.width];
+    close(start, { x: across ? right : left, y });
+    close(end, { x: across ? left : right, y });
     drag(target, [end, plus(end, 5, 30)]);
     close(overlay(target).end, plus(end, 5, 30));
     close(overlay(target).start, start);
@@ -487,6 +490,58 @@ describe('V91-A02 the mode', () => {
   });
 });
 
+describe('V91-A02 more', () => {
+  it('ends when letters are replaced by as many others', () => {
+    const target = make();
+    const id = text(target, 'abcd', linear());
+    const range: GradientSlot = { kind: 'text', start: 1, end: 4 };
+    enter(target, id, range);
+    ok(target, { type: 'setText', id, start: 2, end: 3, text: 'X' });
+    expect(mode(target)).toBeNull();
+    enter(target, id, range);
+    ok(target, { type: 'undo' });
+    expect(mode(target)).toBeNull();
+  });
+
+  it('cancels a drag when another mode starts', () => {
+    const starts: ((target: Editor) => readonly [string, GradientSlot, Command])[] = [
+      (t) => {
+        const id = shape(t);
+        ok(t, { type: 'setImageFill', ids: [id], asset: makeAsset(1, 20, 10) });
+        ok(t, { type: 'addStroke', ids: [id] });
+        ok(t, { type: 'setStroke', ids: [id], index: 0, patch: { color: linear() } });
+        return [id, { kind: 'stroke', index: 0 }, { type: 'enterImageCrop', id }];
+      },
+      (t) => {
+        const [id] = ok(t, {
+          type: 'createPath',
+          verbs: ['move', 'line', 'line', 'close'],
+          points: [0, 0, 50, 0, 50, 50],
+          fill: linear(),
+        });
+        return [id!, FILL, { type: 'enterPathEdit', id: id! }];
+      },
+      (t) => {
+        const id = text(t, 'abcd', linear());
+        return [id, { kind: 'text', start: 0, end: 4 }, { type: 'enterTextEdit', id }];
+      },
+    ];
+    for (const start of starts) {
+      const target = make();
+      const [id, slot, command] = start(target);
+      enter(target, id, slot);
+      const before = node(target, id);
+      const { end } = overlay(target);
+      pointer(target, 'pointerdown', end);
+      pointer(target, 'pointermove', plus(end, 20, 30));
+      expect(node(target, id)).not.toEqual(before);
+      ok(target, command);
+      expect(mode(target)).toBeNull();
+      expect(node(target, id)).toEqual(before);
+    }
+  });
+});
+
 describe('V91-A03 queries and writes', () => {
   it('has no selection handles', () => {
     const target = make();
@@ -569,6 +624,45 @@ describe('V91-A04 the select tool', () => {
     expect(mode(target)).not.toBeNull();
     drag(target, [{ x: 650, y: 250 }]);
     expect([mode(target), selection(target)]).toEqual([null, [other]]);
+  });
+
+  it('finds the squares, whole, where they are drawn at any zoom', () => {
+    for (const zoom of [0.5, 4]) {
+      const target = make();
+      const id = shape(target);
+      ok(target, { type: 'setViewport', camera: { position: { x: 0, y: 0 }, zoom } });
+      enter(target, id);
+      const at = (dx: number, dy: number) => ({ x: 300 + dx / zoom, y: 200 + (dy - 16) / zoom });
+      // By a corner of the square.
+      drag(target, [at(7.5, -7.5), plus(at(7.5, -7.5), -50, 0)]);
+      expect(fillOf(target, id).stops[1]!.offset).toBeCloseTo(0.75, 9);
+      const next = { x: 250, y: 200 - 16 / zoom };
+      drag(target, [plus(next, 8.5 / zoom, 0)]);
+      expect(mode(target)).toBeNull();
+    }
+  });
+
+  it('gives a press beside the layer no handles', () => {
+    const target = make();
+    const id = shape(target);
+    enter(target, id);
+    drag(target, [
+      { x: 303, y: 303 },
+      { x: 340, y: 340 },
+    ]);
+    expect([mode(target), selection(target)]).toEqual([null, []]);
+    expect(node(target, id).frame).toMatchObject({ width: 200, height: 100 });
+  });
+
+  it('consumes a double-click on a text', () => {
+    const target = make();
+    const id = text(target, 'abcd', linear());
+    enter(target, id, { kind: 'text', start: 0, end: 4 });
+    const point = plus(node(target, id).frame, 10, 25);
+    drag(target, [point]);
+    drag(target, [point]);
+    target.execute({ type: 'input', event: { kind: 'doubleclick', point, modifiers: none } });
+    expect([mode(target)?.id, target.query({ type: 'textEdit' })]).toEqual([id, null]);
   });
 
   it('takes the end before the start at one place', () => {

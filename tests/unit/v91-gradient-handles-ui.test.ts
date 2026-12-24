@@ -32,6 +32,7 @@ const paint: Gradient = {
   ],
   spread: 'pad',
 };
+const NONE = { shift: false, alt: false, meta: false, ctrl: false };
 const FILL: GradientSlot = { kind: 'fill', index: 0 };
 
 function ok(target: Editor, command: Command): readonly string[] {
@@ -231,6 +232,33 @@ describe('V91-U1 overlay', () => {
       undefined,
       undefined,
     ]);
+    // The cursor and the press agree on where the handles are, their edges included.
+    for (const zoom of [1, 3]) {
+      for (const [dx, dy] of [
+        [7.9, 0],
+        [8.1, 0],
+        [6, 6],
+        [0, -16 - 7.9],
+        [7.9, -16 - 7.9],
+        [0, -16 - 8.1],
+      ] as const) {
+        const other = make();
+        const key = shape(other);
+        ok(other, { type: 'setViewport', camera: { position: { x: 0, y: 0 }, zoom } });
+        ok(other, { type: 'enterGradientEdit', id: key, paint: FILL });
+        const press = { x: 200 + dx / zoom, y: dy / zoom };
+        const input = (kind: string, point: { x: number; y: number }) =>
+          other.execute({
+            type: 'input',
+            event: { kind, point, button: 0, modifiers: NONE } as never,
+          });
+        const before = doc(other);
+        input('pointerdown', press);
+        input('pointermove', { x: press.x - 40, y: press.y });
+        const grabbed = doc(other) !== before && other.query({ type: 'gradientEdit' }) !== null;
+        expect(grabbed, `${dx}, ${dy} at ${zoom}`).toBe(at(press.x, press.y, zoom) === 'move');
+      }
+    }
     expect(contextClickSelects(target.getSnapshot(), null, { x: 900, y: 900 })).toBe(false);
   });
 });
