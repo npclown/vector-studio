@@ -45,7 +45,7 @@ The order after slice 1 is the user's call: on 2026-11-06 the user chose slice 2
 ## Slice 1 design
 
 - `@vector-studio/ui` adds `EditorToolbar` (one row: tools, then undo/redo, group/ungroup/mask, symbol/instance/detach, toggle closed/delete) and `ZoomMenu` (the zoom as a whole percentage; zoom in, out, fit, selection and 100% in a menu). Both reuse `toolbar-model.ts` commands, enable rules and test IDs, so they behave as the M8 rows do. Tooltips and menu shortcuts come from the `keymap` query, so a host keymap layer shows its own chords. The components carry `vs-*` class names and no colours. `LayerTree` takes an optional `height` (default 240, unchanged).
-- `apps/next-host/src/v25-studio.tsx` is the studio layout: a CSS grid (`240px | 1fr | 280px`, `44px | 1fr | 24px`; since V-46 the top row's height follows its content, see [the contract](viz-v46-narrow-topbar-contract.md)), its styles scoped under `.vs-studio`. The canvas size follows its cell through a `ResizeObserver`, settled for 120 ms because each size change recreates the renderer.
+- `apps/next-host/src/v25-studio.tsx` is the studio layout: a CSS grid (`240px | 1fr | 280px`, `44px | 1fr | 24px`; since V-46 the top row's height follows its content, see [the contract](viz-v46-narrow-topbar-contract.md)), its styles scoped under `.vs-studio`. The canvas size follows its cell through a `ResizeObserver`, settled for 120 ms because each size change recreates the renderer (since [V-63](viz-v63-canvas-resize-contract.md) it follows every frame and the renderer resizes in place).
 - The studio is the default for a plain URL. `?test=1`, `?bench=1` and `?layout=legacy` keep the M8 layout unchanged, so no headed spec, M8-N3 budget or bench sees a change.
 - Not changed: commands, keymap defaults, document schema, the M8 rows (`ToolbarPrimaryRow`, `ToolbarSecondaryRow`) and their test IDs.
 
@@ -57,7 +57,7 @@ The order after slice 1 is the user's call: on 2026-11-06 the user chose slice 2
 | V25-A02 | `EditorToolbar` and `ZoomMenu` run the M8 rows' commands with their enable rules, selection follow-ups and test IDs | Unit markup tests; shared `toolbar-model.ts` |
 | V25-A03 | Every toolbar button and zoom menu item is named, and shows its shortcut from the live `keymap` query (per platform, host layer respected) or none | Unit tests against a real editor |
 | V25-A04 | The zoom menu opens and closes by click, Escape (focus back on its button), a pick or a press outside; arrow keys move between items | Unit model test; headed check |
-| V25-A05 | In the studio the canvas fills its grid cell and follows window resizes once they settle | Unit test of the sizing rule; headed check on the main PC |
+| V25-A05 | In the studio the canvas fills its grid cell and follows window resizes once they settle (since V-63 while they happen) | Unit test of the sizing rule; headed check on the main PC |
 | V25-A06 | New `ui` exports carry TSDoc, are in the export lists and in `docs/host-api.md` | `m8-u3-ui-api`, `m8-u6-host-api` tests; review |
 
 ## Validation (slice 1)
@@ -72,7 +72,7 @@ The order after slice 1 is the user's call: on 2026-11-06 the user chose slice 2
 
 - The canvas outside the document is the renderer's opaque black clear; a grey pasteboard needs a clear-colour renderer option (rendering track).
 - A shape tool stays active after drawing (editor behaviour since M1); Figma returns to Select. Done in slice 3 for the studio layout.
-- Each settled canvas resize disposes and recreates the renderer (WASM fetched and compiled again, a new device, the glyph atlas rebuilt), with a short blank frame. Bounded by the 120 ms settle; a renderer resize path or a cached compiled kernel is a rendering-track follow-up.
+- Each settled canvas resize disposes and recreates the renderer (WASM fetched and compiled again, a new device, the glyph atlas rebuilt), with a short blank frame. Bounded by the 120 ms settle; a renderer resize path or a cached compiled kernel is a rendering-track follow-up. Solved by [V-63](viz-v63-canvas-resize-contract.md), 2026-12-24.
 
 ## Slice 2 design: artboards
 
