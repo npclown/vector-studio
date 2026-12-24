@@ -3021,19 +3021,22 @@ class EditorCore implements Editor {
       const node = editableText(this.document, this.activePage, id);
       return node === undefined ? null : this.nodeTextTarget(node);
     },
-    startPending: (origin, width) => this.startPending(origin, width),
+    startPending: (origin, box) => this.startPending(origin, box),
   };
 
   /**
    * The text tool's pending node (M6b contract, section 3.2): edit mode on a node not yet
    * created, at `origin` (page space, rotation 0), `autoWidth` with a zero-width frame when
-   * `width` is null, else `autoHeight` of that width, its height its empty layout's (section
-   * 4.3), in the scope if set, else on the active page, on top, in the session `textStyle`
-   * (M6b-Q7 (a)). As `enterTextEdit`, it ends an active gesture and sets the tool to `select`
+   * `box` is null, else `fixed` of its size when that is at least its empty layout's height, else
+   * `autoHeight` of its width (V82-R1), an automatic height its empty layout's (section 4.3), in
+   * the scope if set, else on the active page, on top, in the session `textStyle` (M6b-Q7 (a)). As `enterTextEdit`, it ends an active gesture and sets the tool to `select`
    * (M6b-Q5 (a)); the selection becomes empty. Events: `tool`, `selection` (when either
    * changes), then `textEdit`. Nothing is created and no step recorded (M6-Q19 (a)).
    */
-  private startPending(origin: PagePoint, width: number | null): boolean {
+  private startPending(
+    origin: PagePoint,
+    box: Readonly<{ width: number; height: number }> | null,
+  ): boolean {
     const cache = this.textLayouts;
     if (cache === null) return false;
     // An active text gesture commits by section 7.3 (through `cancelGesture`), any other is
@@ -3042,15 +3045,16 @@ class EditorCore implements Editor {
     if (this.tool !== 'select') this.run({ type: 'setTool', tool: 'select' });
     const parent = this.scope ?? this.activePage;
     const index = childrenOf(documentTree(this.document), parent).length;
-    const sizing: TextEditPending['sizing'] = width === null ? 'autoWidth' : 'autoHeight';
+    const auto = box === null ? 'autoWidth' : 'autoHeight';
     const style = this.textStyle;
-    const frame = { x: origin.x + 0, y: origin.y + 0, width: (width ?? 0) + 0, height: 0 };
-    const empty = cache.layout(pendingNode({ parent, index, frame, sizing, style }));
+    const frame = { x: origin.x + 0, y: origin.y + 0, width: (box?.width ?? 0) + 0, height: 0 };
+    const empty = cache.layout(pendingNode({ parent, index, frame, sizing: auto, style }));
+    const fixed = box !== null && box.height >= empty.height;
     const pending: TextEditPending = {
       parent,
       index,
-      frame: { ...frame, height: empty.height },
-      sizing,
+      frame: { ...frame, height: fixed ? box.height : empty.height },
+      sizing: fixed ? 'fixed' : auto,
       style,
     };
     // Set first, so the selection change to `[]` keeps it; the event follows the selection's.

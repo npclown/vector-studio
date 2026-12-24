@@ -88,6 +88,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-71 | Strokes inside or outside a shape's edge, beside today's centred stroke (user request 2026-12-24) | Full | In progress | U2 (renderer) done 2026-12-24 (#636); U3 (document, editor, exports, panel) next, after V-70's format change ([contract](viz-v71-stroke-position-contract.md#12-record)) |
 | V-78 | Auto layout: wrapping lines, absolute children, and minimum and maximum sizes (V-34 backlog, 2026-12-24) | Full | In progress | U1 (contract) done 2026-12-24 (#645); U2 (wrap) next ([contract](viz-v78-auto-layout-options-contract.md#8-units)) |
 | V-81 | Reusable text styles: a named font, size, weight and spacing that several texts share (V-39 limit, 2026-12-24) | Full | In progress | Contract adopted 2026-12-24; U1 (document, editor) waits for V-71 and V-78's document changes ([contract](viz-v81-text-styles-contract.md#8-amended-documents-and-units)) |
+| V-82 | A text box dragged out with the text tool keeps its size, so its text can be aligned vertically at once (V-70 follow-up, 2026-12-24) | Full | In progress | Implemented, headed run pending ([contract](viz-v82-dragged-text-box-contract.md)) |
 
 ## V-1: path appearance editing
 
