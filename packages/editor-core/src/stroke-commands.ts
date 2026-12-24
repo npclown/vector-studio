@@ -137,8 +137,7 @@ export function setStroke(
   return commit(
     document,
     holders,
-    (strokes) =>
-      strokes.map((stroke, i) => (i === index ? ({ ...stroke, ...patch } as Stroke) : stroke)),
+    (strokes) => strokes.map((stroke, i) => (i === index ? { ...stroke, ...patch } : stroke)),
     false,
     custom,
     finish,

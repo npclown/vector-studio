@@ -183,7 +183,7 @@ function nodeV8(value: NodeV8): Ordered {
     else ordered[key] = field;
     // V86-S1: `moreStrokes` after `stroke`; an empty list is not written.
     if (key === 'stroke' && 'moreStrokes' in value && (value.moreStrokes?.length ?? 0) > 0) {
-      ordered.moreStrokes = value.moreStrokes!.map(stroke);
+      ordered.moreStrokes = value.moreStrokes.map(stroke);
     }
   }
   // V38-S2: `layoutGrids` after `stroke`, before `effects`; an empty list is not written.
