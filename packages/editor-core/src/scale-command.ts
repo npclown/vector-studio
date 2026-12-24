@@ -155,12 +155,7 @@ const times = ({ x, y, width, height }: Frame, k: number): Frame => ({
  * Scales the subtrees of `roots` by `k` about the page point `origin` (V108-E2 to E8). Each root
  * must be in `draft` and no root inside another. Groups above a root refit in `finish`.
  */
-export function scaleRoots(
-  draft: Draft,
-  roots: readonly string[],
-  k: number,
-  origin: PagePoint,
-): void {
+function scaleRoots(draft: Draft, roots: readonly string[], k: number, origin: PagePoint): void {
   for (const root of roots) {
     const top = draft.node(root)!;
     const parent = draft.node(top.parent);

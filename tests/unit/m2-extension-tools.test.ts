@@ -673,6 +673,11 @@ describe('M2-A12 registration failures throw at createEditor', () => {
       [{ id: 'select', tools: [tool('select')] }],
       /select cannot register tool select/u,
     ],
+    [
+      'the scale tool name (V108-T1)',
+      [{ id: 'scale', tools: [tool('scale')] }],
+      /scale cannot register tool scale/u,
+    ],
     ['a tool ID that is not a string', [{ id: 'ext.a', tools: [tool(7)] }], /register tool 7/u],
     [
       'a tool without input',

@@ -89,7 +89,7 @@ import {
   setPathHandle,
 } from './paths.js';
 import { mapNodeInPageSpace, mirrorContent, resizeContainer, type ScaleMap } from './resize.js';
-import { scaleNodes, scaleRoots } from './scale-command.js';
+import { scaleNodes } from './scale-command.js';
 import {
   frameRule,
   isAuto,
@@ -832,9 +832,7 @@ export type GestureEdit =
       y: boolean;
       scaled: ScaledAxes;
     }>
-  | Readonly<{ kind: 'line'; id: string; start: PagePoint; end: PagePoint }>
-  /** The scale tool's drag (V108-T3): `scaleNodes` from the pre-gesture state of the roots. */
-  | Readonly<{ kind: 'scale'; ids: readonly string[]; factor: number; origin: PagePoint }>;
+  | Readonly<{ kind: 'line'; id: string; start: PagePoint; end: PagePoint }>;
 
 /**
  * Applies a gesture edit to the live `document` of a gesture whose pre-gesture document is
@@ -850,7 +848,7 @@ export function applyGestureEdit(
   starts: GestureOrigin['starts'] = new Map(),
 ): EditResult {
   const draft = new Draft(document);
-  if (edit.kind === 'map' || edit.kind === 'scale') {
+  if (edit.kind === 'map') {
     if (edit.ids.some((id) => nodeOf(document, id) === undefined)) {
       return fail('editor.unknown-node');
     }
@@ -865,16 +863,11 @@ export function applyGestureEdit(
         }
       }
     }
-    for (const id of edit.ids) draft.fromBase.add(id);
-    if (edit.kind === 'scale') {
-      // V108-E7: a scale marks no node as resized, so `hug` and `fill` keep.
-      const listed = new Set(edit.ids);
-      const roots = edit.ids.filter((id) => !ancestors(draft, id).some((up) => listed.has(up.id)));
-      if (edit.factor !== 1) scaleRoots(draft, roots, edit.factor, edit.origin);
-    } else {
-      for (const id of edit.ids) mapNodeInPageSpace(draft, id, edit.map);
-      for (const id of edit.ids) markResizedSubtree(draft, base, id);
+    for (const id of edit.ids) {
+      draft.fromBase.add(id);
+      mapNodeInPageSpace(draft, id, edit.map);
     }
+    for (const id of edit.ids) markResizedSubtree(draft, base, id);
   } else if (edit.kind === 'mirror') {
     const ids = edit.frames.map((entry) => entry.id);
     if (ids.some((id) => nodeOf(document, id) === undefined)) return fail('editor.unknown-node');

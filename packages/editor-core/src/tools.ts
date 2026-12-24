@@ -2203,7 +2203,10 @@ export function createSelectTool(
     const x = movesX ? own.x.origin : box.x + box.width / 2;
     const y = movesY ? own.y.origin : box.y + box.height / 2;
     const origin = handles.mode === 'single' ? apply(handles.matrix, x, y) : { x, y };
-    context.gesture.edit({ kind: 'scale', ids: [...current.frames.keys()], factor, origin });
+    // Each update replaces the last from the pre-gesture document, so updates never compound
+    // (V108-T3), also where one root's layout moves another root's parent.
+    const ids = [...current.frames.keys()];
+    context.gesture.replace(factor === 1 ? [] : [{ type: 'scaleNodes', ids, factor, origin }]);
   }
 
   /**

@@ -282,6 +282,109 @@ describe('V108-A05: the tool', () => {
     expect(snapshot(target).document).toBe(before);
   });
 
+  /** An auto-layout row of an item and a card; the card holds a free badge. */
+  function row() {
+    const target = editor();
+    const frame = (at: Frame, parent?: string) =>
+      ok(target, {
+        type: 'createFrame',
+        frame: at,
+        fill: null,
+        stroke: null,
+        ...(parent === undefined ? {} : { parent }),
+      })[0]!;
+    const outer = frame(box(0, 0, 200, 80));
+    const item = rect(target, box(0, 0, 40, 40), outer);
+    const card = frame(box(60, 0, 80, 60), outer);
+    ok(target, { type: 'addAutoLayout', ids: [outer] });
+    ok(target, {
+      type: 'setLayout',
+      ids: [outer],
+      autoLayout: { direction: 'horizontal', gap: 10, padding: [5, 5, 5, 5] },
+      layoutSizing: { horizontal: 'fixed', vertical: 'fixed' },
+    });
+    const at = frameOf(target, card);
+    const badge = rect(target, box(at.x + 10, at.y + 5, 10, 10), card);
+    return { target, outer, item, card, badge };
+  }
+
+  it('does not compound when one root moves the parent of another (auto layout)', () => {
+    // The selection box of the item and the badge runs from (5, 5) to (75, 45).
+    const through = (moves: readonly XY[], release: boolean) => {
+      const made = row();
+      expect(frameOf(made.target, made.badge)).toEqual(box(10, 5, 10, 10));
+      ok(made.target, { type: 'setSelection', ids: [made.item, made.badge] });
+      ok(made.target, { type: 'setTool', tool: 'scale' });
+      pointer(made.target, 'pointerdown', [75, 45]);
+      for (const to of moves) pointer(made.target, 'pointermove', to);
+      if (release) pointer(made.target, 'pointerup', moves.at(-1)!);
+      return made;
+    };
+    const command = row();
+    ok(command.target, {
+      type: 'scaleNodes',
+      ids: [command.item, command.badge],
+      factor: 1.5,
+      origin: { x: 5, y: 5 },
+    });
+    const expected = snapshot(command.target).document.nodes;
+    expect(frameOf(command.target, command.item)).toEqual(box(5, 5, 60, 60));
+    const to: XY = [110, 65];
+    const far: XY = [215, 125];
+    for (const moves of [[to], [far, to], [to, far, [40, 20], to]] as const) {
+      for (const release of [false, true]) {
+        const made = through(moves, release);
+        expect(snapshot(made.target).document.nodes, `${moves.length} ${release}`).toEqual(
+          expected,
+        );
+      }
+    }
+  });
+
+  it('records nothing when the drag returns to its start', () => {
+    for (const made of [scaling().target, row()] as const) {
+      const target = 'target' in made ? made.target : made;
+      let from: XY = [100, 50];
+      if ('target' in made) {
+        ok(target, { type: 'setSelection', ids: [made.item, made.badge] });
+        ok(target, { type: 'setTool', tool: 'scale' });
+        from = [75, 45];
+      }
+      const before = snapshot(target).document;
+      const depth = undoDepth(target);
+      pointer(target, 'pointerdown', from);
+      pointer(target, 'pointermove', [from[0] * 2.3, from[1] * 2.3]);
+      expect(snapshot(target).document).not.toBe(before);
+      pointer(target, 'pointermove', [from[0] * 0.4, from[1] * 0.4]);
+      pointer(target, 'pointermove', from);
+      pointer(target, 'pointerup', from);
+      expect(snapshot(target).document).toBe(before);
+      expect(undoDepth(target)).toBe(depth);
+    }
+  });
+
+  it('scales an absolute child of an auto-layout frame once over several moves', () => {
+    const { target, outer } = row();
+    const pin = rect(target, box(0, 0, 10, 10), outer);
+    ok(target, { type: 'setLayout', ids: [pin], layoutPosition: 'absolute' });
+    ok(target, { type: 'setFrames', frames: [{ id: pin, frame: box(150, 30, 10, 10) }] });
+    ok(target, {
+      type: 'setNodeProps',
+      id: pin,
+      props: { constraints: { horizontal: 'end', vertical: 'center' } },
+    });
+    ok(target, { type: 'setSelection', ids: [outer] });
+    ok(target, { type: 'setTool', tool: 'scale' });
+    pointer(target, 'pointerdown', [200, 80]);
+    for (const factor of [1.5, 3, 2]) {
+      pointer(target, 'pointermove', [200 * factor, 80 * factor]);
+      near(frameOf(target, pin), box(150 * factor, 30 * factor, 10 * factor, 10 * factor));
+    }
+    pointer(target, 'pointerup', [400, 160]);
+    near(frameOf(target, pin), box(300, 60, 20, 20));
+    near(frameOf(target, outer), box(0, 0, 400, 160));
+  });
+
   it('stays active after a drag, with returnToSelect too', () => {
     const { target } = scaling(box(0, 0, 100, 50), { returnToSelect: true });
     drag(target, [100, 50], [200, 100]);
@@ -312,7 +415,7 @@ describe('V108-A05: the tool', () => {
     expect(frameOf(target, other).width).toBe(40);
     // Tab goes to the sibling.
     ok(target, { type: 'setSelection', ids: [id] });
-    target.execute({ type: 'runAction', action: 'selectSibling', args: { direction: 'next' } });
+    key(target, 'Tab');
     expect(snapshot(target).selection).toEqual([other]);
   });
 
@@ -354,14 +457,16 @@ describe('V108-A05: the tool', () => {
         type: 'input',
         event: { kind: 'doubleclick', point: { x: at[0], y: at[1] }, modifiers: none },
       });
-    for (const at of [
-      [10, 10],
-      [90, 120],
-      [250, 50],
+    for (const [x, y, id] of [
+      [10, 10, label],
+      [90, 120, curve],
+      [250, 50, picture],
     ] as const) {
+      const at = [x, y] as const;
       drag(target, at, at);
       double(at);
       const now = snapshot(target);
+      expect(now.selection).toEqual([id]);
       expect([now.textEdit, now.pathEdit, now.imageCrop, now.tool]).toEqual([
         null,
         null,
@@ -369,7 +474,6 @@ describe('V108-A05: the tool', () => {
         'scale',
       ]);
     }
-    expect([label, curve, picture]).toContain(snapshot(target).selection[0]);
     // A group is still entered.
     double([430, 30]);
     expect(snapshot(target).scope).toBe(outer);

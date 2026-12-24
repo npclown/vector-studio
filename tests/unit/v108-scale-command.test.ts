@@ -1,4 +1,4 @@
-import type { DocumentV8, Frame, NodeV8 } from '@vector-studio/model';
+import { MIN_IMAGE_SCALE, type DocumentV8, type Frame, type NodeV8 } from '@vector-studio/model';
 import {
   createCounterIdSource,
   type Command,
@@ -384,6 +384,71 @@ describe('V108-A03: values', () => {
     expect(field(e, t, 'lineHeight')).toBe(1.5);
   });
 
+  it("scales the stroke of an ellipse, a path and a component, and a component's corners", () => {
+    const e = editor();
+    const round = ok(e, {
+      type: 'createEllipse',
+      frame: f(0, 0, 20, 20),
+      fill: red,
+      stroke: stroke(2) as never,
+    })[0]!;
+    const curve = ok(e, {
+      type: 'createPath',
+      verbs: ['move', 'line', 'line', 'close'],
+      points: [0, 40, 20, 40, 20, 60],
+      fill: red,
+      stroke: stroke(2) as never,
+    })[0]!;
+    const symbol = ok(e, { type: 'createSymbol', ids: [rect(e, f(40, 0, 20, 20))] })[0]!;
+    patch(e, symbol, { stroke: stroke(2), cornerRadii: [1, 1, 1, 1] });
+    const points = field(e, curve, 'points');
+    scale(e, [round, curve, symbol], 3);
+    for (const id of [round, curve, symbol]) {
+      expect(field(e, id, 'stroke'), id).toMatchObject({ width: 6 });
+    }
+    expect(field(e, symbol, 'cornerRadii')).toEqual([3, 3, 3, 3]);
+    expect(field(e, curve, 'points')).toEqual(points);
+  });
+
+  it('leaves a gradient, an image crop, the page guides and the page grid as they are', () => {
+    const e = editor();
+    const a = rect(e, f(0, 0, 40, 40));
+    const b = rect(e, f(60, 0, 40, 40));
+    ok(e, { type: 'setImageFill', ids: [b], asset: makeAsset(1) });
+    const fills = (id: string) => field(e, id, 'fills') as { paint: object }[];
+    patch(e, a, {
+      fills: [
+        {
+          ...fills(a)[0]!,
+          paint: {
+            kind: 'linear',
+            transform: [0.5, 0, 0, 0.5, 0.25, 0.25],
+            stops: [
+              { offset: 0, color: red },
+              { offset: 1, color: black },
+            ],
+            spread: 'pad',
+          },
+        },
+      ],
+    });
+    patch(e, b, {
+      fills: [
+        { ...fills(b)[0]!, paint: { ...fills(b)[0]!.paint, crop: { x: 0.2, y: 0.3, zoom: 2 } } },
+      ],
+    });
+    const page = doc(e).pages[0]!.id;
+    ok(e, { type: 'setGuides', page, guides: [{ axis: 'x', value: 15 }] });
+    ok(e, { type: 'setPageCanvas', page, grid: { size: 8, color: black } });
+    const before = doc(e);
+    expect((before.pages[0] as { grid?: unknown }).grid).toBeDefined();
+    scale(e, [a, b], 2, { x: 0, y: 0 });
+    expect(frameOf(e, b)).toEqual(f(120, 0, 80, 80));
+    expect(fills(a)).toEqual(before.nodes[a]!['fills' as never]);
+    expect((fills(b)[0]!.paint as { crop?: unknown }).crop).toEqual({ x: 0.2, y: 0.3, zoom: 2 });
+    expect(doc(e).pages).toEqual(before.pages);
+  });
+
   it('holds values at the bounds of their fields and merges runs made equal', () => {
     const e = editor();
     const a = rect(e, f(0, 0, 10, 10));
@@ -462,6 +527,10 @@ describe('V108-A03: values', () => {
     expect(scaleOf()).toEqual([100]);
     scale(e, [a], 0.5);
     expect(scaleOf()).toEqual([50]);
+    // The lower bound of the field.
+    scale(e, [a], 0.01);
+    scale(e, [a], 0.01);
+    expect(scaleOf()).toEqual([MIN_IMAGE_SCALE]);
   });
 
   it('lays a self-sizing text out again at its new size', () => {
@@ -637,6 +706,57 @@ describe('V108-A04: auto layout, components, locked and hidden layers', () => {
     expect(field(e, a, 'stroke')).toMatchObject({ width: 4 });
     expect(frameOf(e, a)).toEqual(f(inside.x * 2, inside.y * 2, 80, 80));
     expect(field(e, instance, 'overrides')).toEqual(overrides);
+  });
+
+  it('keeps a hug child hugging, scales one variant, and an instance inside a scaled group', () => {
+    const { e, outer, a } = layout();
+    const inner = frame(e, f(0, 0, 30, 30), outer);
+    const leaf = rect(e, f(0, 0, 20, 20), inner);
+    ok(e, { type: 'addAutoLayout', ids: [inner] });
+    ok(e, {
+      type: 'setLayout',
+      ids: [inner],
+      layoutSizing: { horizontal: 'hug', vertical: 'hug' },
+    });
+    const hug = field(e, inner, 'layoutSizing');
+    const slot = frameOf(e, inner);
+    scale(e, [inner], 2, { x: 1000, y: 1000 });
+    expect(field(e, inner, 'layoutSizing')).toEqual(hug);
+    expect(frameOf(e, leaf)).toMatchObject({ width: 40, height: 40 });
+    close(frameOf(e, inner), f(slot.x, slot.y, slot.width * 2, slot.height * 2));
+    expect(frameOf(e, a).width).toBe(40);
+
+    const v = editor();
+    const one = ok(v, { type: 'createSymbol', ids: [rect(v, f(0, 0, 20, 20))] })[0]!;
+    const two = ok(v, { type: 'createSymbol', ids: [rect(v, f(40, 0, 20, 20))] })[0]!;
+    ok(v, { type: 'combineAsVariants', ids: [one, two] });
+    const other = frameOf(v, two);
+    const first = frameOf(v, one);
+    scale(v, [one], 2, { x: first.x, y: first.y });
+    expect(frameOf(v, one)).toMatchObject({ width: 40, height: 40 });
+    expect(frameOf(v, two)).toMatchObject({ width: other.width, height: other.height });
+
+    const g = editor();
+    const label = text(g, f(0, 0, 40, 20), 'fixed');
+    const symbol = ok(g, { type: 'createSymbol', ids: [label] })[0]!;
+    const instance = ok(g, { type: 'createInstance', symbol, frame: f(100, 0, 40, 20) })[0]!;
+    ok(g, {
+      type: 'setInstanceText',
+      id: instance,
+      node: label,
+      runs: [{ text: 'zz', family: 'Inter', size: 10, color: black }],
+    });
+    const group = ok(g, {
+      type: 'groupNodes',
+      ids: [instance, rect(g, f(160, 0, 20, 20))],
+      kind: 'group',
+    })[0]!;
+    const kept = [field(g, instance, 'overrides'), field(g, instance, 'textOverrides')];
+    expect(Object.keys(kept[1] as object)).toHaveLength(1);
+    scale(g, [group], 2, { x: 100, y: 0 });
+    expect(frameOf(g, instance)).toMatchObject({ width: 80, height: 40 });
+    scale(g, [symbol], 2, { x: 0, y: 0 });
+    expect([field(g, instance, 'overrides'), field(g, instance, 'textOverrides')]).toEqual(kept);
   });
 
   it('scales the variants of a component set', () => {
