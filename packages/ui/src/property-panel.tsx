@@ -89,6 +89,7 @@ import { AlignSection } from './align-section.js';
 import { lockedInTree } from './context-menu-model.js';
 import { FLIP_NOTE, flipActions, keepsDirection } from './flip-model.js';
 import { Icon } from './icons.js';
+import { pathActions, SIMPLIFY_NOTE } from './path-model.js';
 import { CanvasSection } from './canvas-panel.js';
 import { ColorWell, inTextEditFocus, Swatches } from './color-controls.js';
 import { Captioned, Choice, ColourPair, NARROW_FIELD, Row, TextField } from './fields.js';
@@ -1715,6 +1716,68 @@ function BooleanSection({
 }
 
 /**
+ * V75-U2: the point count of the selected paths, "Outline stroke" and "Simplify", for a selection
+ * that holds a stroke or a path at any depth.
+ */
+function PathSection({
+  document,
+  selection,
+  keymap,
+  bindRun,
+}: {
+  document: DocumentV8;
+  selection: readonly string[];
+  keymap: readonly KeyBinding[];
+  bindRun: BindRun;
+}) {
+  const zoom = useEditorSelector((snapshot) => snapshot.viewport.zoom);
+  // The note shows until the selection or the document changes.
+  const [note, setNote] = useState<{ selection: string; document: DocumentV8 } | null>(null);
+  const { points, outline, simplify } = pathActions(document, selection, keymap, zoom);
+  if (outline === null && simplify === null) return null;
+  const key = JSON.stringify(selection);
+  return (
+    <Section legend="Path">
+      <Row>
+        {outline !== null && (
+          <button
+            type="button"
+            data-testid="path-outline"
+            title={withShortcut('Outline stroke', outline.shortcut)}
+            onClick={() => bindRun(outline.command)}
+          >
+            Outline stroke
+          </button>
+        )}
+        {simplify !== null && (
+          <button
+            type="button"
+            data-testid="path-simplify"
+            title={withShortcut('Simplify path', simplify.shortcut)}
+            onClick={() => {
+              const result = bindRun(simplify.command);
+              setNote(result.ok && result.ids.length === 0 ? { selection: key, document } : null);
+            }}
+          >
+            Simplify
+          </button>
+        )}
+        {points !== null && (
+          <span data-testid="path-points" style={{ opacity: 0.7 }}>
+            {points === 1 ? '1 point' : `${points} points`}
+          </span>
+        )}
+      </Row>
+      {note !== null && note.selection === key && note.document === document && (
+        <p data-testid="path-note" role="status" style={{ margin: '6px 0 0', opacity: 0.7 }}>
+          {SIMPLIFY_NOTE}
+        </p>
+      )}
+    </Section>
+  );
+}
+
+/**
  * The transform, layer, line, constraint, text and symbol sections of the property panel
  * (MVP M8 contract, M8-R2 to M8-R5), without the appearance panel. Each section shows when a
  * selected node has its fields; a field is editable for one selected node and shows the common
@@ -1813,6 +1876,7 @@ export function PropertySections() {
       <EffectsSection document={document} nodes={nodes} run={run} />
       {gridHolder !== null && <LayoutGridSection node={gridHolder} run={run} />}
       <BooleanSection document={document} selection={selection} keymap={keymap} run={run} />
+      <PathSection document={document} selection={selection} keymap={keymap} bindRun={bindRun} />
       <SymbolSection
         document={document}
         selection={selection}
