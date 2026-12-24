@@ -5,21 +5,28 @@ import type {
   ColorStyle,
   Command,
   DocumentV8,
+  NamedTextStyle,
   NodeV8,
   Paint,
+  TextNodeV8,
+  TextStyle,
+  Typography,
+  TypographyInput,
   Variable,
   VariableSet,
 } from '@vector-studio/react';
 import { colorHex, isGradient, numberText } from './appearance-model.js';
+import { TEXT_WEIGHT_NAMES } from './property-model.js';
 
 // V-39 contract (docs/plans/viz-v39-styles-variables-contract.md), section 5, U2 to U4: the pure
 // side of the style menus, the number bind buttons and the Local styles panel. The panels read
 // the document's tables and the selected nodes' bindings, and turn one action into one command
 // (`bindProperty` and the table commands); the editor checks every value (E3).
 
-/** The tables a panel reads: a document's colour styles and variables. */
+/** The tables a panel reads: a document's colour styles, text styles and variables. */
 export type StyleTables = Readonly<{
   colorStyles?: readonly ColorStyle[];
+  textStyles?: readonly NamedTextStyle[];
   variables?: VariableSet;
 }>;
 
@@ -28,8 +35,10 @@ export type BindingLabel = Readonly<{
   name: string;
   /** A CSS background for a paint target, or null for a number. */
   swatch: string | null;
-  /** The resolved value as text: `#rrggbb`, `Gradient`, or a number. */
+  /** The resolved value as text: `#rrggbb`, `Gradient`, a number, or '' for a text style. */
   value: string;
+  /** V81-U1: what a text style sets, shown after its name in the menu: `Inter 16`. */
+  detail?: string;
 }>;
 
 /** A row's binding across the nodes it writes: none, one shared reference, or mixed. */
@@ -98,11 +107,32 @@ function variableLabel(tables: StyleTables, variable: Variable): BindingLabel {
   return { name: variable.name, swatch: paintCss(value), value: colorHex(value) };
 }
 
+/**
+ * A typography in a few words (V81-U2): the family and size, then the weight unless it is
+ * regular, and `Italic`: `Inter 16 Bold Italic`.
+ */
+export function typographyText(style: Typography): string {
+  const weight = style.weight ?? 400;
+  return [
+    style.family,
+    numberText(style.size),
+    ...(weight === 400 ? [] : [TEXT_WEIGHT_NAMES[weight].replace(/ \d+$/u, '')]),
+    ...(style.italic === true ? ['Italic'] : []),
+  ].join(' ');
+}
+
+function textStyleLabel(style: NamedTextStyle): BindingLabel {
+  return { name: style.name, swatch: null, value: '', detail: typographyText(style) };
+}
+
 /** The label of what `ref` names, or null when it names nothing. */
 export function bindingLabel(tables: StyleTables, ref: BindingRef): BindingLabel | null {
   if ('style' in ref) {
     const style = tables.colorStyles?.find((entry) => entry.id === ref.style);
-    return style === undefined ? null : styleLabel(style);
+    if (style !== undefined) return styleLabel(style);
+    // IDs are unique across the tables (V81-S1).
+    const text = tables.textStyles?.find((entry) => entry.id === ref.style);
+    return text === undefined ? null : textStyleLabel(text);
   }
   const variable = tables.variables?.items.find((entry) => entry.id === ref.variable);
   return variable === undefined ? null : variableLabel(tables, variable);
@@ -150,6 +180,15 @@ export function paintOptions(tables: StyleTables): BindOption[] {
   return [...styles, ...variables];
 }
 
+/** The text style menu's choices (V81-U1), in table order. */
+export function textStyleOptions(tables: StyleTables): BindOption[] {
+  return (tables.textStyles ?? []).map((style) => ({
+    ref: { style: style.id },
+    kind: 'style' as const,
+    label: textStyleLabel(style),
+  }));
+}
+
 /**
  * The bind menu's choices for a number key (U3): the number variables whose value in every mode
  * is in the key's range (V39-S5), so a choice never fails on `binding-range`.
@@ -186,6 +225,54 @@ export function nextStyleName(tables: StyleTables): string {
   return `Color ${n}`;
 }
 
+/** `Text <n>`, as `nextStyleName`, for a new text style (V81-U1, U2). */
+export function nextTextStyleName(tables: StyleTables): string {
+  const names = new Set((tables.textStyles ?? []).map((style) => style.name));
+  let n = names.size + 1;
+  while (names.has(`Text ${n}`)) n += 1;
+  return `Text ${n}`;
+}
+
+/** The smallest size a text style can be given (V81-E2). */
+const MIN_STYLE_SIZE = 0.5;
+
+/**
+ * The style the Text section's Create style makes (V81-U1): the first run's typography of `node`
+ * with the node's spacing, or null when that run is too small for a style.
+ */
+export function createTextStyleCommand(tables: StyleTables, node: TextNodeV8): Command | null {
+  const { family, size, weight, italic } = node.runs[0]!;
+  if (size < MIN_STYLE_SIZE) return null;
+  const { letterSpacing, lineHeight } = node;
+  return newTextStyle(tables, {
+    family,
+    size,
+    ...(weight === undefined ? {} : { weight }),
+    ...(italic === undefined ? {} : { italic }),
+    letterSpacing,
+    lineHeight,
+  });
+}
+
+/** The style the Local styles panel's `+` makes (V81-U2), from the text tool's style. */
+export function addTextStyleCommand(tables: StyleTables, tool: TextStyle): Command {
+  const { family, size, weight, italic } = tool;
+  return newTextStyle(tables, {
+    family,
+    size,
+    ...(weight === undefined ? {} : { weight }),
+    ...(italic === undefined ? {} : { italic }),
+    letterSpacing: 0,
+    lineHeight: 1.2,
+  });
+}
+
+const newTextStyle = (tables: StyleTables, style: TypographyInput): Command => ({
+  type: 'createTextStyle',
+  name: nextTextStyleName(tables),
+  style,
+});
+
 /** `Mode <n>`, as `nextStyleName`, for a new mode (U4). */
 export function nextModeName(tables: StyleTables): string {
   const names = new Set((tables.variables?.modes ?? []).map((mode) => mode.name));
@@ -212,6 +299,7 @@ export function createStyleCommand(tables: StyleTables, paint: Paint): Command {
 export function tablesOfDocument(document: DocumentV8): StyleTables {
   return {
     ...(document.colorStyles === undefined ? {} : { colorStyles: document.colorStyles }),
+    ...(document.textStyles === undefined ? {} : { textStyles: document.textStyles }),
     ...(document.variables === undefined ? {} : { variables: document.variables }),
   };
 }

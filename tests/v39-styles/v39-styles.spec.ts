@@ -106,7 +106,7 @@ test('V39-A07 styles and variables: panel, style menu, bind buttons, modes', asy
 
   // U4: a new style `Color 1` (#D9D9D9), renamed and recoloured.
   await panel.getByTestId('add-style').click();
-  const styleName = panel.getByLabel('Style 1 name');
+  const styleName = panel.getByLabel('Style 1 name', { exact: true });
   await expect(styleName).toHaveValue('Color 1');
   await styleName.fill('Brand');
   await styleName.press('Enter');
@@ -205,7 +205,7 @@ test('V39-A07 styles and variables: panel, style menu, bind buttons, modes', asy
   await ok(page, { type: 'setSelection', ids: [] });
   await panel.getByLabel('Delete style 1').click();
   expect((await node(page, text!)).bindings).toBeUndefined();
-  await expect(panel.getByLabel('Style 1 name')).toHaveValue('Color 2');
+  await expect(panel.getByLabel('Style 1 name', { exact: true })).toHaveValue('Color 2');
 
   // Undo restores the style and the binding.
   await ok(page, { type: 'undo' });

@@ -15,6 +15,7 @@ import {
   createStyleCommand,
   numberOptions,
   paintOptions,
+  textStyleOptions,
   type BindOption,
   type BindingLabel,
   type BindingState,
@@ -115,6 +116,7 @@ export function BindMenu({
   bound,
   disabled = false,
   onLeaveTextEdit,
+  empty = 'No variables',
   bind,
   create,
 }: {
@@ -130,9 +132,11 @@ export function BindMenu({
    * selection kept. Its menu is not part of it: opening the menu, which binds whole nodes, runs this.
    */
   onLeaveTextEdit?: () => void;
+  /** What a menu without any item says. */
+  empty?: string;
   /** Binds the row to a choice, or with null detaches it. */
   bind: (ref: BindOption['ref'] | null) => void;
-  /** Creates a style from the row's paint and binds it (paint rows only). */
+  /** Creates a style from the row and binds it (paint and text style rows only). */
   create?: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -207,7 +211,7 @@ export function BindMenu({
     const next = event.relatedTarget as Node | null;
     if (next === null || !box.current?.contains(next)) setOpen(false);
   };
-  const empty = options.length === 0 && create === undefined && !bound;
+  const nothing = options.length === 0 && create === undefined && !bound;
   return (
     <span
       ref={box}
@@ -275,7 +279,7 @@ export function BindMenu({
             boxShadow: '0 4px 12px rgba(0, 0, 0, 0.2)',
           }}
         >
-          {empty && <span style={{ padding: 4, opacity: 0.7 }}>No variables</span>}
+          {nothing && <span style={{ padding: 4, opacity: 0.7 }}>{empty}</span>}
           {options.map((option, index) => (
             <button
               key={'style' in option.ref ? `s${option.ref.style}` : `v${option.ref.variable}`}
@@ -288,6 +292,9 @@ export function BindMenu({
             >
               <Swatch css={option.label.swatch} />
               {labelText(option.label)}
+              {option.label.detail !== undefined && (
+                <span style={{ opacity: 0.7, whiteSpace: 'pre' }}>{` ${option.label.detail}`}</span>
+              )}
             </button>
           ))}
           {create !== undefined && (
@@ -326,7 +333,8 @@ export type Binder = Readonly<{ tables: StyleTables; run: BindRun }>;
 
 /**
  * The binding chip and the Style or bind menu of one row (U2, U3) over `nodes`, the nodes
- * the row writes. A paint row offers Create style from `paint` when it has one.
+ * the row writes. A paint row offers Create style from `paint` when it has one, and the text
+ * style row (V81-U1) from `create`, the command that makes the style.
  */
 export function RowBinding({
   binder,
@@ -336,6 +344,7 @@ export function RowBinding({
   testId,
   paint,
   onLeaveTextEdit,
+  create: createCommand = paint == null ? null : createStyleCommand(binder.tables, paint),
 }: {
   binder: Binder;
   nodes: readonly NodeV8[];
@@ -344,19 +353,25 @@ export function RowBinding({
   testId: string;
   paint?: Paint | null;
   onLeaveTextEdit?: () => void;
+  create?: Command | null;
 }) {
   const { tables, run } = binder;
   const ids = nodes.map((node) => node.id);
   const state = bindingState(tables, nodes, bindingKey);
-  const paintRow = paint !== undefined;
+  const textStyleRow = bindingKey === 'textStyle';
+  const options = textStyleRow
+    ? textStyleOptions(tables)
+    : paint !== undefined
+      ? paintOptions(tables)
+      : numberOptions(tables, bindingKey);
   const create =
-    paint === undefined || paint === null
+    createCommand === null
       ? undefined
       : () => {
           // Two commands, two undo steps: the style's ID is known only once it exists. A first
           // undo drops the binding and keeps the style; a refused bind leaves the style. On a
-          // mixed row the new style takes the first paint and binds every node to it.
-          const created = run(createStyleCommand(tables, paint));
+          // mixed row the new style takes the first paint or typography and binds every node to it.
+          const created = run(createCommand);
           const id = created.ids[0];
           if (created.ok && id !== undefined) run(bindCommand(ids, bindingKey, { style: id }));
         };
@@ -366,7 +381,8 @@ export function RowBinding({
       <BindMenu
         label={label}
         testId={testId}
-        options={paintRow ? paintOptions(tables) : numberOptions(tables, bindingKey)}
+        options={options}
+        {...(textStyleRow ? { empty: 'No text styles' } : {})}
         bound={state.state !== 'none'}
         disabled={ids.length === 0}
         {...(onLeaveTextEdit === undefined ? {} : { onLeaveTextEdit })}

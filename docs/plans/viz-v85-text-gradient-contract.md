@@ -104,3 +104,4 @@ One pull request holds this contract and the implementation, to save a merge tur
 - Implementation review r2 (2026-12-24, at 44fe7c5): READY WITH FOLLOW-UPS, applied: the SVG comparison now draws letters large enough to have an inside, the radial one included.
 - Limit: removing a stop with the keyboard leaves the focus on no control, as for a shape's gradient.
 - Cloud checks and results: [V-85 record](../evidence/v85/record.md).
+- Sync with V-81 (#652), 2026-12-24: a text keeps its text style beside a gradient, also when both are pasted onto a flipped text (unit test). The merge was not reviewed again on its own.

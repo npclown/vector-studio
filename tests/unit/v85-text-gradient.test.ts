@@ -467,6 +467,26 @@ describe('V85-A5 copy style', () => {
     expect(textOf(target, mirrored).bindings).toBeUndefined();
   });
 
+  it('leaves a text style (V-81) bound beside a gradient, also when pasted onto a flipped text', () => {
+    const target = editor();
+    const [named] = ok(target, {
+      type: 'createTextStyle',
+      name: 'Title',
+      style: { family: 'Test', size: 30, weight: 700, letterSpacing: 1, lineHeight: 1.5 },
+    });
+    const a = text(target, [run('ab', RED)]);
+    ok(target, { type: 'bindProperty', ids: [a], key: 'textStyle', ref: { style: named! } });
+    ok(target, { type: 'setTextStyle', id: a, start: 0, end: 2, style: { color: LINEAR } });
+    expect(textOf(target, a).bindings).toEqual({ textStyle: { style: named } });
+    const b = text(target, [run('cd', RED)]);
+    flip(target, b);
+    transfer(target, a, b);
+    expect(textOf(target, b).bindings).toEqual({ textStyle: { style: named } });
+    expect(textOf(target, b).runs[0]).toMatchObject({ size: 30, weight: 700 });
+    const { transform } = colors(target, b)[0] as Gradient;
+    transform.forEach((lane, i) => expect(lane).toBeCloseTo(MIRRORED[i]!, 12));
+  });
+
   it('carries a binding only where the stored paint is the style', () => {
     const target = editor();
     const s = style(target, LINEAR);

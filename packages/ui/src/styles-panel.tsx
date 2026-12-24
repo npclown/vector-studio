@@ -3,23 +3,37 @@ import {
   useEditorSelector,
   type Color,
   type Command,
+  type DocumentV8,
+  type NamedTextStyle,
+  type TextWeight,
+  type TypographyInput,
   type Variable,
 } from '@vector-studio/react';
 import { useMemo, useState } from 'react';
 import { colorHex, isGradient, numberText, parseHex, parseNumber } from './appearance-model.js';
 import { ColorWell } from './color-controls.js';
-import { Row, TextField } from './fields.js';
+import { Choice, Row, TextField } from './fields.js';
+import { FontField } from './font-field.js';
 import {
+  LETTER_SPACING_RANGE,
+  LINE_HEIGHT_RANGE,
+  parseFontSize,
+  TEXT_WEIGHT_NAMES,
+  TEXT_WEIGHTS,
+} from './property-model.js';
+import {
+  addTextStyleCommand,
   NEW_STYLE_PAINT,
   nextModeName,
   nextStyleName,
   nextVariableName,
   paintCss,
   tablesOfDocument,
+  typographyText,
 } from './styles-model.js';
 
 // V-39 contract (docs/plans/viz-v39-styles-variables-contract.md), U4: the Local styles panel.
-// It lists the document's colour styles and variables and edits them through the section 3
+// It lists the document's colour styles, text styles (V-81) and variables and edits them through the section 3
 // table commands only (one command, one undo step each); a refused command shows its code.
 
 const SWATCH = {
@@ -76,23 +90,151 @@ function ValueField({
   );
 }
 
+/** V81-U2: a text style's row, and its fields while `Edit` is on; each edit is one command. */
+function TextStyleRow({
+  style,
+  index,
+  document,
+  run,
+  exitTextEdit,
+}: {
+  style: NamedTextStyle;
+  index: number;
+  document: DocumentV8;
+  run: (command: Command) => boolean;
+  /** Ends the edit mode of a text still being created, which the font field alone keeps. */
+  exitTextEdit: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const label = `Text style ${index}`;
+  const testId = `text-style-${index}`;
+  const set = (patch: Partial<TypographyInput>) =>
+    run({ type: 'updateTextStyle', id: style.id, style: patch });
+  return (
+    <>
+      <Row>
+        <TextField
+          identity={style.id}
+          label={`${label} name`}
+          value={style.name}
+          commit={(name) => run({ type: 'updateTextStyle', id: style.id, name })}
+        />
+        <span data-testid={`${testId}-summary`} style={{ opacity: 0.7 }}>
+          {typographyText(style)}
+        </span>
+        <button
+          type="button"
+          aria-label={`Edit text style ${index}`}
+          aria-expanded={editing}
+          data-testid={`${testId}-edit`}
+          onClick={() => setEditing((value) => !value)}
+        >
+          Edit
+        </button>
+        <button
+          type="button"
+          aria-label={`Delete text style ${index}`}
+          onClick={() => void run({ type: 'removeTextStyle', id: style.id })}
+        >
+          ×
+        </button>
+      </Row>
+      {editing && (
+        <div role="group" aria-label={`${label} fields`} data-testid={`${testId}-fields`}>
+          <Row end>
+            <FontField
+              identity={style.id}
+              label={`${label} family`}
+              caption="Family"
+              value={style.family}
+              disabled={false}
+              document={document}
+              onLeaveTextEdit={exitTextEdit}
+              commit={(family) => set({ family })}
+            />
+            <TextField
+              identity={style.id}
+              label={`${label} size`}
+              caption="Size"
+              value={numberText(style.size)}
+              commit={(text) => {
+                const size = parseFontSize(text);
+                return size !== null && set({ size });
+              }}
+            />
+          </Row>
+          <Row end>
+            <Choice
+              label={`${label} weight`}
+              caption="Weight"
+              value={`${style.weight ?? 400}` as const}
+              options={TEXT_WEIGHTS}
+              names={TEXT_WEIGHT_NAMES}
+              onChange={(value) => void set({ weight: Number(value) as TextWeight })}
+            />
+            <label>
+              <input
+                type="checkbox"
+                aria-label={`${label} italic`}
+                checked={style.italic === true}
+                onChange={(event) => void set({ italic: event.currentTarget.checked })}
+              />
+              Italic
+            </label>
+          </Row>
+          <Row end>
+            <TextField
+              identity={style.id}
+              label={`${label} letter spacing`}
+              caption="Letter spacing"
+              value={numberText(style.letterSpacing)}
+              commit={(text) => {
+                const letterSpacing = parseNumber(text, ...LETTER_SPACING_RANGE);
+                return letterSpacing !== null && set({ letterSpacing });
+              }}
+            />
+            <TextField
+              identity={style.id}
+              label={`${label} line height`}
+              caption="Line height"
+              value={numberText(style.lineHeight)}
+              commit={(text) => {
+                const lineHeight = parseNumber(text, ...LINE_HEIGHT_RANGE);
+                return lineHeight !== null && set({ lineHeight });
+              }}
+            />
+          </Row>
+        </div>
+      )}
+    </>
+  );
+}
+
 /**
  * The Local styles panel (V-39 U4), the `region` named "Local styles" (test ID `styles-panel`):
  * the colour styles (swatch, inline rename, a colour well for a solid style, delete) and `+` (a
- * new `#D9D9D9` style named `Color <n>`); the variables with an active-mode selector, add,
- * rename and remove mode, a row per variable (name, type, one value per mode, delete), and add
- * colour or number variable. next-host's studio mounts it in its right column when nothing is
- * selected.
+ * new `#D9D9D9` style named `Color <n>`); the text styles (V81-U2: inline rename, a summary, the
+ * fields under `Edit`, delete) and `+` (the text tool's font as `Text <n>`); the variables with
+ * an active-mode selector, add, rename and remove mode, a row per variable (name, type, one value
+ * per mode, delete), and add colour or number variable. next-host's studio mounts it in its right
+ * column when nothing is selected.
  */
 export function StylesPanel() {
   const execute = useEditorCommands();
   const document = useEditorSelector((snapshot) => snapshot.document);
+  const textStyle = useEditorSelector((snapshot) => snapshot.textStyle);
+  const textEdit = useEditorSelector((snapshot) => snapshot.textEdit);
   const tables = useMemo(() => tablesOfDocument(document), [document]);
   const [status, setStatus] = useState('');
   const run = (command: Command): boolean => {
     const result = execute(command);
     setStatus(result.ok ? '' : `${result.code} ${result.path ?? ''}`.trimEnd());
     return result.ok;
+  };
+  const exitTextEdit = () => {
+    if (textEdit !== null && globalThis.document?.hasFocus() === true) {
+      execute({ type: 'exitTextEdit' });
+    }
   };
   const styles = tables.colorStyles ?? [];
   const set = tables.variables;
@@ -152,6 +294,32 @@ export function StylesPanel() {
                 paint: NEW_STYLE_PAINT,
               })
             }
+          >
+            +
+          </button>
+        </Row>
+      </fieldset>
+      <fieldset>
+        <legend>Text styles</legend>
+        {tables.textStyles === undefined && (
+          <p style={{ margin: 0, opacity: 0.7 }}>No text styles</p>
+        )}
+        {(tables.textStyles ?? []).map((style, i) => (
+          <TextStyleRow
+            key={style.id}
+            style={style}
+            index={i + 1}
+            document={document}
+            run={run}
+            exitTextEdit={exitTextEdit}
+          />
+        ))}
+        <Row>
+          <button
+            type="button"
+            aria-label="Add text style"
+            data-testid="add-text-style"
+            onClick={() => void run(addTextStyleCommand(tables, textStyle))}
           >
             +
           </button>

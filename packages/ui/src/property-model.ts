@@ -574,6 +574,9 @@ export const TEXT_WEIGHT_NAMES: Readonly<Record<`${TextWeight}`, string>> = Obje
   900: 'Black 900',
 });
 
+/** The weights a menu offers, from 100 to 900. */
+export const TEXT_WEIGHTS = Object.keys(TEXT_WEIGHT_NAMES) as (keyof typeof TEXT_WEIGHT_NAMES)[];
+
 /** One run style edit over `range` as one `setTextStyle`. */
 export function textStyleCommand(
   node: TextNodeV8,
