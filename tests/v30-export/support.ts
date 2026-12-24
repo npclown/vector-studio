@@ -219,21 +219,34 @@ export async function matchesSvg(
   // a box approximation several levels off.
   const viewer = await page.context().newPage();
   await viewer.setContent(
-    `<style>html, body { margin: 0; background: transparent }</style><img style="display: block" src="data:image/svg+xml;base64,${svg.toString('base64')}">`,
+    '<style>html, body { margin: 0; background: transparent } img { display: block }</style>',
   );
-  await viewer.locator('img').evaluate((element: HTMLImageElement) => element.decode());
-  // The first frames can still be software ones: 500 ms was too short now and then (V-72).
-  await viewer.waitForTimeout(1500);
-  const shot = await viewer.screenshot({
-    omitBackground: true,
-    clip: { x: 0, y: 0, width: image.width, height: image.height },
-  });
+  const source = `data:image/svg+xml;base64,${svg.toString('base64')}`;
+  const draw = async () => {
+    await viewer.evaluate(async (src) => {
+      const next = new Image();
+      next.src = src;
+      await next.decode();
+      document.body.replaceChildren(next);
+    }, source);
+    await viewer.waitForTimeout(500);
+    const shot = await viewer.screenshot({
+      omitBackground: true,
+      clip: { x: 0, y: 0, width: image.width, height: image.height },
+    });
+    save(`${name}.svg.png`, shot);
+    const drawn = await pixels(page, shot);
+    return shifted ? outsideNeighbours(drawn, image) : difference(drawn, image, edges(image));
+  };
+  // Chromium draws a page in software, with the approximate blur, while its GPU context is not
+  // ready, and never again while nothing changes. The same file then looks one of two ways, however
+  // long the wait (V-72), so the image is put in again. A wrong SVG is wrong each time.
+  let result = await draw();
+  let draws = 1;
+  for (; result.worst > 6 && draws < 5; draws += 1) result = await draw();
   await viewer.close();
-  save(`${name}.svg.png`, shot);
-  const drawn = await pixels(page, shot);
-  const result = shifted ? outsideNeighbours(drawn, image) : difference(drawn, image, edges(image));
   console.log(
-    `A05 ${name}: ${result.worst.toFixed(2)}/255 at ${result.at}, ${(result.skipped * 100).toFixed(1)} % excluded`,
+    `A05 ${name}: ${result.worst.toFixed(2)}/255 at ${result.at}, ${(result.skipped * 100).toFixed(1)} % excluded, drawn ${draws}x`,
   );
   expect(result.worst, result.at).toBeLessThanOrEqual(6);
   expect(result.skipped).toBeLessThanOrEqual(0.15);
