@@ -5,7 +5,9 @@ import {
   validateNode,
   type DocumentV8,
   type Fill,
+  type FillPaint,
   type ImageAsset,
+  type ImagePaint,
   type ImageScaleMode,
   type NodeV8,
 } from '@vector-studio/model';
@@ -257,21 +259,28 @@ export function setImageFill(
   if ('ok' in table) return table;
   const targets = nodes.filter((node): node is Filled => 'fills' in node);
   if (targets.length === 0) return fail('editor.image-no-target', '/ids');
-  const paint = {
-    kind: 'image' as const,
+  // V67-E2: an image that replaces an image keeps its flips.
+  const paintOver = (old: FillPaint | undefined): ImagePaint => ({
+    kind: 'image',
     image: read.key,
     scaleMode: mode ?? 'fill',
     scale: 1,
-  };
+    ...(old !== undefined && isImagePaint(old)
+      ? {
+          ...(old.flipX === true ? { flipX: true } : {}),
+          ...(old.flipY === true ? { flipY: true } : {}),
+        }
+      : {}),
+  });
   return commit(
     document,
     targets.map((node) => ({
       ...node,
       fills:
         node.fills.length === 0
-          ? [paintFill(paint)]
+          ? [paintFill(paintOver(undefined))]
           : node.fills.map((fill, index) =>
-              index === node.fills.length - 1 ? { ...fill, paint } : fill,
+              index === node.fills.length - 1 ? { ...fill, paint: paintOver(fill.paint) } : fill,
             ),
     })),
     table.images,

@@ -65,10 +65,10 @@ The session (`apps/next-host/src/m5-persistence.ts`) turns `detectConflicts` on,
 
 - The prompt cannot be shown when the page is killed (crash, power loss, a discarded or mobile tab) or before any interaction. Up to the M5-Q6 window (2 s, longer during a press or a text composition) can then be lost. The S1 read before the `put` adds one IndexedDB callback to the last flush, so a page being destroyed is less likely to finish it than in M5.
 - The conflict check compares the whole entry, so a page switch in one tab also makes the next write of another tab a conflict. It errs on the side of asking.
-- "Open file" replaces the document, as before, and now also the autosaved copy about half a second later, with undo cleared.
+- "Open file" replaces the document, as before, and now also the autosaved copy about half a second later, with undo cleared. In the studio it adds a file instead since V-66 (V66-H6).
 - A known intermittent defect (README, "Known limitations": a drag stops applying and its release is lost) was seen twice, both times with an autosave write during the press. Its cause is not found; the 2026-12-23 audit's fix 2 works on a candidate. If autosave plays a part, more people meet it now. E26-U6a already holds autosave writes during a press.
-- A restore keeps the default camera, so work far from the origin needs a zoom to fit.
-- Storage is one document per browser profile and origin. The browser may evict it, or the person may clear it; "Save file" stays the durable copy.
+- A restore keeps the default camera, so work far from the origin needs a zoom to fit. Superseded 2026-12-24 by [V-66](viz-v66-stored-files-contract.md) (V66-H3).
+- Storage is one document per browser profile and origin; since V-66 the studio keeps several (V66-H1), and H1 to H5 here apply to the file on screen. The browser may evict it, or the person may clear it; "Save file" stays the durable copy.
 - A reload no longer gives an empty document. There is no "New document" control; until one exists, a fresh start needs deleting the content, `?persist=0`, or opening a file. Listed as follow-up work, not part of this item. Done since by [V-51](viz-v51-new-document-contract.md).
 
 ## 6. Questions (adopted as recommended, 2026-12-23)

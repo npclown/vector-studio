@@ -351,10 +351,13 @@ function readFields(
       candidate = rest;
     }
     // Below schema v8 a node has no `autoLayout` or `layoutSizing` (V-34 contract, section 2):
-    // both are unknown keys there, and absent means no auto layout and fixed sizing.
+    // both are unknown keys there, and absent means no auto layout and fixed sizing. So are a
+    // text's and an instance's flips (V67-S2).
     const layoutWritten =
       schemaVersion < 8 && isRecord(raw)
-        ? (['autoLayout', 'layoutSizing'] as const).find((field) => Object.hasOwn(raw, field))
+        ? (['autoLayout', 'layoutSizing', 'flipX', 'flipY'] as const).find((field) =>
+            Object.hasOwn(raw, field),
+          )
         : undefined;
     if (older) {
       const rest = { ...(candidate as Record<string, unknown>) };
@@ -1124,6 +1127,9 @@ export function paste(
         delete copy.symbol;
         delete copy.textOverrides;
         delete copy.overrides;
+        // V67-E4: the expansion and the appearance below are mirrored already.
+        delete copy.flipX;
+        delete copy.flipY;
         Object.assign(copy, {
           type: 'frame',
           // The effective opacity, as `detachInstances` writes it (MVP M4 contract, section 5).

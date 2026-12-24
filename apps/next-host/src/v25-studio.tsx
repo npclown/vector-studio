@@ -14,6 +14,8 @@ import {
 } from '@vector-studio/ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArtboardLabels, ArtboardList, ArtboardPresets } from './v25-artboards';
+import { starData } from './m8-star-panel';
+import { studioDebug } from './v25-layout';
 import { PathDebugPanel } from './v25-path-debug';
 import { ViewToggles } from './v38-rulers';
 import { WebGpuGuidePanel } from './v50-webgpu-guide';
@@ -25,7 +27,8 @@ export { studioLayout } from './v25-layout';
 // person opening the page. The canvas fills the space between a top bar (file controls, the
 // icon toolbar, the zoom menu), a left sidebar (pages, artboards, then the layer tree filling the
 // rest; slice 2 adds the artboards, src/v25-artboards.tsx) and
-// a right sidebar (properties, then the extension panels), with a one-line status bar below.
+// a right sidebar (properties, import and export; the extension panels only as V-62 says), with a
+// one-line status bar below.
 // `?test=1`, `?bench=1` and `?layout=legacy` keep the M8 layout, so every headed spec, the
 // M8-N3 budget and the bench measurements see the page they were written for. V-30:
 // `?test=1&layout=studio` shows the studio with the test hook, for the studio's own specs.
@@ -124,17 +127,32 @@ export type StudioShellProps = StudioStatusProps &
     canvas: (size: StudioCanvasSize) => ReactNode;
     /** The host's file controls, at the start of the top bar. */
     fileControls: ReactNode;
+    /** V-66: the "File" section at the top of the left sidebar, where the browser stores files. */
+    files: ReactNode;
     /** V-50: why the canvas has no WebGPU, or null; shown over the canvas. */
     webGpuError: WebGpuUnavailableError | null;
   }>;
 
 /** The studio layout (V-25); see the module comment. */
-export function StudioShell({ canvas, fileControls, webGpuError, ...status }: StudioShellProps) {
+export function StudioShell({
+  canvas,
+  fileControls,
+  files,
+  webGpuError,
+  ...status
+}: StudioShellProps) {
   const [cell, size] = useElementSize();
   const root = useRef<HTMLDivElement>(null);
   useCanvasFocusReturn(root);
   // V-39 U4: the Local styles panel takes the right column when nothing is selected.
   const nothingSelected = useEditorSelector((snapshot) => snapshot.selection.length === 0);
+  // V-62, V62-D1: the sample extension's panel shows for a selected star only, and the path data
+  // box not at all, unless `?debug=1` asks for both. The studio mounts in the browser only.
+  const [debug] = useState(() => studioDebug(window.location.search));
+  const starSelected = useEditorSelector(
+    ({ selection, document }) =>
+      selection.length === 1 && starData(document.nodes[selection[0]!] ?? null) !== null,
+  );
   return (
     <div ref={root} className="vs-studio" data-testid="studio">
       <style>{STUDIO_CSS}</style>
@@ -150,6 +168,7 @@ export function StudioShell({ canvas, fileControls, webGpuError, ...status }: St
         </div>
       </header>
       <aside className="vs-left" aria-label="pages, artboards and layers">
+        {files}
         <section className="vs-pages">
           <h2 className="vs-heading">Pages</h2>
           <PageList />
@@ -172,8 +191,8 @@ export function StudioShell({ canvas, fileControls, webGpuError, ...status }: St
         <ArtboardPresets />
         <PropertyPanel />
         {nothingSelected && <StylesPanel />}
-        <PathDebugPanel />
-        <EditorPanels />
+        {debug && <PathDebugPanel />}
+        {(debug || starSelected) && <EditorPanels />}
         <ImportPanel />
         <ExportPanel />
       </aside>
@@ -465,6 +484,21 @@ const STUDIO_CSS = `
 .vs-dialog-actions button:first-child { margin-right: auto; }
 .vs-studio .vs-dialog-danger { background: var(--vs-danger); border-color: var(--vs-danger); color: #fff; }
 .vs-studio .vs-dialog-danger:hover:not(:disabled) { background: #a32420; }
+
+.vs-files { border-bottom: 1px solid var(--vs-border); padding: 0 4px 6px; }
+.vs-files > .vs-heading { padding-left: 8px; }
+.vs-files > button, .vs-studio .vs-file-open { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; text-align: left; padding: 4px 8px; }
+.vs-files > button { width: 100%; }
+.vs-file-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-files .vs-muted { flex: none; }
+.vs-files-dialog { width: min(520px, calc(100vw - 32px)); }
+.vs-files-dialog ul { list-style: none; margin: 0 0 8px; padding: 0; max-height: 50vh; overflow-y: auto; }
+.vs-files-dialog li { display: flex; align-items: center; gap: 4px; min-height: 32px; border-radius: 4px; }
+.vs-files-dialog li:hover { background: var(--vs-hover); }
+.vs-files-dialog li[data-current='true'] { background: var(--vs-accent-soft); }
+.vs-files-dialog li > .vs-file-name { flex: 1; padding-left: 8px; }
+.vs-files-dialog li > input { flex: 1; margin-left: 4px; }
+.vs-file-open { flex: 1; min-width: 0; }
 
 .vs-status {
   grid-area: status;
