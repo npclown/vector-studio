@@ -109,6 +109,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-97 | Reorder pages in the page list by dragging a page's button or with Alt+arrow keys, through the existing `movePage` (inventory 2026-12-24) | Full | Done | Done 2026-12-25 (#664), headed Chrome and Edge 118/118; [contract and record](viz-v97-page-reorder-contract.md#6-documents-and-record) |
 | V-95 | A selected frame or component moves by a drag from inside it, also from one of its layers (inventory 2026-12-24) | Full | Done | Done 2026-12-25 (#665), headed Chrome and Edge 104/104 ([contract and record](viz-v95-drag-inside-selected-contract.md#6-record)) |
 | V-99 | The layer opacity in the property panel is shown and typed in percent, beside its slider; the stored value stays a number from 0 to 1 (inventory 2026-12-24) | Full | Done | Done 2026-12-25 (#667), headed Chrome and Edge 92/92; [contract and record](viz-v99-opacity-percent-contract.md#6-record) |
+| V-20-T1 | The V20-A04 browser test counts three Tab stops per layer row (name, lock, visibility), as rows have had since V-31, instead of two; acceptance: `pnpm test:v20-count` 5/5 | Light | Done | Done 2026-12-25 (#668) |
 | V-98 | Command search: a box that finds an editor command by name and runs it, opened with `Ctrl+/` or from the status bar (inventory 2026-12-24) | Full | In review | [contract](viz-v98-command-search-contract.md), [record](../evidence/v98/record.md) |
 
 ## V-1: path appearance editing
