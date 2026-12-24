@@ -1,4 +1,4 @@
-import { TEXT_FLAGS, type JsonValue } from '@vector-studio/model';
+import { TEXT_STYLE_KEYS, type JsonValue } from '@vector-studio/model';
 import { deepFreeze } from './freeze.js';
 import type { InputEvent, KeyBinding, Modifiers, Platform, ToolName } from './types.js';
 
@@ -136,6 +136,8 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = deepFreeze([
   { chord: 'Mod+B', action: 'toggleTextStyle', args: { key: 'bold' } },
   { chord: 'Mod+I', action: 'toggleTextStyle', args: { key: 'italic' } },
   { chord: 'Mod+U', action: 'toggleTextStyle', args: { key: 'underline' } },
+  // V-70 contract, V70-E2 (Figma).
+  { chord: 'Mod+Shift+X', action: 'toggleTextStyle', args: { key: 'strikethrough' } },
   // V-53 contract, V53-K1 (Figma).
   { chord: 'Shift+H', action: 'flip', args: { axis: 'horizontal' } },
   { chord: 'Shift+V', action: 'flip', args: { axis: 'vertical' } },
@@ -357,7 +359,7 @@ function argsValid(
         ['union', 'subtract', 'intersect', 'exclude'].includes(record.op as string)
       );
     case 'toggleTextStyle':
-      return record !== null && (TEXT_FLAGS as readonly unknown[]).includes(record.key);
+      return record !== null && (TEXT_STYLE_KEYS as readonly unknown[]).includes(record.key);
     case 'opacityDigit': {
       const digit = record?.digit;
       return Number.isInteger(digit) && (digit as number) >= 0 && (digit as number) <= 9;

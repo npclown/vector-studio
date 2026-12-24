@@ -11,6 +11,7 @@ import {
   type Editor,
 } from '../../packages/editor-core/src/index.js';
 import { axisBands, exportPng } from '../../packages/react/src/export-image.js';
+import { createFakeTextLayout } from '../support/fake-text-layout.js';
 import { makeAsset } from '../support/v32-images.js';
 
 const asset = makeAsset(7, 64, 32);
@@ -252,5 +253,40 @@ describe('V32-E4 PNG export of image paints', () => {
       spy.mockRestore();
     }
     expect(log.filter((call) => call[0] === 'createImageBitmap')).toEqual([]);
+  });
+});
+
+describe('V70-E8 PNG export of text', () => {
+  it('sets the weight in the font and draws the strikethrough after the glyphs', async () => {
+    const target = createEditor({
+      ids: createCounterIdSource('n'),
+      textLayout: createFakeTextLayout(),
+    });
+    const run = { family: 'Test', size: 10, color: { r: 0, g: 0, b: 0, a: 1 } };
+    ok(target, {
+      type: 'createText',
+      frame: { x: 0, y: 0, width: 10, height: 10 },
+      runs: [
+        { ...run, text: 'a', weight: 300, underline: true, strikethrough: true },
+        { ...run, text: 'b' },
+      ],
+    });
+    await exportPng(target);
+    const calls = log.filter(([name]) => ['set font', 'fillRect', 'fillText'].includes(name));
+    expect(calls.map(([name]) => name)).toEqual([
+      'set font',
+      'fillRect',
+      'fillText',
+      'fillRect',
+      'set font',
+      'fillText',
+    ]);
+    expect(calls[0]![1]).toMatch(/^300 10px /u);
+    expect(calls[4]![1]).toMatch(/^10px /u);
+    const [, , baseline] = calls[2]!.slice(1) as [string, number, number];
+    const [x, y, width, height] = calls[3]!.slice(1) as number[];
+    expect([x, width]).toEqual([0, 5]);
+    expect(y).toBeCloseTo(baseline - 3.3, 9);
+    expect(height).toBeCloseTo(0.6, 9);
   });
 });

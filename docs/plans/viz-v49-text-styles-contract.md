@@ -2,6 +2,8 @@
 
 Status: APPROVED 2026-12-23 (r3; reviews in section 10), Full tier (optional run fields of schema v8, optional fields of three `contracts` types, an editor command and key bindings, product behavior). Visualization-track item [V-49](d9-visualization-track.md#status-index); it touches the rendering track's glyph atlas, so the review covers both tracks. Requested by the user on 2026-12-23 ("전체 진행해", to a list that names "글자 굵게·기울임·밑줄" and says it needs a document format change). It lifts the deferral recorded as M6-Q11 (a) in the [M6 text plan](mvp-m6-text-plan.md#12-open-questions). Questions V49-Q1 to Q6 (section 7) take the recommended option under the user's standing rule of 2026-10-24 (추천안 자동 채택).
 
+Amended 2026-12-24 by [V-70](viz-v70-text-formatting-contract.md): `weight` replaces `bold` in the document, the layout, the scene and the commands (S1, S2, L1, L2, R1, R3, E1, E2), a run may be struck through, and SVG keeps numeric weights (E4).
+
 ## 1. What a user can do
 
 - Select text (or whole text nodes) and press Ctrl/Cmd+B, I or U, or the B, I and U buttons in the Text section, to turn the style on or off. When the selection is mixed, the first press turns the style on everywhere.

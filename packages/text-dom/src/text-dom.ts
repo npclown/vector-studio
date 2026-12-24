@@ -17,8 +17,12 @@ export type TextDomFont = Readonly<{
   /** One family name (M6a-S3), registered as is. */
   family: string;
   source: TextDomFontSource;
-  /** V49-L2: the source is the family's bold or italic face; default its regular one. */
-  bold?: boolean;
+  /**
+   * V70-L1: the weight of the face in the source, or the range of a variable font, 1 to 1000;
+   * default 400.
+   */
+  weight?: number | readonly [number, number];
+  /** V49-L2: the source is the family's italic face; default its upright one. */
   italic?: boolean;
 }>;
 
@@ -59,6 +63,19 @@ function isDocument(value: unknown): value is Document {
 
 function isArrayBuffer(value: unknown): value is ArrayBuffer {
   return Object.prototype.toString.call(value) === '[object ArrayBuffer]';
+}
+
+/** V70-L1: the `weight` descriptor, or null for none. */
+function fontWeight(value: unknown): string | null {
+  if (value === undefined) return null;
+  const range: readonly unknown[] = Array.isArray(value) ? value : [value, value];
+  const [low, high] = range;
+  const valid = (one: unknown): one is number =>
+    Number.isInteger(one) && (one as number) >= 1 && (one as number) <= 1000;
+  if (range.length !== 2 || !valid(low) || !valid(high) || low > high) {
+    throw new TypeError('text-dom: invalid font weight');
+  }
+  return low === high ? String(low) : `${low} ${high}`;
 }
 
 /** The `FontFace` source argument for a validated font source, or a `TypeError`. */
@@ -286,7 +303,9 @@ export function createTextDom(options: TextDomOptions): TextDom {
         throw new TypeError('text-dom: the font is not an object');
       }
       if (!isValidFamily(font.family)) throw new TypeError('text-dom: invalid font family');
-      if (!isFlag(font.bold)) throw new TypeError('text-dom: invalid font bold');
+      const weight = fontWeight(font.weight);
+      // `weight` replaced it (V70-L1): a bold file must not register as the regular face.
+      if ('bold' in font) throw new TypeError('text-dom: bold is replaced by weight');
       if (!isFlag(font.italic)) throw new TypeError('text-dom: invalid font italic');
       const source = faceSource(font.source);
       const FontFaceConstructor = (view as { FontFace?: typeof FontFace }).FontFace;
@@ -297,9 +316,9 @@ export function createTextDom(options: TextDomOptions): TextDom {
       try {
         // Chrome takes the constructor's family as the raw name, not as CSS (M6a-U4 notes).
         face =
-          font.bold === true || font.italic === true
+          weight !== null || font.italic === true
             ? new FontFaceConstructor(font.family, source, {
-                ...(font.bold === true ? { weight: '700' } : {}),
+                ...(weight === null ? {} : { weight }),
                 ...(font.italic === true ? { style: 'italic' } : {}),
               })
             : new FontFaceConstructor(font.family, source);

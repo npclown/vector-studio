@@ -1,4 +1,5 @@
-import { isValidLang } from './validate.js';
+import type { TextFaceWeight } from '@vector-studio/contracts';
+import { isFaceWeight, isValidLang } from './validate.js';
 
 // The styles text-dom measures with (docs/plans/mvp-m6a-text-model-contract.md, section 4, with
 // the M6a-U4 amendments), in one place: the measurement block (measure.ts) and its run spans
@@ -108,8 +109,8 @@ export type RunStyle = Readonly<{
   fontList: string;
   /** In px, as laid out. */
   size: number;
-  /** V49-L1: the bold or italic face; declared only when true. */
-  bold?: boolean;
+  /** V49-L1, V70-L1: the face; declared only when not regular or upright. */
+  weight?: TextFaceWeight | undefined;
   italic?: boolean;
   /** In em (M6a-S2). */
   letterSpacing: number;
@@ -122,7 +123,7 @@ export function runDeclarations(style: RunStyle): StyleDeclarations {
   return freeze([
     ['font-family', style.fontList],
     ['font-size', `${style.size}px`],
-    ...(style.bold === true ? [['font-weight', '700'] as const] : []),
+    ...(style.weight === undefined ? [] : [['font-weight', String(style.weight)] as const]),
     ...(style.italic === true ? [['font-style', 'italic'] as const] : []),
     ['letter-spacing', `${style.letterSpacing}em`],
     ['line-height', String(style.lineHeight)],
@@ -177,6 +178,7 @@ export function referenceStyle(input: ReferenceStyleInput): ReferenceStyle {
   if (!(Number.isFinite(input.lineHeight) && input.lineHeight > 0)) {
     throw new TypeError('text-dom: line height is not a positive finite number');
   }
+  if (!isFaceWeight(input.weight)) throw new TypeError('text-dom: invalid weight');
   if (typeof input.nodeText !== 'string')
     throw new TypeError('text-dom: node text is not a string');
   const run = runDeclarations(input);
