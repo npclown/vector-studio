@@ -1592,7 +1592,7 @@ function readNode(key: string, value: unknown, path: Path, schema: Schema): Node
     ...laidOut,
     ...(open ? { clipContent: false } : {}),
     ...(corners === null ? {} : { cornerRadii: corners }),
-  } as NodeV8;
+  };
 }
 
 /** The optional fields of a v8 node: a symbol's `variant`, an instance's non-empty `overrides`. */

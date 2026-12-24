@@ -31,7 +31,7 @@ function scene(): Editor {
   return editorOf([
     frame('q', 'p1', box(0, 0, 50, 50), []),
     frame('c', 'p1', box(100, 0, 50, 50), [], { cornerRadii: [8, 6, 4, 2] }),
-    { ...rect('r', 'p1', box(0, 100, 50, 50)), cornerRadii: [8, 0, 0, 0] } as Loose,
+    { ...rect('r', 'p1', box(0, 100, 50, 50)), cornerRadii: [8, 0, 0, 0] },
     { ...frame('s', 'p1', box(200, 0, 50, 50), []), type: 'symbol' },
     instance as Loose,
     { ...frame('t', 'p1', box(400, 0, 90, 90), ['v']), type: 'symbolSet' },
