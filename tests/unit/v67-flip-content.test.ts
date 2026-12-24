@@ -666,6 +666,35 @@ describe('V67-A06 copied styles and the note', () => {
     expect('flipY' in stored().paint).toBe(false);
   });
 
+  it('leaves an instance as it is when its own style is pasted back', () => {
+    const target = editor();
+    const { instance, symbol } = component(target);
+    // Not the symbol's own paints, and a gradient whose mirror rounds.
+    const paint: Gradient = { ...GRADIENT, spread: 'repeat' };
+    const stroke = { color: paint, width: 3 };
+    ok(target, {
+      type: 'setInstanceOverride',
+      id: instance,
+      node: symbol,
+      props: { fills: [fill(paint)] },
+    });
+    const shape = triangle(target, 500);
+    ok(target, { type: 'setStyle', ids: [shape], style: { fill: paint, stroke } });
+    flip(target, [instance], 'horizontal');
+    ok(target, { type: 'copyStyle', id: instance });
+    const before = doc(target);
+    ok(target, { type: 'pasteStyle', ids: [instance] });
+    expect(doc(target)).toBe(before);
+    // The same for a stroke, once it is on the instance.
+    ok(target, { type: 'copyStyle', id: shape });
+    ok(target, { type: 'pasteStyle', ids: [instance] });
+    ok(target, { type: 'copyStyle', id: instance });
+    const styled = doc(target);
+    expect(styled).not.toBe(before);
+    ok(target, { type: 'pasteStyle', ids: [instance] });
+    expect(doc(target)).toBe(styled);
+  });
+
   it('notes custom shapes only, through groups and symbols', () => {
     const target = editor();
     const { instance, symbol, img, label } = component(target);

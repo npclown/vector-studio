@@ -319,16 +319,19 @@ function withRootOverride(
   };
   // V67-E6: compared as drawn, and stored in the symbol's space.
   const drawn = mirroredAppearance(instance, source);
+  // What the instance shows already stays as it is stored, since a mirrored gradient can round.
+  const shown = sourceAppearance(instance, source);
   const stored = (paints: Partial<Pick<SymbolNodeV8, 'fills' | 'stroke'>>) =>
     mirroredAppearance(instance, { fills: [], stroke: null, ...paints });
   const fills = fillPart(style)?.fills;
   if (fills !== undefined) {
     if (same(fills, drawn.fills)) delete own.fills;
-    else own.fills = stored({ fills }).fills;
+    else if (!same(fills, shown.fills)) own.fills = stored({ fills }).fills;
   }
   if (style.stroke !== undefined) {
     if (same(style.stroke, drawn.stroke)) delete own.stroke;
-    else own.stroke = stored({ stroke: style.stroke }).stroke;
+    else if (!same(style.stroke, shown.stroke))
+      own.stroke = stored({ stroke: style.stroke }).stroke;
   }
   const overrides = Object.fromEntries(
     [
