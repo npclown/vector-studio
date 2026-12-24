@@ -341,6 +341,7 @@ describe('M4 section 8: the panel helpers', () => {
       stroke: { stroke: { width: 7 } },
       opacity: { opacity: 0.25 },
       cornerRadii: { cornerRadii: [1, 2, 3, 4] },
+      clipContent: { clipContent: false },
     };
     for (const [type, value] of byType) {
       const keys = panel.styleKeys(type);

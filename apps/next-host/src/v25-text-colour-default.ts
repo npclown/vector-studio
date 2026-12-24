@@ -12,8 +12,9 @@ import { nodePageCorners } from './m2-geometry';
 // V-25 slice 7 (readable default text colour): in the studio layout a text tool press picks the
 // text tool's colour from what lies under it, so new text is readable: white on a dark backdrop,
 // black on a light one. The backdrop is the frontmost visible frame, rectangle or ellipse whose
-// box holds the point and that has a mostly opaque fill (frames clip their children, groups are
-// searched through, symbols, instances and other leaves are not), else the empty canvas, which
+// box holds the point and that has a mostly opaque fill (a frame hides its children outside its box
+// unless `clipContent` is false, groups are searched through, symbols, instances and other leaves
+// are not), else the empty canvas, which
 // the WebGPU renderer clears to opaque black. Only the two automatic colours are switched: a
 // colour the user set some other way is kept. Host only; the editor is unchanged.
 
@@ -96,9 +97,12 @@ function backdropIn(
       const found = backdropIn(document, node.children, point, inherited * node.opacity);
       if (found !== null) return found;
     } else if (node.type === 'frame') {
-      if (!inside(document, node, point)) continue;
+      // V-84: an open frame shows its children outside its box too, its own fill not.
+      const within = inside(document, node, point);
+      if (!within && node.clipContent !== false) continue;
       const inner = backdropIn(document, node.children, point, inherited * node.opacity);
-      return inner ?? opaqueFill(node, inherited);
+      if (inner !== null) return inner;
+      if (within) return opaqueFill(node, inherited);
     } else if (node.type === 'rectangle' || node.type === 'ellipse') {
       if (!inside(document, node, point)) continue;
       const fill = opaqueFill(node, inherited);

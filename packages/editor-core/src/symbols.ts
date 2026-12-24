@@ -21,7 +21,7 @@ import {
   type EditResult,
 } from './edit-support.js';
 import { sourceAppearance, type Expansion, type ExpansionCache } from './expansion.js';
-import { documentTree, isContainer, nodePath, pageInstances, pageOf } from './tree.js';
+import { documentTree, isContainer, isOpen, nodePath, pageInstances, pageOf } from './tree.js';
 import type { DocumentCommand, IdSource } from './types.js';
 
 // Detach and the source deletion rule (MVP M7 contract, sections 5.2 and 5.4). An instance
@@ -113,6 +113,8 @@ function detach(draft: Draft, document: DocumentV8, planned: Plan, ids: readonly
       ...(instance.locked === true ? { locked: true } : {}),
       // V-38 contract, V38-S2: the source's layout grids.
       ...(source.layoutGrids === undefined ? {} : { layoutGrids: source.layoutGrids }),
+      // V84-E4: and whether its content shows outside.
+      ...(isOpen(source) ? { clipContent: false as const } : {}),
       // V39-E4: the frame carries the source's paint bindings and the instance's own; the
       // draft drops those that no longer hold (an opacity binding unless the product equals it).
       ...detachedBindings(source, instance),

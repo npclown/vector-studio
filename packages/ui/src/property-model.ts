@@ -65,6 +65,31 @@ export function commonOf<N, T>(values: readonly N[], read: (value: N) => T): Com
 export const commonText = (value: Common<number>): string | null =>
   value.state === 'one' ? numberText(value.value) : null;
 
+// V84-C2: the "Clip content" checkbox.
+
+export type ClipSection = Readonly<{
+  /** The selected frames and components. */
+  ids: readonly string[];
+  clips: Common<boolean>;
+}>;
+
+/** The checkbox's state, or null without a frame or component (a set or an instance has none). */
+export function clipSection(nodes: readonly NodeV8[]): ClipSection | null {
+  const holders = nodes.filter((node) => node.type === 'frame' || node.type === 'symbol');
+  if (holders.length === 0) return null;
+  return {
+    ids: holders.map((node) => node.id),
+    clips: commonOf(holders, (node) => node.clipContent !== false),
+  };
+}
+
+/** A click on the checkbox: off when all clip, else on for all. */
+export const clipCommand = ({ ids, clips }: ClipSection): Command => ({
+  type: 'setStyle',
+  ids,
+  style: { clipContent: !(clips.state === 'one' && clips.value) },
+});
+
 // M8-R2 transform.
 
 /** A transform field: the parent-local frame's four values, or the rotation in degrees. */

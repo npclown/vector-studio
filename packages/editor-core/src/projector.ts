@@ -53,6 +53,7 @@ import { lineDashes, type LineDash } from './line-dash.js';
 import { effectiveStrokeAlign } from './stroke-align.js';
 import { layoutMarkers } from './text-lists.js';
 import { nodeText, type TextLayouter } from './text.js';
+import { isOpen } from './tree.js';
 import type { DiagnosticEvent } from './types.js';
 
 // The scene projector (P5 plan, section 4.5; MVP M1 contract, section 5): maps the active page of
@@ -1215,11 +1216,13 @@ type FrameUnit = Readonly<{
   effects: readonly Effect[];
   /** V35-P3: the mode of the outer container; an instance's own (V35-S4). */
   blendMode: ContainerBlendMode;
+  /** V84-S1: `false` when the content shows outside the box; an instance's is its source's. */
+  clipContent?: false;
 }>;
 
 /**
  * The scene nodes of a frame (section 5), outer first: the outer container, its content
- * container (rect clip) holding the background and `children`, and the border. The paints are
+ * container (rect clip, none when the frame is open: V84-R1) holding the background and `children`, and the border. The paints are
  * composed in the unit's own box (M4-P1): an instance's in the instance's frame, not the source's.
  * With a border inside or outside the edge the background is the border's outline too, below the
  * content container instead of in it, whose clip has other edges (V71-R2).
@@ -1299,7 +1302,8 @@ function frameSnapshots(
       ...inner,
       kind: 'container',
       children: outlined ? children : [...backgroundIds, ...children],
-      clip: { kind: 'rect', x: 0, y: 0, width, height },
+      // V84-R1: an open frame's content is not cut.
+      clip: node.clipContent === false ? null : { kind: 'rect', x: 0, y: 0, width, height },
     },
   ];
   snapshots.push(...backgrounds);
@@ -1606,6 +1610,7 @@ export function projectPage(
           effects: node.effects.length > 0 ? node.effects : source.effects,
           // V35-S4: the instance's own mode.
           blendMode: node.blendMode,
+          ...(isOpen(source) ? { clipContent: false as const } : {}),
         },
         parentId,
         roots,

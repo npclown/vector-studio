@@ -96,6 +96,7 @@ export function styleKeys(type: NodeV8['type']): readonly (keyof StyleProps)[] {
   if (STROKE_TYPES.has(type)) keys.push('stroke');
   keys.push('opacity', 'blendMode');
   if (type === 'rectangle') keys.push('cornerRadii');
+  if (type === 'frame' || type === 'symbol') keys.push('clipContent');
   return keys;
 }
 

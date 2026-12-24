@@ -217,7 +217,7 @@ export function buildExportScene(
     add(id, multiply(parent, snapshot.transform));
     if (!nodes.has(id)) continue;
     rootOrder.push(id);
-    const local = visualBounds(document, node);
+    const local = visualBounds(document, node, source.expansions);
     const mapped = boundsOfPoints([
       apply(parent, local.x, local.y),
       apply(parent, local.x + local.width, local.y),

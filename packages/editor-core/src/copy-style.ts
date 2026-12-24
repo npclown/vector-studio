@@ -1,10 +1,10 @@
 import {
-  isColor,
   bindingKeyAllowed,
   bindingRangeFits,
   bindingTarget,
   bindingTypeFits,
   BINDING_KEYS,
+  isColor,
   isImagePaint,
   resolvedValue,
   samePaint,

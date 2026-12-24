@@ -1496,6 +1496,7 @@ function readNode(key: string, value: unknown, path: Path, schema: Schema): Node
   let layoutSizing: unknown;
   let layoutPosition: unknown;
   let layoutLimits: unknown;
+  let open = false;
   const layoutKeys = schema.autoLayout === 'read' && isPlainObject(raw);
   if (layoutKeys) {
     const {
@@ -1510,6 +1511,12 @@ function readNode(key: string, value: unknown, path: Path, schema: Schema): Node
     layoutSizing = sizing;
     layoutPosition = position;
     layoutLimits = limits;
+    // V84-S1: on a frame or symbol only, an unknown key elsewhere; `true` is the default.
+    if ((rest.type === 'frame' || rest.type === 'symbol') && Object.hasOwn(rest, 'clipContent')) {
+      const { clipContent, ...others } = rest;
+      open = !readBoolean(clipContent, [...path, 'clipContent']);
+      raw = others;
+    }
   }
   const legacy = schema.fills === 'read' ? readFillsShim(raw, path) : null;
   const node = readNodeFields(key, legacy === null ? raw : legacy.shim, path, schema);
@@ -1557,14 +1564,14 @@ function readNode(key: string, value: unknown, path: Path, schema: Schema): Node
   const bound = (hasBindings
     ? { ...result, bindings: readBindings(bindings, node.type, [...path, 'bindings']) }
     : result) as unknown as NodeV8;
-  return layoutKeys
-    ? readLayoutFields(
-        bound,
-        value as Record<string, unknown>,
-        { autoLayout, layoutSizing, layoutPosition, layoutLimits },
-        path,
-      )
-    : bound;
+  if (!layoutKeys) return bound;
+  const laidOut = readLayoutFields(
+    bound,
+    value as Record<string, unknown>,
+    { autoLayout, layoutSizing, layoutPosition, layoutLimits },
+    path,
+  );
+  return open ? ({ ...laidOut, clipContent: false } as NodeV8) : laidOut;
 }
 
 /** The optional fields of a v8 node: a symbol's `variant`, an instance's non-empty `overrides`. */

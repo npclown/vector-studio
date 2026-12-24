@@ -8,6 +8,7 @@ import {
   type CSSProperties,
   type FocusEvent,
 } from 'react';
+import { textEditButton } from './color-controls.js';
 import {
   bindCommand,
   bindingState,
@@ -19,7 +20,6 @@ import {
   type BindingState,
   type StyleTables,
 } from './styles-model.js';
-import { textEditButton } from './color-controls.js';
 
 // V-39 contract (docs/plans/viz-v39-styles-variables-contract.md), section 5: the controls the
 // appearance and property panels add to a bindable row. U2: a Style button (four dots) opens a

@@ -47,7 +47,7 @@ Images are supported as an image fill paint since 2026-11-12 (requested by the u
 ## Path editing
 
 - Straight and cubic Bezier segments
-- Anchor and control-handle editing, with pen and handle lines that show on any colour (since 2026-12-24; [V-74 contract](plans/viz-v74-pen-path-lines-contract.md))
+- Anchor and control-handle editing, with pen and handle lines that show on any colour (since 2026-12-24; [V-74 contract](plans/viz-v74-pen-path-lines-contract.md)) and an outline of the edited path ([V-79 contract](plans/viz-v79-path-edit-outline-contract.md))
 - Open and closed subpaths
 - Node insertion and removal
 - Butt, round, and square caps
@@ -72,7 +72,7 @@ Non-destructive boolean groups, stroke outlining, and path simplification are de
 
 ## Containers
 
-Frames can contain nested children, have background and border, clip their content, act as future export or animation-scene boundaries, and support basic resize constraints. Auto layout (direction, gap, padding, alignment, hug and fill sizing) is supported since the user's request of 2026-11-12, which lifted its deferral ([V-34](plans/viz-v34-auto-layout-contract.md)). Since V-78 ([contract](plans/viz-v78-auto-layout-options-contract.md)) a row can wrap its children into lines with their own gap, and a child can leave the flow, stay where it is put and follow its constraints. An auto-layout frame and the layers it places can have minimum and maximum widths and heights.
+Frames can contain nested children, have background and border, clip their content, act as future export or animation-scene boundaries, and support basic resize constraints. Auto layout (direction, gap, padding, alignment, hug and fill sizing) is supported since the user's request of 2026-11-12, which lifted its deferral ([V-34](plans/viz-v34-auto-layout-contract.md)). Since V-78 ([contract](plans/viz-v78-auto-layout-options-contract.md)) a row can wrap its children into lines with their own gap, and a child can leave the flow, stay where it is put and follow its constraints. An auto-layout frame and the layers it places can have minimum and maximum widths and heights. Since V-84 ([contract](plans/viz-v84-clip-content-contract.md)) a frame or component can show its content outside its edges; clipping stays the default.
 
 Groups scale their children proportionally when resized.
 

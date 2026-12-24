@@ -2282,6 +2282,7 @@ export function createSelectTool(
             context.query({ type: 'scope' }),
             [...moving.keys()],
             event.point,
+            current.start,
           );
           if (drop !== null) {
             const index = childrenOf(documentTree(document), drop.parent).filter(
