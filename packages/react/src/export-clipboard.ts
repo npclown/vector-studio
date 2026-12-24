@@ -72,7 +72,7 @@ async function writePng(editor: Editor, ids: readonly string[], scale: number): 
     throw new Error('this page cannot write images to the clipboard');
   }
   // The item takes the image as a promise, so the write starts inside the user's key or click
-  // and waits for the painting; a browser that wants the image first gets it awaited below.
+  // and waits for the painting (V104-C3).
   let failure: unknown;
   const image = exportPng(editor, { ids, scale }).then((blob) => {
     if (blob === null) throw new Error('nothing to draw');

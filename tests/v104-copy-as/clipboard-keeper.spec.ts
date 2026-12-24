@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { readClipboard, writeClipboard } from '../support/clipboard-keeper';
+import { keepClipboard, restoreClipboard } from '../support/clipboard-keeper';
 
 // V-104 contract, V104-T1: the clipboard keeper puts back plain text, HTML and a PNG image.
 // The test itself replaces the clipboard without keeping it, so it runs only in the headless
@@ -25,15 +25,25 @@ test('V104-T1 the keeper restores text, HTML and an image', async ({ page, conte
       }),
     ]);
   });
-  const kept = await readClipboard(page);
-  expect(Object.keys(kept[0]!).sort()).toEqual(['image/png', 'text/html', 'text/plain']);
+  const html = () =>
+    page.evaluate(async () => {
+      const [item] = await navigator.clipboard.read();
+      return (await item!.getType('text/html')).text();
+    });
+  const keptHtml = await html();
+  // Only types and sizes come back to the test process.
+  const kept = await keepClipboard(page);
+  expect(kept.map((entry) => entry.replace(/ \(\d+ bytes\)$/u, '')).sort()).toEqual([
+    'image/png',
+    'text/html',
+    'text/plain',
+  ]);
+  expect(kept).toContain('text/plain (9 bytes)');
   await page.evaluate(() => navigator.clipboard.writeText('overwritten'));
   expect(await text()).toBe('overwritten');
-  await writeClipboard(page, kept);
+  await restoreClipboard(page);
   expect(await text()).toBe('kept text');
-  const again = await readClipboard(page);
-  expect(again[0]!['text/plain']).toBe(kept[0]!['text/plain']);
-  expect(again[0]!['text/html']).toBe(kept[0]!['text/html']);
+  expect(await html()).toBe(keptHtml);
   const size = await page.evaluate(async () => {
     const [item] = await navigator.clipboard.read();
     const bitmap = await createImageBitmap(await item!.getType('image/png'));
@@ -41,7 +51,10 @@ test('V104-T1 the keeper restores text, HTML and an image', async ({ page, conte
   });
   expect(size).toEqual([3, 2]);
 
-  // An empty clipboard comes back as empty text.
-  await writeClipboard(page, []);
+  // A clipboard with nothing readable comes back as empty text.
+  await page.evaluate(() => {
+    (window as Window & { __keptClipboard?: unknown[] }).__keptClipboard = [];
+  });
+  await restoreClipboard(page);
   expect(await text()).toBe('');
 });

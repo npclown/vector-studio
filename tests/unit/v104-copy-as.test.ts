@@ -134,6 +134,55 @@ describe('V104-A1 copyAs', () => {
   });
 });
 
+describe('V104-A1 copyAs as PNG, with a stand-in clipboard', () => {
+  /** `write` and `ClipboardItem` stand-ins; `settle` is what `write` does with the image. */
+  function fakeImageClipboard(settle: (image: Promise<Blob>) => Promise<void>) {
+    const writes: Record<string, unknown>[][] = [];
+    class FakeItem {
+      constructor(readonly data: Record<string, unknown>) {}
+    }
+    vi.stubGlobal('ClipboardItem', FakeItem);
+    vi.stubGlobal('navigator', {
+      clipboard: {
+        write: (items: FakeItem[]) => {
+          writes.push(items.map((item) => item.data));
+          return settle(items[0]!.data['image/png'] as Promise<Blob>);
+        },
+      },
+    });
+    return writes;
+  }
+
+  it('starts the write in the same task, with the image as a promise (V104-C3)', async () => {
+    const { target } = scene();
+    const writes = fakeImageClipboard(() => Promise.resolve());
+    const pending = copyAs(target, 'png');
+    // Before anything was awaited: still inside the key or click that called it.
+    expect(writes).toHaveLength(1);
+    expect(Object.keys(writes[0]![0]!)).toEqual(['image/png']);
+    expect(writes[0]![0]!['image/png']).toBeInstanceOf(Promise);
+    expect(await pending).toEqual({ format: 'png', outcome: 'copied' });
+  });
+
+  it("fails with the painting's reason, not the write's refusal of it (V104-C4)", async () => {
+    const { target, notices } = scene();
+    // As a browser does: the write waits for the image and refuses when it fails.
+    fakeImageClipboard((image) =>
+      image.then(
+        () => undefined,
+        () => Promise.reject(new Error('the write refused the image')),
+      ),
+    );
+    const notice = await copyAs(target, 'png', { scale: 99 });
+    expect(notice).toEqual({
+      format: 'png',
+      outcome: 'failed',
+      reason: 'exportPng: scale 99 is outside (0, 16]',
+    });
+    expect(notices).toEqual([notice]);
+  });
+});
+
 describe('V104-A2 the menu items and the key', () => {
   const groupOf = (target: Editor) =>
     contextMenuItems({ snapshot: target.getSnapshot(), point: { x: 0, y: 0 } }).find((group) =>
@@ -255,6 +304,7 @@ describe('V104-A2 the menu items and the key', () => {
     input.keyDown(key({ ctrlKey: false }).event);
     input.keyDown(key({ altKey: true }).event);
     input.keyDown(key({ code: 'KeyV' }).event);
+    input.keyDown(key({ isComposing: true }).event);
     expect(copies()).toBe(0);
     const sent = commands.length;
     const [id] = ok(target, {
