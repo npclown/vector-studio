@@ -1,8 +1,10 @@
 import type {
+  FillMeshRequest,
   RenderNodeSnapshot,
   RenderSceneSnapshot,
   RendererDiagnostic,
   SceneEffect,
+  StrokeMeshRequest,
 } from '@vector-studio/contracts';
 import { DIAGNOSTIC_CODES } from '@vector-studio/contracts';
 import {
@@ -16,8 +18,19 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { GpuRecorder, installRecordedBrowserGpu } from '../support/e10-gpu-recorder.js';
 import { FakeRaster, textNode } from '../support/e28-text-harness.js';
-import { ScriptedStrokeMeshPort } from '../support/st-u6-stroke-harness.js';
-import { createCountingPort, identity, rectangleNode } from '../support/v3a-path-harness.js';
+import {
+  ScriptedStrokeMeshPort,
+  coverageMesh,
+  pathStroke,
+  strokeOk,
+  strokedNode,
+} from '../support/st-u6-stroke-harness.js';
+import {
+  ScriptedFillMeshPort,
+  identity,
+  okResult,
+  rectangleNode,
+} from '../support/v3a-path-harness.js';
 
 // V-64 contract (docs/plans/viz-v64-staged-first-draw-contract.md): the renderer is ready with the
 // primitive and mesh pipelines, a frame that needs a later group waits for it, and nothing is
@@ -151,8 +164,14 @@ function start(options: Readonly<{ test?: boolean }> = {}) {
   const diagnostics: RendererDiagnostic[] = [];
   backend.subscribeDiagnostics((diagnostic) => diagnostics.push(diagnostic));
   const service = new PrimitiveRendererService(backend, {
-    fillMesh: createCountingPort(),
-    strokeMesh: new ScriptedStrokeMeshPort(),
+    fillMesh: new ScriptedFillMeshPort({
+      request: (request: FillMeshRequest, tag: number) =>
+        okResult(request, coverageMesh(tag, 'winding')),
+    }),
+    strokeMesh: new ScriptedStrokeMeshPort({
+      request: (request: StrokeMeshRequest, tag: number) =>
+        strokeOk(request, tag, coverageMesh(tag, 'union')),
+    }),
     clips: 'all',
     paints: 'gradient',
     groups: 'isolated',
@@ -520,10 +539,202 @@ describe('V-64 staged pipelines', () => {
 
   it('a test hook gets every group with the ready state (K6)', async () => {
     const h = start({ test: true });
-    for (let index = 0; index < 7; index += 1) await h.release();
+    // The two base batches, six groups, then V-71's trims.
+    for (let index = 0; index < 8; index += 1) await h.release();
     expect(h.isReady()).toBe(false);
     await h.release();
     expect(h.isReady()).toBe(true);
     expect(h.backend.blendPipelineAvailable).toBe(true);
+  });
+});
+
+describe('V71-K3c trims on demand', () => {
+  const aligned = (id: string, x: number, align: 'inside' | 'outside', extra = {}) =>
+    ({ ...strokedNode(id, x, { stroke: pathStroke({ align }) }), ...extra }) as RenderNodeSnapshot;
+  const TRIMS = ['inside-nonzero', 'inside-evenodd', 'outside-nonzero', 'outside-evenodd'];
+  const label = (suffix = '') =>
+    TRIMS.map((kind) => `vector-studio/e39-mesh-stencil-trim-${kind}-bgra8unorm-4x${suffix}`);
+  const SHIFTED = '+layer-v0+shift-v0';
+  /** A renderer with every other group settled. */
+  const settled = async () => {
+    const h = start();
+    await h.base();
+    for (let index = 0; index < GROUPS.length; index += 1) await h.release();
+    return h;
+  };
+  const requested = async (h: Awaited<ReturnType<typeof settled>>) => {
+    const batch = await h.take();
+    return { labels: batch.map((pipeline) => pipeline.label), batch };
+  };
+
+  it('no other scene asks for them, a centred stroke included', async () => {
+    const h = await settled();
+    for (const nodes of [
+      ...Object.values(SCENES),
+      [strokedNode('centred', 20, { opacity: 0.5, stroke: pathStroke() })],
+    ]) {
+      h.show(nodes);
+      expect(h.frame().submitted).toBe(1);
+    }
+    expect((await requested(h)).labels).toEqual([]);
+    expect(h.backend.getStatistics().pipelinesCreated).toBe(156);
+  });
+
+  it('the first frame that needs them waits, then draws; later frames ask for nothing', async () => {
+    const h = await settled();
+    h.show([aligned('a', 20, 'inside')]);
+    expect(h.frame()).toEqual({ submitted: 0, calls: [] });
+    expect(h.clock.asked).toBe(false);
+    const { labels, batch } = await requested(h);
+    expect(labels).toEqual(label());
+    // A frame without one is drawn meanwhile; the next one with one asks no second time.
+    h.show(PLAIN);
+    expect(h.frame().submitted).toBe(1);
+    h.show([aligned('a', 20, 'outside')]);
+    expect(h.frame().submitted).toBe(0);
+    expect((await requested(h)).labels).toEqual([]);
+    for (const { resolve } of batch) resolve();
+    await settle();
+    expect(h.clock.asked).toBe(true);
+    const drawn = h.frame();
+    expect(drawn.submitted).toBe(1);
+    expect(drawn.calls.filter((call) => call.includes('-trim-outside-nonzero-'))).toHaveLength(1);
+    expect(h.backend.getStatistics().pipelinesCreated).toBe(160);
+    h.show([aligned('a', 20, 'inside')]);
+    expect(h.frame().submitted).toBe(1);
+    expect((await requested(h)).labels).toEqual([]);
+    expect(h.codes()).toEqual([]);
+  });
+
+  it('a layer inside an effect asks for the shifted trims, also after the plain ones', async () => {
+    const soft = aligned('soft', 20, 'inside', { effects: [blur('layerBlur')] });
+    const both = await settled();
+    both.show([soft]);
+    expect(both.frame().submitted).toBe(0);
+    const first = await requested(both);
+    expect(first.labels).toEqual([...label(), ...label(SHIFTED)]);
+    for (const { resolve } of first.batch) resolve();
+    await settle();
+    const drawn = both.frame();
+    expect(drawn.submitted).toBe(1);
+    expect(drawn.calls.some((call) => call.includes(label(SHIFTED)[0]!))).toBe(true);
+    expect(both.backend.getStatistics().pipelinesCreated).toBe(164);
+
+    const later = await settled();
+    later.show([aligned('a', 20, 'inside')]);
+    later.frame();
+    await later.release();
+    expect(later.frame().submitted).toBe(1);
+    later.show([soft]);
+    expect(later.frame().submitted).toBe(0);
+    const second = await requested(later);
+    expect(second.labels).toEqual(label(SHIFTED));
+    for (const { resolve } of second.batch) resolve();
+    await settle();
+    const passes = (calls: readonly string[]) =>
+      calls.filter((call) => /setPipeline|setStencilReference|\.draw/.test(call));
+    expect(passes(later.frame().calls)).toEqual(passes(drawn.calls));
+  });
+
+  it('waits for the pending groups of its frame first', async () => {
+    const h = start();
+    await h.base();
+    h.show([aligned('soft', 20, 'inside', { effects: [blur('layerBlur')] })]);
+    for (const group of ['clip', 'paint', 'layer', 'text', 'effect']) {
+      expect(h.frame().submitted).toBe(0);
+      const { labels, batch } = await requested(h);
+      expect(labels.filter((name) => name.includes('-trim-'))).toEqual([]);
+      for (const { resolve } of batch) resolve();
+      await settle();
+      expect(h.clock.asked, group).toBe(true);
+    }
+    expect(h.frame().submitted).toBe(0);
+    const { labels, batch } = await requested(h);
+    expect(labels.filter((name) => name.includes('-trim-'))).toEqual([
+      ...label(),
+      ...label(SHIFTED),
+    ]);
+    for (const { resolve } of batch) resolve();
+    await settle();
+    expect(h.frame().submitted).toBe(1);
+  });
+
+  it('a failure leaves the path out, keeps nothing and asks no second time', async () => {
+    const h = await settled();
+    const live = h.backend.getStatistics().resources.byCategory['render-pipeline'].live;
+    h.show([box('plain', 0), aligned('a', 20, 'inside')]);
+    expect(h.frame().submitted).toBe(0);
+    const { batch } = await requested(h);
+    batch[1]!.reject();
+    for (const { resolve } of batch) resolve();
+    await settle();
+    const drawn = h.frame();
+    expect(drawn.submitted).toBe(1);
+    expect(drawn.calls.some((call) => call.includes('-joint-'))).toBe(false);
+    h.show([aligned('a', 20, 'outside')]);
+    expect(h.frame().submitted).toBe(1);
+    expect((await requested(h)).labels).toEqual([]);
+    expect(h.backend.getStatistics().resources.byCategory['render-pipeline'].live).toBe(live);
+    expect(h.backend.getStatistics().pipelinesCreated).toBe(156);
+  });
+
+  it('the shifted trims needed while the plain ones are pending follow them, and may fail', async () => {
+    const h = await settled();
+    h.show([aligned('a', 20, 'inside')]);
+    h.frame();
+    const plain = await requested(h);
+    h.show([aligned('soft', 20, 'inside', { effects: [blur('layerBlur')] })]);
+    expect(h.frame().submitted).toBe(0);
+    expect((await requested(h)).labels).toEqual([]);
+    for (const { resolve } of plain.batch) resolve();
+    await settle();
+    expect(h.clock.asked).toBe(true);
+    expect(h.frame().submitted).toBe(0);
+    const shifted = await requested(h);
+    expect(shifted.labels).toEqual(label(SHIFTED));
+    for (const { reject } of shifted.batch) reject();
+    await settle();
+    expect(h.frame().submitted).toBe(1);
+    expect(h.backend.getStatistics().pipelinesCreated).toBe(160);
+    // The plain set still serves the paths outside effects.
+    h.show([aligned('a', 20, 'outside')]);
+    const drawn = h.frame();
+    expect(drawn.calls.some((call) => call.includes(label()[2]!))).toBe(true);
+    expect((await requested(h)).labels).toEqual([]);
+  });
+
+  it('a disposal while they are pending keeps nothing', async () => {
+    for (const microtasks of [0, 2, 4, 6, 8, 12]) {
+      const h = await settled();
+      h.show([aligned('a', 20, 'inside')]);
+      h.frame();
+      const { batch } = await requested(h);
+      for (const { resolve } of batch) resolve();
+      for (let turn = 0; turn < microtasks; turn += 1) await Promise.resolve();
+      h.backend.dispose();
+      await settle();
+      expect(h.live()).toBe(0);
+      expect(h.codes()).toEqual([DIAGNOSTIC_CODES.DISPOSAL_COMPLETED]);
+    }
+  });
+
+  it('a recovered device creates them again when its first frame needs them', async () => {
+    const h = await settled();
+    h.show([aligned('a', 20, 'inside')]);
+    h.frame();
+    await h.release();
+    expect(h.frame().submitted).toBe(1);
+    h.installed.loseDevice();
+    await settle();
+    await h.release();
+    await h.release();
+    await settle();
+    expect(h.backend.generation).toBe(2);
+    expect(h.frame().submitted).toBe(0);
+    const { labels, batch } = await requested(h);
+    expect(labels.filter((name) => name.includes('-trim-'))).toEqual(label());
+    for (const { resolve } of batch) resolve();
+    await settle();
+    expect(h.frame().submitted).toBe(1);
   });
 });

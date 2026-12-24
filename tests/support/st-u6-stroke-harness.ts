@@ -77,6 +77,17 @@ export function strokeRingMesh(offset = 0): FillMesh {
   };
 }
 
+/** A fan over the square [x, x+10] x [0, 10] from its first corner, as K1 builds it. */
+export function coverageMesh(x: number, coverage: 'winding' | 'union'): FillMesh {
+  return {
+    positions: Float64Array.from([x, 0, x + 10, 0, x + 10, 10, x, 10]),
+    indices: Uint32Array.from([0, 1, 2, 0, 2, 3]),
+    boundaryEdges: new Uint32Array(0),
+    bounds: { minX: x, minY: 0, maxX: x + 10, maxY: 10 },
+    coverage,
+  };
+}
+
 export class ScriptedStrokeMeshPort implements StrokeMeshPort {
   portVersion = 0 as const;
   operationId = 'test/st-u6-stroke-double';
@@ -182,6 +193,7 @@ export function pathStroke(overrides: Partial<PathStroke> = {}): PathStroke {
     join: overrides.join ?? 'miter',
     miterLimit: overrides.miterLimit ?? 4,
     ...(overrides.dash === undefined ? {} : { dash: overrides.dash }),
+    ...(overrides.align === undefined ? {} : { align: overrides.align }),
   };
 }
 
