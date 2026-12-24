@@ -22,4 +22,7 @@ Contract: [V-86](../../plans/viz-v86-multiple-strokes-contract.md), V86-A06 to A
 
 - Date: 2026-12-24. Revision: eec4be1b, on main e62757a3. Headed Chrome and Edge.
 - Result: 188 of 188 tests passed over the requested suites: `test:v86-multiple-strokes`, the GPU spec `tests/gpu/v71-stroke-position.spec.ts`, `test:v30-export` (`v71-stroke` and `v72-formats`), `test:v71-stroke-position`, `test:v75-outline-simplify`, `test:v35-next-host`, `test:v37-next-host`, `test:v39-styles`, `test:v53-flip`, `test:v54-copy-style`, `test:v62-panel-names`, `test:m4-next-host` and `test:m8-next-host`.
-- That covers the headed half of V86-A06 and A08, and A09. The exact colour differences of the export run are not in this record; the tests hold them to the limit of 6/255.
+- That covers the headed half of V86-A06 and A08, and A09.
+- Per browser: v86-multiple-strokes 1, GPU spec 6, v30-export 38, v71-stroke-position 1, v75 5, v35 3, v37 1, v39 5, v53 5, v54 1, v62 5, m4 5, m8 18, together 94.
+- Worst settled colour difference of the exported PNG and SVG: 0.5/255 for the layers with three strokes (limit 6). The only lines above 2 are V-71's five fixtures of a rotated rectangle with an inside stroke in an SVG at 2x, at 6.0 on one pixel, as in [V-71's record](../v71/u3-main-pc.md).
+- The PC's keyboard was in use during the run; nothing failed.
