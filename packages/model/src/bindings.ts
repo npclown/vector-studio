@@ -200,6 +200,7 @@ export function sameEffects(a: readonly Effect[], b: readonly Effect[]): boolean
       return (
         one.offsetX === two.offsetX &&
         one.offsetY === two.offsetY &&
+        (one.spread ?? 0) === (two.spread ?? 0) &&
         samePaint(one.color, two.color)
       );
     })

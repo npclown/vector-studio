@@ -1,3 +1,4 @@
+import { nodeShowsSpread, spreadOf } from './shadow-spread.js';
 import type { DocumentV8, Frame, NodeV8, Stroke, StrokeAlign } from '@vector-studio/model';
 import { ExpansionCache, sourceAppearance } from './expansion.js';
 import { apply, boundsOfPoints, localTransform } from './geometry.js';
@@ -250,13 +251,16 @@ function effectMargin(document: DocumentV8, node: NodeV8): number {
   }
   let blur = 0;
   let shadow = 0;
+  const shows = nodeShowsSpread(document, node);
   for (const effect of effects) {
     if (!effect.visible) continue;
     if (effect.kind === 'layerBlur') blur = 1.5 * effect.radius;
     else if (effect.kind === 'dropShadow') {
       // Inner shadows and background blur draw inside the node (V-36 contract, section 6).
       const offset = Math.max(Math.abs(effect.offsetX), Math.abs(effect.offsetY));
-      shadow = Math.max(shadow, 1.5 * effect.radius + offset);
+      // V109-R8: a positive spread reaches farther on a layer that shows it.
+      const spread = shows ? Math.max(0, spreadOf(effect)) : 0;
+      shadow = Math.max(shadow, 1.5 * effect.radius + offset + spread);
     }
   }
   return blur + shadow;

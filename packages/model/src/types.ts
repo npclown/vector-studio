@@ -420,6 +420,11 @@ export type DropShadowEffect = Readonly<{
   offsetX: number;
   offsetY: number;
   radius: number;
+  /**
+   * V-109 (V109-S1): how far the shadow's shape grows before the blur, in node-local units;
+   * absent is 0. Read at v8 only.
+   */
+  spread?: number;
 }>;
 
 /** A blur of the node's whole rendered layer (E41-S2), `σ = radius / 2`. */
@@ -439,6 +444,8 @@ export type InnerShadowEffect = Readonly<{
   offsetX: number;
   offsetY: number;
   radius: number;
+  /** V109-S1: as a drop shadow's; a positive value makes the shadow reach farther in. */
+  spread?: number;
 }>;
 
 /** A blur of what lies behind the node, inside its coverage (V36-S1), `σ = radius / 2`. */
