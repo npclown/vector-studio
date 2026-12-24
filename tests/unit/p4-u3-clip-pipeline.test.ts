@@ -208,8 +208,8 @@ describe('P4 U3 clip record packing', () => {
     };
     expect(Array.from(packClipFrame(part, 2)!)).toEqual([10.5, -10, 0.125, 0]);
     expect(packClipFrame({ ...part, camera: { ...part.camera, zoom: 0 } }, 1)).toBeNull();
-    expect(clipStateStride(256)).toBe(1280);
-    expect(clipStateStride(64)).toBe(1088);
+    expect(clipStateStride(256)).toBe(1792);
+    expect(clipStateStride(64)).toBe(1600);
   });
 });
 
@@ -363,11 +363,11 @@ describe('P4 U3 draw encoding', () => {
       ['setBindGroup', 0],
       ['drawIndexed', 6, 1, 0, 0, 0],
       ['setPipeline', `${p1}+clip-v0`],
-      ['setBindGroup', 1, clipGroup, 1280],
+      ['setBindGroup', 1, clipGroup, 1792],
       ['drawIndexed', 6, 1, 0, 0, 1],
       ['setPipeline', 'vector-studio/p3-mesh-joint-4x+clip-v0'],
       ['setBindGroup', 0],
-      ['setBindGroup', 1, clipGroup, 1280],
+      ['setBindGroup', 1, clipGroup, 1792],
       ['draw', expect.any(Number), 1, expect.any(Number), expect.any(Number)],
       ['setPipeline', 'vector-studio/p3-mesh-fill-4x+clip-v0'],
       ['draw', expect.any(Number), 1, expect.any(Number), expect.any(Number)],
@@ -386,7 +386,7 @@ describe('P4 U3 draw encoding', () => {
     const clipWrites = () => fixture.writes.filter(({ label }) => label.includes('clip-states'));
     expect(clipWrites()).toEqual([
       { label: 'primitive/1/clip-states-1', offset: 0, bytes: 16 },
-      { label: 'primitive/1/clip-states-1', offset: 1280, bytes: CLIP_STATE_SIZE },
+      { label: 'primitive/1/clip-states-1', offset: 1792, bytes: CLIP_STATE_SIZE },
     ]);
     expect(accounting.snapshot().byCategory.buffer.live).toBeGreaterThan(0);
     const scenePort = scene as unknown as { clipStateWritesForTesting: number };

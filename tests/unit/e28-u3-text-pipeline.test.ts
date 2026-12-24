@@ -193,6 +193,7 @@ const pageBytes = (size: number) => size * size;
 
 describe('E28 U3 text modules (section 4, Text pipeline; E28-A07 hash part)', () => {
   it('pins the four text modules', () => {
+    // V-87 (V87-K2) re-baselined the clip modules (rounded rect levels).
     expect({
       plain: hash(TEXT_SHADER),
       clip: hash(TEXT_CLIP_SHADER),
@@ -200,9 +201,9 @@ describe('E28 U3 text modules (section 4, Text pipeline; E28-A07 hash part)', ()
       clipLayer: hash(TEXT_CLIP_LAYER_SHADER),
     }).toEqual({
       plain: '7da39a8ecef9ccfb2a17c1394d52b531047d418467d96e41fc5806012c194103',
-      clip: '5de1217cf9f218c240631be67238463e134d71514b5f67df69be8161567d18d6',
+      clip: '840deed9f9d7ddea6c3cea1f89097cd1b66c2a76b0698cf7bdb5ac64a77b4872',
       layer: 'ac40eb0dc10e87c8da006770af997242416eaf0e66db975eb03578124fbc05a8',
-      clipLayer: '5384120bd60bb4e9ee7afa9ffe16a5424f7bdea83ef640c964e0fd359ee210f0',
+      clipLayer: '05eb1f7aacbba7e197663ecabce7881e5644b92fcf426927fa554767f5237051',
     });
   });
 
@@ -542,7 +543,7 @@ describe('E28 U3 text draws (section 4, Order key; E28-K7, K8)', () => {
       ['setBindGroup', 0, 'primitive/1/arena-1/bind-group'],
       ['setPipeline', `${textPipeline}+clip-v0`],
       ['setBindGroup', 0, 'primitive/1/text-buffer-1/text-page-1'],
-      ['setBindGroup', 1, 'primitive/1/clip-states-1/bind-group', 1280],
+      ['setBindGroup', 1, 'primitive/1/clip-states-1/bind-group', 1792],
       ['draw', 6, 2, 0, 0],
     ]);
   });
@@ -587,7 +588,7 @@ describe('E28 U3 text draws (section 4, Order key; E28-K7, K8)', () => {
       ['draw', 6],
       ['setPipeline', `${textPipeline}+clip-v0+layer-v0`],
       ['setBindGroup', 0, 'primitive/1/text-buffer-1/text-page-1'],
-      ['setBindGroup', 1, 'primitive/1/clip-states-1/bind-group', 1280],
+      ['setBindGroup', 1, 'primitive/1/clip-states-1/bind-group', 1792],
       ['draw', 6, 1, 0, 1],
     ]);
   });

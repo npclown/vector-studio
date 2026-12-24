@@ -117,11 +117,19 @@ export type PathStyle = Readonly<{ fill: ScenePaint | null; stroke: PathStroke |
 /**
  * P4 contract (docs/plans/p4-clip-mask.md), section 2. `rect` clips the container's descendants
  * to a closed rectangle in its local space; `mask` uses `children[0]`'s fill area as the mask of
- * the other children and never paints it.
+ * the other children and never paints it. V87-K1: `cornerRadii` (top left, top right, bottom right,
+ * bottom left; finite, >= 0) rounds a rect's region, normalized as a rectangle's; absent is square.
  */
 export type SceneClip =
   | null
-  | Readonly<{ kind: 'rect'; x: number; y: number; width: number; height: number }>
+  | Readonly<{
+      kind: 'rect';
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      cornerRadii?: readonly [number, number, number, number];
+    }>
   | Readonly<{ kind: 'mask' }>;
 /** P4 contract, section 2: the deepest supported clip depth of a node. */
 export const SCENE_MAX_CLIP_DEPTH = 32;

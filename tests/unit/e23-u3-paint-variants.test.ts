@@ -112,6 +112,7 @@ describe('E23 U3 paint shader variants (section 4, Pipelines; E23-A08 hash part)
   it('keeps every base, clip and mask module byte-identical to main at the U1 merge base', () => {
     // SHA-256 at 1fb3830; MESH_FILL_SHADER's is the E3-recorded hash.
     // E39-U2 re-baselined the mesh modules (cover quad, stencil fragment, no-discard flag).
+    // V-87 (V87-K2) re-baselined the clip modules (rounded rect levels).
     expect({
       analytic: hash(PRIMITIVE_ANALYTIC_SHADER),
       mesh: hash(MESH_FILL_SHADER),
@@ -122,10 +123,10 @@ describe('E23 U3 paint shader variants (section 4, Pipelines; E23-A08 hash part)
     }).toEqual({
       analytic: '06b0839c15b93141d1caa72596484b0aa02f53e74f1e58b74959fb5b92af527d',
       mesh: '1986fd23ccd14b745c039d11afc938fdeec009768c7d2f266f38ce5010df59ee',
-      analyticClip: '434bc1d2768c1b9d09c385a2ac4f524f3d6976e183fb9324e0612a7a176efc0d',
-      meshClip: '0f07200d57b117259f9c9a09be743dc59280918c0adf42b44eeb0e4eb5dd535e',
-      analyticMask: '64eb3d86eec661291c71665f6bbaeb18095cfb7db793edec1b64a18468bd504b',
-      meshMask: 'b4ebb4008133286b17b03a857ac8322d31eacdee3bf523091350cd54a605acac',
+      analyticClip: '27e3c90b4cc9dcb40897a1af5a8efa3cdbef0d1f075013ee72d3a3c02edf0f79',
+      meshClip: 'cab7d12bfb83d08c2473e0c7d03306458c43315cdcdb7cb5e6c61510b900e6aa',
+      analyticMask: 'bafb409da4d804938953bed16d2d38a7a09661e7636e52863b412adb468aaba5',
+      meshMask: '7e8b57731ea7d3f1796b5cd150f9df019390bf7586c3eb4206813e80459c2183',
     });
     for (const code of [PRIMITIVE_ANALYTIC_SHADER, MESH_FILL_SHADER, MESH_FILL_CLIP_SHADER]) {
       expect(code).not.toContain('paintValue');
@@ -500,7 +501,7 @@ describe('E23 U3 draw encoding (E23-A06)', () => {
       ['setBindGroup', 0],
       ['setPipeline', `${p1}+paint-v1+clip-v0`],
       ['setBindGroup', 2, primitiveGroup],
-      ['setBindGroup', 1, 'primitive/1/clip-states-1/bind-group', 1280],
+      ['setBindGroup', 1, 'primitive/1/clip-states-1/bind-group', 1792],
       ['drawIndexed', 6, 1, 0, 0, 0],
     ]);
     creation.dispose();
