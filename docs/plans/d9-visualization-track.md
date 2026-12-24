@@ -95,6 +95,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-81 | Reusable text styles: a named font, size, weight and spacing that several texts share (V-39 limit, 2026-12-24) | Full | Done | Done 2026-12-24 (#652), headed Chrome and Edge ([record](viz-v81-text-styles-contract.md#9-record)) |
 | V-82 | A text box dragged out with the text tool keeps its size, so its text can be aligned vertically at once (V-70 follow-up, 2026-12-24) | Full | Done | Done 2026-12-24 (#648), headed Chrome and Edge ([record](viz-v82-dragged-text-box-contract.md#5-record)) |
 | V-84 | A "Clip content" switch for frames and components (V-78 backlog, 2026-12-24) | Full | Done | Done 2026-12-24 (#651); [contract](viz-v84-clip-content-contract.md), [record](../evidence/v84/record.md) |
+| V-87 | Rounded corners for frames and components, which also cut their content (V-84 follow-up, 2026-12-24) | Full | Done | Done 2026-12-24 (#655); [contract](viz-v87-frame-corners-contract.md), [record](../evidence/v87/record.md) |
 | V-86 | Several strokes on one layer, each with its own paint, width and position, as fills have (gap list, user request 2026-12-24) | Full | Done | Done 2026-12-24 (#653), headed Chrome and Edge; [contract](viz-v86-multiple-strokes-contract.md), [record](../evidence/v86/record.md) |
 | V-85 | Text takes a linear or radial gradient, as shapes do (M6a deferral, 2026-12-24) | Full | Done | Done 2026-12-24 (#654), headed Chrome and Edge 191/191 each at 4467ca6d ([contract](viz-v85-text-gradient-contract.md#11-record), [record](../evidence/v85/record.md)) |
 | V-91 | A gradient's start, end and stops are dragged on the canvas, and the focus stays when a stop is removed with the keyboard (V-85 follow-ups, 2026-12-24) | Full | Done | Done 2026-12-24 (#660), headed Chrome and Edge 132/132; [contract](viz-v91-gradient-handles-contract.md), [record](../evidence/v91/record.md) |
@@ -102,6 +103,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-90 | A component dropped on the part of a component set that hangs out of an open frame joins the set (V-84 backlog, 2026-12-24); accepted by unit tests on the drop's owner | Light | Done | Done 2026-12-24 (#659), headed Chrome and Edge; V84-E3 and [section 9](viz-v84-clip-content-contract.md#9-units-and-record) of the V-84 contract |
 | V-92 | Number fields take simple calculations and percentages, and the arrow keys step them (comparison with Figma, 2026-12-24) | Full | Done | Done 2026-12-24 (#661), headed Chrome and Edge; [contract](viz-v92-number-fields-contract.md) |
 | V-88 | Reusable effect styles (shadows and blurs), and updating a text or effect style from the selection (V-81 limits, 2026-12-24) | Full | Done | Done 2026-12-24 (#656), headed Chrome and Edge 102/102; [contract](viz-v88-effect-styles-contract.md) |
+| V-93 | Select inner layers directly: Ctrl+click, Shift+Enter for the parent, Tab for the siblings (inventory 2026-12-24) | Full | Done | Done 2026-12-24 (#662), headed Chrome and Edge ([contract and record](viz-v93-select-inner-contract.md#7-record)) |
 
 ## V-1: path appearance editing
 

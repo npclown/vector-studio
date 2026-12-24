@@ -59,6 +59,18 @@ export function isGroup(node: NodeV8 | undefined): node is GroupNodeV8 {
   return node !== undefined && (node.type === 'group' || node.type === 'maskGroup');
 }
 
+/**
+ * The scope in which `id` is a selection target: its nearest container ancestor, or null when that
+ * is the page or a top-level frame, symbol or symbol set, whose children are targets at the page already (M7
+ * contract, section 1.2).
+ */
+export function scopeAbove(tree: TreeView, id: string): string | null {
+  const up = ancestors(tree, id).find(
+    (node) => !(isFrameLike(node) && tree.page(node.parent) !== undefined),
+  );
+  return up?.id ?? null;
+}
+
 /** Container ancestors of `id`, innermost first. */
 export function ancestors(tree: TreeView, id: string): ContainerNodeV8[] {
   const chain: ContainerNodeV8[] = [];

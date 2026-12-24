@@ -23,6 +23,7 @@ import {
   TYPOGRAPHY_KEYS,
 } from './text-style.js';
 import type {
+  CornerRadii,
   AutoLayout,
   AxisSizing,
   LayoutFields,
@@ -1517,6 +1518,7 @@ function readNode(key: string, value: unknown, path: Path, schema: Schema): Node
   let layoutPosition: unknown;
   let layoutLimits: unknown;
   let open = false;
+  let corners: CornerRadii | null = null;
   const layoutKeys = schema.autoLayout === 'read' && isPlainObject(raw);
   if (layoutKeys) {
     const {
@@ -1527,14 +1529,22 @@ function readNode(key: string, value: unknown, path: Path, schema: Schema): Node
       ...rest
     } = raw as Record<string, unknown>;
     raw = rest;
+    const frameLike = rest.type === 'frame' || rest.type === 'symbol';
     autoLayout = own;
     layoutSizing = sizing;
     layoutPosition = position;
     layoutLimits = limits;
     // V84-S1: on a frame or symbol only, an unknown key elsewhere; `true` is the default.
-    if ((rest.type === 'frame' || rest.type === 'symbol') && Object.hasOwn(rest, 'clipContent')) {
+    if (frameLike && Object.hasOwn(rest, 'clipContent')) {
       const { clipContent, ...others } = rest;
       open = !readBoolean(clipContent, [...path, 'clipContent']);
+      raw = others;
+    }
+    // V87-S1: four zeros are the default.
+    if (frameLike && Object.hasOwn(rest, 'cornerRadii')) {
+      const { cornerRadii, ...others } = raw as Record<string, unknown>;
+      const radii = readTuple4(cornerRadii, [...path, 'cornerRadii'], 0, Infinity);
+      if (radii.some((radius) => radius !== 0)) corners = radii;
       raw = others;
     }
   }
@@ -1591,7 +1601,12 @@ function readNode(key: string, value: unknown, path: Path, schema: Schema): Node
     { autoLayout, layoutSizing, layoutPosition, layoutLimits },
     path,
   );
-  return open ? ({ ...laidOut, clipContent: false } as NodeV8) : laidOut;
+  if (!open && corners === null) return laidOut;
+  return {
+    ...laidOut,
+    ...(open ? { clipContent: false } : {}),
+    ...(corners === null ? {} : { cornerRadii: corners }),
+  };
 }
 
 /** The optional fields of a v8 node: a symbol's `variant`, an instance's non-empty `overrides`. */

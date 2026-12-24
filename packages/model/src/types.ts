@@ -677,7 +677,8 @@ export type FrameNodeV8 = Omit<FrameNodeV6, 'fill'> &
   NodeBindings &
   NodeSizing &
   FrameLayout &
-  NodeClip;
+  NodeClip &
+  FrameCorners;
 
 /**
  * The fields of an instance's source node an instance may override (V-37 contract, V37-S3): the
@@ -718,6 +719,7 @@ export type SymbolNodeV8 = Omit<SymbolNodeV6, 'fill'> &
   NodeBindings &
   NodeSizing &
   NodeClip &
+  FrameCorners &
   Readonly<{ variant?: Readonly<Record<string, string>> }>;
 
 /** A component set (V37-S1) before V-35: a frame's v6 fields (`fill`), holding only symbols. */
@@ -914,6 +916,12 @@ export type FrameLayout = Readonly<{ autoLayout?: AutoLayout }>;
  * clips. An instance does as its source, a component set always clips.
  */
 export type NodeClip = Readonly<{ clipContent?: false }>;
+
+/**
+ * V87-S1: the corner radii of a frame or symbol, never four zeros: absent means square. An instance
+ * draws its source's; a component set is square.
+ */
+export type FrameCorners = Readonly<{ cornerRadii?: CornerRadii }>;
 
 /** The auto layout fields: `autoLayout` on frames only, the others on every node. */
 export type LayoutFields = Readonly<{ autoLayout?: AutoLayout }> & NodeSizing;

@@ -349,7 +349,7 @@ export type NodeProps = Readonly<{
   locked?: boolean;
   /** Custom nodes only. */
   data?: JsonValue;
-  /** Rectangles only. */
+  /** Rectangles, frames and symbols; four zeros remove them from the latter two (V87-C1). */
   cornerRadii?: CornerRadii;
   /** Lines only. */
   startArrow?: Arrow;
@@ -1417,7 +1417,13 @@ export type ExportNode = Readonly<{
   contentBounds?: Frame;
 }> &
   (
-    | Readonly<{ kind: 'container'; children: readonly string[]; clip: SceneClip }>
+    | Readonly<{
+        kind: 'container';
+        children: readonly string[];
+        clip: SceneClip;
+        /** V87-R5: the outline a `rect` clip with round corners cuts along; absent when square. */
+        clipOutline?: ScenePathGeometry;
+      }>
     | Readonly<{
         kind: 'path';
         geometry: ScenePathGeometry;

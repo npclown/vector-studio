@@ -175,7 +175,7 @@ describe('P4 U4b mask passes', () => {
       ['setViewport', -8, -18, 640, 360, 0, 1],
       ['setPipeline', 'vector-studio/p1-analytic-primitive-4x+mask-v0'],
       ['setBindGroup', 0],
-      ['setBindGroup', 1, 'primitive/1/clip-states-1/bind-group', 2 * 1280],
+      ['setBindGroup', 1, 'primitive/1/clip-states-1/bind-group', 2 * 1792],
       ['drawIndexed', 6, 1, 0, 0, 0],
       ['end'],
       [
@@ -197,7 +197,7 @@ describe('P4 U4b mask passes', () => {
       ['setPipeline', p1],
       ['setBindGroup', 0],
       ['setPipeline', `${p1}+clip-v0`],
-      ['setBindGroup', 1, 'primitive/1/mask-1/bind-group', 1280],
+      ['setBindGroup', 1, 'primitive/1/mask-1/bind-group', 1792],
       ['drawIndexed', 6, 1, 0, 0, 0],
       ['end'],
     ]);
@@ -267,7 +267,7 @@ describe('P4 U4b mask passes', () => {
       ['setViewport', -level.device.x, -level.device.y, 640, 360, 0, 1],
       ['setPipeline', 'vector-studio/p3-mesh-fill-4x+mask-v0'],
       ['setBindGroup', 0],
-      ['setBindGroup', 1, 'primitive/1/clip-states-1/bind-group', 2 * 1280],
+      ['setBindGroup', 1, 'primitive/1/clip-states-1/bind-group', 2 * 1792],
       ['setStencilReference', 1],
       ['draw', 3 * draw.triangleCount, 1, 3 * draw.firstTriangle, draw.instance],
     ]);
@@ -295,13 +295,13 @@ describe('P4 U4b mask passes', () => {
       (call) => call[0] === 'setBindGroup' && call[1] === 1,
     );
     expect(groups).toEqual([
-      ['setBindGroup', 1, 'primitive/1/clip-states-1/bind-group', 2 * 1280],
-      ['setBindGroup', 1, 'primitive/1/mask-1/bind-group', 3 * 1280],
-      ['setBindGroup', 1, 'primitive/1/mask-2/bind-group', 1280],
+      ['setBindGroup', 1, 'primitive/1/clip-states-1/bind-group', 2 * 1792],
+      ['setBindGroup', 1, 'primitive/1/mask-1/bind-group', 3 * 1792],
+      ['setBindGroup', 1, 'primitive/1/mask-2/bind-group', 1792],
     ]);
     // The inner pass record: no rect, the parent texture at the offset between the two rects.
     const written = fixture.writes.filter(({ label }) => label.includes('clip-states'));
-    expect(written.map(({ offset }) => offset)).toEqual([0, 1280, 2 * 1280, 3 * 1280]);
+    expect(written.map(({ offset }) => offset)).toEqual([0, 1792, 2 * 1792, 3 * 1792]);
     creation.dispose();
   });
 

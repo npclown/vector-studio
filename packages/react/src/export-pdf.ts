@@ -5,7 +5,6 @@ import {
   type ExportScene,
   type PathStroke,
   type SceneBlendMode,
-  type SceneClip,
   type SceneGradient,
   type SceneImagePaint,
   type ScenePaint,
@@ -456,7 +455,7 @@ class PageWriter {
   ): Promise<void> {
     if (node.kind === 'container') {
       out.push('q');
-      if (this.clip(out, node.clip, node.children)) {
+      if (this.clip(out, node)) {
         const children = node.clip?.kind === 'mask' ? node.children.slice(1) : node.children;
         for (const child of children) await this.node(out, child, toOrigin, page);
       }
@@ -525,8 +524,15 @@ class PageWriter {
   }
 
   /** Writes a container's clip; false when it covers nothing. */
-  private clip(out: string[], clip: SceneClip, children: readonly string[]): boolean {
+  private clip(
+    out: string[],
+    { clip, clipOutline, children }: Extract<ExportNode, { kind: 'container' }>,
+  ): boolean {
     if (clip === null) return true;
+    if (clipOutline !== undefined) {
+      out.push(`${pathOperators(clipOutline, IDENTITY)}\nW n`);
+      return true;
+    }
     if (clip.kind === 'rect') {
       const { x, y, width, height } = clip;
       out.push(`${[x, y, width, height].map((value) => pdfNumber(value)).join(' ')} re W n`);

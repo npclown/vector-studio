@@ -26,7 +26,7 @@ Amended 2026-12-24 by [V-88](viz-v88-effect-styles-contract.md): a copied layer 
 | Blend mode | every node | every node (S3) |
 | Fills: the whole list | nodes with `fills`, instances (S5), text (S4) | nodes with `fills`, instances (S5), text (S4) |
 | Stroke: paint, width, caps, joins, dash, or none | nodes with a `stroke` field, instances (S5) | the same types |
-| Corner radii | rectangles | rectangles |
+| Corner radii | rectangles; since [V-87](viz-v87-frame-corners-contract.md) frames, components and instances | rectangles; since V-87 frames and components |
 | Line arrows | lines | lines |
 | Text: family, size, weight, italic, underline, strikethrough of the first run; alignment, vertical alignment, letter spacing, line height | text | text, over all its runs |
 | Colour style and variable bindings | S6 | S6 |

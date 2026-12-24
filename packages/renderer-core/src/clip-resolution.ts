@@ -5,6 +5,7 @@ import {
   type SceneAffine,
 } from '@vector-studio/contracts';
 import { invertAffine } from './camera.js';
+import { normalizeRectangleRadii } from './primitive-packing.js';
 import {
   getPathLocalPointBounds,
   transformSceneBounds,
@@ -23,7 +24,10 @@ export type ClipRectLevel = Readonly<{
   toLocal: SceneAffine;
   width: number;
   height: number;
+  /** V87-K1: the normalized corner radii; absent when all are 0. */
+  radii?: ClipRadii;
 }>;
+export type ClipRadii = readonly [number, number, number, number];
 /** A mask level: the source is `children[0]`, or null for an empty mask container. */
 export type ClipMaskLevel = Readonly<{
   kind: 'mask';
@@ -75,6 +79,7 @@ export function extendClipChain(
         toLocal: toLocal ?? ([0, 0, 0, 0, 0, 0] as const),
         width: clip.width,
         height: clip.height,
+        ...roundedField(clip.width, clip.height, clip.cornerRadii),
       }),
     );
     if (toLocal !== null && clip.width !== 0 && clip.height !== 0) {
@@ -184,7 +189,12 @@ export function meetsClipChain(
   );
 }
 
-export type ClipRectRecord = Readonly<{ toLocal: SceneAffine; width: number; height: number }>;
+export type ClipRectRecord = Readonly<{
+  toLocal: SceneAffine;
+  width: number;
+  height: number;
+  radii?: ClipRadii;
+}>;
 
 export type ClipStateRecord = Readonly<{
   /** 1-based; 0 is the unclipped state and has no record. */
@@ -331,7 +341,12 @@ function rectRecords(levels: readonly ClipLevel[], start: number, end: number) {
       .slice(start, end)
       .filter((level): level is ClipRectLevel => level.kind === 'rect')
       .map((level) =>
-        Object.freeze({ toLocal: level.toLocal, width: level.width, height: level.height }),
+        Object.freeze({
+          toLocal: level.toLocal,
+          width: level.width,
+          height: level.height,
+          ...(level.radii === undefined ? {} : { radii: level.radii }),
+        }),
       ),
   );
 }
@@ -610,6 +625,17 @@ export class MaskPlan {
 
 function recordContent(record: ClipStateRecord): string {
   return JSON.stringify([record.chainKey, record.rects, record.masks]);
+}
+
+/** V87-K1: a level's `radii`, frozen, or nothing when no corner is round. */
+function roundedField(
+  width: number,
+  height: number,
+  cornerRadii: ClipRadii | undefined,
+): { radii?: ClipRadii } {
+  if (cornerRadii === undefined) return {};
+  const radii = normalizeRectangleRadii(width, height, cornerRadii);
+  return radii.some((radius) => radius > 0) ? { radii } : {};
 }
 
 function rectToLocal(world: SceneAffine, x: number, y: number): SceneAffine | null {

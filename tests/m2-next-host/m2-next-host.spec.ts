@@ -567,6 +567,24 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
   await step('Mod+Alt+V');
   expect(await readDocument(page)).toEqual(before);
 
+  // V-93 (contract, section 3): the parent of the frame's group, its siblings and back, and the key
+  // that lets Tab leave the canvas.
+  const choose = (id: string) =>
+    page.evaluate((value) => {
+      window.__p5Host!.editor.execute({ type: 'setSelection', ids: [value] });
+    }, id);
+  const chosen = () =>
+    page.evaluate(() => [...window.__p5Host!.editor.query({ type: 'selection' })]);
+  await choose(ids.c);
+  await step('Tab');
+  expect(await chosen()).toEqual([ids.d]);
+  await step('Shift+Tab');
+  expect(await chosen()).toEqual([ids.c]);
+  await step('Shift+Enter');
+  expect(await chosen()).toEqual([ids.g]);
+  await step('Ctrl+M');
+  expect(await chosen()).toEqual([ids.g]);
+
   // V-38 (contract, V38-C4): Shift+R toggles the rulers, Ctrl+Shift+$ the layout grids, and
   // each back again.
   const flags = () =>

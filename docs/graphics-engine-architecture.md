@@ -258,7 +258,7 @@ For P2 flattening, the geometric target is 0.25 **physical display pixel**, acco
 
 ## Clipping
 
-- Rect clips (frame clips, axis-aligned or transformed) are evaluated analytically in the clipped draw's fragment shader with P1's rectangle coverage rule, so their edges antialias at every sample count. Scissor rectangles may be used only as a culling optimization that changes no pixel.
+- Rect clips (frame clips, axis-aligned or transformed) are evaluated analytically in the clipped draw's fragment shader with P1's rectangle coverage rule, so their edges antialias at every sample count. A rect clip may carry four corner radii, evaluated in the same place (V-87, [V87-K1 to K5](plans/viz-v87-frame-corners-contract.md)); it takes no texture and no pass. Scissor rectangles may be used only as a culling optimization that changes no pixel.
 - Arbitrary path masks render to `r8unorm` coverage textures before the main pass; a content draw multiplies its contribution by its innermost mask level's coverage.
 - The stencil stays reserved for mesh write-once coverage ([E17-K2](plans/d9-e17-mesh-write-once-coverage-contract.md#3-the-rule)).
 - Nested clip behavior must preserve document paint order.

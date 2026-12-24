@@ -54,7 +54,7 @@ type BindingKey = 'fill' | 'stroke' | 'text' | 'opacity' | 'strokeWidth' | 'corn
 | `text` | text nodes | the `color` of every run | a style whose paint is a `Color`, or a colour variable |
 | `opacity` | every node | `opacity` | a number variable |
 | `strokeWidth` | nodes with a non-null `stroke` | `stroke.width` | a number variable |
-| `cornerRadius` | nodes with `cornerRadii` (rectangles today) | all four radii | a number variable |
+| `cornerRadius` | nodes with `cornerRadii` (rectangles; frames and components since [V-87](viz-v87-frame-corners-contract.md)) | all four radii | a number variable |
 
 **V39-S5 consistency.** Every bound property is present (a non-null `fill` or `stroke` for those keys) and equals its resolved value: a style's `paint`, or a variable's value in the active mode. Equality is after the model's normalization: numbers by `===`, colours per channel, gradients deep (kind, transform, stops, spread). A number variable bound to any property satisfies that property's range in **every** mode (opacity in [0, 1], width and radius at least 0 and within the model's limits), so switching modes never leaves the range.
 

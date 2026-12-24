@@ -901,11 +901,13 @@ describe('M4-A09 setStyle (section 4.2)', () => {
       stroke: { ...DEFAULT_SHAPE_STROKE, width: 5 },
       opacity: 0.5,
     });
+    // A frame takes the corner radii too (V87-S1).
     expect(after.nodes.f).toEqual({
       ...before.nodes.f,
       fills: fillsOf(red),
       stroke: { ...DEFAULT_SHAPE_STROKE, width: 5 },
       opacity: 0.5,
+      cornerRadii: [1, 2, 3, 4],
     });
     expect(after.nodes.l).toEqual({
       ...before.nodes.l,

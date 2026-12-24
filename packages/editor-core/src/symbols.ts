@@ -103,7 +103,7 @@ function detach(draft: Draft, document: DocumentV8, planned: Plan, ids: readonly
       visible: instance.visible,
       type: 'frame',
       children: children.map((child) => copyOf.get(child)!),
-      // The source's fills and border, or the instance's override of them (V37-X1), and the
+      // The source's fills, border and corner radii (V87-E3), or the instance's override of them (V37-X1), and the
       // instance's own mode (V35-S4).
       ...sourceAppearance(instance, source),
       // The effects the instance draws with (E41-S10): its own, or else its source's.

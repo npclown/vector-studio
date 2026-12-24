@@ -697,9 +697,13 @@ function copyClip(value: unknown): SceneClip | undefined {
   if (value.kind === 'mask') {
     return hasExactFields(value, ['kind']) ? Object.freeze({ kind: 'mask' as const }) : undefined;
   }
-  if (value.kind !== 'rect' || !hasExactFields(value, ['kind', 'x', 'y', 'width', 'height'])) {
-    return undefined;
-  }
+  // V87-K1: the corner radii are optional.
+  const rounded = Object.hasOwn(value, 'cornerRadii');
+  const fields = ['kind', 'x', 'y', 'width', 'height', ...(rounded ? ['cornerRadii'] : [])];
+  if (value.kind !== 'rect' || !hasExactFields(value, fields)) return undefined;
+  const cornerRadii = (rounded ? copyTuple(value.cornerRadii, 4, copyNonnegativeNumber) : null) as
+    readonly [number, number, number, number] | null;
+  if (rounded && cornerRadii === null) return undefined;
   const x = copyFiniteNumber(value.x);
   const y = copyFiniteNumber(value.y);
   const width = copyNonnegativeNumber(value.width);
@@ -711,7 +715,14 @@ function copyClip(value: unknown): SceneClip | undefined {
     !Number.isFinite(x + width) ||
     !Number.isFinite(y + height)
     ? undefined
-    : Object.freeze({ kind: 'rect' as const, x, y, width, height });
+    : Object.freeze({
+        kind: 'rect' as const,
+        x,
+        y,
+        width,
+        height,
+        ...(cornerRadii === null ? {} : { cornerRadii }),
+      });
 }
 
 function copyGeometry(value: unknown): PrimitiveGeometry | null {
@@ -1199,7 +1210,10 @@ function clipEquals(left: SceneClip, right: SceneClip): boolean {
     left.x === right.x &&
     left.y === right.y &&
     left.width === right.width &&
-    left.height === right.height
+    left.height === right.height &&
+    [0, 1, 2, 3].every(
+      (corner) => (left.cornerRadii?.[corner] ?? 0) === (right.cornerRadii?.[corner] ?? 0),
+    )
   );
 }
 
