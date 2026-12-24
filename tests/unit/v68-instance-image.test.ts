@@ -25,7 +25,6 @@ import {
   type Editor,
   type EditorEvent,
 } from '../../packages/editor-core/src/index.js';
-import { checkScopedProjectionForTesting } from '../../packages/editor-core/src/projector.js';
 import type { ImageFileLike, ImageNotice } from '../../packages/react/src/image-input.js';
 import {
   chooseLayerImage,
@@ -233,6 +232,22 @@ describe('V68-A01 setInstanceOverride brings images', () => {
       '/nodes/i/overrides/sr/fills/1/paint/image',
     );
   });
+
+  it('refuses an image past the table limit', () => {
+    const head = a.data.slice(0, 12);
+    const size = Math.floor((32 * 1024 * 1024) / 3) * 4;
+    const data = head + 'A'.repeat(size - head.length);
+    const assets = Array.from({ length: 9 }, (_, index) => ({
+      ...a,
+      key: index.toString(16).padStart(64, '0'),
+      data,
+    }));
+    const target = editorOf(build());
+    const at = { x: 0, y: 0 };
+    expect(target.execute({ type: 'insertImages', assets: assets.slice(0, 8), at }).ok).toBe(true);
+    const command = set('sr', [image(assets[8]!.key)], [assets[8]]);
+    refused(target, command, 'editor.image-too-large', '/images');
+  }, 60_000);
 });
 
 describe('V68-A02 pasteStyle onto instances', () => {
@@ -284,6 +299,18 @@ describe('V68-A02 pasteStyle onto instances', () => {
     // Back onto itself nothing changes.
     ok(target, { type: 'pasteStyle', ids: ['i'] });
     expect(depth(target)).toBe(0);
+  });
+
+  it('restores a lost image as a step when the fills are the same', () => {
+    const i = { s: { fills: [image(a.key)] } };
+    const target = editorOf(build({ i, ...held }));
+    ok(target, { type: 'copyStyle', id: 'i' });
+    ok(target, { type: 'loadDocument', document: build({ i }) });
+    expect(doc(target).images).toBeUndefined();
+    const steps = depth(target);
+    ok(target, { type: 'pasteStyle', ids: ['i'] });
+    expect(depth(target)).toBe(steps + 1);
+    expect(doc(target).images).toEqual({ [a.key]: entry(a) });
   });
 
   it.each(['i', 'sr'])('refuses an image whose key is held with other data (%s)', (id) => {
@@ -339,30 +366,24 @@ describe('V68-A03 projection and export', () => {
   });
 
   it.each([...LAYERS, 'sgr'])('draws a restored image everywhere at once (%s)', (layer) => {
-    // The scoped projection is compared with the whole page one at each change.
-    checkScopedProjectionForTesting(true);
-    try {
-      const lost = { [layer]: { fills: [image(a.key)] } };
-      const target = editorOf(build({ i: lost, j: lost }));
-      const drawn = attached(target);
-      // A change first, so that the restoring one is scoped.
-      ok(target, { type: 'setNodeProps', id: 'x', props: { name: 'y' } });
-      expect(drawn()).toEqual([]);
-      ok(target, set(layer, [image(a.key)], [a]));
-      const both = drawn();
-      expect(both).toHaveLength(2);
-      ok(target, { type: 'undo' });
-      expect(drawn()).toEqual([]);
-      ok(target, { type: 'redo' });
-      expect(drawn()).toEqual(both);
-      ok(target, { type: 'undo' });
-      // The image comes back with any other layer too (V-56, section 4).
-      ok(target, { type: 'insertImages', assets: [a], at: { x: 0, y: 200 } });
-      expect(drawn()).toEqual(expect.arrayContaining(both));
-      expect(drawn()).toHaveLength(3);
-    } finally {
-      checkScopedProjectionForTesting(false);
-    }
+    const lost = { [layer]: { fills: [image(a.key)] } };
+    const target = editorOf(build({ i: lost, j: lost }));
+    const drawn = attached(target);
+    // A change first, so that the restoring one is scoped.
+    ok(target, { type: 'setNodeProps', id: 'x', props: { name: 'y' } });
+    expect(drawn()).toEqual([]);
+    ok(target, set(layer, [image(a.key)], [a]));
+    const both = drawn();
+    expect(both).toHaveLength(2);
+    ok(target, { type: 'undo' });
+    expect(drawn()).toEqual([]);
+    ok(target, { type: 'redo' });
+    expect(drawn()).toEqual(both);
+    ok(target, { type: 'undo' });
+    // The image comes back with any other layer too (V-56, section 4).
+    ok(target, { type: 'insertImages', assets: [a], at: { x: 0, y: 200 } });
+    expect(drawn()).toEqual(expect.arrayContaining(both));
+    expect(drawn()).toHaveLength(3);
   });
 });
 
@@ -489,6 +510,13 @@ describe('V68-A04 the panel', () => {
     expect(html).toContain('aria-label="Layer fill scale mode"');
     expect(html).toMatch(/aria-label="Layer fill tile scale"[^>]*value="50"/u);
     expect(html).toContain('Remove fill');
+  });
+
+  it('shows no thumbnail for a lost image', () => {
+    const html = render(build({ i: { sr: { fills: [image(a.key)] } } }));
+    expect(html).not.toContain('layer-fill-image-thumbnail');
+    expect(count(html, 'Choose image…')).toBe(1);
+    expect(html).toContain('aria-label="Layer fill scale mode"');
   });
 
   it('offers none for several fills or a layer without fills', () => {

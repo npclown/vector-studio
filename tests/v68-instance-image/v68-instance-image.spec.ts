@@ -183,5 +183,21 @@ test('V68-A06 choose, scale and reset a layer image, and paste an image style', 
     ...paint,
     scaleMode: 'fill',
   });
+
+  // A document that lost the image: no thumbnail, and a refused edit shows its code.
+  await page.evaluate(() => {
+    const { editor } = (window as unknown as { __p5Host: Hook }).__p5Host;
+    const { images: _images, ...lost } = structuredClone(editor.getSnapshot().document);
+    void _images;
+    delete (lost.nodes as Record<string, unknown>)[lost.pages[0]!.children.at(-1)!];
+    const page = { ...lost.pages[0]!, children: lost.pages[0]!.children.slice(0, -1) };
+    editor.execute({ type: 'loadDocument', document: { ...lost, pages: [page] } });
+  });
+  expect((await state(page)).images).toEqual([]);
+  await ok(page, { type: 'setSelection', ids: ['inst'] });
+  await page.getByTestId('instance-layer-sA').click();
+  await expect(page.getByTestId('layer-fill-image-thumbnail')).toHaveCount(0);
+  await mode.selectOption('fit');
+  await expect(page.getByTestId('property-refusal')).toContainText('editor.image-invalid');
   expect(errors).toEqual([]);
 });

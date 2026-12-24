@@ -299,7 +299,7 @@ export function ImageControls({
   return (
     <>
       <Row>
-        {lead !== null && (
+        {lead !== null && Object.hasOwn(image.images ?? {}, lead.image) && (
           <img
             data-testid={`${slug}-image-thumbnail`}
             alt={`${prefix} image`}
