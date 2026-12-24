@@ -121,6 +121,17 @@ test('V86-A08 the panel adds, changes, reorders and removes strokes', async ({ p
   await enter('Stroke width', '8');
   await enter('Stroke colour', '#ff0000');
   await shows(page, a, '-GRRBR');
+  // Outside it covers -8 to 0, then back.
+  await field('Stroke position').selectOption('outside');
+  await shows(page, a, '-RRBBR');
+  await field('Stroke position').selectOption('center');
+  // The bottom one blue and 34 wide, then as it was.
+  await enter('Stroke 3 colour', '#0000ff');
+  await enter('Stroke 3 width', '34');
+  await shows(page, a, 'BBRRBB');
+  await enter('Stroke 3 colour', '#00ff00');
+  await enter('Stroke 3 width', '20');
+  await shows(page, a, '-GRRBR');
   await page.getByTestId('stroke-row-0').scrollIntoViewIfNeeded();
   await picture('three-strokes');
 
@@ -130,7 +141,7 @@ test('V86-A08 the panel adds, changes, reorders and removes strokes', async ({ p
   await page.getByTestId('stroke-1-up').click();
   await shows(page, a, '-GGGGR');
   expect(await widths(page, a)).toEqual([10, 8, 20]);
-  await ok(page, { type: 'undo' });
+  await page.getByTestId('stroke-0-down').click();
   await shows(page, a, '-GRRGR');
   await page.getByTestId('stroke-0-remove').click();
   await shows(page, a, '-GGGGR');

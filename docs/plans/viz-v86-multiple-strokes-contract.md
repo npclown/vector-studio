@@ -89,8 +89,10 @@ It amends V35-P2 and P6 (lines and strokes expand), V37-S3 and X1 (one more over
 - Two strokes with a translucent paint add up where they overlap.
 - The panel numbers strokes from the top, as fills, and "Outline stroke" names its outlines from the bottom.
 - SVG import still makes one stroke per element.
+- "Layer overrides" shows an empty stroke colour for an instance that hides the strokes of a layer with several; choosing a colour there shows all of them again (S3).
 
 ## 10. Record
 
 - Contract review r1 (2026-12-24, commit 41e0357a): NOT READY, two blocking findings (overrides in "Outline stroke", and the effective layer of an override), nine should-fix and seven nits; all applied in r2.
 - Contract review r2 (2026-12-24, commit 4446b303): READY WITH FOLLOW-UPS, no blocking finding, four should-fix and seven nits; applied in r3, except that an override which changes only a width still writes an equal fill to its outline, as V-75 does today. V86-Q1 to Q4 take option (a), 추천안 자동 채택 2026-12-24.
+- Implementation review (2026-12-24, 2ec598ac): READY WITH FOLLOW-UPS, no blocking finding. Three should-fix findings (the revision of the container runs; unit tests of custom shapes and component sets, and of the instance budget) and the nits applied, except the accessible name `Stroke 1` of the top group, which follows the fill rows.

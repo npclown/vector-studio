@@ -5,12 +5,14 @@ import {
   validateAnyDocument,
   type DocumentV8,
   type Gradient,
+  type PathData,
   type Stroke,
 } from '@vector-studio/model';
 import { describe, expect, it } from 'vitest';
 import {
   createCounterIdSource,
   createEditor,
+  starExtension,
   type Command,
   type Editor,
 } from '../../packages/editor-core/src/index.js';
@@ -301,6 +303,79 @@ describe('V86-A02 projection', () => {
         ...[0, 1, 2].map((index) => frameBorderId(id, index)),
       ]);
     }
+  });
+
+  it('draws custom shapes and component sets the same way', () => {
+    const target = createEditor({ ids: createCounterIdSource('n'), extensions: [starExtension] });
+    const star = ok(target, {
+      type: 'createCustomNode',
+      customType: 'ext.star',
+      frame: BOX,
+      fill: RED,
+    });
+    setStrokes(target, star, THREE);
+    const set = ok(target, {
+      type: 'combineAsVariants',
+      ids: [create(target, 'symbol'), create(target, 'symbol')],
+    });
+    setStrokes(target, set, THREE);
+    const outline: PathData = {
+      verbs: ['move', 'line', 'line', 'close'],
+      points: [0, 0, 1, 0, 0, 1],
+      fillRule: 'nonzero',
+    };
+    const document = doc(target);
+    const { nodes } = projectPage(document, document.pages[0]!.id, () => outline);
+    const children = (id: string) => (nodes.get(id) as Loose).children;
+    expect(children(star)).toEqual([fillLeafId(star, 0), ...strokeLeaves(star)]);
+    expect(children(set)).toEqual([
+      frameContentId(set),
+      ...[0, 1, 2].map((index) => frameBorderId(set, index)),
+    ]);
+    const drawn = (ids: string[]) => ids.map((id) => (nodes.get(id) as Loose).style.stroke.width);
+    expect(drawn(strokeLeaves(star))).toEqual([12, 6, 2]);
+    expect(drawn([0, 1, 2].map((index) => frameBorderId(set, index)))).toEqual([12, 6, 2]);
+    expect(nodes.get(strokeLeafId(star, 2))!.kind).toBe('path');
+  });
+
+  it('counts every stroke against the page cap, in a document and in a paste', () => {
+    /** `count` instances of a component of 997 rectangles: 999 scene nodes and its borders. */
+    const capped = (count: number, list: readonly Stroke[]): DocumentV8 => {
+      const target = editor();
+      const root = create(target, 'frame', list);
+      ok(target, { type: 'setStyle', ids: [root], style: { fill: null } });
+      ok(target, { type: 'createRectangle', frame: BOX, stroke: null, parent: root });
+      const symbol = ok(target, { type: 'createSymbol', ids: [root] });
+      const instance = ok(target, { type: 'createInstance', symbol });
+      const document = JSON.parse(serializeDocument(doc(target))) as Loose;
+      const copies = (id: string, total: number): string[] =>
+        Array.from({ length: total }, (_, index) => {
+          const copy = index === 0 ? id : `${id}-${index}`;
+          document.nodes[copy] = { ...document.nodes[id], id: copy };
+          return copy;
+        });
+      const source = document.nodes[symbol] as Loose;
+      source.children = copies(source.children[0] as string, 997);
+      document.pages[0].children = [symbol, ...copies(instance, count)];
+      return document as DocumentV8;
+    };
+    const load = (document: DocumentV8) => {
+      const target = editor();
+      return { target, result: target.execute({ type: 'loadDocument', document }) };
+    };
+    const limit = { ok: false, code: 'editor.expansion-limit' };
+    expect(load(capped(100, [THREE[0]])).result.ok).toBe(true);
+    expect(load(capped(100, [THREE[0], THREE[1]])).result).toMatchObject(limit);
+    const { target } = load(capped(99, [THREE[0]]));
+    // The clipboard's component differs from the document's, so the instance pastes detached.
+    const pasted = (list: readonly Stroke[]) => {
+      const source = load(capped(1, list)).target;
+      const [, instance] = doc(source).pages[0]!.children;
+      ok(source, { type: 'copy', ids: [instance!] });
+      return target.execute({ type: 'paste', text: source.query({ type: 'clipboard' })! });
+    };
+    expect(pasted([THREE[1], THREE[2]])).toMatchObject(limit);
+    expect(pasted([THREE[1]]).ok).toBe(true);
   });
 
   it('draws fills as the outline when any stroke has a position', () => {
