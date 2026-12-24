@@ -14,6 +14,9 @@ const KEEPER_PATH = '/__clipboard-keeper';
 /** How long the restore keeps trying: the Windows clipboard can be briefly locked. */
 const RESTORE_MS = 10_000;
 
+/** How long an empty first read is read again before it is believed. */
+const EMPTY_READ_MS = 2000;
+
 type KeeperWindow = Window & { __keptClipboard?: Record<string, Blob>[] };
 
 /**
@@ -21,21 +24,31 @@ type KeeperWindow = Window & { __keptClipboard?: Record<string, Blob>[] };
  * such as `text/plain (12 bytes)`. Types the web API cannot read are left out.
  */
 export async function keepClipboard(page: Page): Promise<readonly string[]> {
-  return page.evaluate(async () => {
-    const kept: Record<string, Blob>[] = [];
-    const summary: string[] = [];
-    for (const item of await navigator.clipboard.read()) {
-      const entry: Record<string, Blob> = {};
-      for (const type of item.types) {
-        if (!ClipboardItem.supports(type)) continue;
-        entry[type] = await item.getType(type);
-        summary.push(`${type} (${entry[type].size} bytes)`);
+  return page.evaluate(async (limit) => {
+    const end = performance.now() + limit;
+    for (;;) {
+      const kept: Record<string, Blob>[] = [];
+      const summary: string[] = [];
+      let hollow = false;
+      for (const item of await navigator.clipboard.read()) {
+        const entry: Record<string, Blob> = {};
+        for (const type of item.types) {
+          if (!ClipboardItem.supports(type)) continue;
+          entry[type] = await item.getType(type);
+          hollow ||= entry[type].size === 0;
+          summary.push(`${type} (${entry[type].size} bytes)`);
+        }
+        if (Object.keys(entry).length > 0) kept.push(entry);
       }
-      if (Object.keys(entry).length > 0) kept.push(entry);
+      // Nothing, or an entry without bytes, may be a clipboard another program holds for a
+      // moment: read again for a while before taking it as what the clipboard holds.
+      if ((kept.length > 0 && !hollow) || performance.now() > end) {
+        (window as KeeperWindow).__keptClipboard = kept;
+        return summary;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250));
     }
-    (window as KeeperWindow).__keptClipboard = kept;
-    return summary;
-  });
+  }, EMPTY_READ_MS);
 }
 
 /**
