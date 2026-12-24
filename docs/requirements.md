@@ -64,14 +64,15 @@ Non-destructive boolean groups, stroke outlining, and path simplification are de
 - Nine font weights, italic, underline, and strikethrough per run ([V-49](plans/viz-v49-text-styles-contract.md), [V-70](plans/viz-v70-text-formatting-contract.md))
 - Wrapping and auto width/height
 - Letter spacing, line height, and paragraph alignment
+- Vertical alignment of the text in a fixed-size box, and bullet lists of one level ([V-70](plans/viz-v70-text-formatting-contract.md))
 - Normal caret and selection behavior
 - Korean IME composition
-- System fonts and host-provided web fonts
+- System fonts and host-provided web fonts, chosen from a searchable list or typed by name ([V-69](plans/viz-v69-font-list-contract.md))
 - External rich-text paste is normalized to plain text initially
 
 ## Containers
 
-Frames can contain nested children, have background and border, clip their content, act as future export or animation-scene boundaries, and support basic resize constraints. Auto layout (direction, gap, padding, alignment, hug and fill sizing) is supported since the user's request of 2026-11-12, which lifted its deferral ([V-34](plans/viz-v34-auto-layout-contract.md)); wrap, absolute-positioned children and min/max sizes stay deferred.
+Frames can contain nested children, have background and border, clip their content, act as future export or animation-scene boundaries, and support basic resize constraints. Auto layout (direction, gap, padding, alignment, hug and fill sizing) is supported since the user's request of 2026-11-12, which lifted its deferral ([V-34](plans/viz-v34-auto-layout-contract.md)). Wrapping, absolute-positioned children and minimum and maximum sizes were deferred until 2026-12-24 and are now in scope ([V-78](plans/viz-v78-auto-layout-options-contract.md), which lists what has landed).
 
 Groups scale their children proportionally when resized.
 
@@ -138,7 +139,7 @@ All persistent changes occur through commands and transactions. Continuous point
 - Restore document content and the last open page
 - The next-host studio autosaves by default, warns before leaving with unsaved work, and never lets one tab silently replace another tab's saved work (since 2026-12-23, [V-43](plans/viz-v43-default-autosave-contract.md))
 - The studio can start a new, blank document (since 2026-12-23, approved by the user; [V-51](plans/viz-v51-new-document-contract.md))
-- The studio keeps several named files in the browser: a new or opened document is added and replaces none, a list opens, renames and deletes them, and it asks before work that is not stored is left (since 2026-12-24, asked for by the user; [V-66](plans/viz-v66-stored-files-contract.md)). Where the browser stores nothing it asks before it replaces a document that is not blank
+- The studio keeps several named files in the browser: a new or opened document is added and replaces none, a list opens, renames and deletes them, a delete can be undone until the list closes, a saved file carries the document's name ([V-76](plans/viz-v76-file-names-contract.md)), and it asks before work that is not stored is left (since 2026-12-24, asked for by the user; [V-66](plans/viz-v66-stored-files-contract.md)). Where the browser stores nothing it asks before it replaces a document that is not blank
 - The studio reopens a file at its last canvas position and zoom (since 2026-12-24, [V-66](plans/viz-v66-stored-files-contract.md))
 - Do not restore transient selection, hover, or panel state initially
 

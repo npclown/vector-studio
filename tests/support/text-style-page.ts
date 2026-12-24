@@ -109,8 +109,11 @@ function inkOf(rgba: ArrayLike<number>, width: number, scale: number, x0: number
   return { total: total / (scale * scale), bar };
 }
 
-/** The canvas's ink, or null in the smoke project (no WebGPU canvas). */
-export async function canvasInk(page: Page): Promise<Ink | null> {
+/** RGBA rows; `scale` is device px per page unit. */
+export type Pixels = Readonly<{ rgba: ArrayLike<number>; width: number; scale: number }>;
+
+/** The canvas's pixels, or null in the smoke project (no WebGPU canvas). */
+export async function canvasPixels(page: Page): Promise<Pixels | null> {
   if (test.info().project.name === 'smoke') return null;
   const frame = await page.evaluate(async () => {
     const hook = (window as unknown as { __nextHostRenderer: Capture }).__nextHostRenderer;
@@ -129,13 +132,19 @@ export async function canvasInk(page: Page): Promise<Ink | null> {
       }
     }
   });
-  const rgba = Buffer.from(frame.base64, 'base64');
-  const { scale } = frame;
-  return inkOf(rgba, frame.width, scale, Math.round(LEFT * scale), Math.round(TOP * scale));
+  return { rgba: Buffer.from(frame.base64, 'base64'), width: frame.width, scale: frame.scale };
 }
 
-/** The ink of a 1x PNG export of the selection, composited on white. */
-export async function exportInk(page: Page): Promise<Ink> {
+/** The canvas's ink, or null in the smoke project (no WebGPU canvas). */
+export async function canvasInk(page: Page): Promise<Ink | null> {
+  const pixels = await canvasPixels(page);
+  if (pixels === null) return null;
+  const { rgba, width, scale } = pixels;
+  return inkOf(rgba, width, scale, Math.round(LEFT * scale), Math.round(TOP * scale));
+}
+
+/** The top left `width` × `height` px of a 1x PNG export of the selection, on white. */
+export async function exportPixels(page: Page, width: number, height: number): Promise<Pixels> {
   await page.getByLabel('Export format').selectOption('png');
   await page.getByLabel('Export scale').selectOption('1');
   const [download] = await Promise.all([
@@ -145,19 +154,28 @@ export async function exportInk(page: Page): Promise<Ink> {
   const stream = await download.createReadStream();
   const chunks: Buffer[] = [];
   for await (const chunk of stream) chunks.push(chunk as Buffer);
-  const image = await page.evaluate(async (base64: string) => {
-    const data = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
-    const bitmap = await createImageBitmap(new Blob([data], { type: 'image/png' }));
-    const canvas = document.createElement('canvas');
-    canvas.width = 200;
-    canvas.height = 100;
-    const context = canvas.getContext('2d')!;
-    context.fillStyle = '#ffffff';
-    context.fillRect(0, 0, 200, 100);
-    context.drawImage(bitmap, 0, 0);
-    return [...context.getImageData(0, 0, 200, 100).data];
-  }, Buffer.concat(chunks).toString('base64'));
-  return inkOf(image, 200, 1, 0, 0);
+  const rgba = await page.evaluate(
+    async ([base64, w, h]) => {
+      const data = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([data], { type: 'image/png' }));
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const context = canvas.getContext('2d')!;
+      context.fillStyle = '#ffffff';
+      context.fillRect(0, 0, w, h);
+      context.drawImage(bitmap, 0, 0);
+      return [...context.getImageData(0, 0, w, h).data];
+    },
+    [Buffer.concat(chunks).toString('base64'), width, height] as const,
+  );
+  return { rgba, width, scale: 1 };
+}
+
+/** The ink of a 1x PNG export of the selection, composited on white. */
+export async function exportInk(page: Page): Promise<Ink> {
+  const { rgba, width } = await exportPixels(page, 200, 100);
+  return inkOf(rgba, width, 1, 0, 0);
 }
 
 export const button = (page: Page, key: string) => page.getByTestId(`text-${key}`);

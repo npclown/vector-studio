@@ -1,4 +1,3 @@
-import type { TextLayoutRequest } from '@vector-studio/contracts';
 import {
   isTextWeight,
   TEXT_FLAGS,
@@ -6,12 +5,13 @@ import {
   validateNode,
   type DocumentV8,
   type TextNodeV8,
+  type TextParagraph,
 } from '@vector-studio/model';
 import { TEXT_LINE_HEIGHT } from './edits.js';
 import { deepFreeze } from './freeze.js';
 import { nodePlacement, type NodePlacement } from './path-edit.js';
 import type { CaretModel, CaretPosition, CaretSegment } from './text-caret.js';
-import { MIN_AUTHORED_TEXT_SIZE, requestRun } from './text.js';
+import { MIN_AUTHORED_TEXT_SIZE } from './text.js';
 import { documentTree, isContainer, pageOf } from './tree.js';
 import type {
   EditorErrorCode,
@@ -90,18 +90,47 @@ export function pendingParentHolds(document: DocumentV8, page: string, parent: s
 }
 
 /**
- * The empty layout request of a pending node (section 4.3): one empty run in its style, the
- * `createText` defaults (`left`, letter spacing 0, line height 1.2), wrapping at the frame
- * width for `autoHeight`.
+ * The text node a pending node stands for (section 4.3), which gives its empty layout: one empty
+ * run in its style, the `createText` defaults (`left`, letter spacing 0, line height 1.2),
+ * wrapping at the frame width for `autoHeight`, a bullet when its list is on (V70-E5).
  */
-export function pendingRequest(pending: TextEditPending): TextLayoutRequest {
+export function pendingNode(pending: TextEditPending): TextNodeV8 {
   return {
-    runs: [requestRun('', pending.style)],
-    width: pending.sizing === 'autoWidth' ? null : pending.frame.width,
-    align: 'left',
-    letterSpacing: 0,
-    lineHeight: TEXT_LINE_HEIGHT,
+    ...PENDING_NODE,
+    parent: pending.parent,
+    frame: pending.frame,
+    runs: [{ text: '', ...pending.style }],
+    sizing: pending.sizing,
+    ...pendingParagraphs(pending, ''),
   };
+}
+
+const PENDING_NODE: TextNodeV8 = deepFreeze({
+  id: 'pending',
+  name: 'Text',
+  parent: '',
+  frame: { x: 0, y: 0, width: 0, height: 0 },
+  rotation: 0,
+  constraints: { horizontal: 'start', vertical: 'start' },
+  opacity: 1,
+  visible: true,
+  blendMode: 'normal',
+  effects: [],
+  type: 'text',
+  runs: [],
+  sizing: 'autoWidth',
+  align: 'left',
+  letterSpacing: 0,
+  lineHeight: TEXT_LINE_HEIGHT,
+});
+
+/** V70-E5: the `paragraphs` field of a pending node's first text `text`. */
+export function pendingParagraphs(
+  pending: TextEditPending,
+  text: string,
+): Readonly<{ paragraphs?: readonly TextParagraph[] }> {
+  const { list } = pending;
+  return list === undefined ? {} : { paragraphs: text.split('\n').map(() => ({ list })) };
 }
 
 /** A pending node's placement: its page-space frame at rotation 0. */

@@ -19,10 +19,11 @@ import { createCaretModel } from '../../packages/editor-core/src/text-caret.js';
 import {
   DEFAULT_TEXT_STYLE,
   insideTarget,
-  pendingRequest,
+  pendingNode,
   pendingTarget,
   textEditOverlay,
 } from '../../packages/editor-core/src/text-edit.js';
+import { layoutRequest } from '../../packages/editor-core/src/text.js';
 import { createFakeTextLayout } from '../support/fake-text-layout.js';
 
 // MVP M6b-U2, M6b-A03 (docs/plans/mvp-m6b-text-editing-contract.md, sections 2, 3, 4.4 and
@@ -853,7 +854,7 @@ describe('M6b-A03 textEditOverlay literal values (section 4.5)', () => {
       sizing: 'autoWidth',
       style: DEFAULT_TEXT_STYLE,
     };
-    const request = pendingRequest(pending);
+    const request = layoutRequest(pendingNode(pending));
     expect(request).toEqual({
       runs: [{ text: '', family: 'Arial', size: 16 }],
       width: null,
