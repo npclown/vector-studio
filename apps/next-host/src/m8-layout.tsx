@@ -6,8 +6,9 @@ import {
   type UiExtension,
 } from '@vector-studio/ui';
 import { memo } from 'react';
-import { starUiExtension } from './m8-star-panel';
+import { starUiExtension, studioStarUiExtension } from './m8-star-panel';
 import { faultPanelsQuery, testUiPanels } from './m8-test-panels';
+import { studioDebug, studioLayout } from './v25-layout';
 
 // MVP M8 contract, M8-N1, M8-N3 and M8-N5 (M8-U6): the right side of next-host's canvas row.
 //
@@ -41,11 +42,14 @@ export function rightColumnStyle(height: number) {
 
 /**
  * The UI extensions the page passes to `PanelProvider` (M8-P1, M8-N2): none with `?bench=1`;
- * else the `ext.star` panel, plus the `test.ui` fault panels with `?test=1&faults=1` only.
+ * else the `ext.star` panel (in the studio without `?debug=1`, its fields only, V62-D1), plus
+ * the `test.ui` fault panels with `?test=1&faults=1` only.
  */
 export function hostContributions(search: string, bench: boolean): readonly UiExtension[] {
   if (bench) return [];
-  return faultPanelsQuery(search) ? [starUiExtension, testUiPanels] : [starUiExtension];
+  const star =
+    studioLayout(search) && !studioDebug(search) ? studioStarUiExtension : starUiExtension;
+  return faultPanelsQuery(search) ? [star, testUiPanels] : [star];
 }
 
 /**

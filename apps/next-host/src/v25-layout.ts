@@ -11,3 +11,8 @@ export function studioLayout(search: string): boolean {
     query.get('test') !== '1' && query.get('bench') !== '1' && query.get('layout') !== 'legacy'
   );
 }
+
+/** V-62, V62-D1: `?debug=1` keeps the studio's sample Star panel and path data box in view. */
+export function studioDebug(search: string): boolean {
+  return new URLSearchParams(search).get('debug') === '1';
+}
