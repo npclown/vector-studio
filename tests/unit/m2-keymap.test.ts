@@ -254,7 +254,7 @@ describe('M2-A11 default bindings run their actions through input', () => {
     // four booleans, V-31 lock and hide (V31-E5), V-38 the rulers and layout grid toggles, V-34 the
     // two auto-layout bindings, V-49 bold, italic and underline, V-54
     // copy and paste style, V-70 strikethrough
-    // and the bullet list, V-75 outline stroke.
+    // and the bullet list, V-75 outline stroke, V-93 the parent, sibling and release-Tab keys.
     expect(chords).toEqual([
       '-',
       '=',
@@ -277,6 +277,7 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'Ctrl+KeyD',
       'Ctrl+KeyG',
       'Ctrl+KeyI',
+      'Ctrl+KeyM',
       'Ctrl+KeyU',
       'Ctrl+KeyY',
       'Ctrl+KeyZ',
@@ -320,11 +321,14 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'Shift+ArrowLeft',
       'Shift+ArrowRight',
       'Shift+ArrowUp',
+      'Shift+Enter',
       'Shift+KeyA',
       'Shift+KeyH',
       'Shift+KeyP',
       'Shift+KeyR',
       'Shift+KeyV',
+      'Shift+Tab',
+      'Tab',
     ]);
     expect(keymap.find((binding) => binding.chord === 'KeyR')).toEqual({
       chord: 'KeyR',
@@ -1043,6 +1047,34 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
       chord: 'Escape',
       key: 'Escape',
       check: (s) => expect(s.target.query({ type: 'selection' })).toEqual([]),
+    },
+    // V-93 contract, section 3 (tests/unit/v93-select-inner.test.ts has the rest).
+    {
+      chord: 'Shift+Enter',
+      key: 'Enter',
+      modifiers: mods('shift'),
+      before: (s) => {
+        grouped(s);
+        ok(s.target, { type: 'setSelection', ids: [s.a] });
+      },
+      check: (s) => expect(s.target.query({ type: 'selection' })).toEqual(['n6']),
+    },
+    {
+      chord: 'Tab',
+      key: 'Tab',
+      check: (s) => expect(s.target.query({ type: 'selection' })).toEqual([s.a]),
+    },
+    {
+      chord: 'Shift+Tab',
+      key: 'Tab',
+      modifiers: mods('shift'),
+      check: (s) => expect(s.target.query({ type: 'selection' })).toEqual([s.c]),
+    },
+    {
+      chord: 'Ctrl+M',
+      key: 'm',
+      modifiers: mods('ctrl'),
+      check: (s) => expect(s.target.query({ type: 'selection' })).toEqual([s.b]),
     },
     // V-38 contract, V38-C4.
     {

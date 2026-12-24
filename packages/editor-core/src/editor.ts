@@ -136,7 +136,7 @@ import {
   documentIsolationViolation,
   documentTree,
   isContainer,
-  isFrameLike,
+  scopeAbove,
   isGroup,
   nodePath,
   pageOf,
@@ -541,6 +541,7 @@ const ONCE_PER_PRESS: ReadonlySet<string> = new Set([
   'flip',
   'outlineStroke',
   'simplify',
+  'selectParent',
 ]);
 
 /**
@@ -891,6 +892,9 @@ class EditorCore implements Editor {
   private spaceHeld = false;
   /** Whether Alt was held at the last drag's release and is not up yet (V47-K2). */
   private altHeld = false;
+  /** V93-K3: a Tab key-down seen here and not yet let go, and whether Tab is the browser's. */
+  private tabDown = false;
+  private tabReleased = false;
   private pan: { grab: PagePoint } | null = null;
   private readonly platform: Platform;
   /** The defaults and extension layers, fixed at creation, and the host layer. */
@@ -1146,6 +1150,7 @@ class EditorCore implements Editor {
         this.textSupport,
         options.adoptIntoFrames === true,
         this.cropSupport,
+        this.platform,
       ),
     );
     const draw = {
@@ -2124,6 +2129,7 @@ class EditorCore implements Editor {
    */
   private dispatch(event: InputEvent): CommandResult {
     const done = (consumed: boolean): CommandResult => ({ ok: true, ids: [], consumed });
+    this.trackTab(event);
     // Text input, composition, and keys in text edit mode, before everything else (M6b
     // sections 5 and 7).
     if (event.kind === 'textinput') return this.textInput(event);
@@ -2237,6 +2243,13 @@ class EditorCore implements Editor {
       return { ...this.opacityDigit(digit, event.time), consumed: true };
     }
     this.opacityFirst = null;
+    if (binding.action === 'selectSibling') {
+      // V93-K3: a key that selects nothing stays the browser's, so Tab can leave the canvas.
+      const { direction } = binding.args as { direction: 'next' | 'previous' };
+      const sibling = event.key === 'Tab' && this.tabReleased ? null : this.siblingOf(direction);
+      if (sibling === null) return done(false);
+      return { ...this.selectWithScope([sibling]), consumed: true };
+    }
     // A copy or cut with an empty selection is not consumed, so the host leaves the browser's
     // clipboard event alone (section 6).
     const clipboardAction = binding.action === 'copy' || binding.action === 'cut';
@@ -2244,6 +2257,62 @@ class EditorCore implements Editor {
     // V49-E3, V53-K1: a held key would switch back and forth. V75-K1: it would act again.
     if (event.repeat === true && ONCE_PER_PRESS.has(binding.action ?? '')) return done(true);
     return { ...this.runAction(binding), consumed: true };
+  }
+
+  /**
+   * V93-K3: Tab is released when it brought the focus here (its key-down went elsewhere), until a
+   * press, another key or a lost focus (`pointercancel`); `releaseTab` releases it too.
+   */
+  private trackTab(event: InputEvent): void {
+    if (event.kind === 'pointerdown' || event.kind === 'pointercancel') {
+      this.tabReleased = false;
+      if (event.kind === 'pointercancel') this.tabDown = false;
+    } else if (event.kind === 'keydown' || event.kind === 'keyup') {
+      const { ctrl, alt, meta } = event.modifiers;
+      if (event.key !== 'Tab') {
+        const modifier = ['Shift', 'Control', 'Alt', 'Meta'].includes(event.key);
+        if (event.kind === 'keydown' && event.repeat !== true && !modifier) {
+          this.tabReleased = false;
+        }
+      } else if (event.kind === 'keydown' && event.repeat !== true) this.tabDown = true;
+      else {
+        if (!this.tabDown && !ctrl && !alt && !meta) this.tabReleased = true;
+        if (event.kind === 'keyup') this.tabDown = false;
+      }
+    }
+  }
+
+  /** V93-K2: the sibling that `selectSibling` selects, or null when it selects nothing. */
+  private siblingOf(direction: 'next' | 'previous'): string | null {
+    if (this.tool !== 'select' || this.pathEdit !== null || this.imageCrop !== null) return null;
+    const tree = documentTree(this.document);
+    const selected = new Set(this.selection);
+    const parents = new Set(this.selection.map((id) => tree.node(id)!.parent));
+    const [parent] = parents;
+    if (parent === undefined || parents.size > 1) return null;
+    const node = tree.node(parent);
+    const flows = node !== undefined && 'autoLayout' in node && node.autoLayout !== undefined;
+    const children = [...childrenOf(tree, parent)];
+    // The layer list shows the top child first.
+    if (flows !== (direction === 'next')) children.reverse();
+    const last = Math.max(...this.selection.map((id) => children.indexOf(id)));
+    const round = [...children.slice(last + 1), ...children.slice(0, last)];
+    return (
+      round.find(
+        (id) =>
+          !selected.has(id) && tree.node(id)?.visible === true && !isLocked(this.document, id),
+      ) ?? null
+    );
+  }
+
+  /** Selects `ids` in the scope their nodes share as targets, else the page's (V93-D6, K1). */
+  private selectWithScope(ids: readonly string[]): CommandResult {
+    const result = this.run({ type: 'setSelection', ids });
+    if (!result.ok) return result;
+    const tree = documentTree(this.document);
+    const scopes = new Set(this.selection.map((id) => scopeAbove(tree, id)));
+    const [scope] = scopes;
+    return this.run({ type: 'setScope', id: scopes.size === 1 ? (scope ?? null) : null });
   }
 
   /**
@@ -2326,13 +2395,21 @@ class EditorCore implements Editor {
         // symbol (their children are targets at the page already, M7 section 1.2), or the page.
         const scope = this.scope;
         if (scope === null) return this.run({ type: 'setSelection', ids: [] });
-        const tree = documentTree(this.document);
-        const up = ancestors(tree, scope).find(
-          (node) => !(isFrameLike(node) && tree.page(node.parent) !== undefined),
-        );
-        this.run({ type: 'setSelection', ids: [scope] });
-        return this.run({ type: 'setScope', id: up?.id ?? null });
+        return this.selectWithScope([scope]);
       }
+      case 'selectParent': {
+        // V93-K1.
+        const tree = documentTree(this.document);
+        const parentOf = (id: string) => tree.node(id)!.parent;
+        if (selection.every((id) => tree.page(parentOf(id)) !== undefined)) return nothing;
+        return this.selectWithScope(
+          selection.map((id) => (tree.page(parentOf(id)) === undefined ? parentOf(id) : id)),
+        );
+      }
+      case 'releaseTab':
+        // V93-K3.
+        this.tabReleased = true;
+        return nothing;
       case 'group':
       case 'maskGroup': {
         if (selection.length === 0) return nothing;

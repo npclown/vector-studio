@@ -111,6 +111,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 ## Editing behavior
 
 - Click, additive, and marquee selection, with an outline that shows on any colour (since 2026-12-24; [V-65 contract](plans/viz-v65-selection-outline-contract.md))
+- Selecting an inner layer directly with Ctrl+click (Cmd on a Mac), its container with Shift+Enter and its siblings with Tab and Shift+Tab (since 2026-12-24, picked from the feature inventory under the user's request for new work; [V-93 contract](plans/viz-v93-select-inner-contract.md)); `Ctrl+M` lets Tab leave the canvas with the selection kept
 - Move, resize, and rotate
 - Shift draws square boxes and keeps proportions while resizing; Alt draws and resizes from the centre (since 2026-12-23, requested by the user; [V-47 contract](plans/viz-v47-drag-modifiers-contract.md))
 - Grouping and layer reordering, also by dragging rows in the layer tree, within a container or into another ([V-48 contract](plans/viz-v48-layer-drag-contract.md))
