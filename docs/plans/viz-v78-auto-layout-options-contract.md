@@ -1,6 +1,6 @@
 # V-78 contract: wrapping, absolute children and size limits in auto layout
 
-Status: PROPOSED 2026-12-24 (r3), Full tier (optional document fields, a command, product behavior). Visualization-track item [V-78](d9-visualization-track.md#status-index). It takes three entries from the backlog of the [V-34 contract](viz-v34-auto-layout-contract.md#10-units) ("V-34" below) and lifts their deferral in [requirements](../requirements.md#containers). The user asked on 2026-12-24 to keep starting new work and to go with the recommended options ("추천사항으로 진행하고 … 새로운 일을 계속 진행해"); the item was picked under that request. The questions in section 9 take the recommended option (추천안 자동 채택).
+Status: ADOPTED 2026-12-24 (r3), Full tier (optional document fields, a command, product behavior). Visualization-track item [V-78](d9-visualization-track.md#status-index). It takes three entries from the backlog of the [V-34 contract](viz-v34-auto-layout-contract.md#10-units) ("V-34" below) and lifts their deferral in [requirements](../requirements.md#containers). The user asked on 2026-12-24 to keep starting new work and to go with the recommended options ("추천사항으로 진행하고 … 새로운 일을 계속 진행해"); the item was picked under that request. The questions in section 9 take the recommended option (추천안 자동 채택).
 
 It adds to V-34's rules and changes none of them for a document without the new fields. It changes no scene contract, renderer, port or threshold: a document keeps storing resolved child frames. "F" is an auto-layout frame, and "participant", "box", "main" and "cross" are V-34's (section 3.1).
 
@@ -64,7 +64,7 @@ With wrap in effect, V-34 3.2 is replaced, after L3's clamps, by these steps. `g
 **V78-P2 constraints.** When F's size changes, by a command, a parent's layout or its own hug, F's absolute children, hidden ones included, follow their constraints as `applyConstraints` maps them, and the subtree they change settles (V-34 3.3). Participants still skip constraints. The map goes from a *start* to F's final size and never through a size in between, such as a typed width the pass then clamps, or a first of two layouts:
 
 - the start is the child's state and F's size before the edit first resized F; on a gesture update F's size in the start is its size at the beginning of the gesture, also when the update itself places or resizes the child;
-- if the edit itself changes the child after that (a mirror, a move), the start is the child's state and F's size at that point;
+- if the edit itself changes the child after that (a mirror, a move), the start is instead, on a gesture update too, the child's state and F's size at that point; the two edits of a mirroring update count as one;
 - on a gesture update that does not itself change the child, the child's state in the start is the one at the beginning of the gesture, so updates do not add up. A gesture that resizes F already restores F's content from there. The commit starts from the last update.
 
 The mapping counts as part of the pass: it turns no axis fixed, so an absolute child that hugs keeps hugging.
@@ -77,7 +77,7 @@ An edit that sets a child's `layoutPosition`, or puts the child into F, does not
 
 **V78-E1 absolute children move freely.** They are never candidates, never float and never seed F by moving (V-34 4.1, 4.3); their `fill` axes do not turn fixed. A flip turns an absolute child over as a free root (V53-E2). Layers that reach F only through an absolute group are free too, for flips and the align buttons.
 
-**V78-E2a paint order.** In an F with absolute children, a candidate that V-34's rule or E2 would put at the end of `children` goes right after F's last remaining participant instead, or, with none remaining, the candidates take the place of the first of them. So a dropped child does not cover a badge above the row. The children of an auto-layout frame with absolute children that the edit created as part of a copied, pasted or detached subtree are not candidates and keep the copied order.
+**V78-E2a paint order.** In an F with absolute children, a candidate that V-34's rule or E2 would put at the end of `children` goes right after F's last remaining participant instead, or, with none remaining, the candidates take the place of the first of them. Several candidates that go there keep their old order. So a child dropped into a row does not cover a badge above it; the first child of a frame without participants stays where the command put it. The children of an auto-layout frame with absolute children that the edit created as part of a copied, pasted or detached subtree are not candidates and keep the copied order.
 
 **V78-E2 dropping into lines.** With wrap in effect before and after the edit, a V-34 4.1 candidate goes to a line first. The lines are F's participants in `placementBase` as W1 breaks them, each spanning from its highest box top to its lowest bottom there. The candidate takes the first line whose bottom plus half the distance to the next line's top is below the candidate's centre, or the last line. In it, it goes before the first remaining participant whose centre is right of its own, else right after the line's last remaining one; if none remains, before the first remaining participant of a later line, else to the end. Several candidates are inserted one after another in their old order; an inserted one counts as a remaining participant of its line for those after it. Without wrap or without a participant in `placementBase`, V-34's rule applies.
 
@@ -97,7 +97,7 @@ An edit that sets a child's `layoutPosition`, or puts the child into F, does not
 
 - **Auto layout section:** a "Wrap" check box when all selected holders are horizontal, and with wrap on in all of them a "Line gap" field, which shows `gap` while `counterGap` is absent. An emptied field removes `counterGap`.
 - **Placement:** a select "Placement" with "In layout" and "Absolute" when every selected node is a child of an auto-layout frame. With "Absolute", X and Y can be edited, the constraints and the align buttons work, and Fill is not offered.
-- **Resizing section:** "Min width", "Max width", "Min height", "Max height" when every selected node is an auto-layout frame or a child of one that is not absolute, and none is a group or mask group; an empty field means no limit, and emptying it removes the limit. A field is disabled when a selected node does not take limits on its axis now (rotated, flat, or a text that sizes itself).
+- **Resizing section:** "Min width", "Max width", "Min height", "Max height" when every selected node is an auto-layout frame or a child of one that is not absolute, and none is a group or mask group; an empty field means no limit, and emptying it removes the limit. A field is disabled when a selected node does not take limits on its axis now (rotated, flat, or a text that sizes itself; a hidden child counts as if it were visible).
 - Fields follow V-62 (`caption`, option names) and show the mixed state the section's other fields show. Each edit is one `setLayout`.
 
 No canvas handles, menu entries or key bindings are added.
@@ -109,7 +109,7 @@ No canvas handles, menu entries or key bindings are added.
 | V78-A01 | S1 to S4 per field: round trip, key order, dropped defaults, bounds, unknown keys, v7 and older-fragment refusal, inert storage, unchanged bytes of existing fixtures | U2 to U4 | Unit (model, clipboard) |
 | V78-A02 | Wrap layouts of section 7: each frame equals the value the test computes from section 3, exactly; a second pass changes nothing. The layouts that need a minimum or maximum come with U4 | U2, U4 | Unit |
 | V78-A03 | E2: drops into the same, an earlier and a later line, past a line's end, a line emptied by the drag, two candidates, a paste; one undo step | U2 | Unit |
-| V78-A04 | P1 to P3, E1, E3, E4, E6, E8 and detach: each listed command, a copied card without auto layout whose badge keeps its field; layers inside an absolute group; E2a's drop past the last child and a duplicated and a pasted card with a badge on top; a participant and an `end` badge resized together in a hugging F, in one update and in several, with equal results; an absolute hugging `startEnd` child; F resized by hand, by its parent, by its own hug and at a commit that changes a hugging F; a gesture that shrinks F until a stretched child is 0 wide and back, and one that drags F's handle past the opposite side and back, both returning the child; an instance, resized and not. With U4: a typed width below the minimum, detach with limits, the limits' seed, an instance with limits | U3, U4 | Unit |
+| V78-A04 | P1 to P3, E1, E3, E4, E6, E8 and detach: each listed command, a copied card without auto layout whose badge keeps its field; layers inside an absolute group; E2a's drop of one and of two children past the last one and a duplicated and a pasted card with a badge on top; a participant and an `end` badge resized together in a hugging F, in one update and in several, with equal results; an absolute hugging `startEnd` child; F resized by hand, by its parent, by its own hug and at a commit that changes a hugging F; a gesture that shrinks F until a stretched child is 0 wide and back, and one that drags F's handle past the opposite side and back with a `center` and a `startEnd` child, both returning the child; an instance, resized and not. With U4: a typed width below the minimum, detach with limits, the limits' seed, an instance with limits | U3, U4 | Unit |
 | V78-A05 | L1 to L3, E5: limit layouts of section 7, handles on every side with Alt, Shift, a flip and rotation, a typed size, a min above a max | U4 | Unit |
 | V78-A06 | E7: each patch, removal, refusal and its path, several nodes as one step, no step without a change | U2 to U4 | Unit |
 | V78-A07 | Panel models: visibility, mixed, disabled, one command per edit; V-62's name test | U2 to U4 | Unit (ui) |
@@ -129,7 +129,7 @@ Limits: hug held at a minimum and a maximum with each alignment; fill children w
 | --- | --- | --- |
 | U1 | This contract, `requirements.md`, the track row | Independent review READY |
 | U2 | Wrap: S1, W1 to W6, E2, its part of E7 and the panel | A01 to A03, A06 to A10 for wrap |
-| U3 | Absolute children: S2, P1 to P3, E1, E3, E4, E6, E8, its part of E7, the Placement select | A01, A04, A06 to A08, A10 |
+| U3 | Absolute children: S2, P1 to P3, E1, E2a, E3, E4, E6, E8, its part of E7, the Placement select | A01, A04, A06 to A08, A10 |
 | U4 | Limits: S3, L1 to L3, E3, E5, its part of E7, the four fields | A01, A02, A04 to A10 |
 
 Each unit is one pull request the user can use by itself. They merge in this order, each after the document change before it (V-71 U3 first). Until U4, `clamp` is the identity, so U2's fill children have a basis of 1 and an F that hugs its width stays on one line.
@@ -155,3 +155,4 @@ Each unit is one pull request the user can use by itself. They merge in this ord
 
 - 2026-12-24 r1 (`reviewer`): NOT READY, 3 blocking (start state of absolute children, a freeze loop that rounding could keep running, limits of a line of height-fill children) and 15 others. r2 takes all of them.
 - r2 (`reviewer`): NOT READY, 2 blocking (paint order of absolute children under drops and copies, gesture updates that resize a child and a badge together) and 9 others. r3 takes all of them.
+- r3 (`reviewer`): READY WITH FOLLOW-UPS, applied: order of several candidates in E2a, precedence of a mirror in P2, and three clarifications. The questions of section 9 take option (a), 추천안 자동 채택 2026-12-24.
