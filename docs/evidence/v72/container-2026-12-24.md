@@ -4,7 +4,7 @@ The PDF comparison of [V72-A03](../../plans/viz-v72-export-formats-contract.md#7
 
 - Environment: Linux container without a GPU, Node 24.22.1, the Playwright Chromium (headless, Canvas 2D on SwiftShader's Vulkan), `pypdfium2` 5.16.0.
 - Commands: `V72_OUTPUT_DIR=<dir> M8_NEXT_HOST_CHROMIUM=<chromium> pnpm test:v30-export`, then `python tooling/compare-export-pdf.py <dir>`.
-- Source: the implementation commit of the pull request that adds this file.
+- Source: the pull request that adds this file, after the fixes of implementation review 1 and the merge of `main`.
 
 ## A03: PDFs drawn by PDFium against the 2x PNG
 
@@ -23,6 +23,7 @@ The PDF comparison of [V72-A03](../../plans/viz-v72-export-formats-contract.md#7
 | images | 14.0 | 8.9 |
 | layer-blur | 2.0 | 1.4 |
 | opacity-and-blend | 1.0 | 1.0 |
+| shadow-over-blend | 1.4 | 1.0 |
 | shadows | 1.0 | 5.6 |
 | strokes | 0.0 | 2.4 |
 | text | 15.0 | 11.2 |

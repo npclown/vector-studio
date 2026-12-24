@@ -11,8 +11,11 @@ at its edges, so the mean of a 16 x 16 block may differ by 16/255 at most, which
 one full-contrast edge by a pixel does; a missing 1-unit black line makes 32.
 
 Two scenes, `text` and `images`, may lie 16/255 outside, as PDFium resamples their pictures. The
-range of `glass-turned` reaches 5 pixels, a pixel across an edge of that slope: the PNG gives a half-covered pixel at the edge of
-turned glass the whole blur, and at 4 pixels per unit that rim is thinner.
+range of `glass-turned` reaches 5 pixels, a pixel across an edge of that slope: the PNG gives a
+half-covered pixel at the edge of turned glass the whole blur, and at 4 pixels per unit that rim is
+thinner.
+
+Every scene of SCENES must be there, and no other, so start with an empty directory.
 """
 
 import sys
@@ -22,6 +25,23 @@ import numpy as np
 import pypdfium2 as pdfium
 from PIL import Image
 
+SCENES = {
+    "clips-and-mask",
+    "glass-edge-opacity",
+    "glass-middle",
+    "glass-over-glass",
+    "glass-turned",
+    "gradient-hard-stop",
+    "gradients-linear",
+    "gradients-radial-stroke",
+    "images",
+    "layer-blur",
+    "opacity-and-blend",
+    "shadow-over-blend",
+    "shadows",
+    "strokes",
+    "text",
+}
 PIXEL_LIMIT = 8
 PIXEL_LIMITS = {"text": 16, "images": 16}
 REACH = {"glass-turned": 5}
@@ -58,7 +78,8 @@ def compare(pdf, png, directory):
         f"pixel {error.max():.1f} at ({x}, {y}), "
         f"block {means.max():.1f} at ({u * BLOCK}, {v * BLOCK})"
     )
-    return text, bool(error.max() <= PIXEL_LIMITS.get(pdf.stem, PIXEL_LIMIT) and means.max() <= BLOCK_LIMIT)
+    limit = PIXEL_LIMITS.get(pdf.stem, PIXEL_LIMIT)
+    return text, bool(error.max() <= limit and means.max() <= BLOCK_LIMIT)
 
 
 def main():
@@ -69,8 +90,9 @@ def main():
         text, good = compare(pdf, pdf.with_suffix(".png"), directory)
         failed += not good
         print(f"{'PASS' if good else 'FAIL'} {pdf.stem}: {text}")
-    if not pdfs:
-        sys.exit("no pairs of a PDF and a PNG")
+    found = {pdf.stem for pdf in pdfs}
+    if found != SCENES:
+        sys.exit(f"missing: {sorted(SCENES - found)}, unknown: {sorted(found - SCENES)}")
     sys.exit(1 if failed else 0)
 
 

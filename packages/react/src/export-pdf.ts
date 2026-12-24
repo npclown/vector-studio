@@ -75,6 +75,24 @@ const grow = (box: Box, by: number): Box => ({
   maxY: box.maxY + by,
 });
 
+const union = (a: Box, b: Box): Box => ({
+  minX: Math.min(a.minX, b.minX),
+  minY: Math.min(a.minY, b.minY),
+  maxX: Math.max(a.maxX, b.maxX),
+  maxY: Math.max(a.maxY, b.maxY),
+});
+
+/** What two boxes share, or null when they do not overlap. */
+function intersect(a: Box, b: Box): Box | null {
+  const box = {
+    minX: Math.max(a.minX, b.minX),
+    minY: Math.max(a.minY, b.minY),
+    maxX: Math.min(a.maxX, b.maxX),
+    maxY: Math.min(a.maxY, b.maxY),
+  };
+  return box.minX < box.maxX && box.minY < box.maxY ? box : null;
+}
+
 /** A box that holds what path or text `node` draws in its own space, or null for nothing. */
 function leafBox(node: Exclude<ExportNode, { kind: 'container' }>): Box | null {
   let minX = Infinity;
@@ -255,10 +273,9 @@ class Resources {
 
 /** Draws one export scene into the page `file` gets. */
 class PageWriter {
-  private readonly jobs: Promise<void>[] = [];
   private readonly page: Box;
-  /** V72-P3: 3 σ of every background blur so far, added up. */
-  private glassReach = 0;
+  /** V72-P3: the box of every background blur so far, in page units, and its 3 σ. */
+  private readonly glasses: { box: Box; reach: number }[] = [];
 
   constructor(
     private readonly file: PdfFile,
@@ -278,10 +295,9 @@ class PageWriter {
     // Page units with y down, to points with y up.
     const base: Matrix = [scale, 0, 0, -scale, -x * scale, (y + height) * scale];
     const out = [`${pdfMatrix(base)} cm`];
-    for (const id of this.scene.rootOrder) this.node(out, id, base, IDENTITY);
+    for (const id of this.scene.rootOrder) await this.node(out, id, base, IDENTITY);
     const contents = this.file.reserve();
-    this.jobs.push(this.file.setStream(contents, '', out.join('\n')));
-    await Promise.all(this.jobs);
+    await this.file.setStream(contents, '', out.join('\n'));
     this.file.addPage(
       `/MediaBox [0 0 ${pdfNumber(width * scale)} ${pdfNumber(height * scale)}] /Contents ${contents} 0 R /Resources ${this.resources.id} 0 R /Group << /S /Transparency /CS /DeviceRGB /I true >>`,
     );
@@ -304,14 +320,12 @@ class PageWriter {
   }
 
   /** A form that draws `content` as a transparency group; the reference to it. */
-  private group(content: string, toPage: Matrix, space: string): string {
+  private async group(content: string, toPage: Matrix, space: string): Promise<string> {
     const id = this.file.reserve();
-    this.jobs.push(
-      this.file.setStream(
-        id,
-        `/Type /XObject /Subtype /Form ${this.groupBox(toPage)} /Resources ${this.resources.id} 0 R /Group << /S /Transparency /CS /${space} /I true >>`,
-        content,
-      ),
+    await this.file.setStream(
+      id,
+      `/Type /XObject /Subtype /Form ${this.groupBox(toPage)} /Resources ${this.resources.id} 0 R /Group << /S /Transparency /CS /${space} /I true >>`,
+      content,
     );
     return `${id} 0 R`;
   }
@@ -320,7 +334,7 @@ class PageWriter {
    * Draws node `id`. `toOrigin` maps its parent's space to the space in which the stream `out`
    * starts, which pattern matrices are relative to, and `toPage` maps it to the page's units.
    */
-  private node(out: string[], id: string, toOrigin: Matrix, toPage: Matrix): void {
+  private async node(out: string[], id: string, toOrigin: Matrix, toPage: Matrix): Promise<void> {
     const node = this.scene.nodes.get(id);
     if (node === undefined || !(node.opacity > 0)) return;
     const bounds = node.contentBounds;
@@ -328,30 +342,38 @@ class PageWriter {
     const page = multiply(toPage, node.transform);
     if (invert(page) === null) return;
     out.push('q', `${pdfMatrix(node.transform)} cm`);
-    this.backdrop(out, node, page);
+    await this.backdrop(out, node, page);
     const mode = node.blendMode ?? 'passThrough';
     if (node.opacity < 1 || mode !== 'passThrough' || node.effects !== undefined) {
       const inner: string[] = [];
-      this.effects(inner, node, page);
+      await this.effects(inner, node, page);
       const alpha = channel(node.opacity);
       out.push(
         this.state(`/ca ${alpha} /CA ${alpha} /BM /${pdfBlendMode(mode)}`),
-        `/${this.resources.name('XObject', this.group(inner.join('\n'), page, 'DeviceRGB'))} Do`,
+        `/${this.resources.name('XObject', await this.group(inner.join('\n'), page, 'DeviceRGB'))} Do`,
       );
     } else {
-      this.content(out, node, multiply(toOrigin, node.transform), page);
+      await this.content(out, node, multiply(toOrigin, node.transform), page);
     }
     out.push('Q');
   }
 
   /** The blurred backdrop under a node with a background blur (V72-P2). */
-  private backdrop(out: string[], node: ExportNode, page: Matrix): void {
+  private async backdrop(out: string[], node: ExportNode, page: Matrix): Promise<void> {
     const blur = node.effects?.find(({ kind }) => kind === 'backgroundBlur');
     if (blur === undefined || !(blur.sigma > 0)) return;
-    this.glassReach += 3 * blur.sigma * Math.hypot(page[0], page[1]);
-    this.picture(
+    const box = this.contentBox(node, page);
+    const reach = 3 * blur.sigma * Math.hypot(page[0], page[1]) + 2;
+    let read = grow(box, reach);
+    // From the last one back, as each can read what an earlier one drew.
+    for (const earlier of [...this.glasses].reverse()) {
+      const seen = intersect(read, earlier.box);
+      if (seen !== null) read = union(read, grow(seen, earlier.reach));
+    }
+    this.glasses.push({ box, reach });
+    await this.picture(
       out,
-      grow(this.contentBox(node, page), this.glassReach + 2),
+      read,
       page,
       (painter, target, base) => {
         painter.capture = { id: node.id, done: false, result: null };
@@ -372,10 +394,10 @@ class PageWriter {
   }
 
   /** The inside of a node's group: its content with its shadows and layer blur. */
-  private effects(out: string[], node: ExportNode, page: Matrix): void {
+  private async effects(out: string[], node: ExportNode, page: Matrix): Promise<void> {
     const { effects } = node;
     if (effects === undefined) {
-      this.content(out, node, IDENTITY, page);
+      await this.content(out, node, IDENTITY, page);
       return;
     }
     const scale = Math.hypot(page[0], page[1]);
@@ -388,29 +410,42 @@ class PageWriter {
       shadow = Math.max(shadow, 3 * sigma + Math.hypot(offsetX, offsetY));
     }
     const box = grow(this.contentBox(node, page), (shadow + blur) * scale + 1);
-    const paint = (part: EffectPart) => {
+    const paint = (part: EffectPart) =>
       this.picture(out, box, page, (painter, target, base) => {
         const root = painter.effectLayer(node, multiply(base, page), part);
         if (root === null) return;
         const { surface } = root.result();
         painter.composite(target.context, surface, 1, undefined, root.rect.x, root.rect.y);
       });
-    };
     if (effects.some(({ kind, sigma }) => kind === 'layerBlur' && sigma > 0)) {
-      paint('all');
+      await paint('all');
       return;
     }
-    if (effects.some(({ kind }) => kind === 'dropShadow')) paint('dropShadow');
-    this.content(out, node, IDENTITY, page);
-    if (effects.some(({ kind }) => kind === 'innerShadow')) paint('innerShadow');
+    const casts = effects.some(({ kind }) => kind === 'dropShadow');
+    if (casts) await paint('dropShadow');
+    if (casts && node.kind === 'container') {
+      // Its own group, so that a child's blend mode does not see the shadow.
+      const inner: string[] = [];
+      await this.content(inner, node, IDENTITY, page);
+      const form = await this.group(inner.join('\n'), page, 'DeviceRGB');
+      out.push(`/${this.resources.name('XObject', form)} Do`);
+    } else {
+      await this.content(out, node, IDENTITY, page);
+    }
+    if (effects.some(({ kind }) => kind === 'innerShadow')) await paint('innerShadow');
   }
 
-  private content(out: string[], node: ExportNode, toOrigin: Matrix, page: Matrix): void {
+  private async content(
+    out: string[],
+    node: ExportNode,
+    toOrigin: Matrix,
+    page: Matrix,
+  ): Promise<void> {
     if (node.kind === 'container') {
       out.push('q');
       if (this.clip(out, node.clip, node.children)) {
         const children = node.clip?.kind === 'mask' ? node.children.slice(1) : node.children;
-        for (const child of children) this.node(out, child, toOrigin, page);
+        for (const child of children) await this.node(out, child, toOrigin, page);
       }
       out.push('Q');
       return;
@@ -418,7 +453,7 @@ class PageWriter {
     if (node.kind === 'text' || !drawsAsPath(node)) {
       const box = leafBox(node);
       if (box === null) return;
-      this.picture(out, mapBox(box, page), page, (painter, target, base) =>
+      await this.picture(out, mapBox(box, page), page, (painter, target, base) =>
         painter.draw(target.context, node, multiply(base, page)),
       );
       return;
@@ -427,12 +462,19 @@ class PageWriter {
     const { fill, stroke } = node;
     const evenOdd = node.geometry.fillRule === 'evenodd' ? '*' : '';
     if (fill !== null && 'kind' in fill && fill.kind === 'image') {
-      this.image(out, fill, `${path}\nW${evenOdd} n`);
+      await this.image(out, fill, `${path}\nW${evenOdd} n`);
     } else if (fill !== null) {
-      this.paint(out, fill, toOrigin, page, false, `${path}\nf${evenOdd}`);
+      await this.paint(out, fill, toOrigin, page, false, `${path}\nf${evenOdd}`);
     }
     if (stroke !== null && stroke.width > 0) {
-      this.paint(out, stroke.color, toOrigin, page, true, `${strokeOperators(stroke)}\n${path}\nS`);
+      await this.paint(
+        out,
+        stroke.color,
+        toOrigin,
+        page,
+        true,
+        `${strokeOperators(stroke)}\n${path}\nS`,
+      );
     }
   }
 
@@ -452,14 +494,14 @@ class PageWriter {
   }
 
   /** Runs `draw`, which fills or strokes, with `paint`. */
-  private paint(
+  private async paint(
     out: string[],
     paint: ScenePaint,
     toOrigin: Matrix,
     page: Matrix,
     stroke: boolean,
     draw: string,
-  ): void {
+  ): Promise<void> {
     // An image paint is a fill only (V32-S2), which `image` draws.
     if ('kind' in paint && paint.kind === 'image') return;
     out.push('q');
@@ -481,7 +523,7 @@ class PageWriter {
         const mask = `${pdfMatrix(transform)} cm\n/${this.resources.name('Shading', gray)} sh`;
         out.push(
           this.state(
-            `/SMask << /Type /Mask /S /Luminosity /G ${this.group(mask, page, 'DeviceGray')} >>`,
+            `/SMask << /Type /Mask /S /Luminosity /G ${await this.group(mask, page, 'DeviceGray')} >>`,
           ),
         );
       }
@@ -493,7 +535,7 @@ class PageWriter {
   }
 
   /** A document image under `clip`, each pixel shown at most once. */
-  private image(out: string[], paint: SceneImagePaint, clip: string): void {
+  private async image(out: string[], paint: SceneImagePaint, clip: string): Promise<void> {
     const bitmap = this.bitmaps.get(paint.image);
     if (bitmap === undefined) return;
     let reference = this.images.get(paint.image);
@@ -509,20 +551,17 @@ class PageWriter {
       ).layer();
       context.drawImage(bitmap, 0, 0);
       const jpeg = this.scene.images?.[paint.image]?.mimeType === 'image/jpeg';
-      this.jobs.push(
-        jpeg
-          ? encode(surface, 'image/jpeg', 0.95)
-              .then((blob) => blob.arrayBuffer())
-              .then((data) =>
-                this.file.setEncoded(
-                  id,
-                  imageEntries(width, height, 'DeviceRGB'),
-                  'DCTDecode',
-                  new Uint8Array(data),
-                ),
-              )
-          : this.pixels(id, context.getImageData(0, 0, width, height)),
-      );
+      if (jpeg) {
+        const data = await (await encode(surface, 'image/jpeg', 0.95)).arrayBuffer();
+        this.file.setEncoded(
+          id,
+          imageEntries(width, height, 'DeviceRGB'),
+          'DCTDecode',
+          new Uint8Array(data),
+        );
+      } else {
+        await this.pixels(id, context.getImageData(0, 0, width, height));
+      }
     }
     out.push('q', clip, `${pdfMatrix(paint.transform)} cm`, this.unitImage(reference), 'Q');
   }
@@ -560,15 +599,16 @@ class PageWriter {
   /**
    * V72-P3: places a picture of the page box `box`, painted by `draw` with a painter of the
    * picture and the matrix from page units to its pixels. `page` maps the current space to the
-   * page.
+   * page. The picture is compressed before the next one is painted, so that a page does not hold
+   * the pixels of them all, and the browser can work in between.
    */
-  private picture(
+  private async picture(
     out: string[],
     box: Box,
     page: Matrix,
     draw: (painter: Painter, target: Layer, base: Matrix) => void,
     opacity = 1,
-  ): void {
+  ): Promise<void> {
     // Whole units, as viewers move a picture's sides to whole pixels of theirs.
     const cut = {
       minX: Math.max(Math.floor(box.minX), this.page.minX),
@@ -597,7 +637,7 @@ class PageWriter {
     if (ink === null) return;
     const id = this.file.reserve();
     const pixels = target.context.getImageData(ink.x, ink.y, ink.width, ink.height);
-    this.jobs.push(this.pixels(id, pixels));
+    await this.pixels(id, pixels);
     const place: Matrix = [
       ink.width / scale,
       0,

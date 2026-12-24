@@ -1092,7 +1092,8 @@ export type Query =
   | Readonly<{ type: 'exportSvg'; ids?: readonly string[] }>
   /**
    * What `exportSvg` of the same `ids` leaves out, in paint order: background blurs whose
-   * copies of the backdrop would pass the limit of V-72's contract (V72-G3). Empty when nothing is left out or nothing exports.
+   * copies of the backdrop would pass the limit of V-72's contract (V72-G3). Empty when nothing
+   * is left out or nothing exports.
    */
   | Readonly<{ type: 'exportSvgOmissions'; ids?: readonly string[] }>
   /**

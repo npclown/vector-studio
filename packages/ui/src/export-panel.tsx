@@ -22,6 +22,7 @@ import {
   exportFileName,
   exportTargetName,
   hasScale,
+  paintOrder,
   readingOrder,
   separateLabel,
   svgOmissionNote,
@@ -95,8 +96,18 @@ async function exportEach(
   scale: number,
   ids: readonly string[],
 ): Promise<Result | null> {
+  const { nodes, pages } = editor.query({ type: 'document' });
+  const active = editor.query({ type: 'activePage' });
+  const ordered = paintOrder(
+    pages.find(({ id }) => id === active)?.children ?? [],
+    (id) => {
+      const node = nodes[id];
+      return node !== undefined && 'children' in node ? node.children : [];
+    },
+    ids,
+  );
   const targets = readingOrder(
-    ids.flatMap((id) => {
+    ordered.flatMap((id) => {
       const bounds = editor.query({ type: 'exportScene', ids: [id] })?.bounds;
       const name = editor.query({ type: 'node', id })?.name ?? 'export';
       return bounds === undefined ? [] : [{ id, name, bounds }];

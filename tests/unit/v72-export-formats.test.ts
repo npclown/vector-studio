@@ -1,6 +1,7 @@
 // V-72 contract (docs/plans/viz-v72-export-formats-contract.md): background blur in the SVG (A05,
 // A08), the PDF's structure and operators (A02), JPEG options (A01), and the batch's order, names
 // and ZIP (A04, A07). The browser half is tests/v30-export/v72-formats.spec.ts.
+import { createHash } from 'node:crypto';
 import { inflateSync } from 'node:zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -20,6 +21,7 @@ import {
   batchName,
   exportErrorText,
   exportFileName,
+  paintOrder,
   readingOrder,
   separateLabel,
 } from '../../packages/ui/src/export-model.js';
@@ -195,9 +197,15 @@ describe('V72-A08 SVG import', () => {
   });
 });
 
-/** A canvas without pixels, enough for a PDF that needs no picture. */
-function stubCanvas(blobType?: string) {
+/**
+ * A canvas that records its calls: enough for a PDF whose pictures need no true pixels. Every
+ * pixel it reads back is `pixel`.
+ */
+function stubCanvas(blobType?: string, pixel: readonly number[] = [0, 0, 0, 0]) {
   const calls: unknown[][] = [];
+  vi.stubGlobal('createImageBitmap', () =>
+    Promise.resolve({ width: 4, height: 2, close: () => undefined }),
+  );
   vi.stubGlobal(
     'Path2D',
     class {
@@ -214,7 +222,14 @@ function stubCanvas(blobType?: string) {
         readonly height: number,
       ) {}
       getContext() {
-        const held: Record<string, unknown> = { filter: 'none' };
+        const held: Record<string, unknown> = {
+          filter: 'none',
+          getImageData: (_x: number, _y: number, width: number, height: number) => ({
+            width,
+            height,
+            data: Uint8ClampedArray.from({ length: width * height * 4 }, (_, i) => pixel[i % 4]!),
+          }),
+        };
         return new Proxy(held, {
           get: (of, name: string) =>
             of[name] ?? ((...args: unknown[]) => void calls.push([name, ...args])),
@@ -260,6 +275,10 @@ async function readPdf(blob: Blob): Promise<Map<number, string>> {
     const length = Number(/\/Length (\d+)/.exec(stream[1]!)![1]);
     const from = at + head.length + stream[0].length;
     expect(raw.slice(from + length, from + length + 17)).toBe('\nendstream\nendobj');
+    if (stream[1]!.includes('/DCTDecode')) {
+      objects.set(index + 1, stream[1]!);
+      return;
+    }
     const data = inflateSync(file.subarray(from, from + length)).toString('latin1');
     objects.set(index + 1, `${stream[1]}\n${data}`);
   });
@@ -346,6 +365,134 @@ describe('V72-A02 PDF', () => {
     expect(masked).toContain('/PatternType 2 /Matrix [100 0 0 50 0 0]');
     expect(masked).toMatch(/\/SMask << \/Type \/Mask \/S \/Luminosity \/G \d+ 0 R >>/);
     expect(masked).toContain('/ColorSpace /DeviceGray');
+  });
+
+  it('writes a radial shading, even-odd fills and a mask as operators', async () => {
+    const target = editor();
+    const round = rectangle(target, [0, 0, 100, 50]);
+    ok(target, {
+      type: 'setStyle',
+      ids: [round],
+      style: {
+        fill: {
+          kind: 'radial',
+          transform: [0.5, 0, 0, 0.5, 0.5, 0.5],
+          stops: [
+            { offset: 0, color: RED },
+            { offset: 1, color: { ...HALF, a: 1 } },
+          ],
+          spread: 'pad',
+        },
+      },
+    });
+    const triangle = (x: number) =>
+      ok(target, {
+        type: 'createPath',
+        verbs: ['move', 'line', 'line', 'close'],
+        points: [x, 100, x + 50, 100, x, 150],
+        fill: RED,
+        fillRule: 'evenodd',
+      });
+    const alone = triangle(0);
+    const source = triangle(100);
+    const covered = rectangle(target, [100, 100, 40, 40], { fill: HALF });
+    ok(target, { type: 'groupNodes', ids: [source, covered], kind: 'maskGroup' });
+    const all = (await pdf(target)).join('\n');
+    expect(all).toContain('/ShadingType 3 /ColorSpace /DeviceRGB /Coords [0 0 0 0 0 1]');
+    expect(all).toContain('/Extend [true true]');
+    expect(alone).not.toBe('');
+    expect(all).toMatch(/h\nf\*\nQ/);
+    // The mask's path clips and is not painted: one fill of the triangles only.
+    expect(all).toMatch(/h\nW\* n\n/);
+    expect(all.match(/^f\*$/gm)).toHaveLength(1);
+  });
+
+  it('writes a PNG with a soft mask, and a JPEG as JPEG data', async () => {
+    const target = editor();
+    const image = (x: number, mimeType: 'image/png' | 'image/jpeg', bytes: readonly number[]) => {
+      const data = Buffer.from(bytes);
+      const key = createHash('sha256').update(data).digest('hex');
+      const id = rectangle(target, [x, 0, 40, 20]);
+      const asset = { key, mimeType, width: 4, height: 2, data: data.toString('base64') };
+      ok(target, { type: 'setImageFill', ids: [id], asset, scaleMode: 'stretch' });
+    };
+    // Headers of 4 x 2 pixels; the stub decodes them.
+    image(0, 'image/png', [
+      ...[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52],
+      ...[0, 0, 0, 4, 0, 0, 0, 2, 8, 6, 0, 0, 0, 0, 0, 0, 0],
+    ]);
+    image(100, 'image/jpeg', [
+      ...[0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, 2, 0, 4, 3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0],
+      ...[0xff, 0xda, 0, 12, 3, 1, 0, 2, 0, 3, 0, 0, 63, 0, 0xff, 0xd9],
+    ]);
+    stubCanvas(undefined, [9, 8, 7, 128]);
+    const objects = await readPdf((await exportPdf(target))!);
+    const images = [...objects].filter(([, body]) => body.includes('/Subtype /Image'));
+    expect(images).toHaveLength(3);
+    const color = images.find(([, body]) => body.includes('/SMask'))![1];
+    expect(color).toContain('/Width 4 /Height 2 /ColorSpace /DeviceRGB');
+    expect(color.slice(color.indexOf('\n') + 1)).toBe('\x09\x08\x07'.repeat(8));
+    const mask = objects.get(Number(/\/SMask (\d+) 0 R/.exec(color)![1]))!;
+    expect(mask).toContain('/ColorSpace /DeviceGray');
+    expect(mask.slice(mask.indexOf('\n') + 1)).toBe('\x80'.repeat(8));
+    expect(images.filter(([, body]) => body.includes('/Filter /DCTDecode'))).toHaveLength(1);
+    const content = [...objects.values()].find((body) => body.includes('W n\n'))!;
+    expect(content).toContain('h\nW n\n40 0 0 20 0 0 cm\n1 0 0 -1 0 1 cm /');
+  });
+
+  it('draws glass, shadows and content in order, the content apart from the shadow', async () => {
+    const target = editor();
+    rectangle(target, [0, 0, 200, 100]);
+    const card = frame(target, [50, 20, 60, 40]);
+    rectangle(target, [60, 30, 20, 20], { parent: card, fill: HALF });
+    for (const kind of ['innerShadow', 'dropShadow', 'backgroundBlur'] as const) {
+      ok(target, { type: 'addEffect', ids: [card], kind });
+    }
+    stubCanvas(undefined, [9, 8, 7, 128]);
+    const objects = await readPdf((await exportPdf(target))!);
+    const names = new Map(
+      [...objects.values()]
+        .flatMap((body) => [...body.matchAll(/\/(R\d+) (\d+) 0 R/g)])
+        .map(([, name, id]) => [name!, Number(id)]),
+    );
+    const drawn = (body: string) =>
+      [...body.matchAll(/\/(R\d+) Do/g)].map(([, name]) => {
+        const value = objects.get(names.get(name!)!)!;
+        return { value, kind: value.includes('/Subtype /Form') ? 'group' : 'picture' };
+      });
+    const kinds = (body: string) => drawn(body).map(({ kind }) => kind);
+    const page = [...objects.values()].find((body) => body.includes('1 0 0 rg'))!;
+    // The blurred backdrop, then the card's group: drop shadow, content, inner shadow.
+    expect(kinds(page)).toEqual(['picture', 'group']);
+    const group = drawn(page)[1]!.value;
+    expect(kinds(group)).toEqual(['picture', 'group', 'picture']);
+    expect(drawn(group)[1]!.value).toContain('0 0 1 rg');
+  });
+
+  it('paints a backdrop over what its own and overlapping earlier glasses read', async () => {
+    const target = editor();
+    rectangle(target, [0, 0, 1000, 200]);
+    // σ 4 reads 12 + 2 units on each side, and pictures have 4 pixels per unit.
+    glass(target, [100, 80, 20, 20]);
+    glass(target, [500, 80, 20, 20]);
+    glass(target, [530, 80, 20, 20]);
+    const sizes: string[] = [];
+    stubCanvas();
+    const Canvas = globalThis.OffscreenCanvas;
+    vi.stubGlobal(
+      'OffscreenCanvas',
+      class extends Canvas {
+        constructor(width: number, height: number) {
+          super(width, height);
+          sizes.push(`${width / 4} ${height / 4}`);
+        }
+      },
+    );
+    await exportPdf(target);
+    expect(sizes).toContain('48 48');
+    // The third reads the second from x = 516, which reads from x = 502 on.
+    expect(sizes).toContain('62 48');
+    expect(Math.max(...sizes.map((size) => Number(size.split(' ')[0])))).toBeLessThan(100);
   });
 
   it('writes a page per entry, scales a huge one, and handles the empty cases', async () => {
@@ -470,6 +617,13 @@ describe('V72-A04, A07 batch', () => {
     ];
     expect(readingOrder(items).map(({ name }) => name)).toEqual(['a', 'b', 'c', 'd', 'e']);
     expect(readingOrder([])).toEqual([]);
+    const children: Record<string, string[]> = { a: ['b', 'c'], c: ['d'] };
+    expect(paintOrder(['a', 'e'], (id) => children[id] ?? [], ['e', 'd', 'b', 'x', 'a'])).toEqual([
+      'a',
+      'b',
+      'd',
+      'e',
+    ]);
   });
 
   it('names files, without repeating a name', () => {
@@ -487,6 +641,15 @@ describe('V72-A04, A07 batch', () => {
     expect(long).toEqual([`${'x'.repeat(100)}.svg`, `${'x'.repeat(98)} 2.svg`]);
     // A character of two units is not cut in half.
     expect(exportFileName(`${'x'.repeat(99)}😀`, 'svg', 1)).toBe(`${'x'.repeat(99)}.svg`);
+    expect(
+      batchFileNames(
+        ['x', 'x'].map((x) => `${x.repeat(97)}😀yz`),
+        'svg',
+        1,
+      )[1],
+    ).toBe(`${'x'.repeat(97)} 2.svg`);
+    // Composed and decomposed é.
+    expect(batchFileNames(['caf\u00e9', 'cafe\u0301'], 'svg', 1)[1]).toBe('cafe\u0301 2.svg');
     expect(batchName([], 'Page 1', 'png')).toBe('Page 1.zip');
     expect(batchName(['a', 'b'], 'Page 1', 'svg')).toBe('export.zip');
     expect(batchName([], 'Page 1', 'pdf')).toBe('Page 1.pdf');

@@ -21,14 +21,14 @@ const MAX_BLUR_SIGMA = 128;
 /** A transparent `width` × `height` surface; a `RangeError` above V45-P6's limits. */
 export function createLayer(make: MakeSurface, width: number, height: number): Layer {
   if (width > MAX_LAYER_SIDE || height > MAX_LAYER_SIDE || width * height > MAX_LAYER_PIXELS) {
-    throw new RangeError(`exportPng: a layer of ${width} × ${height} px is too large`);
+    throw new RangeError(`a layer of ${width} × ${height} px is too large`);
   }
   const surface = make(width, height);
   // With some DOM lib versions (the reference PC's), `getContext('2d')` on the surface union
   // includes the other context kinds (TS2322); with others the assertion is a no-op.
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion
   const context = surface.getContext('2d') as Context | null;
-  if (context === null) throw new Error('exportPng: no 2d context');
+  if (context === null) throw new Error('no 2d context');
   return { surface, context, width, height };
 }
 

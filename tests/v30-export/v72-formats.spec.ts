@@ -323,6 +323,21 @@ const SCENES: Readonly<Record<string, (page: Page, root: string) => Promise<unkn
     ]);
     await text(page, root, { x: 50, y: 50, width: 80, height: 30 }, 'Card', 22);
   },
+  'shadow-over-blend': async (page, root) => {
+    // The blended child is over its parent's own shadow, which it must not see.
+    const parent = await ok(page, {
+      type: 'createFrame',
+      frame: SHAPE,
+      fill: null,
+      stroke: null,
+      parent: root,
+    });
+    const child = await rectangle(page, parent, { x: 40, y: 35, width: 70, height: 45 }, GOLD);
+    await blend(page, child, 'multiply');
+    const second = await rectangle(page, parent, { x: 90, y: 50, width: 40, height: 45 }, TEAL);
+    await blend(page, second, 'screen');
+    await addEffects(page, parent, [drop(8, 0, 4), drop(4, 20, 16)]);
+  },
   'layer-blur': async (page, root) => {
     const id = await rectangle(page, root, SHAPE, BLUE, 0.3);
     await addEffects(page, id, [drop(6, 20, 20), { kind: 'layerBlur', radius: 10 }]);
@@ -411,7 +426,7 @@ test('V72-A01 a JPEG is the PNG on white', async ({ page }) => {
     expect([actual.width, actual.height]).toEqual([expected.width, expected.height]);
     // A JPEG spreads an edge over its block of 16 × 16 pixels, so blocks are compared: every
     // pixel of one without an edge in or beside it, and the mean of the others.
-    let [flat, mean] = [0, 0];
+    let [flat, mean, flats] = [0, 0, 0];
     for (let y = 0; y < actual.height; y += 16) {
       for (let x = 0; x < actual.width; x += 16) {
         let [edge, worst] = [false, 0];
@@ -430,10 +445,13 @@ test('V72-A01 a JPEG is the PNG on white', async ({ page }) => {
           mean = Math.max(mean, Math.abs(sum / count));
           edge ||= (high - low) * 255 > 32;
         }
-        if (!edge) flat = Math.max(flat, worst);
+        if (edge) continue;
+        flat = Math.max(flat, worst);
+        flats += 1;
       }
     }
     console.log(`A01 ${scale}x: flat ${flat.toFixed(2)}/255, mean ${mean.toFixed(2)}/255`);
+    expect(flats).toBeGreaterThan(20);
     expect(flat).toBeLessThanOrEqual(6);
     expect(mean).toBeLessThanOrEqual(16);
   }
@@ -573,4 +591,97 @@ test('V72-A04 every artboard in one ZIP, and in one PDF', async ({ page }) => {
   await ok(page, { type: 'setSelection', ids: [left] });
   await expect(page.getByTestId('export-separate')).toHaveCount(0);
   await expect(button).toHaveText('Export Home');
+});
+
+test('V72-A04, A07 what a batch leaves out, and its messages', async ({ page }) => {
+  const place = (name: string, x: number) =>
+    ok(page, {
+      type: 'createFrame',
+      frame: { x, y: 0, width: 60, height: 40 },
+      name,
+      fill: TEAL,
+      stroke: null,
+    });
+  const boards = [await place('A', 0), await place('B', 100), await place('C', 200)];
+  const button = page.getByTestId('export-button');
+  const message = page.getByTestId('export-message');
+  const format = page.getByLabel('Export format');
+  const separate = page.getByLabel('Each artboard separately');
+  const click = async () => {
+    const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
+    const chunks: Buffer[] = [];
+    for await (const chunk of await download.createReadStream()) chunks.push(chunk as Buffer);
+    return Buffer.concat(chunks);
+  };
+  await ok(page, { type: 'setSelection', ids: [] });
+  await separate.check();
+
+  // Glasses over each other double the copies: the last ones of 16 are over the limit (G3).
+  for (const [index, x] of [0, 100].entries()) {
+    for (let i = 0; i < 16; i += 1) {
+      const frame = { x: x + 10, y: 10, width: 20, height: 20 };
+      await addEffects(page, await rectangle(page, boards[index]!, frame, GLASS), [blur(4)]);
+    }
+  }
+  const omitted = await page.evaluate(
+    (ids) =>
+      ids.map(
+        (id) =>
+          (
+            window as unknown as {
+              __p5Host: { editor: { query(query: object): readonly unknown[] } };
+            }
+          ).__p5Host.editor.query({ type: 'exportSvgOmissions', ids: [id] }).length,
+      ),
+    boards,
+  );
+  expect(omitted[0]).toBeGreaterThan(0);
+  expect(omitted[1]).toBeGreaterThan(0);
+  await format.selectOption('svg');
+  await click();
+  await expect(message).toHaveText(
+    `Background blur is left out of SVG (${omitted[0]! + omitted[1]!} layers). Use PNG to keep it.`,
+  );
+
+  // Targets that do not project, such as an invalid instance: `exportScene` answers null.
+  const unproject = (ids: readonly string[]) =>
+    page.evaluate((gone) => {
+      type Query = (query: { type: string; ids?: readonly string[] }) => unknown;
+      const { editor } = (window as unknown as { __p5Host: { editor: { query: Query } } }).__p5Host;
+      const holder = window as unknown as { ownQuery?: Query };
+      const own = (holder.ownQuery ??= editor.query.bind(editor));
+      editor.query = (query) =>
+        query.type === 'exportScene' && query.ids?.every((id) => gone.includes(id)) === true
+          ? null
+          : own(query);
+    }, ids);
+  await unproject([boards[2]!]);
+  expect(readZip(await click()).map(({ name }) => name)).toEqual(['A.svg', 'B.svg']);
+  await unproject(boards);
+  await button.click();
+  await expect(message).toHaveText('Nothing to export');
+  await unproject([]);
+
+  // More than a ZIP holds, as if each file were 4 GiB.
+  await page.evaluate(() => {
+    const own = Object.getOwnPropertyDescriptor(Blob.prototype, 'size')!;
+    Object.defineProperty(Blob.prototype, 'size', { configurable: true, get: () => 2 ** 32 });
+    (window as unknown as { restore: () => void }).restore = () =>
+      Object.defineProperty(Blob.prototype, 'size', own);
+  });
+  await button.click();
+  await expect(message).toHaveText('Too much for one ZIP file');
+  await page.evaluate(() => (window as unknown as { restore: () => void }).restore());
+
+  // A layer over the limits of a scratch surface, on the second PDF page.
+  const huge = { x: -9000, y: -9000, width: 19_000, height: 19_000 };
+  const layer = await rectangle(page, boards[1]!, huge, RED);
+  await ok(page, {
+    type: 'setFrames',
+    frames: [{ id: boards[1]!, frame: { x: 100, y: 0, width: 1000, height: 1000 } }],
+  });
+  await addEffects(page, layer, [drop(1000, 0, 0), { kind: 'layerBlur', radius: 1000 }]);
+  await format.selectOption('pdf');
+  await button.click();
+  await expect(message).toHaveText('Too large for a PDF: B');
 });

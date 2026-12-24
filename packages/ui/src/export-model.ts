@@ -11,15 +11,13 @@ export function hasScale(format: ExportFormat): boolean {
 /** V30-U1: the PNG scales the panel offers. */
 export const EXPORT_SCALES = [0.5, 1, 2, 3, 4] as const;
 
+/** The first `length` units of `text`, without the first half of a character of two units. */
+const cut = (text: string, length: number) => text.slice(0, length).replace(/[\uD800-\uDBFF]$/, '');
+
 /** A name safe as a download file name: no path or reserved characters, at most 100 units. */
 export function safeFileName(name: string): string {
-  const cleaned = name
-    // eslint-disable-next-line no-control-regex
-    .replace(/[\u0000-\u001F\u007F/\\:*?"<>|]/g, '_')
-    .trim()
-    .slice(0, 100)
-    // The cut can leave the first half of a character of two units.
-    .replace(/[\uD800-\uDBFF]$/, '');
+  // eslint-disable-next-line no-control-regex
+  const cleaned = cut(name.replace(/[\u0000-\u001F\u007F/\\:*?"<>|]/g, '_').trim(), 100);
   const stripped = cleaned.replace(/^\.+/, '').trim();
   return stripped === '' ? 'export' : stripped;
 }
@@ -68,14 +66,16 @@ export function batchFileNames(
   scale: number,
 ): string[] {
   const taken = new Set<string>();
+  // One name in two Unicode forms is one file on macOS.
+  const key = (file: string) => file.normalize('NFC').toLowerCase();
   return names.map((name) => {
     const base = safeFileName(name);
     let file = exportFileName(base, format, scale);
-    for (let count = 2; taken.has(file.toLowerCase()); count += 1) {
+    for (let count = 2; taken.has(key(file)); count += 1) {
       const suffix = ` ${count}`;
-      file = exportFileName(`${base.slice(0, 100 - suffix.length)}${suffix}`, format, scale);
+      file = exportFileName(`${cut(base, 100 - suffix.length)}${suffix}`, format, scale);
     }
-    taken.add(file.toLowerCase());
+    taken.add(key(file));
     return file;
   });
 }
@@ -93,6 +93,23 @@ export function batchName(
 type Placed = Readonly<{
   bounds: Readonly<{ x: number; y: number; width: number; height: number }>;
 }>;
+
+/** `ids` in paint order: parents before their children, siblings as listed (V72-B1's ties). */
+export function paintOrder(
+  roots: readonly string[],
+  childrenOf: (id: string) => readonly string[],
+  ids: readonly string[],
+): string[] {
+  const wanted = new Set(ids);
+  const out: string[] = [];
+  const stack = [...roots].reverse();
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    if (wanted.has(id)) out.push(id);
+    stack.push(...[...childrenOf(id)].reverse());
+  }
+  return out;
+}
 
 /**
  * V72-B1: `items` (in paint order) by position: rows from top to bottom, left to right in a row.
