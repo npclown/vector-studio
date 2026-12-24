@@ -74,6 +74,7 @@ All existing unit tests pass unchanged, but for the style table of `m4-u4-next-h
 - Content far outside an open frame makes its opacity, blend or effect layer larger, as with a group.
 - A component set always clips, so on the canvas a variant's hanging part can be cut there while its instances show it whole.
 - Text that runs over its own box is drawn past an open frame's edge but not counted in the size of an export, as in a group today.
+- A component dropped on the part of a component set that hangs out of an open frame goes to the page: sets are entered no more than before. Backlog.
 - Zoom to fit uses the frames' boxes, so a page's outermost hanging content can lie outside the view.
 
 ## 9. Units and record
@@ -82,4 +83,5 @@ One pull request: this contract, `requirements.md` (section on frames), `host-ap
 
 - 2026-12-24 r1 (`reviewer`): NOT READY, 2 blocking (a badge dragged by its outside part left its card; the rule for hidden points broke artboard nesting and open scopes) and 5 others. r2 takes all of them.
 - r2 (`reviewer`): READY WITH FOLLOW-UPS, applied: the outside drag holds for open parents only and across an artboard's edge, and artboards keep today's check of clipping ancestors. The questions of section 7 take option (a), 추천안 자동 채택 2026-12-24.
-- Implementation, 2026-12-24. Unit tests: `tests/unit/v84-clip-content.test.ts` (A01 to A04, A06), `v84-clip-adoption.test.ts` (A05), `v84-clip-panel.test.ts` (A07). A08 and A09: `tests/v84-clip-content/`, passed headless in the cloud container (software WebGPU). The open frame's PNG equals that of a group of the same background and badge in every pixel, also with a shadow at opacity 0.5 and with a background blur; the SVG is within 3/255 away from edges. The PDF, drawn at 72 dpi with `pdftoppm`, is within 1/255 of the PNG in every pixel; the suite itself checks only the PDF's page size.
+- Implementation, 2026-12-24. Unit tests: `tests/unit/v84-clip-content.test.ts` (A01 to A04, A06), `v84-clip-adoption.test.ts` (A05), `v84-clip-panel.test.ts` (A07). A08 and A09: `tests/v84-clip-content/`, passed headless in the cloud container (software WebGPU). The open frame's PNG equals that of a group of the same background and badge in every pixel, also with a shadow at opacity 0.5 and with a background blur; the SVG is within 3/255 away from edges. The PDF, drawn at 72 dpi with `pdftoppm`, is within 1/255 of the PNG in every pixel; the suite itself checks the PDF's page size, and in its content that the badge is filled and whether a clip is set.
+- Review of the implementation (`reviewer`), 2026-12-24: READY WITH FOLLOW-UPS, applied: the studio's automatic text, caret and pen colour (V-25 slice 7) also reads layers outside an open frame, the mask group case of A04, and exports of the clipping frame in A08.

@@ -1,4 +1,5 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
 import type { Editor } from '@vector-studio/editor-core';
 import { expect, test, type Page } from '@playwright/test';
 import {
@@ -61,6 +62,40 @@ async function reference(page: Page, fill: Rgb = TEAL, x = CARD.x) {
 const clip = (page: Page, id: string, clipContent: boolean) =>
   ok(page, { type: 'setNodeProps', id, props: { clipContent } });
 
+/** A JPEG's size and the colour of its pixel at `x`, `y`, as the browser decodes it. */
+const jpegAt = (page: Page, file: Buffer, x: number, y: number) =>
+  page.evaluate(
+    async ({ base64, at }) => {
+      const image = new Image();
+      image.src = `data:image/jpeg;base64,${base64}`;
+      await image.decode();
+      const canvas = new OffscreenCanvas(image.naturalWidth, image.naturalHeight);
+      const context = canvas.getContext('2d')!;
+      context.drawImage(image, 0, 0);
+      return [canvas.width, canvas.height, ...context.getImageData(at[0]!, at[1]!, 1, 1).data];
+    },
+    { base64: file.toString('base64'), at: [x, y] },
+  );
+
+/** The page box of a one-page PDF, and how often its content fills in the badge's red and clips. */
+function pdfPage(file: Buffer) {
+  const raw = file.toString('latin1');
+  const streams = [...raw.matchAll(/stream\r?\n([\s\S]*?)\r?\nendstream/gu)].map((match) => {
+    const bytes = Buffer.from(match[1]!, 'latin1');
+    try {
+      return inflateSync(bytes).toString('latin1');
+    } catch {
+      return match[1]!;
+    }
+  });
+  const content = streams.join('\n');
+  return {
+    size: /\/MediaBox \[([^\]]+)\]/u.exec(raw)?.[1],
+    badges: content.match(/^1 0 0 rg$/gmu)?.length ?? 0,
+    clips: content.match(/\bW\*?\s+n\b/gu)?.length ?? 0,
+  };
+}
+
 test('V84-A08 exports hold the badge outside an open frame and cut it for a clipping one', async ({
   page,
 }) => {
@@ -68,28 +103,34 @@ test('V84-A08 exports hold the badge outside an open frame and cut it for a clip
   const { id } = await card(page);
   const cut = await png(page, id, 1);
   expect([cut.width, cut.height]).toEqual([100, 80]);
+  await matchesSvg(page, id, 'cut', cut);
+  const cutJpeg = await jpegAt(page, await exportFile(page, id, 'jpg'), 90, 8);
+  expect(cutJpeg.slice(0, 2)).toEqual([100, 80]);
+  const cutPdf = await exportFile(page, id, 'pdf');
+  expect(pdfPage(cutPdf)).toEqual({ size: '0 0 100 80', badges: 1, clips: 1 });
   await clip(page, id, false);
   const open = await png(page, id, 1);
   expect([open.width, open.height]).toEqual([120, 100]);
+  // The clipping frame shows the open one's picture inside its box.
+  const inside = { ...cut, data: new Float64Array(cut.data.length) };
+  for (let y = 0; y < 80; y += 1) {
+    const from = (y + 20) * open.width * 4;
+    inside.data.set(open.data.subarray(from, from + 400), y * 400);
+  }
+  expect(difference(cut, inside).worst).toBeLessThanOrEqual(1);
   await matchesSvg(page, id, 'open', open);
   for (const format of ['png', 'jpg', 'svg', 'pdf'] as const) {
     save(`open.${format}`, await exportFile(page, id, format));
   }
-  const jpeg = await exportFile(page, id, 'jpg');
-  const pdf = (await exportFile(page, id, 'pdf')).toString('latin1');
-  expect(/\/MediaBox \[([^\]]+)\]/u.exec(pdf)?.[1]).toBe('0 0 120 100');
-  const corner = await page.evaluate(async (base64) => {
-    const image = new Image();
-    image.src = `data:image/jpeg;base64,${base64}`;
-    await image.decode();
-    const canvas = new OffscreenCanvas(image.naturalWidth, image.naturalHeight);
-    const context = canvas.getContext('2d')!;
-    context.drawImage(image, 0, 0);
-    return [canvas.width, canvas.height, ...context.getImageData(110, 8, 1, 1).data];
-  }, jpeg.toString('base64'));
-  expect(corner.slice(0, 2)).toEqual([120, 100]);
-  expect(corner[2]).toBeGreaterThan(240);
-  expect(corner[3]).toBeLessThan(15);
+  const jpeg = await jpegAt(page, await exportFile(page, id, 'jpg'), 110, 8);
+  expect(jpeg.slice(0, 2)).toEqual([120, 100]);
+  expect(jpeg[2]).toBeGreaterThan(240);
+  expect(jpeg[3]).toBeLessThan(15);
+  expect(pdfPage(await exportFile(page, id, 'pdf'))).toEqual({
+    size: '0 0 120 100',
+    badges: 1,
+    clips: 0,
+  });
 
   await ok(page, { type: 'setNodeProps', id, props: { visible: false } });
   const same = await png(page, await reference(page), 1);
@@ -244,9 +285,12 @@ test('V84-A09 the switch in the panel: see, click and nudge the part outside, un
   await expect(box).toBeChecked();
   await box.uncheck();
   expect((await read()).open).toBe(true);
+  await expect(box).not.toBeChecked();
   await ok(page, { type: 'setSelection', ids: [] });
   await expect.poll(redness, { timeout: 30_000 }).toBeGreaterThan(240);
+  await ok(page, { type: 'setSelection', ids: [id] });
   save('canvas-open.png', await page.screenshot());
+  await ok(page, { type: 'setSelection', ids: [] });
 
   // A click on the outer part selects the badge; a nudge by it leaves the badge in the card.
   const from = await client(212, 88);

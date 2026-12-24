@@ -196,6 +196,25 @@ describe('V84-A05 dragging by the part outside', () => {
     expect(copyOf(at(400, 85))).toBe('p1');
   });
 
+  it('the original of an Alt-drag, itself a frame, still takes part in the search', () => {
+    // The badge is a frame: at the press the innermost frame is the original, at the release q.
+    const red = { r: 1, g: 0, b: 0, a: 1 };
+    const badge = frame('a', 'f', box(80, -20, 40, 40), [], { fill: red });
+    const copyOf = (to: PagePoint) => {
+      const target = editorOf([
+        frame('f', 'p1', box(100, 100, 100, 100), ['a'], OPEN),
+        badge,
+        frame('q', 'p1', box(230, 0, 300, 90), []),
+      ]);
+      ok(target, { type: 'setSelection', ids: ['a'] });
+      drag(target, OUT, to, true);
+      return nodeIn(target, target.getSnapshot().selection[0]!).parent;
+    };
+    // Released over the original, which is the owner at the press too, so the copy stays.
+    expect(copyOf(at(218, 85))).toBe('f');
+    expect(copyOf(at(240, 85))).toBe('q');
+  });
+
   it('a component dropped on a set joins it first', () => {
     const set: Box = box(210, 60, 200, 60);
     const variant = (id: string, parent: string, bounds: Box, value?: string): Loose => ({

@@ -1212,7 +1212,7 @@ type FrameUnit = Readonly<{
 
 /**
  * The scene nodes of a frame (section 5), outer first: the outer container, its content
- * container (rect clip) holding the background and `children`, and the border. The paints are
+ * container (rect clip, none when the frame is open: V84-R1) holding the background and `children`, and the border. The paints are
  * composed in the unit's own box (M4-P1): an instance's in the instance's frame, not the source's.
  * With a border inside or outside the edge the background is the border's outline too, below the
  * content container instead of in it, whose clip has other edges (V71-R2).

@@ -796,8 +796,8 @@ export function boundsOf(document: DocumentV8, ids: readonly string[]): Frame | 
  * V-37 section 6.3: the deepest visible source node of the instance `id` hit at `point` (page
  * space), by the M1 section 6 rules over its expansion: the topmost leaf, or frame on its
  * background or border, in reverse paint order. A point on the instance's own background or
- * border gives its source's ID. Null for a point outside what the instance shows (V84-E1), a hidden or locked
- * instance (or one under such an ancestor), an invalid expansion, or a node that is no
+ * border gives its source's ID. Null for a point outside what the instance shows (V84-E1), a
+ * hidden or locked instance (or one under such an ancestor), an invalid expansion, or a node that is no
  * instance. Other nodes drawn over the instance do not hide it from the query.
  */
 export function instanceLayerAt(

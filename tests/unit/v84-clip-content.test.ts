@@ -126,6 +126,7 @@ describe('V84-A01 clipContent in the document', () => {
     expect(target.execute({ type: 'paste', text: older })).toMatchObject({
       ok: false,
       code: 'document.invalid-field',
+      path: expect.stringMatching(/clipContent$/u) as string,
     });
   });
 });
@@ -229,6 +230,17 @@ describe('V84-A03 visual bounds', () => {
     expect(of({ flipX: true })).toEqual(box(380, 80, 120, 120));
   });
 
+  it('an open frame inside a component counts in its instance as in the component', () => {
+    const nodes = (inner: Record<string, unknown>) => [
+      { ...frame('f', 'p1', box(100, 100, 100, 100), ['g'], OPEN), type: 'symbol' },
+      frame('g', 'f', box(50, 50, 50, 50), ['a'], inner),
+      rect('a', 'g', box(40, 40, 40, 40)),
+      instance('i'),
+    ];
+    expect(bounds(nodes(OPEN), 'i')).toEqual(box(400, 100, 130, 130));
+    expect(bounds(nodes({}), 'i')).toEqual(box(400, 100, 100, 100));
+  });
+
   it('an export is as large as the frame and its badge', () => {
     const area = (extra: Record<string, unknown>) => {
       const scene = editorOf(card(extra)).query({ type: 'exportScene', ids: ['f'] })!;
@@ -272,6 +284,32 @@ describe('V84-A04 hits', () => {
     ];
     expect(hit(inside({}))).toEqual([]);
     expect(hit(inside(OPEN))).toEqual(['a']);
+  });
+
+  it('a mask above still hides it', () => {
+    const under = (extra: Record<string, unknown>) => {
+      const { fill: _f, stroke: _s, ...plain } = frame('m', 'p1', box(0, 0, 215, 300), ['k', 'f']);
+      void [_f, _s];
+      const { cornerRadii: _c, ...mask } = rect('k', 'm', box(0, 0, 215, 300));
+      void _c;
+      return [
+        { ...plain, type: 'maskGroup' } as Loose,
+        {
+          ...mask,
+          type: 'path',
+          path: {
+            verbs: ['move', 'line', 'line', 'line', 'close'],
+            points: [0, 0, 1, 0, 1, 1, 0, 1],
+            fillRule: 'nonzero',
+          },
+        },
+        { ...card(extra)[0]!, parent: 'm' },
+        card()[1]!,
+      ];
+    };
+    expect(hit(under(OPEN))).toEqual(['a']);
+    expect(hit(under(OPEN), { x: 218, y: 90 })).toEqual([]);
+    expect(hit(under({}))).toEqual([]);
   });
 
   it('an instance shows and hits what its component does', () => {
