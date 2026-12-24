@@ -299,7 +299,7 @@ describe('V107-A02 the press', () => {
     }
   });
 
-  it('takes, of handles at one place, the one whose corner is nearest', () => {
+  it('takes, of handles at one place, the one whose corner the pointer is toward', () => {
     for (const [dx, dy, corner] of [
       [-3, -3, 0],
       [3, -3, 1],
@@ -537,6 +537,19 @@ describe('V107-A03 radii that are not whole or above the limits', () => {
     expect(handles(square)!.points[0]).toEqual(handles(square)!.points[2]);
     drag(square, [at(87, 387), at(77, 377)], alt);
     expect(radii(square, 'q')).toEqual([100, 0, 10, 0]);
+    // Exactly on that place the larger corner is taken, whichever comes first.
+    for (const stored of [
+      [100, 0, 0, 0],
+      [0, 0, 100, 0],
+    ]) {
+      const exact = editorOf(scene({ q: { cornerRadii: stored } }));
+      select(exact, 'q');
+      const large = stored.indexOf(100);
+      const from = handles(exact)!.points[large]!;
+      const out = large === 0 ? -10 : 10;
+      drag(exact, [from, plus(from, out, out)], alt);
+      expect(radii(exact, 'q')).toEqual(stored.map((radius) => (radius === 100 ? 90 : 0)));
+    }
     // Stored so, and without Alt.
     const target = editorOf(scene({ q: { cornerRadii: [100, 0, 0, 0] } }));
     select(target, 'q');
@@ -549,6 +562,8 @@ describe('V107-A03 radii that are not whole or above the limits', () => {
     const target = editorOf(scene({ r: { cornerRadii: [90, 30, 60, 20] } }));
     select(target, 'r');
     const before = target.query({ type: 'document' });
+    const drawn = handles(target)!.radii;
+    const grown: number[] = [];
     for (const index of [0, 1, 2, 3]) {
       const from = handles(target)!.points[index]!;
       const inward = [
@@ -558,19 +573,37 @@ describe('V107-A03 radii that are not whole or above the limits', () => {
         [20, -20],
       ][index]!;
       drag(target, [from, plus(from, inward[0]!, inward[1]!)], alt);
-      // Each corner already meets a neighbour, or grows by whole steps only.
-      const after = radii(target, 'r');
+      // A corner that already meets a neighbour stays; another grows by a visible amount.
       if (target.query({ type: 'document' }) !== before) {
-        expect(after[index]).toBeGreaterThan(handles(target)!.radii[index]! - 1e-9);
+        expect(radii(target, 'r')[index]! - drawn[index]!).toBeGreaterThan(0.5);
         ok(target, { type: 'undo' });
+        grown.push(index);
       }
       expect(target.query({ type: 'document' })).toBe(before);
     }
+    expect(grown).toEqual([1, 2]);
     // The two corners that meet a neighbour on both sides cannot grow: no step at all.
     const tight = editorOf(scene({ r: { cornerRadii: [999, 999, 999, 999] } }));
     select(tight, 'r');
     drag(tight, [at(150, 150), at(170, 170)], alt);
     expect(depth(tight)).toBe(0);
+    // Sides whose limits differ from the limited radii by rounding, with and without Alt.
+    for (const [side, modifiers] of [
+      [126, alt],
+      [125, none],
+      [127, alt],
+      [67, none],
+    ] as const) {
+      const pill = editorOf(
+        scene({ r: { frame: box(100, 100, side, side), cornerRadii: [999, 999, 999, 999] } }),
+      );
+      select(pill, 'r');
+      const stored = pill.query({ type: 'document' });
+      const from = handles(pill)!.points[0];
+      drag(pill, [plus(from, -2, -2), plus(from, 18, 18)], modifiers);
+      expect(pill.query({ type: 'document' })).toBe(stored);
+      expect(depth(pill)).toBe(0);
+    }
   });
 
   it('keeps the other corners when rounding puts a limit a hair under zero', () => {

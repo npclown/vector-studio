@@ -97,7 +97,7 @@ const distance = (a: PagePoint, b: PagePoint) => Math.hypot(a.x - b.x, a.y - b.y
 
 /**
  * V107-T1: the handle a press at `point` takes: the nearest within reach, and of handles at one
- * place the one whose corner the pointer is toward, seen from the handle.
+ * place the one whose corner the pointer is toward, seen from the handle, then the larger corner.
  */
 export function cornerHit(
   target: CornerTarget,
@@ -117,7 +117,10 @@ export function cornerHit(
     const d = distance(point, points[index]);
     if (d > reach) continue;
     const tied = best !== null && Math.abs(d - bestDistance) <= 1e-9 * Math.max(1, reach);
-    if (tied ? toward(index) > toward(best!) : d < bestDistance) {
+    const ahead = tied ? toward(index) - toward(best!) : 0;
+    // Exactly on the handle, the larger corner: the one a drag has just made.
+    const larger = target.drawn[index] > target.drawn[best ?? index];
+    if (tied ? ahead > 0 || (ahead === 0 && larger) : d < bestDistance) {
       best = index;
       bestDistance = d;
     }
@@ -149,7 +152,8 @@ export function cornerDrag(
   // Never under the radius of the press: limited radii meet their neighbours but for rounding.
   const limit = single ? Math.max(before, Math.min(width - across, height - along)) : target.max;
   const radius = Math.min(Math.max(Math.round(before + t), 0), limit);
-  if (radius === before) return null;
+  // A limit can differ from a limited radius by rounding only.
+  if (Math.abs(radius - before) <= 1e-9 * Math.max(1, before)) return null;
   // With `single` the others take their drawn radii, so that the result is drawn as stored.
   const [a, b, c, d] = drawn.map((other, corner) => (single && corner !== index ? other : radius));
   return { type: 'setStyle', ids: [target.id], style: { cornerRadii: [a!, b!, c!, d!] } };
