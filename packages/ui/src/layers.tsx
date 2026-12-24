@@ -16,6 +16,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
 } from 'react';
@@ -39,9 +40,11 @@ import {
 } from './layer-model.js';
 import { Icon } from './icons.js';
 import { INDENT, insideAny } from './layer-drag.js';
+import { pageKeyStep, pageStepCommand } from './page-drag.js';
 import { countRender } from './render-probe.js';
 import { runAction, type ActionButton } from './toolbar-model.js';
 import { useLayerDrag } from './use-layer-drag.js';
+import { usePageDrag, type PageDragView } from './use-page-drag.js';
 
 // MVP M8 contract, section 7.2 (M8-L2 to L4, M8-Q7 (a)): the page list and the layer tree. Each
 // control commits through one public command, so a document edit is one undo step; an invalid
@@ -69,6 +72,22 @@ const LIST_ROWS = { margin: 0, padding: 0 } as const;
 // V48-D4: the host's accent colour, or the system's.
 const DROP_COLOR = 'var(--vs-accent, Highlight)';
 const DROP_LINE_PX = 2;
+
+/**
+ * V97-D2: the marks of entry `index` of the page list during a drag: the dragged page's button at
+ * half opacity, and a line on the edge of the entry beside the target gap. The line is an inset
+ * shadow, so the list keeps its size.
+ */
+function pageDragMarks(view: PageDragView | null, id: string, index: number, count: number) {
+  if (view === null) return {};
+  const edge =
+    view.gap === index ? 'before' : view.gap === count && index === count - 1 ? 'after' : null;
+  if (edge === null)
+    return view.id === id ? { 'data-page-dragged': '', style: { opacity: 0.5 } } : {};
+  const sign = edge === 'before' ? 1 : -1;
+  const offset = view.column ? `0 ${sign * DROP_LINE_PX}px` : `${sign * DROP_LINE_PX}px 0`;
+  return { 'data-page-drop': edge, style: { boxShadow: `inset ${offset} 0 ${DROP_COLOR}` } };
+}
 
 const documentOf = (snapshot: EditorSnapshot) => snapshot.document;
 
@@ -127,9 +146,12 @@ function NameInput({
   onChange,
   onCommit,
   onCancel,
+  marks = {},
 }: Readonly<{
   label: string;
   draft: Draft;
+  /** V97-D2: the drop mark of a page's textbox. */
+  marks?: Readonly<{ 'data-page-drop'?: string; style?: CSSProperties }>;
   onChange: (value: string) => void;
   onCommit: () => void;
   onCancel: () => void;
@@ -148,7 +170,8 @@ function NameInput({
       // A double-click opened it to type in.
       autoFocus
       value={draft.value}
-      style={NAME_INPUT}
+      {...marks}
+      style={{ ...NAME_INPUT, ...marks.style }}
       // V94-U4: typing replaces the name.
       onFocus={(event) => event.currentTarget.select()}
       onChange={(event) => onChange(event.target.value)}
@@ -204,10 +227,24 @@ export function PageList() {
   const { draft } = rename;
   /** The row that took the first click of the current series, if one did. */
   const clicked = useRef<string | null>(null);
+  /** V97-D3: a drag ended the click series, so the next click on a row counts as a first one. */
+  const fresh = useRef(false);
+  /** The click after a drag opens no rename, whatever its count. */
+  const single = useRef(false);
+  const nav = useRef<HTMLElement | null>(null);
+  const drag = usePageDrag({
+    nav,
+    pages,
+    send: (command) => show(execute(command)),
+    onStart: () => {
+      clicked.current = null;
+      fresh.current = true;
+    },
+  });
   return (
     <div role="group" aria-label="pages" style={PAGES}>
-      <nav data-testid="pages" style={ROW}>
-        {pageButtons(pages, active).map((button) =>
+      <nav ref={nav} data-testid="pages" style={ROW}>
+        {pageButtons(pages, active).map((button, index) =>
           draft !== null && draft.id === button.id ? (
             <NameInput
               key={button.testId}
@@ -216,6 +253,7 @@ export function PageList() {
               onChange={rename.change}
               onCommit={rename.commit}
               onCancel={rename.cancel}
+              marks={pageDragMarks(drag.view, button.id, index, pages.length)}
             />
           ) : (
             <button
@@ -223,12 +261,27 @@ export function PageList() {
               type="button"
               data-testid={button.testId}
               aria-pressed={button.pressed}
+              {...pageDragMarks(drag.view, button.id, index, pages.length)}
+              onPointerDown={(event) => drag.onPointerDown(event, button.id)}
+              onKeyDown={(event) => {
+                const step = pageKeyStep(event);
+                if (step === 0) return;
+                // Alt+ArrowLeft and Alt+ArrowRight are the browser's back and forward.
+                event.preventDefault();
+                const command = pageStepCommand(pages, button.id, step);
+                // React keeps the focus on the button it moves.
+                if (command !== null) show(execute(command));
+              }}
               onClick={(event) => {
-                if (event.detail <= 1) clicked.current = button.id;
+                if (event.detail <= 1 || fresh.current) clicked.current = button.id;
+                // The browser may count this click as the second of the series the drag was in.
+                single.current = fresh.current && event.detail > 1;
+                fresh.current = false;
                 if (clicked.current === button.id) show(execute(button.command));
               }}
               onDoubleClick={() => {
-                if (clicked.current === button.id) rename.start(button.id, button.label);
+                if (single.current) single.current = false;
+                else if (clicked.current === button.id) rename.start(button.id, button.label);
               }}
             >
               {button.label}
@@ -239,6 +292,8 @@ export function PageList() {
       <Actions
         buttons={pageActions(pages, active)}
         onRun={(button, event) => {
+          // A press on an action starts or continues a series of its own (V97-D3).
+          fresh.current = false;
           if (event.detail > 1) return;
           clicked.current = null;
           show(runPageAction(execute, button));
