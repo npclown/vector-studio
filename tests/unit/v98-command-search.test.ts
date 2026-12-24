@@ -690,6 +690,7 @@ describe('V98-A06 search', () => {
       'Align vertical centres',
       'Align bottom',
       'Select all',
+      'Scale',
       'Distribute horizontal spacing',
       'Distribute vertical spacing',
       'Flip horizontal',
@@ -698,7 +699,7 @@ describe('V98-A06 search', () => {
     ]);
     expect(labels('ALIGN   Left')).toEqual(['Align left']);
     // Words match in any order, inside a word too.
-    expect(labels('le al')).toEqual(['Align left', 'Select all']);
+    expect(labels('le al')).toEqual(['Align left', 'Scale', 'Select all']);
     expect(labels('ali le')[0]).toBe('Align left');
     expect(labels('pen')).toEqual(['Pen', 'Pencil', 'Open or close path']);
   });

@@ -110,7 +110,7 @@ export type PickState = Readonly<{
  * the box's own axes (where M2 press precedence would resize, edge-resize or rotate).
  */
 export function mayPickGuide(state: PickState, x: number, y: number): boolean {
-  if (state.tool !== 'select' || state.busy) return false;
+  if ((state.tool !== 'select' && state.tool !== 'scale') || state.busy) return false;
   const corners = state.corners;
   if (corners === null || corners.length !== 4) return true;
   const { position, zoom } = state.camera;

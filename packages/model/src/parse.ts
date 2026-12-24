@@ -163,6 +163,9 @@ export const MAX_TREE_DEPTH = 256;
 /** The most UTF-16 units of one text node's runs together (M6a-S4). */
 export const MAX_TEXT_LENGTH = 16_384;
 
+/** The greatest size of a text run, in page units (M6a-S2). */
+export const MAX_TEXT_SIZE = 4096;
+
 /** The most stops of one gradient (M4-S2); mirrors the contracts `SCENE_MAX_GRADIENT_STOPS`. */
 export const MAX_GRADIENT_STOPS = 16;
 
@@ -1055,8 +1058,8 @@ function readFlip(record: Record<string, unknown>, path: Path): ContentFlip {
 }
 
 const IMAGE_SCALE_MODES: readonly ImageScaleMode[] = ['fill', 'fit', 'stretch', 'tile'];
-const MIN_IMAGE_SCALE = 0.01;
-const MAX_IMAGE_SCALE = 100;
+export const MIN_IMAGE_SCALE = 0.01;
+export const MAX_IMAGE_SCALE = 100;
 const CROP_KEYS = ['x', 'y', 'zoom'] as const;
 const MAX_CROP_ZOOM = 100;
 
@@ -1332,7 +1335,7 @@ function readRun(value: unknown, path: Path, styles: boolean): TextRun {
   const record = readRecord(value, ['text', 'family', 'size', 'color', ...present], path);
   const text = readString(record.text, [...path, 'text']);
   const family = readFamily(record.family, [...path, 'family']);
-  const size = readNumber(record.size, [...path, 'size'], 0, 4096);
+  const size = readNumber(record.size, [...path, 'size'], 0, MAX_TEXT_SIZE);
   if (size === 0) invalid([...path, 'size']);
   const gradient = styles && isPlainObject(record.color) && Object.hasOwn(record.color, 'kind');
   const color = (gradient ? readPaint : readColor)(record.color, [...path, 'color']);
@@ -1784,7 +1787,7 @@ const PRIMARY_ALIGNS: readonly AutoLayout['primaryAlign'][] = [
 ];
 const COUNTER_ALIGNS: readonly AutoLayout['counterAlign'][] = ['start', 'center', 'end'];
 /** The greatest size limit (V78-S3). */
-const MAX_LAYOUT_LIMIT = 100000;
+export const MAX_LAYOUT_LIMIT = 100000;
 const LAYOUT_POSITIONS = ['auto', 'absolute'] as const;
 const AXIS_SIZINGS: readonly AxisSizing[] = ['fixed', 'hug', 'fill'];
 /** V34-S3: the bound of `gap` (either sign) and of each padding. */
@@ -1968,7 +1971,7 @@ function readTypographyField(key: keyof Typography, value: unknown, path: Path):
     case 'family':
       return readFamily(value, path);
     case 'size': {
-      const size = readNumber(value, path, 0, 4096);
+      const size = readNumber(value, path, 0, MAX_TEXT_SIZE);
       if (size === 0) invalid(path);
       return size;
     }
