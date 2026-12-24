@@ -57,6 +57,14 @@ import {
   movedCrop,
   type CropTarget,
 } from './image-crop.js';
+import {
+  gradientOverlay,
+  gradientSlot,
+  gradientTarget,
+  keepsSlot,
+  sameSlot,
+  type GradientTarget,
+} from './gradient-edit.js';
 import { boundsOf, instanceLayerAt, instanceLayerCorners, isLocked } from './hit-test.js';
 import { createEyedropperTool, sampleColor } from './eyedropper.js';
 import { createCounterIdSource } from './ids.js';
@@ -127,6 +135,7 @@ import {
   createSelectTool,
   createTextTool,
   selectionHandles,
+  type GradientSupport,
   type ImageCropSupport,
 } from './tools.js';
 import {
@@ -159,6 +168,7 @@ import type {
   KeyBinding,
   PagePoint,
   PathAnchorRef,
+  GradientEditState,
   ImageCropState,
   PathEditState,
   Platform,
@@ -372,8 +382,8 @@ type Gesture = {
   selection: readonly string[];
   /** Path edit mode when the gesture began; its anchor selection is restored on cancel. */
   pathEdit: PathEditState | null;
-  /** Whether this is a drag of crop mode, which ends with the mode (V83-E3). */
-  crop: boolean;
+  /** The mode this is a drag of, crop (V83-E3) or gradient edit (V91-E1), which it ends with. */
+  mode: 'crop' | 'gradient' | null;
   /**
    * The IDs the gesture's updates and replaces accepted, each judged against the document its
    * draw ran on (M7 contract, section 6), discarded steps included.
@@ -548,7 +558,7 @@ const ONCE_PER_PRESS: ReadonlySet<string> = new Set([
  * The commands that commit an active text gesture first by the forced end (M6b contract,
  * section 7.3), then run on the committed document: every document command, `undo`, `redo`,
  * `loadDocument`, `setTool`, `setSelection`, `setScope`, `enterTextEdit`, `enterPathEdit`,
- * `enterImageCrop` (V83-E3), `exitTextEdit`, `endComposition`, `setActivePage` (also to the
+ * `enterImageCrop` (V83-E3), `enterGradientEdit` (V91-E1), `exitTextEdit`, `endComposition`, `setActivePage` (also to the
  * current page), `toggleTextStyle` (V49-E2) and `toggleTextList` (V70-E5). The input paths
  * (`pointercancel`, a press, an acting edit-mode key) end it in `dispatch`.
  */
@@ -563,6 +573,7 @@ const FORCED_END_COMMANDS: ReadonlySet<string> = new Set([
   'enterTextEdit',
   'enterPathEdit',
   'enterImageCrop',
+  'enterGradientEdit',
   'exitTextEdit',
   'endComposition',
   'setActivePage',
@@ -628,6 +639,7 @@ const ERROR_CODES: ReadonlySet<string> = new Set<EditorErrorCode>([
   'editor.image-invalid',
   'editor.image-too-large',
   'editor.image-no-target',
+  'editor.gradient-no-target',
   'editor.invalid-svg',
   'editor.empty-svg',
 ]);
@@ -965,6 +977,10 @@ class EditorCore implements Editor {
   private pathEdit: PathEditState | null = null;
   /** Crop mode (V-83 contract, V83-E3), or null. */
   private imageCrop: ImageCropState | null = null;
+  /** Gradient edit mode (V-91 contract, V91-E1), or null. */
+  private gradientEdit: GradientEditState | null = null;
+  /** The mode's node as the last sync saw it, to tell whether its slot still names the gradient. */
+  private gradientNode: NodeV8 | null = null;
   /**
    * The edited path whose edit mode a scope change ended; the exit is raised at the next
    * selection change or when the top-level command ends, so a frame entry keeps its scope and
@@ -1150,6 +1166,7 @@ class EditorCore implements Editor {
         this.textSupport,
         options.adoptIntoFrames === true,
         this.cropSupport,
+        this.gradientSupport,
         this.platform,
       ),
     );
@@ -1622,6 +1639,7 @@ class EditorCore implements Editor {
           // The cleared selection ends path edit mode; the page switch ends text edit mode.
           this.syncPathEdit();
           this.syncImageCrop();
+          this.syncGradientEdit();
           this.syncTextEdit();
         }
         return { ok: true, ids: [] };
@@ -1638,6 +1656,7 @@ class EditorCore implements Editor {
           // Another tool ends path and text edit mode (M3 section 4, M6b section 3.3).
           this.syncPathEdit();
           this.syncImageCrop();
+          this.syncGradientEdit();
           this.syncTextEdit();
         }
         return { ok: true, ids: [] };
@@ -1787,6 +1806,7 @@ class EditorCore implements Editor {
         this.interrupt();
         if (this.tool !== 'select') this.run({ type: 'setTool', tool: 'select' });
         this.endImageCrop();
+        this.endGradientEdit();
         // Set first, so the selection change to `[id]` keeps it; the event follows the
         // selection's (section 4).
         this.pathEdit = deepFreeze({ id, anchors: [] });
@@ -1811,6 +1831,7 @@ class EditorCore implements Editor {
         }
         if (this.imageCrop?.id === id) return { ok: true, ids: [] };
         this.endImageCrop();
+        this.endGradientEdit();
         this.interrupt();
         if (this.tool !== 'select') this.run({ type: 'setTool', tool: 'select' });
         this.setPathEditState(null);
@@ -1822,6 +1843,35 @@ class EditorCore implements Editor {
       }
       case 'exitImageCrop':
         this.endImageCrop();
+        return { ok: true, ids: [] };
+      case 'enterGradientEdit': {
+        const { id } = command;
+        if (typeof id !== 'string') return failure('editor.invalid-command', '/id');
+        const paint = gradientSlot(command.paint);
+        if (paint === null) return failure('editor.invalid-command', '/paint');
+        const base = this.gestureState?.base ?? this.document;
+        if (nodeIn(base, id) === undefined || pageOf(documentTree(base), id) !== this.activePage) {
+          return failure('editor.unknown-node');
+        }
+        if (gradientTarget(base, this.activePage, { id, paint }) === null) {
+          return failure('editor.gradient-no-target', '/paint');
+        }
+        const current = this.gradientEdit;
+        if (current?.id === id && sameSlot(current.paint, paint)) return { ok: true, ids: [] };
+        this.endGradientEdit();
+        this.endImageCrop();
+        this.interrupt();
+        if (this.tool !== 'select') this.run({ type: 'setTool', tool: 'select' });
+        this.setPathEditState(null);
+        if (this.textEdit !== null) this.run({ type: 'exitTextEdit' });
+        this.gradientEdit = deepFreeze({ id, paint });
+        this.gradientNode = nodeIn(this.document, id) ?? null;
+        this.setSelectionState([id]);
+        this.refresh({ type: 'session', field: 'gradientEdit' });
+        return { ok: true, ids: [] };
+      }
+      case 'exitGradientEdit':
+        this.endGradientEdit();
         return { ok: true, ids: [] };
       case 'setPathSelection': {
         const refs: unknown = command.anchors;
@@ -1962,8 +2012,12 @@ class EditorCore implements Editor {
         case 'pages':
           return this.document.pages;
         case 'handles':
-          // Null in path and text edit mode (M3 section 4, M6b-S1) and crop mode (V83-E5).
-          return this.pathEdit === null && this.textEdit === null && this.imageCrop === null
+          // Null in path and text edit mode (M3 section 4, M6b-S1), crop mode (V83-E5) and
+          // gradient edit mode (V91-E3).
+          return this.pathEdit === null &&
+            this.textEdit === null &&
+            this.imageCrop === null &&
+            this.gradientEdit === null
             ? selectionHandles(this.document, this.activePage, this.selection)
             : null;
         case 'viewportSize':
@@ -1990,6 +2044,12 @@ class EditorCore implements Editor {
           return this.pathEdit;
         case 'pathOverlay':
           return this.pathEdit === null ? null : pathEditOverlay(this.document, this.pathEdit);
+        case 'gradientEdit':
+          return this.gradientEdit;
+        case 'gradientOverlay': {
+          const target = this.gradientTarget();
+          return target === null ? null : gradientOverlay(this.document, target);
+        }
         case 'imageCrop':
           return this.imageCrop;
         case 'imageCropOverlay': {
@@ -2352,6 +2412,14 @@ class EditorCore implements Editor {
       }
       if (binding.action === 'enterScope' || binding.action === 'exitScope') {
         this.endImageCrop();
+        return nothing;
+      }
+    }
+    if (this.gradientEdit !== null) {
+      // V91-T5: Enter and Escape end the mode; Delete would remove the layer, not a stop.
+      if (binding.action === 'delete') return nothing;
+      if (binding.action === 'enterScope' || binding.action === 'exitScope') {
+        this.endGradientEdit();
         return nothing;
       }
     }
@@ -2764,7 +2832,7 @@ class EditorCore implements Editor {
       accepted: [],
       selection: this.selection,
       pathEdit: this.pathEdit,
-      crop: false,
+      mode: null,
       text,
       placed: new Set(),
       starts: new Map(),
@@ -3086,6 +3154,7 @@ class EditorCore implements Editor {
     diagnostics.forEach((event) => this.emit(event));
     this.syncPathEdit(cause === 'load' ? null : previous);
     this.syncImageCrop(cause === 'load' || scopeChanged);
+    this.syncGradientEdit(cause === 'load' || scopeChanged);
     this.syncTextEdit(cause === 'load' ? null : previous);
   }
 
@@ -3141,9 +3210,11 @@ class EditorCore implements Editor {
     this.opacityFirst = null;
     this.selection = Object.freeze([...ids]);
     this.refresh({ type: 'session', field: 'selection' });
-    // A selection other than `[id]` ends path and text edit mode, and crop mode.
+    // A selection other than `[id]` ends path and text edit mode, crop mode and gradient
+    // edit mode.
     this.syncPathEdit();
     this.syncImageCrop();
+    this.syncGradientEdit();
     this.syncTextEdit();
   }
 
@@ -3153,6 +3224,7 @@ class EditorCore implements Editor {
     this.scope = scope;
     this.refresh({ type: 'session', field: 'scope' });
     this.endImageCrop();
+    this.endGradientEdit();
     if (this.pathEdit !== null) {
       this.scopeExit = this.pathEdit.id;
       if (!this.holding) this.syncPathEdit();
@@ -3245,7 +3317,7 @@ class EditorCore implements Editor {
   private endImageCrop(): void {
     if (this.imageCrop === null) return;
     this.imageCrop = null;
-    if (this.gestureState?.crop === true) {
+    if (this.gestureState?.mode === 'crop') {
       this.gestureState.selection = this.selection;
       this.interrupt();
     }
@@ -3265,13 +3337,61 @@ class EditorCore implements Editor {
     if (!kept) this.endImageCrop();
   }
 
+  /** Gradient edit mode's target in the current document, or null outside the mode. */
+  private gradientTarget(): GradientTarget | null {
+    return this.gradientEdit === null
+      ? null
+      : gradientTarget(this.document, this.activePage, this.gradientEdit);
+  }
+
+  /** Ends gradient edit mode and cancels a drag of it (V91-E1), as `endImageCrop` does. */
+  private endGradientEdit(): void {
+    if (this.gradientEdit === null) return;
+    this.gradientEdit = null;
+    this.gradientNode = null;
+    if (this.gestureState?.mode === 'gradient') {
+      this.gestureState.selection = this.selection;
+      this.interrupt();
+    }
+    this.refresh({ type: 'session', field: 'gradientEdit' });
+  }
+
+  /** Ends gradient edit mode when its rules no longer hold (V91-E1), or always with `end`. */
+  private syncGradientEdit(end = false): void {
+    if (this.gradientEdit === null) return;
+    const { id, paint } = this.gradientEdit;
+    const before = this.gradientNode;
+    const node = nodeIn(this.document, id);
+    this.gradientNode = node ?? null;
+    const kept =
+      !end &&
+      this.tool === 'select' &&
+      this.selection.length === 1 &&
+      this.selection[0] === id &&
+      before !== null &&
+      node !== undefined &&
+      keepsSlot(before, node, paint) &&
+      this.gradientTarget() !== null;
+    if (!kept) this.endGradientEdit();
+  }
+
+  /** What the select tool reads of gradient edit mode (V-91 contract, section 4). */
+  private readonly gradientSupport: GradientSupport = {
+    target: () => this.gradientTarget(),
+    begin: () => {
+      if (!this.beginGesture()) return false;
+      this.gestureState!.mode = 'gradient';
+      return true;
+    },
+  };
+
   /** What the select tool reads of crop mode (V-83 contract, section 5). */
   private readonly cropSupport: ImageCropSupport = {
     target: () => this.cropTarget(),
     accepts: (node) => this.canDoubleClickCrop(node),
     begin: () => {
       if (!this.beginGesture()) return false;
-      this.gestureState!.crop = true;
+      this.gestureState!.mode = 'crop';
       return true;
     },
   };
@@ -3466,6 +3586,7 @@ class EditorCore implements Editor {
     // `run` has already committed an active text gesture (section 7.3); any other is cancelled.
     this.interrupt();
     if (this.tool !== 'select') this.run({ type: 'setTool', tool: 'select' });
+    this.endGradientEdit();
     // Set first, so the selection change to `[id]` keeps it; the event follows the selection's.
     this.textEdit = deepFreeze({ id, pending: null, ...caret, composition: null });
     this.goalX = null;
@@ -4534,6 +4655,7 @@ class EditorCore implements Editor {
       scope: this.scope,
       pathEdit: this.pathEdit,
       imageCrop: this.imageCrop,
+      gradientEdit: this.gradientEdit,
       textEdit: this.textEdit,
       textStyle: this.textStyle,
       polygonSides: this.polygonSides,

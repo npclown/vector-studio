@@ -49,6 +49,14 @@ import {
   type CropCorner,
   type CropTarget,
 } from './image-crop.js';
+import {
+  gradientCommand,
+  gradientHit,
+  movedEnd,
+  movedStop,
+  type GradientHandle,
+  type GradientTarget,
+} from './gradient-edit.js';
 import { isModifierKey } from './keymap.js';
 import { canonicalRefs, hasRef, pathTargetAt, segmentParameter } from './path-edit.js';
 import { inSegment, outSegment, readAnchorModel } from './paths.js';
@@ -1192,6 +1200,19 @@ type SelectState =
       /** The pointer of the last update; null before the first movement. */
       last: LastPointer | null;
     }
+  | {
+      /**
+       * A drag in gradient edit mode (V-91 contract, section 4). `target` is the gradient at the
+       * press, from which every update starts.
+       */
+      kind: 'gradient';
+      start: PagePoint;
+      moved: boolean;
+      target: GradientTarget;
+      handle: GradientHandle;
+      /** The pointer of the last update; null before the first movement. */
+      last: LastPointer | null;
+    }
   /**
    * A press with the deep key that waits (V93-D2): a release selects the inner node, a drag runs
    * `event` as the press without that key's meaning. Tool state, not a gesture.
@@ -1288,6 +1309,14 @@ export type ImageCropSupport = Readonly<{
   begin(): boolean;
 }>;
 
+/** What the select tool needs of gradient edit mode (V-91 contract, section 4). */
+export type GradientSupport = Readonly<{
+  /** The edited gradient as it is now, or null outside the mode. */
+  target(): GradientTarget | null;
+  /** Begins the gesture of a handle drag, which ends with the mode. */
+  begin(): boolean;
+}>;
+
 /**
  * The select tool. `expansions` is the editor's expansion cache, which hit testing shares with
  * the projector (MVP M7 contract, M7-X4); by default the tool has its own.
@@ -1299,6 +1328,7 @@ export function createSelectTool(
   /** V-25 slice 4: a finished move drops its nodes into the frame under the pointer. */
   adoptIntoFrames = false,
   crop: ImageCropSupport | null = null,
+  gradient: GradientSupport | null = null,
   platform: Platform = 'other',
 ): Tool {
   let state: SelectState = { kind: 'idle' };
@@ -1521,6 +1551,52 @@ export function createSelectTool(
         ? movedCrop(target, start, point)
         : scaledCrop(target, corner, start, point, modifiers.alt);
     context.gesture.replace(patch === null ? [] : [cropCommand(target, patch)]);
+  }
+
+  /** V91-T1: where a press in gradient edit mode lands. */
+  const gradientAt = (target: GradientTarget, point: PagePoint, context: ToolContext) =>
+    gradientHit(context.query({ type: 'document' }), target, point, zoomOf(context));
+
+  /**
+   * A press in gradient edit mode (V91-T1): a handle starts a drag, a near miss does nothing, and
+   * elsewhere the mode ends and the M2 rules run without handles.
+   */
+  function gradientDown(event: Pointer, context: ToolContext, target: GradientTarget): void {
+    const handle = gradientAt(target, event.point, context);
+    if (handle === null) {
+      context.execute({ type: 'exitGradientEdit' });
+      pointerDown(event, context, true);
+    } else if (handle === 'inside') state = { kind: 'held' };
+    else if (gradient?.begin() === true) {
+      state = { kind: 'gradient', start: event.point, moved: false, target, handle, last: null };
+    }
+  }
+
+  /** V91-T2, T3: the gradient of a drag at `point`, from the gradient at the press. */
+  function gradientMove(
+    current: Extract<SelectState, { kind: 'gradient' }>,
+    { point, modifiers }: LastPointer,
+    context: ToolContext,
+  ): void {
+    current.last = { point, modifiers };
+    const { target, start, handle } = current;
+    let paint: ReturnType<typeof movedEnd>;
+    if (typeof handle === 'number') paint = movedStop(target, handle, start, point);
+    else {
+      const { x, y } = target.start;
+      const ends = {
+        start: target.toPage(target.start),
+        end: target.toPage({ x: x + target.axis.x, y: y + target.axis.y }),
+      };
+      const from = ends[handle];
+      const to = { x: from.x + (point.x - start.x), y: from.y + (point.y - start.y) };
+      const whole = target.paint.kind === 'radial' && handle === 'start';
+      const stays = ends[handle === 'start' ? 'end' : 'start'];
+      const at = whole ? to : lineEnd(stays, to, modifiers.shift);
+      paint = movedEnd(target, handle, at, 1 / zoomOf(context));
+    }
+    if (paint === 'keep') return;
+    context.gesture.replace(paint === null ? [] : [gradientCommand(target, paint)]);
   }
 
   /**
@@ -2155,6 +2231,10 @@ export function createSelectTool(
       cropMove(state, event, context);
       return;
     }
+    if (state.kind === 'gradient') {
+      gradientMove(state, event, context);
+      return;
+    }
     if (state.kind === 'anchors') {
       // The raw page delta plus the pressed anchor's snap offset; a delta of exactly (0, 0)
       // gives back the pre-gesture document (M3 contract, section 5).
@@ -2343,7 +2423,8 @@ export function createSelectTool(
       kind === 'anchors' ||
       kind === 'handle' ||
       kind === 'pull' ||
-      kind === 'crop';
+      kind === 'crop' ||
+      kind === 'gradient';
     if (gesture(state.kind)) pointerMove(event, context);
     const current = state;
     state = { kind: 'idle' };
@@ -2513,6 +2594,11 @@ export function createSelectTool(
           if (state.last !== null) cropMove(state, { ...state.last, modifiers }, context);
           return true;
         }
+        if (state.kind === 'gradient') {
+          // V91-T2: Shift acts at the last pointer position.
+          if (state.last !== null) gradientMove(state, { ...state.last, modifiers }, context);
+          return true;
+        }
         if (state.kind === 'deep') return true;
         if (state.kind !== 'resize') return false;
         const { last } = state;
@@ -2534,7 +2620,9 @@ export function createSelectTool(
         if (state.kind !== 'idle') return false;
         const edit = context.query({ type: 'pathEdit' });
         const cropped = crop?.target() ?? null;
+        const graded = gradient?.target() ?? null;
         if (cropped !== null) cropDown(event, context, cropped);
+        else if (graded !== null) gradientDown(event, context, graded);
         else if (context.query({ type: 'textEdit' }) !== null) textDown(event, context);
         else if (edit === null) pointerDown(event, context);
         else editDown(event, context, edit);
@@ -2545,6 +2633,9 @@ export function createSelectTool(
         // V83-T1: a double-click on the cropped image does nothing.
         const cropped = crop?.target() ?? null;
         if (cropped !== null && cropHit(cropped, event.point, 0) !== null) return true;
+        // V91-T1: so does one where a press keeps gradient edit mode on.
+        const graded = gradient?.target() ?? null;
+        if (graded !== null && gradientAt(graded, event.point, context) !== null) return true;
         // In text edit mode a double-click inside the box selects the word at the point.
         const target = text?.current() ?? null;
         if (target !== null && insideEdited(target, event.point, context)) {
