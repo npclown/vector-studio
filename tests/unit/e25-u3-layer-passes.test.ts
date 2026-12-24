@@ -1183,7 +1183,10 @@ describe('E25 U3 the groups option and the backend (E25-A01 option wiring)', () 
     one.service.dispose();
     const flat = fakeDevice(false);
     const two = await start('flat', flat, { layerTileSizeForTesting: 64 });
-    expect(flat.createPrimitiveScene.mock.calls[0]).toContainEqual({ clipPipeline: true });
+    expect(flat.createPrimitiveScene.mock.calls[0]).toContainEqual({
+      clipPipeline: true,
+      onPipelineGroupSettled: expect.any(Function) as unknown,
+    });
     expect(two.backend.getLayerPassesForTesting()).toBe(3);
     two.backend.dispose();
     two.service.dispose();

@@ -226,14 +226,16 @@ import {
   textVariantSource,
   type TextVariant,
 } from './text-pipeline.js';
-import type {
-  WebGpuCanvasContextPort,
-  WebGpuPrimitiveSceneCreationPort,
-  WebGpuPrimitiveSceneOptions,
-  WebGpuPrimitiveScenePort,
-  WebGpuPrimitiveSceneResult,
-  WebGpuResourceTracker,
-  WebGpuSceneCaptureRequestForTesting,
+import {
+  DEFERRED_PIPELINE_GROUPS,
+  type DeferredPipelineGroup,
+  type WebGpuCanvasContextPort,
+  type WebGpuPrimitiveSceneCreationPort,
+  type WebGpuPrimitiveSceneOptions,
+  type WebGpuPrimitiveScenePort,
+  type WebGpuPrimitiveSceneResult,
+  type WebGpuResourceTracker,
+  type WebGpuSceneCaptureRequestForTesting,
 } from './webgpu-platform.js';
 
 /**
@@ -1100,10 +1102,12 @@ function frozenResult(
 }
 
 class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
-  readonly shaderModulesCreated: number;
-  readonly pipelinesCreated: number;
+  readonly #meshShaderModulesCreated: number;
+  readonly #pending: Set<DeferredPipelineGroup>;
   readonly meshPipelineAvailable: boolean;
-  readonly clipPipelineAvailable: boolean;
+  get clipPipelineAvailable(): boolean {
+    return this.#clip !== null;
+  }
   readonly sampleCount: 1 | 4;
   readonly #device: GPUDevice;
   readonly #context: NativeCanvasContextPort;
@@ -1115,7 +1119,7 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
   readonly #bindGroupLayout: GPUBindGroupLayout;
   readonly #vertexBuffer: GPUBuffer;
   readonly #indexBuffer: GPUBuffer;
-  readonly #staticResourceIds: readonly string[];
+  readonly #staticResourceIds: Iterable<string>;
   #target: PrimitiveTarget | null = null;
   #attachment: GPUTexture | undefined;
   #attachmentId: string | undefined;
@@ -1136,7 +1140,7 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
   /** The capture of a captured submission until it settles; failed on dispose. */
   #inFlight: PendingCapture | null = null;
   #currentMeshArena: MeshArenaState | undefined;
-  readonly #clip: ClipPipelineState | null;
+  #clip: ClipPipelineState | null;
   #clipBuffer: ClipBufferState | undefined;
   #nextClipBuffer = 1;
   /** @internal Tests only (P4-A06): state records written to the clip buffer so far. */
@@ -1154,23 +1158,31 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
     this.#reusePackedClipStates = false;
     this.#packedClipStates.clear();
   }
-  readonly paintPipelineAvailable: boolean;
-  readonly #paint: PaintPipelineState | null;
-  readonly layerPipelineAvailable: boolean;
-  readonly #layer: LayerPipelineState | null;
+  get paintPipelineAvailable(): boolean {
+    return this.#paint !== null;
+  }
+  #paint: PaintPipelineState | null;
+  get layerPipelineAvailable(): boolean {
+    return this.#layer !== null;
+  }
+  #layer: LayerPipelineState | null;
   /** E25 section 4: the layer tile edge, `layerTileSizeForTesting` or 1024. */
   readonly #layerTileSize: number;
   #nextLayerFrame = 1;
   #layerPasses = 0;
   /** E41 U5: true when the effect pipelines exist; effect roots then draw with their effects. */
-  readonly effectPipelineAvailable: boolean;
-  readonly #effect: EffectPipelineState | null;
+  get effectPipelineAvailable(): boolean {
+    return this.#effect !== null;
+  }
+  #effect: EffectPipelineState | null;
   /** @internal Tests only (E41-A05): effect roots composite `L`, without their effects. */
   readonly #effectContentForTesting: boolean;
   #effectPasses = 0;
   /** V35-K7: true when the backdrop snapshot and blend composite pipelines exist. */
-  readonly blendPipelineAvailable: boolean;
-  readonly #blend: BlendPipelineState | null;
+  get blendPipelineAvailable(): boolean {
+    return this.#blend !== null;
+  }
+  #blend: BlendPipelineState | null;
   /** V35-K8: backdrop splits so far (one per end-and-resume of a pass around a snapshot). */
   #blendSplits = 0;
   /** V35-K8: the splits encoded in the frame being built, added at its submission. */
@@ -1191,8 +1203,10 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
   #backgroundBlurSkipped = 0;
   /** V-36 section 5.2: background blurs drawn in the frame being built. */
   #frameBackgroundBlurs = 0;
-  readonly textPipelineAvailable: boolean;
-  readonly #text: TextPipelineState | null;
+  get textPipelineAvailable(): boolean {
+    return this.#text !== null;
+  }
+  #text: TextPipelineState | null;
   /** E28 section 4, Atlas pages: index i holds page i, as the packet's `pageCount` asks. */
   #textPages: TextPage[] = [];
   #nextTextPage = 1;
@@ -1240,7 +1254,7 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
     vertexBuffer: GPUBuffer,
     indexBuffer: GPUBuffer,
     resources: WebGpuResourceTracker,
-    staticResourceIds: readonly string[],
+    staticResourceIds: Iterable<string>,
     mesh: MeshPipelineState | null = null,
     meshShaderModulesCreated = 0,
     count: CountPipelineState | null = null,
@@ -1253,25 +1267,46 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
     effect: EffectPipelineState | null = null,
     effectContentForTesting = false,
     blend: BlendPipelineState | null = null,
+    pending: Iterable<DeferredPipelineGroup> = [],
   ) {
+    this.#pending = new Set(pending);
+    this.#meshShaderModulesCreated = meshShaderModulesCreated;
     this.#blend = blend;
-    this.blendPipelineAvailable = blend !== null;
     this.#effect = effect;
-    this.effectPipelineAvailable = effect !== null;
     this.#effectContentForTesting = effectContentForTesting;
     this.#text = text;
-    this.textPipelineAvailable = text !== null;
     this.#layerTileSize = layerTileSize;
     this.#layer = layer;
-    this.layerPipelineAvailable = layer !== null;
     this.#mesh = mesh;
     this.#clip = clip;
-    this.clipPipelineAvailable = clip !== null;
     this.#paint = paint;
-    this.paintPipelineAvailable = paint !== null;
     this.#count = count;
     this.#stencil = stencil;
     this.meshPipelineAvailable = mesh !== null;
+    this.#device = device;
+    this.#context = context;
+    this.#format = format;
+    this.#generation = generation;
+    this.sampleCount = sampleCount;
+    this.#pipelineCache = pipelineCache;
+    this.#pipeline = pipeline;
+    this.#bindGroupLayout = bindGroupLayout;
+    this.#vertexBuffer = vertexBuffer;
+    this.#indexBuffer = indexBuffer;
+    this.#resources = resources;
+    this.#staticResourceIds = staticResourceIds;
+  }
+
+  /** What the generation has created so far; a staged creation (V-64) adds its groups later. */
+  #created(): Readonly<{ modules: number; pipelines: number }> {
+    const mesh = this.#mesh;
+    const count = this.#count;
+    const clip = this.#clip;
+    const paint = this.#paint;
+    const layer = this.#layer;
+    const text = this.#text;
+    const effect = this.#effect;
+    const blend = this.#blend;
     // E10 contract, section 5: one count module (two at 4x, with the readout) and two count
     // pipelines (three at 4x); none without the countPass option. E17 section 3: the mesh path
     // adds the reset pipeline, and the count pass its own reset pipeline over the same module.
@@ -1310,16 +1345,25 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
         : [text.plain, text.clip, text.layer, text.clipLayer].filter(
             (pipeline) => pipeline !== null,
           ).length;
-    this.shaderModulesCreated =
+    // V-35, V35-K4 and K5: the snapshot and each blend composite variant, one module and one
+    // pipeline each.
+    const blendPipelines =
+      blend === null
+        ? 0
+        : [blend.snapshot, blend.plain, blend.clip, blend.shifted, blend.clipShifted].filter(
+            (pipeline) => pipeline !== null,
+          ).length;
+    const modules =
       1 +
-      meshShaderModulesCreated +
+      this.#meshShaderModulesCreated +
       countModules +
       clipModules +
       paintModules +
       layerModules +
       textVariants +
-      (effect === null ? 0 : 1 + effect.shifted.modules);
-    this.pipelinesCreated =
+      (effect === null ? 0 : 1 + effect.shifted.modules) +
+      blendPipelines;
+    const pipelines =
       // E39-R8: with the mesh path, four stencil pass pipelines per target (two plain, two
       // joint) and seven covers per mesh variant (two rules, five joint covers; plain, clip,
       // paint, layer) and in the count pass; the mask pass has one stencil and two covers.
@@ -1331,19 +1375,70 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
         : (1 + (paint.mesh === null ? 0 : 9)) * (paint.analyticClip === null ? 1 : 2)) +
       (layer === null ? 0 : 1 + analyticLayerModules + 9 * meshLayerModules) +
       textVariants +
-      (effect === null ? 0 : EFFECT_PASS_KINDS.length + effect.shifted.names.length);
-    this.#device = device;
-    this.#context = context;
-    this.#format = format;
-    this.#generation = generation;
-    this.sampleCount = sampleCount;
-    this.#pipelineCache = pipelineCache;
-    this.#pipeline = pipeline;
-    this.#bindGroupLayout = bindGroupLayout;
-    this.#vertexBuffer = vertexBuffer;
-    this.#indexBuffer = indexBuffer;
-    this.#resources = resources;
-    this.#staticResourceIds = staticResourceIds;
+      (effect === null ? 0 : EFFECT_PASS_KINDS.length + effect.shifted.names.length) +
+      blendPipelines;
+    return { modules, pipelines };
+  }
+
+  public get shaderModulesCreated(): number {
+    return this.#created().modules;
+  }
+
+  public get pipelinesCreated(): number {
+    return this.#created().pipelines;
+  }
+
+  public get pendingPipelineGroups(): ReadonlySet<DeferredPipelineGroup> {
+    return this.#pending;
+  }
+
+  /**
+   * V-64 contract, V64-K1: a staged creation's group is done: `state` holds its pipelines, or is
+   * empty when the group is unavailable for this generation.
+   */
+  public settlePipelineGroup(
+    group: DeferredPipelineGroup,
+    state: Readonly<{
+      clip?: ClipPipelineState | null;
+      paint?: PaintPipelineState | null;
+      layer?: LayerPipelineState | null;
+      text?: TextPipelineState | null;
+      effect?: EffectPipelineState | null;
+      blend?: BlendPipelineState | null;
+    }>,
+  ): void {
+    this.#requireActive();
+    this.#clip = state.clip ?? this.#clip;
+    this.#paint = state.paint ?? this.#paint;
+    this.#layer = state.layer ?? this.#layer;
+    this.#text = state.text ?? this.#text;
+    this.#effect = state.effect ?? this.#effect;
+    this.#blend = state.blend ?? this.#blend;
+    this.#pending.delete(group);
+  }
+
+  /**
+   * V-64 contract, V64-K2: whether the packet draws something whose pipelines are still being
+   * created. Such a packet is not submitted: without them the draw would be left out.
+   */
+  #needsPendingGroup(packet: PrimitivePacket): boolean {
+    const pending = this.#pending;
+    if (pending.size === 0) return false;
+    const layers = packet.layers?.layers ?? [];
+    return (
+      (pending.has('clip') && packet.clip !== undefined) ||
+      (pending.has('paint') && packet.paint !== undefined) ||
+      (pending.has('text') && packet.text !== undefined) ||
+      (pending.has('layer') && layers.length > 0) ||
+      (pending.has('effect') && layers.some((layer) => layer.effect !== undefined)) ||
+      (pending.has('blend') &&
+        layers.some((layer) => layer.blend !== undefined || layer.backdrop !== undefined))
+    );
+  }
+
+  /** V35-K4: whether a blend snapshot reads, or once its group settles may read, a target. */
+  #snapshotsTargets(): boolean {
+    return this.#blend !== null || this.#pending.has('blend');
   }
 
   /** V41-R3: the main pass's clear value, premultiplied; opaque black until set. */
@@ -1413,7 +1508,7 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
         sampleCount: this.sampleCount,
         format: this.#format,
         // V35-K4: under blend 'v0' the backdrop snapshot reads the attachment.
-        usage: RENDER_ATTACHMENT_USAGE | (this.#blend === null ? 0 : TEXTURE_BINDING_USAGE),
+        usage: RENDER_ATTACHMENT_USAGE | (this.#snapshotsTargets() ? TEXTURE_BINDING_USAGE : 0),
       });
     } catch (error) {
       if (stencil !== undefined) this.#discardStencilAttachment(stencil);
@@ -1490,6 +1585,7 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
     if (packet.generation !== this.#generation) {
       return Object.freeze({ status: 'stale-generation' });
     }
+    if (this.#needsPendingGroup(packet)) return Object.freeze({ status: 'not-ready' });
 
     let validated: ValidatedPacket;
     try {
@@ -3467,7 +3563,7 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
       this.sampleCount,
       4,
       (this.sampleCount === 4 ? 0 : TEXTURE_COPY_SOURCE_USAGE) |
-        (this.#blend === null ? 0 : TEXTURE_BINDING_USAGE),
+        (this.#snapshotsTargets() ? TEXTURE_BINDING_USAGE : 0),
     );
     const resolve =
       this.sampleCount === 4
@@ -5674,7 +5770,17 @@ export function createNativePrimitiveSceneCreation(
     }
   };
 
-  const result = (async (): Promise<WebGpuPrimitiveSceneResult> => {
+  let staged: WebGpuPrimitiveSceneResult | undefined;
+  const notifySettled = (group: DeferredPipelineGroup) => {
+    try {
+      options.onPipelineGroupSettled?.(group);
+    } catch {
+      // A listener's error must not keep the later groups from being created.
+    }
+  };
+  const create = async (
+    resolveStaged: (result: WebGpuPrimitiveSceneResult) => void,
+  ): Promise<WebGpuPrimitiveSceneResult> => {
     if (!isNativeCanvasContext(context)) {
       throw new TypeError('Browser primitive scene requires a browser canvas context.');
     }
@@ -5904,6 +6010,57 @@ export function createNativePrimitiveSceneCreation(
         });
       }
     }
+    // V-64 contract, V64-K1: a staged creation hands over the scene here. The groups below then
+    // settle one by one in the scene, which releases what they track (`tracked` is live).
+    const settled = options.onPipelineGroupSettled;
+    if (settled !== undefined && !disposed) {
+      scene = new NativePrimitiveScene(
+        device,
+        context,
+        format,
+        generation,
+        sampleCount,
+        pipelineCache,
+        pipeline,
+        bindGroupLayout,
+        vertexBuffer,
+        indexBuffer,
+        resources,
+        tracked,
+        mesh,
+        meshShaderModulesCreated,
+        count,
+        stencil,
+        null,
+        null,
+        null,
+        options.layerTileSizeForTesting,
+        null,
+        null,
+        options.effectContentForTesting === true,
+        null,
+        DEFERRED_PIPELINE_GROUPS.filter((group) => options[`${group}Pipeline`] === true),
+      );
+      // The scene owns the buffers now; it shares the cache and `tracked` with the groups below.
+      vertexBuffer = undefined;
+      indexBuffer = undefined;
+      staged = Object.freeze({ scene, fellBackFrom4x });
+      resolveStaged(staged);
+    }
+    const settleGroup = (
+      group: DeferredPipelineGroup,
+      state: Parameters<NativePrimitiveScene['settlePipelineGroup']>[1],
+    ) => {
+      if (settled === undefined || options[`${group}Pipeline`] !== true) return;
+      if (disposed) {
+        // The scene was disposed before it had these; what they track is released at the end.
+        state.clip?.defaultMask.destroy();
+        state.paint?.images.dispose();
+        return;
+      }
+      scene!.settlePipelineGroup(group, state);
+      notifySettled(group);
+    };
     // P4 contract, U3: the clip variants, created here like the mesh path and never on the
     // frame path. A failure leaves them unavailable: unclipped draws are unaffected, and a
     // clipped draw is not drawn.
@@ -6095,6 +6252,7 @@ export function createNativePrimitiveSceneCreation(
         clip = null;
       }
     }
+    settleGroup('clip', { clip });
     // E23 contract, U3: the paint variants, created here like the clip variants and never on
     // the frame path. A failure leaves them unavailable: solid draws are unaffected, and a
     // gradient draw is not drawn.
@@ -6280,6 +6438,7 @@ export function createNativePrimitiveSceneCreation(
         paint = null;
       }
     }
+    settleGroup('paint', { paint });
     // E25 contract, U3: the layer variants and the composite pipeline, created here like the
     // paint variants and never on the frame path. A failure, or an adapter with fewer than 4
     // bind groups, leaves them unavailable, and the content of isolated containers is then not
@@ -6532,6 +6691,7 @@ export function createNativePrimitiveSceneCreation(
         layer = null;
       }
     }
+    settleGroup('layer', { layer });
     // E28 contract, U3: the text pipelines and the sampler, created here like the layer
     // variants and never on the frame path: the plain variant, the clip one with the clip
     // variants, and the layer and combined ones with the layer pipeline. A failure leaves text
@@ -6622,6 +6782,7 @@ export function createNativePrimitiveSceneCreation(
         text = null;
       }
     }
+    settleGroup('text', { text });
     // E41 contract, U5: the effect module and its five pipelines, created here like the layer
     // variants and never on the frame path, and only with the layer pipeline (effect roots are
     // layers). A failure leaves them unavailable: effect roots then composite their content
@@ -6707,6 +6868,7 @@ export function createNativePrimitiveSceneCreation(
         effect = null;
       }
     }
+    settleGroup('effect', { effect });
     // V-35 contract, V35-K4 and K5: the backdrop snapshot pipeline and the blend composite
     // variants, created here like the effect pipelines and never on the frame path, and only
     // with the layer pipeline (blend roots are layers). A failure leaves them unavailable: blend
@@ -6832,6 +6994,8 @@ export function createNativePrimitiveSceneCreation(
         blend = null;
       }
     }
+    settleGroup('blend', { blend });
+    if (staged !== undefined && !disposed) return staged;
     if (disposed || vertexBuffer === undefined || indexBuffer === undefined) {
       throw new Error('Primitive scene creation completed after disposal.');
     }
@@ -6867,11 +7031,25 @@ export function createNativePrimitiveSceneCreation(
     pipelineCache = undefined;
     tracked.clear();
     return Object.freeze({ scene, fellBackFrom4x });
-  })().catch((error: unknown) => {
-    releasePending();
-    throw error instanceof Error
-      ? error
-      : new Error('Primitive scene creation failed.', { cause: error });
+  };
+  // A staged creation settles the result itself; what `create` settles with is then ignored.
+  const result = new Promise<WebGpuPrimitiveSceneResult>((resolve, reject) => {
+    create(resolve).then(resolve, (error: unknown) => {
+      if (staged === undefined || disposed) releasePending();
+      else {
+        // V64-K1: no group stays pending, or the frames that need it would be held for good.
+        for (const group of [...scene!.pendingPipelineGroups]) {
+          if (disposed) break;
+          scene!.settlePipelineGroup(group, {});
+          notifySettled(group);
+        }
+      }
+      reject(
+        error instanceof Error
+          ? error
+          : new Error('Primitive scene creation failed.', { cause: error }),
+      );
+    });
   });
 
   return Object.freeze({ result, dispose });
