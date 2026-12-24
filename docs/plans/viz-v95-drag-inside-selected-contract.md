@@ -1,6 +1,6 @@
 # V-95 contract: move a selected frame by a drag from inside it
 
-Status: implemented 2026-12-24, Full tier. Visualization-track item [V-95](d9-visualization-track.md#status-index), the first of the ranked gap list of 2026-12-24, started under the user's request to keep starting new work. Figma's behaviour is the model, as the gap list describes it; it was not tried in Figma for this contract. The questions in section 4 take the recommended option (추천안 자동 채택 2026-12-24).
+Status: done 2026-12-25, Full tier. Visualization-track item [V-95](d9-visualization-track.md#status-index), the first of the ranked gap list of 2026-12-24, started under the user's request to keep starting new work. Figma's behaviour is the model, as the gap list describes it; it was not tried in Figma for this contract. The questions in section 4 take the recommended option (추천안 자동 채택 2026-12-24).
 
 It amends the [M2 contract](mvp-m2-interaction-contract.md), sections 4.1, 4.3 and 5, and V93-D3 of the [V-93 contract](viz-v93-select-inner-contract.md) (a Ctrl-drag from a layer inside a selected node moves that node, D5): one press rule of the select tool in `editor-core`. `docs/requirements.md` says what is new. No change to the document, commands, keymap, renderer, other packages or dependencies.
 
@@ -49,5 +49,5 @@ A selected frame or component moves when it is dragged from anywhere inside it, 
 - Review of the follow-ups (`reviewer`), 2026-12-24: NOT READY on 987817b5. Blocking, both with the scope below the selected node: an Alt-click selected the scope's frame and not the layer, and a drop on another frame did not take the frame. Fixed, with tests; the scope rule now fires only when a selected node is an ancestor of the scope, as D2 says.
 - Third review (`reviewer`), 2026-12-24: READY on 905153d5, no blocking or should-fix item; its note on the scope's own background is in section 5.
 - Cloud container, 2026-12-24, Node 24.22.1, headless Chromium with SwiftShader, after both reviews' follow-ups: `pnpm check` passed with 8,231 unit tests (26 new in `tests/unit/v95-drag-inside-selected.test.ts`, of which 20 fail with main's `tools.ts`); `test:v95-drag-inside-selected` 2/2; `m1` 1, `m2` 6, `m7` 2, `m8` 18, `p5` 2, `v34` 1, `v37` 1, `v47` 2, `v78` 3, `v83` 1, `v84` 5, `v91` 4 and `v93` 4 passed.
-- Main PC, headed Chrome and Edge: in the description of the pull request, which merges only if they pass.
+- Main PC, 2026-12-25 02:02 to 02:08 KST, headed Chrome and Edge at d47a7f90: 104/104 in one round. Each browser: v95 2/2, m1 1/1, m2 6/6, m7 2/2, m8 18/18, p5 2/2, v34 1/1, v37 1/1, v47 2/2, v78 3/3, v83 1/1, v84 5/5, v91 4/4, v93 4/4. A script there also repeated the reported case in both browsers: a component and a frame, each covered by its child and selected in the layer list, moved by a 100 px drag that began on the child.
 - NOT RUN: a comparison with Figma itself; a touch screen or pen, whose hand movement may differ from the 4 px that suit a mouse.
