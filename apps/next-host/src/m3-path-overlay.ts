@@ -1,9 +1,11 @@
 import type { EditorSnapshot, PathEditOverlay } from '@vector-studio/editor-core';
+import { nodeToPage } from './m2-geometry';
 
 // M3-U4 (MVP M3 contract, sections 4 and 5.1): the host side of the next-host page's path edit
 // mode, kept pure so it is unit tested without a DOM. The editor decides every behaviour; these
-// helpers only draw the `pathOverlay` query result. The toggle-closed button's command moved to
-// `@vector-studio/ui`'s toolbar (MVP M8 contract, M8-L1; removed here in M8-U6).
+// helpers only draw the `pathOverlay` query result and, since V-79, the edited path's outline.
+// The toggle-closed button's command moved to `@vector-studio/ui`'s toolbar (MVP M8 contract,
+// M8-L1; removed here in M8-U6).
 
 type Camera = EditorSnapshot['viewport'];
 
@@ -72,4 +74,34 @@ export function pathMarkers(overlay: PathEditOverlay | null, camera: Camera): Pa
     });
   });
   return { anchors, handles };
+}
+
+const POINTS = { move: 1, line: 1, cubic: 3, close: 0 } as const;
+const LETTERS = { move: 'M', line: 'L', cubic: 'C', close: 'Z' } as const;
+
+/**
+ * V-79: the SVG `d`, in CSS px, of path node `id` at the snapshot's camera, or null when it is no
+ * path. It reads the document, since the overlay query leaves out the handles that are not shown.
+ */
+export function pathOutline(
+  { document, viewport }: Pick<EditorSnapshot, 'document' | 'viewport'>,
+  id: string,
+): string | null {
+  const node = document.nodes[id];
+  const toPage = nodeToPage(document, id);
+  if (node?.type !== 'path' || toPage === null) return null;
+  const { width, height } = node.frame;
+  const { position, zoom } = viewport;
+  const { verbs, points } = node.path;
+  let at = 0;
+  return verbs
+    .map((verb) => {
+      let command: string = LETTERS[verb];
+      for (const end = at + 2 * POINTS[verb]; at < end; at += 2) {
+        const page = toPage(points[at]! * width, points[at + 1]! * height);
+        command += ` ${(page.x - position.x) * zoom} ${(page.y - position.y) * zoom}`;
+      }
+      return command;
+    })
+    .join(' ');
 }
