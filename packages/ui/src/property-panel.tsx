@@ -92,6 +92,7 @@ import { Icon } from './icons.js';
 import { CanvasSection } from './canvas-panel.js';
 import { ColorWell, inTextEditFocus, Swatches } from './color-controls.js';
 import { Captioned, Choice, ColourPair, NARROW_FIELD, Row, TextField } from './fields.js';
+import { FontField } from './font-field.js';
 import {
   ARROWS,
   ARROW_NAMES,
@@ -115,7 +116,6 @@ import {
   visibleCommand,
   arrowCommand,
   fieldIdentity,
-  parseFamily,
   parseFontSize,
   parseTransform,
   refusalText,
@@ -642,17 +642,15 @@ function TextSection({
         />
       </Row>
       <Row end>
-        <TextField
+        <FontField
           identity={runIdentity}
           label="Font family"
           caption="Family"
           value={family.state === 'one' ? family.value : null}
           disabled={runsDisabled}
+          document={document}
           onLeaveTextEdit={exitTextEdit}
-          commit={(text) => {
-            const value = parseFamily(text);
-            return value !== null && setStyle({ family: value });
-          }}
+          commit={(value) => setStyle({ family: value })}
         />
         <TextField
           identity={runIdentity}

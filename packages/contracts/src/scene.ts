@@ -93,6 +93,8 @@ export type SceneStrokeJoin = 'miter' | 'round' | 'bevel';
 export type SceneDash = Readonly<{ pattern: readonly number[]; phase: number }>;
 /** E24-S1: more pattern entries than this is `unsupported-feature`. */
 export const SCENE_MAX_DASH_ENTRIES = 16;
+/** V-71 contract (docs/plans/viz-v71-stroke-position-contract.md), V71-R1. */
+export type SceneStrokeAlign = 'inside' | 'outside';
 /** A path stroke (P3 B2 stroke contract, section 5). Primitive strokes keep SceneStroke. */
 export type PathStroke = Readonly<{
   color: ScenePaint;
@@ -104,6 +106,11 @@ export type PathStroke = Readonly<{
   miterLimit: number;
   /** E24 contract (E24-Q5 (a)): absent or null is a solid stroke. */
   dash?: SceneDash | null;
+  /**
+   * V71-R1: the side of the outline the stroke lies on, `width` wide; absent is centred. The
+   * region is the stroke at twice the width, cut to the path's fill region or to its outside.
+   */
+  align?: SceneStrokeAlign;
 }>;
 /** `stroke` is required and explicitly null when absent. */
 export type PathStyle = Readonly<{ fill: ScenePaint | null; stroke: PathStroke | null }>;

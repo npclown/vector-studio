@@ -78,6 +78,16 @@ export function getPathLocalPointBounds(points: readonly number[]): SceneBounds 
   return Object.freeze({ minX, minY, maxX, maxY });
 }
 
+/** V-71 contract, V71-R1: whether a stroke that draws lies on one side of its outline. */
+export function isAlignedStroke(stroke: PathStroke | null): boolean {
+  return stroke !== null && stroke.width > 0 && stroke.align !== undefined;
+}
+
+/** V71-G1: the width a stroke is meshed at, twice its own when it lies on one side. */
+export function strokeMeshWidth(stroke: PathStroke): number {
+  return stroke.align === undefined ? stroke.width : 2 * stroke.width;
+}
+
 /** 2^24: the miter-ratio cap of the stroke culling bound (B2 stroke contract, section 9.7, S3). */
 export const STROKE_MITER_BOUND_CAP = 2 ** 24;
 
@@ -86,7 +96,8 @@ export const STROKE_MITER_BOUND_CAP = 2 ** 24;
  * the box of the path's points expanded by r·k in local units, r = width / 2 and
  * k = max(1, min(L, 2^24) if join = 'miter', 1.5 if cap = 'square'). Null for an empty path or a
  * stroke that draws nothing (null or width 0). The box may be nonfinite; transformSceneBounds
- * then reports it, which scene validation turns into invalid-value.
+ * then reports it, which scene validation turns into invalid-value. V71-G2: an inside stroke
+ * stays in the points' box, and an outside one reaches as far as a stroke of twice the width.
  */
 export function getPathLocalStrokeBounds(
   points: readonly number[],
@@ -94,13 +105,13 @@ export function getPathLocalStrokeBounds(
 ): SceneBounds | null {
   if (stroke === null || !(stroke.width > 0)) return null;
   const box = getPathLocalPointBounds(points);
-  if (box === null) return null;
+  if (box === null || stroke.align === 'inside') return box;
   const k = Math.max(
     1,
     stroke.join === 'miter' ? Math.min(stroke.miterLimit, STROKE_MITER_BOUND_CAP) : 1,
     stroke.cap === 'square' ? 1.5 : 1,
   );
-  const expansion = (stroke.width / 2) * k;
+  const expansion = (strokeMeshWidth(stroke) / 2) * k;
   return Object.freeze({
     minX: box.minX - expansion,
     minY: box.minY - expansion,

@@ -47,7 +47,7 @@ Images are supported as an image fill paint since 2026-11-12 (requested by the u
 ## Path editing
 
 - Straight and cubic Bezier segments
-- Anchor and control-handle editing
+- Anchor and control-handle editing, with pen and handle lines that show on any colour (since 2026-12-24; [V-74 contract](plans/viz-v74-pen-path-lines-contract.md))
 - Open and closed subpaths
 - Node insertion and removal
 - Butt, round, and square caps
@@ -67,12 +67,12 @@ Non-destructive boolean groups, stroke outlining, and path simplification are de
 - Vertical alignment of the text in a fixed-size box, and bullet lists of one level ([V-70](plans/viz-v70-text-formatting-contract.md))
 - Normal caret and selection behavior
 - Korean IME composition
-- System fonts and host-provided web fonts
+- System fonts and host-provided web fonts, chosen from a searchable list or typed by name ([V-69](plans/viz-v69-font-list-contract.md))
 - External rich-text paste is normalized to plain text initially
 
 ## Containers
 
-Frames can contain nested children, have background and border, clip their content, act as future export or animation-scene boundaries, and support basic resize constraints. Auto layout (direction, gap, padding, alignment, hug and fill sizing) is supported since the user's request of 2026-11-12, which lifted its deferral ([V-34](plans/viz-v34-auto-layout-contract.md)); wrap, absolute-positioned children and min/max sizes stay deferred.
+Frames can contain nested children, have background and border, clip their content, act as future export or animation-scene boundaries, and support basic resize constraints. Auto layout (direction, gap, padding, alignment, hug and fill sizing) is supported since the user's request of 2026-11-12, which lifted its deferral ([V-34](plans/viz-v34-auto-layout-contract.md)). Wrapping, absolute-positioned children and minimum and maximum sizes were deferred until 2026-12-24 and are now in scope ([V-78](plans/viz-v78-auto-layout-options-contract.md), which lists what has landed).
 
 Groups scale their children proportionally when resized.
 
@@ -139,7 +139,7 @@ All persistent changes occur through commands and transactions. Continuous point
 - Restore document content and the last open page
 - The next-host studio autosaves by default, warns before leaving with unsaved work, and never lets one tab silently replace another tab's saved work (since 2026-12-23, [V-43](plans/viz-v43-default-autosave-contract.md))
 - The studio can start a new, blank document (since 2026-12-23, approved by the user; [V-51](plans/viz-v51-new-document-contract.md))
-- The studio keeps several named files in the browser: a new or opened document is added and replaces none, a list opens, renames and deletes them, and it asks before work that is not stored is left (since 2026-12-24, asked for by the user; [V-66](plans/viz-v66-stored-files-contract.md)). Where the browser stores nothing it asks before it replaces a document that is not blank
+- The studio keeps several named files in the browser: a new or opened document is added and replaces none, a list opens, renames and deletes them, a delete can be undone until the list closes, a saved file carries the document's name ([V-76](plans/viz-v76-file-names-contract.md)), and it asks before work that is not stored is left (since 2026-12-24, asked for by the user; [V-66](plans/viz-v66-stored-files-contract.md)). Where the browser stores nothing it asks before it replaces a document that is not blank
 - The studio reopens a file at its last canvas position and zoom (since 2026-12-24, [V-66](plans/viz-v66-stored-files-contract.md))
 - Do not restore transient selection, hover, or panel state initially
 
@@ -150,6 +150,7 @@ Decided 2026-10-24 for P3 ([E11-Q3 (a)](plans/d9-e11-p3-c03-c05-closure-contract
 - **O1, not drawn.** If either drawable paint of a path fails, the whole path (fill and stroke) is not drawn. Codes: `invalid-path`, `invalid-tolerance`, `invalid-stroke`, `numeric-range`, `work-limit`, `unsupported-geometry` (path scope); `internal-error`, `resource-limit`, `invalid-request`, `disposed` (batch scope); `tolerance-range`, `fringe-range`, `fringe-unsupported`, `packing-range`, `invalid-response`, `invalid-mesh`, `port-version`, `mesh-pipeline-unavailable` (renderer scope). This is P3 product behavior; later kernel work may shrink the inputs that reach it (classes of input: see the addendum). E24 (2026-10-29) adds `dash-limit` (renderer scope): a dashed stroke of more than 4,096 dashes ([E24-K8](plans/d9-e24-dash-contract.md)).
 - **O2, drawn without its coverage fringe.** Code `fringe-work-cap`: a paint mesh with more than 128 distinct boundary vertices draws its region triangles only. This outcome lasts only while the TypeScript fringe builder ships; its placement decision (E12, or E6) removes or re-decides it. E39 (2026-11-07) adds `path-coarsened` (renderer scope): the paint draws, but from a mesh the kernel built at a coarser tolerance than requested to stay within its size bound ([E39-K4](plans/d9-e39-gpu-stencil-path-contract.md)).
 - **O3, hidden by the joint overlay.** Code `overlay-unsupported`: a path with both paints at an opacity between 0 and 1 whose joint overlay cannot be built is not drawn, fill included. This outcome lasts only while the TypeScript overlay builder ships, as O2.
+- **O4, drawn without its positioned stroke.** Code `stroke-align-unsupported` (renderer scope, since 2026-12-24): the fill draws and the inside or outside stroke does not, because one of the path's two meshes is not one the stencil can count (for a fill, a winding bound of 120 or more) ([V71-K5](plans/viz-v71-stroke-position-contract.md#5-drawing-renderer-core-renderer-webgpu)).
 - **Not failures.** A renderer without a fringe builder draws meshes without a fringe, and a path with a singular transform is not drawn. Neither is reported.
 - **Rejected, not drawn less.** A renderer without a stroke port rejects a scene that holds a stroke of width > 0 as `unsupported-feature` (a stroke of width 0 is accepted and draws nothing), and the editor reports the diagnostic `editor.renderer-unsupported`, leaves that path (fill included) out until an edit touches it, and draws the rest of the page; a fill-only scene draws as usual. Decided 2026-11-04 by the user ([pre-alpha gate PA-U8](plans/pre-alpha-gate-plan.md#10-progress)): the wording follows the B2 stroke contract's amendment S4 (ST-A10) instead of the earlier "draws fills only".
 

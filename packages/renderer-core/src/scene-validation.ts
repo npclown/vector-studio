@@ -22,6 +22,7 @@ import type {
   ScenePoint,
   SceneRejectionReason,
   SceneStroke,
+  SceneStrokeAlign,
   SceneTextCluster,
   SceneTextRun,
   SceneTextUnderline,
@@ -42,7 +43,7 @@ import {
   SCENE_TEXT_MAX_LANG,
   SCENE_TEXT_MAX_SIZE,
 } from '@vector-studio/contracts';
-import { hasFiniteSceneArithmetic } from './scene-numeric.js';
+import { hasFiniteSceneArithmetic, isAlignedStroke } from './scene-numeric.js';
 
 /** Port presence, fixed when a mirror is constructed (P3 V3 contract, section a). */
 export type PathNodeSupport = 'supported' | 'unsupported';
@@ -515,7 +516,8 @@ function copyNode(value: unknown, pathNodes: PathSupport): ValidatedNode | null 
       !paintsSupported([style.fill, style.stroke?.color ?? null], pathNodes) ||
       !dashSupported(style.stroke, pathNodes) ||
       pathNodes.pathNodes !== 'supported' ||
-      (style.fill !== null && pathNodes.pathFills !== 'supported') ||
+      ((style.fill !== null || isAlignedStroke(style.stroke)) &&
+        pathNodes.pathFills !== 'supported') ||
       (style.stroke !== null && style.stroke.width > 0 && pathNodes.pathStrokes !== 'supported') ||
       effectsUnsupported ||
       blendUnsupported;
@@ -790,10 +792,14 @@ function copyPathStyle(value: unknown): PathStyle | null {
 
 /** B2 stroke contract, section 5 validation rows; every failure here is invalid-value. */
 function copyPathStroke(value: unknown): PathStroke | null {
-  // E24-S2: the five B2 fields and an optional `dash`, kept in the producer's form.
+  // E24-S2: the five B2 fields and an optional `dash`, kept in the producer's form; V71-R1: an
+  // optional `align`.
   const hasDash = isRecord(value) && Object.hasOwn(value, 'dash');
+  const hasAlign = isRecord(value) && Object.hasOwn(value, 'align');
   const fields = ['color', 'width', 'cap', 'join', 'miterLimit'];
-  if (!hasExactFields(value, hasDash ? [...fields, 'dash'] : fields)) return null;
+  if (hasDash) fields.push('dash');
+  if (hasAlign) fields.push('align');
+  if (!hasExactFields(value, fields)) return null;
   const record = value as Record<string, unknown>;
   const color = copyStrokePaint(record.color);
   const width = copyNonnegativeNumber(record.width);
@@ -814,10 +820,21 @@ function copyPathStroke(value: unknown): PathStroke | null {
   ) {
     return null;
   }
-  if (!hasDash) return Object.freeze({ color, width, cap, join, miterLimit });
-  const dash = copyDash(record.dash);
+  const align = hasAlign ? record.align : undefined;
+  if (hasAlign && align !== 'inside' && align !== 'outside') return null;
+  // V71-G1: an aligned stroke is meshed at twice its width.
+  if (hasAlign && !Number.isFinite(2 * width)) return null;
+  const dash = hasDash ? copyDash(record.dash) : null;
   if (dash === undefined) return null;
-  return Object.freeze({ color, width, cap, join, miterLimit, dash });
+  return Object.freeze({
+    color,
+    width,
+    cap,
+    join,
+    miterLimit,
+    ...(hasDash ? { dash } : {}),
+    ...(hasAlign ? { align: align as SceneStrokeAlign } : {}),
+  });
 }
 
 /**
@@ -1347,6 +1364,7 @@ function nullablePathStrokeEquals(left: PathStroke | null, right: PathStroke | n
         left.cap === right.cap &&
         left.join === right.join &&
         left.miterLimit === right.miterLimit &&
+        left.align === right.align &&
         paintEquals(left.color, right.color) &&
         nullableDashEquals(left.dash ?? null, right.dash ?? null);
 }

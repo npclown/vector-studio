@@ -1,5 +1,7 @@
 # MVP M8 contract: host API and minimal UI
 
+Amended 2026-12-24 by [V-69](viz-v69-font-list-contract.md) (font list): the Font family field is a combobox, and its arrow button joins the M8-R4 text edit focus target.
+
 Amended 2026-12-23 by [V-49](viz-v49-text-styles-contract.md) (bold, italic and underline): M8-Q9 (bold, italic and underline have a typing style at a caret; family, size and colour do not).
 
 Amended 2026-12-24 by [V-70](viz-v70-text-formatting-contract.md): the Font weight and Vertical align fields and the Strikethrough and Bullet list buttons of the Text section.

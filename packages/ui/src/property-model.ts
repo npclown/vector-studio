@@ -408,12 +408,6 @@ export function parseFontSize(text: string): number | null {
   return size === null || size === 0 ? null : size;
 }
 
-/** A font family field's text, trimmed, or null when empty (the model checks the name). */
-export function parseFamily(text: string): string | null {
-  const family = text.trim();
-  return family === '' ? null : family;
-}
-
 /**
  * The range the run fields edit (M8-R4, M8-Q9 (a)): the text edit selection of this node when
  * it is not collapsed (start before end), null for a collapsed caret (the run fields are
