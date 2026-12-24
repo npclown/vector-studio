@@ -419,9 +419,10 @@ describe('M8-A03 the named hooks over their store adapters (M8-H1, H4)', () => {
 });
 
 describe('M8-A03 useEditorQuery over its store adapter (M8-H3, H4)', () => {
-  it('uses structural equality for the six listed queries and Object.is for the rest', () => {
+  it('uses structural equality for the listed queries and Object.is for the rest', () => {
     expect([...STRUCTURAL_QUERIES].sort()).toEqual([
       'extensions',
+      'gradientOverlay',
       'handles',
       'imageCropOverlay',
       'pathOverlay',
@@ -451,6 +452,8 @@ describe('M8-A03 useEditorQuery over its store adapter (M8-H3, H4)', () => {
       { type: 'pathOverlay' },
       { type: 'imageCrop' },
       { type: 'imageCropOverlay' },
+      { type: 'gradientEdit' },
+      { type: 'gradientOverlay' },
       { type: 'textLayout', id: 't1' },
       { type: 'textEdit' },
       { type: 'textEditOverlay' },

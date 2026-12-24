@@ -4,6 +4,7 @@ import {
   type Editor,
   type EditorEvent,
   type PagePoint,
+  type GradientOverlay,
   type ImageCropOverlay,
   type PathEditOverlay,
   type Platform,
@@ -31,6 +32,7 @@ import { WebGpuUnavailableError } from '@vector-studio/webgpu-host';
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { handleCursorAt, type HandleCursor } from '../src/m2-geometry';
 import { cropCursorAt } from '../src/v83-image-crop';
+import { gradientCursorAt } from '../src/v91-gradient-handles';
 import { handleCursorCss } from '../src/v28-handle-cursor';
 import { useStudioContextMenu } from '../src/v25-context-menu';
 import {
@@ -316,6 +318,18 @@ function useImageCropOverlay(): ImageCropOverlay | null {
     () => (crop === null ? null : editor.query({ type: 'imageCropOverlay' })),
     // The query reads the editor's current state, which these values identify.
     [editor, crop, content],
+  );
+}
+
+/** The `gradientOverlay` query for the current document and gradient edit mode (V-91), as above. */
+function useGradientOverlay(): GradientOverlay | null {
+  const editor = useEditor();
+  const edit = useEditorSelector((snapshot) => snapshot.gradientEdit);
+  const content = useEditorSelector((snapshot) => snapshot.document);
+  return useMemo(
+    () => (edit === null ? null : editor.query({ type: 'gradientOverlay' })),
+    // The query reads the editor's current state, which these values identify.
+    [editor, edit, content],
   );
 }
 
@@ -763,6 +777,7 @@ function Surface({
   const handles = editor.query({ type: 'handles' });
   const pathOverlay = usePathOverlay();
   const imageCrop = useImageCropOverlay();
+  const gradient = useGradientOverlay();
   const textEdit = useTextEditMarkers();
   // V-37 section 6.3: the focused layer of an instance, outlined in the overlay.
   const instanceFocus = useInstanceFocus();
@@ -778,9 +793,10 @@ function Surface({
   // the box, while no button is held; during the drag a press there starts it stays at its
   // press-time angle (the hover does not run while a button is held).
   const [handleCursor, setHandleCursor] = useState<HandleCursor | null>(null);
-  // V-83: the cursors of crop mode do not outlast it.
+  // V-83, V-91: the cursors of crop and gradient edit mode do not outlast them.
   const cropping = snapshot.imageCrop !== null;
-  useEffect(() => setHandleCursor(null), [cropping]);
+  const grading = snapshot.gradientEdit !== null;
+  useEffect(() => setHandleCursor(null), [cropping, grading]);
   const [penCursor, setPenCursor] = useState<PagePoint | null>(null);
   const hover = (event: PointerEvent<HTMLDivElement>) => {
     const canvas = event.currentTarget.querySelector('canvas');
@@ -799,15 +815,16 @@ function Surface({
       });
     } else setPenCursor(null);
     let zone: HandleCursor | null = null;
-    if (current.tool === 'select' && (box !== null || imageCrop !== null)) {
+    if (current.tool === 'select' && (box !== null || imageCrop !== null || gradient !== null)) {
       const { position, zoom } = current.viewport;
       const rect = canvas.getBoundingClientRect();
       const point = {
         x: position.x + (event.clientX - rect.left - canvas.clientLeft) / zoom,
         y: position.y + (event.clientY - rect.top - canvas.clientTop) / zoom,
       };
-      // V-83: crop mode has no selection handles; its picture has its own cursors.
+      // V-83, V-91: crop and gradient edit mode have cursors of their own, no selection handles.
       if (imageCrop !== null) zone = cropCursorAt(imageCrop, point, zoom);
+      else if (gradient !== null) zone = gradientCursorAt(gradient, point, zoom);
       else if (box !== null) zone = handleCursorAt(box, point, zoom);
     }
     // Set only when it changes, so a hover does not re-render the page on every move.
@@ -921,6 +938,7 @@ function Surface({
           instanceFocus={focusBox}
           pathOverlay={pathOverlay}
           imageCrop={imageCrop}
+          gradient={gradient}
           textEdit={textEdit}
           textBox={studio ? textEditBox(snapshot) : null}
           caretColour={(studio ? studioCaretColour() : undefined) ?? '#000'}
