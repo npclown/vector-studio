@@ -742,6 +742,26 @@ describe('V76-A2 undoing a delete', () => {
     expect(page.local.getItem(`${PREFIX}logo`)).toBe('{"name":"Theirs"}');
   });
 
+  it("keeps another tab's record beside the same document", async () => {
+    const { page, undo } = await deleted();
+    const back = await undo();
+    expect(back).toEqual({ ok: true });
+    page.local.setItem(`${PREFIX}logo`, '{"name":"Theirs"}');
+    expect(await undo()).toEqual({ ok: true });
+    expect(page.local.getItem(`${PREFIX}logo`)).toBe('{"name":"Theirs"}');
+  });
+
+  it('keeps the name when the delete is confirmed twice', async () => {
+    const { page, tab, first } = await twoFiles();
+    tab.files.rename(first, 'Logo');
+    const removal = await tab.files.askRemoval(first);
+    if (!removal.ok) throw new Error(removal.code);
+    const [, second] = await Promise.all([removal.confirm(), removal.confirm()]);
+    if (!second.ok || second.undo === null) throw new Error('no undo');
+    expect(await second.undo()).toEqual({ ok: true });
+    expect(await page.listed(tab.files)).toContainEqual(expect.objectContaining({ name: 'Logo' }));
+  });
+
   it('can be run again after a failed write', async () => {
     const { page, record, undo } = await deleted();
     const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {

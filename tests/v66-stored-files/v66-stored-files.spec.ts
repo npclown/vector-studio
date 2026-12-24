@@ -251,6 +251,101 @@ test('V76-A3: a delete can be undone until the list closes', async ({ page }, te
   await expect(undo).toHaveCount(0);
 });
 
+/** Replaces the entry of the first file, as another tab would. */
+const store = (page: Page, text: string) =>
+  page.evaluate(
+    (value) =>
+      new Promise<void>((resolve) => {
+        const opening = indexedDB.open('vector-studio-next-host');
+        opening.onsuccess = () => {
+          const tx = opening.result.transaction('envelopes', 'readwrite');
+          tx.objectStore('envelopes').put(value, 'default');
+          tx.oncomplete = () => {
+            opening.result.close();
+            resolve();
+          };
+        };
+      }),
+    text,
+  );
+
+/** Makes the next write of the first file's entry or record fail; other files' writes go on. */
+const refuseOnce = (page: Page, type: 'IDBObjectStore' | 'Storage', method: 'put' | 'setItem') =>
+  page.evaluate(
+    ([typeName, name]) => {
+      const { prototype } = window[typeName] as unknown as {
+        prototype: Record<string, (...args: unknown[]) => unknown>;
+      };
+      const original = prototype[name]!;
+      prototype[name] = function (this: unknown, ...args: unknown[]) {
+        const key = String(name === 'put' ? args[1] : args[0]);
+        if (key !== 'default' && !key.endsWith(':default')) return original.apply(this, args);
+        prototype[name] = original;
+        throw new Error('QuotaExceededError');
+      };
+    },
+    [type, method] as const,
+  );
+
+test('V76-A3: an undo that fails says so, and stays while it can work', async ({ page }) => {
+  await twoFiles(page);
+  await expectPersist(page, 'saved');
+  await openList(page);
+  const remove = row(page, 'Untitled').getByRole('button', { name: 'Delete Untitled' });
+  const confirm = dialog(page).getByRole('button', { name: 'Delete', exact: true });
+  const undo = dialog(page).getByRole('button', { name: 'Undo' });
+  const status = dialog(page).getByRole('status');
+  await remove.click();
+  await confirm.dblclick();
+  await expect(undo).toBeFocused();
+  // Undo outlasts a rename.
+  await row(page, 'Untitled 2').getByRole('button', { name: 'Rename Untitled 2' }).click();
+  await page.keyboard.press('Escape');
+  await expect(undo).toBeVisible();
+  // A write that fails leaves Undo in place.
+  await refuseOnce(page, 'IDBObjectStore', 'put');
+  await undo.click();
+  await expect(status).toContainText('persistence.write-failed');
+  await expect(undo).toBeVisible();
+  // A refused record brings the file back without its name.
+  await refuseOnce(page, 'Storage', 'setItem');
+  await undo.click();
+  await expect(status).toContainText('back as “Untitled”');
+  await expect(remove).toBeFocused();
+  // Another tab stores the file again: its version stays and Undo goes.
+  await remove.click();
+  await confirm.click();
+  await expect(undo).toBeFocused();
+  await store(page, 'not json');
+  await undo.click();
+  await expect(status).toHaveText('Another tab has stored this file again. That version was kept.');
+  await expect(undo).toHaveCount(0);
+  await expect(remove).toBeFocused();
+  // That one cannot be read, so its delete is final.
+  await remove.click();
+  await expect(dialog(page)).toContainText('Delete “Untitled”? This cannot be undone.');
+  await confirm.click();
+  await expect(dialog(page).getByRole('button', { name: 'Close' })).toBeFocused();
+  await expect(dialog(page).getByRole('listitem')).toHaveCount(1);
+  await expect(undo).toHaveCount(0);
+});
+
+test('V76-A3: a delete that ends after the list closed offers no undo', async ({ page }) => {
+  await twoFiles(page);
+  await openList(page);
+  await row(page, 'Untitled').getByRole('button', { name: 'Delete Untitled' }).click();
+  await dialog(page)
+    .getByRole('button', { name: 'Delete', exact: true })
+    .evaluate((button: HTMLElement) => {
+      button.click();
+      button.closest('dialog')!.close();
+    });
+  await expect(dialog(page)).toBeHidden();
+  await openList(page);
+  await expect(dialog(page).getByRole('listitem')).toHaveCount(1);
+  await expect(dialog(page).getByRole('button', { name: 'Undo' })).toHaveCount(0);
+});
+
 test('V76-A3: a saved file carries the name, and opening it takes the name', async ({ page }) => {
   await twoFiles(page);
   await openList(page);

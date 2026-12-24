@@ -35,6 +35,7 @@ No package, schema, stored format or command changes. The change is in `apps/nex
 
 - The undo lives in the open dialog: a reload or a closed dialog ends it. There is no trash.
 - When another tab stores the file again before the undo, the deleted version is lost.
+- An undo right after another tab stored the very same document keeps that tab's name, last use and view, if it has any.
 - An undone entry is written in the current format, so the text of one from an older version may differ, not its document.
 - A browser may change a download's name further, for example a very long one.
 
@@ -50,3 +51,4 @@ This item updates `docs/requirements.md` (Persistence), notes in the V-66 contra
 
 - Contract review (2026-12-24): NOT READY, two blocking findings (a criterion that could not pass; the record and a conflict on undo), six should-fix and five nits; all applied, for which the reviewer asked no second review.
 - Cloud checks (2026-12-24): format, lint, typecheck and boundaries pass. The full unit suite ran once: 7,080 of 7,085 passed; the five failures (four from a mistake in the new tests, one from the M8 row's pinned source text) were fixed and their two files then passed (75). Headless Chromium: `test:v66-stored-files` 11, `test:v51-new-document` 6, `test:v43-autosave` 5, `test:m5-next-host` 5. The deleted file's Undo: [screenshot](../evidence/v76/undo-1280.png). Headed Chrome and Edge: pending.
+- Diff review of `c61cc90b` (2026-12-24): READY WITH FOLLOW-UPS, no blocking finding. Applied: a delete pressed twice lost the name on undo; an undo that ended late could remove a newer Undo; the V-66 disclosure; browser cases for a failed, refused and conflicting undo, an unreadable entry and a dialog closed meanwhile; clearer messages, a description on the Undo button and a fresh list after reopening. Afterwards typecheck, lint, the two unit test files (77) and headless `test:v66-stored-files` 13 and `test:v51-new-document` 6 pass.

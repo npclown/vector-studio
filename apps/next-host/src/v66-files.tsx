@@ -5,6 +5,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { ignoreRepeat } from './v51-new-file-button';
 import {
   MAX_NAME_LENGTH,
+  UNTITLED,
   type FileResult,
   type LeaveResult,
   type Removal,
@@ -129,6 +130,9 @@ type RowMode =
   | Readonly<{ kind: 'rename'; key: string }>
   | Readonly<{ kind: 'delete'; key: string; removal: Extract<Removal, { ok: true }> }>;
 
+/** A deleted file and how to bring it back. */
+type Deleted = Readonly<{ file: StoredFile; undo: () => Promise<FileResult> }>;
+
 function RenameField({
   file,
   onDone,
@@ -183,10 +187,8 @@ export function FileSection({
   const [mode, setMode] = useState<RowMode | null>(null);
   const [message, setMessage] = useState('');
   /** V76-H3: the last delete, which can be undone while the dialog stays open. */
-  const [deleted, setDeleted] = useState<{
-    file: StoredFile;
-    undo: () => Promise<FileResult>;
-  } | null>(null);
+  const [deleted, setDeleted] = useState<Deleted | null>(null);
+  const deletedText = useId();
   /** The control that gets focus once it is there again. */
   const focusNext = useRef<string | null>(null);
   useEffect(() => {
@@ -200,7 +202,7 @@ export function FileSection({
 
   /** Counts the times the dialog closed. */
   const closed = useRef(0);
-  const undoing = useRef(false);
+  const busy = useRef(false);
 
   const refresh = async () => {
     const result = await files.list();
@@ -274,10 +276,21 @@ export function FileSection({
     focusNext.current = rowControl(file.key, 'keep');
     setMode({ kind: 'delete', key: file.key, removal });
   };
-  const remove = async (file: StoredFile, removal: Extract<Removal, { ok: true }>) => {
+  /** Runs a delete or an undo, one at a time; null when the dialog closed meanwhile. */
+  const inDialog = async <T,>(run: () => Promise<T>): Promise<T | null> => {
+    if (busy.current) return null;
+    busy.current = true;
     const visit = closed.current;
-    const result = await removal.confirm();
-    if (visit !== closed.current) return;
+    const result = await run();
+    busy.current = false;
+    if (visit === closed.current) return result;
+    // Opened again meanwhile, it may show the list from before.
+    if (dialog.current?.open === true) await refresh();
+    return null;
+  };
+  const remove = async (file: StoredFile, removal: Extract<Removal, { ok: true }>) => {
+    const result = await inDialog(() => removal.confirm());
+    if (result === null) return;
     const undo = result.ok ? result.undo : null;
     focusNext.current = `[data-control="${undo === null ? 'close' : 'undo'}"]`;
     setMode(null);
@@ -285,29 +298,31 @@ export function FileSection({
     setMessage(result.ok ? '' : failureText(result));
     await refresh();
   };
-  const undo = async () => {
-    if (deleted === null || undoing.current) return;
-    undoing.current = true;
-    const visit = closed.current;
-    const result = await deleted.undo();
-    undoing.current = false;
-    if (visit !== closed.current) return;
+  const undo = async ({ file, undo: putBack }: Deleted) => {
+    // The list is read before Undo goes, so the row is there to get focus.
+    const done = await inDialog(async () => ({
+      result: await putBack(),
+      listed: await files.list(),
+    }));
+    if (done === null) return;
+    const { result, listed } = done;
     const taken = !result.ok && result.code === 'persistence.conflict';
-    const back = result.ok || result.code === 'file.name-not-saved';
+    const unnamed = !result.ok && result.code === 'file.name-not-saved';
     setMessage(
-      result.ok
-        ? ''
-        : taken
-          ? 'Another tab has stored this file again. That version was kept.'
-          : failureText(result),
+      taken
+        ? 'Another tab has stored this file again. That version was kept.'
+        : unnamed
+          ? `The file is back as “${UNTITLED}”. The browser did not store its name.`
+          : !result.ok
+            ? failureText(result)
+            : listed.ok
+              ? ''
+              : failureText(listed),
     );
-    // The row is back once the list is read again, also after a conflict; Undo goes with that.
-    const listed = await files.list();
     if (listed.ok) setList(listed.files);
-    if (!back && !taken) return;
-    const { key } = deleted.file;
-    const row = listed.ok && listed.files.some((file) => file.key === key);
-    focusNext.current = row ? rowControl(key, 'delete') : '[data-control="close"]';
+    if (!result.ok && !taken && !unnamed) return;
+    const row = listed.ok && listed.files.some(({ key }) => key === file.key);
+    focusNext.current = row ? rowControl(file.key, 'delete') : '[data-control="close"]';
     setDeleted(null);
   };
 
@@ -412,8 +427,13 @@ export function FileSection({
         </ul>
         {deleted !== null && (
           <p>
-            Deleted “{deleted.file.name}”.{' '}
-            <button type="button" data-control="undo" onClick={() => void undo()}>
+            <span id={deletedText}>Deleted “{deleted.file.name}”.</span>{' '}
+            <button
+              type="button"
+              data-control="undo"
+              aria-describedby={deletedText}
+              onClick={() => void undo(deleted)}
+            >
               Undo
             </button>
           </p>

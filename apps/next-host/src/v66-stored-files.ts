@@ -333,6 +333,8 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
     const written = await open.store.write(envelope);
     open.store.close();
     if (!written.ok) return fail(written.code, written.path);
+    // The same document was there again: a record beside it is the other tab's.
+    if (!written.written && Object.keys(records.get(at)).length > 0) return { ok: true };
     return records.update(at, record) ? { ok: true } : fail('file.name-not-saved');
   };
 
@@ -420,18 +422,21 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
         return read.ok ? fail('file.missing') : fail(read.code, read.path);
       }
       const envelope = read.ok ? read.envelope : null;
+      const confirm = async (): Promise<Removed> => {
+        if (at === key) return fail('file.current');
+        const cleared = await store.clear();
+        store.close();
+        if (!cleared.ok) return fail(cleared.code, cleared.path);
+        const record = records.get(at);
+        records.remove(at);
+        return { ok: true, undo: envelope === null ? null : () => putBack(at, envelope, record) };
+      };
+      let confirmed: Promise<Removed> | undefined;
       return {
         ok: true,
         undoable: envelope !== null,
-        async confirm() {
-          if (at === key) return fail('file.current');
-          const cleared = await store.clear();
-          store.close();
-          if (!cleared.ok) return fail(cleared.code, cleared.path);
-          const record = records.get(at);
-          records.remove(at);
-          return { ok: true, undo: envelope === null ? null : () => putBack(at, envelope, record) };
-        },
+        // Once: a second press would find the record gone and undo without the name.
+        confirm: () => (confirmed ??= confirm()),
         cancel: () => store.close(),
       };
     },

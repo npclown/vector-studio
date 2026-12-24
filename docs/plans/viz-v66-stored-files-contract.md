@@ -68,7 +68,7 @@ An entry that is there but cannot be parsed opens as a blank canvas with M5's er
 - Names, times and views are in `localStorage`. If only that is cleared, the files stay but are called "Untitled".
 - The recorded view is the canvas's top left corner and zoom, one per file. In a window of another size the same corner is shown, not the same centre. With one file in two tabs, the last camera moved is kept.
 - Browser storage is still limited and can be evicted; "Save file" stays the durable copy. The dialog does not show sizes. A write that does not fit fails with its code, as before.
-- Deleting a file cannot be undone, and a tab that shows it is told only at its next write. A blank file left behind stays in the list until deleted.
+- A delete can be undone only while the list stays open (V-76). A tab that shows the deleted file is told only at its next write. A blank file left behind stays in the list until deleted.
 - A rename in another tab shows on this tab's button only once the list is read.
 - An earlier build of the page (a rollback) sees only `default`; the other entries stay.
 - An image still being read when the file changes may land in the newly opened one (V-51's disclosure).
