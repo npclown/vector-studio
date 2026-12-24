@@ -186,7 +186,13 @@ describe('V45-A01 export scene', () => {
 
   it('holds the underline of a styled run (V-49) in the content box and the filtered group', () => {
     const target = editor(true);
-    const run = { family: 'Noto Sans KR', size: 16, color: RED, bold: true, underline: true };
+    const run = {
+      family: 'Noto Sans KR',
+      size: 16,
+      color: RED,
+      weight: 700 as const,
+      underline: true,
+    };
     const text = ok(target, {
       type: 'createText',
       frame: { x: 0, y: 0, width: 100, height: 20 },

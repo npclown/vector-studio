@@ -1,5 +1,6 @@
 import type { TextLayoutRequest } from '@vector-studio/contracts';
 import {
+  isTextWeight,
   TEXT_FLAGS,
   textStyleOf,
   validateNode,
@@ -197,7 +198,7 @@ type StyleFailure = Readonly<{ ok: false; code: EditorErrorCode; path: string }>
 
 /**
  * The check of `setTextToolStyle` and `EditorOptions.textStyle` (M6b-S2): an object with
- * exactly `family`, `size`, `color` and V-49's optional flags (`editor.invalid-command` at the
+ * exactly `family`, `size`, `color` and the optional weight and flags (`editor.invalid-command` at the
  * field), the model's run
  * rules (M6a-S3, reported under `/style`), then the authored size floor (M6a-Q19). Returns a
  * frozen plain copy.
@@ -211,12 +212,20 @@ export function checkTextStyle(value: unknown): TextStyle | StyleFailure {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return invalid('/style');
   const record = value as Record<string, unknown>;
   for (const key of Object.keys(record)) {
-    if (!(['family', 'size', 'color', ...TEXT_FLAGS] as string[]).includes(key)) {
+    if (!(['family', 'size', 'color', 'weight', ...TEXT_FLAGS] as string[]).includes(key)) {
       return invalid(`/style/${key}`);
     }
   }
   for (const key of ['family', 'size', 'color']) {
     if (!Object.hasOwn(record, key)) return invalid(`/style/${key}`);
+  }
+  // V70-E1: one code for a bad trait in every style command.
+  if (Object.hasOwn(record, 'weight') && !isTextWeight(record.weight))
+    return invalid('/style/weight');
+  for (const key of TEXT_FLAGS) {
+    if (Object.hasOwn(record, key) && typeof record[key] !== 'boolean') {
+      return invalid(`/style/${key}`);
+    }
   }
   const run = { text: '', ...record };
   // A one-run probe node, so the model's own run rules (M6a-S3) judge the style.

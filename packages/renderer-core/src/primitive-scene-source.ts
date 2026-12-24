@@ -1796,6 +1796,9 @@ export class PrimitiveSceneSource implements PrimitiveFrameSource {
               triangleCount: placement.triangleCount,
               // ST-U7 addendum, section 4.5: only a joint fill draw carries the field.
               ...(draw.composite === undefined ? {} : { composite: draw.composite }),
+              // V71-K3b: a joint fill draw that cuts its stroke to one side.
+              ...(draw.strokeAlign === undefined ? {} : { strokeAlign: draw.strokeAlign }),
+              ...(draw.jointBoth === undefined ? {} : { jointBoth: draw.jointBoth }),
               // E39-R8: a winding or union draw carries its coverage (and a winding its rule).
               ...(draw.coverage === undefined ? {} : { coverage: draw.coverage }),
               ...(draw.fillRule === undefined ? {} : { fillRule: draw.fillRule }),

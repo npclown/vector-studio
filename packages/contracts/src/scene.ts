@@ -1,3 +1,5 @@
+import type { TextFaceWeight } from './text.js';
+
 export type SceneAffine = readonly [number, number, number, number, number, number];
 export type ScenePoint = Readonly<{ x: number; y: number }>;
 export type SceneColor = Readonly<{ r: number; g: number; b: number; a: number }>;
@@ -91,6 +93,8 @@ export type SceneStrokeJoin = 'miter' | 'round' | 'bevel';
 export type SceneDash = Readonly<{ pattern: readonly number[]; phase: number }>;
 /** E24-S1: more pattern entries than this is `unsupported-feature`. */
 export const SCENE_MAX_DASH_ENTRIES = 16;
+/** V-71 contract (docs/plans/viz-v71-stroke-position-contract.md), V71-R1. */
+export type SceneStrokeAlign = 'inside' | 'outside';
 /** A path stroke (P3 B2 stroke contract, section 5). Primitive strokes keep SceneStroke. */
 export type PathStroke = Readonly<{
   color: ScenePaint;
@@ -102,6 +106,11 @@ export type PathStroke = Readonly<{
   miterLimit: number;
   /** E24 contract (E24-Q5 (a)): absent or null is a solid stroke. */
   dash?: SceneDash | null;
+  /**
+   * V71-R1: the side of the outline the stroke lies on, `width` wide; absent is centred. The
+   * region is the stroke at twice the width, cut to the path's fill region or to its outside.
+   */
+  align?: SceneStrokeAlign;
 }>;
 /** `stroke` is required and explicitly null when absent. */
 export type PathStyle = Readonly<{ fill: ScenePaint | null; stroke: PathStroke | null }>;
@@ -135,11 +144,13 @@ export type SceneTextRun = Readonly<{
   size: number;
   color: SceneColor;
   clusters: readonly SceneTextCluster[];
-  /** V49-R1: the bold or italic face, present only when true. */
-  bold?: true;
+  /** V49-R1, V70-L1: the face, present only when not regular or upright. */
+  weight?: TextFaceWeight;
   italic?: true;
   /** V49-R1: the underline bar, only on a run with a cluster. */
   underline?: SceneTextUnderline;
+  /** V70-R1: the strikethrough bar, with the underline's fields and rules. */
+  strikethrough?: SceneTextUnderline;
 }>;
 /**
  * V-49 contract (docs/plans/viz-v49-text-styles-contract.md), V49-R1: the bar's node-local start
@@ -149,6 +160,11 @@ export type SceneTextRun = Readonly<{
 export type SceneTextUnderline = Readonly<{ x: number; width: number }>;
 export const SCENE_TEXT_UNDERLINE_OFFSET = 0.08;
 export const SCENE_TEXT_UNDERLINE_THICKNESS = 0.06;
+/**
+ * V-70 contract, V70-R1: a strikethrough's top is `clusters[0].y - SCENE_TEXT_STRIKETHROUGH_RISE *
+ * size`, its height the underline's.
+ */
+export const SCENE_TEXT_STRIKETHROUGH_RISE = 0.33;
 /** E28-S2 limits. */
 export const SCENE_TEXT_MAX_SIZE = 4096;
 export const SCENE_TEXT_MAX_CLUSTERS = 16_384;

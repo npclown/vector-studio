@@ -10,7 +10,9 @@ import type {
   NodeV8,
   SelectionHandles,
   TextEditState,
-  TextFlag,
+  TextStyleKey,
+  TextTraits,
+  TextWeight,
   TextNodeV8,
   TextRun,
   TextRunStyle,
@@ -400,12 +402,6 @@ export function parseFontSize(text: string): number | null {
   return size === null || size === 0 ? null : size;
 }
 
-/** A font family field's text, trimmed, or null when empty (the model checks the name). */
-export function parseFamily(text: string): string | null {
-  const family = text.trim();
-  return family === '' ? null : family;
-}
-
 /**
  * The range the run fields edit (M8-R4, M8-Q9 (a)): the text edit selection of this node when
  * it is not collapsed (start before end), null for a collapsed caret (the run fields are
@@ -442,14 +438,16 @@ export function runsIn(node: TextNodeV8, start: number, end: number): readonly T
   return found;
 }
 
-/** The run style fields: family, size, colour and the V-49 flags. */
+/** The run style fields: family, size, colour, weight and the V-49 and V-70 toggles. */
 export type RunStyle = Readonly<{
   family: Common<string>;
   size: Common<number>;
   color: Common<Color>;
+  weight: Common<TextWeight>;
   bold: Common<boolean>;
   italic: Common<boolean>;
   underline: Common<boolean>;
+  strikethrough: Common<boolean>;
 }>;
 
 /**
@@ -468,28 +466,46 @@ export function textRunStyle(
     const range = textRange(node, textEdit) ?? { start: textEdit!.focus, end: textEdit!.focus };
     return runsIn(node, range.start, range.end);
   });
-  const flag = (key: TextFlag): Common<boolean> => {
-    const value = pending === undefined ? typing?.[key] : pending[key] === true;
-    return value === undefined
-      ? commonOf(runs, (run) => run[key] === true)
-      : { state: 'one', value };
-  };
+  // The style that decides for every run, or the typed text's fields over a run's.
+  const styles: readonly TextTraits[] =
+    pending === undefined ? runs.map((run) => ({ ...run, ...typing })) : [pending];
+  // V70-E2: bold is a weight of 600 or more.
+  const flag = (key: TextStyleKey) =>
+    commonOf(styles, (style) =>
+      key === 'bold' ? (style.weight ?? 400) >= 600 : style[key] === true,
+    );
   return {
     family: commonOf(runs, (run) => run.family),
     size: commonOf(runs, (run) => run.size),
     color: commonOf(runs, (run) => run.color),
+    weight: commonOf(styles, (style) => style.weight ?? 400),
     bold: flag('bold'),
     italic: flag('italic'),
     underline: flag('underline'),
+    strikethrough: flag('strikethrough'),
   };
 }
 
 /** V49-U1: the toggle buttons, in panel order. */
-export const TEXT_FLAG_BUTTONS: readonly Readonly<{ key: TextFlag; label: string }>[] = [
+export const TEXT_FLAG_BUTTONS: readonly Readonly<{ key: TextStyleKey; label: string }>[] = [
   { key: 'bold', label: 'Bold' },
   { key: 'italic', label: 'Italic' },
   { key: 'underline', label: 'Underline' },
+  { key: 'strikethrough', label: 'Strikethrough' },
 ];
+
+/** V70-U2: the weight menu's names, lightest first. */
+export const TEXT_WEIGHT_NAMES: Readonly<Record<`${TextWeight}`, string>> = Object.freeze({
+  100: 'Thin 100',
+  200: 'Extra light 200',
+  300: 'Light 300',
+  400: 'Regular 400',
+  500: 'Medium 500',
+  600: 'Semibold 600',
+  700: 'Bold 700',
+  800: 'Extra bold 800',
+  900: 'Black 900',
+});
 
 /** One run style edit over `range` as one `setTextStyle`. */
 export function textStyleCommand(

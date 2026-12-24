@@ -619,7 +619,7 @@ type TextContent = Pick<
  * M6c-P1: the scene content of text node `node` from its layout `layout` (M6a contract, section
  * 3.1): `generation` and `lang` of the result, and one scene run per maximal sequence of clusters
  * with the same run index on one line, in text order, with the run's font list, size, face, colour
- * and underline (V49-R2), copied as fills are. Every cluster is emitted, whitespace included; an empty node has none.
+ * and bars (V49-R2), copied as fills are. Every cluster is emitted, whitespace included; an empty node has none.
  */
 export function textContent(node: TextNodeV8, layout: TextLayoutResult): TextContent {
   const text = nodeText(node.runs);
@@ -632,16 +632,19 @@ export function textContent(node: TextNodeV8, layout: TextLayoutResult): TextCon
   let current: Current | null = null;
   const close = (done: Current) => {
     const style = node.runs[done.run]!;
-    const underline =
-      style.underline === true ? underlineOf(done.clusters, layout.lines[done.line]!) : null;
+    const bar =
+      style.underline === true || style.strikethrough === true
+        ? barOf(done.clusters, layout.lines[done.line]!)
+        : null;
     runs.push({
       fontList: layout.fontLists[done.run]!,
       size: style.size,
       color: style.color,
       clusters: done.clusters,
-      ...(style.bold === true ? { bold: true } : {}),
+      ...(style.weight === undefined || style.weight === 400 ? {} : { weight: style.weight }),
       ...(style.italic === true ? { italic: true } : {}),
-      ...(underline === null ? {} : { underline }),
+      ...(bar !== null && style.underline === true ? { underline: bar } : {}),
+      ...(bar !== null && style.strikethrough === true ? { strikethrough: bar } : {}),
     });
   };
   for (const cluster of layout.clusters) {
@@ -661,10 +664,10 @@ export function textContent(node: TextNodeV8, layout: TextLayoutResult): TextCon
 }
 
 /**
- * V49-R2: the underline of one scene run: from the least to the greatest pen position of its
- * clusters, cut at the line's content end, so hanging spaces are not underlined; null when empty.
+ * V49-R2, V70-R1: the underline and strikethrough of one scene run: from the least to the greatest pen position of its
+ * clusters, cut at the line's content end, so hanging spaces have no bar; null when empty.
  */
-function underlineOf(
+function barOf(
   clusters: SceneTextRun['clusters'],
   line: TextLayoutResult['lines'][number],
 ): SceneTextUnderline | null {

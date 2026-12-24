@@ -10,7 +10,14 @@ import {
   bindingTarget,
   type BindingTables,
 } from './bindings.js';
-import { sameTextStyle, TEXT_FLAGS, textFlagsOf } from './text-style.js';
+import {
+  isTextWeight,
+  paragraphCount,
+  paragraphsField,
+  sameTextStyle,
+  TEXT_FLAGS,
+  textTraitsOf,
+} from './text-style.js';
 import type {
   AutoLayout,
   AxisSizing,
@@ -69,6 +76,7 @@ import type {
   SymbolSetNodeV6,
   NodeOverride,
   TextNode,
+  TextParagraph,
   TextOverride,
   TextRun,
 } from './types.js';
@@ -907,8 +915,11 @@ type Schema = Readonly<{
    * schema leaves it unset, so there the key is unknown and an absent table stays absent in the v8 result.
    */
   images?: 'read';
-  /** V-49 (V49-S3): the runs' optional `bold`, `italic` and `underline`, read only at v8. */
-  textFlags?: 'read';
+  /**
+   * V-49 and V-70 (V49-S3, V70-S6): the runs' optional weight and flags, and a text's
+   * `verticalAlign` and `paragraphs`, read only at v8.
+   */
+  textStyles?: 'read';
   /** V-67 (V67-S2): the optional `flipX` and `flipY` of a text and an instance, read only at v8. */
   flips?: 'read';
 }>;
@@ -985,7 +996,7 @@ const V8: Schema = {
   variants: 'read',
   autoLayout: 'read',
   images: 'read',
-  textFlags: 'read',
+  textStyles: 'read',
   flips: 'read',
 };
 /** v8 nodes of an input below v6, already migrated: v8 fields, the older opacity rule. */
@@ -1251,29 +1262,72 @@ function readFamily(value: unknown, path: Path): string {
   return family;
 }
 
-/** `flags`: whether the schema reads V-49's optional keys (V49-S3); `false` is dropped (S1). */
-function readRun(value: unknown, path: Path, flags: boolean): TextRun {
+/**
+ * `styles`: whether the schema reads V-49's and V-70's optional keys (V49-S3); a default is
+ * dropped. `bold`, which `weight` replaced before any release, still reads (V70-S2).
+ */
+function readRun(value: unknown, path: Path, styles: boolean): TextRun {
   const present =
-    flags && isPlainObject(value) ? TEXT_FLAGS.filter((flag) => Object.hasOwn(value, flag)) : [];
+    styles && isPlainObject(value)
+      ? ['weight', 'bold', ...TEXT_FLAGS].filter((key) => Object.hasOwn(value, key))
+      : [];
   const record = readRecord(value, ['text', 'family', 'size', 'color', ...present], path);
   const text = readString(record.text, [...path, 'text']);
   const family = readFamily(record.family, [...path, 'family']);
   const size = readNumber(record.size, [...path, 'size'], 0, 4096);
   if (size === 0) invalid([...path, 'size']);
   const color = readColor(record.color, [...path, 'color']);
-  const on = Object.fromEntries(
-    present.map((flag) => [flag, readBoolean(record[flag], [...path, flag])]),
-  );
-  return { text, family, size, color, ...textFlagsOf(on) };
+  const traits: Record<string, unknown> = {};
+  for (const key of present) {
+    if (key === 'weight') {
+      if (!isTextWeight(record.weight)) invalid([...path, 'weight']);
+      traits.weight = record.weight;
+    } else if (key === 'bold') {
+      const bold = readBoolean(record.bold, [...path, 'bold']);
+      if (present.includes('weight')) invalid([...path, 'bold']);
+      if (bold) traits.weight = 700;
+    } else {
+      traits[key] = readBoolean(record[key], [...path, key]);
+    }
+  }
+  return { text, family, size, color, ...textTraitsOf(traits) };
+}
+
+const VERTICAL_ALIGNS = ['top', 'middle', 'bottom'] as const;
+
+/** V70-S3 and S4: a text's optional vertical alignment and lists, each dropped at its default. */
+function readTextLayoutStyles(
+  record: Record<string, unknown>,
+  runs: readonly TextRun[],
+  path: Path,
+): Pick<TextNode, 'verticalAlign' | 'paragraphs'> {
+  const align = Object.hasOwn(record, 'verticalAlign')
+    ? readEnum(record.verticalAlign, VERTICAL_ALIGNS, [...path, 'verticalAlign'])
+    : 'top';
+  const at = [...path, 'paragraphs'];
+  let paragraphs: TextParagraph[] | undefined;
+  if (Object.hasOwn(record, 'paragraphs')) {
+    if (!Array.isArray(record.paragraphs) || record.paragraphs.length !== paragraphCount(runs)) {
+      invalid(at);
+    }
+    paragraphs = readArray(record.paragraphs, at, (entry, entryPath) => {
+      const listed = isPlainObject(entry) && Object.hasOwn(entry, 'list');
+      const { list } = readRecord(entry, listed ? ['list'] : [], entryPath);
+      if (!listed) return {};
+      if (list !== 'bullet') invalid([...entryPath, 'list']);
+      return { list: 'bullet' };
+    });
+  }
+  return { ...(align === 'top' ? {} : { verticalAlign: align }), ...paragraphsField(paragraphs) };
 }
 
 /**
  * A text node's runs in the M6a contract's section 2 order: the array shape, each run's fields,
  * M6a-S4 over the whole node, the M6a-S1 scan run by run, then M6a-S2 run by run.
  */
-function readRuns(value: unknown, path: Path, flags: boolean): TextRun[] {
+function readRuns(value: unknown, path: Path, styles: boolean): TextRun[] {
   if (!Array.isArray(value) || value.length === 0) invalid(path);
-  const runs = readArray(value, path, (run, at) => readRun(run, at, flags));
+  const runs = readArray(value, path, (run, at) => readRun(run, at, styles));
   let length = 0;
   for (const run of runs) length += run.text.length;
   if (length > MAX_TEXT_LENGTH) invalid(path);
@@ -1292,14 +1346,14 @@ function readRuns(value: unknown, path: Path, flags: boolean): TextRun[] {
  * read in UTF-16 code unit order of the keys and returned in that order. Whether each key names a
  * text node of the instance's source is a tree rule (`readTree`).
  */
-function readOverrides(value: unknown, path: Path, flags: boolean): Record<string, TextOverride> {
+function readOverrides(value: unknown, path: Path, styles: boolean): Record<string, TextOverride> {
   if (!isPlainObject(value)) invalid(path);
   const keys = Object.keys(value).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   // fromEntries defines own properties, so a "__proto__" key stays data.
   return Object.fromEntries(
     keys.map((key) => {
       const record = readRecord(value[key], ['runs'], [...path, key]);
-      return [key, { runs: readRuns(record.runs, [...path, key, 'runs'], flags) }];
+      return [key, { runs: readRuns(record.runs, [...path, key, 'runs'], styles) }];
     }),
   );
 }
@@ -1901,6 +1955,10 @@ function readNodeFields(
   ) {
     keys.push('layoutGrids');
   }
+  // V70-S3 and S4: a text's optional keys, after `lineHeight`.
+  if (schema.textStyles === 'read' && type === 'text') {
+    keys.push(...['verticalAlign', 'paragraphs'].filter((key) => Object.hasOwn(value, key)));
+  }
   if (schema.effects === 'read') keys.push('effects');
   // V31-S1: the optional `locked` key at v8, after every other field.
   if (schema.effects === 'read' && schema.locked === 'read' && Object.hasOwn(value, 'locked')) {
@@ -2014,21 +2072,24 @@ function readNodeFields(
           ? readOverrides(
               record.textOverrides,
               [...path, 'textOverrides'],
-              schema.textFlags === 'read',
+              schema.textStyles === 'read',
             )
           : {};
       return { ...base, type, symbol, textOverrides };
     }
-    case 'text':
+    case 'text': {
+      const runs = readRuns(record.runs, [...path, 'runs'], schema.textStyles === 'read');
       return {
         ...base,
         type,
-        runs: readRuns(record.runs, [...path, 'runs'], schema.textFlags === 'read'),
+        runs,
         sizing: readEnum(record.sizing, SIZINGS, [...path, 'sizing']),
         align: readEnum(record.align, ALIGNS, [...path, 'align']),
         letterSpacing: readNumber(record.letterSpacing, [...path, 'letterSpacing'], -1, 10),
         lineHeight: readNumber(record.lineHeight, [...path, 'lineHeight'], 0.1, 10),
+        ...readTextLayoutStyles(record, runs, path),
       };
+    }
   }
 }
 

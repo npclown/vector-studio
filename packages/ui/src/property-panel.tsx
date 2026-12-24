@@ -14,7 +14,8 @@ import {
   type KeyBinding,
   type NodeV8,
   type TextEditState,
-  type TextFlag,
+  type TextStyleKey,
+  type TextWeight,
   type TextNodeV8,
 } from '@vector-studio/react';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -90,6 +91,7 @@ import { Icon } from './icons.js';
 import { CanvasSection } from './canvas-panel.js';
 import { ColorWell, inTextEditFocus, Swatches } from './color-controls.js';
 import { Captioned, Choice, ColourPair, NARROW_FIELD, Row, TextField } from './fields.js';
+import { FontField } from './font-field.js';
 import {
   ARROWS,
   ARROW_NAMES,
@@ -100,6 +102,7 @@ import {
   TEXT_ALIGNS,
   TEXT_ALIGN_NAMES,
   TEXT_FLAG_BUTTONS,
+  TEXT_WEIGHT_NAMES,
   TEXT_SIZINGS,
   TEXT_SIZING_NAMES,
   TRANSFORM_FIELDS,
@@ -112,7 +115,6 @@ import {
   visibleCommand,
   arrowCommand,
   fieldIdentity,
-  parseFamily,
   parseFontSize,
   parseTransform,
   refusalText,
@@ -411,14 +413,16 @@ function ConstraintSection({
   );
 }
 
-/** V49-U1: Bold, Italic and Underline; a press keeps the canvas's focus and text selection. */
+const TEXT_WEIGHTS = Object.keys(TEXT_WEIGHT_NAMES) as (keyof typeof TEXT_WEIGHT_NAMES)[];
+
+/** V49-U1, V70-U1: Bold, Italic, Underline and Strikethrough; a press keeps the canvas's focus and text selection. */
 function TextFlagButtons({
   style,
   toggle,
   onLeaveTextEdit,
 }: {
-  style: Pick<RunStyle, TextFlag>;
-  toggle: (key: TextFlag) => void;
+  style: Pick<RunStyle, TextStyleKey>;
+  toggle: (key: TextStyleKey) => void;
   onLeaveTextEdit: () => void;
 }) {
   return (
@@ -448,7 +452,12 @@ function TextFlagButtons({
               width: 28,
               fontWeight: key === 'bold' ? 700 : 400,
               fontStyle: key === 'italic' ? 'italic' : 'normal',
-              textDecoration: key === 'underline' ? 'underline' : 'none',
+              textDecoration:
+                key === 'underline'
+                  ? 'underline'
+                  : key === 'strikethrough'
+                    ? 'line-through'
+                    : 'none',
             }}
           >
             {label[0]}
@@ -484,7 +493,7 @@ function TextSection({
   // for a collapsed caret, where they show the caret's run (M8-Q9 (a)).
   const range = only === null ? null : textRange(only, textEdit);
   const runStyle = textRunStyle(texts, textEdit);
-  const { family, size, color } = runStyle;
+  const { family, size, color, weight } = runStyle;
   const runsDisabled = only === null || range === null;
   // The run fields' draft also resets when the text edit selection moves, since a canvas press
   // that commits a typed value can leave the caret on a run showing the old value (M8-R4).
@@ -574,17 +583,15 @@ function TextSection({
         />
       </Row>
       <Row end>
-        <TextField
+        <FontField
           identity={runIdentity}
           label="Font family"
           caption="Family"
           value={family.state === 'one' ? family.value : null}
           disabled={runsDisabled}
+          document={document}
           onLeaveTextEdit={exitTextEdit}
-          commit={(text) => {
-            const value = parseFamily(text);
-            return value !== null && setStyle({ family: value });
-          }}
+          commit={(value) => setStyle({ family: value })}
         />
         <TextField
           identity={runIdentity}
@@ -597,6 +604,16 @@ function TextSection({
             const value = parseFontSize(text);
             return value !== null && setStyle({ size: value });
           }}
+        />
+        <Choice
+          label="Font weight"
+          caption="Weight"
+          value={weight.state === 'one' ? (`${weight.value}` as const) : null}
+          options={TEXT_WEIGHTS}
+          names={TEXT_WEIGHT_NAMES}
+          disabled={runsDisabled}
+          onLeaveTextEdit={exitTextEdit}
+          onChange={(value) => void setStyle({ weight: Number(value) as TextWeight })}
         />
         {!colorBound && (
           <TextField
