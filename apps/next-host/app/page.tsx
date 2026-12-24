@@ -985,9 +985,10 @@ function usePersistence(
     const bench = pageBench();
     const shared = { baseDocument, onStatus: setStatus, pressed: gate.pressed };
     // V-66: the studio keeps several files; elsewhere there is the one entry `default`.
-    const files = studioLayout(window.location.search)
-      ? attachStoredFiles(editor, { ...shared, records: browserFileRecords(), onName: setName })
-      : null;
+    const files =
+      bench === null && studioLayout(window.location.search)
+        ? attachStoredFiles(editor, { ...shared, records: browserFileRecords(), onName: setName })
+        : null;
     const current =
       files ??
       attachPersistence(editor, {

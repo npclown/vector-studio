@@ -103,6 +103,12 @@ const viewport = (page: Page) =>
   );
 
 test('V66-A7: a reload right after a move comes back to the same place', async ({ page }) => {
+  // The view's timer (200 ms) never fires here, so only leaving the page records it.
+  await page.addInitScript(() => {
+    const original = window.setTimeout.bind(window);
+    window.setTimeout = ((fn: TimerHandler, ms?: number, ...rest: unknown[]) =>
+      ms === 200 ? 0 : original(fn, ms, ...rest)) as typeof window.setTimeout;
+  });
   // With the test hook, which reads the camera.
   await twoFiles(page, '/?test=1&layout=studio&persist=1');
   await page.evaluate(() => (window as unknown as { __p5Host: Hook }).__p5Host.persistence.flush());
@@ -151,6 +157,46 @@ test('V66-A7: a name lasts, and Escape in the field keeps the dialog open', asyn
   await expectPersist(page, 'restored');
   await expect(current(page)).toHaveText('Poster');
   await expectLayers(page, 2);
+});
+
+test('V66-H7: a held Enter opens the dialogs and presses nothing in them', async ({ page }) => {
+  await twoFiles(page);
+  const downloads: unknown[] = [];
+  page.on('download', (download) => downloads.push(download));
+  const hold = async () => {
+    for (let press = 0; press < 4; press += 1) {
+      await page.keyboard.down('Enter');
+      await page.waitForTimeout(100);
+    }
+    await page.keyboard.up('Enter');
+  };
+  await page.getByTestId('files').focus();
+  await hold();
+  await expect(dialog(page)).toBeVisible();
+  await page.keyboard.press('Escape');
+  // Another version of the stored file makes the next save a conflict.
+  await page.waitForTimeout(700);
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const opening = indexedDB.open('vector-studio-next-host');
+        opening.onsuccess = () => {
+          const tx = opening.result.transaction('envelopes', 'readwrite');
+          const key = sessionStorage.getItem('vector-studio-next-host:tab-file')!;
+          tx.objectStore('envelopes').put('{}', key);
+          tx.oncomplete = () => {
+            opening.result.close();
+            resolve();
+          };
+        };
+      }),
+  );
+  await draw(page, 150);
+  await expect(persist(page)).toHaveAttribute('data-code', 'persistence.conflict');
+  await page.getByTestId('new-file').focus();
+  await hold();
+  await expect(page.getByRole('dialog', { name: 'Leave without saving?' })).toBeVisible();
+  expect(downloads).toEqual([]);
 });
 
 test('V66-A7: a deleted file is gone, after a question', async ({ page }) => {

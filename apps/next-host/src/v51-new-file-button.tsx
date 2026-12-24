@@ -4,7 +4,7 @@ import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { isBlankDocument, startNewDocument } from './v51-new-document';
 
 /** A held Enter presses once: focus moves between the button and the dialog under it. */
-const ignoreRepeat = (event: KeyboardEvent) => {
+export const ignoreRepeat = (event: KeyboardEvent) => {
   if (event.repeat && event.key === 'Enter') event.preventDefault();
 };
 

@@ -139,7 +139,9 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
   let session: PersistenceSession | null = null;
   let key = DEFAULT_KEY;
   let name = UNTITLED;
-  /** The file on screen has an entry, as far as this tab knows. */
+  /** The file has an entry, as far as this tab knows, though maybe not the document on screen. */
+  let exists = false;
+  /** The document on screen came from that entry or was saved to it. */
   let stored = false;
   let viewTimer: { handle: unknown } | null = null;
 
@@ -170,16 +172,19 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
   const onStatus = (status: PersistStatus): void => {
     if (status.state === 'restored') {
       records.update(key, { used: now() });
-      stored = true;
+      exists = stored = true;
     } else if (status.state === 'saved') {
-      const { name: recorded, camera } = records.get(key);
+      // The first save of a document that was not restored: what the record says is about the
+      // work it replaces, or about an entry that is gone.
+      const nameless = !exists || records.get(key).name === undefined;
       records.update(key, {
         used: now(),
-        ...(recorded === undefined ? { name } : {}),
-        ...(camera === undefined ? { camera: editor.getSnapshot().viewport } : {}),
+        ...(nameless ? { name } : {}),
+        ...(stored ? {} : { camera: editor.getSnapshot().viewport }),
       });
-      stored = true;
-    } else if (status.state === 'empty') stored = false;
+      exists = stored = true;
+    } else if (status.state === 'empty') exists = stored = false;
+    else if (status.state === 'error' && status.stage === 'restore') exists = true;
     options.onStatus?.(status);
   };
   const sessionOptions = (): PersistenceOptions => ({
@@ -242,7 +247,7 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
     // The load has just scheduled a write under the old key; this drops it.
     session?.dispose();
     key = target.key;
-    stored = false;
+    exists = stored = false;
     records.setTabFile(key);
     setName(target.name);
     // A blank document that cannot be stored is nothing to lose.
@@ -284,7 +289,7 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
   const list = async (): Promise<FileList> => {
     const listed = await listDocumentKeys(place);
     if (!listed.ok) return fail(listed.code, listed.path);
-    const recorded = records.get(key).name;
+    const recorded = exists ? records.get(key).name : undefined;
     if (recorded !== undefined && recorded !== name) setName(recorded);
     const files = [...new Set([key, ...listed.keys])].map((at): StoredFile => {
       const record = records.get(at);
@@ -368,8 +373,8 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
       const next = cleanName(wanted);
       if (next === '') return { ok: true };
       // The record of a file without an entry begins with its first save, which adds the name.
-      const kept = at === key && !stored;
-      if (!kept && !records.update(at, { name: next })) return fail('file.name-not-saved');
+      const later = at === key && !exists;
+      if (!later && !records.update(at, { name: next })) return fail('file.name-not-saved');
       if (at === key) setName(next);
       return { ok: true };
     },

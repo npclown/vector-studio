@@ -7,7 +7,7 @@ import {
   type Editor,
 } from '@vector-studio/editor-core';
 import { listDocumentKeys, OBJECT_STORE_NAME } from '@vector-studio/persistence-idb';
-import { IDBFactory } from 'fake-indexeddb';
+import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as RecordsModule from '../../apps/next-host/src/v66-file-records';
 import type * as FilesModule from '../../apps/next-host/src/v66-stored-files';
@@ -425,7 +425,7 @@ describe('V66-A5 changing files', () => {
   it('keeps an opened text on screen, unsaved, when its first write fails', async () => {
     const { page, tab, second } = await twoFiles();
     const kept = await page.get(second);
-    const put = vi.spyOn((await import('fake-indexeddb')).IDBObjectStore.prototype, 'put');
+    const put = vi.spyOn(IDBObjectStore.prototype, 'put');
     put.mockImplementation(() => {
       throw new Error('QuotaExceededError');
     });
@@ -466,6 +466,36 @@ describe('V66-A5 changing files', () => {
     expect(await tab.files.open(first, documentOf(tab.editor))).toEqual({ ok: true });
     expect(count(tab.editor)).toBe(4);
     expect(await page.get(second)).toBe(theirs);
+  });
+
+  it('asks after a refused write, too', async () => {
+    const { tab, first } = await twoFiles();
+    const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    draw(tab.editor, 40);
+    expect(await tab.files.open(first)).toMatchObject({ code: 'file.unsaved' });
+    expect(tab.files.status()).toMatchObject({ code: 'persistence.write-failed' });
+    put.mockRestore();
+    // The write now goes through, so there is nothing to ask.
+    expect(await tab.files.open(first)).toEqual({ ok: true });
+  });
+
+  it('goes on without storage, and keeps an opened text unsaved', async () => {
+    const page = browser();
+    vi.spyOn(IDBFactory.prototype, 'open').mockImplementation(() => {
+      throw new Error('SecurityError');
+    });
+    const { files, editor } = await page.tab();
+    const unavailable = { stage: 'open', code: 'persistence.unavailable' };
+    expect(files.status()).toMatchObject(unavailable);
+    expect(await files.list()).toMatchObject({ code: 'persistence.unavailable' });
+    expect(await files.openText(drawnText(2), 'a.json')).toEqual({ ok: true });
+    expect(files.status()).toMatchObject(unavailable);
+    expect([count(editor), files.unsaved()]).toEqual([2, true]);
+    expect(await files.create()).toMatchObject({ code: 'file.unsaved' });
+    expect(await files.create(documentOf(editor))).toEqual({ ok: true });
+    expect([count(editor), files.unsaved()]).toEqual([0, false]);
   });
 
   it('changes nothing for the current file, a missing one or a refused document', async () => {
@@ -539,6 +569,42 @@ describe('V66-A6 naming and deleting', () => {
     await files.flush();
     expect(await page.listed(files)).toMatchObject([{ name: 'Sketch', stored: true }]);
   });
+
+  it('renames a file whose entry could not be restored', async () => {
+    const page = browser();
+    await page.put('default', 'not json');
+    page.local.setItem(`${PREFIX}default`, '{"name":"Old"}');
+    const { files, session } = await page.tab();
+    expect(files.rename('default', 'New')).toEqual({ ok: true });
+    expect(await page.listed(files)).toMatchObject([{ name: 'New', stored: true }]);
+    files.dispose();
+    expect((await page.tab(session)).names).toEqual(['New']);
+  });
+
+  it.each(['discard', 'overwrite'] as const)(
+    'drops the old name and view once %s has replaced the work',
+    async (choice) => {
+      const page = browser();
+      await page.put('default', choice === 'discard' ? 'not json' : drawnText(3));
+      page.local.setItem(`${PREFIX}default`, JSON.stringify({ name: 'Old', camera: AWAY }));
+      const { files, editor, session } = page.attach();
+      if (choice === 'overwrite') draw(editor);
+      await files.ready;
+      expect(files.status()).toMatchObject({ stage: 'restore' });
+      if (choice === 'discard') await files.discard();
+      files.rename('default', 'New');
+      const here = { position: { x: 5000, y: 0 }, zoom: 1 };
+      ok(editor, { type: 'setViewport', camera: here });
+      if (choice === 'overwrite') await files.overwrite();
+      else draw(editor);
+      await files.flush();
+      files.dispose();
+      const reloaded = await page.tab(session);
+      expect(reloaded.names).toEqual(['New']);
+      expect(viewOf(reloaded.editor)).toEqual(here);
+      expect(count(reloaded.editor)).toBe(1);
+    },
+  );
 
   it('deletes another file, never the current one', async () => {
     const { page, tab, first, second } = await twoFiles();

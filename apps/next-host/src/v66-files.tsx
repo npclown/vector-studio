@@ -2,6 +2,7 @@ import { useEditor } from '@vector-studio/react';
 import { clearInstanceFocus } from '@vector-studio/ui';
 import type { DocumentV8 } from '@vector-studio/editor-core';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { ignoreRepeat } from './v51-new-file-button';
 import {
   MAX_NAME_LENGTH,
   type LeaveResult,
@@ -81,6 +82,7 @@ export function useFileChanges({
         data-testid="leave-dialog"
         aria-labelledby={title}
         aria-describedby={text}
+        onKeyDown={ignoreRepeat}
         onClose={() => setAsked(null)}
       >
         <h2 id={title}>Leave without saving?</h2>
@@ -238,9 +240,13 @@ export function FileSection({
     setMessage(result.ok ? '' : failureText(result));
     await refresh();
   };
+  const asking = useRef(false);
   const ask = async (file: StoredFile) => {
+    if (asking.current) return;
+    asking.current = true;
     setMessage('');
     const removal = await files.askRemoval(file.key);
+    asking.current = false;
     if (!removal.ok) {
       setMessage(failureText(removal));
       await refresh();
@@ -270,6 +276,7 @@ export function FileSection({
         aria-haspopup="dialog"
         title={`${name}: show the files in this browser`}
         disabled={opening}
+        onKeyDown={ignoreRepeat}
         onClick={() => void show()}
       >
         <span className="vs-file-name">{name}</span>
@@ -280,6 +287,7 @@ export function FileSection({
         className="vs-dialog vs-files-dialog"
         data-testid="files-dialog"
         aria-labelledby={title}
+        onKeyDown={ignoreRepeat}
         onClose={endMode}
       >
         <h2 id={title}>Files in this browser</h2>
