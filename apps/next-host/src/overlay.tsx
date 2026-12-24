@@ -30,7 +30,7 @@ import type { TextEditMarkers } from './m6b-text-edit';
 // since its blue has about the luminance of a new shape's green.
 // V-74: so are the pen's lines and the handle lines of path edit mode, and their markers have a
 // white rim. In each of the two, every casing is drawn below every blue line, so none cuts a line.
-// V-79: path edit mode draws the edited path's own outline in the same way.
+// V-79: path edit mode draws the edited path's own outline in the same way, a little thinner.
 
 type Props = Readonly<{
   snapshot: EditorSnapshot;
@@ -72,6 +72,8 @@ const PATH_CASING = {
   strokeWidth: 4,
   strokeLinejoin: 'round',
 } as const;
+/** V-79: the edited path's outline is thinner than its handle lines, to tell the two apart. */
+const OUTLINE_WIDTH = 1.5;
 /** V-74: the white rim below a marker of the same shape, 1 px beyond its 1 px blue outline. */
 const MARKER_RIM = { fill: '#fff', stroke: '#fff', strokeWidth: 3 } as const;
 
@@ -237,7 +239,9 @@ function PathShapes({ overlay, snapshot }: { overlay: PathEditOverlay; snapshot:
   return (
     <g data-testid="path-edit" data-path={overlay.id}>
       <g data-testid="path-casing">
-        {outline === null ? null : <path d={outline} {...PATH_CASING} />}
+        {outline === null ? null : (
+          <path d={outline} {...PATH_CASING} strokeWidth={OUTLINE_WIDTH + 2} />
+        )}
         {handles.map((handle) => (
           <line
             key={`${handle.subpath}-${handle.anchor}-${handle.side}`}
@@ -250,7 +254,13 @@ function PathShapes({ overlay, snapshot }: { overlay: PathEditOverlay; snapshot:
         ))}
       </g>
       {outline === null ? null : (
-        <path data-testid="path-outline" d={outline} {...PATH_LINE} strokeLinejoin="round" />
+        <path
+          data-testid="path-outline"
+          d={outline}
+          {...PATH_LINE}
+          strokeWidth={OUTLINE_WIDTH}
+          strokeLinejoin="round"
+        />
       )}
       {handles.map((handle) => (
         <g key={`h-${handle.subpath}-${handle.anchor}-${handle.side}`}>
