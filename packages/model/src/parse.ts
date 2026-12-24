@@ -1299,8 +1299,9 @@ function readFamily(value: unknown, path: Path): string {
 }
 
 /**
- * `styles`: whether the schema reads V-49's and V-70's optional keys (V49-S3) and a gradient as
- * the colour (V85-S1, S2); a default is dropped. `bold`, which `weight` replaced before any release, still reads (V70-S2).
+ * `styles`: whether the schema reads V-49's and V-70's optional keys (V49-S3) and a gradient as the
+ * colour (V85-S1, S2); a default is dropped. `bold`, which `weight` replaced before any release,
+ * still reads (V70-S2).
  */
 function readRun(value: unknown, path: Path, styles: boolean): TextRun {
   const present =

@@ -576,6 +576,34 @@ test('V83-A06 the SVG of cropped pictures is the PNG', async ({ page }) => {
   await matchesSvg(page, root, 'v83-cropped-images', await png(page, root, 1));
 });
 
+test('V85-A7 the SVG of gradient text is the PNG', async ({ page }) => {
+  const root = await board(page);
+  const paint = (more: object) => ({
+    color: {
+      kind: 'linear',
+      transform: [0.7, 0.4, -0.4, 0.7, 0.1, 0.1],
+      stops: [
+        { offset: 0, color: RED },
+        { offset: 0.4, color: BLACK },
+        { offset: 1, color: SHADE },
+      ],
+      spread: 'pad',
+      ...more,
+    },
+  });
+  const box = (x: number, y: number) => ({ x, y, width: 90, height: 60 });
+  await text(page, root, box(5, 5), 'H가', 40, { ...paint({}), underline: true });
+  const turned = await text(page, root, box(105, 5), 'HH', 40, paint({ spread: 'reflect' }));
+  await ok(page, {
+    type: 'setFrames',
+    frames: [{ id: turned, frame: box(105, 5), rotation: 0.3 }],
+  });
+  await ok(page, { type: 'flipNodes', ids: [turned], axis: 'horizontal' });
+  const radial = { kind: 'radial', transform: [0.3, 0, 0, 0.3, 0.4, 0.5], spread: 'repeat' };
+  await text(page, root, box(5, 80), 'H\nab', 24, paint(radial));
+  await matchesSvg(page, root, 'v85-gradient-text', await png(page, root, 1));
+});
+
 test('V72-A01 a JPEG is the PNG on white', async ({ page }) => {
   const root = await board(page);
   await SCENES['opacity-and-blend']!(page, root);

@@ -111,6 +111,16 @@ const transfer = (target: Editor, from: string, to: string) => {
   ok(target, { type: 'copyStyle', id: from });
   ok(target, { type: 'pasteStyle', ids: [to] });
 };
+/** An 80 by 40 symbol that holds one gradient text, and an instance of it. */
+function instanced() {
+  const target = editor();
+  const [box] = ok(target, { type: 'createFrame', frame: { ...FRAME, height: 40 } });
+  const label = text(target, [run('ab')]);
+  ok(target, { type: 'moveNodes', ids: [label], parent: box!, index: 0 });
+  ok(target, { type: 'createSymbol', ids: [box!] });
+  const [instance] = ok(target, { type: 'createInstance', symbol: box! });
+  return { target, instance: instance!, label };
+}
 const json = (target: Editor) => JSON.parse(serializeDocument(doc(target))) as Loose;
 
 describe('V85-A1 the document', () => {
@@ -180,6 +190,37 @@ describe('V85-A1 the document', () => {
       code: 'document.invalid-field',
       path: `/nodes/${id}/runs/0/color/r`,
     });
+  });
+
+  it('holds an override to the same rules: key order, paths and v8', () => {
+    const { target, instance, label } = instanced();
+    ok(target, { type: 'setInstanceText', id: instance, node: label, runs: [run('cd', RADIAL)] });
+    const source = serializeDocument(doc(target));
+    const value = JSON.parse(source) as Loose;
+    const held = value.nodes[instance].textOverrides[label].runs[0] as Loose;
+    held.color = Object.fromEntries(Object.entries(held.color as object).reverse());
+    const read = validateDocument(value);
+    expect(read.ok && serializeDocument(read.document)).toBe(source);
+    held.color = { ...RADIAL, stops: [] };
+    const path = `/nodes/${instance}/textOverrides/${label}/runs/0/color`;
+    expect(validateDocument(value)).toMatchObject({ ok: false, path: `${path}/stops` });
+    // Below v8 only the override's gradient is left to refuse.
+    ok(target, { type: 'setTextStyle', id: label, start: 0, end: 2, style: { color: RED } });
+    ok(target, { type: 'copy', ids: [instance] });
+    const written = String(target.query({ type: 'clipboard' }));
+    const split = written.indexOf('\n') + 1;
+    const fragment = JSON.parse(written.slice(split)) as Loose;
+    fragment.schemaVersion = 7;
+    for (const node of Object.values<Loose>(fragment.nodes as Record<string, Loose>)) {
+      delete node.blendMode;
+      if ('fills' in node) {
+        delete node.fills;
+        node.fill = null;
+      }
+    }
+    expect(
+      failure(target, { type: 'paste', text: written.slice(0, split) + JSON.stringify(fragment) }),
+    ).toEqual({ code: 'document.invalid-field', path: `${path}/r` });
   });
 
   it('merges adjacent runs with equal gradients', () => {
@@ -253,26 +294,53 @@ describe('V85-A2 the projector', () => {
     expect((sceneRuns(target, id)[0]!.color as SceneGradient).transform[0]).toBe(16);
   });
 
-  it('draws the gradient of an instance and of its text override', () => {
+  it('takes a box without a width as 1 wide', () => {
     const target = editor();
-    const [box] = ok(target, { type: 'createFrame', frame: { ...FRAME, height: 40 } });
-    const label = text(target, [run('ab')]);
-    ok(target, { type: 'moveNodes', ids: [label], parent: box!, index: 0 });
-    ok(target, { type: 'createSymbol', ids: [box!] });
-    const [instance] = ok(target, { type: 'createInstance', symbol: box! });
+    const id = text(target, [run('ab')], { frame: { ...FRAME, width: 0 } });
+    expect(textOf(target, id).frame.width).toBe(0);
+    expect(sceneRuns(target, id)[0]!.color).toEqual(composePaint(LINEAR, 1, FRAME.height));
+  });
+
+  it('leaves the gradient of a flipped text to its mirrored transform', () => {
+    const target = editor();
+    const id = text(target);
+    const before = sceneRuns(target, id)[0]!.color;
+    flip(target, id);
+    expect(sceneRuns(target, id)[0]!.color).toEqual(before);
+  });
+
+  it('composes into the box a stretched instance gives its text', () => {
+    const { target, instance, label } = instanced();
+    ok(target, {
+      type: 'setNodeProps',
+      id: label,
+      props: { constraints: { horizontal: 'startEnd', vertical: 'start' } },
+    });
+    const frame = doc(target).nodes[instance]!.frame;
+    ok(target, {
+      type: 'setFrames',
+      frames: [{ id: instance, frame: { ...frame, width: 2 * frame.width } }],
+    });
+    expect(sceneRuns(target, instance)[0]!.color).toEqual(
+      composePaint(LINEAR, 2 * FRAME.width, FRAME.height),
+    );
+  });
+
+  it('draws the gradient of an instance and of its text override', () => {
+    const { target, instance, label } = instanced();
     const kind = () =>
-      sceneRuns(target, instance!).map(({ color }) => 'kind' in color && color.kind);
+      sceneRuns(target, instance).map(({ color }) => 'kind' in color && color.kind);
     expect(kind()).toEqual(['linear']);
     ok(target, {
       type: 'setInstanceText',
-      id: instance!,
+      id: instance,
       node: label,
       runs: [run('cd', RADIAL)],
     });
     expect(kind()).toEqual(['radial']);
-    expect(
-      JSON.stringify((doc(target).nodes[instance!] as InstanceNodeV8).textOverrides),
-    ).toContain('"radial"');
+    expect(JSON.stringify((doc(target).nodes[instance] as InstanceNodeV8).textOverrides)).toContain(
+      '"radial"',
+    );
   });
 });
 
@@ -298,6 +366,19 @@ describe('V85-A5 commands', () => {
     expect(failure(target, { type: 'setTextToolStyle', style: bad })).toMatchObject({
       path: '/style/color/stops',
     });
+    const { target: other, instance, label } = instanced();
+    expect(
+      failure(other, {
+        type: 'setInstanceText',
+        id: instance,
+        node: label,
+        runs: [run('x', bad.color)],
+      }),
+    ).toMatchObject({ path: expect.stringMatching(/\/runs\/0\/color\/stops$/u) as string });
+    const start = (textStyle: typeof tool) =>
+      createEditor({ textStyle, textLayout: createFakeTextLayout() });
+    expect(start(tool).getSnapshot().textStyle).toEqual(tool);
+    expect(() => start(bad)).toThrow(/color\/stops/u);
   });
 
   it('types in the gradient of the text before the caret', () => {
@@ -317,6 +398,14 @@ describe('V85-A5 commands', () => {
     flip(target, id);
     expect(textOf(target, id).flipX).toBe(true);
     expect(at(24).b).toBeCloseTo(0.75, 6);
+    // Down the box: t = (y / 20 − 0.1) / 0.8, and from the other side once flipped vertically.
+    const down = text(target, [run('ab', { ...LINEAR, transform: [0, 0.8, 1, 0, 0, 0.1] })]);
+    ok(target, { type: 'setFrames', frames: [{ id: down, frame: { ...FRAME, y: 100 } }] });
+    const below = (y: number) =>
+      target.query({ type: 'sampleColor', point: { x: 40, y: 100 + y } })!.b;
+    expect(below(6)).toBeCloseTo(0.25, 6);
+    flip(target, down, 'vertical');
+    expect(below(6)).toBeCloseTo(0.75, 6);
   });
 });
 
@@ -362,6 +451,20 @@ describe('V85-A5 copy style', () => {
     transfer(target, a, a);
     expect(textOf(target, a)).toEqual(before);
     expect(before.bindings).toEqual({ text: { style: s } });
+  });
+
+  it('carries a solid binding, or its absence, onto a flipped text of the same colour', () => {
+    const target = editor();
+    const s = style(target, RED);
+    const bound = text(target, [run('ab', RED)]);
+    bind(target, bound, s);
+    const plain = text(target, [run('ab', RED)]);
+    const mirrored = text(target, [run('x', RED)]);
+    flip(target, mirrored);
+    transfer(target, bound, mirrored);
+    expect(textOf(target, mirrored).bindings).toEqual({ text: { style: s } });
+    transfer(target, plain, mirrored);
+    expect(textOf(target, mirrored).bindings).toBeUndefined();
   });
 
   it('carries a binding only where the stored paint is the style', () => {
@@ -573,7 +676,13 @@ describe('V85-A6 the panel', () => {
     expect(element(linear, 'Text angle')).not.toBeNull();
     expect(element(shown([run('ab', RADIAL)]), 'Text angle')).toBeNull();
     // Every control keeps the text edit selection while it has the focus (V85-U2).
-    for (const label of ['Text type', 'Text angle', ...GRADIENT, 'Remove text stop 1']) {
+    for (const label of [
+      'Text type',
+      'Text colour style',
+      'Text angle',
+      ...GRADIENT,
+      'Remove text stop 1',
+    ]) {
       expect(element(linear, label), label).toContain('data-text-edit-focus=""');
     }
   });
@@ -603,6 +712,17 @@ describe('V85-A6 the panel', () => {
     });
     expect(element(several, 'Text type')).toContain('disabled=""');
     expect(present(several, GRADIENT)).toEqual(all);
+  });
+
+  it('shows the common fields of one type, and no stops when their numbers differ', () => {
+    const three = [stops()[0]!, { offset: 0.5, color: GREEN }, stops()[1]!];
+    const page = shown([run('ab'), run('cd', { ...LINEAR, stops: three })]);
+    expect(element(page, 'Text type')).not.toContain('data-mixed');
+    expect(present(page, ['Text stop 1 colour', 'Text stop 2 offset', 'Text spread'])).toEqual([
+      false,
+      false,
+      true,
+    ]);
   });
 
   it('lists the paints of the runs', () => {

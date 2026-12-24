@@ -174,11 +174,32 @@ test('V85-A7 selected letters: the panel keeps the selection', async ({ page }) 
   const text = await node(page, id);
   expect(text.runs.map(({ text: value }) => value)).toEqual(['H', 'HH', 'H']);
   expect((text.runs[1]!.color as Gradient).stops).toHaveLength(3);
+  // Tab crosses the Style button and keeps the selection; its menu ends the text edit.
+  await field(page, 'Text type').focus();
+  await field(page, 'Text type').press('Tab');
+  await expect(field(page, 'Text colour style')).toBeFocused();
+  expect(await editing(page)).toEqual([1, 3]);
+  await field(page, 'Text colour style').press('Tab');
+  await expect(field(page, 'Text stop 1 offset')).toBeFocused();
+  expect(await editing(page)).toEqual([1, 3]);
+  await run(page, { type: 'enterTextEdit', id, anchor: 1, focus: 3 });
+  await field(page, 'Text colour style').click();
+  // The whole text has several colours, so there is no style to create from it.
+  await expect(page.getByTestId('text-colour-menu')).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Create style' })).toHaveCount(0);
+  expect(await editing(page)).toBeNull();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('text-colour-menu')).toHaveCount(0);
+  await run(page, { type: 'enterTextEdit', id, anchor: 1, focus: 3 });
   // The whole text holds two types.
   await run(page, { type: 'exitTextEdit' });
   await expect(field(page, 'Text type')).toHaveAttribute('data-mixed', 'true');
   await expect(field(page, 'Text colour')).toHaveCount(0);
   await compare(page, id, 'two letters');
+  // Choosing a type there gives it to every run.
+  await field(page, 'Text type').selectOption('linear');
+  expect(await runs(page, id)).toEqual([['HHHH', 'linear']]);
+  await run(page, { type: 'undo' });
   // Leaving the panel's controls for another field ends the text edit.
   await run(page, { type: 'enterTextEdit', id, anchor: 1, focus: 3 });
   await field(page, 'Text spread').focus();
@@ -210,5 +231,19 @@ test('V85-A7 a gradient style on a text', async ({ page }) => {
   await field(page, 'Text type').selectOption('radial');
   await expect(field(page, 'Text stop 1 colour')).toBeVisible();
   expect((await node(page, id)).bindings).toBeUndefined();
+  // "Create style" keeps the text's gradient and binds it.
+  const radial = (await node(page, id)).runs[0]!.color;
+  await field(page, 'Text colour style').click();
+  await page.getByRole('menuitem', { name: 'Create style' }).click();
+  const { bindings } = await node(page, id);
+  const paint = await page.evaluate(
+    (styleId: string) => {
+      const { editor } = (window as unknown as { __p5Host: Hook }).__p5Host;
+      return editor.query({ type: 'document' }).colorStyles?.find((entry) => entry.id === styleId)
+        ?.paint;
+    },
+    (bindings!.text as { style: string }).style,
+  );
+  expect(paint).toEqual(radial);
   expect(errors).toEqual([]);
 });

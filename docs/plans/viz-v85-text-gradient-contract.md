@@ -46,7 +46,7 @@ A shape can be filled with a linear or radial gradient (E23, M4). A text takes o
 
 - a copy whose paint was mirrored carries no `text` binding, since the style holds the unmirrored paint;
 - onto a flipped text, a copied binding stays only when the stored paint equals its style (V39-E4 decides);
-- a flipped text that already draws the copied paint in every run keeps its colours and its binding, so mirroring twice never rounds them.
+- a flipped text that already draws the copied gradient in every run keeps its colours and its binding, so mirroring twice never rounds them.
 
 **V85-E3 eyedropper.** Over a text, `sampleColor` returns the first run's paint at the point (V39-E6), mirrored point included for a flipped text. A pick writes a solid colour.
 
@@ -58,7 +58,7 @@ A shape can be filled with a linear or radial gradient (E23, M4). A text takes o
 
 **V85-U1.** The Text section has a `Text type` choice of Solid, Linear and Radial beside the weight, with the Style menu after it. Under them, Solid shows today's field, picker and swatches. A gradient shows the stop, angle and spread controls of the appearance panel, labelled `Text stop 1 colour` and so on, in place of them. Runs of different types show the choice as mixed and no colour field; choosing a type writes it to all. A change of type converts as the Fill row's does (`paintForKind`), starting from the first run's paint, so other runs of the range take that one. Gradients with different stop counts show no stop rows, as there. A text bound to a style shows the style's chip in place of the paint's controls, as today, and the choice detaches it as any edit does.
 
-**V85-U2.** The new controls act on the text edit selection, else the whole text, keep that selection while focused, and are disabled where the colour field is (M8-R4, M8-Q9). Several selected texts stay read-only here, as today. The solid colour picker commits to the range it was opened on, as today; the stop rows have text fields only.
+**V85-U2.** The new controls act on the text edit selection, else the whole text, keep that selection while focused (the Style button too, since Tab crosses it; opening its menu, which binds whole nodes, ends the text edit as today), and are disabled where the colour field is (M8-R4, M8-Q9). Several selected texts stay read-only here, as today. The solid colour picker commits to the range it was opened on, as today; the stop rows have text fields only.
 
 **V85-U3.** The Style menu for text lists gradient styles too, and "Create style" there saves the text's gradient.
 
@@ -100,3 +100,6 @@ One pull request holds this contract and the implementation, to save a merge tur
 ## 11. Record
 
 - Contract review r1 (2026-12-24, independent reviewer): READY WITH FOLLOW-UPS, no blocking finding, six should-fix and six nits, all applied in r2. One was settled differently from the proposal: today's error paths of a malformed colour stay, and only a value with `kind` is judged as a gradient.
+- Implementation review r1 (2026-12-24, independent reviewer): NOT READY. Its blocking finding is fixed: Tab from the type to the colour crossed the Style button, which ended the text edit (V85-U2). Also fixed: a solid colour pasted onto a flipped text of the same colour lost its binding (V85-E2 now says "gradient"), and tests that section 7 named but nobody had written, among them gradient text in the SVG against the PNG export. A7's "reload" is the document loaded again in the page; storage writes the same serialized document, whose round trip A1 covers.
+- Limit: removing a stop with the keyboard leaves the focus on no control, as for a shape's gradient.
+- Cloud checks and results: [V-85 record](../evidence/v85/record.md).

@@ -1124,9 +1124,9 @@ function gradientInk(gradient: SceneGradient, map: SceneAffine): GradientInk | n
 }
 
 /**
- * V49-R4: the instance record, without its colour, of an underline or strikethrough bar whose top-left maps to `(x, y)` and whose
- * width and height vectors map to `(xx, xy)` and `(yx, yy)`, in device px: the quad outset by
- * 1 px along each axis, its lengths and mode 2.
+ * V49-R4: the instance record, without its colour, of an underline or strikethrough bar whose
+ * top-left maps to `(x, y)` and whose width and height vectors map to `(xx, xy)` and `(yx, yy)`, in
+ * device px: the quad outset by 1 px along each axis, its lengths and mode 2.
  */
 function solidRecord([x, y, xx, xy, yx, yy]: readonly [
   number,
@@ -1194,6 +1194,19 @@ function barRecord(
 }
 
 /**
+ * A gradient's identity by value, kept with the object: a scene holds one for many runs and frames.
+ */
+const gradientKeys = new WeakMap<SceneGradient, string>();
+function gradientKey(gradient: SceneGradient): string {
+  let key = gradientKeys.get(gradient);
+  if (key === undefined) {
+    key = JSON.stringify(gradient);
+    gradientKeys.set(gradient, key);
+  }
+  return key;
+}
+
+/**
  * Section 4: places every visible cluster (E28-K1 to K3), resolves it through the atlas and
  * builds the instance records. A cluster with `s < 0.5` or whose E28-K9 bound misses the target
  * draws nothing and reaches no port.
@@ -1226,7 +1239,7 @@ export function planTextFrame(
       const snapped = uniform && size <= E28_RASTER_CAP;
       let ink: Ink;
       if ('kind' in run.color) {
-        const key = JSON.stringify(run.color);
+        const key = gradientKey(run.color);
         let gradient = gradients.get(key);
         if (gradient === undefined) {
           gradient = gradientInk(run.color, map);

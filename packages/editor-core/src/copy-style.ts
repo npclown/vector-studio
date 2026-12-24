@@ -1,4 +1,5 @@
 import {
+  isColor,
   bindingKeyAllowed,
   bindingRangeFits,
   bindingTarget,
@@ -300,12 +301,13 @@ function styled(node: NodeV8, style: CopiedStyle): NodeV8 {
   if (node.type === 'line' && style.arrows !== undefined) Object.assign(next, style.arrows);
   if (node.type === 'text') {
     const part = colorPart(style);
-    // V85-E2: a flipped text that already draws the paint keeps its colours, which mirroring back
-    // could round, and its binding.
+    // V85-E2: a flipped text that already draws the gradient keeps its colours, which mirroring
+    // back could round, and its binding.
     const flips = node.flipX === true || node.flipY === true;
     const keeps =
       part !== null &&
       flips &&
+      !isColor(part.color) &&
       node.runs.every((entry) => samePaint(flipped(entry.color, node), part.color));
     const color = part === null || keeps ? null : { ...part, color: flipped(part.color, node) };
     if (style.text !== undefined) {

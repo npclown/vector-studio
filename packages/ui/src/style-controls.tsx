@@ -19,6 +19,7 @@ import {
   type BindingState,
   type StyleTables,
 } from './styles-model.js';
+import { textEditButton } from './color-controls.js';
 
 // V-39 contract (docs/plans/viz-v39-styles-variables-contract.md), section 5: the controls the
 // appearance and property panels add to a bindable row. U2: a Style button (four dots) opens a
@@ -113,6 +114,7 @@ export function BindMenu({
   options,
   bound,
   disabled = false,
+  onLeaveTextEdit,
   bind,
   create,
 }: {
@@ -123,6 +125,11 @@ export function BindMenu({
   /** Whether some written node is bound, so `Detach` is offered. */
   bound: boolean;
   disabled?: boolean;
+  /**
+   * Makes the button part of the canvas's text edit focus target, so Tab crosses it with the
+   * selection kept. Its menu is not part of it: opening the menu, which binds whole nodes, runs this.
+   */
+  onLeaveTextEdit?: () => void;
   /** Binds the row to a choice, or with null detaches it. */
   bind: (ref: BindOption['ref'] | null) => void;
   /** Creates a style from the row's paint and binds it (paint rows only). */
@@ -227,7 +234,17 @@ export function BindMenu({
         aria-expanded={open}
         data-testid={`${testId}-bind`}
         disabled={disabled}
-        onClick={() => setOpen((value) => !value)}
+        {...(onLeaveTextEdit === undefined ? {} : textEditButton(onLeaveTextEdit))}
+        onClick={(event) => {
+          if (onLeaveTextEdit !== undefined) {
+            // The press kept the canvas's focus, but the menu closes when focus leaves it, so focus
+            // has to be here; and it moves before the text edit ends, whose input drops it. That
+            // end comes before the menu, which lists what holds for the whole nodes.
+            event.currentTarget.focus();
+            onLeaveTextEdit();
+          }
+          setOpen((value) => !value);
+        }}
         style={{ padding: '0 4px', lineHeight: 1 }}
       >
         <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
@@ -318,6 +335,7 @@ export function RowBinding({
   label,
   testId,
   paint,
+  onLeaveTextEdit,
 }: {
   binder: Binder;
   nodes: readonly NodeV8[];
@@ -325,6 +343,7 @@ export function RowBinding({
   label: string;
   testId: string;
   paint?: Paint | null;
+  onLeaveTextEdit?: () => void;
 }) {
   const { tables, run } = binder;
   const ids = nodes.map((node) => node.id);
@@ -350,6 +369,7 @@ export function RowBinding({
         options={paintRow ? paintOptions(tables) : numberOptions(tables, bindingKey)}
         bound={state.state !== 'none'}
         disabled={ids.length === 0}
+        {...(onLeaveTextEdit === undefined ? {} : { onLeaveTextEdit })}
         bind={(ref) => void run(bindCommand(ids, bindingKey, ref))}
         {...(create === undefined ? {} : { create })}
       />

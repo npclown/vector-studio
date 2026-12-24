@@ -19,7 +19,7 @@ import { FakeRaster, textNode } from '../support/e28-text-harness.js';
 
 // V-85 contract (docs/plans/viz-v85-text-gradient-contract.md), V85-A2 (the scene part) and A3:
 // the validation of a run's gradient and the records and instances of the atlas plan. The pixels
-// are in tests/v85-text-gradient.
+// (A4) are in tests/gpu/v85-text-gradient.spec.ts.
 
 const IDENTITY: SceneAffine = [1, 0, 0, 1, 0, 0];
 const RED: SceneColor = { r: 1, g: 0, b: 0, a: 1 };

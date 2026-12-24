@@ -707,6 +707,7 @@ function TextSection({
           label="Text colour style"
           testId="text-colour"
           paint={color.state === 'one' ? color.value : null}
+          onLeaveTextEdit={exitTextEdit}
         />
       </Row>
       {paintType === 'solid' && (

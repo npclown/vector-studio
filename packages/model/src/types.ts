@@ -215,8 +215,9 @@ export type TextTraits = Readonly<{ weight?: TextWeight }> & TextFlags;
 export type TextParagraph = Readonly<{ list?: 'bullet' }>;
 
 /**
- * A style run (M6a-S1 to S3): `size` in page units in `(0, 4096]`; `color` straight alpha, or
- * since v8 a gradient in the unit box of the node's frame (V85-S1). The node text is the concatenation of its runs' `text`.
+ * A style run (M6a-S1 to S3): `size` in page units in `(0, 4096]`; `color` straight alpha, or since
+ * v8 a gradient in the unit box of the node's frame (V85-S1). The node text is the concatenation of
+ * its runs' `text`.
  */
 export type TextRun = Readonly<{ text: string; family: string; size: number; color: Paint }> &
   TextTraits;
