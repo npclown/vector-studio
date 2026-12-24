@@ -6,7 +6,7 @@ Contract: [viz-v109-shadow-spread-contract.md](../../plans/viz-v109-shadow-sprea
 
 On the branch merged with main at 0dce031:
 
-- `pnpm check`: PASS. Format, lint, typecheck, 384 unit files with 8,483 tests, boundaries.
+- `pnpm check`: PASS. Format, lint, typecheck, 384 unit files with 8,483 tests, boundaries; again after the merge with main at b888bd4, 389 files with 8,550 tests.
 - `tests/unit/v109-shadow-spread.test.ts` (V109-A01 to A06): 54 of 54.
 - `M8_NEXT_HOST_CHROMIUM=/opt/pw-browsers/chromium pnpm test:v109-shadow-spread --workers=2 --fully-parallel`: 28 of 28.
 
