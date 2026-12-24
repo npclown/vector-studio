@@ -9,7 +9,8 @@ import { useCallback, useRef, useState, type MouseEvent, type ReactNode } from '
 // V-25 slice 10: next-host's studio opens `CanvasContextMenu` from a right click on its canvas
 // host. The press first gets the selection a left click there would (`selectForContextMenu`),
 // then the menu opens at the press, in the canvas cell. The M8 layout (`?test=1`, `?bench=1`,
-// `?layout=legacy`) keeps the browser's own menu, so no spec sees a change.
+// `?layout=legacy`) keeps the browser's own menu, so no spec sees a change. The layer rows have
+// their own menu in the studio (V-96, `LayerTree`'s `rowMenu`).
 
 /** The canvas host's right click handler and the menu to render inside the host. */
 export type StudioContextMenu = Readonly<{
