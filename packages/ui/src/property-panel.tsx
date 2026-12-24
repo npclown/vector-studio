@@ -17,7 +17,15 @@ import {
   type TextWeight,
   type TextNodeV8,
 } from '@vector-studio/react';
-import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import {
   colorHex,
   fillPaintOf,
@@ -831,6 +839,11 @@ function SymbolSection({
   runAction: (action: PropertyAction) => void;
 }) {
   const activePage = useActivePage();
+  const components = useMemo(() => componentRows(document, activePage), [document, activePage]);
+  const labels = useMemo(
+    () => Object.fromEntries(components.map((row) => [row.id, row.label])),
+    [components],
+  );
   const section = symbolSection(document, selection);
   if (section === null) return null;
   const resetAll = resetAllAction(selection[0]!);
@@ -844,8 +857,6 @@ function SymbolSection({
     );
   }
   const instance = selection[0]!;
-  const components = componentRows(document, activePage);
-  const labels = Object.fromEntries(components.map((row) => [row.id, row.label]));
   return (
     <Section legend="Instance">
       {/* V101-S1: the instance's component; another one swaps it. */}

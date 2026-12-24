@@ -353,7 +353,7 @@ export function setInstanceVariant(
 /**
  * `instance` of `source` as an instance of `target` (V-37 section 4.1, V101-C3): an unresized
  * instance takes the target's size, the overrides carry by layer path, and with `rename` an
- * instance still named as its source takes the target's name.
+ * instance still named by its component takes the target's name.
  */
 function retarget(
   document: DocumentV8,
@@ -369,13 +369,30 @@ function retarget(
     ? { ...instance.frame, width: target.frame.width, height: target.frame.height }
     : instance.frame;
   const carried = carryOverrides(document, instance, source, target);
-  const name = rename && instance.name === source.name ? target.name : instance.name;
+  const name = rename && namedAsComponent(document, instance, source) ? target.name : instance.name;
   const next: Loose = { ...instance, name, symbol: target.id, frame, textOverrides: carried.text };
   if (carried.props === undefined) delete next.overrides;
   else next.overrides = carried.props;
   const draft = new Draft(document);
   draft.setChecked(next as unknown as NodeV8, true);
   return success(finish(draft), draft, []);
+}
+
+/**
+ * V101-C3: whether `instance` still has a name its component gave it: its source's, or that of
+ * another variant of the source's set (a variant switch keeps the name).
+ */
+function namedAsComponent(
+  document: DocumentV8,
+  instance: InstanceNodeV8,
+  source: SymbolNodeV8,
+): boolean {
+  if (instance.name === source.name) return true;
+  const set = document.nodes[source.parent];
+  return (
+    set?.type === 'symbolSet' &&
+    set.children.some((child) => document.nodes[child]?.name === instance.name)
+  );
 }
 
 /**

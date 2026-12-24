@@ -132,6 +132,25 @@ function StudioStatus({
   );
 }
 
+const componentScans = new WeakMap<object, boolean>();
+
+/** Whether the document has a symbol or a set; scanned once per document value. */
+function holdsComponent(document: Readonly<{ nodes: Readonly<Record<string, { type: string }>> }>) {
+  let found = componentScans.get(document);
+  if (found === undefined) {
+    found = false;
+    for (const id in document.nodes) {
+      const type = document.nodes[id]!.type;
+      if (type === 'symbol' || type === 'symbolSet') {
+        found = true;
+        break;
+      }
+    }
+    componentScans.set(document, found);
+  }
+  return found;
+}
+
 /** Props of `StudioShell`. */
 export type StudioShellProps = StudioStatusProps &
   Readonly<{
@@ -167,11 +186,7 @@ export function StudioShell({
       selection.length === 1 && starData(document.nodes[selection[0]!] ?? null) !== null,
   );
   // V101-L3: the Components section shows while the document has a symbol or a set.
-  const hasComponents = useEditorSelector(({ document }) =>
-    Object.values(document.nodes).some(
-      (node) => node.type === 'symbol' || node.type === 'symbolSet',
-    ),
-  );
+  const hasComponents = useEditorSelector(({ document }) => holdsComponent(document));
   return (
     <div ref={root} className="vs-studio" data-testid="studio">
       <style>{STUDIO_CSS}</style>
@@ -391,8 +406,8 @@ const STUDIO_CSS = `
 .vs-muted { color: var(--vs-muted); font-size: 11px; }
 .vs-empty, .vs-hint { margin: 0; padding: 0 12px 6px; color: var(--vs-muted); }
 .vs-presets { border-bottom: 1px solid var(--vs-border); padding: 0 4px 8px; }
-.vs-components { border-bottom: 1px solid var(--vs-border); padding-bottom: 6px; }
-.vs-components ul { max-height: 160px; overflow-y: auto; padding: 0 4px !important; }
+.vs-components { border-bottom: 1px solid var(--vs-border); padding-bottom: 6px; max-height: min(200px, 20%); box-sizing: border-box; overflow-y: auto; }
+.vs-components ul { padding: 0 4px !important; }
 .vs-components li button { padding: 4px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vs-components li button:hover { background: var(--vs-hover); }
 .vs-components output { display: block; padding: 0 12px; color: var(--vs-danger); }

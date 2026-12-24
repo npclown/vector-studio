@@ -106,7 +106,33 @@ test('V101-A3: the list shows the components and places an instance in the view'
   expect(there).toMatchObject({ type: 'instance', symbol: beta.id, parent: second });
   expect(moved.pages.find((entry) => entry.id === second)!.children).toEqual([there.id]);
   await expect(page.getByTestId('components-refusal')).toHaveText('');
+  // The Component menu reads as the rows, with the page of a component of another page.
+  await expect(page.getByLabel('Instance component').locator('option')).toHaveText([
+    'Beta (Page 1)',
+    'Alpha (Page 1)',
+  ]);
+
+  // V101-L3: a long list scrolls inside the section, which leaves the layer list its room.
+  for (let at = 0; at < 14; at += 1) await component(page, `Part ${at}`, 500 + at * 20, 10, 10);
+  const section = page.locator('.vs-components');
+  const box = (await section.boundingBox())!;
+  const sidebar = (await page.locator('.vs-left').boundingBox())!;
+  expect(box.height).toBeLessThanOrEqual(Math.min(200, sidebar.height / 5) + 0.5);
+  expect(await section.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(
+    true,
+  );
+  expect((await page.locator('.vs-layers').boundingBox())!.height).toBeGreaterThan(100);
   expect(errors).toEqual([]);
+});
+
+test('V101-L3: the legacy layout has no component list', async ({ page }) => {
+  await page.goto('/?test=1');
+  await page.waitForFunction(
+    () => (window as unknown as { __p5Host?: Hook }).__p5Host !== undefined,
+  );
+  await component(page, 'Alpha', 0, 100, 60);
+  await expect(page.getByTestId('layers')).toBeVisible();
+  await expect(list(page)).toHaveCount(0);
 });
 
 test('V101-A4: the Component menu swaps the selected instance and keeps its override', async ({

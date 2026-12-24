@@ -91,10 +91,19 @@ describe('V101-A1 swapInstance', () => {
   it('swaps to a symbol of another page: size, name and overrides by layer path', () => {
     const target = editorOf();
     target.execute({ type: 'setSelection', ids: ['inst1'] });
+    const was = node(target, 'inst1');
     oneStep(target, swap('inst1', 'sQ'));
     const instance = node(target, 'inst1');
     expect(instance.symbol).toBe('sQ');
     expect(instance.parent).toBe('page-1');
+    // Everything but the source, the size and the overrides stays (V101-C3).
+    const rest = (value: Json) =>
+      Object.fromEntries(
+        Object.entries(value).filter(
+          ([key]) => !['symbol', 'frame', 'overrides', 'textOverrides'].includes(key),
+        ),
+      );
+    expect(rest(instance)).toEqual(rest(was));
     // Unresized (100 by 40, as `sA`): the new source's size at the same top-left.
     expect(instance.frame).toEqual({ x: 0, y: 200, width: 80, height: 50 });
     // `Box` keeps its two fields; `Label` is no text node in `sQ`, but takes the opacity.
@@ -154,6 +163,52 @@ describe('V101-A1 swapInstance', () => {
     );
     oneStep(followed, swap('inst1', 'sQ'));
     expect(node(followed, 'inst1').name).toBe('Card');
+  });
+
+  it('renames an instance that kept a variant\u2019s name through a variant switch', () => {
+    const target = editorOf(
+      build((value) => {
+        value.nodes.inst1.name = 'Default';
+      }),
+    );
+    target.execute({ type: 'setInstanceVariant', id: 'inst1', values: { State: 'Hover' } });
+    expect(node(target, 'inst1')).toMatchObject({ symbol: 'sB', name: 'Default' });
+    oneStep(target, swap('inst1', 'sP'));
+    expect(node(target, 'inst1').name).toBe('Plain');
+  });
+
+  it('refuses a source that makes the tree too deep, with the document unchanged', () => {
+    const target = editorOf(
+      build((value) => {
+        // `sQ` holds a chain of groups down to `q1`, deeper than a tree may be with an instance.
+        const group = (id: string, parent: string, child: string): Json => {
+          const made: Json = { ...value.nodes.r1, id, parent, type: 'group', children: [child] };
+          for (const key of ['cornerRadii', 'fills', 'stroke']) delete made[key];
+          return { ...made, blendMode: 'passThrough' };
+        };
+        const chain = 254;
+        for (let i = 0; i < chain; i += 1) {
+          value.nodes[`g${i}`] = group(
+            `g${i}`,
+            i === 0 ? 'sQ' : `g${i - 1}`,
+            i === chain - 1 ? 'q1' : `g${i + 1}`,
+          );
+        }
+        value.nodes.sQ.children = ['g0', 'q2'];
+        value.nodes.q1.parent = `g${chain - 1}`;
+      }),
+    );
+    // The instance three groups deep: its content would stand deeper than a tree may be.
+    let inner = 'inst1';
+    for (let i = 0; i < 3; i += 1) {
+      const made = target.execute({ type: 'groupNodes', ids: [inner], kind: 'group' });
+      if (!made.ok) throw new Error(made.code);
+      inner = made.ids[0]!;
+    }
+    fails(target, swap('inst1', 'sQ'), 'document.invalid-field', '/nodes/inst1/parent');
+    // The same source is taken by an instance at the page's root.
+    target.execute({ type: 'createInstance', symbol: 'sP' });
+    oneStep(target, swap(docOf(target).pages[0]!.children.at(-1)!, 'sQ'));
   });
 
   it('takes a variant by its ID, and a set as its first variant', () => {
