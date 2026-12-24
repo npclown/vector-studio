@@ -1,0 +1,303 @@
+import { createHash } from 'node:crypto';
+import path from 'node:path';
+import type { Command, Editor } from '@vector-studio/editor-core';
+import { expect, test, type Page } from '@playwright/test';
+
+// V-62 contract (docs/plans/viz-v62-panel-names-contract.md), V62-A4 to A7: the property panel in
+// the studio (`?test=1&layout=studio`) and the M8 layout (`?test=1`). Runs in
+// playwright.v62-panel-names.config.ts.
+
+type Hook = Readonly<{ editor: Editor }>;
+
+const STUDIO = '/?test=1&layout=studio';
+const RED = { r: 1, g: 0, b: 0, a: 1 };
+const BOX = { x: 40, y: 40, width: 120, height: 80 };
+const PNG =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+const IMAGE = {
+  key: createHash('sha256').update(Buffer.from(PNG, 'base64')).digest('hex'),
+  mimeType: 'image/png',
+  width: 1,
+  height: 1,
+  data: PNG,
+} as const;
+const SHOTS = process.env.V62_SHOTS;
+
+async function open(page: Page, url: string) {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto(url);
+  await page.waitForFunction(
+    () => (window as unknown as { __p5Host?: Hook }).__p5Host !== undefined,
+  );
+  await expect(page.getByTestId('property-panel')).toBeVisible();
+  return errors;
+}
+
+async function ok(page: Page, command: Command): Promise<readonly string[]> {
+  const result = await page.evaluate((text: string) => {
+    const hook = (window as unknown as { __p5Host: Hook }).__p5Host;
+    const value = hook.editor.execute(JSON.parse(text) as Command);
+    return value.ok ? { ids: [...value.ids], code: '' } : { ids: [], code: value.code };
+  }, JSON.stringify(command));
+  expect(result.code, command.type).toBe('');
+  return result.ids;
+}
+
+const node = async (page: Page, id: string): Promise<unknown> => {
+  const json = await page.evaluate((key) => {
+    const hook = (window as unknown as { __p5Host: Hook }).__p5Host;
+    return JSON.stringify(hook.editor.getSnapshot().document.nodes[key]);
+  }, id);
+  return JSON.parse(json);
+};
+
+const select = (page: Page, ids: readonly string[]) => ok(page, { type: 'setSelection', ids });
+
+const gradient = (kind: 'linear' | 'radial') => ({
+  kind,
+  stops: [
+    { offset: 0, color: RED },
+    { offset: 1, color: { ...RED, a: 0.5 } },
+  ],
+  transform: [1, 0, 0, 1, 0, 0] as const,
+  spread: 'pad' as const,
+});
+
+const GRID = { visible: true, color: RED } as const;
+const BAND = { ...GRID, count: 3, gutter: 4, offset: 0, size: 10, align: 'stretch' } as const;
+
+/** Makes one selection per kind of section, by name. */
+const SELECTIONS: Readonly<Record<string, (page: Page) => Promise<readonly string[]>>> = {
+  nothing: () => Promise.resolve([]),
+  rectangle: async (page) => {
+    const ids = await ok(page, { type: 'createRectangle', frame: BOX });
+    const stroke = { width: 2, dash: { pattern: [4, 2], phase: 1 } };
+    await ok(page, { type: 'setStyle', ids, style: { stroke } });
+    await ok(page, { type: 'addFill', ids });
+    for (const kind of ['dropShadow', 'innerShadow', 'layerBlur', 'backgroundBlur'] as const) {
+      await ok(page, { type: 'addEffect', ids, kind });
+    }
+    return ids;
+  },
+  gradients: async (page) => {
+    const ids = await ok(page, { type: 'createRectangle', frame: BOX });
+    const style = { fill: gradient('linear'), stroke: { color: gradient('radial') } };
+    await ok(page, { type: 'setStyle', ids, style });
+    return ids;
+  },
+  line: (page) => ok(page, { type: 'createLine', start: { x: 10, y: 10 }, end: { x: 90, y: 50 } }),
+  text: (page) =>
+    ok(page, {
+      type: 'createText',
+      frame: BOX,
+      runs: [{ text: 'abcdef', family: 'Arial', size: 16, color: RED }],
+    }),
+  frame: async (page) => {
+    const [id] = await ok(page, { type: 'createFrame', frame: { ...BOX, width: 300 } });
+    await ok(page, { type: 'createRectangle', frame: BOX, parent: id! });
+    await ok(page, { type: 'addAutoLayout', ids: [id!] });
+    const layoutGrids = [
+      { ...GRID, type: 'grid', size: 8 },
+      { ...BAND, type: 'columns' },
+      { ...BAND, type: 'rows' },
+    ] as const;
+    await ok(page, { type: 'setNodeProps', id: id!, props: { layoutGrids } });
+    return [id!];
+  },
+  path: (page) => ok(page, { type: 'createPath', verbs: ['move', 'line'], points: [0, 0, 40, 20] }),
+  image: async (page) => {
+    const ids = await ok(page, { type: 'createRectangle', frame: BOX });
+    await ok(page, { type: 'setImageFill', ids, asset: IMAGE, scaleMode: 'tile' });
+    return ids;
+  },
+  'auto-child': async (page) => {
+    const [id] = await ok(page, { type: 'createFrame', frame: { ...BOX, width: 300 } });
+    const ids = await ok(page, { type: 'createRectangle', frame: BOX, parent: id! });
+    await ok(page, { type: 'addAutoLayout', ids: [id!] });
+    return ids;
+  },
+  child: async (page) => {
+    const [id] = await ok(page, { type: 'createFrame', frame: { ...BOX, width: 300 } });
+    return ok(page, { type: 'createRectangle', frame: BOX, parent: id! });
+  },
+};
+
+/**
+ * What of the panel reaches past the column's inner edge or overlaps something else, fields,
+ * buttons and all text beside them, and the menus too narrow for their chosen option.
+ */
+function misplaced(page: Page) {
+  return page.getByTestId('property-panel').evaluate((panel) => {
+    let column: HTMLElement = panel as HTMLElement;
+    while (!/auto|scroll/u.test(getComputedStyle(column).overflowY)) column = column.parentElement!;
+    const right = column.getBoundingClientRect().left + column.clientLeft + column.clientWidth;
+    const boxes: { name: string; box: DOMRect }[] = [];
+    const add = (name: string, box: DOMRect) => {
+      if (box.width > 0) boxes.push({ name, box });
+    };
+    for (const element of panel.querySelectorAll('input, select, button')) {
+      add(
+        element.getAttribute('aria-label') ?? element.textContent,
+        element.getBoundingClientRect(),
+      );
+    }
+    const texts = document.createTreeWalker(panel, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+      const text = texts.currentNode;
+      if (text.textContent!.trim() === '') continue;
+      if (text.parentElement!.closest('button, select, legend') !== null) continue;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      add(`"${text.textContent!}"`, range.getBoundingClientRect());
+    }
+    const found = boxes.filter(({ box }) => box.right > right + 0.5).map(({ name }) => name);
+    boxes.forEach((a, index) => {
+      for (const b of boxes.slice(index + 1)) {
+        const x = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
+        const y = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
+        // Line boxes are taller than their letters, so a name may graze the field under it.
+        if (x > 0.5 && y > 1.5) found.push(`${a.name} over ${b.name}`);
+      }
+    });
+    const pen = document.createElement('canvas').getContext('2d')!;
+    for (const menu of panel.querySelectorAll('select')) {
+      pen.font = getComputedStyle(menu).font;
+      const text = menu.selectedOptions[0]?.textContent ?? '';
+      if (pen.measureText(text).width + 16 > menu.clientWidth) {
+        found.push(`${menu.getAttribute('aria-label')!} cuts "${text}"`);
+      }
+    }
+    return { found, count: boxes.length };
+  });
+}
+
+async function check(page: Page, layout: string, name: string) {
+  const { found, count } = await misplaced(page);
+  expect(found, name).toEqual([]);
+  expect(count, name).toBeGreaterThan(10);
+  if (SHOTS === undefined) return;
+  const column = page.getByTestId('property-panel').locator('..');
+  for (const [part, top] of [0, 700, 1400].entries()) {
+    await column.evaluate((element, value) => element.scrollTo(0, value), top);
+    await column.screenshot({ path: path.join(SHOTS, `${layout}-${name}-${part}.png`) });
+  }
+  await column.evaluate((element) => element.scrollTo(0, 0));
+}
+
+for (const [layout, url] of [
+  ['studio', STUDIO],
+  ['m8', '/?test=1'],
+] as const) {
+  test(`V62-A6 fields and names fit the column (${layout})`, async ({ page }) => {
+    const errors = await open(page, url);
+    for (const [name, build] of Object.entries(SELECTIONS)) {
+      await select(page, await build(page));
+      await check(page, layout, name);
+      if (name !== 'rectangle') continue;
+      // A fill row's up, down and remove buttons stay together.
+      const tops = await Promise.all(
+        ['up', 'down', 'remove'].map(
+          async (id) => (await page.getByTestId(`fill-0-${id}`).boundingBox())!.y,
+        ),
+      );
+      expect(new Set(tops).size).toBe(1);
+    }
+    // The component sections: a set, one of its variants, an instance with a focused layer.
+    await open(page, `${url}&fixture=v37-variants`);
+    await expect.poll(() => node(page, 'inst').catch(() => null)).not.toBeNull();
+    const [set] = await ok(page, { type: 'combineAsVariants', ids: ['sA', 'sB', 'sC'] });
+    await select(page, [set!]);
+    await expect(page.getByLabel('Property 1 name')).toBeVisible();
+    await check(page, layout, 'set');
+    await select(page, ['sA']);
+    await expect(page.getByLabel('Variant Property 1')).toBeVisible();
+    await check(page, layout, 'variant');
+    await select(page, ['inst']);
+    await page.getByTestId('instance-layer-rA').click();
+    await expect(page.getByLabel('Layer fill colour', { exact: true })).toBeVisible();
+    await check(page, layout, 'instance');
+    await ok(page, { type: 'setImageFill', ids: ['rA'], asset: IMAGE, scaleMode: 'tile' });
+    await expect(page.getByLabel('Layer fill tile scale')).toBeVisible();
+    await check(page, layout, 'instance-image');
+    expect(errors).toEqual([]);
+  });
+}
+
+test('V62-A4 demo panels show for a selected star or with ?debug=1 only', async ({ page }) => {
+  const errors = await open(page, STUDIO);
+  const create = page.getByRole('button', { name: 'Create star' });
+  const points = page.getByLabel('Points', { exact: true });
+  const data = page.getByTestId('path-debug');
+  const rectangle = await ok(page, { type: 'createRectangle', frame: BOX });
+  const line: Command = { type: 'createPath', verbs: ['move', 'line'], points: [0, 0, 40, 20] };
+  const drawn = await ok(page, line);
+  for (const ids of [[], rectangle, drawn]) {
+    await select(page, ids);
+    await expect(create).toHaveCount(0);
+    await expect(points).toHaveCount(0);
+    await expect(data).toHaveCount(0);
+  }
+  const star = await ok(page, { type: 'runCommand', id: 'ext.star.create', args: { frame: BOX } });
+  await select(page, star);
+  await expect(points).toBeVisible();
+  await expect(create).toHaveCount(0);
+  await points.fill('7');
+  await points.press('Enter');
+  expect(await node(page, star[0]!)).toMatchObject({ data: { points: 7 } });
+  await select(page, [...star, ...rectangle]);
+  await expect(points).toHaveCount(0);
+
+  await open(page, `${STUDIO}&debug=1`);
+  await expect(create).toBeVisible();
+  await expect(data).toHaveCount(0);
+  await select(page, await ok(page, line));
+  await expect(data).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('V62-A5 every built-in tool button shows an icon', async ({ page }) => {
+  await open(page, STUDIO);
+  const tools = page.getByRole('group', { name: 'tool', exact: true }).getByRole('button');
+  await expect(tools).toHaveCount(10);
+  for (const button of await tools.all()) {
+    await expect(button.locator('svg')).toHaveCount(1);
+    await expect(button).toHaveText('');
+  }
+  await expect(page.getByTestId('tool-eyedropper')).toHaveAccessibleName('Eyedropper (I)');
+  if (SHOTS !== undefined) {
+    await page.getByRole('toolbar', { name: 'tools' }).screenshot({
+      path: path.join(SHOTS, 'toolbar.png'),
+    });
+  }
+});
+
+test('V62-A7 a click on a name goes to its field and keeps the text selection', async ({
+  page,
+}) => {
+  const errors = await open(page, STUDIO);
+  const ids = await SELECTIONS.text!(page);
+  await select(page, ids);
+  const panel = page.getByTestId('property-panel');
+  const name = (text: string) => panel.locator('[data-caption]', { hasText: text });
+  await name('Letter spacing').click();
+  await expect(page.getByLabel('Letter spacing', { exact: true })).toBeFocused();
+  await name('Sizing').click();
+  await expect(page.getByLabel('Text sizing', { exact: true })).toBeFocused();
+  await page.keyboard.press('Escape');
+
+  await page.getByTestId('studio-canvas').locator('canvas').first().focus();
+  await ok(page, { type: 'enterTextEdit', id: ids[0]!, anchor: 0, focus: 3 });
+  const size = page.getByLabel('Font size', { exact: true });
+  await panel.locator('[data-caption]', { hasText: /^Size$/u }).click();
+  await expect(size).toBeFocused();
+  await size.fill('40');
+  await size.press('Enter');
+  expect(await node(page, ids[0]!)).toMatchObject({
+    runs: [
+      { text: 'abc', size: 40 },
+      { text: 'def', size: 16 },
+    ],
+  });
+  expect(errors).toEqual([]);
+});

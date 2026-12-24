@@ -121,3 +121,5 @@ docs/evidence/v35/**/*.json
 # V-36 U4 reference-PC records, kept byte-for-byte.
 docs/evidence/v36/a10-*/**/*.json
 docs/evidence/v36/u4-gpu-*/**/*.json
+# V-62 fixtures are rendered markup, one tag per line, compared byte-for-byte.
+tests/fixtures/v62-panel/*.html

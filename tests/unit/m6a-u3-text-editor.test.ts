@@ -471,10 +471,7 @@ describe('M6a-A06: failure codes in the section 6.1 order', () => {
     const cases: [Command, CommandResult][] = [
       [style({ style: null }), fail('editor.invalid-command', '/style')],
       [style({ style: {} }), fail('editor.invalid-command', '/style')],
-      [
-        style({ style: { size: 20, bold: true } }),
-        fail('editor.invalid-command', '/style/bold'),
-      ],
+      [style({ style: { size: 20, bold: true } }), fail('editor.invalid-command', '/style/bold')],
       [style({ id: 'missing' }), fail('editor.unknown-node')],
       [style({ start: 2, end: 2 }), fail('editor.invalid-text-range', '/end')],
       [style({ start: 0, end: 9 }), fail('editor.invalid-text-range', '/end')],
