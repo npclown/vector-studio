@@ -1,0 +1,77 @@
+"""V72-A03 (docs/plans/viz-v72-export-formats-contract.md): draws each `<name>.pdf` of a directory
+with PDFium at 2 px per unit on white and compares it with `<name>.png`, the 2x PNG export of the
+same scene. The files come from tests/v30-export/v72-formats.spec.ts with V72_OUTPUT_DIR set.
+
+    pip install pypdfium2==5.16.0 pillow numpy
+    python tooling/compare-export-pdf.py <directory>
+
+PDFium moves edges and pictures by up to a pixel, so a pixel fails when a channel lies more than
+8/255 outside the range of its 3 x 3 neighbourhood in the PNG. Something missing would pass that
+at its edges, so the mean of a 16 x 16 block may differ by 16/255 at most, which is what moving
+one full-contrast edge by a pixel does; a missing 1-unit black line makes 32.
+
+Two scenes, `text` and `images`, may lie 16/255 outside, as PDFium resamples their pictures. The
+range of `glass-turned` reaches 5 pixels, a pixel across an edge of that slope: the PNG gives a half-covered pixel at the edge of
+turned glass the whole blur, and at 4 pixels per unit that rim is thinner.
+"""
+
+import sys
+from pathlib import Path
+
+import numpy as np
+import pypdfium2 as pdfium
+from PIL import Image
+
+PIXEL_LIMIT = 8
+PIXEL_LIMITS = {"text": 16, "images": 16}
+REACH = {"glass-turned": 5}
+BLOCK_LIMIT = 16
+BLOCK = 16
+
+
+def neighbourhood(image, pick, reach):
+    padded = np.pad(image, ((reach, reach), (reach, reach), (0, 0)), mode="edge")
+    height, width = image.shape[:2]
+    moves = range(2 * reach + 1)
+    return pick([padded[y : y + height, x : x + width] for y in moves for x in moves], axis=0)
+
+
+def compare(pdf, png, directory):
+    page = pdfium.PdfDocument(pdf)[0]
+    actual = np.asarray(page.render(scale=2).to_pil().convert("RGB")).astype(float)
+    image = np.asarray(Image.open(png).convert("RGBA")).astype(float)
+    alpha = image[..., 3:] / 255
+    expected = image[..., :3] * alpha + 255 * (1 - alpha)
+    if actual.shape != expected.shape:
+        return f"size {actual.shape}, not {expected.shape}", False
+    Image.fromarray(actual.astype(np.uint8)).save(directory / f"{pdf.stem}.pdf.png")
+    reach = REACH.get(pdf.stem, 1)
+    low, high = (neighbourhood(expected, pick, reach) for pick in (np.min, np.max))
+    error = np.maximum(low - actual, actual - high).max(axis=2)
+    y, x = np.unravel_index(error.argmax(), error.shape)
+    height, width = (size // BLOCK * BLOCK for size in error.shape)
+    blocks = (actual - expected)[:height, :width]
+    blocks = blocks.reshape(height // BLOCK, BLOCK, width // BLOCK, BLOCK, 3)
+    means = np.abs(blocks.mean(axis=(1, 3))).max(axis=2)
+    v, u = np.unravel_index(means.argmax(), means.shape)
+    text = (
+        f"pixel {error.max():.1f} at ({x}, {y}), "
+        f"block {means.max():.1f} at ({u * BLOCK}, {v * BLOCK})"
+    )
+    return text, bool(error.max() <= PIXEL_LIMITS.get(pdf.stem, PIXEL_LIMIT) and means.max() <= BLOCK_LIMIT)
+
+
+def main():
+    directory = Path(sys.argv[1])
+    failed = 0
+    pdfs = [pdf for pdf in sorted(directory.glob("*.pdf")) if pdf.with_suffix(".png").exists()]
+    for pdf in pdfs:
+        text, good = compare(pdf, pdf.with_suffix(".png"), directory)
+        failed += not good
+        print(f"{'PASS' if good else 'FAIL'} {pdf.stem}: {text}")
+    if not pdfs:
+        sys.exit("no pairs of a PDF and a PNG")
+    sys.exit(1 if failed else 0)
+
+
+main()

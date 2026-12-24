@@ -1,4 +1,6 @@
 import {
+  exportJpeg,
+  exportPdf,
   exportPng,
   useActivePage,
   useEditor,
@@ -6,22 +8,33 @@ import {
   useNode,
   usePages,
   useSelection,
+  type DocumentV8,
+  type Editor,
 } from '@vector-studio/react';
 import { useState } from 'react';
 import {
+  batchButtonLabel,
+  batchFileNames,
+  batchName,
   EXPORT_SCALES,
   exportButtonLabel,
+  exportErrorText,
   exportFileName,
   exportTargetName,
+  hasScale,
+  readingOrder,
+  separateLabel,
   svgOmissionNote,
   type ExportFormat,
 } from './export-model.js';
 import { Row } from './fields.js';
+import { writeZip } from './zip.js';
 
 // V-30 export contract (docs/plans/viz-v30-export-contract.md), V30-U1: the Export section. It
 // exports the selection, or the active page with nothing selected, as PNG at a scale or as SVG,
 // and downloads the file through an object URL. It reads the editor through the public hooks
-// and the `exportScene`/`exportSvg` queries only.
+// and the `exportScene`/`exportSvg` queries only. V-72 contract
+// (docs/plans/viz-v72-export-formats-contract.md): JPEG, PDF, and each target by itself.
 
 /** Starts a download of `blob` as `name` in the page's document. */
 function download(blob: Blob, name: string): void {
@@ -42,12 +55,99 @@ function scaleLabel(scale: number): string {
   return `${scale}x`;
 }
 
+const FORMAT_LABELS: Readonly<Record<ExportFormat, string>> = {
+  png: 'PNG',
+  jpg: 'JPEG',
+  svg: 'SVG',
+  pdf: 'PDF',
+};
+
+type Result = Readonly<{ blob: Blob; omitted: number }>;
+
+/** The export of `ids` (or the page) as one file, or null when nothing would draw. */
+async function exportOne(
+  editor: Editor,
+  format: ExportFormat,
+  scale: number,
+  ids: readonly string[] | undefined,
+): Promise<Result | null> {
+  const target = ids === undefined ? {} : { ids };
+  if (format === 'svg') {
+    const svg = editor.query({ type: 'exportSvg', ...target });
+    if (svg === null) return null;
+    const omitted = editor.query({ type: 'exportSvgOmissions', ...target }).length;
+    return { blob: new Blob([svg], { type: 'image/svg+xml' }), omitted };
+  }
+  const blob =
+    format === 'pdf'
+      ? await exportPdf(editor, target)
+      : await (format === 'png' ? exportPng : exportJpeg)(editor, { ...target, scale });
+  return blob === null ? null : { blob, omitted: 0 };
+}
+
+/** A failure whose message is ready for the panel. */
+class ExportFailure extends Error {}
+
+/** V72-B1 to B3: `ids` each by itself, in one ZIP, or in one PDF with a page each. */
+async function exportEach(
+  editor: Editor,
+  format: ExportFormat,
+  scale: number,
+  ids: readonly string[],
+): Promise<Result | null> {
+  const targets = readingOrder(
+    ids.flatMap((id) => {
+      const bounds = editor.query({ type: 'exportScene', ids: [id] })?.bounds;
+      const name = editor.query({ type: 'node', id })?.name ?? 'export';
+      return bounds === undefined ? [] : [{ id, name, bounds }];
+    }),
+  );
+  if (targets.length === 0) return null;
+  const failure = (error: unknown, index: number) =>
+    new ExportFailure(exportErrorText(error, format, scale, targets[index]?.name), {
+      cause: error,
+    });
+  if (format === 'pdf') {
+    try {
+      const blob = await exportPdf(editor, { pages: targets.map(({ id }) => [id]) });
+      return blob === null ? null : { blob, omitted: 0 };
+    } catch (error) {
+      throw failure(error, (error as { page?: number }).page ?? -1);
+    }
+  }
+  const names = batchFileNames(
+    targets.map(({ name }) => name),
+    format,
+    scale,
+  );
+  const files: { name: string; blob: Blob }[] = [];
+  let omitted = 0;
+  for (const [index, { id }] of targets.entries()) {
+    try {
+      const result = await exportOne(editor, format, scale, [id]);
+      if (result === null) continue;
+      files.push({ name: names[index]!, blob: result.blob });
+      omitted += result.omitted;
+    } catch (error) {
+      throw failure(error, index);
+    }
+  }
+  try {
+    return files.length === 0 ? null : { blob: await writeZip(files, new Date()), omitted };
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    throw new ExportFailure('Too much for one ZIP file', { cause: error });
+  }
+}
+
 /**
- * The Export section (V30-U1): a format choice (PNG, SVG), a PNG scale (0.5x to 4x, disabled for
- * SVG) and a button that exports the selection, or the page when nothing is selected, as one
- * file. The button is disabled with nothing selected on an empty page; an export that draws
- * nothing (every target hidden) shows "Nothing to export", and an SVG that leaves out a
- * background blur says so (V45-U1).
+ * The Export section (V30-U1): a format choice (PNG, JPEG, SVG, PDF), a scale for PNG and JPEG
+ * (0.5x to 4x) and a button that exports the selection, or the page when nothing is selected, as
+ * one file. With two or more visible artboards on the page, or layers selected, a checkbox
+ * exports each by itself, in one ZIP file or one PDF with a page each (V72-U1). The button is
+ * disabled with nothing selected on an empty page; an export that draws nothing (every target
+ * hidden) shows "Nothing to export", and an SVG that leaves out a background blur says so
+ * (V45-U1).
  */
 export function ExportPanel() {
   const editor = useEditor();
@@ -60,8 +160,19 @@ export function ExportPanel() {
       snapshot.document.pages.find((page) => page.id === snapshot.activePage)?.children.length ===
       0,
   );
+  /** V72-B1: the visible targets of a batch, in document or selection order. */
+  const targets = (document: DocumentV8, page: string): readonly string[] => {
+    const nodes = document.nodes;
+    if (selection.length > 0) return selection.filter((id) => nodes[id]?.visible === true);
+    const children = document.pages.find(({ id }) => id === page)?.children ?? [];
+    return children.filter((id) => nodes[id]?.type === 'frame' && nodes[id].visible);
+  };
+  const targetCount = useEditorSelector(
+    (snapshot) => targets(snapshot.document, snapshot.activePage).length,
+  );
   const [format, setFormat] = useState<ExportFormat>('png');
   const [scale, setScale] = useState<number>(1);
+  const [separate, setSeparate] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -74,41 +185,35 @@ export function ExportPanel() {
 
   const pageName = pages.find((page) => page.id === activePage)?.name;
   const name = exportTargetName(selection, single?.name, pageName);
-  const label = exportButtonLabel(selection, name);
+  const batch = separate && targetCount >= 2;
+  const label = batch
+    ? batchButtonLabel(selection, targetCount)
+    : exportButtonLabel(selection, name);
+  const file = batch ? batchName(selection, pageName, format) : exportFileName(name, format, scale);
   const disabled = busy || (selection.length === 0 && pageEmpty);
 
   const run = async () => {
     setMessage(null);
-    const ids = selection.length === 0 ? undefined : selection;
-    const file = exportFileName(name, format, scale);
     setBusy(true);
     try {
-      if (format === 'svg') {
-        const svg = editor.query(
-          ids === undefined ? { type: 'exportSvg' } : { type: 'exportSvg', ids },
-        );
-        if (svg === null) {
-          setMessage('Nothing to export');
-          return;
-        }
-        download(new Blob([svg], { type: 'image/svg+xml' }), file);
-        const omitted = editor.query(
-          ids === undefined ? { type: 'exportSvgOmissions' } : { type: 'exportSvgOmissions', ids },
-        );
-        setMessage(svgOmissionNote(omitted.length));
-      } else {
-        const blob = await exportPng(editor, ids === undefined ? { scale } : { ids, scale });
-        if (blob === null) {
-          setMessage('Nothing to export');
-          return;
-        }
-        download(blob, file);
+      const ids = selection.length === 0 ? undefined : selection;
+      const result = batch
+        ? await exportEach(
+            editor,
+            format,
+            scale,
+            targets(editor.query({ type: 'document' }), editor.query({ type: 'activePage' })),
+          )
+        : await exportOne(editor, format, scale, ids);
+      if (result === null) {
+        setMessage('Nothing to export');
+        return;
       }
+      download(result.blob, file);
+      setMessage(svgOmissionNote(result.omitted));
     } catch (error) {
       setMessage(
-        error instanceof RangeError
-          ? `Image too large at ${scale}x`
-          : `Export failed: ${error instanceof Error ? error.message : String(error)}`,
+        error instanceof ExportFailure ? error.message : exportErrorText(error, format, scale),
       );
     } finally {
       setBusy(false);
@@ -127,13 +232,16 @@ export function ExportPanel() {
             setMessage(null);
           }}
         >
-          <option value="png">PNG</option>
-          <option value="svg">SVG</option>
+          {Object.entries(FORMAT_LABELS).map(([value, text]) => (
+            <option key={value} value={value}>
+              {text}
+            </option>
+          ))}
         </select>
         <select
           aria-label="Export scale"
           value={String(scale)}
-          disabled={format === 'svg'}
+          disabled={!hasScale(format)}
           onChange={(event) => {
             setScale(Number(event.currentTarget.value));
             setMessage(null);
@@ -146,12 +254,26 @@ export function ExportPanel() {
           ))}
         </select>
       </Row>
+      {targetCount >= 2 && (
+        <label>
+          <input
+            type="checkbox"
+            data-testid="export-separate"
+            checked={separate}
+            onChange={(event) => {
+              setSeparate(event.currentTarget.checked);
+              setMessage(null);
+            }}
+          />{' '}
+          {separateLabel(selection)}
+        </label>
+      )}
       <button
         type="button"
         data-testid="export-button"
         disabled={disabled}
         onClick={() => void run()}
-        title={exportFileName(name, format, scale)}
+        title={file}
       >
         {label}
       </button>

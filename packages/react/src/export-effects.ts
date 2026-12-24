@@ -10,7 +10,7 @@ export type MakeSurface = (width: number, height: number) => Surface;
 export type Layer = Readonly<{ surface: Surface; context: Context; width: number; height: number }>;
 
 type Shadow = Extract<SceneEffect, { kind: 'dropShadow' | 'innerShadow' }>;
-type Rect = Readonly<{ x: number; y: number; width: number; height: number }>;
+export type Rect = Readonly<{ x: number; y: number; width: number; height: number }>;
 
 /** V45-P6: the largest side and pixel count of a scratch surface. */
 const MAX_LAYER_SIDE = 32_767;
@@ -188,6 +188,12 @@ export function hardenedCoverage(make: MakeSurface, content: Layer): Layer {
 }
 
 /**
+ * What `applyEffects` draws: everything, or only the drop shadows or only the inner shadows (a
+ * PDF keeps the content between them as vectors, V72-P2).
+ */
+export type EffectPart = 'all' | 'dropShadow' | 'innerShadow';
+
+/**
  * V45-P3: `content` with its drop shadows under it and its inner shadows over it, in list order,
  * and then the layer blur over the result. `hard` gives the content's hardened coverage.
  */
@@ -196,13 +202,14 @@ export function applyEffects(
   content: Layer,
   effects: DeviceEffects,
   hard: () => Layer,
+  part: EffectPart = 'all',
 ): Layer {
   const { width, height } = content;
   let result = content;
-  if (effects.shadows.length > 0) {
+  if (effects.shadows.length > 0 || part !== 'all') {
     result = createLayer(make, width, height);
     for (const { kind, color, dx, dy, sigma } of effects.shadows) {
-      if (kind !== 'dropShadow') continue;
+      if (kind !== 'dropShadow' || part === 'innerShadow') continue;
       const tinted = createLayer(make, width, height);
       tinted.context.drawImage(content.surface, 0, 0);
       tinted.context.globalCompositeOperation = 'source-in';
@@ -212,9 +219,9 @@ export function applyEffects(
       drawBlurred(make, result.context, shrink(make, tinted, sigma), dx, dy);
       result.context.globalAlpha = 1;
     }
-    result.context.drawImage(content.surface, 0, 0);
+    if (part === 'all') result.context.drawImage(content.surface, 0, 0);
     for (const { kind, color, dx, dy, sigma } of effects.shadows) {
-      if (kind !== 'innerShadow') continue;
+      if (kind !== 'innerShadow' || part === 'dropShadow') continue;
       // colour × (1 − blurred, moved h) × h.
       const edge = createLayer(make, width, height);
       edge.context.fillStyle = cssRgb(color, color.a);
@@ -234,12 +241,15 @@ export function applyEffects(
   return result;
 }
 
+/** A layer with its origin in its target. */
+export type PlacedLayer = Readonly<{ layer: Layer; x: number; y: number }>;
+
 /**
- * V45-P5: blurs what `target` (a `width` × `height` image, its edge pixels repeated beyond it)
- * holds under `hard`, the hardened coverage of the root layer at `rect`, in place:
- * `P ← blur(P) × k + P × (1 − k)` with `k = h × opacity`, under the target's clip.
+ * V45-P5's `blur(P) × h`: what `target` (a `width` × `height` image, its edge pixels repeated
+ * beyond it) holds, blurred, under `hard`, the hardened coverage of the root layer at `rect`.
+ * Null when the root misses the image.
  */
-export function blurBackdrop(
+export function blurredBackdrop(
   make: MakeSurface,
   target: Context,
   width: number,
@@ -247,8 +257,7 @@ export function blurBackdrop(
   rect: Rect,
   hard: Layer,
   sigma: number,
-  opacity: number,
-): void {
+): PlacedLayer | null {
   // The glass inside the image, and the part of the image its blur reads.
   const cut = (x0: number, y0: number, x1: number, y1: number): Rect => {
     const x = Math.max(0, x0);
@@ -256,7 +265,7 @@ export function blurBackdrop(
     return { x, y, width: Math.min(width, x1) - x, height: Math.min(height, y1) - y };
   };
   const glass = cut(rect.x, rect.y, rect.x + rect.width, rect.y + rect.height);
-  if (!(glass.width > 0 && glass.height > 0)) return;
+  if (!(glass.width > 0 && glass.height > 0)) return null;
   const reach = Math.ceil(3 * sigma) + 1;
   const right = glass.x + glass.width + reach;
   const bottom = glass.y + glass.height + reach;
@@ -317,13 +326,26 @@ export function blurBackdrop(
   );
   blurred.context.globalCompositeOperation = 'destination-in';
   blurred.context.drawImage(hard.surface, rect.x - glass.x, rect.y - glass.y);
+  return { layer: blurred, x: glass.x, y: glass.y };
+}
 
+/**
+ * V45-P5: draws `blurred` (from `blurredBackdrop`) into `target` in place of what is there:
+ * `P ← blur(P) × k + P × (1 − k)` with `k = h × opacity`, under the target's clip.
+ */
+export function replaceBackdrop(
+  target: Context,
+  blurred: PlacedLayer,
+  rect: Rect,
+  hard: Layer,
+  opacity: number,
+): void {
   target.save();
   target.setTransform(1, 0, 0, 1, 0, 0);
   target.globalAlpha = opacity;
   target.globalCompositeOperation = 'destination-out';
   target.drawImage(hard.surface, rect.x, rect.y);
   target.globalCompositeOperation = 'lighter';
-  target.drawImage(blurred.surface, glass.x, glass.y);
+  target.drawImage(blurred.layer.surface, blurred.x, blurred.y);
   target.restore();
 }

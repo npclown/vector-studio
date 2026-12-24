@@ -43,7 +43,7 @@ Each import becomes editable nodes (paths, rectangles, ellipses, groups, mask gr
 
 **V33-M7 `<use>` and `<symbol>`.** `<use href="#id">` draws a copy of the referenced element (a `<symbol>` maps its `viewBox` into the use's `width`/`height` as a nested viewport), translated by `x`/`y`, with the `<use>`'s computed style as the referenced element's parent style, at most 32 deep; a reference cycle is cut. `<defs>`, `<symbol>`, `<clipPath>`, gradients, `<style>`, `<title>`, `<desc>` and `<metadata>` draw nothing themselves.
 
-**V33-M8 skipped.** `image`, `foreignObject`, `pattern` paint (as `none`), `mask`, `filter`, `marker` properties, `textPath`, animation elements, CSS other than M1 (`css-selector`), and every other element are dropped; `skipped` lists their element or property names (never ids). `<a>` is kept as a group.
+**V33-M8 skipped.** `image`, `foreignObject`, `pattern` paint (as `none`), `mask`, `filter`, `marker` properties, `textPath`, animation elements, CSS other than M1 (`css-selector`), and every other element are dropped; `skipped` lists their element or property names (never ids). An element marked `data-vector-studio="background-blur"`, the copy of a backdrop in an exported SVG, is dropped with its content and listed as `background-blur` ([V-72](viz-v72-export-formats-contract.md), 2026-12-24). `<a>` is kept as a group.
 
 **V33-M8a names.** A node is named by its element's `id` when it has one, else its element name (`rect`, `path`, …); the wrapping group (M9) by the root's `<title>`, else `options.name`, else `SVG`. The editor's paste does not pass `options.name`, so a file import without a `<title>` is named `SVG`, not the file name (disclosed).
 
