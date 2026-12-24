@@ -83,7 +83,12 @@ import { textEditBox } from '../src/v25-text-box';
 import { NewFileButton } from '../src/v51-new-file-button';
 import { browserFileRecords } from '../src/v66-file-records';
 import { FileSection, useFileChanges, type FileChanges } from '../src/v66-files';
-import { attachStoredFiles, UNTITLED, type StoredFiles } from '../src/v66-stored-files';
+import {
+  attachStoredFiles,
+  downloadName,
+  UNTITLED,
+  type StoredFiles,
+} from '../src/v66-stored-files';
 import { SelectionOverlay } from '../src/overlay';
 import { GridsAndGuides, Rulers, useGuideDrag } from '../src/v38-rulers';
 import { createWebGpuRenderer } from '../src/webgpu-renderer';
@@ -383,12 +388,12 @@ function RowHeightStrut() {
 }
 
 /** Downloads the envelope text of the committed document and the active page. */
-function downloadFile(editor: Editor, onFileStatus: (status: string) => void) {
+function downloadFile(editor: Editor, fileName: string, onFileStatus: (status: string) => void) {
   const blob = new Blob([saveFileText(editor)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = SAVE_FILE_NAME;
+  link.download = fileName;
   link.click();
   // Revoke well after the click has started the download.
   setTimeout(() => URL.revokeObjectURL(url), 1000);
@@ -402,9 +407,12 @@ function downloadFile(editor: Editor, onFileStatus: (status: string) => void) {
  * browser stores files both make a new one (V66-H6).
  */
 function FileControls({
+  saveName = SAVE_FILE_NAME,
   onFileStatus,
   studio,
 }: {
+  /** The download name of "Save file". */
+  saveName?: string;
   onFileStatus: (status: string) => void;
   /** Absent outside the studio, which alone has "New file". */
   studio?: Readonly<{
@@ -416,7 +424,7 @@ function FileControls({
 }) {
   const editor = useEditor();
   const input = useRef<HTMLInputElement>(null);
-  const save = () => downloadFile(editor, onFileStatus);
+  const save = () => downloadFile(editor, saveName, onFileStatus);
   const files = studio?.files ?? null;
   const create = async () => {
     const result = await studio?.changes.run((leaving) => files!.create(leaving));
@@ -729,9 +737,12 @@ function Surface({
   // V-25: the studio layout for a person opening the page; the M8 layout for specs and benches.
   const studio = useMemo(() => bench === null && studioLayout(window.location.search), [bench]);
   // V-66: opening, making and leaving the files stored in this browser.
+  // V76-H1: a stored file's download carries its name.
+  const saveName =
+    persistence.files === null ? SAVE_FILE_NAME : downloadName(persistence.files.name);
   const fileChanges = useFileChanges({
     conflict: offersOverwrite(persistence.status),
-    onSave: () => downloadFile(editor, setFile),
+    onSave: () => downloadFile(editor, saveName, setFile),
     onFileStatus: setFile,
   });
   // The handle box follows the snapshot: this component re-renders on every editor change.
@@ -911,6 +922,7 @@ function Surface({
         canvas={canvasHost}
         fileControls={
           <FileControls
+            saveName={saveName}
             onFileStatus={setFile}
             studio={{ opening, files: files?.stored ?? null, changes: fileChanges }}
           />

@@ -93,7 +93,7 @@ function thenSelect(command: Command): NonNullable<ContextMenuItem['run']> {
 }
 
 /** Whether the node `id` is locked, by itself or by an ancestor (V31-E2). */
-function lockedInTree(document: EditorSnapshot['document'], id: string): boolean {
+export function lockedInTree(document: EditorSnapshot['document'], id: string): boolean {
   for (let node = document.nodes[id]; node !== undefined; node = document.nodes[node.parent]) {
     if (node.locked === true) return true;
   }

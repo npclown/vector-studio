@@ -33,7 +33,7 @@ By the WCAG formula the blue has a contrast ratio of 4.0 against the white besid
 - At a pixel ratio of 1, an edge between whole pixels (other zooms, rotated shapes) mixes the white with its neighbours, for a contrast of about 2 at worst. A full row of blue remains.
 - A line 1 px thick on the screen is still covered by the blue line while selected, as before.
 - On a white page beside a white shape the white edge does not show; the blue line does, as before.
-- The other overlay lines keep the low contrast on green listed in [V-60, section 5](viz-v60-default-shape-fill-contract.md#5-limits).
+- The other overlay lines keep the low contrast on green listed in [V-60, section 5](viz-v60-default-shape-fill-contract.md#5-limits). The pen and path-edit lines got a white edge in [V-74](viz-v74-pen-path-lines-contract.md).
 
 ## 6. Record
 

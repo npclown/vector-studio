@@ -86,7 +86,7 @@ import {
   refitFrame,
   type TextLayouter,
 } from './text.js';
-import { refitText, setText, setTextProps, setTextStyle } from './text-edits.js';
+import { refitText, setText, setTextList, setTextProps, setTextStyle } from './text-edits.js';
 import { boundsOf } from './hit-test.js';
 import { clearInstanceText, setInstanceText } from './instance-text.js';
 import {
@@ -303,6 +303,8 @@ export function applyEdit(
       return setText(document, command, context, finish);
     case 'setTextStyle':
       return setTextStyle(document, command, context, finish);
+    case 'setTextList':
+      return setTextList(document, command, context, finish);
     case 'setTextProps':
       return setTextProps(document, command, context, finish);
     case 'refitText':
@@ -1038,6 +1040,8 @@ function create(
         align: command.align ?? 'left',
         letterSpacing: command.letterSpacing ?? 0,
         lineHeight: command.lineHeight ?? TEXT_LINE_HEIGHT,
+        ...(command.verticalAlign === undefined ? {} : { verticalAlign: command.verticalAlign }),
+        ...(command.paragraphs === undefined ? {} : { paragraphs: command.paragraphs }),
       };
       break;
     case 'createInstance': {

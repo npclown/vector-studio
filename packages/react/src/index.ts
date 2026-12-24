@@ -31,6 +31,9 @@ export {
 } from './hooks.js';
 // V-30 export contract, section 3: a PNG of the page or of some nodes.
 export { exportPng, type ExportPngOptions } from './export-image.js';
+// V-72 contract, sections 2 and 3: the same as a JPEG, and a PDF with a page per entry.
+export { exportJpeg, type ExportJpegOptions } from './export-image.js';
+export { exportPdf, type ExportPdfOptions } from './export-pdf.js';
 
 // V-32 image contract: the image source port (H1), the E1 header parser, and pasted, dropped and
 // picked image files (H2, H3).

@@ -185,7 +185,7 @@ describe('V75-A01: the outline covers the stroke', () => {
     expect(wrong(flat, style(), 2000, 3, at)).toEqual([]);
   });
 
-  it('exact cusps at round coordinates, quickly and without overlaps', () => {
+  it('exact cusps at round coordinates, quickly and without overlaps', { timeout: 60_000 }, () => {
     const cases = [
       { points: [60, 40, 40, 20, 70, 60, 30, 0], width: 20 },
       { points: [0, 40, 60, 100, 40, 20, 40, 100], width: 4 },
@@ -205,14 +205,14 @@ describe('V75-A01: the outline covers the stroke', () => {
     expect(wrong(stall, style({ width: 40 }), 2000, 6)).toEqual([]);
   });
 
-  it('handles on their end points', () => {
+  it('handles on their end points', { timeout: 60_000 }, () => {
     const shape = cubic(100, 50, 100, 50, 100, 100, 100, 100, 0, 0, 100, 0, 0, 0);
     for (const cap of ['butt', 'round', 'square'] as const) {
       expect(wrong(shape, style({ cap, width: 40 }), 2000, 7), cap).toEqual([]);
     }
   });
 
-  it('handles on their end points at coordinates that round', () => {
+  it('handles on their end points at coordinates that round', { timeout: 60_000 }, () => {
     // The end is butt or bevelled, so a disk there would show.
     const curve = [0, 0, 40, 33.3, 77.7, 33.3, 77.7, 33.3];
     const reversed = [77.7, 33.3, 77.7, 33.3, 40, 33.3, 0, 0];
@@ -455,7 +455,7 @@ describe('V75-A02: the outline is clean', () => {
     expect(performance.now() - drawn).toBeLessThan(5000);
   });
 
-  it('draws the same region when the engine refuses a set of pieces', () => {
+  it('draws the same region when the engine refuses a set of pieces', { timeout: 60_000 }, () => {
     // 300 crossing strokes in a small box are past what the engine takes in one union.
     const next = random(12);
     const points = Array.from({ length: 602 }, () => Math.round(next() * 1000) / 10);

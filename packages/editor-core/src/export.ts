@@ -19,6 +19,13 @@ import {
 } from '@vector-studio/contracts';
 import type { DocumentV8, Frame, ImageAsset } from '@vector-studio/model';
 import type { ExpansionCache } from './expansion.js';
+import {
+  paintedChildren,
+  planBackdrops,
+  type Backdrop,
+  type BackdropPlan,
+} from './export-backdrops.js';
+import { contentBox, effectReach, type Box } from './export-boxes.js';
 import { apply, boundsOfPoints, invertRigid, multiply } from './geometry.js';
 import {
   ellipseOutline,
@@ -29,11 +36,12 @@ import {
 import type { TextLayouter } from './text.js';
 import { documentTree, isAncestor, pageOf, spaceOf } from './tree.js';
 import type { ExportNode, ExportOmission, ExportScene } from './types.js';
-import { strokeGrowth, visualBounds } from './visual-bounds.js';
+import { visualBounds } from './visual-bounds.js';
 
 // V-30 export contract (docs/plans/viz-v30-export-contract.md), section 2: the export scene of
 // the active page or of some of its nodes, and its SVG text. Pure data and strings, no DOM.
 // V-45 contract (docs/plans/viz-v45-export-effects-contract.md): node effects in both.
+// V-72 contract (docs/plans/viz-v72-export-formats-contract.md): background blur in the SVG.
 
 /** Primitive strokes take the SVG and Canvas default miter limit (V30-S3). */
 const PRIMITIVE_MITER_LIMIT = 4;
@@ -117,120 +125,6 @@ function exportNode(node: RenderNodeSnapshot, transform: SceneAffine): ExportNod
     }
   }
   return null;
-}
-
-type Box = Readonly<{ minX: number; minY: number; maxX: number; maxY: number }>;
-
-function unionBox(a: Box | null, b: Box | null): Box | null {
-  if (a === null || b === null) return a ?? b;
-  return {
-    minX: Math.min(a.minX, b.minX),
-    minY: Math.min(a.minY, b.minY),
-    maxX: Math.max(a.maxX, b.maxX),
-    maxY: Math.max(a.maxY, b.maxY),
-  };
-}
-
-function growBox(box: Box, by: number): Box {
-  return {
-    minX: box.minX - by,
-    minY: box.minY - by,
-    maxX: box.maxX + by,
-    maxY: box.maxY + by,
-  };
-}
-
-/**
- * V45-S4: how far `effects` draw past their content (`output`), and how far away content can
- * change a pixel (`sample`, which counts inner shadows too), in the node's units.
- */
-function effectReach(effects: readonly SceneEffect[]): { output: number; sample: number } {
-  let blur = 0;
-  let output = 0;
-  let sample = 0;
-  for (const effect of effects) {
-    if (effect.kind === 'layerBlur') blur = 3 * effect.sigma;
-    if (effect.kind !== 'dropShadow' && effect.kind !== 'innerShadow') continue;
-    const reach = 3 * effect.sigma + Math.max(Math.abs(effect.offsetX), Math.abs(effect.offsetY));
-    sample = Math.max(sample, reach);
-    if (effect.kind === 'dropShadow') output = Math.max(output, reach);
-  }
-  return { output: blur + output, sample: blur + sample };
-}
-
-/** V45-S3: the content box of node `id` in its own space, or null when it draws nothing. */
-function contentBox(
-  nodes: ReadonlyMap<string, ExportNode>,
-  id: string,
-  memo: Map<string, Box | null>,
-): Box | null {
-  const held = memo.get(id);
-  if (held !== undefined) return held;
-  const node = nodes.get(id);
-  let box: Box | null = null;
-  switch (node?.kind) {
-    case 'path': {
-      const stroked = node.stroke !== null && node.stroke.width > 0;
-      if (node.fill === null && !stroked) break;
-      const { points } = node.geometry;
-      for (let i = 0; i + 1 < points.length; i += 2) {
-        const x = points[i]!;
-        const y = points[i + 1]!;
-        box = unionBox(box, { minX: x, minY: y, maxX: x, maxY: y });
-      }
-      if (box !== null && stroked) box = growBox(box, strokeGrowth(node.stroke));
-      break;
-    }
-    case 'text':
-      // Glyph ink is not known here: twice the size on every side of the pen range covers it.
-      for (const run of node.runs) {
-        for (const { x, y, advance } of run.clusters) {
-          const pen = {
-            minX: Math.min(x, x + advance),
-            minY: y,
-            maxX: Math.max(x, x + advance),
-            maxY: y,
-          };
-          box = unionBox(box, growBox(pen, 2 * run.size));
-        }
-      }
-      break;
-    case 'container': {
-      const mask = node.clip?.kind === 'mask';
-      if (mask && nodes.get(node.children[0] ?? '')?.kind !== 'path') break;
-      for (const childId of mask ? node.children.slice(1) : node.children) {
-        const child = nodes.get(childId);
-        const inner = contentBox(nodes, childId, memo);
-        if (child === undefined || inner === null || !(child.opacity > 0)) continue;
-        const { minX, minY, maxX, maxY } = growBox(inner, effectReach(child.effects ?? []).output);
-        const mapped = boundsOfPoints([
-          apply(child.transform, minX, minY),
-          apply(child.transform, maxX, minY),
-          apply(child.transform, maxX, maxY),
-          apply(child.transform, minX, maxY),
-        ])!;
-        box = unionBox(box, {
-          minX: mapped.x,
-          minY: mapped.y,
-          maxX: mapped.x + mapped.width,
-          maxY: mapped.y + mapped.height,
-        });
-      }
-      if (box !== null && node.clip?.kind === 'rect') {
-        const { x, y, width, height } = node.clip;
-        const cut = {
-          minX: Math.max(box.minX, x),
-          minY: Math.max(box.minY, y),
-          maxX: Math.min(box.maxX, x + width),
-          maxY: Math.min(box.maxY, y + height),
-        };
-        box = cut.maxX > cut.minX && cut.maxY > cut.minY ? cut : null;
-      }
-      break;
-    }
-  }
-  memo.set(id, box);
-  return box;
 }
 
 /** Whether a container draws as a layer, inside which a background blur does not draw (V45-S2). */
@@ -381,30 +275,9 @@ function drawsNothing(node: ExportNode): boolean {
   return bounds !== undefined && bounds.width === 0 && bounds.height === 0;
 }
 
-/**
- * V45-G3: the background blurs that the SVG of `scene` leaves out and the PNG shows, in paint
- * order: those with something painted below them.
- */
+/** V72-G3: the background blurs that the SVG of `scene` leaves out, in paint order. */
 export function svgOmissions(scene: ExportScene): readonly ExportOmission[] {
-  const out: ExportOmission[] = [];
-  let painted = false;
-  const visit = (id: string): void => {
-    const node = scene.nodes.get(id);
-    if (node === undefined || !(node.opacity > 0) || drawsNothing(node)) return;
-    const mask = node.kind === 'container' && node.clip?.kind === 'mask';
-    if (mask && scene.nodes.get(node.children[0] ?? '')?.kind !== 'path') return;
-    const blurs = node.effects?.some(
-      (effect) => effect.kind === 'backgroundBlur' && effect.sigma > 0,
-    );
-    if (painted && blurs === true) out.push({ id, effect: 'backgroundBlur' });
-    if (node.kind === 'container') {
-      (mask ? node.children.slice(1) : node.children).forEach(visit);
-    } else {
-      painted ||= node.kind === 'text' || node.fill !== null || node.stroke !== null;
-    }
-  };
-  scene.rootOrder.forEach(visit);
-  return out;
+  return planBackdrops(scene).omitted.map((id) => ({ id, effect: 'backgroundBlur' }));
 }
 
 // --- SVG (V30-S5) ---
@@ -453,6 +326,16 @@ function matrixAttribute(m: SceneAffine): string {
   return ` transform="matrix(${m.map(svgNumber).join(' ')})"`;
 }
 
+/** The values that `matrixAttribute` writes for `m`. */
+function writtenMatrix(m: SceneAffine): SceneAffine {
+  return m.map((value) => Number(svgNumber(value))) as unknown as SceneAffine;
+}
+
+/** V72-G1: a `transform` at 10 significant digits. */
+function preciseMatrixAttribute(m: SceneAffine): string {
+  return ` transform="matrix(${m.map((value) => String(Number(value.toPrecision(10)) + 0)).join(' ')})"`;
+}
+
 /** The `d` attribute of a path geometry. */
 export function svgPathData(geometry: ScenePathGeometry): string {
   const parts: string[] = [];
@@ -490,6 +373,14 @@ function hexColor(color: { r: number; g: number; b: number }): string {
   return `#${hexChannel(color.r)}${hexChannel(color.g)}${hexChannel(color.b)}`;
 }
 
+const IDENTITY: SceneAffine = [1, 0, 0, 1, 0, 0];
+
+/** The inverse of an invertible matrix. */
+function invert([a, b, c, d, e, f]: SceneAffine): SceneAffine {
+  const det = a * d - b * c;
+  return [d / det, -b / det, -c / det, a / det, (c * f - d * e) / det, (b * e - a * f) / det];
+}
+
 class SvgWriter {
   private readonly defs: string[] = [];
   private next = 0;
@@ -497,8 +388,20 @@ class SvgWriter {
   private readonly imageIds = new Map<string, string>();
   /** Whether a `<use>` carries `xlink:href`, so the root declares the namespace. */
   private xlink = false;
+  private readonly plan: BackdropPlan;
+  /** The `id`s of the elements that a backdrop draws again (V72-G1), by node. */
+  private readonly names = new Map<string, string>();
+  /** Container ID to its `clip-path` attribute, which its copies in backdrops share. */
+  private readonly clips = new Map<string, string | null>();
 
-  constructor(private readonly scene: ExportScene) {}
+  constructor(private readonly scene: ExportScene) {
+    this.plan = planBackdrops(scene);
+    for (const { tiles } of this.plan.backdrops.values()) {
+      for (const id of tiles.flatMap(({ levels }) => levels.flat())) {
+        if (!this.names.has(id)) this.names.set(id, this.id('n'));
+      }
+    }
+  }
 
   private id(prefix: string): string {
     this.next += 1;
@@ -705,7 +608,16 @@ class SvgWriter {
   }
 
   /** The `clip-path` attribute of a container, or null when the clip covers nothing. */
-  private clip(clip: SceneClip, children: readonly string[]): string | null {
+  private clip(owner: string, clip: SceneClip, children: readonly string[]): string | null {
+    let attribute = this.clips.get(owner);
+    if (attribute === undefined) {
+      attribute = this.writeClip(clip, children);
+      this.clips.set(owner, attribute);
+    }
+    return attribute;
+  }
+
+  private writeClip(clip: SceneClip, children: readonly string[]): string | null {
     if (clip === null) return '';
     const id = this.id('c');
     if (clip.kind === 'rect') {
@@ -767,8 +679,18 @@ class SvgWriter {
     const node = this.scene.nodes.get(id);
     if (node === undefined || !(node.opacity > 0) || drawsNothing(node)) return '';
     const filter = this.filter(node);
-    const head = `${matrixAttribute(node.transform)}${this.opacity(node)}${this.blend(node, filter)}${filter}`;
+    const backdrop = this.plan.backdrops.get(id);
+    const held = this.names.get(id);
+    const name = held === undefined ? '' : ` id="${held}"`;
+    const head = `${backdrop === undefined ? name : ''}${matrixAttribute(node.transform)}${this.opacity(node)}${this.blend(node, filter)}${filter}`;
     const page = multiply(parent, node.transform);
+    if (backdrop !== undefined) {
+      const bare = this.id('n');
+      const body = this.element(node, ` id="${bare}"`, page);
+      if (body === '') return '';
+      const anchor = filter === '' ? '' : this.anchor(node, page);
+      return `<g${name}>${this.backdrop(node, backdrop, bare)}<g${head}>${anchor}${body}</g></g>`;
+    }
     // A filter applies before its element's clip, and a container's own clip comes first (G1).
     const anchor = filter === '' ? '' : this.anchor(node, page);
     if (anchor !== '' || (filter !== '' && node.kind === 'container' && node.clip !== null)) {
@@ -778,14 +700,72 @@ class SvgWriter {
     return this.element(node, head, page);
   }
 
+  /**
+   * V72-G1: the blurred backdrop of `node`, in page space: every node painted before it, drawn
+   * again under a blur and masked by the hardened coverage of its bare content (element `bare`).
+   */
+  private backdrop(node: ExportNode, backdrop: Backdrop, bare: string): string {
+    const { ancestors, read, sigma, clipped, tiles } = backdrop;
+    const region = (tag: string, units: string, prefix: string, rest: string): string => {
+      const id = this.id(prefix);
+      const { minX, minY, maxX, maxY } = read;
+      this.defs.push(
+        `<${tag} id="${id}" ${units}="userSpaceOnUse" x="${svgNumber(minX)}" y="${svgNumber(minY)}" width="${svgNumber(maxX - minX)}" height="${svgNumber(maxY - minY)}"${rest}</${tag}>`,
+      );
+      return id;
+    };
+    const filter = (primitive: string) =>
+      region('filter', 'filterUnits', 'f', ` color-interpolation-filters="sRGB">${primitive}`);
+    // The parents' matrices as the file has them, so their rounding cancels.
+    const transforms = ancestors.map((id) => this.scene.nodes.get(id)!.transform);
+    const parent = transforms.reduce((m, n) => multiply(m, writtenMatrix(n)), IDENTITY);
+    const page = multiply(parent, writtenMatrix(node.transform));
+
+    const hard = filter(
+      '<feColorMatrix type="matrix" values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 127 0"/>',
+    );
+    const coverage = `<g filter="url(#${hard})"><g${preciseMatrixAttribute(page)}>${this.use(bare, '')}</g></g>`;
+    const mask = region('mask', 'maskUnits', 'm', `>${coverage}`);
+    const blur = filter(`<feGaussianBlur stdDeviation="${svgNumber(sigma)}"/>`);
+
+    let clip = '';
+    if (clipped) {
+      const id = this.id('c');
+      const { x, y, width, height } = this.scene.bounds;
+      this.defs.push(
+        `<clipPath id="${id}"><rect x="${x}" y="${y}" width="${width}" height="${height}"/></clipPath>`,
+      );
+      clip = ` clip-path="url(#${id})"`;
+    }
+    const body = tiles
+      .map(({ mirror, levels }) => {
+        let inner = '';
+        for (let depth = levels.length - 1; depth >= 0; depth -= 1) {
+          if (inner !== '') {
+            const id = ancestors[depth]!;
+            const around = this.scene.nodes.get(id)!;
+            const cut =
+              around.kind === 'container' ? this.clip(id, around.clip, around.children) : '';
+            inner = `<g${matrixAttribute(around.transform)}${cut ?? ''}>${inner}</g>`;
+          }
+          inner = levels[depth]!.map((id) => this.use(this.names.get(id)!, '')).join('') + inner;
+        }
+        const placed = clip === '' ? inner : `<g${clip}>${inner}</g>`;
+        return mirror === null ? placed : `<g${matrixAttribute(mirror)}>${placed}</g>`;
+      })
+      .join('');
+    return `<g data-vector-studio="background-blur"${preciseMatrixAttribute(invert(parent))}${this.opacity(node)} mask="url(#${mask})"><g filter="url(#${blur})">${body}</g></g>`;
+  }
+
   /** The element of `node` with the attributes `head`; `page` maps its space to the page. */
   private element(node: ExportNode, head: string, page: SceneAffine): string {
     switch (node.kind) {
       case 'container': {
-        const clip = this.clip(node.clip, node.children);
+        const clip = this.clip(node.id, node.clip, node.children);
         if (clip === null) return '';
-        const children = node.clip?.kind === 'mask' ? node.children.slice(1) : node.children;
-        const body = children.map((child) => this.node(child, page)).join('');
+        const body = paintedChildren(this.scene, node)
+          .map((child) => this.node(child, page))
+          .join('');
         return body === '' ? '' : `<g${head}${clip}>${body}</g>`;
       }
       case 'path': {
@@ -814,7 +794,7 @@ class SvgWriter {
 
   write(): string {
     const { x, y, width, height } = this.scene.bounds;
-    const body = this.scene.rootOrder.map((id) => this.node(id, [1, 0, 0, 1, 0, 0])).join('');
+    const body = this.scene.rootOrder.map((id) => this.node(id, IDENTITY)).join('');
     const defs = this.defs.length === 0 ? '' : `<defs>${this.defs.join('')}</defs>`;
     return (
       `<svg xmlns="http://www.w3.org/2000/svg"${this.xlink ? ' xmlns:xlink="http://www.w3.org/1999/xlink"' : ''} version="1.1" width="${width}" height="${height}" viewBox="${x} ${y} ${width} ${height}">` +

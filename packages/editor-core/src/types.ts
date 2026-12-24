@@ -44,6 +44,7 @@ import type {
   TextStyleKey,
   TextTraits,
   TextNodeV8,
+  TextParagraph,
   TextRun,
   TextRunStyle,
   Guide,
@@ -206,6 +207,8 @@ export type TextEditPending = Readonly<{
   frame: Frame;
   sizing: 'autoWidth' | 'autoHeight';
   style: TextStyle;
+  /** V70-E5: the first text's paragraphs are bullets. */
+  list?: 'bullet';
 }>;
 
 /**
@@ -684,6 +687,9 @@ export type DocumentCommand =
       align?: TextNodeV8['align'];
       letterSpacing?: number;
       lineHeight?: number;
+      verticalAlign?: 'top' | NonNullable<TextNodeV8['verticalAlign']>;
+      /** One entry per paragraph: the text split at LF (V70-S4). */
+      paragraphs?: readonly TextParagraph[];
     }> &
       Placement)
   /**
@@ -714,6 +720,19 @@ export type DocumentCommand =
       align?: TextNodeV8['align'];
       letterSpacing?: number;
       lineHeight?: number;
+      /** Has an effect on a `fixed` text only (V70-L4). */
+      verticalAlign?: 'top' | NonNullable<TextNodeV8['verticalAlign']>;
+    }>
+  /**
+   * V70-E4: makes the paragraphs `[start, end)` touches bullets, or plain for null; no step
+   * without a change.
+   */
+  | Readonly<{
+      type: 'setTextList';
+      id: string;
+      start: number;
+      end: number;
+      list: 'bullet' | null;
     }>
   /**
    * Refits the auto dimensions of the listed text nodes, by default every text node of the
@@ -897,6 +916,11 @@ export type SessionCommand =
    * the next typed text at a caret, else over every selected, unlocked text node as one step.
    */
   | Readonly<{ type: 'toggleTextStyle'; key: TextStyleKey }>
+  /**
+   * V70-E5: makes the touched paragraphs bullets, or plain when all are: those of the text edit
+   * selection or caret, the pending text's, else every selected, unlocked text node's.
+   */
+  | Readonly<{ type: 'toggleTextList'; list: 'bullet' }>
   /** V-40: sets the polygon tool's side count, an integer from 3 to 60. */
   | Readonly<{ type: 'setPolygonSides'; sides: number }>;
 
@@ -1119,8 +1143,9 @@ export type Query =
   /** The SVG text of the same export, or null (V30-S5). */
   | Readonly<{ type: 'exportSvg'; ids?: readonly string[] }>
   /**
-   * What `exportSvg` of the same `ids` leaves out, in paint order: background blurs, which SVG
-   * cannot express (V-45 contract, V45-G3). Empty when nothing is left out or nothing exports.
+   * What `exportSvg` of the same `ids` leaves out, in paint order: background blurs whose
+   * copies of the backdrop would pass the limit of V-72's contract (V72-G3). Empty when nothing
+   * is left out or nothing exports.
    */
   | Readonly<{ type: 'exportSvgOmissions'; ids?: readonly string[] }>
   /**
@@ -1244,7 +1269,7 @@ export type ExportScene = Readonly<{
   images?: Readonly<Record<string, ImageAsset>>;
 }>;
 
-/** V45-G3: an effect that the SVG export leaves out; `id` is the export scene node's. */
+/** V72-G3: an effect that the SVG export leaves out; `id` is the export scene node's. */
 export type ExportOmission = Readonly<{ id: string; effect: 'backgroundBlur' }>;
 
 export type QueryResult<Q extends Query> = Q extends { type: 'document' | 'committedDocument' }

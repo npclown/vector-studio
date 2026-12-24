@@ -78,7 +78,7 @@ export function textKeyRoute(
   // (V49-E3) A key that types a character still types when a host binds it to the action.
   const types =
     characterModifiers(modifiers, platform) && (isOneGrapheme(key) || key === 'Process');
-  if (binding === 'toggleTextStyle' && !types) {
+  if ((binding === 'toggleTextStyle' || binding === 'toggleTextList') && !types) {
     return { type: 'style', chord: chord! };
   }
   // (1) Composing: `Process`, `isComposing` or keyCode 229.

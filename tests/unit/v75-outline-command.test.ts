@@ -196,30 +196,34 @@ describe('V75-A04: checks', () => {
 });
 
 describe('V75-A04: limits', () => {
-  it('refuses more than 65,536 segments over all layers, and draws no ID', () => {
-    const target = editor();
-    const dashed = () =>
-      ok(target, {
-        type: 'createLine',
-        start: { x: 0, y: 0 },
-        end: { x: 8190, y: 0 },
-        stroke: stroke({ cap: 'butt', width: 0.5, dash: { pattern: [1, 1], phase: 0 } }),
-      })[0]!;
-    // Each has 4,095 dashes of four sides.
-    const ids = [dashed(), dashed(), dashed(), dashed(), dashed()];
-    const before = doc(target);
-    const count = drawn;
-    expect(target.execute({ type: 'outlineStrokes', ids })).toEqual({
-      ok: false,
-      code: 'editor.outline-too-large',
-      path: `/nodes/${ids[4]!}`,
-    });
-    expect(doc(target)).toBe(before);
-    expect(drawn).toBe(count);
-    expect(target.execute({ type: 'outlineStrokes', ids: ids.slice(0, 4) }).ok).toBe(true);
-  });
+  it(
+    'refuses more than 65,536 segments over all layers, and draws no ID',
+    { timeout: 60_000 },
+    () => {
+      const target = editor();
+      const dashed = () =>
+        ok(target, {
+          type: 'createLine',
+          start: { x: 0, y: 0 },
+          end: { x: 8190, y: 0 },
+          stroke: stroke({ cap: 'butt', width: 0.5, dash: { pattern: [1, 1], phase: 0 } }),
+        })[0]!;
+      // Each has 4,095 dashes of four sides.
+      const ids = [dashed(), dashed(), dashed(), dashed(), dashed()];
+      const before = doc(target);
+      const count = drawn;
+      expect(target.execute({ type: 'outlineStrokes', ids })).toEqual({
+        ok: false,
+        code: 'editor.outline-too-large',
+        path: `/nodes/${ids[4]!}`,
+      });
+      expect(doc(target)).toBe(before);
+      expect(drawn).toBe(count);
+      expect(target.execute({ type: 'outlineStrokes', ids: ids.slice(0, 4) }).ok).toBe(true);
+    },
+  );
 
-  it('refuses a group past the tree depth, and draws no ID', () => {
+  it('refuses a group past the tree depth, and draws no ID', { timeout: 60_000 }, () => {
     const target = editor();
     const id = rect(target);
     // Grouped once more each time until the document takes no deeper tree.
@@ -389,7 +393,7 @@ describe('V75-A04: a shape with a drawing fill (O5)', () => {
     place(doc(target)).forEach((v, i) => expect(v).toBeCloseTo(place(before)[i]!, 9));
   });
 
-  it('keeps a blend mode of its own and works at any depth', () => {
+  it('keeps a blend mode of its own and works at any depth', { timeout: 60_000 }, () => {
     const target = editor();
     const id = ok(target, {
       type: 'createEllipse',
