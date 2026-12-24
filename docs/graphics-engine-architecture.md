@@ -162,7 +162,7 @@ Style data is stored separately from geometry so color and opacity changes do no
 - CPU-side records track allocation ranges and revisions.
 - Uploads are coalesced once per animation frame.
 - Static geometry is reused until its cache key changes.
-- Pipeline creation is cached and never performed in the hot interaction path.
+- Pipeline creation is cached and never performed in the hot interaction path. Pipelines are created at initialization and at device recovery; a frame waits only for the groups of pipelines it draws with ([V-64 contract](plans/viz-v64-staged-first-draw-contract.md)).
 - Render only on invalidation while idle; use `requestAnimationFrame` continuously during interaction or future animation playback.
 - Device loss invalidates GPU caches and reconstructs them from the retained render scene.
 
