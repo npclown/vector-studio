@@ -2224,6 +2224,7 @@ class EditorCore implements Editor {
         this.pressHeld = true;
       }
     } else if (event.kind === 'pointerup' || event.kind === 'pointercancel') {
+      // A release names no button; `EditorCanvas` sends none for a secondary one.
       this.pressHeld = false;
     }
     if (

@@ -9,6 +9,7 @@ Linux container, no GPU: Node 22.24.0 (the repository pins 24.22.1, which CI run
 | Check | Criterion | Result |
 | --- | --- | --- |
 | `vitest run tests/unit/v98-command-search.test.ts` | A01 to A06 | 100 passed |
+| After review r2: the V-98 unit file, m2-keymap and m2-input unit files, `pnpm test:v98-command-search` | A01 to A07 | passed (counts in the pull request) |
 | `pnpm test:unit`, whole suite | A08 | 8311 passed, 2 failed: `p3-b0r-identity`, which fails under Node 22 without this change too, and the time limit of `v34-u2-auto-layout` A08 on the loaded container, which passed when run by itself (45 passed) |
 | `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm check:boundaries`, `pnpm build` | A08 | passed |
 | `pnpm test:v98-command-search` | A07 | 10 passed, three times in a row |
@@ -34,4 +35,5 @@ First-draw timing: NOT RUN, since the renderer and its pipelines are unchanged.
 ## Reviews
 
 - r1 (`reviewer`, 2026-12-25, at 50f27659, contract and code together): NOT READY. One blocking finding: `runAction` did not refuse while a press was held that was no drag yet (a marquee, a waiting Ctrl+press), and the contract claimed "as its key would" where the active tool takes a key first. Thirteen should-fix and nit findings: a missing composition test, entries left enabled without a selection, a chord shown for a binding with other args, the focus lost by a press on the box's edge, missing browser tests, limits to state, wording. All taken in r2: the editor now refuses while a press is held, the contract and the host guide say that a tool's own keys are no actions, and the tests were added.
+- r2 (`reviewer`, 2026-12-25, at 80d6a2c1): READY WITH FOLLOW-UPS, no blocking finding. Two should-fix (the empty status text was hidden from screen readers again by its style; the contract called the joint review of contract and code a practice, where it is a deviation) and five nits (a weaker test and limits to state, among them that the release of another button ends the refusal, which stays a limit because a release event names no button). All taken.
 

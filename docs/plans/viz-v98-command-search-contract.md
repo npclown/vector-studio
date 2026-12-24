@@ -1,6 +1,6 @@
 # V-98 contract: command search
 
-Status: ADOPTED 2026-12-25 (r2; reviews in section 8). Full tier (a keymap action, a command, an event, user-visible behaviour). The contract, the implementation and their independent review share one pull request, as the project runs its visualization items since 2026-12-23; the contract was reviewed with the code, not before it. Visualization-track item [V-98](d9-visualization-track.md#status-index), from the feature inventory of 2026-12-24 under the user's request of that day to keep starting new work ("특별한 일 없으면 계속 진행해"). Figma's quick actions are the model. The questions in section 6 take the recommended option (추천안 자동 채택 2026-12-25).
+Status: ADOPTED 2026-12-25 (r2; reviews in section 8). Full tier (a keymap action, a command, an event, user-visible behaviour). Deviation from the full tier of `AGENTS.md`: the contract was reviewed together with the code in one pull request, not before the implementation, on the coordinator's assignment for this item under the user's request to keep work going overnight. Visualization-track item [V-98](d9-visualization-track.md#status-index), from the feature inventory of 2026-12-24 under the user's request of that day to keep starting new work ("특별한 일 없으면 계속 진행해"). Figma's quick actions are the model. The questions in section 6 take the recommended option (추천안 자동 채택 2026-12-25).
 
 It amends the default keymap of the [M2 contract](mvp-m2-interaction-contract.md), section 7, and builds on the names and the `request` event of the [V-94 contract](viz-v94-shortcuts-contract.md). No change to the document format, the renderer, the scene contract or dependencies.
 
@@ -51,6 +51,9 @@ It amends the default keymap of the [M2 contract](mvp-m2-interaction-contract.md
 - That a browser gives the page `Ctrl+/` first is not shown by Playwright, which sends keys to the page: NOT RUN until tried by hand in Chrome and Edge.
 - The key works while the canvas has the focus; from a panel's field only the button opens the box. Opening it ends text edit mode; the text is kept. It also drops a pen path that is not finished, as every loss of the canvas's focus does (the shortcut list too): finish the path with Enter first.
 - On a keyboard layout where `/` needs Shift, such as the German one, neither default chord matches, because the key comes with Shift; the button works, and a host can bind another chord.
+- A host's binding of an action with other args than an entry's, such as Duplicate with an offset, shows on no entry, and the shortcut list names it, so it is not under Other either.
+- A host that removes its canvas during a press, or sends its own pointer events without the release, leaves `runAction` refused until the next release or `pointercancel`. A release names no button, so a host that sends a secondary button's release during a primary press ends the refusal early; `EditorCanvas` sends none.
+- The text style entries are greyed for a new text that has no layer yet; the studio's box ends text edit mode before, so this shows only in a host's own menu.
 - `runAction` in text edit mode runs the action's command, so `delete` removes the layer, where the Delete key removes a character.
 - Commands of the studio's own controls are not in the list: New file, export, import, pages, styles and the property panel's fields.
 - Paste from the box pastes what was copied in this editor; it does not read the system clipboard, as `Ctrl+V` and the right-click menu do.

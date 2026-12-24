@@ -377,8 +377,13 @@ describe('V98-A03 modes, drags and what a key adds', () => {
     expect(target.getSnapshot().textEdit?.composition).not.toBeNull();
     expect(act(target, 'toggleTextStyle', { key: 'bold' })).toMatchObject({ ok: true });
     expect(target.getSnapshot().textEdit).toMatchObject({ id: 't', composition: null });
-    const edited = JSON.stringify(target.query({ type: 'node', id: 't' }));
-    expect(edited).toContain('가');
+    expect(JSON.stringify(target.query({ type: 'node', id: 't' }))).toContain('가');
+    // On a selected range the style shows in the text.
+    const ranged = editorOf(LAYERS);
+    ok(ranged, { type: 'enterTextEdit', id: 't' });
+    expect(act(ranged, 'toggleTextStyle', { key: 'bold' })).toMatchObject({ ok: true });
+    expect(ranged.getSnapshot().textEdit?.id).toBe('t');
+    expect(JSON.stringify(ranged.query({ type: 'node', id: 't' }))).toContain('"weight":700');
   });
 
   it('fails while a press is held that is no drag yet: a marquee, a waiting press', () => {
