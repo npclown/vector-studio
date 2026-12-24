@@ -102,6 +102,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-90 | A component dropped on the part of a component set that hangs out of an open frame joins the set (V-84 backlog, 2026-12-24); accepted by unit tests on the drop's owner | Light | Done | Done 2026-12-24 (#659), headed Chrome and Edge; V84-E3 and [section 9](viz-v84-clip-content-contract.md#9-units-and-record) of the V-84 contract |
 | V-93 | Select inner layers directly: Ctrl+click, Shift+Enter for the parent, Tab for the siblings (inventory 2026-12-24) | Full | In progress | [Contract](viz-v93-select-inner-contract.md) |
 | V-94 | A list of all shortcuts, and shortcuts for aligning, renaming, framing the selection and swapping fill and stroke (inventory 2026-12-24) | Full | In progress | [Contract](viz-v94-shortcuts-contract.md), [record](../evidence/v94/record.md) |
+| V-92 | Number fields take simple calculations and percentages, and the arrow keys step them (comparison with Figma, 2026-12-24) | Full | Done | Done 2026-12-24 (#661), headed Chrome and Edge; [contract](viz-v92-number-fields-contract.md) |
 
 ## V-1: path appearance editing
 

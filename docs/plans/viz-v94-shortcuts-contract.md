@@ -87,3 +87,4 @@ It amends the default keymap of the [M2 contract](mvp-m2-interaction-contract.md
 ## 9. Record
 
 - Contract review r1 (2026-12-24, independent reviewer): READY WITH FOLLOW-UPS, no blocking finding, ten should-fix and eight nits, all applied in r2.
+- Checks: the [record](../evidence/v94/record.md).

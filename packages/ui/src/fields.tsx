@@ -8,6 +8,8 @@ import {
   type ReactNode,
 } from 'react';
 
+import { readNumberText, ruleText, stepNumber, type NumberRule } from './number-input.js';
+
 // MVP M8 contract, section 7 (M8-U5): the field controls of the property panel, moved with the M4
 // appearance panel (M4 contract, section 8) and shared by its sections. A text field commits on
 // Enter and on blur; when `commit` returns false (input that cannot be a value, or a refused
@@ -92,8 +94,11 @@ export function TextField({
   caption,
   width,
   suffix,
+  number,
 }: {
   label: string;
+  /** V92-F1: the field holds a number: it takes calculations, and the arrow keys step it. */
+  number?: NumberRule;
   /** V62-N1: the visible name above the field, a part of `label`; none without it. */
   caption?: string;
   /** The least width of a captioned field, in px. */
@@ -141,11 +146,35 @@ export function TextField({
       setInvalid(false);
       return;
     }
-    const ok = commit(draft);
+    if (number === undefined || draft.trim() === '') setInvalid(!commit(draft));
+    else sendNumber(readNumberText(draft, current, number.percent));
+  };
+  // V-92: the shown value, which a percentage and a step start from.
+  const current = shown.trim() === '' || !Number.isFinite(Number(shown)) ? null : Number(shown);
+  /** Commits a value the draft gave; the field then shows the document's value again (V92-F7). */
+  const sendNumber = (next: number | null) => {
+    const ok = next !== null && (String(next) === shown || commit(String(next)));
     setInvalid(!ok);
+    if (ok) setDraft(shown);
+  };
+  /** V92-F4: an arrow press; `steps` is negative for ArrowDown. */
+  const step = (rule: NumberRule, steps: number) => {
+    if (draft.trim() === '') return;
+    const start = draft === shown ? current : readNumberText(draft, current, rule.percent);
+    if (start === null) {
+      setInvalid(true);
+      return;
+    }
+    const next = stepNumber(start, steps, rule);
+    if (next !== null) sendNumber(next);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') send();
+    const up = event.key === 'ArrowUp';
+    if (number === undefined || (!up && event.key !== 'ArrowDown')) return;
+    if (event.ctrlKey || event.altKey || event.metaKey || event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    step(number, (up ? 1 : -1) * (event.shiftKey ? 10 : 1));
   };
   const onBlur = (event: FocusEvent<HTMLInputElement>) => {
     send();
@@ -157,6 +186,7 @@ export function TextField({
       type="text"
       aria-label={label}
       aria-invalid={invalid}
+      data-number={number === undefined || plain ? undefined : ruleText(number)}
       data-mixed={value === null && none === undefined ? 'true' : undefined}
       placeholder={none ?? (value === null ? 'mixed' : undefined)}
       value={draft}

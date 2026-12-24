@@ -83,6 +83,7 @@ import {
   Row,
   TextField,
 } from './fields.js';
+import { NUMBERS, stopOffsetRule } from './number-input.js';
 import { chooseImageAsset } from './image-choice.js';
 import {
   addFillCommand,
@@ -246,6 +247,7 @@ function PaintControls({
               />
               <TextField
                 label={`${prefix} alpha`}
+                number={NUMBERS.alpha}
                 caption="Alpha"
                 width={NARROW_FIELD}
                 value={sameText((paint) => (isSolid(paint) ? numberText(paint.a) : null))}
@@ -399,6 +401,7 @@ export function ImageControls({
         {mode === 'tile' && (
           <TextField
             label={prefix === 'Fill' ? 'Tile scale' : `${prefix} tile scale`}
+            number={NUMBERS.tileScale}
             caption="Tile scale"
             suffix="%"
             value={scales.size === 1 ? tileScaleText([...scales][0]!) : null}
@@ -411,6 +414,7 @@ export function ImageControls({
         {mode === 'fill' && (
           <TextField
             label={prefix === 'Fill' ? 'Image zoom' : `${prefix} image zoom`}
+            number={NUMBERS.imageZoom}
             caption="Zoom"
             suffix="%"
             value={zooms.size === 1 ? tileScaleText([...zooms][0]!) : null}
@@ -517,6 +521,7 @@ export function GradientControls({
               <TextField
                 {...field}
                 label={`${prefix} stop ${n} offset`}
+                number={stopOffsetRule(lead.stops, index)}
                 caption={`Stop ${n}`}
                 width={NARROW_FIELD}
                 value={same((gradient) => numberText(gradient.stops[index]!.offset))}
@@ -541,6 +546,7 @@ export function GradientControls({
               <TextField
                 {...field}
                 label={`${prefix} stop ${n} alpha`}
+                number={NUMBERS.alpha}
                 caption="Alpha"
                 width={NARROW_FIELD}
                 value={same((gradient) => numberText(gradient.stops[index]!.color.a))}
@@ -600,6 +606,7 @@ export function GradientControls({
           <TextField
             {...field}
             label={`${prefix} angle`}
+            number={NUMBERS.any}
             caption="Angle"
             width={NARROW_FIELD}
             value={same((gradient) =>
@@ -677,6 +684,7 @@ function StrokeFields({
       <Row end>
         <TextField
           label={`${prefix} width`}
+          number={NUMBERS.length}
           caption="Width"
           value={same((stroke) => numberText(stroke.width))}
           commit={(text) => {
@@ -722,6 +730,7 @@ function StrokeFields({
         />
         <TextField
           label={position === 0 ? 'Miter limit' : `${prefix} miter limit`}
+          number={NUMBERS.miterLimit}
           caption="Miter limit"
           value={same((stroke) => numberText(stroke.miterLimit))}
           commit={(text) => {
@@ -744,6 +753,7 @@ function StrokeFields({
         />
         <TextField
           label={position === 0 ? 'Dash phase' : `${prefix} dash phase`}
+          number={NUMBERS.any}
           caption="Dash phase"
           value={same((stroke) => (stroke.dash === null ? '' : numberText(stroke.dash.phase)))}
           disabled={lead.dash === null}
@@ -1015,6 +1025,7 @@ function FillRow({
         </label>
         <TextField
           label={`${prefix} opacity`}
+          number={NUMBERS.opacity}
           caption="Opacity"
           suffix="%"
           width={NARROW_FIELD}
@@ -1269,6 +1280,7 @@ function RadiiControls({
             <TextField
               key={corner}
               label={`Corner radius ${corner}`}
+              number={NUMBERS.length}
               caption={corner[0]!.toUpperCase() + corner.slice(1)}
               value={values.size === 1 ? numberText([...values][0]!) : null}
               commit={(text) => {

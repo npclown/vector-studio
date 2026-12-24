@@ -132,7 +132,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Since 2026-12-24 ([V-94 contract](plans/viz-v94-shortcuts-contract.md), picked from the feature inventory under the user's request for new work): a list of all shortcuts, opened from the status bar or with `Ctrl+Shift+?` and made from the live keymap, and shortcuts for aligning, renaming (`F2`), framing the selection and swapping fill and stroke
 - Alt-drag duplication and keyboard nudging
 - Overlap-selection cycling and frame-entry editing
-- Minimal layer and property panels; every property field shows its name and every menu shows words, and by default the studio shows no debugging panel, and its sample Star panel only for a selected star (since 2026-12-24, [V-62](plans/viz-v62-panel-names-contract.md))
+- Minimal layer and property panels; every property field shows its name and every menu shows words, and by default the studio shows no debugging panel, and its sample Star panel only for a selected star (since 2026-12-24, [V-62](plans/viz-v62-panel-names-contract.md)); a number field also takes a simple calculation or a percentage, and the up and down arrow keys step it (since 2026-12-24, [V-92](plans/viz-v92-number-fields-contract.md))
 
 All persistent changes occur through commands and transactions. Continuous pointer movement and text input are merged into useful history steps. Selection, hover, viewport, and panel state are not document history.
 

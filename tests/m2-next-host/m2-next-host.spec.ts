@@ -422,7 +422,7 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
   const [framed] = (await snapshotOf(page)).selection;
   expect((await readDocument(page)).nodes[framed!]).toMatchObject({
     type: 'frame',
-    children: expect.arrayContaining([ids.a, anchor]) as unknown,
+    children: expect.arrayContaining([ids.a, anchor]),
   });
   await press(page, 'Mod+Z');
   await select([ids.a]);

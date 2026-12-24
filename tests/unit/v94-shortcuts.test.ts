@@ -138,11 +138,11 @@ describe('V94-A01 align keys', () => {
       const target = editorOf(nodes);
       select(target, ...ids);
       const { document, selection, keymap } = target.getSnapshot();
-      expect(alignButtons(document, selection, keymap).align[2]!.command !== null, `${ids}`).toBe(
+      expect(alignButtons(document, selection, keymap).align[2]!.command !== null, ids.join()).toBe(
         runs,
       );
       press(target, { key: 'd', code: 'KeyD' }, 'alt');
-      expect(undoDepth(target) > 0, `${ids}`).toBe(runs);
+      expect(undoDepth(target) > 0, ids.join()).toBe(runs);
       if (!runs) expect(documentIn(target)).toBe(document);
     }
   });
@@ -207,7 +207,7 @@ describe('V94-A02 requests and no-ops', () => {
       { offset: 1, color: BLUE },
     ],
     spread: 'pad',
-  } as Paint;
+  };
   /** Each enters one edit mode with its layer selected. */
   const modes: readonly ((target: Editor) => void)[] = [
     (target) => {
@@ -225,7 +225,7 @@ describe('V94-A02 requests and no-ops', () => {
         type: 'createRectangle',
         frame: box(0, 0, 50, 50),
         fill: gradient,
-      } as Command);
+      });
       select(target, id!);
       ok(target, { type: 'enterGradientEdit', id: id!, paint: { kind: 'fill', index: 0 } });
     },
@@ -341,7 +341,7 @@ describe('V94-A03 frame selection', () => {
       type: 'createLine',
       start: { x: 300, y: 50 },
       end: { x: 400, y: 50 },
-    } as Command);
+    });
     const [flat] = ok(target, { type: 'groupNodes', ids: [line!], kind: 'frame' });
     expect(nodeIn(target, flat!).frame).toMatchObject({ height: 0 });
   });
