@@ -21,7 +21,7 @@ Picture from the run, looked at: [New file found](command-search-studio.png).
 
 ## Main PC
 
-Headed Chrome and Edge: the results are in the description of the pull request, which merges only if they pass.
+Headed Chrome and Edge on the main PC, 2026-12-25 05:04:43 to 05:08:50 KST, at 462d34c4 (this change merged with main at 3b93a652): 110 of 110 passed in one round with no repeats. Each browser: `test:v106-command-search-studio` 6, `test:v98-command-search` 10, `test:v102-select-same` 2, `test:v51-new-document` 6, `test:v66-stored-files` 13, `test:m8-next-host` 18. The WASM file was served with status 200 (570,676 bytes). No real user input was sent during the run.
 
 ## Not run
 
