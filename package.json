@@ -74,6 +74,7 @@
     "test:v49-text-styles": "playwright test --config playwright.v49-text-styles.config.ts",
     "test:v69-font-list": "playwright test --config playwright.v69-font-list.config.ts",
     "test:v57-canvas-focus": "playwright test --config playwright.v57-canvas-focus.config.ts",
+    "test:v77-no-colour": "playwright test --config playwright.v77-no-colour.config.ts",
     "test:v62-panel-names": "playwright test --config playwright.v62-panel-names.config.ts",
     "test:v58-rename-pages": "playwright test --config playwright.v58-rename-pages.config.ts",
     "test:v64-first-draw": "playwright test --config playwright.v64-first-draw.config.ts",

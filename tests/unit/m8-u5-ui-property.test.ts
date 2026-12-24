@@ -409,12 +409,14 @@ describe('M8-R4: text fields (M8-Q9 (a))', () => {
       family: { state: 'one', value: 'Inter' },
       size: { state: 'mixed' },
       color: { state: 'mixed' },
+      hex: { state: 'mixed' },
       ...FLAGS_OFF,
     });
     expect(textRunStyle([t], editing(7, 9))).toEqual({
       family: { state: 'one', value: 'Inter' },
       size: { state: 'one', value: 24 },
       color: { state: 'one', value: RED },
+      hex: { state: 'one', value: '#ff0000' },
       ...FLAGS_OFF,
     });
     // A collapsed caret shows its run, read-only.

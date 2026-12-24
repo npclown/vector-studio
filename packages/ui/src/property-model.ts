@@ -21,6 +21,7 @@ import { outlineNotice } from './path-model.js';
 import { booleanNotice } from './boolean-model.js';
 import { effectNotice } from './effects-model.js';
 import {
+  colorHex,
   numberText,
   parseHex,
   parseNumber,
@@ -450,6 +451,8 @@ export type RunStyle = Readonly<{
   family: Common<string>;
   size: Common<number>;
   color: Common<Color>;
+  /** V77-N3: the colour as `#rrggbb`, shared also where only the alpha differs. */
+  hex: Common<string>;
   weight: Common<TextWeight>;
   bold: Common<boolean>;
   italic: Common<boolean>;
@@ -485,6 +488,7 @@ export function textRunStyle(
     family: commonOf(runs, (run) => run.family),
     size: commonOf(runs, (run) => run.size),
     color: commonOf(runs, (run) => run.color),
+    hex: commonOf(runs, (run) => colorHex(run.color)),
     weight: commonOf(styles, (style) => style.weight ?? 400),
     bold: flag('bold'),
     italic: flag('italic'),
