@@ -264,6 +264,34 @@ describe('V84-A05 dragging by the part outside', () => {
     expect(moved(locked, at(310, 410), at(260, 160))).toBe('p1');
   });
 
+  it('a set in a group takes it, and a component together with a shape does not join (V-90)', () => {
+    const { fill: _f, stroke: _s, ...plain } = frame('g', 'f', box(50, 20, 200, 60), ['s']);
+    void [_f, _s];
+    const group = (extra: Record<string, unknown>): Loose[] => [
+      frame('f', 'p1', box(100, 100, 100, 100), ['g'], OPEN),
+      { ...plain, type: 'group', ...extra },
+      { ...frame('s', 'g', box(0, 0, 200, 60), ['v']), type: 'symbolSet' },
+      variant('v', 's', box(10, 10, 20, 20), 'One'),
+      variant('a', 'p1', box(300, 400, 20, 20)),
+    ];
+    expect(moved(group({}), at(310, 410), at(260, 160))).toBe('s');
+    expect(moved(group({ locked: true }), at(310, 410), at(260, 160))).toBe('p1');
+    const target = editorOf(hanging(OPEN, [rect('b', 'p1', box(330, 400, 20, 20))]));
+    ok(target, { type: 'setSelection', ids: ['a', 'b'] });
+    drag(target, at(310, 410), at(260, 160));
+    expect(['a', 'b'].map((id) => nodeIn(target, id).parent)).toEqual(['p1', 'p1']);
+    expect(nodeIn(target, 'b').frame.x).toBe(280);
+  });
+
+  it("the scope's sets are searched before the page, as its frames are (V-90)", () => {
+    const cover = frame('q', 'p1', box(220, 100, 300, 200), []);
+    const target = editorOf(hanging(OPEN, [cover]));
+    ok(target, { type: 'setScope', id: 's' });
+    ok(target, { type: 'setSelection', ids: ['w'] });
+    drag(target, at(310, 140), at(280, 145));
+    expect(nodeIn(target, 'w').parent).toBe('s');
+  });
+
   it('a variant moved within the part outside stays in its set (V-90)', () => {
     const target = editorOf(hanging(OPEN));
     ok(target, { type: 'setSelection', ids: ['w'] });
