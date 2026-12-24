@@ -230,10 +230,10 @@ const PROPS: Readonly<Record<NodeV8['type'], readonly string[]>> = {
   group: COMMON_PROPS,
   maskGroup: COMMON_PROPS,
   // V-38 contract, V38-C2: a frame's or symbol's `layoutGrids`.
-  frame: [...COMMON_PROPS, 'fill', 'fills', 'stroke', 'layoutGrids'],
+  frame: [...COMMON_PROPS, 'fill', 'fills', 'stroke', 'layoutGrids', 'clipContent'],
   // M7 contract: a symbol has a frame's props (section 1.2), an instance only the common ones
   // (section 5.1; its opacity any in `[0, 1]` since M4-U3, M4 contract, section 5).
-  symbol: [...COMMON_PROPS, 'fill', 'fills', 'stroke', 'layoutGrids'],
+  symbol: [...COMMON_PROPS, 'fill', 'fills', 'stroke', 'layoutGrids', 'clipContent'],
   // V-37 contract, section 2.1: a set has a frame's props.
   symbolSet: [...COMMON_PROPS, 'fill', 'fills', 'stroke'],
   instance: COMMON_PROPS,
@@ -446,7 +446,7 @@ export function applyEdit(
       );
     }
     case 'groupNodes':
-      return group(document, command, context, finish);
+      return group(document, command, context, expansions, finish);
     case 'booleanNodes':
       return booleanNodes(document, command, context, custom, finish);
     case 'outlineStrokes':
@@ -471,7 +471,14 @@ export function applyEdit(
           finish,
         );
       }
-      return group(document, { type: 'groupNodes', ids, kind: 'group' }, context, finish, true);
+      return group(
+        document,
+        { type: 'groupNodes', ids, kind: 'group' },
+        context,
+        expansions,
+        finish,
+        true,
+      );
     }
     case 'setEffect':
       return setEffect(document, command, context, custom, finish);
@@ -508,7 +515,7 @@ export function applyEdit(
           : DEFAULT_SHAPE_STROKE,
       );
     case 'createSymbol':
-      return createSymbol(document, command, context, finish);
+      return createSymbol(document, command, context, expansions, finish);
     case 'createInstance':
       return create(document, command, context, custom, finish);
     case 'detachInstances':
@@ -518,7 +525,7 @@ export function applyEdit(
     case 'clearInstanceText':
       return clearInstanceText(document, command, context, finish);
     case 'combineAsVariants':
-      return combineAsVariants(document, command, context, finish);
+      return combineAsVariants(document, command, context, expansions, finish);
     case 'setVariantProperties':
       return setVariantProperties(document, command, context, finish);
     case 'setInstanceVariant':
@@ -1207,7 +1214,15 @@ function create(
 }
 
 /** The keys of `setStyle`'s `style` and of a stroke patch (MVP M4 contract, section 4.2). */
-const STYLE_KEYS = ['fill', 'fills', 'stroke', 'opacity', 'cornerRadii', 'blendMode'];
+const STYLE_KEYS = [
+  'fill',
+  'fills',
+  'stroke',
+  'opacity',
+  'cornerRadii',
+  'blendMode',
+  'clipContent',
+];
 const STROKE_KEYS = ['color', 'width', 'cap', 'join', 'miterLimit', 'dash', 'align'];
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -1393,6 +1408,7 @@ function createSymbol(
   document: DocumentV8,
   command: Extract<DocumentCommand, { type: 'createSymbol' }>,
   context: EditContext,
+  expansions: ExpansionCache,
   finish: (draft: Draft) => DocumentV8 | Failure,
 ): EditResult {
   const ids = uniqueIds(command.ids);
@@ -1416,11 +1432,11 @@ function createSymbol(
     return result.ok ? { ...result, ids: [only.id] } : result;
   }
   const placeholder = placeholderId(document);
-  const trial = buildGroup(document, 'symbol', ids, owner, placeholder, finish);
+  const trial = buildGroup(document, 'symbol', ids, owner, placeholder, expansions, finish);
   if (!trial.ok) return relativeToNew(trial, nodePath(placeholder));
   const id = freshId(document, context.ids);
   if (id === null) return fail('editor.duplicate-id');
-  return buildGroup(document, 'symbol', ids, owner, id, finish);
+  return buildGroup(document, 'symbol', ids, owner, id, expansions, finish);
 }
 
 /** `groupNodes` (section 4.3). */
@@ -1428,6 +1444,7 @@ function group(
   document: DocumentV8,
   command: Extract<DocumentCommand, { type: 'groupNodes' }>,
   context: EditContext,
+  expansions: ExpansionCache,
   finish: (draft: Draft) => DocumentV8 | Failure,
   /** V-34 section 5, rule 2: wrap the nodes in a new auto-layout frame instead. */
   wrap = false,
@@ -1448,11 +1465,11 @@ function group(
   // does not depend on the ID, so the build with the drawn one passes too.
   const placeholder = placeholderId(document);
   const kind = wrap ? 'autoLayoutFrame' : command.kind;
-  const trial = buildGroup(document, kind, ids, owner, placeholder, finish);
+  const trial = buildGroup(document, kind, ids, owner, placeholder, expansions, finish);
   if (!trial.ok) return relativeToNew(trial, nodePath(placeholder));
   const id = freshId(document, context.ids);
   if (id === null) return fail('editor.duplicate-id');
-  return buildGroup(document, kind, ids, owner, id, finish);
+  return buildGroup(document, kind, ids, owner, id, expansions, finish);
 }
 
 /** A failure inside the new container is reported relative to it, as for creation commands. */
@@ -1481,6 +1498,7 @@ function buildGroup(
   ids: readonly string[],
   owner: string,
   id: string,
+  expansions: ExpansionCache,
   finish: (draft: Draft) => DocumentV8 | Failure,
 ): EditResult {
   const siblings = childrenOf(documentTree(document), owner);
@@ -1494,7 +1512,7 @@ function buildGroup(
   let maxX = -Infinity;
   let maxY = -Infinity;
   for (const node of nodes) {
-    const b = kind === 'symbol' ? visualBounds(document, node) : rotatedBounds(node);
+    const b = kind === 'symbol' ? visualBounds(document, node, expansions) : rotatedBounds(node);
     minX = Math.min(minX, b.x);
     minY = Math.min(minY, b.y);
     maxX = Math.max(maxX, b.x + b.width);

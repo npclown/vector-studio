@@ -20,6 +20,7 @@ import {
   isContainer,
   isFrameLike,
   isGroup,
+  isOpen,
   spaceOf,
   type TreeView,
 } from './tree.js';
@@ -528,15 +529,18 @@ function visitHits(
     let within = view;
     let as = owner;
     const inside = insideBox(local, box);
+    // V84-E1: whether the content is hit here; an open frame's also outside its box.
+    let shown = inside;
     if (node.type === 'instance') {
       const source = tree.node(node.symbol);
+      shown ||= isOpen(source);
       const own = source?.type === 'symbol' ? sourceAppearance(node, source) : null;
       fill = own !== null && hasVisibleFill(own.fills);
       stroke = own === null ? null : own.stroke;
       // The paints as drawn: overridden (V37-X1) and mirrored (V67-E4).
       if (source?.type === 'symbol') painted = { ...source, ...own };
-      // An instance's content is always clipped to its box, so outside it nothing inside hits.
-      const result = inside ? expansions.expand(document, node.id) : null;
+      // Outside the box of an instance that clips nothing inside hits, so it is not expanded.
+      const result = shown ? expansions.expand(document, node.id) : null;
       if (result !== null && result.ok) {
         content = result.expansion.children;
         within = expansionTree(result.expansion);
@@ -546,6 +550,7 @@ function visitHits(
       fill = hasVisibleFill(node.fills);
       stroke = node.stroke;
       content = node.children;
+      shown ||= isOpen(node);
     }
     const unit = unitOf(local.x, local.y, node.frame);
     if (stroke !== null) {
@@ -565,7 +570,7 @@ function visitHits(
     }
     if (
       children(
-        memo(() => inside && clip()),
+        memo(() => shown && clip()),
         content,
         0,
         within,
@@ -791,8 +796,8 @@ export function boundsOf(document: DocumentV8, ids: readonly string[]): Frame | 
  * V-37 section 6.3: the deepest visible source node of the instance `id` hit at `point` (page
  * space), by the M1 section 6 rules over its expansion: the topmost leaf, or frame on its
  * background or border, in reverse paint order. A point on the instance's own background or
- * border gives its source's ID. Null for a point outside the instance, a hidden or locked
- * instance (or one under such an ancestor), an invalid expansion, or a node that is no
+ * border gives its source's ID. Null for a point outside what the instance shows (V84-E1), a
+ * hidden or locked instance (or one under such an ancestor), an invalid expansion, or a node that is no
  * instance. Other nodes drawn over the instance do not hide it from the query.
  */
 export function instanceLayerAt(

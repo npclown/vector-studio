@@ -79,6 +79,27 @@ describe('V-25 readable default text colour', () => {
     expect(readableTextStyle(document, 'p1', { x: 20, y: 20 }, style)?.color).toEqual(white);
   });
 
+  it('reads a layer outside a frame that shows its content, not outside one that clips (V-84)', () => {
+    const target = editor();
+    const frame = ok(target, {
+      type: 'createFrame',
+      frame: { x: 0, y: 100, width: 100, height: 100 },
+      fill: { r: 0.1, g: 0.1, b: 0.3, a: 1 },
+    });
+    ok(target, {
+      type: 'createRectangle',
+      frame: { x: 80, y: 80, width: 40, height: 40 },
+      fill: white,
+      parent: frame,
+    });
+    expect(at(target, 110, 90)).toEqual(CANVAS_BACKDROP);
+    ok(target, { type: 'setNodeProps', id: frame, props: { clipContent: false } });
+    expect(at(target, 110, 90)).toEqual(white);
+    // The frame's own fill ends at its box.
+    expect(at(target, 150, 150)).toEqual(CANVAS_BACKDROP);
+    expect(at(target, 20, 150)).toEqual({ r: 0.1, g: 0.1, b: 0.3, a: 1 });
+  });
+
   it('skips hidden, unfilled and mostly transparent nodes, and tests ellipses by shape', () => {
     const target = editor();
     const ellipse = ok(target, {
