@@ -968,7 +968,7 @@ describe('M1-A05 grouping and reparenting keep page placement', () => {
     ['an empty group', { type: 'groupNodes', ids: [], kind: 'group' }, 'editor.not-siblings'],
     [
       'an unknown kind',
-      { type: 'groupNodes', ids: ['R'], kind: 'frame' } as never,
+      { type: 'groupNodes', ids: ['R'], kind: 'page' } as never,
       'editor.invalid-command',
     ],
     [

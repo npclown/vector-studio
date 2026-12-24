@@ -123,7 +123,7 @@ function validValue(kind: Variable['type'], value: unknown): Color | number | nu
 }
 
 /** The bindings with `key` set to `ref` (or removed), in BINDING_KEYS order; undefined if none. */
-function withBinding(
+export function withBinding(
   bindings: Bindings | undefined,
   key: BindingKey,
   ref: BindingRef | null,

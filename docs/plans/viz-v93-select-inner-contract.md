@@ -65,7 +65,7 @@ It amends the [M2 contract](mvp-m2-interaction-contract.md), sections 4.1, 4.2, 
 
 - No outline shows which inner layer a Ctrl+click would take before it is pressed.
 - A selected sibling outside the view stays outside; `Shift+2` zooms to it.
-- `Ctrl+M` is not shown in the studio, so a keyboard user has to be told of it; the host API document names it, and a list of shortcuts in the studio, which the feature inventory of 2026-12-24 names as later work, is to show it. In Edge on Windows Ctrl+M mutes the tab; on the canvas it no longer does. That Edge gives the page the key first is not shown by Playwright, which sends keys to the page: NOT RUN until tried by hand.
+- Since [V-94](viz-v94-shortcuts-contract.md) the studio's shortcut list shows `Ctrl+M`. Before it, `Ctrl+M` is not shown in the studio, so a keyboard user has to be told of it; the host API document names it, and a list of shortcuts in the studio, which the feature inventory of 2026-12-24 names as later work, is to show it. In Edge on Windows Ctrl+M mutes the tab; on the canvas it no longer does. That Edge gives the page the key first is not shown by Playwright, which sends keys to the page: NOT RUN until tried by hand.
 - After switching to another window and back, `Ctrl+M` is needed although the focus once came by Tab. A Ctrl+Tab whose Ctrl is let go before Tab counts as coming by Tab.
 - After coming to the canvas by Tab, another key or a press is needed before Tab selects siblings.
 - In a top-level frame that was entered by a double-click, a Ctrl+click, Tab or Shift+Enter sets the scope to the page, whose rules already reach that frame's children; a marquee then selects among the page's children.

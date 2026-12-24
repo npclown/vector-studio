@@ -254,10 +254,17 @@ describe('M2-A11 default bindings run their actions through input', () => {
     // four booleans, V-31 lock and hide (V31-E5), V-38 the rulers and layout grid toggles, V-34 the
     // two auto-layout bindings, V-49 bold, italic and underline, V-54
     // copy and paste style, V-70 strikethrough
-    // and the bullet list, V-75 outline stroke, V-93 the parent, sibling and release-Tab keys.
+    // and the bullet list, V-75 outline stroke, V-93 the parent, sibling and release-Tab keys,
+    // V-94 align, rename, frame selection, swap and the shortcut list.
     expect(chords).toEqual([
       '-',
       '=',
+      'Alt+KeyA',
+      'Alt+KeyD',
+      'Alt+KeyH',
+      'Alt+KeyS',
+      'Alt+KeyV',
+      'Alt+KeyW',
       'Alt+Shift+KeyA',
       'ArrowDown',
       'ArrowLeft',
@@ -265,6 +272,7 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'ArrowUp',
       'Backspace',
       'Ctrl+Alt+KeyC',
+      'Ctrl+Alt+KeyG',
       'Ctrl+Alt+KeyI',
       'Ctrl+Alt+KeyM',
       'Ctrl+Alt+KeyO',
@@ -283,12 +291,14 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'Ctrl+KeyZ',
       'Ctrl+Shift+$',
       'Ctrl+Shift+*',
+      'Ctrl+Shift+?',
       'Ctrl+Shift+Digit8',
       'Ctrl+Shift+KeyG',
       'Ctrl+Shift+KeyH',
       'Ctrl+Shift+KeyL',
       'Ctrl+Shift+KeyX',
       'Ctrl+Shift+KeyZ',
+      'Ctrl+Shift+Slash',
       'Ctrl+Shift+{',
       'Ctrl+Shift+}',
       'Ctrl+[',
@@ -306,6 +316,7 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'Digit9',
       'Enter',
       'Escape',
+      'F2',
       'KeyF',
       'KeyI',
       'KeyL',
@@ -327,6 +338,7 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'Shift+KeyP',
       'Shift+KeyR',
       'Shift+KeyV',
+      'Shift+KeyX',
       'Shift+Tab',
       'Tab',
     ]);
@@ -1119,6 +1131,49 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
     // V-53 contract, V53-K1: a no-op without a selection (tests/unit/v53-flip.test.ts has the rest).
     { chord: 'Shift+H', key: 'H', modifiers: mods('shift'), check: order(['a', 'b', 'c']) },
     { chord: 'Shift+V', key: 'V', modifiers: mods('shift'), check: order(['a', 'b', 'c']) },
+    // V-94 contract, section 2 (tests/unit/v94-shortcuts.test.ts has the rest).
+    ...(
+      [
+        ['Alt+A', { x: 20, y: 0 }],
+        ['Alt+D', { x: 50, y: 0 }],
+        ['Alt+W', { x: 20, y: 0 }],
+        ['Alt+S', { x: 20, y: 50 }],
+        ['Alt+H', { x: 35, y: 0 }],
+        ['Alt+V', { x: 20, y: 25 }],
+      ] as const
+    ).map(([chord, at]): Case => ({
+      chord,
+      key: chord.slice(-1).toLowerCase(),
+      modifiers: mods('alt'),
+      before: (s) => ok(s.target, { type: 'setSelection', ids: [s.b, s.c] }),
+      check: (s) => expect(frameOf(s.target, s.b)).toMatchObject(at),
+    })),
+    { chord: 'F2', key: 'F2', check: order(['a', 'b', 'c']) },
+    {
+      chord: 'Mod+Alt+G',
+      key: 'g',
+      modifiers: mods('ctrl', 'alt'),
+      result: () => ({ ok: true, ids: ['n6'], consumed: true }),
+      check: (s) => expect(s.target.query({ type: 'node', id: 'n6' })?.type).toBe('frame'),
+    },
+    {
+      chord: 'Shift+X',
+      key: 'X',
+      modifiers: mods('shift'),
+      check: (s) => expect(s.target.query({ type: 'node', id: s.b })).toMatchObject({ fills: [] }),
+    },
+    {
+      chord: 'Ctrl+Shift+?',
+      key: '?',
+      modifiers: mods('ctrl', 'shift'),
+      check: order(['a', 'b', 'c']),
+    },
+    {
+      chord: 'Ctrl+Shift+Slash',
+      key: 'Slash',
+      modifiers: mods('ctrl', 'shift'),
+      check: order(['a', 'b', 'c']),
+    },
     // V-54 contract, V54-E4 (tests/unit/v54-copy-style.test.ts has the rest).
     {
       chord: 'Mod+Alt+C',

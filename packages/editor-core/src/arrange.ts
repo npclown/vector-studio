@@ -72,6 +72,37 @@ export function arranged(
   return { tree, roots: ids.filter((id) => !ancestors(tree, id).some((n) => listed.has(n.id))) };
 }
 
+/**
+ * Whether auto layout places `node`: directly, or through groups and mask groups only, none of
+ * them absolute (V78-E1).
+ */
+function laidOut(document: DocumentV8, node: NodeV8): boolean {
+  const parent = document.nodes[node.parent];
+  if (autoLayoutOf(parent) !== null) return !isAbsolute(node);
+  return isGroup(parent) && laidOut(document, parent);
+}
+
+/**
+ * Whether aligning `selection` means anything: the rule of the property panel's buttons (V42-U3,
+ * `alignEnabled` in `packages/ui/src/align-model.ts`), which the `align` key follows (V94-K1).
+ */
+export function canAlign(document: DocumentV8, selection: readonly string[]): boolean {
+  const listed = new Set(selection);
+  const tree = documentTree(document);
+  const roots = selection
+    .filter((id) => !ancestors(tree, id).some((entry) => listed.has(entry.id)))
+    .map((id) => document.nodes[id]!);
+  const first = roots[0];
+  if (first === undefined) return false;
+  // Layers of one group line up with each other, wherever a layout then puts the group.
+  const inOneGroup =
+    roots.length > 1 &&
+    (autoLayoutOf(document.nodes[first.parent]) === null || isAbsolute(first)) &&
+    roots.every((node) => node.parent === first.parent);
+  if (!inOneGroup && roots.some((node) => laidOut(document, node))) return false;
+  return roots.length > 1 || ancestors(tree, first.id).some(isFrameLike);
+}
+
 /** The frame of `node` moved by the page vector `(dx, dy)` turned into its parent space. */
 function translated(tree: TreeView, node: NodeV8, dx: number, dy: number): Frame {
   const d = rotate(-spaceOf(tree, node.parent).rotation, dx, dy);

@@ -519,7 +519,7 @@ export type DocumentCommand =
    */
   | Readonly<{ type: 'pasteStyle'; ids?: readonly string[] }>
   | Readonly<{ type: 'deleteNodes'; ids: readonly string[] }>
-  | Readonly<{ type: 'groupNodes'; ids: readonly string[]; kind: 'group' | 'maskGroup' }>
+  | Readonly<{ type: 'groupNodes'; ids: readonly string[]; kind: 'group' | 'maskGroup' | 'frame' }>
   /**
    * E41 contract, section 6: appends the default effect of `kind` to each node (one step); past
    * E41-S3's and V36-S2's limits (8 effects, one layer blur, one background blur) it refuses with
@@ -573,6 +573,8 @@ export type DocumentCommand =
    * strokes (one step); at 16 strokes it refuses with `editor.stroke-limit`.
    */
   | Readonly<{ type: 'addStroke'; ids: readonly string[] }>
+  /** V94-E2: the top fill and the top stroke of each layer exchange their paints. */
+  | Readonly<{ type: 'swapFillStroke'; ids: readonly string[] }>
   /** Patches the stroke at `index` (bottom first, `stroke` is 0) of each listed node with one. */
   | Readonly<{ type: 'setStroke'; ids: readonly string[]; index: number; patch: StrokePatch }>
   /** Removes the stroke at `index` of each listed node that has one. */
@@ -1548,7 +1550,16 @@ export type EditorEvent =
         /** The eyedropper's last pick (V-39 contract, E7). */
         | 'pickedColor';
     }>
+  | RequestEvent
   | DiagnosticEvent;
+
+/**
+ * V94-E4: a key asks the host's interface for something that is not the editor's state, so nothing
+ * changes here: `rename` to open a field for the layer's name, `showShortcuts` the shortcut list.
+ */
+export type RequestEvent =
+  | Readonly<{ type: 'request'; request: 'rename'; id: string }>
+  | Readonly<{ type: 'request'; request: 'showShortcuts' }>;
 
 /**
  * A structured diagnostic from the scene projector (plan section 4.5). The text variant (MVP M6c

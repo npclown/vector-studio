@@ -42,6 +42,8 @@ const OWN_VALUES = [
   'PanelProvider',
   'PropertyPanel',
   'PropertySections',
+  // V-94 (the shortcut list).
+  'ShortcutList',
   // V-39 (styles and variables).
   'StylesPanel',
   'ToolbarPrimaryRow',
@@ -74,6 +76,8 @@ const OWN_TYPES = [
   'PanelProviderProps',
   'PanelResolution',
   'ResolvedPanel',
+  // V-94 (the shortcut list).
+  'ShortcutListProps',
   'ToolbarRowProps',
   'UiExtension',
 ];

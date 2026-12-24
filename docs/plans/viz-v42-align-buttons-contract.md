@@ -44,7 +44,7 @@ A locked node is moved like any other: commands never refuse a locked node (V31-
 
 ## 3. Out of scope
 
-Default keyboard shortcuts, context menu entries, a typed gap value ("tidy up"), aligning to a chosen key object or to the page, and showing the buttons in the top bar.
+Default keyboard shortcuts (added by [V-94](viz-v94-shortcuts-contract.md) on 2026-12-24), context menu entries, a typed gap value ("tidy up"), aligning to a chosen key object or to the page, and showing the buttons in the top bar.
 
 ## 4. Acceptance
 

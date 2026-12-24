@@ -277,7 +277,7 @@ function colorPart(style: CopiedStyle): { color: Paint; ref?: BindingRef } | nul
 }
 
 /** `paint` with every alpha times `opacity`. */
-function fadedPaint(paint: Paint, opacity: number): Paint {
+export function fadedPaint(paint: Paint, opacity: number): Paint {
   if (!('kind' in paint)) return { ...paint, a: paint.a * opacity };
   const stops = paint.stops.map(({ offset, color }) => ({
     offset,

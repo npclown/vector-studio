@@ -129,6 +129,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Copy and paste
 - Undo and redo
 - Configurable shortcuts, which in the studio work right after a mouse press on a panel or after Enter or Escape closes a rename field (since 2026-12-23; [V-57](plans/viz-v57-canvas-focus-contract.md) and [V-58](plans/viz-v58-rename-page-double-click-contract.md) contracts)
+- Since 2026-12-24 ([V-94 contract](plans/viz-v94-shortcuts-contract.md), picked from the feature inventory under the user's request for new work): a list of all shortcuts, opened from the status bar or with `Ctrl+Shift+?` and made from the live keymap, and shortcuts for aligning, renaming (`F2`), framing the selection and swapping fill and stroke
 - Alt-drag duplication and keyboard nudging
 - Overlap-selection cycling and frame-entry editing
 - Minimal layer and property panels; every property field shows its name and every menu shows words, and by default the studio shows no debugging panel, and its sample Star panel only for a selected star (since 2026-12-24, [V-62](plans/viz-v62-panel-names-contract.md))

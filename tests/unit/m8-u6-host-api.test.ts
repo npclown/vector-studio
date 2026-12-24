@@ -136,6 +136,8 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'LayoutGridLine',
     'MAX_GRID_LINES',
     'PageCorners',
+    // V-94 adds the events that ask the host's interface for something.
+    'RequestEvent',
     'StarCreateArgs',
     // V-33 (SVG import) adds the converter and its types.
     'SvgImport',
@@ -235,6 +237,9 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'PropertyPanel',
     'PropertySections',
     'ResolvedPanel',
+    // V-94 (the shortcut list).
+    'ShortcutList',
+    'ShortcutListProps',
     'StylesPanel',
     'ToolbarPrimaryRow',
     'ToolbarRowProps',

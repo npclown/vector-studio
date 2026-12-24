@@ -476,9 +476,11 @@ describe('M6b-A05 macOS mappings (M6b-Q12 (a), section 4.2)', () => {
   });
 
   it('Option characters pass through on mac; Alt+letter on other does not', () => {
+    // V-94 binds Alt+A, which is then a consumed no-op (rule 6).
     const target = mac(2);
     expect(key(target, 'å', alt, { code: 'KeyA' })).toEqual(passThrough);
-    expect(key(editing(), 'a', alt, { code: 'KeyA' })).toEqual(unconsumed);
+    expect(key(editing(), 'a', alt, { code: 'KeyA' })).toEqual(consumed);
+    expect(key(editing(), 'e', alt, { code: 'KeyE' })).toEqual(unconsumed);
   });
 });
 
@@ -721,7 +723,7 @@ describe('M6b-A07 key routing rules 5 and 6', () => {
 
   it('an unbound key is consumed: false, never passThrough', () => {
     const target = editing();
-    expect(key(target, 'F2', none, { code: 'F2' })).toEqual(unconsumed);
+    expect(key(target, 'F9', none, { code: 'F9' })).toEqual(unconsumed);
     expect(key(target, 'k', ctrl, { code: 'KeyK' })).toEqual(unconsumed);
     expect(key(target, 'Enter', ctrl)).toEqual(unconsumed);
     expect(key(target, 'Tab', ctrl)).toEqual(unconsumed);

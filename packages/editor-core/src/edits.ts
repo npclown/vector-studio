@@ -32,6 +32,7 @@ import { paste } from './clipboard.js';
 import { pasteStyle } from './copy-style.js';
 import { addEffect, removeEffect, setEffect } from './effect-commands.js';
 import { addFill, moveFill, removeFill, setFill } from './fill-commands.js';
+import { swapFillStroke } from './swap-command.js';
 import { addStroke, moveStroke, removeStroke, setStroke } from './stroke-commands.js';
 import { insertImages, setImageFill, setImagePaint } from './image-commands.js';
 import { tableCommand } from './table-commands.js';
@@ -508,6 +509,8 @@ export function applyEdit(
       return setStroke(document, command, context, custom, finish);
     case 'removeStroke':
       return removeStroke(document, command, context, custom, finish);
+    case 'swapFillStroke':
+      return swapFillStroke(document, command, context, custom, finish);
     case 'moveStroke':
       return moveStroke(document, command, context, custom, finish);
     case 'insertImages':
@@ -1514,7 +1517,7 @@ function group(
 ): EditResult {
   const ids = uniqueIds(command.ids);
   if (ids === null) return fail('editor.invalid-command', '/ids');
-  if (command.kind !== 'group' && command.kind !== 'maskGroup') {
+  if (!['group', 'maskGroup', 'frame'].includes(command.kind)) {
     return fail('editor.invalid-command', '/kind');
   }
   if (ids.some((id) => nodeOf(document, id) === undefined)) return fail('editor.unknown-node');
@@ -1557,7 +1560,7 @@ function placeholderId(document: DocumentV8): string {
 
 function buildGroup(
   document: DocumentV8,
-  kind: 'group' | 'maskGroup' | 'symbol' | 'autoLayoutFrame',
+  kind: 'group' | 'maskGroup' | 'frame' | 'symbol' | 'autoLayoutFrame',
   ids: readonly string[],
   owner: string,
   id: string,
@@ -1599,7 +1602,10 @@ function buildGroup(
       ? { ...shared, name: 'Symbol', type: 'symbol', fills: [], stroke: null }
       : kind === 'autoLayoutFrame'
         ? { ...shared, name: 'Frame', type: 'frame', fills: [], stroke: null }
-        : { ...shared, name: kind === 'group' ? 'Group' : 'Mask group', type: kind };
+        : kind === 'frame'
+          ? // V94-E1: it does not clip, so the strokes and shadows of its members stay.
+            { ...shared, name: 'Frame', type: 'frame', fills: [], stroke: null, clipContent: false }
+          : { ...shared, name: kind === 'group' ? 'Group' : 'Mask group', type: kind };
   if (kind === 'autoLayoutFrame') {
     // V-34 section 5, rule 2: the inferred layout with padding 0, members re-sorted.
     const boxes = nodes.map((node) => {

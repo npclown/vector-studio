@@ -145,7 +145,7 @@ function pasteItem(keymap: readonly KeyBinding[], point: PagePoint): ContextMenu
  * (copy, cut, paste here, duplicate, delete), copy and paste style (V-54), arrange (bring to
  * front, forward, send backward, to back), flip horizontal and vertical (V-53), outline
  * stroke and simplify path (V-75, only for a stroke or a path), grouping (group,
- * ungroup for one selected group or mask group, mask for two or
+ * frame, ungroup for one selected group or mask group, mask for two or
  * more), booleans (union, subtract, intersect, exclude, only when the selection qualifies,
  * E41), show or hide (hide when any selected node is visible) and lock or unlock (lock when any
  * selected node is unlocked, V31-U2), symbols (the toolbar's symbol,
@@ -280,6 +280,13 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
         'Group selection',
         shortcut('group'),
         thenSelect({ type: 'groupNodes', ids, kind: 'group' }),
+      ),
+      // V94-U5.
+      item(
+        'frame-selection',
+        'Frame selection',
+        shortcut('frameSelection'),
+        thenSelect({ type: 'groupNodes', ids, kind: 'frame' }),
       ),
       item(
         'ungroup',

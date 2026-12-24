@@ -12,7 +12,7 @@ import {
   useEditorSelector,
   usePanelErrors,
 } from '@vector-studio/ui';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { ArtboardLabels, ArtboardList, ArtboardPresets } from './v25-artboards';
 import { starData } from './m8-star-panel';
 import { studioDebug } from './v25-layout';
@@ -20,6 +20,7 @@ import { PathDebugPanel } from './v25-path-debug';
 import { ViewToggles } from './v38-rulers';
 import { WebGpuGuidePanel } from './v50-webgpu-guide';
 import { useCanvasFocusReturn } from './v57-canvas-focus';
+import { useShortcutsDialog } from './v94-shortcuts';
 
 export { studioLayout } from './v25-layout';
 
@@ -89,7 +90,12 @@ export type StudioStatusProps = Readonly<{
   file: string;
 }>;
 
-function StudioStatus({ errors, persistence, file }: StudioStatusProps) {
+function StudioStatus({
+  errors,
+  persistence,
+  file,
+  onShortcuts,
+}: StudioStatusProps & Readonly<{ onShortcuts: (event: MouseEvent) => void }>) {
   const count = useEditorSelector(
     (snapshot) =>
       snapshot.document.pages.find((value) => value.id === snapshot.activePage)?.children.length ??
@@ -102,20 +108,25 @@ function StudioStatus({ errors, persistence, file }: StudioStatusProps) {
   const panelErrors = usePanelErrors();
   return (
     <footer className="vs-status" data-testid="studio-status">
-      <span>
-        {count} {count === 1 ? 'layer' : 'layers'}
-        {selected > 0 ? `, ${selected} selected` : ''}
-      </span>
-      {scopeName === null ? null : <span>Inside {scopeName} (Esc to leave)</span>}
-      {persistence}
-      {file === '' ? null : <span>File {file}</span>}
-      {[...new Set([...errors, ...panelErrors.map((error) => `${error.code} ${error.panel}`)])].map(
-        (error) => (
+      <div className="vs-status-messages">
+        <span>
+          {count} {count === 1 ? 'layer' : 'layers'}
+          {selected > 0 ? `, ${selected} selected` : ''}
+        </span>
+        {scopeName === null ? null : <span>Inside {scopeName} (Esc to leave)</span>}
+        {persistence}
+        {file === '' ? null : <span>File {file}</span>}
+        {[
+          ...new Set([...errors, ...panelErrors.map((error) => `${error.code} ${error.panel}`)]),
+        ].map((error) => (
           <span key={error} className="vs-error">
             {error}
           </span>
-        ),
-      )}
+        ))}
+      </div>
+      <button type="button" data-testid="shortcuts" aria-haspopup="dialog" onClick={onShortcuts}>
+        Shortcuts
+      </button>
     </footer>
   );
 }
@@ -144,6 +155,7 @@ export function StudioShell({
   const [cell, size] = useElementSize();
   const root = useRef<HTMLDivElement>(null);
   useCanvasFocusReturn(root);
+  const shortcuts = useShortcutsDialog();
   // V-39 U4: the Local styles panel takes the right column when nothing is selected.
   const nothingSelected = useEditorSelector((snapshot) => snapshot.selection.length === 0);
   // V-62, V62-D1: the sample extension's panel shows for a selected star only, and the path data
@@ -196,7 +208,19 @@ export function StudioShell({
         <ImportPanel />
         <ExportPanel />
       </aside>
-      <StudioStatus {...status} />
+      <StudioStatus
+        {...status}
+        onShortcuts={(event) => {
+          // The dialog gives the focus back to where it was: after a pointer press, the canvas.
+          if (event.detail > 0) {
+            root.current
+              ?.querySelector<HTMLElement>('.vs-canvas canvas')
+              ?.focus({ preventScroll: true });
+          }
+          shortcuts.show();
+        }}
+      />
+      {shortcuts.dialog}
     </div>
   );
 }
@@ -500,6 +524,17 @@ const STUDIO_CSS = `
 .vs-files-dialog li > input { flex: 1; margin-left: 4px; }
 .vs-file-open { flex: 1; min-width: 0; }
 
+.vs-shortcuts-dialog { width: min(760px, calc(100vw - 32px)); }
+.vs-shortcuts-scroll { max-height: calc(100vh - 160px); overflow-y: auto; }
+.vs-shortcuts-scroll:focus-visible { outline: 2px solid var(--vs-accent); outline-offset: 2px; }
+.vs-shortcuts { columns: 2 280px; column-gap: 32px; padding: 4px 8px; }
+.vs-shortcuts h3 { margin: 0 0 4px; font-size: 12px; font-weight: 600; break-after: avoid; }
+.vs-shortcuts dl { margin: 0 0 16px; }
+.vs-shortcuts dl > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; padding: 3px 0; break-inside: avoid; }
+.vs-shortcuts dt { flex: 1 0 auto; margin-right: 8px; }
+.vs-shortcuts dd { margin: 0; }
+.vs-shortcuts kbd { padding: 1px 5px; border: 1px solid var(--vs-border); border-radius: 4px; background: var(--vs-hover); font: inherit; font-size: 11px; white-space: nowrap; }
+
 .vs-status {
   grid-area: status;
   display: flex;
@@ -512,6 +547,8 @@ const STUDIO_CSS = `
   white-space: nowrap;
   overflow: hidden;
 }
+.vs-status-messages { flex: 1; min-width: 0; display: flex; align-items: center; gap: 16px; overflow: hidden; }
+.vs-status > button { flex: none; }
 .vs-status button { font-size: 11px; padding: 0 4px; border: 1px solid var(--vs-border); }
 .vs-error { color: var(--vs-danger); }
 `;

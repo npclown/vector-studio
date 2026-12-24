@@ -86,6 +86,8 @@ import {
   validateLayer,
   type CanonicalBinding,
 } from './keymap.js';
+import { canAlign } from './arrange.js';
+import { takesSwap } from './swap-command.js';
 import { SceneProjector, fillOutline, type EffectProjection } from './projector.js';
 import {
   styleKeyOnOver,
@@ -459,6 +461,7 @@ const DOCUMENT_COMMANDS = new Set([
   'setStroke',
   'removeStroke',
   'moveStroke',
+  'swapFillStroke',
   'setLayout',
   'addAutoLayout',
   'removeAutoLayout',
@@ -544,6 +547,9 @@ const RELATIVE_COMMANDS: ReadonlySet<string> = new Set([
   'openPathSubpath',
 ]);
 
+/** V94-K6: the actions that need a selection and do nothing in path, crop and gradient edit mode. */
+const LAYER_ACTIONS: ReadonlySet<string> = new Set(['rename', 'frameSelection', 'swapFillStroke']);
+
 /** The actions a key repeat does not run again; it is consumed. */
 const ONCE_PER_PRESS: ReadonlySet<string> = new Set([
   'toggleTextStyle',
@@ -552,6 +558,11 @@ const ONCE_PER_PRESS: ReadonlySet<string> = new Set([
   'outlineStroke',
   'simplify',
   'selectParent',
+  // V94-K6.
+  'rename',
+  'frameSelection',
+  'swapFillStroke',
+  'showShortcuts',
 ]);
 
 /**
@@ -2405,6 +2416,16 @@ class EditorCore implements Editor {
       const result = this.runPathEditAction(binding, edit);
       if (result !== null) return result;
     }
+    // V94-K6.
+    if (
+      LAYER_ACTIONS.has(binding.action!) &&
+      (selection.length === 0 ||
+        edit !== null ||
+        this.imageCrop !== null ||
+        this.gradientEdit !== null)
+    ) {
+      return nothing;
+    }
     if (this.imageCrop !== null) {
       // V83-T5: the arrow keys move the image, Enter and Escape end the mode.
       if (binding.action === 'nudge') {
@@ -2484,14 +2505,30 @@ class EditorCore implements Editor {
         // V93-K3.
         this.tabReleased = true;
         return nothing;
+      case 'rename':
+        // V94-K2.
+        if (selection.length === 1) {
+          this.emit({ type: 'request', request: 'rename', id: selection[0]! });
+        }
+        return nothing;
+      case 'showShortcuts':
+        // V94-K5.
+        this.emit({ type: 'request', request: 'showShortcuts' });
+        return nothing;
+      case 'swapFillStroke':
+        // V94-K4.
+        return selection.some((id) => takesSwap(this.document.nodes[id]))
+          ? this.run({ type: 'swapFillStroke', ids: selection })
+          : nothing;
       case 'group':
-      case 'maskGroup': {
+      case 'maskGroup':
+      case 'frameSelection': {
         if (selection.length === 0) return nothing;
         // As the next-host toolbar does, the new group becomes the selection.
         const result = this.run({
           type: 'groupNodes',
           ids: selection,
-          kind: binding.action === 'group' ? 'group' : 'maskGroup',
+          kind: binding.action === 'frameSelection' ? 'frame' : binding.action,
         });
         if (result.ok) this.run({ type: 'setSelection', ids: result.ids });
         return result;
@@ -2578,7 +2615,8 @@ class EditorCore implements Editor {
         return this.run({ type: 'reorderNodes', ids: selection, op });
       }
       case 'align': {
-        if (selection.length === 0) return nothing;
+        // V94-K1: as the property panel's button.
+        if (!canAlign(this.document, selection)) return nothing;
         const { edge } = binding.args as { edge: AlignEdge };
         return this.run({ type: 'alignNodes', ids: selection, edge });
       }

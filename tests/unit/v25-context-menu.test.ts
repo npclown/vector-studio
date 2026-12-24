@@ -94,6 +94,8 @@ describe('V-25 slice 10: the context menu items', () => {
       'context-flip-horizontal',
       'context-flip-vertical',
       'context-group',
+      // V-94 contract, V94-U5.
+      'context-frame-selection',
       'context-ungroup',
       'context-mask',
       // V-34 contract, section 6.
@@ -155,6 +157,10 @@ describe('V-25 slice 10: the context menu items', () => {
     expect(target.query({ type: 'node', id: group! })!.type).toBe('group');
     expect(run(target, 'ungroup')?.ok).toBe(true);
     expect(selection(target)).toEqual([a, b]);
+    expect(run(target, 'frame-selection')?.ok).toBe(true);
+    expect(target.query({ type: 'node', id: selection(target)[0]! })!.type).toBe('frame');
+    ok(target, { type: 'undo' });
+    ok(target, { type: 'setSelection', ids: [a, b] });
     expect(run(target, 'duplicate')?.ok).toBe(true);
     expect(selection(target)).toHaveLength(2);
     expect(selection(target)).not.toContain(a);
