@@ -1679,7 +1679,7 @@ class EditorCore implements Editor {
         const result = this.dispatch(event);
         // A Tab left to the browser moves the focus on, so its key-up may never come.
         if (event.kind === 'keydown' && event.key === 'Tab') {
-          this.tabHeld = result.ok && result.consumed === true;
+          this.tabHeld = result.consumed === true;
         }
         return result;
       }

@@ -744,6 +744,24 @@ describe('V93-A05 leaving the canvas', () => {
     expect(selected(target)).toEqual(['c']);
   });
 
+  it("counts a consumed Tab as seen, also when a host's command for it fails", () => {
+    const run = () => ({ ok: false, code: 'editor.no-viewport-size' }) as const;
+    const target = editorOf(scene(), {
+      extensions: [
+        {
+          id: 'ext.f',
+          commands: [{ id: 'ext.f', run }],
+          bindings: [{ chord: 'Tab', action: 'ext.f' }],
+        },
+      ],
+    });
+    select(target, 'c');
+    const event = { kind: 'keydown', key: 'Tab', modifiers: none } as const;
+    expect(target.execute({ type: 'input', event })).toMatchObject({ ok: false, consumed: true });
+    up(target);
+    expect([tab(target, 'shift'), selected(target)]).toEqual([true, ['d']]);
+  });
+
   it('Ctrl+M releases it and keeps the selection, also when held', () => {
     const target = chosen('c');
     expect(key(target, 'm', CTRL)).toBe(true);
