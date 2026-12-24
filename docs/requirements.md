@@ -66,7 +66,7 @@ Non-destructive boolean groups, stroke outlining, and path simplification are de
 - Letter spacing, line height, and paragraph alignment
 - Normal caret and selection behavior
 - Korean IME composition
-- System fonts and host-provided web fonts
+- System fonts and host-provided web fonts, chosen from a searchable list or typed by name ([V-69](plans/viz-v69-font-list-contract.md))
 - External rich-text paste is normalized to plain text initially
 
 ## Containers
