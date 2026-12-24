@@ -24,14 +24,18 @@ export type CanvasRendererHost = Readonly<{
   onError: (error: unknown) => void;
 }>;
 
+/** Ignores the pixel ratio: a change of it alone waits for the next size change (V63-D5). */
 const sameSize = (a: CanvasSize, b: CanvasSize) => a.width === b.width && a.height === b.height;
 
 export class CanvasRenderer {
   readonly #host: CanvasRendererHost;
   /** The size the canvas should have now. */
   #size: CanvasSize;
-  /** The attached renderer and the size it draws at; null while creating and after a failure. */
-  #live: { handle: RendererHandle; detach: () => void; size: CanvasSize } | null = null;
+  /**
+   * The attached renderer and the size it draws at (null once its `resize` threw, which may have
+   * changed the canvas); null while creating and after a failure.
+   */
+  #live: { handle: RendererHandle; detach: () => void; size: CanvasSize | null } | null = null;
   #creating = false;
   #disposed = false;
   #timer: ReturnType<typeof setTimeout> | null = null;
@@ -51,11 +55,12 @@ export class CanvasRenderer {
     this.#clearTimer();
     const live = this.#live;
     if (live !== null) {
-      if (sameSize(live.size, size)) return;
+      if (live.size !== null && sameSize(live.size, size)) return;
       if (resizeHandle(live.handle, size)) {
         live.size = size;
         return;
       }
+      if (live.handle.resize !== undefined) live.size = null;
     }
     this.#timer = setTimeout(() => {
       this.#timer = null;

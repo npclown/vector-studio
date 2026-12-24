@@ -27,7 +27,7 @@ Except for an attempt made because the size changed during a creation, a recreat
 
 **V63-D4 studio.** The studio waited until the window had not changed size for 120 ms, because each change rebuilt the renderer. It now follows the window while it is being resized, at most once per frame. It measures in a task after the `ResizeObserver` callback, not in it, which meets D2's condition. The strip that a growing window adds is then not left empty until the drag pauses.
 
-**V63-D5 unchanged.** The camera keeps the page point at the canvas's top left. A change of `devicePixelRatio` alone still waits for the next size change. The first draw is V-64's.
+**V63-D5 unchanged.** The camera keeps the page point at the canvas's top left. A change of `devicePixelRatio` alone still waits for the next size change. The time to the first draw is a separate item.
 
 ## 3. Alternatives
 
@@ -53,15 +53,18 @@ No performance claim is made; times in the record are observations.
 
 - A host factory without `resize` still rebuilds its renderer on each size change.
 - Each step of a drag reallocates the canvas attachments and draws the mask textures again; the other caches stay.
+- The canvas component's own effects have no unit test, because the repository has no DOM test library: that a canvas without `createRenderer` follows its props and that a changed factory uses the current size are checked by reading only.
 - If the renderer fails to draw a frame after a resize, the canvas stays empty until the next one, as after any failed draw.
 - `WebGpuRendererParts.size` stays the size at creation. next-host registers its text probe again after a resize.
 
 ## 6. Amended documents
 
-`docs/host-api.md` (the canvas paragraph) and the [V-25 plan](viz-v25-editor-ui-plan.md) (the canvas size note, V25-A05 and the limit on settled resizes).
+`docs/host-api.md` (the canvas paragraph) and the [V-25 plan](viz-v25-editor-ui-plan.md) (the canvas size note, V25-A05 and the limit on settled resizes), and the renderer note in the [V-46 contract](viz-v46-narrow-topbar-contract.md).
 
 ## 7. Record
 
 - Baseline (2026-12-24, `c9133e2`, cloud container, headless Chromium on SwiftShader): `test:v63-canvas-resize` fails with 4 devices, 624 pipelines and 8 undrawn size changes over 4 window resizes.
 - Contract review (2026-12-24): READY WITH FOLLOW-UPS, no blocker, seven should-fix and five nits, all applied: the frame condition of D2, sizes changed during a failing creation, the wait before a retry, the text probe, the V-25 amendment, and a spec that also sees attribute writes and size changes made while a frame is produced.
 - Cloud container after the change (2026-12-24, same browser): `test:v63-canvas-resize` 12 of 12 (3 repeats of 2 tests at pixel ratios 1 and 1.5): no device, no pipeline, no undrawn size change; 1 to 113 ms from a size change to the next submitted frame; 29 of 30 size changes in consecutive frames followed while they happened. An earlier version of the spec counted 2 undrawn changes in some runs, because it told the end of a frame by a posted message that could run after React's task; it now marks the frame's callbacks themselves. `test:unit` 6922 of 6922.
+- Cloud container, `5b502bf` (2026-12-24): `test:v50-webgpu-guide` 7/7, `test:v46-topbar` 17/17, `test:m8-next-host` 18/18, `test:v38-rulers` 6/7. The seventh reads the canvas, and the smoke project of that config asks for no software adapter; with one it passes.
+- Diff review (2026-12-24, `5b502bf`): READY WITH FOLLOW-UPS, no blocker, four should-fix and eight nits. Applied: a resize that threw no longer counts as undone when the size returns, a drawn frame must be submitted after its size change, edge pixels instead of one in the middle, the wait and the wrapper note in `docs/host-api.md`. Not applied: a unit test of the React component (section 5).

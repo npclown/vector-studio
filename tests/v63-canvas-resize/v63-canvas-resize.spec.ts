@@ -78,6 +78,10 @@ function instrument(): void {
   }
 }
 
+/** Whether a frame was submitted after a size change, in the frame that shows it. */
+const drawn = (log: ResizeLog, change: ResizeLog['sizes'][number]) =>
+  log.submits.some((submit) => submit.frame === change.frame && submit.at >= change.at);
+
 const canvas = (page: Page) => page.locator('canvas[data-text-edit-focus]');
 const readLog = (page: Page) =>
   page.evaluate(() => (window as unknown as { __resizeLog: ResizeLog }).__resizeLog);
@@ -131,6 +135,8 @@ async function pixel(page: Page, x: number, y: number): Promise<number[]> {
   );
 }
 
+const SHAPE = [43, 138, 62];
+const PAGE = [0, 0, 0];
 const STEPS = [
   { width: 1400, height: 950 },
   { width: 1100, height: 800 },
@@ -164,9 +170,7 @@ test('V63-A3 to A5: window resizes keep the renderer and never show an undrawn c
   }
   await page.waitForTimeout(300);
   const after = await readLog(page);
-  const undrawn = after.sizes
-    .slice(before.sizes.length)
-    .filter(({ frame }) => !after.submits.some((submit) => submit.frame === frame));
+  const undrawn = after.sizes.slice(before.sizes.length).filter((change) => !drawn(after, change));
   const result = {
     devices: after.devices - before.devices,
     pipelines: after.pipelines - before.pipelines,
@@ -179,9 +183,16 @@ test('V63-A3 to A5: window resizes keep the renderer and never show an undrawn c
   expect(last.width).toBeGreaterThan(first.width);
   expect([last.width, last.height]).toEqual([last.boxWidth, last.boxHeight]);
   // The rectangle kept its place, and the area the last resize added shows the page.
-  expect(await pixel(page, 100, 100)).toEqual([43, 138, 62]);
+  for (const [x, y, colour] of [
+    [64, 64, SHAPE],
+    [255, 215, SHAPE],
+    [55, 55, PAGE],
+    [265, 225, PAGE],
+  ] as const) {
+    expect(await pixel(page, x, y), `${x}, ${y}`).toEqual(colour);
+  }
   const box = (await canvas(page).boundingBox())!;
-  expect(await pixel(page, box.width - 20, box.height - 20)).toEqual([0, 0, 0]);
+  expect(await pixel(page, box.width - 20, box.height - 20)).toEqual(PAGE);
 });
 
 test('V63-A6: the canvas follows size changes in consecutive frames', async ({ page }) => {
@@ -203,13 +214,11 @@ test('V63-A6: the canvas follows size changes in consecutive frames', async ({ p
   await page.waitForTimeout(500);
   const after = await readLog(page);
   const changes = after.sizes.slice(before.sizes.length);
-  const undrawn = changes.filter(
-    ({ frame }) => !after.submits.some((submit) => submit.frame === frame),
-  );
+  const undrawn = changes.filter((change) => !drawn(after, change));
   console.log(JSON.stringify({ steps, followedDuring: during, undrawn: undrawn.length }));
-  expect(during).toBeGreaterThan(3);
+  expect(during).toBeGreaterThan(steps / 2);
   expect(undrawn).toEqual([]);
-  expect(after.devices).toBe(before.devices);
+  expect([after.devices, after.pipelines]).toEqual([before.devices, before.pipelines]);
   const last = await buffer(page);
   expect([last.width, last.height]).toEqual([last.boxWidth, last.boxHeight]);
 });

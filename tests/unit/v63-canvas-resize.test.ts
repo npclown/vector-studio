@@ -158,6 +158,33 @@ describe('V63-A1 canvas renderer lifetime', () => {
     expect(log.slice(3)).toEqual(['attach 2', 'ready']);
   });
 
+  it('keeps a renderer without resize when the size returns before the wait ends', async () => {
+    onResize = null;
+    const renderer = start(size(200));
+    await settle();
+    await attempts[0]!.finish();
+    renderer.resize(size(300));
+    renderer.resize(size(200));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(log).toEqual(['create 1', 'attach 1', 'ready']);
+  });
+
+  it('resizes again when the size returns after a resize that threw', async () => {
+    onResize = (next) => {
+      canvas.width = next.width;
+      if (next.width === 300) throw new Error('no attachment');
+    };
+    const renderer = start(size(200));
+    await settle();
+    await attempts[0]!.finish();
+    log.length = 0;
+    renderer.resize(size(300));
+    renderer.resize(size(200));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(log).toEqual(['resize 1 200x100@1']);
+    expect(canvas.width).toBe(200);
+  });
+
   it('recreates without attaching when a size changed during creation cannot be applied', async () => {
     onResize = null;
     const renderer = start(size(200));
