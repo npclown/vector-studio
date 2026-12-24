@@ -127,6 +127,15 @@ export function setBindings(node: NodeV8, bindings: Bindings | undefined): NodeV
   return bindings === undefined ? rest : { ...rest, bindings };
 }
 
+/** V86-S4: `node` without the bindings of its bottom stroke. */
+export function withoutStrokeBindings(node: NodeV8): NodeV8 {
+  if (node.bindings === undefined) return node;
+  const { stroke: _stroke, strokeWidth: _width, ...rest } = node.bindings;
+  void _stroke;
+  void _width;
+  return setBindings(node, Object.keys(rest).length === 0 ? undefined : rest);
+}
+
 /**
  * E1: rewrites every bound property to its resolved value against the draft's tables; a binding
  * whose target is gone or no longer fits is dropped (V39-Q7). Returns the IDs it changed.

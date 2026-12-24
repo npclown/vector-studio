@@ -38,6 +38,7 @@ import { detachedBindings } from './symbols.js';
 import { remappedOverrides } from './instance-text.js';
 import { contentCorners } from './content-box.js';
 import { boundsOfPoints, IDENTITY, relocate } from './geometry.js';
+import { nodeStrokes, overrideNeeds } from './strokes.js';
 import {
   childrenOf,
   documentTree,
@@ -353,7 +354,7 @@ function readFields(
     }
     // Below schema v8 a node has no `autoLayout` or `layoutSizing` (V-34 contract, section 2):
     // both are unknown keys there, and absent means no auto layout and fixed sizing. So are a
-    // text's and an instance's flips (V67-S2).
+    // text's and an instance's flips (V67-S2) and `moreStrokes` (V86-S2).
     const layoutWritten =
       schemaVersion < 8 && isRecord(raw)
         ? (
@@ -364,6 +365,7 @@ function readFields(
               'layoutLimits',
               'flipX',
               'flipY',
+              'moreStrokes',
             ] as const
           ).find((field) => Object.hasOwn(raw, field))
         : undefined;
@@ -556,8 +558,8 @@ function overrideFailure(
     const target = map.get(name);
     if (target === undefined || (name !== symbol && !below(name))) return at;
     for (const field of Object.keys(overrides[name]!)) {
-      const own = field === 'fills' || field === 'stroke';
-      if (own ? !(field in target) : name === symbol) return `${at}/${field}`;
+      const needs = overrideNeeds(field);
+      if (needs === null ? name === symbol : !(needs in target)) return `${at}/${field}`;
     }
   }
   return null;
@@ -913,7 +915,7 @@ function resolveInstances(
     if (carried === undefined) {
       const nodes = subtreeOf(fragment.sourceNodes, node.symbol);
       const root = nodes[0] as SymbolNodeV8;
-      const count = frameSceneCount(root.fills, root.stroke) + sceneCount(nodes.slice(1));
+      const count = frameSceneCount(root.fills, nodeStrokes(root)) + sceneCount(nodes.slice(1));
       carried = { nodes, count };
       carriedOf.set(node.symbol, carried);
     }

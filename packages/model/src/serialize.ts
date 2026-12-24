@@ -181,6 +181,10 @@ function nodeV8(value: NodeV8): Ordered {
   for (const [key, field] of Object.entries(v6)) {
     if (key === 'fill') ordered.fills = (fills ?? []).map(fill);
     else ordered[key] = field;
+    // V86-S1: `moreStrokes` after `stroke`; an empty list is not written.
+    if (key === 'stroke' && 'moreStrokes' in value && (value.moreStrokes?.length ?? 0) > 0) {
+      ordered.moreStrokes = value.moreStrokes!.map(stroke);
+    }
   }
   // V38-S2: `layoutGrids` after `stroke`, before `effects`; an empty list is not written.
   const grids =
@@ -300,11 +304,12 @@ function optionalFields(value: NodeV8): Ordered {
   return {};
 }
 
-/** V37-S3 field order: `fills, stroke, opacity, visible, effects`. */
+/** V37-S3 and V86-S3 field order: `fills, stroke, moreStrokes, opacity, visible, effects`. */
 function override(value: NodeOverride): Ordered {
   return {
     ...(value.fills !== undefined && { fills: value.fills.map(fill) }),
     ...(value.stroke !== undefined && { stroke: nullable(value.stroke, stroke) }),
+    ...(value.moreStrokes !== undefined && { moreStrokes: value.moreStrokes.map(stroke) }),
     ...(value.opacity !== undefined && { opacity: value.opacity }),
     ...(value.visible !== undefined && { visible: value.visible }),
     ...(value.effects !== undefined && { effects: value.effects.map(effect) }),
@@ -458,7 +463,8 @@ export function orderedDocument(document: DocumentV8): Ordered {
  * contract, sections 2 and 9; M4 contract, section 2; E41 contract, section 3): two-space indentation, fixed key order and
  * a final newline. A paint is written as a colour (`r, g, b, a`) or a gradient (`kind`,
  * `transform`, `stops`, each `offset`, `color`, then `spread`), a stroke as `color`, `width`,
- * `cap`, `join`, `miterLimit`, `dash` (`null` or `pattern`, `phase`), then `align` when not centred (V71-S1). A
+ * `cap`, `join`, `miterLimit`, `dash` (`null` or `pattern`, `phase`), then `align` when not centred (V71-S1); `moreStrokes`
+ * follows `stroke` when present (V86-S1). A
  * symbol's keys are in a frame's order, an instance's in the base order followed by `symbol` and
  * `textOverrides` (its keys in code unit order, each value `{ runs }`), a text
  * node's in the base order followed by `runs` (each `text`, `family`, `size`, `color`, then

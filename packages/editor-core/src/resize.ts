@@ -19,6 +19,7 @@ import {
   rotate,
   rotatedBounds,
 } from './geometry.js';
+import type { StrokeFields } from './strokes.js';
 import { frameRule, scaledRuns } from './text.js';
 import { ancestors, isFrameLike, isGroup, type TreeView } from './tree.js';
 import type { PagePoint } from './types.js';
@@ -176,13 +177,21 @@ function mirrorPaint<P extends FillPaint>(paint: P, mx: boolean, my: boolean): P
   };
 }
 
-/** Fills and a stroke whose paints are mirrored in the unit box. */
+/** Fills and strokes whose paints are mirrored in the unit box. */
 export function mirrorFills(fills: readonly Fill[], mx: boolean, my: boolean): readonly Fill[] {
   return fills.map((fill) => ({ ...fill, paint: mirrorPaint(fill.paint, mx, my) }));
 }
 
-export function mirrorStroke(stroke: Stroke | null, mx: boolean, my: boolean): Stroke | null {
-  return stroke === null ? null : { ...stroke, color: mirrorPaint(stroke.color, mx, my) };
+export function mirrorStrokes(
+  { stroke, moreStrokes }: StrokeFields,
+  mx: boolean,
+  my: boolean,
+): StrokeFields {
+  const mirror = (value: Stroke) => ({ ...value, color: mirrorPaint(value.color, mx, my) });
+  return {
+    stroke: stroke === null ? null : mirror(stroke),
+    ...(moreStrokes === undefined ? {} : { moreStrokes: moreStrokes.map(mirror) }),
+  };
 }
 
 function swapEnds(constraint: Constraint): Constraint {
@@ -272,7 +281,7 @@ export function mirrorContent(tree: WritableTree, id: string, mx: boolean, my: b
     next = { ...next, fills: mirrorFills(next.fills, px, py) };
   }
   if ('stroke' in next && next.stroke !== null) {
-    next = { ...next, stroke: mirrorStroke(next.stroke, px, py) };
+    next = { ...next, ...mirrorStrokes(next, px, py) };
   }
   if (next.type === 'path') {
     next = { ...next, path: { ...next.path, points: mirrorUnit(next.path.points, px, py) } };

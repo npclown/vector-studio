@@ -91,6 +91,7 @@ export type {
   NodeBindings,
   NodeEffects,
   NodeFills,
+  NodeStrokes,
   BlendMode,
   ContainerBlend,
   ContainerBlendMode,

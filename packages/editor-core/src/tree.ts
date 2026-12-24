@@ -337,7 +337,7 @@ function blendedFillOffset(tree: TreeView, node: NodeV8): number | null {
  * contract, V35-P6): opacity below 1 (an instance's effective opacity), visible effects at
  * opacity above 0 (E41; an instance's inherited effects included), a container or instance mode
  * other than `passThrough`, a leaf mode other than `normal`, a leaf with a non-normal drawing
- * fill, or a leaf whose fills expand (two or more) at opacity below 1.
+ * fill, or a leaf whose fills or strokes expand (two or more) at opacity below 1 (V86-R4).
  */
 export function isolates(tree: TreeView, node: NodeV8): boolean {
   const opacity = effectiveOpacity(tree, node);
@@ -347,7 +347,7 @@ export function isolates(tree: TreeView, node: NodeV8): boolean {
     return opacity < 1 || node.blendMode !== 'passThrough';
   }
   if (node.blendMode !== 'normal' || hasBlendedFill(node)) return true;
-  return opacity < 1 && 'fills' in node && leafSceneCount(node) > 1;
+  return opacity < 1 && leafSceneCount(node) > 1;
 }
 
 /** The isolation count of `id`: its container ancestors that isolate (V35-P6). */

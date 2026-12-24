@@ -594,6 +594,11 @@ export type Fill = Readonly<{
 
 /** V35-S2: the fills that replace v7's single `fill` (at most MAX_FILLS). */
 export type NodeFills = Readonly<{ fills: readonly Fill[] }>;
+/**
+ * V86-S1: the strokes painted over `stroke`, bottom first (at most MAX_STROKES - 1); absent when
+ * there is none.
+ */
+export type NodeStrokes = Readonly<{ moreStrokes?: readonly Stroke[] }>;
 /** V35-S2: a leaf's blend mode. */
 export type LeafBlend = Readonly<{ blendMode: BlendMode }>;
 /** V35-S2: a container's or instance's blend mode. */
@@ -610,6 +615,7 @@ export type NodeLock = Readonly<{ locked?: boolean }>;
 
 export type RectangleNodeV8 = Omit<RectangleNodeV6, 'fill'> &
   NodeFills &
+  NodeStrokes &
   LeafBlend &
   NodeEffects &
   NodeLock &
@@ -617,12 +623,14 @@ export type RectangleNodeV8 = Omit<RectangleNodeV6, 'fill'> &
   NodeSizing;
 export type EllipseNodeV8 = Omit<EllipseNodeV6, 'fill'> &
   NodeFills &
+  NodeStrokes &
   LeafBlend &
   NodeEffects &
   NodeLock &
   NodeBindings &
   NodeSizing;
 export type LineNodeV8 = LineNodeV6 &
+  NodeStrokes &
   LeafBlend &
   NodeEffects &
   NodeLock &
@@ -630,6 +638,7 @@ export type LineNodeV8 = LineNodeV6 &
   NodeSizing;
 export type PathNodeV8 = Omit<PathNodeV6, 'fill'> &
   NodeFills &
+  NodeStrokes &
   LeafBlend &
   NodeEffects &
   NodeLock &
@@ -637,6 +646,7 @@ export type PathNodeV8 = Omit<PathNodeV6, 'fill'> &
   NodeSizing;
 export type CustomNodeV8 = Omit<CustomNodeV6, 'fill'> &
   NodeFills &
+  NodeStrokes &
   LeafBlend &
   NodeEffects &
   NodeLock &
@@ -657,6 +667,7 @@ export type GroupNodeV8 = GroupNode &
   NodeSizing;
 export type FrameNodeV8 = Omit<FrameNodeV6, 'fill'> &
   NodeFills &
+  NodeStrokes &
   ContainerBlend &
   NodeEffects &
   NodeLock &
@@ -674,6 +685,8 @@ export type FrameNodeV8 = Omit<FrameNodeV6, 'fill'> &
 export type NodeOverride = Readonly<{
   fills?: readonly Fill[];
   stroke?: Stroke | null;
+  /** V86-S3: an empty list is kept; it means no strokes above the first. */
+  moreStrokes?: readonly Stroke[];
   opacity?: number;
   visible?: boolean;
   effects?: readonly Effect[];
@@ -694,6 +707,7 @@ export type InstanceNodeV8 = InstanceNodeV5 &
  */
 export type SymbolNodeV8 = Omit<SymbolNodeV6, 'fill'> &
   NodeFills &
+  NodeStrokes &
   ContainerBlend &
   NodeEffects &
   NodeLock &
@@ -714,6 +728,7 @@ export type SymbolSetNodeV6 = NodeBaseV2 &
 /** A component set (V37-S1): a frame's fields, holding only symbols. */
 export type SymbolSetNode = NodeBaseV2 &
   NodeFills &
+  NodeStrokes &
   ContainerBlend &
   NodeEffects &
   NodeLock &

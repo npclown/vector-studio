@@ -17,12 +17,13 @@ import { deepFreeze } from './freeze.js';
 import {
   mapNode,
   mirrorFills,
-  mirrorStroke,
+  mirrorStrokes,
   mirrorSymbolChild,
   refitGroup,
   scaleAbout,
   type WritableTree,
 } from './resize.js';
+import { nodeStrokes, overriddenStrokes, type RootAppearance } from './strokes.js';
 import { isContainer, isGroup, nodePath, pageInstances } from './tree.js';
 
 // Instance expansion (MVP M7 contract, section 3): the content of an instance is derived from
@@ -157,14 +158,11 @@ function sameChildOverride(a: ChildOverride, b: ChildOverride): boolean {
 }
 
 /**
- * The fills and stroke an instance takes from its source: the source's own, unless the instance
+ * The fills and strokes an instance takes from its source: the source's own, unless the instance
  * overrides them under the source's key (V37-X1, M7 section 4.1); a flipped instance's are
  * mirrored (V67-E4), as they are drawn.
  */
-export function sourceAppearance(
-  instance: InstanceNodeV8,
-  source: SymbolNodeV8,
-): Readonly<Pick<SymbolNodeV8, 'fills' | 'stroke'>> {
+export function sourceAppearance(instance: InstanceNodeV8, source: SymbolNodeV8): RootAppearance {
   const overrides = instance.overrides;
   const own =
     overrides !== undefined && Object.hasOwn(overrides, source.id)
@@ -172,7 +170,7 @@ export function sourceAppearance(
       : undefined;
   return mirroredAppearance(instance, {
     fills: own?.fills !== undefined ? own.fills : source.fills,
-    stroke: own?.stroke !== undefined ? own.stroke : source.stroke,
+    ...overriddenStrokes(source, own),
   });
 }
 
@@ -182,15 +180,15 @@ export function sourceAppearance(
  */
 export function mirroredAppearance(
   instance: InstanceNodeV8,
-  appearance: Readonly<Pick<SymbolNodeV8, 'fills' | 'stroke'>>,
-): Readonly<Pick<SymbolNodeV8, 'fills' | 'stroke'>> {
+  appearance: RootAppearance,
+): RootAppearance {
   const mirror = mirrorOf(instance);
   if (mirror === null) return appearance;
   const mx = mirror.x && mirror.width !== 0;
   const my = mirror.y && mirror.height !== 0;
   return {
     fills: mirrorFills(appearance.fills, mx, my),
-    stroke: mirrorStroke(appearance.stroke, mx, my),
+    ...mirrorStrokes(appearance, mx, my),
   };
 }
 
@@ -217,7 +215,10 @@ function applyOverride(node: NodeV8, override: ChildOverride): NodeV8 {
   const props = override.props;
   if (props !== undefined) {
     if (props.fills !== undefined && 'fills' in node) next.fills = props.fills;
-    if (props.stroke !== undefined && 'stroke' in node) next.stroke = props.stroke;
+    if ((props.stroke !== undefined || props.moreStrokes !== undefined) && 'stroke' in node) {
+      delete next.moreStrokes;
+      Object.assign(next, overriddenStrokes(node, props));
+    }
     if (props.opacity !== undefined) next.opacity = props.opacity;
     if (props.visible !== undefined) next.visible = props.visible;
     if (props.effects !== undefined) next.effects = props.effects;
@@ -248,15 +249,15 @@ export function sceneCount(objects: readonly NodeV8[]): number {
   let count = 0;
   for (const node of objects) {
     count +=
-      node.type === 'frame' ? frameSceneCount(node.fills, node.stroke) : leafSceneCount(node);
+      node.type === 'frame' ? frameSceneCount(node.fills, nodeStrokes(node)) : leafSceneCount(node);
   }
   return count;
 }
 
 /**
  * The scene nodes an instance's overrides add to the count of its source (V37-X1): the nodes a
- * node projects as, with its overridden `fills` and `stroke` applied, beyond those it projects as
- * without (V35-P2, P3: a background per drawing fill, a border). An override that hides or
+ * node projects as, with its overridden fills and strokes applied, beyond those it projects as
+ * without (V35-P2, P3, V86-R4: a background per drawing fill, a border per stroke). An override that hides or
  * clears is not subtracted (conservative). `nodeAt` finds a node of the source subtree by ID.
  */
 export function overrideExtra(
@@ -267,15 +268,16 @@ export function overrideExtra(
   if (overrides === undefined) return 0;
   const count = (node: NodeV8) =>
     node.type === 'frame' || node.type === 'symbol'
-      ? frameSceneCount(node.fills, node.stroke)
+      ? frameSceneCount(node.fills, nodeStrokes(node))
       : leafSceneCount(node);
   let extra = 0;
   for (const key of Object.keys(overrides)) {
     const node = nodeAt(key);
     if (node === undefined) continue;
-    const { fills, stroke } = overrides[key]!;
-    if (fills === undefined && stroke === undefined) continue;
-    const applied = applyOverride(node, { props: { fills, stroke } } as ChildOverride);
+    const { fills, stroke, moreStrokes } = overrides[key]!;
+    if (fills === undefined && stroke === undefined && moreStrokes === undefined) continue;
+    const props = { fills, stroke, moreStrokes } as NodeOverride;
+    const applied = applyOverride(node, { props });
     extra += Math.max(0, count(applied) - count(node));
   }
   return extra;
@@ -520,7 +522,7 @@ export class ExpansionCache {
           nodeChild,
           // The instance's outer and content nodes, and its background and border when present.
           count:
-            frameSceneCount(node.fills, node.stroke) +
+            frameSceneCount(node.fills, nodeStrokes(node)) +
             children.reduce((sum, child) => sum + child.count, 0),
         };
     this.sources.set(id, state);

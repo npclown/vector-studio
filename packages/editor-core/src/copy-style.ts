@@ -44,6 +44,7 @@ import { paintFill } from './fills.js';
 import { deepFreeze } from './freeze.js';
 import { withAssets } from './image-commands.js';
 import { isLocked } from './hit-test.js';
+import { nodeStrokes, strokeFields, type RootAppearance } from './strokes.js';
 import { setBindings } from './table-commands.js';
 import { restyleText, textLength } from './text.js';
 import { documentTree, nodePath, pageOf } from './tree.js';
@@ -64,7 +65,8 @@ export type CopiedStyle = Readonly<{
   blendMode: ContainerBlendMode;
   effects: readonly Effect[];
   fills?: readonly Fill[];
-  stroke?: Stroke | null;
+  /** Bottom first; empty when the source has the field and no stroke (V86-E4). */
+  strokes?: readonly Stroke[];
   cornerRadii?: CornerRadii;
   arrows?: Pick<LineNodeV8, 'startArrow' | 'endArrow'>;
   text?: Readonly<{ run: TextRunStyle }> &
@@ -112,7 +114,7 @@ export function copiedStyle(document: DocumentV8, node: NodeV8): CopiedStyle {
     blendMode: node.blendMode,
     effects: drawn.effects,
     ...(fills === undefined ? {} : { fills }),
-    ...('stroke' in drawn ? { stroke: drawn.stroke } : {}),
+    ...('stroke' in drawn ? { strokes: nodeStrokes(drawn) } : {}),
     ...(node.type === 'rectangle' ? { cornerRadii: node.cornerRadii } : {}),
     ...(node.type === 'line'
       ? { arrows: { startArrow: node.startArrow, endArrow: node.endArrow } }
@@ -191,13 +193,9 @@ function withValue(style: CopiedStyle, key: BindingKey, value: Paint | number): 
       return { ...style, fills: [...style.fills!.slice(0, -1), { ...top, paint: value as Paint }] };
     }
     case 'stroke':
-      return style.stroke
-        ? { ...style, stroke: { ...style.stroke, color: value as Paint } }
-        : style;
+      return withBottomStroke(style, { color: value as Paint });
     case 'strokeWidth':
-      return style.stroke
-        ? { ...style, stroke: { ...style.stroke, width: value as number } }
-        : style;
+      return withBottomStroke(style, { width: value as number });
     case 'opacity':
       return { ...style, opacity: value as number };
     case 'cornerRadius': {
@@ -209,6 +207,12 @@ function withValue(style: CopiedStyle, key: BindingKey, value: Paint | number): 
         ? style
         : { ...style, text: { ...style.text, run: { ...style.text.run, color: value as Color } } };
   }
+}
+
+/** V86-S4: the bindings hold the bottom stroke. */
+function withBottomStroke(style: CopiedStyle, patch: Partial<Stroke>): CopiedStyle {
+  const [bottom, ...rest] = style.strokes ?? [];
+  return bottom === undefined ? style : { ...style, strokes: [{ ...bottom, ...patch }, ...rest] };
 }
 
 /** V54-S3. */
@@ -265,10 +269,11 @@ function styled(node: NodeV8, style: CopiedStyle): NodeV8 {
   // V54-S2: a line keeps its stroke.
   if (
     'stroke' in node &&
-    style.stroke !== undefined &&
-    !(node.type === 'line' && style.stroke === null)
+    style.strokes !== undefined &&
+    !(node.type === 'line' && style.strokes.length === 0)
   ) {
-    next.stroke = style.stroke;
+    delete next.moreStrokes;
+    Object.assign(next, strokeFields(style.strokes));
     written.set('stroke', style.bindings.stroke);
     written.set('strokeWidth', style.bindings.strokeWidth);
   }
@@ -309,7 +314,7 @@ function styled(node: NodeV8, style: CopiedStyle): NodeV8 {
 }
 
 /**
- * V54-S5: `instance` with the style's fills and stroke as its override of `source`'s root, and no
+ * V54-S5, V86-E4: `instance` with the style's fills and strokes as its override of `source`'s root, and no
  * effects of its own when they equal the source's, which it then draws (E41-S10).
  */
 function withRootOverride(
@@ -325,17 +330,23 @@ function withRootOverride(
   const drawn = mirroredAppearance(instance, source);
   // What the instance shows already stays as it is stored, since a mirrored gradient can round.
   const shown = sourceAppearance(instance, source);
-  const stored = (paints: Partial<Pick<SymbolNodeV8, 'fills' | 'stroke'>>) =>
+  const stored = (paints: Partial<RootAppearance>) =>
     mirroredAppearance(instance, { fills: [], stroke: null, ...paints });
   const fills = fillPart(style)?.fills;
   if (fills !== undefined) {
     if (same(fills, drawn.fills)) delete own.fills;
     else if (!same(fills, shown.fills)) own.fills = stored({ fills }).fills;
   }
-  if (style.stroke !== undefined) {
-    if (same(style.stroke, drawn.stroke)) delete own.stroke;
-    else if (!same(style.stroke, shown.stroke))
-      own.stroke = stored({ stroke: style.stroke }).stroke;
+  if (style.strokes !== undefined && !same(style.strokes, nodeStrokes(shown))) {
+    const { stroke, moreStrokes = [] } = strokeFields(style.strokes);
+    const written = stored({ stroke, moreStrokes });
+    if (same(stroke, drawn.stroke)) delete own.stroke;
+    else if (!same(stroke, shown.stroke)) own.stroke = written.stroke;
+    if (same(moreStrokes, drawn.moreStrokes ?? [])) delete own.moreStrokes;
+    // An override that a null stroke hides is not shown, so it cannot stand for the style's.
+    else if (shown.stroke === null || !same(moreStrokes, shown.moreStrokes ?? [])) {
+      own.moreStrokes = written.moreStrokes!;
+    }
   }
   const overrides = Object.fromEntries(
     [

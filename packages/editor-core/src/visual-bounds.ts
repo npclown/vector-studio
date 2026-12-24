@@ -2,6 +2,7 @@ import type { DocumentV8, Frame, NodeV8, Stroke, StrokeAlign } from '@vector-stu
 import { sourceAppearance } from './expansion.js';
 import { apply, boundsOfPoints, localTransform } from './geometry.js';
 import { effectiveStrokeAlign, outerWidth } from './stroke-align.js';
+import { nodeStrokes, withStrokes } from './strokes.js';
 import type { PagePoint } from './types.js';
 
 // M7 contract, section 5.1 (M7-U6 hands-on check, 2026-10-30): the visual bounds of a node in its
@@ -140,6 +141,13 @@ function borderGrowth(stroke: Stroke | null): number {
 
 /** A node's visual box in its own unrotated frame (coordinates of its parent's space). */
 function ownBox(document: DocumentV8, node: NodeV8): Box {
+  // V86-E3: the box over every stroke.
+  const strokes = nodeStrokes(node);
+  if (strokes.length > 1) {
+    return strokes
+      .map((stroke) => ownBox(document, withStrokes(node, [stroke]) as NodeV8))
+      .reduce(union);
+  }
   switch (node.type) {
     case 'rectangle':
     case 'ellipse': {
@@ -162,8 +170,8 @@ function ownBox(document: DocumentV8, node: NodeV8): Box {
       return grow(boxOf(node.frame), borderGrowth(node.stroke));
     case 'instance': {
       const source = document.nodes[node.symbol];
-      const stroke = source?.type === 'symbol' ? sourceAppearance(node, source).stroke : null;
-      return grow(boxOf(node.frame), borderGrowth(stroke));
+      const drawn = source?.type === 'symbol' ? nodeStrokes(sourceAppearance(node, source)) : [];
+      return grow(boxOf(node.frame), Math.max(0, ...drawn.map(borderGrowth)));
     }
     case 'group':
     case 'maskGroup': {
