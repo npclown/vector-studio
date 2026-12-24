@@ -107,6 +107,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-94 | A list of all shortcuts, and shortcuts for aligning, renaming, framing the selection and swapping fill and stroke (inventory 2026-12-24) | Full | Done | Done 2026-12-25 (#663); [contract](viz-v94-shortcuts-contract.md), [record](../evidence/v94/record.md) |
 | V-96 | Search in the layer list by name, and a right click menu on its rows with the canvas menu's items and Rename (comparison with Figma, 2026-12-24) | Full | Done | Done 2026-12-25 (#666), headed Chrome and Edge 168/168; [contract and record](viz-v96-layer-search-menu-contract.md#8-record) |
 | V-97 | Reorder pages in the page list by dragging a page's button or with Alt+arrow keys, through the existing `movePage` (inventory 2026-12-24) | Full | Done | Done 2026-12-25 (#664), headed Chrome and Edge 118/118; [contract and record](viz-v97-page-reorder-contract.md#6-documents-and-record) |
+| V-95 | A selected frame or component moves by a drag from inside it, also from one of its layers (inventory 2026-12-24) | Full | Done | Done 2026-12-25 (#665), headed Chrome and Edge 104/104 ([contract and record](viz-v95-drag-inside-selected-contract.md#6-record)) |
 | V-101 | A list of the document's components that places instances, and a menu that swaps an instance for another component through a new `swapInstance` command (comparison with Figma, 2026-12-24) | Full | In review | [contract](viz-v101-component-list-swap-contract.md) |
 
 ## V-1: path appearance editing
