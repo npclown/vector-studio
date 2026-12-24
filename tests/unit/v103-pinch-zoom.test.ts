@@ -74,6 +74,13 @@ function setup() {
   const up = (id: number, x: number, y: number, init?: Init) =>
     input.pointerUp(event(id, x, y, init));
   const cancel = (id: number) => input.pointerCancel({ ...NO_KEYS, pointerId: id });
+  /** A pointer event as the window's capture listener sees it, before any canvas handler. */
+  const seen = (type: string, id: number, x: number, y: number, init: Init = {}) =>
+    input.viewPointer({
+      ...event(id, x, y, init),
+      type,
+      buttons: type === 'pointerup' || type === 'pointercancel' ? 0 : 1,
+    });
   const view = () => editor.getSnapshot().viewport;
   /** The page point under a point of the canvas's content box. */
   const pageAt = (x: number, y: number) => {
@@ -94,6 +101,7 @@ function setup() {
     move,
     up,
     cancel,
+    seen,
     view,
     pageAt,
     frame,
@@ -167,8 +175,11 @@ describe('V103-A01 two fingers zoom and pan the view', () => {
     s.down(2, 10, 300);
     s.move(2, 1000, 300);
     expect(s.view().zoom).toBe(ZOOM_MAX);
+    const atMax = s.pageAt(500, 300);
     s.move(2, 2000, 300);
     expect(s.view().zoom).toBe(ZOOM_MAX);
+    // At the bound the view still pans: the page point follows the middle.
+    near(s.pageAt(1000, 300), atMax);
     s.move(2, 1000, 300);
     expect(s.view().zoom).toBe(ZOOM_MAX / 2);
     for (let step = 0; step < 4; step += 1) {
@@ -177,7 +188,11 @@ describe('V103-A01 two fingers zoom and pan the view', () => {
       s.down(2, 1000, 300);
     }
     expect(s.view().zoom).toBe(ZOOM_MIN);
-    s.move(2, 2000, 300);
+    const atMin = s.pageAt(500, 300);
+    s.move(2, 600, 300);
+    expect(s.view().zoom).toBe(ZOOM_MIN);
+    near(s.pageAt(300, 300), atMin);
+    s.move(2, 1200, 300);
     expect(s.view().zoom).toBe(ZOOM_MIN * 2);
   });
 
@@ -385,5 +400,114 @@ describe('V103-A05 a trackpad pinch (Ctrl+wheel) is as M2 has it', () => {
     wheel(20);
     expect(s.view().zoom).toBeCloseTo(1, 12);
     expect(prevented).toBe(5);
+  });
+});
+
+describe('V103-A08 blurs, lost captures and missed releases', () => {
+  it('a second finger after a blur still cancels the first finger`s drag and pinches', () => {
+    const s = setup();
+    const before = s.editor.getSnapshot().history.undoDepth;
+    s.down(1, 50, 50, { primary: true });
+    s.move(1, 80, 60);
+    s.input.reset();
+    s.seen('pointerdown', 2, 250, 60);
+    s.down(2, 250, 60);
+    expect(s.frame()).toMatchObject({ x: 0, y: 0 });
+    expect(s.editor.getSnapshot().history.undoDepth).toBe(before);
+    s.move(2, 480, 60);
+    expect(s.view().zoom).toBeCloseTo(400 / 170, 9);
+    expect(s.kinds()).toEqual(['pointerdown', 'pointermove', 'keyup', 'pointercancel']);
+  });
+
+  it('a new first finger after a blur ends a press whose release was missed', () => {
+    const s = setup();
+    s.down(1, 50, 50, { primary: true });
+    s.move(1, 80, 60);
+    s.input.reset();
+    s.seen('pointerdown', 2, 300, 300, { primary: true });
+    s.down(2, 300, 300, { primary: true });
+    expect(s.frame()).toMatchObject({ x: 30, y: 10 });
+    // Finger 2 is a press of its own, and a further finger pinches with it, not with finger 1.
+    s.seen('pointerdown', 3, 500, 300);
+    s.down(3, 500, 300);
+    s.move(3, 700, 300);
+    expect(s.view().zoom).toBeCloseTo(2, 12);
+  });
+
+  it('a blur during a pinch changes nothing', () => {
+    const s = setup();
+    s.down(1, 300, 300, { primary: true });
+    s.down(2, 500, 300);
+    s.input.reset();
+    s.move(2, 700, 300);
+    expect(s.view().zoom).toBeCloseTo(2, 12);
+  });
+
+  it('a finger lifted outside the canvas after a lost capture is forgotten', () => {
+    const s = setup();
+    s.down(1, 50, 50, { primary: true });
+    s.input.lostPointerCapture({ pointerId: 1 });
+    // The release reaches only the window. The next finger is not primary in this made-up case.
+    s.seen('pointerup', 1, 900, 900);
+    expect(s.kinds()).toEqual(['pointerdown', 'pointerup']);
+    s.down(2, 50, 50);
+    s.move(2, 60, 50);
+    s.up(2, 60, 50);
+    expect(s.kinds().slice(2)).toEqual(['pointerdown', 'pointermove', 'pointerup']);
+    expect(s.view().zoom).toBe(1);
+  });
+
+  it('a press ended as a missed release forgets its finger', () => {
+    const s = setup();
+    s.down(1, 50, 50, { primary: true });
+    s.input.reset();
+    // A move without a button shows the release was missed.
+    s.input.viewPointer({
+      ...NO_KEYS,
+      type: 'pointermove',
+      pointerId: 1,
+      buttons: 0,
+      clientX: 0,
+      clientY: 0,
+    });
+    s.down(2, 300, 300);
+    s.move(2, 500, 300);
+    expect(s.view().zoom).toBe(1);
+    expect(s.kinds().at(-1)).toBe('pointermove');
+  });
+
+  it('both releases of a pinch missed: the next single finger drags', () => {
+    const s = setup();
+    s.down(1, 300, 300, { primary: true });
+    s.down(2, 500, 300);
+    s.down(6, 50, 50, { primary: true });
+    s.move(6, 70, 50);
+    s.up(6, 70, 50);
+    expect(s.frame()).toMatchObject({ x: 20, y: 0 });
+    expect(s.view().zoom).toBe(1);
+  });
+
+  it('a mouse press during a pinch ends the pinch', () => {
+    const s = setup();
+    s.down(1, 300, 300, { primary: true });
+    s.down(2, 500, 300);
+    s.down(9, 50, 50, { type: 'mouse', primary: true });
+    s.move(2, 700, 300);
+    expect(s.view().zoom).toBe(1);
+    s.move(9, 60, 50, { type: 'mouse' });
+    s.up(9, 60, 50, { type: 'mouse' });
+    expect(s.frame()).toMatchObject({ x: 10, y: 0 });
+  });
+
+  it('a finger during a pen press is ignored', () => {
+    const s = setup();
+    s.down(1, 50, 50, { type: 'pen', primary: true });
+    s.down(2, 300, 300, { primary: true });
+    s.down(3, 500, 300);
+    s.move(3, 700, 300);
+    s.move(1, 65, 50, { type: 'pen' });
+    s.up(1, 65, 50, { type: 'pen' });
+    expect(s.view().zoom).toBe(1);
+    expect(s.frame()).toMatchObject({ x: 15, y: 0 });
   });
 });

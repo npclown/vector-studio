@@ -72,7 +72,16 @@ export type MouseLike = ModifierKeys &
 
 /** A pointer event as the window's capture listeners see it, whatever its target (V44-I5). */
 export type ViewPointerLike = ModifierKeys &
-  Readonly<{ type: string; pointerId: number; buttons: number; clientX: number; clientY: number }>;
+  Readonly<{
+    type: string;
+    pointerId: number;
+    buttons: number;
+    clientX: number;
+    clientY: number;
+    /** As in `PointerLike` (V103-I6); absent in older fakes. */
+    pointerType?: string;
+    isPrimary?: boolean;
+  }>;
 
 export type WheelLike = ModifierKeys &
   Readonly<{
@@ -264,6 +273,8 @@ export class CanvasInput {
     if (event.button !== 0 && event.button !== 1) return;
     if (event.pointerType === 'touch' && this.touchDown(event)) return;
     if (!this.ownsPress(event)) return;
+    // V103-I5: a mouse or pen press ends a pinch; the fingers wait as during any such press.
+    if (this.press === null) this.pinch = null;
     if (event.button === 1) event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     // In text edit mode focus stays on the textarea (M6b-H1, section 7.2), so a press during a
@@ -488,7 +499,12 @@ export class CanvasInput {
     if (press === null) return;
     const own = event.pointerId === press.pointerId;
     if (event.type === 'pointerdown') {
-      if (own || press.inDoubt) this.endMissedPress(press);
+      // V103-I6: a further finger beside a finger's press does not show that press released.
+      const beside =
+        event.pointerType === 'touch' &&
+        event.isPrimary === false &&
+        this.touches.has(press.pointerId);
+      if (own || (press.inDoubt && !beside)) this.endMissedPress(press);
       return;
     }
     if (!own) return;
