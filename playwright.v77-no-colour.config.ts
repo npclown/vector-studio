@@ -1,7 +1,7 @@
 import { defineConfig, devices, type Project } from '@playwright/test';
 import { headedReporter, headedWorkers } from './tooling/headed-run.mjs';
 
-// V-77 contract (docs/plans/viz-v77-no-colour-contract.md), V77-A5: the picker over an image layer,
+// V-77 contract (docs/plans/viz-v77-no-colour-contract.md), V77-A3 and A5: colour fields and pickers,
 // in headed Chrome and Edge at 1280 x 900. Needs `pnpm build`. M8_NEXT_HOST_CHROMIUM names a
 // Chromium executable for one headless smoke project. V77_SHOTS names a directory for screenshots.
 const viewport = { width: 1280, height: 900 };

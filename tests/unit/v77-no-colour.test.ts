@@ -145,6 +145,9 @@ describe('V77-A2 several objects', () => {
   });
 });
 
+/** `color` at alpha 0.5, unless it has an alpha of its own. */
+const half = (color: Color): Color => ({ ...color, a: color.a === 1 ? 0.5 : color.a });
+
 const CASES = [
   ['equal', RED, '#ff0000', '50'],
   ['another alpha', { ...RED, a: 0.25 }, '#ff0000', null],
@@ -157,10 +160,7 @@ describe('V77-A2, A3 effects', () => {
     const target = editor();
     const ids = [rect(target), rect(target)];
     ok(target, { type: 'addEffect', ids, kind: 'dropShadow' });
-    const colors = [
-      { ...RED, a: 0.5 },
-      { ...second, a: second.a === 1 ? 0.5 : second.a },
-    ];
+    const colors = [{ ...RED, a: 0.5 }, half(second)];
     colors.forEach((color, i) =>
       ok(target, { type: 'setEffect', ids: [ids[i]!], index: 0, patch: { color } }),
     );
@@ -184,26 +184,27 @@ describe('V77-A2, A3 effects', () => {
 });
 
 describe('V77-A2, A3 text', () => {
-  it.each(CASES)('runs: %s', (_, second, hex) => {
+  it.each(CASES)('runs: %s', (name, second, hex) => {
     const target = editor();
     const run = { family: 'Arial', size: 12 };
     const runs = [
-      { ...run, text: 'ab', color: RED },
-      { ...run, size: 14, text: 'cd', color: second },
+      { ...run, text: 'ab', color: { ...RED, a: 0.5 } },
+      { ...run, size: 14, text: 'cd', color: half(second) },
     ];
     const html = select(target, ok(target, { type: 'createText', frame: BOX, runs }));
     expect(value(html, 'Text colour')).toBe(hex ?? '');
     expect(placeholder(html, 'Text colour')).toBe(hex === null ? 'mixed' : undefined);
     expect(covered(html, 'Text colour picker')).toBe(hex === null);
 
-    // A colour written over runs that differ in colour or alpha is opaque.
+    // A colour written over runs that differ in colour or alpha is opaque, else it keeps the alpha.
     const node = Object.values(target.getSnapshot().document.nodes).find(isText)!;
     const shown = textRunStyle([node], null).color;
+    const green = { r: 0, g: 1, b: 0, a: name === 'equal' ? 0.5 : 1 };
     const range = { id: node.id, start: 0, end: 4 };
-    expect(runColor('#00ff00', shown)).toEqual({ r: 0, g: 1, b: 0, a: 1 });
+    expect(runColor('#00ff00', shown)).toEqual(green);
     expect(pickedColorCommand({ ...range, shown }, '#00ff00')).toMatchObject({
       type: 'setTextStyle',
-      style: { color: { r: 0, g: 1, b: 0, a: 1 } },
+      style: { color: green },
     });
   });
 });

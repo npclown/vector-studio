@@ -3,8 +3,8 @@ import path from 'node:path';
 import type { Command, Editor } from '@vector-studio/editor-core';
 import { expect, test, type Page } from '@playwright/test';
 
-// V-77 contract (docs/plans/viz-v77-no-colour-contract.md), V77-A5: the colour picker over an image
-// layer of an instance in the studio. Runs in playwright.v77-no-colour.config.ts.
+// V-77 contract (docs/plans/viz-v77-no-colour-contract.md), V77-A5: colour pickers without a
+// single colour in the studio, and V77-A3 for text. Runs in playwright.v77-no-colour.config.ts.
 
 type Hook = Readonly<{ editor: Editor }>;
 

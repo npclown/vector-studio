@@ -44,9 +44,9 @@ The other fields of the panel were read for the same faults and have none.
 
 ## 6. Record
 
-- Diff review (2026-12-24): NOT READY, one blocking finding (the cover of a disabled picker let the black through), applied with its other findings; re-review pending.
+- Diff review (2026-12-24): NOT READY, one blocking finding (the cover of a disabled picker let the black through), applied with its other findings. Re-review of `2fd00e36`: READY, its nits applied.
 
 - V77-A1 to A4 (2026-12-24, cloud container, Node 22): `tests/unit/v77-no-colour.test.ts` and the aside's fixtures pass. The whole unit suite passes but for `p3-b0r-identity`, which fails on Node 22 on main too. Four existing expectations changed: the image placeholder in `v68-instance-image.test.ts` and the colour fields of the effect rows and run style in `e41-u7-effects-panel.test.ts` and `m8-u5-ui-property.test.ts`.
 - V77-A5 and the browser case of V77-A3, headless: 3/3. [The panel for an image layer without a stroke](../evidence/v77/image-layer.png).
-- V77-A6, headless: v62 5/5, v68 1/1, v57 11/11, e41 8/8, v37 1/1, v49 6/6, m8 18/18.
+- V77-A6, headless: v62 5/5, v68 1/1, v57 11/11, e41 8/8, v37 1/1, v49 6/6, m8 18/18, run before that review's fix (the cover's opacity); v62 and v57 again after it.
 - Headed on the main PC: NOT RUN yet.

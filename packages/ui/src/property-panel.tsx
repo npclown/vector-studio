@@ -494,7 +494,7 @@ function TextSection({
   const setStyle = (style: Parameters<typeof textStyleCommand>[2]) =>
     only !== null && range !== null && run(textStyleCommand(only, range, style));
   // V-25 slice 5: the hex field, the colour picker and the swatches write the run colour with
-  // the shown colour's alpha (opaque when mixed), one `setTextStyle` each.
+  // the shown colour's alpha (opaque when colour or alpha differ), one `setTextStyle` each.
   const colorValue = choiceOf(runStyle.hex);
   // V-39 U2: the text colour row's binding; bound to one style or variable, the chip replaces
   // the hex field.
