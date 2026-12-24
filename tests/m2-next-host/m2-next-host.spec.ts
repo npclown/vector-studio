@@ -233,7 +233,10 @@ function canonical(chord: string, mac: boolean): string {
   const modifiers = parts
     .map((part) => (part === 'Mod' ? (mac ? 'Meta' : 'Ctrl') : part))
     .sort((x, y) => order.indexOf(x) - order.indexOf(y));
-  return [...modifiers, /^[A-Za-z]$/u.test(key) ? `Key${key.toUpperCase()}` : key].join('+');
+  const token = key
+    .replace(/^[a-z]$/iu, (k) => `Key${k.toUpperCase()}`)
+    .replace(/^\d$/u, 'Digit$&');
+  return [...modifiers, token].join('+');
 }
 
 /** Presses a chord on the focused canvas and returns the keydown records it produced. */
@@ -380,6 +383,21 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
     await step(chord);
     expect(await frameOf(page, ids.a)).toEqual(before);
   }
+
+  // V-73: each digit sets the opacity of `a`; the undo between them keeps them single.
+  const opacityOf = async (id: string) => (await readDocument(page)).nodes[id]!.opacity;
+  for (let digit = 1; digit <= 9; digit += 1) {
+    await step(`${digit}`);
+    expect(await opacityOf(ids.a)).toBe(digit / 10);
+    await press(page, 'Mod+Z');
+  }
+  await page.evaluate(
+    (id) =>
+      window.__p5Host!.editor.execute({ type: 'setStyle', ids: [id], style: { opacity: 0.5 } }),
+    ids.a,
+  );
+  await step('0');
+  expect(await opacityOf(ids.a)).toBe(1);
 
   // Reorder `a` within the page.
   const index = async () => (await pageChildren(page)).indexOf(ids.a);

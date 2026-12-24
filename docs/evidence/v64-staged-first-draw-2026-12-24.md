@@ -22,4 +22,6 @@ Machine: Ryzen 7 3700X (8 cores), GTX 1660 SUPER, driver 32.0.16.1088. `node too
 ## Headed runs on the main PC
 
 - V64-A7, `test:v64-first-draw` at `4b42dd6`: 2/2 in Chrome and 2/2 in Edge.
-- V64-A8, tier 2 at `4b42dd6`: NOT RUN to the end yet; its result is added here before the merge.
+- V64-A8, `pnpm test:headed --tier 2` at `4b42dd6` (03:55 to 04:26 UTC): 381/381 in 13 stages, no failed, flaky or skipped test, no user input recorded. gpu 129 (Chrome only at this tier, so NOT RUN in Edge); in Chrome and Edge each p5 2, m1 1, m2 6, m3 1, m4 5, m5 5, m6a 13, m6b 19, m6c 50, m6c typing 4, m7 2 and m8 18.
+
+The headed runs were not repeated after the later sync with `main` (#631, #634, #635 and what followed), which does not touch the renderer packages; the merged tree has CI and a cloud run of `test:v64-first-draw`.

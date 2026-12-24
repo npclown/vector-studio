@@ -25,4 +25,15 @@ The page's own work is an unlikely cause: in the cloud container on SwiftShader,
 
 ## Trims created on demand (V71-K3c)
 
-NOT RUN yet. An empty document then requests the same pipelines as `main`. The main PC compares the branch with a `main` that has V-64, which alone makes the first draw earlier, before the merge. It also compares `pipelineEnd`, because with V-64 the first draw of an empty page no longer waits for the later groups. The result is added here.
+At `11766aa3` an empty document requests the same 156 pipelines as `main`. The baseline is V-64's branch at `4b42dd6` (merged as #632), because V-64 alone makes the first draw earlier. Same machine and command as above, 3 alternating rounds after one discarded warm-up per side; mean (lowest to highest) in ms.
+
+| Browser | Profile | `firstDrawn`, `4b42dd6` | `firstDrawn`, `11766aa3` | `pipelineEnd`, `4b42dd6` | `pipelineEnd`, `11766aa3` |
+| --- | --- | --- | --- | --- | --- |
+| Chrome | new | 1317 (1292-1331) | 1344 (1324-1371) | 3318 (3271-3352) | 3344 (3322-3368) |
+| Chrome | reopened | 511 (500-530) | 524 (518-532) | 855 (833-888) | 909 (865-989) |
+| Edge | new | 1252 (1232-1268) | 1264 (1223-1324) | 3487 (3475-3497) | 3499 (3470-3551) |
+| Edge | reopened | 578 (574-584) | 550 (538-563) | 1026 (1017-1045) | 1010 (986-1033) |
+
+The added 330 to 420 ms on a reopened page are gone. The remaining differences are small and go both ways: `firstDrawn` is later by 12 to 27 ms in three rows and earlier by 28 ms in the fourth, and only that fourth row's ranges do not overlap. Three rounds cannot tell such differences from noise. Every line of output is in [main-pc-11766aa3-detail.jsonl.txt](main-pc-11766aa3-detail.jsonl.txt) (port 4196 is `4b42dd6`, 4197 the branch).
+
+NOT RUN: the time for a document that uses an inside or outside stroke, which still needs the trims.

@@ -1,6 +1,6 @@
 # V-64 contract: the first frame waits only for the pipelines it draws with
 
-Status: implemented, in review. Full tier (user-visible behaviour: when a frame appears and when a missing pipeline is reported). Visualization-track item [V-64](d9-visualization-track.md#status-index). The user asked on 2026-12-24 to fix the remaining inconveniences, one of which is that the first drawing takes a little over 3 s on first open.
+Status: done 2026-12-24 (#632). Full tier (user-visible behaviour: when a frame appears and when a missing pipeline is reported). Visualization-track item [V-64](d9-visualization-track.md#status-index). The user asked on 2026-12-24 to fix the remaining inconveniences, one of which is that the first drawing takes a little over 3 s on first open.
 
 ## 1. Need
 
@@ -74,6 +74,7 @@ Touched packages: `renderer-webgpu`, and a comment in `webgpu-host`.
 
 ## 7. Record
 
+- Main PC (2026-12-24, `4b42dd6`): V64-A6, A7 and A8 met ([record](../evidence/v64-staged-first-draw-2026-12-24.md)).
 - Diff review (2026-12-24, on `f3c4dbd`): READY WITH FOLLOW-UPS, no product defect, five should-fix (a race in the browser test, the warm-up rule, three test gaps) and seven nits, all applied; the order of a device loss is listed in section 5.
 - Cloud container (2026-12-24, Chromium headless on SwiftShader): `test:v64-first-draw` 12/12 (six runs of its two tests). Its screenshots leave out the SVG selection overlay, whose edges differ by one colour level between pages with or without held pipelines; the drawing itself was the same in all eight control runs.
 - Contract review (2026-12-24): READY WITH FOLLOW-UPS, six should-fix and seven nits, all applied above. A resized canvas stays a limit; V-63 works on resizing.
