@@ -70,6 +70,7 @@
     "test:v75-outline-simplify": "playwright test --config playwright.v75-outline-simplify.config.ts",
     "test:v54-copy-style": "playwright test --config playwright.v54-copy-style.config.ts",
     "test:v68-instance-image": "playwright test --config playwright.v68-instance-image.config.ts",
+    "test:v83-image-crop": "playwright test --config playwright.v83-image-crop.config.ts",
     "test:v70-text-formatting": "playwright test --config playwright.v70-text-formatting.config.ts",
     "test:v49-text-styles": "playwright test --config playwright.v49-text-styles.config.ts",
     "test:v69-font-list": "playwright test --config playwright.v69-font-list.config.ts",

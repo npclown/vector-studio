@@ -20,6 +20,7 @@ import {
   addStop,
   colorHex,
   common,
+  cropZoomCommand,
   dashPatch,
   dashText,
   fillPaintOf,
@@ -36,6 +37,7 @@ import {
   linearAngle,
   linearTransform,
   numberText,
+  offersCrop,
   PANEL_MAX_STOPS,
   paintForKind,
   paintKind,
@@ -269,6 +271,8 @@ export type ImageSupport = Readonly<{
   choose: () => void;
   /** Runs a command; false when the editor refused it (the panel shows its code). */
   run: (command: Command) => boolean;
+  /** V83-U2: "Crop image", where crop mode takes the node; `active` while it is on. */
+  crop?: Readonly<{ active: boolean; toggle: () => void }>;
 }>;
 
 /**
@@ -298,7 +302,8 @@ function useThumbnailUrl(
 
 /**
  * The image fill's controls (V32-H3): a thumbnail of the first selected image, "Choose image…",
- * the scale mode and, for Tile, the scale in percent (100 is the image's own size).
+ * the scale mode and, for Tile, the scale in percent (100 is the image's own size). For Fill
+ * (V83-U2) the zoom in percent, "Crop image" and, with a crop, "Reset crop".
  */
 export function ImageControls({
   paints,
@@ -316,6 +321,8 @@ export function ImageControls({
   const modes = new Set(paints.map((paint) => (isImagePaint(paint) ? paint.scaleMode : null)));
   const scales = new Set(paints.map((paint) => (isImagePaint(paint) ? paint.scale : null)));
   const mode = modes.size === 1 ? [...modes][0]! : null;
+  const crops = paints.map((paint) => (isImagePaint(paint) ? paint.crop : undefined));
+  const zooms = new Set(crops.map((crop) => crop?.zoom ?? 1));
   const src = useThumbnailUrl(image.images, lead?.image ?? null);
   return (
     <>
@@ -355,8 +362,46 @@ export function ImageControls({
             }}
           />
         )}
-        {plain && mode === 'tile' && <span aria-hidden>%</span>}
+        {mode === 'fill' && (
+          <TextField
+            label={prefix === 'Fill' ? 'Image zoom' : `${prefix} image zoom`}
+            caption="Zoom"
+            suffix="%"
+            value={zooms.size === 1 ? tileScaleText([...zooms][0]!) : null}
+            commit={(text) => {
+              const command = cropZoomCommand(image.ids, text);
+              return command !== null && image.run(command);
+            }}
+          />
+        )}
+        {plain && (mode === 'tile' || mode === 'fill') && <span aria-hidden>%</span>}
       </Row>
+      {mode === 'fill' &&
+        (image.crop !== undefined || crops.some((crop) => crop !== undefined)) && (
+          <Row>
+            {image.crop !== undefined && (
+              <button
+                type="button"
+                data-testid={`${slug}-image-crop`}
+                aria-pressed={image.crop.active}
+                onClick={image.crop.toggle}
+              >
+                {image.crop.active ? 'Done' : 'Crop image'}
+              </button>
+            )}
+            {crops.some((crop) => crop !== undefined) && (
+              <button
+                type="button"
+                data-testid={`${slug}-image-crop-reset`}
+                onClick={() =>
+                  void image.run({ type: 'setImagePaint', ids: [...image.ids], crop: null })
+                }
+              >
+                Reset crop
+              </button>
+            )}
+          </Row>
+        )}
     </>
   );
 }
@@ -1010,6 +1055,7 @@ export function AppearancePanel({ layout = 'aside' }: AppearancePanelProps) {
   const execute = useEditorCommands();
   const selection = useEditorSelector((snapshot) => snapshot.selection);
   const content = useEditorSelector((snapshot) => snapshot.document);
+  const cropped = useEditorSelector((snapshot) => snapshot.imageCrop?.id ?? null);
   const nodes = useMemo(
     () =>
       selection.flatMap((id) =>
@@ -1044,7 +1090,21 @@ export function AppearancePanel({ layout = 'aside' }: AppearancePanelProps) {
   // the lead image's scale mode when there is one.
   const fillIds = fillTakers.map((node) => node.id);
   const leadMode = leadImage(fillTakers.map(fillPaintOf))?.scaleMode;
+  const only = nodes.length === 1 ? nodes[0]! : null;
   const image: ImageSupport = {
+    ...(only !== null && offersCrop(content, only)
+      ? {
+          crop: {
+            active: cropped === only.id,
+            toggle: () =>
+              void runCommand(
+                cropped === only.id
+                  ? { type: 'exitImageCrop' }
+                  : { type: 'enterImageCrop', id: only.id },
+              ),
+          },
+        }
+      : {}),
     ids: fillIds,
     images: content.images,
     run: (command) => {

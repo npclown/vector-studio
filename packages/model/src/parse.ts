@@ -65,6 +65,7 @@ import type {
   Paint,
   FillPaint,
   ContentFlip,
+  ImageCrop,
   ImagePaint,
   ImageScaleMode,
   PageV1,
@@ -1044,17 +1045,31 @@ function readFlip(record: Record<string, unknown>, path: Path): ContentFlip {
 const IMAGE_SCALE_MODES: readonly ImageScaleMode[] = ['fill', 'fit', 'stretch', 'tile'];
 const MIN_IMAGE_SCALE = 0.01;
 const MAX_IMAGE_SCALE = 100;
+const CROP_KEYS = ['x', 'y', 'zoom'] as const;
+const MAX_CROP_ZOOM = 100;
+
+/** V83-S1, S2: the crop as a member, or nothing when it is absent or the default. */
+function readCrop(record: Record<string, unknown>, path: Path): { crop?: ImageCrop } {
+  if (!Object.hasOwn(record, 'crop')) return {};
+  const at = [...path, 'crop'];
+  const value = record.crop;
+  if (!hasExactKeys(value, CROP_KEYS)) invalid(at);
+  const x = readNumber(value.x, [...at, 'x'], 0, 1) + 0;
+  const y = readNumber(value.y, [...at, 'y'], 0, 1) + 0;
+  const zoom = readNumber(value.zoom, [...at, 'zoom'], 1, MAX_CROP_ZOOM);
+  return x === 0.5 && y === 0.5 && zoom === 1 ? {} : { crop: { x, y, zoom } };
+}
 
 /**
  * V32-M3: a fill slot's paint, a `Paint` or an image paint (exactly `kind, image, scaleMode,
- * scale`, and the optional `flipX` and `flipY`, V67-S1). Whether `image` names a table entry
- * is checked with the document (V32-M4).
+ * scale`, and the optional `flipX` and `flipY`, V67-S1, and `crop`, V83-S1). Whether `image` names
+ * a table entry is checked with the document (V32-M4).
  */
 function readFillPaint(value: unknown, path: Path): FillPaint {
   if (!isPlainObject(value) || value.kind !== 'image') return readPaint(value, path);
-  // V67-S1: the optional flips; any other key set fails at the paint.
-  const flips = FLIP_KEYS.filter((key) => Object.hasOwn(value, key));
-  if (!hasExactKeys(value, [...IMAGE_PAINT_KEYS, ...flips])) invalid(path);
+  // V67-S1, V83-S1: the optional keys; any other key set fails at the paint.
+  const optional = [...FLIP_KEYS, 'crop'].filter((key) => Object.hasOwn(value, key));
+  if (!hasExactKeys(value, [...IMAGE_PAINT_KEYS, ...optional])) invalid(path);
   if (typeof value.image !== 'string' || !IMAGE_KEY.test(value.image)) {
     invalid([...path, 'image']);
   }
@@ -1064,6 +1079,7 @@ function readFillPaint(value: unknown, path: Path): FillPaint {
     scaleMode: readEnum(value.scaleMode, IMAGE_SCALE_MODES, [...path, 'scaleMode']),
     scale: readNumber(value.scale, [...path, 'scale'], MIN_IMAGE_SCALE, MAX_IMAGE_SCALE),
     ...readFlip(value, path),
+    ...readCrop(value, path),
   };
 }
 

@@ -52,6 +52,7 @@ import type {
   Guide,
   PageGrid,
   LayoutGrid,
+  PathData,
 } from '@vector-studio/model';
 
 // Public command, query and event shapes (P5 plan, sections 4.1 to 4.3; MVP M1 contract,
@@ -187,6 +188,31 @@ export type PathEditAnchor = PathAnchor & Readonly<{ selected: boolean; mirrored
 export type PathEditOverlay = Readonly<{
   id: string;
   subpaths: readonly Readonly<{ closed: boolean; anchors: readonly PathEditAnchor[] }>[];
+}>;
+
+/** Members of an image paint's crop to change (V83-E1). */
+export type ImageCropPatch = Readonly<{ x?: number; y?: number; zoom?: number }>;
+
+/** Crop mode (V-83 contract, V83-E3): the node whose image is moved. Session, never history. */
+export type ImageCropState = Readonly<{ id: string }>;
+
+/** Four page points: top-left, top-right, bottom-right and bottom-left. */
+export type PageCorners = readonly [PagePoint, PagePoint, PagePoint, PagePoint];
+
+/**
+ * The `imageCropOverlay` query (V83-E4), in page space. `corners` are those of the whole image, in
+ * the image's own order, so a flip or rotation shows in it; `box` those of the node's frame;
+ * `outline` the shape its fills cover, `points` holding one page point per `move` and `line` and
+ * three per `cubic`.
+ */
+export type ImageCropOverlay = Readonly<{
+  id: string;
+  /** The image's key in the document's table. */
+  image: string;
+  corners: PageCorners;
+  box: PageCorners;
+  outline: Readonly<{ verbs: PathData['verbs']; points: readonly PagePoint[] }>;
+  fillRule: PathData['fillRule'];
 }>;
 
 /** Which line a caret at a soft wrap is drawn on (MVP M6b contract, section 2). */
@@ -789,12 +815,16 @@ export type DocumentCommand =
       asset: ImageAssetInput;
       scaleMode?: ImageScaleMode;
     }>
-  /** Changes mode or scale of each listed node whose topmost fill is an image paint. */
+  /**
+   * Changes the mode, scale or crop of each listed node whose topmost fill is an image paint.
+   * `crop` is merged into each paint's own crop; null removes it (V-83 contract, V83-E1).
+   */
   | Readonly<{
       type: 'setImagePaint';
       ids: readonly string[];
       scaleMode?: ImageScaleMode;
       scale?: number;
+      crop?: ImageCropPatch | null;
     }>
   // V-39 contract, section 3: colour styles, variables, modes and bindings. A change of a
   // style's paint, a variable's value or the active mode rewrites every bound node (E1).
@@ -916,6 +946,14 @@ export type SessionCommand =
   | Readonly<{ type: 'enterPathEdit'; id: string }>
   /** Ends edit mode and keeps the selection; a no-op outside edit mode. */
   | Readonly<{ type: 'exitPathEdit' }>
+  /**
+   * Starts crop mode (V-83 contract, V83-E3) on a drawn, unlocked node of the active page whose
+   * topmost fill is a visible image in mode `fill`, and selects it; any other node is
+   * `editor.image-no-target`. It ends path and text edit mode and any gesture.
+   */
+  | Readonly<{ type: 'enterImageCrop'; id: string }>
+  /** Ends crop mode, cancelling a drag in it; the selection stays. */
+  | Readonly<{ type: 'exitImageCrop' }>
   /** Sets the anchor selection of the edited path, stored canonical. */
   | Readonly<{ type: 'setPathSelection'; anchors: readonly PathAnchorRef[] }>
   // Text edit mode (MVP M6b contract, sections 2 and 3.1).
@@ -1097,6 +1135,8 @@ export type EditorSnapshot = Readonly<{
   scope: string | null;
   /** Path edit mode (M3 contract, section 4), or null. */
   pathEdit: PathEditState | null;
+  /** Crop mode (V-83 contract, V83-E3), or null. */
+  imageCrop: ImageCropState | null;
   /** Text edit mode (M6b contract, M6b-S1), or null. */
   textEdit: TextEditState | null;
   /** The style the text tool gives a new node (M6b-S2). */
@@ -1147,6 +1187,10 @@ export type Query =
   | Readonly<{ type: 'pathEdit' }>
   /** The edited path's anchors and visible handles in page space, or null (section 5.1). */
   | Readonly<{ type: 'pathOverlay' }>
+  /** Crop mode, or null (V83-E3). */
+  | Readonly<{ type: 'imageCrop' }>
+  /** The cropped image and its shape in page space, or null outside crop mode (V83-E4). */
+  | Readonly<{ type: 'imageCropOverlay' }>
   /**
    * The layout of a text node through the editor's cache (M6a contract, section 5), or null
    * without a port or for an ID that names no text node.
@@ -1338,33 +1382,39 @@ export type QueryResult<Q extends Query> = Q extends { type: 'document' | 'commi
                                 ? string | null
                                 : Q extends { type: 'pathEdit' }
                                   ? PathEditState | null
-                                  : Q extends { type: 'pathOverlay' }
-                                    ? PathEditOverlay | null
-                                    : Q extends { type: 'textLayout' }
-                                      ? TextLayoutResult | null
-                                      : Q extends { type: 'textEdit' }
-                                        ? TextEditState | null
-                                        : Q extends { type: 'textEditOverlay' }
-                                          ? TextEditOverlay | null
-                                          : Q extends { type: 'extensions' }
-                                            ? readonly ExtensionSummary[]
-                                            : Q extends { type: 'exportScene' }
-                                              ? ExportScene | null
-                                              : Q extends { type: 'exportSvg' }
-                                                ? string | null
-                                                : Q extends { type: 'exportSvgOmissions' }
-                                                  ? readonly ExportOmission[]
-                                                  : Q extends {
-                                                        type: 'sampleColor' | 'pickedColor';
-                                                      }
-                                                    ? Color | null
-                                                    : Q extends { type: 'effectKinds' }
-                                                      ? readonly Effect['kind'][]
-                                                      : Q extends { type: 'instanceLayerAt' }
-                                                        ? string | null
-                                                        : Q extends { type: 'instanceLayerCorners' }
-                                                          ? readonly PagePoint[] | null
-                                                          : number;
+                                  : Q extends { type: 'imageCrop' }
+                                    ? ImageCropState | null
+                                    : Q extends { type: 'imageCropOverlay' }
+                                      ? ImageCropOverlay | null
+                                      : Q extends { type: 'pathOverlay' }
+                                        ? PathEditOverlay | null
+                                        : Q extends { type: 'textLayout' }
+                                          ? TextLayoutResult | null
+                                          : Q extends { type: 'textEdit' }
+                                            ? TextEditState | null
+                                            : Q extends { type: 'textEditOverlay' }
+                                              ? TextEditOverlay | null
+                                              : Q extends { type: 'extensions' }
+                                                ? readonly ExtensionSummary[]
+                                                : Q extends { type: 'exportScene' }
+                                                  ? ExportScene | null
+                                                  : Q extends { type: 'exportSvg' }
+                                                    ? string | null
+                                                    : Q extends { type: 'exportSvgOmissions' }
+                                                      ? readonly ExportOmission[]
+                                                      : Q extends {
+                                                            type: 'sampleColor' | 'pickedColor';
+                                                          }
+                                                        ? Color | null
+                                                        : Q extends { type: 'effectKinds' }
+                                                          ? readonly Effect['kind'][]
+                                                          : Q extends { type: 'instanceLayerAt' }
+                                                            ? string | null
+                                                            : Q extends {
+                                                                  type: 'instanceLayerCorners';
+                                                                }
+                                                              ? readonly PagePoint[] | null
+                                                              : number;
 
 export type DocumentChangeCause =
   'command' | 'gesture-update' | 'gesture-commit' | 'gesture-cancel' | 'undo' | 'redo' | 'load';
@@ -1396,6 +1446,8 @@ export type EditorEvent =
         | 'hasCopiedStyle'
         | 'scope'
         | 'pathEdit'
+        /** Crop mode (V83-E3). */
+        | 'imageCrop'
         /** The text layout port's generation changed (M6a contract, section 5). */
         | 'textLayout'
         /** Text edit mode and the text tool style (M6b contract, M6b-S1 and S2). */

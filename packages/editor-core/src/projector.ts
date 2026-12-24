@@ -46,6 +46,7 @@ import {
   type ExpansionResult,
 } from './expansion.js';
 import { localTransform, multiply, type Matrix } from './geometry.js';
+import { cropPlacement } from './image-placement.js';
 import { lineDashes, type LineDash } from './line-dash.js';
 import { effectiveStrokeAlign } from './stroke-align.js';
 import { layoutMarkers } from './text-lists.js';
@@ -253,8 +254,8 @@ export function composePaint(
 /**
  * V32-M5, S4: the scene image paint of `paint` in a node box `w × h` (image `iw × ih`, from
  * `images`). The transform maps the image's unit square to node-local space: `stretch` the box;
- * `fill` the image scaled by `max(w/iw, h/ih)` and centred, `fit` by `min` and centred; `tile`
- * `iw·scale × ih·scale` from the top-left. Wraps: `stretch`, `fill` extend on both axes; `fit`
+ * `fill` the image scaled by `max(w/iw, h/ih)` and centred, or as its crop says (V83-P1), `fit`
+ * by `min` and centred; `tile` `iw·scale × ih·scale` from the top-left. Wraps: `stretch`, `fill` extend on both axes; `fit`
  * extends on the axis the image spans and decals the letterboxed one (both extend when the
  * aspects match); `tile` repeats on both. A flipped paint is then
  * mirrored (V67-E2). Null for a zero-size axis, no table or no entry.
@@ -307,6 +308,16 @@ function uprightImagePaint(
       transform: [w, 0, 0, h, 0, 0],
       wrapX: 'repeat',
       wrapY: 'repeat',
+    };
+  }
+  if (paint.scaleMode === 'fill' && paint.crop !== undefined) {
+    const { x, y, width: w, height: h } = cropPlacement(paint.crop, width, height, iw, ih);
+    return {
+      kind: 'image',
+      image,
+      transform: [w, 0, 0, h, x, y],
+      wrapX: 'extend',
+      wrapY: 'extend',
     };
   }
   const fit = paint.scaleMode === 'fit';
@@ -860,6 +871,31 @@ export function imageLeafOpacity(fill: Fill): number {
  */
 function needsOwnLeaf(fill: Fill): boolean {
   return imageLeafOpacity(fill) !== 1;
+}
+
+/**
+ * V83-E4: the outline the fills of `node` cover, in the node's own space, or null for a node
+ * without one (an unowned custom type).
+ */
+export function fillOutline(
+  node: Extract<NodeV8, { fills: readonly Fill[] }>,
+  custom: CustomProjection,
+): ScenePathGeometry | null {
+  const { width, height } = node.frame;
+  switch (node.type) {
+    case 'rectangle':
+      return rectangleOutline(width, height, clampedRadii(node.cornerRadii, width, height));
+    case 'ellipse':
+      return ellipseOutline(width, height);
+    case 'path':
+      return pathGeometry(node.path, width, height);
+    case 'custom': {
+      const geometry = custom(node);
+      return geometry === null ? null : pathGeometry(geometry, 1, 1);
+    }
+    default:
+      return rectangleOutline(width, height, [0, 0, 0, 0]);
+  }
 }
 
 type LeafContent =

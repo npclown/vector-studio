@@ -72,6 +72,7 @@ export type {
   InnerShadowEffect,
   ImageAsset,
   ContentFlip,
+  ImageCrop,
   ImagePaint,
   ImageScaleMode,
   FillPaint,

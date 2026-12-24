@@ -2,6 +2,7 @@ import type {
   Color,
   Command,
   CornerRadii,
+  DocumentV8,
   FillPaint,
   Gradient,
   GradientSpread,
@@ -462,6 +463,32 @@ export function imageModeCommand(ids: readonly string[], scaleMode: ImageScaleMo
 export function tileScaleCommand(ids: readonly string[], text: string): Command | null {
   const percent = parseNumber(text, TILE_PERCENT_MIN, TILE_PERCENT_MAX);
   return percent === null ? null : { type: 'setImagePaint', ids: [...ids], scale: percent / 100 };
+}
+
+/** The zoom field's range in percent: 100 is the smallest zoom that covers the shape. */
+export const CROP_PERCENT_MIN = 100;
+export const CROP_PERCENT_MAX = 10000;
+
+/** V83-U2: the `setImagePaint` of a zoom field edit over `ids`; null for other text. */
+export function cropZoomCommand(ids: readonly string[], text: string): Command | null {
+  const percent = parseNumber(text, CROP_PERCENT_MIN, CROP_PERCENT_MAX);
+  if (percent === null) return null;
+  return { type: 'setImagePaint', ids: [...ids], crop: { zoom: percent / 100 } };
+}
+
+/**
+ * V83-U2: whether "Crop image" is offered for `node`, whose topmost fill is an image in mode
+ * Fill: the conditions of the `enterImageCrop` command (V83-E3) that the panel does not know yet.
+ */
+export function offersCrop(document: DocumentV8, node: NodeV8): boolean {
+  const fill = 'fills' in node ? node.fills.at(-1) : undefined;
+  if (fill === undefined || !fill.visible || !isImagePaint(fill.paint)) return false;
+  if (!Object.hasOwn(document.images ?? {}, fill.paint.image)) return false;
+  if (!(node.frame.width > 0 && node.frame.height > 0)) return false;
+  for (let at: NodeV8 | undefined = node; at !== undefined; at = document.nodes[at.parent]) {
+    if (!at.visible || at.locked === true) return false;
+  }
+  return true;
 }
 
 /** A tile scale (1 is the image's own size) as the field shows it, in percent. */

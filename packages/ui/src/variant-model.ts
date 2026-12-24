@@ -420,10 +420,17 @@ export function imagePaintOverrideCommand(
 ): Command | null {
   const shown = shownFill(document, id, layer);
   if (command.type !== 'setImagePaint' || !shown || !isImagePaint(shown.paint)) return null;
-  const { scaleMode = shown.paint.scaleMode, scale = shown.paint.scale } = command;
-  return overrideCommand(id, layer, {
-    fills: [{ ...shown, paint: { ...shown.paint, scaleMode, scale } }],
-  });
+  const { crop: old, ...rest } = shown.paint;
+  const { scaleMode = rest.scaleMode, scale = rest.scale, crop: patch } = command;
+  // V83-E1: a crop patch is merged into the shown crop, null removes it.
+  const crop =
+    patch === undefined
+      ? old
+      : patch === null
+        ? undefined
+        : { x: 0.5, y: 0.5, zoom: 1, ...old, ...patch };
+  const paint = { ...rest, scaleMode, scale, ...(crop === undefined ? {} : { crop }) };
+  return overrideCommand(id, layer, { fills: [{ ...shown, paint }] });
 }
 
 /**
