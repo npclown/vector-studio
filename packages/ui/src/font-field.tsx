@@ -317,6 +317,7 @@ export function FontField({
           // Text that stood for itself, unless the new fonts made it a search.
           const typed = typedFont(draft, offer.list, offer.canDraw);
           if (typed.kind === 'name') send(typed.family);
+          else setInvalid(typed.kind === 'empty');
         }
         return;
       }
