@@ -540,8 +540,9 @@ const ONCE_PER_PRESS: ReadonlySet<string> = new Set([
  * The commands that commit an active text gesture first by the forced end (M6b contract,
  * section 7.3), then run on the committed document: every document command, `undo`, `redo`,
  * `loadDocument`, `setTool`, `setSelection`, `setScope`, `enterTextEdit`, `enterPathEdit`,
- * `enterImageCrop` (V83-E3), `exitTextEdit`, `endComposition`, `setActivePage` (also to the current page) and
- * `toggleTextStyle` (V49-E2), `toggleTextList` (V70-E5). The input paths (`pointercancel`, a press, an acting edit-mode key) end it in `dispatch`.
+ * `enterImageCrop` (V83-E3), `exitTextEdit`, `endComposition`, `setActivePage` (also to the
+ * current page), `toggleTextStyle` (V49-E2) and `toggleTextList` (V70-E5). The input paths
+ * (`pointercancel`, a press, an acting edit-mode key) end it in `dispatch`.
  */
 const FORCED_END_COMMANDS: ReadonlySet<string> = new Set([
   ...DOCUMENT_COMMANDS,
@@ -2979,7 +2980,7 @@ class EditorCore implements Editor {
     if (scopeChanged) this.emit({ type: 'session', field: 'scope' });
     diagnostics.forEach((event) => this.emit(event));
     this.syncPathEdit(cause === 'load' ? null : previous);
-    this.syncImageCrop(cause === 'load');
+    this.syncImageCrop(cause === 'load' || scopeChanged);
     this.syncTextEdit(cause === 'load' ? null : previous);
   }
 

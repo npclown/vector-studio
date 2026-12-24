@@ -302,11 +302,11 @@ function cropOf(value: unknown): ImageCropPatch | null | undefined | 'invalid' {
     return 'invalid';
   }
   const given = Object.entries(value).filter(([, member]) => member !== undefined);
-  return given.length === 0 ? 'invalid' : (Object.fromEntries(given) as ImageCropPatch);
+  return given.length === 0 ? 'invalid' : (Object.fromEntries(given));
 }
 
 /** V83-E1: `paint` with `patch` merged into its crop, or without a crop for null. */
-export function withCrop(paint: ImagePaint, patch: ImageCropPatch | null): ImagePaint {
+function withCrop(paint: ImagePaint, patch: ImageCropPatch | null): ImagePaint {
   const { crop, ...rest } = paint;
   if (patch === null) return rest;
   const merged: ImageCrop = { ...DEFAULT_IMAGE_CROP, ...crop, ...patch };
@@ -314,8 +314,8 @@ export function withCrop(paint: ImagePaint, patch: ImageCropPatch | null): Image
 }
 
 /**
- * `setImagePaint`: sets the mode, the scale and/or the crop (V83-E1) of the topmost fill of each listed node whose
- * topmost fill is an image paint; none is `editor.image-no-target`. A value out of range fails
+ * `setImagePaint`: sets the mode, the scale and/or the crop (V83-E1) of the topmost fill of each
+ * listed node whose topmost fill is an image paint; none is `editor.image-no-target`. A value out of range fails
  * the model's check at the paint (`/fills/<i>/paint/scale`).
  */
 export function setImagePaint(

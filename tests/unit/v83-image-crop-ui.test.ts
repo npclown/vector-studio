@@ -8,7 +8,10 @@ import { SelectionOverlay } from '../../apps/next-host/src/overlay.js';
 import { cropCursorAt, outlinePath } from '../../apps/next-host/src/v83-image-crop.js';
 import { cropZoomCommand, offersCrop } from '../../packages/ui/src/appearance-model.js';
 import { contextClickSelects } from '../../packages/ui/src/context-menu-model.js';
-import { imagePaintOverrideCommand } from '../../packages/ui/src/variant-model.js';
+import {
+  imageOverrideCommand,
+  imagePaintOverrideCommand,
+} from '../../packages/ui/src/variant-model.js';
 import { createFakeTextLayout } from '../support/fake-text-layout.js';
 import { makeAsset } from '../support/v32-images.js';
 
@@ -66,7 +69,8 @@ describe('V83-A07 panel', () => {
     ok(target, { type: 'setSelection', ids });
     expect(zoomField(html(target))).toContain('value="100"');
     ok(target, { type: 'setImagePaint', ids: [ids[0]!], crop: { x: 0.3 } });
-    // The fills differ now, so the section reads "Mixed" or shows both paints' controls.
+    expect(zoomField(html(target))).toContain('value="100"');
+    expect(button(html(target), 'fill-image-crop-reset')).toBe('Reset crop');
     ok(target, { type: 'setImagePaint', ids: [ids[0]!], crop: { zoom: 2 } });
     const markup = html(target);
     expect(zoomField(markup)).toContain('placeholder="mixed"');
@@ -90,18 +94,20 @@ describe('V83-A07 panel', () => {
   it('offers the toggle exactly where the command is accepted', () => {
     const cases: ((target: Target, id: string) => void)[] = [
       () => undefined,
-      (t, id) => ok(t, { type: 'setLayerState', ids: [id], locked: true } as Command),
-      (t, id) => ok(t, { type: 'setLayerState', ids: [id], visible: false } as Command),
+      (t, id) => ok(t, { type: 'setLayerState', ids: [id], locked: true }),
+      (t, id) => ok(t, { type: 'setLayerState', ids: [id], visible: false }),
       (t, id) => ok(t, { type: 'setFill', ids: [id], index: 0, patch: { visible: false } }),
       (t, id) => {
         const [group] = ok(t, { type: 'groupNodes', ids: [id], kind: 'group' });
-        ok(t, { type: 'setLayerState', ids: [group!], locked: true } as Command);
+        ok(t, { type: 'setLayerState', ids: [group!], locked: true });
       },
       (t, id) => {
         const [group] = ok(t, { type: 'groupNodes', ids: [id], kind: 'group' });
-        ok(t, { type: 'setLayerState', ids: [group!], visible: false } as Command);
+        ok(t, { type: 'setLayerState', ids: [group!], visible: false });
       },
       (t, id) => ok(t, { type: 'setStyle', ids: [id], style: { fill: null } }),
+      (t, id) =>
+        ok(t, { type: 'setFrames', frames: [{ id, frame: { x: 0, y: 0, width: 0, height: 9 } }] }),
     ];
     const seen = cases.map((change) => {
       const target = make();
@@ -111,13 +117,13 @@ describe('V83-A07 panel', () => {
       expect(target.execute({ type: 'enterImageCrop', id }).ok).toBe(offered);
       return offered;
     });
-    expect(seen).toEqual([true, false, false, false, false, false, false]);
+    expect(seen).toEqual([true, ...Array<boolean>(7).fill(false)]);
   });
 
   it('writes the zoom and the reset of an instance layer as overrides', () => {
     const target = make();
     const id = picture(target);
-    const [symbol] = ok(target, { type: 'createSymbol', ids: [id] } as Command);
+    const [symbol] = ok(target, { type: 'createSymbol', ids: [id] });
     const [instance] = ok(target, {
       type: 'createInstance',
       symbol: symbol!,
@@ -143,6 +149,12 @@ describe('V83-A07 panel', () => {
     expect(zoomField(markup, 'Layer fill image zoom')).toContain('value="200"');
     expect(button(markup, 'layer-fill-image-crop')).toBeUndefined();
     expect(button(markup, 'layer-fill-image-crop-reset')).toBe('Reset crop');
+    // Another picture starts centred, as with `setImageFill` (V83-E2).
+    ok(target, imageOverrideCommand(doc(target), instance!, layer, makeAsset(2, 10, 10))!);
+    expect(shown()).toMatchObject({ scaleMode: 'fill' });
+    expect(shown()?.crop).toBeUndefined();
+    ok(target, { type: 'undo' });
+    expect(shown()?.crop).toBeDefined();
     edit({ type: 'setImagePaint', ids: [layer], crop: null });
     expect(shown()?.crop).toBeUndefined();
   });

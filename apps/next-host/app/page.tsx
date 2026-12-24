@@ -778,6 +778,9 @@ function Surface({
   // the box, while no button is held; during the drag a press there starts it stays at its
   // press-time angle (the hover does not run while a button is held).
   const [handleCursor, setHandleCursor] = useState<HandleCursor | null>(null);
+  // V-83: the cursors of crop mode do not outlast it.
+  const cropping = snapshot.imageCrop !== null;
+  useEffect(() => setHandleCursor(null), [cropping]);
   const [penCursor, setPenCursor] = useState<PagePoint | null>(null);
   const hover = (event: PointerEvent<HTMLDivElement>) => {
     const canvas = event.currentTarget.querySelector('canvas');

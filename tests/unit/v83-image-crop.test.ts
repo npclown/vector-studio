@@ -172,15 +172,15 @@ describe('V83-A01 document', () => {
     ok(target, { type: 'copy' });
     const text = target.query({ type: 'clipboard' })!;
     const second = editor();
-    const [copy] = ok(second, { type: 'paste', text } as Command);
+    const [copy] = ok(second, { type: 'paste', text });
     expect(cropOf(second, copy!)).toEqual({ x: 0.3, y: 0.5, zoom: 2 });
 
-    const [symbol] = ok(target, { type: 'createSymbol', ids: [id] } as Command);
+    const [symbol] = ok(target, { type: 'createSymbol', ids: [id] });
     const [instance] = ok(target, {
       type: 'createInstance',
       symbol: symbol!,
       frame: { x: 300, y: 0, width: 100, height: 100 },
-    } as Command);
+    });
     const child = Object.values(doc(target).nodes).find((found) => found.type === 'rectangle')!;
     const paint = { ...paintOf(target, child.id), crop: { x: 0.7, y: 0.5, zoom: 3 } };
     ok(target, {
@@ -309,13 +309,29 @@ describe('V83-A03 commands', () => {
     ok(target, { type: 'setImagePaint', ids: [id], scaleMode: 'fill' });
     ok(target, { type: 'flipNodes', ids: [id], axis: 'horizontal' });
     expect(paintOf(target, id)).toMatchObject({ crop, flipX: true });
-    const [copy] = ok(target, { type: 'duplicateNodes', ids: [id] } as Command);
+    const [copy] = ok(target, { type: 'duplicateNodes', ids: [id] });
     expect(cropOf(target, copy!)).toEqual(crop);
     const plain = picture(target, 50, 50, other);
     ok(target, { type: 'setSelection', ids: [id] });
     ok(target, { type: 'copyStyle' });
-    ok(target, { type: 'pasteStyle', ids: [plain] } as Command);
+    ok(target, { type: 'pasteStyle', ids: [plain] });
     expect(cropOf(target, plain)).toEqual(crop);
+    // A detached instance keeps its layers' fills, and a boolean result its base's.
+    const [symbol] = ok(target, { type: 'createSymbol', ids: [copy!] });
+    const frame = { x: 300, y: 0, width: 100, height: 100 };
+    const [instance] = ok(target, { type: 'createInstance', symbol: symbol!, frame });
+    const cropped = () => JSON.stringify(doc(target)).split('"zoom":2').length;
+    const count = cropped();
+    ok(target, { type: 'detachInstances', ids: [instance!] });
+    expect(cropped()).toBe(count + 1);
+    const [one, two] = [0, 50].map((x) => {
+      const [made] = ok(target, { type: 'createRectangle', frame: { ...frame, x } });
+      ok(target, { type: 'setImageFill', ids: [made!], asset: wide });
+      ok(target, { type: 'setImagePaint', ids: [made!], crop });
+      return made!;
+    });
+    const [union] = ok(target, { type: 'booleanNodes', ids: [one!, two!], op: 'union' });
+    expect(cropOf(target, union!)).toEqual(crop);
     // The same picture chosen again starts centred too (V83-E2).
     ok(target, { type: 'setImageFill', ids: [id], asset: wide });
     expect('crop' in paintOf(target, id)).toBe(false);
@@ -384,7 +400,7 @@ describe('V83-A04 crop mode', () => {
       verbs: ['move', 'line', 'line', 'close'],
       points: [300, 0, 350, 0, 300, 50],
       fill: { r: 1, g: 0, b: 0, a: 1 },
-    } as Command);
+    });
     ok(target, { type: 'setImageFill', ids: [path!], asset: wide });
     return path!;
   }
@@ -406,18 +422,18 @@ describe('V83-A04 crop mode', () => {
     expect(enter(id)).toBe(NO);
     ok(target, { type: 'setImagePaint', ids: [id], scaleMode: 'fill' });
     for (const state of [{ locked: true }, { visible: false }]) {
-      ok(target, { type: 'setLayerState', ids: [id], ...state } as Command);
+      ok(target, { type: 'setLayerState', ids: [id], ...state });
       expect(enter(id)).toBe(NO);
       ok(target, { type: 'undo' });
     }
     const [group] = ok(target, { type: 'groupNodes', ids: [id, plain!], kind: 'group' });
-    ok(target, { type: 'setLayerState', ids: [group!], visible: false } as Command);
+    ok(target, { type: 'setLayerState', ids: [group!], visible: false });
     expect(enter(id)).toBe(NO);
     ok(target, { type: 'undo' });
-    ok(target, { type: 'setFill', ids: [id], index: 0, patch: { visible: false } } as Command);
+    ok(target, { type: 'setFill', ids: [id], index: 0, patch: { visible: false } });
     expect(enter(id)).toBe(NO);
     ok(target, { type: 'undo' });
-    const [page] = ok(target, { type: 'addPage' } as Command);
+    const [page] = ok(target, { type: 'addPage' });
     ok(target, { type: 'setActivePage', id: page! });
     expect(enter(id)).toBe('editor.unknown-node');
   });
@@ -430,11 +446,33 @@ describe('V83-A04 crop mode', () => {
     ['tool', (t) => ok(t, { type: 'setTool', tool: 'rectangle' })],
     ['delete', (t, id) => ok(t, { type: 'deleteNodes', ids: [id] })],
     ['mode', (t, id) => ok(t, { type: 'setImagePaint', ids: [id], scaleMode: 'tile' })],
-    ['lock', (t, id) => ok(t, { type: 'setLayerState', ids: [id], locked: true } as Command)],
-    ['hide', (t, id) => ok(t, { type: 'setLayerState', ids: [id], visible: false } as Command)],
+    ['lock', (t, id) => ok(t, { type: 'setLayerState', ids: [id], locked: true })],
+    ['hide', (t, id) => ok(t, { type: 'setLayerState', ids: [id], visible: false })],
     ['load', (t, _, __, saved) => ok(t, { type: 'loadDocument', document: saved })],
-    ['colour', (t, id) => ok(t, { type: 'setStyle', ids: [id], style: { fill: RED } } as Command)],
+    ['colour', (t, id) => ok(t, { type: 'setStyle', ids: [id], style: { fill: RED } })],
     ['exit', (t) => ok(t, { type: 'exitImageCrop' })],
+    [
+      'text',
+      (t) => {
+        const run = { text: 'ab', family: 'Noto Sans KR', size: 16, color: RED };
+        const frame = { x: 0, y: 300, width: 50, height: 20 };
+        const [text] = ok(t, { type: 'createText', frame, runs: [run] });
+        ok(t, { type: 'enterTextEdit', id: text! });
+        expect(selection(t)).toEqual([text]);
+      },
+    ],
+    [
+      'path',
+      (t) => {
+        const path = pathOf(t);
+        ok(t, { type: 'enterPathEdit', id: path });
+        expect(t.query({ type: 'pathEdit' })?.id).toBe(path);
+      },
+    ],
+    [
+      'page',
+      (t) => ok(t, { type: 'addPage' }).forEach((id) => ok(t, { type: 'setActivePage', id })),
+    ],
   ];
   it.each(enders)('ends by %s, also during a drag, which leaves nothing', (name, end) => {
     for (const dragging of [false, true]) {
@@ -458,8 +496,19 @@ describe('V83-A04 crop mode', () => {
       pointer(target, 'pointermove', { x: 90, y: 70 });
       pointer(target, 'pointerup', { x: 90, y: 70 });
       expect(doc(target)).toBe(now);
-      expect(depth(target)).toBeLessThanOrEqual(steps + 1);
+      expect(depth(target)).toBeLessThanOrEqual(steps + (name === 'path' ? 2 : 1));
     }
+  });
+
+  it('ends when a document change takes the scope away', () => {
+    const target = editor();
+    const id = picture(target);
+    const [a, b] = [picture(target, 5, 5, other), picture(target, 5, 5, other)];
+    const [group] = ok(target, { type: 'groupNodes', ids: [a, b], kind: 'group' });
+    ok(target, { type: 'setScope', id: group! });
+    ok(target, { type: 'enterImageCrop', id });
+    ok(target, { type: 'ungroupNodes', id: group! });
+    expect([target.query({ type: 'scope' }), mode(target)]).toEqual([null, null]);
   });
 
   it('a new scope during a drag stays', () => {
@@ -481,7 +530,7 @@ describe('V83-A04 crop mode', () => {
       type: 'createText',
       frame: { x: 0, y: 200, width: 50, height: 20 },
       runs: [{ text: 'ab', family: 'Noto Sans KR', size: 16, color: RED }],
-    } as Command);
+    });
     ok(target, { type: 'enterTextEdit', id: text! });
     target.execute({ type: 'input', event: { kind: 'compositionstart' } });
     target.execute({ type: 'input', event: { kind: 'compositionupdate', data: 'xy' } });
@@ -531,7 +580,7 @@ describe('V83-A04 crop mode', () => {
       fillRule: 'nonzero',
     });
     ok(target, { type: 'flipNodes', ids: [id], axis: 'horizontal' });
-    ok(target, { type: 'rotateNodes', ids: [id], angle: Math.PI / 2 } as Command);
+    ok(target, { type: 'rotateNodes', ids: [id], angle: Math.PI / 2 });
     expect(mode(target)).toEqual({ id });
     // A quarter turn about (60, 70): (x, y) goes to (130 − y, x + 10).
     const turned = [
@@ -558,7 +607,7 @@ describe('V83-A05 dragging', () => {
   ])('a move keeps the image point under the pointer (rotation %s, flipped %s)', (angle, flip) => {
     const id = picture(target, 100, 100, wide, { zoom: 3 });
     if (flip) ok(target, { type: 'flipNodes', ids: [id], axis: 'vertical' });
-    ok(target, { type: 'rotateNodes', ids: [id], angle } as Command);
+    ok(target, { type: 'rotateNodes', ids: [id], angle });
     enter(id);
     const steps = depth(target);
     const start = { x: 50, y: 60 };
@@ -575,6 +624,26 @@ describe('V83-A05 dragging', () => {
     expect(depth(target)).toBe(steps + 1);
     ok(target, { type: 'undo' });
     expect(cropOf(target, id)).toEqual({ x: 0.5, y: 0.5, zoom: 3 });
+  });
+
+  it('follows the pointer inside a turned group', () => {
+    const id = picture(target, 100, 100, wide, { zoom: 3 });
+    const [group] = ok(target, { type: 'groupNodes', ids: [id], kind: 'group' });
+    ok(target, { type: 'rotateNodes', ids: [id], angle: 0.4 });
+    ok(target, { type: 'rotateNodes', ids: [group!], angle: 0.6 });
+    enter(id);
+    const before = overlay(target).corners;
+    const grab = overlay(target).box[0];
+    const centre = { x: (before[0].x + before[2].x) / 2, y: (before[0].y + before[2].y) / 2 };
+    expect(Math.hypot(grab.x - centre.x, grab.y - centre.y)).toBeCloseTo(Math.hypot(50, 50), 9);
+    const [o, r] = before;
+    expect(Math.atan2(r.y - o.y, r.x - o.x)).toBeCloseTo(1, 9);
+    drag(target, [centre, { x: centre.x + 10, y: centre.y + 7 }]);
+    overlay(target).corners.forEach((corner, i) =>
+      close(corner, { x: before[i]!.x + 10, y: before[i]!.y + 7 }),
+    );
+    key(target, 'ArrowRight');
+    close(overlay(target).corners[0], { x: o.x + 11, y: o.y + 7 });
   });
 
   it('stops at the edge, and moves again where it stopped', () => {
@@ -601,7 +670,7 @@ describe('V83-A05 dragging', () => {
     ] as const) {
       const id = picture(target, 100, 100, wide, { zoom: 2 });
       if (flip) ok(target, { type: 'flipNodes', ids: [id], axis: 'horizontal' });
-      ok(target, { type: 'rotateNodes', ids: [id], angle } as Command);
+      ok(target, { type: 'rotateNodes', ids: [id], angle });
       enter(id);
       const before = overlay(target).corners;
       const corner = before[index];
@@ -733,7 +802,7 @@ describe('V83-A05 dragging', () => {
     ok(target, {
       type: 'setFrames',
       frames: [{ id: rest, frame: { x: 200, y: 20, width: 20, height: 20 } }],
-    } as Command);
+    });
     const id = picture(target);
     enter(id);
     // On the faint part of the image, outside the shape: still a move.

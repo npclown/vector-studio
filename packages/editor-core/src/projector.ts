@@ -252,8 +252,8 @@ export function composePaint(
 /**
  * V32-M5, S4: the scene image paint of `paint` in a node box `w × h` (image `iw × ih`, from
  * `images`). The transform maps the image's unit square to node-local space: `stretch` the box;
- * `fill` the image scaled by `max(w/iw, h/ih)` and centred, or as its crop says (V83-P1), `fit` by `min` and centred; `tile`
- * `iw·scale × ih·scale` from the top-left. Wraps: `stretch`, `fill` extend on both axes; `fit`
+ * `fill` the image scaled by `max(w/iw, h/ih)` and centred, or as its crop says (V83-P1), `fit`
+ * by `min` and centred; `tile` `iw·scale × ih·scale` from the top-left. Wraps: `stretch`, `fill` extend on both axes; `fit`
  * extends on the axis the image spans and decals the letterboxed one (both extend when the
  * aspects match); `tile` repeats on both. A flipped paint is then
  * mirrored (V67-E2). Null for a zero-size axis, no table or no entry.

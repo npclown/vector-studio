@@ -145,7 +145,7 @@ type ImageSourceResult =
 - **V32-Q2 storage.** (a) base64 in the document's `images` table; (b) a host asset store port with keys only in the document. (a) keeps documents self-contained (clipboard, persistence, export); (b) is the remedy if document size hurts.
 - **V32-Q3 realization.** (a) one texture per image, bound per draw, in the one paint variant set (K6); (b) a shared atlas; (c) separate image variants beside `+paint-v0`. (a) keeps full resolution and simple eviction; (c) doubles the paint variant set for no pixel difference.
 - **V32-Q4 image strokes.** (a) not supported; (b) supported. (a) keeps one texture per draw.
-- **V32-Q5 crop mode.** (a) not in v1; (b) Figma's Crop with a stored image transform. Backlog until 2026-12-24, then ([V-83](viz-v83-image-crop-contract.md)).
+- **V32-Q5 crop mode.** (a) not in v1; (b) Figma's Crop with a stored image transform. Backlog until 2026-12-24, then added by [V-83](viz-v83-image-crop-contract.md).
 
 ## 10. Disclosed limits and backlog
 

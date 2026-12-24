@@ -1057,8 +1057,8 @@ function readCrop(record: Record<string, unknown>, path: Path): { crop?: ImageCr
 
 /**
  * V32-M3: a fill slot's paint, a `Paint` or an image paint (exactly `kind, image, scaleMode,
- * scale`, and the optional `flipX` and `flipY`, V67-S1, and `crop`, V83-S1). Whether `image` names a table entry
- * is checked with the document (V32-M4).
+ * scale`, and the optional `flipX` and `flipY`, V67-S1, and `crop`, V83-S1). Whether `image` names
+ * a table entry is checked with the document (V32-M4).
  */
 function readFillPaint(value: unknown, path: Path): FillPaint {
   if (!isPlainObject(value) || value.kind !== 'image') return readPaint(value, path);
