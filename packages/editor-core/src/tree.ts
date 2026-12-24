@@ -136,6 +136,14 @@ export function clipsChildren(node: NodeV8 | undefined): boolean {
   return isFrameLike(node) || node?.type === 'maskGroup';
 }
 
+/**
+ * V84-S1: whether a frame or symbol shows its content outside its box. It still counts as a clip
+ * level (V84-S3), so opening or closing a frame never changes the depth rule.
+ */
+export function isOpen(node: NodeV8 | undefined): boolean {
+  return (node?.type === 'frame' || node?.type === 'symbol') && node.clipContent === false;
+}
+
 /** Clip levels above a node: one per `frame`, `maskGroup` or `symbol` ancestor (section 4.3). */
 export function clipDepth(tree: TreeView, id: string): number {
   return ancestors(tree, id).filter(clipsChildren).length;

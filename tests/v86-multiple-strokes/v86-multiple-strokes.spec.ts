@@ -62,7 +62,7 @@ const widths = (page: Page, id: string) =>
   page.evaluate((node) => {
     const { nodes } = (window as unknown as { __p5Host: Hook }).__p5Host.editor.getSnapshot()
       .document;
-    const { stroke, moreStrokes } = nodes[node] as {
+    const { stroke, moreStrokes } = nodes[node] as unknown as {
       stroke: Stroke | null;
       moreStrokes?: Stroke[];
     };

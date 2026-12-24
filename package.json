@@ -81,6 +81,7 @@
     "test:v64-first-draw": "playwright test --config playwright.v64-first-draw.config.ts",
     "test:v73-opacity-keys": "playwright test --config playwright.v73-opacity-keys.config.ts",
     "test:v78-auto-layout": "playwright test --config playwright.v78-auto-layout.config.ts",
+    "test:v84-clip-content": "playwright test --config playwright.v84-clip-content.config.ts",
     "test:e26": "playwright test --config playwright.e26.config.ts",
     "test:e41-next-host": "playwright test --config playwright.e41-studio.config.ts",
     "test:v34-next-host": "playwright test --config playwright.v34-studio.config.ts",

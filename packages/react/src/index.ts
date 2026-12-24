@@ -185,6 +185,7 @@ export type {
   Modifiers,
   NodeBaseV2,
   NodeBindings,
+  NodeClip,
   NodeEffects,
   NodeFills,
   NodeStrokes,

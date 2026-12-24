@@ -171,8 +171,9 @@ function fill(value: Fill): Ordered {
 /**
  * A v8 node: the v6 fields with `fills` in `fill`'s place (V35-S2), then `layoutGrids` (V38-S2),
  * `blendMode` (V35-S2), `effects` (E41-S1), `autoLayout`, `layoutSizing`, `layoutPosition` and
- * `layoutLimits` when present (V34-S4, V78-S2, V78-S3), `locked` only when true (V31-S1), a
- * text's or instance's flips (V67-S3), then `bindings` when present (V39-S7).
+ * `layoutLimits` when present (V34-S4, V78-S2, V78-S3), `clipContent` only when false (V84-S1),
+ * `locked` only when true (V31-S1), a text's or instance's flips (V67-S3), then `bindings` when
+ * present (V39-S7).
  */
 function nodeV8(value: NodeV8): Ordered {
   const fills = 'fills' in value ? value.fills : null;
@@ -224,6 +225,9 @@ function nodeV8(value: NodeV8): Ordered {
       if (layout.layoutLimits[key] !== undefined) limits[key] = layout.layoutLimits[key];
     }
     node.layoutLimits = limits;
+  }
+  if ((value.type === 'frame' || value.type === 'symbol') && value.clipContent === false) {
+    node.clipContent = false;
   }
   if (value.locked === true) node.locked = true;
   if (value.type === 'text' || value.type === 'instance') Object.assign(node, flips(value));

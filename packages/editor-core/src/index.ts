@@ -89,6 +89,7 @@ export type {
   ModelErrorCode,
   NodeBaseV2,
   NodeBindings,
+  NodeClip,
   NodeEffects,
   NodeFills,
   NodeStrokes,

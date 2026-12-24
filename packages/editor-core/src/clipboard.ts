@@ -43,6 +43,7 @@ import {
   childrenOf,
   documentTree,
   isContainer,
+  isOpen,
   isFrameLike,
   nodePath,
   pageInstances,
@@ -354,7 +355,8 @@ function readFields(
     }
     // Below schema v8 a node has no `autoLayout` or `layoutSizing` (V-34 contract, section 2):
     // both are unknown keys there, and absent means no auto layout and fixed sizing. So are a
-    // text's and an instance's flips (V67-S2) and `moreStrokes` (V86-S2).
+    // text's and an instance's flips (V67-S2), a frame's `clipContent` (V84-S1) and `moreStrokes`
+    // (V86-S2).
     const layoutWritten =
       schemaVersion < 8 && isRecord(raw)
         ? (
@@ -363,6 +365,7 @@ function readFields(
               'layoutSizing',
               'layoutPosition',
               'layoutLimits',
+              'clipContent',
               'flipX',
               'flipY',
               'moreStrokes',
@@ -1187,6 +1190,8 @@ export function paste(
           effects: node.effects.length > 0 ? node.effects : how.source.effects,
           // V-38 contract, V38-S2: the source's layout grids.
           ...(how.source.layoutGrids === undefined ? {} : { layoutGrids: how.source.layoutGrids }),
+          // V84-E4: and whether its content shows outside.
+          ...(isOpen(how.source) ? { clipContent: false as const } : {}),
           // V39-E4: as `detachInstances`, the source's paint bindings and the instance's own.
           ...detachedBindings(how.source, node as InstanceNodeV8),
         });

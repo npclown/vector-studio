@@ -588,6 +588,22 @@ describe('V86-A04 hits, colours and bounds', () => {
     expect(grown(instance)).toBe(6);
   });
 
+  it('spans the strokes and the content of a frame that does not clip (V-84)', () => {
+    const target = editor();
+    const id = create(target, 'frame', [S(RED, 2), S(BLUE, 20)]);
+    ok(target, {
+      type: 'createRectangle',
+      frame: { x: BOX.x, y: BOX.y - 50, width: 10, height: 10 },
+      stroke: null,
+      parent: id,
+    });
+    const box = () => visualBounds(doc(target), node(target, id));
+    expect(BOX.y - box().y).toBe(10);
+    ok(target, { type: 'setNodeProps', id, props: { clipContent: false } });
+    expect(BOX.y - box().y).toBe(50);
+    expect(BOX.x - box().x).toBe(10);
+  });
+
   it('picks a segment of an edited path within its widest stroke', () => {
     const target = editor();
     const id = create(target, 'path', [S(RED, 2), S(BLUE, 24)]);

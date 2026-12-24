@@ -118,6 +118,8 @@ import {
   TEXT_SIZINGS,
   TEXT_SIZING_NAMES,
   TRANSFORM_FIELDS,
+  clipCommand,
+  clipSection,
   commonOf,
   commonText,
   constrainedNodes,
@@ -264,6 +266,7 @@ function TransformSection({
   const key = JSON.stringify(selection);
   const [note, setNote] = useState({ selection: key, shown: false });
   if (note.selection !== key) setNote({ selection: key, shown: false });
+  const clip = clipSection(nodes);
   return (
     <Section legend="Transform">
       <div
@@ -317,6 +320,22 @@ function TransformSection({
           ))}
         </div>
       </div>
+      {clip !== null && (
+        <label style={{ display: 'block', marginTop: 6 }}>
+          <input
+            type="checkbox"
+            aria-label="Clip content"
+            data-testid="clip-content"
+            data-mixed={clip.clips.state === 'one' ? undefined : 'true'}
+            ref={(input) => {
+              if (input !== null) input.indeterminate = clip.clips.state === 'mixed';
+            }}
+            checked={clip.clips.state === 'one' && clip.clips.value}
+            onChange={() => void run(clipCommand(clip))}
+          />{' '}
+          Clip content
+        </label>
+      )}
       {note.shown && (
         <p data-testid="flip-note" role="status" style={{ margin: '6px 0 0', opacity: 0.7 }}>
           {FLIP_NOTE}
