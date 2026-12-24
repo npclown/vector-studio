@@ -79,6 +79,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-65 | The selection outline is easy to see on new green shapes and on any other colour: a 2 px blue line with a white edge (user request 2026-12-24) | Full | Done | Done 2026-12-24 (#627), headed Chrome and Edge 19/19 each ([contract](viz-v65-selection-outline-contract.md#6-record)) |
 | V-70 | Strikethrough, nine font weights, vertical alignment and bullet lists (gap list feature 4, user request 2026-12-24) | Full | Contract | Contract approved 2026-12-24; implementation waits for V-67's document change ([contract](viz-v70-text-formatting-contract.md)) |
 | V-71 | Strokes inside or outside a shape's edge, beside today's centred stroke (user request 2026-12-24) | Full | Contract | Contract ADOPTED 2026-12-24; U2 (renderer) next, U3 (document, editor, exports, panel) after the format changes of V-67 and V-70 ([contract](viz-v71-stroke-position-contract.md)) |
+| V-75 | Outline strokes (a stroke becomes an editable filled shape) and simplify paths (fewer points, same shape), by menu, panel and Ctrl+Alt+O (feature inventory, user request 2026-12-24) | Full | In progress | Contract ADOPTED 2026-12-24, implementation started ([contract](viz-v75-outline-simplify-contract.md)) |
 
 ## V-1: path appearance editing
 
