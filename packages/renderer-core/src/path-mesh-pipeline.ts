@@ -864,11 +864,11 @@ export class PathMeshPipeline {
       // Evaluated afresh: the kept outcome goes, so it holds no entry the budget has evicted. A
       // clean outcome of this evaluation is kept again below.
       this.#pathFrames.delete(path.id);
-      // V71-K5: a path that lost its stroke has left the state, so a stroke set again notifies.
+      // V71-K5: a path that lost its stroke, or became a mask, has left the state, so a stroke set again notifies.
       const strokeState = stateKey(path.id, 'stroke');
       if (
         this.#states.get(strokeState)?.code === 'stroke-align-unsupported' &&
-        !isAlignedStroke(node.style.stroke)
+        (path.maskSource === true || !isAlignedStroke(node.style.stroke))
       ) {
         frameStates.set(strokeState, null);
       }
@@ -1112,9 +1112,16 @@ export class PathMeshPipeline {
             stateKey(path.id, 'stroke'),
             Object.freeze({ nodeId: path.id, paint: 'stroke', code: 'stroke-align-unsupported' }),
           );
-          if (path.node.style.fill !== null) {
-            draws.push(...pathDraws.filter((draw) => draw.paint === 'fill'));
-          }
+          const alone =
+            path.node.style.fill === null
+              ? []
+              : pathDraws.filter((draw) => draw.paint !== 'stroke');
+          draws.push(...alone);
+          // A delta frame is assembled from the segments.
+          segments.set(
+            path.id,
+            Object.freeze({ entries: entries as MeshEntry[], draws: alone, overlay: null }),
+          );
           continue;
         }
         draws.push(...served);
