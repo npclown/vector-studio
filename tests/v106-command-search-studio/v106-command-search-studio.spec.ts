@@ -31,6 +31,11 @@ const state = (page: Page) =>
     };
   });
 
+const zoom = (page: Page) =>
+  page.evaluate(
+    () => (window as unknown as { __p5Host: Hook }).__p5Host.editor.getSnapshot().viewport.zoom,
+  );
+
 /** Opens the search with its key from the canvas, types `query` and waits for `id` to be active. */
 async function find(page: Page, query: string, id: string) {
   await canvas(page).focus();
@@ -60,11 +65,13 @@ test('New file asks before it replaces a document, and Cancel gives the keys bac
   await ok(page, { type: 'setSelection', ids: [a] });
   await page.keyboard.press('Delete');
   expect((await state(page)).layers).toBe(0);
-  // A blank document is replaced without the question, as the button does.
+  // A blank document starts new without the question, as the button does: the view goes back.
+  await ok(page, { type: 'setViewport', camera: { position: { x: 300, y: 200 }, zoom: 2 } });
   await find(page, 'new file', 'host-new-file');
   await page.keyboard.press('Enter');
   await expect(dialog(page)).toBeHidden();
   await expect(question).toBeHidden();
+  await expect.poll(() => zoom(page)).toBe(1);
 });
 
 test('Save file and Export download as their buttons do', async ({ page }) => {
@@ -167,4 +174,7 @@ test('the list of files opens where the browser stores files, and is no entry el
   await page.keyboard.press('Enter');
   await expect(dialog(page)).toBeHidden();
   await expect(page.getByTestId('files-dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('files-dialog')).toBeHidden();
+  await expect(page.locator('.vs-canvas canvas').first()).toBeFocused();
 });

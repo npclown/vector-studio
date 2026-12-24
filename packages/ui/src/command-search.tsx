@@ -23,7 +23,8 @@ export type CommandSearchProps = Readonly<{
   /** `EditorCanvas`'s prop of that name: whether Ctrl or Cmd+Shift+K places an image. */
   placeImageShortcut?: boolean;
   /**
-   * V106-U1: the host's own commands, such as a file menu's, listed after the editor's. Pass a
+   * V106-U1: the host's own commands, such as a file menu's, listed after the editor's named
+   * entries and before "Other". Pass a
    * list that changes only when a command does.
    */
   commands?: readonly HostCommand[];

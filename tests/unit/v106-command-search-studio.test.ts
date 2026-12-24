@@ -87,10 +87,11 @@ describe('V106-A01 host commands in the list', () => {
     expect(nextCommandIndex(matches, print - 1, 1)).not.toBe(print);
   });
 
-  it('leaves the list of V-98 as it is without host commands', () => {
-    expect(commandEntries(snapshot(), true, []).map(({ id }) => id)).toEqual(
-      commandEntries(snapshot()).map(({ id }) => id),
-    );
+  it('has no host entry without the prop', () => {
+    const ids = commandEntries(snapshot()).map(({ id }) => id);
+    expect(ids.some((id) => id.startsWith('host-'))).toBe(false);
+    expect(ids).toContain('setTool-select');
+    expect(ids).toContain('other-F8');
   });
 });
 

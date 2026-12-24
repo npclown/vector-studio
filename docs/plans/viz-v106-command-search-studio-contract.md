@@ -12,7 +12,7 @@ No change to the editor (`editor-core`), the document format, the keymap, the re
 
 ## 2. Interface
 
-- **V106-U1 host commands (`ui`).** `CommandSearch` takes an optional `commands`: a list of `HostCommand`, each `{ id, label, group, shortcut?, disabled?, run }`. They are entries like the editor's own: searched by name and group by the rules of V98-U3, greyed and not run when `disabled`, shown with `shortcut` as given. They come after the editor's named entries and before "Other", in the order given; an entry's test ID is `command-host-<id>`. Picking one calls `onRun` first and then `run()`, with no editor command sent by the search itself. Without the prop the list is as before.
+- **V106-U1 host commands (`ui`).** `CommandSearch` takes an optional `commands`: a list of `HostCommand`, each `{ id, label, group, shortcut?, disabled?, run }`. They are entries like the editor's own: searched by name and group by the rules of V98-U3, greyed and not run when `disabled`, shown with `shortcut` as given. They come after the editor's named entries and before "Other", in the order given; an entry's test ID is `command-host-<id>`. Picking one calls `onRun` first and then `run()`, with no editor command sent by the search itself. A command's `id` is unique among the host's. Without the prop the list holds the editor's entries only.
 - **V106-U2 "Select same …" (`ui`, `commandEntries`).** One entry for each property of V102, in the menu's order and with the menu's labels, under Selection after its named entries; test ID `command-select-same-<property>`. All six are always listed. An entry is disabled when the menu has no such item or a disabled one (V102-M1: not exactly one layer selected, the layer does not have the property, or no other layer shares it), and runs what the item runs: `setSelection` with the item's layers.
 - **V106-U3 the studio's commands (`next-host`).** The studio gives the search one command for each of these controls, read when the box opens:
 
@@ -23,27 +23,28 @@ No change to the editor (`editor-core`), the document format, the keymap, the re
   | Open file… | File | `open-file-button` |
   | Show all files | File | `files` |
   | Import SVG… | File | `import-button` |
-  | the export button's own text, such as "Export page" | File | `export-button` |
+  | the export button's own text, such as "Export page Page 1" | File | `export-button` |
   | Add page | Pages | `add-page` |
   | Duplicate page | Pages | `duplicate-page` |
   | Remove page | Pages | `remove-page` |
 
-  A command presses its control (`click()`), so every rule of the control holds: the question before New file replaces a document, the leave question of stored files, the export panel's chosen format and scale. It is greyed while the control is disabled, and absent while the studio does not show the control (the file list without browser storage). The control is looked up again when the command runs; if it is gone or disabled by then, nothing happens.
+  A command presses its control (`click()`), so every rule of the control holds: the question before New file replaces a document, the leave question of stored files, the export panel's chosen format and scale. It is greyed when the control was disabled as the box opened, and absent while the studio does not show the control (the file list without browser storage). The control is looked up again when the command runs; if it is gone or disabled by then, nothing happens.
 - **V106-U4 focus.** As for every command (V98-U5), the box closes and the canvas takes the focus before the control is pressed. A dialog the control opens (the New file question, the file list) then opens over the canvas and gives the focus back to the canvas when it closes. A file picker (Open file, Import SVG) opens from the Enter or click that picked the entry.
 
 ## 3. Acceptance
 
 | ID | Check | Kind |
 | --- | --- | --- |
-| V106-A01 | U1: host commands are in the list after the named entries and before Other, in order; found by name and by group; a disabled one is greyed and skipped by the arrow keys; the given shortcut shows; without the prop the list equals V-98's | Unit |
+| V106-A01 | U1: host commands are in the list after the named entries and before Other, in order; found by name and by group; a disabled one is greyed and skipped by the arrow keys; the given shortcut shows; without the prop the list has no host entry and is the same list without them | Unit |
 | V106-A02 | U2: six entries in the menu's order with its labels; disabled with none or two layers selected, for a property the layer does not have and when no other layer matches; running one selects what the menu's item selects | Unit |
 | V106-A03 | U3: the studio's list from a document fragment: the nine entries with their groups; the export entry carries the button's text; a disabled control gives a greyed entry; a missing control gives none; running presses the control once and does nothing when it has gone or is disabled | Unit |
-| V106-A04 | In the studio with real keys: "new file" and Enter on a document with a layer opens the question, and Cancel gives the keys back to the canvas; "save" downloads the file; "open file" and "import" open a file picker; "export" downloads with the panel's format; "add page" adds a page and "remove page" is greyed with one page; "same fill" selects the two layers of one fill; the V-98 suite passes unchanged | Browser, `test:v106-command-search-studio` and `test:v98-command-search`; headed in Chrome and Edge |
+| V106-A04 | In the studio with real keys: "new file" and Enter on a document with a layer opens the question, and Cancel gives the keys back to the canvas; "save" downloads the file; "open file" and "import" open a file picker; "export" downloads with the panel's format; "add page" adds a page and "remove page" is greyed with one page; "same fill" selects the two layers of one fill; the file list and the New file question give the focus back to the canvas; the V-98 suite passes unchanged | Browser, `test:v106-command-search-studio` and `test:v98-command-search`; headed in Chrome and Edge |
 | V106-A05 | `pnpm check`, `pnpm build`; the m8, v51, v66 and v102 browser suites | As named |
 
 ## 4. Known limits
 
-- The list is read when the box opens. The studio's controls do not change while the modal box is open, except through background work such as the end of an export; a command whose control was disabled meanwhile does nothing.
+- The list is read when the box opens and not again. A control that background work changes while the box is open, such as the end of an export, an import or the loading of stored work, keeps its entry as it was: one that was disabled stays greyed until the box is opened again, and one that has become disabled does nothing when picked.
+- Not tested through the search: the leave question of stored files (it is the control's own, V-66), and that `onRun` is called before a host command's `run`, which is the one code path of every entry.
 - Still not in the list: the style and variable buttons of the Local styles panel, the frame presets, the pages by name, the files by name, the export format and scale, and the property panel's fields.
 - The right-click menu's other items that have no key are in the list only where V-98 or this contract names them. An item added to the menu later is added to the search by its own change.
 - A host other than the studio gets no studio commands; it passes its own through `commands`.
@@ -57,4 +58,4 @@ No change to the editor (`editor-core`), the document format, the keymap, the re
 
 ## 6. Documents
 
-`docs/requirements.md` (command search), `docs/host-api.md` (`CommandSearch`'s `commands`), the V-98 contract's limit, and the track's status row. Reviews and checks are in the [record](../evidence/v106/record.md).
+`docs/requirements.md` (command search), `docs/host-api.md` (`CommandSearch`'s `commands`), the limits of the V-98 and V-102 contracts, and the track's status row. Reviews and checks are in the [record](../evidence/v106/record.md).

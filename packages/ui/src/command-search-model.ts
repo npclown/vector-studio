@@ -27,6 +27,7 @@ export type CommandEntry = Readonly<{
  * studio's New file: test ID `command-host-<id>`.
  */
 export type HostCommand = Readonly<{
+  /** Unique among the host's commands. */
   id: string;
   label: string;
   group: string;
@@ -96,6 +97,11 @@ export const NEEDS_SELECTION: ReadonlySet<string> = new Set([
 /** The group of the shortcut list that the "Select same ..." entries join. */
 const SELECTION = 'Selection';
 
+// V106-U2: the menu's "Select same ..." items come after the last searched name of Selection.
+const LAST_SELECTION = NAMED_ACTIONS.filter(
+  ({ group, action }) => group === SELECTION && !NOT_SEARCHED.has(action),
+).at(-1);
+
 const CLIPBOARD_KEYS: Readonly<Record<string, string>> = { copy: 'C', cut: 'X', paste: 'V' };
 
 function disabled(input: CommandSearchInput, action: string): boolean {
@@ -151,10 +157,6 @@ export function commandEntries(
   const { keymap, selection, document } = input;
   const mac = macKeymap(keymap);
   const entries: CommandEntry[] = [];
-  // V106-U2: the menu's "Select same ..." items, after the last name of Selection.
-  const lastSelection = NAMED_ACTIONS.filter(
-    ({ group, action }) => group === SELECTION && !NOT_SEARCHED.has(action),
-  ).at(-1);
   const sames = selectSameActions(document, input.activePage, selection);
   for (const named of NAMED_ACTIONS) {
     const { group, label, action, args } = named;
@@ -194,7 +196,7 @@ export function commandEntries(
         run: (execute) => execute({ type: 'setSnapping', enabled: !input.snapping }),
       });
     }
-    if (named === lastSelection) {
+    if (named === LAST_SELECTION) {
       for (const property of SAME_PROPERTIES) {
         const ids = sames.find((same) => same.property === property)?.ids ?? null;
         entries.push({
