@@ -15,6 +15,7 @@ import {
   shape,
   type Outcome,
 } from '../support/v71-stroke-oracle.js';
+import { strokeListFixtures } from '../support/v86-stroke-documents.js';
 
 // V-71 contract (docs/plans/viz-v71-stroke-position-contract.md), V71-A09: the PNG that the studio
 // exports, and the exported SVG as the browser draws it, against V71-G1 for the shapes of V71-A06,
@@ -183,8 +184,23 @@ function gradientFill(fixtures: readonly DocumentFixture[]): DocumentFixture {
   return { ...base, id: `${base.id} gradient fill`, document };
 }
 
-for (const align of ['inside', 'outside'] as const) {
-  test(`V71-A09 ${align} strokes in an exported PNG and SVG`, async ({ page }) => {
+const positions = (align: 'inside' | 'outside') => {
+  const shapes = documentFixtures(align);
+  return [
+    ...shapes,
+    ...imageFills(shapes),
+    gradientFill(shapes),
+    ...(align === 'outside' ? [smallSquare()] : []),
+  ];
+};
+
+for (const [name, fixturesOf] of [
+  ['V71-A09 inside strokes', () => positions('inside')],
+  ['V71-A09 outside strokes', () => positions('outside')],
+  // V-86 contract (docs/plans/viz-v86-multiple-strokes-contract.md).
+  ['V86-A06 three strokes of a layer', strokeListFixtures],
+] as const) {
+  test(`${name} in an exported PNG and SVG`, async ({ page }) => {
     test.setTimeout(300_000);
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
@@ -195,13 +211,7 @@ for (const align of ['inside', 'outside'] as const) {
     await expect(page.getByTestId('export-panel')).toBeVisible();
     const failures: Record<string, string[]> = {};
     const report: Record<string, Omit<Outcome, 'failures'>> = {};
-    const shapes = documentFixtures(align);
-    const fixtures = [
-      ...shapes,
-      ...imageFills(shapes),
-      gradientFill(shapes),
-      ...(align === 'outside' ? [smallSquare()] : []),
-    ];
+    const fixtures = fixturesOf();
     for (const fixture of fixtures) {
       await ok(page, { type: 'loadDocument', document: fixture.document });
       await ok(page, { type: 'setSelection', ids: [fixture.root] });
@@ -248,7 +258,7 @@ for (const align of ['inside', 'outside'] as const) {
     });
     console.log(
       [
-        `V71-A09 worst settled difference, worst seam: ${align}, ${test.info().project.name}, ${fixtures.length} fixtures`,
+        `Worst settled difference, worst seam: ${name}, ${test.info().project.name}, ${fixtures.length} fixtures`,
         ...lines,
       ].join('\n'),
     );

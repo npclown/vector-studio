@@ -21,6 +21,7 @@ import {
   type ModelSubpath,
 } from './paths.js';
 import { effectiveStrokeAlign, strokeHitRadius } from './stroke-align.js';
+import { nodeStrokes } from './strokes.js';
 import { documentTree, pageOf, spaceOf } from './tree.js';
 import type {
   PagePoint,
@@ -330,13 +331,13 @@ export function pathTargetAt(
   }
   if (target !== null) return target;
   const tolerance = 0.25 / zoom;
-  const align = effectiveStrokeAlign(node.stroke, node.path.verbs);
-  best = strokeHitRadius(
-    node.stroke?.width ?? 0,
-    align,
-    align !== undefined && insidePath(geometry, point, tolerance),
-    4 / zoom,
-  );
+  // V86-E3: the widest reach of the path's strokes.
+  best = 4 / zoom;
+  for (const stroke of nodeStrokes(node)) {
+    const align = effectiveStrokeAlign(stroke, node.path.verbs);
+    const inside = align !== undefined && insidePath(geometry, point, tolerance);
+    best = Math.max(best, strokeHitRadius(stroke.width, align, inside, 4 / zoom));
+  }
   for (const [s, subpath] of subpaths.entries()) {
     for (let k = 0; k < subpath.segments.length; k += 1) {
       const points = segmentPolyline(subpath, k, tolerance);

@@ -3,6 +3,7 @@ import { ExpansionCache, sourceAppearance } from './expansion.js';
 import { apply, boundsOfPoints, localTransform } from './geometry.js';
 import { effectiveStrokeAlign, outerWidth } from './stroke-align.js';
 import { isOpen } from './tree.js';
+import { nodeStrokes, withStrokes } from './strokes.js';
 import type { PagePoint } from './types.js';
 
 // M7 contract, section 5.1 (M7-U6 hands-on check, 2026-10-30): the visual bounds of a node in its
@@ -172,7 +173,15 @@ function withChildren(
 }
 
 /** A node's visual box in its own unrotated frame (coordinates of its parent's space). */
-function ownBox({ document, expansions, nodeAt }: Scope, node: NodeV8): Box {
+function ownBox(scope: Scope, node: NodeV8): Box {
+  // V86-E3: the box over every stroke. An open frame's content (V84-R3) is measured once below.
+  const strokes = nodeStrokes(node);
+  if (strokes.length > 1 && !('children' in node)) {
+    return strokes
+      .map((stroke) => ownBox(scope, withStrokes(node, [stroke]) as NodeV8))
+      .reduce(union);
+  }
+  const { document, expansions } = scope;
   switch (node.type) {
     case 'rectangle':
     case 'ellipse': {
@@ -192,26 +201,24 @@ function ownBox({ document, expansions, nodeAt }: Scope, node: NodeV8): Box {
     case 'symbol':
     case 'symbolSet': {
       // Content is clipped to the frame unless it is open (V84-R3); a border follows its edge.
-      const box = grow(boxOf(node.frame), borderGrowth(node.stroke));
-      const scope = { document, expansions, nodeAt };
+      const box = grow(boxOf(node.frame), Math.max(0, ...strokes.map(borderGrowth)));
       return isOpen(node) ? withChildren(scope, box, node.frame, node.children, false) : box;
     }
     case 'instance': {
       const source = document.nodes[node.symbol];
-      const stroke = source?.type === 'symbol' ? sourceAppearance(node, source).stroke : null;
-      const box = grow(boxOf(node.frame), borderGrowth(stroke));
+      const drawn = source?.type === 'symbol' ? nodeStrokes(sourceAppearance(node, source)) : [];
+      const box = grow(boxOf(node.frame), Math.max(0, ...drawn.map(borderGrowth)));
       if (!isOpen(source)) return box;
       const result = expansions.expand(document, node.id);
       if (result === null || !result.ok) return box;
       const { nodes, children } = result.expansion;
-      const scope = { document, expansions, nodeAt: (id: string) => nodes.get(id) };
-      return withChildren(scope, box, node.frame, children, false);
+      const inside = { document, expansions, nodeAt: (id: string) => nodes.get(id) };
+      return withChildren(inside, box, node.frame, children, false);
     }
     case 'group':
     case 'maskGroup': {
       // Children are in the container's local space (origin at its frame's top-left); a mask
       // group is bounded by all its children, which contain what its mask lets through.
-      const scope = { document, expansions, nodeAt };
       return withChildren(scope, boxOf(node.frame), node.frame, node.children, true);
     }
     case 'custom':

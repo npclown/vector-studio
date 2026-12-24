@@ -48,6 +48,7 @@ SCENES = {
     "images",
     "inside-stroke-over-fill",
     "layer-blur",
+    "multiple-strokes",
     "opacity-and-blend",
     "shadow-over-blend",
     "shadows",
