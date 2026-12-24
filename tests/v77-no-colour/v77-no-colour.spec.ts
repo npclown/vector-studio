@@ -124,6 +124,13 @@ test('V77-A5 the picker over an image layer is covered until a colour is picked'
   await expect(field).toHaveAttribute('placeholder', 'Image');
   expect(await documentText(page)).toBe(before);
   expect(await picker.evaluate((now, old) => now === old, element)).toBe(true);
+
+  // Black commits when the browser confirms it.
+  await send('input', '#ff8a00');
+  await send('input', '#000000');
+  await send('change', '#000000');
+  await expect(field).toHaveValue('#000000');
+  await expect(cover).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 

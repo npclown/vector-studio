@@ -40,7 +40,7 @@ The other fields of the panel were read for the same faults and have none.
 ## 5. Not included
 
 - The opacity slider rests at 100 % when the selected values differ; the text beside it says `mixed`.
-- Chrome sends no event when the picker opens on black and black is picked, so black cannot be picked while there is no single colour. A typed `#000000` works, as does the swatch in Fill, Stroke and Text. This was so before.
+- Chrome is taken to send no event when the picker opens on black and black is the only colour picked, so black cannot be picked that way while there is no single colour (read from the code, not tried). A typed `#000000` works, as does the swatch in Fill, Stroke and Text. This was so before.
 
 ## 6. Record
 
@@ -50,4 +50,4 @@ The other fields of the panel were read for the same faults and have none.
 - V77-A5 and the browser case of V77-A3, headless: 3/3. [The panel for an image layer without a stroke](../evidence/v77/image-layer.png).
 - V77-A6, headless: v62 5/5, v68 1/1, v57 11/11, e41 8/8, v37 1/1, v49 6/6, m8 18/18, run before that review's fix (the cover's opacity); v62 and v57 again after it.
 - V77-A5 and A6, headed on the main PC (2026-12-24, at `33506183`): PASS, 53 of 53 each in Chrome and Edge: v77 3, v62 5, v68 1, m8 18, v57 11, e41 8, v37 1, v49 6.
-- The hand check of that run found that Escape left the picker black without its cover, in both browsers. Fixed, with the event sequence it recorded as a test; the headed rerun of `test:v77-no-colour` and of the Escape check is NOT RUN yet.
+- The hand check of that run found that Escape left the picker black without its cover, in both browsers. Fixed, with the event sequence it recorded as a test; the headed rerun of `test:v77-no-colour` and of the Escape check is NOT RUN yet. Independent review of the fix at `5f20bc93`: READY; its asked test, black confirmed after another colour, is added.
