@@ -191,6 +191,8 @@ export const MAX_IMAGE_TABLE_BYTES = 256 * 1024 * 1024;
 /** The largest effect radius, and the largest shadow offset magnitude (E41-S3). */
 export const MAX_EFFECT_RADIUS = 1000;
 export const MAX_EFFECT_OFFSET = 10_000;
+/** The largest magnitude of a shadow's spread (V109-S1). */
+export const MAX_EFFECT_SPREAD = 1000;
 
 /** The most guides of one page, and the largest guide value magnitude (V38-S1). */
 export const MAX_GUIDES = 1000;
@@ -2171,11 +2173,17 @@ function readEffects(value: unknown, path: Path, kinds: readonly Effect['kind'][
         radius: readNumber(record.radius, [...entryPath, 'radius'], 0, MAX_EFFECT_RADIUS),
       };
     }
+    // V109-S1: the optional `spread`, after `radius`, at v8 only; 0 normalizes to no key.
+    const spreads = kinds === EFFECT_KINDS_V8 && Object.hasOwn(entry, 'spread');
     const record = readRecord(
       entry,
-      ['kind', 'visible', 'color', 'offsetX', 'offsetY', 'radius'],
+      ['kind', 'visible', 'color', 'offsetX', 'offsetY', 'radius', ...(spreads ? ['spread'] : [])],
       entryPath,
     );
+    const spread = () =>
+      spreads
+        ? readNumber(record.spread, [...entryPath, 'spread'], -MAX_EFFECT_SPREAD, MAX_EFFECT_SPREAD)
+        : 0;
     return {
       kind,
       visible: readBoolean(record.visible, [...entryPath, 'visible']),
@@ -2193,9 +2201,12 @@ function readEffects(value: unknown, path: Path, kinds: readonly Effect['kind'][
         MAX_EFFECT_OFFSET,
       ),
       radius: readNumber(record.radius, [...entryPath, 'radius'], 0, MAX_EFFECT_RADIUS),
+      ...spreadField(spread()),
     };
   });
 }
+
+const spreadField = (spread: number) => (spread === 0 ? {} : { spread });
 
 /** V67-S1: the node types with `flipX` and `flipY`. */
 function takesFlip(type: string): boolean {

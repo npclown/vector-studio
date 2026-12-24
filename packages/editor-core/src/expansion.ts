@@ -1,4 +1,5 @@
 import { frameSceneCount, leafSceneCount } from './fills.js';
+import { spreadSceneBound } from './shadow-spread.js';
 import {
   paragraphCount,
   paragraphsField,
@@ -257,7 +258,9 @@ export function sceneCount(objects: readonly NodeV8[]): number {
   let count = 0;
   for (const node of objects) {
     count +=
-      node.type === 'frame' ? frameSceneCount(node.fills, nodeStrokes(node)) : leafSceneCount(node);
+      node.type === 'frame'
+        ? frameSceneCount(node.fills, nodeStrokes(node), node.effects)
+        : leafSceneCount(node);
   }
   return count;
 }
@@ -273,18 +276,28 @@ export function overrideExtra(
   nodeAt: (id: string) => NodeV8 | undefined,
 ): number {
   const overrides = instance.overrides;
-  if (overrides === undefined) return 0;
+  // V109-R5: the instance's own effects can add shadow nodes to its frame unit.
+  const own = spreadSceneBound('frame', instance.effects);
+  if (overrides === undefined) return own;
   const count = (node: NodeV8) =>
     node.type === 'frame' || node.type === 'symbol'
-      ? frameSceneCount(node.fills, nodeStrokes(node))
+      ? frameSceneCount(node.fills, nodeStrokes(node), node.effects)
       : leafSceneCount(node);
-  let extra = 0;
+  let extra = own;
   for (const key of Object.keys(overrides)) {
     const node = nodeAt(key);
     if (node === undefined) continue;
-    const { fills, stroke, moreStrokes } = overrides[key]!;
-    if (fills === undefined && stroke === undefined && moreStrokes === undefined) continue;
-    const props = { fills, stroke, moreStrokes } as NodeOverride;
+    const { fills, stroke, moreStrokes, effects } = overrides[key]!;
+    if (
+      fills === undefined &&
+      stroke === undefined &&
+      moreStrokes === undefined &&
+      effects === undefined
+    ) {
+      continue;
+    }
+    // V109-R5: overridden effects can add shadow nodes.
+    const props = { fills, stroke, moreStrokes, effects } as NodeOverride;
     const applied = applyOverride(node, { props });
     extra += Math.max(0, count(applied) - count(node));
   }
@@ -530,7 +543,7 @@ export class ExpansionCache {
           nodeChild,
           // The instance's outer and content nodes, and its background and border when present.
           count:
-            frameSceneCount(node.fills, nodeStrokes(node)) +
+            frameSceneCount(node.fills, nodeStrokes(node), node.effects) +
             children.reduce((sum, child) => sum + child.count, 0),
         };
     this.sources.set(id, state);

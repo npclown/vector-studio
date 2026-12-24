@@ -513,6 +513,22 @@ describe('V108-A03: values', () => {
     expect((at(e, t) as Extract<NodeV8, { type: 'text' }>).runs[0]!.size).toBeLessThan(0.5);
   });
 
+  it("scales a shadow's spread (V-109), holds it in its range and adds none", () => {
+    const e = editor();
+    const a = rect(e, f(0, 0, 10, 10));
+    patch(e, a, {
+      effects: [{ ...shadow, spread: 3 }, { ...shadow, kind: 'innerShadow', spread: -600 }, shadow],
+    });
+    scale(e, [a], 2);
+    const effects = () => field(e, a, 'effects') as { spread?: number }[];
+    expect(effects().map((effect) => effect.spread)).toEqual([6, -1000, undefined]);
+    expect(effects()[2]).not.toHaveProperty('spread');
+    scale(e, [a], 0.5);
+    expect(effects().map((effect) => effect.spread)).toEqual([3, -500, undefined]);
+    scale(e, [a], 100);
+    expect(effects().map((effect) => effect.spread)).toEqual([300, -1000, undefined]);
+  });
+
   it('holds an image scale in its range', () => {
     const e = editor();
     const a = rect(e, f(0, 0, 10, 10));

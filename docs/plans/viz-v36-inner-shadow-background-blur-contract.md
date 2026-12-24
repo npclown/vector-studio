@@ -48,7 +48,7 @@ type Effect =
 
 ### 4.1 Semantics (V36-Q1 (a))
 
-E41 section 5.1 with `L` the root's content at opacity 1 and `c` a leaf root's content opacity (1 for a container). Inner shadows use the **hardened coverage** `h(p) = min(127 × α(L)(p) / c, 1)`, Figma's `hardAlpha`: any paint at alpha ≥ 1/127 covers fully, so a translucent fill gets an edge shadow, not a tinted interior, as in Figma and CSS `inset`. Each visible inner shadow `j`, in list order:
+E41 section 5.1 with `L` the root's content at opacity 1 and `c` a leaf root's content opacity (1 for a container). Inner shadows use the **hardened coverage** `h(p) = min(127 × α(L)(p) / c, 1)`, Figma's `hardAlpha`: any paint at alpha ≥ 1/127 covers fully, so a translucent fill gets an edge shadow, not a tinted interior, as in Figma and CSS `inset`. Each visible inner shadow `j`, in list order: (Amended 2026-12-25 by [V-109](viz-v109-shadow-spread-contract.md): on a layer that shows spread an inner shadow follows the layer's outline instead of the hardened coverage, V109-R4.)
 
 `Iⱼ(p) = colorⱼ × h(p) × (1 − (G_σⱼ ∗ h)(p − offsetⱼ))`
 

@@ -1,6 +1,7 @@
 import {
   MAX_EFFECT_OFFSET,
   MAX_EFFECT_RADIUS,
+  MAX_EFFECT_SPREAD,
   MAX_GRID_SIZE,
   MAX_GRID_VALUE,
   MAX_IMAGE_SCALE,
@@ -58,6 +59,10 @@ function scaledEffect(effect: Effect, k: number): Effect {
     offsetX: within(effect.offsetX * k, -MAX_EFFECT_OFFSET, MAX_EFFECT_OFFSET),
     offsetY: within(effect.offsetY * k, -MAX_EFFECT_OFFSET, MAX_EFFECT_OFFSET),
     radius,
+    // V-109: an absent spread is 0 and stays absent.
+    ...(effect.spread !== undefined && {
+      spread: within(effect.spread * k, -MAX_EFFECT_SPREAD, MAX_EFFECT_SPREAD),
+    }),
   };
 }
 
