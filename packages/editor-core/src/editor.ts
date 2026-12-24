@@ -75,9 +75,12 @@ import {
   styleKeyOnOver,
   TextLayoutCache,
   layoutRequest,
+  nodeText,
+  paragraphAt,
   requestRun,
   styleBefore,
   textLength,
+  touchedParagraphs,
   type TextLayouter,
 } from './text.js';
 import { emptySplit, probeNow, textProbe, type RelayoutSplit } from './text-probe.js';
@@ -98,7 +101,8 @@ import {
   editableText,
   nodeTarget,
   pendingParentHolds,
-  pendingRequest,
+  pendingNode,
+  pendingParagraphs,
   pendingTarget,
   textEditOverlay,
   type TextEditTarget,
@@ -467,6 +471,7 @@ const DOCUMENT_COMMANDS = new Set([
   'createText',
   'setText',
   'setTextStyle',
+  'setTextList',
   'setTextProps',
   'refitText',
   // V-32 contract, V32-E2.
@@ -512,7 +517,7 @@ const RELATIVE_COMMANDS: ReadonlySet<string> = new Set([
  * section 7.3), then run on the committed document: every document command, `undo`, `redo`,
  * `loadDocument`, `setTool`, `setSelection`, `setScope`, `enterTextEdit`, `enterPathEdit`,
  * `exitTextEdit`, `endComposition`, `setActivePage` (also to the current page) and
- * `toggleTextStyle` (V49-E2). The input paths (`pointercancel`, a press, an acting edit-mode key) end it in `dispatch`.
+ * `toggleTextStyle` (V49-E2), `toggleTextList` (V70-E5). The input paths (`pointercancel`, a press, an acting edit-mode key) end it in `dispatch`.
  */
 const FORCED_END_COMMANDS: ReadonlySet<string> = new Set([
   ...DOCUMENT_COMMANDS,
@@ -528,6 +533,7 @@ const FORCED_END_COMMANDS: ReadonlySet<string> = new Set([
   'endComposition',
   'setActivePage',
   'toggleTextStyle',
+  'toggleTextList',
 ]);
 
 /** Extension commands may nest this deep through `runCommand` (P5-U5). */
@@ -1766,6 +1772,8 @@ class EditorCore implements Editor {
         return { ok: true, ids: [] };
       case 'toggleTextStyle':
         return this.toggleTextStyle(command.key);
+      case 'toggleTextList':
+        return this.toggleTextList(command.list);
       case 'setPolygonSides':
         if (!isPolygonSides(command.sides)) return failure('editor.invalid-command', '/sides');
         this.setPolygonSides(command.sides);
@@ -2150,7 +2158,10 @@ class EditorCore implements Editor {
     const clipboardAction = binding.action === 'copy' || binding.action === 'cut';
     if (clipboardAction && this.selection.length === 0) return done(false);
     // V49-E3, V53-K1: a held key would switch back and forth.
-    const alternates = binding.action === 'toggleTextStyle' || binding.action === 'flip';
+    const alternates =
+      binding.action === 'toggleTextStyle' ||
+      binding.action === 'toggleTextList' ||
+      binding.action === 'flip';
     if (alternates && event.repeat === true) return done(true);
     return { ...this.runAction(binding), consumed: true };
   }
@@ -2298,6 +2309,9 @@ class EditorCore implements Editor {
           type: 'toggleTextStyle',
           key: (binding.args as { key: TextStyleKey }).key,
         });
+      case 'toggleTextList':
+        // V70-E5.
+        return this.run({ type: 'toggleTextList', list: 'bullet' });
       case 'toggleVisible': {
         // V31-E5: hide all when any selected node is visible, else show all; one step.
         if (selection.length === 0) return nothing;
@@ -3031,7 +3045,7 @@ class EditorCore implements Editor {
     const sizing: TextEditPending['sizing'] = width === null ? 'autoWidth' : 'autoHeight';
     const style = this.textStyle;
     const frame = { x: origin.x + 0, y: origin.y + 0, width: (width ?? 0) + 0, height: 0 };
-    const empty = cache.layoutRequest(pendingRequest({ parent, index, frame, sizing, style }));
+    const empty = cache.layout(pendingNode({ parent, index, frame, sizing, style }));
     const pending: TextEditPending = {
       parent,
       index,
@@ -3083,6 +3097,7 @@ class EditorCore implements Editor {
       type: 'createText',
       frame,
       runs: [{ text, ...style }],
+      ...pendingParagraphs(pending, text),
       sizing,
       parent,
       index: Math.min(pending.index, siblings),
@@ -3123,10 +3138,10 @@ class EditorCore implements Editor {
     const cache = this.textLayouts;
     if (edit === null || cache === null) return null;
     if (edit.pending !== null) {
-      const request = pendingRequest(edit.pending);
+      const node = pendingNode(edit.pending);
       return pendingTarget(
         edit.pending,
-        this.caretModel(cache.layoutRequest(request), () => request),
+        this.caretModel(cache.layout(node), () => layoutRequest(node)),
       );
     }
     const node = editableText(this.document, this.activePage, edit.id!);
@@ -3233,6 +3248,45 @@ class EditorCore implements Editor {
     return { ok: true, ids: [] };
   }
 
+  /**
+   * `toggleTextList` (V-70 contract, V70-E5). `run` has already committed an active composition
+   * (M6b section 7.3).
+   */
+  private toggleTextList(list: unknown): CommandResult {
+    if (list !== 'bullet') return failure('editor.invalid-command', '/list');
+    const edit = this.textEdit;
+    if (edit !== null && edit.pending !== null) {
+      this.setPendingList(edit, edit.pending.list === undefined);
+      return { ok: true, ids: [] };
+    }
+    const nodes = edit === null ? this.freeTexts() : [this.document.nodes[edit.id!] as TextNodeV8];
+    const ranges = nodes.map((node) => ({
+      node,
+      start: edit === null ? 0 : Math.min(edit.anchor, edit.focus),
+      end: edit === null ? textLength(node.runs) : Math.max(edit.anchor, edit.focus),
+    }));
+    const listed = ranges.every(({ node, start, end }) => {
+      const { first, last } = touchedParagraphs(nodeText(node.runs), start, end);
+      const touched = node.paragraphs?.slice(first, last + 1);
+      return touched !== undefined && touched.every((paragraph) => paragraph.list === 'bullet');
+    });
+    const commands = ranges.map(({ node, start, end }): DocumentCommand => ({
+      type: 'setTextList',
+      id: node.id,
+      start,
+      end,
+      list: listed ? null : 'bullet',
+    }));
+    return this.runTogether(commands);
+  }
+
+  /** V70-E5: turns a pending node's list on or off; no step. */
+  private setPendingList(edit: TextEditState, on: boolean): void {
+    const { list: _list, ...pending } = edit.pending!;
+    void _list;
+    this.setTextEditState({ ...edit, pending: on ? { ...pending, list: 'bullet' } : pending });
+  }
+
   /** `copyStyle { id? }` (V-54 contract, V54-E1): reads the live document, as `copy` does. */
   private copyStyle(id: unknown): CommandResult {
     if (id !== undefined && typeof id !== 'string') return failure('editor.invalid-command', '/id');
@@ -3247,13 +3301,17 @@ class EditorCore implements Editor {
     return { ok: true, ids: [node.id] };
   }
 
-  /** V49-E2 outside edit mode: every selected, unlocked text node's whole text, as one step. */
-  private toggleSelectedTexts(key: TextStyleKey): CommandResult {
-    const nodes = this.selection.flatMap((id) => {
+  /** The selected text nodes that are not locked. */
+  private freeTexts(): TextNodeV8[] {
+    return this.selection.flatMap((id) => {
       const node = editableText(this.document, this.activePage, id);
       return node === undefined || isLocked(this.document, id) ? [] : [node];
     });
-    if (nodes.length === 0) return { ok: true, ids: [] };
+  }
+
+  /** V49-E2 outside edit mode: every selected, unlocked text node's whole text, as one step. */
+  private toggleSelectedTexts(key: TextStyleKey): CommandResult {
+    const nodes = this.freeTexts();
     const on = !nodes.every((node) => node.runs.every((run) => textStyleKeyOn(run, key)));
     const commands = nodes.map((node): DocumentCommand => ({
       type: 'setTextStyle',
@@ -3262,6 +3320,12 @@ class EditorCore implements Editor {
       end: textLength(node.runs),
       style: textStyleKeyPatch(key, on),
     }));
+    return this.runTogether(commands);
+  }
+
+  /** Runs `commands` as one step; nothing for none. */
+  private runTogether(commands: readonly DocumentCommand[]): CommandResult {
+    if (commands.length === 0) return { ok: true, ids: [] };
     if (commands.length === 1) return this.run(commands[0]!);
     this.interrupt();
     this.beginGesture();
@@ -3402,12 +3466,21 @@ class EditorCore implements Editor {
     const target = this.textTarget();
     if (target === null) return { ok: true, ids: [] };
     // On a pending node an LF creates the node (section 7.1); a deletion has nothing to remove.
+    // While its list is on, Enter and Backspace turn it off (V70-E5).
     if (edit.pending !== null) {
+      if (
+        edit.pending.list !== undefined &&
+        (action.type === 'lineBreak' || action.movement === 'left')
+      ) {
+        this.setPendingList(edit, false);
+        return { ok: true, ids: [] };
+      }
       return action.type === 'lineBreak'
         ? this.createPendingText(edit.pending, '\n')
         : { ok: true, ids: [] };
     }
     if (edit.id === null) return { ok: true, ids: [] };
+    if (this.endsBullet(edit, action)) return this.clearBullet(edit.id, edit.focus);
     if (action.type === 'lineBreak') {
       const start = Math.min(edit.anchor, edit.focus);
       return this.editText(edit.id, start, Math.max(edit.anchor, edit.focus), '\n', 'own');
@@ -3425,6 +3498,32 @@ class EditorCore implements Editor {
             ? 'forward'
             : 'own';
     return this.editText(edit.id, range.start, range.end, '', kind);
+  }
+
+  /**
+   * V70-E7: whether the action, at a collapsed caret, is Enter in an empty bullet paragraph or a
+   * character-wise Backspace at the first offset of a bullet paragraph.
+   */
+  private endsBullet(
+    { id, anchor, focus }: TextEditState,
+    action: Extract<TextEditKeyAction, { type: 'delete' | 'lineBreak' }>,
+  ): boolean {
+    const node = this.document.nodes[id!] as TextNodeV8;
+    if (anchor !== focus || node.paragraphs === undefined) return false;
+    const text = nodeText(node.runs);
+    if (node.paragraphs[paragraphAt(text, focus)]?.list !== 'bullet') return false;
+    if (focus > 0 && text[focus - 1] !== '\n') return false;
+    if (action.type === 'delete') return action.movement === 'left';
+    return focus === text.length || text[focus] === '\n';
+  }
+
+  /** V70-E7: clears the list of the paragraph at `offset`, as a step of its own. */
+  private clearBullet(id: string, offset: number): CommandResult {
+    const { anchor, focus, affinity } = this.textEdit!;
+    const depth = this.undoStack.length;
+    const result = this.run({ type: 'setTextList', id, start: offset, end: offset, list: null });
+    if (result.ok) this.recordTextStep(depth, id, 'own', { anchor, focus, affinity }, false);
+    return result;
   }
 
   /**
@@ -3554,6 +3653,7 @@ class EditorCore implements Editor {
         type: 'createText',
         frame,
         runs: [{ text, ...style }],
+        ...pendingParagraphs(pending, text),
         sizing,
         parent,
         // Clamped as `createPendingText` clamps it.

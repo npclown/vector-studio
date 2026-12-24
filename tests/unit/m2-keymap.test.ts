@@ -253,7 +253,8 @@ describe('M2-A11 default bindings run their actions through input', () => {
     // M2-U4 adds duplicate, nudge and reorder, M2-U5 Enter and Escape (section 7), E41-U3 the
     // four booleans, V-31 lock and hide (V31-E5), V-38 the rulers and layout grid toggles, V-34 the
     // two auto-layout bindings, V-49 bold, italic and underline, V-54
-    // copy and paste style, V-70 strikethrough.
+    // copy and paste style, V-70 strikethrough
+    // and the bullet list.
     expect(chords).toEqual([
       '-',
       '=',
@@ -279,6 +280,8 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'Ctrl+KeyY',
       'Ctrl+KeyZ',
       'Ctrl+Shift+$',
+      'Ctrl+Shift+*',
+      'Ctrl+Shift+Digit8',
       'Ctrl+Shift+KeyG',
       'Ctrl+Shift+KeyH',
       'Ctrl+Shift+KeyL',
@@ -1053,6 +1056,19 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
     {
       chord: 'Mod+Shift+X',
       key: 'X',
+      modifiers: mods('ctrl', 'shift'),
+      check: order(['a', 'b', 'c']),
+    },
+    // V70-E5.
+    {
+      chord: 'Mod+Shift+*',
+      key: '*',
+      modifiers: mods('ctrl', 'shift'),
+      check: order(['a', 'b', 'c']),
+    },
+    {
+      chord: 'Mod+Shift+8',
+      key: '8',
       modifiers: mods('ctrl', 'shift'),
       check: order(['a', 'b', 'c']),
     },

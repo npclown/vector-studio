@@ -64,6 +64,7 @@ Non-destructive boolean groups, stroke outlining, and path simplification are de
 - Nine font weights, italic, underline, and strikethrough per run ([V-49](plans/viz-v49-text-styles-contract.md), [V-70](plans/viz-v70-text-formatting-contract.md))
 - Wrapping and auto width/height
 - Letter spacing, line height, and paragraph alignment
+- Vertical alignment of the text in a fixed-size box, and bullet lists of one level ([V-70](plans/viz-v70-text-formatting-contract.md))
 - Normal caret and selection behavior
 - Korean IME composition
 - System fonts and host-provided web fonts, chosen from a searchable list or typed by name ([V-69](plans/viz-v69-font-list-contract.md))

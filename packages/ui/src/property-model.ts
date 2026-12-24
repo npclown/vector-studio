@@ -390,6 +390,12 @@ export const TEXT_ALIGN_NAMES: Readonly<Record<TextNodeV8['align'], string>> = O
   center: 'Centre',
   right: 'Right',
 });
+/** V70-U2: the vertical alignments, top being the absent field, and their menu's words. */
+export const TEXT_VERTICAL_ALIGNS = ['top', 'middle', 'bottom'] as const;
+export type TextVerticalAlign = (typeof TEXT_VERTICAL_ALIGNS)[number];
+export const TEXT_VERTICAL_ALIGN_NAMES: Readonly<Record<TextVerticalAlign, string>> = Object.freeze(
+  { top: 'Top', middle: 'Middle', bottom: 'Bottom' },
+);
 /** `letterSpacing` in em, `[-1, 10]`, and `lineHeight` as a multiple, `[0.1, 10]` (M6a-S1). */
 export const LETTER_SPACING_RANGE = Object.freeze([-1, 10] as const);
 export const LINE_HEIGHT_RANGE = Object.freeze([0.1, 10] as const);
@@ -486,6 +492,32 @@ export function textRunStyle(
   };
 }
 
+/**
+ * V70-U1: whether the paragraphs `toggleTextList` would touch are bullets: those of the text edit
+ * selection or caret, the pending text's, else those of `texts`, the selected unlocked ones.
+ */
+export function textListState(
+  texts: readonly TextNodeV8[],
+  textEdit: TextEditState | null,
+): Common<boolean> {
+  const pending = textEdit?.pending;
+  if (pending != null) return { state: 'one', value: pending.list !== undefined };
+  const entries = texts.flatMap((node) => {
+    const edited = textEdit !== null && textEdit.id === node.id;
+    const start = edited ? Math.min(textEdit.anchor, textEdit.focus) : 0;
+    const end = edited ? Math.max(textEdit.anchor, textEdit.focus) : textLength(node);
+    const text = node.runs.map((run) => run.text).join('');
+    const first = text.slice(0, start).split('\n').length - 1;
+    // A range that ends at a paragraph's first offset does not touch it (V70-E4).
+    const last = first + text.slice(start, Math.max(start, end - 1)).split('\n').length - 1;
+    return Array.from(
+      { length: last - first + 1 },
+      (_, index) => node.paragraphs?.[first + index]?.list === 'bullet',
+    );
+  });
+  return commonOf(entries, (entry) => entry);
+}
+
 /** V49-U1: the toggle buttons, in panel order. */
 export const TEXT_FLAG_BUTTONS: readonly Readonly<{ key: TextStyleKey; label: string }>[] = [
   { key: 'bold', label: 'Bold' },
@@ -518,7 +550,11 @@ export function textStyleCommand(
 
 /** The text props `setTextProps` sets. */
 export type TextProps = Readonly<
-  Partial<Pick<TextNodeV8, 'sizing' | 'align' | 'letterSpacing' | 'lineHeight'>>
+  Partial<
+    Pick<TextNodeV8, 'sizing' | 'align' | 'letterSpacing' | 'lineHeight'> & {
+      verticalAlign: TextVerticalAlign;
+    }
+  >
 >;
 
 /** One text prop edit as one `setTextProps`. */
