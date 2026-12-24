@@ -16,8 +16,13 @@ Linux container, no GPU: Node 24.22.1, Chromium from Playwright (headless), Swif
 
 Picture from the last run, looked at: [the list in the studio](shortcuts.png).
 
+## Main PC
+
+Headed Chrome and Edge at 61b92d6b, before the merge with V-88: the results are in the description of [#663](https://github.com/npclown/vector-studio/pull/663), which merges only if they pass. The merge with V-88 (#656) had no conflict; after it the unit suite (8205) and v94 ran again in the cloud.
+
+First-draw timing: NOT RUN, since the renderer and its pipelines are unchanged.
+
 ## Not run
 
-- Headed Chrome and Edge on the main PC: pending.
 - By hand with a physical keyboard: that the browsers give the page `Alt+D` and `Ctrl+Shift+?` before they use them. NOT RUN: Playwright sends keys to the page directly.
 - A Mac: NOT RUN, none available.

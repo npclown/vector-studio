@@ -10,7 +10,6 @@ import {
   type CommandResult,
   type Constraints,
   type DocumentV8,
-  type Effect,
   type KeyBinding,
   type NodeV8,
   type TextEditState,
@@ -33,23 +32,12 @@ import {
 } from './appearance-model.js';
 import { GradientControls, gradientToggle } from './appearance-panel.js';
 import { booleanActions } from './boolean-model.js';
+import { EffectAddButtons, EffectRowFields } from './effect-fields.js';
 import {
-  addEffectCommand,
-  effectKindCommand,
-  effectColorCommand,
-  effectLabel,
-  effectNumberCommand,
   BACKGROUND_BLUR_NESTED_NOTE,
   backgroundBlurNested,
   effectRows,
-  kindOptions,
-  effectOpacityCommand,
   isMaskSource,
-  opacityText,
-  removeEffectCommand,
-  toggleEffectCommand,
-  type EffectNumberKey,
-  type EffectRow,
 } from './effects-model.js';
 import { shortcutFor, withShortcut } from './editor-toolbar-model.js';
 import {
@@ -106,7 +94,17 @@ import { Icon } from './icons.js';
 import { pathActions, SIMPLIFY_NOTE } from './path-model.js';
 import { CanvasSection } from './canvas-panel.js';
 import { ColorWell, Swatches, textEditButton } from './color-controls.js';
-import { Captioned, Choice, ColourPair, NARROW_FIELD, Row, TextField } from './fields.js';
+import {
+  Captioned,
+  Choice,
+  ColourPair,
+  FIELDS_STYLE,
+  MENU_STYLE,
+  NARROW_FIELD,
+  Row,
+  ROW_STYLE,
+  TextField,
+} from './fields.js';
 import { NUMBERS } from './number-input.js';
 import { FontField } from './font-field.js';
 import {
@@ -134,6 +132,7 @@ import {
   nameCommand,
   visibleCommand,
   arrowCommand,
+  choiceOf,
   fieldIdentity,
   parseFontSize,
   parseTransform,
@@ -195,8 +194,13 @@ import {
   variantValueCommand,
   visibleOverrideCommand,
 } from './variant-model.js';
-import { RowBinding, type BindRun } from './style-controls.js';
-import { bindingState, createTextStyleCommand, tablesOfDocument } from './styles-model.js';
+import { RowBinding, type Binder, type BindRun } from './style-controls.js';
+import {
+  bindingState,
+  effectStyleActions,
+  tablesOfDocument,
+  textStyleActions,
+} from './styles-model.js';
 
 // MVP M8 contract, section 7.3 (M8-R1 to M8-R5, M8-U5): the property panel. Under the moved M4
 // appearance panel come the transform, layer (name and visibility), line, constraint, text and
@@ -210,22 +214,12 @@ import { bindingState, createTextStyleCommand, tablesOfDocument } from './styles
 /** Runs one command; false when the editor refused it (the panel shows its code). */
 type Run = (command: Command) => boolean;
 
-/** `Row`'s style, for a row that is also a named group. */
-const ROW_STYLE = { display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' } as const;
-/** `ROW_STYLE` for a group with captioned fields (V62-N1). */
-const FIELDS_STYLE = { ...ROW_STYLE, alignItems: 'flex-end', marginBottom: 8 } as const;
-/** A menu that fills the width under its name. */
-const MENU_STYLE = { width: '100%', minWidth: 0 } as const;
-
 const Section = ({ legend, children }: { legend: string; children: ReactNode }) => (
   <fieldset>
     <legend>{legend}</legend>
     {children}
   </fieldset>
 );
-
-/** A common value of a select, or null when mixed or absent. */
-const choiceOf = <T,>(value: Common<T>): T | null => (value.state === 'one' ? value.value : null);
 
 /** A field's input fills its grid cell. */
 const GRID_INPUT = { width: '100%', minWidth: 0, boxSizing: 'border-box' } as const;
@@ -632,7 +626,7 @@ function TextSection({
           bindingKey="textStyle"
           label="Text style"
           testId="text-style"
-          create={createTextStyleCommand(tables, texts[0]!)}
+          {...textStyleActions(tables, texts)}
         />
       </Row>
       <Row end>
@@ -863,172 +857,25 @@ function SymbolSection({
   );
 }
 
-type Kind = Effect['kind'];
-
-const EFFECT_FIELDS: readonly Readonly<{ key: EffectNumberKey; label: string; shadow: boolean }>[] =
-  [
-    { key: 'offsetX', label: 'X', shadow: true },
-    { key: 'offsetY', label: 'Y', shadow: true },
-    { key: 'radius', label: 'Blur', shadow: false },
-  ];
-
-/** One effect row: visible, colour and opacity (shadows), X, Y (shadows), blur, remove. */
-function EffectRowFields({
-  nodes,
-  row,
-  offered,
-  disabled,
-  run,
-}: {
-  nodes: readonly NodeV8[];
-  row: EffectRow;
-  offered: readonly Kind[];
-  disabled: boolean;
-  run: Run;
-}) {
-  const name = `Effect ${row.index + 1}`;
-  const kinds = kindOptions(row, offered);
-  const box = useRef<HTMLInputElement>(null);
-  // Set on every render: a refused toggle lets the browser clear the mark while the state
-  // stays 'mixed'.
-  useEffect(() => {
-    if (box.current !== null) box.current.indeterminate = row.visible.state === 'mixed';
-  });
-  const colorValue = choiceOf(row.hex);
-  const setColor = (hex: string) => {
-    const command = effectColorCommand(nodes, row, hex);
-    return command !== null && run(command);
-  };
-  // The kind and each holder's effect are part of what a field edits, so a removal that moves
-  // another effect to this index resets the draft and its invalid mark.
-  const identity = `${fieldIdentity(nodes)} ${row.index} ${JSON.stringify(
-    nodes.map((node) => node.effects[row.index] ?? null),
-  )}`;
-  return (
-    <div
-      role="group"
-      aria-label={`${name} ${effectLabel(row.kind)}`}
-      data-testid={`effect-${row.index}`}
-      data-kind={row.kind}
-      style={FIELDS_STYLE}
-    >
-      <input
-        ref={box}
-        type="checkbox"
-        aria-label={`${name} visible`}
-        data-testid={`effect-${row.index}-visible`}
-        checked={row.visible.state === 'one' && row.visible.value}
-        disabled={disabled}
-        onChange={() => void run(toggleEffectCommand(nodes, row))}
-      />
-      <Captioned caption="Kind" width={170}>
-        <select
-          style={MENU_STYLE}
-          aria-label={`${name} kind`}
-          data-testid={`effect-${row.index}-kind`}
-          value={row.kind}
-          disabled={disabled || kinds.length < 2}
-          onChange={(event) => void run(effectKindCommand(nodes, row, event.target.value as Kind))}
-        >
-          {row.kind === 'mixed' && <option value="mixed">{effectLabel('mixed')}</option>}
-          {(kinds.length === 0 && row.kind !== 'mixed' ? [row.kind] : kinds).map((kind) => (
-            <option key={kind} value={kind}>
-              {effectLabel(kind)}
-            </option>
-          ))}
-        </select>
-      </Captioned>
-      {row.shadow && (
-        <>
-          <ColourPair>
-            <TextField
-              identity={identity}
-              label={`${name} colour`}
-              caption="Colour"
-              width={72}
-              value={colorValue}
-              disabled={disabled}
-              commit={setColor}
-            />
-            <ColorWell
-              label={`${name} colour picker`}
-              testId={`effect-${row.index}-colour-picker`}
-              value={colorValue}
-              disabled={disabled}
-              commit={setColor}
-            />
-          </ColourPair>
-          <TextField
-            identity={identity}
-            label={`${name} opacity`}
-            number={NUMBERS.opacity}
-            caption="Opacity"
-            suffix="%"
-            width={NARROW_FIELD}
-            value={opacityText(row.alpha)}
-            disabled={disabled || row.hex.state !== 'one'}
-            commit={(text) => {
-              const command = effectOpacityCommand(nodes, row, text);
-              return command !== null && run(command);
-            }}
-          />
-        </>
-      )}
-      {EFFECT_FIELDS.filter((field) => row.shadow || !field.shadow).map(({ key, label }) => (
-        <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-          <span aria-hidden="true" style={{ opacity: 0.6 }}>
-            {label}
-          </span>
-          <TextField
-            identity={identity}
-            label={`${name} ${label}`}
-            number={key === 'radius' ? NUMBERS.effectRadius : NUMBERS.effectOffset}
-            value={commonText(row[key])}
-            disabled={disabled}
-            commit={(text) => {
-              const command = effectNumberCommand(nodes, row, key, text);
-              return command !== null && run(command);
-            }}
-          />
-        </label>
-      ))}
-      <button
-        type="button"
-        aria-label={`Remove ${name}`}
-        title={`Remove ${name.toLowerCase()}`}
-        data-testid={`effect-${row.index}-remove`}
-        disabled={disabled}
-        onClick={() => void run(removeEffectCommand(nodes, row.index))}
-      >
-        −
-      </button>
-    </div>
-  );
-}
-
-/** The add buttons' test IDs (V-36 contract, section 6). */
-const ADD_TEST_IDS: Readonly<Record<Kind, string>> = {
-  dropShadow: 'effects-add-shadow',
-  innerShadow: 'effects-add-inner-shadow',
-  layerBlur: 'effects-add-blur',
-  backgroundBlur: 'effects-add-background-blur',
-};
-
 /**
  * E41-U7 (E41 contract, section 6) and V-36 (section 6): add each kind the host projects to each
  * selected node, and per effect index a visible toggle, a kind select within the row's family,
  * colour, X, Y, blur and remove, "mixed" where the selected nodes differ. A mask source's
- * effects do not render (section 3): the section shows them disabled with a note.
+ * effects do not render (section 3): the section shows them disabled with a note. V88-U1: the
+ * `Effect style` row comes first.
  */
 function EffectsSection({
   document,
   nodes,
   run,
+  binder = null,
   legend = 'Effects',
 }: {
   document: DocumentV8;
   nodes: readonly NodeV8[];
   run: Run;
+  /** V88-U1: for the `Effect style` row; null for a layer of an instance, which takes no style. */
+  binder?: Binder | null;
   /** V-37: "Layer effects" for the focused layer of an instance. */
   legend?: string;
 }) {
@@ -1038,19 +885,23 @@ function EffectsSection({
   const offered = useEditorQuery({ type: 'effectKinds' });
   return (
     <Section legend={legend}>
-      <Row>
-        {offered.map((kind) => (
-          <button
-            key={kind}
-            type="button"
-            data-testid={ADD_TEST_IDS[kind]}
+      {binder !== null && (
+        <Row>
+          <span aria-hidden="true" style={{ fontSize: 11, opacity: 0.7 }}>
+            Effect style
+          </span>
+          <RowBinding
+            binder={binder}
+            nodes={nodes}
+            bindingKey="effectStyle"
+            label="Effect style"
+            testId="effect-style"
             disabled={masked}
-            onClick={() => void run(addEffectCommand(nodes, kind))}
-          >
-            + {effectLabel(kind)}
-          </button>
-        ))}
-      </Row>
+            {...effectStyleActions(binder.tables, nodes)}
+          />
+        </Row>
+      )}
+      <EffectAddButtons nodes={nodes} offered={offered} disabled={masked} run={run} />
       {masked && (
         <p data-testid="effects-mask-note" style={{ margin: '4px 0', opacity: 0.7 }}>
           A mask uses its shape only, so its effects do not show
@@ -2108,7 +1959,12 @@ export function PropertySections() {
           {limits !== null && <LimitFields nodes={nodes} fields={limits} run={run} />}
         </Section>
       )}
-      <EffectsSection document={document} nodes={nodes} run={run} />
+      <EffectsSection
+        document={document}
+        nodes={nodes}
+        run={run}
+        binder={{ tables: tablesOfDocument(document), run: bindRun }}
+      />
       {gridHolder !== null && <LayoutGridSection node={gridHolder} run={run} />}
       <BooleanSection document={document} selection={selection} keymap={keymap} run={run} />
       <PathSection document={document} selection={selection} keymap={keymap} bindRun={bindRun} />

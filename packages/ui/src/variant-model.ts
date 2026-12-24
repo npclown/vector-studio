@@ -22,6 +22,7 @@ import {
   parseNumber,
   styleKeys,
 } from './appearance-model.js';
+import { editedEffects } from './effects-model.js';
 import { chooseImageAsset } from './image-choice.js';
 import { layerInSource, sourceOf } from './instance-focus.js';
 import type { PropertyAction } from './property-model.js';
@@ -488,23 +489,6 @@ export function opacityOverrideCommand(id: string, layer: string, text: string):
 export const visibleOverrideCommand = (id: string, layer: string, visible: boolean): Command =>
   overrideCommand(id, layer, { visible: !visible });
 
-/** E41's defaults (`addEffect`), applied to an override's effect list here. */
-const DEFAULT_SHADOW: Effect = {
-  kind: 'dropShadow',
-  visible: true,
-  color: { r: 0, g: 0, b: 0, a: 0.25 },
-  offsetX: 0,
-  offsetY: 4,
-  radius: 8,
-};
-const DEFAULT_BLUR: Effect = { kind: 'layerBlur', visible: true, radius: 4 };
-const PATCH_KEYS: Readonly<Record<Effect['kind'], readonly string[]>> = {
-  dropShadow: ['visible', 'color', 'offsetX', 'offsetY', 'radius'],
-  layerBlur: ['visible', 'radius'],
-  innerShadow: ['visible', 'color', 'offsetX', 'offsetY', 'radius'],
-  backgroundBlur: ['visible', 'radius'],
-};
-
 /**
  * The override a node-level effect command (`addEffect`, `setEffect`, `removeEffect`, as the
  * E41 effects model builds them) becomes for a layer of an instance: the command applied to the
@@ -516,26 +500,8 @@ export function effectOverrideCommand(
   effects: readonly Effect[],
   command: Command,
 ): Command | null {
-  let next: readonly Effect[];
-  if (command.type === 'addEffect') {
-    next = [...effects, command.kind === 'dropShadow' ? DEFAULT_SHADOW : DEFAULT_BLUR];
-  } else if (command.type === 'setEffect') {
-    next = effects.map((effect, index) => {
-      if (index !== command.index) return effect;
-      const keys = PATCH_KEYS[effect.kind].filter((key) => Object.hasOwn(command.patch, key));
-      return {
-        ...effect,
-        ...Object.fromEntries(
-          keys.map((key) => [key, (command.patch as Record<string, unknown>)[key]]),
-        ),
-      };
-    });
-  } else if (command.type === 'removeEffect') {
-    next = effects.filter((_, index) => index !== command.index);
-  } else {
-    return null;
-  }
-  return overrideCommand(id, layer, { effects: next });
+  const next = editedEffects(effects, command);
+  return next === null ? null : overrideCommand(id, layer, { effects: next });
 }
 
 /** "Reset" of the focused layer: `resetInstanceOverrides` of its node. */

@@ -890,15 +890,36 @@ export type DocumentCommand =
   // Not `setTextStyle`, which restyles a range of one text.
   /** Appends a text style; returns its ID. */
   | Readonly<{ type: 'createTextStyle'; name: string; style: TypographyInput }>
-  /** Renames a text style or sets the given fields, and restyles every text that uses it. */
+  /**
+   * Renames a text style or sets the given fields, and restyles every text that uses it. `ids`
+   * (V-88 contract, V88-E1b) binds those texts to it in the same step; the changed ones are
+   * returned.
+   */
   | Readonly<{
       type: 'updateTextStyle';
       id: string;
       name?: string;
       style?: Partial<TypographyInput>;
+      ids?: readonly string[];
     }>
   /** Removes a text style; its texts keep their look, detached. */
   | Readonly<{ type: 'removeTextStyle'; id: string }>
+  // V-88 contract, section 3: effect styles, applied with `bindProperty` and `effectStyle`.
+  /** Appends an effect style with one or more effects; returns its ID. */
+  | Readonly<{ type: 'createEffectStyle'; name: string; effects: readonly Effect[] }>
+  /**
+   * Renames an effect style or replaces its list, and changes every layer that uses it. `ids`
+   * binds those layers to it in the same step; the changed ones are returned.
+   */
+  | Readonly<{
+      type: 'updateEffectStyle';
+      id: string;
+      name?: string;
+      effects?: readonly Effect[];
+      ids?: readonly string[];
+    }>
+  /** Removes an effect style; its layers keep their effects, detached. */
+  | Readonly<{ type: 'removeEffectStyle'; id: string }>
   /**
    * Appends a variable of `kind` with `value` in every mode, creating the set with one mode
    * `Mode 1` when there is none; returns its ID.

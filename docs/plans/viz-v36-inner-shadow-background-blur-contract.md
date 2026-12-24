@@ -2,6 +2,8 @@
 
 Status: **ADOPTED 2026-11-12** (review round 3 READY; section 12), Full tier. Exit: **DONE 2026-11-12**, accepted by the user with A10's disclosed miss ([exit record](../evidence/v36/exit-2026-11-12.md)); the background-blur cost reduction is backlog E42 ([rendering track](d9-rendering-track.md)). The user asked for this on 2026-11-12 (item 6 of the Figma gap list, "1~10번까지 다 진행해줘"), which lifts the [requirements.md](../requirements.md) deferral of inner shadows and background blur. The open choices in section 9 take the recommended option under the user's standing instruction of 2026-10-24 (추천안 자동 채택 2026-11-12) unless the user picks otherwise.
 
+Amended 2026-12-24 by [V-88](viz-v88-effect-styles-contract.md): effect styles hold all four kinds, and `Layer effects` adds and changes each kind (section 6).
+
 This is visualization-track item V-36 ([status index](d9-visualization-track.md#status-index)). It extends the [E41 contract](d9-e41-boolean-effects-contract.md) (effects model, effect roots, effect passes, budget) and reuses the backdrop snapshot of V-35 (multiple fills and blend modes, developed in parallel). It changes shared surface:
 
 - the document schema: two new `Effect` kinds in the unreleased **v8** (the first Figma-gap item to merge introduces v8; later items add to it without another bump, coordinator rule of 2026-11-12);

@@ -433,6 +433,15 @@ export function orderedDocument(document: DocumentV8): Ordered {
             lineHeight: style.lineHeight,
           })),
         }),
+    ...(document.effectStyles === undefined
+      ? {}
+      : {
+          effectStyles: document.effectStyles.map((style) => ({
+            id: style.id,
+            name: style.name,
+            effects: style.effects.map(effect),
+          })),
+        }),
     ...(document.variables === undefined ? {} : { variables: variableSet(document.variables) }),
     pages: document.pages.map((page) => ({
       id: page.id,
@@ -492,8 +501,8 @@ export function orderedDocument(document: DocumentV8): Ordered {
  * `sizing`, `align`, `letterSpacing`, `lineHeight`. Every node ends with `effects`, each effect in
  * the E41-S2 key order, then its V-39 `bindings` if any. A v8 node holds `fills` (each `paint`,
  * `visible`, `opacity`, `blendMode`) where v7 held `fill`, and `blendMode` before `effects`
- * (V35-S2). The V-39 and V-81 `colorStyles`, `textStyles` and `variables` follow the document
- * `id` when present (V39-S7).
+ * (V35-S2). The V-39, V-81 and V-88 `colorStyles`, `textStyles`, `effectStyles` and `variables`
+ * follow the document `id` when present (V39-S7).
  */
 export function serializeDocument(document: DocumentV8): string {
   return `${JSON.stringify(orderedDocument(document), null, 2)}\n`;

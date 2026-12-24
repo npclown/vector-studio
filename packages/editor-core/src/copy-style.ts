@@ -161,7 +161,7 @@ export function copiedStyle(document: DocumentV8, node: NodeV8): CopiedStyle {
   });
 }
 
-/** V54-S6: the symbol's bindings of what `instance` does not override, and its own opacity's. */
+/** V54-S6: the symbol's bindings of what `instance` does not override, its own opacity's, and its effects'. */
 function instanceBindings(
   instance: InstanceNodeV8,
   source: SymbolNodeV8,
@@ -184,6 +184,9 @@ function instanceBindings(
   }
   take('cornerRadius', source.bindings?.cornerRadius);
   take('opacity', instance.bindings?.opacity);
+  // V88-E5: the binding of the list the instance draws.
+  const holder = instance.effects.length > 0 ? instance : source;
+  take('effectStyle', holder.bindings?.effectStyle);
   return refs;
 }
 
@@ -222,6 +225,8 @@ function withValue(style: CopiedStyle, key: BindingKey, value: BindingValue): Co
       return withBottomStroke(style, { width: value as number });
     case 'opacity':
       return { ...style, opacity: value as number };
+    case 'effectStyle':
+      return { ...style, effects: value as readonly Effect[] };
     case 'cornerRadius': {
       const radius = value as number;
       return { ...style, cornerRadii: [radius, radius, radius, radius] };
@@ -308,6 +313,7 @@ function styled(node: NodeV8, style: CopiedStyle): NodeV8 {
   // The binding of every written part: undefined removes the target's own.
   const written = new Map<BindingKey, BindingRef | undefined>([
     ['opacity', style.bindings.opacity],
+    ['effectStyle', style.bindings.effectStyle],
   ]);
   const fill = 'fills' in node ? fillPart(style) : null;
   if (fill !== null) {
@@ -377,8 +383,9 @@ function styled(node: NodeV8, style: CopiedStyle): NodeV8 {
 }
 
 /**
- * V54-S5, V86-E4: `instance` with the style's fills and strokes as its override of `source`'s root, and no
- * effects of its own when they equal the source's, which it then draws (E41-S10).
+ * V54-S5, V86-E4: `instance` with the style's fills and strokes as its override of `source`'s root,
+ * and no effects of its own when they equal the source's, which it then draws (E41-S10), unless the
+ * style binds them to an effect style the source does not follow (V88-E5).
  */
 function withRootOverride(
   instance: InstanceNodeV8,
@@ -419,8 +426,22 @@ function withRootOverride(
   );
   const { overrides: _old, ...base } = instance;
   void _old;
-  const rest = same(style.effects, source.effects) ? { ...base, effects: [] } : base;
+  const ref = style.bindings.effectStyle;
+  const follows =
+    same(style.effects, source.effects) &&
+    (ref === undefined || same(ref, source.bindings?.effectStyle));
+  const rest = follows ? withoutEffects(base) : base;
   return Object.keys(overrides).length === 0 ? rest : { ...rest, overrides };
+}
+
+/** `instance` without effects of its own, nor their binding. */
+function withoutEffects(instance: InstanceNodeV8): InstanceNodeV8 {
+  const { effectStyle: _style, ...bindings } = instance.bindings ?? {};
+  void _style;
+  return setBindings(
+    { ...instance, effects: [] },
+    Object.keys(bindings).length === 0 ? undefined : bindings,
+  ) as InstanceNodeV8;
 }
 
 /** The fills `instance` overrides its symbol's root layer with, or undefined. */

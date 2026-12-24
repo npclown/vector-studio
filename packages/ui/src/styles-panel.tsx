@@ -1,9 +1,12 @@
 import {
   useEditorCommands,
+  useEditorQuery,
   useEditorSelector,
   type Color,
   type Command,
   type DocumentV8,
+  type Effect,
+  type EffectStyle,
   type NamedTextStyle,
   type TextWeight,
   type TypographyInput,
@@ -12,6 +15,8 @@ import {
 import { useMemo, useState } from 'react';
 import { colorHex, isGradient, numberText, parseHex, parseNumber } from './appearance-model.js';
 import { ColorWell } from './color-controls.js';
+import { EffectAddButtons, EffectRowFields } from './effect-fields.js';
+import { editedEffects, effectRows } from './effects-model.js';
 import { Choice, Row, TextField } from './fields.js';
 import { NUMBERS } from './number-input.js';
 import { FontField } from './font-field.js';
@@ -19,11 +24,14 @@ import {
   LETTER_SPACING_RANGE,
   LINE_HEIGHT_RANGE,
   parseFontSize,
+  refusalText,
   TEXT_WEIGHT_NAMES,
   TEXT_WEIGHTS,
 } from './property-model.js';
 import {
+  addEffectStyleCommand,
   addTextStyleCommand,
+  effectsText,
   NEW_STYLE_PAINT,
   nextModeName,
   nextStyleName,
@@ -34,8 +42,9 @@ import {
 } from './styles-model.js';
 
 // V-39 contract (docs/plans/viz-v39-styles-variables-contract.md), U4: the Local styles panel.
-// It lists the document's colour styles, text styles (V-81) and variables and edits them through the section 3
-// table commands only (one command, one undo step each); a refused command shows its code.
+// It lists the document's colour styles, text styles (V-81), effect styles (V-88) and
+// variables and edits them through the section 3 table commands only (one command, one undo step
+// each); a refused command shows its code or its notice.
 
 const SWATCH = {
   display: 'inline-block',
@@ -215,11 +224,88 @@ function TextStyleRow({
   );
 }
 
+/** V88-U2: an effect style's row, and its effects while `Edit` is on; each edit is one command. */
+function EffectStyleRow({
+  style,
+  index,
+  offered,
+  run,
+}: {
+  style: EffectStyle;
+  index: number;
+  offered: readonly Effect['kind'][];
+  run: (command: Command) => boolean;
+}) {
+  const [editing, setEditing] = useState(false);
+  const owner = { label: `Effect style ${index}`, testId: `effect-style-${index}` };
+  const holders = [style];
+  const rows = effectRows(holders);
+  // The rows build node-level effect commands; they become updates of the style's whole list.
+  const edit = (command: Command) => {
+    const effects = editedEffects(style.effects, command);
+    return effects !== null && run({ type: 'updateEffectStyle', id: style.id, effects });
+  };
+  return (
+    <>
+      <Row>
+        <TextField
+          identity={style.id}
+          label={`${owner.label} name`}
+          value={style.name}
+          commit={(name) => run({ type: 'updateEffectStyle', id: style.id, name })}
+        />
+        <span data-testid={`${owner.testId}-summary`} style={{ opacity: 0.7 }}>
+          {effectsText(style.effects)}
+        </span>
+        <button
+          type="button"
+          aria-label={`Edit effect style ${index}`}
+          aria-expanded={editing}
+          data-testid={`${owner.testId}-edit`}
+          onClick={() => setEditing((value) => !value)}
+        >
+          Edit
+        </button>
+        <button
+          type="button"
+          aria-label={`Delete effect style ${index}`}
+          onClick={() => void run({ type: 'removeEffectStyle', id: style.id })}
+        >
+          ×
+        </button>
+      </Row>
+      {editing && (
+        <div
+          role="group"
+          aria-label={`${owner.label} effects`}
+          data-testid={`${owner.testId}-fields`}
+        >
+          {offered.length > 0 && (
+            <EffectAddButtons nodes={holders} offered={offered} owner={owner} run={edit} />
+          )}
+          {rows.map((row) => (
+            <EffectRowFields
+              key={row.index}
+              nodes={holders}
+              row={row}
+              offered={offered}
+              removable={rows.length > 1}
+              owner={owner}
+              run={edit}
+            />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 /**
  * The Local styles panel (V-39 U4), the `region` named "Local styles" (test ID `styles-panel`):
  * the colour styles (swatch, inline rename, a colour well for a solid style, delete) and `+` (a
  * new `#D9D9D9` style named `Color <n>`); the text styles (V81-U2: inline rename, a summary, the
- * fields under `Edit`, delete) and `+` (the text tool's font as `Text <n>`); the variables with
+ * fields under `Edit`, delete) and `+` (the text tool's font as `Text <n>`); the effect styles
+ * (V88-U2: the same, with the Effects section's controls) and `+` (a drop shadow); the variables with
  * an active-mode selector, add, rename and remove mode, a row per variable (name, type, one value
  * per mode, delete), and add colour or number variable. next-host's studio mounts it in its right
  * column when nothing is selected.
@@ -230,10 +316,12 @@ export function StylesPanel() {
   const textStyle = useEditorSelector((snapshot) => snapshot.textStyle);
   const textEdit = useEditorSelector((snapshot) => snapshot.textEdit);
   const tables = useMemo(() => tablesOfDocument(document), [document]);
+  // The kinds the host projects (V-36 contract, section 6).
+  const offered = useEditorQuery({ type: 'effectKinds' });
   const [status, setStatus] = useState('');
   const run = (command: Command): boolean => {
     const result = execute(command);
-    setStatus(result.ok ? '' : `${result.code} ${result.path ?? ''}`.trimEnd());
+    setStatus(refusalText(result));
     return result.ok;
   };
   const exitTextEdit = () => {
@@ -329,6 +417,27 @@ export function StylesPanel() {
             +
           </button>
         </Row>
+      </fieldset>
+      <fieldset>
+        <legend>Effect styles</legend>
+        {tables.effectStyles === undefined && (
+          <p style={{ margin: 0, opacity: 0.7 }}>No effect styles</p>
+        )}
+        {(tables.effectStyles ?? []).map((style, i) => (
+          <EffectStyleRow key={style.id} style={style} index={i + 1} offered={offered} run={run} />
+        ))}
+        {offered.length > 0 && (
+          <Row>
+            <button
+              type="button"
+              aria-label="Add effect style"
+              data-testid="add-effect-style"
+              onClick={() => void run(addEffectStyleCommand(tables))}
+            >
+              +
+            </button>
+          </Row>
+        )}
       </fieldset>
       <fieldset>
         <legend>Variables</legend>

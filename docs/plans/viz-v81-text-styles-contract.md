@@ -2,6 +2,8 @@
 
 Status: ADOPTED 2026-12-24 (r3), Full tier (an optional document field, a binding key, commands, product behavior). Visualization-track item [V-81](d9-visualization-track.md#status-index). It takes text styles from the known limits of the [V-39 contract](viz-v39-styles-variables-contract.md#8-known-limits-disclosed) ("V-39" below). The user asked on 2026-12-24 that new work keep starting that day with recommended options and no approval step ("사용자 승인을 기다리지 말고, 추천사항으로 진행하고 추천사항으로 진행한건 따로 정리해줘. 오늘 25일 되기 전까지는 일을 하다면 새로운 일을 계속 진행해."); the item itself was picked from the list of missing features. Questions V81-Q1 to Q7 (section 7) take the recommended option.
 
+Amended 2026-12-24 by [V-88](viz-v88-effect-styles-contract.md): `updateTextStyle` takes `ids`, and the `Text style` menu gets `Update a style` (E1, U1, Q7, section 6).
+
 A text style is a third table beside colour styles and variables, and applying one is a V-39 binding. Every V-39 rule holds for it unless this contract says otherwise. As there, a styled text keeps its concrete values, so the projector, layout, renderer and exports do not change.
 
 ## 1. What a user can do
