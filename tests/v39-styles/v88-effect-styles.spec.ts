@@ -127,7 +127,10 @@ test('V88-A9 an effect style is created, applied, edited and updated from a laye
   await enter('name', 'Card');
   await enter('effect 1 colour', '#ff0000');
   await enter('effect 1 opacity', '100');
-  await enter('effect 1 X', '30');
+  // V-92: a calculation, and an arrow key.
+  await enter('effect 1 X', '10*3-1');
+  await step(() => field('effect 1 X').press('ArrowUp'));
+  await expect(field('effect 1 X')).toHaveValue('30');
   await enter('effect 1 Y', '30');
   await enter('effect 1 Blur', '0');
   await expect(panel.getByTestId('effect-style-1-effect-0-remove')).toBeDisabled();

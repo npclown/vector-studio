@@ -130,7 +130,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Configurable shortcuts, which in the studio work right after a mouse press on a panel or after Enter or Escape closes a rename field (since 2026-12-23; [V-57](plans/viz-v57-canvas-focus-contract.md) and [V-58](plans/viz-v58-rename-page-double-click-contract.md) contracts)
 - Alt-drag duplication and keyboard nudging
 - Overlap-selection cycling and frame-entry editing
-- Minimal layer and property panels; every property field shows its name and every menu shows words, and by default the studio shows no debugging panel, and its sample Star panel only for a selected star (since 2026-12-24, [V-62](plans/viz-v62-panel-names-contract.md))
+- Minimal layer and property panels; every property field shows its name and every menu shows words, and by default the studio shows no debugging panel, and its sample Star panel only for a selected star (since 2026-12-24, [V-62](plans/viz-v62-panel-names-contract.md)); a number field also takes a simple calculation or a percentage, and the up and down arrow keys step it (since 2026-12-24, [V-92](plans/viz-v92-number-fields-contract.md))
 
 All persistent changes occur through commands and transactions. Continuous pointer movement and text input are merged into useful history steps. Selection, hover, viewport, and panel state are not document history.
 

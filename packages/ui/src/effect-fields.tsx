@@ -25,6 +25,7 @@ import {
   Row,
   TextField,
 } from './fields.js';
+import { NUMBERS } from './number-input.js';
 import { choiceOf, commonText } from './property-model.js';
 
 // The controls of an effect list (E41-U7; V-36 contract, section 6), shared by the property
@@ -143,6 +144,7 @@ export function EffectRowFields({
           <TextField
             identity={identity}
             label={`${name} opacity`}
+            number={NUMBERS.opacity}
             caption="Opacity"
             suffix="%"
             width={NARROW_FIELD}
@@ -163,6 +165,7 @@ export function EffectRowFields({
           <TextField
             identity={identity}
             label={`${name} ${label}`}
+            number={key === 'radius' ? NUMBERS.effectRadius : NUMBERS.effectOffset}
             value={commonText(row[key])}
             disabled={disabled}
             commit={(text) => {

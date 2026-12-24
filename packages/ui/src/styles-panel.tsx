@@ -18,6 +18,7 @@ import { ColorWell } from './color-controls.js';
 import { EffectAddButtons, EffectRowFields } from './effect-fields.js';
 import { editedEffects, effectRows } from './effects-model.js';
 import { Choice, Row, TextField } from './fields.js';
+import { NUMBERS } from './number-input.js';
 import { FontField } from './font-field.js';
 import {
   LETTER_SPACING_RANGE,
@@ -90,6 +91,7 @@ function ValueField({
   return (
     <TextField
       label={label}
+      number={NUMBERS.any}
       value={numberText(value as number)}
       commit={(text) => {
         const next = parseNumber(text);
@@ -164,6 +166,7 @@ function TextStyleRow({
             <TextField
               identity={style.id}
               label={`${label} size`}
+              number={NUMBERS.fontSize}
               caption="Size"
               value={numberText(style.size)}
               commit={(text) => {
@@ -195,6 +198,7 @@ function TextStyleRow({
             <TextField
               identity={style.id}
               label={`${label} letter spacing`}
+              number={NUMBERS.letterSpacing}
               caption="Letter spacing"
               value={numberText(style.letterSpacing)}
               commit={(text) => {
@@ -205,6 +209,7 @@ function TextStyleRow({
             <TextField
               identity={style.id}
               label={`${label} line height`}
+              number={NUMBERS.lineHeight}
               caption="Line height"
               value={numberText(style.lineHeight)}
               commit={(text) => {
