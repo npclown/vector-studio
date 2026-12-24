@@ -277,12 +277,17 @@ class CubicSweep {
     const samples = new Set<number>();
     for (let i = 0; i <= 64; i += 1) samples.add(i / 64);
     for (const t of slow) {
-      const atEnd = (starts && t < 1e-3) || (ends && t > 1 - 1e-3);
-      if (!atEnd && this.speed(t) <= 1e-7 * scale) {
-        const m = { x: a.x * t + b.x, y: a.y * t + b.y };
-        const turns = Math.hypot(m.x, m.y) > 1e-4 * scale;
-        if (turns) this.cusps.push(t);
-        this.stops.push({ t, m: turns ? m : { x: 0, y: 0 } });
+      const atEnd = (starts && t < 1e-9) || (ends && t > 1 - 1e-9);
+      const m = { x: a.x * t + b.x, y: a.y * t + b.y };
+      const pull = Math.hypot(m.x, m.y);
+      const speed = this.speed(t);
+      if (!atEnd && speed <= 1e-7 * scale) {
+        const turns = pull > 1e-4 * scale;
+        // Beside an end with a tiny handle the curve only slows down to that handle's length.
+        if (!turns || speed <= 1e-3 * pull * Math.min(t, 1 - t)) {
+          if (turns) this.cusps.push(t);
+          this.stops.push({ t, m: turns ? m : { x: 0, y: 0 } });
+        }
       }
       // The curvature can peak in a very short stretch about the slowest point.
       for (let k = 6; k <= 40; k += 1) {

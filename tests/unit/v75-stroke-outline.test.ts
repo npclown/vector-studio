@@ -242,6 +242,23 @@ describe('V75-A01: the outline covers the stroke', () => {
     expect(bad).toEqual([]);
   });
 
+  it('a tiny sideways handle at an end, and a cusp close to an end', () => {
+    const at = 7 * Math.SQRT1_2;
+    for (const offset of [1e-9, 1e-7, 1e-6, 1e-5]) {
+      const contours = outline(
+        cubic(0, 0, 40, 33.3, 77.7, 33.3 + offset, 77.7, 33.3),
+        style({ width: 20 }),
+      );
+      // The path turns a quarter at its end, so the stroke bulges on one side only.
+      expect(windingAt(contours, { x: 77.7 + at, y: 33.3 + at }), `${offset}`).not.toBe(0);
+      expect(windingAt(contours, { x: 77.7 + at, y: 33.3 - at }), `${offset}`).toBe(0);
+    }
+    const turned = outline(cubic(0, 0, 0, 0, -0.007, 0, 50, 0), style({ width: 20 }));
+    for (const y of [-7.63, 7.63]) {
+      expect(windingAt(turned, { x: -6.09, y })).not.toBe(0);
+    }
+  });
+
   it('200 random paths on a coarse grid', { timeout: 300_000 }, () => {
     const next = random(76);
     const bad: string[] = [];
@@ -412,7 +429,7 @@ describe('V75-A02: the outline is clean', () => {
         ok: false,
         code: 'too-large',
       });
-      expect(performance.now() - start).toBeLessThan(10_000);
+      expect(performance.now() - start).toBeLessThan(5000);
     }
   });
 
