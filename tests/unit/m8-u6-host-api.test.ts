@@ -113,6 +113,8 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     // V-78 adds the auto layout patch of `setLayout`.
     'AutoLayoutPatch',
     'LayoutLimitsPatch',
+    // V-107 (corner radius handles) adds the result of the `cornerHandles` query.
+    'CornerHandles',
     // V-30 (export) adds the export scene types of the `exportScene` query.
     'ExportNode',
     // V-100 (distances with Alt) adds the result of the `distances` query.

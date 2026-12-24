@@ -385,6 +385,27 @@ describe('V108-A05: the tool', () => {
     near(frameOf(target, outer), box(0, 0, 400, 160));
   });
 
+  it('has no corner radius handles (V-107): a press where one lies moves the layer', () => {
+    const { target, id } = scaling(box(0, 0, 100, 100));
+    expect(target.query({ type: 'cornerHandles' })).toBeNull();
+    ok(target, { type: 'setTool', tool: 'select' });
+    const shown = target.query({ type: 'cornerHandles' });
+    expect(shown).not.toBeNull();
+    ok(target, { type: 'setTool', tool: 'scale' });
+    // A square corner's handle lies 16 screen pixels inside it.
+    drag(target, [16, 16], [36, 36]);
+    near(frameOf(target, id), box(20, 20, 100, 100));
+    expect(node(target, id)).toMatchObject({ cornerRadii: [0, 0, 0, 0] });
+    // The same drag with the select tool rounds the corners instead.
+    ok(target, { type: 'undo' });
+    ok(target, { type: 'setTool', tool: 'select' });
+    drag(target, [16, 16], [36, 36]);
+    near(frameOf(target, id), box(0, 0, 100, 100));
+    expect(
+      (node(target, id) as Extract<NodeV8, { type: 'rectangle' }>).cornerRadii[0],
+    ).toBeGreaterThan(0);
+  });
+
   it('stays active after a drag, with returnToSelect too', () => {
     const { target } = scaling(box(0, 0, 100, 50), { returnToSelect: true });
     drag(target, [100, 50], [200, 100]);

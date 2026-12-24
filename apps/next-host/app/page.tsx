@@ -96,6 +96,7 @@ import {
 import { SelectionOverlay } from '../src/overlay';
 import { GridsAndGuides, Rulers, useGuideDrag } from '../src/v38-rulers';
 import { placePagePoint, useDistancePointer } from '../src/v100-distances';
+import { cornerCursorAt } from '../src/v107-corner-handles';
 import { createWebGpuRenderer } from '../src/webgpu-renderer';
 import type { ClusterRead, ClusterRect, FrameCrop, TextScene } from '../src/m6c-text-probe';
 import type {
@@ -776,6 +777,8 @@ function Surface({
   });
   // The handle box follows the snapshot: this component re-renders on every editor change.
   const handles = editor.query({ type: 'handles' });
+  // V-107: so do the corner radius handles, which also follow the zoom and the tool.
+  const cornerHandles = editor.query({ type: 'cornerHandles' });
   const pathOverlay = usePathOverlay();
   const imageCrop = useImageCropOverlay();
   const gradient = useGradientOverlay();
@@ -828,7 +831,13 @@ function Surface({
       // V-83, V-91: crop and gradient edit mode have cursors of their own, no selection handles.
       if (imageCrop !== null) zone = cropCursorAt(imageCrop, point, zoom);
       else if (gradient !== null) zone = gradientCursorAt(gradient, point, zoom);
-      else if (box !== null) zone = handleCursorAt(box, point, zoom);
+      else if (box !== null) {
+        // V107-U2: a corner radius handle lies inside the box, where no resize handle reaches.
+        const corners = editor.query({ type: 'cornerHandles' });
+        zone =
+          handleCursorAt(box, point, zoom) ??
+          (corners === null ? null : cornerCursorAt(corners, point, zoom));
+      }
     }
     // Set only when it changes, so a hover does not re-render the page on every move.
     setHandleCursor((previous) =>
@@ -959,6 +968,7 @@ function Surface({
           pathOverlay={pathOverlay}
           imageCrop={imageCrop}
           gradient={gradient}
+          cornerHandles={cornerHandles}
           textEdit={textEdit}
           textBox={studio ? textEditBox(snapshot) : null}
           caretColour={(studio ? studioCaretColour() : undefined) ?? '#000'}

@@ -167,6 +167,7 @@ export type {
   GradientEditState,
   GradientKind,
   GradientOverlay,
+  CornerHandles,
   GradientSlot,
   GradientSpread,
   GradientStop,

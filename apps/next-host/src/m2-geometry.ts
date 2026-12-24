@@ -114,8 +114,8 @@ export function inRotateZone(handles: SelectionHandles, point: PagePoint, zoom: 
  * shows the default cursor.
  */
 export type HandleCursor = Readonly<{
-  /** `move` (V-83, over a cropped picture) has angle 0. */
-  kind: 'resize' | 'rotate' | 'move';
+  /** `move` (V-83, over a cropped picture) and `corner` (V-107, a radius handle) have angle 0. */
+  kind: 'resize' | 'rotate' | 'move' | 'corner';
   angle: number;
 }>;
 
