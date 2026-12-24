@@ -13,7 +13,7 @@ No change to the editor (`editor-core`), the document format, the keymap, the re
 ## 2. Interface
 
 - **V106-U1 host commands (`ui`).** `CommandSearch` takes an optional `commands`: a list of `HostCommand`, each `{ id, label, group, shortcut?, disabled?, run }`. They are entries like the editor's own: searched by name and group by the rules of V98-U3, greyed and not run when `disabled`, shown with `shortcut` as given. They come after the editor's named entries and before "Other", in the order given; an entry's test ID is `command-host-<id>`. Picking one calls `onRun` first and then `run()`, with no editor command sent by the search itself. Without the prop the list is as before.
-- **V106-U2 "Select same …" (`ui`, `commandEntries`).** One entry for each property of V102, in the menu's order and with the menu's labels, under Selection after its named entries; test ID `command-select-same-<property>`. It is disabled when the menu's item is (V-102: not exactly one layer selected, or no other layer shares the property) and runs what the item runs.
+- **V106-U2 "Select same …" (`ui`, `commandEntries`).** One entry for each property of V102, in the menu's order and with the menu's labels, under Selection after its named entries; test ID `command-select-same-<property>`. All six are always listed. An entry is disabled when the menu has no such item or a disabled one (V102-M1: not exactly one layer selected, the layer does not have the property, or no other layer shares it), and runs what the item runs: `setSelection` with the item's layers.
 - **V106-U3 the studio's commands (`next-host`).** The studio gives the search one command for each of these controls, read when the box opens:
 
   | Entry | Group | Control (test ID) |
@@ -36,7 +36,7 @@ No change to the editor (`editor-core`), the document format, the keymap, the re
 | ID | Check | Kind |
 | --- | --- | --- |
 | V106-A01 | U1: host commands are in the list after the named entries and before Other, in order; found by name and by group; a disabled one is greyed and skipped by the arrow keys; the given shortcut shows; without the prop the list equals V-98's | Unit |
-| V106-A02 | U2: six entries in the menu's order with its labels; disabled with none or two layers selected and when no other layer matches; running one selects what the menu's item selects | Unit |
+| V106-A02 | U2: six entries in the menu's order with its labels; disabled with none or two layers selected, for a property the layer does not have and when no other layer matches; running one selects what the menu's item selects | Unit |
 | V106-A03 | U3: the studio's list from a document fragment: the nine entries with their groups; the export entry carries the button's text; a disabled control gives a greyed entry; a missing control gives none; running presses the control once and does nothing when it has gone or is disabled | Unit |
 | V106-A04 | In the studio with real keys: "new file" and Enter on a document with a layer opens the question, and Cancel gives the keys back to the canvas; "save" downloads the file; "open file" and "import" open a file picker; "export" downloads with the panel's format; "add page" adds a page and "remove page" is greyed with one page; "same fill" selects the two layers of one fill; the V-98 suite passes unchanged | Browser, `test:v106-command-search-studio` and `test:v98-command-search`; headed in Chrome and Edge |
 | V106-A05 | `pnpm check`, `pnpm build`; the m8, v51, v66 and v102 browser suites | As named |
