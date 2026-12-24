@@ -40,7 +40,7 @@ Out of scope: visible text (GPU text is M6c: M6b's headed specs read state throu
 type TextCaret = Readonly<{ anchor: number; focus: number; affinity: 'downstream' | 'upstream' }>;
 type TextEditState = Readonly<{
   id: string | null;                       // null while pending
-  pending: Readonly<{ parent: string; index: number; frame: Frame; sizing: 'autoWidth' | 'autoHeight'; style: TextStyle }> | null;
+  pending: Readonly<{ parent: string; index: number; frame: Frame; sizing: 'autoWidth' | 'autoHeight' | 'fixed'; style: TextStyle }> | null;
   anchor: number; focus: number;           // UTF-16 offsets on grapheme boundaries
   affinity: 'downstream' | 'upstream';     // only meaningful when collapsed at a soft wrap
   composition: Readonly<{ start: number; end: number }> | null;
@@ -70,7 +70,7 @@ A hidden node (itself or an ancestor not `visible`) may be entered by the comman
 
 - **Double-click** (select tool): when the M1 and M2 selection target is a text node, enter edit mode with the caret at the double-click point (section 4.3), then select the word there (M6-E6); a container target keeps the M2 scope entry first, so text in a group needs two double-clicks. In edit mode the pointer follows section 4.4.
 - **Enter** (`enterScope` action) on one selected text node: `enterTextEdit` with all text selected (M6b-Q4).
-- **Text tool** (`ToolName` gains `'text'`; default binding `T`; extension tools unchanged): a press on a hittable text node enters edit mode on it at the point. Otherwise a click (raw pointer movement from the press point under the click threshold `SNAP_PX / zoom`, 6 screen px, M6b-U3; M2 defines none) makes a pending `autoWidth` node with a zero-width frame at the point (the M6a `createText` anchor rule then grows it by `align`, `left` by default) and a drag a pending `autoHeight` node with the dragged box's width and its top-left at the box's top-left (the dragged corner snaps as M2 section 4.2; a snapped box of width 0 gives the click's `autoWidth` node); the parent is the scope if set, else the page; `index` on top. The press ends at release; the caret is drawn from `pending` (section 4.3, an empty layout in `textStyle`). The tool becomes `select` once edit mode starts, so the text tool is one-shot (M6b-Q5).
+- **Text tool** (`ToolName` gains `'text'`; default binding `T`; extension tools unchanged): a press on a hittable text node enters edit mode on it at the point. Otherwise a click (raw pointer movement from the press point under the click threshold `SNAP_PX / zoom`, 6 screen px, M6b-U3; M2 defines none) makes a pending `autoWidth` node with a zero-width frame at the point (the M6a `createText` anchor rule then grows it by `align`, `left` by default) and a drag a pending node at the dragged box's top-left, `fixed` with the box's size when that is at least one line high and else `autoHeight` with its width ([V-82](viz-v82-dragged-text-box-contract.md); the dragged corner snaps as M2 section 4.2; a snapped box of width 0 gives the click's `autoWidth` node); the parent is the scope if set, else the page; `index` on top. The press ends at release; the caret is drawn from `pending` (section 4.3, an empty layout in `textStyle`). The tool becomes `select` once edit mode starts, so the text tool is one-shot (M6b-Q5).
 
 ### 3.3 Exit
 
