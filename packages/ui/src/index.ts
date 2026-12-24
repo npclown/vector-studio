@@ -85,6 +85,8 @@ export type {
   UniformLayoutGrid,
   InnerShadowEffect,
   DiagnosticEvent,
+  DistanceLine,
+  DistanceOverlay,
   RequestEvent,
   DistributeAxis,
   DocumentChangeCause,

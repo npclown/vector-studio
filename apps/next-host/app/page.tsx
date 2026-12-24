@@ -95,6 +95,7 @@ import {
 } from '../src/v66-stored-files';
 import { SelectionOverlay } from '../src/overlay';
 import { GridsAndGuides, Rulers, useGuideDrag } from '../src/v38-rulers';
+import { placePagePoint, useDistancePointer } from '../src/v100-distances';
 import { createWebGpuRenderer } from '../src/webgpu-renderer';
 import type { ClusterRead, ClusterRect, FrameCrop, TextScene } from '../src/m6c-text-probe';
 import type {
@@ -876,6 +877,21 @@ function Surface({
     // V-41 contract, V41-H2: the studio starts with the canvas and layout grids hidden.
     if (studio) editor.execute({ type: 'setLayoutGridsVisible', visible: false });
   }, [editor, studio]);
+  // V-100: the distances from the selection to the layer under the pointer while Alt is held,
+  // asked for the pointer's place under this render's camera (V100-H2).
+  const distancePointer = useDistancePointer(editor, hostPlatform());
+  const distances =
+    distancePointer.place === null
+      ? null
+      : editor.query({
+          type: 'distances',
+          point: placePagePoint(distancePointer.place, snapshot.viewport),
+          deep: distancePointer.place.deep,
+        });
+  const measured = distances !== null;
+  useEffect(() => {
+    if (measured) distancePointer.drawn();
+  });
   // V-25: the canvas host, at the fixed size of the M8 layout or the studio's measured size.
   const canvasHost = (size: StudioCanvasSize) => (
     <div
@@ -894,6 +910,7 @@ function Surface({
       }}
       onPointerMove={(event) => {
         hover(event);
+        distancePointer.onPointerMove(event);
         if (studio) guideDrag.onPointerMove(event);
       }}
       onPointerDownCapture={
@@ -908,6 +925,7 @@ function Surface({
       onPointerLeave={() => {
         setHandleCursor(null);
         setPenCursor(null);
+        distancePointer.onPointerLeave();
         guideDrag.onPointerLeave();
       }}
     >
@@ -943,6 +961,7 @@ function Surface({
           textBox={studio ? textEditBox(snapshot) : null}
           caretColour={(studio ? studioCaretColour() : undefined) ?? '#000'}
           penCursor={snapshot.overlay?.kind === 'path' ? penCursor : null}
+          distances={distances}
           width={size.width}
           height={size.height}
         />

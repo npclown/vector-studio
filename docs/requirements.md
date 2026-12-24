@@ -113,6 +113,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 
 - Click, additive, and marquee selection, with an outline that shows on any colour (since 2026-12-24; [V-65 contract](plans/viz-v65-selection-outline-contract.md))
 - Selecting an inner layer directly with Ctrl+click (Cmd on a Mac), its container with Shift+Enter and its siblings with Tab and Shift+Tab (since 2026-12-24, picked from the feature inventory under the user's request for new work; [V-93 contract](plans/viz-v93-select-inner-contract.md)); `Ctrl+M` lets Tab leave the canvas with the selection kept
+- Selecting, from one selected layer, the other layers of the page with the same fill, stroke, effects, font, text properties or component, from the right click menus (since 2026-12-25, picked from the feature inventory under the user's request for new work; [V-102 contract](plans/viz-v102-select-same-contract.md))
 - Move, resize, and rotate
 - A selected frame or component moves by a drag from anywhere inside it, also from one of its layers; a click there still selects the layer (since 2026-12-24, picked from the feature inventory under the user's request for new work; [V-95 contract](plans/viz-v95-drag-inside-selected-contract.md))
 - Shift draws square boxes and keeps proportions while resizing; Alt draws and resizes from the centre (since 2026-12-23, requested by the user; [V-47 contract](plans/viz-v47-drag-modifiers-contract.md))
@@ -121,6 +122,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Copying the style of one layer (fills, stroke, effects, opacity, blend mode, corner radii, text style) and pasting it onto others (since 2026-12-23, approved by the user; [V-54 contract](plans/viz-v54-copy-style-contract.md))
 - Duplicating a page with its layers, guides, background and grid (since 2026-12-23, approved by the user; [V-55 contract](plans/viz-v55-duplicate-page-contract.md))
 - Reordering pages by dragging a page in the page list, or with Alt and an arrow key on a focused page (since 2026-12-24, picked from the feature inventory under the user's request for new work; [V-97 contract](plans/viz-v97-page-reorder-contract.md))
+- Showing the distances from the selection to another layer, or to the sides of the frame round it, while Alt is held and the pointer is on that layer, or on the selection for its frame (since 2026-12-25, picked from the comparison with Figma under the user's request for new work; [V-100 contract](plans/viz-v100-distances-contract.md))
 - Align and distribute
 - Flip horizontal and vertical, in place (since 2026-12-23, approved by the user; [V-53 contract](plans/viz-v53-flip-contract.md)); images, text and instance content mirror too since 2026-12-24 ([V-67](plans/viz-v67-flip-content-contract.md)), and only custom shapes keep their direction
 - Outline stroke, which turns a stroke into an editable filled shape, and Simplify, which removes points of a path that its shape does not need (since 2026-12-24, picked from the feature inventory under the user's request for new work; [V-75 contract](plans/viz-v75-outline-simplify-contract.md))
@@ -129,7 +131,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Rulers, page guides and frame layout grids (grid, columns, rows), with snapping to guides and grid lines (since 2026-11-12, requested by the user; [V-38 contract](plans/viz-v38-rulers-guides-grids-contract.md))
 - A per-page canvas background colour and a canvas-wide grid with its colour and size, shown with the Grids toggle (since 2026-11-13, requested by the user; [V-41 contract](plans/viz-v41-canvas-background-grid-contract.md))
 - A studio button that turns all snapping off and on (since 2026-12-23, approved by the user; [V-52 contract](plans/viz-v52-snapping-toggle-contract.md))
-- Zoom and pan
+- Zoom and pan; a pinch zooms, on a trackpad (reported by Chrome and Edge as Ctrl+wheel) and with two fingers on a touch screen, where the two fingers also pan and one finger alone is the tool's press (since 2026-12-25, [V-103](plans/viz-v103-pinch-zoom-contract.md))
 - Copy and paste
 - Undo and redo
 - Configurable shortcuts, which in the studio work right after a mouse press on a panel or after Enter or Escape closes a rename field (since 2026-12-23; [V-57](plans/viz-v57-canvas-focus-contract.md) and [V-58](plans/viz-v58-rename-page-double-click-contract.md) contracts)
