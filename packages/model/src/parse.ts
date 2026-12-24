@@ -1470,16 +1470,23 @@ function readNode(key: string, value: unknown, path: Path, schema: Schema): Node
     raw = rest;
     bindings = own;
   }
-  // V-34 (contract, section 2): v8's optional `autoLayout` and `layoutSizing`, read apart from the
+  // V-34 (contract, section 2): v8's optional layout fields (V78-S2 too), read apart from the
   // node's own fields and checked last (V34-S1 to S3).
   let autoLayout: unknown;
   let layoutSizing: unknown;
+  let layoutPosition: unknown;
   const layoutKeys = schema.autoLayout === 'read' && isPlainObject(raw);
   if (layoutKeys) {
-    const { autoLayout: own, layoutSizing: sizing, ...rest } = raw as Record<string, unknown>;
+    const {
+      autoLayout: own,
+      layoutSizing: sizing,
+      layoutPosition: position,
+      ...rest
+    } = raw as Record<string, unknown>;
     raw = rest;
     autoLayout = own;
     layoutSizing = sizing;
+    layoutPosition = position;
   }
   const legacy = schema.fills === 'read' ? readFillsShim(raw, path) : null;
   const node = readNodeFields(key, legacy === null ? raw : legacy.shim, path, schema);
@@ -1528,7 +1535,12 @@ function readNode(key: string, value: unknown, path: Path, schema: Schema): Node
     ? { ...result, bindings: readBindings(bindings, node.type, [...path, 'bindings']) }
     : result) as unknown as NodeV8;
   return layoutKeys
-    ? readLayoutFields(bound, value as Record<string, unknown>, autoLayout, layoutSizing, path)
+    ? readLayoutFields(
+        bound,
+        value as Record<string, unknown>,
+        { autoLayout, layoutSizing, layoutPosition },
+        path,
+      )
     : bound;
 }
 
@@ -1693,6 +1705,7 @@ const PRIMARY_ALIGNS: readonly AutoLayout['primaryAlign'][] = [
   'spaceBetween',
 ];
 const COUNTER_ALIGNS: readonly AutoLayout['counterAlign'][] = ['start', 'center', 'end'];
+const LAYOUT_POSITIONS = ['auto', 'absolute'] as const;
 const AXIS_SIZINGS: readonly AxisSizing[] = ['fixed', 'hug', 'fill'];
 /** V34-S3: the bound of `gap` (either sign) and of each padding. */
 export const MAX_LAYOUT_SPACING = 10000;
@@ -1704,8 +1717,7 @@ export const MAX_LAYOUT_SPACING = 10000;
 function readLayoutFields(
   node: NodeV8,
   value: Record<string, unknown>,
-  autoLayout: unknown,
-  layoutSizing: unknown,
+  { autoLayout, layoutSizing, layoutPosition }: Readonly<Record<keyof LayoutFields, unknown>>,
   path: Path,
 ): NodeV8 {
   let out: NodeV8 & LayoutFields = node;
@@ -1761,6 +1773,13 @@ function readLayoutFields(
     if (sizing.horizontal !== 'fixed' || sizing.vertical !== 'fixed') {
       out = { ...out, layoutSizing: sizing };
     }
+  }
+  // V78-S2: `auto` is the default and is dropped.
+  if (
+    Object.hasOwn(value, 'layoutPosition') &&
+    readEnum(layoutPosition, LAYOUT_POSITIONS, [...path, 'layoutPosition']) === 'absolute'
+  ) {
+    out = { ...out, layoutPosition: 'absolute' };
   }
   return out;
 }

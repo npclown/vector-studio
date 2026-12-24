@@ -151,3 +151,72 @@ test('V78-A10 wrap: panel, a narrower frame, the line gap, a drag to another lin
   expect(cells(start.boxes, 10, 10)).toEqual(row);
   expect(errors).toEqual([]);
 });
+
+test('V78-A10 absolute: the Placement select, a drag, a resized frame and undo', async ({
+  page,
+}) => {
+  const errors = await open(page);
+  const ids: string[] = [];
+  for (const x of [0, 50, 100]) {
+    const [id] = await ok(page, {
+      type: 'createRectangle',
+      frame: { x, y: 0, width: 40, height: 40 },
+      fill: { r: 0.2, g: 0.4, b: 0.9, a: 1 },
+      stroke: null,
+    });
+    ids.push(id!);
+  }
+  await ok(page, { type: 'setSelection', ids });
+  await page.locator('[data-testid="studio-canvas"] canvas').focus();
+  await page.keyboard.press('Shift+A');
+  const frameId = (await read(page)).selection[0]!;
+  const badge = ids[2]!;
+
+  // Absolute: the row closes over the badge, which stays where it is.
+  await ok(page, { type: 'setSelection', ids: [badge] });
+  const placement = page.getByLabel('Placement', { exact: true });
+  await expect(placement).toHaveValue('auto');
+  await expect(page.getByLabel('X', { exact: true })).toBeDisabled();
+  await placement.selectOption('absolute');
+  await expect(page.getByLabel('X', { exact: true })).toBeEnabled();
+  const free = await read(page, frameId);
+  expect(free.frame).toMatchObject({ width: 90, height: 40 });
+  expect(free.boxes.map((entry) => entry.x)).toEqual([0, 50, 100]);
+
+  // It follows the right edge once its constraint says so.
+  await page.getByLabel('Horizontal constraint', { exact: true }).selectOption('end');
+
+  // A frame clips its content, so the badge goes inside it, over the second child.
+  await commitField(page, 'X', '45');
+  expect((await read(page, frameId)).boxes[2]).toMatchObject({ x: 45, y: 0 });
+
+  // A drag moves it freely: the row and the paint order stay.
+  await ok(page, { type: 'zoomTo', target: 'fit' });
+  await ok(page, { type: 'setSelection', ids: [badge] });
+  const from = await client(page, { x: 65, y: 20 });
+  const to = await client(page, { x: 25, y: 30 });
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 8 });
+  await page.mouse.move(to.x, to.y, { steps: 8 });
+  await page.mouse.up();
+  const dragged = await read(page, frameId);
+  expect(dragged.children).toEqual(ids);
+  expect(dragged.frame).toMatchObject({ width: 90, height: 40 });
+  expect(dragged.boxes[2]!.x).toBeLessThan(20);
+  expect(dragged.boxes[2]!.y).toBeGreaterThan(0);
+  expect(dragged.boxes.slice(0, 2)).toEqual(free.boxes.slice(0, 2));
+
+  await ok(page, { type: 'setSelection', ids: [frameId] });
+  await commitField(page, 'W', '150');
+  const wide = await read(page, frameId);
+  expect(wide.boxes[2]!.x - dragged.boxes[2]!.x).toBeCloseTo(60, 6);
+  expect(wide.boxes.slice(0, 2)).toEqual(dragged.boxes.slice(0, 2));
+
+  // The width, the drag, X, the constraint and the placement.
+  for (let i = 0; i < 5; i += 1) await undo(page);
+  const start = await read(page, frameId);
+  expect(start.frame).toMatchObject({ width: 140, height: 40 });
+  expect(start.boxes.map((entry) => entry.x)).toEqual([0, 50, 100]);
+  expect(errors).toEqual([]);
+});

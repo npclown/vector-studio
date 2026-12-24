@@ -508,6 +508,8 @@ export type DocumentCommand =
       ids: readonly string[];
       autoLayout?: AutoLayoutPatch | null;
       layoutSizing?: Partial<LayoutSizing>;
+      /** V78-E7: out of the flow of an auto-layout parent, or back in it. */
+      layoutPosition?: 'auto' | 'absolute';
     }>
   /**
    * V-34 section 5: frames get an inferred auto layout; other nodes of one parent are wrapped in

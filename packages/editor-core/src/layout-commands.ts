@@ -5,8 +5,15 @@ import {
   type LayoutSizing,
   type NodeV8,
 } from '@vector-studio/model';
-import { autoLayoutOf, hugSizing, inferAutoLayout, layoutSizingOf, unhug } from './auto-layout.js';
-import { Draft, fail, withSizing, type Failure } from './draft.js';
+import {
+  autoLayoutOf,
+  hugSizing,
+  inferAutoLayout,
+  isAbsolute,
+  layoutSizingOf,
+  unhug,
+} from './auto-layout.js';
+import { Draft, fail, withPosition, withSizing, type Failure } from './draft.js';
 import {
   nodeOf,
   success,
@@ -104,7 +111,8 @@ function commit(
 /**
  * `setLayout` (section 5): `autoLayout` patches the listed frames that have it (others are
  * unchanged; `null` removes it), `layoutSizing` patches every listed node with section 4.2's
- * text rules; a result the model refuses refuses the command.
+ * text rules, `layoutPosition` then takes it out of the flow or back (V78-E7); a result the model
+ * refuses refuses the command.
  */
 export function setLayout(
   document: DocumentV8,
@@ -117,7 +125,13 @@ export function setLayout(
   if ('ok' in nodes) return nodes;
   const layout: unknown = command.autoLayout;
   const sizing: unknown = command.layoutSizing;
-  if (layout === undefined && sizing === undefined) return fail('editor.invalid-command');
+  const position: unknown = command.layoutPosition;
+  if (layout === undefined && sizing === undefined && position === undefined) {
+    return fail('editor.invalid-command');
+  }
+  if (position !== undefined && position !== 'auto' && position !== 'absolute') {
+    return fail('editor.invalid-command', '/layoutPosition');
+  }
   if (layout !== undefined && layout !== null) {
     if (!isPlainRecord(layout) || Object.keys(layout).length === 0) {
       return fail('editor.invalid-command', '/autoLayout');
@@ -153,6 +167,17 @@ export function setLayout(
     if (sizing !== undefined) {
       const next = { ...layoutSizingOf(node), ...(sizing as Partial<LayoutSizing>) };
       node = textSizingRule(withSizing(node, next), next);
+    }
+    if (position !== undefined) {
+      // V78-E7: after `layoutSizing`, so an absolute node has no fill axis.
+      const { horizontal, vertical } = layoutSizingOf(node);
+      if (position === 'absolute') {
+        node = withSizing(node, {
+          horizontal: horizontal === 'fill' ? 'fixed' : horizontal,
+          vertical: vertical === 'fill' ? 'fixed' : vertical,
+        });
+      }
+      node = withPosition(node, position === 'absolute');
     }
     if (node !== original) changed.push(node);
   }
@@ -190,7 +215,7 @@ export function addAutoLayoutToFrames(
     const parts: NodeV8[] = [];
     node.children.forEach((id, index) => {
       const child = document.nodes[id]!;
-      if (!child.visible) return;
+      if (!child.visible || isAbsolute(child)) return;
       slots.push(index);
       parts.push(child);
     });

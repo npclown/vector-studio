@@ -65,7 +65,7 @@ With wrap in effect, V-34 3.2 is replaced, after L3's clamps, by these steps. `g
 
 - the start is the child's state and F's size before the edit first resized F; on a gesture update F's size in the start is its size at the beginning of the gesture, also when the update itself places or resizes the child;
 - if the edit itself changes the child after that (a mirror, a move), the start is instead, on a gesture update too, the child's state and F's size at that point; the two edits of a mirroring update count as one;
-- on a gesture update that does not itself change the child, the child's state in the start is the one at the beginning of the gesture, so updates do not add up. A gesture that resizes F already restores F's content from there. The commit starts from the last update.
+- on a gesture update that does not itself change the child, the child's state in the start is the one at the beginning of the gesture, or, when an earlier update changed the child itself, the one that update left, so updates do not add up. A child that enters F during a gesture starts each update from F's size after the one before. A gesture that resizes F already restores F's content from there. The commit starts from the last update.
 
 The mapping counts as part of the pass: it turns no axis fixed, so an absolute child that hugs keeps hugging.
 
@@ -149,6 +149,8 @@ Each unit is one pull request the user can use by itself. They merge in this ord
 - Figma's exact handling of a height-fill child in a wrapped line and of a held hug frame is not documented; W3 and L3 follow CSS where it defines the case.
 - E4 touches every command that replaces nodes; V-75 (outline stroke, simplify) lands in parallel, and whichever merges second passes the fields on.
 - A frame in a plain frame with `startEnd` and a minimum drifts when its parent shrinks past the minimum and grows again in two edits, as V-34's stretch does at 0.
+- A frame always clips its content, so the part of an absolute child outside its frame is not drawn and cannot be clicked, as in a plain frame; a badge that hangs over a card's edge needs a switch for clipping, which is backlog.
+- P2 starts the commit from the last update, where a dragged child floats out of the row. So a `startEnd` child of a hugging F that the float shrank to 0 stays 0 wide at the drop.
 - Backlog: lines spread or stretched over the height, limits on self-sizing text, reflow inside resized instances, wrap inferred by Shift+A, a key for "Absolute", canvas handles.
 
 ## 11. Record
@@ -157,3 +159,4 @@ Each unit is one pull request the user can use by itself. They merge in this ord
 - r2 (`reviewer`): NOT READY, 2 blocking (paint order of absolute children under drops and copies, gesture updates that resize a child and a badge together) and 9 others. r3 takes all of them.
 - r3 (`reviewer`): READY WITH FOLLOW-UPS, applied: order of several candidates in E2a, precedence of a mirror in P2, and three clarifications. The questions of section 9 take option (a), 추천안 자동 채택 2026-12-24.
 - U2 (wrap), 2026-12-24: implemented. Unit tests `tests/unit/v78-u2-wrap.test.ts` (A01 to A03, A06, A07, A09), cost record [a09-layout-cost.md](../evidence/v78/a09-layout-cost.md), studio flow `test:v78-auto-layout` (A10; headed run on the main PC in the pull request).
+- U3 (absolute children), 2026-12-24: implemented. Unit tests `tests/unit/v78-u3-absolute.test.ts` (A01, A04, A06, A07), studio flow `test:v78-auto-layout` (A10; headed run on the main PC in the pull request). A copied frame that the same edit lays out again maps its absolute children from the copy (P2's start for a created frame). Review of U3 (`reviewer`): NOT READY for the live content of an absolute auto-layout child during its resize; fixed, with P2's clause on children an earlier update changed.

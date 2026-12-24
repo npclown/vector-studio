@@ -34,7 +34,7 @@ import { addFill, moveFill, removeFill, setFill } from './fill-commands.js';
 import { insertImages, setImageFill, setImagePaint } from './image-commands.js';
 import { tableCommand } from './table-commands.js';
 import { defaultBlendMode, paintFill } from './fills.js';
-import { hugSizing, inferAutoLayout } from './auto-layout.js';
+import { hugSizing, inferAutoLayout, isAbsolute } from './auto-layout.js';
 import {
   addAutoLayoutToFrames,
   allFrames,
@@ -42,7 +42,14 @@ import {
   setLayout,
   withoutAutoLayout,
 } from './layout-commands.js';
-import { Draft, fail, withSizing, type Failure } from './draft.js';
+import {
+  Draft,
+  fail,
+  withPosition,
+  withSizing,
+  type Failure,
+  type GestureOrigin,
+} from './draft.js';
 import { outlineStrokes } from './outline-command.js';
 import { simplifyPaths } from './simplify-command.js';
 import { ExpansionCache, expansionFailure } from './expansion.js';
@@ -289,7 +296,12 @@ export function applyEdit(
   const refit = context.refit ?? true;
   const expansions = context.expansions ?? new ExpansionCache((node) => custom.check(node));
   const finish = (draft: Draft) =>
-    draft.finish((node) => custom.check(node), { refit, expansions, layout: context.layout });
+    draft.finish((node) => custom.check(node), {
+      refit,
+      expansions,
+      layout: context.layout,
+      origin: context.gestureOrigin,
+    });
   switch (command.type) {
     case 'createRectangle':
     case 'createEllipse':
@@ -526,7 +538,9 @@ export function applyEdit(
         const child = document.nodes[id]!;
         const moved = relocate(child.frame, child.rotation, space, node.rotation, IDENTITY, 0);
         const opacity = node.opacity === 1 ? child.opacity : child.opacity * node.opacity;
-        draft.set({ ...child, parent: owner, ...moved, opacity });
+        const freed = { ...child, parent: owner, ...moved, opacity };
+        // V78-E4: the children of an absolute group stay absolute.
+        draft.set(isAbsolute(node) ? withPosition(freed, true) : freed);
         draft.keepIndex(id, false);
       }
       draft.setChildren(owner, [
@@ -774,6 +788,7 @@ export function applyGestureEdit(
   custom: CustomRules = NO_CUSTOM,
   expansions: ExpansionCache = new ExpansionCache((node) => custom.check(node)),
   layout?: TextLayouter,
+  starts: GestureOrigin['starts'] = new Map(),
 ): EditResult {
   const draft = new Draft(document);
   if (edit.kind === 'map') {
@@ -791,7 +806,10 @@ export function applyGestureEdit(
         }
       }
     }
-    for (const id of edit.ids) mapNodeInPageSpace(draft, id, edit.map);
+    for (const id of edit.ids) {
+      draft.fromBase.add(id);
+      mapNodeInPageSpace(draft, id, edit.map);
+    }
     for (const id of edit.ids) markResizedSubtree(draft, base, id);
   } else if (edit.kind === 'mirror') {
     const ids = edit.frames.map((entry) => entry.id);
@@ -823,11 +841,18 @@ export function applyGestureEdit(
     const start = onPage ? edit.start : apply(inverse, edit.start.x, edit.start.y);
     const end = onPage ? edit.end : apply(inverse, edit.end.x, edit.end.y);
     const { frame, unit } = fitPoints([start.x, start.y, end.x, end.y], node.rotation);
+    draft.fromBase.add(edit.id);
     draft.set({ ...node, frame, points: [unit[0]!, unit[1]!, unit[2]!, unit[3]!] });
   }
   // Text mapped by a uniform scale refits on every update (M6a contract, section 6.3).
   return success(
-    draft.finish((node) => custom.check(node), { refit: false, expansions, layout }),
+    draft.finish((node) => custom.check(node), {
+      refit: false,
+      expansions,
+      layout,
+      // A mirror follows the update that resized the frame (V78-P2), so it starts from there.
+      origin: edit.kind === 'mirror' ? undefined : { document: base, starts },
+    }),
     draft,
     [],
   );
@@ -1502,10 +1527,11 @@ function buildGroup(
     );
   }
   const draft = new Draft(document);
-  draft.set(container);
+  // V78-E4: the container takes the members' place, out of the flow when they all are.
+  draft.set(withPosition(container, nodes.every(isAbsolute)));
   for (const node of nodes) {
     draft.set({
-      ...node,
+      ...withPosition(node, false),
       parent: id,
       frame: { ...node.frame, x: node.frame.x - minX, y: node.frame.y - minY },
     });

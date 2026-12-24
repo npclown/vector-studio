@@ -15,7 +15,11 @@ import { parseNumber, type Common } from './appearance-model.js';
 // is one `setLayout` over the selected nodes (one undo step); add and remove are
 // `addAutoLayout` and `removeAutoLayout`.
 
-type LayoutNode = NodeV8 & { autoLayout?: AutoLayout; layoutSizing?: LayoutSizing };
+type LayoutNode = NodeV8 & {
+  autoLayout?: AutoLayout;
+  layoutSizing?: LayoutSizing;
+  layoutPosition?: 'absolute';
+};
 
 const FIXED: LayoutSizing = { horizontal: 'fixed', vertical: 'fixed' };
 
@@ -29,9 +33,19 @@ function parentOf(document: DocumentV8, node: NodeV8): NodeV8 | undefined {
   return Object.hasOwn(document.nodes, node.parent) ? document.nodes[node.parent] : undefined;
 }
 
-/** Whether `node` is a child of an auto-layout frame (its X/Y are the layout's). */
-export function inAutoLayout(document: DocumentV8, node: NodeV8): boolean {
+/** Whether `node` is a child of an auto-layout frame, absolute or not. */
+function layoutChild(document: DocumentV8, node: NodeV8): boolean {
   return autoLayoutOf(parentOf(document, node)) !== null;
+}
+
+/** Whether auto layout places `node` in its parent: its X/Y are the layout's (V78-P1). */
+export function inAutoLayout(document: DocumentV8, node: NodeV8): boolean {
+  return layoutChild(document, node) && (node as LayoutNode).layoutPosition !== 'absolute';
+}
+
+/** Whether `node` is an absolute child of an auto-layout frame (V78-P1). */
+export function isAbsoluteChild(document: DocumentV8, node: NodeV8): boolean {
+  return layoutChild(document, node) && !inAutoLayout(document, node);
 }
 
 function commonOf<N, T>(values: readonly N[], read: (value: N) => T): Common<T> {
@@ -177,6 +191,26 @@ export function resizingSection(
     return { value: commonOf(nodes, (node) => layoutSizingOf(node)[key]), choices };
   };
   return { nodes, horizontal: axis('horizontal'), vertical: axis('vertical') };
+}
+
+export type Placement = 'auto' | 'absolute';
+
+/** The "Placement" select's value (V-78, section 5), or null unless all are layout children. */
+export function placementOf(
+  document: DocumentV8,
+  nodes: readonly NodeV8[],
+): Common<Placement> | null {
+  if (nodes.length === 0 || !nodes.every((node) => layoutChild(document, node))) return null;
+  return commonOf(nodes, (node) => (inAutoLayout(document, node) ? 'auto' : 'absolute'));
+}
+
+export const PLACEMENT_LABELS: Readonly<Record<Placement, string>> = {
+  auto: 'In layout',
+  absolute: 'Absolute',
+};
+
+export function placementCommand(nodes: readonly NodeV8[], value: Placement): Command {
+  return { type: 'setLayout', ids: nodes.map((n) => n.id), layoutPosition: value };
 }
 
 export const SIZING_LABELS: Readonly<Record<AxisSizing, string>> = {

@@ -617,6 +617,24 @@ describe('V75-A04: auto layout (O8)', () => {
     expect('layoutSizing' in get(target, group!)).toBe(false);
     expect('layoutSizing' in get(target, id)).toBe(false);
   });
+
+  it('keeps an absolute child absolute and leaves its siblings', () => {
+    const target = editor();
+    const frame = ok(target, { type: 'createFrame', frame: box(0, 0, 400, 100) })[0]!;
+    const both = rect(target, { parent: frame });
+    const only = rect(target, { parent: frame, fill: null });
+    const other = rect(target, { parent: frame, stroke: null });
+    ok(target, { type: 'addAutoLayout', ids: [frame] });
+    ok(target, { type: 'setLayout', ids: [both, only], layoutPosition: 'absolute' });
+    const before = get(target, other).frame;
+    const [group, path] = outline(target, both, only);
+    expect(get(target, group!).layoutPosition).toBe('absolute');
+    expect(get(target, path!).layoutPosition).toBe('absolute');
+    for (const id of kids(get(target, group!))) {
+      expect('layoutPosition' in get(target, id)).toBe(false);
+    }
+    expect(get(target, other).frame).toEqual(before);
+  });
 });
 
 it('V75-O6: works on a page that is not active, without selecting there', () => {

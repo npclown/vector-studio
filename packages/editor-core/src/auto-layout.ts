@@ -7,7 +7,14 @@ import {
   type NodeV8,
 } from '@vector-studio/model';
 import { apply, localTransform, rotate, rotatedBounds } from './geometry.js';
-import { mapNode, refitGroup, resizeContainer, type WritableTree } from './resize.js';
+import {
+  constrainChild,
+  mapNode,
+  refitGroup,
+  resizeContainer,
+  type Size,
+  type WritableTree,
+} from './resize.js';
 import { frameRule, refitFrame, type TextLayouter } from './text.js';
 import { isContainer, isFrameLike, isGroup } from './tree.js';
 
@@ -33,6 +40,11 @@ export function layoutSizingOf(node: NodeV8): LayoutSizing {
   return (node as LayoutNode).layoutSizing ?? FIXED_SIZING;
 }
 
+/** Whether `node` is out of the flow of an auto-layout parent (V78-S2, P1). */
+export function isAbsolute(node: NodeV8 | undefined): boolean {
+  return (node as LayoutNode | undefined)?.layoutPosition === 'absolute';
+}
+
 /** The text layouter is required and absent (section 3.3): the edit fails. */
 export class NoTextLayoutError extends Error {
   constructor() {
@@ -46,6 +58,8 @@ export type LayoutEnv = Readonly<{
   measure: TextLayouter | undefined;
   /** Candidates floating on a gesture update (section 4.1): not participants. */
   floating?: ReadonlySet<string>;
+  /** Collects the frames laid out, whose absolute children the draft then places (V78-P2). */
+  laidOut?: Set<string>;
 }>;
 
 type Axis = 'horizontal' | 'vertical';
@@ -78,13 +92,17 @@ export function takesFill(child: NodeV8, axis: Axis): boolean {
   return true;
 }
 
-/** The participants of `frame` (section 3.1): visible children not floating, in order. */
+/**
+ * The participants of `frame` (section 3.1): its visible children in the flow (V78-P1), not
+ * floating, in order.
+ */
 export function participantsOf(env: LayoutEnv, frame: NodeV8): NodeV8[] {
   if (!isContainer(frame)) return [];
   const out: NodeV8[] = [];
   for (const id of frame.children) {
     const child = env.tree.node(id);
-    if (child === undefined || !child.visible || env.floating?.has(id) === true) continue;
+    if (child === undefined || !child.visible || isAbsolute(child)) continue;
+    if (env.floating?.has(id) === true) continue;
     out.push(child);
   }
   return out;
@@ -174,6 +192,18 @@ function settle(env: LayoutEnv, id: string, marks: ReadonlySet<string>): void {
   const current = env.tree.node(id)!;
   if (autoLayoutOf(current) !== null) layoutFrame(env, id);
   else if (isGroup(current)) refitGroup(env.tree, id);
+}
+
+/**
+ * V78-P2: child `id` follows its constraints for a frame resized from `before` to `after`, and
+ * its subtree settles.
+ */
+export function constrainAbsolute(env: LayoutEnv, id: string, before: Size, after: Size): void {
+  const marks = new Set<string>();
+  const child = env.tree.node(id);
+  constrainChild(recordingTree(env.tree, marks), id, before, after);
+  // A group's own frame is untouched by the map: its children moved.
+  if (env.tree.node(id) !== child || isContainer(child)) settle(env, id, marks);
 }
 
 /** V78-W1: how far a line may pass the limit by rounding before it breaks. */
@@ -348,6 +378,7 @@ export function layoutFrame(env: LayoutEnv, id: string): boolean {
   const start = env.tree.node(id);
   const layout = autoLayoutOf(start);
   if (start === undefined || layout === null) return false;
+  env.laidOut?.add(id);
   if (wraps(layout)) return layoutWrapped(env, id);
   const mainAxis: Axis = layout.direction;
   const crossAxis: Axis = mainAxis === 'horizontal' ? 'vertical' : 'horizontal';

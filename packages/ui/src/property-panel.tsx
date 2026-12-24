@@ -71,6 +71,7 @@ import {
   ALIGN_LABELS,
   COUNTER_ALIGNS,
   PADDING_SIDES,
+  PLACEMENT_LABELS,
   PRIMARY_ALIGNS,
   SIZING_LABELS,
   autoLayoutSection,
@@ -79,10 +80,13 @@ import {
   layoutPatchCommand,
   lineGapCommand,
   paddingCommand,
+  placementCommand,
+  placementOf,
   resizingSection,
   runAddAutoLayout,
   sizingCommand,
   type AutoLayoutSection as AutoLayoutState,
+  type Placement,
   type ResizingSection as ResizingState,
 } from './layout-model.js';
 import { AppearancePanel, ImageControls, type ImageSupport } from './appearance-panel.js';
@@ -1175,6 +1179,45 @@ function AutoLayoutSection({
   );
 }
 
+/** V-78 section 5: whether the selected children of auto-layout frames are in the flow. */
+function PlacementSection({
+  nodes,
+  value,
+  run,
+}: {
+  nodes: readonly NodeV8[];
+  value: Common<Placement>;
+  run: Run;
+}) {
+  return (
+    <Section legend="Position in layout">
+      <Captioned caption="Placement">
+        <select
+          style={MENU_STYLE}
+          aria-label="Placement"
+          data-testid="layout-placement"
+          data-mixed={value.state === 'one' ? undefined : 'true'}
+          value={value.state === 'one' ? value.value : ''}
+          onChange={(event) =>
+            void run(placementCommand(nodes, event.currentTarget.value as Placement))
+          }
+        >
+          {value.state !== 'one' && (
+            <option value="" disabled>
+              mixed
+            </option>
+          )}
+          {(['auto', 'absolute'] as const).map((choice) => (
+            <option key={choice} value={choice}>
+              {PLACEMENT_LABELS[choice]}
+            </option>
+          ))}
+        </select>
+      </Captioned>
+    </Section>
+  );
+}
+
 /**
  * V-34 section 6: the "Resizing" W and H selects (Fixed / Hug / Fill), Fill disabled for the
  * nodes that count as fixed under it (groups, rotated nodes, zero-size paths).
@@ -1870,12 +1913,13 @@ export function PropertySections() {
     setStatus(refusalText(result));
     return result.ok ? { ok: true, ids: result.ids } : { ok: false, ids: [] };
   };
-  // V-34 section 6: children of auto-layout frames take no constraints.
+  // V-34 section 6: the children auto layout places take no constraints.
   const constrained = constrainedNodes(document, nodes).filter(
     (node) => !inAutoLayout(document, node),
   );
   const laidOut = nodes.some((node) => inAutoLayout(document, node));
   const autoLayout = autoLayoutSection(nodes);
+  const placement = placementOf(document, nodes);
   const resizing = resizingSection(document, nodes);
   const texts = textNodes(nodes);
   const gridHolder = layoutGridTarget(nodes);
@@ -1909,6 +1953,7 @@ export function PropertySections() {
       {autoLayout !== null && (
         <AutoLayoutSection state={autoLayout} keymap={keymap} run={run} execute={execute} />
       )}
+      {placement !== null && <PlacementSection nodes={nodes} value={placement} run={run} />}
       {resizing !== null && <ResizingSection state={resizing} run={run} />}
       <EffectsSection document={document} nodes={nodes} run={run} />
       {gridHolder !== null && <LayoutGridSection node={gridHolder} run={run} />}

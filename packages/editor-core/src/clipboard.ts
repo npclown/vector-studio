@@ -356,8 +356,8 @@ function readFields(
     // text's and an instance's flips (V67-S2).
     const layoutWritten =
       schemaVersion < 8 && isRecord(raw)
-        ? (['autoLayout', 'layoutSizing', 'flipX', 'flipY'] as const).find((field) =>
-            Object.hasOwn(raw, field),
+        ? (['autoLayout', 'layoutSizing', 'layoutPosition', 'flipX', 'flipY'] as const).find(
+            (field) => Object.hasOwn(raw, field),
           )
         : undefined;
     // So is a stroke's `align` (V71-S2).

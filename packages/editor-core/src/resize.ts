@@ -4,6 +4,7 @@ import {
   type ContentFlip,
   type Fill,
   type Frame,
+  type NodeSizing,
   type NodeV8,
   type FillPaint,
   type Stroke,
@@ -26,6 +27,9 @@ import type { PagePoint } from './types.js';
 // tree that can be written. `setFrames` on a container uses them; the tools' rotated handles and
 // multi-selection resize (M1-U4) use the same functions.
 
+/** A width and a height. */
+export type Size = Readonly<{ width: number; height: number }>;
+
 /** A tree whose nodes can be replaced, such as the edit draft. */
 export interface WritableTree extends TreeView {
   set(node: NodeV8): void;
@@ -36,7 +40,8 @@ export interface WritableTree extends TreeView {
   markTextRefit?(id: string): void;
   /**
    * The edit draft's tree (V-34 contract, section 4.3): a resized auto-layout frame skips its
-   * constraints, since the layout pass places its children. Instance expansion leaves it unset.
+   * constraints, since the layout pass places its children (its absolute ones too, V78-P2).
+   * Instance expansion leaves it unset.
    */
   readonly layoutAware?: boolean;
 }
@@ -238,16 +243,18 @@ export function mirrorContent(tree: WritableTree, id: string, mx: boolean, my: b
   if (node === undefined || (!mx && !my)) return;
   if (isGroup(node) || isFrameLike(node)) {
     // V67-E4: an expansion has no layout pass, so the children of an auto-layout frame turn
-    // over in their slots there, where the pass would put them back.
+    // over in their slots there, where the pass would put them back. An absolute child has no slot
+    // (V78-P3).
     const slots =
       tree.layoutAware !== true && 'autoLayout' in node && node.autoLayout !== undefined;
     for (const child of node.children) {
       const placed = tree.node(child);
       if (placed === undefined) continue;
-      const box = slots ? placed.frame : { x: 0, y: 0, ...sizeOf(node) };
+      const inSlot = slots && (placed as NodeSizing).layoutPosition !== 'absolute';
+      const box = inSlot ? placed.frame : { x: 0, y: 0, ...sizeOf(node) };
       const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
       reflectNode(tree, child, 0, centre, mx, my);
-      if (slots) tree.set({ ...tree.node(child)!, frame: placed.frame });
+      if (inSlot) tree.set({ ...tree.node(child)!, frame: placed.frame });
       if (isFrameLike(node) && node.type !== 'symbolSet') swapConstraints(tree, child, mx, my);
     }
   }
@@ -528,19 +535,23 @@ export function applyConstraints(
   }
   const { width, height } = frame.frame;
   if (width === beforeWidth && height === beforeHeight) return;
-  for (const id of frame.children) {
-    const child = tree.node(id);
-    if (child === undefined) continue;
-    const b = rotatedBounds(child);
-    const h = axisMap(child.constraints.horizontal, b.x, b.width, beforeWidth, width);
-    const v = axisMap(child.constraints.vertical, b.y, b.height, beforeHeight, height);
-    // Only `scale` axes scale a text child's sizes (M6a contract, section 6.3).
-    const axes = {
-      x: child.constraints.horizontal === 'scale',
-      y: child.constraints.vertical === 'scale',
-    };
-    mapNode(tree, id, { sx: h.s, sy: v.s, ox: h.o, oy: v.o, tx: h.t, ty: v.t, psi: 0 }, axes);
-  }
+  const before = { width: beforeWidth, height: beforeHeight };
+  for (const id of frame.children) constrainChild(tree, id, before, frame.frame);
+}
+
+/** Applies one child's constraints for a parent resized from `before` to `after`. */
+export function constrainChild(tree: WritableTree, id: string, before: Size, after: Size): void {
+  const child = tree.node(id);
+  if (child === undefined) return;
+  const b = rotatedBounds(child);
+  const h = axisMap(child.constraints.horizontal, b.x, b.width, before.width, after.width);
+  const v = axisMap(child.constraints.vertical, b.y, b.height, before.height, after.height);
+  // Only `scale` axes scale a text child's sizes (M6a contract, section 6.3).
+  const axes = {
+    x: child.constraints.horizontal === 'scale',
+    y: child.constraints.vertical === 'scale',
+  };
+  mapNode(tree, id, { sx: h.s, sy: v.s, ox: h.o, oy: v.o, tx: h.t, ty: v.t, psi: 0 }, axes);
 }
 
 /**

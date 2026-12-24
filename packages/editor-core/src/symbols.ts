@@ -8,6 +8,7 @@ import {
   type NodeV8,
   type SymbolNodeV8,
 } from '@vector-studio/model';
+import { isAbsolute } from './auto-layout.js';
 import { Draft, fail, type Failure } from './draft.js';
 import {
   drawIds,
@@ -87,6 +88,7 @@ function detach(draft: Draft, document: DocumentV8, planned: Plan, ids: readonly
           };
     draft.setDetached({
       ...kept,
+      ...(isAbsolute(instance) ? { layoutPosition: 'absolute' as const } : {}),
       id,
       name: instance.name,
       parent: instance.parent,

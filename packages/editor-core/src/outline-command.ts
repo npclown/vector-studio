@@ -143,6 +143,11 @@ function bindingsField(bindings: Bindings): { bindings?: Bindings } {
   return kept.length === 0 ? {} : { bindings: Object.fromEntries(kept) };
 }
 
+/** O8: an absolute child of an auto layout frame stays one (V78-S2). */
+function positionField({ layoutPosition }: NodeV8): Pick<NodeV8, 'layoutPosition'> {
+  return layoutPosition === undefined ? {} : { layoutPosition };
+}
+
 function conversion(node: Stroked & { stroke: Stroke }, contours: readonly Contour[]): Conversion {
   const { verbs, points } = contoursPath(contours);
   const local = [];
@@ -175,6 +180,7 @@ function conversion(node: Stroked & { stroke: Stroke }, contours: readonly Conto
       constraints: node.constraints,
       opacity: node.opacity,
       visible: node.visible,
+      ...positionField(node),
       ...(node.locked === undefined ? {} : { locked: node.locked }),
       effects: node.effects,
       blendMode: node.blendMode,
@@ -203,8 +209,15 @@ function grouped(
     node.frame,
     node.rotation,
   );
-  const { layoutSizing: _sizing, locked, bindings = {}, ...shape } = node;
+  const {
+    layoutSizing: _sizing,
+    layoutPosition: _position,
+    locked,
+    bindings = {},
+    ...shape
+  } = node;
   void _sizing;
+  void _position;
   const child = {
     parent: groupId,
     rotation: 0,
@@ -214,7 +227,13 @@ function grouped(
     effects: [],
     blendMode: 'normal',
   } as const;
-  const { locked: _locked, bindings: outlineBindings = {}, ...path } = outline;
+  const {
+    layoutPosition: _outlinePosition,
+    locked: _locked,
+    bindings: outlineBindings = {},
+    ...path
+  } = outline;
+  void _outlinePosition;
   void _locked;
   return [
     {
@@ -227,6 +246,7 @@ function grouped(
       constraints: node.constraints,
       opacity: node.opacity,
       visible: node.visible,
+      ...positionField(node),
       ...(locked === undefined ? {} : { locked }),
       effects: node.effects,
       blendMode: node.blendMode === 'normal' ? 'passThrough' : node.blendMode,
