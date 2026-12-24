@@ -119,6 +119,7 @@ import {
   strokePrefix,
   strokeView,
 } from './stroke-model.js';
+import { fieldIdentity } from './property-model.js';
 import { RowBinding, type Binder, type BindRun } from './style-controls.js';
 import { bindingState, tablesOfDocument } from './styles-model.js';
 
@@ -1235,6 +1236,7 @@ function OpacitySlider({
           caption="Opacity"
           suffix="%"
           width={NARROW_FIELD}
+          identity={fieldIdentity(nodes)}
           value={mixed ? null : percentText(shown)}
           commit={(text) => {
             const opacity = parsePercent(text);

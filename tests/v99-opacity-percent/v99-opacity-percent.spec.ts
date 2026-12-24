@@ -94,6 +94,12 @@ test('V99-A2 the opacity is shown and typed in percent', async ({ page }) => {
   await ok(page, { type: 'undo' });
   await expect(field(page)).toHaveValue('41');
   expect(await state(page, [id])).toEqual({ opacity: [0.41], undo: undo + 5 });
+
+  // A blur commits a typed text as Enter does.
+  await field(page).fill('70');
+  await field(page).blur();
+  expect(await state(page, [id])).toEqual({ opacity: [0.7], undo: undo + 6 });
+  await expect(field(page)).toHaveValue('70');
   expect(errors).toEqual([]);
 });
 
@@ -114,6 +120,18 @@ test('V99-A3 a text that is no percentage from 0 to 100 sends nothing', async ({
   await field(page).press('ArrowUp');
   await expect(field(page)).toHaveValue('100');
   expect(await state(page, [id])).toEqual(full);
+
+  // A refused text does not stay for another layer of the same opacity.
+  const other = await square(page, 200);
+  await ok(page, { type: 'setSelection', ids: [id] });
+  await enter(page, 'abc');
+  await expect(field(page)).toHaveAttribute('aria-invalid', 'true');
+  await ok(page, { type: 'setSelection', ids: [other] });
+  await expect(field(page)).toHaveValue('100');
+  await expect(field(page)).toHaveAttribute('aria-invalid', 'false');
+  await ok(page, { type: 'setSelection', ids: [id] });
+  await expect(field(page)).toHaveValue('100');
+  expect((await state(page, [id, other])).opacity).toEqual([1, 1]);
   expect(errors).toEqual([]);
 });
 
