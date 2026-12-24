@@ -95,6 +95,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-81 | Reusable text styles: a named font, size, weight and spacing that several texts share (V-39 limit, 2026-12-24) | Full | In progress | Contract adopted 2026-12-24; U1 (document, editor) waits for V-71 and V-78's document changes ([contract](viz-v81-text-styles-contract.md#8-amended-documents-and-units)) |
 | V-82 | A text box dragged out with the text tool keeps its size, so its text can be aligned vertically at once (V-70 follow-up, 2026-12-24) | Full | Done | Done 2026-12-24 (#648), headed Chrome and Edge ([record](viz-v82-dragged-text-box-contract.md#5-record)) |
 | V-84 | A "Clip content" switch for frames and components (V-78 backlog, 2026-12-24) | Full | Done | Done 2026-12-24 (#651); [contract](viz-v84-clip-content-contract.md), [record](../evidence/v84/record.md) |
+| V-87 | Rounded corners for frames and components, which also cut their content (V-84 follow-up, 2026-12-24) | Full | In progress | Implemented, waits for review and the headed run; [contract](viz-v87-frame-corners-contract.md), [record](../evidence/v87/record.md) |
 
 ## V-1: path appearance editing
 
