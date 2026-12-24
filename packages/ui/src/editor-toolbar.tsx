@@ -218,6 +218,7 @@ export function EditorToolbar({ children }: EditorToolbarProps) {
     ['symbols', ['create-symbol', 'create-instance', 'detach']],
     ['edit', ['toggle-closed', 'delete']],
   ];
+  const tools = toolbarTools(extensions);
   const run = (button: ActionButton) => show(runAction(execute, button));
   // E41-U3b: the four booleans, enabled when the selection qualifies (E41 section 2.1).
   const qualifies = useEditorSelector((snapshot) =>
@@ -226,12 +227,13 @@ export function EditorToolbar({ children }: EditorToolbarProps) {
   return (
     <div role="toolbar" aria-label="tools" className="vs-toolbar" style={ROW}>
       <span role="group" aria-label="tool" style={ROW}>
-        {toolButtons(toolbarTools(extensions), tool).map((button) => (
+        {toolButtons(tools, tool).map((button, index) => (
           <IconButton
             key={button.testId}
             testId={button.testId}
-            name={toolTitle(button.label, keymap)}
-            icon={button.label}
+            // The tool ID, not `button.label`: the M8 row shortens a label (V62-E1).
+            name={toolTitle(tools[index]!, keymap)}
+            icon={tools[index]!}
             pressed={button.pressed}
             onClick={() => show(execute(button.command))}
           />
