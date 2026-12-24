@@ -390,11 +390,43 @@ describe('V95-A04 scope and small boxes', () => {
       const [moved] = selected(inside);
       expect(placeOf(inside, moved!)[0]).toBe(100);
     }
-    const click = editorOf(scene());
-    ok(click, { type: 'setScope', id: 'n' });
-    select(click, 'f');
-    drag(click, [E, at(E.x + 1, E.y)]);
-    expect([selected(click), scope(click)]).toEqual([['e'], 'n']);
+    for (const modifiers of [none, mods('alt')]) {
+      // A click, and an Alt-click's cycling, stay in the scope.
+      const click = editorOf(scene());
+      ok(click, { type: 'setScope', id: 'n' });
+      select(click, 'f');
+      drag(click, [E, at(E.x + 1, E.y)], modifiers);
+      expect([selected(click), scope(click)]).toEqual([['e'], 'n']);
+    }
+  });
+
+  it('with the scope below the selected frame a drop on another frame takes the frame', () => {
+    for (const from of [E, at(10, 150)]) {
+      const target = editorOf(
+        [
+          ...scene({ f: { fill: WHITE } }),
+          frame('g', 'p1', box(0, 300, 400, 400), [], { fill: WHITE }),
+        ],
+        { adoptIntoFrames: true },
+      );
+      ok(target, { type: 'setScope', id: 'n' });
+      select(target, 'f');
+      drag(target, [from, at(from.x + 40, from.y + 200), at(from.x + 75, from.y + 375)]);
+      expect(target.query({ type: 'node', id: 'f' })!.parent).toBe('g');
+      expect([selected(target), scope(target)]).toEqual([['f'], null]);
+    }
+  });
+
+  it('a scope beside the other selected nodes stays, as after a drag by its background', () => {
+    for (const from of [E, at(170, 170)]) {
+      const target = editorOf(scene());
+      ok(target, { type: 'setScope', id: 'n' });
+      select(target, 'n', 'c');
+      drag(target, [from, at(from.x + 5, from.y)]);
+      expect([selected(target), scope(target)]).toEqual([['n', 'c'], 'n']);
+      expect(placeOf(target, 'n')).toEqual([105, 100]);
+      expect(placeOf(target, 'c')).toEqual([305, 0]);
+    }
   });
 
   it('on a box too small for its handles a press on the child moves the frame', () => {

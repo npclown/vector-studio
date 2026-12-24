@@ -1862,12 +1862,10 @@ export function createSelectTool(
       !event.modifiers.shift &&
       !selection.includes(hit) &&
       selection.some((id) => isAncestor(tree, id, hit));
-    // The scope is not around every selected node (it lies below one): the drag leaves it.
+    // The scope lies below a selected node: the drag leaves it.
     const session = context.query({ type: 'scope' });
     const exits =
-      within &&
-      session !== null &&
-      selection.some((id) => id !== session && !isAncestor(tree, session, id));
+      within && session !== null && selection.some((id) => isAncestor(tree, id, session));
     const movesSmall =
       small &&
       hit !== null &&
@@ -1992,7 +1990,7 @@ export function createSelectTool(
           moveSet,
           moved: false,
           bounds: bounds === null ? null : boxOfFrame(bounds),
-          scope: exits ? null : scope,
+          scope,
           leaves,
           selection,
           inBox: false,
@@ -2372,7 +2370,7 @@ export function createSelectTool(
           candidates: lazySnapSet(
             context,
             ids,
-            state.container ? context.query({ type: 'scope' }) : state.scope,
+            state.exits ? null : state.container ? context.query({ type: 'scope' }) : state.scope,
           ),
         };
       }
@@ -2491,7 +2489,8 @@ export function createSelectTool(
           const drop = dropAdoption(
             document,
             context.query({ type: 'activePage' }),
-            context.query({ type: 'scope' }),
+            // V95-D2: the scope that the drag leaves does not take the drop.
+            current.exits ? null : context.query({ type: 'scope' }),
             [...moving.keys()],
             event.point,
             current.start,
