@@ -112,13 +112,63 @@ describe('V95-A01 a drag from a layer inside a selected one', () => {
     expect(placeOf(target, 'e')).toEqual([10, 10]);
   });
 
-  it('gives the document of a drag by the frame itself', () => {
+  it('gives the document of a drag by the frame itself, snapping included', () => {
     const inside = editorOf(scene({ f: { fill: WHITE } }));
     const own = editorOf(scene({ f: { fill: WHITE } }));
-    [inside, own].forEach((each) => select(each, 'f'));
-    drag(inside, [K, at(70, 80)]);
-    drag(own, [at(10, 150), at(30, 180)]);
+    for (const each of [inside, own]) {
+      ok(each, { type: 'setSnapping', enabled: true });
+      select(each, 'f');
+    }
+    // 97 to the right the frame's right side is 3 from the component's left side at 300.
+    drag(inside, [K, at(K.x + 97, K.y + 30)]);
+    drag(own, [at(10, 150), at(107, 180)]);
+    expect(placeOf(inside, 'f')[0]).toBe(100);
     expect(documentText(inside)).toBe(documentText(own));
+  });
+
+  it('moves a selected component set from a layer of its variant', () => {
+    const target = editorOf([
+      { ...frame('s', 'p1', box(0, 0, 200, 100), ['v']), type: 'symbolSet' },
+      {
+        ...frame('v', 's', box(10, 10, 100, 80), ['b'], { fill: WHITE, variant: { state: 'on' } }),
+        type: 'symbol',
+      },
+      rect('b', 'v', box(0, 0, 40, 40)),
+    ]);
+    select(target, 's');
+    drag(target, [at(30, 30), at(40, 50)]);
+    expect(selected(target)).toEqual(['s']);
+    expect(placeOf(target, 's')).toEqual([10, 20]);
+    expect(placeOf(target, 'v')).toEqual([10, 10]);
+  });
+
+  /** An open frame f at 0..100 whose child k hangs out to the right, over 80..140. */
+  const open = (): Loose[] => [
+    { ...frame('f', 'p1', box(0, 0, 100, 100), ['k'], { fill: WHITE }), clipContent: false },
+    rect('k', 'f', box(80, 30, 60, 40)),
+  ];
+
+  it('moves an open frame from the part of a child that hangs out of it', () => {
+    const target = editorOf(open());
+    select(target, 'f');
+    drag(target, [at(125, 50), at(135, 50)]);
+    expect(selected(target)).toEqual(['f']);
+    expect(placeOf(target, 'f')).toEqual([10, 0]);
+  });
+
+  it('a handle over a child still resizes, and a click on an edge there selects the child', () => {
+    const target = editorOf(open());
+    select(target, 'f');
+    // The handle in the middle of the right side lies on the child.
+    drag(target, [at(100, 50), at(120, 50)]);
+    expect(selected(target)).toEqual(['f']);
+    expect(frameIn(target, 'f')).toMatchObject({ x: 0, width: 120 });
+    ok(target, { type: 'undo' });
+    // The edge between the handles, also on the child.
+    drag(target, [at(100, 40), at(100, 40)]);
+    expect(selected(target)).toEqual(['k']);
+    expect(frameIn(target, 'f')).toMatchObject({ x: 0, width: 100 });
+    expect(target.query({ type: 'history' }).undoDepth).toBe(0);
   });
 
   it('without a selected layer above it, a drag moves the child as before', () => {
@@ -211,6 +261,20 @@ describe('V95-A02 a click, and the 4 px before a drag', () => {
     expect(selected(target)).toEqual(['f']);
   });
 
+  it('pointercancel puts everything back, before and after the 4 px', () => {
+    for (const moves of [[at(52, 50)], [at(52, 50), at(90, 90)]]) {
+      const target = editorOf(scene());
+      select(target, 'f');
+      const before = documentText(target);
+      send(target, 'pointerdown', K);
+      moves.forEach((point) => send(target, 'pointermove', point));
+      ok(target, { type: 'input', event: { kind: 'pointercancel', modifiers: none } });
+      expect(documentText(target)).toBe(before);
+      expect(selected(target)).toEqual(['f']);
+      expect(target.query({ type: 'history' }).undoDepth).toBe(0);
+    }
+  });
+
   it('a double-click on a child of a selected frame still opens the child', () => {
     const target = editorOf(scene());
     select(target, 'f');
@@ -222,16 +286,26 @@ describe('V95-A02 a click, and the 4 px before a drag', () => {
 });
 
 describe('V95-A03 with keys', () => {
-  it('Shift toggles the inner layer as before', () => {
+  it('a press with Shift moves nothing and keeps the selection, as before', () => {
     const target = editorOf(scene());
-    const before = editorOf(scene(), { platform: 'mac' });
-    for (const each of [target, before]) {
-      select(each, 'f');
-      drag(each, [K, at(70, 80)], mods('shift'));
+    select(target, 'f', 'r');
+    const before = documentText(target);
+    drag(target, [K, at(70, 80)], mods('shift'));
+    // As before: a selection cannot hold a frame and a layer inside it, and the frame stays.
+    expect(selected(target)).toEqual(['f', 'r']);
+    expect(documentText(target)).toBe(before);
+  });
+
+  it('an Alt press outside the scope leaves it at the release', () => {
+    for (const to of [M, at(M.x + 20, M.y)]) {
+      const target = editorOf(scene());
+      ok(target, { type: 'setScope', id: 'n' });
+      select(target, 'c');
+      send(target, 'pointerdown', M, mods('alt'));
+      expect(scope(target)).toBe('n');
+      send(target, 'pointerup', to, mods('alt'));
+      expect(scope(target)).toBeNull();
     }
-    expect(placeOf(target, 'f')).toEqual([0, 0]);
-    expect(selected(target)).toEqual(selected(before));
-    expect(documentText(target)).toBe(documentText(before));
   });
 
   it('an Alt-drag copies the selected frame; an Alt-click cycles as before', () => {
@@ -259,13 +333,20 @@ describe('V95-A03 with keys', () => {
   });
 
   it('a Ctrl-drag moves the selected frame without snapping; a Ctrl+click takes the child', () => {
+    // 97 to the right the frame's right side is 3 from the component's left side at 300.
+    const path = [K, at(K.x + 3, K.y), at(K.x + 97, K.y)];
+    const plain = editorOf(scene());
+    ok(plain, { type: 'setSnapping', enabled: true });
+    select(plain, 'f');
+    drag(plain, path);
+    expect(placeOf(plain, 'f')).toEqual([100, 0]);
     const target = editorOf(scene());
     ok(target, { type: 'setSnapping', enabled: true });
     select(target, 'f');
-    drag(target, [K, at(53, 50), at(60.5, 50)], mods('ctrl'));
+    drag(target, path, mods('ctrl'));
     expect(selected(target)).toEqual(['f']);
-    expect(placeOf(target, 'f')).toEqual([10.5, 0]);
-    drag(target, [at(60, 60), at(60, 60)], mods('ctrl'));
+    expect(placeOf(target, 'f')).toEqual([97, 0]);
+    drag(target, [at(150, 50), at(150, 50)], mods('ctrl'));
     expect(selected(target)).toEqual(['k']);
   });
 });
@@ -290,6 +371,30 @@ describe('V95-A04 scope and small boxes', () => {
     drag(target, [E, at(130, 125)]);
     expect([selected(target), scope(target)]).toEqual([['n'], 'n']);
     expect(placeOf(target, 'n')).toEqual([105, 100]);
+  });
+
+  it('with the scope below the selected frame a drag acts as one by the background', () => {
+    for (const modifiers of [none, mods('alt')]) {
+      const inside = editorOf(scene({ f: { fill: WHITE } }));
+      const own = editorOf(scene({ f: { fill: WHITE } }));
+      for (const each of [inside, own]) {
+        ok(each, { type: 'setSnapping', enabled: true });
+        ok(each, { type: 'setScope', id: 'n' });
+        select(each, 'f');
+      }
+      drag(inside, [E, at(E.x + 97, E.y + 30)], modifiers);
+      drag(own, [at(10, 150), at(107, 180)], modifiers);
+      expect(documentText(inside)).toBe(documentText(own));
+      expect(scope(inside)).toBeNull();
+      expect(scope(own)).toBeNull();
+      const [moved] = selected(inside);
+      expect(placeOf(inside, moved!)[0]).toBe(100);
+    }
+    const click = editorOf(scene());
+    ok(click, { type: 'setScope', id: 'n' });
+    select(click, 'f');
+    drag(click, [E, at(E.x + 1, E.y)]);
+    expect([selected(click), scope(click)]).toEqual([['e'], 'n']);
   });
 
   it('on a box too small for its handles a press on the child moves the frame', () => {

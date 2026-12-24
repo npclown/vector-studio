@@ -1073,6 +1073,11 @@ type SelectState =
        * `DRAG_THRESHOLD` away, so a click there still selects that layer.
        */
       slack: boolean;
+      /**
+       * With `slack`: the session scope lies below a selected node, so the drag leaves it, as a
+       * drag by that node's own background does (V95-D2); a click keeps it.
+       */
+      exits: boolean;
       /** The moving nodes' page-aligned bounds before the gesture, and the snap candidates. */
       bounds: Box | null;
       candidates: () => SnapSet;
@@ -1140,8 +1145,9 @@ type SelectState =
        * (snapping with it) and `leaves` applies only to a click.
        */
       container: boolean;
-      /** As a move's `slack` (V95-D3): no copy is made before the threshold. */
+      /** As a move's `slack` and `exits` (V95-D3): no copy is made before the threshold. */
       slack: boolean;
+      exits: boolean;
       /**
        * The copies' duplicated frames, parent-chain rotations and snap candidates; null before
        * the first movement.
@@ -1856,6 +1862,12 @@ export function createSelectTool(
       !event.modifiers.shift &&
       !selection.includes(hit) &&
       selection.some((id) => isAncestor(tree, id, hit));
+    // The scope is not around every selected node (it lies below one): the drag leaves it.
+    const session = context.query({ type: 'scope' });
+    const exits =
+      within &&
+      session !== null &&
+      selection.some((id) => id !== session && !isAncestor(tree, session, id));
     const movesSmall =
       small &&
       hit !== null &&
@@ -1948,6 +1960,7 @@ export function createSelectTool(
             inBox: true,
             container: false,
             slack: false,
+            exits: false,
             copies: null,
           };
         }
@@ -1979,12 +1992,13 @@ export function createSelectTool(
           moveSet,
           moved: false,
           bounds: bounds === null ? null : boxOfFrame(bounds),
-          scope,
+          scope: exits ? null : scope,
           leaves,
           selection,
           inBox: false,
           container,
           slack: within,
+          exits,
           copies: null,
         };
       }
@@ -1999,7 +2013,7 @@ export function createSelectTool(
     // V-95 (Figma): a drag from a layer inside a selected one (a child of a selected top-level
     // frame or component, for example) moves the selection; a click still selects that layer.
     if (within) {
-      beginMove(event, context, hit, false, true);
+      beginMove(event, context, hit, false, exits ? 'exits' : 'slack');
       return;
     }
     if (!selection.includes(hit)) context.execute({ type: 'setSelection', ids: [hit] });
@@ -2012,7 +2026,8 @@ export function createSelectTool(
     context: ToolContext,
     hit: string | null,
     leaves: boolean,
-    slack = false,
+    /** V95-D2: a press on a layer inside a selected node; `exits` when its drag leaves the scope. */
+    inside: 'slack' | 'exits' | null = null,
   ): void {
     if (context.gesture.begin()) {
       const ids = context.query({ type: 'selection' });
@@ -2027,9 +2042,11 @@ export function createSelectTool(
         moved: false,
         hit,
         leaves,
-        slack,
+        slack: inside !== null,
+        exits: inside === 'exits',
         bounds: bounds === null ? null : boxOfFrame(bounds),
-        candidates: lazySnapSet(context, ids),
+        candidates:
+          inside === 'exits' ? lazySnapSet(context, ids, null) : lazySnapSet(context, ids),
       };
     }
   }
@@ -2501,6 +2518,9 @@ export function createSelectTool(
       }
       // An Alt-drag commits the duplicate and the move as one step.
       context.gesture.commit();
+      if ((current.kind === 'move' || current.kind === 'duplicate') && current.moved) {
+        leavesScope ||= current.exits;
+      }
       if (leavesScope) context.execute({ type: 'setScope', id: null });
       // A click without movement selects the target hit, even inside a larger selection; on
       // empty space inside the box (V-27) it acts as a click on empty canvas.
