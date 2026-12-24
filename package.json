@@ -88,6 +88,7 @@
     "test:v96-layer-search-menu": "playwright test --config playwright.v96-layer-search-menu.config.ts",
     "test:v97-page-reorder": "playwright test --config playwright.v97-page-reorder.config.ts",
     "test:v95-drag-inside-selected": "playwright test --config playwright.v95-drag-inside-selected.config.ts",
+    "test:v102-select-same": "playwright test --config playwright.v102-select-same.config.ts",
     "test:v99-opacity-percent": "playwright test --config playwright.v99-opacity-percent.config.ts",
     "test:v98-command-search": "playwright test --config playwright.v98-command-search.config.ts",
     "test:v106-command-search-studio": "playwright test --config playwright.v106-command-search-studio.config.ts",
