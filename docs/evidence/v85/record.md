@@ -15,7 +15,7 @@ Linux container, no GPU: Chromium from Playwright, SwiftShader for WebGPU.
 | `pnpm test:m6c-next-host`, its launch flags changed for SwiftShader WebGPU | A7, solid text pixels | 27 passed (without those flags the renderer fails here and so do 23 of them) |
 | `pnpm test:m8-next-host -g A14` (headless smoke), at 4635b508 | A7, Tab order | 18 passed |
 | m6b, v33, v49, v54, v70 and v77 specs (headless smoke) | A7 | 19, 3, 6, 1, 6 and 3 passed |
-| `pnpm test:v39-styles` (headless smoke), at 4635b508 | A7 | 5 passed; an existing intermittent failure at line 237 (focus back on the Fill style button after Escape) was seen in 3 of 15 runs of this branch and 3 of 20 on `origin/main` at 261352d |
+| `pnpm test:v39-styles` (headless smoke), at 4635b508 | A7 | 5 passed; an existing intermittent failure at line 237 (focus back on the Fill style button after Escape) was seen in 3 of 15 runs of this branch and 3 of 20 on `origin/main` at 261352d, and is fixed there by #657 |
 | v85, v86, v54, v33 specs and `test:v30-export -g "V8[356]"` (headless smoke), at 4635b508 | A7 | 3, 1, 1, 3 and 5 passed |
 
 ## Main PC
