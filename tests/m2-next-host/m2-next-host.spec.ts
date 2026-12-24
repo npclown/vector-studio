@@ -308,7 +308,7 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
 
   // Tools. `T` (the text tool) joined the default keymap in M6b-U3; the expected chords below
   // come from the live keymap, so it is pressed here too, before `V` returns to the select tool.
-  // V-40 added the pencil on `Shift+P`, V-39 the eyedropper on `I`.
+  // V-40 added the pencil on `Shift+P`, V-39 the eyedropper on `I`, V-108 the scale tool on `K`.
   for (const [chord, tool] of [
     ['R', 'rectangle'],
     ['O', 'ellipse'],
@@ -318,6 +318,7 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
     ['Shift+P', 'pencil'],
     ['T', 'text'],
     ['I', 'eyedropper'],
+    ['K', 'scale'],
     ['V', 'select'],
   ] as const) {
     await step(chord);

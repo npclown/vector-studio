@@ -1,10 +1,10 @@
 # V-108 contract: scale tool (K)
 
-Status: Contract, adopted 2026-12-25 (추천안 자동 채택), Full tier (a public command, a built-in tool, a default shortcut and user-visible behaviour). Visualization-track item [V-108](d9-visualization-track.md#status-index). The coordinator picked it from the ranked comparison with Figma under the user's instruction of 2026-12-25 to keep starting new work overnight.
+Status: Implemented, review pending (record in section 8); adopted 2026-12-25 (추천안 자동 채택), Full tier (a public command, a built-in tool, a default shortcut and user-visible behaviour). Visualization-track item [V-108](d9-visualization-track.md#status-index). The coordinator picked it from the ranked comparison with Figma under the user's instruction of 2026-12-25 to keep starting new work overnight.
 
 Today a handle drag changes a layer's box only: a stroke stays 2 px wide, a corner keeps its radius and a shadow its blur, and a frame's children follow their constraints. Only text inside a group changes its size with the group (M6a contract, section 6.3). This item adds a second tool that scales the selection as a picture: its box and everything in it that is measured in page units, by one factor. The select tool and ordinary resizing stay as they are, and the document format does not change.
 
-It amends the [M2 contract](mvp-m2-interaction-contract.md) (the default keymap in section 7 and the tool list), the [V-34](viz-v34-auto-layout-contract.md) and [V-78](viz-v78-auto-layout-options-contract.md) contracts (V108-E7 replaces their resize rules for a scale), [`requirements.md`](../requirements.md) and [`host-api.md`](../host-api.md) (the last two with the implementation).
+It amends the [M2 contract](mvp-m2-interaction-contract.md) (the default keymap in section 7 and the tool list), the [V-46 contract](viz-v46-narrow-topbar-contract.md) (V108-U1), the [V-34](viz-v34-auto-layout-contract.md) and [V-78](viz-v78-auto-layout-options-contract.md) contracts (V108-E7 replaces their resize rules for a scale), [`requirements.md`](../requirements.md) and [`host-api.md`](../host-api.md) (the last two with the implementation).
 
 ## 1. What the user can do
 
@@ -14,7 +14,7 @@ It amends the [M2 contract](mvp-m2-interaction-contract.md) (the default keymap 
 
 ## 2. The command
 
-**V108-E1.** `scaleNodes { ids, factor, origin? }`. `factor` is a finite number in `[0.01, 100]`. `origin` is a page point that stays in place; without it, it is the centre of the union of the boxes (`boundsOf`) of all listed roots, laid-out ones included. Checks and their order follow the arrange commands (M2 section 4.4): `/ids`, `/factor`, `/origin`, then `editor.unknown-node`. A listed descendant of a listed node is ignored. It returns empty `ids` and is one undo step. With `factor` 1, or when no node changes, it returns the document itself and nothing is recorded. It is a relative command: inside a gesture it goes through `replace`, never `update`. A failure after these checks leaves the document unchanged, as for every command: `editor.no-text-layout` for a self-sizing text without a layout port, an extension's refusal of its scaled custom node, and `document.invalid-field` when a field without an upper bound, such as a frame or a stroke width, leaves the finite numbers.
+**V108-E1.** `scaleNodes { ids, factor, origin? }`. `factor` is a finite number in `[0.01, 100]`. `origin` is a page point that stays in place; without it, it is the centre of the union of the boxes (`boundsOf`) of all listed roots, laid-out ones included. Checks and their order follow the arrange commands (M2 section 4.4): `/ids`, `/factor`, `/origin`, then `editor.unknown-node`. A listed descendant of a listed node is ignored. It returns empty `ids` and is one undo step. With `factor` 1, or when no node changes, it returns the document itself and nothing is recorded. It is a relative command: inside a gesture it goes through `replace`, never `update`. A failure after these checks leaves the document unchanged, as for every command: `editor.no-text-layout` for a self-sizing text without a layout port, and `document.invalid-field` when a field without an upper bound, such as a frame or a stroke width, leaves the finite numbers.
 
 **V108-E2 placement.** A listed node (a root) keeps its rotation, its centre moves to `origin + factor · (centre − origin)` on the page, and its width and height are multiplied by `factor`. Every descendant keeps its rotation and has the `x`, `y`, `width` and `height` of its frame multiplied by `factor` in its parent's space. Constraints are not applied: a child pinned to the right side of a frame scales like any other. A group above a root refits when the command or the gesture ends, as after a move.
 
@@ -69,7 +69,7 @@ An absolute child inside a scaled subtree scales by E2, and V78-P2's constraint 
 
 ## 4. Controls
 
-**V108-U1 toolbar.** `EditorToolbar` shows a button `tool-scale`, named "Scale" with its shortcut in the tooltip, right after Select. The two M8 rows (`ToolbarPrimaryRow`) do not list it: row 1 has no room left (M8-N3), so the shared tool list is filtered for that row. The studio's top bar breakpoints (V-46) move up by the button's width if the measured layout needs it.
+**V108-U1 toolbar.** `EditorToolbar` shows a button `tool-scale`, named "Scale" with its shortcut in the tooltip, right after Select. The two M8 rows (`ToolbarPrimaryRow`) do not list it: row 1 has no room left (M8-N3), so the shared tool list is filtered for that row. The button and its gap take 30 px, so both of the studio's top bar breakpoints (V-46, last moved by V-52) rise by 30 px: the name is hidden below 1620 px and the toolbar moves to its own row below 1520 px. On its own row the toolbar now wraps at 900 px with every tool, and at 930 px only with the polygon tool's Sides field.
 
 **V108-U2 lists.** The shortcut list (V-94) names the tool under Tools, and the command search (V-98) finds it as "Scale".
 
@@ -81,7 +81,7 @@ A typed scale factor and an anchor picker in the property panel, scaling the con
 
 | ID | Criterion | Evidence |
 | --- | --- | --- |
-| V108-A01 | E1: failure order, the range of `factor`, one undo step, undo restores the document, ignored descendants, no step for factor 1, refused in a gesture `update`, and no change after `editor.no-text-layout` or an extension's refusal | Unit tests |
+| V108-A01 | E1: failure order, the range of `factor`, one undo step, undo restores the document, ignored descendants, no step for factor 1, refused in a gesture `update`, and no change after `editor.no-text-layout` | Unit tests |
 | V108-A02 | E2: exact frames for one node, a rotated node, a node in a rotated parent, several nodes, the default origin, a frame's children whatever their constraints, a group, a mask group, a group above a root, and a listed descendant placed by its listed ancestor alone | Unit tests |
 | V108-A03 | E3 to E6 and E9: every field of the table on every node type that has it, the fields of E4 unchanged, each range of E5 with two runs merged at the size bound, a self-sizing text laid out again, the four bindings dropped and one on a value of 0 kept, and `factor` then `1 / factor` restoring every frame and scaled field to 1e-9 in a document without self-sizing text, without a root that fills an auto-layout parent and with no value at a range bound (bindings stay removed) | Unit tests |
 | V108-A04 | E7, E8 and E10: an auto-layout child (fixed, fill and hug), an auto-layout frame with padding, gap, limits and `hug` and `fill` children that keep their sizing, absolute children with `end`, `center`, `startEnd` and `scale` constraints by the command and over several gesture updates, an absolute root, a component with an instance, a variant and a set, an instance as root and as descendant with its `overrides` and `textOverrides` unchanged, a locked and a hidden layer | Unit tests |
@@ -89,7 +89,7 @@ A typed scale factor and an anchor picker in the property panel, scaling the con
 | V108-A06 | U1 and U2: the button, its name, tooltip and place, its absence from the M8 rows, the shortcut list and the command search | Unit tests |
 | V108-A07 | On the real studio page: K and the button activate the tool; a corner drag of a rectangle with a stroke, a corner radius and a shadow gives the exact scaled document values; one undo restores it; the tool is still active afterwards | `pnpm test:v108-scale-tool`, headed Chrome and Edge on the main PC |
 | V108-A08 | The scaled rectangle's stroke is drawn thicker on the WebGPU canvas, by pixel probes across the stroke before and after | The same headed run |
-| V108-A09 | `test:m2-next-host` (every default chord reaches the page; the spec gains `K`), `test:m8-next-host` and `test:v46-topbar` pass | Headed on the main PC |
+| V108-A09 | `test:m2-next-host` (every default chord reaches the page; the spec gains `K`), `test:m8-next-host` and `test:v46-topbar` (with its boundary widths at 1620, 1619, 1520, 1519 and 930 px and one more control counted) pass | Headed on the main PC |
 
 ## 7. Choices (추천안 자동 채택, 2026-12-25)
 
@@ -103,4 +103,7 @@ A typed scale factor and an anchor picker in the property panel, scaling the con
 ## 8. Record
 
 - Contract review r1, 2026-12-25: NOT READY. Three blocking findings (absolute children of an auto-layout frame mapped twice, text runs made equal by a size bound, an inverse check that contradicted E5 to E7 and E9) and seventeen smaller ones, all applied before implementation; the reviewer confirmed the field lists of E3 and E4 against the v8 model.
-- Contract written 2026-12-25 at `main` 0dce0316, before the implementation. The implementation starts after #676 (V-107) and #678 (V-105) merge, since both change the same pointer code.
+- Amended with the implementation, 2026-12-25: E1 and A01 no longer name an extension's refusal, because an extension checks a custom node's `data` alone (`Extensions.check`), which a scale does not change; U1 and A09 name the measured top bar widths.
+- Contract written 2026-12-25 at `main` 0dce0316, before the implementation.
+- Implementation, 2026-12-25, cloud container (Linux, Node 24.22.1): V108-A01 to A04 pass in `tests/unit/v108-scale-command.test.ts` (30 tests), A05 and A06 in `tests/unit/v108-scale-tool.test.ts` (27 tests); `pnpm check` passes. As headless Chromium smoke runs on SwiftShader, which are not the headed evidence for A07 to A09: `test:v108-scale-tool` 2/2 (the pixel probes ran), `test:v46-topbar` 18/18, `test:m2-next-host` 6/6, `test:m8-next-host` 18/18. A resized and a scaled square side by side: [resize-and-scale.png](../evidence/v108/resize-and-scale.png) (left: the select tool with Shift; right: the scale tool).
+- Not checked: the corner radius handles of V-107 in the scale tool until #676 is on `main`; a shadow's spread until V-109 is.

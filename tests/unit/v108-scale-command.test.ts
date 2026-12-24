@@ -560,9 +560,7 @@ describe('V108-A04: auto layout, components, locked and hidden layers', () => {
     const before = doc(e);
     scale(e, [outer], 2, { x: 0, y: 0 });
     expect(field(e, outer, 'autoLayout')).toMatchObject({ gap: 20, padding: [10, 10, 10, 10] });
-    expect(field(e, outer, 'layoutSizing')).toEqual(
-      field({ getSnapshot: () => ({ document: before }) } as Editor, outer, 'layoutSizing'),
-    );
+    expect(field(e, outer, 'layoutSizing')).toEqual({ horizontal: 'fixed', vertical: 'hug' });
     expect(field(e, b, 'layoutSizing')).toEqual({ horizontal: 'fill', vertical: 'fixed' });
     expect(field(e, a, 'layoutLimits')).toEqual({ minWidth: 20 });
     for (const id of [outer, a, b]) {
