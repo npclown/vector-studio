@@ -132,13 +132,14 @@ export function ColorWell({
       title={label}
       aria-description={covered ? 'No single colour' : undefined}
       disabled={disabled}
-      value={draft ?? value ?? NO_COLOUR}
+      value={draft ?? value ?? (plain ? '#000000' : NO_COLOUR)}
       onChange={(event) => {
         const hex = event.target.value;
-        pending.current = hex;
-        // A cancel (Escape) sends the starting value again and no `change`, so the cover comes
-        // back; `pending` still commits a black that `change` confirms.
-        setDraft(value === null && hex === NO_COLOUR ? null : hex);
+        // A cancel (Escape) sends the starting value again and no `change`: no pick, so the cover
+        // comes back.
+        const cancelled = !plain && value === null && hex === NO_COLOUR;
+        pending.current = cancelled ? null : hex;
+        setDraft(cancelled ? null : hex);
       }}
       onFocus={focus}
       onClick={click}
@@ -194,8 +195,11 @@ export function ColorWell({
   );
 }
 
-/** The input's value under the cover: a colour input always has one. */
-const NO_COLOUR = '#000000';
+/**
+ * The input's value under the cover: a colour input always has one. The browser confirms no pick
+ * that ends on its starting value, so it is a near-black that nobody picks, not black (V77-N2).
+ */
+const NO_COLOUR = '#000001';
 
 /** V77-N2: the cover of a picker without a single colour, inside the input's own border. */
 const COVER = {
