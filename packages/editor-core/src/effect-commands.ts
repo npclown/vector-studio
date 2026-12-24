@@ -62,7 +62,8 @@ const DEFAULTS: Readonly<Record<Effect['kind'], Effect>> = {
   backgroundBlur: DEFAULT_BACKGROUND_BLUR,
 };
 
-const SHADOW_KEYS = ['kind', 'visible', 'color', 'offsetX', 'offsetY', 'radius'] as const;
+// V109-C1: `spread` is a shadow's optional key; the model drops a 0.
+const SHADOW_KEYS = ['kind', 'visible', 'color', 'offsetX', 'offsetY', 'radius', 'spread'] as const;
 const BLUR_KEYS = ['kind', 'visible', 'radius'] as const;
 
 /** The fields each kind's patch may set; `kind` within the family (V-36 contract, section 6). */
@@ -218,7 +219,8 @@ export function setEffect(
       keys.every(
         (key) =>
           JSON.stringify(after[key as keyof typeof after]) ===
-          JSON.stringify(before[key as keyof typeof before]),
+          // V109-C1: an absent `spread` is 0.
+          JSON.stringify(before[key as keyof typeof before] ?? (key === 'spread' ? 0 : undefined)),
       )
     ) {
       continue;

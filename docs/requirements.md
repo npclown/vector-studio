@@ -108,6 +108,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 
 - Drop shadows and layer blur ([E41](plans/d9-e41-boolean-effects-contract.md))
 - Inner shadows and background blur ([V-36](plans/viz-v36-inner-shadow-background-blur-contract.md)); background blur shows only on layers outside groups with opacity or effects
+- Shadow spread ([V-109](plans/viz-v109-shadow-spread-contract.md)): a drop or inner shadow can grow or shrink before it is blurred; it shows on rectangles, ellipses and frames, components and instances that clip their content
 - Multiple fills per node, each with its own opacity, visibility and blend mode, and the 16 W3C blend modes on nodes ([V-35](plans/viz-v35-fills-blend-contract.md), requested by the user 2026-11-12)
 
 ## Editing behavior

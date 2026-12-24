@@ -163,7 +163,8 @@ describe('E41-A01 schema v7 effects (E41-S1 to E41-S3)', () => {
     ['a shadow key on a blur', [{ ...BLUR, color: black }], at('/0/color')],
     ['a missing blur radius', [{ kind: 'layerBlur', visible: true }], at('/0/radius')],
     ['a missing shadow color', [{ ...SHADOW, color: undefined }], at('/0/color')],
-    ['an extra shadow key', [{ ...SHADOW, spread: 2 }], at('/0/spread')],
+    // `spread` became a key of schema 8 with V-109, so another name stands for an unknown one.
+    ['an extra shadow key', [{ ...SHADOW, glow: 2 }], at('/0/glow')],
     ['a non-boolean visible', [{ ...SHADOW, visible: 1 }], at('/0/visible')],
     ['a negative radius', [{ ...SHADOW, radius: -1 }], at('/0/radius')],
     ['a radius above 1000', [{ ...BLUR, radius: 1000.5 }], at('/0/radius')],

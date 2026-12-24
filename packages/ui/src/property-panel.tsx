@@ -44,6 +44,8 @@ import { EffectAddButtons, EffectRowFields } from './effect-fields.js';
 import {
   BACKGROUND_BLUR_NESTED_NOTE,
   backgroundBlurNested,
+  spreadIgnored,
+  SPREAD_IGNORED_NOTE,
   effectRows,
   isMaskSource,
 } from './effects-model.js';
@@ -944,6 +946,15 @@ function EffectsSection({
       {rows.map((row) => (
         <Fragment key={row.index}>
           <EffectRowFields nodes={nodes} row={row} offered={offered} disabled={masked} run={run} />
+          {/* V109-C3: a spread on a layer that does not show it. */}
+          {spreadIgnored(document, nodes, row) && (
+            <p
+              data-testid={`effect-${row.index}-spread-note`}
+              style={{ margin: '0 0 4px', opacity: 0.7 }}
+            >
+              {SPREAD_IGNORED_NOTE}
+            </p>
+          )}
           {/* V-36 section 5.3: a nested background blur does not show. */}
           {backgroundBlurNested(document, nodes, row) && (
             <p
