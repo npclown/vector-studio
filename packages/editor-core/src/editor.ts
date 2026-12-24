@@ -3094,15 +3094,20 @@ class EditorCore implements Editor {
   private editGesture(edit: GestureEdit): CommandResult {
     const gesture = this.gestureState;
     if (gesture === null) return failure('editor.invalid-command');
-    let document = this.document;
+    // A resize, a mirror and a map start from the pre-gesture document (V-111, V-113), so no
+    // update keeps what an earlier one changed, such as a sizing made fixed or a parent that a
+    // layout pass moved. A line edit sets its node whole and applies to the live document.
+    const restarts = edit.kind !== 'line';
+    let document = restarts ? gesture.base : this.document;
     let touched: readonly string[] = [];
     if (edit.kind === 'mirror' || edit.kind === 'resize') {
       // The resize's frames first, as `update` applies them, so the flipped frame and its
       // mirrored content land as one update (V-24).
       const frames = edit.frames;
-      const sized = this.gestureStep(gesture, document, () =>
+      const on = document;
+      const sized = this.gestureStep(gesture, on, () =>
         applyEdit(
-          document,
+          on,
           { type: 'setFrames', frames },
           {
             ...this.context(false),
@@ -3112,7 +3117,7 @@ class EditorCore implements Editor {
           },
         ),
       );
-      if (edit.kind === 'resize') return this.applyGestureResult(gesture, sized);
+      if (edit.kind === 'resize') return this.applyRestartedResult(gesture, sized);
       if (!sized.ok) return sized;
       collectLayoutMarks(gesture, sized);
       sized.indexed?.forEach(([id, keep]) => gesture.indexed.set(id, keep));
@@ -3128,23 +3133,27 @@ class EditorCore implements Editor {
       this.layout,
       gesture.starts,
     );
-    if (edit.kind === 'map' && result.ok) {
-      // A map starts from the pre-gesture document (V-111), so, as in `replace`, the nodes an
-      // earlier update changed return to that state and are part of this change too; the event
-      // lists the nodes that differ from the live document.
-      const previous = this.document;
-      const next = result.document;
-      result.touched.forEach((id) => gesture.touched.add(id));
-      const changed = [...gesture.touched].filter(
-        (id) => nodeIn(previous, id) !== nodeIn(next, id),
-      );
-      return this.applyGestureResult(gesture, { ...result, touched: changed });
-    }
-    if (!result.ok || touched.length === 0) return this.applyGestureResult(gesture, result);
-    return this.applyGestureResult(gesture, {
-      ...result,
-      touched: [...new Set([...touched, ...result.touched])],
-    });
+    const whole =
+      !result.ok || touched.length === 0
+        ? result
+        : { ...result, touched: [...new Set([...touched, ...result.touched])] };
+    return restarts
+      ? this.applyRestartedResult(gesture, whole)
+      : this.applyGestureResult(gesture, whole);
+  }
+
+  /**
+   * The result of an edit that started from the pre-gesture document: as in `replace`, the
+   * nodes an earlier update changed return to that state and are part of this change too, so
+   * the event lists the nodes that differ from the live document.
+   */
+  private applyRestartedResult(gesture: Gesture, result: EditResult): CommandResult {
+    if (!result.ok) return result;
+    const previous = this.document;
+    const next = result.document;
+    result.touched.forEach((id) => gesture.touched.add(id));
+    const changed = [...gesture.touched].filter((id) => nodeIn(previous, id) !== nodeIn(next, id));
+    return this.applyGestureResult(gesture, { ...result, touched: changed });
   }
 
   private applyGestureResult(gesture: Gesture, result: EditResult): CommandResult {
