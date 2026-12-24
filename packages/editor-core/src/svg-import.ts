@@ -4,8 +4,9 @@ import {
   MAX_GRADIENT_STOPS,
   MAX_TEXT_LENGTH,
   sameTextStyle,
-  textFlagsOf,
   textStyleOf,
+  textTraitsOf,
+  type TextWeight,
   type Color,
   type FillRule,
   type Frame,
@@ -1171,15 +1172,16 @@ class Converter {
 
   /**
    * Reports the text styles the model cannot hold (V33-M6, V49-E4), declared on `element` by any
-   * source: weights other than 400 and 700, and decorations other than an underline.
+   * source: `lighter` and unknown weights, and decorations other than an underline and a
+   * line-through (V70-E8).
    */
   private styleSkips(element: XmlElement, style: Style): void {
     const weight = this.nearest(element, 'font-weight') ?? 'normal';
-    if (!['normal', 'bold', 'bolder', '400', '700'].includes(weight)) this.skip('font-weight');
+    if (svgWeight(weight) === null) this.skip('font-weight');
     const slant = this.nearest(element, 'font-style') ?? 'normal';
     if (slant !== 'normal' && !/^(italic|oblique)\b/.test(slant)) this.skip('font-style');
     for (const value of this.decorations(element)) {
-      if (value !== 'underline') this.skip('text-decoration');
+      if (value !== 'underline' && value !== 'line-through') this.skip('text-decoration');
     }
     if (style.stroke !== 'none') this.skip('text-stroke');
   }
@@ -1240,17 +1242,18 @@ class Converter {
         : this.paint(style.fill, style['fill-opacity'], style, IDENTITY, null, null);
     const color =
       fill === null ? { r: 0, g: 0, b: 0, a: 0 } : 'kind' in fill ? fill.stops[0]!.color : fill;
-    // V49-E4.
-    const weight = this.nearest(element, 'font-weight') ?? 'normal';
+    // V49-E4, V70-E8.
     const slant = this.nearest(element, 'font-style') ?? 'normal';
+    const decorations = this.decorations(element);
     return {
       family,
       size: Number.isFinite(size) ? size : 16,
       color,
-      ...textFlagsOf({
-        bold: weight === 'bold' || weight === 'bolder' || Number(weight) >= 600,
+      ...textTraitsOf({
+        weight: svgWeight(this.nearest(element, 'font-weight') ?? 'normal') ?? 400,
         italic: /^(italic|oblique)\b/.test(slant),
-        underline: this.decorations(element).has('underline'),
+        underline: decorations.has('underline'),
+        strikethrough: decorations.has('line-through'),
       }),
     };
   }
@@ -1269,6 +1272,15 @@ class Converter {
       baseline: 0.8 * size,
     };
   }
+}
+
+/** V70-E8: a `font-weight` value as a run's weight, a number to its nearest; null for others. */
+function svgWeight(value: string): TextWeight | null {
+  if (value === 'normal') return 400;
+  if (value === 'bold' || value === 'bolder') return 700;
+  const number = value === '' ? NaN : Number(value);
+  if (!(number >= 1 && number <= 1000)) return null;
+  return Math.min(900, Math.max(100, Math.round(number / 100) * 100)) as TextWeight;
 }
 
 /** The families of a CSS `font-family` list, quotes removed, case kept. */

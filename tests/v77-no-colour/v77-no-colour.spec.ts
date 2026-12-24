@@ -106,6 +106,14 @@ test('V77-A5 the picker over an image layer is covered until a colour is picked'
   expect(await picker.evaluate((now, old) => now === old, element)).toBe(true);
   expect(await documentText(page)).toBe(before);
 
+  // Escape: the browser sends the hidden starting value again and no `change`.
+  await send('input', '#000000');
+  await expect(cover).toBeVisible();
+  await expect(field).toHaveAttribute('placeholder', 'Image');
+  expect(await documentText(page)).toBe(before);
+
+  await send('input', '#ff8a00');
+  await expect(cover).toHaveCount(0);
   await send('change', '#ff8a00');
   await expect(field).toHaveValue('#ff8a00');
   await expect(cover).toHaveCount(0);

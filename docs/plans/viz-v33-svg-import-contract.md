@@ -4,6 +4,8 @@ Status: IMPLEMENTING 2026-11-12 (contract review r2 READY WITH FOLLOW-UPS, appli
 
 It changes `editor-core` (one function, one paste rule, two error codes), `react` (the canvas `paste` reads SVG data and files; the canvas takes dropped SVG files) and `ui` (one panel). It changes no scene contract, renderer, document schema or command shape.
 
+Amended 2026-12-24 by [V-70](viz-v70-text-formatting-contract.md): numeric font weights and `line-through` are imported (M6).
+
 ## 1. What a user can do
 
 - Paste SVG markup (copied from a text editor, a browser's "view source", an icon site or a design tool's "Copy as SVG") on the canvas with Ctrl+V or the context menu's Paste here.

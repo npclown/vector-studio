@@ -1,30 +1,51 @@
-import type { TextFlags, TextRun } from './types.js';
+import type { TextFlags, TextParagraph, TextRun, TextTraits, TextWeight } from './types.js';
 
-// The style of a text run (V-49 contract, docs/plans/viz-v49-text-styles-contract.md, S1, S2):
-// one equality and one copy, so no path drops a flag.
+// The style of a text run (V-49 contract, docs/plans/viz-v49-text-styles-contract.md, S1, S2; V-70
+// contract, docs/plans/viz-v70-text-formatting-contract.md, S1, S2): one equality and one copy, so
+// no path drops a trait.
 
 /** The on/off styles, in key order. */
 export type TextFlag = keyof TextFlags;
-export const TEXT_FLAGS: readonly TextFlag[] = ['bold', 'italic', 'underline'];
+export const TEXT_FLAGS: readonly TextFlag[] = ['italic', 'underline', 'strikethrough'];
+
+/** V70-S2: the weights, lightest first. */
+export const TEXT_WEIGHTS: readonly TextWeight[] = [100, 200, 300, 400, 500, 600, 700, 800, 900];
+export function isTextWeight(value: unknown): value is TextWeight {
+  return (TEXT_WEIGHTS as readonly unknown[]).includes(value);
+}
+
+/** What the style toggles switch (V70-E2): bold is a weight of 600 or more. */
+export type TextStyleKey = 'bold' | TextFlag;
+export const TEXT_STYLE_KEYS: readonly TextStyleKey[] = ['bold', ...TEXT_FLAGS];
+
+export function textStyleKeyOn(style: TextTraits, key: TextStyleKey): boolean {
+  return key === 'bold' ? (style.weight ?? 400) >= 600 : style[key] === true;
+}
+
+/** The style fields that turn `key` on or off. */
+export function textStyleKeyPatch(key: TextStyleKey, on: boolean): TextTraits {
+  return key === 'bold' ? { weight: on ? 700 : 400 } : { [key]: on };
+}
 
 /** A run's style: everything but its text. */
 export type TextRunStyle = Omit<TextRun, 'text'>;
 
-/** The flags of `value` that are on, as a stored run holds them. */
-export function textFlagsOf(value: TextFlags): TextFlags {
+/** The weight and flags of `value` as a stored run holds them: no 400 and no `false`. */
+export function textTraitsOf(value: TextTraits): TextTraits {
   return {
-    ...(value.bold === true ? { bold: true } : {}),
+    ...(value.weight !== undefined && value.weight !== 400 ? { weight: value.weight } : {}),
     ...(value.italic === true ? { italic: true } : {}),
     ...(value.underline === true ? { underline: true } : {}),
+    ...(value.strikethrough === true ? { strikethrough: true } : {}),
   };
 }
 
 /** The style of `run`, without its text. */
 export function textStyleOf(run: TextRunStyle): TextRunStyle {
-  return { family: run.family, size: run.size, color: run.color, ...textFlagsOf(run) };
+  return { family: run.family, size: run.size, color: run.color, ...textTraitsOf(run) };
 }
 
-/** Whether two runs have one style (V49-S2); an absent flag equals `false`. */
+/** Whether two runs have one style (V49-S2); an absent weight is 400, an absent flag `false`. */
 export function sameTextStyle(a: TextRunStyle, b: TextRunStyle): boolean {
   return (
     a.family === b.family &&
@@ -33,6 +54,19 @@ export function sameTextStyle(a: TextRunStyle, b: TextRunStyle): boolean {
     a.color.g === b.color.g &&
     a.color.b === b.color.b &&
     a.color.a === b.color.a &&
+    (a.weight ?? 400) === (b.weight ?? 400) &&
     TEXT_FLAGS.every((flag) => (a[flag] === true) === (b[flag] === true))
   );
+}
+
+/** The number of paragraphs of a text (V70-S4): one more than its LFs. */
+export function paragraphCount(runs: readonly Readonly<{ text: string }>[]): number {
+  return runs.reduce((count, { text }) => count + text.split('\n').length - 1, 1);
+}
+
+/** The `paragraphs` field as a node stores it: absent when no paragraph has a list. */
+export function paragraphsField(
+  paragraphs: readonly TextParagraph[] | undefined,
+): Readonly<{ paragraphs?: readonly TextParagraph[] }> {
+  return paragraphs?.some(({ list }) => list !== undefined) === true ? { paragraphs } : {};
 }

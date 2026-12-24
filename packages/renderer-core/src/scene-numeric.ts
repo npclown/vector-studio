@@ -1,4 +1,5 @@
 import {
+  SCENE_TEXT_STRIKETHROUGH_RISE,
   SCENE_TEXT_UNDERLINE_OFFSET,
   SCENE_TEXT_UNDERLINE_THICKNESS,
 } from '@vector-studio/contracts';
@@ -77,6 +78,16 @@ export function getPathLocalPointBounds(points: readonly number[]): SceneBounds 
   return Object.freeze({ minX, minY, maxX, maxY });
 }
 
+/** V-71 contract, V71-R1: whether a stroke that draws lies on one side of its outline. */
+export function isAlignedStroke(stroke: PathStroke | null): boolean {
+  return stroke !== null && stroke.width > 0 && stroke.align !== undefined;
+}
+
+/** V71-G1: the width a stroke is meshed at, twice its own when it lies on one side. */
+export function strokeMeshWidth(stroke: PathStroke): number {
+  return stroke.align === undefined ? stroke.width : 2 * stroke.width;
+}
+
 /** 2^24: the miter-ratio cap of the stroke culling bound (B2 stroke contract, section 9.7, S3). */
 export const STROKE_MITER_BOUND_CAP = 2 ** 24;
 
@@ -85,7 +96,8 @@ export const STROKE_MITER_BOUND_CAP = 2 ** 24;
  * the box of the path's points expanded by r·k in local units, r = width / 2 and
  * k = max(1, min(L, 2^24) if join = 'miter', 1.5 if cap = 'square'). Null for an empty path or a
  * stroke that draws nothing (null or width 0). The box may be nonfinite; transformSceneBounds
- * then reports it, which scene validation turns into invalid-value.
+ * then reports it, which scene validation turns into invalid-value. V71-G2: an inside stroke
+ * stays in the points' box, and an outside one reaches as far as a stroke of twice the width.
  */
 export function getPathLocalStrokeBounds(
   points: readonly number[],
@@ -93,13 +105,13 @@ export function getPathLocalStrokeBounds(
 ): SceneBounds | null {
   if (stroke === null || !(stroke.width > 0)) return null;
   const box = getPathLocalPointBounds(points);
-  if (box === null) return null;
+  if (box === null || stroke.align === 'inside') return box;
   const k = Math.max(
     1,
     stroke.join === 'miter' ? Math.min(stroke.miterLimit, STROKE_MITER_BOUND_CAP) : 1,
     stroke.cap === 'square' ? 1.5 : 1,
   );
-  const expansion = (stroke.width / 2) * k;
+  const expansion = (strokeMeshWidth(stroke) / 2) * k;
   return Object.freeze({
     minX: box.minX - expansion,
     minY: box.minY - expansion,
@@ -150,22 +162,27 @@ export function clusterLocalBounds(cluster: SceneTextCluster, size: number): Sce
   };
 }
 
-/** V49-R1: a run's underline bar in local units, or null without one. */
-export function underlineLocalBounds(run: SceneTextRun): SceneBounds | null {
+/** V49-R1, V70-R1: a run's underline or strikethrough in local units, or null without one. */
+export function textBarLocalBounds(
+  run: SceneTextRun,
+  kind: 'underline' | 'strikethrough',
+): SceneBounds | null {
+  const bar = run[kind];
   const first = run.clusters[0];
-  if (run.underline === undefined || first === undefined) return null;
-  const minY = first.y + SCENE_TEXT_UNDERLINE_OFFSET * run.size;
+  if (bar === undefined || first === undefined) return null;
+  const top = kind === 'underline' ? SCENE_TEXT_UNDERLINE_OFFSET : -SCENE_TEXT_STRIKETHROUGH_RISE;
+  const minY = first.y + top * run.size;
   return {
-    minX: run.underline.x,
+    minX: bar.x,
     minY,
-    maxX: run.underline.x + run.underline.width,
+    maxX: bar.x + bar.width,
     maxY: minY + SCENE_TEXT_UNDERLINE_THICKNESS * run.size,
   };
 }
 
 /**
  * E28-K9: a text node's local bound, the union of its clusters' bounds and, since V-49, of its
- * underlines; null without a cluster
+ * underlines and strikethroughs; null without a cluster
  * or when the union is not finite.
  */
 export function getTextLocalBounds(
@@ -177,8 +194,10 @@ export function getTextLocalBounds(
   let maxY = Number.NEGATIVE_INFINITY;
   for (const run of node.runs) {
     const bounds = run.clusters.map((cluster) => clusterLocalBounds(cluster, run.size));
-    const underline = underlineLocalBounds(run);
-    if (underline !== null) bounds.push(underline);
+    for (const kind of ['underline', 'strikethrough'] as const) {
+      const bar = textBarLocalBounds(run, kind);
+      if (bar !== null) bounds.push(bar);
+    }
     for (const bound of bounds) {
       minX = Math.min(minX, bound.minX);
       maxX = Math.max(maxX, bound.maxX);

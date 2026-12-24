@@ -280,11 +280,11 @@ describe('E23 U3 pipeline creation', () => {
     expect(scene).toMatchObject({
       paintPipelineAvailable: true,
       clipPipelineAvailable: true,
-      pipelinesCreated: 50,
+      pipelinesCreated: 54,
       shaderModulesCreated: 11,
     });
     // E39-U2: each mesh paint variant also has its two cover pipelines.
-    expect(fixture.pipelineLabels.slice(30)).toEqual([
+    expect(fixture.pipelineLabels.slice(30, 50)).toEqual([
       'vector-studio/p1-analytic-primitive-stencil-4x+paint-v1',
       'vector-studio/p1-analytic-primitive-stencil-4x+paint-v1+clip-v0',
       'vector-studio/p3-mesh-fill-4x+paint-v1',
@@ -328,7 +328,7 @@ describe('E23 U3 pipeline creation', () => {
       MESH_FILL_PAINT_SHADER,
       MESH_FILL_PAINT_CLIP_SHADER,
     ]);
-    expect(accounting.snapshot().byCategory['render-pipeline'].live).toBe(50);
+    expect(accounting.snapshot().byCategory['render-pipeline'].live).toBe(54);
     creation.dispose();
     expect(accounting.snapshot().live).toBe(0);
   });
@@ -336,7 +336,7 @@ describe('E23 U3 pipeline creation', () => {
   it('creates nothing extra without the option, and only what the other options allow', async () => {
     const plain = nativeFixture();
     const without = await nativeScene(plain, { meshPipeline: true, clipPipeline: true });
-    expect(without.scene).toMatchObject({ paintPipelineAvailable: false, pipelinesCreated: 30 });
+    expect(without.scene).toMatchObject({ paintPipelineAvailable: false, pipelinesCreated: 34 });
     expect(plain.modules.some((code) => code.includes('paintValue'))).toBe(false);
     without.creation.dispose();
     const analyticOnly = nativeFixture();
@@ -377,7 +377,7 @@ describe('E23 U3 pipeline creation', () => {
         paintPipelineAvailable: false,
         clipPipelineAvailable: true,
         meshPipelineAvailable: true,
-        pipelinesCreated: 30,
+        pipelinesCreated: 34,
       });
       expect(readyOf(scene).readyEntries).toBe(baseline);
       expect(accounting.snapshot().live).toBe(baselineLive);

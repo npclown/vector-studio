@@ -100,7 +100,7 @@ export function runSpan(
   const declarations = runDeclarations({
     fontList: fontLists[index]!,
     size: run.size,
-    bold: run.bold === true,
+    weight: run.weight,
     italic: run.italic === true,
     letterSpacing: request.letterSpacing,
     lineHeight: request.lineHeight,
@@ -113,8 +113,8 @@ export function runSpan(
  * The key of a run's ascent (M6a-U4b): its font list, size and face (V49-L1), the styles a text
  * rect's height depends on (letter spacing and line height do not move it).
  */
-export function ascentKey(fontList: string, size: number, bold = false, italic = false): string {
-  return JSON.stringify([fontList, size, bold, italic]);
+export function ascentKey(fontList: string, size: number, weight = 400, italic = false): string {
+  return JSON.stringify([fontList, size, weight, italic]);
 }
 
 /** Each run's ascent key, and the first run of each distinct key, measured once per request. */
@@ -122,7 +122,7 @@ export type AscentPlan = Readonly<{ keys: readonly string[]; firsts: readonly nu
 
 export function planAscents(request: TextLayoutRequest, fontLists: readonly string[]): AscentPlan {
   const keys = request.runs.map((run, index) =>
-    ascentKey(fontLists[index]!, run.size, run.bold, run.italic),
+    ascentKey(fontLists[index]!, run.size, run.weight, run.italic),
   );
   const seen = new Set<string>();
   const firsts: number[] = [];

@@ -201,6 +201,7 @@ export function Choice<T extends string>({
   caption,
   width,
   onChange,
+  onLeaveTextEdit,
 }: {
   label: string;
   value: T | null;
@@ -215,6 +216,8 @@ export function Choice<T extends string>({
   /** The least width of a captioned menu, in px. */
   width?: number;
   onChange: (value: T) => void;
+  /** As `TextField`'s (M8-R4), for a menu of the text run fields. */
+  onLeaveTextEdit?: () => void;
 }) {
   const plain = useContext(PlainFields);
   const text = (option: T) =>
@@ -228,6 +231,12 @@ export function Choice<T extends string>({
         disabled={disabled}
         style={caption === undefined || plain ? undefined : FILL}
         onChange={(event) => onChange(event.currentTarget.value as T)}
+        onBlur={(event) => {
+          if (onLeaveTextEdit !== undefined && !inTextEditFocus(event.relatedTarget)) {
+            onLeaveTextEdit();
+          }
+        }}
+        data-text-edit-focus={onLeaveTextEdit === undefined ? undefined : ''}
       >
         {value === null && (
           <option value="" disabled>

@@ -1,5 +1,7 @@
 import { frameSceneCount, leafSceneCount } from './fills.js';
 import {
+  paragraphCount,
+  paragraphsField,
   sameTextStyle,
   validateNode,
   type DocumentV8,
@@ -195,7 +197,23 @@ export function mirroredAppearance(
 /** `node` with `override` applied: the runs of a text node, then each property that fits it. */
 function applyOverride(node: NodeV8, override: ChildOverride): NodeV8 {
   const next: Record<string, unknown> = { ...node };
-  if (override.text !== undefined && node.type === 'text') next.runs = override.text.runs;
+  if (override.text !== undefined && node.type === 'text') {
+    next.runs = override.text.runs;
+    // V70-S5: a paragraph of the override has the list of the source's at its index, or its last.
+    const lists = node.paragraphs;
+    if (lists !== undefined) {
+      delete next.paragraphs;
+      Object.assign(
+        next,
+        paragraphsField(
+          Array.from(
+            { length: paragraphCount(override.text.runs) },
+            (_, index) => lists[Math.min(index, lists.length - 1)]!,
+          ),
+        ),
+      );
+    }
+  }
   const props = override.props;
   if (props !== undefined) {
     if (props.fills !== undefined && 'fills' in node) next.fills = props.fills;

@@ -1,0 +1,44 @@
+CPU AMD Ryzen 7 3700X 8-Core Processor              load 7%
+GPU NVIDIA GeForce GTX 1660 SUPER driver 32.0.16.1088
+0 %, 1762 MiB
+## c2d 2d075f65776f3c2a8c673317be2804f856bc2801 wasm 200 570676 12:20:05
+# warm-up, discard
+{"browser":"chrome","run":1,"profileState":"new","adapter":[
+{"browser":"chrome","run":1,"profileState":"reopened","adapt
+{"browser":"msedge","run":1,"profileState":"new","adapter":[
+{"browser":"msedge","run":1,"profileState":"reopened","adapt
+# measured
+{"browser":"chrome","run":1,"profileState":"new","adapter":[[367,851]],"device":[[851,890]],"configure":[{"at":891,"width":760,"height":812}],"modules":42,"pipelines":156,"pipelineStart":894,"pipelineEnd":3323,"pipelineSum":39415,"firstSubmit":3345,"firstDrawn":3356}
+{"browser":"chrome","run":1,"profileState":"reopened","adapter":[[250,377]],"device":[[377,413]],"configure":[{"at":414,"width":760,"height":812}],"modules":42,"pipelines":156,"pipelineStart":416,"pipelineEnd":961,"pipelineSum":3956,"firstSubmit":973,"firstDrawn":980}
+{"browser":"chrome","run":2,"profileState":"new","adapter":[[422,902]],"device":[[902,942]],"configure":[{"at":943,"width":760,"height":812}],"modules":42,"pipelines":156,"pipelineStart":947,"pipelineEnd":3299,"pipelineSum":38772,"firstSubmit":3325,"firstDrawn":3337}
+{"browser":"chrome","run":2,"profileState":"reopened","adapter":[[236,366]],"device":[[367,399]],"configure":[{"at":400,"width":760,"height":812}],"modules":42,"pipelines":156,"pipelineStart":402,"pipelineEnd":992,"pipelineSum":4024,"firstSubmit":1012,"firstDrawn":1018}
+{"browser":"chrome","run":3,"profileState":"new","adapter":[[413,642]],"device":[[642,881]],"configure":[{"at":882,"width":760,"height":812}],"modules":42,"pipelines":156,"pipelineStart":886,"pipelineEnd":3197,"pipelineSum":38030,"firstSubmit":3210,"firstDrawn":3220}
+{"browser":"chrome","run":3,"profileState":"reopened","adapter":[[227,364]],"device":[[364,401]],"configure":[{"at":402,"width":760,"height":812}],"modules":42,"pipelines":156,"pipelineStart":402,"pipelineEnd":862,"pipelineSum":3792,"firstSubmit":877,"firstDrawn":886}
+{"browser":"msedge","run":1,"profileState":"new","adapter":[[364,538]],"device":[[538,765]],"configure":[{"at":766,"width":760,"height":812}],"modules":42,"pipelines":156,"pipelineStart":768,"pipelineEnd":3352,"pipelineSum":44447,"firstSubmit":3365,"firstDrawn":3376}
+{"browser":"msedge","run":1,"profileState":"reopened","adapter":[[242,376]],"device":[[376,416]],"configure":[{"at":416,"width":760,"height":812}],"modules":42,"pipelines":156,"pipelineStart":417,"pipelineEnd":976,"pipelineSum":4647,"firstSubmit":986,"firstDrawn":994}
+{"browser":"msedge","run":2,"profileState":"new","adapter":[[511,763]],"device":[[763,981]],"configure":[{"at":982,"width":760,"height":812}],"modules":42,"pipelines":156,"pipelineStart":985,"pipelineEnd":3637,"pipelineSum":44593,"firstSubmit":3657,"firstDrawn":3666}
+{"browser":"msedge","run":2,"profileState":"reopened","adapter":[[262,382]],"device":[[382,421]],"configure":[{"at":421,"width":760,"height":812}],"modules":42,"pipelines":156,"pipelineStart":422,"pipelineEnd":971,"pipelineSum":4284,"firstSubmit":986,"firstDrawn":993}
+{"browser":"msedge","run":3,"profileState":"new","adapter":[[465,722]],"device":[[722,948]],"configure":[{"at":949,"width":760,"height":812}],"modules":42,"pipelines":156,"pipelineStart":952,"pipelineEnd":3594,"pipelineSum":44056,"firstSubmit":3611,"firstDrawn":3621}
+{"browser":"msedge","run":3,"profileState":"reopened","adapter":[[226,351]],"device":[[351,388]],"configure":[{"at":389,"width":760,"height":812}],"modules":42,"pipelines":156,"pipelineStart":391,"pipelineEnd":975,"pipelineSum":4178,"firstSubmit":989,"firstDrawn":996}
+## c636 32efe72939978e910c457460f5fa6ea81c303a92 wasm 200 570676 12:21:07
+# warm-up, discard
+{"browser":"chrome","run":1,"profileState":"new","adapter":[
+{"browser":"chrome","run":1,"profileState":"reopened","adapt
+{"browser":"msedge","run":1,"profileState":"new","adapter":[
+{"browser":"msedge","run":1,"profileState":"reopened","adapt
+# measured
+{"browser":"chrome","run":1,"profileState":"new","adapter":[[430,706]],"device":[[706,944]],"configure":[{"at":945,"width":760,"height":812}],"modules":42,"pipelines":164,"pipelineStart":948,"pipelineEnd":3290,"pipelineSum":39288,"firstSubmit":3315,"firstDrawn":3326}
+{"browser":"chrome","run":1,"profileState":"reopened","adapter":[[246,379]],"device":[[379,415]],"configure":[{"at":415,"width":760,"height":812}],"modules":42,"pipelines":164,"pipelineStart":416,"pipelineEnd":1256,"pipelineSum":8533,"firstSubmit":1273,"firstDrawn":1279}
+{"browser":"chrome","run":2,"profileState":"new","adapter":[[435,710]],"device":[[710,976]],"configure":[{"at":977,"width":760,"height":812}],"modules":42,"pipelines":164,"pipelineStart":979,"pipelineEnd":3290,"pipelineSum":39304,"firstSubmit":3303,"firstDrawn":3313}
+{"browser":"chrome","run":2,"profileState":"reopened","adapter":[[238,366]],"device":[[366,403]],"configure":[{"at":404,"width":760,"height":812}],"modules":42,"pipelines":164,"pipelineStart":405,"pipelineEnd":1291,"pipelineSum":8217,"firstSubmit":1306,"firstDrawn":1312}
+{"browser":"chrome","run":3,"profileState":"new","adapter":[[424,989]],"device":[[989,1024]],"configure":[{"at":1025,"width":760,"height":812}],"modules":42,"pipelines":164,"pipelineStart":1027,"pipelineEnd":3314,"pipelineSum":39405,"firstSubmit":3333,"firstDrawn":3342}
+{"browser":"chrome","run":3,"profileState":"reopened","adapter":[[242,361]],"device":[[361,392]],"configure":[{"at":393,"width":760,"height":812}],"modules":42,"pipelines":164,"pipelineStart":395,"pipelineEnd":1244,"pipelineSum":7836,"firstSubmit":1263,"firstDrawn":1274}
+{"browser":"msedge","run":1,"profileState":"new","adapter":[[376,572]],"device":[[572,803]],"configure":[{"at":803,"width":760,"height":812}],"modules":42,"pipelines":164,"pipelineStart":807,"pipelineEnd":3447,"pipelineSum":45543,"firstSubmit":3463,"firstDrawn":3478}
+{"browser":"msedge","run":1,"profileState":"reopened","adapter":[[221,349]],"device":[[349,387]],"configure":[{"at":388,"width":760,"height":812}],"modules":42,"pipelines":164,"pipelineStart":388,"pipelineEnd":1315,"pipelineSum":10220,"firstSubmit":1333,"firstDrawn":1340}
+{"browser":"msedge","run":2,"profileState":"new","adapter":[[450,725]],"device":[[725,940]],"configure":[{"at":940,"width":760,"height":812}],"modules":42,"pipelines":164,"pipelineStart":943,"pipelineEnd":3595,"pipelineSum":44811,"firstSubmit":3606,"firstDrawn":3621}
+{"browser":"msedge","run":2,"profileState":"reopened","adapter":[[227,367]],"device":[[367,409]],"configure":[{"at":409,"width":760,"height":812}],"modules":42,"pipelines":164,"pipelineStart":410,"pipelineEnd":1487,"pipelineSum":9248,"firstSubmit":1504,"firstDrawn":1510}
+{"browser":"msedge","run":3,"profileState":"new","adapter":[[391,600]],"device":[[600,845]],"configure":[{"at":846,"width":760,"height":812}],"modules":42,"pipelines":164,"pipelineStart":849,"pipelineEnd":3567,"pipelineSum":45659,"firstSubmit":3584,"firstDrawn":3595}
+{"browser":"msedge","run":3,"profileState":"reopened","adapter":[[242,364]],"device":[[365,401]],"configure":[{"at":402,"width":760,"height":812}],"modules":42,"pipelines":164,"pipelineStart":402,"pipelineEnd":1364,"pipelineSum":9761,"firstSubmit":1383,"firstDrawn":1398}
+gpu exit 0 12:22:06 to 12:44:37
+Chrome 159.0.8154.113
+Edge 159.0.4402.78

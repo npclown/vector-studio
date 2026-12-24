@@ -559,6 +559,10 @@ test('M8-A14: a text style over a text edit selection', async ({ page }) => {
   expect(await textEditOf(), 'text edit state after the commit').not.toBe('null');
   // Moving between run fields keeps edit mode.
   await size.press('Tab');
+  const weight = panel.getByLabel('Font weight', { exact: true });
+  await expect(weight).toBeFocused();
+  expect(await textEditOf(), 'text edit state on the weight menu').not.toBe('null');
+  await weight.press('Tab');
   await expect(textbox(panel, 'Text colour')).toBeFocused();
   expect(await textEditOf(), 'text edit state after a Tab to another run field').not.toBe('null');
   // Leaving the run field for a field outside the text edit focus target exits edit mode.

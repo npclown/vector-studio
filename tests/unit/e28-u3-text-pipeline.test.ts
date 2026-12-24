@@ -1043,14 +1043,20 @@ describe('E28 U3 canvas raster port (section 2; E28-A08 unit part)', () => {
   it('puts the face before the size (V49-R3)', () => {
     const fake = fakeCanvas({ left: 1, right: 7, ascent: 8, descent: 3 });
     const port = createCanvasGlyphRaster({ createCanvas: fake.createCanvas });
-    port.rasterize({ ...request, bold: true });
+    port.rasterize({ ...request, weight: 700 });
     port.rasterize({ ...request, italic: true });
-    port.rasterize({ ...request, bold: true, italic: true });
+    port.rasterize({ ...request, weight: 700, italic: true });
     expect(fake.fills.map((fill) => fill[3])).toEqual([
-      'bold 16px "Arial", sans-serif',
+      '700 16px "Arial", sans-serif',
       'italic 16px "Arial", sans-serif',
-      'italic bold 16px "Arial", sans-serif',
+      'italic 700 16px "Arial", sans-serif',
     ]);
+    fake.fills.length = 0;
+    const weights = [100, 200, 300, 500, 600, 700, 800, 900] as const;
+    for (const weight of weights) port.rasterize({ ...request, weight });
+    expect(fake.fills.map((fill) => fill[3])).toEqual(
+      weights.map((weight) => `${weight} 16px "Arial", sans-serif`),
+    );
   });
 
   it('returns empty for whitespace, too-large past 1,024 px, unavailable for a bad font list', () => {
