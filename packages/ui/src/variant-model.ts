@@ -379,7 +379,7 @@ function shownFill(document: DocumentV8, id: string, layer: string): Fill | null
 /**
  * V68-C3: `asset` as the layer's fill, brought into the image table by the same command. As with
  * `setImageFill`, a shown fill keeps its visibility, opacity and blend mode, and a shown image its
- * scale mode. Null when the layer has no single fill to replace.
+ * scale mode and flips (V67-E2). Null when the layer has no single fill to replace.
  */
 export function imageOverrideCommand(
   document: DocumentV8,
@@ -389,11 +389,14 @@ export function imageOverrideCommand(
 ): Command | null {
   const shown = shownFill(document, id, layer);
   if (shown === undefined) return null;
+  const old = shown !== null && isImagePaint(shown.paint) ? shown.paint : null;
   const paint: FillPaint = {
     kind: 'image',
     image: asset.key,
-    scaleMode: shown !== null && isImagePaint(shown.paint) ? shown.paint.scaleMode : 'fill',
+    scaleMode: old?.scaleMode ?? 'fill',
     scale: 1,
+    ...(old?.flipX === true ? { flipX: true } : {}),
+    ...(old?.flipY === true ? { flipY: true } : {}),
   };
   const base = shown ?? { visible: true, opacity: 1, blendMode: 'normal' as const };
   return {

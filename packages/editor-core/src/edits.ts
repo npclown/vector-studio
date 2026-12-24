@@ -798,6 +798,7 @@ export function applyGestureEdit(
       const restored: Record<string, unknown> = { ...node };
       for (const key of CONTENT_KEYS) {
         if (key in original) restored[key] = (original as Record<string, unknown>)[key];
+        else delete restored[key];
       }
       draft.set(restored as NodeV8);
       mirrorContent(draft, id, edit.x === true, edit.y === true);
@@ -825,7 +826,15 @@ export function applyGestureEdit(
 }
 
 /** The fields of a node that hold content in its unit box, which a flip mirrors. */
-const CONTENT_KEYS = ['path', 'points', 'cornerRadii', 'fills', 'stroke'] as const;
+const CONTENT_KEYS = [
+  'path',
+  'points',
+  'cornerRadii',
+  'fills',
+  'stroke',
+  'flipX',
+  'flipY',
+] as const;
 
 type CreateCommand = Extract<
   DocumentCommand,
