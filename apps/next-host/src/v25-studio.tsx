@@ -374,11 +374,12 @@ const STUDIO_CSS = `
   .vs-toolbar { grid-row: 2; grid-column: 1 / -1; }
   .vs-toolbar .vs-divider { margin: 0 1px; }
 }
-/* V-110: with the Scale and Star buttons the toolbar's row is about 64 px longer, so below
+/* V-110: with the Scale and Star buttons the toolbar's row is 68 px longer, so below
    1100 px its buttons are 3 px narrower (the height stays), which keeps the widths where it
    wraps about where they were. */
 @media (max-width: 1099px) {
   .vs-toolbar .vs-icon-button { width: 29px; }
+  .vs-toolbar .vs-icon-text { max-width: 27px; }
 }
 .vs-zoom-button { min-width: 64px; }
 .vs-menu {
