@@ -308,5 +308,5 @@ test('typing goes on after Bold is pressed from a panel field', async ({ page })
     const { editor } = (window as unknown as { __p5Host: Hook }).__p5Host;
     return (editor.getSnapshot().document.nodes[nodeId] as { runs?: unknown }).runs;
   }, id!);
-  expect(runs).toEqual([expect.objectContaining({ text: 'ab', size: 30, bold: true })]);
+  expect(runs).toEqual([expect.objectContaining({ text: 'ab', size: 30, weight: 700 })]);
 });

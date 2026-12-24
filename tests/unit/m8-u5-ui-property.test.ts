@@ -222,7 +222,7 @@ function control(html: string, label: string): string {
 // M8-U6 removed next-host's copies of the appearance module and panel, and with them the
 // agreement block that pinned `ui`'s copies to next-host's until then (M8-U5 notes).
 describe('M8-R1: the moved M4 appearance panel', () => {
-  it("the section layout differs from the aside only in the box's style (M8-N3, M8-N5)", () => {
+  it('the section has the controls of the aside, in order, in a box without size or scroller', () => {
     const target = editor();
     target.execute({ type: 'setSelection', ids: ['r'] });
     const aside = markup(target, AppearancePanel);
@@ -231,9 +231,14 @@ describe('M8-R1: the moved M4 appearance panel', () => {
     expect(section).toContain(
       '<aside aria-label="Appearance" data-testid="appearance-panel" style="font-size:13px">',
     );
-    expect(section.replace('style="font-size:13px"', '')).toBe(
-      aside.replace('style="width:300px;max-height:640px;overflow-y:auto;font-size:13px"', ''),
-    );
+    // V62-N3 amends M8-R1: the section also shows names and option words
+    // (v62-panel-names.test.ts), and v62-panel-aside.test.ts holds the aside's markup.
+    const names = (html: string) =>
+      [...html.matchAll(/<(?:input|select|button)[^>]*aria-label="([^"]*)"/gu)].map(
+        (match) => match[1],
+      );
+    expect(names(section).length).toBeGreaterThan(5);
+    expect(names(section)).toEqual(names(aside));
   });
 });
 
@@ -383,7 +388,13 @@ describe('M8-R4: text fields (M8-Q9 (a))', () => {
 
   // V49-U1.
   const off = { state: 'one', value: false };
-  const FLAGS_OFF = { bold: off, italic: off, underline: off };
+  const FLAGS_OFF = {
+    weight: { state: 'one', value: 400 },
+    bold: off,
+    italic: off,
+    underline: off,
+    strikethrough: off,
+  };
 
   it('the run fields edit the non-collapsed selection, else the whole text; a caret disables them', () => {
     const t = parsed().nodes.t as TextNodeV8;
@@ -561,7 +572,7 @@ describe('M8-A11 markup: one node editable, several read-only (V-25: transform a
     expect(control(html, 'Visible')).toContain('checked');
     expect(html).toContain('<legend>Constraints</legend>');
     expect(html).toMatch(
-      /aria-label="Horizontal constraint"[^>]*><option value="start">start<\/option><option value="end" selected="">/u,
+      /aria-label="Horizontal constraint"[^>]*><option value="start">Left<\/option><option value="end" selected="">/u,
     );
     expect(html).not.toContain('<legend>Line</legend>');
     expect(html).not.toContain('<legend>Text</legend>');

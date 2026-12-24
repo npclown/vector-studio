@@ -33,7 +33,16 @@ The PDF comparison of [V72-A03](../../plans/viz-v72-export-formats-contract.md#7
 
 - A01: flat blocks within 4.00/255 at 1x and 2x; block means within 8.96/255 (1x) and 11.13/255 (2x).
 - A06: the ten glass scenes within 5.00/255, at most 10.4 % of an image excluded.
-- V-45's specs pass. `inner-shadow-2-sigma` first read 7/255 in some runs although its PNG and SVG were byte-identical to those of `main`: the spec took the picture of the SVG before Chromium's final frame. The wait went from 500 to 1,500 ms, after which it read 1/255 each time.
+- V-45's specs pass, after a change to how the spec takes the picture of an SVG (next section).
+
+## `inner-shadow-2-sigma`, 7/255 in some runs
+
+This V-45 case compares the exported SVG, drawn by the browser, with the PNG at a limit of 6/255. It reads either 1.00 or 7.00 (at (138, 67), channel 1, 110 for 103) and nothing between.
+
+- It is not caused by V-72: `c9133e2`, `main` before it, failed 26 of 32 repeats here in the same place with the same value, and its SVG and PNG files are byte-identical to this branch's.
+- Cause: Chromium draws the same SVG file in two ways. Outside the spec, repeated screenshots of one page all gave one of two pictures, and which one was settled when the page was first drawn. The likely reason is that a page is drawn in software, with an approximate blur, while its GPU context is not ready, and is not drawn again while nothing changes.
+- A longer wait is therefore no remedy: with 1,500 ms, 7 of 16 repeats still failed. An earlier version of this record said that it was.
+- The spec now puts the image in again, up to five draws, while the difference is over the limit, and prints the number of draws. The limit is unchanged. 48 of 48 repeats passed, most on the second draw. What this gives up: an SVG that Chromium draws right only some of the time passes.
 
 ## Not checked
 

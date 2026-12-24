@@ -2,7 +2,9 @@ import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 
 // V-51 contract (docs/plans/viz-v51-new-document-contract.md), V51-A4: the studio's "New file"
-// button asks before it replaces a document. Runs in playwright.v51-new-document.config.ts.
+// button asks before it replaces a document, which since V-66 (V66-H6) it does only where the browser
+// stores nothing, as with `?persist=0`; with stored files it asks about unsaved work alone (V66-H7).
+// Runs in playwright.v51-new-document.config.ts.
 
 const dialogOf = (page: Page) => page.getByRole('dialog', { name: 'Start a new file?' });
 const newFile = (page: Page) => page.getByTestId('new-file');
@@ -38,7 +40,7 @@ test('V51-A4: a new file on an empty document asks nothing', async ({ page }) =>
 });
 
 test('V51-A4: a drawing is replaced only by "Start new"', async ({ page }) => {
-  await open(page);
+  await page.goto('/?persist=0');
   await draw(page);
   await expectLayers(page, 1);
   const dialog = dialogOf(page);
@@ -76,52 +78,16 @@ test('V51-A4: a drawing is replaced only by "Start new"', async ({ page }) => {
   await expectLayers(page, 1);
   await expect(page.getByTestId('studio-status')).toContainText('File saved');
 
-  await expect(persist(page)).toHaveAttribute('data-persist', 'saved');
   await dialog.getByRole('button', { name: 'Start new' }).click();
   await expect(dialog).toBeHidden();
   await expectLayers(page, 0);
   await expect(page.getByTestId('studio-status')).not.toContainText('File');
-
-  // Once the blank document is stored, a reload brings it back without a prompt.
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          new Promise<number>((resolve) => {
-            const opening = indexedDB.open('vector-studio-next-host');
-            opening.onsuccess = () => {
-              const read = opening.result
-                .transaction('envelopes')
-                .objectStore('envelopes')
-                .get('default');
-              read.onsuccess = () => {
-                opening.result.close();
-                const stored = JSON.parse(read.result as string) as { document: { nodes: object } };
-                resolve(Object.keys(stored.document.nodes).length);
-              };
-            };
-          }),
-      ),
-    )
-    .toBe(0);
-  const prompts: string[] = [];
-  page.on('dialog', (prompt) => {
-    prompts.push(prompt.type());
-    void prompt.accept();
-  });
-  await page.reload();
-  await expect(persist(page)).toHaveAttribute('data-persist', 'restored');
-  await expectLayers(page, 0);
-  expect(prompts).toEqual([]);
 });
 
-test('V51-A4: the question mentions other saved work in a conflict', async ({ page, context }) => {
+test('V66-H7: stored work is not asked about, a conflict is', async ({ page, context }) => {
   await open(page);
   await draw(page);
   await expect(persist(page)).toHaveAttribute('data-persist', 'saved');
-  await newFile(page).click();
-  await expect(dialogOf(page)).not.toContainText('Other saved work');
-  await dialogOf(page).getByRole('button', { name: 'Cancel' }).click();
   const other = await context.newPage();
   await other.goto('/');
   await expect(persist(other)).toHaveAttribute('data-persist', 'restored');
@@ -132,11 +98,31 @@ test('V51-A4: the question mentions other saved work in a conflict', async ({ pa
   await draw(page, 100);
   await expect(persist(page)).toHaveAttribute('data-code', 'persistence.conflict');
   await newFile(page).click();
-  await expect(dialogOf(page)).toContainText('Other saved work exists in this browser.');
+  const question = page.getByRole('dialog', { name: 'Leave without saving?' });
+  await expect(question).toContainText('The other saved version of this file is kept.');
+  await expect(question.getByRole('button', { name: 'Save file' })).toBeFocused();
+  await question.getByRole('button', { name: 'Cancel' }).click();
+  await expectLayers(page, 2);
+  await newFile(page).click();
+  await question.getByRole('button', { name: 'Leave' }).click();
+  await expect(question).toBeHidden();
+  await expectLayers(page, 0);
+  // In the other tab the work is stored, so a new file needs no question.
+  await other.bringToFront();
+  await newFile(other).click();
+  await expectLayers(other, 0);
+  await expect(dialogOf(other)).toBeHidden();
 });
 
 test('V51-A4: the button waits for the restore', async ({ page }) => {
   await page.addInitScript(() => {
+    // Holds every open until `release`; the page opens the database twice (V66-H2).
+    let released = false;
+    const held: (() => void)[] = [];
+    (window as unknown as { release: () => void }).release = () => {
+      released = true;
+      held.forEach((run) => run());
+    };
     const original = indexedDB.open.bind(indexedDB);
     IDBFactory.prototype.open = (...args) => {
       const request = original(...args);
@@ -147,8 +133,9 @@ test('V51-A4: the button waits for the restore', async ({ page }) => {
         },
       });
       request.addEventListener('success', (event) => {
-        (window as unknown as { release: () => void }).release = () =>
-          handler?.call(request, event);
+        const run = () => handler?.call(request, event);
+        if (released) run();
+        else held.push(run);
       });
       return request;
     };
@@ -156,7 +143,7 @@ test('V51-A4: the button waits for the restore', async ({ page }) => {
   await page.goto('/');
   await expect(persist(page)).toHaveAttribute('data-persist', 'restoring');
   await expect(newFile(page)).toBeDisabled();
-  await page.waitForFunction(() => 'release' in window);
+  await expect(page.getByTestId('open-file-button')).toBeDisabled();
   await page.evaluate(() => (window as unknown as { release: () => void }).release());
   await expect(persist(page)).toHaveAttribute('data-persist', 'empty');
   await expect(newFile(page)).toBeEnabled();

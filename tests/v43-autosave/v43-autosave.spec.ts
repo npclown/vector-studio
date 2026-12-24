@@ -137,7 +137,8 @@ test('V43-A6: a second tab is refused, then "Save this version" replaces', async
   await draw(other, 0);
   await expectPersist(other, 'saved');
   await page.bringToFront();
-  await draw(page, 0);
+  // Elsewhere than the other tab's, since equal documents are no conflict (V43-S1).
+  await draw(page, 50);
   await draw(page, 100);
   const status = page.getByTestId('studio-persist');
   await expect(status).toHaveAttribute('data-code', 'persistence.conflict');

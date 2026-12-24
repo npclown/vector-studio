@@ -253,7 +253,7 @@ describe('M2-A11 default bindings run their actions through input', () => {
     // M2-U4 adds duplicate, nudge and reorder, M2-U5 Enter and Escape (section 7), E41-U3 the
     // four booleans, V-31 lock and hide (V31-E5), V-38 the rulers and layout grid toggles, V-34 the
     // two auto-layout bindings, V-49 bold, italic and underline, V-54
-    // copy and paste style.
+    // copy and paste style, V-70 strikethrough.
     expect(chords).toEqual([
       '-',
       '=',
@@ -282,12 +282,23 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'Ctrl+Shift+KeyG',
       'Ctrl+Shift+KeyH',
       'Ctrl+Shift+KeyL',
+      'Ctrl+Shift+KeyX',
       'Ctrl+Shift+KeyZ',
       'Ctrl+Shift+{',
       'Ctrl+Shift+}',
       'Ctrl+[',
       'Ctrl+]',
       'Delete',
+      'Digit0',
+      'Digit1',
+      'Digit2',
+      'Digit3',
+      'Digit4',
+      'Digit5',
+      'Digit6',
+      'Digit7',
+      'Digit8',
+      'Digit9',
       'Enter',
       'Escape',
       'KeyF',
@@ -1038,6 +1049,13 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
     { chord: 'Mod+B', key: 'b', modifiers: mods('ctrl'), check: order(['a', 'b', 'c']) },
     { chord: 'Mod+I', key: 'i', modifiers: mods('ctrl'), check: order(['a', 'b', 'c']) },
     { chord: 'Mod+U', key: 'u', modifiers: mods('ctrl'), check: order(['a', 'b', 'c']) },
+    // V-70 contract, V70-E2 (tests/unit/v70-text-formatting.test.ts has the rest).
+    {
+      chord: 'Mod+Shift+X',
+      key: 'X',
+      modifiers: mods('ctrl', 'shift'),
+      check: order(['a', 'b', 'c']),
+    },
     // V-53 contract, V53-K1: a no-op without a selection (tests/unit/v53-flip.test.ts has the rest).
     { chord: 'Shift+H', key: 'H', modifiers: mods('shift'), check: order(['a', 'b', 'c']) },
     { chord: 'Shift+V', key: 'V', modifiers: mods('shift'), check: order(['a', 'b', 'c']) },
@@ -1059,6 +1077,12 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
       },
       check: (s) => expect(s.target.query({ type: 'node', id: s.b })?.opacity).toBe(0.5),
     },
+    // V-73 contract, V73-K1 (tests/unit/v73-opacity-keys.test.ts has the rest).
+    ...[1, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9].map((opacity, digit): Case => ({
+      chord: `${digit}`,
+      key: `${digit}`,
+      check: (s) => expect(s.target.query({ type: 'node', id: s.b })?.opacity).toBe(opacity),
+    })),
   ];
 
   it('the cases cover exactly the default bindings', () => {

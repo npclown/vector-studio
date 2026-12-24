@@ -1,5 +1,4 @@
 import type {
-  FillMesh,
   FillMeshRequest,
   RenderNodeSnapshot,
   StrokeMeshRequest,
@@ -32,11 +31,13 @@ import {
 import { createNativePrimitiveSceneCreation } from '../../packages/renderer-webgpu/src/native-primitive-scene.js';
 import { nativeFixture, nativeScene, submitted } from '../support/p4-native-fixture.js';
 import {
+  coverageMesh,
   createStrokeHarness,
   ScriptedStrokeMeshPort,
   strokedNode,
   strokeOk,
 } from '../support/st-u6-stroke-harness.js';
+import { composite, premultiplied, simulateJoint } from '../support/joint-stencil-model.js';
 import { okResult, ScriptedFillMeshPort, squareMesh } from '../support/v3a-path-harness.js';
 
 // E39 contract (docs/plans/d9-e39-gpu-stencil-path-contract.md), unit U3, acceptance E39-A5 for
@@ -45,149 +46,6 @@ import { okResult, ScriptedFillMeshPort, squareMesh } from '../support/v3a-path-
 // here: the states and references, a per-sample simulation of the five steps against ST-U7's
 // composite, the packet's draw pair, the pass encoding (main, layer and count passes) and the
 // backend's validation of the pair.
-
-// ---------------------------------------------------------------------------------------------
-// A per-sample model of the WebGPU stencil test and write, for the simulation below.
-
-function compares(compare: GPUCompareFunction, reference: number, value: number): boolean {
-  switch (compare) {
-    case 'never':
-      return false;
-    case 'less':
-      return reference < value;
-    case 'equal':
-      return reference === value;
-    case 'less-equal':
-      return reference <= value;
-    case 'greater':
-      return reference > value;
-    case 'not-equal':
-      return reference !== value;
-    case 'greater-equal':
-      return reference >= value;
-    case 'always':
-      return true;
-  }
-}
-
-function operate(op: GPUStencilOperation, value: number, reference: number): number {
-  switch (op) {
-    case 'keep':
-      return value;
-    case 'zero':
-      return 0;
-    case 'replace':
-      return reference;
-    case 'invert':
-      return ~value & 0xff;
-    case 'increment-clamp':
-      return Math.min(value + 1, 0xff);
-    case 'decrement-clamp':
-      return Math.max(value - 1, 0);
-    case 'increment-wrap':
-      return (value + 1) & 0xff;
-    case 'decrement-wrap':
-      return (value - 1) & 0xff;
-  }
-}
-
-/** One sample's stencil test and write; returns whether the fragment passes. */
-function stencilStep(
-  state: GPUDepthStencilState,
-  reference: number,
-  value: number,
-  backFace: boolean,
-): { pass: boolean; value: number } {
-  const face = (backFace ? state.stencilBack : state.stencilFront)!;
-  const readMask = state.stencilReadMask ?? 0xff;
-  const writeMask = state.stencilWriteMask ?? 0xff;
-  const pass = compares(face.compare ?? 'always', reference & readMask, value & readMask);
-  const op = pass ? (face.passOp ?? 'keep') : (face.failOp ?? 'keep');
-  const written = operate(op, value, reference);
-  return { pass, value: (value & ~writeMask & 0xff) | (written & writeMask) };
-}
-
-type Rgba = readonly [number, number, number, number];
-
-function over(source: Rgba, destination: Rgba): Rgba {
-  const k = 1 - source[3];
-  return [
-    source[0] + destination[0] * k,
-    source[1] + destination[1] * k,
-    source[2] + destination[2] * k,
-    source[3] + destination[3] * k,
-  ];
-}
-
-const premultiplied = (rgb: readonly [number, number, number], a: number): Rgba => [
-  rgb[0] * a,
-  rgb[1] * a,
-  rgb[2] * a,
-  a,
-];
-
-/**
- * One sample under the five steps: the fill's fan crosses it `fill` times (signed: front faces
- * up, back faces down), the stroke's union mesh `stroke` times (front faces). Each cover quad
- * contains the sample. Returns the colour over `background` and the stencil after the steps.
- */
-function simulate(
-  rule: MeshCoverRule,
-  fill: number,
-  stroke: number,
-  opacity: number,
-  f: Rgba,
-  s: Rgba,
-  background: Rgba,
-): { colour: Rgba; stencil: number } {
-  let stencil = 0;
-  let colour = background;
-  for (const step of meshJointSteps(rule)) {
-    if (step.stage === 'stencil') {
-      const state = meshStencilPassState(step.kind);
-      const reference = meshStencilPassReference(step.kind);
-      const crossings = step.draw === 'fill' ? fill : stroke;
-      for (let i = 0; i < Math.abs(crossings); i += 1) {
-        stencil = stencilStep(state, reference, stencil, crossings < 0).value;
-      }
-      continue;
-    }
-    const state = meshJointCoverStencilState(step.cover);
-    const result = stencilStep(state, meshJointCoverReference(step.cover), stencil, false);
-    stencil = result.value;
-    if (!result.pass) continue;
-    // The covers' colours: joint-both the ST-U7 joint fill colour at c_F = c_S = 1, the others
-    // the plain opacity-scaled paint (meshFragmentMain over a NO_DISCARD triangle).
-    const paint: Rgba =
-      step.cover === 'joint-stroke'
-        ? [s[0] * opacity, s[1] * opacity, s[2] * opacity, s[3] * opacity]
-        : step.cover.startsWith('joint-both')
-          ? ((): Rgba => {
-              const factor = (opacity * (1 - s[3])) / (1 - opacity * s[3]);
-              return [f[0] * factor, f[1] * factor, f[2] * factor, f[3] * factor];
-            })()
-          : [f[0] * opacity, f[1] * opacity, f[2] * opacity, f[3] * opacity];
-    colour = over(paint, colour);
-  }
-  return { colour, stencil };
-}
-
-/** ST-U7's composite: the group of stroke over fill, at opacity o, over the background. */
-function reference(
-  inFill: boolean,
-  inStroke: boolean,
-  opacity: number,
-  f: Rgba,
-  s: Rgba,
-  background: Rgba,
-): Rgba {
-  const transparent: Rgba = [0, 0, 0, 0];
-  const group = over(inStroke ? s : transparent, inFill ? f : transparent);
-  return over(
-    [group[0] * opacity, group[1] * opacity, group[2] * opacity, group[3] * opacity],
-    background,
-  );
-}
 
 describe('E39-R6 joint stencil states', () => {
   it('marks the stroke in bit 7 and counts the fill in the low 7 bits', () => {
@@ -279,8 +137,8 @@ describe('E39-R6 per-sample simulation against the ST-U7 composite', () => {
         for (const fill of [-3, -2, -1, 0, 1, 2, 3, 127, 129]) {
           for (const stroke of [0, 1, 2, 5]) {
             const inFill = rule === 'nonzero' ? fill % 128 !== 0 : Math.abs(fill) % 2 === 1;
-            const result = simulate(rule, fill, stroke, opacity, f, s, background);
-            const expected = reference(inFill, stroke > 0, opacity, f, s, background);
+            const result = simulateJoint({ rule, fill, stroke, opacity, f, s, background });
+            const expected = composite(inFill, stroke > 0, opacity, f, s, background);
             const label = `${rule} fill ${fill} stroke ${stroke} o ${opacity}`;
             result.colour.forEach((channel, index) =>
               expect(channel, label).toBeCloseTo(expected[index]!, 12),
@@ -295,17 +153,6 @@ describe('E39-R6 per-sample simulation against the ST-U7 composite', () => {
 
 // ---------------------------------------------------------------------------------------------
 // Packet, encoding and validation over the scene's fake device.
-
-/** A fan over the square [x, x+10] x [0, 10] from its first corner, as K1 builds it. */
-function coverageMesh(x: number, coverage: 'winding' | 'union'): FillMesh {
-  return {
-    positions: Float64Array.from([x, 0, x + 10, 0, x + 10, 10, x, 10]),
-    indices: Uint32Array.from([0, 1, 2, 0, 2, 3]),
-    boundaryEdges: new Uint32Array(0),
-    bounds: { minX: x, minY: 0, maxX: x + 10, maxY: 10 },
-    coverage,
-  };
-}
 
 /** Winding fills from tag 100, partition fills below; union strokes from tag 100. */
 function jointHarness(nodes: readonly RenderNodeSnapshot[]) {

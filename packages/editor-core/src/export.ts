@@ -13,6 +13,7 @@ import type {
 import {
   isSceneGradient,
   isSceneImagePaint,
+  SCENE_TEXT_STRIKETHROUGH_RISE,
   SCENE_TEXT_UNDERLINE_OFFSET,
   SCENE_TEXT_UNDERLINE_THICKNESS,
 } from '@vector-studio/contracts';
@@ -288,16 +289,19 @@ export function svgNumber(value: number): string {
   return String(rounded === 0 ? 0 : rounded);
 }
 
-/** V49-R1: a run's underline bar in node-local units, or null without one. */
-function textUnderlineRect(
+/** V49-R1, V70-R1: a run's underline or strikethrough in node-local units, or null without one. */
+function textBarRect(
   run: SceneTextRun,
+  kind: 'underline' | 'strikethrough',
 ): Readonly<{ x: number; y: number; width: number; height: number }> | null {
   const first = run.clusters[0];
-  if (run.underline === undefined || first === undefined) return null;
+  const bar = run[kind];
+  if (bar === undefined || first === undefined) return null;
+  const top = kind === 'underline' ? SCENE_TEXT_UNDERLINE_OFFSET : -SCENE_TEXT_STRIKETHROUGH_RISE;
   return {
-    x: run.underline.x,
-    y: first.y + SCENE_TEXT_UNDERLINE_OFFSET * run.size,
-    width: run.underline.width,
+    x: bar.x,
+    y: first.y + top * run.size,
+    width: bar.width,
     height: SCENE_TEXT_UNDERLINE_THICKNESS * run.size,
   };
 }
@@ -656,16 +660,17 @@ class SvgWriter {
           )
           .join('');
         const fill = this.paint('fill', run.color);
-        // V49-E4: the face, and the underline as the bar the canvas draws, under the text.
+        // V49-E4, V70-E8: the face, and the bars the canvas draws under and over the text.
         const face =
-          (run.bold === true ? ' font-weight="bold"' : '') +
+          (run.weight === undefined ? '' : ` font-weight="${run.weight}"`) +
           (run.italic === true ? ' font-style="italic"' : '');
-        const bar = textUnderlineRect(run);
-        const underline =
-          bar === null
+        const rect = (kind: 'underline' | 'strikethrough') => {
+          const bar = textBarRect(run, kind);
+          return bar === null
             ? ''
             : `<rect x="${svgNumber(bar.x)}" y="${svgNumber(bar.y)}" width="${svgNumber(bar.width)}" height="${svgNumber(bar.height)}"${fill}/>`;
-        return `${underline}<text font-family="${escapeXml(run.fontList)}" font-size="${svgNumber(run.size)}"${face}${fill}>${spans}</text>`;
+        };
+        return `${rect('underline')}<text font-family="${escapeXml(run.fontList)}" font-size="${svgNumber(run.size)}"${face}${fill}>${spans}</text>${rect('strikethrough')}`;
       })
       .join('');
   }

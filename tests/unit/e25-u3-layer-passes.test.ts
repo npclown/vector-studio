@@ -240,11 +240,11 @@ describe('E25 U3 pipeline creation', () => {
     expect(scene).toMatchObject({
       layerPipelineAvailable: true,
       paintPipelineAvailable: true,
-      pipelinesCreated: 90,
+      pipelinesCreated: 94,
       shaderModulesCreated: 19,
       layerPasses: 0,
     });
-    expect(fixture.pipelineLabels.slice(50)).toEqual([
+    expect(fixture.pipelineLabels.slice(50, 90)).toEqual([
       composite,
       `${stencilP1}+clip-v0+layer-v0`,
       `${stencilP1}+paint-v1+layer-v0`,
@@ -313,11 +313,13 @@ describe('E25 U3 pipeline creation', () => {
     // The base pipelines are created as before: the first 28 labels are the paint run's.
     const paintOnly = nativeFixture();
     const plain = await nativeScene(paintOnly, withoutLayer);
-    expect(fixture.pipelineLabels.slice(0, 50)).toEqual(paintOnly.pipelineLabels);
-    expect(plain.scene).toMatchObject({ layerPipelineAvailable: false, pipelinesCreated: 50 });
+    expect(fixture.pipelineLabels.slice(0, 50)).toEqual(paintOnly.pipelineLabels.slice(0, 50));
+    // V71-K3c: the trims come last.
+    expect(fixture.pipelineLabels.slice(90)).toEqual(paintOnly.pipelineLabels.slice(50));
+    expect(plain.scene).toMatchObject({ layerPipelineAvailable: false, pipelinesCreated: 54 });
     expect(paintOnly.modules.some((code) => code.includes('layerPass'))).toBe(false);
     plain.creation.dispose();
-    expect(accounting.snapshot().byCategory['render-pipeline'].live).toBe(90);
+    expect(accounting.snapshot().byCategory['render-pipeline'].live).toBe(94);
     creation.dispose();
     expect(accounting.snapshot().live).toBe(0);
   });
@@ -360,7 +362,7 @@ describe('E25 U3 pipeline creation', () => {
         paintPipelineAvailable: true,
         clipPipelineAvailable: true,
         meshPipelineAvailable: true,
-        pipelinesCreated: 50,
+        pipelinesCreated: 54,
         shaderModulesCreated: 11,
       });
       expect(readyOf(scene).readyEntries).toBe(baseline);
@@ -374,7 +376,7 @@ describe('E25 U3 pipeline creation', () => {
     const fixture = nativeFixture();
     (fixture.device.limits as { maxBindGroups: number }).maxBindGroups = 3;
     const { scene, creation } = await nativeScene(fixture, allOptions);
-    expect(scene).toMatchObject({ layerPipelineAvailable: false, pipelinesCreated: 50 });
+    expect(scene).toMatchObject({ layerPipelineAvailable: false, pipelinesCreated: 54 });
     expect(fixture.modules.some((code) => code.includes('layerPass'))).toBe(false);
     creation.dispose();
   });
@@ -1183,7 +1185,10 @@ describe('E25 U3 the groups option and the backend (E25-A01 option wiring)', () 
     one.service.dispose();
     const flat = fakeDevice(false);
     const two = await start('flat', flat, { layerTileSizeForTesting: 64 });
-    expect(flat.createPrimitiveScene.mock.calls[0]).toContainEqual({ clipPipeline: true });
+    expect(flat.createPrimitiveScene.mock.calls[0]).toContainEqual({
+      clipPipeline: true,
+      onPipelineGroupSettled: expect.any(Function) as unknown,
+    });
     expect(two.backend.getLayerPassesForTesting()).toBe(3);
     two.backend.dispose();
     two.service.dispose();

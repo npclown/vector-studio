@@ -1,4 +1,5 @@
 import {
+  SCENE_TEXT_STRIKETHROUGH_RISE,
   SCENE_TEXT_UNDERLINE_OFFSET,
   SCENE_TEXT_UNDERLINE_THICKNESS,
 } from '@vector-studio/contracts';
@@ -582,19 +583,18 @@ export class Painter {
         context.textAlign = 'left';
         context.direction = 'ltr';
         for (const run of node.runs) {
-          // V49-E4: the face, and the underline under the text.
-          const face = `${run.italic === true ? 'italic ' : ''}${run.bold === true ? 'bold ' : ''}`;
+          // V49-E4, V70-E8: the face, the underline under the text and the strikethrough over it.
+          const face = `${run.italic === true ? 'italic ' : ''}${run.weight === undefined ? '' : `${run.weight} `}`;
           context.font = `${face}${run.size}px ${run.fontList}`;
           context.fillStyle = cssColor(run.color);
-          if (run.underline !== undefined && run.clusters.length > 0) {
-            context.fillRect(
-              run.underline.x,
-              run.clusters[0]!.y + SCENE_TEXT_UNDERLINE_OFFSET * run.size,
-              run.underline.width,
-              SCENE_TEXT_UNDERLINE_THICKNESS * run.size,
-            );
-          }
+          const fillBar = (bar: typeof run.underline, top: number) => {
+            if (bar === undefined || run.clusters.length === 0) return;
+            const y = run.clusters[0]!.y + top * run.size;
+            context.fillRect(bar.x, y, bar.width, SCENE_TEXT_UNDERLINE_THICKNESS * run.size);
+          };
+          fillBar(run.underline, SCENE_TEXT_UNDERLINE_OFFSET);
           for (const cluster of run.clusters) context.fillText(cluster.text, cluster.x, cluster.y);
+          fillBar(run.strikethrough, -SCENE_TEXT_STRIKETHROUGH_RISE);
         }
         context.restore();
         return;
