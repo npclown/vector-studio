@@ -63,6 +63,7 @@ import {
   gridColorCommand,
   gridNumberCommand,
   gridNumberKeys,
+  gridNumberRule,
   gridNumberText,
   gridOpacityCommand,
   gridOpacityText,
@@ -106,6 +107,7 @@ import { pathActions, SIMPLIFY_NOTE } from './path-model.js';
 import { CanvasSection } from './canvas-panel.js';
 import { ColorWell, Swatches, textEditButton } from './color-controls.js';
 import { Captioned, Choice, ColourPair, NARROW_FIELD, Row, TextField } from './fields.js';
+import { NUMBERS } from './number-input.js';
 import { FontField } from './font-field.js';
 import {
   ARROWS,
@@ -289,6 +291,7 @@ function TransformSection({
             <TextField
               identity={fieldIdentity(nodes)}
               label={label}
+              number={key === 'width' || key === 'height' ? NUMBERS.size : NUMBERS.any}
               value={target === null ? null : targetText(target, key)}
               disabled={
                 target === null ||
@@ -654,6 +657,7 @@ function TextSection({
         <TextField
           identity={fieldIdentity(texts)}
           label="Letter spacing"
+          number={NUMBERS.letterSpacing}
           caption="Letter spacing"
           value={commonText(commonOf(texts, (node) => node.letterSpacing))}
           disabled={only === null}
@@ -666,6 +670,7 @@ function TextSection({
         <TextField
           identity={fieldIdentity(texts)}
           label="Line height"
+          number={NUMBERS.lineHeight}
           caption="Line height"
           value={commonText(commonOf(texts, (node) => node.lineHeight))}
           disabled={only === null}
@@ -699,6 +704,7 @@ function TextSection({
         <TextField
           identity={runIdentity}
           label="Font size"
+          number={NUMBERS.fontSize}
           caption="Size"
           value={commonText(size)}
           disabled={runsDisabled}
@@ -936,6 +942,7 @@ function EffectRowFields({
           <TextField
             identity={identity}
             label={`${name} opacity`}
+            number={NUMBERS.opacity}
             caption="Opacity"
             suffix="%"
             width={NARROW_FIELD}
@@ -956,6 +963,7 @@ function EffectRowFields({
           <TextField
             identity={identity}
             label={`${name} ${label}`}
+            number={key === 'radius' ? NUMBERS.effectRadius : NUMBERS.effectOffset}
             value={commonText(row[key])}
             disabled={disabled}
             commit={(text) => {
@@ -1158,6 +1166,7 @@ function AutoLayoutSection({
           <TextField
             identity={identity}
             label="Gap"
+            number={NUMBERS.gap}
             value={commonText(state.gap)}
             commit={(text) => {
               const command = gapCommand(state, text);
@@ -1203,6 +1212,7 @@ function AutoLayoutSection({
               <TextField
                 identity={identity}
                 label="Line gap"
+                number={NUMBERS.gap}
                 value={commonText(state.lineGap)}
                 commit={(text) => {
                   const command = lineGapCommand(state, text);
@@ -1222,6 +1232,7 @@ function AutoLayoutSection({
             <TextField
               identity={identity}
               label={`Padding ${side}`}
+              number={NUMBERS.padding}
               value={commonText(state.padding[index]!)}
               commit={(text) => {
                 const command = paddingCommand(state, index, text);
@@ -1308,6 +1319,7 @@ function LimitFields({
           key={key}
           identity={identity}
           label={label}
+          number={key.startsWith('min') ? NUMBERS.minSize : NUMBERS.maxSize}
           caption={label}
           width={56}
           disabled={!enabled}
@@ -1673,6 +1685,7 @@ function LayerControlsSection({
               <TextField
                 identity={`${identity} ${node.opacity}`}
                 label="Layer opacity"
+                number={NUMBERS.opacity}
                 caption="Opacity"
                 suffix="%"
                 value={opacityPercent(node.opacity)}
@@ -1826,6 +1839,7 @@ function LayoutGridSection({ node, run }: { node: GridHolder; run: Run }) {
                 <TextField
                   identity={identity}
                   label={`${name} ${GRID_NUMBER_LABELS[key].toLowerCase()}`}
+                  number={gridNumberRule(grid, key)}
                   value={gridNumberText(grid, key)}
                   commit={(text) => send(gridNumberCommand(node, index, key, text))}
                 />
@@ -1850,6 +1864,7 @@ function LayoutGridSection({ node, run }: { node: GridHolder; run: Run }) {
             <TextField
               identity={identity}
               label={`${name} opacity`}
+              number={NUMBERS.opacity}
               caption="Opacity"
               suffix="%"
               width={NARROW_FIELD}

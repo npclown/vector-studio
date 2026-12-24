@@ -98,6 +98,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-86 | Several strokes on one layer, each with its own paint, width and position, as fills have (gap list, user request 2026-12-24) | Full | Done | Done 2026-12-24 (#653), headed Chrome and Edge; [contract](viz-v86-multiple-strokes-contract.md), [record](../evidence/v86/record.md) |
 | V-85 | Text takes a linear or radial gradient, as shapes do (M6a deferral, 2026-12-24) | Full | Done | Done 2026-12-24 (#654), headed Chrome and Edge 191/191 each at 4467ca6d ([contract](viz-v85-text-gradient-contract.md#11-record), [record](../evidence/v85/record.md)) |
 | V-89 | A dashed stroke of a closed shape has no notch at its start corner in an exported PDF (found in V-86, 2026-12-24); accepted by the `dashed-*` scenes of V72-A03 and unit tests | Full | In review | V72-P5 of the [V-72 contract](viz-v72-export-formats-contract.md), [record](../evidence/v89/record.md) |
+| V-92 | Number fields take simple calculations and percentages, and the arrow keys step them (comparison with Figma, 2026-12-24) | Full | In progress | [Contract](viz-v92-number-fields-contract.md) |
 
 ## V-1: path appearance editing
 

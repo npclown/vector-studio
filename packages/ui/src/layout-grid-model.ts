@@ -1,5 +1,6 @@
 import type { BandLayoutGrid, Command, LayoutGrid, NodeV8 } from '@vector-studio/react';
 import { numberText, parseHex, parseNumber } from './appearance-model.js';
+import { NUMBERS, type NumberRule } from './number-input.js';
 
 // V-38 contract, V38-U1: the property panel's "Layout grid" section. It shows for exactly one
 // selected frame or symbol; every edit writes the node's whole `layoutGrids` list with one
@@ -108,6 +109,13 @@ export const GRID_NUMBER_LABELS: Readonly<Record<GridNumberKey, string>> = {
 
 export function gridNumberText(grid: LayoutGrid, key: GridNumberKey): string {
   return grid.type === 'grid' ? numberText(grid.size) : numberText(grid[key]);
+}
+
+/** V92-F1: how a number field of `grid` steps. */
+export function gridNumberRule(grid: LayoutGrid, key: GridNumberKey): NumberRule {
+  if (grid.type === 'grid') return NUMBERS.gridSize;
+  if (key === 'size') return NUMBERS.bandSize;
+  return key === 'count' ? NUMBERS.gridCount : NUMBERS.gridSpacing;
 }
 
 /** One number field's edit, or null when the text cannot be a value (S2's bounds). */
