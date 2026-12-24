@@ -255,7 +255,7 @@ describe('M2-A11 default bindings run their actions through input', () => {
     // two auto-layout bindings, V-49 bold, italic and underline, V-54
     // copy and paste style, V-70 strikethrough
     // and the bullet list, V-75 outline stroke, V-93 the parent, sibling and release-Tab keys,
-    // V-94 align, rename, frame selection, swap and the shortcut list.
+    // V-94 align, rename, frame selection, swap and the shortcut list. V-108 the scale tool.
     expect(chords).toEqual([
       '-',
       '=',
@@ -321,6 +321,7 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'F2',
       'KeyF',
       'KeyI',
+      'KeyK',
       'KeyL',
       'KeyO',
       'KeyP',
@@ -818,6 +819,7 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
       before: (s) => ok(s.target, { type: 'setTool', tool: 'line' }),
       check: tool('select'),
     },
+    { chord: 'K', key: 'k', check: tool('scale') },
     { chord: 'R', key: 'r', check: tool('rectangle') },
     { chord: 'O', key: 'o', check: tool('ellipse') },
     { chord: 'L', key: 'l', check: tool('line') },

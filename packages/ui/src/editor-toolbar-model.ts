@@ -14,6 +14,7 @@ import { toolbarTools } from './toolbar-model.js';
 /** The display names of the built-in tools; an extension tool shows its ID. */
 export const TOOL_NAMES: Readonly<Record<string, string>> = Object.freeze({
   select: 'Select',
+  scale: 'Scale',
   rectangle: 'Rectangle',
   ellipse: 'Ellipse',
   line: 'Line',
@@ -35,8 +36,8 @@ export function hasStarTool(extensions: readonly ExtensionSummary[]): boolean {
 }
 
 /**
- * V-110: `EditorToolbar`'s tools, which are the M8 row's (`toolbarTools`) with `star` after
- * `polygon` when the editor has that tool. The M8 row has no room for another tool (M8-N3).
+ * V-110: `EditorToolbar`'s tools, which are `toolbarTools` with `star` after `polygon` when the
+ * editor has that tool. The M8 row (`rowTools`) has no room for another tool (M8-N3).
  */
 export function editorToolbarTools(extensions: readonly ExtensionSummary[]): readonly ToolId[] {
   const tools = toolbarTools(extensions);

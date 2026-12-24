@@ -673,6 +673,11 @@ describe('M2-A12 registration failures throw at createEditor', () => {
       [{ id: 'select', tools: [tool('select')] }],
       /select cannot register tool select/u,
     ],
+    [
+      'the scale tool name (V108-T1)',
+      [{ id: 'scale', tools: [tool('scale')] }],
+      /scale cannot register tool scale/u,
+    ],
     ['a tool ID that is not a string', [{ id: 'ext.a', tools: [tool(7)] }], /register tool 7/u],
     [
       'a tool without input',
@@ -997,7 +1002,8 @@ describe('M2-U7 review: a throw from input mid-drag', () => {
             {
               id: 'ext.k.tool',
               input(event, api) {
-                if (event.kind === 'keydown' && event.key === 'k') throw new Error('k');
+                // J has no default binding (K is the scale tool's since V-108).
+                if (event.kind === 'keydown' && event.key === 'j') throw new Error('k');
                 if (event.kind === 'pointerdown') return api.gesture.begin();
                 if (event.kind === 'pointermove' && !created) {
                   created = true;
@@ -1024,7 +1030,7 @@ describe('M2-U7 review: a throw from input mid-drag', () => {
       pointer(target, 'pointermove', 5, 5);
       expect(children(target)).toHaveLength(2);
       expect(press(target, 'Escape')).toEqual(consumed);
-      expect(press(target, 'k')).toEqual(unconsumed);
+      expect(press(target, 'j')).toEqual(unconsumed);
       expect(resets).toBe(1);
       expect(text(target)).toBe(before);
       expect(target.query({ type: 'selection' })).toEqual([a]);

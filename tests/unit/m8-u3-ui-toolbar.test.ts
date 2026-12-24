@@ -19,6 +19,7 @@ import {
   symbolActions,
   toggleClosedCommand,
   toolButtons,
+  rowTools,
   toolbarTools,
   zoomActions,
   zoomLabel,
@@ -66,6 +67,7 @@ describe('M8-A10 toolbar row 1: tools (M8-L1)', () => {
   it('lists the built-in tools, then each extension tool by ID, extensions sorted by ID', () => {
     expect(BUILT_IN_TOOLS).toEqual([
       'select',
+      'scale',
       'rectangle',
       'ellipse',
       'polygon',
@@ -84,6 +86,13 @@ describe('M8-A10 toolbar row 1: tools (M8-L1)', () => {
       'test.ui.draw',
     ]);
     expect(toolbarTools([])).toEqual(BUILT_IN_TOOLS);
+    // V108-U1: the M8 row has no room for the scale tool.
+    expect(rowTools(editor().query({ type: 'extensions' }))).toEqual([
+      ...BUILT_IN_TOOLS.filter((tool) => tool !== 'scale'),
+      'aaa.ext',
+      'test.ui.alpha',
+      'test.ui.draw',
+    ]);
   });
 
   it('presses the active tool and sends setTool, extension tools included', () => {

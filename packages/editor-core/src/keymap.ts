@@ -8,6 +8,7 @@ import type { InputEvent, KeyBinding, Modifiers, Platform, ToolName } from './ty
 
 export const TOOL_NAMES: readonly ToolName[] = [
   'select',
+  'scale',
   'rectangle',
   'ellipse',
   'line',
@@ -95,6 +96,8 @@ export const BUILTIN_ACTIONS: ReadonlySet<string> = new Set([
  */
 export const DEFAULT_KEYMAP: readonly KeyBinding[] = deepFreeze([
   { chord: 'V', action: 'setTool', args: { tool: 'select' } },
+  // V-108 contract, V108-T1 (Figma).
+  { chord: 'K', action: 'setTool', args: { tool: 'scale' } },
   { chord: 'R', action: 'setTool', args: { tool: 'rectangle' } },
   { chord: 'O', action: 'setTool', args: { tool: 'ellipse' } },
   { chord: 'L', action: 'setTool', args: { tool: 'line' } },

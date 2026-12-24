@@ -77,6 +77,7 @@ import {
 } from './text-edit.js';
 import { autoLayoutOf, isAbsolute, takesLimits, withinLimits } from './auto-layout.js';
 import { resizeInOwnAxes, scaleAbout } from './resize.js';
+import { MAX_SCALE_FACTOR, MIN_SCALE_FACTOR } from './scale-command.js';
 import type { ScaledAxes } from './text.js';
 import {
   SNAP_PX,
@@ -1389,6 +1390,11 @@ export function createSelectTool(
   crop: ImageCropSupport | null = null,
   gradient: GradientSupport | null = null,
   platform: Platform = 'other',
+  /**
+   * V-108 contract, section 3: the scale tool. A handle drag scales the selection with
+   * `scaleNodes`' rules, and a double click starts no text, path or crop editing.
+   */
+  scales = false,
 ): Tool {
   let state: SelectState = { kind: 'idle' };
 
@@ -1557,6 +1563,9 @@ export function createSelectTool(
     const chain = targetChain(document, deepest, scope);
     if (chain.length === 0) return false;
     const target = chain[chain.length - 1]!;
+    const node = document.nodes[target];
+    // V108-T4: the edit modes belong to the select tool.
+    if (scales && !isContainer(node)) return false;
     // A path target enters path edit mode (M3 contract, section 4).
     if (document.nodes[target]?.type === 'path') {
       context.execute({ type: 'enterPathEdit', id: target });
@@ -1570,8 +1579,7 @@ export function createSelectTool(
       const range = word === null ? {} : { anchor: word.start, focus: word.end };
       return context.execute({ type: 'enterTextEdit', id: target, ...range }).ok;
     }
-    const node = document.nodes[target];
-    if (node !== undefined && crop?.accepts(node) === true) {
+    if (!scales && node !== undefined && crop?.accepts(node) === true) {
       return context.execute({ type: 'enterImageCrop', id: target }).ok;
     }
     if (!isContainer(node)) return false;
@@ -1960,7 +1968,9 @@ export function createSelectTool(
       return;
     }
     // V107-T1: then a corner radius handle, inside the box, over any node under it.
-    const rounded = handles === null || cornersOff ? null : cornerTarget(document, selection, zoom);
+    // V108-T4: the scale tool has no corner radius handles.
+    const rounded =
+      handles === null || cornersOff || scales ? null : cornerTarget(document, selection, zoom);
     const corner = rounded === null ? null : cornerHit(rounded, event.point, zoom);
     if (rounded !== null && corner !== null) {
       if (context.gesture.begin()) {
@@ -2247,6 +2257,38 @@ export function createSelectTool(
   }
 
   /**
+   * One update of a scale drag (V108-T3): the factor is the larger of the scales an ordinary
+   * resize would give the axes the handle moves, held in the command's range, so the drag never
+   * flips; the fixed point is the opposite handle, or with Alt the centre of the box. Shift,
+   * snapping and V78-E5's limits play no part.
+   */
+  function scaleDrag(
+    current: Extract<SelectState, { kind: 'resize' }>,
+    dx: number,
+    dy: number,
+    alt: boolean,
+    context: ToolContext,
+  ): void {
+    const { handles, handle } = current;
+    const { box } = handles;
+    const delta = handles.mode === 'single' ? rotate(-handles.turn, dx, dy) : { x: dx, y: dy };
+    const own = resizeAxes(box, handle, delta.x, delta.y, { shift: false, alt });
+    const movesX = handle[0] !== 0.5 && box.width > 0;
+    const movesY = handle[1] !== 0.5 && box.height > 0;
+    if (!movesX && !movesY) return;
+    const raw = Math.max(movesX ? own.x.scale : -Infinity, movesY ? own.y.scale : -Infinity);
+    const factor = Math.min(MAX_SCALE_FACTOR, Math.max(MIN_SCALE_FACTOR, raw));
+    // An axis the handle does not move scales about its middle: the middle of the opposite edge.
+    const x = movesX ? own.x.origin : box.x + box.width / 2;
+    const y = movesY ? own.y.origin : box.y + box.height / 2;
+    const origin = handles.mode === 'single' ? apply(handles.matrix, x, y) : { x, y };
+    // Each update replaces the last from the pre-gesture document, so updates never compound
+    // (V108-T3), also where one root's layout moves another root's parent.
+    const ids = [...current.frames.keys()];
+    context.gesture.replace(factor === 1 ? [] : [{ type: 'scaleNodes', ids, factor, origin }]);
+  }
+
+  /**
    * A `resize` update, `setFrames` by hand; once a gesture has flipped an axis (V-24), a `mirror`
    * edit instead, which applies the frames and sets the content again from the pre-gesture state,
    * mirrored along the flipped axes, in one update, so dragging back restores it.
@@ -2414,6 +2456,10 @@ export function createSelectTool(
       const q = event.point;
       const to = side === 'out' ? q : { x: 2 * anchor.x - q.x, y: 2 * anchor.y - q.y };
       context.gesture.replace([{ type: 'setPathHandle', id, anchor: ref, side, to, mirror: true }]);
+      return;
+    }
+    if (state.kind === 'resize' && scales) {
+      scaleDrag(state, dx, dy, event.modifiers.alt, context);
       return;
     }
     if (state.kind === 'resize') {

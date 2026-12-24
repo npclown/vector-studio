@@ -24,7 +24,7 @@ import {
   hasStarTool,
 } from '../../packages/ui/src/editor-toolbar-model.js';
 import { hasIcon } from '../../packages/ui/src/icons.js';
-import { BUILT_IN_TOOLS, toolbarTools } from '../../packages/ui/src/toolbar-model.js';
+import { BUILT_IN_TOOLS, rowTools, toolbarTools } from '../../packages/ui/src/toolbar-model.js';
 
 const app = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../apps/next-host');
 const panel = (await import(path.join(app, 'src/m8-star-panel.tsx'))) as typeof StarModule;
@@ -269,6 +269,7 @@ describe('V110-A03 the toolbar button and the command search entry', () => {
     expect(hasStarTool([])).toBe(false);
     expect(editorToolbarTools(withStar)).toEqual([
       'select',
+      'scale',
       'rectangle',
       'ellipse',
       'polygon',
@@ -283,6 +284,7 @@ describe('V110-A03 the toolbar button and the command search entry', () => {
     expect(editorToolbarTools([])).toEqual(BUILT_IN_TOOLS);
     expect(BUILT_IN_TOOLS).not.toContain('star');
     expect(toolbarTools(withStar)).toEqual(BUILT_IN_TOOLS);
+    expect(rowTools(withStar)).not.toContain('star');
     expect(TOOL_NAMES.star).toBe('Star');
     expect(hasIcon('star')).toBe(true);
   });
@@ -292,7 +294,7 @@ describe('V110-A03 the toolbar button and the command search entry', () => {
       { id: 'acme', nodeTypes: [], commands: [], tools: ['acme.tool'], bindings: [] },
       ...withStar,
     ];
-    expect(editorToolbarTools(extensions).slice(3, 5)).toEqual(['polygon', 'star']);
+    expect(editorToolbarTools(extensions).slice(4, 6)).toEqual(['polygon', 'star']);
     expect(editorToolbarTools(extensions).at(-1)).toBe('acme.tool');
   });
 

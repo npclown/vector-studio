@@ -124,7 +124,7 @@ export function preorder(document: DocumentV8, tree: TreeView, page: string): Ma
   );
 }
 
-function unchangedResult(document: DocumentV8): EditResult {
+export function unchangedResult(document: DocumentV8): EditResult {
   return { ok: true, document, touched: [], created: [] };
 }
 

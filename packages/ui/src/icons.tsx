@@ -5,6 +5,13 @@ import type { ReactNode } from 'react';
 
 const PATHS: Readonly<Record<string, ReactNode>> = {
   select: <path d="M3.5 2.5 L12.5 8 L8.4 9 L10.6 13.3 L9 14 L6.9 9.8 L3.5 12.5 Z" />,
+  // V-108: a small box growing into a large one along an arrow.
+  scale: (
+    <>
+      <rect x="2.5" y="8.5" width="5" height="5" />
+      <path d="M2.5 6 V2.5 H13.5 V13.5 H10 M8.5 7.5 L11.5 4.5 M9 4.5 H11.5 V7" />
+    </>
+  ),
   rectangle: <rect x="2.5" y="3.5" width="11" height="9" rx="0.5" />,
   ellipse: <ellipse cx="8" cy="8" rx="5.5" ry="5" />,
   line: <path d="M3 13 L13 3" />,

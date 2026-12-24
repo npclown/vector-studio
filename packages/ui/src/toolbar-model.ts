@@ -15,6 +15,7 @@ import type {
 /** The built-in tools, in toolbar order. */
 export const BUILT_IN_TOOLS: readonly ToolName[] = Object.freeze([
   'select',
+  'scale',
   'rectangle',
   'ellipse',
   'polygon',
@@ -29,6 +30,14 @@ export const BUILT_IN_TOOLS: readonly ToolName[] = Object.freeze([
 /** The built-in tools, then each extension tool by ID, extensions in query order (sorted). */
 export function toolbarTools(extensions: readonly ExtensionSummary[]): readonly ToolId[] {
   return [...BUILT_IN_TOOLS, ...extensions.flatMap((extension) => extension.tools)];
+}
+
+/**
+ * The tools of the M8 row 1: `toolbarTools` without `scale` (V108-U1), since the row has no room
+ * for another built-in tool (see `TOOL_LABELS`). The studio toolbar lists every tool.
+ */
+export function rowTools(extensions: readonly ExtensionSummary[]): readonly ToolId[] {
+  return toolbarTools(extensions).filter((tool) => tool !== 'scale');
 }
 
 /**
