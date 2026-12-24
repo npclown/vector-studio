@@ -1,5 +1,6 @@
 import type { WebGpuUnavailableError } from '@vector-studio/webgpu-host';
 import {
+  ComponentList,
   EditorPanels,
   EditorToolbar,
   ExportPanel,
@@ -21,12 +22,13 @@ import { ViewToggles } from './v38-rulers';
 import { WebGpuGuidePanel } from './v50-webgpu-guide';
 import { useCanvasFocusReturn } from './v57-canvas-focus';
 import { useShortcutsDialog } from './v94-shortcuts';
+import { useCommandSearchDialog } from './v98-command-search';
 
 export { studioLayout } from './v25-layout';
 
 // V-25 (editor UI usability, slice 1): next-host's full-window "studio" layout, the default for a
 // person opening the page. The canvas fills the space between a top bar (file controls, the
-// icon toolbar, the zoom menu), a left sidebar (pages, artboards, then the layer tree filling the
+// icon toolbar, the zoom menu), a left sidebar (pages, artboards, the components since V-101, then the layer tree filling the
 // rest; slice 2 adds the artboards, src/v25-artboards.tsx) and
 // a right sidebar (properties, import and export; the extension panels only as V-62 says), with a
 // one-line status bar below.
@@ -95,7 +97,12 @@ function StudioStatus({
   persistence,
   file,
   onShortcuts,
-}: StudioStatusProps & Readonly<{ onShortcuts: (event: MouseEvent) => void }>) {
+  onCommands,
+}: StudioStatusProps &
+  Readonly<{
+    onShortcuts: (event: MouseEvent) => void;
+    onCommands: (event: MouseEvent) => void;
+  }>) {
   const count = useEditorSelector(
     (snapshot) =>
       snapshot.document.pages.find((value) => value.id === snapshot.activePage)?.children.length ??
@@ -124,11 +131,33 @@ function StudioStatus({
           </span>
         ))}
       </div>
+      <button type="button" data-testid="commands" aria-haspopup="dialog" onClick={onCommands}>
+        Commands
+      </button>
       <button type="button" data-testid="shortcuts" aria-haspopup="dialog" onClick={onShortcuts}>
         Shortcuts
       </button>
     </footer>
   );
+}
+
+const componentScans = new WeakMap<object, boolean>();
+
+/** Whether the document has a symbol or a set; scanned once per document value. */
+function holdsComponent(document: Readonly<{ nodes: Readonly<Record<string, { type: string }>> }>) {
+  let found = componentScans.get(document);
+  if (found === undefined) {
+    found = false;
+    for (const id in document.nodes) {
+      const type = document.nodes[id]!.type;
+      if (type === 'symbol' || type === 'symbolSet') {
+        found = true;
+        break;
+      }
+    }
+    componentScans.set(document, found);
+  }
+  return found;
 }
 
 /** Props of `StudioShell`. */
@@ -156,6 +185,14 @@ export function StudioShell({
   const root = useRef<HTMLDivElement>(null);
   useCanvasFocusReturn(root);
   const shortcuts = useShortcutsDialog();
+  const commands = useCommandSearchDialog();
+  // A status bar dialog gives the focus back to where it was: after a pointer press, the canvas.
+  const opens = (show: () => void) => (event: MouseEvent) => {
+    if (event.detail > 0) {
+      root.current?.querySelector<HTMLElement>('.vs-canvas canvas')?.focus({ preventScroll: true });
+    }
+    show();
+  };
   // V-39 U4: the Local styles panel takes the right column when nothing is selected.
   const nothingSelected = useEditorSelector((snapshot) => snapshot.selection.length === 0);
   // V-62, V62-D1: the sample extension's panel shows for a selected star only, and the path data
@@ -165,6 +202,8 @@ export function StudioShell({
     ({ selection, document }) =>
       selection.length === 1 && starData(document.nodes[selection[0]!] ?? null) !== null,
   );
+  // V101-L3: the Components section shows while the document has a symbol or a set.
+  const hasComponents = useEditorSelector(({ document }) => holdsComponent(document));
   return (
     <div ref={root} className="vs-studio" data-testid="studio">
       <style>{STUDIO_CSS}</style>
@@ -189,6 +228,12 @@ export function StudioShell({
           <h2 className="vs-heading">Artboards</h2>
           <ArtboardList />
         </section>
+        {hasComponents && (
+          <section className="vs-components">
+            <h2 className="vs-heading">Components</h2>
+            <ComponentList />
+          </section>
+        )}
         <section className="vs-layers">
           <h2 className="vs-heading">Layers</h2>
           <LayerTree height="100%" search rowMenu />
@@ -210,17 +255,11 @@ export function StudioShell({
       </aside>
       <StudioStatus
         {...status}
-        onShortcuts={(event) => {
-          // The dialog gives the focus back to where it was: after a pointer press, the canvas.
-          if (event.detail > 0) {
-            root.current
-              ?.querySelector<HTMLElement>('.vs-canvas canvas')
-              ?.focus({ preventScroll: true });
-          }
-          shortcuts.show();
-        }}
+        onShortcuts={opens(shortcuts.show)}
+        onCommands={opens(commands.show)}
       />
       {shortcuts.dialog}
+      {commands.dialog}
     </div>
   );
 }
@@ -378,6 +417,12 @@ const STUDIO_CSS = `
 .vs-muted { color: var(--vs-muted); font-size: 11px; }
 .vs-empty, .vs-hint { margin: 0; padding: 0 12px 6px; color: var(--vs-muted); }
 .vs-presets { border-bottom: 1px solid var(--vs-border); padding: 0 4px 8px; }
+.vs-components { border-bottom: 1px solid var(--vs-border); padding-bottom: 6px; max-height: min(200px, 20%); box-sizing: border-box; overflow-y: auto; }
+.vs-components ul { padding: 0 4px !important; }
+.vs-components li button { padding: 4px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-components li button:hover { background: var(--vs-hover); }
+.vs-components output { display: block; padding: 0 12px; color: var(--vs-danger); }
+.vs-components output:empty { display: none; }
 .vs-presets .vs-heading { padding-left: 8px; padding-right: 8px; }
 .vs-presets .vs-hint { padding: 0 8px 4px; }
 .vs-artboard-label {
@@ -526,6 +571,18 @@ const STUDIO_CSS = `
 .vs-files-dialog li > input { flex: 1; margin-left: 4px; }
 .vs-file-open { flex: 1; min-width: 0; }
 
+.vs-studio .vs-command-dialog { width: min(520px, calc(100vw - 32px)); margin-top: 12vh; padding: 8px; }
+.vs-command-search input { box-sizing: border-box; width: 100%; padding: 7px 10px; border: 1px solid var(--vs-border); border-radius: 6px; font: inherit; font-size: 13px; color: inherit; background: var(--vs-bg); }
+.vs-command-search input:focus-visible { outline: 2px solid var(--vs-accent); outline-offset: -1px; }
+.vs-command-search ul { list-style: none; margin: 8px 0 0; padding: 0; max-height: min(420px, calc(76vh - 80px)); overflow-y: auto; }
+.vs-command-search li { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 4px; cursor: default; }
+.vs-command-search li[aria-selected='true'] { background: var(--vs-accent-soft); }
+.vs-command-search li[aria-disabled='true'] { color: var(--vs-muted); opacity: 0.6; }
+.vs-command-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-command-group { color: var(--vs-muted); font-size: 11px; white-space: nowrap; }
+.vs-command-search kbd { padding: 1px 5px; border: 1px solid var(--vs-border); border-radius: 4px; background: var(--vs-hover); font: inherit; font-size: 11px; white-space: nowrap; }
+.vs-command-empty { margin: 8px 10px 4px; color: var(--vs-muted); }
+.vs-command-empty:empty { margin: 0; }
 .vs-shortcuts-dialog { width: min(760px, calc(100vw - 32px)); }
 .vs-shortcuts-scroll { max-height: calc(100vh - 160px); overflow-y: auto; }
 .vs-shortcuts-scroll:focus-visible { outline: 2px solid var(--vs-accent); outline-offset: 2px; }

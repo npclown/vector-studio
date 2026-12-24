@@ -271,6 +271,7 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'ArrowRight',
       'ArrowUp',
       'Backspace',
+      'Ctrl+/',
       'Ctrl+Alt+KeyC',
       'Ctrl+Alt+KeyG',
       'Ctrl+Alt+KeyI',
@@ -301,6 +302,7 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'Ctrl+Shift+Slash',
       'Ctrl+Shift+{',
       'Ctrl+Shift+}',
+      'Ctrl+Slash',
       'Ctrl+[',
       'Ctrl+]',
       'Delete',
@@ -1174,6 +1176,9 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
       modifiers: mods('ctrl', 'shift'),
       check: order(['a', 'b', 'c']),
     },
+    // V-98 contract, V98-E1 (tests/unit/v98-command-search.test.ts has the rest).
+    { chord: 'Mod+/', key: '/', modifiers: mods('ctrl'), check: order(['a', 'b', 'c']) },
+    { chord: 'Mod+Slash', key: 'Slash', modifiers: mods('ctrl'), check: order(['a', 'b', 'c']) },
     // V-54 contract, V54-E4 (tests/unit/v54-copy-style.test.ts has the rest).
     {
       chord: 'Mod+Alt+C',
