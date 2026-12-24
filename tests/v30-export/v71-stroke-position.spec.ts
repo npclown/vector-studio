@@ -166,6 +166,23 @@ function imageFills(fixtures: readonly DocumentFixture[]): DocumentFixture[] {
   });
 }
 
+/** The rotated rectangle with a gradient from red to the same red, which has its own layer. */
+function gradientFill(fixtures: readonly DocumentFixture[]): DocumentFixture {
+  const base = fixtures.find(({ id }) => id.startsWith('rotated rectangle'))!;
+  const editor = createEditor({ ids: createCounterIdSource('z') });
+  const stops = [0, 1].map((offset) => ({ offset, color: RED }));
+  const fill = { kind: 'linear', transform: [1, 0, 0, 1, 0, 0], stops, spread: 'pad' } as const;
+  for (const command of [
+    { type: 'loadDocument', document: base.document },
+    { type: 'setStyle', ids: [base.root], style: { fill } },
+  ] as const) {
+    const made = editor.execute(command);
+    if (!made.ok) throw new Error(made.code);
+  }
+  const document = editor.query({ type: 'document' });
+  return { ...base, id: `${base.id} gradient fill`, document };
+}
+
 for (const align of ['inside', 'outside'] as const) {
   test(`V71-A09 ${align} strokes in an exported PNG and SVG`, async ({ page }) => {
     test.setTimeout(300_000);
@@ -182,6 +199,7 @@ for (const align of ['inside', 'outside'] as const) {
     const fixtures = [
       ...shapes,
       ...imageFills(shapes),
+      gradientFill(shapes),
       ...(align === 'outside' ? [smallSquare()] : []),
     ];
     for (const fixture of fixtures) {

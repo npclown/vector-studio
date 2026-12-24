@@ -374,8 +374,8 @@ export type Fixture = Readonly<{
   /** Device pixels around a pixel that must lie in one region; default 1. */
   margin?: number;
   /**
-   * Points whose pixel may show one of four samples of the fill under an inside stroke, in a PNG:
-   * the browser can miss a sample of a stroke where two of its sides join (section 11).
+   * Points whose pixel may lack one of four samples of the stroke, in a PNG: the browser can miss
+   * a sample where two of a stroke's sides join (section 11).
    */
   corners?: readonly Point[];
   /** The least sum of red and green where an outside stroke meets its fill; 254 by default. */
@@ -615,6 +615,11 @@ export function check(
         });
       } else if (fixture.seams !== undefined) {
         const all = [centre, ...around];
+        const corner = fixture.corners?.some(
+          (point) =>
+            Math.floor((point[0] - origin.x) * scale) === x &&
+            Math.floor((point[1] - origin.y) * scale) === y,
+        );
         const fill = (samples: readonly Sample[]) => samples.some((s) => s.fill);
         const stroke = (samples: readonly Sample[]) => samples.some((s) => s.stroke);
         if (fixture.seams === 'outside') {
@@ -623,7 +628,10 @@ export function check(
           const value = observed[0] + observed[1];
           seamPixels += 1;
           seamWorst = Math.min(seamWorst ?? 255, value);
-          if (value < (fixture.seamLimit ?? 254) && fixture.recorded !== true)
+          if (
+            value < (corner === true ? 191 : (fixture.seamLimit ?? 254)) &&
+            fixture.recorded !== true
+          )
             fail(`(${x},${y}) seam ${observed.join()}`);
         } else {
           // Every point is outside the shape or under the stroke.
@@ -631,11 +639,6 @@ export function check(
           seamPixels += 1;
           const value = Math.max(observed[0], observed[2]);
           seamWorst = Math.max(seamWorst ?? 0, value);
-          const corner = fixture.corners?.some(
-            (point) =>
-              Math.floor((point[0] - origin.x) * scale) === x &&
-              Math.floor((point[1] - origin.y) * scale) === y,
-          );
           if (value > (corner === true ? 64 : 1) && fixture.recorded !== true)
             fail(`(${x},${y}) seam ${observed.join()}`);
         }
