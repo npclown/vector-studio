@@ -7,7 +7,7 @@ import type {
   ToolOverlay,
 } from '@vector-studio/editor-core';
 import { degreesLabel, nodePageCorners } from './m2-geometry';
-import { pathMarkers } from './m3-path-overlay';
+import { pathMarkers, pathOutline } from './m3-path-overlay';
 import { penPreview } from './v25-pen-preview';
 import type { TextEditMarkers } from './m6b-text-edit';
 
@@ -30,6 +30,7 @@ import type { TextEditMarkers } from './m6b-text-edit';
 // since its blue has about the luminance of a new shape's green.
 // V-74: so are the pen's lines and the handle lines of path edit mode, and their markers have a
 // white rim. In each of the two, every casing is drawn below every blue line, so none cuts a line.
+// V-79: path edit mode draws the edited path's own outline in the same way.
 
 type Props = Readonly<{
   snapshot: EditorSnapshot;
@@ -232,9 +233,11 @@ function TextEditShapes({
 
 function PathShapes({ overlay, snapshot }: { overlay: PathEditOverlay; snapshot: EditorSnapshot }) {
   const { anchors, handles } = pathMarkers(overlay, snapshot.viewport);
+  const outline = pathOutline(snapshot, overlay.id);
   return (
     <g data-testid="path-edit" data-path={overlay.id}>
       <g data-testid="path-casing">
+        {outline === null ? null : <path d={outline} {...PATH_CASING} />}
         {handles.map((handle) => (
           <line
             key={`${handle.subpath}-${handle.anchor}-${handle.side}`}
@@ -246,6 +249,9 @@ function PathShapes({ overlay, snapshot }: { overlay: PathEditOverlay; snapshot:
           />
         ))}
       </g>
+      {outline === null ? null : (
+        <path data-testid="path-outline" d={outline} {...PATH_LINE} strokeLinejoin="round" />
+      )}
       {handles.map((handle) => (
         <g key={`h-${handle.subpath}-${handle.anchor}-${handle.side}`}>
           <line

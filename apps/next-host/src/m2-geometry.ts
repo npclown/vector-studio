@@ -50,11 +50,13 @@ function apply(m: Matrix, x: number, y: number): PagePoint {
 }
 
 /**
- * A node's rotated frame in page space: top-left, top-right, bottom-right and bottom-left in the
- * node's own axes, composed up its parent chain (M1 contract, section 5). Null for an unknown
- * node or a broken chain. The page draws the scope indicator from it.
+ * The node-local to page mapping of a node, composed up its parent chain (M1 contract, section 5).
+ * Null for an unknown node or a broken chain.
  */
-export function nodePageCorners(document: DocumentV8, id: string): Quad | null {
+export function nodeToPage(
+  document: DocumentV8,
+  id: string,
+): ((x: number, y: number) => PagePoint) | null {
   const node = document.nodes[id];
   if (node === undefined) return null;
   let matrix = local(node.frame, node.rotation);
@@ -66,13 +68,18 @@ export function nodePageCorners(document: DocumentV8, id: string): Quad | null {
     matrix = multiply(local(owner.frame, owner.rotation), matrix);
     parent = owner.parent;
   }
-  const { width, height } = node.frame;
-  return [
-    apply(matrix, 0, 0),
-    apply(matrix, width, 0),
-    apply(matrix, width, height),
-    apply(matrix, 0, height),
-  ];
+  return (x, y) => apply(matrix, x, y);
+}
+
+/**
+ * A node's rotated frame in page space: top-left, top-right, bottom-right and bottom-left in the
+ * node's own axes. Null as in `nodeToPage`. The page draws the scope indicator from it.
+ */
+export function nodePageCorners(document: DocumentV8, id: string): Quad | null {
+  const toPage = nodeToPage(document, id);
+  if (toPage === null) return null;
+  const { width, height } = document.nodes[id]!.frame;
+  return [toPage(0, 0), toPage(width, 0), toPage(width, height), toPage(0, height)];
 }
 
 /**

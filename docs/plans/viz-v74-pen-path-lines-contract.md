@@ -34,7 +34,7 @@ While the pen tool draws, the pending path, the segment to the pointer and the h
 - A handle line covers 2 px on each side instead of half a pixel, so in path edit mode it hides more of a thin path that runs along it, such as near a smooth anchor.
 - Markers are 1 px larger on each side to the eye, not to the pointer; where two nearly meet, the later one covers that much more of the earlier one.
 - On a white page the white edge does not show; the blue line does, as before.
-- Path edit mode draws no line along the edited path, as before: a path without a visible fill or stroke shows only its anchors and handles.
+- Path edit mode draws no line along the edited path, as before: a path without a visible fill or stroke shows only its anchors and handles. [V-79](viz-v79-path-edit-outline-contract.md) adds one.
 - The marquee, the text box and the thin outline of a selected straight line stay 1 px blue lines without a white edge. The edit scope, instance focus, snap and page guide lines keep the low contrast on green listed in [V-60, section 5](viz-v60-default-shape-fill-contract.md#5-limits).
 
 ## 6. Record

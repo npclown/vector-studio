@@ -117,8 +117,11 @@ describe('V74-A1 path edit', () => {
     ok(editor, { type: 'enterPathEdit', id: id! });
     ok(editor, { type: 'setPathSelection', anchors: [{ subpath: 0, anchor: 0 }] });
     const drawn = shapes(editor);
-    // The selected anchor's handle and the one at the segment's other end.
-    expectCasedLines(drawn, 2);
+    // The path's outline (V-79), the selected anchor's handle and the one at the segment's other end.
+    expectCasedLines(drawn, 3);
+    // V79-A2: the outline's white line is the lowest, and its blue one is below the handle lines.
+    expect(drawn[0]!['tag']).toBe('path');
+    expect(drawn[3]!['data-testid']).toBe('path-outline');
     expectRims(drawn, 'path-handle', 2);
     expectRims(drawn, 'path-anchor', 2);
     expect(drawn.find((shape) => shape['data-selected'] === 'true')).toMatchObject({ fill: BLUE });
