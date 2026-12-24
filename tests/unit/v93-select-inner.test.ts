@@ -404,6 +404,30 @@ describe('V93-A03 modes, a lost press and double clicks', () => {
     expect([target.query({ type: 'imageCrop' }), selected(target)]).toEqual([null, ['e']]);
   });
 
+  it('gradient edit mode does as crop mode does', () => {
+    const stops = [
+      { offset: 0, color: WHITE },
+      { offset: 1, color: { ...WHITE, r: 0 } },
+    ];
+    const fill = { kind: 'linear', transform: [1, 0, 0, 1, 0, 0.5], stops, spread: 'pad' };
+    const paint = { kind: 'fill', index: 0 } as const;
+    const target = editorOf([
+      group('g', 'p1', box(0, 0, 210, 100), ['i', 'j']),
+      rect('i', 'g', box(0, 0, 100, 100), { fill }),
+      rect('j', 'g', box(150, 0, 60, 60)),
+    ]);
+    const mode = () => target.query({ type: 'gradientEdit' })?.id;
+    ok(target, { type: 'enterGradientEdit', id: 'i', paint });
+    click(target, at(50, 90));
+    expect([mode(), selected(target)]).toEqual(['i', ['i']]);
+    expect([tab(target), mode()]).toEqual([false, 'i']);
+    click(target, at(180, 30));
+    expect([mode(), selected(target), scope(target)]).toEqual([undefined, ['j'], 'g']);
+    ok(target, { type: 'enterGradientEdit', id: 'i', paint });
+    expect(key(target, 'Enter', mods('shift'))).toBe(true);
+    expect([mode(), selected(target)]).toEqual([undefined, ['g']]);
+  });
+
   it.each<[string, (target: Editor) => void]>([
     ['Escape', (t) => expect(key(t, 'Escape')).toBe(true)],
     [
@@ -692,6 +716,23 @@ describe('V93-A05 leaving the canvas', () => {
     select(target, 'c');
     up(target);
     expect(tab(target)).toBe(false);
+    // The same in a marquee, which is no gesture, and for a Tab held from before the drag.
+    const marquee = chosen();
+    send(marquee, 'pointerdown', EMPTY);
+    expect(tab(marquee)).toBe(false);
+    send(marquee, 'pointerup', EMPTY);
+    select(marquee, 'c');
+    up(marquee);
+    expect(tab(marquee)).toBe(false);
+    const held = chosen('c');
+    expect(tab(held)).toBe(true);
+    send(held, 'pointerdown', K);
+    send(held, 'pointermove', at(K.x + 20, K.y));
+    expect(key(held, 'Tab', none, { repeat: true })).toBe(false);
+    send(held, 'pointerup', at(K.x + 20, K.y));
+    select(held, 'c');
+    up(held);
+    expect(tab(held)).toBe(false);
   });
 
   it("a Ctrl+Tab's key-up and a Tab pressed here release nothing", () => {

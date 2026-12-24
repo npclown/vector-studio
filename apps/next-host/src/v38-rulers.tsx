@@ -98,8 +98,10 @@ export type GuideDragging = Readonly<{
 }>;
 
 /** Whether a tool drag or an editing mode owns the canvas, so guides take no press (V83-U1). */
-const guidesBusy = ({ overlay, pathEdit, textEdit, imageCrop }: EditorSnapshot): boolean =>
-  overlay !== null || pathEdit !== null || textEdit !== null || imageCrop !== null;
+const guidesBusy = (snapshot: EditorSnapshot): boolean => {
+  const { overlay, pathEdit, textEdit, imageCrop, gradientEdit } = snapshot;
+  return [overlay, pathEdit, textEdit, imageCrop, gradientEdit].some((mode) => mode !== null);
+};
 
 /**
  * V38-H2: the guide drag of the canvas host `host`. A press on a ruler starts a new guide, a press

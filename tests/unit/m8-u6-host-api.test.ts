@@ -120,6 +120,10 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'ExportScene',
     'ExtensionCommandBuilder',
     'ExtensionSummary',
+    // V-91 (gradient handles) adds the mode's state, overlay and the name of a gradient.
+    'GradientEditState',
+    'GradientOverlay',
+    'GradientSlot',
     // V-32 (images) adds the command input of an image asset.
     'ImageAssetInput',
     // V-83 (image crop) adds crop mode's state, overlay and patch.

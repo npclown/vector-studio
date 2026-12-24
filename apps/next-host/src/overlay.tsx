@@ -1,5 +1,6 @@
 import type {
   EditorSnapshot,
+  GradientOverlay,
   ImageCropOverlay,
   PagePoint,
   PathEditOverlay,
@@ -11,6 +12,7 @@ import { degreesLabel, nodePageCorners } from './m2-geometry';
 import { pathMarkers, pathOutline } from './m3-path-overlay';
 import { penPreview } from './v25-pen-preview';
 import { ImageCropShapes } from './v83-image-crop';
+import { GradientShapes } from './v91-gradient-handles';
 import type { TextEditMarkers } from './m6b-text-edit';
 
 // P5-U6: the host's selection and tool overlay (P5 plan, section 4.5). It is drawn in CSS pixels
@@ -43,6 +45,8 @@ type Props = Readonly<{
   pathOverlay?: PathEditOverlay | null;
   /** The `imageCropOverlay` query result for `snapshot` (V-83; null outside crop mode). */
   imageCrop?: ImageCropOverlay | null;
+  /** The `gradientOverlay` query result for `snapshot` (V-91; null outside the mode). */
+  gradient?: GradientOverlay | null;
   /** The `textEditOverlay` query result in CSS px (null outside text edit mode). */
   textEdit?: TextEditMarkers | null;
   /** V-25 slice 6: the edited text's box outline in CSS px (studio layout only, else null). */
@@ -383,6 +387,7 @@ export function SelectionOverlay({
   height,
   pathOverlay = null,
   imageCrop = null,
+  gradient = null,
   textEdit = null,
   textBox = null,
   caretColour = '#000',
@@ -480,6 +485,7 @@ export function SelectionOverlay({
           height={height}
         />
       )}
+      {gradient === null ? null : <GradientShapes overlay={gradient} camera={snapshot.viewport} />}
       {pathOverlay === null ? null : <PathShapes overlay={pathOverlay} snapshot={snapshot} />}
       {textBox === null ? null : (
         <polygon

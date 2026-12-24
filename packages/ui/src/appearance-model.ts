@@ -486,6 +486,11 @@ export function offersCrop(document: DocumentV8, node: NodeV8): boolean {
   if (fill === undefined || !fill.visible || !isImagePaint(fill.paint)) return false;
   if (!Object.hasOwn(document.images ?? {}, fill.paint.image)) return false;
   if (!(node.frame.width > 0 && node.frame.height > 0)) return false;
+  return drawnUnlocked(document, node);
+}
+
+/** Whether `node` and the layers it is in are visible and none is locked. */
+export function drawnUnlocked(document: DocumentV8, node: NodeV8): boolean {
   for (let at: NodeV8 | undefined = node; at !== undefined; at = document.nodes[at.parent]) {
     if (!at.visible || at.locked === true) return false;
   }
