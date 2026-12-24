@@ -47,7 +47,7 @@ Images are supported as an image fill paint since 2026-11-12 (requested by the u
 ## Path editing
 
 - Straight and cubic Bezier segments
-- Anchor and control-handle editing
+- Anchor and control-handle editing, with pen and handle lines that show on any colour (since 2026-12-24; [V-74 contract](plans/viz-v74-pen-path-lines-contract.md))
 - Open and closed subpaths
 - Node insertion and removal
 - Butt, round, and square caps
@@ -66,7 +66,7 @@ Non-destructive boolean groups, stroke outlining, and path simplification are de
 - Letter spacing, line height, and paragraph alignment
 - Normal caret and selection behavior
 - Korean IME composition
-- System fonts and host-provided web fonts
+- System fonts and host-provided web fonts, chosen from a searchable list or typed by name ([V-69](plans/viz-v69-font-list-contract.md))
 - External rich-text paste is normalized to plain text initially
 
 ## Containers
