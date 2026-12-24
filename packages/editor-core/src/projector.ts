@@ -38,7 +38,12 @@ import type {
   TextNodeV8,
 } from '@vector-studio/model';
 import { fillDraws, imageKeys } from './fills.js';
-import { DEFAULT_PAGE_BACKGROUND, MAX_FILLS, isImagePaint } from '@vector-studio/model';
+import {
+  DEFAULT_PAGE_BACKGROUND,
+  MAX_FILLS,
+  MAX_STROKES,
+  isImagePaint,
+} from '@vector-studio/model';
 import {
   ExpansionCache,
   sourceAppearance,
@@ -49,6 +54,7 @@ import { localTransform, multiply, type Matrix } from './geometry.js';
 import { cropPlacement } from './image-placement.js';
 import { lineDashes, type LineDash } from './line-dash.js';
 import { effectiveStrokeAlign } from './stroke-align.js';
+import { nodeStrokes } from './strokes.js';
 import { layoutMarkers } from './text-lists.js';
 import { nodeText, type TextLayouter } from './text.js';
 import { isOpen } from './tree.js';
@@ -84,8 +90,8 @@ export function frameContentId(frameId: string): string {
 export function frameBackgroundId(frameId: string): string {
   return `${frameId}\u0000background`;
 }
-export function frameBorderId(frameId: string): string {
-  return `${frameId}\u0000border`;
+export function frameBorderId(frameId: string, index = 0): string {
+  return `${frameId}\u0000border${index === 0 ? '' : index}`;
 }
 
 /**
@@ -382,10 +388,14 @@ function boxStroke(stroke: Stroke | null, width: number, height: number): PathSt
 
 /**
  * V71-R2: whether the separate fill and stroke leaves of a `w × h` box all project as its outline:
- * the stroke has a position and the box is not empty.
+ * one of the strokes has a position (V86-R3) and the box is not empty.
  */
-function boxOutlined(stroke: Stroke | null, width: number, height: number): boolean {
-  return width > 0 && height > 0 && effectiveStrokeAlign(stroke, null) !== undefined;
+function boxOutlined(strokes: readonly Stroke[], width: number, height: number): boolean {
+  return (
+    width > 0 &&
+    height > 0 &&
+    strokes.some((stroke) => effectiveStrokeAlign(stroke, null) !== undefined)
+  );
 }
 
 /** `4(√2 − 1)/3`, the cubic handle length of a quarter circle of radius 1 (M4-P4). */
@@ -1004,9 +1014,9 @@ export function fillLeafId(nodeId: string, index: number): string {
   return `${nodeId}\u0000fill${index}`;
 }
 
-/** The scene ID of the stroke leaf of an expanded leaf (V35-P2). */
-export function strokeLeafId(nodeId: string): string {
-  return `${nodeId}\u0000stroke`;
+/** The scene ID of stroke `index`, from the bottom, of an expanded leaf (V35-P2, V86-R1). */
+export function strokeLeafId(nodeId: string, index = 0): string {
+  return `${nodeId}\u0000stroke${index === 0 ? '' : index}`;
 }
 
 /** What a leaf projection emits: effects (E41-S6), blend modes (V35-P4), as a mask source. */
@@ -1028,8 +1038,8 @@ const MASK_IMAGE_COVERAGE: ScenePaint = { r: 0, g: 0, b: 0, a: 1 };
  * The scene snapshots of leaf `node` under the scene parent `parentId`, its own node first, or
  * null when it cannot be projected (an unowned custom type, or a text node without `layout`). A
  * filled leaf projects as one leaf (V35-P1, and always as a mask source, P2b) or as a container
- * holding one leaf per drawing fill and a stroke leaf (V35-P2). A throwing `layout` propagates
- * (M6c-P2).
+ * holding one leaf per drawing fill and one per stroke (V35-P2, V86-R1), a line with several
+ * strokes likewise. A throwing `layout` propagates (M6c-P2).
  */
 export function projectLeaf(
   node: NodeV8,
@@ -1050,8 +1060,32 @@ export function projectLeaf(
     ...effectField(node.effects, effects),
   };
   const { width, height } = node.frame;
+  // V35-P2: what an expanded leaf's own leaves share, and its container, whose mode `normal` is
+  // pass-through.
+  const inner = { parentId: node.id, transform: IDENTITY_TRANSFORM, visible: true, opacity: 1 };
+  const expanded = (leaves: readonly RenderNodeSnapshot[]): RenderNodeSnapshot[] => [
+    {
+      ...base,
+      ...(node.blendMode === 'normal' ? {} : blendField(node.blendMode, false, blend)),
+      kind: 'container',
+      children: leaves.map((leaf) => leaf.id),
+      clip: null,
+    },
+    ...leaves,
+  ];
   switch (node.type) {
-    case 'line':
+    case 'line': {
+      const strokes = nodeStrokes(node);
+      if (strokes.length > 1) {
+        return expanded(
+          strokes.map((stroke, index) => ({
+            id: strokeLeafId(node.id, index),
+            ...inner,
+            kind: 'path',
+            ...lineContent({ ...node, stroke }),
+          })),
+        );
+      }
       return [
         {
           ...base,
@@ -1060,6 +1094,7 @@ export function projectLeaf(
           ...lineContent(node),
         },
       ];
+    }
     case 'text':
       return layout === undefined
         ? null
@@ -1096,11 +1131,13 @@ export function projectLeaf(
         const content = filledContent(node, custom, paint, node.stroke);
         return content === null ? null : [{ ...base, ...content }];
       }
+      const strokes = nodeStrokes(node);
       if (
-        drawing.length === 0 ||
-        (drawing.length === 1 &&
-          drawing[0]!.fill.blendMode === 'normal' &&
-          !needsOwnLeaf(drawing[0]!.fill))
+        strokes.length < 2 &&
+        (drawing.length === 0 ||
+          (drawing.length === 1 &&
+            drawing[0]!.fill.blendMode === 'normal' &&
+            !needsOwnLeaf(drawing[0]!.fill)))
       ) {
         const first = drawing[0]?.fill;
         const paint =
@@ -1110,10 +1147,8 @@ export function projectLeaf(
           ? null
           : [{ ...base, ...blendField(node.blendMode, false, blend), ...content }];
       }
-      // V35-P2: the node's own mode on the container, `normal` as pass-through.
-      const inner = { parentId: node.id, transform: IDENTITY_TRANSFORM, visible: true, opacity: 1 };
       const leaves: RenderNodeSnapshot[] = [];
-      const outlined = boxOutlined(node.stroke, width, height);
+      const outlined = boxOutlined(strokes, width, height);
       for (const { fill, index } of drawing) {
         const content = filledContent(
           node,
@@ -1131,21 +1166,12 @@ export function projectLeaf(
           ...content,
         });
       }
-      if (node.stroke !== null) {
-        const content = filledContent(node, custom, null, node.stroke);
+      for (const [index, stroke] of strokes.entries()) {
+        const content = filledContent(node, custom, null, stroke);
         if (content === null) return null;
-        leaves.push({ id: strokeLeafId(node.id), ...inner, ...content });
+        leaves.push({ id: strokeLeafId(node.id, index), ...inner, ...content });
       }
-      return [
-        {
-          ...base,
-          ...(node.blendMode === 'normal' ? {} : blendField(node.blendMode, false, blend)),
-          kind: 'container',
-          children: leaves.map((leaf) => leaf.id),
-          clip: null,
-        },
-        ...leaves,
-      ];
+      return expanded(leaves);
     }
     default:
       return null;
@@ -1201,7 +1227,9 @@ type FrameUnit = Readonly<{
   opacity: number;
   /** V35-P3: the background fills, bottom first; an instance's are its source's. */
   fills: readonly Fill[];
+  /** V86-R2: the borders, `stroke` the bottom one. */
   stroke: Stroke | null;
+  moreStrokes?: readonly Stroke[];
   /** E41-S5: the unit's effects, on its outer container; an instance's per E41-S10. */
   effects: readonly Effect[];
   /** V35-P3: the mode of the outer container; an instance's own (V35-S4). */
@@ -1212,8 +1240,9 @@ type FrameUnit = Readonly<{
 
 /**
  * The scene nodes of a frame (section 5), outer first: the outer container, its content
- * container (rect clip, none when the frame is open: V84-R1) holding the background and `children`, and the border. The paints are
- * composed in the unit's own box (M4-P1): an instance's in the instance's frame, not the source's.
+ * container (rect clip, none when the frame is open: V84-R1) holding the background and `children`,
+ * and a border per stroke. The paints are composed in the unit's own box (M4-P1): an instance's in
+ * the instance's frame, not the source's.
  * With a border inside or outside the edge the background is the border's outline too, below the
  * content container instead of in it, whose clip has other edges (V71-R2).
  */
@@ -1229,7 +1258,8 @@ function frameSnapshots(
   const content = frameContentId(node.id);
   const inner = { transform: IDENTITY_TRANSFORM, visible: true, opacity: 1 };
   const rectangle = { kind: 'rectangle' as const, width, height, cornerRadii: ZERO_RADII };
-  const outlined = boxOutlined(node.stroke, width, height);
+  const strokes = nodeStrokes(node);
+  const outlined = boxOutlined(strokes, width, height);
   const outline = () => rectangleOutline(width, height, ZERO_RADII);
   // V35-P3: one background leaf per drawing fill, the first one under today's ID.
   const backgrounds: RenderNodeSnapshot[] = [];
@@ -1247,27 +1277,23 @@ function frameSnapshots(
       style: { fill: composeFillPaint(fill, width, height, images), stroke: null },
     });
   });
-  // M4-P3: the border is a primitive as a rectangle is, else the M4-P4 outline with no fill.
-  const border: RenderNodeSnapshot | null =
-    node.stroke === null
-      ? null
-      : rectanglePrimitive(node.stroke, width, height)
-        ? {
-            id: frameBorderId(node.id),
-            parentId: node.id,
-            ...inner,
-            kind: 'primitive',
-            geometry: rectangle,
-            style: { fill: null, stroke: primitiveStroke(node.stroke, width, height) },
-          }
-        : {
-            id: frameBorderId(node.id),
-            parentId: node.id,
-            ...inner,
-            kind: 'path',
-            geometry: outline(),
-            style: { fill: null, stroke: boxStroke(node.stroke, width, height) },
-          };
+  // M4-P3: a border is a primitive as a rectangle is, else the M4-P4 outline with no fill.
+  const borders = strokes.map((stroke, index): RenderNodeSnapshot => ({
+    id: frameBorderId(node.id, index),
+    parentId: node.id,
+    ...inner,
+    ...(rectanglePrimitive(stroke, width, height)
+      ? {
+          kind: 'primitive',
+          geometry: rectangle,
+          style: { fill: null, stroke: primitiveStroke(stroke, width, height) },
+        }
+      : {
+          kind: 'path',
+          geometry: outline(),
+          style: { fill: null, stroke: boxStroke(stroke, width, height) },
+        }),
+  }));
   const backgroundIds = backgrounds.map((background) => background.id);
   const snapshots: RenderNodeSnapshot[] = [
     {
@@ -1282,7 +1308,7 @@ function frameSnapshots(
       children: [
         ...(outlined ? backgroundIds : []),
         content,
-        ...(border === null ? [] : [border.id]),
+        ...borders.map((border) => border.id),
       ],
       clip: null,
     },
@@ -1296,8 +1322,7 @@ function frameSnapshots(
       clip: node.clipContent === false ? null : { kind: 'rect', x: 0, y: 0, width, height },
     },
   ];
-  snapshots.push(...backgrounds);
-  if (border !== null) snapshots.push(border);
+  snapshots.push(...backgrounds, ...borders);
   return snapshots;
 }
 
@@ -1608,7 +1633,7 @@ export function projectPage(
         blend && !masked,
         images,
       ),
-      entry?.snapshots.slice(0, 3 + MAX_FILLS),
+      entry?.snapshots.slice(0, 2 + MAX_FILLS + MAX_STROKES),
     );
     return {
       node,

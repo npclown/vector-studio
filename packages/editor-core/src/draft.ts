@@ -39,6 +39,7 @@ import { rotatedBounds } from './geometry.js';
 import { deepFreeze } from './freeze.js';
 import { distinctVariant, namesOf, tupleKey, valueFromName } from './variant-names.js';
 import { refitGroup, type Size, type WritableTree } from './resize.js';
+import { overrideNeeds } from './strokes.js';
 import { refitFrame, type TextLayouter } from './text.js';
 import { childrenOf, isContainer, isGroup, nodePath, subtree, treeDepth } from './tree.js';
 import type { CommandResult, EditorErrorCode } from './types.js';
@@ -499,8 +500,8 @@ export class Draft implements WritableTree {
       const override = overrides[key]!;
       const fields: Record<string, unknown> = {};
       for (const [field, value] of Object.entries(override)) {
-        const own = field === 'fills' || field === 'stroke';
-        if (own ? field in target : !isSource) fields[field] = value;
+        const needs = overrideNeeds(field);
+        if (needs === null ? !isSource : needs in target) fields[field] = value;
       }
       if (Object.keys(fields).length !== Object.keys(override).length) changed = true;
       if (Object.keys(fields).length > 0) out[key] = fields;

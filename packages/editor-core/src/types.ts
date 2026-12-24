@@ -354,7 +354,10 @@ export type StyleProps = Readonly<{
   fills?: readonly Fill[];
   /** V35-C1: `passThrough` applies to groups, mask groups, frames, symbols, sets and instances only. */
   blendMode?: ContainerBlendMode;
+  /** The bottom stroke; `null` removes every stroke (V86-E2). */
   stroke?: StrokePatch | null;
+  /** V86-E2: the whole list, bottom first, at most 16; not together with `stroke`. */
+  strokes?: readonly Stroke[];
   opacity?: number;
   cornerRadii?: CornerRadii;
   /** V84-C1: whether a frame or symbol cuts its content at its box; other nodes keep theirs. */
@@ -537,6 +540,17 @@ export type DocumentCommand =
   | Readonly<{ type: 'removeFill'; ids: readonly string[]; index: number }>
   /** Moves the fill at `from` to `to` on each listed node that has both indices. */
   | Readonly<{ type: 'moveFill'; ids: readonly string[]; from: number; to: number }>
+  /**
+   * V-86 contract, V86-E1: adds the default stroke of each listed node's type on top of its
+   * strokes (one step); at 16 strokes it refuses with `editor.stroke-limit`.
+   */
+  | Readonly<{ type: 'addStroke'; ids: readonly string[] }>
+  /** Patches the stroke at `index` (bottom first, `stroke` is 0) of each listed node with one. */
+  | Readonly<{ type: 'setStroke'; ids: readonly string[]; index: number; patch: StrokePatch }>
+  /** Removes the stroke at `index` of each listed node that has one. */
+  | Readonly<{ type: 'removeStroke'; ids: readonly string[]; index: number }>
+  /** Moves the stroke at `from` to `to` on each listed node that has both indices. */
+  | Readonly<{ type: 'moveStroke'; ids: readonly string[]; from: number; to: number }>
   /**
    * V-34 contract, section 5: patches the auto layout of the listed frames that have it (`null`
    * removes it; in a patch `wrap: false` and `counterGap: null` remove those keys, V-78 contract,
@@ -1125,6 +1139,8 @@ export type EditorErrorCode =
   | 'editor.last-mode'
   /** V-35 contract, V35-C1: `addFill` past 16 fills. */
   | 'editor.fill-limit'
+  /** V-86 contract, V86-E1: `addStroke` past 16 strokes. */
+  | 'editor.stroke-limit'
   // V-32 contract, V32-E1, M4: an invalid asset, a dangling image key, or a key with other data;
   // the image table over its limit; `setImageFill` or `setImagePaint` with no target node.
   | 'editor.image-invalid'

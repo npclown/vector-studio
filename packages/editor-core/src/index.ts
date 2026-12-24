@@ -94,6 +94,7 @@ export type {
   NodeClip,
   NodeEffects,
   NodeFills,
+  NodeStrokes,
   BlendMode,
   ContainerBlend,
   ContainerBlendMode,

@@ -100,6 +100,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Dash pattern
 - Stroke join and cap
 - Stroke position on a closed outline: centred on the edge, inside it or outside it (since 2026-12-24, requested by the user; [V-71 contract](plans/viz-v71-stroke-position-contract.md)). An open path or a line keeps the value and draws centred
+- Several strokes per layer, up to 16, each with its own paint, width, position, join, cap and dash (since 2026-12-24, requested by the user; [V-86 contract](plans/viz-v86-multiple-strokes-contract.md))
 - Opacity
 - Independent rectangle corner radii
 

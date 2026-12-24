@@ -160,6 +160,7 @@ import {
   type InstanceFocus,
 } from './instance-focus.js';
 import { countRender } from './render-probe.js';
+import { strokesOf } from './stroke-model.js';
 import {
   addPropertyCommand,
   addVariantAction,
@@ -1464,7 +1465,11 @@ function LayerControlsSection({
                 </button>
               </Row>
             ))}
-          {controls.stroke && (
+          {controls.stroke && strokesOf(node).length > 1 && (
+            // V86-U2: one colour field cannot stand for several strokes, as for fills above.
+            <p data-testid="layer-stroke-multiple">Multiple strokes</p>
+          )}
+          {controls.stroke && strokesOf(node).length <= 1 && (
             <Row end>
               <TextField
                 identity={`${identity} ${strokeText ?? ''} ${strokeKind}`}

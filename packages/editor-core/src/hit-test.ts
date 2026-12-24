@@ -1,5 +1,5 @@
 import { hasVisibleFill } from './fills.js';
-import type { DocumentV8, Frame, NodeV8, PathData, PathVerb } from '@vector-studio/model';
+import type { DocumentV8, Frame, NodeV8, PathData, PathVerb, Stroke } from '@vector-studio/model';
 import {
   apply,
   boundsOfPoints,
@@ -13,6 +13,7 @@ import { contentBounds, contentCorners, hasInnerContentBox } from './content-box
 import { ExpansionCache, sourceAppearance, type Expansion } from './expansion.js';
 import { clampedRadii } from './projector.js';
 import { effectiveStrokeAlign, strokeHitRadius } from './stroke-align.js';
+import { nodeStrokes, withStrokes } from './strokes.js';
 import {
   ancestors,
   childrenOf,
@@ -283,10 +284,13 @@ function insideEllipse(p: PagePoint, frame: Frame): boolean {
 
 /**
  * The outline pieces of a line in its unrotated frame (section 5 geometry): the segment, then
- * each arrowhead as an open polyline (`line`) or a closed triangle (`triangle`). A line without
- * a stroke, of stroke width 0 or of zero length has no arrowheads.
+ * each arrowhead of a stroke of width `w` as an open polyline (`line`) or a closed triangle
+ * (`triangle`). At width 0 or zero length there are no arrowheads.
  */
-function lineOutline(node: Extract<NodeV8, { type: 'line' }>): {
+function lineOutline(
+  node: Extract<NodeV8, { type: 'line' }>,
+  w: number,
+): {
   lines: Polyline[];
   triangles: Polyline[];
 } {
@@ -295,7 +299,6 @@ function lineOutline(node: Extract<NodeV8, { type: 'line' }>): {
   const p1 = { x: x + node.points[2] * width, y: y + node.points[3] * height };
   const lines: Polyline[] = [{ points: [p0, p1], closed: false }];
   const triangles: Polyline[] = [];
-  const w = node.stroke?.width ?? 0;
   const length = Math.hypot(p1.x - p0.x, p1.y - p0.y);
   if (w === 0 || length === 0) return { lines, triangles };
   const d = { x: (p1.x - p0.x) / length, y: (p1.y - p0.y) / length };
@@ -332,11 +335,12 @@ export function hitsNode(
   zoom: number,
   custom: CustomGeometry,
 ): boolean {
-  return hitPart(node, parentPoint, zoom, custom) !== null;
+  return hitLeaf(node, parentPoint, zoom, custom) !== null;
 }
 
 /** The part of a hit leaf: its fill area (a text node's box) or its stroke (V-39 contract, E6). */
 export type HitPart = 'fill' | 'stroke';
+const FILL_HIT = { part: 'fill', stroke: null } as const;
 
 /**
  * As `hitsNode`, telling which part is hit. With `paint` false (hit testing) the fill wins where
@@ -351,6 +355,19 @@ export function hitPart(
   custom: CustomGeometry,
   paint = false,
 ): HitPart | null {
+  return hitLeaf(node, parentPoint, zoom, custom, paint)?.part ?? null;
+}
+
+/** The part of a leaf that is hit and, for its stroke, which one: the topmost there (V86-E3). */
+type LeafHit = Readonly<{ part: HitPart; stroke: Stroke | null }>;
+
+function hitLeaf(
+  node: NodeV8,
+  parentPoint: PagePoint,
+  zoom: number,
+  custom: CustomGeometry,
+  paint = false,
+): LeafHit | null {
   if (!node.visible) return null;
   if (isContainer(node)) return null;
   // An instance is hit through its expansion in `visitHits` (M7 contract, section 4.3).
@@ -360,53 +377,67 @@ export function hitPart(
   // Text is hit in its rotated frame box as a filled rectangle, or within the stroke tolerance
   // of its edge, with no layout (M6a contract, section 7, M6a-Q7).
   if (node.type === 'text') {
-    if (insideBox(point, node.frame)) return 'fill';
+    if (insideBox(point, node.frame)) return FILL_HIT;
     if (paint) return null;
-    return nearOutline(point, [rectangleOutline(node.frame)], 4 / zoom) ? 'stroke' : null;
+    return nearOutline(point, [rectangleOutline(node.frame)], 4 / zoom)
+      ? { part: 'stroke', stroke: null }
+      : null;
   }
-  const width = node.stroke?.width ?? 0;
+  // Top first; a node without a stroke is still hit near its outline, except by the eyedropper.
+  const own = [...nodeStrokes(node)].reverse();
+  const strokes: readonly (Stroke | null)[] = own.length > 0 || paint ? own : [null];
   const least = paint ? 0 : 4 / zoom;
   const tolerance = 0.25 / zoom;
-  let inFill: () => boolean;
-  let lines: () => Polyline[];
+  let fillTest: () => boolean;
+  let outline: () => Polyline[];
   let verbs: readonly PathVerb[] | null = null;
   if (node.type === 'rectangle') {
     const radii = clampedRadii(node.cornerRadii, node.frame.width, node.frame.height);
     const square = radii.every((r) => r === 0);
-    inFill = () =>
+    fillTest = () =>
       square ? insideBox(point, node.frame) : insideRounded(point, node.frame, radii);
-    lines = () =>
+    outline = () =>
       square ? [rectangleOutline(node.frame)] : [roundedOutline(node.frame, radii, tolerance)];
   } else if (node.type === 'ellipse') {
-    inFill = () => insideEllipse(point, node.frame);
-    lines = () => [ellipseOutline(node.frame, tolerance)];
+    fillTest = () => insideEllipse(point, node.frame);
+    outline = () => [ellipseOutline(node.frame, tolerance)];
   } else if (node.type === 'line') {
-    // Review: in paint mode a line without a drawn stroke paints nothing.
-    const radius = strokeHitRadius(width, undefined, false, least);
-    if (paint && (node.stroke === null || radius <= 0)) return null;
-    const { lines: segments, triangles } = lineOutline(node);
-    if (triangles.some((triangle) => insideFill(point, [triangle], false))) return 'stroke';
-    return nearOutline(point, [...segments, ...triangles], radius) ? 'stroke' : null;
+    for (const stroke of strokes) {
+      // Review: in paint mode a line without a drawn stroke paints nothing.
+      const radius = strokeHitRadius(stroke?.width ?? 0, undefined, false, least);
+      if (radius <= 0) continue;
+      const { lines: segments, triangles } = lineOutline(node, stroke?.width ?? 0);
+      if (
+        triangles.some((triangle) => insideFill(point, [triangle], false)) ||
+        nearOutline(point, [...segments, ...triangles], radius)
+      ) {
+        return { part: 'stroke', stroke };
+      }
+    }
+    return null;
   } else {
     const geometry = node.type === 'path' ? node.path : custom(node);
     if (geometry === null) return null;
     const flat = flatten(geometry, node.frame, node.type === 'path', tolerance);
-    inFill = () => insideFill(point, flat, geometry.fillRule === 'evenodd');
-    lines = () => flat;
+    fillTest = () => insideFill(point, flat, geometry.fillRule === 'evenodd');
+    outline = () => flat;
     verbs = geometry.verbs;
   }
-  const align = effectiveStrokeAlign(node.stroke, verbs);
-  const strokeRadius = () => strokeHitRadius(width, align, align !== undefined && inFill(), least);
-  const hasFill = 'fills' in node && hasVisibleFill(node.fills);
-  if (paint) {
-    if (node.stroke !== null) {
-      const reach = strokeRadius();
-      if (reach > 0 && nearOutline(point, lines(), reach)) return 'stroke';
+  const inFill = memo(fillTest);
+  let flattened: Polyline[] | undefined;
+  const lines = () => (flattened ??= outline());
+  const strokeHit = (): LeafHit | null => {
+    for (const stroke of strokes) {
+      const align = effectiveStrokeAlign(stroke, verbs);
+      const inside = align !== undefined && inFill();
+      const reach = strokeHitRadius(stroke?.width ?? 0, align, inside, least);
+      if (reach > 0 && nearOutline(point, lines(), reach)) return { part: 'stroke', stroke };
     }
-    return hasFill && inFill() ? 'fill' : null;
-  }
-  if (hasFill && inFill()) return 'fill';
-  return nearOutline(point, lines(), strokeRadius()) ? 'stroke' : null;
+    return null;
+  };
+  const fillHit = () =>
+    'fills' in node && hasVisibleFill(node.fills) && inFill() ? FILL_HIT : null;
+  return paint ? (strokeHit() ?? fillHit()) : (fillHit() ?? strokeHit());
 }
 
 /** Whether `point`, in a mask group's local space, is inside its source's fill region. */
@@ -434,7 +465,13 @@ function expansionTree(expansion: Expansion): TreeView {
  * What a hit painted (V-39 contract, E6): the node whose paint shows there (an instance's source
  * for its background and border), the part, and the point in that node's frame unit box.
  */
-export type PaintHit = Readonly<{ node: NodeV8; part: HitPart; unit: PagePoint }>;
+export type PaintHit = Readonly<{
+  node: NodeV8;
+  part: HitPart;
+  /** The topmost stroke there, for a `stroke` part (V86-E3). */
+  stroke: Stroke | null;
+  unit: PagePoint;
+}>;
 
 function unitOf(x: number, y: number, frame: Frame): PagePoint {
   return {
@@ -480,16 +517,16 @@ function visitHits(
     if (node === undefined || !node.visible || (!paint && owner === null && node.locked === true)) {
       return false;
     }
-    const hit = (painted: NodeV8, part: HitPart, unit: PagePoint) =>
+    const hit = (painted: NodeV8, { part, stroke }: LeafHit, unit: PagePoint) =>
       clip() &&
       (owner === null
-        ? take(id, { node: painted, part, unit })
-        : take(owner, { node: painted, part, unit }, id));
+        ? take(id, { node: painted, part, stroke, unit })
+        : take(owner, { node: painted, part, stroke, unit }, id));
     if (!isContainer(node) && node.type !== 'instance') {
-      const part = hitPart(node, parentPoint, zoom, custom, paint);
-      if (part === null) return false;
+      const found = hitLeaf(node, parentPoint, zoom, custom, paint);
+      if (found === null) return false;
       const p = intoFrame(node, parentPoint);
-      return hit(node, part, unitOf(p.x - node.frame.x, p.y - node.frame.y, node.frame));
+      return hit(node, found, unitOf(p.x - node.frame.x, p.y - node.frame.y, node.frame));
     }
     const local = apply(
       invertRigid(localTransform(node.frame, node.rotation)),
@@ -524,7 +561,7 @@ function visitHits(
     // instance paints its source's background and border around its expansion.
     let fill: boolean;
     let painted: NodeV8 = node;
-    let stroke: Extract<NodeV8, { type: 'frame' }>['stroke'];
+    let strokes: readonly Stroke[];
     let content: readonly string[] = [];
     let within = view;
     let as = owner;
@@ -536,9 +573,11 @@ function visitHits(
       shown ||= isOpen(source);
       const own = source?.type === 'symbol' ? sourceAppearance(node, source) : null;
       fill = own !== null && hasVisibleFill(own.fills);
-      stroke = own === null ? null : own.stroke;
+      strokes = own === null ? [] : nodeStrokes(own);
       // The paints as drawn: overridden (V37-X1) and mirrored (V67-E4).
-      if (source?.type === 'symbol') painted = { ...source, ...own };
+      if (source?.type === 'symbol' && own !== null) {
+        painted = { ...withStrokes(source, strokes), fills: own.fills };
+      }
       // Outside the box of an instance that clips nothing inside hits, so it is not expanded.
       const result = shown ? expansions.expand(document, node.id) : null;
       if (result !== null && result.ok) {
@@ -548,24 +587,21 @@ function visitHits(
       }
     } else {
       fill = hasVisibleFill(node.fills);
-      stroke = node.stroke;
+      strokes = nodeStrokes(node);
       content = node.children;
       shown ||= isOpen(node);
     }
     const unit = unitOf(local.x, local.y, node.frame);
-    if (stroke !== null) {
+    for (const stroke of [...strokes].reverse()) {
       const radius = strokeHitRadius(
         stroke.width,
         effectiveStrokeAlign(stroke, null),
         inside,
         paint ? 0 : 4 / zoom,
       );
-      if (
-        radius > 0 &&
-        nearOutline(local, [rectangleOutline(box)], radius) &&
-        hit(painted, 'stroke', unit)
-      ) {
-        return true;
+      if (radius > 0 && nearOutline(local, [rectangleOutline(box)], radius)) {
+        if (hit(painted, { part: 'stroke', stroke }, unit)) return true;
+        break;
       }
     }
     if (
@@ -579,7 +615,7 @@ function visitHits(
     ) {
       return true;
     }
-    return fill && inside && hit(painted, 'fill', unit);
+    return fill && inside && hit(painted, FILL_HIT, unit);
   };
   const roots = tree.page(page)?.children ?? [];
   for (let i = roots.length - 1; i >= 0; i -= 1) {

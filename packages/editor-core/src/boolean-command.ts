@@ -22,6 +22,7 @@ import {
 } from './edit-support.js';
 import { apply, fitPoints, localTransform, multiply, type Matrix } from './geometry.js';
 import { clampedRadii, ellipseOutline, rectangleOutline } from './projector.js';
+import { nodeStrokes, strokeFields } from './strokes.js';
 import { childrenOf, documentTree } from './tree.js';
 import type { DocumentCommand } from './types.js';
 
@@ -239,10 +240,10 @@ export function booleanNodes(
     ...entry,
     paint: remapPaint(entry.paint, from, to),
   }));
-  const stroke =
-    'stroke' in base && base.stroke !== null
-      ? { ...base.stroke, color: remapPaint(base.stroke.color, from, to) }
-      : null;
+  const strokes = nodeStrokes(base).map((stroke) => ({
+    ...stroke,
+    color: remapPaint(stroke.color, from, to),
+  }));
   const build = (id: string): EditResult => {
     const node: PathNodeV8 = {
       id,
@@ -257,7 +258,7 @@ export function booleanNodes(
       effects: base.effects,
       path: { verbs, points: unit, fillRule: 'nonzero' },
       fills,
-      stroke,
+      ...strokeFields(strokes),
       blendMode: base.blendMode === 'passThrough' ? 'normal' : base.blendMode,
       // V39-E4: the result carries the base's bindings; the draft drops those that fail.
       ...(base.bindings === undefined ? {} : { bindings: base.bindings }),

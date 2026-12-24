@@ -153,6 +153,15 @@ export function setBindings(node: NodeV8, bindings: Bindings | undefined): NodeV
   return bindings === undefined ? rest : { ...rest, bindings };
 }
 
+/** V86-S4: `node` without the bindings of its bottom stroke. */
+export function withoutStrokeBindings(node: NodeV8): NodeV8 {
+  if (node.bindings === undefined) return node;
+  const { stroke: _stroke, strokeWidth: _width, ...rest } = node.bindings;
+  void _stroke;
+  void _width;
+  return setBindings(node, Object.keys(rest).length === 0 ? undefined : rest);
+}
+
 /** V81-E1, E2: the typography a command gives over `base`, or its failure. */
 function givenTypography(style: unknown, base: Typography | null): Typography | Failure {
   if (!isRecord(style)) return fail('editor.invalid-command', '/style');
