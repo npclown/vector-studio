@@ -130,7 +130,7 @@ export class Draft implements WritableTree {
    */
   expansions: ExpansionCache | undefined;
 
-  /** V-39: the colour styles and variables (V39-S1, S2), carried over and replaceable. */
+  /** V-39: the colour styles, text styles (V-81) and variables, carried over and replaceable. */
   private tableState: BindingTables;
 
   /** V-32: the image table (V32-M1), carried and replaceable; absent means none. */
@@ -144,7 +144,7 @@ export class Draft implements WritableTree {
     this.tableState = tablesOf(base);
   }
 
-  /** The draft's colour styles and variables (V-39). */
+  /** The draft's colour styles, text styles and variables (V-39, V-81). */
   get tables(): BindingTables {
     return this.tableState;
   }
@@ -153,6 +153,7 @@ export class Draft implements WritableTree {
   setTables(tables: BindingTables): void {
     this.tableState = {
       ...(tables.colorStyles === undefined ? {} : { colorStyles: tables.colorStyles }),
+      ...(tables.textStyles === undefined ? {} : { textStyles: tables.textStyles }),
       ...(tables.variables === undefined ? {} : { variables: tables.variables }),
     };
   }

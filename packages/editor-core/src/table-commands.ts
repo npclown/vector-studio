@@ -2,8 +2,10 @@ import {
   BINDING_KEYS,
   MAX_COLOR_STYLES,
   MAX_TABLE_NAME_LENGTH,
+  MAX_TEXT_STYLES,
   MAX_VARIABLE_MODES,
   MAX_VARIABLES,
+  TYPOGRAPHY_KEYS,
   bindingKeyAllowed,
   bindingRange,
   bindingRangeFits,
@@ -14,8 +16,12 @@ import {
   isValidRunText,
   bindingHolds,
   resolvedValue,
+  runTypography,
+  sameRunTypography,
   validatePaint,
+  validateTypography,
   withBoundValue,
+  withRunTypography,
   type BindingKey,
   type BindingRef,
   type BindingTables,
@@ -23,7 +29,10 @@ import {
   type Color,
   type ColorStyle,
   type DocumentV8,
+  type NamedTextStyle,
   type NodeV8,
+  type TextNodeV8,
+  type Typography,
   type Variable,
 } from '@vector-studio/model';
 import { Draft, fail, type Failure } from './draft.js';
@@ -35,6 +44,7 @@ import {
   type EditContext,
   type EditResult,
 } from './edit-support.js';
+import { MIN_AUTHORED_TEXT_SIZE } from './text.js';
 import { documentTree, pageOf } from './tree.js';
 import type { DocumentCommand } from './types.js';
 
@@ -50,6 +60,9 @@ export type TableCommand = Extract<
       | 'createColorStyle'
       | 'updateColorStyle'
       | 'removeColorStyle'
+      | 'createTextStyle'
+      | 'updateTextStyle'
+      | 'removeTextStyle'
       | 'createVariable'
       | 'updateVariable'
       | 'removeVariable'
@@ -65,6 +78,9 @@ export const TABLE_COMMANDS: ReadonlySet<string> = new Set([
   'createColorStyle',
   'updateColorStyle',
   'removeColorStyle',
+  'createTextStyle',
+  'updateTextStyle',
+  'removeTextStyle',
   'createVariable',
   'updateVariable',
   'removeVariable',
@@ -127,12 +143,73 @@ export function setBindings(node: NodeV8, bindings: Bindings | undefined): NodeV
   return bindings === undefined ? rest : { ...rest, bindings };
 }
 
+/** V81-E1, E2: the typography a command gives over `base`, or its failure. */
+function givenTypography(style: unknown, base: Typography | null): Typography | Failure {
+  if (!isRecord(style)) return fail('editor.invalid-command', '/style');
+  const keys = Object.keys(style).filter((key) => style[key] !== undefined);
+  if (keys.length === 0) return fail('editor.invalid-command', '/style');
+  const unknown = keys.find((key) => !(TYPOGRAPHY_KEYS as readonly string[]).includes(key));
+  if (unknown !== undefined) {
+    const at = unknown.replaceAll('~', '~0').replaceAll('/', '~1');
+    return fail('editor.invalid-command', `/style/${at}`);
+  }
+  const checked = validateTypography(style, base);
+  if ('bad' in checked) return fail('editor.invalid-command', `/style/${checked.bad}`);
+  if (style.size !== undefined && checked.size < MIN_AUTHORED_TEXT_SIZE) {
+    return fail('editor.invalid-command', '/style/size');
+  }
+  return checked;
+}
+
+/** Whether a text's typography changed: some run's or the node's own fields. */
+function retypeset(before: TextNodeV8, after: TextNodeV8): boolean {
+  return (
+    before.letterSpacing !== after.letterSpacing ||
+    before.lineHeight !== after.lineHeight ||
+    !before.runs.every((run) => sameRunTypography(run, after.runs[0]!))
+  );
+}
+
+/**
+ * After texts took a text style (V81-E3, E5): marks each whose typography changed for a refit,
+ * and gives the new look to the instance overrides of a text that had the look it had before.
+ * `texts` are the nodes before the edit; the draft holds them after it, in one typography each.
+ */
+export function followTypography(draft: Draft, texts: readonly NodeV8[]): void {
+  const moved = new Map<string, TextNodeV8>();
+  for (const before of texts) {
+    const after = draft.node(before.id);
+    if (before.type !== 'text' || after?.type !== 'text' || !retypeset(before, after)) continue;
+    draft.markTextRefit(before.id);
+    moved.set(before.id, before);
+  }
+  if (moved.size === 0) return;
+  for (const id of draft.nodeIds()) {
+    const instance = draft.node(id)!;
+    if (instance.type !== 'instance') continue;
+    let changed = false;
+    // Entries, so that the key `__proto__` stays an own property.
+    const overrides = Object.entries(instance.textOverrides).map(([key, override]) => {
+      const before = moved.get(key);
+      const old = before === undefined ? null : runTypography(before.runs);
+      if (old === null || !override.runs.every((run) => sameRunTypography(run, old))) {
+        return [key, override] as const;
+      }
+      const { runs } = draft.node(key) as TextNodeV8;
+      changed = true;
+      return [key, { runs: withRunTypography(override.runs, runTypography(runs)!) }] as const;
+    });
+    if (changed) draft.set({ ...instance, textOverrides: Object.fromEntries(overrides) });
+  }
+}
+
 /**
  * E1: rewrites every bound property to its resolved value against the draft's tables; a binding
  * whose target is gone or no longer fits is dropped (V39-Q7). Returns the IDs it changed.
  */
 function resync(draft: Draft, defaultStroke: DefaultStroke): void {
   const tables = draft.tables;
+  const texts: NodeV8[] = [];
   for (const id of draft.nodeIds()) {
     const node = draft.node(id)!;
     if (node.bindings === undefined) continue;
@@ -151,8 +228,11 @@ function resync(draft: Draft, defaultStroke: DefaultStroke): void {
       next =
         rewritten === null ? setBindings(next, withBinding(next.bindings, key, null)) : rewritten;
     }
-    if (next !== node) draft.set(next);
+    if (next === node) continue;
+    draft.set(next);
+    if (next.bindings?.textStyle !== undefined) texts.push(node);
   }
+  followTypography(draft, texts);
 }
 
 /** Every node of the draft whose binding names `ref`, with its keys. */
@@ -172,6 +252,16 @@ function users(draft: Draft, matches: (ref: BindingRef) => boolean): [NodeV8, Bi
 
 const styleRef = (id: string) => (ref: BindingRef) => 'style' in ref && ref.style === id;
 const variableRef = (id: string) => (ref: BindingRef) => 'variable' in ref && ref.variable === id;
+
+/** Any valid text style, over which the fields given for an unknown ID are checked. */
+const UNKNOWN_TEXT_STYLE: NamedTextStyle = {
+  id: '',
+  name: '',
+  family: 'Arial',
+  size: 16,
+  letterSpacing: 0,
+  lineHeight: 1.2,
+};
 
 function done(document: DocumentV8, draft: Draft, finish: Finish, ids: readonly string[] = []) {
   const result = success(finish(draft), draft, []);
@@ -194,6 +284,7 @@ export function tableCommand(
   const draft = new Draft(document);
   const tables = draft.tables;
   const styles = tables.colorStyles ?? [];
+  const textStyles = tables.textStyles ?? [];
   const set = tables.variables;
   const fresh = (): string | Failure =>
     freshId(document, context.ids) ?? fail('editor.duplicate-id');
@@ -240,6 +331,44 @@ export function tableCommand(
       const { colorStyles: _old, ...rest } = tables;
       void _old;
       draft.setTables(remaining.length === 0 ? rest : { ...rest, colorStyles: remaining });
+      resync(draft, defaultStroke);
+      return done(document, draft, finish);
+    }
+    case 'createTextStyle': {
+      if (!validName(command.name)) return fail('editor.invalid-command', '/name');
+      const style = givenTypography(command.style, null);
+      if ('ok' in style) return style;
+      if (textStyles.length >= MAX_TEXT_STYLES) return fail('editor.table-limit');
+      const id = fresh();
+      if (typeof id !== 'string') return id;
+      const entry: NamedTextStyle = { id, name: command.name, ...style };
+      draft.setTables({ ...tables, textStyles: [...textStyles, entry] });
+      return done(document, draft, finish, [id]);
+    }
+    case 'updateTextStyle': {
+      if (command.name !== undefined && !validName(command.name)) {
+        return fail('editor.invalid-command', '/name');
+      }
+      const index = textStyles.findIndex((entry) => entry.id === command.id);
+      // V81-E2: a bad field comes before an unknown ID, so an unknown one is checked over a base.
+      const { id, name, ...current } = textStyles[index] ?? UNKNOWN_TEXT_STYLE;
+      const style = command.style === undefined ? current : givenTypography(command.style, current);
+      if ('ok' in style) return style;
+      if (index < 0) return fail('editor.unknown-style');
+      const next: NamedTextStyle = { id, name: command.name ?? name, ...style };
+      draft.setTables({
+        ...tables,
+        textStyles: textStyles.map((entry, i) => (i === index ? next : entry)),
+      });
+      resync(draft, defaultStroke);
+      return done(document, draft, finish);
+    }
+    case 'removeTextStyle': {
+      const remaining = textStyles.filter((entry) => entry.id !== command.id);
+      if (remaining.length === textStyles.length) return fail('editor.unknown-style');
+      const { textStyles: _old, ...rest } = tables;
+      void _old;
+      draft.setTables(remaining.length === 0 ? rest : { ...rest, textStyles: remaining });
       resync(draft, defaultStroke);
       return done(document, draft, finish);
     }
@@ -440,5 +569,6 @@ function bindProperty(
     draft.set(bound);
     changed.push(node.id);
   }
+  if (key === 'textStyle') followTypography(draft, carriers);
   return done(document, draft, finish, changed);
 }
