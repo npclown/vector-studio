@@ -206,6 +206,7 @@ describe('V96-A03 the row menu items (V96-M2)', () => {
     expect(ids(target)).toEqual([
       ['context-copy', 'context-cut', 'context-duplicate', 'context-delete'],
       ['context-rename'],
+      ['context-copy-as-png', 'context-copy-as-svg'],
       ['context-copy-style', 'context-paste-style'],
       ['context-select-same-fill'],
       ['context-front', 'context-forward', 'context-backward', 'context-back'],

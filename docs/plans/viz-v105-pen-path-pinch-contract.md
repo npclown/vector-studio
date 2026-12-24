@@ -1,6 +1,6 @@
 # V-105 contract: a pen path survives a pinch
 
-Status: implemented 2026-12-25, Full tier (user-visible behavior). Visualization-track item [V-105](d9-visualization-track.md#status-index), the follow-up that [V-103](viz-v103-pinch-zoom-contract.md#4-known-limits) named, picked by the Primary under the user's request to keep starting new work. The question in section 5 takes the recommended option (추천안 자동 채택 2026-12-25).
+Status: DONE 2026-12-25 (#678), Full tier (user-visible behavior). Visualization-track item [V-105](d9-visualization-track.md#status-index), the follow-up that [V-103](viz-v103-pinch-zoom-contract.md#4-known-limits) named, picked by the Primary under the user's request to keep starting new work. The question in section 5 takes the recommended option (추천안 자동 채택 2026-12-25).
 
 The change is in `editor-core`'s pen tool and in how the editor handles `pointercancel` (`tools.ts`, `editor.ts`). No change to the document, commands, input events, the keymap, `ExtensionTool`, `EditorCanvas`, the renderer or dependencies.
 

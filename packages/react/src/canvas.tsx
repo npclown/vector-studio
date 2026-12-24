@@ -18,6 +18,7 @@ import {
 } from './canvas-input.js';
 import { CanvasRenderer } from './canvas-renderer.js';
 import { useEditor } from './context.js';
+import { copyAs } from './export-clipboard.js';
 import { placeImagesFromPicker } from './image-input.js';
 import { MIN_INPUT_FONT_PX, TextInputHost, createMessageScheduler } from './text-input.js';
 
@@ -79,6 +80,11 @@ export type EditorCanvasProps = Readonly<{
    * chosen files (`placeImagesFromPicker`). Default true; false leaves the key to the host.
    */
   placeImageShortcut?: boolean;
+  /**
+   * V104-K1: whether Ctrl or Cmd+Shift+C on the canvas copies the selection to the system
+   * clipboard as a PNG (`copyAs`). Default true; false leaves the key to the host and the keymap.
+   */
+  copyAsPngShortcut?: boolean;
   /**
    * V-37 section 6.3: called after the editor handled a double-click, with its page point, so the
    * host reads the selection the double-click left (the property panel's instance focus).
@@ -144,6 +150,7 @@ export function EditorCanvas({
   children,
   onPressChange,
   placeImageShortcut = true,
+  copyAsPngShortcut = true,
   onCanvasDoubleClick,
 }: EditorCanvasProps) {
   const editor = useEditor();
@@ -196,6 +203,14 @@ export function EditorCanvas({
       input.placeImage = null;
     };
   }, [editor, input, placeImageShortcut]);
+
+  useEffect(() => {
+    // V104-K1: `copyAs` never rejects; its outcome goes to `subscribeCopyAsNotices`.
+    input.copyAsPng = copyAsPngShortcut ? () => void copyAs(editor, 'png') : null;
+    return () => {
+      input.copyAsPng = null;
+    };
+  }, [editor, input, copyAsPngShortcut]);
 
   useEffect(() => syncViewportSize(editor, width, height), [editor, width, height]);
 

@@ -72,6 +72,8 @@ const OWN_TYPES = [
   // V-98 (the command search).
   'CommandSearchProps',
   'EditorToolbarProps',
+  // V-106 (the host's commands in the command search).
+  'HostCommand',
   'InstanceFocus',
   'LayerTreeProps',
   'PanelBoundaryProps',

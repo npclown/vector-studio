@@ -328,12 +328,13 @@ describe('V102-A03 the menus (V102-M1)', () => {
     const b = rect(target, [fill(RED)]);
     ok(target, { type: 'setSelection', ids: [a] });
     const groups = contextMenuItems({ snapshot: target.getSnapshot(), point: { x: 0, y: 0 } });
-    expect(groups[1]!.map((entry) => entry.testId)).toEqual([
+    // After V-104's "Copy as" group and the style group.
+    expect(groups[2]!.map((entry) => entry.testId)).toEqual([
       'context-copy-style',
       'context-paste-style',
     ]);
     expect(
-      groups[2]!.map(({ testId, label, shortcut, disabled }) => [
+      groups[3]!.map(({ testId, label, shortcut, disabled }) => [
         testId,
         label,
         shortcut,
@@ -344,8 +345,8 @@ describe('V102-A03 the menus (V102-M1)', () => {
       ['context-select-same-stroke', 'Select same stroke', null, true],
     ]);
     const depth = target.getSnapshot().history.undoDepth;
-    expect(groups[2]![1]!.run).toBeNull();
-    groups[2]![0]!.run!((command) => target.execute(command));
+    expect(groups[3]![1]!.run).toBeNull();
+    groups[3]![0]!.run!((command) => target.execute(command));
     expect(target.getSnapshot().selection).toEqual([a, b]);
     expect(target.getSnapshot().history.undoDepth).toBe(depth);
     // Two layers selected: no such items.

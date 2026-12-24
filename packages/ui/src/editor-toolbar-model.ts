@@ -1,4 +1,5 @@
-import type { JsonValue, KeyBinding, ToolId } from '@vector-studio/react';
+import type { CopyAsNotice, JsonValue, KeyBinding, ToolId } from '@vector-studio/react';
+import { svgOmissionNote } from './export-model.js';
 
 // V-25 (editor UI usability, slice 1): the pure parts of `EditorToolbar` and `ZoomMenu`. Names,
 // shortcut hints and groups only; the commands and enable rules are toolbar-model.ts's.
@@ -257,4 +258,16 @@ export function imageNoticeText(files: readonly string[], reason?: string): stri
   return reason === undefined
     ? `Skipped: ${files.join(', ')}`
     : `Not placed (${reason}): ${files.join(', ')}`;
+}
+
+/**
+ * V104-N1: the toolbar's line for the outcome of a copy as PNG or SVG, with the SVG export's note
+ * on a background blur it leaves out.
+ */
+export function copyAsNoticeText({ format, outcome, reason, omitted }: CopyAsNotice): string {
+  const name = format === 'png' ? 'PNG' : 'SVG';
+  if (outcome === 'empty') return `Nothing to copy as ${name}: the selection draws nothing`;
+  if (outcome === 'failed') return `Not copied as ${name}: ${reason ?? 'unknown error'}`;
+  const note = svgOmissionNote(omitted ?? 0);
+  return note === null ? `Copied as ${name}` : `Copied as ${name}. ${note}`;
 }
