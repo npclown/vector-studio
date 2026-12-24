@@ -358,6 +358,29 @@ describe('V109-A03 a layer that does not show spread projects as today (R1, R7)'
   const without = [DROP, INNER];
   const cases: readonly (readonly [string, (effects: Effect[]) => Json[], EffectProjection?])[] = [
     [
+      'a fully transparent fill',
+      (effects) => [node('a', 'p', 'rectangle', { fills: [fill({ ...red, a: 0 })], effects })],
+    ],
+    [
+      'a line',
+      (effects) => [
+        node('a', 'p', 'line', {
+          points: [0, 0, 1, 1],
+          stroke: stroke(),
+          startArrow: 'none',
+          endArrow: 'none',
+          effects,
+        }),
+      ],
+    ],
+    [
+      'a component set',
+      (effects) => [
+        node('v', 's', 'symbol', { clipContent: false, variant: { Size: 'S' } }),
+        node('s', 'p', 'symbolSet', { children: ['v'], fills: [fill(red)], stroke: null, effects }),
+      ],
+    ],
+    [
       'a path',
       (effects) => [
         node('a', 'p', 'path', {
@@ -844,6 +867,26 @@ describe('V109-A03 the isolation rule counts every shape of a layer that shows s
           [node('s', 'p', 'symbol', { clipContent: false, effects: [spread(INNER, 2)] })],
         ),
       { type: 'setNodeProps', id: 's', props: { clipContent: true } },
+    ],
+    [
+      'clipping on a component whose instance has a spread of its own',
+      (depth) =>
+        under(
+          depth,
+          [instance({ ...HALF, effects: [spread(DROP, 2)] })],
+          [node('s', 'p', 'symbol', { clipContent: false })],
+        ),
+      { type: 'setNodeProps', id: 's', props: { clipContent: true } },
+    ],
+    [
+      'a layer blur on a component with a mode and a spread',
+      (depth) =>
+        under(
+          depth,
+          [instance()],
+          [node('s', 'p', 'symbol', { blendMode: 'multiply', effects: [spread(DROP, 2)] })],
+        ),
+      { type: 'addEffect', ids: ['s'], kind: 'layerBlur' },
     ],
     [
       'a spread on a layered rectangle with a blended fill inside a component',

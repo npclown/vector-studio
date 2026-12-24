@@ -600,13 +600,28 @@ export function documentIsolationViolation(document: DocumentV8): string | null 
   );
 }
 
+/** Whether a change from `before` to `node` touches what the isolation levels read. */
+function restyled(before: NodeV8, node: NodeV8): boolean {
+  const look = (entry: NodeV8) => entry as { fills?: unknown; clipContent?: unknown };
+  return (
+    before.effects !== node.effects ||
+    before.opacity !== node.opacity ||
+    before.blendMode !== node.blendMode ||
+    look(before).fills !== look(node).fills ||
+    look(before).clipContent !== look(node).clipContent
+  );
+}
+
 /**
  * The first node a change from `base` to `document` makes break the isolation rule (section
- * 4.3), or null. Only these can: the subtrees of the nodes the change created, reparented or
+ * 4.3), or null. These are visited: the subtrees of the nodes the change created, reparented or
  * retyped, of an instance whose source changed, of a container or instance whose opacity it
- * lowered from 1, of a node it made isolate or gave a fill with a mode (V35-P6), and every
- * instance of each source that holds such a node or is one. Reported in `pages` order then
- * page-tree pre-order.
+ * lowered from 1, of a node it made isolate, gave a fill with a mode (V35-P6) or a level or
+ * shadow shape of V109-R5b, and every instance of each source that holds such a node or is one.
+ * An instance's levels also follow its source's look where the source's own levels stay (its
+ * own opacity, mode and effects decide the rest), so every instance of a source whose effects,
+ * fills, mode, opacity or clipping the change touched, on the source or inside it, is visited
+ * too (V109-R5b). Reported in `pages` order then page-tree pre-order.
  */
 export function isolationViolation(
   base: DocumentV8,
@@ -616,10 +631,18 @@ export function isolationViolation(
   const tree = documentTree(document);
   const baseTree = documentTree(base);
   const changed: string[] = [];
+  const sources = new Set<string>();
   for (const id of touched) {
     if (!Object.hasOwn(document.nodes, id)) continue;
     const node = document.nodes[id]!;
     const before = Object.hasOwn(base.nodes, id) ? base.nodes[id] : undefined;
+    if (before !== undefined && before !== node && restyled(before, node)) {
+      const source =
+        node.type === 'symbol'
+          ? node
+          : ancestors(tree, id).find((entry) => entry.type === 'symbol');
+      if (source !== undefined) sources.add(source.id);
+    }
     if (
       before === undefined ||
       before.parent !== node.parent ||
@@ -635,10 +658,9 @@ export function isolationViolation(
       changed.push(id);
     }
   }
-  if (changed.length === 0) return null;
+  if (changed.length === 0 && sources.size === 0) return null;
   const set = new Set(changed);
   const roots = changed.filter((id) => !ancestors(tree, id).some((node) => set.has(node.id)));
-  const sources = new Set<string>();
   for (const id of changed) {
     if (document.nodes[id]!.type === 'symbol') sources.add(id);
     const source = ancestors(tree, id).find((node) => node.type === 'symbol');
