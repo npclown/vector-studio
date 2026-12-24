@@ -101,5 +101,6 @@ One pull request holds this contract and the implementation, to save a merge tur
 
 - Contract review r1 (2026-12-24, independent reviewer): READY WITH FOLLOW-UPS, no blocking finding, six should-fix and six nits, all applied in r2. One was settled differently from the proposal: today's error paths of a malformed colour stay, and only a value with `kind` is judged as a gradient.
 - Implementation review r1 (2026-12-24, independent reviewer): NOT READY. Its blocking finding is fixed: Tab from the type to the colour crossed the Style button, which ended the text edit (V85-U2). Also fixed: a solid colour pasted onto a flipped text of the same colour lost its binding (V85-E2 now says "gradient"), and tests that section 7 named but nobody had written, among them gradient text in the SVG against the PNG export. A7's "reload" is the document loaded again in the page; storage writes the same serialized document, whose round trip A1 covers.
+- Implementation review r2 (2026-12-24, at 44fe7c5): READY WITH FOLLOW-UPS, applied: the SVG comparison now draws letters large enough to have an inside, the radial one included.
 - Limit: removing a stop with the keyboard leaves the focus on no control, as for a shape's gradient.
 - Cloud checks and results: [V-85 record](../evidence/v85/record.md).
