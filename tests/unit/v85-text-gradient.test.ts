@@ -35,7 +35,7 @@ import { createFakeTextLayout } from '../support/fake-text-layout.js';
 // V-85 contract (docs/plans/viz-v85-text-gradient-contract.md), V85-A1, A2 (the projector), A5
 // and A6. The fake layout port advances `a` to `z` by 0.5 em and a space by 0.25 em.
 
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-assignment -- fixtures are edited as untyped JSON */
+/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-member-access -- fixtures are edited as untyped JSON */
 type Loose = Record<string, any>;
 
 const RED: Color = { r: 1, g: 0, b: 0, a: 1 };
@@ -106,7 +106,7 @@ const flip = (target: Editor, id: string, axis: 'horizontal' | 'vertical' = 'hor
 const style = (target: Editor, paint: Paint) =>
   ok(target, { type: 'createColorStyle', name: 'Style', paint })[0]!;
 const bind = (target: Editor, id: string, ref: string, key: 'text' | 'fill' = 'text') =>
-  ok(target, { type: 'bindProperty', ids: [id], key, ref: { style: ref } } as Command);
+  ok(target, { type: 'bindProperty', ids: [id], key, ref: { style: ref } });
 const transfer = (target: Editor, from: string, to: string) => {
   ok(target, { type: 'copyStyle', id: from });
   ok(target, { type: 'pasteStyle', ids: [to] });
@@ -168,12 +168,13 @@ describe('V85-A1 the document', () => {
       return failure(target, {
         type: 'paste',
         text: written.slice(0, split) + JSON.stringify(value),
-      } as Command);
+      });
     };
     expect(paste(() => {})).toBeNull();
     const refused = paste((value) => {
       value.schemaVersion = 7;
-      for (const node of Object.values(value.nodes) as Loose[]) delete node.blendMode;
+      for (const node of Object.values<Loose>(value.nodes as Record<string, Loose>))
+        delete node.blendMode;
     });
     expect(refused).toEqual({
       code: 'document.invalid-field',
@@ -267,7 +268,7 @@ describe('V85-A2 the projector', () => {
       id: instance!,
       node: label,
       runs: [run('cd', RADIAL)],
-    } as Command);
+    });
     expect(kind()).toEqual(['radial']);
     expect(
       JSON.stringify((doc(target).nodes[instance!] as InstanceNodeV8).textOverrides),
@@ -303,7 +304,7 @@ describe('V85-A5 commands', () => {
     const target = editor();
     const id = text(target, [run('ab'), run('cd', RED)]);
     ok(target, { type: 'enterTextEdit', id, anchor: 2, focus: 2 });
-    ok(target, { type: 'input', event: { kind: 'textinput', text: 'x' } } as Command);
+    ok(target, { type: 'input', event: { kind: 'textinput', text: 'x' } });
     expect(textOf(target, id).runs).toEqual([run('abx'), run('cd', RED)]);
   });
 
@@ -403,7 +404,7 @@ const DEFS =
 /** Pastes SVG text into a fresh editor and returns its text nodes. */
 function imported(source: string): TextNodeV8[] {
   const target = editor();
-  ok(target, { type: 'paste', text: source } as Command);
+  ok(target, { type: 'paste', text: source });
   return Object.values(doc(target).nodes).filter((node) => node.type === 'text');
 }
 
@@ -457,7 +458,7 @@ describe('V85-A5 SVG', () => {
       });
       if (!result.ok) throw new Error(result.code);
       const value = JSON.parse(result.fragment.slice(result.fragment.indexOf('\n') + 1)) as Loose;
-      return (Object.values(value.nodes) as Loose[])[0]!.runs as TextRun[];
+      return Object.values<Loose>(value.nodes as Record<string, Loose>)[0]!.runs as TextRun[];
     };
     const merged = convert('<text fill="url(#p)">a<tspan fill="url(#q)">b</tspan></text>');
     expect(merged.map(({ text: value }) => value)).toEqual(['ab']);

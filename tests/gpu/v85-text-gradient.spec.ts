@@ -181,7 +181,7 @@ async function check(page: Page, one: Case, dpr: number) {
       const offset = (y * frame.width + x) * 4;
       if (mask.rgba[offset] !== 255) continue;
       const [lx, ly] = inverse(
-        world as SceneAffine,
+        world,
         (x + 0.5) / scale + one.camera.position.x,
         (y + 0.5) / scale + one.camera.position.y,
       );
@@ -206,8 +206,8 @@ async function check(page: Page, one: Case, dpr: number) {
 }
 
 const HOME: RenderCamera = { position: { x: 0, y: 0 }, zoom: 1 };
-const STRAIGHT = translate(20, 10) as SceneAffine;
-const TURNED = multiply(translate(90, 5), rotate(20)) as SceneAffine;
+const STRAIGHT = translate(20, 10);
+const TURNED = multiply(translate(90, 5), rotate(20));
 const LINEAR: SceneAffine = [60, 25, -20, 70, 50, 20];
 const RADIAL: SceneAffine = [50, 10, -8, 40, 110, 80];
 
@@ -245,7 +245,7 @@ test('V85-A4 zoomed, clipped and in an opacity layer', async ({ page }) => {
   ];
   const zoomed: RenderCamera = { position: { x: 10, y: 12 }, zoom: 1.7 };
   const around = (opacity: number, clip: boolean) => ({
-    transform: multiply(translate(30, 0), rotate(8)) as SceneAffine,
+    transform: multiply(translate(30, 0), rotate(8)),
     opacity,
     clip,
   });
