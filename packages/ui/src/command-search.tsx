@@ -1,4 +1,5 @@
 import {
+  copyAs,
   placeImagesFromPicker,
   useEditor,
   useEditorSelector,
@@ -21,6 +22,8 @@ export type CommandSearchProps = Readonly<{
   onRun: () => void;
   /** `EditorCanvas`'s prop of that name: whether Ctrl or Cmd+Shift+K places an image. */
   placeImageShortcut?: boolean;
+  /** `EditorCanvas`'s prop of that name: whether Ctrl or Cmd+Shift+C copies as a PNG (V-104). */
+  copyAsPngShortcut?: boolean;
 }>;
 
 const whole = (snapshot: EditorSnapshot) => snapshot;
@@ -30,13 +33,17 @@ const whole = (snapshot: EditorSnapshot) => snapshot;
  * the focus; the arrow keys move the active row and Enter runs it. It carries `vs-*` class names
  * and no colours, and no box of its own: the host puts it in a dialog.
  */
-export function CommandSearch({ onRun, placeImageShortcut = true }: CommandSearchProps) {
+export function CommandSearch({
+  onRun,
+  placeImageShortcut = true,
+  copyAsPngShortcut = true,
+}: CommandSearchProps) {
   const editor = useEditor();
   const snapshot = useEditorSelector(whole);
   const [query, setQuery] = useState('');
   const entries = useMemo(
-    () => commandEntries(snapshot, placeImageShortcut),
-    [snapshot, placeImageShortcut],
+    () => commandEntries(snapshot, placeImageShortcut, copyAsPngShortcut),
+    [snapshot, placeImageShortcut, copyAsPngShortcut],
   );
   const matches = useMemo(() => searchCommands(entries, query), [entries, query]);
   const [picked, setPicked] = useState<number | null>(null);
@@ -54,6 +61,8 @@ export function CommandSearch({ onRun, placeImageShortcut = true }: CommandSearc
     if (entry === undefined || entry.disabled) return;
     onRun();
     if (entry.placeImage === true) void placeImagesFromPicker(editor).catch(() => undefined);
+    // V-104: the outcome goes to the subscribers of `subscribeCopyAsNotices`.
+    else if (entry.copyAs !== undefined) void copyAs(editor, entry.copyAs);
     else entry.run((command) => editor.execute(command));
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {

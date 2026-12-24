@@ -483,7 +483,8 @@ describe('V98-A04 the list', () => {
         const target = editorOf(LAYERS);
         select(target, ...ids);
         const value = entriesOf(target)[index]!;
-        if (value.placeImage === true) continue;
+        // Place image and the "Copy as" entries (V-104) send no command.
+        if (value.placeImage === true || value.copyAs !== undefined) continue;
         const result = value.run((command) => {
           const done = target.execute(command);
           const refused =
