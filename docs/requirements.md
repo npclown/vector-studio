@@ -115,6 +115,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Move, resize, and rotate
 - Shift draws square boxes and keeps proportions while resizing; Alt draws and resizes from the centre (since 2026-12-23, requested by the user; [V-47 contract](plans/viz-v47-drag-modifiers-contract.md))
 - Grouping and layer reordering, also by dragging rows in the layer tree, within a container or into another ([V-48 contract](plans/viz-v48-layer-drag-contract.md))
+- Finding layers of the page by name in the layer list, and a right click menu on its rows with the canvas menu's actions and Rename (since 2026-12-24, picked from the comparison with Figma under the user's request to go on with recommended work; [V-96 contract](plans/viz-v96-layer-search-menu-contract.md))
 - Copying the style of one layer (fills, stroke, effects, opacity, blend mode, corner radii, text style) and pasting it onto others (since 2026-12-23, approved by the user; [V-54 contract](plans/viz-v54-copy-style-contract.md))
 - Duplicating a page with its layers, guides, background and grid (since 2026-12-23, approved by the user; [V-55 contract](plans/viz-v55-duplicate-page-contract.md))
 - Align and distribute
