@@ -153,6 +153,7 @@ describe('V112-A1 document', () => {
     expect(parseDocument(JSON.stringify(seven))).toMatchObject({
       ok: false,
       code: 'document.invalid-field',
+      path: '/nodes/t/paragraphs',
     });
 
     const source = editor([node('a\nb', [N(), B(3)])]);
@@ -171,6 +172,7 @@ describe('V112-A1 document', () => {
       text: written.slice(0, split) + JSON.stringify({ ...body, schemaVersion: 7 }),
     });
     expect(refused).toMatchObject({ ok: false, code: 'document.invalid-field' });
+    expect(!refused.ok && refused.path?.endsWith('/paragraphs')).toBe(true);
   });
 
   it('gives an instance text the kinds and levels of its source, shorter or longer', () => {
@@ -321,19 +323,76 @@ describe('V112-A2 numbers, levels and markers', () => {
     expect(lefts(roman)).toEqual([59, 59, 59]);
   });
 
-  it('keeps every number of a list at or right of the text box edge with wide digits', () => {
-    // The slot allows 0.7 em a character past two: with the gap gone, the number starts at the
-    // slot's start.
-    for (const count of [10, 100, 1000]) {
-      const paragraphs = listMarkers(Array.from({ length: count }, () => N()));
-      const last = paragraphs.at(-1)!;
-      expect(last.slot).toBeGreaterThanOrEqual(0.7 * last.text.length);
+  /** A port whose marker texts (`12.`, `ab.`) advance `em` a character in place of 0.5. */
+  const widePort = (em: number) => {
+    const base = createFakeTextLayout();
+    const port = Object.create(base) as typeof base;
+    port.layout = (request) => {
+      const result = base.layout(request);
+      const text = request.runs.map((r) => r.text).join('');
+      if (!/^[\da-z]+\.$/u.test(text)) return result;
+      const k = em / 0.5;
+      return {
+        ...result,
+        lines: result.lines.map((line) => ({ ...line, width: line.width * k })),
+        clusters: result.clusters.map((c) => ({ ...c, x: c.x * k, advance: c.advance * k })),
+      };
+    };
+    return port;
+  };
+  const numbered = (count: number, level?: 2 | 3) =>
+    node(
+      items(count, 'X'),
+      Array.from({ length: count }, () => N(level)),
+    );
+
+  it('keeps every number inside the box with characters 0.7 em wide, at its slot with wider', () => {
+    for (const [count, level] of [
+      [10, undefined],
+      [100, undefined],
+      [1000, undefined],
+      [30, 2],
+      [40, 3],
+    ] as const) {
+      const text = numbered(count, level);
+      const layout = new TextLayoutCache(widePort(0.7)).layout(text);
+      const starts = layoutMarkers(layout).map(({ clusters }) => clusters[0]!.x);
+      expect(starts).toHaveLength(count);
+      // The levels above take 15 each; the number never starts left of its own slot.
+      const edge = ((level ?? 1) - 1) * 15;
+      for (const x of starts) expect(x).toBeGreaterThanOrEqual(edge - 1e-9);
+      // The longest number fills its slot; a short one still ends the gap of 4 before the text.
+      expect(Math.min(...starts)).toBeLessThan(edge + 4);
+      const first = layoutMarkers(layout)[0]!.clusters;
+      expect(first.at(-1)!.x + first.at(-1)!.advance).toBeCloseTo(layout.lines[0]!.left - 4, 9);
     }
-    for (const level of [2, 3] as const) {
-      for (const marker of listMarkers(Array.from({ length: 400 }, () => N(level)))) {
-        expect(marker!.slot).toBeGreaterThanOrEqual(0.7 * marker!.text.length);
-      }
-    }
+    // Characters wider than the slot allows: the number starts at the slot and reaches the text.
+    const wide = new TextLayoutCache(widePort(1)).layout(numbered(10));
+    expect(layoutMarkers(wide)[9]!.clusters.map(({ x }) => x)).toEqual([0, 10, 20]);
+    expect(wide.lines[9]!.left).toBe(22);
+  });
+
+  it('puts a nested item further right than the item it stands under', () => {
+    const under = (paragraphs: readonly TextParagraph[]) => {
+      const layout = layoutOf(node(items(paragraphs.length), paragraphs));
+      return [lefts(layout).at(-2), lefts(layout).at(-1)];
+    };
+    const many = (count: number, entry: TextParagraph) =>
+      Array.from({ length: count }, () => entry);
+    // Ten items share the slot of 22; the next level adds its own 15.
+    expect(under([...many(10, N()), N(2)])).toEqual([22, 37]);
+    expect(under([...many(10, N()), B(2)])).toEqual([22, 37]);
+    // `viii.` at level 3 has a slot of 36 after two levels of 15.
+    expect(under([...many(8, N(3)), B(4)])).toEqual([66, 81]);
+    expect(under([...many(1000, N()), N(2)])).toEqual([36, 51]);
+    // The wider slot is the nested item's while it stands under that list only.
+    const layout = layoutOf(node(items(13), [...many(10, N()), N(2), P, B(2)]));
+    expect(lefts(layout).slice(-3)).toEqual([37, 0, 30]);
+    const skipped = layoutOf(node(items(3), [N(2), N(), B(3)]));
+    expect(lefts(skipped)).toEqual([30, 15, 45]);
+    // Every marker of a nested number starts right of where its parent's text starts.
+    const nested = layoutOf(node(items(11), [...many(10, N()), N(2)]));
+    expect(markersOf(nested).at(-1)).toEqual(['a.', 23]);
   });
 
   it('places a number with each alignment and with a vertical alignment', () => {

@@ -193,7 +193,7 @@ function workingBindings(
       ),
     ...(placeImage ? [{ chord: `${mod}+Shift+KeyK`, action: 'placeImage' }] : []),
     ...(copyAsPng ? [{ chord: `${mod}+Shift+KeyC`, action: 'copyAsPng' }] : []),
-    // V112-U2: text edit mode takes these whatever the keymap says.
+    // V112-U2: text edit mode takes these without a binding.
     { chord: 'Tab', action: 'shiftTextListLevel', args: { by: 1 } },
     { chord: 'Shift+Tab', action: 'shiftTextListLevel', args: { by: -1 } },
   ];

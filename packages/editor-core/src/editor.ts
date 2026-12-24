@@ -4065,7 +4065,8 @@ class EditorCore implements Editor {
         : { ok: true, ids: [] };
     }
     if (edit.id === null) return { ok: true, ids: [] };
-    if (this.endsBullet(edit, action)) return this.clearBullet(edit.id, edit.focus, action.type);
+    if (this.endsListItem(edit, action))
+      return this.leaveListItem(edit.id, edit.focus, action.type);
     if (action.type === 'lineBreak') {
       const start = Math.min(edit.anchor, edit.focus);
       return this.editText(edit.id, start, Math.max(edit.anchor, edit.focus), '\n', 'own');
@@ -4089,7 +4090,7 @@ class EditorCore implements Editor {
    * V70-E7: whether the action, at a collapsed caret, is Enter in an empty list paragraph or a
    * character-wise Backspace at the first offset of a list paragraph.
    */
-  private endsBullet(
+  private endsListItem(
     { id, anchor, focus }: TextEditState,
     action: Extract<TextEditKeyAction, { type: 'delete' | 'lineBreak' }>,
   ): boolean {
@@ -4106,7 +4107,7 @@ class EditorCore implements Editor {
    * V70-E7, V112-E6: clears the list of the paragraph at `offset`, as a step of its own; Enter
    * above the first level moves the paragraph one level out instead.
    */
-  private clearBullet(id: string, offset: number, action: 'delete' | 'lineBreak'): CommandResult {
+  private leaveListItem(id: string, offset: number, action: 'delete' | 'lineBreak'): CommandResult {
     const { anchor, focus, affinity } = this.textEdit!;
     const depth = this.undoStack.length;
     const node = this.document.nodes[id] as TextNodeV8;

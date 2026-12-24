@@ -54,12 +54,15 @@ export function numberMarker(n: number, level: number): string {
   return `${n}.`;
 }
 
-/** A list paragraph's marker text and its slot in ems (V112-L1 to L3); null for a plain one. */
-export type ListMarker = Readonly<{ text: string; slot: number; number: boolean }>;
+/**
+ * A list paragraph's marker text, its slot and its whole indent in ems (V112-L1 to L3); null for a
+ * plain one.
+ */
+export type ListMarker = Readonly<{ text: string; slot: number; indent: number; number: boolean }>;
 
 /** V112-L2, L3: the marker of each paragraph, numbers counted along their runs. */
 export function listMarkers(paragraphs: readonly TextParagraph[]): readonly (ListMarker | null)[] {
-  const markers: (ListMarker | null)[] = paragraphs.map(() => null);
+  const markers: (Omit<ListMarker, 'indent'> | null)[] = paragraphs.map(() => null);
   // The open run of numbers at each level: its paragraphs so far.
   const open = new Map<number, number[]>();
   const close = (from: number) => {
@@ -87,7 +90,22 @@ export function listMarkers(paragraphs: readonly TextParagraph[]): readonly (Lis
     members.push(index);
   });
   close(1);
-  return markers;
+  // V112-L1: the indent is the slots of the levels above, then the paragraph's own. A level above
+  // takes the slot of the nearest list paragraph before it at that level, while no shallower or
+  // plain paragraph stands between; a level without one takes a bullet's slot.
+  const above: number[] = [];
+  return markers.map((marker, index) => {
+    if (marker === null) {
+      above.length = 0;
+      return null;
+    }
+    const level = paragraphs[index]!.level ?? 1;
+    above.length = level - 1;
+    let indent = marker.slot;
+    for (let k = 0; k < level - 1; k += 1) indent += above[k] ?? LIST_INDENT;
+    above[level - 1] = marker.slot;
+    return { ...marker, indent };
+  });
 }
 
 /**
@@ -149,7 +167,6 @@ export function listSegments(node: TextNodeV8, whole: TextLayoutRequest): readon
   while (index < lists.length) {
     const start = at;
     const marker = markers[index]!;
-    const level = lists[index]!.level ?? 1;
     const listed = marker !== null;
     // Past the paragraph's LF, or past the text for the last one.
     do {
@@ -176,7 +193,7 @@ export function listSegments(node: TextNodeV8, whole: TextLayoutRequest): readon
       pieces.push({ ...whole.runs.at(-1)!, text: '' });
     }
     const first = whole.runs[runs[0]!]!;
-    const indent = marker === null ? 0 : ((level - 1) * LIST_INDENT + marker.slot) * first.size;
+    const indent = marker === null ? 0 : marker.indent * first.size;
     segments.push({
       start,
       runs,

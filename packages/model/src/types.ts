@@ -211,11 +211,11 @@ export type TextFlags = Readonly<{
 /** A run's weight and flags; a validated run holds no weight of 400. */
 export type TextTraits = Readonly<{ weight?: TextWeight }> & TextFlags;
 
-/** One paragraph of a text node (V70-S4): its list, absent for none. */
 /** V112-S1: the kinds of list a paragraph can be. */
 export type TextListKind = 'bullet' | 'number';
 /** V112-S1: a list paragraph's level below the first; absent is the first. */
 export type TextListLevel = 2 | 3 | 4 | 5;
+/** One paragraph of a text node (V70-S4, V112-S1): its list, absent for none, and its level. */
 export type TextParagraph = Readonly<{ list?: TextListKind; level?: TextListLevel }>;
 
 /**
