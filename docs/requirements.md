@@ -116,6 +116,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Align and distribute
 - Flip horizontal and vertical, in place (since 2026-12-23, approved by the user; [V-53 contract](plans/viz-v53-flip-contract.md)); images, text and instance content mirror too since 2026-12-24 ([V-67](plans/viz-v67-flip-content-contract.md)), and only custom shapes keep their direction
 - Outline stroke, which turns a stroke into an editable filled shape, and Simplify, which removes points of a path that its shape does not need (since 2026-12-24, picked from the feature inventory under the user's request for new work; [V-75 contract](plans/viz-v75-outline-simplify-contract.md))
+- Number keys set the opacity of the selected layers: `5` is 50%, `0` is 100%, and two quick digits such as `4` `5` are 45% (since 2026-12-24, requested by the user; [V-73 contract](plans/viz-v73-opacity-keys-contract.md))
 - Snapping to object/frame edges and centers, equal spacing, and rotation angles
 - Rulers, page guides and frame layout grids (grid, columns, rows), with snapping to guides and grid lines (since 2026-11-12, requested by the user; [V-38 contract](plans/viz-v38-rulers-guides-grids-contract.md))
 - A per-page canvas background colour and a canvas-wide grid with its colour and size, shown with the Grids toggle (since 2026-11-13, requested by the user; [V-41 contract](plans/viz-v41-canvas-background-grid-contract.md))
@@ -137,8 +138,10 @@ All persistent changes occur through commands and transactions. Continuous point
 - Optional IndexedDB adapter with autosave
 - Restore document content and the last open page
 - The next-host studio autosaves by default, warns before leaving with unsaved work, and never lets one tab silently replace another tab's saved work (since 2026-12-23, [V-43](plans/viz-v43-default-autosave-contract.md))
-- The studio can start a new, blank document, and asks before it replaces a document that is not blank (since 2026-12-23, approved by the user; [V-51](plans/viz-v51-new-document-contract.md))
-- Do not restore transient selection, hover, zoom, or panel state initially
+- The studio can start a new, blank document (since 2026-12-23, approved by the user; [V-51](plans/viz-v51-new-document-contract.md))
+- The studio keeps several named files in the browser: a new or opened document is added and replaces none, a list opens, renames and deletes them, and it asks before work that is not stored is left (since 2026-12-24, asked for by the user; [V-66](plans/viz-v66-stored-files-contract.md)). Where the browser stores nothing it asks before it replaces a document that is not blank
+- The studio reopens a file at its last canvas position and zoom (since 2026-12-24, [V-66](plans/viz-v66-stored-files-contract.md))
+- Do not restore transient selection, hover, or panel state initially
 
 ## Path rendering failures
 

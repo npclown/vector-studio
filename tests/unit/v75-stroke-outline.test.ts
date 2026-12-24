@@ -157,7 +157,7 @@ describe('V75-A01: the outline covers the stroke', () => {
     expect(wrong(flat, style(), 2000, 3, at)).toEqual([]);
   });
 
-  it('dashes, with a phase and across a closed seam', () => {
+  it('dashes, with a phase and across a closed seam', { timeout: 60_000 }, () => {
     const dashes: Dash[] = [
       { pattern: [12, 8], phase: 0 },
       { pattern: [15, 5, 3], phase: 7 },

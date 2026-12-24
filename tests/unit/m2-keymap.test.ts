@@ -289,6 +289,16 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'Ctrl+[',
       'Ctrl+]',
       'Delete',
+      'Digit0',
+      'Digit1',
+      'Digit2',
+      'Digit3',
+      'Digit4',
+      'Digit5',
+      'Digit6',
+      'Digit7',
+      'Digit8',
+      'Digit9',
       'Enter',
       'Escape',
       'KeyF',
@@ -1068,6 +1078,12 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
       },
       check: (s) => expect(s.target.query({ type: 'node', id: s.b })?.opacity).toBe(0.5),
     },
+    // V-73 contract, V73-K1 (tests/unit/v73-opacity-keys.test.ts has the rest).
+    ...[1, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9].map((opacity, digit): Case => ({
+      chord: `${digit}`,
+      key: `${digit}`,
+      check: (s) => expect(s.target.query({ type: 'node', id: s.b })?.opacity).toBe(opacity),
+    })),
   ];
 
   it('the cases cover exactly the default bindings', () => {

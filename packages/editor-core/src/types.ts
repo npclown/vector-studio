@@ -103,6 +103,11 @@ export type InputEvent =
        * rule 1): an IME is processing the key. Read in text edit mode only.
        */
       ime?: boolean;
+      /**
+       * `KeyboardEvent.timeStamp`: milliseconds on any steady clock (V-73 contract, V73-I1). Two
+       * opacity digits make one number only when both have it.
+       */
+      time?: number;
       modifiers: Modifiers;
     }>
   | Readonly<{ kind: 'keyup'; key: string; code?: string; modifiers: Modifiers }>
