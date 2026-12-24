@@ -1,6 +1,6 @@
 # V-68 contract: image fills on component instances
 
-Status: contract r2 (r1 review NOT READY; its findings are applied, section 7), implemented, in review. Full tier (public command field, user-visible behaviour). Visualization-track item [V-68](d9-visualization-track.md#status-index). The user asked on 2026-12-24 for the missing features of the gap list to be built ("빠진 기능들도 ... 가능하면 동시에 작업해"); this is its item "image fills on instances". The choices in section 2 are the recommended options under the standing rule (추천안 자동 채택 2026-12-24).
+Status: DONE 2026-12-24 (#629); contract r2 (r1 review NOT READY; its findings are applied, section 7). Full tier (public command field, user-visible behaviour). Visualization-track item [V-68](d9-visualization-track.md#status-index). The user asked on 2026-12-24 for the missing features of the gap list to be built ("빠진 기능들도 ... 가능하면 동시에 작업해"); this is its item "image fills on instances". The choices in section 2 are the recommended options under the standing rule (추천안 자동 채택 2026-12-24).
 
 ## 1. Need
 
@@ -63,3 +63,4 @@ V37's `setInstanceOverride` entry and panel paragraph, V54-S5, its E2 and A03, V
 - Contract review r1 (2026-12-24, independent reviewer): NOT READY, one blocking finding (B1: a restored image was not drawn), six should-fix and ten nits. All applied in r2 in the reviewer's wording or with its proposed fix. The Primary accepted r2 without another contract review; the diff review checks the changes again.
 - Cloud container (2026-12-24, Chromium headless on SwiftShader, Node 24.22.1): `test:unit` 6,936 of 6,936; `test:v68-instance-image` 1/1 with its pixel checks, `test:v37-next-host` 1/1, `test:v54-copy-style` 1/1, `test:v35-next-host` 3/3 and `test:m8-next-host` 18/18. Without the projector's image table check the three V68-A03 cases for a restored image fail.
 - Diff review (2026-12-24, on `5b9f636`): READY WITH FOLLOW-UPS, no blocking finding; two should-fix (a lost image's empty thumbnail, a test of the size limit) and five nits, all applied.
+- Headed on the main PC (2026-12-24, `30eb616`): 42 of 42, 21 each in Chrome and Edge, none skipped or flaky: `test:v68-instance-image` 1/1, `test:v37-next-host` 1/1, `test:v54-copy-style` 1/1, `test:m8-next-host` 18/18 per browser. Suite results only; no separate walk through the panel by hand.
