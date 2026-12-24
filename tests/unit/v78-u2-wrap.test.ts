@@ -684,7 +684,8 @@ describe('V78-A09 cost', () => {
       return performance.now() - start;
     }).sort((a, b) => a - b);
     console.log(`V78-A09 1000 participants in lines, median ${times[2]!.toFixed(3)} ms`);
-    // As V34-A08: the bound holds in the cloud container; CI runners only log.
-    if (process.env.CI === undefined) expect(times[2]!).toBeLessThanOrEqual(5);
+    // Checked by the recorded sequential command (docs/evidence/v78), which sets V78_COST; beside
+    // other work, as in the whole suite, this only logs.
+    if (process.env.V78_COST === '1') expect(times[2]!).toBeLessThanOrEqual(5);
   });
 });
