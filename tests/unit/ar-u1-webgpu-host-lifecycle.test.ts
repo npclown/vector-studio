@@ -41,6 +41,9 @@ vi.mock('@vector-studio/renderer-webgpu', () => ({
     dispose() {
       log.push('dispose backend');
     }
+    resize(cssSize: { width: number; height: number }, devicePixelRatio: number) {
+      log.push(`resize ${cssSize.width}x${cssSize.height}@${devicePixelRatio}`);
+    }
     attachPrimitiveFrameSource() {
       log.push('attach');
       return { dispose: () => log.push('dispose source') };
@@ -112,6 +115,14 @@ describe('AR-U1 webgpu-host factory lifecycle', () => {
       'dispose stroke',
       'dispose fill',
     ]);
+  });
+
+  it("V63-A2: the handle's resize reaches the backend and creates nothing", async () => {
+    const handle = await createWebGpuRendererFactory({ wasm: EMPTY })(canvas, size);
+    log.length = 0;
+    handle.resize({ width: 30, height: 20, devicePixelRatio: 1.5 });
+    expect(log).toEqual(['resize 30x20@1.5']);
+    handle.dispose();
   });
 
   it('cleans up and throws WebGpuUnavailableError when WebGPU is unsupported', async () => {

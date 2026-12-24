@@ -39,9 +39,10 @@ import {
   type EditContext,
   type EditResult,
 } from './edit-support.js';
-import { sourceAppearance } from './expansion.js';
+import { mirroredAppearance, sourceAppearance } from './expansion.js';
 import { paintFill } from './fills.js';
 import { deepFreeze } from './freeze.js';
+import { withAssets } from './image-commands.js';
 import { isLocked } from './hit-test.js';
 import { setBindings } from './table-commands.js';
 import { restyleText, textLength } from './text.js';
@@ -128,14 +129,18 @@ export function copiedStyle(document: DocumentV8, node: NodeV8): CopiedStyle {
       : {}),
     bindings:
       node.type === 'instance' && source !== undefined
-        ? instanceBindings(node, source)
+        ? instanceBindings(node, source, drawn as SymbolNodeV8)
         : { ...node.bindings },
     images,
   });
 }
 
 /** V54-S6: the symbol's bindings of what `instance` does not override, and its own opacity's. */
-function instanceBindings(instance: InstanceNodeV8, source: SymbolNodeV8): Bindings {
+function instanceBindings(
+  instance: InstanceNodeV8,
+  source: SymbolNodeV8,
+  drawn: Pick<SymbolNodeV8, 'fills' | 'stroke'>,
+): Bindings {
   const overrides = instance.overrides;
   const own =
     overrides !== undefined && Object.hasOwn(overrides, source.id) ? overrides[source.id]! : {};
@@ -143,9 +148,12 @@ function instanceBindings(instance: InstanceNodeV8, source: SymbolNodeV8): Bindi
   const take = (key: BindingKey, ref: BindingRef | undefined) => {
     if (ref !== undefined) refs[key] = ref;
   };
-  if (own.fills === undefined) take('fill', source.bindings?.fill);
+  // V67-E6: a paint the instance's flip mirrored is no longer its style's.
+  if (own.fills === undefined && same(drawn.fills, source.fills)) {
+    take('fill', source.bindings?.fill);
+  }
   if (own.stroke === undefined) {
-    take('stroke', source.bindings?.stroke);
+    if (same(drawn.stroke, source.stroke)) take('stroke', source.bindings?.stroke);
     take('strokeWidth', source.bindings?.strokeWidth);
   }
   take('opacity', instance.bindings?.opacity);
@@ -309,15 +317,21 @@ function withRootOverride(
   const own: { -readonly [K in keyof NodeOverride]: NodeOverride[K] } = {
     ...(Object.hasOwn(current, source.id) ? current[source.id] : {}),
   };
+  // V67-E6: compared as drawn, and stored in the symbol's space.
+  const drawn = mirroredAppearance(instance, source);
+  // What the instance shows already stays as it is stored, since a mirrored gradient can round.
+  const shown = sourceAppearance(instance, source);
+  const stored = (paints: Partial<Pick<SymbolNodeV8, 'fills' | 'stroke'>>) =>
+    mirroredAppearance(instance, { fills: [], stroke: null, ...paints });
   const fills = fillPart(style)?.fills;
-  // V54-S5: a style with an image fill leaves an instance's fills unchanged.
-  if (fills !== undefined && !fills.some((fill) => isImagePaint(fill.paint))) {
-    if (same(fills, source.fills)) delete own.fills;
-    else own.fills = fills;
+  if (fills !== undefined) {
+    if (same(fills, drawn.fills)) delete own.fills;
+    else if (!same(fills, shown.fills)) own.fills = stored({ fills }).fills;
   }
   if (style.stroke !== undefined) {
-    if (same(style.stroke, source.stroke)) delete own.stroke;
-    else own.stroke = style.stroke;
+    if (same(style.stroke, drawn.stroke)) delete own.stroke;
+    else if (!same(style.stroke, shown.stroke))
+      own.stroke = stored({ stroke: style.stroke }).stroke;
   }
   const overrides = Object.fromEntries(
     [
@@ -330,6 +344,12 @@ function withRootOverride(
   const rest = same(style.effects, source.effects) ? { ...base, effects: [] } : base;
   return Object.keys(overrides).length === 0 ? rest : { ...rest, overrides };
 }
+
+/** The fills `instance` overrides its symbol's root layer with, or undefined. */
+const rootFills = ({ overrides, symbol }: InstanceNodeV8): readonly Fill[] | undefined =>
+  overrides !== undefined && Object.hasOwn(overrides, symbol)
+    ? overrides[symbol]!.fills
+    : undefined;
 
 /** What a text's layout depends on besides its characters: not its colours or underlines. */
 function typography({ runs, align, letterSpacing, lineHeight }: TextNodeV8): string {
@@ -379,6 +399,8 @@ export function pasteStyle(
   }
   const draft = new Draft(document);
   const style = resolved(copied, draft.tables);
+  const assets = Object.entries(style.images).map(([key, asset]) => ({ key, asset }));
+  const paths = assets.map(({ key }) => `/images/${key}`);
   // V54-S5: instances last, so each compares with its symbol as the paste leaves it.
   const nodes = ids.map((id) => document.nodes[id]!);
   const isInstance = (node: NodeV8) => node.type === 'instance';
@@ -394,13 +416,26 @@ export function pasteStyle(
     if (!result.ok) return fail(result.code, nodePath(node.id, result.path));
     const rejected = custom.check(deepFreeze(result.node));
     if (rejected !== null) return fail(rejected.code, nodePath(node.id, rejected.path));
-    if (sameNode(result.node, node)) continue;
+    // V68-C2: the images come with the fills; a key held with other data is refused.
+    const takesFills = 'fills' in result.node || result.node.type === 'instance';
+    const table = withAssets(draft.images, takesFills ? assets : [], paths);
+    if ('ok' in table) return table;
+    if (sameNode(result.node, node) && table.images === draft.images) continue;
+    if (result.node.type === 'instance') {
+      const fills = rootFills(result.node);
+      const changed = !same(fills, rootFills(node as InstanceNodeV8));
+      for (const [index, { paint }] of (changed ? (fills ?? []) : []).entries()) {
+        if (isImagePaint(paint) && !Object.hasOwn(table.images ?? {}, paint.image)) {
+          const symbol = result.node.symbol.replaceAll('~', '~0').replaceAll('/', '~1');
+          const at = `/overrides/${symbol}/fills/${index}/paint/image`;
+          return fail('editor.image-invalid', nodePath(node.id, at));
+        }
+      }
+    }
+    draft.setImages(table.images);
     draft.setChecked(result.node, true);
     if (node.type === 'text' && typography(node) !== typography(result.node as TextNodeV8)) {
       draft.markTextRefit(node.id);
-    }
-    if ('fills' in result.node && Object.keys(style.images).length > 0) {
-      draft.setImages({ ...draft.images, ...style.images });
     }
   }
   if (draft.touched.size === 0) return unchanged;

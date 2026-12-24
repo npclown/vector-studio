@@ -6,6 +6,7 @@ import type {
   RendererSceneSynchronization,
   SceneApplyResult,
   SceneBlendMode,
+  SceneAffine,
   SceneEffect,
   SceneIdentity,
   SceneImagePaint,
@@ -23,6 +24,7 @@ import type {
   DocumentV8,
   Effect,
   Fill,
+  ContentFlip,
   FillPaint,
   Frame,
   ImageAsset,
@@ -33,7 +35,7 @@ import type {
   Stroke,
   TextNodeV8,
 } from '@vector-studio/model';
-import { fillDraws } from './fills.js';
+import { fillDraws, imageKeys } from './fills.js';
 import { DEFAULT_PAGE_BACKGROUND, MAX_FILLS, isImagePaint } from '@vector-studio/model';
 import {
   ExpansionCache,
@@ -41,7 +43,7 @@ import {
   type Expansion,
   type ExpansionResult,
 } from './expansion.js';
-import { localTransform } from './geometry.js';
+import { localTransform, multiply, type Matrix } from './geometry.js';
 import { lineDashes, type LineDash } from './line-dash.js';
 import { nodeText, type TextLayouter } from './text.js';
 import type { DiagnosticEvent } from './types.js';
@@ -250,9 +252,30 @@ export function composePaint(
  * `fill` the image scaled by `max(w/iw, h/ih)` and centred, `fit` by `min` and centred; `tile`
  * `iw·scale × ih·scale` from the top-left. Wraps: `stretch`, `fill` extend on both axes; `fit`
  * extends on the axis the image spans and decals the letterboxed one (both extend when the
- * aspects match); `tile` repeats on both. Null for a zero-size axis, no table or no entry.
+ * aspects match); `tile` repeats on both. A flipped paint is then
+ * mirrored (V67-E2). Null for a zero-size axis, no table or no entry.
  */
 function composeImagePaint(
+  paint: Extract<FillPaint, { kind: 'image' }>,
+  width: number,
+  height: number,
+  images: ImageProjection,
+): SceneImagePaint | null {
+  const upright = uprightImagePaint(paint, width, height, images);
+  if (upright === null || (paint.flipX !== true && paint.flipY !== true)) return upright;
+  // V67-E2: the placed image mirrored in the node's box.
+  const transform = multiply(flipTransform(paint, width, height), upright.transform);
+  return { ...upright, transform: transform.map((v) => v + 0) as unknown as SceneAffine };
+}
+
+/** V67-S1: the mirror of a `width` by `height` box by `flip`, in the box's own axes. */
+function flipTransform(flip: ContentFlip, width: number, height: number): Matrix {
+  const x = flip.flipX === true;
+  const y = flip.flipY === true;
+  return [x ? -1 : 1, 0, 0, y ? -1 : 1, x ? width : 0, y ? height : 0];
+}
+
+function uprightImagePaint(
   paint: Extract<FillPaint, { kind: 'image' }>,
   width: number,
   height: number,
@@ -841,6 +864,34 @@ function filledContent(
   }
 }
 
+/**
+ * V67-R1: the transform of a flipped text, whose layout is mirrored in its frame, and its effects
+ * with each mirrored axis's shadow offset negated, since the renderer maps offsets through that
+ * transform and a shadow keeps its side.
+ */
+function mirroredText(
+  node: TextNodeV8,
+  emit: EffectProjection,
+): { transform: SceneAffine; effects?: readonly SceneEffect[] } {
+  const { width, height } = node.frame;
+  const effects = node.effects.map((effect) =>
+    'offsetX' in effect
+      ? {
+          ...effect,
+          offsetX: node.flipX === true ? 0 - effect.offsetX : effect.offsetX,
+          offsetY: node.flipY === true ? 0 - effect.offsetY : effect.offsetY,
+        }
+      : effect,
+  );
+  return {
+    transform: multiply(
+      localTransform(node.frame, node.rotation),
+      flipTransform(node, width, height),
+    ),
+    ...effectField(effects, emit),
+  };
+}
+
 /** The scene ID of fill `index` of an expanded leaf (V35-P2). */
 export function fillLeafId(nodeId: string, index: number): string {
   return `${nodeId}\u0000fill${index}`;
@@ -908,6 +959,7 @@ export function projectLeaf(
         : [
             {
               ...base,
+              ...(node.flipX === true || node.flipY === true ? mirroredText(node, effects) : {}),
               ...blendField(node.blendMode, false, blend),
               ...textContent(node, layout(node)),
             },
@@ -1721,6 +1773,35 @@ export class SceneProjector {
     this.clearSent = key;
   }
 
+  /** The image table of the last projection's document. */
+  private table: DocumentV8['images'];
+
+  /**
+   * V68-C1: an instance override may name an image the table does not hold (V56-R2). When entries
+   * come or go, the instances whose overrides name one are projected again past the identity-keyed
+   * memo, which does not see the table; they keep their other expanded entries, as in `relayout`.
+   */
+  private syncImageTable(document: DocumentV8): void {
+    const before = this.table ?? {};
+    const after = document.images ?? {};
+    if (!this.images || this.table === document.images) return;
+    this.table = document.images;
+    const at = (table: typeof after, key: string) =>
+      Object.hasOwn(table, key) ? table[key] : undefined;
+    const keys = [...Object.keys(before), ...Object.keys(after)];
+    const changed = new Set(keys.filter((key) => at(before, key) !== at(after, key)));
+    if (changed.size === 0) return;
+    const names = (node: NodeV8) => imageKeys(node).some((key) => changed.has(key));
+    for (const [id, entry] of this.memo) {
+      if (entry.instance === undefined || !names(entry.node)) continue;
+      const expanded = new Map(
+        [...entry.instance.expanded].filter(([, held]) => !names(held.node)),
+      );
+      this.memo.set(id, { ...entry, instance: { ...entry.instance, result: null, expanded } });
+      this.scoped = false;
+    }
+  }
+
   /** The full snapshot of `replace`, also after `resync-required` and a bookkeeping retry. */
   private sendSnapshot(
     document: DocumentV8,
@@ -1729,6 +1810,7 @@ export class SceneProjector {
     retried = false,
   ): void {
     if (this.disposed) return;
+    this.syncImageTable(document);
     this.page = page;
     this.release(document, touched);
     this.scoped = false;
@@ -1823,6 +1905,7 @@ export class SceneProjector {
 
   private changeScene(document: DocumentV8, page: string, touched: readonly string[]): void {
     if (this.disposed) return;
+    this.syncImageTable(document);
     const excluded = this.excluded.size;
     const retry = this.release(document, touched);
     if (this.excluded.size !== excluded) this.scoped = false;
@@ -2523,8 +2606,8 @@ export class SceneProjector {
    * V32-S4: without the images option, the first projection of the page that holds a visible
    * image fill raises `editor.renderer-unsupported` (`unsupported-feature`) with those document
    * node IDs, sorted; later ones raise nothing until `replace` (attach, load, page switch). An
-   * instance counts through its source's fills and its expansion (a symbol of any page); mask
-   * sources do not count, since they project as coverage.
+   * instance counts through its effective root fills (V68-C4) and its expansion (a symbol of any
+   * page); mask sources do not count, since they project as coverage.
    */
   private noteImages(document: DocumentV8, units: readonly string[]): void {
     if (this.images || this.imagesReported) return;
@@ -2554,7 +2637,9 @@ export class SceneProjector {
               draws(inner, (key) => expansion.expansion.nodes.get(key)),
             )
           : false;
-      if ((source !== undefined && draws(source, own)) || expanded) named.push(id);
+      const root =
+        source?.type === 'symbol' ? { ...source, ...sourceAppearance(node, source) } : undefined;
+      if ((root !== undefined && draws(root, own)) || expanded) named.push(id);
     }
     if (named.length === 0) return;
     this.imagesReported = true;

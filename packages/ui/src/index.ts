@@ -127,6 +127,7 @@ export type {
   PlaceImagesOutcome,
   ImageAsset,
   ImageAssetInput,
+  ContentFlip,
   ImagePaint,
   ImageScaleMode,
   FillPaint,

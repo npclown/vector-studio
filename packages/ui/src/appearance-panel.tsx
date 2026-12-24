@@ -1,7 +1,4 @@
 import {
-  imageAssetFromBlob,
-  pickImageFiles,
-  raiseImageNotice,
   useEditor,
   useEditorCommands,
   useEditorSelector,
@@ -60,6 +57,7 @@ import {
   type PaintKind,
 } from './appearance-model.js';
 import { ColorWell, Swatches } from './color-controls.js';
+import { chooseImageAsset } from './image-choice.js';
 import { Choice, Row, TextField } from './fields.js';
 import {
   addFillCommand,
@@ -242,7 +240,7 @@ function PaintControls({
 }
 
 /** What the fill's image controls need (V32-H3). */
-type ImageSupport = Readonly<{
+export type ImageSupport = Readonly<{
   /** The nodes the image fill commands address. */
   ids: readonly string[];
   /** The document's image table, for the thumbnail. */
@@ -282,13 +280,17 @@ function useThumbnailUrl(
  * The image fill's controls (V32-H3): a thumbnail of the first selected image, "Choose image…",
  * the scale mode and, for Tile, the scale in percent (100 is the image's own size).
  */
-function ImageControls({
+export function ImageControls({
   paints,
   image,
+  prefix = 'Fill',
 }: {
   paints: readonly (FillPaint | null)[];
   image: ImageSupport;
+  /** Starts the labels; its slug starts the test IDs. */
+  prefix?: string;
 }) {
+  const slug = prefix.toLowerCase().replaceAll(' ', '-');
   const lead = leadImage(paints);
   const modes = new Set(paints.map((paint) => (isImagePaint(paint) ? paint.scaleMode : null)));
   const scales = new Set(paints.map((paint) => (isImagePaint(paint) ? paint.scale : null)));
@@ -297,23 +299,23 @@ function ImageControls({
   return (
     <>
       <Row>
-        {lead !== null && (
+        {lead !== null && Object.hasOwn(image.images ?? {}, lead.image) && (
           <img
-            data-testid="fill-image-thumbnail"
-            alt="Fill image"
+            data-testid={`${slug}-image-thumbnail`}
+            alt={`${prefix} image`}
             src={src ?? undefined}
             width={32}
             height={32}
             style={{ objectFit: 'contain', background: '#8883' }}
           />
         )}
-        <button type="button" data-testid="fill-image-choose" onClick={() => image.choose()}>
+        <button type="button" data-testid={`${slug}-image-choose`} onClick={() => image.choose()}>
           Choose image…
         </button>
       </Row>
       <Row>
         <Choice
-          label="Fill scale mode"
+          label={`${prefix} scale mode`}
           value={mode}
           options={IMAGE_SCALE_MODES}
           format={(option) => IMAGE_SCALE_MODE_LABELS[option]}
@@ -321,7 +323,7 @@ function ImageControls({
         />
         {mode === 'tile' && (
           <TextField
-            label="Tile scale"
+            label={prefix === 'Fill' ? 'Tile scale' : `${prefix} tile scale`}
             value={scales.size === 1 ? tileScaleText([...scales][0]!) : null}
             commit={(text) => {
               const command = tileScaleCommand(image.ids, text);
@@ -974,13 +976,8 @@ export function AppearancePanel({ layout = 'aside' }: AppearancePanelProps) {
     },
     choose: () => {
       void (async () => {
-        const file = (await pickImageFiles())[0];
-        if (file === undefined) return;
-        const asset = await imageAssetFromBlob(file).catch(() => null);
-        if (asset === null) {
-          raiseImageNotice(editor, [file.name]);
-          return;
-        }
+        const asset = await chooseImageAsset(editor);
+        if (asset === null) return;
         const result = execute({
           type: 'setImageFill',
           ids: fillIds,
