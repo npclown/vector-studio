@@ -65,7 +65,7 @@ It amends the [M2 contract](mvp-m2-interaction-contract.md), sections 4.1, 4.2, 
 
 - No outline shows which inner layer a Ctrl+click would take before it is pressed.
 - A selected sibling outside the view stays outside; `Shift+2` zooms to it.
-- `Ctrl+M` is not shown in the studio, so a keyboard user has to be told of it; the host API document names it, and a list of shortcuts in the studio, which is later work, is to show it. In Edge on Windows Ctrl+M mutes the tab; on the canvas it no longer does. That Edge gives the page the key first is not shown by Playwright, which sends keys to the page: NOT RUN until tried by hand.
+- Only the studio's shortcut list ([V-94](viz-v94-shortcuts-contract.md)) and the host API document name `Ctrl+M`, so a host without that list has to tell keyboard users of it. In Edge on Windows Ctrl+M mutes the tab; on the canvas it no longer does. That Edge gives the page the key first is not shown by Playwright, which sends keys to the page: NOT RUN until tried by hand.
 - Alt pressed while a press waits and let go after it reaches the browser, which may open its menu on Windows (not tried).
 - After switching to another window and back, `Ctrl+M` is needed although the focus once came by Tab. A Ctrl+Tab whose Ctrl is let go before Tab counts as coming by Tab.
 - After coming to the canvas by Tab, another key or a press is needed before Tab selects siblings.
@@ -81,4 +81,5 @@ It amends the [M2 contract](mvp-m2-interaction-contract.md), sections 4.1, 4.2, 
 - Main PC, 2026-12-24, headed Chrome and Edge at e810c7a7, before the merge with V-91: 176/176. Each browser: v93 4/4, m2 6/6, m3 1/1, m4 5/5, m6b 19/19, m8 18/18, v37 1/1, v38 7/7, v47 2/2, v57 12/12, v66 13/13.
 - Cloud container, headless Chromium, after the merges with V-91 and V-92: `pnpm check` 8,079/8,079; after V-91 alone, `test:v93-select-inner` 4/4, `test:m2-next-host` 6/6, `test:v57-canvas-focus` 12/12. `test:v38-rulers` fails there in one test that captures a frame ("the backend is failed"), with and without V-93.
 - Review of the merge with V-91 (`reviewer`), 2026-12-24: READY WITH FOLLOW-UPS; taken.
+- Main PC, 2026-12-24, headed Chrome and Edge at 9d5169a7, after the merges with V-91 and V-92: 52/52. Each browser: v93 4/4, v57 12/12, v91 4/4, m2 6/6.
 - NOT RUN: `Ctrl+M` in Edge from a physical keyboard, a hand check for the user; a Mac.

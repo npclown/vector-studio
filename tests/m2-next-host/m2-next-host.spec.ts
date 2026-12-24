@@ -384,6 +384,66 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
     expect(await frameOf(page, ids.a)).toEqual(before);
   }
 
+  // V-94: the selection aligns with a rectangle at (300, 300), 20 by 20, then all is undone.
+  const anchor = await page.evaluate(() => {
+    const result = window.__p5Host!.editor.execute({
+      type: 'createRectangle',
+      frame: { x: 300, y: 300, width: 20, height: 20 },
+    });
+    if (!result.ok) throw new Error(result.code);
+    return result.ids[0]!;
+  });
+  const select = (selected: string[]) =>
+    page.evaluate(
+      (wanted) => window.__p5Host!.editor.execute({ type: 'setSelection', ids: wanted }),
+      selected,
+    );
+  await select([ids.a, anchor]);
+  const at = (await frameOf(page, ids.a))!;
+  for (const [chord, expected] of [
+    ['Alt+A', at.x],
+    ['Alt+D', 320 - at.width],
+    ['Alt+H', (at.x + 320 - at.width) / 2],
+  ] as const) {
+    await step(chord);
+    expect((await frameOf(page, ids.a))!.x).toBe(expected);
+    await press(page, 'Mod+Z');
+  }
+  for (const [chord, expected] of [
+    ['Alt+W', at.y],
+    ['Alt+S', 320 - at.height],
+    ['Alt+V', (at.y + 320 - at.height) / 2],
+  ] as const) {
+    await step(chord);
+    expect((await frameOf(page, ids.a))!.y).toBe(expected);
+    await press(page, 'Mod+Z');
+  }
+  await step('Mod+Alt+G');
+  const [framed] = (await snapshotOf(page)).selection;
+  expect((await readDocument(page)).nodes[framed!]).toMatchObject({
+    type: 'frame',
+    children: expect.arrayContaining([ids.a, anchor]),
+  });
+  await press(page, 'Mod+Z');
+  await select([ids.a]);
+  await step('Shift+X');
+  expect((await readDocument(page)).nodes[ids.a]).toMatchObject({
+    fills: [],
+    stroke: { color: RED },
+  });
+  await press(page, 'Mod+Z');
+  await press(page, 'Mod+Z');
+  expect((await readDocument(page)).nodes[anchor]).toBeUndefined();
+  await select([ids.a]);
+  // The layer tree of this page opens its field, which takes the focus.
+  await step('F2');
+  await expect(page.getByRole('textbox', { name: 'layer name' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await focusCanvas(page);
+  // This page has no shortcut list: the keys only reach the editor.
+  await step('Ctrl+Shift+?');
+  await step('Ctrl+Shift+Slash');
+
   // V-73: each digit sets the opacity of `a`; the undo between them keeps them single.
   const opacityOf = async (id: string) => (await readDocument(page)).nodes[id]!.opacity;
   for (let digit = 1; digit <= 9; digit += 1) {

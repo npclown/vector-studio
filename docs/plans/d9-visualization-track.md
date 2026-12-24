@@ -104,6 +104,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-92 | Number fields take simple calculations and percentages, and the arrow keys step them (comparison with Figma, 2026-12-24) | Full | Done | Done 2026-12-24 (#661), headed Chrome and Edge; [contract](viz-v92-number-fields-contract.md) |
 | V-88 | Reusable effect styles (shadows and blurs), and updating a text or effect style from the selection (V-81 limits, 2026-12-24) | Full | Done | Done 2026-12-24 (#656), headed Chrome and Edge 102/102; [contract](viz-v88-effect-styles-contract.md) |
 | V-93 | Select inner layers directly: Ctrl+click, Shift+Enter for the parent, Tab for the siblings (inventory 2026-12-24) | Full | Done | Done 2026-12-24 (#662), headed Chrome and Edge ([contract and record](viz-v93-select-inner-contract.md#7-record)) |
+| V-94 | A list of all shortcuts, and shortcuts for aligning, renaming, framing the selection and swapping fill and stroke (inventory 2026-12-24) | Full | Done | Done 2026-12-25 (#663); [contract](viz-v94-shortcuts-contract.md), [record](../evidence/v94/record.md) |
 
 ## V-1: path appearance editing
 

@@ -1,5 +1,6 @@
 import {
   useActivePage,
+  useEditor,
   useEditorCommands,
   useEditorSelector,
   usePages,
@@ -77,7 +78,8 @@ function useRefusal(): [string | null, (result: CommandResult | null) => void] {
   return [refusal, (result) => setRefusal(result !== null && !result.ok ? result.code : null)];
 }
 
-type Draft = Readonly<{ id: string; value: string; invalid: boolean }>;
+/** `opening` counts the starts: a restart gets a new textbox, which takes the focus again. */
+type Draft = Readonly<{ id: string; value: string; invalid: boolean; opening: number }>;
 
 /**
  * A rename textbox's state: `start` opens it on a target, `commit` (Enter or blur) applies the
@@ -90,11 +92,13 @@ function useRename(
   const [draft, setDraft] = useState<Draft | null>(null);
   // Enter closes the textbox, and the browser may then blur it: commit only once per opening.
   const open = useRef<string | null>(null);
+  const openings = useRef(0);
   return {
     draft,
     start: (id: string, value: string) => {
       open.current = id;
-      setDraft({ id, value, invalid: false });
+      openings.current += 1;
+      setDraft({ id, value, invalid: false, opening: openings.current });
     },
     change: (value: string) => {
       setDraft((current) => (current === null ? null : { ...current, value, invalid: false }));
@@ -145,6 +149,8 @@ function NameInput({
       autoFocus
       value={draft.value}
       style={NAME_INPUT}
+      // V94-U4: typing replaces the name.
+      onFocus={(event) => event.currentTarget.select()}
       onChange={(event) => onChange(event.target.value)}
       onKeyDown={onKeyDown}
       onBlur={onCommit}
@@ -339,6 +345,7 @@ const LayerRowItem = memo(function LayerRowItem({
       ) : null}
       {draft !== null ? (
         <NameInput
+          key={draft.opening}
           label="layer name"
           draft={draft}
           onChange={actions.renameChange}
@@ -408,8 +415,9 @@ function rowIndexOf(target: EventTarget | null): number | null {
  * nodes front first, indented by depth, each row (`layer-<id>`) with its name and type. A
  * container's caret (`layer-toggle-<id>`) expands or collapses it (React state); an instance's
  * expansion is not listed. Clicking a name selects the node (`setSelection [id]`), with Shift or
- * Mod it toggles it; selected rows are marked (`data-selected`, a pressed name). A double-click
- * renames (`setNodeProps name` on Enter or blur), `layer-visible-<id>` hides or shows the node
+ * Mod it toggles it; selected rows are marked (`data-selected`, a pressed name). A double-click,
+ * or the canvas's `rename` key (V94-U4), renames (`setNodeProps name` on Enter or blur),
+ * `layer-visible-<id>` hides or shows the node
  * (`setNodeProps visible`), `layer-lock-<id>` locks or unlocks it (`setNodeProps locked`, V31-U1;
  * both buttons carry `data-layer-flag`, and `data-active` when the row is hidden or locked, so a
  * host stylesheet can reveal the inactive ones on hover by opacity), and the forward, backward, front and back buttons reorder the
@@ -476,6 +484,25 @@ export function LayerTree({ height = TREE_HEIGHT }: LayerTreeProps = {}) {
     renameCommit: () => latest.current.rename.commit(),
     renameCancel: () => latest.current.rename.cancel(),
   }));
+
+  // V94-U4: the canvas's rename key opens the row's field, inside whatever holds the layer; the
+  // field takes the focus, which scrolls it into view.
+  const editor = useEditor();
+  useEffect(
+    () =>
+      editor.subscribe((event) => {
+        if (event.type !== 'request' || event.request !== 'rename') return;
+        const { nodes } = editor.getSnapshot().document;
+        const node = nodes[event.id]!;
+        const above: string[] = [];
+        for (let up = nodes[node.parent]; up !== undefined; up = nodes[up.parent]) {
+          above.push(up.id);
+        }
+        setExpanded((current) => new Set([...current, ...above]));
+        latest.current.rename.start(node.id, node.name);
+      }),
+    [editor],
+  );
 
   // The window: the measured row height, the list's scroll offset and height, the focused row.
   const list = useRef<HTMLDivElement | null>(null);

@@ -126,6 +126,7 @@ export type {
   UniformLayoutGrid,
   InnerShadowEffect,
   DiagnosticEvent,
+  RequestEvent,
   DistributeAxis,
   DocumentChangeCause,
   DocumentCommand,

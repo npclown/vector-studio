@@ -79,11 +79,16 @@ export const BUILTIN_ACTIONS: ReadonlySet<string> = new Set([
   'selectParent',
   'selectSibling',
   'releaseTab',
+  // V-94 contract, section 2.
+  'rename',
+  'frameSelection',
+  'swapFillStroke',
+  'showShortcuts',
 ]);
 
 /**
- * The default layer, with chords as written in the contract (section 7). `align`, `distribute`
- * and the clipboard actions have no default chord.
+ * The default layer, with chords as written in the contract (section 7). `distribute` and the
+ * clipboard actions have no default chord.
  */
 export const DEFAULT_KEYMAP: readonly KeyBinding[] = deepFreeze([
   { chord: 'V', action: 'setTool', args: { tool: 'select' } },
@@ -155,6 +160,19 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = deepFreeze([
   // V-53 contract, V53-K1 (Figma).
   { chord: 'Shift+H', action: 'flip', args: { axis: 'horizontal' } },
   { chord: 'Shift+V', action: 'flip', args: { axis: 'vertical' } },
+  // V-94 contract, section 2 (Figma, but for `F2`).
+  { chord: 'Alt+A', action: 'align', args: { edge: 'left' } },
+  { chord: 'Alt+D', action: 'align', args: { edge: 'right' } },
+  { chord: 'Alt+W', action: 'align', args: { edge: 'top' } },
+  { chord: 'Alt+S', action: 'align', args: { edge: 'bottom' } },
+  { chord: 'Alt+H', action: 'align', args: { edge: 'hcenter' } },
+  { chord: 'Alt+V', action: 'align', args: { edge: 'vcenter' } },
+  { chord: 'F2', action: 'rename' },
+  { chord: 'Mod+Alt+G', action: 'frameSelection' },
+  { chord: 'Shift+X', action: 'swapFillStroke' },
+  // By its character, and by its key under an input method.
+  { chord: 'Ctrl+Shift+?', action: 'showShortcuts' },
+  { chord: 'Ctrl+Shift+Slash', action: 'showShortcuts' },
   // V-54 contract, V54-E4.
   { chord: 'Mod+Alt+C', action: 'copyStyle' },
   { chord: 'Mod+Alt+V', action: 'pasteStyle' },

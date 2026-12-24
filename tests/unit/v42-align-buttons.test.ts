@@ -193,22 +193,22 @@ describe('V42-A02 section', () => {
     expect(html).toMatch(/data-testid="property-panel"><fieldset[^>]*><legend>Align<\/legend>/u);
     // The U2 table, in order.
     const names = [
-      ['align-left', 'Align left'],
-      ['align-hcenter', 'Align horizontal centres'],
-      ['align-right', 'Align right'],
-      ['align-top', 'Align top'],
-      ['align-vcenter', 'Align vertical centres'],
-      ['align-bottom', 'Align bottom'],
-      ['distribute-horizontal', 'Distribute horizontal spacing'],
-      ['distribute-vertical', 'Distribute vertical spacing'],
+      ['align-left', 'Align left', ' (Alt+A)'],
+      ['align-hcenter', 'Align horizontal centres', ' (Alt+H)'],
+      ['align-right', 'Align right', ' (Alt+D)'],
+      ['align-top', 'Align top', ' (Alt+W)'],
+      ['align-vcenter', 'Align vertical centres', ' (Alt+V)'],
+      ['align-bottom', 'Align bottom', ' (Alt+S)'],
+      ['distribute-horizontal', 'Distribute horizontal spacing', ''],
+      ['distribute-vertical', 'Distribute vertical spacing', ''],
     ] as const;
     expect(html.match(/(?<=data-testid=")(?:align|distribute)-(?!row)[a-z]+/gu)).toEqual(
       names.map(([testId]) => testId),
     );
-    for (const [testId, label] of names) {
+    for (const [testId, label, chord] of names) {
       expect(hasIcon(testId), testId).toBe(true);
       const button = tag(html, testId);
-      expect(button).toContain(`aria-label="${label}" title="${label}"`);
+      expect(button).toContain(`aria-label="${label}" title="${label}${chord}"`);
       expect(button.includes('disabled'), testId).toBe(testId.startsWith('distribute'));
     }
   });
@@ -217,11 +217,15 @@ describe('V42-A02 section', () => {
     const target = editor();
     ok(target, {
       type: 'setKeymap',
-      bindings: [{ chord: 'Alt+A', action: 'align', args: { edge: 'left' } }],
+      bindings: [
+        { chord: 'Alt+1', action: 'align', args: { edge: 'left' } },
+        { chord: 'Alt+A', action: null },
+        { chord: 'Alt+D', action: null },
+      ],
     });
     ok(target, { type: 'setSelection', ids: [rect(target, 0, 0, 10)] });
     const html = panel(target);
-    expect(tag(html, 'align-left')).toContain('title="Align left (Alt+A)"');
+    expect(tag(html, 'align-left')).toContain('title="Align left (Alt+1)"');
     expect(tag(html, 'align-right')).toContain('title="Align right"');
   });
 });

@@ -66,6 +66,7 @@ const KEY_NAMES: Readonly<Record<string, string>> = Object.freeze({
   ArrowRight: '→',
   ArrowUp: '↑',
   ArrowDown: '↓',
+  Slash: '/',
 });
 
 /**
@@ -133,7 +134,7 @@ export function macKeymap(bindings: readonly KeyBinding[]): boolean {
 }
 
 /** Whether `args` holds every entry of `wanted` (shallow, JSON values compared as text). */
-function argsMatch(
+export function argsMatch(
   args: JsonValue | undefined,
   wanted: Readonly<Record<string, JsonValue>>,
 ): boolean {

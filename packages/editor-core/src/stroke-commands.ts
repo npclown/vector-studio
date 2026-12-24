@@ -32,7 +32,7 @@ const isIndex = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0;
 
 /** The listed nodes that take a stroke, all listed nodes on the active page, or a failure. */
-function targets(
+export function strokeTargets(
   document: DocumentV8,
   ids: unknown,
   context: EditContext,
@@ -93,7 +93,7 @@ export function addStroke(
   custom: CustomRules,
   finish: Finish,
 ): EditResult {
-  const nodes = targets(document, command.ids, context);
+  const nodes = strokeTargets(document, command.ids, context);
   if ('ok' in nodes) return nodes;
   const full = nodes.find((node) => nodeStrokes(node).length >= MAX_STROKES);
   if (full !== undefined) return fail('editor.stroke-limit', nodePath(full.id, '/moreStrokes'));
@@ -119,7 +119,7 @@ export function setStroke(
   custom: CustomRules,
   finish: Finish,
 ): EditResult {
-  const nodes = targets(document, command.ids, context);
+  const nodes = strokeTargets(document, command.ids, context);
   if ('ok' in nodes) return nodes;
   const { index } = command;
   if (!isIndex(index)) return fail('editor.invalid-command', '/index');
@@ -152,7 +152,7 @@ export function removeStroke(
   custom: CustomRules,
   finish: Finish,
 ): EditResult {
-  const nodes = targets(document, command.ids, context);
+  const nodes = strokeTargets(document, command.ids, context);
   if ('ok' in nodes) return nodes;
   const { index } = command;
   if (!isIndex(index)) return fail('editor.invalid-command', '/index');
@@ -176,7 +176,7 @@ export function moveStroke(
   custom: CustomRules,
   finish: Finish,
 ): EditResult {
-  const nodes = targets(document, command.ids, context);
+  const nodes = strokeTargets(document, command.ids, context);
   if ('ok' in nodes) return nodes;
   const { from, to } = command;
   if (!isIndex(from)) return fail('editor.invalid-command', '/from');
