@@ -14,6 +14,8 @@ import {
 } from '@vector-studio/ui';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArtboardLabels, ArtboardList, ArtboardPresets } from './v25-artboards';
+import { starData } from './m8-star-panel';
+import { studioDebug } from './v25-layout';
 import { PathDebugPanel } from './v25-path-debug';
 import { ViewToggles } from './v38-rulers';
 import { WebGpuGuidePanel } from './v50-webgpu-guide';
@@ -25,7 +27,8 @@ export { studioLayout } from './v25-layout';
 // person opening the page. The canvas fills the space between a top bar (file controls, the
 // icon toolbar, the zoom menu), a left sidebar (pages, artboards, then the layer tree filling the
 // rest; slice 2 adds the artboards, src/v25-artboards.tsx) and
-// a right sidebar (properties, then the extension panels), with a one-line status bar below.
+// a right sidebar (properties, import and export; the extension panels only as V-62 says), with a
+// one-line status bar below.
 // `?test=1`, `?bench=1` and `?layout=legacy` keep the M8 layout, so every headed spec, the
 // M8-N3 budget and the bench measurements see the page they were written for. V-30:
 // `?test=1&layout=studio` shows the studio with the test hook, for the studio's own specs.
@@ -35,8 +38,6 @@ export type StudioCanvasSize = Readonly<{ width: number; height: number }>;
 
 /** The smallest canvas the studio creates, so a collapsed window keeps a renderer. */
 const MIN_CANVAS = 64;
-/** Resizes settle this long before the canvas follows (each size change recreates its renderer). */
-const RESIZE_SETTLE_MS = 120;
 
 /** The whole-pixel canvas size for a cell of `width` × `height` CSS px. */
 export function canvasSizeFor(width: number, height: number): StudioCanvasSize {
@@ -46,8 +47,8 @@ export function canvasSizeFor(width: number, height: number): StudioCanvasSize {
   };
 }
 
-/** The element's content size, following resizes once they settle; null before it is measured. */
-function useSettledSize(): [(element: HTMLDivElement | null) => void, StudioCanvasSize | null] {
+/** The element's content size, following every resize; null before it is measured. */
+function useElementSize(): [(element: HTMLDivElement | null) => void, StudioCanvasSize | null] {
   const [element, setElement] = useState<HTMLDivElement | null>(null);
   const [size, setSize] = useState<StudioCanvasSize | null>(null);
   useEffect(() => {
@@ -63,8 +64,12 @@ function useSettledSize(): [(element: HTMLDivElement | null) => void, StudioCanv
     };
     measure();
     const observer = new ResizeObserver(() => {
-      if (timer !== null) clearTimeout(timer);
-      timer = setTimeout(measure, RESIZE_SETTLE_MS);
+      // V63-D4: measured in a task of its own, so the canvas changes between two frames. A change
+      // made here, after the frame's animation callbacks, would show the cleared canvas once.
+      timer ??= setTimeout(() => {
+        timer = null;
+        measure();
+      }, 0);
     });
     observer.observe(element);
     return () => {
@@ -136,11 +141,18 @@ export function StudioShell({
   webGpuError,
   ...status
 }: StudioShellProps) {
-  const [cell, size] = useSettledSize();
+  const [cell, size] = useElementSize();
   const root = useRef<HTMLDivElement>(null);
   useCanvasFocusReturn(root);
   // V-39 U4: the Local styles panel takes the right column when nothing is selected.
   const nothingSelected = useEditorSelector((snapshot) => snapshot.selection.length === 0);
+  // V-62, V62-D1: the sample extension's panel shows for a selected star only, and the path data
+  // box not at all, unless `?debug=1` asks for both. The studio mounts in the browser only.
+  const [debug] = useState(() => studioDebug(window.location.search));
+  const starSelected = useEditorSelector(
+    ({ selection, document }) =>
+      selection.length === 1 && starData(document.nodes[selection[0]!] ?? null) !== null,
+  );
   return (
     <div ref={root} className="vs-studio" data-testid="studio">
       <style>{STUDIO_CSS}</style>
@@ -179,8 +191,8 @@ export function StudioShell({
         <ArtboardPresets />
         <PropertyPanel />
         {nothingSelected && <StylesPanel />}
-        <PathDebugPanel />
-        <EditorPanels />
+        {debug && <PathDebugPanel />}
+        {(debug || starSelected) && <EditorPanels />}
         <ImportPanel />
         <ExportPanel />
       </aside>

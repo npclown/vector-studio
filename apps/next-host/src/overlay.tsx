@@ -26,6 +26,8 @@ import type { TextEditMarkers } from './m6b-text-edit';
 // (M6-Q14 (a), M6c), so in M6b the edited box shows no glyphs. The caret does not blink.
 // V-25 slice 8: the path tool's pending anchors are drawn as the path they make (curves, the last
 // anchor's handles and the segment to the pointer, `v25-pen-preview.ts`), not as a polyline.
+// V-65: the selection outline is two CSS pixels wide with a white casing of one more on each side,
+// since its blue has about the luminance of a new shape's green.
 
 type Props = Readonly<{
   snapshot: EditorSnapshot;
@@ -331,6 +333,14 @@ export function SelectionOverlay({
     (y - position.y) * zoom,
   ];
   const corners = handles === null ? [] : handles.corners.map((p) => toScreen(p.x, p.y));
+  const outline = corners.map(([x, y]) => `${x},${y}`).join(' ');
+  // A straight line's box has no width or no height (but for rounding, when several are selected):
+  // the outline lies on the line and would hide it.
+  const flat =
+    corners.length > 0 &&
+    [corners[0]!, corners[2]!].some(
+      ([x, y]) => Math.hypot(x - corners[1]![0], y - corners[1]![1]) < 0.01,
+    );
   // Only the handles the select tool can pick (a zero-size axis has no edge handles on it).
   const points = handles === null ? [] : handles.handles.map((p) => toScreen(p.x, p.y));
   const scope = snapshot.scope === null ? null : nodePageCorners(snapshot.document, snapshot.scope);
@@ -355,13 +365,25 @@ export function SelectionOverlay({
         />
       )}
       {handles === null ? null : (
-        <polygon
-          data-testid="selection"
-          data-rotation={handles.rotation}
-          points={corners.map(([x, y]) => `${x},${y}`).join(' ')}
-          fill="none"
-          stroke="#1e78ff"
-        />
+        <>
+          {flat ? null : (
+            <polygon
+              data-testid="selection-casing"
+              points={outline}
+              fill="none"
+              stroke="#fff"
+              strokeWidth={4}
+            />
+          )}
+          <polygon
+            data-testid="selection"
+            data-rotation={handles.rotation}
+            points={outline}
+            fill="none"
+            stroke="#1e78ff"
+            strokeWidth={flat ? 1 : 2}
+          />
+        </>
       )}
       {instanceFocus === null ? null : (
         <polygon

@@ -34,6 +34,33 @@ export type Common<T> =
 /** V-32: an image fill is its own kind, not a gradient (V32-H3). */
 export type PaintKind = 'none' | 'solid' | 'linear' | 'radial' | 'image';
 
+/** V62-N2: the paint type menu's words. */
+export const PAINT_KIND_NAMES: Readonly<Record<PaintKind, string>> = Object.freeze({
+  none: 'None',
+  solid: 'Solid',
+  linear: 'Linear gradient',
+  radial: 'Radial gradient',
+  image: 'Image',
+});
+/** V62-N2: the gradient spread menu's words. */
+export const SPREAD_NAMES: Readonly<Record<Gradient['spread'], string>> = Object.freeze({
+  pad: 'Pad',
+  reflect: 'Reflect',
+  repeat: 'Repeat',
+});
+/** V62-N2: the stroke cap menu's words. */
+export const LINE_CAP_NAMES: Readonly<Record<Stroke['cap'], string>> = Object.freeze({
+  butt: 'Butt',
+  round: 'Round',
+  square: 'Square',
+});
+/** V62-N2: the stroke join menu's words. */
+export const LINE_JOIN_NAMES: Readonly<Record<Stroke['join'], string>> = Object.freeze({
+  miter: 'Miter',
+  round: 'Round',
+  bevel: 'Bevel',
+});
+
 /** Section 8: the most stops the panel keeps, `MAX_GRADIENT_STOPS` (M4-S2). */
 export const PANEL_MAX_STOPS = 16;
 /** M4-S4: the most dash entries. */

@@ -257,7 +257,7 @@ describe('resize past the opposite handle flips', () => {
     expect(node(target, c!).frame.x).toBe(180);
   });
 
-  it('moves a fixed text node over the anchor without mirroring its runs', () => {
+  it('mirrors a fixed text node over the anchor and keeps its runs (V-67)', () => {
     const target = editor();
     const run = { text: 'ab', family: 'sans-serif', size: 12, color: red };
     const [t] = ok(target, {
@@ -273,6 +273,8 @@ describe('resize past the opposite handle flips', () => {
     expect(after.frame).toEqual({ x: -40, y: 0, width: 40, height: 20 });
     expect(after.rotation).toBe(0);
     expect(after.type === 'text' && after.runs).toEqual(before.type === 'text' && before.runs);
+    expect(after).toMatchObject({ flipX: true });
+    expect('flipY' in after).toBe(false);
   });
 
   it('restores a multi-selection when dragged back within the gesture', () => {

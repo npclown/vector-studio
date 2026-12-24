@@ -1,7 +1,4 @@
 import {
-  imageAssetFromBlob,
-  pickImageFiles,
-  raiseImageNotice,
   useEditor,
   useEditorCommands,
   useEditorSelector,
@@ -18,7 +15,7 @@ import {
   type StrokePatch,
   type StyleProps,
 } from '@vector-studio/react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   addStop,
   colorHex,
@@ -56,11 +53,24 @@ import {
   toRadians,
   withSpread,
   withStop,
+  LINE_CAP_NAMES,
+  LINE_JOIN_NAMES,
+  PAINT_KIND_NAMES,
+  SPREAD_NAMES,
   type Common,
   type PaintKind,
 } from './appearance-model.js';
 import { ColorWell, Swatches } from './color-controls.js';
-import { Choice, Row, TextField } from './fields.js';
+import {
+  ButtonGroup,
+  Captioned,
+  Choice,
+  NARROW_FIELD,
+  PlainFields,
+  Row,
+  TextField,
+} from './fields.js';
+import { chooseImageAsset } from './image-choice.js';
 import {
   addFillCommand,
   BLEND_GROUPS,
@@ -87,9 +97,9 @@ import { bindingState, tablesOfDocument } from './styles-model.js';
 
 // MVP M8 contract, M8-R1 (M8-U5): the M4 appearance panel, moved from next-host's
 // `src/m4-appearance-panel.tsx` with its behavior, roles, names and test IDs unchanged (M8-Q11
-// (a)); its field controls are in fields.tsx. `layout` only chooses the outer box: the 17a2b0a
-// aside (300 px wide, `maxHeight` 640, scrolling), which `?bench=1` keeps (M8-N5), or a section
-// of the right column without its own size or scroller (M8-N3).
+// (a)); its field controls are in fields.tsx. `layout` chooses the 17a2b0a aside (300 px
+// wide, `maxHeight` 640, scrolling, without V-62's visible names), which `?bench=1` keeps (M8-N5),
+// or a section of the right column without its own size or scroller (M8-N3), with the names.
 //
 // M4-U4 (MVP M4 contract, section 8): the appearance panel beside the canvas. It acts on the
 // selection through public commands only: one committed change is one `setStyle` command and one
@@ -149,9 +159,11 @@ function PaintControls({
     binder !== undefined && bindingState(binder.tables, nodes, bindingKey).state === 'one';
   return (
     <>
-      <Row>
+      <Row end>
         <Choice
           label={`${prefix} type`}
+          caption="Type"
+          names={PAINT_KIND_NAMES}
           value={kind}
           options={kinds}
           format={(option) => (option === 'image' ? 'Image' : option)}
@@ -179,7 +191,7 @@ function PaintControls({
         )}
       </Row>
       {kind === 'solid' && (
-        <Row>
+        <Row end>
           <ColorWell
             label={`${prefix} colour picker`}
             testId={`${lower}-colour-picker`}
@@ -193,6 +205,8 @@ function PaintControls({
             <>
               <TextField
                 label={`${prefix} colour`}
+                caption="Colour"
+                width={NARROW_FIELD}
                 value={hexValue}
                 commit={(text) => {
                   const first = paints.find(isSolid);
@@ -204,6 +218,8 @@ function PaintControls({
               />
               <TextField
                 label={`${prefix} alpha`}
+                caption="Alpha"
+                width={NARROW_FIELD}
                 value={sameText((paint) => (isSolid(paint) ? numberText(paint.a) : null))}
                 commit={(text) => {
                   const a = parseNumber(text, 0, 1);
@@ -242,7 +258,7 @@ function PaintControls({
 }
 
 /** What the fill's image controls need (V32-H3). */
-type ImageSupport = Readonly<{
+export type ImageSupport = Readonly<{
   /** The nodes the image fill commands address. */
   ids: readonly string[];
   /** The document's image table, for the thumbnail. */
@@ -282,13 +298,18 @@ function useThumbnailUrl(
  * The image fill's controls (V32-H3): a thumbnail of the first selected image, "Choose image…",
  * the scale mode and, for Tile, the scale in percent (100 is the image's own size).
  */
-function ImageControls({
+export function ImageControls({
   paints,
   image,
+  prefix = 'Fill',
 }: {
   paints: readonly (FillPaint | null)[];
   image: ImageSupport;
+  /** Starts the labels; its slug starts the test IDs. */
+  prefix?: string;
 }) {
+  const plain = useContext(PlainFields);
+  const slug = prefix.toLowerCase().replaceAll(' ', '-');
   const lead = leadImage(paints);
   const modes = new Set(paints.map((paint) => (isImagePaint(paint) ? paint.scaleMode : null)));
   const scales = new Set(paints.map((paint) => (isImagePaint(paint) ? paint.scale : null)));
@@ -297,23 +318,24 @@ function ImageControls({
   return (
     <>
       <Row>
-        {lead !== null && (
+        {lead !== null && Object.hasOwn(image.images ?? {}, lead.image) && (
           <img
-            data-testid="fill-image-thumbnail"
-            alt="Fill image"
+            data-testid={`${slug}-image-thumbnail`}
+            alt={`${prefix} image`}
             src={src ?? undefined}
             width={32}
             height={32}
             style={{ objectFit: 'contain', background: '#8883' }}
           />
         )}
-        <button type="button" data-testid="fill-image-choose" onClick={() => image.choose()}>
+        <button type="button" data-testid={`${slug}-image-choose`} onClick={() => image.choose()}>
           Choose image…
         </button>
       </Row>
-      <Row>
+      <Row end>
         <Choice
-          label="Fill scale mode"
+          label={`${prefix} scale mode`}
+          caption="Scale mode"
           value={mode}
           options={IMAGE_SCALE_MODES}
           format={(option) => IMAGE_SCALE_MODE_LABELS[option]}
@@ -321,7 +343,9 @@ function ImageControls({
         />
         {mode === 'tile' && (
           <TextField
-            label="Tile scale"
+            label={prefix === 'Fill' ? 'Tile scale' : `${prefix} tile scale`}
+            caption="Tile scale"
+            suffix="%"
             value={scales.size === 1 ? tileScaleText([...scales][0]!) : null}
             commit={(text) => {
               const command = tileScaleCommand(image.ids, text);
@@ -329,7 +353,7 @@ function ImageControls({
             }}
           />
         )}
-        {mode === 'tile' && <span aria-hidden>%</span>}
+        {plain && mode === 'tile' && <span aria-hidden>%</span>}
       </Row>
     </>
   );
@@ -361,9 +385,11 @@ function GradientControls({
         lead.stops.map((stop, index) => {
           const n = index + 1;
           return (
-            <Row key={index}>
+            <Row key={index} end>
               <TextField
                 label={`${prefix} stop ${n} offset`}
+                caption={`Stop ${n}`}
+                width={NARROW_FIELD}
                 value={same((gradient) => numberText(gradient.stops[index]!.offset))}
                 commit={(text) => {
                   const offset = parseNumber(text, 0, 1);
@@ -373,6 +399,8 @@ function GradientControls({
               />
               <TextField
                 label={`${prefix} stop ${n} colour`}
+                caption="Colour"
+                width={NARROW_FIELD}
                 value={same((gradient) => colorHex(gradient.stops[index]!.color))}
                 commit={(text) => {
                   const color = parseHex(text, stop.color.a);
@@ -382,6 +410,8 @@ function GradientControls({
               />
               <TextField
                 label={`${prefix} stop ${n} alpha`}
+                caption="Alpha"
+                width={NARROW_FIELD}
                 value={same((gradient) => numberText(gradient.stops[index]!.color.a))}
                 commit={(text) => {
                   const a = parseNumber(text, 0, 1);
@@ -400,7 +430,7 @@ function GradientControls({
             </Row>
           );
         })}
-      <Row>
+      <Row end>
         <button
           type="button"
           aria-label={`Add ${lower} stop`}
@@ -412,6 +442,8 @@ function GradientControls({
         {lead.kind === 'linear' && (
           <TextField
             label={`${prefix} angle`}
+            caption="Angle"
+            width={NARROW_FIELD}
             value={same((gradient) =>
               gradient.kind === 'linear'
                 ? numberText(toDegrees(linearAngle(gradient.transform)))
@@ -426,6 +458,9 @@ function GradientControls({
         )}
         <Choice
           label={`${prefix} spread`}
+          caption="Spread"
+          names={SPREAD_NAMES}
+          width={NARROW_FIELD}
           value={same((gradient) => gradient.spread) as Gradient['spread'] | null}
           options={['pad', 'reflect', 'repeat'] as const}
           onChange={(spread) => void write(withSpread(lead, spread))}
@@ -485,9 +520,10 @@ function StrokeControls({
             binder={binder}
             nodes={stroked}
           />
-          <Row>
+          <Row end>
             <TextField
               label="Stroke width"
+              caption="Width"
               value={same((stroke) => numberText(stroke.width))}
               commit={(text) => {
                 const width = parseNumber(text, 0);
@@ -504,18 +540,23 @@ function StrokeControls({
             />
             <Choice
               label="Stroke cap"
+              caption="Cap"
+              names={LINE_CAP_NAMES}
               value={same((stroke) => stroke.cap) as Stroke['cap'] | null}
               options={['butt', 'round', 'square'] as const}
               onChange={(cap) => patch({ cap })}
             />
             <Choice
               label="Stroke join"
+              caption="Join"
+              names={LINE_JOIN_NAMES}
               value={same((stroke) => stroke.join) as Stroke['join'] | null}
               options={['miter', 'round', 'bevel'] as const}
               onChange={(join) => patch({ join })}
             />
             <TextField
               label="Miter limit"
+              caption="Miter limit"
               value={same((stroke) => numberText(stroke.miterLimit))}
               commit={(text) => {
                 const miterLimit = parseNumber(text, 1);
@@ -527,6 +568,7 @@ function StrokeControls({
           <Row>
             <TextField
               label="Dash pattern"
+              caption="Dash pattern"
               value={same((stroke) => dashText(stroke.dash?.pattern ?? null))}
               commit={(text) => {
                 const parsed = parseDash(text);
@@ -536,6 +578,7 @@ function StrokeControls({
             />
             <TextField
               label="Dash phase"
+              caption="Dash phase"
               value={same((stroke) => (stroke.dash === null ? '' : numberText(stroke.dash.phase)))}
               disabled={lead.dash === null}
               commit={(text) => {
@@ -557,6 +600,7 @@ function BlendSelect({
   value,
   passThrough,
   testId,
+  width,
   onChange,
 }: {
   label: string;
@@ -565,38 +609,44 @@ function BlendSelect({
   /** Whether `Pass through` is offered (containers only). */
   passThrough: boolean;
   testId?: string;
+  /** The least width of the menu under its name, in px. */
+  width?: number;
   onChange: (mode: ContainerBlendMode) => void;
 }) {
+  const plain = useContext(PlainFields);
   return (
-    <select
-      aria-label={label}
-      data-testid={testId}
-      data-mixed={value === null ? 'true' : undefined}
-      value={value ?? ''}
-      onChange={(event) => onChange(event.currentTarget.value as ContainerBlendMode)}
-    >
-      {value === null && (
-        <option value="" disabled>
-          mixed
-        </option>
-      )}
-      {passThrough && <option value="passThrough">{blendLabel('passThrough')}</option>}
-      {BLEND_GROUPS.map((group) =>
-        group.label === 'Normal' ? (
-          <option key={group.label} value="normal">
-            {blendLabel('normal')}
+    <Captioned caption="Blend mode" {...(width === undefined ? {} : { width })}>
+      <select
+        style={plain ? undefined : { width: '100%', minWidth: 0 }}
+        aria-label={label}
+        data-testid={testId}
+        data-mixed={value === null ? 'true' : undefined}
+        value={value ?? ''}
+        onChange={(event) => onChange(event.currentTarget.value as ContainerBlendMode)}
+      >
+        {value === null && (
+          <option value="" disabled>
+            mixed
           </option>
-        ) : (
-          <optgroup key={group.label} label={group.label}>
-            {group.modes.map((mode) => (
-              <option key={mode} value={mode}>
-                {blendLabel(mode)}
-              </option>
-            ))}
-          </optgroup>
-        ),
-      )}
-    </select>
+        )}
+        {passThrough && <option value="passThrough">{blendLabel('passThrough')}</option>}
+        {BLEND_GROUPS.map((group) =>
+          group.label === 'Normal' ? (
+            <option key={group.label} value="normal">
+              {blendLabel('normal')}
+            </option>
+          ) : (
+            <optgroup key={group.label} label={group.label}>
+              {group.modes.map((mode) => (
+                <option key={mode} value={mode}>
+                  {blendLabel(mode)}
+                </option>
+              ))}
+            </optgroup>
+          ),
+        )}
+      </select>
+    </Captioned>
   );
 }
 
@@ -619,13 +669,14 @@ function FillRow({
   binder?: Binder;
   image?: ImageSupport;
 }) {
+  const plain = useContext(PlainFields);
   const index = modelIndex(fills.length, position);
   const fill = fills[index]!;
   const prefix = rowPrefix(position);
   const lower = prefix.toLowerCase();
   return (
     <div role="group" aria-label={`Fill ${position + 1}`} data-testid={`fill-row-${position}`}>
-      <Row>
+      <Row end>
         <label>
           <input
             type="checkbox"
@@ -638,13 +689,16 @@ function FillRow({
         </label>
         <TextField
           label={`${prefix} opacity`}
+          caption="Opacity"
+          suffix="%"
+          width={NARROW_FIELD}
           value={percentText(fill.opacity)}
           commit={(text) => {
             const opacity = parsePercent(text);
             return opacity !== null && run(setFillCommand(nodes, index, { opacity }));
           }}
         />
-        <span>%</span>
+        {plain && <span>%</span>}
         <BlendSelect
           label={`${prefix} blend mode`}
           testId={`fill-${position}-blend`}
@@ -654,32 +708,34 @@ function FillRow({
             void run(setFillCommand(nodes, index, { blendMode: mode as BlendMode }))
           }
         />
-        <button
-          type="button"
-          aria-label={`Move ${lower} up`}
-          data-testid={`fill-${position}-up`}
-          disabled={position === 0}
-          onClick={() => void run(moveFillCommand(nodes, fills.length, position, 'up'))}
-        >
-          ↑
-        </button>
-        <button
-          type="button"
-          aria-label={`Move ${lower} down`}
-          data-testid={`fill-${position}-down`}
-          disabled={position === fills.length - 1}
-          onClick={() => void run(moveFillCommand(nodes, fills.length, position, 'down'))}
-        >
-          ↓
-        </button>
-        <button
-          type="button"
-          aria-label={`Remove ${lower}`}
-          data-testid={`fill-${position}-remove`}
-          onClick={() => void run(removeFillCommand(nodes, index))}
-        >
-          −
-        </button>
+        <ButtonGroup>
+          <button
+            type="button"
+            aria-label={`Move ${lower} up`}
+            data-testid={`fill-${position}-up`}
+            disabled={position === 0}
+            onClick={() => void run(moveFillCommand(nodes, fills.length, position, 'up'))}
+          >
+            ↑
+          </button>
+          <button
+            type="button"
+            aria-label={`Move ${lower} down`}
+            data-testid={`fill-${position}-down`}
+            disabled={position === fills.length - 1}
+            onClick={() => void run(moveFillCommand(nodes, fills.length, position, 'down'))}
+          >
+            ↓
+          </button>
+          <button
+            type="button"
+            aria-label={`Remove ${lower}`}
+            data-testid={`fill-${position}-remove`}
+            onClick={() => void run(removeFillCommand(nodes, index))}
+          >
+            −
+          </button>
+        </ButtonGroup>
       </Row>
       <PaintControls
         prefix={prefix}
@@ -822,18 +878,20 @@ function OpacitySlider({
     if (slider.current !== null) slider.current.value = String(shown);
   }, [shown]);
   return (
-    <Row>
-      <input
-        ref={slider}
-        type="range"
-        aria-label="Opacity"
-        aria-valuetext={value.state === 'mixed' ? 'mixed' : numberText(shown)}
-        data-mixed={value.state === 'mixed' ? 'true' : undefined}
-        min={0}
-        max={1}
-        step={0.01}
-        defaultValue={shown}
-      />
+    <Row end>
+      <Captioned caption="Opacity">
+        <input
+          ref={slider}
+          type="range"
+          aria-label="Opacity"
+          aria-valuetext={value.state === 'mixed' ? 'mixed' : numberText(shown)}
+          data-mixed={value.state === 'mixed' ? 'true' : undefined}
+          min={0}
+          max={1}
+          step={0.01}
+          defaultValue={shown}
+        />
+      </Captioned>
       <output aria-label="Opacity value">
         {value.state === 'mixed' ? 'mixed' : numberText(shown)}
       </output>
@@ -865,7 +923,7 @@ function RadiiControls({
   return (
     <fieldset>
       <legend>Corner radii</legend>
-      <Row>
+      <Row end>
         <button
           type="button"
           aria-label="Link corner radii"
@@ -880,6 +938,7 @@ function RadiiControls({
             <TextField
               key={corner}
               label={`Corner radius ${corner}`}
+              caption={corner[0]!.toUpperCase() + corner.slice(1)}
               value={values.size === 1 ? numberText([...values][0]!) : null}
               commit={(text) => {
                 const radius = parseNumber(text, 0);
@@ -907,6 +966,7 @@ export type AppearancePanelProps = Readonly<{
    * The outer box: `'aside'` (the default) is next-host's 17a2b0a panel, 300 px wide with
    * `maxHeight` 640 and its own vertical scroller, as `?bench=1` keeps it (M8-N5); `'section'`
    * fills its container's width with neither, for the right column that scrolls itself (M8-N3).
+   * Only the section shows each field's name above it and words for the menus' options (V-62).
    */
   layout?: 'aside' | 'section';
 }>;
@@ -974,13 +1034,8 @@ export function AppearancePanel({ layout = 'aside' }: AppearancePanelProps) {
     },
     choose: () => {
       void (async () => {
-        const file = (await pickImageFiles())[0];
-        if (file === undefined) return;
-        const asset = await imageAssetFromBlob(file).catch(() => null);
-        if (asset === null) {
-          raiseImageNotice(editor, [file.name]);
-          return;
-        }
+        const asset = await chooseImageAsset(editor);
+        if (asset === null) return;
         const result = execute({
           type: 'setImageFill',
           ids: fillIds,
@@ -993,50 +1048,52 @@ export function AppearancePanel({ layout = 'aside' }: AppearancePanelProps) {
   };
   const opacity = common(nodes, 'opacity', (node) => node.opacity);
   return (
-    <aside
-      aria-label="Appearance"
-      data-testid="appearance-panel"
-      style={layout === 'aside' ? ASIDE_STYLE : SECTION_STYLE}
-    >
-      {nodes.length === 0 ? (
-        <p>no selection</p>
-      ) : (
-        <>
-          {fillTakers.length > 0 && (
-            <FillSection
-              nodes={nodes}
-              run={runCommand}
-              commit={commit}
-              binder={binder}
-              image={image}
-            />
-          )}
-          {nodes.some((node) => idsTaking([node], 'stroke').length > 0) && (
-            <StrokeControls nodes={nodes} commit={commit} binder={binder} />
-          )}
-          <fieldset>
-            <legend>Layer</legend>
-            <OpacitySlider value={opacity} commit={commit} binder={binder} nodes={nodes} />
-            <Row>
-              <BlendSelect
-                label="Blend mode"
-                testId="layer-blend"
-                value={blend.state === 'one' ? blend.value : null}
-                passThrough={offersPassThrough(nodes)}
-                onChange={(mode) => void runCommand(blendCommand(nodes, mode))}
+    <PlainFields value={layout === 'aside'}>
+      <aside
+        aria-label="Appearance"
+        data-testid="appearance-panel"
+        style={layout === 'aside' ? ASIDE_STYLE : SECTION_STYLE}
+      >
+        {nodes.length === 0 ? (
+          <p>no selection</p>
+        ) : (
+          <>
+            {fillTakers.length > 0 && (
+              <FillSection
+                nodes={nodes}
+                run={runCommand}
+                commit={commit}
+                binder={binder}
+                image={image}
               />
-            </Row>
-          </fieldset>
-          {nodes.some((node) => node.type === 'rectangle') && (
-            <RadiiControls nodes={nodes} commit={commit} binder={binder} />
-          )}
-        </>
-      )}
-      {status !== '' && (
-        <p data-testid="appearance-error" role="status" style={{ color: '#b00' }}>
-          {status}
-        </p>
-      )}
-    </aside>
+            )}
+            {nodes.some((node) => idsTaking([node], 'stroke').length > 0) && (
+              <StrokeControls nodes={nodes} commit={commit} binder={binder} />
+            )}
+            <fieldset>
+              <legend>Layer</legend>
+              <OpacitySlider value={opacity} commit={commit} binder={binder} nodes={nodes} />
+              <Row>
+                <BlendSelect
+                  label="Blend mode"
+                  testId="layer-blend"
+                  value={blend.state === 'one' ? blend.value : null}
+                  passThrough={offersPassThrough(nodes)}
+                  onChange={(mode) => void runCommand(blendCommand(nodes, mode))}
+                />
+              </Row>
+            </fieldset>
+            {nodes.some((node) => node.type === 'rectangle') && (
+              <RadiiControls nodes={nodes} commit={commit} binder={binder} />
+            )}
+          </>
+        )}
+        {status !== '' && (
+          <p data-testid="appearance-error" role="status" style={{ color: '#b00' }}>
+            {status}
+          </p>
+        )}
+      </aside>
+    </PlainFields>
   );
 }

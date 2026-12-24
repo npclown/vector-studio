@@ -2,6 +2,7 @@ import type { TextLayoutPort, TextLayoutRequest, TextLayoutResult } from '@vecto
 import {
   sameTextStyle,
   textStyleOf,
+  type ContentFlip,
   type Frame,
   type TextFlag,
   type TextNodeV8,
@@ -306,7 +307,8 @@ const ANCHOR = { left: 0, center: 0.5, right: 1 } as const;
 
 /**
  * The frame of a box resized from `frame` to `width` by `height` with the growth anchor of
- * section 6.2 kept on the page: the point `(a·w, 0)` of the box in its own axes, `a` by `align`.
+ * section 6.2 kept on the page: the point `(a·w, 0)` of the box in its own axes, `a` by `align`;
+ * under `flip` the drawn anchor (V67-E3), `(1 − a)·w` for `flipX` and the bottom edge for `flipY`.
  * An unchanged size returns `frame` itself.
  */
 export function anchoredFrame(
@@ -315,14 +317,18 @@ export function anchoredFrame(
   align: TextNodeV8['align'],
   width: number,
   height: number,
+  flip: ContentFlip = {},
 ): Frame {
   const { x, y, width: w, height: h } = frame;
   if (width === w && height === h) return frame;
-  const a = ANCHOR[align];
-  // At rotation 0 exactly `x' = x + a·(w − w')`, `y' = y`.
-  if (rotation === 0) return { x: x + a * (w - width), y, width, height };
-  const before = rotate(rotation, a * w - w / 2, -h / 2);
-  const after = rotate(rotation, a * width - width / 2, -height / 2);
+  const a = flip.flipX === true ? 1 - ANCHOR[align] : ANCHOR[align];
+  const b = flip.flipY === true ? 1 : 0;
+  // At rotation 0 exactly `x' = x + a·(w − w')`, `y' = y + b·(h − h')`.
+  if (rotation === 0) {
+    return { x: x + a * (w - width), y: b === 0 ? y : y + (h - height), width, height };
+  }
+  const before = rotate(rotation, a * w - w / 2, b * h - h / 2);
+  const after = rotate(rotation, a * width - width / 2, b * height - height / 2);
   const cx = x + w / 2 + before.x - after.x;
   const cy = y + h / 2 + before.y - after.y;
   return { x: cx - width / 2, y: cy - height / 2, width, height };
@@ -335,7 +341,7 @@ export function anchoredFrame(
 export function refitFrame(node: TextNodeV8, layout: TextLayoutResult): Frame {
   if (node.sizing === 'fixed') return node.frame;
   const width = node.sizing === 'autoWidth' ? layout.width : node.frame.width;
-  return anchoredFrame(node.frame, node.rotation, node.align, width, layout.height);
+  return anchoredFrame(node.frame, node.rotation, node.align, width, layout.height, node);
 }
 
 /**

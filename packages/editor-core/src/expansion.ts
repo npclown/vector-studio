@@ -12,7 +12,15 @@ import {
 } from '@vector-studio/model';
 import { fail, samePlacement, type CustomCheck, type Failure } from './draft.js';
 import { deepFreeze } from './freeze.js';
-import { mapNode, refitGroup, scaleAbout, type WritableTree } from './resize.js';
+import {
+  mapNode,
+  mirrorFills,
+  mirrorStroke,
+  mirrorSymbolChild,
+  refitGroup,
+  scaleAbout,
+  type WritableTree,
+} from './resize.js';
 import { isContainer, isGroup, nodePath, pageInstances } from './tree.js';
 
 // Instance expansion (MVP M7 contract, section 3): the content of an instance is derived from
@@ -75,12 +83,26 @@ type ChildOverride = Readonly<{ text?: TextOverride; props?: NodeOverride }>;
 type Overrides = readonly (readonly [string, ChildOverride])[];
 const NO_OVERRIDES: Overrides = [];
 
+/** A flipped instance's axes and the box its content turns over in (V67-E4). */
+type Mirror = Readonly<{ x: boolean; y: boolean; width: number; height: number }>;
+
+function mirrorOf({ flipX, flipY, frame }: InstanceNodeV8): Mirror | null {
+  if (flipX !== true && flipY !== true) return null;
+  return { x: flipX === true, y: flipY === true, width: frame.width, height: frame.height };
+}
+
+function sameMirror(a: Mirror | null, b: Mirror | null): boolean {
+  if (a === null || b === null) return a === b;
+  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+}
+
 /** An expanded subtree, or the source node whose copy failed. */
 type Subtree = Readonly<{
   child: ChildState;
   sx: number;
   sy: number;
   overrides: Overrides;
+  mirror: Mirror | null;
   nodes: readonly NodeV8[] | Readonly<{ failed: string }>;
 }>;
 
@@ -134,7 +156,8 @@ function sameChildOverride(a: ChildOverride, b: ChildOverride): boolean {
 
 /**
  * The fills and stroke an instance takes from its source: the source's own, unless the instance
- * overrides them under the source's key (V37-X1, M7 section 4.1).
+ * overrides them under the source's key (V37-X1, M7 section 4.1); a flipped instance's are
+ * mirrored (V67-E4), as they are drawn.
  */
 export function sourceAppearance(
   instance: InstanceNodeV8,
@@ -145,9 +168,27 @@ export function sourceAppearance(
     overrides !== undefined && Object.hasOwn(overrides, source.id)
       ? overrides[source.id]
       : undefined;
-  return {
+  return mirroredAppearance(instance, {
     fills: own?.fills !== undefined ? own.fills : source.fills,
     stroke: own?.stroke !== undefined ? own.stroke : source.stroke,
+  });
+}
+
+/**
+ * `appearance` between the symbol's space and the drawn one: mirrored by the flips of `instance`
+ * (V67-E4), which is its own inverse. An axis of size 0 keeps its paints (V53-E3).
+ */
+export function mirroredAppearance(
+  instance: InstanceNodeV8,
+  appearance: Readonly<Pick<SymbolNodeV8, 'fills' | 'stroke'>>,
+): Readonly<Pick<SymbolNodeV8, 'fills' | 'stroke'>> {
+  const mirror = mirrorOf(instance);
+  if (mirror === null) return appearance;
+  const mx = mirror.x && mirror.width !== 0;
+  const my = mirror.y && mirror.height !== 0;
+  return {
+    fills: mirrorFills(appearance.fills, mx, my),
+    stroke: mirrorStroke(appearance.stroke, mx, my),
   };
 }
 
@@ -255,14 +296,16 @@ function refitChanged(
 /**
  * The expanded copies of one source child's subtree at scale `(sx, sy)` (M7-X1), each checked
  * with the model's field rules and, for a custom node, `check` (M7-X3). An overridden node takes
- * the override's fields, in the source's space, before the map (M7-T3, V37-X1). At `(1, 1)` the
- * source's own objects are the copies, an overridden node excepted.
+ * the override's fields, in the source's space, before the map (M7-T3, V37-X1). A flipped
+ * instance mirrors the mapped copies last (V67-E4). At `(1, 1)` without a mirror the source's own
+ * objects are the copies, an overridden node excepted.
  */
 function expandSubtree(
   child: ChildState,
   sx: number,
   sy: number,
   overrides: Overrides,
+  mirror: Mirror | null,
   check: CustomCheck,
 ): Subtree['nodes'] {
   let objects = child.objects;
@@ -285,7 +328,7 @@ function expandSubtree(
     }
     objects = applied;
   }
-  if (sx === 1 && sy === 1) return objects;
+  if (sx === 1 && sy === 1 && mirror === null) return objects;
   const original = new Map(objects.map((node) => [node.id, node]));
   const local = new Map(original);
   const tree: WritableTree = {
@@ -296,8 +339,13 @@ function expandSubtree(
     },
   };
   // About the source's local origin, as a group resize maps its children (M7-X1).
-  mapNode(tree, child.id, scaleAbout(sx, sy));
-  refitChanged(tree, child.id, original);
+  if (sx !== 1 || sy !== 1) {
+    mapNode(tree, child.id, scaleAbout(sx, sy));
+    refitChanged(tree, child.id, original);
+  }
+  if (mirror !== null) {
+    mirrorSymbolChild(tree, child.id, mirror.width, mirror.height, mirror.x, mirror.y);
+  }
   const out: NodeV8[] = [];
   for (const source of objects) {
     const node = local.get(source.id)!;
@@ -349,14 +397,17 @@ export class ExpansionCache {
     }
     const { sx, sy } = scaleOf(instance, source.node);
     const overrides = overridesByChild(instance, source);
-    // The reuse key is the scale: under M7-Q4 (c) a subtree's copies are a pure function of its
-    // nodes and `(sx, sy)`. If M7-Q4 ever switches to (a) (constraints), the key must become the
-    // source and instance sizes, since `startEnd` and `end` margins depend on absolute sizes.
+    const mirror = mirrorOf(instance);
+    // The reuse key is the scale and the mirror: under M7-Q4 (c) a subtree's copies are a pure
+    // function of its nodes and those. If M7-Q4 ever switches to (a) (constraints), the key must
+    // become the source and instance sizes, since `startEnd` and `end` margins depend on absolute
+    // sizes.
     const reusable = new Map<ChildState, Subtree>();
     for (const subtree of entry?.subtrees ?? []) {
       if (
         subtree.sx === sx &&
         subtree.sy === sy &&
+        sameMirror(subtree.mirror, mirror) &&
         sameOverrides(subtree.overrides, overrides.get(subtree.child) ?? NO_OVERRIDES)
       ) {
         reusable.set(subtree.child, subtree);
@@ -375,7 +426,8 @@ export class ExpansionCache {
           sx,
           sy,
           overrides: applied,
-          nodes: expandSubtree(child, sx, sy, applied, this.check),
+          mirror,
+          nodes: expandSubtree(child, sx, sy, applied, mirror, this.check),
         };
       }
       subtrees.push(subtree);

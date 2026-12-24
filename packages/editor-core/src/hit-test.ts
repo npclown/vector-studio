@@ -523,7 +523,8 @@ function visitHits(
       const own = source?.type === 'symbol' ? sourceAppearance(node, source) : null;
       fill = own !== null && hasVisibleFill(own.fills);
       stroke = own === null ? null : own.stroke;
-      if (source !== undefined) painted = source;
+      // The paints as drawn: overridden (V37-X1) and mirrored (V67-E4).
+      if (source?.type === 'symbol') painted = { ...source, ...own };
       // An instance's content is always clipped to its box, so outside it nothing inside hits.
       const result = inside ? expansions.expand(document, node.id) : null;
       if (result !== null && result.ok) {
