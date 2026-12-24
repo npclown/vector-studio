@@ -38,6 +38,7 @@
     "apps/next-host/src/v83-image-crop.tsx",
     "apps/next-host/src/v91-gradient-handles.tsx",
     "apps/next-host/src/v94-shortcuts.tsx",
+    "apps/next-host/src/v98-command-search.tsx",
     "apps/next-host/src/m8-test-panels.tsx",
     "apps/next-host/src/overlay.tsx",
     "apps/next-host/src/renderer-options.ts",
