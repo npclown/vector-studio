@@ -1,4 +1,10 @@
-import type { Command, CommandResult, EditorSnapshot, JsonValue } from '@vector-studio/react';
+import type {
+  Command,
+  CommandResult,
+  CopyAsFormat,
+  EditorSnapshot,
+  JsonValue,
+} from '@vector-studio/react';
 import { clipboardChord } from './context-menu-model.js';
 import { ACTION_NAMES, chordLabel, macKeymap, shortcutFor } from './editor-toolbar-model.js';
 import { NAMED_ACTIONS, isNamed, ownName } from './shortcut-model.js';
@@ -17,6 +23,8 @@ export type CommandEntry = Readonly<{
   disabled: boolean;
   /** Set for Place image, which opens a file picker in place of a command. */
   placeImage?: true;
+  /** V-104: set for the two "Copy as" entries, which copy the selection's export, no command. */
+  copyAs?: CopyAsFormat;
   /** Runs it; null when nothing was sent. */
   run: (execute: (command: Command) => CommandResult) => CommandResult | null;
 }>;
@@ -115,9 +123,14 @@ const slug = (action: string, args: Args = {}) =>
 /**
  * Every command of the search for the editor's state (V98-U1, U2), in the shortcut list's order:
  * its names, then snapping, the component commands and the keymap's bindings without a name.
- * `placeImage` false leaves Place image without its chord.
+ * `placeImage` false leaves Place image without its chord, and `copyAsPng` false Copy as PNG
+ * (V-104), which "Copy as SVG" follows.
  */
-export function commandEntries(input: CommandSearchInput, placeImage = true): CommandEntry[] {
+export function commandEntries(
+  input: CommandSearchInput,
+  placeImage = true,
+  copyAsPng = true,
+): CommandEntry[] {
   const { keymap, selection, document } = input;
   const mac = macKeymap(keymap);
   const entries: CommandEntry[] = [];
@@ -133,6 +146,24 @@ export function commandEntries(input: CommandSearchInput, placeImage = true): Co
         placeImage: true,
         run: () => null,
       });
+      continue;
+    }
+    if (action === 'copyAsPng') {
+      const chord = copyAsPng ? chordLabel(`${mac ? 'Meta' : 'Ctrl'}+Shift+KeyC`, mac) : null;
+      for (const [format, name, shortcut] of [
+        ['png', label, chord],
+        ['svg', 'Copy as SVG', null],
+      ] as const) {
+        entries.push({
+          id: format === 'png' ? action : 'copyAsSvg',
+          label: name,
+          group,
+          shortcut,
+          disabled: selection.length === 0,
+          copyAs: format,
+          run: () => null,
+        });
+      }
       continue;
     }
     const key = CLIPBOARD_KEYS[action];

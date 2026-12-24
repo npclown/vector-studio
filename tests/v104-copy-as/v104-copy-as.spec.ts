@@ -242,12 +242,25 @@ test('V104-A5 the key, a layer row and a selection that draws nothing', async ({
   const { svg } = await exportOf(page, [blue]);
   await expect.poll(async () => (await held(page, [], svg)).textIs).toBe(true);
 
+  // The command search (V-98) has both; a typed name and Enter copy the selection.
+  await ok(page, { type: 'setSelection', ids: [red] });
+  await page.getByTestId('commands').click();
+  await page.keyboard.type('copy as');
+  await expect(page.getByTestId('command-copyAsPng')).toContainText('Ctrl+Shift+C');
+  await page.keyboard.type(' svg');
+  await expect(page.getByTestId('command-copyAsSvg')).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('command-dialog')).toBeHidden();
+  const viaSearch = (await exportOf(page, [red])).svg;
+  await expect.poll(async () => (await held(page, [], viaSearch)).textIs).toBe(true);
+  await expect(notice(page)).toHaveText('Copied as SVG');
+
   // A hidden layer draws nothing: a notice, and the clipboard keeps what it held.
   await ok(page, { type: 'setLayerState', ids: [blue], visible: false });
   await page.getByTestId(`layer-name-${blue}`).click({ button: 'right' });
   await page.getByTestId('context-copy-as-png').click();
   await expect(notice(page)).toHaveText('Nothing to copy as PNG: the selection draws nothing');
   await expect(notice(page)).toHaveAttribute('data-outcome', 'not-copied');
-  expect((await held(page, [], svg)).textIs).toBe(true);
+  expect((await held(page, [], viaSearch)).textIs).toBe(true);
   expect(errors).toEqual([]);
 });

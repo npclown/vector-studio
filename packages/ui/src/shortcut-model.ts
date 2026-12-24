@@ -138,7 +138,7 @@ const GROUPS: readonly (readonly [title: string, entries: readonly Entry[]])[] =
   ],
 ];
 
-/** One name of the list with its group; `pan` and `placeImage` are keys outside the keymap. */
+/** One name of the list with its group; `pan`, `placeImage` and `copyAsPng` are keys outside the keymap. */
 export type NamedAction = Readonly<{ group: string; label: string; action: string; args?: Args }>;
 
 /** V98-U1: every name of the list, in its order. */

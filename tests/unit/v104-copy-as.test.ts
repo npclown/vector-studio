@@ -8,6 +8,7 @@ import {
 // From the package, as the UI imports them: the notices are kept per module instance.
 import { copyAs, subscribeCopyAsNotices, type CopyAsNotice } from '@vector-studio/react';
 import { CanvasInput } from '../../packages/react/src/canvas-input.js';
+import { commandEntries } from '../../packages/ui/src/command-search-model.js';
 import { runItem } from '../../packages/ui/src/context-menu.js';
 import { contextMenuItems, layerMenuItems } from '../../packages/ui/src/context-menu-model.js';
 import { copyAsNoticeText } from '../../packages/ui/src/editor-toolbar-model.js';
@@ -320,6 +321,45 @@ describe('V104-A2 the menu items and the key', () => {
     input.keyDown(key({}).event);
     expect(copies()).toBe(0);
     expect(commands.length).toBeGreaterThan(sent);
+  });
+});
+
+describe('V104-A2 the command search', () => {
+  const entries = (target: Editor, copyAsPng = true) =>
+    commandEntries(target.getSnapshot(), true, copyAsPng).filter(
+      (entry) => entry.copyAs !== undefined,
+    );
+
+  it('lists both, disabled without a selection, and neither sends a command', () => {
+    const { target } = scene();
+    expect(
+      entries(target).map(({ id, label, shortcut, disabled, copyAs: format }) => ({
+        id,
+        label,
+        shortcut,
+        disabled,
+        format,
+      })),
+    ).toEqual([
+      {
+        id: 'copyAsPng',
+        label: 'Copy as PNG',
+        shortcut: 'Ctrl+Shift+C',
+        disabled: false,
+        format: 'png',
+      },
+      { id: 'copyAsSvg', label: 'Copy as SVG', shortcut: null, disabled: false, format: 'svg' },
+    ]);
+    expect(entries(target, false)[0]!.shortcut).toBeNull();
+    for (const entry of entries(target)) {
+      expect(
+        entry.run(() => {
+          throw new Error('no command');
+        }),
+      ).toBeNull();
+    }
+    ok(target, { type: 'setSelection', ids: [] });
+    expect(entries(target).map(({ disabled }) => disabled)).toEqual([true, true]);
   });
 });
 
