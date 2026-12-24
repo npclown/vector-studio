@@ -231,6 +231,81 @@ async function insideStroke(page: Page, root: string): Promise<string> {
   return id;
 }
 
+/** Closed shapes whose last dash ends where the first one starts, by cap, join and position. */
+async function dashedCorners(page: Page, root: string): Promise<void> {
+  const dashed = (pattern: readonly number[], phase: number, extra: object = {}) =>
+    stroke({ ...BLUE, a: 0.5 }, 8, { dash: { pattern, phase }, ...extra });
+  // Each box is 150 units around. No dash has a leg past a corner shorter than half the drawn
+  // width, where PDFium leaves a nick inside any corner.
+  const boxes = [
+    dashed([20, 13], 0),
+    dashed([20, 20], 10, { join: 'round' }),
+    dashed([18, 18], 5, { cap: 'round', join: 'round' }),
+    dashed([30, 20], 15, { align: 'inside', color: RED }),
+    dashed([30, 20], 15, { align: 'outside' }),
+    // A gap at the start: the last dash ends there with its own cap.
+    dashed([20, 20], 20),
+  ];
+  for (const [index, value] of boxes.entries()) {
+    const frame = { x: 15 + 65 * (index % 3), y: 12 + 52 * Math.floor(index / 3) };
+    const id = await rectangle(page, root, { ...frame, width: 45, height: 30 }, GOLD);
+    await style(page, id, { stroke: value, ...(index === 4 ? {} : { fill: null }) });
+  }
+  const sharp = await ok(page, {
+    type: 'createPath',
+    verbs: ['move', 'line', 'line', 'close'],
+    points: [55, 110, 90, 145, 20, 145],
+    fill: null,
+    parent: root,
+  });
+  await style(page, sharp, { stroke: dashed([20, 9], 14, { cap: 'square', width: 5 }) });
+  const oval = await ok(page, {
+    type: 'createEllipse',
+    frame: { x: 120, y: 112, width: 60, height: 32 },
+    fill: null,
+    parent: root,
+  });
+  await style(page, oval, { stroke: dashed([20, 9], 12) });
+}
+
+/** V-89: a last dash that ends exactly at the start, where the first one begins. */
+async function dashedEnds(page: Page, root: string): Promise<void> {
+  const half = { ...BLUE, a: 0.5 };
+  const shapes = [
+    // 200 units around, 6 × 30 + 20.
+    stroke(half, 12, { dash: { pattern: [20, 10], phase: 0 } }),
+    stroke(half, 12, { dash: { pattern: [40, 40], phase: 0 }, join: 'bevel' }),
+    // A butt dash without length draws nothing.
+    stroke(half, 12, { dash: { pattern: [20, 10, 0, 10], phase: 10 } }),
+  ];
+  for (const [index, value] of shapes.entries()) {
+    const at = { x: 20 + 90 * (index % 2), y: 20 + 75 * Math.floor(index / 2) };
+    const id = await rectangle(page, root, { ...at, width: 60, height: 40 }, GOLD);
+    await style(page, id, { stroke: value, fill: null });
+  }
+}
+
+/** V-89: a first segment shorter than the stroke is wide, which the first dash goes past. */
+async function dashedShortStart(page: Page, root: string): Promise<void> {
+  const half = { ...BLUE, a: 0.5 };
+  for (const [index, extra] of [
+    { cap: 'round', join: 'bevel' },
+    { cap: 'square', join: 'round' },
+  ].entries()) {
+    const x = 20 + 90 * index;
+    const id = await ok(page, {
+      type: 'createPath',
+      verbs: ['move', 'line', 'line', 'line', 'line', 'line', 'close'],
+      points: [x, 50, x + 9, 50, x + 9, 130, x + 70, 130, x + 70, 20, x, 20],
+      fill: null,
+      parent: root,
+    });
+    await style(page, id, {
+      stroke: stroke(half, 16, { dash: { pattern: [40, 32], phase: 10 }, ...extra }),
+    });
+  }
+}
+
 /** V72-A03's scenes, each drawn into a 200 × 160 board without a fill. */
 const SCENES: Readonly<Record<string, (page: Page, root: string) => Promise<unknown>>> = {
   'cropped-images': croppedImages,
@@ -355,6 +430,10 @@ const SCENES: Readonly<Record<string, (page: Page, root: string) => Promise<unkn
     });
     await style(page, sharp, { stroke: stroke(RED, 5, { miterLimit: 10 }) });
   },
+  // V-89: the dashes that meet at a closed outline's start are one.
+  'dashed-corners': dashedCorners,
+  'dashed-ends': dashedEnds,
+  'dashed-short-start': dashedShortStart,
   // V-71 (docs/plans/viz-v71-stroke-position-contract.md): strokes inside and outside the edge.
   'aligned-strokes': async (page, root) => {
     const inside = await insideStroke(page, root);
@@ -612,6 +691,18 @@ test('V83-A06 the SVG of cropped pictures is the PNG', async ({ page }) => {
   await croppedImages(page, root, 'lossless');
   await matchesSvg(page, root, 'v83-cropped-images', await png(page, root, 1));
 });
+
+for (const [name, draw] of [
+  ['dashed-corners', dashedCorners],
+  ['dashed-ends', dashedEnds],
+  ['dashed-short-start', dashedShortStart],
+] as const) {
+  test(`V-89 the SVG of ${name} is the PNG`, async ({ page }) => {
+    const root = await board(page);
+    await draw(page, root);
+    await matchesSvg(page, root, `v89-${name}`, await png(page, root, 1));
+  });
+}
 
 for (const [name, paint, turn] of [
   ['linear pad', gradient('linear', [0.7, 0.4, -0.4, 0.7, 0.1, 0.1], RAMP), 0],

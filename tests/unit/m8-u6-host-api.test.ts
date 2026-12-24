@@ -146,6 +146,8 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'TypographyInput',
     'extensionCommand',
     'isSvgText',
+    // V-89 adds the dashes of a stroke as subpaths, for a host's own exporter.
+    'joinedDashes',
     'layoutGridLines',
     'svgToFragment',
   ],

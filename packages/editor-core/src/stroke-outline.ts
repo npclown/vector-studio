@@ -109,7 +109,7 @@ function settled(s: BSegment): BSegment {
 }
 
 /** The subpaths of an outline as runs (ST-S1); those that stroke nothing are left out. */
-function runsOf(source: Source): StrokeRun[] {
+export function runsOf(source: Source): StrokeRun[] {
   const runs: StrokeRun[] = [];
   let next = 0;
   const point = (): BPoint => {
