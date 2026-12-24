@@ -1,13 +1,20 @@
 import {
+  LIMIT_KEYS,
   validateNode,
-  type AutoLayout,
   type DocumentV8,
   type LayoutFields,
   type LayoutSizing,
   type NodeV8,
 } from '@vector-studio/model';
-import { autoLayoutOf, hugSizing, inferAutoLayout, layoutSizingOf, unhug } from './auto-layout.js';
-import { Draft, fail, withSizing, type Failure } from './draft.js';
+import {
+  autoLayoutOf,
+  hugSizing,
+  inferAutoLayout,
+  isAbsolute,
+  layoutSizingOf,
+  unhug,
+} from './auto-layout.js';
+import { Draft, fail, withPosition, withSizing, type Failure } from './draft.js';
 import {
   nodeOf,
   success,
@@ -28,7 +35,15 @@ import type { DocumentCommand } from './types.js';
 type Finish = (draft: Draft) => DocumentV8 | Failure;
 type LayoutNode = NodeV8 & LayoutFields;
 
-const LAYOUT_KEYS = ['direction', 'gap', 'padding', 'primaryAlign', 'counterAlign'] as const;
+const LAYOUT_KEYS = [
+  'direction',
+  'gap',
+  'padding',
+  'primaryAlign',
+  'counterAlign',
+  'wrap',
+  'counterGap',
+] as const;
 const AXES = ['horizontal', 'vertical'] as const;
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -97,7 +112,8 @@ function commit(
 /**
  * `setLayout` (section 5): `autoLayout` patches the listed frames that have it (others are
  * unchanged; `null` removes it), `layoutSizing` patches every listed node with section 4.2's
- * text rules; a result the model refuses refuses the command.
+ * text rules, `layoutPosition` then takes it out of the flow or back, and `layoutLimits` patches
+ * its size limits (V78-E7); a result the model refuses refuses the command.
  */
 export function setLayout(
   document: DocumentV8,
@@ -110,7 +126,14 @@ export function setLayout(
   if ('ok' in nodes) return nodes;
   const layout: unknown = command.autoLayout;
   const sizing: unknown = command.layoutSizing;
-  if (layout === undefined && sizing === undefined) return fail('editor.invalid-command');
+  const position: unknown = command.layoutPosition;
+  const limits: unknown = command.layoutLimits;
+  if ([layout, sizing, position, limits].every((member) => member === undefined)) {
+    return fail('editor.invalid-command');
+  }
+  if (position !== undefined && position !== 'auto' && position !== 'absolute') {
+    return fail('editor.invalid-command', '/layoutPosition');
+  }
   if (layout !== undefined && layout !== null) {
     if (!isPlainRecord(layout) || Object.keys(layout).length === 0) {
       return fail('editor.invalid-command', '/autoLayout');
@@ -131,6 +154,16 @@ export function setLayout(
       }
     }
   }
+  if (limits !== undefined) {
+    if (!isPlainRecord(limits) || Object.keys(limits).length === 0) {
+      return fail('editor.invalid-command', '/layoutLimits');
+    }
+    for (const key of Object.keys(limits)) {
+      if (!(LIMIT_KEYS as readonly string[]).includes(key)) {
+        return fail('editor.invalid-command', `/layoutLimits/${key}`);
+      }
+    }
+  }
   const changed: NodeV8[] = [];
   for (const original of nodes) {
     let node = original;
@@ -138,11 +171,30 @@ export function setLayout(
     if (layout === null) {
       if (current !== null) node = withoutAutoLayout(node);
     } else if (layout !== undefined && current !== null) {
-      node = { ...node, autoLayout: { ...current, ...layout } as AutoLayout } as unknown as NodeV8;
+      const next: Record<string, unknown> = { ...current, ...layout };
+      // V78-E7: `null` removes the line gap (the model drops a false `wrap`).
+      if (next.counterGap === null) delete next.counterGap;
+      node = { ...node, autoLayout: next } as unknown as NodeV8;
     }
     if (sizing !== undefined) {
       const next = { ...layoutSizingOf(node), ...(sizing as Partial<LayoutSizing>) };
       node = textSizingRule(withSizing(node, next), next);
+    }
+    if (position !== undefined) {
+      // V78-E7: after `layoutSizing`, so an absolute node has no fill axis.
+      const { horizontal, vertical } = layoutSizingOf(node);
+      if (position === 'absolute') {
+        node = withSizing(node, {
+          horizontal: horizontal === 'fill' ? 'fixed' : horizontal,
+          vertical: vertical === 'fill' ? 'fixed' : vertical,
+        });
+      }
+      node = withPosition(node, position === 'absolute');
+    }
+    if (limits !== undefined) {
+      const next = { ...(node as LayoutNode).layoutLimits, ...limits };
+      const kept = Object.entries(next).filter(([, value]) => value !== null);
+      node = { ...node, layoutLimits: Object.fromEntries(kept) };
     }
     if (node !== original) changed.push(node);
   }
@@ -180,7 +232,7 @@ export function addAutoLayoutToFrames(
     const parts: NodeV8[] = [];
     node.children.forEach((id, index) => {
       const child = document.nodes[id]!;
-      if (!child.visible) return;
+      if (!child.visible || isAbsolute(child)) return;
       slots.push(index);
       parts.push(child);
     });

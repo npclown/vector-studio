@@ -29,7 +29,7 @@ All fields are optional additions under the [v8 rule](viz-schema-v8.md), read on
 
 ### 3.1 Limits
 
-**V78-L1 where they apply.** A node *takes limits* on an axis when it is an auto-layout frame, whatever its parent and rotation, or a participant of one that V-34 would let fill on that axis (section 3.3 and `takesFill`: not a group or mask group, rotation 0 or π, not a path, line or custom node of size 0 on the axis). A text does not take limits on an axis it sizes itself (both for `autoWidth`, the height for `autoHeight`), except on an axis it fills (and the fill is not inert), its basis in W1 included, since V-34 4.2 then ends that automatic sizing. An absolute child takes them only when it is itself an auto-layout frame.
+**V78-L1 where they apply.** A node *takes limits* on an axis when it is an auto-layout frame, whatever its parent and rotation, or a participant of one that V-34 would let fill on that axis (section 3.3 and `takesFill`: not a group or mask group, rotation 0 or π, not a path, line or custom node of size 0 on the axis). A text does not take limits on an axis it sizes itself (both for `autoWidth`, the height for `autoHeight`), except on an axis it fills (and the fill is not inert), its basis in W1 included, since V-34 4.2 then ends that automatic sizing; an effective height fill ends it on both axes. An absolute child takes them only when it is itself an auto-layout frame.
 
 **V78-L2 the clamp.** `clamp(s) = max(min, min(max, s))`, with an absent minimum 0 and an absent maximum infinite. `clamp` of an axis without limits, or that does not take them, is the identity.
 
@@ -45,7 +45,7 @@ A hugging F held at a limit is larger or smaller than its content; step 5 aligns
 
 With wrap in effect, V-34 3.2 is replaced, after L3's clamps, by these steps. `gap` is on the main axis, `lineGap` is `counterGap` or `gap`.
 
-**V78-W1 breaking.** A participant's *basis* is its box width, or `clamp(1)` when it fills the width and F's width is not hug. The *line limit* is `main − pm`, or for an F that hugs its width its clamped maximum minus `pm` (no maximum: no limit, one line). Participants go into lines in order; one starts a new line when the line is not empty and `used + gap + basis > limit + 1e−6`. The tolerance keeps a line whose sizes add up to the width exactly from breaking on a rounding error. A participant wider than the limit gets a line of its own and overflows.
+**V78-W1 breaking.** A participant's *basis* is its box width, or `clamp(1)` when it fills the width and F's width is not hug. The *line limit* is `main − pm`, or for an F that hugs its width its clamped maximum minus `pm` (no maximum: no limit, one line). Participants go into lines in order; one starts a new line when the line is not empty and `used + gap + basis > limit + 1e−6`. The tolerance keeps a line whose sizes add up to the width exactly from breaking on a rounding error. A participant wider than the limit gets a line of its own and overflows. An auto-layout participant that hugs its width and fills the height is laid out before the breaking, since W3 lays it out and a loaded document may hold an old width for it (V34-S4).
 
 **V78-W2 widths.** If F hugs its width and has participants, `main = clamp(max(0, pm + widest line))`, a line being its boxes and gaps. Otherwise each line shares its own free space among its width-fill children (L3).
 
@@ -65,7 +65,7 @@ With wrap in effect, V-34 3.2 is replaced, after L3's clamps, by these steps. `g
 
 - the start is the child's state and F's size before the edit first resized F; on a gesture update F's size in the start is its size at the beginning of the gesture, also when the update itself places or resizes the child;
 - if the edit itself changes the child after that (a mirror, a move), the start is instead, on a gesture update too, the child's state and F's size at that point; the two edits of a mirroring update count as one;
-- on a gesture update that does not itself change the child, the child's state in the start is the one at the beginning of the gesture, so updates do not add up. A gesture that resizes F already restores F's content from there. The commit starts from the last update.
+- on a gesture update that does not itself change the child, the child's state in the start is the one at the beginning of the gesture, or, when an earlier update changed the child itself, the one that update left, so updates do not add up. A child that enters F during a gesture starts each update from F's size after the one before. A gesture that resizes F already restores F's content from there. The commit starts from the last update.
 
 The mapping counts as part of the pass: it turns no axis fixed, so an absolute child that hugs keeps hugging.
 
@@ -85,7 +85,7 @@ An edit that sets a child's `layoutPosition`, or puts the child into F, does not
 
 **V78-E4 where `layoutPosition` is dropped and carried.** Before the layout pass of an edit, a node the edit gave another parent, and the root of each subtree it created, pasted or duplicated, loses the field unless its parent is an auto-layout frame. Nodes inside a copied subtree keep theirs, so a copy is exact; so do the copies a detach puts into the instance's frame. A stored, inert field takes effect when its node next enters an auto-layout frame. So a badge dragged to another card stays absolute, and one dragged to the page or grouped does not. A container or result that replaces nodes of one parent (group, mask group, symbol, component set, boolean result, Shift+A's wrapping frame) takes the field when every node it replaces has it, and the replaced members lose it; ungrouping an absolute group makes its children absolute. Detaching keeps `layoutPosition` and `layoutLimits`, as `layoutSizing`.
 
-**V78-E5 resizing by hand.** Resizing one node with a handle stops at its limits with the opposite edge (with Alt, the centre) in place, each axis by itself, so with Shift the proportions give way at a limit. The limit applies to the size, not to its sign: a box dragged past the fixed point turns over there, and at a minimum it jumps from one side to the other. Every other resize, typed or of several nodes, is held to the limits by the pass, from the top-left corner. V-34 4.2 still applies: an axis whose size the user changed becomes fixed.
+**V78-E5 resizing by hand.** Resizing one node with a handle stops at its limits with the opposite edge (with Alt, the centre) in place, each axis by itself, so with Shift the proportions give way at a limit. The limit applies to the size, not to its sign: a box dragged past the fixed point turns over there, and at a minimum it jumps from one side to the other. Every other resize, typed or of several nodes, is held to the limits by the pass, from the top-left corner. V-34 4.2 still applies: an axis whose size the user changed becomes fixed, and a node resized by hand is no candidate and does not float, also when a limit holds its size. A text held at a limit ends its automatic sizing as if the size had changed (M6-T4); a `fill` or `hug` axis held at its limit has not changed and stays. The text rule holds for every handle resize, so outside auto layout too a text flipped to exactly its old size becomes `autoHeight` (width) or `fixed` (height), where it kept its mode before.
 
 **V78-E6 `addAutoLayout`** on a frame infers from the children that are not absolute; its wrapping frame infers from every listed node, since the members lose the field (E4). It does not infer wrap. `removeAutoLayout` leaves the children's fields stored and inert.
 
@@ -113,7 +113,7 @@ No canvas handles, menu entries or key bindings are added.
 | V78-A05 | L1 to L3, E5: limit layouts of section 7, handles on every side with Alt, Shift, a flip and rotation, a typed size, a min above a max | U4 | Unit |
 | V78-A06 | E7: each patch, removal, refusal and its path, several nodes as one step, no step without a change | U2 to U4 | Unit |
 | V78-A07 | Panel models: visibility, mixed, disabled, one command per edit; V-62's name test | U2 to U4 | Unit (ui) |
-| V78-A08 | Every V-34 unit test passes unchanged; documents without the new fields give equal results | U2 to U4 | CI |
+| V78-A08 | Every V-34 unit test passes unchanged, but for the one that used `wrap` as its example of an unknown key; documents without the new fields give equal results | U2 to U4 | CI |
 | V78-A09 | V34-A08's bounds hold with wrap and with limits: 1,000 participants (100 fill, all limited) in lines ≤ 5 ms, the 10-deep nest ≤ 1 ms, median of 5; record in `docs/evidence/v78/` | U2, U4 | Unit timing |
 | V78-A10 | In the studio: turn wrap on and narrow the frame, set the line gap, drag a child to another line; make a child absolute, drag it, resize the frame; give fill children a minimum width and narrow the frame until they wrap; undo each | U2 to U4 | Headed `test:v78-auto-layout`, Chrome and Edge |
 
@@ -132,7 +132,7 @@ Limits: hug held at a minimum and a maximum with each alignment; fill children w
 | U3 | Absolute children: S2, P1 to P3, E1, E2a, E3, E4, E6, E8, its part of E7, the Placement select | A01, A04, A06 to A08, A10 |
 | U4 | Limits: S3, L1 to L3, E3, E5, its part of E7, the four fields | A01, A02, A04 to A10 |
 
-Each unit is one pull request the user can use by itself. They merge in this order, each after the document change before it (V-71 U3 first). Until U4, `clamp` is the identity, so U2's fill children have a basis of 1 and an F that hugs its width stays on one line.
+U2 to U4 are one pull request with a commit for each, after the document change before it (V-71 U3); they were planned as three, and were joined on 2026-12-24 once all were reviewed, to save merge slots and headed runs. Until U4, `clamp` is the identity, so U2's fill children have a basis of 1 and an F that hugs its width stays on one line.
 
 ## 9. Questions (recommended option first)
 
@@ -147,8 +147,10 @@ Each unit is one pull request the user can use by itself. They merge in this ord
 ## 10. Risks and backlog
 
 - Figma's exact handling of a height-fill child in a wrapped line and of a held hug frame is not documented; W3 and L3 follow CSS where it defines the case.
-- E4 touches every command that replaces nodes; V-75 (outline stroke, simplify) lands in parallel, and whichever merges second passes the fields on.
+- E4 touches every command that replaces nodes. V-75's outline stroke keeps `layoutPosition` and drops `layoutLimits` (V75-O8).
 - A frame in a plain frame with `startEnd` and a minimum drifts when its parent shrinks past the minimum and grows again in two edits, as V-34's stretch does at 0.
+- A frame always clips its content, so the part of an absolute child outside its frame is not drawn and cannot be clicked, as in a plain frame; a badge that hangs over a card's edge needs a switch for clipping, which is backlog.
+- P2 starts the commit from the last update, where a dragged child floats out of the row. So a `startEnd` child of a hugging F that the float shrank to 0 stays 0 wide at the drop.
 - Backlog: lines spread or stretched over the height, limits on self-sizing text, reflow inside resized instances, wrap inferred by Shift+A, a key for "Absolute", canvas handles.
 
 ## 11. Record
@@ -156,3 +158,7 @@ Each unit is one pull request the user can use by itself. They merge in this ord
 - 2026-12-24 r1 (`reviewer`): NOT READY, 3 blocking (start state of absolute children, a freeze loop that rounding could keep running, limits of a line of height-fill children) and 15 others. r2 takes all of them.
 - r2 (`reviewer`): NOT READY, 2 blocking (paint order of absolute children under drops and copies, gesture updates that resize a child and a badge together) and 9 others. r3 takes all of them.
 - r3 (`reviewer`): READY WITH FOLLOW-UPS, applied: order of several candidates in E2a, precedence of a mirror in P2, and three clarifications. The questions of section 9 take option (a), 추천안 자동 채택 2026-12-24.
+- U2 (wrap), 2026-12-24: implemented. Unit tests `tests/unit/v78-u2-wrap.test.ts` (A01 to A03, A06, A07, A09), cost record [a09-layout-cost.md](../evidence/v78/a09-layout-cost.md), studio flow `test:v78-auto-layout` (A10; headed run on the main PC in the pull request).
+- U3 (absolute children), 2026-12-24: implemented. Unit tests `tests/unit/v78-u3-absolute.test.ts` (A01, A04, A06, A07), studio flow `test:v78-auto-layout` (A10; headed run on the main PC in the pull request). A copied frame that the same edit lays out again maps its absolute children from the copy (P2's start for a created frame). Review of U3 (`reviewer`): NOT READY for the live content of an absolute auto-layout child during its resize; fixed, with P2's clause on children an earlier update changed.
+- U4 (limits), 2026-12-24: implemented. Independent review found that a child held at a limit while its handle was dragged could change its place in the row, and that a held height kept a text automatic; both are fixed with tests, and the confirming review was READY WITH FOLLOW-UPS, applied. V-34 4.2 is corrected with it: the commit of a resize no longer fixes a size that the layout gave. No routine run checks A09's bounds with wrap or limits: rerun the command in the cost record when `auto-layout.ts` changes. Backlog: within a gesture, an update that sends back a size the layout gave still counts it as the user's (V-34 4.2), and a hug width dragged out and back to its start stays fixed. Unit tests `tests/unit/v78-u4-limits.test.ts` (A01, A02, A04 to A07, A09), cost record as for U2, studio flow `test:v78-auto-layout` (A10; headed run on the main PC in the pull request).
+- A10, 2026-12-24: headed Chrome and Edge on the main PC at be1fdf5f, a fresh clone after install and build, 34/34 each: `test:v78-auto-layout` 3/3, `test:v34-next-host` 1/1, `test:v62-panel-names` 5/5, `test:m1-next-host` 1/1, `test:m2-next-host` 6/6, `test:m8-next-host` 18/18.

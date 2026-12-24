@@ -7,7 +7,7 @@ import type {
   NodeV8,
 } from '@vector-studio/react';
 import { shortcutFor, withShortcut } from './editor-toolbar-model.js';
-import { inAutoLayout } from './layout-model.js';
+import { inAutoLayout, isAbsoluteChild } from './layout-model.js';
 
 // V-42 contract, section 2: the property panel's align and distribute buttons as a pure model.
 // Each button runs one existing arrange command (M2 contract, section 4.3) on the selection.
@@ -46,9 +46,13 @@ function ancestorsOf(document: DocumentV8, node: NodeV8): NodeV8[] {
   return out;
 }
 
-/** Whether auto layout places `node`: directly, or through groups and mask groups only. */
+/**
+ * Whether auto layout places `node`: directly, or through groups and mask groups only, none of
+ * them absolute (V78-E1).
+ */
 function laidOut(document: DocumentV8, node: NodeV8): boolean {
   if (inAutoLayout(document, node)) return true;
+  if (isAbsoluteChild(document, node)) return false;
   const parent = document.nodes[node.parent];
   return (parent?.type === 'group' || parent?.type === 'maskGroup') && laidOut(document, parent);
 }

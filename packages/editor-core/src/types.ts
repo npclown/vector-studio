@@ -14,6 +14,7 @@ import type {
 } from '@vector-studio/contracts';
 import type {
   AutoLayout,
+  LayoutLimits,
   LayoutSizing,
   Arrow,
   BindingKey,
@@ -351,6 +352,20 @@ export type ImageAssetInput = Readonly<{
   data: string;
 }>;
 
+/**
+ * `setLayout`'s patch of a frame's auto layout: `wrap: false` turns wrapping off, and
+ * `counterGap: null` makes the space between lines follow `gap` (V-78 contract, V78-E7).
+ */
+export type AutoLayoutPatch = Readonly<
+  Partial<Omit<AutoLayout, 'wrap' | 'counterGap'>> & {
+    wrap?: boolean;
+    counterGap?: number | null;
+  }
+>;
+
+/** `setLayout`'s patch of a node's size limits: `null` removes one (V-78 contract, V78-E7). */
+export type LayoutLimitsPatch = Readonly<{ [K in keyof LayoutLimits]?: number | null }>;
+
 /** Commands that change the document; each successful one is one transaction. */
 export type DocumentCommand =
   | (Readonly<{
@@ -489,13 +504,18 @@ export type DocumentCommand =
   | Readonly<{ type: 'moveFill'; ids: readonly string[]; from: number; to: number }>
   /**
    * V-34 contract, section 5: patches the auto layout of the listed frames that have it (`null`
-   * removes it) and the `layoutSizing` of every listed node, in one transaction.
+   * removes it; in a patch `wrap: false` and `counterGap: null` remove those keys, V-78 contract,
+   * V78-E7) and the `layoutSizing` of every listed node, in one transaction.
    */
   | Readonly<{
       type: 'setLayout';
       ids: readonly string[];
-      autoLayout?: Partial<AutoLayout> | null;
+      autoLayout?: AutoLayoutPatch | null;
       layoutSizing?: Partial<LayoutSizing>;
+      /** V78-E7: out of the flow of an auto-layout parent, or back in it. */
+      layoutPosition?: 'auto' | 'absolute';
+      /** V78-E7: size limits; `null` removes one. */
+      layoutLimits?: LayoutLimitsPatch;
     }>
   /**
    * V-34 section 5: frames get an inferred auto layout; other nodes of one parent are wrapped in

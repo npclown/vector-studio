@@ -14,6 +14,7 @@ import {
   type NodeOverride,
   type Frame,
   type LayoutFields,
+  type NodeSizing,
   type ImageAsset,
   type NodeV8,
   type PageV8,
@@ -22,19 +23,24 @@ import {
 } from '@vector-studio/model';
 import {
   autoLayoutOf,
+  constrainAbsolute,
+  isAbsolute,
   layoutFrame,
   layoutSizingOf,
+  linesOf,
   NoTextLayoutError,
   participantsOf,
+  type LayoutEnv,
+  wraps,
 } from './auto-layout.js';
 import type { ExpansionCache } from './expansion.js';
 import { imageKeys } from './fills.js';
 import { rotatedBounds } from './geometry.js';
 import { deepFreeze } from './freeze.js';
 import { distinctVariant, namesOf, tupleKey, valueFromName } from './variant-names.js';
-import { refitGroup, type WritableTree } from './resize.js';
+import { refitGroup, type Size, type WritableTree } from './resize.js';
 import { refitFrame, type TextLayouter } from './text.js';
-import { childrenOf, isContainer, isGroup, nodePath, treeDepth } from './tree.js';
+import { childrenOf, isContainer, isGroup, nodePath, subtree, treeDepth } from './tree.js';
 import type { CommandResult, EditorErrorCode } from './types.js';
 
 // The edit draft: a mutable copy of a document that one command changes, then validates and
@@ -74,6 +80,25 @@ function sameChildren(a: NodeV8, b: NodeV8): boolean {
   return x.length === y.length && x.every((id, i) => id === y[i]);
 }
 
+/**
+ * How a gesture update mapped an absolute child (V78-P2): its frame's size and its subtree's nodes
+ * before the mapping, and those nodes after it.
+ */
+export type AbsoluteStart = Readonly<{
+  size: Size;
+  nodes: readonly NodeV8[];
+  result: readonly NodeV8[];
+}>;
+
+/**
+ * A gesture update's origin (V78-P2): the document at the beginning of the gesture, and the
+ * mappings of its earlier updates by child.
+ */
+export type GestureOrigin = Readonly<{
+  document: DocumentV8;
+  starts: ReadonlyMap<string, AbsoluteStart>;
+}>;
+
 export class Draft implements WritableTree {
   readonly base: DocumentV8;
   /** The draft resizes auto-layout frames without their constraints (V-34 section 4.3). */
@@ -84,8 +109,12 @@ export class Draft implements WritableTree {
   readonly indexed = new Map<string, boolean>();
   /** Nodes a command resized, with their frame before (V-34 section 4.2). */
   readonly resized = new Map<string, Frame>();
+  /** The absolute children this edit mapped (`absoluteStarts`). */
+  private readonly starts = new Map<string, Omit<AbsoluteStart, 'result'>>();
   private readonly nodes: Map<string, NodeV8>;
   private pages: PageV8[];
+  /** Nodes a gesture edit computed from their state at its beginning, besides `placed`. */
+  readonly fromBase = new Set<string>();
   /** Nodes created, changed or removed. */
   readonly touched = new Set<string>();
   /** Nodes set from derived values, validated by `finish`. */
@@ -263,22 +292,23 @@ export class Draft implements WritableTree {
       placementBase?: DocumentV8;
       expansions?: ExpansionCache;
       layout?: TextLayouter | undefined;
-      /** A gesture's accumulated placement targets and resizes (V-34 section 4.1). */
+      /** A gesture's accumulated placement targets (V-34 section 4.1). */
       placed?: Iterable<string> | undefined;
       indexed?: ReadonlyMap<string, boolean> | undefined;
-      resized?: ReadonlyMap<string, Frame> | undefined;
+      /** On a gesture update, where absolute children start from (V78-P2). */
+      origin?: GestureOrigin | undefined;
     }> = { refit: true },
   ): DocumentV8 | Failure {
     this.expansions = options.expansions;
     for (const id of options.placed ?? []) this.placed.add(id);
     for (const [id, keep] of options.indexed ?? []) this.indexed.set(id, keep);
-    for (const [id, frame] of options.resized ?? []) this.markResized(id, frame);
     this.deleteEmptyGroups();
     this.normalizeVariants();
     const text = this.refitText(options.layout);
     if (text !== null) return text;
+    this.dropPositions();
     try {
-      this.refit(options.placementBase ?? this.base, options.refit, options.layout);
+      this.refit(options.placementBase ?? this.base, options.refit, options.layout, options.origin);
     } catch (error) {
       if (error instanceof NoTextLayoutError) return fail('editor.no-text-layout');
       throw error;
@@ -576,7 +606,10 @@ export class Draft implements WritableTree {
     placementBase: DocumentV8,
     groups: boolean,
     measure: TextLayouter | undefined,
+    origin: GestureOrigin | undefined,
   ): void {
+    // The nodes the command changed, in the state it left them.
+    const commanded = new Map([...this.touched].map((id) => [id, this.nodes.get(id)]));
     const before = (id: string) =>
       Object.hasOwn(placementBase.nodes, id) ? placementBase.nodes[id] : undefined;
     this.applySizingRules();
@@ -596,12 +629,16 @@ export class Draft implements WritableTree {
     for (const id of this.touched) {
       const old = before(id);
       const now = this.nodes.get(id);
+      // V78-E1: an absolute child is no candidate, does not float and seeds nothing.
+      const wasFree = old !== undefined && outOfFlow(old, before(old.parent));
+      const isFree = now !== undefined && outOfFlow(now, this.nodes.get(now.parent));
       if (now !== undefined && autoLayoutOf(now) !== null) {
         if (
           old === undefined ||
           autoLayoutOf(old) === null ||
           !sameValue((old as LayoutFields).autoLayout, (now as LayoutFields).autoLayout) ||
           !sameValue(layoutSizingOf(old), layoutSizingOf(now)) ||
+          !sameLimits(old, now) ||
           old.frame.width !== now.frame.width ||
           old.frame.height !== now.frame.height ||
           !sameChildren(old, now)
@@ -610,10 +647,14 @@ export class Draft implements WritableTree {
         }
       }
       if (groups && (old === undefined || now === undefined || !samePlacement(old, now))) {
-        consider(old?.parent);
-        consider(now?.parent);
+        if (!wasFree) consider(old?.parent);
+        if (!isFree) consider(now?.parent);
       }
-      if (now !== undefined && autoLayoutOf(this.nodes.get(now.parent)) !== null) {
+      if (
+        now !== undefined &&
+        !(isFree && (old === undefined || isAbsolute(old))) &&
+        autoLayoutOf(this.nodes.get(now.parent)) !== null
+      ) {
         const owner = now.parent;
         const entered = old === undefined || old.parent !== owner;
         const translated =
@@ -627,7 +668,12 @@ export class Draft implements WritableTree {
           floating.add(id);
         } else {
           // V48-E1: a node moved in with `order: 'index'` keeps its index.
-          if ((entered && this.indexed.get(id) !== true) || translated) {
+          // V78-E2a: a copied frame with absolute children keeps its copied order.
+          const copied =
+            old === undefined &&
+            (before(owner) === undefined || before(owner)!.type === 'instance') &&
+            childrenOf(this, owner).some((other) => isAbsolute(this.nodes.get(other)));
+          if (((entered && this.indexed.get(id) !== true) || translated) && !copied && !isFree) {
             const list = candidates.get(owner) ?? [];
             list.push(id);
             candidates.set(owner, list);
@@ -636,16 +682,19 @@ export class Draft implements WritableTree {
             entered ||
             !samePlacement(old, now) ||
             old.visible !== now.visible ||
-            !sameValue(layoutSizingOf(old), layoutSizingOf(now))
+            isAbsolute(old) !== isAbsolute(now) ||
+            !sameValue(layoutSizingOf(old), layoutSizingOf(now)) ||
+            !sameLimits(old, now)
           ) {
             seed(owner);
           }
         }
       }
-      if (old !== undefined && old.parent !== now?.parent) seed(old.parent);
+      if (old !== undefined && !wasFree && old.parent !== now?.parent) seed(old.parent);
     }
-    for (const [owner, ids] of candidates) this.dropOrder(owner, ids);
-    const env = { tree: this, measure, floating };
+    for (const [owner, ids] of candidates) this.dropOrder(owner, ids, before(owner), before);
+    const laidOut = new Set<string>();
+    const env = { tree: this, measure, floating, laidOut };
     while (pending.size > 0) {
       // Innermost first: the deepest pending node before any of its ancestors.
       let deepest = '';
@@ -664,7 +713,139 @@ export class Draft implements WritableTree {
         autoLayoutOf(node) !== null
           ? layoutFrame(env, deepest)
           : groups && refitGroup(this, deepest);
-      if (changed) consider(this.nodes.get(deepest)?.parent);
+      const parent = this.nodes.get(deepest)?.parent;
+      if (changed && parent !== undefined) {
+        if (!outOfFlow(this.nodes.get(deepest)!, this.nodes.get(parent))) consider(parent);
+      }
+    }
+    this.placeAbsolutes(env, commanded, origin);
+  }
+
+  /**
+   * V78-P2: the absolute children of the frames laid out follow their constraints from their
+   * start to the frame's final size, outer frames first, since placing a child can lay out the
+   * frames inside it.
+   */
+  private placeAbsolutes(
+    env: LayoutEnv & { readonly laidOut: Set<string> },
+    commanded: ReadonlyMap<string, NodeV8 | undefined>,
+    origin: GestureOrigin | undefined,
+  ): void {
+    const waiting = env.laidOut;
+    if (origin !== undefined) {
+      // A gesture update puts nodes back to the gesture's beginning first, so their frames count
+      // as resized although they have the live size already.
+      for (const id of commanded.keys()) {
+        const node = this.nodes.get(id);
+        if (node === undefined) continue;
+        if (autoLayoutOf(node) !== null) waiting.add(id);
+        if (outOfFlow(node, this.nodes.get(node.parent))) waiting.add(node.parent);
+      }
+    }
+    while (waiting.size > 0) {
+      let outer = '';
+      let depth = Infinity;
+      for (const id of waiting) {
+        const d = treeDepth(this, id);
+        if (d < depth) {
+          outer = id;
+          depth = d;
+        }
+      }
+      for (const id of childrenOf(this, outer)) {
+        if (!isAbsolute(this.nodes.get(id))) continue;
+        const start = this.absoluteStart(outer, id, commanded, origin);
+        if (start === null) continue;
+        const { width, height } = this.nodes.get(outer)!.frame;
+        const { size, restored } = start;
+        if (!restored && size.width === width && size.height === height) continue;
+        const nodes = this.members(id);
+        constrainAbsolute(env, id, size, { width, height });
+        if (origin !== undefined) this.starts.set(id, { size, nodes });
+      }
+      waiting.delete(outer);
+    }
+  }
+
+  /**
+   * The size of frame `owner` that its absolute child `id` starts from (V78-P2), the child put
+   * into its start state; null when the edit put it there or made it absolute, so it stays. In a
+   * gesture, a child not changed since an earlier update mapped it starts from where that one did,
+   * so updates do not add up; layers in it that this update changed keep their change.
+   */
+  private absoluteStart(
+    owner: string,
+    id: string,
+    commanded: ReadonlyMap<string, NodeV8 | undefined>,
+    origin: GestureOrigin | undefined,
+  ): Readonly<{ size: Size; restored: boolean }> | null {
+    const live = this.base.nodes;
+    const own = (nodes: DocumentV8['nodes']) =>
+      Object.hasOwn(nodes, owner) &&
+      Object.hasOwn(nodes, id) &&
+      nodes[id]!.parent === owner &&
+      isAbsolute(nodes[id]);
+    if (!own(live)) {
+      // A copied frame starts from the copy, so its absolute children do too.
+      const copied = !Object.hasOwn(live, owner) && !Object.hasOwn(live, id);
+      const made = copied ? commanded.get(owner) : undefined;
+      return made === undefined ? null : { size: made.frame, restored: false };
+    }
+    const size = live[owner]!.frame;
+    if (origin === undefined) return { size, restored: false };
+    const from = origin.document.nodes;
+    // The subtree as the command left it, before the pass.
+    const state = (member: string) =>
+      commanded.has(member) ? commanded.get(member) : live[member];
+    const stateTree = { node: state, page: () => undefined };
+    const left = subtree(stateTree, id).map(state);
+    // Placed by this update, or put back to the gesture's beginning by it.
+    const direct = this.placed.has(id) || this.fromBase.has(id);
+    const rebased = direct || left.every((node) => node === from[node!.id]);
+    if (rebased && own(from)) return { size: from[owner]!.frame, restored: false };
+    const last = origin.starts.get(id);
+    if (last === undefined || last.result[0] !== state(id)) return { size, restored: false };
+    const now = this.nodes.get(owner)!.frame;
+    const kept = now.width === size.width && now.height === size.height;
+    if (kept && sameNodes(this.members(id), last.result)) return null;
+    // Each node the updates since then left alone goes back; one they changed keeps its change.
+    for (const [index, node] of last.nodes.entries()) {
+      if (state(node.id) === last.result[index]) this.setChecked(node, true);
+    }
+    return { size: last.size, restored: true };
+  }
+
+  /** The nodes of the subtree of `id`. */
+  private members(id: string): readonly NodeV8[] {
+    return subtree(this, id).map((member) => this.nodes.get(member)!);
+  }
+
+  /** This edit's mappings of absolute children, for the next update of its gesture (V78-P2). */
+  absoluteStarts(): ReadonlyMap<string, AbsoluteStart> {
+    const mapped = [...this.starts].filter(([id]) => this.nodes.has(id));
+    return new Map(mapped.map(([id, start]) => [id, { ...start, result: this.members(id) }]));
+  }
+
+  /**
+   * V78-E4: a node that got another parent, and the root of a created subtree, loses its
+   * `layoutPosition` unless the parent is an auto-layout frame. The copies a detach puts into
+   * the instance's frame keep theirs.
+   */
+  private dropPositions(): void {
+    for (const id of [...this.touched]) {
+      const node = this.nodes.get(id);
+      if (node === undefined || !isAbsolute(node)) continue;
+      if (autoLayoutOf(this.nodes.get(node.parent)) !== null) continue;
+      const has = (key: string) => Object.hasOwn(this.base.nodes, key);
+      if (has(id)) {
+        if (this.base.nodes[id]!.parent === node.parent) continue;
+      } else if (
+        this.nodes.has(node.parent) &&
+        (!has(node.parent) || this.base.nodes[node.parent]!.type === 'instance')
+      ) {
+        continue;
+      }
+      this.set(withPosition(node, false));
     }
   }
 
@@ -678,7 +859,7 @@ export class Draft implements WritableTree {
       if (node === undefined) continue;
       const sizing = layoutSizingOf(node);
       const own = autoLayoutOf(node) !== null;
-      const inLayout = autoLayoutOf(this.nodes.get(node.parent)) !== null;
+      const inLayout = !isAbsolute(node) && autoLayoutOf(this.nodes.get(node.parent)) !== null;
       const next = { ...sizing };
       for (const axis of ['horizontal', 'vertical'] as const) {
         const size = axis === 'horizontal' ? node.frame.width : node.frame.height;
@@ -693,8 +874,16 @@ export class Draft implements WritableTree {
     }
   }
 
-  /** Section 4.1: each candidate moves before the first participant whose centre is past its own. */
-  private dropOrder(owner: string, ids: readonly string[]): void {
+  /**
+   * Section 4.1: each candidate moves before the first participant whose centre is past its own;
+   * in a frame that wraps before and after the edit, within the line under it (V78-E2).
+   */
+  private dropOrder(
+    owner: string,
+    ids: readonly string[],
+    old: NodeV8 | undefined,
+    before: (id: string) => NodeV8 | undefined,
+  ): void {
     const frame = this.nodes.get(owner)!;
     const layout = autoLayoutOf(frame)!;
     const centre = (id: string) => {
@@ -709,16 +898,116 @@ export class Draft implements WritableTree {
     );
     if (moving.length === 0) return;
     const list = childrenOf(this, owner).filter((id) => !moving.includes(id));
+    const oldLayout = autoLayoutOf(old);
+    if (old !== undefined && oldLayout !== null && wraps(oldLayout) && wraps(layout)) {
+      const tree = { node: before, page: () => undefined, set: () => undefined };
+      const parts = participantsOf({ tree, measure: undefined }, old);
+      if (parts.length > 0) {
+        this.setChildren(owner, this.dropIntoLines(linesOf(old, parts), list, moving, visible));
+        return;
+      }
+    }
     for (const id of moving) {
       const own = centre(id);
       const index = list.findIndex(
         (other) => visible.has(other) && !moving.includes(other) && centre(other) > own,
       );
-      if (index < 0) list.push(id);
+      if (index < 0) this.insertLast(list, id, moving, visible);
       else list.splice(index, 0, id);
     }
     this.setChildren(owner, list);
   }
+
+  /**
+   * Puts a candidate behind the others: at the end of `list`, or, among absolute children, after
+   * the last participant, so that it does not cover them (V78-E2a).
+   */
+  private insertLast(
+    list: string[],
+    id: string,
+    moving: readonly string[],
+    participants: ReadonlySet<string>,
+  ): void {
+    if (!list.some((other) => isAbsolute(this.nodes.get(other)))) {
+      list.push(id);
+      return;
+    }
+    let index = lastIndex(list, (other) => participants.has(other)) + 1;
+    if (index === 0) {
+      // Every participant moves: they take the place of the first one.
+      const old = childrenOf(this, this.nodes.get(id)!.parent);
+      index = old.findIndex((other) => moving.includes(other));
+    }
+    list.splice(index, 0, id);
+  }
+
+  /**
+   * V78-E2: `list` with each `moving` child put into the line under its centre, before the first
+   * child of that line whose centre is right of its own. `lines` are the lines before the edit.
+   */
+  private dropIntoLines(
+    lines: readonly (readonly NodeV8[])[],
+    list: readonly string[],
+    moving: readonly string[],
+    participants: ReadonlySet<string>,
+  ): string[] {
+    const spans = lines.map((line) => {
+      const boxes = line.map((node) => rotatedBounds(node));
+      return {
+        top: Math.min(...boxes.map((box) => box.y)),
+        bottom: Math.max(...boxes.map((box) => box.y + box.height)),
+      };
+    });
+    const lineOf = new Map(lines.flatMap((line, i) => line.map((node) => [node.id, i] as const)));
+    const centre = (id: string) => {
+      const box = rotatedBounds(this.nodes.get(id)!);
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const out = [...list];
+    for (const id of moving) {
+      const own = centre(id);
+      const found = spans.findIndex(
+        ({ bottom }, i) => i < spans.length - 1 && own.y < (bottom + spans[i + 1]!.top) / 2,
+      );
+      const target = found < 0 ? spans.length - 1 : found;
+      const inLine = (other: string) => lineOf.get(other) === target && participants.has(other);
+      let index = out.findIndex((other) => inLine(other) && centre(other).x > own.x);
+      if (index < 0) index = lastIndex(out, inLine) + 1;
+      if (index === 0 && !inLine(out[0]!)) {
+        index = out.findIndex((o) => (lineOf.get(o) ?? -1) > target && participants.has(o));
+      }
+      lineOf.set(id, target);
+      if (index < 0) this.insertLast(out, id, moving, participants);
+      else out.splice(index, 0, id);
+    }
+    return out;
+  }
+}
+
+/** Whether `node` is an absolute child of the auto-layout frame `parent` (V78-P1). */
+function outOfFlow(node: NodeV8, parent: NodeV8 | undefined): boolean {
+  return isAbsolute(node) && autoLayoutOf(parent) !== null;
+}
+
+/** Whether two nodes have the same size limits (V78-E3). */
+function sameLimits(a: LayoutFields, b: LayoutFields): boolean {
+  return a.layoutLimits === b.layoutLimits || sameValue(a.layoutLimits, b.layoutLimits);
+}
+
+function sameNodes(a: readonly unknown[], b: readonly unknown[]): boolean {
+  return a.length === b.length && a.every((node, i) => node === b[i]);
+}
+
+function lastIndex(list: readonly string[], test: (id: string) => boolean): number {
+  return list.reduce((last, id, i) => (test(id) ? i : last), -1);
+}
+
+/** `node` in or out of the flow of an auto-layout parent (V78-S2). */
+export function withPosition<T extends NodeV8>(node: T, absolute: boolean): T {
+  const copy = { ...node } as T & { layoutPosition?: NodeSizing['layoutPosition'] };
+  if (absolute) copy.layoutPosition = 'absolute';
+  else delete copy.layoutPosition;
+  return copy;
 }
 
 /** `node` with `sizing`, the field left out when fixed on both axes (V34-S2). */

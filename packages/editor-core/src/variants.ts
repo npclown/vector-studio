@@ -12,7 +12,8 @@ import {
   type SymbolSetNode,
   type TextOverride,
 } from '@vector-studio/model';
-import { Draft, fail, type Failure } from './draft.js';
+import { isAbsolute } from './auto-layout.js';
+import { Draft, fail, withPosition, type Failure } from './draft.js';
 import {
   inserted,
   nodeOf,
@@ -175,14 +176,15 @@ function buildSet(
     blendMode: 'passThrough',
   };
   const draft = new Draft(document);
-  draft.set(set);
+  // V78-E4: the set takes the symbols' place.
+  draft.set(withPosition(set, symbols.every(isAbsolute)));
   // The symbols keep their page placement; each names its variant from its own name (V37-N1),
   // made distinct in child order (V37-N2).
   const seen = new Set<string>();
   for (const symbol of symbols) {
     const variant = distinctVariant({ 'Property 1': valueFromName(symbol.name) }, seen);
     draft.set({
-      ...symbol,
+      ...withPosition(symbol, false),
       parent: id,
       frame: { ...symbol.frame, x: symbol.frame.x - x, y: symbol.frame.y - y },
       variant,
