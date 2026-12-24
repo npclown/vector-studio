@@ -37,8 +37,8 @@ const FRAGMENT_VISIBILITY = 0x2;
 
 /**
  * The clip block. `clipCoverage` is P4-K1 for every rect level of the draw's state, multiplied:
- * P1's signed rectangle distance at radius 0 (the radius-0 terms of `roundedRectangleDistance`,
- * in the same order) and P1's `analyticCoverage` rule. The pixel, shifted by the state's pixel
+ * P1's signed rectangle distance at radius 0 (the function of `roundedRectangleDistance`, here in
+ * closed form: V87-K2) and P1's `analyticCoverage` rule. The pixel, shifted by the state's pixel
  * shift into target pixels (non-zero only in a mask pass, whose attachment covers the level's
  * device rect), is mapped to the world through the camera rebased to the packet origin, then
  * into each rect's frame; the loop bound is read from a uniform, so `fwidth` stays in uniform

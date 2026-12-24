@@ -77,7 +77,7 @@ Existing unit tests pass unchanged, but for tables that list the types or keys t
 
 ## 9. Risks
 
-- The clip block grows by about 15 lines in every clipped shader; A05 watches the start.
+- The clip code of every clipped shader changes (K2 and its amendment); A05 watches the start.
 - The larger state record costs memory (about 0.7 MB more at 1,300 clipping frames) and a larger write where many records change at once.
 - An image or child that ends on the frame's edge is antialiased over the background there, so a thin rim of the background, or of what lies behind a frame without a fill, can show along a round corner, as along any clip edge today. With an outside border the content is cut by the shader and the border by 4x samples (V71-R2), so a thin seam between them can show at the corners.
 - A layout grid is drawn over the box, so its cells show in the cut corners.
@@ -89,4 +89,4 @@ One pull request: this contract; `requirements.md`, `host-api.md`, the Clipping 
 
 - 2026-12-24 r1 (`reviewer`): READY WITH FOLLOW-UPS, 5 should-fix and 8 smaller findings, all taken into the text above. The questions of section 8 take option (a), 추천안 자동 채택 2026-12-24.
 - 2026-12-24 implementation review (`reviewer`): READY WITH FOLLOW-UPS, no code defect; the missing tests of A02, A07, A08 and A10, a stale type comment and the record's gaps are taken in.
-- 2026-12-24 amendment of K2 (추천안 자동 채택): the first timing (A05) showed 40 to 60 ms more on a reopened page, inside the limit but close to it together with V-85. The code in every clipped shader was shortened instead of adding pipelines: the box distance in closed form, and the corners as one vector expression. The P4 scenes draw the same bytes (A04).
+- 2026-12-24 amendment of K2 (추천안 자동 채택): the first timing (A05) showed 40 to 60 ms more on a reopened page, inside the limit but close to it together with V-85. The code in every clipped shader was shortened instead of adding pipelines: the box distance in closed form, and the corners as one vector expression. The captured P4 scenes draw the same bytes (A04). Reviewed separately (`reviewer`, READY WITH FOLLOW-UPS): the same function; where 32-bit results differ, at large sizes or coordinates, the new ones are closer to the exact value on average. A point more than about 1.8e19 units outside a clip overflows; accepted.
