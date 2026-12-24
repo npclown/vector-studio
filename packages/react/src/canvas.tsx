@@ -115,6 +115,7 @@ function keyOf(event: KeyboardEvent): KeyLike {
     repeat: event.repeat,
     isComposing: event.nativeEvent.isComposing,
     keyCode: event.nativeEvent.keyCode,
+    timeStamp: event.nativeEvent.timeStamp,
     shiftKey: event.shiftKey,
     altKey: event.altKey,
     metaKey: event.metaKey,

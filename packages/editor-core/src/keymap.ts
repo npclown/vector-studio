@@ -68,6 +68,8 @@ export const BUILTIN_ACTIONS: ReadonlySet<string> = new Set([
   // V-54 contract, V54-E4.
   'copyStyle',
   'pasteStyle',
+  // V-73 contract, V73-K1: `opacityDigit { digit }`.
+  'opacityDigit',
 ]);
 
 /**
@@ -137,6 +139,17 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = deepFreeze([
   // V-54 contract, V54-E4.
   { chord: 'Mod+Alt+C', action: 'copyStyle' },
   { chord: 'Mod+Alt+V', action: 'pasteStyle' },
+  // V-73 contract, V73-K1 (Figma).
+  { chord: '0', action: 'opacityDigit', args: { digit: 0 } },
+  { chord: '1', action: 'opacityDigit', args: { digit: 1 } },
+  { chord: '2', action: 'opacityDigit', args: { digit: 2 } },
+  { chord: '3', action: 'opacityDigit', args: { digit: 3 } },
+  { chord: '4', action: 'opacityDigit', args: { digit: 4 } },
+  { chord: '5', action: 'opacityDigit', args: { digit: 5 } },
+  { chord: '6', action: 'opacityDigit', args: { digit: 6 } },
+  { chord: '7', action: 'opacityDigit', args: { digit: 7 } },
+  { chord: '8', action: 'opacityDigit', args: { digit: 8 } },
+  { chord: '9', action: 'opacityDigit', args: { digit: 9 } },
 ]);
 
 const MODIFIER_ORDER = ['Ctrl', 'Meta', 'Alt', 'Shift'] as const;
@@ -233,6 +246,17 @@ export function eventToken(
   return token === undefined || token.length === 0 ? null : canonicalToken(token);
 }
 
+/**
+ * Whether the event matched a plain digit chord by its `code` while its key types another
+ * character, such as `é` on the French `Digit2` key; `opacityDigit` leaves it alone (V73-K1).
+ */
+export function typesOtherOnDigit(
+  event: Extract<InputEvent, { kind: 'keydown' }>,
+  chord: string,
+): boolean {
+  return /^Digit[0-9]$/u.test(chord) && [...event.key].length === 1 && !/^\p{Nd}$/u.test(event.key);
+}
+
 /** Space belongs to navigation (M2 contract, section 3), also under an IME (`code` Space). */
 export function isSpaceKey(event: Extract<InputEvent, { kind: 'keydown' | 'keyup' }>): boolean {
   return event.key === ' ' || eventToken(event) === 'Space';
@@ -294,7 +318,7 @@ const isFiniteNumber = (value: unknown) => typeof value === 'number' && Number.i
  * tool, or an extension tool `tool(id)` accepts),
  * `nudge { dx, dy }` (finite page units), `reorder { op }`, `align { edge }`,
  * `distribute { axis }`, `flip { axis }` (V-53), `boolean { op }` (E41) and `duplicate { offset? }` with a finite page
- * vector, `toggleTextStyle { key }` (V49-E3). Other actions take any JSON `args` (an extension
+ * vector, `toggleTextStyle { key }` (V49-E3), `opacityDigit { digit }` (V73-K1). Other actions take any JSON `args` (an extension
  * command validates its own).
  */
 function argsValid(
@@ -331,6 +355,10 @@ function argsValid(
       );
     case 'toggleTextStyle':
       return record !== null && (TEXT_STYLE_KEYS as readonly unknown[]).includes(record.key);
+    case 'opacityDigit': {
+      const digit = record?.digit;
+      return Number.isInteger(digit) && (digit as number) >= 0 && (digit as number) <= 9;
+    }
     case 'duplicate': {
       if (args === undefined) return true;
       if (record === null) return false;

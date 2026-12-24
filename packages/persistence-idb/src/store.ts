@@ -35,6 +35,9 @@ export interface DocumentStore {
   close(): void;
 }
 
+/** V-66: the keys of the stored entries, in key order. */
+export type KeysResult = Readonly<{ ok: true; keys: readonly string[] }> | StoreFailure;
+
 export type OpenResult = Readonly<{ ok: true; store: DocumentStore }> | StoreFailure;
 
 function fail(code: PersistenceErrorCode): StoreFailure {
@@ -46,17 +49,53 @@ function fail(code: PersistenceErrorCode): StoreFailure {
  * `globalThis.indexedDB` read, the package's only browser global. No factory, an `open` error
  * or a `blocked` open is `persistence.unavailable` at `''`.
  */
-export function openDocumentStore(options: DocumentStoreOptions = {}): Promise<OpenResult> {
+export async function openDocumentStore(options: DocumentStoreOptions = {}): Promise<OpenResult> {
+  const database = await openDatabase(options);
+  if (database === null) return fail('persistence.unavailable');
+  const key = options.key ?? DEFAULT_KEY;
+  return { ok: true, store: createStore(database, key, options.detectConflicts ?? false) };
+}
+
+/**
+ * V-66: the keys that have an entry, on a connection of its own. A key that is not a string is
+ * left out, since no store can be opened on it.
+ */
+export async function listDocumentKeys(
+  options: Pick<DocumentStoreOptions, 'indexedDB' | 'databaseName'> = {},
+): Promise<KeysResult> {
+  const database = await openDatabase(options);
+  if (database === null) return fail('persistence.unavailable');
+  const result = await new Promise<KeysResult>((resolve) => {
+    const failed = (): void => resolve(fail('persistence.read-failed'));
+    try {
+      const tx = database.transaction(OBJECT_STORE_NAME, 'readonly');
+      const request = tx.objectStore(OBJECT_STORE_NAME).getAllKeys();
+      tx.onerror = failed;
+      tx.onabort = failed;
+      tx.oncomplete = () =>
+        resolve({
+          ok: true,
+          keys: request.result.filter((key): key is string => typeof key === 'string'),
+        });
+    } catch {
+      failed();
+    }
+  });
+  database.close();
+  return result;
+}
+
+/** Opens the database and creates its object store; null when it is unavailable. */
+function openDatabase(
+  options: Pick<DocumentStoreOptions, 'indexedDB' | 'databaseName'>,
+): Promise<IDBDatabase | null> {
   const factory =
     options.indexedDB ?? (globalThis as { indexedDB?: IDBFactory | undefined }).indexedDB;
   const databaseName = options.databaseName ?? DEFAULT_DATABASE_NAME;
-  const key = options.key ?? DEFAULT_KEY;
-  if (factory === undefined || factory === null) {
-    return Promise.resolve(fail('persistence.unavailable'));
-  }
-  return new Promise<OpenResult>((resolve) => {
+  if (factory === undefined || factory === null) return Promise.resolve(null);
+  return new Promise<IDBDatabase | null>((resolve) => {
     let settled = false;
-    const settle = (result: OpenResult): void => {
+    const settle = (result: IDBDatabase | null): void => {
       if (settled) return;
       settled = true;
       resolve(result);
@@ -65,7 +104,7 @@ export function openDocumentStore(options: DocumentStoreOptions = {}): Promise<O
     try {
       request = factory.open(databaseName, DATABASE_VERSION);
     } catch {
-      settle(fail('persistence.unavailable'));
+      settle(null);
       return;
     }
     request.onupgradeneeded = () => {
@@ -76,10 +115,10 @@ export function openDocumentStore(options: DocumentStoreOptions = {}): Promise<O
     };
     request.onerror = (event) => {
       event.preventDefault();
-      settle(fail('persistence.unavailable'));
+      settle(null);
     };
     request.onblocked = () => {
-      settle(fail('persistence.unavailable'));
+      settle(null);
     };
     request.onsuccess = () => {
       const database = request.result;
@@ -89,7 +128,7 @@ export function openDocumentStore(options: DocumentStoreOptions = {}): Promise<O
         database.close();
         return;
       }
-      settle({ ok: true, store: createStore(database, key, options.detectConflicts ?? false) });
+      settle(database);
     };
   });
 }
