@@ -131,7 +131,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Rulers, page guides and frame layout grids (grid, columns, rows), with snapping to guides and grid lines (since 2026-11-12, requested by the user; [V-38 contract](plans/viz-v38-rulers-guides-grids-contract.md))
 - A per-page canvas background colour and a canvas-wide grid with its colour and size, shown with the Grids toggle (since 2026-11-13, requested by the user; [V-41 contract](plans/viz-v41-canvas-background-grid-contract.md))
 - A studio button that turns all snapping off and on (since 2026-12-23, approved by the user; [V-52 contract](plans/viz-v52-snapping-toggle-contract.md))
-- Zoom and pan
+- Zoom and pan; a pinch zooms, on a trackpad (reported by Chrome and Edge as Ctrl+wheel) and with two fingers on a touch screen, where the two fingers also pan and one finger alone is the tool's press (since 2026-12-25, [V-103](plans/viz-v103-pinch-zoom-contract.md))
 - Copy and paste
 - Undo and redo
 - Configurable shortcuts, which in the studio work right after a mouse press on a panel or after Enter or Escape closes a rename field (since 2026-12-23; [V-57](plans/viz-v57-canvas-focus-contract.md) and [V-58](plans/viz-v58-rename-page-double-click-contract.md) contracts)

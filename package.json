@@ -91,6 +91,7 @@
     "test:v102-select-same": "playwright test --config playwright.v102-select-same.config.ts",
     "test:v99-opacity-percent": "playwright test --config playwright.v99-opacity-percent.config.ts",
     "test:v98-command-search": "playwright test --config playwright.v98-command-search.config.ts",
+    "test:v103-pinch-zoom": "playwright test --config playwright.v103-pinch-zoom.config.ts",
     "test:v101-component-list": "playwright test --config playwright.v101-component-list.config.ts",
     "test:v100-distances": "playwright test --config playwright.v100-distances.config.ts",
     "test:e26": "playwright test --config playwright.e26.config.ts",
