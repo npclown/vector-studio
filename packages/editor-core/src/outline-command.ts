@@ -207,6 +207,7 @@ function outlined(
       ...bindingsField({
         fill: index === 0 ? bindings.stroke : undefined,
         opacity: bindings.opacity,
+        effectStyle: bindings.effectStyle,
       } as Bindings),
     },
   };
@@ -286,7 +287,10 @@ function grouped(
       effects: node.effects,
       blendMode: node.blendMode === 'normal' ? 'passThrough' : node.blendMode,
       children: [...(keeps ? [node.id] : []), ...outlineIds],
-      ...bindingsField({ opacity: bindings.opacity } as Bindings),
+      ...bindingsField({
+        opacity: bindings.opacity,
+        effectStyle: bindings.effectStyle,
+      } as Bindings),
     },
     ...(keeps
       ? [

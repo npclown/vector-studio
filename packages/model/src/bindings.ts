@@ -6,6 +6,8 @@ import type {
   BindingRef,
   ColorStyle,
   DocumentV8,
+  Effect,
+  EffectStyle,
   NamedTextStyle,
   NodeV8,
   Paint,
@@ -28,6 +30,7 @@ export const BINDING_KEYS: readonly BindingKey[] = Object.freeze([
   'strokeWidth',
   'cornerRadius',
   'textStyle',
+  'effectStyle',
 ]);
 
 /** The most colour styles, and the most variables (V39-S1, S2). */
@@ -35,6 +38,8 @@ export const MAX_COLOR_STYLES = 1000;
 export const MAX_VARIABLES = 1000;
 /** The most text styles (V81-S1). */
 export const MAX_TEXT_STYLES = 1000;
+/** The most effect styles (V88-S1). */
+export const MAX_EFFECT_STYLES = 1000;
 /** The most modes of the variable set (V39-S2). */
 export const MAX_VARIABLE_MODES = 16;
 /** The longest style, variable or mode name in UTF-16 units (V39-S3). */
@@ -75,6 +80,7 @@ export function bindingKeyAllowed(type: string, key: BindingKey): boolean {
     case 'textStyle':
       return type === 'text';
     case 'opacity':
+    case 'effectStyle':
       return true;
     case 'cornerRadius':
       return type === 'rectangle' || type === 'frame' || type === 'symbol';
@@ -90,16 +96,18 @@ export function isPaintKey(key: BindingKey): boolean {
 export type BindingTables = Readonly<{
   colorStyles?: readonly ColorStyle[];
   textStyles?: readonly NamedTextStyle[];
+  effectStyles?: readonly EffectStyle[];
   variables?: VariableSet;
 }>;
 
-/** The value of a bound property: a typography for `textStyle`. */
-export type BindingValue = Paint | number | Typography;
+/** The value of a bound property: a typography for `textStyle`, a list for `effectStyle`. */
+export type BindingValue = Paint | number | Typography | readonly Effect[];
 
 /** What a reference names, or null when it names nothing. */
 export type BindingTarget =
   | Readonly<{ kind: 'style'; style: ColorStyle }>
   | Readonly<{ kind: 'textStyle'; style: NamedTextStyle }>
+  | Readonly<{ kind: 'effectStyle'; style: EffectStyle }>
   | Readonly<{ kind: 'variable'; variable: Variable }>;
 
 export function bindingTarget(tables: BindingTables, ref: BindingRef): BindingTarget | null {
@@ -107,7 +115,9 @@ export function bindingTarget(tables: BindingTables, ref: BindingRef): BindingTa
     const style = tables.colorStyles?.find((entry) => entry.id === ref.style);
     if (style !== undefined) return { kind: 'style', style };
     const text = tables.textStyles?.find((entry) => entry.id === ref.style);
-    return text === undefined ? null : { kind: 'textStyle', style: text };
+    if (text !== undefined) return { kind: 'textStyle', style: text };
+    const effect = tables.effectStyles?.find((entry) => entry.id === ref.style);
+    return effect === undefined ? null : { kind: 'effectStyle', style: effect };
   }
   const variable = tables.variables?.items.find((entry) => entry.id === ref.variable);
   return variable === undefined ? null : { kind: 'variable', variable };
@@ -121,12 +131,14 @@ export function bindingRange(key: BindingKey): readonly [number, number] {
 /**
  * Whether `target` may bind `key` at all (V39-S4's reference column, E3's `binding-type`): a
  * style or colour variable on a paint key (V85-S4: `text` included), a number variable on a
- * number key, a text style on `textStyle` alone (V81-S3).
+ * number key, a text style on `textStyle` alone (V81-S3), an effect style on
+ * `effectStyle` alone (V88-S3).
  */
 export function bindingTypeFits(target: BindingTarget, key: BindingKey): boolean {
-  if (key === 'textStyle' || target.kind === 'textStyle') {
-    return key === 'textStyle' && target.kind === 'textStyle';
+  for (const kind of ['textStyle', 'effectStyle'] as const) {
+    if (key === kind || target.kind === kind) return key === target.kind;
   }
+  if (target.kind === 'textStyle' || target.kind === 'effectStyle') return false;
   if (target.kind === 'style') {
     return isPaintKey(key);
   }
@@ -150,6 +162,7 @@ export function resolvedValue(
 ): BindingValue | undefined {
   if (target.kind === 'style') return target.style.paint;
   if (target.kind === 'textStyle') return typographyFields(target.style);
+  if (target.kind === 'effectStyle') return target.style.effects;
   if (mode === undefined || !Object.hasOwn(target.variable.values, mode)) return undefined;
   return target.variable.values[mode];
 }
@@ -168,6 +181,29 @@ function typographyFields(style: Typography): Typography {
 
 function isTypography(value: BindingValue): value is Typography {
   return typeof value !== 'number' && 'lineHeight' in value;
+}
+
+function isEffects(value: BindingValue): value is readonly Effect[] {
+  return Array.isArray(value);
+}
+
+/** Whether two effect lists are equal entry by entry and field by field (V88-S2). */
+export function sameEffects(a: readonly Effect[], b: readonly Effect[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((one, index) => {
+      const two = b[index]!;
+      if (one.kind !== two.kind || one.visible !== two.visible || one.radius !== two.radius) {
+        return false;
+      }
+      if (!('color' in one) || !('color' in two)) return true;
+      return (
+        one.offsetX === two.offsetX &&
+        one.offsetY === two.offsetY &&
+        samePaint(one.color, two.color)
+      );
+    })
+  );
 }
 
 /**
@@ -204,6 +240,8 @@ export function boundValue(node: NodeV8, key: BindingKey): BindingValue | null {
     }
     case 'textStyle':
       return node.type === 'text' ? typographyOf(node) : null;
+    case 'effectStyle':
+      return node.effects;
   }
 }
 
@@ -223,6 +261,9 @@ export function bindingHolds(
   const actual = boundValue(node, key);
   if (expected === undefined || actual === null) return false;
   if (typeof expected === 'number' || typeof actual === 'number') return expected === actual;
+  if (isEffects(expected) || isEffects(actual)) {
+    return isEffects(expected) && isEffects(actual) && sameEffects(expected, actual);
+  }
   if (isTypography(expected) || isTypography(actual)) {
     return isTypography(expected) && isTypography(actual) && sameTypography(expected, actual);
   }
@@ -251,7 +292,8 @@ export function withBoundValue(
     const { letterSpacing, lineHeight } = value;
     return { ...node, runs: withRunTypography(node.runs, value), letterSpacing, lineHeight };
   }
-  if (isTypography(value)) return null;
+  if (key === 'effectStyle') return isEffects(value) ? { ...node, effects: value } : null;
+  if (isTypography(value) || isEffects(value)) return null;
   const record = node as unknown as Record<string, unknown>;
   const stroke = record.stroke as Record<string, unknown> | null | undefined;
   switch (key) {
@@ -284,11 +326,12 @@ export function withBoundValue(
   }
 }
 
-/** The table IDs of a document: styles, variables and modes (V39-S3, V81-S1). */
+/** The table IDs of a document: styles, variables and modes (V39-S3, V81-S1, V88-S1). */
 export function tableIds(document: BindingTables): string[] {
   return [
     ...(document.colorStyles ?? []).map((style) => style.id),
     ...(document.textStyles ?? []).map((style) => style.id),
+    ...(document.effectStyles ?? []).map((style) => style.id),
     ...(document.variables?.items ?? []).map((variable) => variable.id),
     ...(document.variables?.modes ?? []).map((mode) => mode.id),
   ];
@@ -299,6 +342,7 @@ export function tablesOf(document: DocumentV8): BindingTables {
   return {
     ...(document.colorStyles === undefined ? {} : { colorStyles: document.colorStyles }),
     ...(document.textStyles === undefined ? {} : { textStyles: document.textStyles }),
+    ...(document.effectStyles === undefined ? {} : { effectStyles: document.effectStyles }),
     ...(document.variables === undefined ? {} : { variables: document.variables }),
   };
 }

@@ -521,6 +521,22 @@ describe('V37-A12 section 6.2: instances', () => {
         index: 0,
       })!,
     );
+    // V-88, section 8: the other kinds, and a change of kind.
+    const shown = () => layerControls(docOf(target), 'inst', rect)!.node;
+    for (const kind of ['innerShadow', 'backgroundBlur'] as const) {
+      ok(
+        target,
+        effectOverrideCommand('inst', rect, effects(), addEffectCommand([shown()], kind))!,
+      );
+    }
+    const patch = { kind: 'dropShadow' } as const;
+    const change = { type: 'setEffect', ids: [rect], index: 0, patch } as const;
+    ok(target, effectOverrideCommand('inst', rect, effects(), change)!);
+    expect(effects().map((effect) => effect.kind)).toEqual(['dropShadow', 'backgroundBlur']);
+    for (const index of [1, 0]) {
+      const remove = { type: 'removeEffect', ids: [rect], index } as const;
+      ok(target, effectOverrideCommand('inst', rect, effects(), remove)!);
+    }
     // Removing the last effect equals the source's own list, so the override is gone.
     expect(instance(target, 'inst').overrides).toBeUndefined();
     expect(effectOverrideCommand('inst', rect, [], { type: 'undo' })).toBeNull();

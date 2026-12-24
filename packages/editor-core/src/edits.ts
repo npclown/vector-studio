@@ -534,6 +534,9 @@ export function applyEdit(
     case 'createTextStyle':
     case 'updateTextStyle':
     case 'removeTextStyle':
+    case 'createEffectStyle':
+    case 'updateEffectStyle':
+    case 'removeEffectStyle':
     case 'createVariable':
     case 'updateVariable':
     case 'removeVariable':

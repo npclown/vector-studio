@@ -6,6 +6,8 @@ Status: DONE 2026-11-12 (section 12); contract APPROVED 2026-11-12 (independent 
 
 Amended 2026-12-24 by [V-81](viz-v81-text-styles-contract.md): text styles, a third table (`textStyles`) and the binding key `textStyle` (S3 to S7, E1 to E4, U2, U4, section 8).
 
+Amended 2026-12-24 by [V-88](viz-v88-effect-styles-contract.md): effect styles, a fourth table (`effectStyles`) and the binding key `effectStyle` (S3 to S7, E1 to E4, U2, U4, section 8).
+
 It changes `model` (optional document and node fields of schema v8), `editor-core` (commands, two queries, one tool, the binding rules), `react` (re-exports), `ui` (panels and controls) and `apps/next-host` (the studio mounts the panel, the overlay draws the eyedropper). It changes no scene contract, renderer, projector output or export: a bound property always holds its concrete value (V39-Q1), so every reader of the document reads it as today.
 
 ## 1. What a user can do

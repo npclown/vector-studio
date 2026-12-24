@@ -70,6 +70,7 @@ export type {
   BackgroundBlurEffect,
   DropShadowEffect,
   Effect,
+  EffectStyle,
   BandLayoutGrid,
   Guide,
   LayoutGrid,
