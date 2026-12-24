@@ -1,4 +1,5 @@
 import type {
+  DistanceOverlay,
   EditorSnapshot,
   GradientOverlay,
   ImageCropOverlay,
@@ -13,6 +14,7 @@ import { pathMarkers, pathOutline } from './m3-path-overlay';
 import { penPreview } from './v25-pen-preview';
 import { ImageCropShapes } from './v83-image-crop';
 import { GradientShapes } from './v91-gradient-handles';
+import { DistanceShapes } from './v100-distances';
 import type { TextEditMarkers } from './m6b-text-edit';
 
 // P5-U6: the host's selection and tool overlay (P5 plan, section 4.5). It is drawn in CSS pixels
@@ -35,6 +37,7 @@ import type { TextEditMarkers } from './m6b-text-edit';
 // V-74: so are the pen's lines and the handle lines of path edit mode, and their markers have a
 // white rim. In each of the two, every casing is drawn below every blue line, so none cuts a line.
 // V-79: path edit mode draws the edited path's own outline in the same way, a little thinner.
+// V-100: the distances to the layer under the pointer while Alt is held, drawn last, above all.
 
 type Props = Readonly<{
   snapshot: EditorSnapshot;
@@ -57,6 +60,8 @@ type Props = Readonly<{
   penCursor?: PagePoint | null;
   /** V-37 section 6.3: the focused layer of an instance, its rotated box in page space. */
   instanceFocus?: readonly PagePoint[] | null;
+  /** V-100: the `distances` query result for the pointer's place, or null. */
+  distances?: DistanceOverlay | null;
 }>;
 
 type ToScreen = (x: number, y: number) => [number, number];
@@ -393,6 +398,7 @@ export function SelectionOverlay({
   caretColour = '#000',
   penCursor = null,
   instanceFocus = null,
+  distances = null,
 }: Props) {
   const { position, zoom } = snapshot.viewport;
   const toScreen = (x: number, y: number): [number, number] => [
@@ -501,6 +507,9 @@ export function SelectionOverlay({
       )}
       {snapshot.snap === null ? null : (
         <SnapShapes snap={snapshot.snap} handles={handles} toScreen={toScreen} />
+      )}
+      {distances === null ? null : (
+        <DistanceShapes overlay={distances} camera={snapshot.viewport} />
       )}
     </svg>
   );

@@ -37,6 +37,7 @@
     "apps/next-host/src/v66-stored-files.ts",
     "apps/next-host/src/v83-image-crop.tsx",
     "apps/next-host/src/v91-gradient-handles.tsx",
+    "apps/next-host/src/v100-distances.tsx",
     "apps/next-host/src/v94-shortcuts.tsx",
     "apps/next-host/src/m8-test-panels.tsx",
     "apps/next-host/src/overlay.tsx",

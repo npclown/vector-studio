@@ -334,6 +334,23 @@ export type SnapOverlay = Readonly<{
   angle: number | null;
 }>;
 
+/** A line of the `distances` query: `a` is the end on the selection's side (V100-Q7). */
+export type DistanceLine = Readonly<{ a: PagePoint; b: PagePoint; distance: number }>;
+
+/**
+ * The `distances` query (V-100 contract, section 2), in page space: the node measured to, the
+ * page-aligned boxes of the selection (`from`) and of that node (`to`), at most four lines
+ * between their sides with their lengths in page units, and the extensions of the lines that end
+ * beside the target. The host draws it; it is never document content.
+ */
+export type DistanceOverlay = Readonly<{
+  target: string;
+  from: Frame;
+  to: Frame;
+  lines: readonly DistanceLine[];
+  extensions: readonly Segment[];
+}>;
+
 /** A prop that the node's type does not have is `editor.invalid-command`. */
 export type NodeProps = Readonly<{
   name?: string;
@@ -1332,6 +1349,14 @@ export type Query =
   /** The eyedropper's last pick, or null (V-39 contract, E7). */
   | Readonly<{ type: 'pickedColor' }>
   /**
+   * The distances from the selection to the node at the page point (V-100 contract, section 2):
+   * the node a plain press there would act on, or the innermost one with `deep`; the frame round
+   * the selection when the point is on the selection itself. Null without a selection or a node
+   * there, with another tool than `select`, during a gesture and in text edit, path edit, crop
+   * and gradient edit mode. It changes nothing and raises no event.
+   */
+  | Readonly<{ type: 'distances'; point: PagePoint; deep?: boolean }>
+  /**
    * The effect kinds a panel offers (V-36 contract, section 6), in panel order: all four under
    * `projectEffects: 'v1'`, else E41's drop shadow and layer blur. Frozen; it raises no event and
    * is the same value for the editor's lifetime.
@@ -1521,17 +1546,19 @@ export type QueryResult<Q extends Query> = Q extends { type: 'document' | 'commi
                                                                 type: 'sampleColor' | 'pickedColor';
                                                               }
                                                             ? Color | null
-                                                            : Q extends { type: 'effectKinds' }
-                                                              ? readonly Effect['kind'][]
-                                                              : Q extends {
-                                                                    type: 'instanceLayerAt';
-                                                                  }
-                                                                ? string | null
+                                                            : Q extends { type: 'distances' }
+                                                              ? DistanceOverlay | null
+                                                              : Q extends { type: 'effectKinds' }
+                                                                ? readonly Effect['kind'][]
                                                                 : Q extends {
-                                                                      type: 'instanceLayerCorners';
+                                                                      type: 'instanceLayerAt';
                                                                     }
-                                                                  ? readonly PagePoint[] | null
-                                                                  : number;
+                                                                  ? string | null
+                                                                  : Q extends {
+                                                                        type: 'instanceLayerCorners';
+                                                                      }
+                                                                    ? readonly PagePoint[] | null
+                                                                    : number;
 
 export type DocumentChangeCause =
   'command' | 'gesture-update' | 'gesture-commit' | 'gesture-cancel' | 'undo' | 'redo' | 'load';

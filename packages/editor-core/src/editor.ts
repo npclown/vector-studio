@@ -66,6 +66,7 @@ import {
   type GradientTarget,
 } from './gradient-edit.js';
 import { boundsOf, instanceLayerAt, instanceLayerCorners, isLocked } from './hit-test.js';
+import { distanceOverlay, distanceTarget } from './distances.js';
 import { createEyedropperTool, sampleColor } from './eyedropper.js';
 import { createCounterIdSource } from './ids.js';
 import {
@@ -2150,6 +2151,28 @@ class EditorCore implements Editor {
         }
         case 'pickedColor':
           return this.pickedColor;
+        case 'distances': {
+          const point: unknown = query.point;
+          if (!isPoint(point)) return null;
+          // V100-Q1.
+          if (this.tool !== 'select' || this.selection.length === 0) return null;
+          if (this.gestureState !== null || this.textEdit !== null) return null;
+          if (this.pathEdit !== null || this.imageCrop !== null) return null;
+          if (this.gradientEdit !== null) return null;
+          const target = distanceTarget(
+            this.document,
+            this.activePage,
+            this.selection,
+            this.scope,
+            { x: point.x, y: point.y },
+            query.deep === true,
+            this.viewport.zoom,
+            (node) => this.extensions.geometry(node),
+            this.expansions,
+          );
+          if (target === null) return null;
+          return distanceOverlay(this.document, this.selection, target);
+        }
       }
     })();
     return value as QueryResult<Q>;
