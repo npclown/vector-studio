@@ -7,6 +7,19 @@ At 6e9963e0, a fresh clone after install and build:
 - **V87-A03** (`tests/gpu/v87-rounded-clip.spec.ts`): Chrome 2/2, Edge 2/2. 25 scenes at 1x and 4x against the CPU oracle, interior at most 1.00/255 (limit 2), edges at most 0.91/255 (limit 4), the same in both browsers.
 - **V87-A04** (`tests/gpu/p4-clip-mask.spec.ts`): Chrome 9/9, Edge 9/9.
 
+### First draw (V87-A05)
+
+`tooling/measure-first-draw.mjs`, main e62757a3 (before V-85, V-86 and V-87) and the branch alternating, two rounds with the server ports swapped, ten runs per side after a discarded warm-up. AMD Ryzen 7 3700X, GeForce GTX 1660 SUPER. Medians of `firstDrawn` in ms; both sides create 156 pipelines from 42 modules.
+
+| Browser, profile | Main | f5867b0c | Main | 256e13ef |
+| --- | --- | --- | --- | --- |
+| Chrome, new | 1264 | 1275 (+12) | 1295 | 1284 (−11) |
+| Chrome, reopened | 517 | 576 (+59) | 513 | 517 (+4) |
+| Edge, new | 1287 | 1256 (−31) | 1292 | 1315 (+23) |
+| Edge, reopened | 567 | 634 (+68) | 571 | 546 (−25) |
+
+f5867b0c has the first shader code with the shorter corners, 256e13ef also the box distance in closed form. Both are inside the limit of 100 ms; at 256e13ef there is no measurable difference from main. Raw output: [f5867b0c](first-draw-f5867b0c.jsonl.txt), [256e13ef](first-draw-256e13ef.jsonl.txt).
+
 ## Cloud runs, 2026-12-24 (software GPU, Chromium)
 
 These runs do not replace the main PC's.
