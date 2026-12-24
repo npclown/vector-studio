@@ -32,6 +32,8 @@ const OWN_VALUES = [
   'CanvasSection',
   // V-98 (the command search).
   'CommandSearch',
+  // V-101 (component list).
+  'ComponentList',
   'EditorPanels',
   'EditorToolbar',
   // V-30 (export).

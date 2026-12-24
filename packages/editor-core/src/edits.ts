@@ -105,6 +105,7 @@ import {
   resetInstanceOverrides,
   setInstanceOverride,
   setInstanceVariant,
+  swapInstance,
   setVariantProperties,
 } from './variants.js';
 import { detachInstances, orphanedInstances, withDetach } from './symbols.js';
@@ -565,6 +566,8 @@ export function applyEdit(
       return setVariantProperties(document, command, context, finish);
     case 'setInstanceVariant':
       return setInstanceVariant(document, command, context, finish);
+    case 'swapInstance':
+      return swapInstance(document, command, context, finish);
     case 'setInstanceOverride':
       return setInstanceOverride(document, command, context, finish);
     case 'resetInstanceOverrides':
