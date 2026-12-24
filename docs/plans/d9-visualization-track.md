@@ -122,7 +122,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-107 | The corner radii of a selected rectangle, frame or component are dragged by handles inside its corners on the canvas, all four together or one with Alt (comparison with Figma, 2026-12-24) | Full | Done | Done 2026-12-25 (#676), headed Chrome and Edge 84/84; [contract and record](viz-v107-corner-handles-contract.md#8-record) |
 | V-108 | A scale tool (K) that scales the selection with its strokes, corner radii, effects, text sizes and auto-layout spacing, through a new `scaleNodes` command (comparison with Figma, 2026-12-25) | Full | Done | Done 2026-12-25 (#680), headed Chrome and Edge 102/102 at 90c8d569, before the V-109 sync; [contract and record](viz-v108-scale-tool-contract.md#8-record) |
 | V-109 | A spread value for drop shadows and inner shadows, in the document, the canvas, the panel and the exports (ranked gap list 2026-12-24) | Full | Done | Done 2026-12-25 (#679), headed Chrome and Edge 274/274; [contract and record](viz-v109-shadow-spread-contract.md#9-record) |
-| V-112 | Numbered lists beside the bullet lists, and up to five levels for both, moved with Tab while editing (ranked gap list 2026-12-24) | Full | Implemented, waiting for review | [contract and record](viz-v112-list-levels-contract.md#10-record) |
+| V-112 | Numbered lists beside the bullet lists, and up to five levels for both, moved with Tab while editing (ranked gap list 2026-12-24) | Full | Implemented, waiting for the headed run | PR #683; [contract and record](viz-v112-list-levels-contract.md#10-record) |
 
 ## V-1: path appearance editing
 
