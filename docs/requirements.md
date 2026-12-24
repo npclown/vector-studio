@@ -95,7 +95,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 ## Initial appearance model
 
 - Solid fill
-- One linear or radial gradient
+- One linear or radial gradient; since 2026-12-24 its start, end and stops can be dragged on the canvas ([V-91 contract](plans/viz-v91-gradient-handles-contract.md))
 - Stroke color and width
 - Dash pattern
 - Stroke join and cap

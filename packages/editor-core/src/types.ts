@@ -27,6 +27,7 @@ import type {
   Effect,
   FillRule,
   Frame,
+  Gradient,
   JsonValue,
   ModelErrorCode,
   NodeOverride,
@@ -214,6 +215,33 @@ export type ImageCropOverlay = Readonly<{
   box: PageCorners;
   outline: Readonly<{ verbs: PathData['verbs']; points: readonly PagePoint[] }>;
   fillRule: PathData['fillRule'];
+}>;
+
+/**
+ * Which gradient of a node (V-91 contract, V91-E1): of a fill or a stroke, counted from the bottom,
+ * or of a text's characters `[start, end)`.
+ */
+export type GradientSlot =
+  | Readonly<{ kind: 'fill' | 'stroke'; index: number }>
+  | Readonly<{ kind: 'text'; start: number; end: number }>;
+
+/** Gradient edit mode (V91-E1): the gradient with handles on the canvas. Session, never history. */
+export type GradientEditState = Readonly<{ id: string; paint: GradientSlot }>;
+
+/**
+ * The `gradientOverlay` query (V91-E2), in page space: the ends of the gradient's line, its stops
+ * with their points on the line, and the corners of the node's frame. A stop's handle is centred
+ * `stopDistance` screen pixels from its point along the unit vector `normal`.
+ */
+export type GradientOverlay = Readonly<{
+  id: string;
+  kind: Gradient['kind'];
+  start: PagePoint;
+  end: PagePoint;
+  stops: readonly Readonly<{ offset: number; color: Color; point: PagePoint }>[];
+  normal: PagePoint;
+  stopDistance: number;
+  box: PageCorners;
 }>;
 
 /** Which line a caret at a soft wrap is drawn on (MVP M6b contract, section 2). */
@@ -1011,6 +1039,14 @@ export type SessionCommand =
   | Readonly<{ type: 'enterImageCrop'; id: string }>
   /** Ends crop mode, cancelling a drag in it; the selection stays. */
   | Readonly<{ type: 'exitImageCrop' }>
+  /**
+   * Starts gradient edit mode (V-91 contract, V91-E1) on the gradient `paint` names in a drawn,
+   * unlocked node of the active page, and selects the node; without a gradient there it is
+   * `editor.gradient-no-target`. It ends path edit, text edit and crop mode and any gesture.
+   */
+  | Readonly<{ type: 'enterGradientEdit'; id: string; paint: GradientSlot }>
+  /** Ends gradient edit mode, cancelling a drag in it; the selection stays. */
+  | Readonly<{ type: 'exitGradientEdit' }>
   /** Sets the anchor selection of the edited path, stored canonical. */
   | Readonly<{ type: 'setPathSelection'; anchors: readonly PathAnchorRef[] }>
   // Text edit mode (MVP M6b contract, sections 2 and 3.1).
@@ -1146,6 +1182,8 @@ export type EditorErrorCode =
   | 'editor.image-invalid'
   | 'editor.image-too-large'
   | 'editor.image-no-target'
+  // V-91 contract, V91-E1.
+  | 'editor.gradient-no-target'
   // V-37 contract, section 6.4.
   | 'editor.invalid-variant'
   | 'editor.no-such-variant'
@@ -1196,6 +1234,8 @@ export type EditorSnapshot = Readonly<{
   pathEdit: PathEditState | null;
   /** Crop mode (V-83 contract, V83-E3), or null. */
   imageCrop: ImageCropState | null;
+  /** Gradient edit mode (V-91 contract, V91-E1), or null. */
+  gradientEdit: GradientEditState | null;
   /** Text edit mode (M6b contract, M6b-S1), or null. */
   textEdit: TextEditState | null;
   /** The style the text tool gives a new node (M6b-S2). */
@@ -1250,6 +1290,10 @@ export type Query =
   | Readonly<{ type: 'imageCrop' }>
   /** The cropped image and its shape in page space, or null outside crop mode (V83-E4). */
   | Readonly<{ type: 'imageCropOverlay' }>
+  /** Gradient edit mode, or null (V91-E1). */
+  | Readonly<{ type: 'gradientEdit' }>
+  /** The edited gradient's line and stops in page space, or null outside the mode (V91-E2). */
+  | Readonly<{ type: 'gradientOverlay' }>
   /**
    * The layout of a text node through the editor's cache (M6a contract, section 5), or null
    * without a port or for an ID that names no text node.
@@ -1445,35 +1489,41 @@ export type QueryResult<Q extends Query> = Q extends { type: 'document' | 'commi
                                     ? ImageCropState | null
                                     : Q extends { type: 'imageCropOverlay' }
                                       ? ImageCropOverlay | null
-                                      : Q extends { type: 'pathOverlay' }
-                                        ? PathEditOverlay | null
-                                        : Q extends { type: 'textLayout' }
-                                          ? TextLayoutResult | null
-                                          : Q extends { type: 'textEdit' }
-                                            ? TextEditState | null
-                                            : Q extends { type: 'textEditOverlay' }
-                                              ? TextEditOverlay | null
-                                              : Q extends { type: 'extensions' }
-                                                ? readonly ExtensionSummary[]
-                                                : Q extends { type: 'exportScene' }
-                                                  ? ExportScene | null
-                                                  : Q extends { type: 'exportSvg' }
-                                                    ? string | null
-                                                    : Q extends { type: 'exportSvgOmissions' }
-                                                      ? readonly ExportOmission[]
-                                                      : Q extends {
-                                                            type: 'sampleColor' | 'pickedColor';
-                                                          }
-                                                        ? Color | null
-                                                        : Q extends { type: 'effectKinds' }
-                                                          ? readonly Effect['kind'][]
-                                                          : Q extends { type: 'instanceLayerAt' }
-                                                            ? string | null
-                                                            : Q extends {
-                                                                  type: 'instanceLayerCorners';
-                                                                }
-                                                              ? readonly PagePoint[] | null
-                                                              : number;
+                                      : Q extends { type: 'gradientEdit' }
+                                        ? GradientEditState | null
+                                        : Q extends { type: 'gradientOverlay' }
+                                          ? GradientOverlay | null
+                                          : Q extends { type: 'pathOverlay' }
+                                            ? PathEditOverlay | null
+                                            : Q extends { type: 'textLayout' }
+                                              ? TextLayoutResult | null
+                                              : Q extends { type: 'textEdit' }
+                                                ? TextEditState | null
+                                                : Q extends { type: 'textEditOverlay' }
+                                                  ? TextEditOverlay | null
+                                                  : Q extends { type: 'extensions' }
+                                                    ? readonly ExtensionSummary[]
+                                                    : Q extends { type: 'exportScene' }
+                                                      ? ExportScene | null
+                                                      : Q extends { type: 'exportSvg' }
+                                                        ? string | null
+                                                        : Q extends { type: 'exportSvgOmissions' }
+                                                          ? readonly ExportOmission[]
+                                                          : Q extends {
+                                                                type: 'sampleColor' | 'pickedColor';
+                                                              }
+                                                            ? Color | null
+                                                            : Q extends { type: 'effectKinds' }
+                                                              ? readonly Effect['kind'][]
+                                                              : Q extends {
+                                                                    type: 'instanceLayerAt';
+                                                                  }
+                                                                ? string | null
+                                                                : Q extends {
+                                                                      type: 'instanceLayerCorners';
+                                                                    }
+                                                                  ? readonly PagePoint[] | null
+                                                                  : number;
 
 export type DocumentChangeCause =
   'command' | 'gesture-update' | 'gesture-commit' | 'gesture-cancel' | 'undo' | 'redo' | 'load';
@@ -1507,6 +1557,8 @@ export type EditorEvent =
         | 'pathEdit'
         /** Crop mode (V83-E3). */
         | 'imageCrop'
+        /** Gradient edit mode (V91-E1). */
+        | 'gradientEdit'
         /** The text layout port's generation changed (M6a contract, section 5). */
         | 'textLayout'
         /** Text edit mode and the text tool style (M6b contract, M6b-S1 and S2). */

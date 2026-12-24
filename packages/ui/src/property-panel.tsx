@@ -30,7 +30,7 @@ import {
   type Common,
   type PaintKind,
 } from './appearance-model.js';
-import { GradientControls } from './appearance-panel.js';
+import { GradientControls, gradientToggle } from './appearance-panel.js';
 import { booleanActions } from './boolean-model.js';
 import { EffectAddButtons, EffectRowFields } from './effect-fields.js';
 import {
@@ -162,6 +162,7 @@ import {
   useInstanceFocus,
   type InstanceFocus,
 } from './instance-focus.js';
+import { gradientEditTarget } from './gradient-model.js';
 import { countRender } from './render-probe.js';
 import { strokesOf } from './stroke-model.js';
 import {
@@ -557,16 +558,33 @@ function TextSection({
   const only = editable ? texts[0]! : null;
   // The run fields edit the text edit selection, the whole text without one, and are disabled
   // for a collapsed caret, where they show the caret's run (M8-Q9 (a)).
-  const range = only === null ? null : textRange(only, textEdit);
-  const runStyle = textRunStyle(texts, textEdit);
+  // In gradient edit mode on a range of the text they edit that range (V91-U2).
+  const graded = useEditorSelector((snapshot) => snapshot.gradientEdit);
+  const runSelection =
+    graded !== null && graded.id === only?.id && graded.paint.kind === 'text'
+      ? { id: graded.id, anchor: graded.paint.start, focus: graded.paint.end }
+      : textEdit;
+  const range = only === null ? null : textRange(only, runSelection);
+  const runStyle = textRunStyle(texts, runSelection);
   const { family, size, color, paints, weight } = runStyle;
   // V85-U1: the runs' common paint kind, null when mixed.
   const paintType = choiceOf(commonOf(paints, paintKind));
   const lead = leadGradient(paints);
   const runsDisabled = only === null || range === null;
+  // For a caret the toggle shows disabled, as the other gradient controls do.
+  const gradientEdit =
+    only === null
+      ? undefined
+      : range === null
+        ? { active: false, toggle: () => undefined }
+        : gradientToggle(
+            gradientEditTarget(document, only, { kind: 'text', ...range }),
+            graded,
+            run,
+          );
   // The run fields' draft also resets when the text edit selection moves, since a canvas press
   // that commits a typed value can leave the caret on a run showing the old value (M8-R4).
-  const runIdentity = `${fieldIdentity(texts)} ${textEdit?.anchor ?? ''}-${textEdit?.focus ?? ''}`;
+  const runIdentity = `${fieldIdentity(texts)} ${runSelection?.anchor ?? ''}-${runSelection?.focus ?? ''}`;
   const setStyle = (style: Parameters<typeof textStyleCommand>[2]) =>
     only !== null && range !== null && run(textStyleCommand(only, range, style));
   // V-25 slice 5: the hex field, the colour picker and the swatches write the run colour with
@@ -781,6 +799,7 @@ function TextSection({
           disabled={runsDisabled}
           onLeaveTextEdit={exitTextEdit}
           write={(paint) => setStyle({ color: paint })}
+          edit={gradientEdit}
         />
       )}
     </Section>

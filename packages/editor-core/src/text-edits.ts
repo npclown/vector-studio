@@ -49,7 +49,7 @@ function textNodeOf(document: DocumentV8, id: string, path: string): TextNodeV8 
  * The offsets of a range: integers with `0 ≤ start ≤ end ≤ length`, neither between the two
  * halves of a surrogate pair (M6a-Q17 (a)); `editor.invalid-text-range` at `/start` or `/end`.
  */
-function rangeFailure(node: TextNodeV8, start: number, end: number): Failure | null {
+export function rangeFailure(node: TextNodeV8, start: number, end: number): Failure | null {
   const text = nodeText(node.runs);
   if (!Number.isInteger(start) || start < 0 || start > text.length || splitsPair(text, start)) {
     return fail('editor.invalid-text-range', '/start');
