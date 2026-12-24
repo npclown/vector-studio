@@ -1,6 +1,7 @@
 import type {
   Command,
   CommandResult,
+  CopyAsFormat,
   EditorSnapshot,
   KeyBinding,
   PagePoint,
@@ -31,6 +32,8 @@ export type ContextMenuItem = Readonly<{
   disabled: boolean;
   /** Set for copy, cut and paste: the component also reads or writes the system clipboard. */
   clipboard?: ContextMenuClipboard;
+  /** V104-M1: the component copies the selection's export in this format; no command runs. */
+  copyAs?: CopyAsFormat;
   /** Runs the item; null for a disabled item (nothing is sent). */
   run: ((execute: (command: Command) => CommandResult) => CommandResult | null) | null;
 }>;
@@ -72,6 +75,14 @@ function item(
     ...(clipboard === undefined ? {} : { clipboard }),
     run,
   };
+}
+
+/**
+ * V104-M1: a "Copy as" item. Its `run` sends nothing; `runItem` copies the selection's export.
+ * Never disabled with a selection: whether the selection draws is known only by exporting it.
+ */
+function copyAsItem(format: CopyAsFormat, label: string, shortcut: string | null): ContextMenuItem {
+  return { ...item(`copy-as-${format}`, label, shortcut, () => null), copyAs: format };
 }
 
 /** An item that runs one command, or none (disabled) when `command` is null. */
@@ -143,8 +154,9 @@ function pasteItem(keymap: readonly KeyBinding[], point: PagePoint): ContextMenu
 
 /**
  * The menu for the editor state (V-25 slice 10). With a selection: clipboard and edit items
- * (copy, cut, paste here, duplicate, delete), copy and paste style (V-54), select same fill,
- * stroke, effects, font, text properties or component (V-102, for one selected layer), arrange (bring to
+ * (copy, cut, paste here, duplicate, delete), copy as PNG and as SVG (V-104), copy and paste
+ * style (V-54), select same fill, stroke, effects, font, text properties or component (V-102,
+ * for one selected layer), arrange (bring to
  * front, forward, send backward, to back), flip horizontal and vertical (V-53), outline
  * stroke and simplify path (V-75, only for a stroke or a path), grouping (group,
  * frame, ungroup for one selected group or mask group, mask for two or
@@ -229,6 +241,15 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
         thenSelect({ type: 'duplicateNodes', ids }),
       ),
       deleteItem(snapshot, shortcut('delete')),
+    ],
+    // V-104 contract, V104-M1: the chord is the canvas's own key (V104-K1), not a keymap action.
+    [
+      copyAsItem(
+        'png',
+        'Copy as PNG',
+        chordLabel(`${macKeymap(keymap) ? 'Meta' : 'Ctrl'}+Shift+KeyC`, macKeymap(keymap)),
+      ),
+      copyAsItem('svg', 'Copy as SVG', null),
     ],
     // V-54 contract, V54-U1: without IDs, so both act as their keys do.
     [

@@ -675,6 +675,8 @@ type Anchor = { point: PagePoint; in: PagePoint | null; out: PagePoint | null };
 export function createPathTool(options: DrawOptions = {}): Tool {
   let anchors: Anchor[] = [];
   let pressed: Anchor | null = null;
+  /** V-105: whether a press that this tool saw is held, also one that placed no anchor. */
+  let held = false;
 
   /** Creates the pending path; false when the create failed (the anchors are kept). */
   function finish(context: ToolContext, closed: boolean): boolean {
@@ -743,6 +745,7 @@ export function createPathTool(options: DrawOptions = {}): Tool {
       }
       if (event.kind === 'pointerdown') {
         if (pressed !== null) return false;
+        held = true;
         const radius = CLOSE_RADIUS / zoomOf(context);
         if (anchors.length >= 2 && distance(event.point, anchors[0]!.point) <= radius) {
           finish(context, true);
@@ -780,7 +783,9 @@ export function createPathTool(options: DrawOptions = {}): Tool {
         }
         return true;
       }
-      if (event.kind === 'pointerup' && pressed !== null) {
+      if (event.kind === 'pointerup') {
+        held = false;
+        if (pressed === null) return false;
         pressed = null;
         return true;
       }
@@ -789,6 +794,18 @@ export function createPathTool(options: DrawOptions = {}): Tool {
     reset() {
       anchors = [];
       pressed = null;
+      held = false;
+    },
+    // V-105: a cancelled press takes back the anchor it placed, and the anchors before it stay.
+    // Without a press the cancel is a reset, as M2 has it (a blur, say).
+    cancelPress() {
+      if (!held) {
+        this.reset();
+        return;
+      }
+      anchors = anchors.filter((anchor) => anchor !== pressed);
+      pressed = null;
+      held = false;
     },
     overlay(): ToolOverlay | null {
       if (anchors.length === 0) return null;

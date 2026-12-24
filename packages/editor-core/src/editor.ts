@@ -268,6 +268,12 @@ export interface Tool {
   input(event: InputEvent, context: ToolContext): boolean;
   /** Drops drag and overlay state, for example when the tool is switched away. Must issue no command. */
   reset(): void;
+  /**
+   * V-105: a `pointercancel` ended the press, if one was held. A tool that keeps work across
+   * presses drops only what the cancelled press began; without this method the editor calls
+   * `reset`. Must issue no command.
+   */
+  cancelPress?(): void;
   overlay(): ToolOverlay | null;
 }
 
@@ -2323,7 +2329,8 @@ class EditorCore implements Editor {
         }
         break;
       case 'pointercancel': {
-        // (2) It ends a pan, releases Space, cancels a gesture and resets the tool; never keymap.
+        // (2) It ends a pan, releases Space, cancels a gesture and resets the tool, or only
+        // cancels the tool's press when it can (V-105); never keymap.
         const consumed =
           this.pan !== null ||
           this.spaceHeld ||
@@ -2332,7 +2339,10 @@ class EditorCore implements Editor {
         this.pan = null;
         this.spaceHeld = false;
         this.altHeld = false;
-        this.interrupt(true);
+        this.cancelGesture();
+        const tool = this.tools.get(this.tool);
+        if (tool?.cancelPress !== undefined) tool.cancelPress();
+        else tool?.reset();
         return done(consumed);
       }
       default:
@@ -3201,7 +3211,7 @@ class EditorCore implements Editor {
    * Restores the pre-gesture document and the selection recorded at `begin`, filtered to nodes
    * of the active page (M2 contract, section 2). The text gesture is never cancelled here: it
    * commits by the forced end (M6b contract, section 7.3), so every path that ends a gesture
-   * through `interrupt` (a page switch, `loadDocument`, `setTool`, `pointercancel`, an
+   * through `interrupt` or here directly (a page switch, `loadDocument`, `setTool`, `pointercancel`, an
    * extension tool's throw, `startPending`) commits the composing text.
    */
   private cancelGesture(): void {

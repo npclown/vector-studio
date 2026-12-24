@@ -55,7 +55,7 @@ No command, keymap action, schema or stored format changes. The items are built 
 - Values compare as stored also where they have no visible effect: a stroke's position on lines and open paths, an image's tile scale in another scale mode.
 - Instances of another variant of the same component set do not match: each variant is a component of its own.
 - The layer that serves as the mask of a mask group is taken like any other, although its own fill is not drawn.
-- Not built: "same properties" (everything at once), same layer type, same name, instances from a selected component, a shortcut, and an entry in the command search (V-98 is being built in parallel; it can call `selectSameActions`).
+- Not built: "same properties" (everything at once), same layer type, same name, instances from a selected component, a shortcut, and an entry in the command search (V-98 is being built in parallel; it can call `selectSameActions`). (Since [V-106](viz-v106-command-search-studio-contract.md) the command search has the entries.)
 - The work is one walk of the page's layers when the menu opens and on each change of the editor's state while it is open; nothing runs while it is closed. Not measured on a large document.
 
 ## 5. Questions (adopted as recommended, 2026-12-25)
