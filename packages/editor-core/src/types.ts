@@ -552,9 +552,17 @@ export type DocumentCommand =
   | Readonly<{ type: 'setInstanceVariant'; id: string; values: Readonly<Record<string, string>> }>
   /**
    * Sets property overrides of the source node `node` (the source itself included) inside
-   * instance `id`; a value equal to the source node's removes that field. Returns empty `ids`.
+   * instance `id`; a value equal to the source node's removes that field. `assets` are images
+   * that `props.fills` names, added to the image table in the same step (V-68). Returns empty
+   * `ids`.
    */
-  | Readonly<{ type: 'setInstanceOverride'; id: string; node: string; props: NodeOverride }>
+  | Readonly<{
+      type: 'setInstanceOverride';
+      id: string;
+      node: string;
+      props: NodeOverride;
+      assets?: readonly ImageAssetInput[];
+    }>
   /** Removes the property and text overrides of `node` in instance `id`, or every one. */
   | Readonly<{ type: 'resetInstanceOverrides'; id: string; node?: string }>
   /**

@@ -23,6 +23,7 @@ import {
   type EditResult,
 } from './edit-support.js';
 import { sameRuns } from './expansion.js';
+import { readAsset, withAssets } from './image-commands.js';
 import {
   ancestors,
   childrenOf,
@@ -427,11 +428,15 @@ function overridable(
 }
 
 /**
- * `setInstanceOverride { id, node, props }` (section 4.2): the checks in order are the shape
- * (`editor.invalid-command` at `/id`, `/node`, `/props` or `/props/<key>`: an unknown or undefined
- * field), `editor.unknown-node` (also off the active page), `editor.not-an-instance`,
+ * `setInstanceOverride { id, node, props, assets? }` (section 4.2): the checks in order are the
+ * shape
+ * (`editor.invalid-command` at `/id`, `/node`, `/props`, `/props/<key>`: an unknown or undefined
+ * field, or `/assets`: no list, or one without `props.fills`), `editor.unknown-node` (also off the
+ * active page), `editor.not-an-instance`,
  * `editor.invalid-override` (`node` outside the source subtree, at `/node`), then V37-S3's values
- * and applicability (`document.invalid-field` at `/nodes/<id>/overrides/<node>/<field>`), then an
+ * and applicability (`document.invalid-field` at `/nodes/<id>/overrides/<node>/<field>`), then the
+ * `assets` (`editor.image-invalid` at `/assets/<index>`: invalid, a key held with other data, or one
+ * that `props.fills` does not name; V68-C1), then an
  * image fill the table has no entry for (`editor.image-invalid`, V56-R2) and the expansion. A
  * field equal to the source node's own value removes that field's override; an override left
  * empty is removed.
@@ -442,7 +447,7 @@ export function setInstanceOverride(
   context: EditContext,
   finish: Finish,
 ): EditResult {
-  const { id, node, props } = command as Loose;
+  const { id, node, props, assets } = command as Loose;
   if (typeof id !== 'string') return fail('editor.invalid-command', '/id');
   if (typeof node !== 'string') return fail('editor.invalid-command', '/node');
   if (!isObject(props) || Object.keys(props).length === 0) {
@@ -452,6 +457,12 @@ export function setInstanceOverride(
     if (!(OVERRIDE_FIELDS as readonly string[]).includes(key) || props[key] === undefined) {
       return fail('editor.invalid-command', `/props/${escaped(key)}`);
     }
+  }
+  if (
+    Object.hasOwn(command, 'assets') &&
+    !(Array.isArray(assets) && Object.hasOwn(props, 'fills'))
+  ) {
+    return fail('editor.invalid-command', '/assets');
   }
   const found = overridable(document, context, id, node);
   if ('ok' in found) return found;
@@ -467,10 +478,24 @@ export function setInstanceOverride(
       return fail('document.invalid-field', nodePath(id, `/overrides/${escaped(node)}/${field}`));
     }
   }
-  // V56-R2: an image fill the command writes names an entry of the image table.
+  let images = document.images;
   if (Object.hasOwn(props, 'fills')) {
-    for (const [index, { paint }] of (valid.fills as readonly Fill[]).entries()) {
-      if (isImagePaint(paint) && !Object.hasOwn(document.images ?? {}, paint.image)) {
+    const fills = valid.fills as readonly Fill[];
+    // V68-C1: the images the command brings, each one that a fill names.
+    for (const [index, value] of ((assets ?? []) as readonly unknown[]).entries()) {
+      const at = `/assets/${index}`;
+      const read = readAsset(value, at);
+      if ('ok' in read) return read;
+      const table = withAssets(images, [read], [at]);
+      if ('ok' in table) return table;
+      if (!fills.some(({ paint }) => isImagePaint(paint) && paint.image === read.key)) {
+        return fail('editor.image-invalid', at);
+      }
+      images = table.images;
+    }
+    // V56-R2: an image fill the command writes names an entry of the image table.
+    for (const [index, { paint }] of fills.entries()) {
+      if (isImagePaint(paint) && !Object.hasOwn(images ?? {}, paint.image)) {
         const at = `/overrides/${escaped(node)}/fills/${index}/paint/image`;
         return fail('editor.image-invalid', nodePath(id, at));
       }
@@ -490,7 +515,7 @@ export function setInstanceOverride(
       : Object.fromEntries(
           keys.sort(byUnits).map((key) => [key, key === node ? kept : current[key]!]),
         );
-  return writeOverrides(document, instance, instance.textOverrides, overrides, finish);
+  return writeOverrides(document, instance, instance.textOverrides, overrides, finish, images);
 }
 
 /**
@@ -527,21 +552,31 @@ export function resetInstanceOverrides(
   );
 }
 
-/** The instance with new text and property overrides, as one step; unchanged records none. */
+/**
+ * The instance with new text and property overrides and the image table, as one step; unchanged
+ * records none.
+ */
 function writeOverrides(
   document: DocumentV8,
   instance: InstanceNodeV8,
   textOverrides: InstanceNodeV8['textOverrides'],
   overrides: InstanceNodeV8['overrides'],
   finish: Finish,
+  images: DocumentV8['images'] = document.images,
 ): EditResult {
-  if (same(textOverrides, instance.textOverrides) && same(overrides, instance.overrides)) {
+  // A new table entry alone is a change: it restores an image the document had lost (V68-C1).
+  if (
+    images === document.images &&
+    same(textOverrides, instance.textOverrides) &&
+    same(overrides, instance.overrides)
+  ) {
     return unchanged(document);
   }
   const next: Loose = { ...instance, textOverrides };
   if (overrides === undefined) delete next.overrides;
   else next.overrides = overrides;
   const draft = new Draft(document);
+  draft.setImages(images);
   draft.setChecked(next as unknown as NodeV8, true);
   return success(finish(draft), draft, []);
 }
