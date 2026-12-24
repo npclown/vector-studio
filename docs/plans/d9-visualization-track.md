@@ -107,7 +107,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-94 | A list of all shortcuts, and shortcuts for aligning, renaming, framing the selection and swapping fill and stroke (inventory 2026-12-24) | Full | Done | Done 2026-12-25 (#663); [contract](viz-v94-shortcuts-contract.md), [record](../evidence/v94/record.md) |
 | V-96 | Search in the layer list by name, and a right click menu on its rows with the canvas menu's items and Rename (comparison with Figma, 2026-12-24) | Full | Done | Done 2026-12-25 (#666), headed Chrome and Edge 168/168; [contract and record](viz-v96-layer-search-menu-contract.md#8-record) |
 | V-97 | Reorder pages in the page list by dragging a page's button or with Alt+arrow keys, through the existing `movePage` (inventory 2026-12-24) | Full | Done | Done 2026-12-25 (#664), headed Chrome and Edge 118/118; [contract and record](viz-v97-page-reorder-contract.md#6-documents-and-record) |
-| V-20-T1 | The V20-A04 browser test counts three Tab stops per layer row (name, lock, visibility), as rows have had since V-31, instead of two; acceptance: `pnpm test:v20-count` 5/5 | Light | In review | In review 2026-12-25 |
+| V-20-T1 | The V20-A04 browser test counts three Tab stops per layer row (name, lock, visibility), as rows have had since V-31, instead of two; acceptance: `pnpm test:v20-count` 5/5 | Light | Done | Done 2026-12-25 (#668) |
 
 ## V-1: path appearance editing
 
