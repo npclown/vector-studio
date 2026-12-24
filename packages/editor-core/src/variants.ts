@@ -23,7 +23,7 @@ import {
   type EditContext,
   type EditResult,
 } from './edit-support.js';
-import { sameRuns } from './expansion.js';
+import { sameRuns, type ExpansionCache } from './expansion.js';
 import { readAsset, withAssets } from './image-commands.js';
 import {
   ancestors,
@@ -83,6 +83,7 @@ export function combineAsVariants(
   document: DocumentV8,
   command: Extract<DocumentCommand, { type: 'combineAsVariants' }>,
   context: EditContext,
+  expansions: ExpansionCache,
   finish: Finish,
 ): EditResult {
   const ids: unknown = command.ids;
@@ -111,7 +112,7 @@ export function combineAsVariants(
   ) {
     placeholder = `${PENDING_ID}-${n}`;
   }
-  const trial = buildSet(document, listed, owner, placeholder, finish);
+  const trial = buildSet(document, listed, owner, placeholder, expansions, finish);
   if (!trial.ok) {
     const prefix = nodePath(placeholder);
     const path = trial.path;
@@ -121,7 +122,7 @@ export function combineAsVariants(
   }
   const id = freshId(document, context.ids);
   if (id === null) return fail('editor.duplicate-id');
-  return buildSet(document, listed, owner, id, finish);
+  return buildSet(document, listed, owner, id, expansions, finish);
 }
 
 function buildSet(
@@ -129,6 +130,7 @@ function buildSet(
   ids: readonly string[],
   owner: string,
   id: string,
+  expansions: ExpansionCache,
   finish: Finish,
 ): EditResult {
   const siblings = childrenOf(documentTree(document), owner);
@@ -139,7 +141,7 @@ function buildSet(
   let maxX = -Infinity;
   let maxY = -Infinity;
   for (const symbol of symbols) {
-    const b = visualBounds(document, symbol);
+    const b = visualBounds(document, symbol, expansions);
     minX = Math.min(minX, b.x);
     minY = Math.min(minY, b.y);
     maxX = Math.max(maxX, b.x + b.width);

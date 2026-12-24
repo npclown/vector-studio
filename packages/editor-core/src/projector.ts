@@ -51,6 +51,7 @@ import { lineDashes, type LineDash } from './line-dash.js';
 import { effectiveStrokeAlign } from './stroke-align.js';
 import { layoutMarkers } from './text-lists.js';
 import { nodeText, type TextLayouter } from './text.js';
+import { isOpen } from './tree.js';
 import type { DiagnosticEvent } from './types.js';
 
 // The scene projector (P5 plan, section 4.5; MVP M1 contract, section 5): maps the active page of
@@ -1205,6 +1206,8 @@ type FrameUnit = Readonly<{
   effects: readonly Effect[];
   /** V35-P3: the mode of the outer container; an instance's own (V35-S4). */
   blendMode: ContainerBlendMode;
+  /** V84-S1: `false` when the content shows outside the box; an instance's is its source's. */
+  clipContent?: false;
 }>;
 
 /**
@@ -1289,7 +1292,8 @@ function frameSnapshots(
       ...inner,
       kind: 'container',
       children: outlined ? children : [...backgroundIds, ...children],
-      clip: { kind: 'rect', x: 0, y: 0, width, height },
+      // V84-R1: an open frame's content is not cut.
+      clip: node.clipContent === false ? null : { kind: 'rect', x: 0, y: 0, width, height },
     },
   ];
   snapshots.push(...backgrounds);
@@ -1596,6 +1600,7 @@ export function projectPage(
           effects: node.effects.length > 0 ? node.effects : source.effects,
           // V35-S4: the instance's own mode.
           blendMode: node.blendMode,
+          ...(isOpen(source) ? { clipContent: false as const } : {}),
         },
         parentId,
         roots,
