@@ -157,6 +157,8 @@ describe('M8-A02 react re-exports the editor-core types and one value (M8-T2, T3
       // V-32 (image contract, V32-H1 to H3).
       'createImageSource',
       // V-30 (export contract, section 3).
+      'exportJpeg',
+      'exportPdf',
       'exportPng',
       'extensionCommand',
       'imageAssetFromBlob',

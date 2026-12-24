@@ -10,7 +10,8 @@ import {
   type Command,
   type Editor,
 } from '../../packages/editor-core/src/index.js';
-import { axisBands, exportPng } from '../../packages/react/src/export-image.js';
+import { exportPng } from '../../packages/react/src/export-image.js';
+import { axisBands } from '../../packages/react/src/export-painter.js';
 import { createFakeTextLayout } from '../support/fake-text-layout.js';
 import { makeAsset } from '../support/v32-images.js';
 

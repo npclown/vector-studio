@@ -361,7 +361,7 @@ describe('V30-P1/P2 PNG helpers (react)', () => {
   });
 
   it('repeats and reflects gradient stops over the extent', async () => {
-    const image = await import('../../packages/react/src/export-image.js');
+    const image = await import('../../packages/react/src/export-painter.js');
     const stops = [
       { offset: 0, color: RED },
       { offset: 1, color: BLUE },

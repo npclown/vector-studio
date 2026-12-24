@@ -1129,8 +1129,9 @@ export type Query =
   /** The SVG text of the same export, or null (V30-S5). */
   | Readonly<{ type: 'exportSvg'; ids?: readonly string[] }>
   /**
-   * What `exportSvg` of the same `ids` leaves out, in paint order: background blurs, which SVG
-   * cannot express (V-45 contract, V45-G3). Empty when nothing is left out or nothing exports.
+   * What `exportSvg` of the same `ids` leaves out, in paint order: background blurs whose
+   * copies of the backdrop would pass the limit of V-72's contract (V72-G3). Empty when nothing
+   * is left out or nothing exports.
    */
   | Readonly<{ type: 'exportSvgOmissions'; ids?: readonly string[] }>
   /**
@@ -1254,7 +1255,7 @@ export type ExportScene = Readonly<{
   images?: Readonly<Record<string, ImageAsset>>;
 }>;
 
-/** V45-G3: an effect that the SVG export leaves out; `id` is the export scene node's. */
+/** V72-G3: an effect that the SVG export leaves out; `id` is the export scene node's. */
 export type ExportOmission = Readonly<{ id: string; effect: 'backgroundBlur' }>;
 
 export type QueryResult<Q extends Query> = Q extends { type: 'document' | 'committedDocument' }
