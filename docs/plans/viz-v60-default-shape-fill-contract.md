@@ -34,7 +34,7 @@ By the WCAG formula the contrast ratio is 4.8 against black (the default page), 
 
 ## 5. Limits
 
-- The selection outline has about the shape's luminance (contrast 1.1; 2.5 on grey) and is told apart by its hue, which is harder for some colour-blind users. The other overlay lines lose contrast in the same way where they cross a new shape: snap guides 1.0 (2.7 on grey), the edit scope outline 1.0 (2.7), page guides 1.4 (1.9), the focus outline 1.4 (1.9).
+- The selection outline had about the shape's luminance (contrast 1.1; 2.5 on grey) and was told apart by its hue, which is harder for some colour-blind users; [V-65](viz-v65-selection-outline-contract.md) gives it a white edge. The other overlay lines lose contrast in the same way where they cross a new shape: snap guides 1.0 (2.7 on grey), the edit scope outline 1.0 (2.7), page guides 1.4 (1.9), the focus outline 1.4 (1.9).
 - A host cannot set the default; it can pass `fill` in its own commands.
 - On a page of a similar green a new shape is as hard to see as grey was on a light one.
 - A shape whose fill was removed and then set to Solid is black, which does not show on the default page.
