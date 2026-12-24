@@ -510,8 +510,85 @@ describe('V107-A03 radii that are not whole or above the limits', () => {
     drag(target, [at(176, 176), at(300, 300)], alt);
     expect(radii(target, 'r')).toEqual([90, 30, 0, 10]);
     // Without Alt all four come to half the shorter side at most.
-    drag(target, [at(190, 190), at(186, 186)]);
+    drag(target, [at(184, 184), at(180, 180)]);
     expect(radii(target, 'r')).toEqual([50, 50, 50, 50]);
+  });
+
+  it('drags a corner as large as the box back by its handle', () => {
+    for (const [width, handle] of [
+      [100, at(184, 184)],
+      [200, at(184, 184)],
+      [300, at(184, 184)],
+    ] as const) {
+      const target = editorOf(scene({ r: { frame: box(100, 100, width, 100) } }));
+      select(target, 'r');
+      drag(target, [at(116, 116), at(400, 400)], alt);
+      expect(radii(target, 'r')).toEqual([100, 0, 0, 0]);
+      // 16 pixels from the far sides, not on their resize handles.
+      expect(handles(target)!.points[0]).toEqual(handle);
+      drag(target, [plus(handle, -3, -3), plus(handle, -23, -23)], alt);
+      expect(radii(target, 'r')).toEqual([80, 0, 0, 0]);
+      expect(node(target, 'r').frame).toEqual(box(100, 100, width, 100));
+      expect(depth(target)).toBe(2);
+    }
+    // On a square it lies on the opposite corner's handle; the far side of it takes that one.
+    const square = editorOf(scene({ q: { cornerRadii: [100, 0, 0, 0] } }));
+    select(square, 'q');
+    expect(handles(square)!.points[0]).toEqual(handles(square)!.points[2]);
+    drag(square, [at(87, 387), at(77, 377)], alt);
+    expect(radii(square, 'q')).toEqual([100, 0, 10, 0]);
+    // Stored so, and without Alt.
+    const target = editorOf(scene({ q: { cornerRadii: [100, 0, 0, 0] } }));
+    select(target, 'q');
+    drag(target, [at(81, 381), at(71, 371)]);
+    expect(radii(target, 'q')).toEqual([50, 50, 50, 50]);
+    expect(node(target, 'q').frame).toEqual(box(0, 300, 100, 100));
+  });
+
+  it('records no step for an Alt-drag outward at the limit, from limited radii too', () => {
+    const target = editorOf(scene({ r: { cornerRadii: [90, 30, 60, 20] } }));
+    select(target, 'r');
+    const before = target.query({ type: 'document' });
+    for (const index of [0, 1, 2, 3]) {
+      const from = handles(target)!.points[index]!;
+      const inward = [
+        [20, 20],
+        [-20, 20],
+        [-20, -20],
+        [20, -20],
+      ][index]!;
+      drag(target, [from, plus(from, inward[0]!, inward[1]!)], alt);
+      // Each corner already meets a neighbour, or grows by whole steps only.
+      const after = radii(target, 'r');
+      if (target.query({ type: 'document' }) !== before) {
+        expect(after[index]).toBeGreaterThan(handles(target)!.radii[index]! - 1e-9);
+        ok(target, { type: 'undo' });
+      }
+      expect(target.query({ type: 'document' })).toBe(before);
+    }
+    // The two corners that meet a neighbour on both sides cannot grow: no step at all.
+    const tight = editorOf(scene({ r: { cornerRadii: [999, 999, 999, 999] } }));
+    select(tight, 'r');
+    drag(tight, [at(150, 150), at(170, 170)], alt);
+    expect(depth(tight)).toBe(0);
+  });
+
+  it('keeps the other corners when rounding puts a limit a hair under zero', () => {
+    const target = editorOf(
+      scene({ r: { frame: box(100, 100, 121, 188), cornerRadii: [211, 0, 151, 0] } }),
+    );
+    select(target, 'r');
+    const { points, radii: drawn } = handles(target)!;
+    const from = points[1];
+    send(target, 'pointerdown', from);
+    send(target, 'pointermove', plus(from, -20, 20));
+    expect(radii(target, 'r')).toEqual([20, 20, 20, 20]);
+    expect(drawn[0]).toBeGreaterThan(121);
+    send(target, 'pointermove', plus(from, -21, 21), alt);
+    send(target, 'pointerup', plus(from, -21, 21), alt);
+    // Alone, the top-right corner has no room beside the top-left one: nothing changes.
+    expect(radii(target, 'r')).toEqual([211, 0, 151, 0]);
+    expect(depth(target)).toBe(0);
   });
 
   it('changes nothing within 4 screen pixels of the press', () => {

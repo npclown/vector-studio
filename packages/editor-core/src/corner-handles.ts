@@ -71,23 +71,16 @@ export function cornerTarget(
 /** V107-H2: the four handles in page space. */
 export function cornerPoints(target: CornerTarget, zoom: number): PageCorners {
   const { width, height, matrix } = target;
+  const inset = CORNER_INSET / zoom;
+  // A side is at least `CORNER_MIN_SIDE`, so the far limit lies beyond the near one. It keeps
+  // the handle of a corner as large as the box away from the resize handles of the far sides.
+  const far = Math.min(width, height) - inset;
   const at = (index: CornerIndex) => {
-    // A side is at least `CORNER_MIN_SIDE`, so the inset stays in the corner's quarter.
-    const d = Math.max(target.drawn[index], CORNER_INSET / zoom);
+    const d = Math.min(Math.max(target.drawn[index], inset), far);
     const [sx, sy] = INWARD[index];
     return apply(matrix, sx > 0 ? d : width - d, sy > 0 ? d : height - d);
   };
   return [at(0), at(1), at(2), at(3)];
-}
-
-/** The corners of the box in page space, in the order of `cornerRadii`. */
-function boxCorners({ width, height, matrix }: CornerTarget): PageCorners {
-  return [
-    apply(matrix, 0, 0),
-    apply(matrix, width, 0),
-    apply(matrix, width, height),
-    apply(matrix, 0, height),
-  ];
 }
 
 /** V107-H3: the `cornerHandles` query. */
@@ -104,7 +97,7 @@ const distance = (a: PagePoint, b: PagePoint) => Math.hypot(a.x - b.x, a.y - b.y
 
 /**
  * V107-T1: the handle a press at `point` takes: the nearest within reach, and of handles at one
- * place the one whose corner is nearest to the pointer.
+ * place the one whose corner the pointer is toward, seen from the handle.
  */
 export function cornerHit(
   target: CornerTarget,
@@ -112,18 +105,19 @@ export function cornerHit(
   zoom: number,
 ): CornerIndex | null {
   const points = cornerPoints(target, zoom);
-  const corners = boxCorners(target);
   const reach = CORNER_PICK / zoom;
+  /** How far the pointer is from handle `index` toward its corner, in the box's own axes. */
+  const toward = (index: CornerIndex) => {
+    const local = rotate(-target.turn, point.x - points[index].x, point.y - points[index].y);
+    return -(local.x * INWARD[index][0] + local.y * INWARD[index][1]);
+  };
   let best: CornerIndex | null = null;
   let bestDistance = Infinity;
   for (const index of [0, 1, 2, 3] as const) {
     const d = distance(point, points[index]);
     if (d > reach) continue;
     const tied = best !== null && Math.abs(d - bestDistance) <= 1e-9 * Math.max(1, reach);
-    const nearer = tied
-      ? distance(point, corners[index]) < distance(point, corners[best!])
-      : d < bestDistance;
-    if (nearer) {
+    if (tied ? toward(index) > toward(best!) : d < bestDistance) {
       best = index;
       bestDistance = d;
     }
@@ -152,7 +146,8 @@ export function cornerDrag(
   // Alone, a corner may grow until it meets the drawn arcs of its two neighbours.
   const across = drawn[index ^ 1]!;
   const along = drawn[3 - index]!;
-  const limit = single ? Math.min(width - across, height - along) : target.max;
+  // Never under the radius of the press: limited radii meet their neighbours but for rounding.
+  const limit = single ? Math.max(before, Math.min(width - across, height - along)) : target.max;
   const radius = Math.min(Math.max(Math.round(before + t), 0), limit);
   if (radius === before) return null;
   // With `single` the others take their drawn radii, so that the result is drawn as stored.
