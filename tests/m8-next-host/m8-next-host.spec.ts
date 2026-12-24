@@ -562,7 +562,16 @@ test('M8-A14: a text style over a text edit selection', async ({ page }) => {
   const weight = panel.getByLabel('Font weight', { exact: true });
   await expect(weight).toBeFocused();
   expect(await textEditOf(), 'text edit state on the weight menu').not.toBe('null');
+  // V-85 put the colour's type and its style menu between the weight and the colour.
   await weight.press('Tab');
+  const type = panel.getByLabel('Text type', { exact: true });
+  await expect(type).toBeFocused();
+  expect(await textEditOf(), 'text edit state on the type menu').not.toBe('null');
+  await type.press('Tab');
+  const style = panel.getByLabel('Text colour style', { exact: true });
+  await expect(style).toBeFocused();
+  expect(await textEditOf(), 'text edit state on the style button').not.toBe('null');
+  await style.press('Tab');
   await expect(textbox(panel, 'Text colour')).toBeFocused();
   expect(await textEditOf(), 'text edit state after a Tab to another run field').not.toBe('null');
   // Leaving the run field for a field outside the text edit focus target exits edit mode.

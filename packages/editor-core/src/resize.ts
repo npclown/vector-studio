@@ -167,7 +167,7 @@ function toggleFlip<T extends ContentFlip>(value: T, mx: boolean, my: boolean): 
 }
 
 /** A paint mirrored in the unit box: a gradient's transform or an image's flips, a colour stays. */
-function mirrorPaint<P extends FillPaint>(paint: P, mx: boolean, my: boolean): P {
+export function mirrorPaint<P extends FillPaint>(paint: P, mx: boolean, my: boolean): P {
   if (!('kind' in paint)) return paint;
   if (paint.kind === 'image') return toggleFlip<FillPaint & ContentFlip>(paint, mx, my) as P;
   const [a, b, c, d, e, f] = paint.transform;

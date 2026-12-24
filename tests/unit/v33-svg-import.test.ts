@@ -490,7 +490,16 @@ describe('V33-A03 mapping', () => {
         '<linearGradient id="g"><stop stop-color="red"/><stop offset="1" stop-color="blue"/></linearGradient><text fill="url(#g)">a</text>',
       ),
     );
-    expect((gradient.runs as { color: unknown }[])[0]!.color).toEqual({ r: 1, g: 0, b: 0, a: 1 });
+    // V85-E5: a gradient stays one.
+    expect((gradient.runs as { color: unknown }[])[0]!.color).toEqual({
+      kind: 'linear',
+      transform: [1, 0, 0, 1, 0, 0],
+      stops: [
+        { offset: 0, color: { r: 1, g: 0, b: 0, a: 1 } },
+        { offset: 1, color: { r: 0, g: 0, b: 1, a: 1 } },
+      ],
+      spread: 'pad',
+    });
     const used = nodes(
       svg('<symbol id="s"><rect width="5" height="5"/></symbol><use href="#s" opacity="0.5"/>'),
     );

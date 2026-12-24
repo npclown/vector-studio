@@ -9,8 +9,8 @@ import { stencilKeepState } from './primitive-pipeline.js';
 // text group; groups 1 to 3 keep their roles (clip or empty, empty, layer). Existing modules,
 // keys and pipelines are untouched (E28-A07).
 
-/** v1: V-49's solid mode. */
-export const TEXT_SHADER_KEY = 'e28-text-v1';
+/** v1: V-49's solid mode; v2: V-85's gradient colours. */
+export const TEXT_SHADER_KEY = 'e28-text-v2';
 export const TEXT_LAYOUT_KEY = 'e28-text-v0';
 const TEXT_VERTEX_LAYOUT_KEY = 'none-6-v0';
 const TEXT_RENDER_STATE_KEY = 'premultiplied-source-over/no-depth/no-cull/triangle-list-v1';
@@ -37,7 +37,12 @@ const VERTEX_VISIBILITY = 0x1;
  * at `floor(position − origin)` reads exactly that texel; in general mode the bitmap point is
  * interpolated and sampled bilinearly at level 0, clamped to the entry's rect inset by half a
  * texel so no neighbouring entry is read. In solid mode (V49-R4, an underline) the quad is the bar
- * outset by 1 px and the coverage is the box filter of the bar at the pixel, reading no texel. The output is the colour times coverage (E28-K5).
+ * outset by 1 px and the coverage is the box filter of the bar at the pixel, reading no texel. The
+ * output is the colour times coverage (E28-K5).
+ *
+ * A mode of 4 or more is a gradient instance (V85-R2): its colour lanes are the slot of a gradient
+ * record in the same buffer and the opacity. `textGradient` is E23-K1 to K3's value there, the
+ * lookup of the paint block's `paintValue`, at the pixel centre through the record's affine.
  */
 export const TEXT_SHADER = /* wgsl */ `
 struct TextTarget {
@@ -85,13 +90,14 @@ fn textCoverage(input: TextVertexOutput) -> f32 {
   let texel = textInstances[base + 1u].zw;
   let rect = textInstances[base + 2u];
   let size = rect.xy;
-  if (rect.w == 2.0) {
+  let mode = select(rect.w, rect.w - 4.0, rect.w >= 4.0);
+  if (mode == 2.0) {
     let low = max(input.bitmap - 0.5, vec2f(1.0));
     let high = min(input.bitmap + 0.5, size - 1.0);
     let covered = clamp(high - low, vec2f(0.0), vec2f(1.0));
     return covered.x * covered.y;
   }
-  if (rect.w == 0.0) {
+  if (mode == 0.0) {
     let local = clamp(floor(input.position.xy - origin), vec2f(0.0), size - 1.0);
     return textureLoad(textPage, vec2i(texel + local), 0).r;
   }
@@ -100,9 +106,46 @@ fn textCoverage(input: TextVertexOutput) -> f32 {
   return textureSampleLevel(textPage, textSampler, (texel + point) / pageSize, 0.0).r;
 }
 
+fn textGradientOffset(record: u32, stop: u32) -> f32 {
+  return textInstances[record + 3u + stop / 4u][stop % 4u];
+}
+
+fn textGradient(record: u32, pixel: vec2f) -> vec4f {
+  let header = textInstances[record];
+  let map = textInstances[record + 1u];
+  let point = map.xy * pixel.x + map.zw * pixel.y + textInstances[record + 2u].xy;
+  var t = select(point.x, length(point), header.x == 1.0);
+  if (header.y == 2.0) {
+    t = t - floor(t);
+  } else if (header.y == 1.0) {
+    let u = t - 2.0 * floor(t * 0.5);
+    t = 1.0 - abs(u - 1.0);
+  } else {
+    t = clamp(t, 0.0, 1.0);
+  }
+  let count = min(u32(header.z), 16u);
+  let colors = record + 7u;
+  var value = textInstances[colors];
+  for (var stop = 1u; stop < count; stop += 1u) {
+    let lower = textGradientOffset(record, stop - 1u);
+    let upper = textGradientOffset(record, stop);
+    if (t >= upper) {
+      value = textInstances[colors + stop];
+    } else if (t >= lower) {
+      let start = textInstances[colors + stop - 1u];
+      value = start + (t - lower) / (upper - lower) * (textInstances[colors + stop] - start);
+    }
+  }
+  return value;
+}
+
 @fragment
 fn textFragmentMain(input: TextVertexOutput) -> @location(0) vec4f {
-  let color = textInstances[input.instance * 4u + 3u];
+  let base = input.instance * 4u;
+  var color = textInstances[base + 3u];
+  if (textInstances[base + 2u].w >= 4.0) {
+    color = textGradient(u32(color.x) * 4u, input.position.xy) * color.y;
+  }
   return color * textCoverage(input);
 }
 `;

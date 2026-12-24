@@ -131,7 +131,7 @@ function runs(value: readonly TextRun[]): Ordered[] {
     text: run.text,
     family: run.family,
     size: run.size,
-    color: color(run.color),
+    color: paint(run.color),
     ...textTraitsOf(run),
   }));
 }

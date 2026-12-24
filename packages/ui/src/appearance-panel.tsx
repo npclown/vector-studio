@@ -64,7 +64,7 @@ import {
   type Common,
   type PaintKind,
 } from './appearance-model.js';
-import { ColorWell, Swatches } from './color-controls.js';
+import { ColorWell, Swatches, textEditButton } from './color-controls.js';
 import {
   ButtonGroup,
   Captioned,
@@ -417,19 +417,36 @@ export function ImageControls({
   );
 }
 
-function GradientControls({
+/**
+ * The stop rows, "add stop", the linear angle and the spread of the selected gradients. For a
+ * text's runs (V85-U2) the fields belong to the text edit focus target, as `TextField`'s.
+ */
+export function GradientControls({
   prefix,
   lower,
   lead,
   paints,
   write,
+  identity,
+  disabled = false,
+  onLeaveTextEdit,
 }: {
   prefix: string;
   lower: string;
   lead: Gradient;
   paints: readonly (FillPaint | null)[];
   write: (paint: Paint) => boolean;
+  /** As `TextField`'s, for every field. */
+  identity?: string;
+  disabled?: boolean;
+  onLeaveTextEdit?: () => void;
 }) {
+  const field = {
+    disabled,
+    ...(identity === undefined ? {} : { identity }),
+    ...(onLeaveTextEdit === undefined ? {} : { onLeaveTextEdit }),
+  };
+  const button = onLeaveTextEdit === undefined ? {} : textEditButton(onLeaveTextEdit);
   // A field shows its common value over the selected gradients, or mixed.
   const gradients = paints.filter(isGradient);
   const same = (read: (gradient: Gradient) => string) => {
@@ -445,6 +462,7 @@ function GradientControls({
           return (
             <Row key={index} end>
               <TextField
+                {...field}
                 label={`${prefix} stop ${n} offset`}
                 caption={`Stop ${n}`}
                 width={NARROW_FIELD}
@@ -456,6 +474,7 @@ function GradientControls({
                 }}
               />
               <TextField
+                {...field}
                 label={`${prefix} stop ${n} colour`}
                 caption="Colour"
                 width={NARROW_FIELD}
@@ -467,6 +486,7 @@ function GradientControls({
                 }}
               />
               <TextField
+                {...field}
                 label={`${prefix} stop ${n} alpha`}
                 caption="Alpha"
                 width={NARROW_FIELD}
@@ -479,8 +499,9 @@ function GradientControls({
               />
               <button
                 type="button"
+                {...button}
                 aria-label={`Remove ${lower} stop ${n}`}
-                disabled={lead.stops.length <= 1}
+                disabled={disabled || lead.stops.length <= 1}
                 onClick={() => void write(removeStop(lead, index))}
               >
                 −
@@ -491,14 +512,16 @@ function GradientControls({
       <Row end>
         <button
           type="button"
+          {...button}
           aria-label={`Add ${lower} stop`}
-          disabled={lead.stops.length >= PANEL_MAX_STOPS}
+          disabled={disabled || lead.stops.length >= PANEL_MAX_STOPS}
           onClick={() => void write(addStop(lead))}
         >
           add stop
         </button>
         {lead.kind === 'linear' && (
           <TextField
+            {...field}
             label={`${prefix} angle`}
             caption="Angle"
             width={NARROW_FIELD}
@@ -515,6 +538,8 @@ function GradientControls({
           />
         )}
         <Choice
+          {...(onLeaveTextEdit === undefined ? {} : { onLeaveTextEdit })}
+          disabled={disabled}
           label={`${prefix} spread`}
           caption="Spread"
           names={SPREAD_NAMES}

@@ -175,17 +175,15 @@ export function bindingState(
 }
 
 /**
- * The style menu's choices for a paint key (U2): the colour styles (only solid ones for `text`,
- * V39-E3's `binding-type`), then the colour variables.
+ * The style menu's choices for a paint key (U2, V85-U3): the colour styles, then the colour
+ * variables.
  */
-export function paintOptions(tables: StyleTables, key: BindingKey): BindOption[] {
-  const styles = (tables.colorStyles ?? [])
-    .filter((style) => key !== 'text' || !isGradient(style.paint))
-    .map((style) => ({
-      ref: { style: style.id },
-      kind: 'style' as const,
-      label: styleLabel(style),
-    }));
+export function paintOptions(tables: StyleTables): BindOption[] {
+  const styles = (tables.colorStyles ?? []).map((style) => ({
+    ref: { style: style.id },
+    kind: 'style' as const,
+    label: styleLabel(style),
+  }));
   const variables = (tables.variables?.items ?? [])
     .filter((variable) => variable.type === 'color')
     .map((variable) => ({

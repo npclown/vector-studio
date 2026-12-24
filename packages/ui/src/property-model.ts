@@ -8,6 +8,7 @@ import type {
   DocumentV8,
   Frame,
   NodeV8,
+  Paint,
   SelectionHandles,
   TextEditState,
   TextStyleKey,
@@ -22,6 +23,7 @@ import { booleanNotice } from './boolean-model.js';
 import { effectNotice } from './effects-model.js';
 import {
   colorHex,
+  isSolid,
   numberText,
   parseHex,
   parseNumber,
@@ -479,8 +481,10 @@ export function runsIn(node: TextNodeV8, start: number, end: number): readonly T
 export type RunStyle = Readonly<{
   family: Common<string>;
   size: Common<number>;
-  color: Common<Color>;
-  /** V77-N3: the colour as `#rrggbb`, shared also where only the alpha differs. */
+  color: Common<Paint>;
+  /** V85-U1: the paint of each run, in order. */
+  paints: readonly Paint[];
+  /** V77-N3: the solid colour as `#rrggbb`, shared also where only the alpha differs. */
   hex: Common<string>;
   weight: Common<TextWeight>;
   bold: Common<boolean>;
@@ -517,7 +521,8 @@ export function textRunStyle(
     family: commonOf(runs, (run) => run.family),
     size: commonOf(runs, (run) => run.size),
     color: commonOf(runs, (run) => run.color),
-    hex: commonOf(runs, (run) => colorHex(run.color)),
+    paints: runs.map((run) => run.color),
+    hex: commonOf(runs, (run) => (isSolid(run.color) ? colorHex(run.color) : '')),
     weight: commonOf(styles, (style) => style.weight ?? 400),
     bold: flag('bold'),
     italic: flag('italic'),
@@ -692,10 +697,10 @@ export const refusalText = (result: CommandResult): string =>
 
 /**
  * V-25 slice 5: the run colour a hex field, picker or swatch writes: `hex` with the shown run
- * colour's alpha, opaque when it is mixed or none; null when `hex` is not `#rrggbb`.
+ * colour's alpha, opaque when it is mixed, none or a gradient; null when `hex` is not `#rrggbb`.
  */
-export function runColor(hex: string, shown: Common<Color>): Color | null {
-  return parseHex(hex, shown.state === 'one' ? shown.value.a : 1);
+export function runColor(hex: string, shown: Common<Paint>): Color | null {
+  return parseHex(hex, shown.state === 'one' && isSolid(shown.value) ? shown.value.a : 1);
 }
 
 /**
@@ -704,7 +709,7 @@ export function runColor(hex: string, shown: Common<Color>): Color | null {
  * the picker and can end edit mode before the queued `change`) does not move the pick elsewhere.
  */
 export function pickedColorCommand(
-  target: Readonly<{ id: string; start: number; end: number; shown: Common<Color> }>,
+  target: Readonly<{ id: string; start: number; end: number; shown: Common<Paint> }>,
   hex: string,
 ): Command | null {
   const color = runColor(hex, target.shown);

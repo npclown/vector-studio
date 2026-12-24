@@ -409,6 +409,7 @@ describe('M8-R4: text fields (M8-Q9 (a))', () => {
       family: { state: 'one', value: 'Inter' },
       size: { state: 'mixed' },
       color: { state: 'mixed' },
+      paints: t.runs.map((entry) => entry.color),
       hex: { state: 'mixed' },
       ...FLAGS_OFF,
     });
@@ -416,6 +417,7 @@ describe('M8-R4: text fields (M8-Q9 (a))', () => {
       family: { state: 'one', value: 'Inter' },
       size: { state: 'one', value: 24 },
       color: { state: 'one', value: RED },
+      paints: [RED],
       hex: { state: 'one', value: '#ff0000' },
       ...FLAGS_OFF,
     });
