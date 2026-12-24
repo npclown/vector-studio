@@ -1,6 +1,6 @@
 # V-86 contract: several strokes on one layer
 
-Status: DRAFT 2026-12-24 (r2), Full tier (an optional document field, four commands, a panel list). Visualization-track item [V-86](d9-visualization-track.md#status-index). Requested by the user on 2026-12-24 (keep working through the missing features). The questions in section 7 take the recommended option under the user's standing rule of 2026-10-24 (추천안 자동 채택).
+Status: ADOPTED 2026-12-24 (r3; reviews in section 10), Full tier (an optional document field, four commands, a panel list). Visualization-track item [V-86](d9-visualization-track.md#status-index). Requested by the user on 2026-12-24 (keep working through the missing features). The questions in section 7 take the recommended option under the user's standing rule of 2026-10-24 (추천안 자동 채택).
 
 Today a layer has one stroke. This item lets it have up to 16, each with its own paint, width, position ([V-71](viz-v71-stroke-position-contract.md)), cap, join and dash, as [V-35](viz-v35-fills-blend-contract.md) did for fills. No renderer package changes: the projector draws several strokes with the scene nodes that stacked fills use.
 
@@ -16,7 +16,7 @@ Today a layer has one stroke. This item lets it have up to 16, each with its own
 
 **V86-S2 rules.** An empty list is accepted and dropped. A non-empty list on a node whose `stroke` is null, more than 15 entries, or a value that is not a list is `document.invalid-field` at `moreStrokes`; an entry fails as a stroke does, at `moreStrokes/<index>/…`. Below v8 the key is unknown, in documents and fragments. There is no version bump ([v8 rule](viz-schema-v8.md)), and a document without the key keeps its bytes.
 
-**V86-S3 instance overrides.** A `NodeOverride` (V-37) may carry `moreStrokes`, after `stroke`, on any layer with a `stroke` field. There an empty list is kept: it means "no strokes above the first". Each of `stroke` and `moreStrokes` replaces the source's own field when present, in any combination, a null `stroke` with a list included. The effective layer, which is what draws, is hit, is copied and is left by a detach, has no `moreStrokes` when its `stroke` is null or its list is empty, and never the source's list by omission. `setInstanceOverride` takes the key. Where an override is compared with its source (V37 section 4.2: an equal value is no override), an absent list equals `[]`.
+**V86-S3 instance overrides.** A `NodeOverride` (V-37) may carry `moreStrokes`, after `stroke`, on any layer with a `stroke` field. There an empty list is kept: it means "no strokes above the first". Each of `stroke` and `moreStrokes` replaces the source's own field when present, in any combination, a null `stroke` with a list included. The effective layer, which is what draws, is hit, is copied and is left by a detach, takes a field the override omits from the source, and has no `moreStrokes` when its effective `stroke` is null or its effective list is empty: the source's list must not remain on it then. The key applies to every layer with a `stroke` field, whether or not the source has a list. A flipped instance stores the list unmirrored and draws it mirrored (V67-E4). `setInstanceOverride` takes the key. Where an override is compared with its source (V37 section 4.2: an equal value is no override), an absent list equals `[]`.
 
 **V86-S4 bindings.** The `stroke` and `strokeWidth` bindings (V-39) hold the bottom stroke, as before. Strokes above it take no binding. `removeStroke` and `moveStroke` remove both bindings when another stroke becomes the bottom one, even if its value matches, so a variable never passes to a stroke the user did not bind.
 
@@ -28,7 +28,7 @@ Today a layer has one stroke. This item lets it have up to 16, each with its own
 
 **V86-R3 positions.** Each stroke takes its own position by V71-S3. If any of a layer's strokes lies inside or outside the edge, the fill leaves and backgrounds are drawn as the outline, as V71-R2 says for one stroke.
 
-**V86-R4 counts.** The scene node count used by the instance budgets, and the rule that a leaf at opacity below 1 isolates when it expands (V35-P6), count the new leaves, lines included. The count equals the projected nodes without overrides, and is never less with them (V37-X1). A mask source ignores its strokes as today and stays one leaf.
+**V86-R4 counts.** The scene node count used by the instance budgets, and the rule that a leaf at opacity below 1 isolates when it expands (V35-P6), count the new leaves, lines included. The count equals the projected nodes without overrides (a mask source may count more, as with stacked fills), and is never less with them (V37-X1). A mask source ignores its strokes as today and stays one leaf.
 
 ## 4. Editing (`editor-core`)
 
@@ -40,11 +40,11 @@ Today a layer has one stroke. This item lets it have up to 16, each with its own
 
 **V86-E2 `setStyle` and `setNodeProps`.** `setStyle`'s `stroke` patch changes the bottom stroke and keeps the others; `stroke: null` removes all of them. A new `strokes` key, a list of 0 to 16 strokes, replaces the whole list; with `stroke` in one command it is invalid, and a bad entry fails at `strokes/<index>/…`. Create commands keep `stroke` only. `setNodeProps` takes `moreStrokes`, and its `stroke: null` removes all strokes unless the same command writes `moreStrokes`.
 
-**V86-E3 hit testing and bounds.** A layer is hit where any of its strokes is hit. The eyedropper takes the topmost stroke at the point, and applies a stroke colour to the topmost stroke of each layer. `visualBounds` covers every stroke. Picking a segment in path editing uses the widest reach.
+**V86-E3 hit testing and bounds.** A layer is hit where any of its strokes is hit. The eyedropper takes the topmost stroke at the point, and applies a stroke colour to the topmost stroke of each layer; a layer without one gets the default stroke in that colour, as today. `visualBounds` covers every stroke. Picking a segment in path editing uses the widest reach.
 
-**V86-E4 other edits.** Flips mirror every stroke's gradient, once per gesture however often it updates. Copy style replaces the whole list, on instances as an override: a style with one stroke removes the target's upper strokes, and stores `[]` on an instance whose component has some. A boolean result takes all strokes of its base layer. Detaching an instance keeps what it drew.
+**V86-E4 other edits.** Flips mirror every stroke's gradient where they mirror the stroke's today (not on custom shapes), once per gesture however often it updates. Copy style replaces the whole list, on instances as an override: a style with one stroke removes the target's upper strokes, and stores `[]` on an instance whose component has some. A style without strokes leaves a line's strokes as they are (V54-S2); on an instance it stores a null `stroke`, and `[]` where the component has upper strokes. A boolean result takes all strokes of its base layer. Detaching an instance keeps what it drew.
 
-**V86-E5 outline strokes.** `outlineStrokes` turns every stroke of a layer that has a width above 0 and covers something into a path. One outline without a drawing fill replaces the layer, as today; otherwise the result is a group of the shape, if it has a drawing fill, and the outlines in paint order, named `<name> stroke`, `<name> stroke 2` and so on, counted from the bottom over the outlines made. Only the outline of `stroke` takes the `stroke` binding. An outline remembers the index of its stroke. For an instance that overrides `stroke` or `moreStrokes` of the layer, each outline whose stroke differs from the source's in the effective layer (S3) gets a `fills` override: the effective stroke's paint, or `[]` when there is no stroke at that index or its width is 0. Strokes of the override at an index without an outline are lost, since nothing can hold them.
+**V86-E5 outline strokes.** `outlineStrokes` turns every stroke of a layer that has a width above 0 and covers something into a path. One outline without a drawing fill replaces the layer, as today; otherwise the result is a group of the shape, if it has a drawing fill, and the outlines in paint order, named `<name> stroke`, `<name> stroke 2` and so on, counted from the bottom over the outlines made. Only the outline of `stroke` takes the `stroke` binding. An outline remembers the index of its stroke. For an instance that overrides `stroke` or `moreStrokes` of the layer, each outline whose stroke differs from the source's in the effective layer (S3) gets a `fills` override: the effective stroke's paint, remapped to that outline as in V75-O4, or `[]` when there is no stroke at that index or its width is 0. Strokes of the override at an index without an outline are lost, since nothing can hold them.
 
 ## 5. Panel (`ui`)
 
@@ -56,11 +56,11 @@ Today a layer has one stroke. This item lets it have up to 16, each with its own
 
 | ID | Criterion | Evidence |
 | --- | --- | --- |
-| V86-A01 | S1 to S3: round trip, key order, empty and too long lists, a null `stroke`, entry paths, rejection below v8 in documents and fragments, overrides in every combination, on the source layer too | Unit |
-| V86-A02 | R1 to R4: IDs, order and content for each layer type; single-stroke projections equal to before; mixed positions; mask source; counts equal to the projected nodes; a live scene equal to a fresh one through random edits, with shapes, lines and frames going between one and more strokes | Unit |
+| V86-A01 | S1 to S3: round trip, key order, empty and too long lists, a null `stroke`, entry paths, rejection below v8 in documents and fragments, overrides in every combination, on the source layer too; an override of `stroke` alone keeps the source's upper strokes | Unit |
+| V86-A02 | R1 to R4: IDs, order and content for each layer type; single-stroke projections equal to before; mixed positions; mask source; counts as in R4; a live scene equal to a fresh one through random edits, with shapes, lines and frames going between one and more strokes | Unit |
 | V86-A03 | E1, E2: every command, limits, invalid input, one undo step, no step without a change, bindings kept and dropped with equal and different values | Unit |
-| V86-A04 | E3, E4: hits, the eyedropper and bounds with several strokes; flip (repeated updates in one gesture), copy style in both directions of E4, instances included, override set and reset by value, an override kept through later edits, boolean, detach and detached paste with a null `stroke` override, clipboard, duplicate, the instance budget | Unit |
-| V86-A05 | E5: outlines for filled, unfilled, line and custom layers, a bottom stroke of width 0, two strokes of one bound colour, and moved overrides: a null `stroke`, a shorter and an empty list | Unit |
+| V86-A04 | E3, E4: hits, the eyedropper and bounds with several strokes; flip (repeated updates in one gesture), copy style in both directions of E4, instances included, override set and reset by value, an override kept through later edits and a fragment paste when the source has no list, a flipped instance, a style without strokes on a line and on an instance, boolean, detach and detached paste with a null `stroke` override, clipboard, duplicate, the instance budget | Unit |
+| V86-A05 | E5: outlines for filled, unfilled, line and custom layers, a bottom stroke of width 0, two strokes of one bound colour, and moved overrides: a null `stroke`, a shorter and an empty list, a gradient above the bottom stroke | Unit |
 | V86-A06 | Pixels: a rectangle, an ellipse, a closed path, a line and a frame with three strokes of different width, colour and position match V-71's G1 regions composited in order, on the canvas and in exported PNG and SVG: at most 6/255 (exports) or 2/255 (canvas) more than 1 px from a region edge | SwiftShader in the cloud (canvas and `test:v30-export`), then headed Chrome and Edge on the main PC |
 | V86-A07 | The PDF of a layer with three strokes matches its PNG in `tooling/compare-export-pdf.py` | Container |
 | V86-A08 | U1, U2 in the studio: add two strokes, change the colour, width and position of each, reorder, remove, undo; the drawn pixels follow; mixed selections | Headed `test:v86-multiple-strokes`, Chrome and Edge; panel model in unit tests |
@@ -79,7 +79,7 @@ One PR: U1 this contract, U2 model and `editor-core`, U3 panel, exports' checks 
 
 It changes the document format, so it merges after V-84 (#651, an optional clip switch on frames and components), V-81 (#652, text styles) and V-85 (gradient paints on text runs), which touch other fields of the same parser.
 
-It amends V35-P2 and P6 (lines and strokes expand), V37-S3 and X1 (one more override field), V71-R2 (any of the strokes), and V75-O4, O5, O5b and O7 (several outlines).
+It amends V35-P2 and P6 (lines and strokes expand), V37-S3 and X1 (one more override field), V37-X4 (the key is kept), V39-E4 and E7 (bindings of a moved bottom stroke, the eyedropper's target), V54-S5 and V67-E4 (the list on instances), V71-R2 (any of the strokes), and V75-O1 and O4 to O7 (several outlines; a layer counts when any of its strokes has a width).
 
 ## 9. Known limits
 
@@ -87,8 +87,10 @@ It amends V35-P2 and P6 (lines and strokes expand), V37-S3 and X1 (one more over
 - Arrowheads of a line with several strokes share their tip, so a wider stroke below does not outline the head evenly.
 - Each stroke builds its own mesh, so a layer with 16 strokes costs 16 stroke meshes.
 - Two strokes with a translucent paint add up where they overlap.
+- The panel numbers strokes from the top, as fills, and "Outline stroke" names its outlines from the bottom.
 - SVG import still makes one stroke per element.
 
 ## 10. Record
 
 - Contract review r1 (2026-12-24, commit 41e0357a): NOT READY, two blocking findings (overrides in "Outline stroke", and the effective layer of an override), nine should-fix and seven nits; all applied in r2.
+- Contract review r2 (2026-12-24, commit 4446b303): READY WITH FOLLOW-UPS, no blocking finding, four should-fix and seven nits; applied in r3, except that an override which changes only a width still writes an equal fill to its outline, as V-75 does today. V86-Q1 to Q4 take option (a), 추천안 자동 채택 2026-12-24.
