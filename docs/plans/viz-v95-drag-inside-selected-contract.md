@@ -39,6 +39,7 @@ A selected frame or component moves when it is dragged from anywhere inside it, 
 - Nothing shows before the press that a drag would move the frame and not the layer.
 - A layer of a selected frame can no longer be dragged in one go: a click selects it first, then it drags.
 - With Shift and Alt together, a drag from such a layer still copies the layer and not the frame, since a press with Shift is not this rule's.
+- With a frame inside the selected frame as the scope, a drag from that inner frame's own background moves the selected frame but keeps the scope and is not adopted by a frame it is dropped on: V-27's rule for the scope's background, unchanged.
 - The 4 px make such a drag start a little later than a drag of the frame by its own background.
 
 ## 6. Record
@@ -46,6 +47,7 @@ A selected frame or component moves when it is dragged from anywhere inside it, 
 - Process: the contract and the implementation were written together and reviewed in one review, the way the items of 2026-12-24 run under the user's request to keep starting new work; the Full tier's review of the contract before the implementation did not take place.
 - Review of the contract and the implementation (`reviewer`), 2026-12-24: READY WITH FOLLOW-UPS on 30294cf5. Taken: a drag with the scope below the selected node snapped to other nodes than a drag by the background and kept the scope (D2 now says what happens); the Alt-drag text of M2 section 4.3; tests that could not fail (Ctrl without snapping, Shift) and the missing ones (snapping, handles and edges, an open frame, a component set, `pointercancel`, Alt outside the scope); the wording of D2, D3 and D5, and the limit on Shift+Alt.
 - Review of the follow-ups (`reviewer`), 2026-12-24: NOT READY on 987817b5. Blocking, both with the scope below the selected node: an Alt-click selected the scope's frame and not the layer, and a drop on another frame did not take the frame. Fixed, with tests; the scope rule now fires only when a selected node is an ancestor of the scope, as D2 says.
+- Third review (`reviewer`), 2026-12-24: READY on 905153d5, no blocking or should-fix item; its note on the scope's own background is in section 5.
 - Cloud container, 2026-12-24, Node 24.22.1, headless Chromium with SwiftShader, after both reviews' follow-ups: `pnpm check` passed with 8,231 unit tests (26 new in `tests/unit/v95-drag-inside-selected.test.ts`, of which 20 fail with main's `tools.ts`); `test:v95-drag-inside-selected` 2/2; `m1` 1, `m2` 6, `m7` 2, `m8` 18, `p5` 2, `v34` 1, `v37` 1, `v47` 2, `v78` 3, `v83` 1, `v84` 5, `v91` 4 and `v93` 4 passed.
 - Main PC, headed Chrome and Edge: in the description of the pull request, which merges only if they pass.
 - NOT RUN: a comparison with Figma itself; a touch screen or pen, whose hand movement may differ from the 4 px that suit a mouse.
