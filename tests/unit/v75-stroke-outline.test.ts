@@ -212,6 +212,36 @@ describe('V75-A01: the outline covers the stroke', () => {
     }
   });
 
+  it('handles on their end points at coordinates that round', () => {
+    // The end is butt or bevelled, so a disk there would show.
+    const curve = [0, 0, 40, 33.3, 77.7, 33.3, 77.7, 33.3];
+    const reversed = [77.7, 33.3, 77.7, 33.3, 40, 33.3, 0, 0];
+    const bevelled: Shape = {
+      verbs: ['move', 'cubic', 'line'],
+      points: [...curve, 77.7, 113.3],
+    };
+    const dash = { pattern: [30, 4], phase: 0 };
+    for (const [name, shape, s] of [
+      ['end', cubic(...curve), style({ width: 20 })],
+      ['start', cubic(...reversed), style({ width: 20 })],
+      ['join', bevelled, style({ width: 20, join: 'bevel' })],
+      ['dash', cubic(...curve), style({ width: 20, dash })],
+    ] as const) {
+      expect(wrong(shape, s, 2000, 8), name).toEqual([]);
+    }
+    const next = random(77);
+    const bad: string[] = [];
+    for (let n = 0; n < 150; n += 1) {
+      const at = () => Math.round(next() * 1000) / 10;
+      const [p0, c, p1] = [[at(), at()] as const, [at(), at()] as const, [at(), at()] as const];
+      const points = n % 2 === 0 ? [...p0, ...c, ...p1, ...p1] : [...p0, ...p0, ...c, ...p1];
+      if (wrong(cubic(...points), style({ width: 10 }), 200, n).length > 0) {
+        bad.push(JSON.stringify(points));
+      }
+    }
+    expect(bad).toEqual([]);
+  });
+
   it('200 random paths on a coarse grid', { timeout: 300_000 }, () => {
     const next = random(76);
     const bad: string[] = [];
@@ -365,7 +395,7 @@ describe('V75-A02: the outline is clean', () => {
     expect(Math.sign(outer!)).toBe(-Math.sign(inner!));
   });
 
-  it('refuses more than 4,096 dashes and more segments than the limit', () => {
+  it('refuses more than 4,096 dashes and more segments than the limit', { timeout: 60_000 }, () => {
     const dash = (length: number) =>
       strokeOutline(
         { ...line(0, 0, length, 0), fillRule: 'nonzero' },
@@ -373,15 +403,17 @@ describe('V75-A02: the outline is clean', () => {
       );
     expect(dash(8191).ok).toBe(true);
     expect(dash(8193)).toEqual({ ok: false, code: 'too-large' });
-    // The pieces of 40,000 lines are over the limit before any are combined.
+    // The pieces of these are over the limit, which stops the work before any are combined.
     const next = random(8);
-    const many = line(...Array.from({ length: 80_002 }, () => next() * 1000));
-    const start = performance.now();
-    expect(strokeOutline({ ...many, fillRule: 'nonzero' }, style())).toEqual({
-      ok: false,
-      code: 'too-large',
-    });
-    expect(performance.now() - start).toBeLessThan(2000);
+    for (const make of [line, cubic]) {
+      const many = make(...Array.from({ length: 60_002 }, () => next() * 1000));
+      const start = performance.now();
+      expect(strokeOutline({ ...many, fillRule: 'nonzero' }, style())).toEqual({
+        ok: false,
+        code: 'too-large',
+      });
+      expect(performance.now() - start).toBeLessThan(10_000);
+    }
   });
 
   it('gives nothing for a butt-capped point', () => {

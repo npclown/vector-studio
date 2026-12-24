@@ -33,6 +33,8 @@ const MAX_TURN = (135 * Math.PI) / 180;
 /** S3: a turn above this is a corner, judged this many tolerances away on both sides. */
 const CORNER_TURN = Math.PI / 6;
 const CORNER_REACH = 4;
+/** S3: and again at half that, a quarter, and so on, this often in all. */
+const CORNER_SCALES = 7;
 /** S6: the most segments of a run in one pass, and the failures in a row that end its search. */
 const MAX_RUN = 32;
 const MAX_FAILURES = 8;
@@ -154,9 +156,14 @@ export class SimplifyRuns {
     this.kept = Array.from({ length: this.count + 1 }, (_, k) => {
       if (k === 0 || k === this.count) return true;
       if (this.ownTurn(k) <= CORNER_TURN) return false;
-      const back = this.direction(k, -1, track, closed);
-      const ahead = this.direction(k, 1, track, closed);
-      return back !== null && ahead !== null && angleBetween(back, ahead) > CORNER_TURN;
+      for (let i = 0; i < CORNER_SCALES; i += 1) {
+        const reach = (CORNER_REACH * tolerance) / 2 ** i;
+        const back = this.direction(k, -1, reach, track, closed);
+        const ahead = this.direction(k, 1, reach, track, closed);
+        if (back === null || ahead === null) return false;
+        if (angleBetween(back, ahead) <= CORNER_TURN) return false;
+      }
+      return true;
     });
   }
 
@@ -186,9 +193,14 @@ export class SimplifyRuns {
   }
 
   /** S3: the direction of travel before (`step` -1) or after point `k`, null without one. */
-  private direction(k: number, step: 1 | -1, track: Track, closed: boolean): BPoint | null {
+  private direction(
+    k: number,
+    step: 1 | -1,
+    reach: number,
+    track: Track,
+    closed: boolean,
+  ): BPoint | null {
     const { points, lengths, starts } = track;
-    const reach = CORNER_REACH * this.tolerance;
     const neighbour = step === 1 ? k : k - 1;
     if (lengths[starts[neighbour + 1]!]! - lengths[starts[neighbour]!]! > reach) {
       return tangentAt(this.segments[neighbour]!, step === 1 ? 0 : 1);

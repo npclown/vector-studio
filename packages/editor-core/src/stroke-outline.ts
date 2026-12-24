@@ -99,6 +99,15 @@ const polygon = (...points: readonly BPoint[]): BSegment[] =>
 const oriented = (contour: BSegment[]): BSegment[] =>
   signedArea(contour) < 0 ? reversed(contour) : contour;
 
+/** `s` with a handle within rounding of its end point, which has no direction, put on it. */
+function settled(s: BSegment): BSegment {
+  if (s.kind === 'line') return s;
+  const { p0, c1, c2, p1 } = s;
+  const near = 1e-12 * Math.max(distance(p0, c1), distance(c1, c2), distance(c2, p1));
+  const start = distance(p0, c1) <= near ? p0 : c1;
+  return { ...s, c1: start, c2: distance(c2, p1) <= near ? p1 : c2 };
+}
+
 /** The subpaths of an outline as runs (ST-S1); those that stroke nothing are left out. */
 function runsOf(source: Source): StrokeRun[] {
   const runs: StrokeRun[] = [];
@@ -260,10 +269,16 @@ class CubicSweep {
       4 * dot(b, b) + 2 * dot(a, c),
       2 * dot(b, c),
     ]);
+    // A handle on its end point: the curve stands still at that end, which is no cusp, and
+    // rounding can put a root of `slow` beside it.
+    const [starts, ends] = [same(p0, c1), same(c2, p1)];
+    if (starts) this.stops.push({ t: 0, m: same(c1, c2) ? { x: 0, y: 0 } : b });
+    if (ends) this.stops.push({ t: 1, m: { x: c1.x - p1.x, y: c1.y - p1.y } });
     const samples = new Set<number>();
     for (let i = 0; i <= 64; i += 1) samples.add(i / 64);
     for (const t of slow) {
-      if (this.speed(t) <= 1e-7 * scale) {
+      const atEnd = (starts && t < 1e-3) || (ends && t > 1 - 1e-3);
+      if (!atEnd && this.speed(t) <= 1e-7 * scale) {
         const m = { x: a.x * t + b.x, y: a.y * t + b.y };
         const turns = Math.hypot(m.x, m.y) > 1e-4 * scale;
         if (turns) this.cusps.push(t);
@@ -276,7 +291,7 @@ class CubicSweep {
       samples.add(t);
     }
     const ts = [...samples].sort((x, y) => x - y);
-    // The two inflections of a curve with a cusp are the cusp itself.
+    // The two inflections of a curve that stands still are where it does.
     const breaks = new Set(
       this.stops.length > 0 ? this.cusps : roots01([cross(b, a), cross(c, a), cross(c, b)]),
     );
@@ -431,6 +446,8 @@ function crossing(a0: BPoint, a1: BPoint, b0: BPoint, b1: BPoint): BPoint | null
 /** The pieces of one run and, when it needs no union, the finished contour. */
 class RunPieces {
   readonly pieces: BSegment[][] = [];
+  /** The segments of `pieces`; past `limit` the rest of the run is left out. */
+  size = 0;
   simple = false;
 
   constructor(
@@ -438,6 +455,7 @@ class RunPieces {
     private readonly style: StrokeStyle,
     private readonly r: number,
     private readonly tau: number,
+    limit: number,
   ) {
     const { cap } = style;
     if (run.segments.length === 0) {
@@ -461,7 +479,7 @@ class RunPieces {
       this.simple = true;
       return;
     }
-    const parts = run.segments.map((seg): Part => ({
+    const parts = run.segments.map(settled).map((seg): Part => ({
       seg,
       t0: tangentAt(seg, 0),
       t1: tangentAt(seg, 1),
@@ -482,6 +500,7 @@ class RunPieces {
     if (!run.closed && parts.length === 1 && this.single(parts[0]!)) return;
     // In order along the run, so that the halves `united` makes hold neighbours.
     for (const part of parts) {
+      if (this.size > limit) return;
       this.sweep(part);
       const next = joins.get(part);
       if (next !== undefined) this.join(part, next);
@@ -494,7 +513,9 @@ class RunPieces {
   }
 
   private add(contour: BSegment[]): void {
-    if (contour.length > 1 && signedArea(contour) !== 0) this.pieces.push(oriented(contour));
+    if (contour.length <= 1 || signedArea(contour) === 0) return;
+    this.pieces.push(oriented(contour));
+    this.size += contour.length;
   }
 
   /** The outline of a gently turning single segment with its caps, which cannot overlap itself. */
@@ -844,9 +865,9 @@ export function strokeOutline(
   const drawn: RunPieces[] = [];
   let work = 0;
   for (const run of runs) {
-    const found = new RunPieces(run, style, r, tau);
+    const found = new RunPieces(run, style, r, tau, OUTLINE_MAX_PIECES - work);
     if (found.pieces.length === 0) continue;
-    work += sizeOf(found.pieces);
+    work += found.size;
     if (work > OUTLINE_MAX_PIECES) return failure('too-large');
     drawn.push(found);
   }

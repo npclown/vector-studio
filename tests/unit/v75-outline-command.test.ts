@@ -232,7 +232,10 @@ describe('V75-A04: limits', () => {
     const before = doc(target);
     const count = drawn;
     const steps = target.getSnapshot().history.undoDepth;
-    expect(target.execute({ type: 'outlineStrokes', ids: [id] })).toMatchObject({ ok: false });
+    expect(target.execute({ type: 'outlineStrokes', ids: [id] })).toMatchObject({
+      ok: false,
+      code: 'document.invalid-field',
+    });
     expect(doc(target)).toBe(before);
     expect(drawn).toBe(count);
     expect(target.getSnapshot().history.undoDepth).toBe(steps);

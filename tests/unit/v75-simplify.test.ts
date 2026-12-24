@@ -149,6 +149,19 @@ describe('V75-A06: the search', () => {
     }
   });
 
+  it('leaves fewer points of a jittery curve when the view is zoomed out', () => {
+    const next = random(22);
+    const curve = Array.from({ length: 900 }, (_, i) => ({
+      x: 150 * Math.sin(i / 90) + next(),
+      y: 80 * Math.sin(i / 45) + next(),
+    }));
+    const left = [1, 0.25, 0.05].map(
+      (zoom) => simplifySegments(lines(curve), false, 1 / zoom)!.length,
+    );
+    expect(left[1]!).toBeLessThan(left[0]!);
+    expect(left[2]!).toBeLessThan(40);
+  });
+
   it('takes 10,000 close points at a wide tolerance in under 2 s', () => {
     const next = random(21);
     const points = Array.from({ length: 10_001 }, (_, i) => ({
