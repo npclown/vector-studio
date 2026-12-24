@@ -915,8 +915,8 @@ class EditorCore implements Editor {
   private spaceHeld = false;
   /** Whether Alt was held at the last drag's release and is not up yet (V47-K2). */
   private altHeld = false;
-  /** V93-K3: a Tab key-down seen here and not yet let go, and whether Tab is the browser's. */
-  private tabDown = false;
+  /** V93-K3: whether a Tab consumed here is still held, and whether Tab is the browser's. */
+  private tabHeld = false;
   private tabReleased = false;
   private pan: { grab: PagePoint } | null = null;
   private readonly platform: Platform;
@@ -1685,7 +1685,14 @@ class EditorCore implements Editor {
       case 'input': {
         if (!isInputEvent(command.event)) return failure('editor.invalid-command', '/event');
         // Tools keep points, so they get a frozen copy, never the host's objects.
-        return this.dispatch(copyInput(command.event));
+        const event = copyInput(command.event);
+        this.trackTab(event);
+        const result = this.dispatch(event);
+        // A Tab left to the browser moves the focus on, so its key-up may never come.
+        if (event.kind === 'keydown' && event.key === 'Tab') {
+          this.tabHeld = result.consumed === true;
+        }
+        return result;
       }
       case 'setViewportSize': {
         const { width, height } = command;
@@ -2200,7 +2207,6 @@ class EditorCore implements Editor {
    */
   private dispatch(event: InputEvent): CommandResult {
     const done = (consumed: boolean): CommandResult => ({ ok: true, ids: [], consumed });
-    this.trackTab(event);
     // Text input, composition, and keys in text edit mode, before everything else (M6b
     // sections 5 and 7).
     if (event.kind === 'textinput') return this.textInput(event);
@@ -2331,33 +2337,29 @@ class EditorCore implements Editor {
   }
 
   /**
-   * V93-K3: Tab is released when it brought the focus here (its key-down went elsewhere), until a
-   * press, another key or a lost focus (`pointercancel`); `releaseTab` releases it too.
+   * V93-K3: Tab is released when it brought the focus here (its key-down was not consumed here),
+   * until a press, another key or a lost focus (`pointercancel`); `releaseTab` releases it too.
    */
   private trackTab(event: InputEvent): void {
     if (event.kind === 'pointerdown' || event.kind === 'pointercancel') {
       this.tabReleased = false;
-      if (event.kind === 'pointercancel') this.tabDown = false;
+      if (event.kind === 'pointercancel') this.tabHeld = false;
     } else if (event.kind === 'keydown' || event.kind === 'keyup') {
       const { ctrl, alt, meta } = event.modifiers;
-      if (event.key !== 'Tab') {
-        const modifier = ['Shift', 'Control', 'Alt', 'Meta'].includes(event.key);
-        if (event.kind === 'keydown' && event.repeat !== true && !modifier) {
-          this.tabReleased = false;
-        }
-      } else if (event.kind === 'keydown' && event.repeat !== true) {
-        // During a gesture Tab is the browser's, so its key-up may go elsewhere.
-        this.tabDown = this.gestureState === null;
-      } else {
-        if (!this.tabDown && !ctrl && !alt && !meta) this.tabReleased = true;
-        if (event.kind === 'keyup') this.tabDown = false;
+      const again = event.kind === 'keyup' || event.repeat === true;
+      if (event.key === 'Tab') {
+        if (again && !this.tabHeld && !ctrl && !alt && !meta) this.tabReleased = true;
+        if (event.kind === 'keyup') this.tabHeld = false;
+      } else if (!again && !['Shift', 'Control', 'Alt', 'Meta'].includes(event.key)) {
+        this.tabReleased = false;
       }
     }
   }
 
   /** V93-K2: the sibling that `selectSibling` selects, or null when it selects nothing. */
   private siblingOf(direction: 'next' | 'previous'): string | null {
-    if (this.tool !== 'select' || this.pathEdit !== null || this.imageCrop !== null) return null;
+    const editing = this.pathEdit ?? this.imageCrop ?? this.gradientEdit;
+    if (this.tool !== 'select' || editing !== null) return null;
     const tree = documentTree(this.document);
     const selected = new Set(this.selection);
     const parents = new Set(this.selection.map((id) => tree.node(id)!.parent));

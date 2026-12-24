@@ -47,7 +47,7 @@ A gradient can be placed only through the panel: an angle for a linear one, noth
 
 **V91-T4 undo.** As V83-T4: one drag is one step, Escape restores the gradient from before, and a click records no step. A result whose moved ends lie within 1e-9 of the box's larger side (0 counting as 1) from where they were at the press, or whose offset is within 1e-9 of that at the press, restores the paint of the press exactly, its binding included, so a drag out and back records no step in spite of rounding. Moving a radial gradient changes only `e` and `f`. Before the pointer has moved, Shift changes nothing.
 
-**V91-T5 keys.** Enter and Escape end the mode. Delete and Backspace do nothing in it, since they would remove the whole layer while a stop looks chosen. Every other binding acts as usual, cut included; the arrow keys move the layer, and its gradient with it.
+**V91-T5 keys.** Enter and Escape end the mode. Delete and Backspace do nothing in it, since they would remove the whole layer while a stop looks chosen. Every other binding acts as usual, cut included, except Tab, which goes to the browser ([V93-K3](viz-v93-select-inner-contract.md)); the arrow keys move the layer, and its gradient with it.
 
 ## 5. Host and panel
 
