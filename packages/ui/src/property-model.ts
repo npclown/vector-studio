@@ -63,6 +63,10 @@ export function commonOf<N, T>(values: readonly N[], read: (value: N) => T): Com
 export const commonText = (value: Common<number>): string | null =>
   value.state === 'one' ? numberText(value.value) : null;
 
+/** A common value of a select, or null when mixed or absent. */
+export const choiceOf = <T>(value: Common<T>): T | null =>
+  value.state === 'one' ? value.value : null;
+
 // V84-C2: the "Clip content" checkbox.
 
 export type ClipSection = Readonly<{

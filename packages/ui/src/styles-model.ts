@@ -5,6 +5,8 @@ import type {
   ColorStyle,
   Command,
   DocumentV8,
+  Effect,
+  EffectStyle,
   NamedTextStyle,
   NodeV8,
   Paint,
@@ -16,6 +18,7 @@ import type {
   VariableSet,
 } from '@vector-studio/react';
 import { colorHex, isGradient, numberText } from './appearance-model.js';
+import { DEFAULT_EFFECTS, effectLabel } from './effects-model.js';
 import { TEXT_WEIGHT_NAMES } from './property-model.js';
 
 // V-39 contract (docs/plans/viz-v39-styles-variables-contract.md), section 5, U2 to U4: the pure
@@ -23,10 +26,11 @@ import { TEXT_WEIGHT_NAMES } from './property-model.js';
 // the document's tables and the selected nodes' bindings, and turn one action into one command
 // (`bindProperty` and the table commands); the editor checks every value (E3).
 
-/** The tables a panel reads: a document's colour styles, text styles and variables. */
+/** The tables a panel reads: a document's colour, text and effect styles and variables. */
 export type StyleTables = Readonly<{
   colorStyles?: readonly ColorStyle[];
   textStyles?: readonly NamedTextStyle[];
+  effectStyles?: readonly EffectStyle[];
   variables?: VariableSet;
 }>;
 
@@ -35,9 +39,9 @@ export type BindingLabel = Readonly<{
   name: string;
   /** A CSS background for a paint target, or null for a number. */
   swatch: string | null;
-  /** The resolved value as text: `#rrggbb`, `Gradient`, a number, or '' for a text style. */
+  /** The resolved value as text: `#rrggbb`, `Gradient`, a number, or '' for a text or effect style. */
   value: string;
-  /** V81-U1: what a text style sets, shown after its name in the menu: `Inter 16`. */
+  /** What a text or effect style sets, after its name in the menu (V81-U1, V88-U1): `Inter 16`. */
   detail?: string;
 }>;
 
@@ -125,6 +129,14 @@ function textStyleLabel(style: NamedTextStyle): BindingLabel {
   return { name: style.name, swatch: null, value: '', detail: typographyText(style) };
 }
 
+/** An effect list in a few words (V88-U1): `Drop shadow, Layer blur`. */
+export const effectsText = (effects: readonly Effect[]): string =>
+  effects.map((effect) => effectLabel(effect.kind)).join(', ');
+
+function effectStyleLabel(style: EffectStyle): BindingLabel {
+  return { name: style.name, swatch: null, value: '', detail: effectsText(style.effects) };
+}
+
 /** The label of what `ref` names, or null when it names nothing. */
 export function bindingLabel(tables: StyleTables, ref: BindingRef): BindingLabel | null {
   if ('style' in ref) {
@@ -132,7 +144,9 @@ export function bindingLabel(tables: StyleTables, ref: BindingRef): BindingLabel
     if (style !== undefined) return styleLabel(style);
     // IDs are unique across the tables (V81-S1).
     const text = tables.textStyles?.find((entry) => entry.id === ref.style);
-    return text === undefined ? null : textStyleLabel(text);
+    if (text !== undefined) return textStyleLabel(text);
+    const effect = tables.effectStyles?.find((entry) => entry.id === ref.style);
+    return effect === undefined ? null : effectStyleLabel(effect);
   }
   const variable = tables.variables?.items.find((entry) => entry.id === ref.variable);
   return variable === undefined ? null : variableLabel(tables, variable);
@@ -191,6 +205,15 @@ export function textStyleOptions(tables: StyleTables): BindOption[] {
   }));
 }
 
+/** The effect style menu's choices (V88-U1), in table order. */
+export function effectStyleOptions(tables: StyleTables): BindOption[] {
+  return (tables.effectStyles ?? []).map((style) => ({
+    ref: { style: style.id },
+    kind: 'style' as const,
+    label: effectStyleLabel(style),
+  }));
+}
+
 /**
  * The bind menu's choices for a number key (U3): the number variables whose value in every mode
  * is in the key's range (V39-S5), so a choice never fails on `binding-range`.
@@ -235,6 +258,14 @@ export function nextTextStyleName(tables: StyleTables): string {
   return `Text ${n}`;
 }
 
+/** `Effect style <n>`, as `nextStyleName`, for a new effect style (V88-U1, U2). */
+export function nextEffectStyleName(tables: StyleTables): string {
+  const names = new Set((tables.effectStyles ?? []).map((style) => style.name));
+  let n = names.size + 1;
+  while (names.has(`Effect style ${n}`)) n += 1;
+  return `Effect style ${n}`;
+}
+
 /** The smallest size a text style can be given (V81-E2). */
 const MIN_STYLE_SIZE = 0.5;
 
@@ -255,6 +286,68 @@ export function createTextStyleCommand(tables: StyleTables, node: TextNodeV8): C
     lineHeight,
   });
 }
+
+/**
+ * What the `Text style` and `Effect style` menus do besides binding: `Create style`, and V88-U3's
+ * `Update a style`. Both take the look of the first selected node, and are left out without one.
+ */
+export type StyleActions = Readonly<{
+  create: Command | null;
+  update: StyleUpdate | null;
+}>;
+
+/** V88-U3: `Update a style`, its list's heading and the one command for the picked style. */
+export type StyleUpdate = Readonly<{ heading: string; command: (id: string) => Command }>;
+
+const updateHeading = (nodes: readonly NodeV8[], noun: 'text' | 'layer') =>
+  `Update from ${nodes.length > 1 ? 'the first' : 'this'} ${noun}`;
+
+/** The Text section's style actions for the selected texts, at least one. */
+export function textStyleActions(tables: StyleTables, texts: readonly TextNodeV8[]): StyleActions {
+  const node = texts[0]!;
+  const create = createTextStyleCommand(tables, node);
+  if (create === null) return { create, update: null };
+  const { family, size, weight, italic } = node.runs[0]!;
+  const { letterSpacing, lineHeight } = node;
+  // All six fields: a regular text makes a bold italic style regular.
+  const style = {
+    family,
+    size,
+    weight: weight ?? 400,
+    italic: italic === true,
+    letterSpacing,
+    lineHeight,
+  };
+  const ids = texts.map((text) => text.id);
+  return {
+    create,
+    update: {
+      heading: updateHeading(texts, 'text'),
+      command: (id) => ({ type: 'updateTextStyle', id, style, ids }),
+    },
+  };
+}
+
+/** The Effects section's style actions (V88-U1) for the selected nodes, at least one. */
+export function effectStyleActions(tables: StyleTables, nodes: readonly NodeV8[]): StyleActions {
+  const { effects } = nodes[0]!;
+  if (effects.length === 0) return { create: null, update: null };
+  const ids = nodes.map((node) => node.id);
+  return {
+    create: { type: 'createEffectStyle', name: nextEffectStyleName(tables), effects },
+    update: {
+      heading: updateHeading(nodes, 'layer'),
+      command: (id) => ({ type: 'updateEffectStyle', id, effects, ids }),
+    },
+  };
+}
+
+/** The effect style the Local styles panel's `+` makes (V88-U2): one default drop shadow. */
+export const addEffectStyleCommand = (tables: StyleTables): Command => ({
+  type: 'createEffectStyle',
+  name: nextEffectStyleName(tables),
+  effects: [DEFAULT_EFFECTS.dropShadow],
+});
 
 /** The style the Local styles panel's `+` makes (V81-U2), from the text tool's style. */
 export function addTextStyleCommand(tables: StyleTables, tool: TextStyle): Command {
@@ -302,6 +395,7 @@ export function tablesOfDocument(document: DocumentV8): StyleTables {
   return {
     ...(document.colorStyles === undefined ? {} : { colorStyles: document.colorStyles }),
     ...(document.textStyles === undefined ? {} : { textStyles: document.textStyles }),
+    ...(document.effectStyles === undefined ? {} : { effectStyles: document.effectStyles }),
     ...(document.variables === undefined ? {} : { variables: document.variables }),
   };
 }

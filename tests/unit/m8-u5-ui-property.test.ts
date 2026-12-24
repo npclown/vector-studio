@@ -633,9 +633,9 @@ describe('M8-A11 markup: one node editable, several read-only (V-25: transform a
         `<div role="group" aria-label="${name}" style="display:flex;gap:4px;align-items:center;flex-wrap:wrap"><span>${name}</span><button type="button">Reset text</button></div>`,
       );
     // E41-U7: the Effects section's add buttons carry test IDs; they are not section 7.3's, nor
-    // are V-53's flip buttons.
+    // are V-53's flip buttons and V-88's Effect style menu.
     const buttons = (html.match(/<button[^>]*>/gu) ?? []).filter(
-      (tag) => !/data-testid="(?:effects-add|instance-layer|flip)-/u.test(tag),
+      (tag) => !/data-testid="(?:effects-add|instance-layer|flip|effect-style)-/u.test(tag),
     );
     // Detach, V-37's "Reset all overrides" and one "Reset text" per override.
     expect(buttons.length).toBe(4);

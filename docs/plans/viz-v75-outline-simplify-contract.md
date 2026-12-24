@@ -2,6 +2,8 @@
 
 Status: ADOPTED 2026-12-24 (r3), Full tier (two public commands, a default shortcut, error codes and user-visible behaviour). Visualization-track item [V-75](d9-visualization-track.md#status-index), from the deferred part of the feature inventory. The user asked on 2026-12-24 for new work to keep starting with the recommended options ("추천사항으로 진행"), so the choices in section 7 take option (a) (추천안 자동 채택 2026-12-24).
 
+Amended 2026-12-24 by [V-88](viz-v88-effect-styles-contract.md): an effect style's binding goes with the effects to the layer that keeps them.
+
 Neither command changes the document format, the scene contract, the renderer or the kernel. Both write ordinary `path` nodes.
 
 ## 1. What the user can do

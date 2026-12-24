@@ -238,7 +238,7 @@ describe('V88-A1 the document', () => {
     expect(parse({ ...rest, pages, nodes, effectStyles, schemaVersion: 7 }).ok).toBe(false);
     const fragment = { schemaVersion: 8, id: 'f', pages, nodes };
     expect(validateFragmentTree(fragment as never).ok).toBe(true);
-    expect(validateFragmentTree({ ...fragment, effectStyles } as never).ok).toBe(false);
+    expect(validateFragmentTree({ ...fragment, effectStyles }).ok).toBe(false);
   });
 });
 

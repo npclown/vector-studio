@@ -2,6 +2,8 @@
 
 Status: **ADOPTED 2026-11-09** (review round 3 READY WITH FOLLOW-UPS, follow-ups applied), Full tier. The user asked for this work on 2026-11-09 (project chat, item 4 of the post-MVP gap list: "4번도 진행하자"). The open choices in section 9 take the recommended option under the user's standing instruction of 2026-10-24 unless the user picks otherwise. Section 12 records the three review rounds. E41-Q1 to Q8 take option (a), 추천안 자동 채택 2026-11-09.
 
+Amended 2026-12-24 by [V-88](viz-v88-effect-styles-contract.md): the Effects section starts with an `Effect style` row, and an effect edit drops the layer's effect style (section 6).
+
 This is rendering-track item E41 ([D9 rendering track](d9-rendering-track.md#status-index)). Its editor units (U2, U3, U6, U7) run on the visualization track. It changes shared surface:
 
 - the document schema (v7: an `effects` list on every node);

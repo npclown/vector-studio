@@ -12,6 +12,7 @@ import {
   bindCommand,
   bindingState,
   createStyleCommand,
+  effectStyleOptions,
   numberOptions,
   paintOptions,
   textStyleOptions,
@@ -19,6 +20,7 @@ import {
   type BindingLabel,
   type BindingState,
   type StyleTables,
+  type StyleUpdate,
 } from './styles-model.js';
 
 // V-39 contract (docs/plans/viz-v39-styles-variables-contract.md), section 5: the controls the
@@ -107,6 +109,9 @@ export function BindingChip({ testId, state }: { testId: string; state: BindingS
  * `Create style` when `create` is given and `Detach` when the row is bound; a choice runs once
  * and closes the menu, as does Escape or focus leaving it. Test IDs `<testId>-bind` (the
  * button), `<testId>-menu`, `<testId>-option-<n>` (from 1), `<testId>-create`, `<testId>-detach`.
+ * V88-U3: with `update` and an option, `Update a style` replaces the items with its heading, the
+ * same options and `Back`; a choice there updates that style. Test IDs `<testId>-update`,
+ * `<testId>-update-<n>`, `<testId>-update-back`.
  */
 export function BindMenu({
   label,
@@ -117,6 +122,7 @@ export function BindMenu({
   empty = 'No variables',
   bind,
   create,
+  update,
 }: {
   /** The button's name: `Fill style`, `Opacity variable`, … */
   label: string;
@@ -131,8 +137,15 @@ export function BindMenu({
   bind: (ref: BindOption['ref'] | null) => void;
   /** Creates a style from the row and binds it (paint and text style rows only). */
   create?: () => void;
+  /** Updates the chosen style from the row (text and effect style rows only). */
+  update?: Readonly<{ heading: string; choose: (ref: BindOption['ref']) => void }>;
 }) {
   const [open, setOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
+  /** The list of styles to update shows in place of the menu's items. */
+  const updating = picking && update !== undefined && options.length > 0;
+  /** `Back` was used, so focus returns to `Update a style`. */
+  const back = useRef(false);
   const box = useRef<HTMLSpanElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const buttonId = useId();
@@ -193,9 +206,11 @@ export function BindMenu({
   };
   useEffect(() => {
     if (!open) return;
-    const first = box.current?.querySelector<HTMLButtonElement>('[role="menuitem"]');
-    first?.focus();
-  }, [open]);
+    const items = box.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]');
+    const from = back.current ? [...(items ?? [])].find((item) => 'update' in item.dataset) : null;
+    back.current = false;
+    (from ?? items?.[0])?.focus();
+  }, [open, updating]);
   const choose = (action: () => void) => {
     close();
     action();
@@ -204,6 +219,7 @@ export function BindMenu({
     const next = event.relatedTarget as Node | null;
     if (next === null || !box.current?.contains(next)) setOpen(false);
   };
+  const headingId = useId();
   const nothing = options.length === 0 && create === undefined && !bound;
   return (
     <span
@@ -231,7 +247,10 @@ export function BindMenu({
         aria-expanded={open}
         data-testid={`${testId}-bind`}
         disabled={disabled}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          setPicking(false);
+          setOpen((value) => !value);
+        }}
         style={{ padding: '0 4px', lineHeight: 1 }}
       >
         <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
@@ -244,7 +263,7 @@ export function BindMenu({
       {open && (
         <div
           role="menu"
-          aria-labelledby={buttonId}
+          aria-labelledby={updating ? headingId : buttonId}
           data-testid={`${testId}-menu`}
           style={{
             // Before the first measurement (and in server markup) it sits under the button.
@@ -262,15 +281,22 @@ export function BindMenu({
             boxShadow: '0 4px 12px rgba(0, 0, 0, 0.2)',
           }}
         >
+          {updating && (
+            <span id={headingId} style={{ padding: 4, opacity: 0.7 }}>
+              {update.heading}
+            </span>
+          )}
           {nothing && <span style={{ padding: 4, opacity: 0.7 }}>{empty}</span>}
           {options.map((option, index) => (
             <button
               key={'style' in option.ref ? `s${option.ref.style}` : `v${option.ref.variable}`}
               type="button"
               role="menuitem"
-              data-testid={`${testId}-option-${index + 1}`}
+              data-testid={`${testId}-${updating ? 'update' : 'option'}-${index + 1}`}
               data-kind={option.kind}
-              onClick={() => choose(() => bind(option.ref))}
+              onClick={() =>
+                choose(() => (updating ? update.choose(option.ref) : bind(option.ref)))
+              }
               style={{ display: 'flex', alignItems: 'center', gap: 6, textAlign: 'left' }}
             >
               <Swatch css={option.label.swatch} />
@@ -280,7 +306,7 @@ export function BindMenu({
               )}
             </button>
           ))}
-          {create !== undefined && (
+          {!updating && create !== undefined && (
             <button
               type="button"
               role="menuitem"
@@ -291,7 +317,33 @@ export function BindMenu({
               Create style
             </button>
           )}
-          {bound && (
+          {!updating && update !== undefined && options.length > 0 && (
+            <button
+              type="button"
+              role="menuitem"
+              data-update=""
+              data-testid={`${testId}-update`}
+              onClick={() => setPicking(true)}
+              style={{ textAlign: 'left' }}
+            >
+              Update a style
+            </button>
+          )}
+          {updating && (
+            <button
+              type="button"
+              role="menuitem"
+              data-testid={`${testId}-update-back`}
+              onClick={() => {
+                back.current = true;
+                setPicking(false);
+              }}
+              style={{ textAlign: 'left' }}
+            >
+              Back
+            </button>
+          )}
+          {!updating && bound && (
             <button
               type="button"
               role="menuitem"
@@ -314,10 +366,17 @@ export type BindRun = (command: Command) => Readonly<{ ok: boolean; ids: readonl
 /** What a row needs to bind (U2, U3): the tables and a command runner. */
 export type Binder = Readonly<{ tables: StyleTables; run: BindRun }>;
 
+/** The keys whose menu lists a table of whole styles, and what an empty menu says. */
+const STYLE_ROWS = {
+  textStyle: { options: textStyleOptions, empty: 'No text styles' },
+  effectStyle: { options: effectStyleOptions, empty: 'No effect styles' },
+} as const;
+
 /**
  * The binding chip and the Style or bind menu of one row (U2, U3) over `nodes`, the nodes
- * the row writes. A paint row offers Create style from `paint` when it has one, and the text
- * style row (V81-U1) from `create`, the command that makes the style.
+ * the row writes. A paint row offers Create style from `paint` when it has one, and the text and
+ * effect style rows (V81-U1, V88-U1) from `create`, the command that makes the style, and
+ * `Update a style` from `update` (V88-U3).
  */
 export function RowBinding({
   binder,
@@ -327,6 +386,8 @@ export function RowBinding({
   testId,
   paint,
   create: createCommand = paint == null ? null : createStyleCommand(binder.tables, paint),
+  update = null,
+  disabled = false,
 }: {
   binder: Binder;
   nodes: readonly NodeV8[];
@@ -335,13 +396,16 @@ export function RowBinding({
   testId: string;
   paint?: Paint | null;
   create?: Command | null;
+  update?: StyleUpdate | null;
+  disabled?: boolean;
 }) {
   const { tables, run } = binder;
   const ids = nodes.map((node) => node.id);
   const state = bindingState(tables, nodes, bindingKey);
-  const textStyleRow = bindingKey === 'textStyle';
-  const options = textStyleRow
-    ? textStyleOptions(tables)
+  const styleRow =
+    bindingKey === 'textStyle' || bindingKey === 'effectStyle' ? STYLE_ROWS[bindingKey] : null;
+  const options = styleRow
+    ? styleRow.options(tables)
     : paint !== undefined
       ? paintOptions(tables, bindingKey)
       : numberOptions(tables, bindingKey);
@@ -363,11 +427,21 @@ export function RowBinding({
         label={label}
         testId={testId}
         options={options}
-        {...(textStyleRow ? { empty: 'No text styles' } : {})}
+        {...(styleRow ? { empty: styleRow.empty } : {})}
         bound={state.state !== 'none'}
-        disabled={ids.length === 0}
+        disabled={disabled || ids.length === 0}
         bind={(ref) => void run(bindCommand(ids, bindingKey, ref))}
         {...(create === undefined ? {} : { create })}
+        {...(update === null
+          ? {}
+          : {
+              update: {
+                heading: update.heading,
+                choose: (ref) => {
+                  if ('style' in ref) void run(update.command(ref.style));
+                },
+              },
+            })}
       />
     </>
   );

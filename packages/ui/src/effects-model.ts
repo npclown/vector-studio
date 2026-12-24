@@ -23,7 +23,10 @@ export type EffectKind = Effect['kind'] | 'mixed';
 export const effectFamily = (kind: Effect['kind']): 'shadow' | 'blur' =>
   kind === 'dropShadow' || kind === 'innerShadow' ? 'shadow' : 'blur';
 
-const ids = (nodes: readonly NodeV8[]) => nodes.map((node) => node.id);
+/** What an effect row shows and writes: a selected layer, or a style of the document (V88-U2). */
+export type EffectHolder = Pick<NodeV8, 'id' | 'effects'>;
+
+const ids = (nodes: readonly EffectHolder[]) => nodes.map((node) => node.id);
 
 const isShadow = (effect: Effect) => effect.kind === 'dropShadow' || effect.kind === 'innerShadow';
 
@@ -64,7 +67,7 @@ export const EFFECT_RADIUS_RANGE = Object.freeze([0, 1000] as const);
 export const EFFECT_OFFSET_RANGE = Object.freeze([-10_000, 10_000] as const);
 
 /** The rows for the selected nodes, one per index up to the longest list. */
-export function effectRows(nodes: readonly NodeV8[]): readonly EffectRow[] {
+export function effectRows(nodes: readonly EffectHolder[]): readonly EffectRow[] {
   const length = Math.max(0, ...nodes.map((node) => node.effects.length));
   const rows: EffectRow[] = [];
   for (let index = 0; index < length; index += 1) {
@@ -119,7 +122,7 @@ export function kindOptions(
 
 /** The kind select's commit: a `kind` patch at the row's index (within the family). */
 export const effectKindCommand = (
-  nodes: readonly NodeV8[],
+  nodes: readonly EffectHolder[],
   row: EffectRow,
   kind: Effect['kind'],
 ): Command => ({ type: 'setEffect', ids: ids(nodes), index: row.index, patch: { kind } });
@@ -135,20 +138,23 @@ export function isMaskSource(document: DocumentV8, node: NodeV8): boolean {
   return owner?.type === 'maskGroup' && owner.children[0] === node.id;
 }
 
-export const addEffectCommand = (nodes: readonly NodeV8[], kind: Effect['kind']): Command => ({
+export const addEffectCommand = (
+  nodes: readonly EffectHolder[],
+  kind: Effect['kind'],
+): Command => ({
   type: 'addEffect',
   ids: ids(nodes),
   kind,
 });
 
-export const removeEffectCommand = (nodes: readonly NodeV8[], index: number): Command => ({
+export const removeEffectCommand = (nodes: readonly EffectHolder[], index: number): Command => ({
   type: 'removeEffect',
   ids: ids(nodes),
   index,
 });
 
 /** The visible toggle: shows every holder when any is hidden (or they differ), else hides. */
-export function toggleEffectCommand(nodes: readonly NodeV8[], row: EffectRow): Command {
+export function toggleEffectCommand(nodes: readonly EffectHolder[], row: EffectRow): Command {
   const visible = !(row.visible.state === 'one' && row.visible.value);
   return { type: 'setEffect', ids: ids(nodes), index: row.index, patch: { visible } };
 }
@@ -157,7 +163,7 @@ export type EffectNumberKey = 'offsetX' | 'offsetY' | 'radius';
 
 /** A number field's commit, or null when the text cannot be a value in S3's range. */
 export function effectNumberCommand(
-  nodes: readonly NodeV8[],
+  nodes: readonly EffectHolder[],
   row: EffectRow,
   key: EffectNumberKey,
   text: string,
@@ -170,7 +176,7 @@ export function effectNumberCommand(
 
 /** A shadow colour from a hex field or picker, keeping the shown alpha (opaque when they differ). */
 export function effectColorCommand(
-  nodes: readonly NodeV8[],
+  nodes: readonly EffectHolder[],
   row: EffectRow,
   hex: string,
 ): Command | null {
@@ -185,7 +191,7 @@ export const opacityText = (alpha: Common<number>): string | null =>
 
 /** An opacity field's commit (0 to 100 %), keeping the shown colour; null when not a value. */
 export function effectOpacityCommand(
-  nodes: readonly NodeV8[],
+  nodes: readonly EffectHolder[],
   row: EffectRow,
   text: string,
 ): Command | null {
@@ -256,6 +262,50 @@ export function backgroundBlurNested(
 /** The note shown under a background-blur row that `backgroundBlurNested` marks. */
 export const BACKGROUND_BLUR_NESTED_NOTE =
   'Background blur shows only outside groups with opacity or effects';
+
+/** The effects `addEffect` adds, for the lists edited here. */
+const SHADOW = {
+  visible: true,
+  color: { r: 0, g: 0, b: 0, a: 0.25 },
+  offsetX: 0,
+  offsetY: 4,
+  radius: 8,
+} as const;
+export const DEFAULT_EFFECTS: Readonly<Record<Effect['kind'], Effect>> = {
+  dropShadow: { kind: 'dropShadow', ...SHADOW },
+  innerShadow: { kind: 'innerShadow', ...SHADOW, radius: 4 },
+  layerBlur: { kind: 'layerBlur', visible: true, radius: 4 },
+  backgroundBlur: { kind: 'backgroundBlur', visible: true, radius: 4 },
+};
+
+const PATCH_KEYS = {
+  shadow: ['visible', 'color', 'offsetX', 'offsetY', 'radius'],
+  blur: ['visible', 'radius'],
+} as const;
+
+/**
+ * `effects` after an effect command that the rows build (`addEffect`, `setEffect`, `removeEffect`),
+ * for a list that is not a node's own: a layer's override (V-37) and an effect style (V88-U2). As
+ * in `setEffect`, a kind changes within its family. Null for any other command. The editor checks
+ * the limits and the values.
+ */
+export function editedEffects(
+  effects: readonly Effect[],
+  command: Command,
+): readonly Effect[] | null {
+  if (command.type === 'addEffect') return [...effects, DEFAULT_EFFECTS[command.kind]];
+  if (command.type === 'removeEffect') return effects.filter((_, i) => i !== command.index);
+  if (command.type !== 'setEffect') return null;
+  const patch = command.patch as Readonly<Record<string, unknown>>;
+  return effects.map((effect, index) => {
+    if (index !== command.index) return effect;
+    const family = effectFamily(effect.kind);
+    const kind = command.patch.kind ?? effect.kind;
+    if (effectFamily(kind) !== family) return effect;
+    const keys = PATCH_KEYS[family].filter((key) => Object.hasOwn(patch, key));
+    return { ...effect, kind, ...Object.fromEntries(keys.map((key) => [key, patch[key]])) };
+  }) as readonly Effect[];
+}
 
 /** The notice for `editor.effect-limit`, or null for any other result. */
 export function effectNotice(result: CommandResult | null): string | null {

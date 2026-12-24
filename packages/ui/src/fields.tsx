@@ -24,6 +24,18 @@ const FIELD_WIDTH = 96;
 /** The least width of a captioned field in a row of three or more. */
 export const NARROW_FIELD = 56;
 
+/** `Row`'s style, for a row that is also a named group. */
+export const ROW_STYLE = {
+  display: 'flex',
+  gap: 4,
+  alignItems: 'center',
+  flexWrap: 'wrap',
+} as const;
+/** `ROW_STYLE` for a group with captioned fields (V62-N1). */
+export const FIELDS_STYLE = { ...ROW_STYLE, alignItems: 'flex-end', marginBottom: 8 } as const;
+/** A menu that fills the width under its name. */
+export const MENU_STYLE = { width: '100%', minWidth: 0 } as const;
+
 /** A captioned control's own style: it fills the width its caption's box gets. */
 const FILL = { width: '100%', minWidth: 0, boxSizing: 'border-box' } as const;
 
