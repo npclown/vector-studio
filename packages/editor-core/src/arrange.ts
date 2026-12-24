@@ -1,5 +1,5 @@
 import { type DocumentV8, type Frame, type NodeV8 } from '@vector-studio/model';
-import { autoLayoutOf } from './auto-layout.js';
+import { autoLayoutOf, isAbsolute } from './auto-layout.js';
 import { Draft, fail, type Failure } from './draft.js';
 import {
   drawIds,
@@ -215,14 +215,20 @@ export function distributeNodes(
 
 /**
  * What a flipped root turns over with (V53-E2): the free roots together (`''`), a direct child of
- * an auto-layout frame alone, and the roots of one group that auto layout places together.
+ * an auto-layout frame alone, and the roots of one group that auto layout places together. An
+ * absolute child, or a layer in an absolute group, is free (V78-E1).
  */
 function flipUnit(document: DocumentV8, id: string): string {
-  const parent = document.nodes[document.nodes[id]!.parent];
-  if (autoLayoutOf(parent) !== null) return id;
+  const node = document.nodes[id]!;
+  const parent = document.nodes[node.parent];
+  if (autoLayoutOf(parent) !== null) return isAbsolute(node) ? '' : id;
+  let outer = node;
   let up = parent;
-  while (isGroup(up)) up = document.nodes[up.parent];
-  return isGroup(parent) && autoLayoutOf(up) !== null ? parent.id : '';
+  while (isGroup(up)) {
+    outer = up;
+    up = document.nodes[up.parent];
+  }
+  return isGroup(parent) && autoLayoutOf(up) !== null && !isAbsolute(outer) ? parent.id : '';
 }
 
 /**

@@ -505,7 +505,9 @@ describe('V68-A04 the panel', () => {
     }
     const html = render(shown([image(a.key, { scaleMode: 'tile', scale: 0.5 })]));
     expect(count(html, 'Choose image…')).toBe(1);
-    expect(field(html)).toContain('placeholder="mixed"');
+    // V77-N1.
+    expect(field(html)).toContain('placeholder="Image"');
+    expect(field(html)).not.toContain('mixed');
     expect(html).toContain('data-testid="layer-fill-image-thumbnail"');
     expect(html).toContain('aria-label="Layer fill scale mode"');
     expect(html).toMatch(/aria-label="Layer fill tile scale"[^>]*value="50"/u);

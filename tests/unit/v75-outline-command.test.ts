@@ -116,7 +116,12 @@ function stroked(document: DocumentV8, id: string, p: P): boolean {
         : null;
   if (geometry === null) throw new Error(node.type);
   const local = { x: a * p.x + c * p.y + e, y: b * p.x + d * p.y + f };
-  return inStroke(local, subpaths(geometry.verbs, geometry.points), node.stroke, []);
+  const { align, width: w } = node.stroke;
+  const drawn = { ...node.stroke, width: align === undefined ? w : 2 * w };
+  if (!inStroke(local, subpaths(geometry.verbs, geometry.points), drawn, [])) return false;
+  if (align === undefined) return true;
+  const inShape = windingAt(outlineContours(geometry, [1, 0, 0, 1, 0, 0]), local) !== 0;
+  return inShape === (align === 'inside');
 }
 
 /** Points where the stroke of `id` in `before` and the outline `path` disagree by over 0.1. */
@@ -283,6 +288,45 @@ describe('V75-A04: a shape without a drawing fill (O4)', () => {
     ok(target, { type: 'redo' });
     expect(doc(target)).toEqual(after);
     expect(target.getSnapshot().selection).toEqual([path]);
+  });
+
+  it('covers a stroke inside or outside the edge (V-71)', () => {
+    for (const align of ['inside', 'outside'] as const) {
+      const target = editor();
+      const id = rect(target, { fill: null, stroke: stroke({ width: 12, align }) });
+      ok(target, { type: 'rotateNodes', ids: [id], angle: 0.4 });
+      const before = doc(target);
+      const [path] = outline(target, id);
+      expect(strays(before, id, target, path!), align).toBe(0);
+    }
+  });
+
+  it('takes the position of closed paths and stars, and draws an open path centred (V-71)', () => {
+    const target = editor();
+    const wide = stroke({ align: 'outside' });
+    const points = [0, 0, 100, 0, 100, 50, 0, 50];
+    const path = (closed: boolean) =>
+      ok(target, {
+        type: 'createPath',
+        verbs: ['move', 'line', 'line', 'line', ...(closed ? (['close'] as const) : [])],
+        points,
+        fill: null,
+        stroke: wide,
+      })[0]!;
+    const star = (align?: 'inside') =>
+      ok(target, {
+        type: 'createCustomNode',
+        customType: 'ext.star',
+        frame: box(200, 0, 80, 80),
+        fill: null,
+        stroke: stroke({ width: 8, ...(align === undefined ? {} : { align }) }),
+      })[0]!;
+    const ids = outline(target, path(true), path(false), star('inside'), star());
+    const frames = ids.map((id) => get(target, id).frame);
+    expect(frames[0]).toEqual({ x: -4, y: -4, width: 108, height: 58 });
+    expect(frames[1]).toEqual({ x: 0, y: -2, width: 102, height: 54 });
+    expect(frames[2]!.width).toBeLessThanOrEqual(80);
+    expect(frames[3]!.width).toBeGreaterThan(80);
   });
 
   it('takes paths, arrows and stars', () => {
@@ -572,6 +616,36 @@ describe('V75-A04: auto layout (O8)', () => {
     const [group] = outline(target, id);
     expect('layoutSizing' in get(target, group!)).toBe(false);
     expect('layoutSizing' in get(target, id)).toBe(false);
+  });
+
+  it('drops the size limits, which would squeeze the outline', () => {
+    const target = editor();
+    const frame = ok(target, { type: 'createFrame', frame: box(0, 0, 400, 100) })[0]!;
+    const both = rect(target, { parent: frame, frame: box(0, 0, 40, 40) });
+    const only = rect(target, { parent: frame, frame: box(50, 0, 40, 40), fill: null });
+    ok(target, { type: 'addAutoLayout', ids: [frame] });
+    ok(target, { type: 'setLayout', ids: [both, only], layoutLimits: { maxWidth: 40 } });
+    const made = outline(target, both, only);
+    for (const id of [...made, both]) expect('layoutLimits' in get(target, id)).toBe(false);
+    expect(made.map((id) => get(target, id).frame.width)).toEqual([44, 44]);
+  });
+
+  it('keeps an absolute child absolute and leaves its siblings', () => {
+    const target = editor();
+    const frame = ok(target, { type: 'createFrame', frame: box(0, 0, 400, 100) })[0]!;
+    const both = rect(target, { parent: frame });
+    const only = rect(target, { parent: frame, fill: null });
+    const other = rect(target, { parent: frame, stroke: null });
+    ok(target, { type: 'addAutoLayout', ids: [frame] });
+    ok(target, { type: 'setLayout', ids: [both, only], layoutPosition: 'absolute' });
+    const before = get(target, other).frame;
+    const [group, path] = outline(target, both, only);
+    expect(get(target, group!).layoutPosition).toBe('absolute');
+    expect(get(target, path!).layoutPosition).toBe('absolute');
+    for (const id of kids(get(target, group!))) {
+      expect('layoutPosition' in get(target, id)).toBe(false);
+    }
+    expect(get(target, other).frame).toEqual(before);
   });
 });
 

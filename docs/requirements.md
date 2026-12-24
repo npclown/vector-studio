@@ -42,7 +42,7 @@ The MVP requirements below describe the intended editor, not a claim that the gr
 - Mask group
 - Simplified symbol and symbol instance
 
-Images are supported as an image fill paint since 2026-11-12 (requested by the user; [V-32 contract](plans/viz-v32-image-contract.md)): pasting, dropping or placing a PNG, JPEG, WebP or GIF image creates a rectangle filled with it, and any fillable shape can take an image fill (fill, fit, stretch or tile), as can a layer of a component instance as its override (since 2026-12-24, requested by the user; [V-68 contract](plans/viz-v68-instance-image-fill-contract.md)). Image strokes, crop mode, image adjustments and animated images are deferred.
+Images are supported as an image fill paint since 2026-11-12 (requested by the user; [V-32 contract](plans/viz-v32-image-contract.md)): pasting, dropping or placing a PNG, JPEG, WebP or GIF image creates a rectangle filled with it, and any fillable shape can take an image fill (fill, fit, stretch or tile), as can a layer of a component instance as its override (since 2026-12-24, requested by the user; [V-68 contract](plans/viz-v68-instance-image-fill-contract.md)). The user can choose which part of a Fill image shows, by moving and scaling the image inside its shape (approved 2026-12-24 under the user's request to go on with recommended work; [V-83 contract](plans/viz-v83-image-crop-contract.md)). Image strokes, image adjustments and animated images are deferred.
 
 ## Path editing
 
@@ -72,7 +72,7 @@ Non-destructive boolean groups, stroke outlining, and path simplification are de
 
 ## Containers
 
-Frames can contain nested children, have background and border, clip their content, act as future export or animation-scene boundaries, and support basic resize constraints. Auto layout (direction, gap, padding, alignment, hug and fill sizing) is supported since the user's request of 2026-11-12, which lifted its deferral ([V-34](plans/viz-v34-auto-layout-contract.md)). Wrapping, absolute-positioned children and minimum and maximum sizes were deferred until 2026-12-24 and are now in scope ([V-78](plans/viz-v78-auto-layout-options-contract.md), which lists what has landed).
+Frames can contain nested children, have background and border, clip their content, act as future export or animation-scene boundaries, and support basic resize constraints. Auto layout (direction, gap, padding, alignment, hug and fill sizing) is supported since the user's request of 2026-11-12, which lifted its deferral ([V-34](plans/viz-v34-auto-layout-contract.md)). Since V-78 ([contract](plans/viz-v78-auto-layout-options-contract.md)) a row can wrap its children into lines with their own gap, and a child can leave the flow, stay where it is put and follow its constraints. An auto-layout frame and the layers it places can have minimum and maximum widths and heights.
 
 Groups scale their children proportionally when resized.
 
@@ -99,6 +99,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Stroke color and width
 - Dash pattern
 - Stroke join and cap
+- Stroke position on a closed outline: centred on the edge, inside it or outside it (since 2026-12-24, requested by the user; [V-71 contract](plans/viz-v71-stroke-position-contract.md)). An open path or a line keeps the value and draws centred
 - Opacity
 - Independent rectangle corner radii
 

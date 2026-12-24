@@ -1,5 +1,6 @@
 // V-62 contract (docs/plans/viz-v62-panel-names-contract.md), V62-A3: the Appearance aside that
-// `?bench=1` measures (M8-N5) keeps the markup it had at c9133e2, which the committed files hold.
+// `?bench=1` measures (M8-N5) keeps the markup it had at c9133e2, which the committed files hold,
+// with V-71's stroke position menu added.
 import { createCounterIdSource, createEditor, type Command } from '@vector-studio/editor-core';
 import { AppearancePanel, EditorProvider } from '@vector-studio/ui';
 import { createElement } from 'react';

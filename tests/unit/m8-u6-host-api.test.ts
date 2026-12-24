@@ -110,6 +110,9 @@ const REEXPORTS: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = 
 /** The exports M8 added that the check covers, per package. */
 const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
   'editor-core': [
+    // V-78 adds the auto layout patch of `setLayout`.
+    'AutoLayoutPatch',
+    'LayoutLimitsPatch',
     // V-30 (export) adds the export scene types of the `exportScene` query.
     'ExportNode',
     // V-45 adds the omissions of the `exportSvgOmissions` query.
@@ -119,11 +122,16 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'ExtensionSummary',
     // V-32 (images) adds the command input of an image asset.
     'ImageAssetInput',
+    // V-83 (image crop) adds crop mode's state, overlay and patch.
+    'ImageCropOverlay',
+    'ImageCropPatch',
+    'ImageCropState',
     // V-38 (rulers, guides and layout grids) adds the layout-grid geometry.
     'LayoutGridBand',
     'LayoutGridGeometry',
     'LayoutGridLine',
     'MAX_GRID_LINES',
+    'PageCorners',
     'StarCreateArgs',
     // V-33 (SVG import) adds the converter and its types.
     'SvgImport',

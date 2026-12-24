@@ -1,6 +1,7 @@
 import type {
   DocumentV8,
   Editor,
+  EditorSnapshot,
   Guide,
   PagePoint,
   RenderCamera,
@@ -95,6 +96,10 @@ export type GuideDragging = Readonly<{
   onPointerMove: (event: ReactPointerEvent<HTMLDivElement>) => void;
   onPointerLeave: () => void;
 }>;
+
+/** Whether a tool drag or an editing mode owns the canvas, so guides take no press (V83-U1). */
+const guidesBusy = ({ overlay, pathEdit, textEdit, imageCrop }: EditorSnapshot): boolean =>
+  overlay !== null || pathEdit !== null || textEdit !== null || imageCrop !== null;
 
 /**
  * V38-H2: the guide drag of the canvas host `host`. A press on a ruler starts a new guide, a press
@@ -240,7 +245,7 @@ export function useGuideDrag(
     const pickable = mayPickGuide(
       {
         tool: snapshot.tool,
-        busy: snapshot.overlay !== null || snapshot.pathEdit !== null || snapshot.textEdit !== null,
+        busy: guidesBusy(snapshot),
         corners: handles?.corners ?? null,
         camera,
       },
@@ -270,10 +275,7 @@ export function useGuideDrag(
           mayPickGuide(
             {
               tool: snapshot.tool,
-              busy:
-                snapshot.overlay !== null ||
-                snapshot.pathEdit !== null ||
-                snapshot.textEdit !== null,
+              busy: guidesBusy(snapshot),
               corners: handles?.corners ?? null,
               camera: snapshot.viewport,
             },

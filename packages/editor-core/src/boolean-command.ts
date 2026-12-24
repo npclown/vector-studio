@@ -7,7 +7,8 @@ import {
   type BSegment,
   type BShape,
 } from './boolean/index.js';
-import { Draft, fail, type Failure } from './draft.js';
+import { isAbsolute } from './auto-layout.js';
+import { Draft, fail, withPosition, type Failure } from './draft.js';
 import {
   freshId,
   inserted,
@@ -263,7 +264,8 @@ export function booleanNodes(
     };
     const draft = new Draft(document);
     for (const input of inputs) draft.remove(input.id);
-    draft.set(node);
+    // V78-E4: the result takes the inputs' place.
+    draft.set(withPosition(node, inputs.every(isAbsolute)));
     // The result takes the topmost input's slot (E41-B2).
     const top = siblings.indexOf(inputs[inputs.length - 1]!.id) - (inputs.length - 1);
     draft.setChildren(
