@@ -1,0 +1,95 @@
+import type { Command, CommandResult, DocumentV8, KeyBinding } from '@vector-studio/react';
+import { shortcutFor } from './editor-toolbar-model.js';
+
+// V-75 contract (docs/plans/viz-v75-outline-simplify-contract.md), section 4: "Outline stroke" and
+// "Simplify path" of the context menu and of the property panel's "Path" section.
+
+export type PathActions = Readonly<{
+  /** The points of the paths that Simplify takes, or null without one (V75-U2). */
+  points: number | null;
+  /** Null when the selection holds no stroke to outline (V75-U1). */
+  outline: Readonly<{ shortcut: string | null; command: Command }> | null;
+  simplify: Readonly<{ shortcut: string | null; command: Command }> | null;
+}>;
+
+/** V75-U2: shown after a Simplify that changed nothing. */
+export const SIMPLIFY_NOTE = 'No points to remove at this zoom';
+
+const STROKED: ReadonlySet<string> = new Set(['rectangle', 'ellipse', 'line', 'path', 'custom']);
+
+/** The points of a path as path editing shows them: a closing point counts once (M3-P1). */
+function pointCount({
+  verbs,
+  points,
+}: Readonly<{ verbs: readonly string[]; points: readonly number[] }>) {
+  let count = 0;
+  let start = 0;
+  let next = 0;
+  for (const [i, verb] of verbs.entries()) {
+    if (verb === 'move') start = next;
+    if (verb !== 'close') {
+      count += 1;
+      next += verb === 'cubic' ? 6 : 2;
+    } else if (
+      verbs[i - 1] !== 'move' &&
+      points[next - 2] === points[start] &&
+      points[next - 1] === points[start + 1]
+    ) {
+      count -= 1;
+    }
+  }
+  return count;
+}
+
+/** What the two commands find in `selection`, at any depth (V75-O1, S1). */
+export function pathActions(
+  document: DocumentV8,
+  selection: readonly string[],
+  keymap: readonly KeyBinding[],
+  zoom: number,
+): PathActions {
+  let strokes = false;
+  let points: number | null = null;
+  const seen = new Set<string>();
+  const stack = [...selection];
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    const node = document.nodes[id];
+    if (node === undefined || seen.has(id)) continue;
+    seen.add(id);
+    if (node.type === 'path') points = (points ?? 0) + pointCount(node.path);
+    if (STROKED.has(node.type) && 'stroke' in node && (node.stroke?.width ?? 0) > 0) {
+      const parent = document.nodes[node.parent];
+      strokes ||= !(parent?.type === 'maskGroup' && parent.children[0] === id);
+    }
+    if ('children' in node) stack.push(...node.children);
+  }
+  return {
+    points,
+    outline: strokes
+      ? {
+          shortcut: shortcutFor(keymap, 'outlineStroke'),
+          command: { type: 'outlineStrokes', ids: selection },
+        }
+      : null,
+    simplify:
+      points === null
+        ? null
+        : {
+            shortcut: shortcutFor(keymap, 'simplify'),
+            // V75-K1: one screen pixel, as the `simplify` action.
+            command: { type: 'simplifyPaths', ids: selection, tolerance: 1 / zoom },
+          },
+  };
+}
+
+const NOTICES: Readonly<Record<string, string>> = {
+  'editor.no-stroke': 'This layer has no stroke to outline',
+  'editor.outline-too-large': 'This stroke is too complex to outline',
+  'editor.outline-failed': 'This stroke could not be outlined, so nothing changed',
+};
+
+/** The sentence for a refused outline, or null for any other result. */
+export function outlineNotice(result: CommandResult): string | null {
+  return result.ok ? null : (NOTICES[result.code] ?? null);
+}

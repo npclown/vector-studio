@@ -68,7 +68,7 @@ export type CopiedStyle = Readonly<{
   cornerRadii?: CornerRadii;
   arrows?: Pick<LineNodeV8, 'startArrow' | 'endArrow'>;
   text?: Readonly<{ run: TextRunStyle }> &
-    Pick<TextNodeV8, 'align' | 'letterSpacing' | 'lineHeight'>;
+    Pick<TextNodeV8, 'align' | 'letterSpacing' | 'lineHeight' | 'verticalAlign'>;
   bindings: Bindings;
   /** The image table entries the fills name (V54-S7). */
   images: Readonly<Record<string, ImageAsset>>;
@@ -124,6 +124,7 @@ export function copiedStyle(document: DocumentV8, node: NodeV8): CopiedStyle {
             align: node.align,
             letterSpacing: node.letterSpacing,
             lineHeight: node.lineHeight,
+            ...(node.verticalAlign === undefined ? {} : { verticalAlign: node.verticalAlign }),
           },
         }
       : {}),
@@ -280,6 +281,8 @@ function styled(node: NodeV8, style: CopiedStyle): NodeV8 {
     const color = colorPart(style);
     if (style.text !== undefined) {
       const { run, ...props } = style.text;
+      // V70-E3: a copied top clears the target's alignment.
+      delete next.verticalAlign;
       Object.assign(next, props, {
         runs: restyleText(node.runs, 0, textLength(node.runs), {
           weight: 400,

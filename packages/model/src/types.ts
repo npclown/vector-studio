@@ -318,6 +318,9 @@ export type Paint = Color | Gradient;
  */
 export type Dash = Readonly<{ pattern: readonly number[]; phase: number }>;
 
+/** The side of a closed outline a stroke lies on (V71-S1); a centred stroke has none. */
+export type StrokeAlign = 'inside' | 'outside';
+
 /** The one stroke type of every stroked node (M4-S3, M4-Q1 (a)); `color` holds a paint. */
 export type Stroke = Readonly<{
   color: Paint;
@@ -326,6 +329,8 @@ export type Stroke = Readonly<{
   join: StrokeJoin;
   miterLimit: number;
   dash: Dash | null;
+  /** v8 only (V71-S1); absent: centred on the outline. */
+  align?: StrokeAlign;
 }>;
 
 export type RectangleNodeV6 = NodeBaseV2 &

@@ -28,6 +28,8 @@ import type { TextEditMarkers } from './m6b-text-edit';
 // anchor's handles and the segment to the pointer, `v25-pen-preview.ts`), not as a polyline.
 // V-65: the selection outline is two CSS pixels wide with a white casing of one more on each side,
 // since its blue has about the luminance of a new shape's green.
+// V-74: so are the pen's lines and the handle lines of path edit mode, and their markers have a
+// white rim. In each of the two, every casing is drawn below every blue line, so none cuts a line.
 
 type Props = Readonly<{
   snapshot: EditorSnapshot;
@@ -58,6 +60,19 @@ function colorHex(color: Readonly<{ r: number; g: number; b: number }>): string 
       .padStart(2, '0');
   return `#${byte(color.r)}${byte(color.g)}${byte(color.b)}`;
 }
+
+const PATH_COLOUR = '#1e78ff';
+
+/** V-74: the attributes of a guide line and of the white casing drawn below it. */
+const PATH_LINE = { fill: 'none', stroke: PATH_COLOUR, strokeWidth: 2 } as const;
+const PATH_CASING = {
+  fill: 'none',
+  stroke: '#fff',
+  strokeWidth: 4,
+  strokeLinejoin: 'round',
+} as const;
+/** V-74: the white rim below a marker of the same shape, 1 px beyond its 1 px blue outline. */
+const MARKER_RIM = { fill: '#fff', stroke: '#fff', strokeWidth: 3 } as const;
 
 function ToolShape({
   overlay,
@@ -123,33 +138,45 @@ function ToolShape({
   if (preview === null) return null;
   return (
     <g data-testid="path-anchors" data-closing={preview.closing}>
-      <path data-testid="pen-path" d={preview.path} fill="none" stroke="#1e78ff" />
+      <g data-testid="pen-casing">
+        <path d={preview.path} {...PATH_CASING} />
+        {preview.next === null ? null : <path d={preview.next} {...PATH_CASING} />}
+        {preview.handles.map(({ from, to }, index) => (
+          <line key={index} x1={from[0]} y1={from[1]} x2={to[0]} y2={to[1]} {...PATH_CASING} />
+        ))}
+      </g>
+      <path data-testid="pen-path" d={preview.path} {...PATH_LINE} strokeLinejoin="round" />
       {preview.next === null ? null : (
-        <path data-testid="pen-next" d={preview.next} fill="none" stroke="#1e78ff" />
+        <path data-testid="pen-next" d={preview.next} {...PATH_LINE} />
       )}
       {preview.handles.map(({ from, to }, index) => (
         <g key={`h-${index}`}>
-          <line x1={from[0]} y1={from[1]} x2={to[0]} y2={to[1]} stroke="#1e78ff" />
+          <line x1={from[0]} y1={from[1]} x2={to[0]} y2={to[1]} {...PATH_LINE} />
           <circle
             data-testid="pen-handle"
             cx={to[0]}
             cy={to[1]}
             r={3}
-            fill="#1e78ff"
+            fill={PATH_COLOUR}
             stroke="#fff"
           />
         </g>
       ))}
-      {preview.anchors.map(([x, y], index) => (
-        <circle
-          key={index}
-          cx={x}
-          cy={y}
-          r={index === 0 && preview.closing ? 5 : 3}
-          fill={index === 0 && preview.closing ? '#1e78ff' : '#fff'}
-          stroke="#1e78ff"
-        />
-      ))}
+      {preview.anchors.map(([x, y], index) => {
+        const closing = index === 0 && preview.closing;
+        const place = { cx: x, cy: y, r: closing ? 5 : 3 };
+        return (
+          <g key={index}>
+            <circle {...place} {...MARKER_RIM} />
+            <circle
+              data-testid="pen-anchor"
+              {...place}
+              fill={closing ? PATH_COLOUR : '#fff'}
+              stroke={PATH_COLOUR}
+            />
+          </g>
+        );
+      })}
     </g>
   );
 }
@@ -202,12 +229,23 @@ function TextEditShapes({
     </g>
   );
 }
-const PATH_COLOUR = '#1e78ff';
 
 function PathShapes({ overlay, snapshot }: { overlay: PathEditOverlay; snapshot: EditorSnapshot }) {
   const { anchors, handles } = pathMarkers(overlay, snapshot.viewport);
   return (
     <g data-testid="path-edit" data-path={overlay.id}>
+      <g data-testid="path-casing">
+        {handles.map((handle) => (
+          <line
+            key={`${handle.subpath}-${handle.anchor}-${handle.side}`}
+            x1={handle.anchorX}
+            y1={handle.anchorY}
+            x2={handle.x}
+            y2={handle.y}
+            {...PATH_CASING}
+          />
+        ))}
+      </g>
       {handles.map((handle) => (
         <g key={`h-${handle.subpath}-${handle.anchor}-${handle.side}`}>
           <line
@@ -215,8 +253,9 @@ function PathShapes({ overlay, snapshot }: { overlay: PathEditOverlay; snapshot:
             y1={handle.anchorY}
             x2={handle.x}
             y2={handle.y}
-            stroke={PATH_COLOUR}
+            {...PATH_LINE}
           />
+          <circle cx={handle.x} cy={handle.y} r={3} {...MARKER_RIM} />
           <circle
             data-testid="path-handle"
             data-subpath={handle.subpath}
@@ -232,24 +271,26 @@ function PathShapes({ overlay, snapshot }: { overlay: PathEditOverlay; snapshot:
           />
         </g>
       ))}
-      {anchors.map((anchor) => (
-        <rect
-          key={`a-${anchor.subpath}-${anchor.anchor}`}
-          data-testid="path-anchor"
-          data-subpath={anchor.subpath}
-          data-anchor={anchor.anchor}
-          data-selected={anchor.selected}
-          data-mirrored={anchor.mirrored}
-          data-x={anchor.x}
-          data-y={anchor.y}
-          x={anchor.x - 3.5}
-          y={anchor.y - 3.5}
-          width={7}
-          height={7}
-          fill={anchor.selected ? PATH_COLOUR : '#fff'}
-          stroke={PATH_COLOUR}
-        />
-      ))}
+      {anchors.map((anchor) => {
+        const place = { x: anchor.x - 3.5, y: anchor.y - 3.5, width: 7, height: 7 };
+        return (
+          <g key={`a-${anchor.subpath}-${anchor.anchor}`}>
+            <rect {...place} {...MARKER_RIM} />
+            <rect
+              data-testid="path-anchor"
+              data-subpath={anchor.subpath}
+              data-anchor={anchor.anchor}
+              data-selected={anchor.selected}
+              data-mirrored={anchor.mirrored}
+              data-x={anchor.x}
+              data-y={anchor.y}
+              {...place}
+              fill={anchor.selected ? PATH_COLOUR : '#fff'}
+              stroke={PATH_COLOUR}
+            />
+          </g>
+        );
+      })}
     </g>
   );
 }

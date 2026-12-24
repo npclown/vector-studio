@@ -33,7 +33,6 @@ import {
   nameCommand,
   visibleCommand,
   lineNodes,
-  parseFamily,
   parseFontSize,
   parseTransform,
   refusalText,
@@ -475,8 +474,6 @@ describe('M8-R4: text fields (M8-Q9 (a))', () => {
   it('parses size and family; the editor refuses a family the model rejects, with its code', () => {
     expect(parseFontSize(' 12 ')).toBe(12);
     for (const bad of ['0', '-1', '4097', 'x', '']) expect(parseFontSize(bad)).toBeNull();
-    expect(parseFamily('  Inter ')).toBe('Inter');
-    expect(parseFamily('   ')).toBeNull();
     const target = editor();
     const before = serialized(target);
     const t = node(target, 't') as TextNodeV8;

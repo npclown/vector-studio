@@ -71,7 +71,7 @@ Numbers are written with at most 4 decimals. Text stays live text: the file name
 - Bounds take a text node's frame (as `visualBounds` does), so lines of a `fixed` text box that overflow its frame are cut off in the export.
 - Each isolated-opacity layer and each gradient paint uses a scratch canvas the size of the whole image, so a large export with many gradients or nested translucent groups is memory heavy; a failed allocation shows `Export failed`.
 - Effects are exported since [V-45](viz-v45-export-effects-contract.md).
-- Export per artboard in one click (all artboards as separate files), JPEG, PDF and export settings stored in the document are not in V-30.
+- Export per artboard in one click, JPEG and PDF came with [V-72](viz-v72-export-formats-contract.md); export settings stored in the document are not supported.
 
 ## 7. Questions (adopted as recommended, 2026-11-09)
 

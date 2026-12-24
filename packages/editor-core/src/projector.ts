@@ -19,6 +19,7 @@ import type {
   SceneTextUnderline,
   TextLayoutResult,
 } from '@vector-studio/contracts';
+import { SCENE_TEXT_MAX_CLUSTERS } from '@vector-studio/contracts';
 import type {
   ContainerBlendMode,
   DocumentV8,
@@ -33,6 +34,7 @@ import type {
   Paint,
   PathData,
   Stroke,
+  StrokeAlign,
   TextNodeV8,
 } from '@vector-studio/model';
 import { fillDraws, imageKeys } from './fills.js';
@@ -45,6 +47,8 @@ import {
 } from './expansion.js';
 import { localTransform, multiply, type Matrix } from './geometry.js';
 import { lineDashes, type LineDash } from './line-dash.js';
+import { effectiveStrokeAlign } from './stroke-align.js';
+import { layoutMarkers } from './text-lists.js';
 import { nodeText, type TextLayouter } from './text.js';
 import type { DiagnosticEvent } from './types.js';
 
@@ -337,15 +341,39 @@ function primitiveStroke(stroke: Stroke | null, width: number, height: number): 
 /**
  * M4-P2: a path stroke carries color, width, cap, join and miter limit, and `dash` only when it
  * is not null (M4-Q14 (a)), so a solid stroke's snapshot is the pre-M4 one (E24-S2); its paint
- * is composed in the box `w × h` (M4-P1).
+ * is composed in the box `w × h` (M4-P1). `align` is its effective position (V71-S3).
  */
-function pathStroke(stroke: Stroke | null, width: number, height: number): PathStroke | null {
+function pathStroke(
+  stroke: Stroke | null,
+  width: number,
+  height: number,
+  align?: StrokeAlign,
+): PathStroke | null {
   if (stroke === null) return null;
   const { cap, join, miterLimit, dash } = stroke;
   const color = composePaint(stroke.color, width, height);
-  return dash === null
-    ? { color, width: stroke.width, cap, join, miterLimit }
-    : { color, width: stroke.width, cap, join, miterLimit, dash };
+  return {
+    color,
+    width: stroke.width,
+    cap,
+    join,
+    miterLimit,
+    ...(dash === null ? {} : { dash }),
+    ...(align === undefined ? {} : { align }),
+  };
+}
+
+/** `pathStroke` along the closed outline of a rectangle, an ellipse or a border. */
+function boxStroke(stroke: Stroke | null, width: number, height: number): PathStroke | null {
+  return pathStroke(stroke, width, height, effectiveStrokeAlign(stroke, null));
+}
+
+/**
+ * V71-R2: whether the separate fill and stroke leaves of a `w × h` box all project as its outline:
+ * the stroke has a position and the box is not empty.
+ */
+function boxOutlined(stroke: Stroke | null, width: number, height: number): boolean {
+  return width > 0 && height > 0 && effectiveStrokeAlign(stroke, null) !== undefined;
 }
 
 /** `4(√2 − 1)/3`, the cubic handle length of a quarter circle of radius 1 (M4-P4). */
@@ -411,20 +439,28 @@ export function ellipseOutline(width: number, height: number): ScenePathGeometry
 /**
  * M4-P3: whether a rectangle-shaped stroke (a rectangle, or a frame, symbol or instance border)
  * stays a P1 primitive: no stroke, a round join with no dash, or an empty box, which draws
- * nothing as a primitive (P1 degenerate rule) and would draw a line as a path.
+ * nothing as a primitive (P1 degenerate rule) and would draw a line as a path. A stroke inside or
+ * outside the edge is never a primitive's (V71-R2).
  */
 function rectanglePrimitive(stroke: Stroke | null, width: number, height: number): boolean {
   return (
     stroke === null ||
-    (stroke.join === 'round' && stroke.dash === null) ||
+    (stroke.join === 'round' &&
+      stroke.dash === null &&
+      effectiveStrokeAlign(stroke, null) === undefined) ||
     width === 0 ||
     height === 0
   );
 }
 
-/** M4-P3: an ellipse stays a primitive with no stroke, no dash or an empty box. */
+/** M4-P3, V71-R2: an ellipse stays a primitive with no stroke, no dash or position, or an empty box. */
 function ellipsePrimitive(stroke: Stroke | null, width: number, height: number): boolean {
-  return stroke === null || stroke.dash === null || width === 0 || height === 0;
+  return (
+    stroke === null ||
+    (stroke.dash === null && effectiveStrokeAlign(stroke, null) === undefined) ||
+    width === 0 ||
+    height === 0
+  );
 }
 
 /**
@@ -619,7 +655,9 @@ type TextContent = Pick<
  * M6c-P1: the scene content of text node `node` from its layout `layout` (M6a contract, section
  * 3.1): `generation` and `lang` of the result, and one scene run per maximal sequence of clusters
  * with the same run index on one line, in text order, with the run's font list, size, face, colour
- * and bars (V49-R2), copied as fills are. Every cluster is emitted, whitespace included; an empty node has none.
+ * and bars (V49-R2), copied as fills are. Every cluster is emitted, whitespace included; an empty
+ * node has none. A list marker is a run of its own before its line's (V70-R3); the last markers
+ * that would pass the scene's cluster bound are left out.
  */
 export function textContent(node: TextNodeV8, layout: TextLayoutResult): TextContent {
   const text = nodeText(node.runs);
@@ -647,9 +685,29 @@ export function textContent(node: TextNodeV8, layout: TextLayoutResult): TextCon
       ...(bar !== null && style.strikethrough === true ? { strikethrough: bar } : {}),
     });
   };
+  const markers = layoutMarkers(layout).slice(
+    0,
+    Math.max(0, SCENE_TEXT_MAX_CLUSTERS - layout.clusters.length),
+  );
+  let marked = 0;
+  const mark = (line: number) => {
+    for (; marked < markers.length && markers[marked]!.line <= line; marked += 1) {
+      const { text: glyph, run, x, y, advance, fontList } = markers[marked]!;
+      const { size, color, weight, italic } = node.runs[run]!;
+      runs.push({
+        fontList,
+        size,
+        color,
+        clusters: [{ text: glyph, x, y, advance }],
+        ...(weight === undefined || weight === 400 ? {} : { weight }),
+        ...(italic === true ? { italic: true } : {}),
+      });
+    }
+  };
   for (const cluster of layout.clusters) {
     if (current === null || current.run !== cluster.run || current.line !== cluster.line) {
       if (current !== null) close(current);
+      mark(cluster.line);
       current = { run: cluster.run, line: cluster.line, clusters: [] };
     }
     current.clusters.push({
@@ -660,6 +718,7 @@ export function textContent(node: TextNodeV8, layout: TextLayoutResult): TextCon
     });
   }
   if (current !== null) close(current);
+  mark(Infinity);
   return { kind: 'text', generation: layout.generation, lang: layout.lang, runs };
 }
 
@@ -809,24 +868,26 @@ type LeafContent =
 
 /**
  * The geometry and style of a filled leaf (rectangle, ellipse, path, custom) with fill `fill`
- * and stroke `stroke`, or null for an unowned custom type.
+ * and stroke `stroke`, or null for an unowned custom type. With `outlined` a rectangle or ellipse
+ * is its outline path whatever the stroke, the samples of a stroke leaf with a position (V71-R2).
  */
 function filledContent(
   node: Extract<NodeV8, { type: 'rectangle' | 'ellipse' | 'path' | 'custom' }>,
   custom: CustomProjection,
   fill: ScenePaint | null,
   stroke: Stroke | null,
+  outlined = false,
 ): LeafContent | null {
   const { width, height } = node.frame;
   switch (node.type) {
     case 'rectangle': {
       const radii = clampedRadii(node.cornerRadii, width, height);
       // M4-P3: a stroke with a miter or bevel join or a dash draws as the M4-P4 outline.
-      if (!rectanglePrimitive(stroke, width, height)) {
+      if (outlined || !rectanglePrimitive(stroke, width, height)) {
         return {
           kind: 'path',
           geometry: rectangleOutline(width, height, radii),
-          style: { fill, stroke: pathStroke(stroke, width, height) },
+          style: { fill, stroke: boxStroke(stroke, width, height) },
         };
       }
       return {
@@ -836,11 +897,11 @@ function filledContent(
       };
     }
     case 'ellipse':
-      if (!ellipsePrimitive(stroke, width, height)) {
+      if (outlined || !ellipsePrimitive(stroke, width, height)) {
         return {
           kind: 'path',
           geometry: ellipseOutline(width, height),
-          style: { fill, stroke: pathStroke(stroke, width, height) },
+          style: { fill, stroke: boxStroke(stroke, width, height) },
         };
       }
       return {
@@ -853,7 +914,10 @@ function filledContent(
       return {
         kind: 'path',
         geometry: pathGeometry(node.path, width, height),
-        style: { fill, stroke: pathStroke(stroke, width, height) },
+        style: {
+          fill,
+          stroke: pathStroke(stroke, width, height, effectiveStrokeAlign(stroke, node.path.verbs)),
+        },
       };
     case 'custom': {
       const geometry = custom(node);
@@ -861,7 +925,10 @@ function filledContent(
       return {
         kind: 'path',
         geometry: pathGeometry(geometry, 1, 1),
-        style: { fill, stroke: pathStroke(stroke, width, height) },
+        style: {
+          fill,
+          stroke: pathStroke(stroke, width, height, effectiveStrokeAlign(stroke, geometry.verbs)),
+        },
       };
     }
   }
@@ -1009,12 +1076,14 @@ export function projectLeaf(
       // V35-P2: the node's own mode on the container, `normal` as pass-through.
       const inner = { parentId: node.id, transform: IDENTITY_TRANSFORM, visible: true, opacity: 1 };
       const leaves: RenderNodeSnapshot[] = [];
+      const outlined = boxOutlined(node.stroke, width, height);
       for (const { fill, index } of drawing) {
         const content = filledContent(
           node,
           custom,
           composeFillPaint(fill, width, height, emit.images ?? null),
           null,
+          outlined,
         );
         if (content === null) return null;
         leaves.push({
@@ -1106,6 +1175,8 @@ type FrameUnit = Readonly<{
  * The scene nodes of a frame (section 5), outer first: the outer container, its content
  * container (rect clip) holding the background and `children`, and the border. The paints are
  * composed in the unit's own box (M4-P1): an instance's in the instance's frame, not the source's.
+ * With a border inside or outside the edge the background is the border's outline too, below the
+ * content container instead of in it, whose clip has other edges (V71-R2).
  */
 function frameSnapshots(
   node: FrameUnit,
@@ -1119,18 +1190,21 @@ function frameSnapshots(
   const content = frameContentId(node.id);
   const inner = { transform: IDENTITY_TRANSFORM, visible: true, opacity: 1 };
   const rectangle = { kind: 'rectangle' as const, width, height, cornerRadii: ZERO_RADII };
+  const outlined = boxOutlined(node.stroke, width, height);
+  const outline = () => rectangleOutline(width, height, ZERO_RADII);
   // V35-P3: one background leaf per drawing fill, the first one under today's ID.
   const backgrounds: RenderNodeSnapshot[] = [];
   node.fills.forEach((fill, index) => {
     if (!fillDraws(fill)) return;
     backgrounds.push({
       id: index === 0 ? frameBackgroundId(node.id) : `${frameBackgroundId(node.id)}${index}`,
-      parentId: content,
+      parentId: outlined ? node.id : content,
       ...inner,
       opacity: imageLeafOpacity(fill),
       ...blendField(fill.blendMode, false, blend),
-      kind: 'primitive',
-      geometry: rectangle,
+      ...(outlined
+        ? { kind: 'path', geometry: outline() }
+        : { kind: 'primitive', geometry: rectangle }),
       style: { fill: composeFillPaint(fill, width, height, images), stroke: null },
     });
   });
@@ -1152,9 +1226,10 @@ function frameSnapshots(
             parentId: node.id,
             ...inner,
             kind: 'path',
-            geometry: rectangleOutline(width, height, ZERO_RADII),
-            style: { fill: null, stroke: pathStroke(node.stroke, width, height) },
+            geometry: outline(),
+            style: { fill: null, stroke: boxStroke(node.stroke, width, height) },
           };
+  const backgroundIds = backgrounds.map((background) => background.id);
   const snapshots: RenderNodeSnapshot[] = [
     {
       id: node.id,
@@ -1165,7 +1240,11 @@ function frameSnapshots(
       ...effectField(node.effects, effects),
       ...containerBlend(node.blendMode, blend),
       kind: 'container',
-      children: border === null ? [content] : [content, border.id],
+      children: [
+        ...(outlined ? backgroundIds : []),
+        content,
+        ...(border === null ? [] : [border.id]),
+      ],
       clip: null,
     },
     {
@@ -1173,7 +1252,7 @@ function frameSnapshots(
       parentId: node.id,
       ...inner,
       kind: 'container',
-      children: [...backgrounds.map((background) => background.id), ...children],
+      children: outlined ? children : [...backgroundIds, ...children],
       clip: { kind: 'rect', x: 0, y: 0, width, height },
     },
   ];

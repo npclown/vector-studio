@@ -290,6 +290,15 @@ describe('V62-A2 option words', () => {
       ],
     ],
     [
+      'a dashed rectangle',
+      'Stroke position',
+      [
+        ['center', 'Centre'],
+        ['inside', 'Inside'],
+        ['outside', 'Outside'],
+      ],
+    ],
+    [
       'a path',
       'Stroke join',
       [

@@ -1,5 +1,5 @@
 import { hasVisibleFill } from './fills.js';
-import type { DocumentV8, Frame, NodeV8, PathData } from '@vector-studio/model';
+import type { DocumentV8, Frame, NodeV8, PathData, PathVerb } from '@vector-studio/model';
 import {
   apply,
   boundsOfPoints,
@@ -12,6 +12,7 @@ import {
 import { contentBounds, contentCorners, hasInnerContentBox } from './content-box.js';
 import { ExpansionCache, sourceAppearance, type Expansion } from './expansion.js';
 import { clampedRadii } from './projector.js';
+import { effectiveStrokeAlign, strokeHitRadius } from './stroke-align.js';
 import {
   ancestors,
   childrenOf,
@@ -338,8 +339,9 @@ export type HitPart = 'fill' | 'stroke';
 
 /**
  * As `hitsNode`, telling which part is hit. With `paint` false (hit testing) the fill wins where
- * both are and the stroke has the 4 CSS px tolerance; with `paint` true (the eyedropper, V-39
- * contract, E6) the part drawn on top wins: the stroke within half its width, else the fill.
+ * both are and the stroke has the 4 CSS px tolerance, on both sides of the edge when it lies on
+ * one (V71-E2); with `paint` true (the eyedropper, V-39
+ * contract, E6) the part drawn on top wins: the stroke where it is drawn, else the fill.
  */
 export function hitPart(
   node: NodeV8,
@@ -362,10 +364,11 @@ export function hitPart(
     return nearOutline(point, [rectangleOutline(node.frame)], 4 / zoom) ? 'stroke' : null;
   }
   const width = node.stroke?.width ?? 0;
-  const radius = paint ? width / 2 : Math.max(width / 2, 4 / zoom);
+  const least = paint ? 0 : 4 / zoom;
   const tolerance = 0.25 / zoom;
   let inFill: () => boolean;
   let lines: () => Polyline[];
+  let verbs: readonly PathVerb[] | null = null;
   if (node.type === 'rectangle') {
     const radii = clampedRadii(node.cornerRadii, node.frame.width, node.frame.height);
     const square = radii.every((r) => r === 0);
@@ -378,6 +381,7 @@ export function hitPart(
     lines = () => [ellipseOutline(node.frame, tolerance)];
   } else if (node.type === 'line') {
     // Review: in paint mode a line without a drawn stroke paints nothing.
+    const radius = strokeHitRadius(width, undefined, false, least);
     if (paint && (node.stroke === null || radius <= 0)) return null;
     const { lines: segments, triangles } = lineOutline(node);
     if (triangles.some((triangle) => insideFill(point, [triangle], false))) return 'stroke';
@@ -388,14 +392,20 @@ export function hitPart(
     const flat = flatten(geometry, node.frame, node.type === 'path', tolerance);
     inFill = () => insideFill(point, flat, geometry.fillRule === 'evenodd');
     lines = () => flat;
+    verbs = geometry.verbs;
   }
+  const align = effectiveStrokeAlign(node.stroke, verbs);
+  const strokeRadius = () => strokeHitRadius(width, align, align !== undefined && inFill(), least);
   const hasFill = 'fills' in node && hasVisibleFill(node.fills);
   if (paint) {
-    if (node.stroke !== null && radius > 0 && nearOutline(point, lines(), radius)) return 'stroke';
+    if (node.stroke !== null) {
+      const reach = strokeRadius();
+      if (reach > 0 && nearOutline(point, lines(), reach)) return 'stroke';
+    }
     return hasFill && inFill() ? 'fill' : null;
   }
   if (hasFill && inFill()) return 'fill';
-  return nearOutline(point, lines(), radius) ? 'stroke' : null;
+  return nearOutline(point, lines(), strokeRadius()) ? 'stroke' : null;
 }
 
 /** Whether `point`, in a mask group's local space, is inside its source's fill region. */
@@ -539,7 +549,12 @@ function visitHits(
     }
     const unit = unitOf(local.x, local.y, node.frame);
     if (stroke !== null) {
-      const radius = paint ? stroke.width / 2 : Math.max(stroke.width / 2, 4 / zoom);
+      const radius = strokeHitRadius(
+        stroke.width,
+        effectiveStrokeAlign(stroke, null),
+        inside,
+        paint ? 0 : 4 / zoom,
+      );
       if (
         radius > 0 &&
         nearOutline(local, [rectangleOutline(box)], radius) &&

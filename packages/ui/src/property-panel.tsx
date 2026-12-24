@@ -18,7 +18,7 @@ import {
   type TextWeight,
   type TextNodeV8,
 } from '@vector-studio/react';
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import {
   colorHex,
   fillPaintOf,
@@ -88,11 +88,14 @@ import {
 } from './layout-model.js';
 import { AppearancePanel, ImageControls, type ImageSupport } from './appearance-panel.js';
 import { AlignSection } from './align-section.js';
+import { lockedInTree } from './context-menu-model.js';
 import { FLIP_NOTE, flipActions, keepsDirection } from './flip-model.js';
 import { Icon } from './icons.js';
+import { pathActions, SIMPLIFY_NOTE } from './path-model.js';
 import { CanvasSection } from './canvas-panel.js';
 import { ColorWell, inTextEditFocus, Swatches } from './color-controls.js';
 import { Captioned, Choice, ColourPair, NARROW_FIELD, Row, TextField } from './fields.js';
+import { FontField } from './font-field.js';
 import {
   ARROWS,
   ARROW_NAMES,
@@ -116,13 +119,14 @@ import {
   visibleCommand,
   arrowCommand,
   fieldIdentity,
-  parseFamily,
   parseFontSize,
   parseTransform,
   refusalText,
   runPropertyAction,
   textRunStyle,
-  type RunStyle,
+  textListState,
+  TEXT_VERTICAL_ALIGNS,
+  TEXT_VERTICAL_ALIGN_NAMES,
   selectedNodes,
   symbolSection,
   textNodes,
@@ -417,55 +421,97 @@ function ConstraintSection({
 
 const TEXT_WEIGHTS = Object.keys(TEXT_WEIGHT_NAMES) as (keyof typeof TEXT_WEIGHT_NAMES)[];
 
-/** V49-U1, V70-U1: Bold, Italic, Underline and Strikethrough; a press keeps the canvas's focus and text selection. */
-function TextFlagButtons({
-  style,
-  toggle,
+/** A toggle of the text; a press keeps the canvas's focus and text selection (V49-U1). */
+function TextToggle({
+  name,
+  label,
+  value,
+  onClick,
   onLeaveTextEdit,
+  style,
+  children,
 }: {
-  style: Pick<RunStyle, TextStyleKey>;
-  toggle: (key: TextStyleKey) => void;
+  name: string;
+  label: string;
+  value: Common<boolean>;
+  onClick: () => void;
   onLeaveTextEdit: () => void;
+  style?: CSSProperties;
+  children: ReactNode;
 }) {
   return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      aria-pressed={value.state === 'one' ? value.value : 'mixed'}
+      data-testid={`text-${name}`}
+      data-text-edit-focus=""
+      onMouseDown={(event) => {
+        // A focused field takes the blur, which commits what was typed in it.
+        if (!(event.currentTarget.ownerDocument.activeElement instanceof HTMLInputElement)) {
+          event.preventDefault();
+        }
+      }}
+      onClick={onClick}
+      onBlur={(event) => {
+        if (!inTextEditFocus(event.relatedTarget)) onLeaveTextEdit();
+      }}
+      style={{ width: 28, ...style }}
+    >
+      {children}
+    </button>
+  );
+}
+
+const TEXT_FLAG_STYLES: Readonly<Record<TextStyleKey, CSSProperties>> = {
+  bold: { fontWeight: 700 },
+  italic: { fontWeight: 400, fontStyle: 'italic' },
+  underline: { fontWeight: 400, textDecoration: 'underline' },
+  strikethrough: { fontWeight: 400, textDecoration: 'line-through' },
+};
+
+/** V49-U1, V70-U1: Bold, Italic, Underline and Strikethrough, then Bullet list. */
+function TextStyleButtons({
+  document,
+  texts,
+  textEdit,
+  execute,
+  onLeaveTextEdit,
+}: {
+  document: DocumentV8;
+  texts: readonly TextNodeV8[];
+  textEdit: TextEditState | null;
+  execute: (command: Command) => unknown;
+  onLeaveTextEdit: () => void;
+}) {
+  const style = textRunStyle(texts, textEdit);
+  // V70-E5: the toggle leaves locked texts alone.
+  const free = texts.filter((node) => !lockedInTree(document, node.id));
+  return (
     <div role="group" aria-label="Text style" style={{ display: 'flex', gap: 4 }}>
-      {TEXT_FLAG_BUTTONS.map(({ key, label }) => {
-        const value = style[key];
-        return (
-          <button
-            key={key}
-            type="button"
-            aria-label={label}
-            title={label}
-            aria-pressed={value.state === 'one' ? value.value : 'mixed'}
-            data-testid={`text-${key}`}
-            data-text-edit-focus=""
-            onMouseDown={(event) => {
-              // A focused field takes the blur, which commits what was typed in it.
-              if (!(event.currentTarget.ownerDocument.activeElement instanceof HTMLInputElement)) {
-                event.preventDefault();
-              }
-            }}
-            onClick={() => toggle(key)}
-            onBlur={(event) => {
-              if (!inTextEditFocus(event.relatedTarget)) onLeaveTextEdit();
-            }}
-            style={{
-              width: 28,
-              fontWeight: key === 'bold' ? 700 : 400,
-              fontStyle: key === 'italic' ? 'italic' : 'normal',
-              textDecoration:
-                key === 'underline'
-                  ? 'underline'
-                  : key === 'strikethrough'
-                    ? 'line-through'
-                    : 'none',
-            }}
-          >
-            {label[0]}
-          </button>
-        );
-      })}
+      {TEXT_FLAG_BUTTONS.map(({ key, label }) => (
+        <TextToggle
+          key={key}
+          name={key}
+          label={label}
+          value={style[key]}
+          onClick={() => void execute({ type: 'toggleTextStyle', key })}
+          onLeaveTextEdit={onLeaveTextEdit}
+          style={TEXT_FLAG_STYLES[key]}
+        >
+          {label[0]}
+        </TextToggle>
+      ))}
+      <TextToggle
+        name="bullet-list"
+        label="Bullet list"
+        value={textListState(free, textEdit)}
+        onClick={() => void execute({ type: 'toggleTextList', list: 'bullet' })}
+        onLeaveTextEdit={onLeaveTextEdit}
+      >
+        <Icon name="bullet-list" />
+      </TextToggle>
     </div>
   );
 }
@@ -550,6 +596,18 @@ function TextSection({
             if (only !== null) void run(textPropsCommand(only, { align }));
           }}
         />
+        <Choice
+          label="Vertical align"
+          caption="Vertical"
+          names={TEXT_VERTICAL_ALIGN_NAMES}
+          value={choiceOf(commonOf(texts, (node) => node.verticalAlign ?? 'top'))}
+          options={TEXT_VERTICAL_ALIGNS}
+          // V70-U2: it has an effect in a box of a fixed size only.
+          disabled={only?.sizing !== 'fixed'}
+          onChange={(verticalAlign) => {
+            if (only !== null) void run(textPropsCommand(only, { verticalAlign }));
+          }}
+        />
       </Row>
       <Row end>
         <TextField
@@ -578,24 +636,24 @@ function TextSection({
         />
       </Row>
       <Row>
-        <TextFlagButtons
-          style={runStyle}
-          toggle={(key) => void run({ type: 'toggleTextStyle', key })}
+        <TextStyleButtons
+          document={document}
+          texts={texts}
+          textEdit={textEdit}
+          execute={run}
           onLeaveTextEdit={exitTextEdit}
         />
       </Row>
       <Row end>
-        <TextField
+        <FontField
           identity={runIdentity}
           label="Font family"
           caption="Family"
           value={family.state === 'one' ? family.value : null}
           disabled={runsDisabled}
+          document={document}
           onLeaveTextEdit={exitTextEdit}
-          commit={(text) => {
-            const value = parseFamily(text);
-            return value !== null && setStyle({ family: value });
-          }}
+          commit={(value) => setStyle({ family: value })}
         />
         <TextField
           identity={runIdentity}
@@ -1667,6 +1725,68 @@ function BooleanSection({
 }
 
 /**
+ * V75-U2: the point count of the selected paths, "Outline stroke" and "Simplify", for a selection
+ * that holds a stroke or a path at any depth.
+ */
+function PathSection({
+  document,
+  selection,
+  keymap,
+  bindRun,
+}: {
+  document: DocumentV8;
+  selection: readonly string[];
+  keymap: readonly KeyBinding[];
+  bindRun: BindRun;
+}) {
+  const zoom = useEditorSelector((snapshot) => snapshot.viewport.zoom);
+  // The note shows until the selection or the document changes.
+  const [note, setNote] = useState<{ selection: string; document: DocumentV8 } | null>(null);
+  const { points, outline, simplify } = pathActions(document, selection, keymap, zoom);
+  if (outline === null && simplify === null) return null;
+  const key = JSON.stringify(selection);
+  return (
+    <Section legend="Path">
+      <Row>
+        {outline !== null && (
+          <button
+            type="button"
+            data-testid="path-outline"
+            title={withShortcut('Outline stroke', outline.shortcut)}
+            onClick={() => bindRun(outline.command)}
+          >
+            Outline stroke
+          </button>
+        )}
+        {simplify !== null && (
+          <button
+            type="button"
+            data-testid="path-simplify"
+            title={withShortcut('Simplify path', simplify.shortcut)}
+            onClick={() => {
+              const result = bindRun(simplify.command);
+              setNote(result.ok && result.ids.length === 0 ? { selection: key, document } : null);
+            }}
+          >
+            Simplify
+          </button>
+        )}
+        {points !== null && (
+          <span data-testid="path-points" style={{ opacity: 0.7 }}>
+            {points === 1 ? '1 point' : `${points} points`}
+          </span>
+        )}
+      </Row>
+      {note !== null && note.selection === key && note.document === document && (
+        <p data-testid="path-note" role="status" style={{ margin: '6px 0 0', opacity: 0.7 }}>
+          {SIMPLIFY_NOTE}
+        </p>
+      )}
+    </Section>
+  );
+}
+
+/**
  * The transform, layer, line, constraint, text and symbol sections of the property panel
  * (MVP M8 contract, M8-R2 to M8-R5), without the appearance panel. Each section shows when a
  * selected node has its fields; a field is editable for one selected node and shows the common
@@ -1698,9 +1818,11 @@ export function PropertySections() {
     return (
       <Section legend="Text">
         <Row>
-          <TextFlagButtons
-            style={textRunStyle([], textEdit)}
-            toggle={(flag) => void execute({ type: 'toggleTextStyle', key: flag })}
+          <TextStyleButtons
+            document={document}
+            texts={[]}
+            textEdit={textEdit}
+            execute={execute}
             onLeaveTextEdit={exitTextEdit}
           />
         </Row>
@@ -1763,6 +1885,7 @@ export function PropertySections() {
       <EffectsSection document={document} nodes={nodes} run={run} />
       {gridHolder !== null && <LayoutGridSection node={gridHolder} run={run} />}
       <BooleanSection document={document} selection={selection} keymap={keymap} run={run} />
+      <PathSection document={document} selection={selection} keymap={keymap} bindRun={bindRun} />
       <SymbolSection
         document={document}
         selection={selection}

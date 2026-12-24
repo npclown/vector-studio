@@ -453,6 +453,24 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
   await press(page, 'Mod+Z');
   expect((await readDocument(page)).nodes[overlap!]).toBeUndefined();
 
+  // V-75: outline the stroke of `a`, given one for this step; then undo both.
+  await page.evaluate((id) => {
+    const color = { r: 0, g: 0, b: 0, a: 1 };
+    const line = { cap: 'butt', join: 'miter', miterLimit: 4, dash: null } as const;
+    window.__p5Host!.editor.execute({
+      type: 'setStyle',
+      ids: [id],
+      style: { stroke: { color, width: 4, ...line } },
+    });
+  }, ids.a);
+  await click(page, await screen(AT.a));
+  await step('Mod+Alt+O');
+  const [outlined] = (await snapshotOf(page)).selection;
+  expect((await readDocument(page)).nodes[outlined!]).toMatchObject({ type: 'group' });
+  await press(page, 'Mod+Z');
+  await press(page, 'Mod+Z');
+  expect((await readDocument(page)).nodes[ids.a]).toMatchObject({ type: 'rectangle' });
+
   // V-31: lock and hide toggle the selection, each in one step, and keep it.
   await click(page, await screen(AT.a));
   expect((await snapshotOf(page)).selection).toEqual([ids.a]);
@@ -527,7 +545,14 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
     await step(chord);
     expect((await readDocument(page)).nodes[text]).toMatchObject({ runs: [style] });
   }
-  for (let i = 0; i < 5; i += 1) await press(page, 'Mod+Z');
+  // V-70: both chords of the bullet list, on and off again.
+  await step('Mod+Shift+*');
+  expect((await readDocument(page)).nodes[text]).toMatchObject({
+    paragraphs: [{ list: 'bullet' }],
+  });
+  await step('Mod+Shift+8');
+  expect((await readDocument(page)).nodes[text]).not.toHaveProperty('paragraphs');
+  for (let i = 0; i < 7; i += 1) await press(page, 'Mod+Z');
   expect((await readDocument(page)).nodes[text]).toBeUndefined();
 
   // V-54 (contract, V54-E4): copy the style of `F` and paste it onto itself, which changes nothing.

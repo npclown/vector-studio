@@ -43,6 +43,8 @@ import {
   withoutAutoLayout,
 } from './layout-commands.js';
 import { Draft, fail, withSizing, type Failure } from './draft.js';
+import { outlineStrokes } from './outline-command.js';
+import { simplifyPaths } from './simplify-command.js';
 import { ExpansionCache, expansionFailure } from './expansion.js';
 import {
   freshId,
@@ -84,7 +86,7 @@ import {
   refitFrame,
   type TextLayouter,
 } from './text.js';
-import { refitText, setText, setTextProps, setTextStyle } from './text-edits.js';
+import { refitText, setText, setTextList, setTextProps, setTextStyle } from './text-edits.js';
 import { boundsOf } from './hit-test.js';
 import { clearInstanceText, setInstanceText } from './instance-text.js';
 import {
@@ -301,6 +303,8 @@ export function applyEdit(
       return setText(document, command, context, finish);
     case 'setTextStyle':
       return setTextStyle(document, command, context, finish);
+    case 'setTextList':
+      return setTextList(document, command, context, finish);
     case 'setTextProps':
       return setTextProps(document, command, context, finish);
     case 'refitText':
@@ -427,6 +431,10 @@ export function applyEdit(
       return group(document, command, context, finish);
     case 'booleanNodes':
       return booleanNodes(document, command, context, custom, finish);
+    case 'outlineStrokes':
+      return outlineStrokes(document, command, context, custom, finish);
+    case 'simplifyPaths':
+      return simplifyPaths(document, command, finish);
     case 'addEffect':
       return addEffect(document, command, context, custom, finish);
     case 'setLayout':
@@ -1032,6 +1040,8 @@ function create(
         align: command.align ?? 'left',
         letterSpacing: command.letterSpacing ?? 0,
         lineHeight: command.lineHeight ?? TEXT_LINE_HEIGHT,
+        ...(command.verticalAlign === undefined ? {} : { verticalAlign: command.verticalAlign }),
+        ...(command.paragraphs === undefined ? {} : { paragraphs: command.paragraphs }),
       };
       break;
     case 'createInstance': {
@@ -1164,7 +1174,7 @@ function create(
 
 /** The keys of `setStyle`'s `style` and of a stroke patch (MVP M4 contract, section 4.2). */
 const STYLE_KEYS = ['fill', 'fills', 'stroke', 'opacity', 'cornerRadii', 'blendMode'];
-const STROKE_KEYS = ['color', 'width', 'cap', 'join', 'miterLimit', 'dash'];
+const STROKE_KEYS = ['color', 'width', 'cap', 'join', 'miterLimit', 'dash', 'align'];
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

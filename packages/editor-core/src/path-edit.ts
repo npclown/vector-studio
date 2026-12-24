@@ -20,6 +20,7 @@ import {
   type EditPoint,
   type ModelSubpath,
 } from './paths.js';
+import { effectiveStrokeAlign, strokeHitRadius } from './stroke-align.js';
 import { documentTree, pageOf, spaceOf } from './tree.js';
 import type {
   PagePoint,
@@ -270,10 +271,9 @@ export function segmentParameter(
   return (best.j + best.t) / count;
 }
 
-/** Whether `point` is inside the edited path's fill region, through every ancestor. */
-function insidePathFill(geometry: PathGeometry, point: PagePoint, tolerance: number): boolean {
+/** Whether `point` is inside the edited path's fill region, filled or not, through every ancestor. */
+function insidePath(geometry: PathGeometry, point: PagePoint, tolerance: number): boolean {
   const { node } = geometry;
-  if (!hasVisibleFill(node.fills)) return false;
   // In node-local units, as `hitsNode` flattens a path in its own unrotated frame.
   const box = { x: 0, y: 0, width: node.frame.width, height: node.frame.height };
   const lines = flatten(node.path, box, true, tolerance);
@@ -283,7 +283,8 @@ function insidePathFill(geometry: PathGeometry, point: PagePoint, tolerance: num
 /**
  * The edit-mode target at the page point `point` (section 5): (1) the nearest anchor within
  * `radius`, ties to the lower ref; (2) the nearest visible handle within `radius`, ties to the
- * lower ref then `in` before `out`; (3) the nearest segment within `max(w / 2, 4 / zoom)` of its
+ * lower ref then `in` before `out`; (3) the nearest segment within `max(w / 2, 4 / zoom)`
+ * (`strokeHitRadius`: by side for a stroke with a position, V71-E2) of its
  * outline flattened at `0.25 / zoom`, ties to the lower `(subpath, segment)`; (4) the fill when
  * the path has one; else null (the M2 hit rules apply).
  */
@@ -329,7 +330,13 @@ export function pathTargetAt(
   }
   if (target !== null) return target;
   const tolerance = 0.25 / zoom;
-  best = Math.max((node.stroke?.width ?? 0) / 2, 4 / zoom);
+  const align = effectiveStrokeAlign(node.stroke, node.path.verbs);
+  best = strokeHitRadius(
+    node.stroke?.width ?? 0,
+    align,
+    align !== undefined && insidePath(geometry, point, tolerance),
+    4 / zoom,
+  );
   for (const [s, subpath] of subpaths.entries()) {
     for (let k = 0; k < subpath.segments.length; k += 1) {
       const points = segmentPolyline(subpath, k, tolerance);
@@ -344,5 +351,7 @@ export function pathTargetAt(
     }
   }
   if (target !== null) return target;
-  return insidePathFill(geometry, point, tolerance) ? { kind: 'fill' } : null;
+  return hasVisibleFill(node.fills) && insidePath(geometry, point, tolerance)
+    ? { kind: 'fill' }
+    : null;
 }

@@ -368,6 +368,11 @@ class Converter {
     const name = localName(element.name);
     if (name.includes(':')) return null; // another namespace's element, skipped with its content
     if (SILENT.has(name)) return null;
+    // V72-G5: the copy of the backdrop that `exportSvg` draws under a background blur.
+    if (element.attributes.get('data-vector-studio') === 'background-blur') {
+      this.skip('background-blur');
+      return null;
+    }
     const style = styleOverride ?? computeStyle(element, parentStyle, this.sheet);
     if (style.display.trim() === 'none') return null;
     for (const property of ['mask', 'filter'] as const) {
