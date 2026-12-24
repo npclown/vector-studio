@@ -93,19 +93,32 @@ describe('V102-A01 fills (V102-P1)', () => {
     // The layer list's order: front first.
     expect(same(target, a, 'fill')).toEqual([a, deep, hiddenFill, b]);
     expect(same(target, two, 'fill')).toBeNull();
+    // The order of the fills counts.
+    const swapped = rect(target, [fill(BLUE), fill(RED)]);
+    expect(same(target, two, 'fill')).toBeNull();
+    const twoAgain = rect(target, [fill(RED), fill(BLUE)]);
+    expect(same(target, two, 'fill')).toEqual([two, twoAgain]);
+    expect(same(target, swapped, 'fill')).toBeNull();
     expect(same(target, faint, 'fill')).toBeNull();
     expect(same(target, blended, 'fill')).toBeNull();
   });
 
-  it('compares gradients and images by value, and has no item without a visible fill', () => {
+  it('compares gradients by value, and has no item without a visible fill', () => {
     const target = editor();
     const a = rect(target, [fill(GRADIENT)]);
     const b = rect(target, [fill({ ...GRADIENT, stops: [...GRADIENT.stops] })]);
     const turned = rect(target, [fill({ ...GRADIENT, transform: [0, 1, -1, 0, 1, 0] })]);
+    const radial = rect(target, [fill({ ...GRADIENT, kind: 'radial' })]);
+    const repeated = rect(target, [fill({ ...GRADIENT, spread: 'repeat' })]);
+    const moved = rect(target, [
+      fill({ ...GRADIENT, stops: [GRADIENT.stops[0]!, { offset: 0.5, color: BLUE }] }),
+    ]);
     const none = rect(target, []);
     const unseen = rect(target, [fill(RED, { visible: false })]);
     expect(same(target, a, 'fill')).toEqual([a, b]);
-    expect(same(target, turned, 'fill')).toBeNull();
+    for (const id of [turned, radial, repeated, moved]) {
+      expect(same(target, id, 'fill')).toBeNull();
+    }
     expect(same(target, none, 'fill')).toBe('absent');
     expect(same(target, unseen, 'fill')).toBe('absent');
     expect(actions(target, none)).toEqual([]);
@@ -138,10 +151,18 @@ describe('V102-A01 strokes and effects (V102-P2, P3)', () => {
     const twice = rect(target, [], { stroke });
     const full = target.getSnapshot().document.nodes[twice] as { stroke: object };
     style(target, twice, { strokes: [full.stroke, { ...full.stroke, width: 6 }] });
+    const outer = rect(target, [], { stroke: { ...stroke, align: 'outside' } });
+    const phased = rect(target, [], { stroke: { ...stroke, dash: { pattern: [4, 2], phase: 1 } } });
+    const reversed = rect(target, [], { stroke });
+    style(target, reversed, { strokes: [{ ...full.stroke, width: 6 }, full.stroke] });
     expect(same(target, a, 'stroke')).toEqual([a, line, b]);
-    for (const id of [wide, inner, dashed, green, twice]) {
+    for (const id of [wide, inner, outer, dashed, phased, green, twice, reversed]) {
       expect(same(target, id, 'stroke')).toBeNull();
     }
+    // Equal lists of strokes match.
+    const twiceAgain = rect(target, [], { stroke });
+    style(target, twiceAgain, { strokes: [full.stroke, { ...full.stroke, width: 6 }] });
+    expect(same(target, twice, 'stroke')).toEqual([twice, twiceAgain]);
     expect(same(target, rect(target, [fill(RED)]), 'stroke')).toBe('absent');
   });
 
@@ -161,6 +182,25 @@ describe('V102-A01 strokes and effects (V102-P2, P3)', () => {
     expect(same(target, larger, 'effect')).toBeNull();
     expect(same(target, off, 'effect')).toBe('absent');
     expect(same(target, none, 'effect')).toBe('absent');
+    // Two effects: their order counts, and a hidden one beside a visible one does not.
+    const blur = (id: string, index: number) => {
+      ok(target, { type: 'addEffect', ids: [id], kind: 'layerBlur' });
+      ok(target, { type: 'setEffect', ids: [id], index, patch: { radius: 2 } });
+    };
+    const shadowBlur = rect(target, [fill(RED)]);
+    shadow(target, shadowBlur);
+    blur(shadowBlur, 1);
+    const blurShadow = rect(target, [fill(RED)]);
+    blur(blurShadow, 0);
+    ok(target, { type: 'addEffect', ids: [blurShadow], kind: 'dropShadow' });
+    ok(target, { type: 'setEffect', ids: [blurShadow], index: 1, patch: { radius: 4 } });
+    expect(same(target, shadowBlur, 'effect')).toBeNull();
+    expect(same(target, blurShadow, 'effect')).toBeNull();
+    const shadowHiddenBlur = rect(target, [fill(RED)]);
+    shadow(target, shadowHiddenBlur);
+    blur(shadowHiddenBlur, 1);
+    ok(target, { type: 'setEffect', ids: [shadowHiddenBlur], index: 1, patch: { visible: false } });
+    expect(same(target, a, 'effect')).toEqual([a, shadowHiddenBlur, b]);
   });
 });
 
@@ -221,6 +261,7 @@ describe('V102-A02 which layers are taken (V102-S1, S2)', () => {
     expect(same(target, a, 'fill')).toEqual([a, b]);
     // A hidden or locked selected layer still names its matches.
     expect(same(target, locked, 'fill')).toEqual([locked, b, a]);
+    expect(same(target, hidden, 'fill')).toEqual([hidden, b, a]);
   });
 
   it('takes the outer of two matches, and keeps the selected layer', () => {
@@ -244,6 +285,24 @@ describe('V102-A02 which layers are taken (V102-S1, S2)', () => {
       ok(target, { type: 'setSelection', ids });
       expect(target.getSnapshot().selection).toEqual(ids);
     }
+  });
+
+  it('looks through several levels, and into components but not into instances', () => {
+    const target = editor();
+    const deep = rect(target, [fill(RED)]);
+    const middle = group(target, [deep]);
+    const frame = make(target, { type: 'groupNodes', ids: [middle], kind: 'frame' });
+    style(target, frame, { fills: [fill(RED)], stroke: null });
+    const beside = rect(target, [fill(RED)]);
+    const part = rect(target, [fill(RED)]);
+    const symbol = make(target, { type: 'createSymbol', ids: [part] });
+    const instance = make(target, { type: 'createInstance', symbol });
+    // The frame two levels above `deep` wins from outside and is left out from inside.
+    expect(same(target, beside, 'fill')).toEqual([beside, part, frame]);
+    expect(same(target, deep, 'fill')).toEqual([deep, part, beside]);
+    expect(same(target, frame, 'fill')).toEqual([frame, part, beside]);
+    // The instance shows a red square, but its content is no layer.
+    expect(same(target, instance, 'fill')).toBe('absent');
   });
 
   it('gives nothing for no selection, several layers and an unknown one', () => {

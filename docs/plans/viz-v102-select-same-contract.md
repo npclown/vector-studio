@@ -8,7 +8,7 @@ At main `8e872e5e` a user who wants every layer with one colour, one font or one
 
 ## 2. Behavior
 
-No command, keymap action, schema or stored format changes. The items are built in `packages/ui` (`select-same-model.ts`) and send the existing session command `setSelection`, so they add no undo step. The scope, the view and the tool stay as they are.
+No command, keymap action, schema or stored format changes. The items are built in `packages/ui` (`select-same-model.ts`) and send the existing session command `setSelection`, so they add no undo step. The scope, the view and the tool stay as they are; path edit, crop and gradient edit mode end, as with every `setSelection`.
 
 **V102-M1 items.** With exactly one layer selected, the canvas's right click menu, and so the menu of a layer row (V-96), has a group after "Copy style" and "Paste style" with one item for each property below that the layer has, in this order. An item is disabled when no other layer would be selected. With no such property (an empty group, a shape without fill and stroke), and with none or several layers selected, the group is absent. The items have no shortcut.
 
@@ -38,8 +38,8 @@ No command, keymap action, schema or stored format changes. The items are built 
 
 | ID | Check | Kind |
 | --- | --- | --- |
-| V102-A01 | P1 to P6: each line, among them several fills, a hidden fill, opacity and blend mode, equal gradients built apart, a text's colour against a shape, mixed text colours, strokes that differ in width, position, dashes, colour and count but not in caps, a line against a rectangle, hidden effects, fonts in another order, sizes, letter spacing and line height, instances of two components | Unit, `tests/unit/v102-select-same.test.ts` |
-| V102-A02 | S1, S2: depth, hidden and locked layers and their content, another page, a hidden or locked selected layer, a filled frame around and beside the selected layer, and `setSelection` keeps every listed ID; none, several and unknown selected layers give no item | Unit |
+| V102-A01 | P1 to P6: each line, among them several fills and their order, a hidden fill, opacity and blend mode, equal gradients built apart and gradients that differ in one field (images are not tested), a text's colour against a shape, mixed text colours, strokes that differ in width, position, dashes, colour and count but not in caps, a line against a rectangle, hidden effects, fonts in another order, sizes, letter spacing and line height, instances of two components | Unit, `tests/unit/v102-select-same.test.ts` |
+| V102-A02 | S1, S2: depth, hidden and locked layers and their content, another page, a hidden or locked selected layer, a filled frame around and beside the selected layer, also two levels up, a layer in a component, the content of an instance, and `setSelection` keeps every listed ID; none, several and unknown selected layers give no item | Unit |
 | V102-A03 | M1: the group's place, test IDs, labels, disabled state and absence; a run changes the selection and not the undo depth; the layer row menu has the items | Unit |
 | V102-A04 | In the studio with the real mouse: a right click on a red square and "Select same fill" selects the other red layers, also one inside a group and a red text, and not another colour, a hidden or a locked one, with no undo step; the stroke item is disabled when no other layer has that stroke; from an instance, "Select same component"; the same item from a layer row's menu. A screenshot of the menu is recorded | Browser, `test:v102-select-same`; headed in Chrome and Edge |
 | V102-A05 | `pnpm check` passes; `test:v96-layer-search-menu`, `test:v54-copy-style` and `test:m8-next-host` pass headed, since they open these menus | Commands |
@@ -52,9 +52,11 @@ No command, keymap action, schema or stored format changes. The items are built 
 - A property bound to a style or a variable compares by its present value, not by the binding. So layers with the colour of a style match whether bound or not.
 - An instance's fills, strokes and texts come from its component and its overrides; they are not compared. An instance matches by effects of its own and by component only.
 - A text with characters of several colours has no fill item. Paragraph settings, alignment and sizing are not text properties here.
-- Strokes compare with their position also where it has no visible effect (lines, open paths).
+- Values compare as stored also where they have no visible effect: a stroke's position on lines and open paths, an image's tile scale in another scale mode.
+- Instances of another variant of the same component set do not match: each variant is a component of its own.
+- The layer that serves as the mask of a mask group is taken like any other, although its own fill is not drawn.
 - Not built: "same properties" (everything at once), same layer type, same name, instances from a selected component, a shortcut, and an entry in the command search (V-98 is being built in parallel; it can call `selectSameActions`).
-- The work is one walk of the page's layers each time the menu opens. Not measured on a large document.
+- The work is one walk of the page's layers when the menu opens and on each change of the editor's state while it is open; nothing runs while it is closed. Not measured on a large document.
 
 ## 5. Questions (adopted as recommended, 2026-12-25)
 
@@ -71,3 +73,6 @@ This item updates `docs/requirements.md` (Selection), `docs/host-api.md` (`Canva
 
 - Process: the contract, the implementation and the tests come in one PR and are reviewed together, as the project's coordinator runs items since 2026-12-24; there was no separate contract review before the implementation.
 - Cloud container (2026-12-25, Linux, Node 24.22.1, headless Chromium with SwiftShader): `test:v102-select-same` 2/2 after `pnpm build`. The geometry kernel's WASM is not built there, so the canvas shows no shapes; the hit test and the menus do not need it. Screenshot: [the menu on a red square](../evidence/v102/menu.png).
+- `pnpm check` in the same container: PASS at 9e1ef5c, 8,263 unit tests, format, lint, type check and boundaries.
+- Review of the contract and the diff (`reviewer`), 2026-12-25: READY WITH FOLLOW-UPS on 9e1ef5c, no blocking finding. Taken: tests for a hidden selected layer, the order of fills, strokes and effects, a hidden effect beside a visible one, gradient fields, equal lists of strokes, dash phase, nesting over two levels, components and instance content; the disclosures on variants, mask sources, stored values without effect, edit modes and when the work runs. Left: image fills have no test (the comparison is the same code as for every paint); the menu was already longer than a 900 px window and scrolls.
+- NOT RUN yet: headed Chrome and Edge on the main PC (`test:v102-select-same`, `test:v96-layer-search-menu`, `test:v54-copy-style`, `test:m8-next-host`), which waits for the PC's turn. Figma's own rules were not verified.
