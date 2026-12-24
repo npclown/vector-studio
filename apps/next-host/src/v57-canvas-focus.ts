@@ -81,6 +81,14 @@ export function useCanvasFocusReturn(root: RefObject<HTMLElement | null>): void 
       // In text edit mode `EditorCanvas` passes the focus on to its text input.
       element.querySelector<HTMLElement>('.vs-canvas canvas')?.focus({ preventScroll: true });
     };
+    /** The settles still to run after the events they follow. */
+    const due = new Set<() => void>();
+    const settleLater = (run: () => void) => {
+      due.add(run);
+      setTimeout(() => {
+        if (due.delete(run)) run();
+      });
+    };
     const onPointerDown = (event: PointerEvent) => {
       const { target } = event;
       inside =
@@ -91,6 +99,10 @@ export function useCanvasFocusReturn(root: RefObject<HTMLElement | null>): void 
     // (a held Enter would open the renamed text layer and type over it).
     const onKeyDown = (event: KeyboardEvent) => {
       pointer = false;
+      // A busy page can deliver a key before the timer of the press before it. The press settles
+      // first, so it cannot take the focus that the key gives (Escape in a menu).
+      for (const run of due) run();
+      due.clear();
       // Another key pressed meanwhile does not end the hold.
       if (event.code === closedBy) {
         if (event.repeat) {
@@ -136,13 +148,13 @@ export function useCanvasFocusReturn(root: RefObject<HTMLElement | null>): void 
     };
     // A press can end without a click: a layer row drag, a disabled button.
     const onPointerUp = (event: PointerEvent) => {
-      if (inside && event.button === 0) setTimeout(() => settle(false));
+      if (inside && event.button === 0) settleLater(() => settle(false));
     };
     const onChange = ({ target }: Event) => {
       if (!pointer) return;
       // A `change` can come late, or while the next press is held (a field that was edited):
       // whatever has taken focus since keeps it.
-      setTimeout(() => {
+      settleLater(() => {
         if (document.activeElement === target) settle(true);
       });
     };

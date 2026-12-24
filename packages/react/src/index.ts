@@ -190,6 +190,7 @@ export type {
   FrameCorners,
   NodeEffects,
   NodeFills,
+  NodeStrokes,
   BlendMode,
   ContainerBlend,
   ContainerBlendMode,

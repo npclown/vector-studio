@@ -97,6 +97,17 @@ import {
   singleFillCommand,
 } from './fill-model.js';
 import { countRender } from './render-probe.js';
+import {
+  addStrokeCommand,
+  moveStrokeCommand,
+  PANEL_MAX_STROKES,
+  removeStrokeCommand,
+  replaceStrokesCommand,
+  setStrokeCommand,
+  strokeHolders,
+  strokePrefix,
+  strokeView,
+} from './stroke-model.js';
 import { RowBinding, type Binder, type BindRun } from './style-controls.js';
 import { bindingState, tablesOfDocument } from './styles-model.js';
 
@@ -518,143 +529,279 @@ function GradientControls({
   );
 }
 
-/** The stroke controls (section 8): on and off, paint, width, position, cap, join, miter limit and dash. */
-function StrokeControls({
+/**
+ * The fields of one stroke of each of `nodes` (section 8): paint, width, position, cap, join, miter
+ * limit and dash. `position` is its display position, 0 on top.
+ */
+function StrokeFields({
   nodes,
-  commit,
+  strokes,
+  position,
+  patch,
   binder,
 }: {
   nodes: readonly NodeV8[];
-  commit: Commit;
-  binder: Binder;
+  /** The strokes the fields write, in `nodes` order; at least one. */
+  strokes: readonly Stroke[];
+  position: number;
+  /** Patches the stroke of `nodes`, or of the nodes given. */
+  patch: (value: StrokePatch, nodes?: readonly NodeV8[]) => boolean;
+  /** Absent for a stroke above the bottom one, which takes no binding (V86-S4). */
+  binder?: Binder;
 }) {
-  const takers = nodes.filter((node) => idsTaking([node], 'stroke').length > 0);
-  const stroked = takers.filter((node) => strokeOf(node) !== null);
-  const strokes = stroked.map((node) => strokeOf(node)!);
-  const strokedIds = stroked.map((node) => node.id);
-  const on = stroked.length === takers.length ? true : stroked.length === 0 ? false : null;
-  const box = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (box.current !== null) box.current.indeterminate = on === null;
-  }, [on]);
-  const patch = (value: StrokePatch) => commit({ stroke: value }, strokedIds);
   const same = (read: (stroke: Stroke) => string) => {
     const values = new Set(strokes.map(read));
     return values.size === 1 ? [...values][0]! : null;
   };
-  const lead = strokes[0] ?? null;
+  const prefix = strokePrefix(position);
+  const lead = strokes[0]!;
   // V71-U1: the layers whose stroke can lie on one side of the edge.
-  const placed = stroked.filter(takesStrokeAlign);
-  const positions = new Set(placed.map((node) => strokeOf(node)!.align ?? 'center'));
+  const placed = nodes.filter(takesStrokeAlign);
+  const positions = new Set(
+    strokes.filter((_, i) => placed.includes(nodes[i]!)).map((stroke) => stroke.align ?? 'center'),
+  );
+  return (
+    <>
+      <PaintControls
+        prefix={prefix}
+        paints={strokes.map((stroke) => stroke.color)}
+        kinds={['solid', 'linear', 'radial']}
+        write={(paint) => paint !== null && patch({ color: paint })}
+        nodes={nodes}
+        {...(binder === undefined ? {} : { binder })}
+      />
+      <Row end>
+        <TextField
+          label={`${prefix} width`}
+          caption="Width"
+          value={same((stroke) => numberText(stroke.width))}
+          commit={(text) => {
+            const width = parseNumber(text, 0);
+            if (width === null) return false;
+            return patch({ width });
+          }}
+        />
+        {binder !== undefined && (
+          <RowBinding
+            binder={binder}
+            nodes={nodes}
+            bindingKey="strokeWidth"
+            label={`${prefix} width variable`}
+            testId="stroke-width"
+          />
+        )}
+        {placed.length > 0 && (
+          <Choice
+            label={`${prefix} position`}
+            caption="Position"
+            names={STROKE_POSITION_NAMES}
+            value={positions.size === 1 ? [...positions][0]! : null}
+            options={['center', 'inside', 'outside'] as const}
+            onChange={(align) => patch({ align }, placed)}
+          />
+        )}
+        <Choice
+          label={`${prefix} cap`}
+          caption="Cap"
+          names={LINE_CAP_NAMES}
+          value={same((stroke) => stroke.cap) as Stroke['cap'] | null}
+          options={['butt', 'round', 'square'] as const}
+          onChange={(cap) => patch({ cap })}
+        />
+        <Choice
+          label={`${prefix} join`}
+          caption="Join"
+          names={LINE_JOIN_NAMES}
+          value={same((stroke) => stroke.join) as Stroke['join'] | null}
+          options={['miter', 'round', 'bevel'] as const}
+          onChange={(join) => patch({ join })}
+        />
+        <TextField
+          label={position === 0 ? 'Miter limit' : `${prefix} miter limit`}
+          caption="Miter limit"
+          value={same((stroke) => numberText(stroke.miterLimit))}
+          commit={(text) => {
+            const miterLimit = parseNumber(text, 1);
+            if (miterLimit === null) return false;
+            return patch({ miterLimit });
+          }}
+        />
+      </Row>
+      <Row>
+        <TextField
+          label={position === 0 ? 'Dash pattern' : `${prefix} dash pattern`}
+          caption="Dash pattern"
+          value={same((stroke) => dashText(stroke.dash?.pattern ?? null))}
+          commit={(text) => {
+            const parsed = parseDash(text);
+            if (parsed === null) return false;
+            return patch(dashPatch(lead.dash, { pattern: parsed.pattern }));
+          }}
+        />
+        <TextField
+          label={position === 0 ? 'Dash phase' : `${prefix} dash phase`}
+          caption="Dash phase"
+          value={same((stroke) => (stroke.dash === null ? '' : numberText(stroke.dash.phase)))}
+          disabled={lead.dash === null}
+          commit={(text) => {
+            const phase = parseNumber(text);
+            if (phase === null || lead.dash === null) return false;
+            return patch(dashPatch(lead.dash, { phase }));
+          }}
+        />
+      </Row>
+    </>
+  );
+}
+
+/** One of several strokes (V86-U1): its order buttons, then its fields. */
+function StrokeRow({
+  nodes,
+  strokes,
+  position,
+  run,
+  binder,
+}: {
+  nodes: readonly NodeV8[];
+  strokes: readonly Stroke[];
+  position: number;
+  run: (command: Command | null) => boolean;
+  binder: Binder;
+}) {
+  const index = modelIndex(strokes.length, position);
+  const lower = strokePrefix(position).toLowerCase();
+  return (
+    <div role="group" aria-label={`Stroke ${position + 1}`} data-testid={`stroke-row-${position}`}>
+      <Row end>
+        <span>{strokePrefix(position)}</span>
+        <ButtonGroup>
+          <button
+            type="button"
+            aria-label={`Move ${lower} up`}
+            data-testid={`stroke-${position}-up`}
+            disabled={position === 0}
+            onClick={() => void run(moveStrokeCommand(nodes, strokes.length, position, 'up'))}
+          >
+            ↑
+          </button>
+          <button
+            type="button"
+            aria-label={`Move ${lower} down`}
+            data-testid={`stroke-${position}-down`}
+            disabled={position === strokes.length - 1}
+            onClick={() => void run(moveStrokeCommand(nodes, strokes.length, position, 'down'))}
+          >
+            ↓
+          </button>
+          <button
+            type="button"
+            aria-label={`Remove ${lower}`}
+            data-testid={`stroke-${position}-remove`}
+            onClick={() => void run(removeStrokeCommand(nodes, index))}
+          >
+            −
+          </button>
+        </ButtonGroup>
+      </Row>
+      <StrokeFields
+        nodes={nodes}
+        strokes={nodes.map(() => strokes[index]!)}
+        position={position}
+        patch={(value, only = nodes) => run(setStrokeCommand(only, index, value))}
+        {...(index === 0 ? { binder } : {})}
+      />
+    </div>
+  );
+}
+
+/**
+ * The Stroke section (V86-U1): `+` to add a stroke, then one stroke's checkbox and fields, or a
+ * group per stroke, top first; "Mixed" when the layers differ and one has several, where `+`
+ * replaces the strokes of all of them by one.
+ */
+function StrokeSection({
+  nodes,
+  run,
+  commit,
+  binder,
+}: {
+  nodes: readonly NodeV8[];
+  run: (command: Command | null) => boolean;
+  commit: Commit;
+  binder: Binder;
+}) {
+  const holders = strokeHolders(nodes);
+  const view = strokeView(holders);
+  const full = view.state === 'list' && view.strokes.length >= PANEL_MAX_STROKES;
+  const stroked = holders.filter((node) => strokeOf(node) !== null);
+  const on = stroked.length === holders.length ? true : stroked.length === 0 ? false : null;
+  const box = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (box.current !== null) box.current.indeterminate = on === null;
+  }, [on, view.state]);
+  const mixed = view.state === 'mixed';
   return (
     <fieldset>
       <legend>Stroke</legend>
       <Row>
-        <label>
-          <input
-            ref={box}
-            type="checkbox"
-            aria-label="Stroke"
-            checked={on === true}
-            onChange={() => void commit({ stroke: on === true ? null : {} })}
-          />{' '}
-          stroke
-        </label>
+        {view.state === 'single' && (
+          <label>
+            <input
+              ref={box}
+              type="checkbox"
+              aria-label="Stroke"
+              checked={on === true}
+              onChange={() => void commit({ stroke: on === true ? null : {} })}
+            />{' '}
+            stroke
+          </label>
+        )}
+        <button
+          type="button"
+          aria-label="Add stroke"
+          title={mixed ? 'Replace the strokes by one stroke' : 'Add a stroke'}
+          aria-description={
+            mixed ? "Replaces every selected layer's strokes by one stroke" : undefined
+          }
+          data-testid="stroke-add"
+          disabled={full}
+          onClick={() =>
+            void run(mixed ? replaceStrokesCommand(holders) : addStrokeCommand(holders))
+          }
+        >
+          +
+        </button>
       </Row>
-      {lead !== null && (
-        <>
-          <PaintControls
-            prefix="Stroke"
-            paints={strokes.map((stroke) => stroke.color)}
-            kinds={['solid', 'linear', 'radial']}
-            write={(paint) => paint !== null && patch({ color: paint })}
+      {view.state === 'mixed' ? (
+        <p data-testid="stroke-mixed" style={{ margin: '4px 0' }}>
+          Mixed <small>(+ replaces the strokes by one stroke)</small>
+        </p>
+      ) : view.state === 'list' ? (
+        view.strokes.map((_, position) => (
+          <StrokeRow
+            key={position}
+            nodes={holders}
+            strokes={view.strokes}
+            position={position}
+            run={run}
             binder={binder}
-            nodes={stroked}
           />
-          <Row end>
-            <TextField
-              label="Stroke width"
-              caption="Width"
-              value={same((stroke) => numberText(stroke.width))}
-              commit={(text) => {
-                const width = parseNumber(text, 0);
-                if (width === null) return false;
-                return patch({ width });
-              }}
-            />
-            <RowBinding
-              binder={binder}
-              nodes={stroked}
-              bindingKey="strokeWidth"
-              label="Stroke width variable"
-              testId="stroke-width"
-            />
-            {placed.length > 0 && (
-              <Choice
-                label="Stroke position"
-                caption="Position"
-                names={STROKE_POSITION_NAMES}
-                value={positions.size === 1 ? [...positions][0]! : null}
-                options={['center', 'inside', 'outside'] as const}
-                onChange={(align) =>
-                  commit(
-                    { stroke: { align } },
-                    placed.map((node) => node.id),
-                  )
-                }
-              />
-            )}
-            <Choice
-              label="Stroke cap"
-              caption="Cap"
-              names={LINE_CAP_NAMES}
-              value={same((stroke) => stroke.cap) as Stroke['cap'] | null}
-              options={['butt', 'round', 'square'] as const}
-              onChange={(cap) => patch({ cap })}
-            />
-            <Choice
-              label="Stroke join"
-              caption="Join"
-              names={LINE_JOIN_NAMES}
-              value={same((stroke) => stroke.join) as Stroke['join'] | null}
-              options={['miter', 'round', 'bevel'] as const}
-              onChange={(join) => patch({ join })}
-            />
-            <TextField
-              label="Miter limit"
-              caption="Miter limit"
-              value={same((stroke) => numberText(stroke.miterLimit))}
-              commit={(text) => {
-                const miterLimit = parseNumber(text, 1);
-                if (miterLimit === null) return false;
-                return patch({ miterLimit });
-              }}
-            />
-          </Row>
-          <Row>
-            <TextField
-              label="Dash pattern"
-              caption="Dash pattern"
-              value={same((stroke) => dashText(stroke.dash?.pattern ?? null))}
-              commit={(text) => {
-                const parsed = parseDash(text);
-                if (parsed === null) return false;
-                return patch(dashPatch(lead.dash, { pattern: parsed.pattern }));
-              }}
-            />
-            <TextField
-              label="Dash phase"
-              caption="Dash phase"
-              value={same((stroke) => (stroke.dash === null ? '' : numberText(stroke.dash.phase)))}
-              disabled={lead.dash === null}
-              commit={(text) => {
-                const phase = parseNumber(text);
-                if (phase === null || lead.dash === null) return false;
-                return patch(dashPatch(lead.dash, { phase }));
-              }}
-            />
-          </Row>
-        </>
+        ))
+      ) : (
+        stroked.length > 0 && (
+          <StrokeFields
+            nodes={stroked}
+            strokes={stroked.map((node) => strokeOf(node)!)}
+            position={0}
+            patch={(value, only = stroked) =>
+              commit(
+                { stroke: value },
+                only.map((node) => node.id),
+              )
+            }
+            binder={binder}
+          />
+        )
       )}
     </fieldset>
   );
@@ -1149,7 +1296,7 @@ export function AppearancePanel({ layout = 'aside' }: AppearancePanelProps) {
               />
             )}
             {nodes.some((node) => idsTaking([node], 'stroke').length > 0) && (
-              <StrokeControls nodes={nodes} commit={commit} binder={binder} />
+              <StrokeSection nodes={nodes} run={runCommand} commit={commit} binder={binder} />
             )}
             <fieldset>
               <legend>Layer</legend>

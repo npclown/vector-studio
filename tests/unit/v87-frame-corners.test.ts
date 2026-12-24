@@ -245,6 +245,18 @@ describe('V87-A06 projection', () => {
     }
   });
 
+  it('R3: every border of a frame, a component and an instance follows the corners (V-86)', () => {
+    const strokes = { stroke: stroke(), moreStrokes: [stroke({ width: 2, align: 'outside' })] };
+    const nodes = [...empty({ ...ROUND, fill: null, ...strokes }, 'symbol'), instance('i')];
+    const borders = [...sceneOf(nodes).values()].filter((node) => node.kind !== 'container');
+    expect(borders).toHaveLength(4);
+    const outline = rectangleOutline(100, 100, [10, 20, 30, 40]);
+    for (const border of borders) {
+      if (border.kind === 'path') expect(border.geometry).toEqual(outline);
+      else expect(border).toMatchObject({ geometry: { cornerRadii: [10, 20, 30, 40] } });
+    }
+  });
+
   it('R3: with an outside border the background is a rounded outline below the content', () => {
     const nodes = [...sceneOf(empty({ ...ROUND, stroke: stroke({ align: 'outside' }) })).values()];
     const paths = nodes.filter((node) => node.kind === 'path');

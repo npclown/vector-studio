@@ -1,11 +1,18 @@
 # V-87 record
 
+## Main PC, 2026-12-24 (Windows, headed Chrome and Edge, `DESKTOP-DKVUSAV`)
+
+At 6e9963e0, a fresh clone after install and build:
+
+- **V87-A03** (`tests/gpu/v87-rounded-clip.spec.ts`): Chrome 2/2, Edge 2/2. 25 scenes at 1x and 4x against the CPU oracle, interior at most 1.00/255 (limit 2), edges at most 0.91/255 (limit 4), the same in both browsers.
+- **V87-A04** (`tests/gpu/p4-clip-mask.spec.ts`): Chrome 9/9, Edge 9/9.
+
 ## Cloud runs, 2026-12-24 (software GPU, Chromium)
 
-The runs below do not replace the main PC. **NOT RUN yet**, because they need its GPU and browsers: A03, A10 and A11 in headed Chrome and Edge, `p4-clip-mask.spec.ts` (A04), and the first-draw time (A05).
+These runs do not replace the main PC's.
 
 - **V87-A03** (`test:v87-swiftshader`): 25 scenes at 1x and 4x against the CPU oracle, interior 0.00/255 (limit 2), edges 1.16/255 at 1x and 1.20/255 at 4x (limit 4).
-- **V87-A04**: the SHA-256 of every P4 rect, mask, nesting and opacity scene at 1x and 4x is the same before and after the renderer change (3f9577c9 against the renderer commit of this branch). The throwaway spec and its hashes were not kept, so `p4-clip-mask.spec.ts` on the main PC is the repeatable part of A04.
+- **V87-A04**: the SHA-256 of every P4 rect, mask, nesting and opacity scene at 1x and 4x is the same before and after the renderer change (3f9577c9 against the renderer commit of this branch). The throwaway spec and its hashes were not kept, so the main PC's `p4-clip-mask.spec.ts` above is the repeatable part of A04.
 - **V87-A10 and A11** (`test:v87-frame-corners`): 8/8. The printed `A05` label is the export suite's own (the SVG against the PNG, V-45), not V87-A05.
 
 ```text
