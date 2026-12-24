@@ -169,7 +169,14 @@ describe('V96-A01 the search rows (V96-S3)', () => {
         ids.map((id, index) => [id, { ...source, id, name: `Item ${index}` }]),
       ),
     };
-    const rows = searchLayerRows(long, activePage, layerSearchQuery('item'), []);
+    // With a cache, as the tree always passes one.
+    const rows = searchLayerRows(
+      long,
+      activePage,
+      layerSearchQuery('item'),
+      [],
+      createLayerRowCache(),
+    );
     expect(rows).toHaveLength(2000);
     // Front first: the last child leads.
     expect([rows[0]!.name, rows[1999]!.name]).toEqual(['Item 1999', 'Item 0']);
