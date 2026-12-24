@@ -1,0 +1,68 @@
+# V-107 contract: round corners by dragging handles on the canvas
+
+Status: ADOPTED 2026-12-25 (reviews in section 8). Full tier (a query, a select-tool gesture, user-visible behaviour). Visualization-track item [V-107](d9-visualization-track.md#status-index). The coordinator picked it from the ranked inventory under the user's request of 2026-12-24 to keep going overnight; the questions in section 6 take the recommended option (추천안 자동 채택 2026-12-25).
+
+The corner radii of a rectangle, frame or component can be set only in the panel's fields. This item puts a handle inside each corner of the selected layer, as Figma does. The document format, the commands, the scene contract, the renderer and every threshold stay as they are.
+
+## 1. What a user can do
+
+- Select one rectangle, frame or component with the select tool. A small round handle shows inside each of its corners.
+- **Drag a handle** toward the middle to round all four corners, and back to make them square again. The radius is a whole number of page units.
+- **Hold Alt** to change only the corner of the dragged handle.
+- Escape during the drag restores the radii. One drag is one undo step.
+- A click on a handle, without movement, acts as if the handle were not there.
+
+## 2. The handles (`editor-core`)
+
+**V107-H1 when.** The handles exist when the tool is `select`, the selection is exactly one node of type `rectangle`, `frame` or `symbol`, neither that node nor a layer around it is locked, both sides of its frame are at least 64 screen pixels (`side × zoom`), and none of path edit, text edit, crop and gradient edit mode is on. Otherwise there are none. An instance has none (its radii are its component's).
+
+**V107-H2 where.** `r` is the corner's drawn radius, that is the stored radii as the projector limits them to the box (`clampedRadii`). The handle of a corner lies inside the box on the corner's diagonal, `d = min(max(r, 16 / zoom), min(width, height) / 2)` from both sides that meet there. So a square corner's handle is 16 screen pixels in, a round corner's handle is at the centre of its arc, and the handles of a fully rounded layer meet. The node's placement (rotation, parents) maps the box to the page.
+
+**V107-H3 `cornerHandles` query.** Null without handles, else `{ id, points, radii, max }`: `points` the four handles in page space in the order of `cornerRadii` (top-left, top-right, bottom-right, bottom-left), `radii` the drawn radii, `max` half the shorter side. It changes nothing and raises no event. The `handles` query is unchanged.
+
+## 3. Select tool
+
+**V107-T1 press.** After the resize handles and before the rotate zones, the deep key (V-93), and everything inside the box (V-27, V-95), a press within 8 screen pixels of a corner handle starts a corner drag: the nearest handle, and of handles at one place the one whose corner is nearest to the pointer. With 16 pixels of inset and sides of at least 64, a corner handle is never within the 6 pixel reach of a resize handle, and it is inside the box, where edges and rotate zones do not reach.
+
+**V107-T2 drag.** The pointer's movement since the press, in the box's own axes, is projected on the corner's diagonal: `t = (dx · sx + dy · sy) / 2`, where `sx` and `sy` point from the corner into the box, so the handle follows a pointer that moves along the diagonal. The new radius is `r₀ + t` rounded to a whole number and limited to `[0, max]`, with `r₀` the corner's drawn radius at the press. Without Alt all four radii become that value; with Alt only the dragged corner changes and the others keep their stored values. Pressing or releasing Alt re-applies at the last pointer position. Nothing snaps and Shift does nothing.
+
+**V107-T3 write.** Each update replaces the gesture's content with one `setStyle { ids: [id], style: { cornerRadii } }`, the command of the panel's fields, so what that command does to a bound radius variable holds here too. While the new radius equals `r₀` the document of the press is restored, also for the other corners, so a drag out and back records no step.
+
+**V107-T4 release.** A release at the press point without any movement cancels the gesture and replays the press without corner handles, as a click on an edge does (V-29): it selects, enters or clears as before. Otherwise the drag is one undo step, or none when nothing changed. Escape cancels it.
+
+## 4. Host (`next-host`)
+
+**V107-U1 overlay.** For each point of the query, above the selection outline and its handles: a white disc of radius 5.5 below a white disc of radius 4 with a 1.5 px blue edge, so it reads on any colour (V-65). Each has `data-testid="corner-handle"`, `data-corner` (0 to 3) and `data-radius`.
+
+**V107-U2 cursor.** While no button is held, the pointer within 8 pixels of a corner handle, where no resize handle is hit, is `pointer` (`data-cursor="corner"` on the canvas host).
+
+The query's type is exported where `GradientOverlay` is, and [host-api.md](../host-api.md) lists the query. No command, menu entry or key binding is added.
+
+## 5. Acceptance criteria
+
+| ID | Criterion | Evidence |
+| --- | --- | --- |
+| V107-A01 | H1 to H3: the query's values for a square and a rounded rectangle, a frame, a component, radii above the limit, a rotated node in a rotated parent, and at two zooms; null for two nodes, an ellipse, an instance, a locked node, a side under 64 pixels, another tool, and gradient edit, crop and text edit mode (path edit mode selects a path, which has none) | Unit |
+| V107-A02 | T1: a press on a handle starts no move, also over a child of a selected frame (V-95) and with the deep key; a resize handle and the rotate zone keep working; handles at one place pick by the nearest corner | Unit |
+| V107-A03 | T2, T3: all corners follow the drag, in a rotated node too; rounding; the limits 0 and `max`; Alt changes one corner, pressed and released during the drag; a frame dragged back to 0 drops its field; a drag out and back and a click record no step; one step per drag; Escape | Unit |
+| V107-A04 | T4: a click on a handle over a child of a selected frame selects the child; on a rectangle it keeps the selection | Unit |
+| V107-A05 | In the studio: the handles show on a selected rectangle and frame and not on a small one; a mouse drag rounds the corners so that the canvas pixel at the corner changes; Alt-drag changes one corner; undo; the cursor over a handle; a drag from a frame's layer away from the handles still moves the frame (V-95); a screenshot that was looked at | Browser `test:v107-corner-handles`, headed Chrome and Edge |
+| V107-A06 | `pnpm check` and `pnpm build` pass; `test:v95-drag-inside-selected`, `test:v87-frame-corners`, `test:v91-gradient-handles`, `test:m2-next-host` and `test:m8-next-host` pass | CI; headed |
+
+## 6. Questions (recommended option first)
+
+- **V107-Q1 which corners a drag changes.** (a) All four, and one with Alt, as Figma. (b) Only the dragged one.
+- **V107-Q2 when the handles show.** (a) Whenever one such layer is selected and at least 64 pixels on both sides, as Figma shows them without a mode. (b) Behind a panel button, as V-91's gradient handles.
+- **V107-Q3 the values.** (a) Whole page units, as a drag in Figma gives. (b) Fractions.
+- **V107-Q4 a click on a handle.** (a) Acts on what lies under it, so a handle never hides a layer from a click. (b) Does nothing.
+
+## 7. Limits and backlog
+
+- No label with the radius during the drag; the panel's fields show it.
+- One layer at a time, and not for instances, polygons, stars or paths.
+- With Alt a corner cannot pass half the shorter side, although the stored format allows a larger radius beside a square corner.
+- A layer under 64 screen pixels gets its handles after zooming in.
+- At a high zoom the whole-number steps are several pixels wide.
+
+## 8. Record
+

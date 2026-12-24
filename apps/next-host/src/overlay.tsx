@@ -1,4 +1,5 @@
 import type {
+  CornerHandles,
   DistanceOverlay,
   EditorSnapshot,
   GradientOverlay,
@@ -15,6 +16,7 @@ import { penPreview } from './v25-pen-preview';
 import { ImageCropShapes } from './v83-image-crop';
 import { GradientShapes } from './v91-gradient-handles';
 import { DistanceShapes } from './v100-distances';
+import { CornerHandleShapes } from './v107-corner-handles';
 import type { TextEditMarkers } from './m6b-text-edit';
 
 // P5-U6: the host's selection and tool overlay (P5 plan, section 4.5). It is drawn in CSS pixels
@@ -38,6 +40,7 @@ import type { TextEditMarkers } from './m6b-text-edit';
 // white rim. In each of the two, every casing is drawn below every blue line, so none cuts a line.
 // V-79: path edit mode draws the edited path's own outline in the same way, a little thinner.
 // V-100: the distances to the layer under the pointer while Alt is held, drawn last, above all.
+// V-107: the corner radius handles from the `cornerHandles` query, above the selection's handles.
 
 type Props = Readonly<{
   snapshot: EditorSnapshot;
@@ -50,6 +53,8 @@ type Props = Readonly<{
   imageCrop?: ImageCropOverlay | null;
   /** The `gradientOverlay` query result for `snapshot` (V-91; null outside the mode). */
   gradient?: GradientOverlay | null;
+  /** The `cornerHandles` query result for `snapshot` (V-107; null without such handles). */
+  cornerHandles?: CornerHandles | null;
   /** The `textEditOverlay` query result in CSS px (null outside text edit mode). */
   textEdit?: TextEditMarkers | null;
   /** V-25 slice 6: the edited text's box outline in CSS px (studio layout only, else null). */
@@ -393,6 +398,7 @@ export function SelectionOverlay({
   pathOverlay = null,
   imageCrop = null,
   gradient = null,
+  cornerHandles = null,
   textEdit = null,
   textBox = null,
   caretColour = '#000',
@@ -482,6 +488,9 @@ export function SelectionOverlay({
           stroke="#1e78ff"
         />
       ))}
+      {cornerHandles === null ? null : (
+        <CornerHandleShapes handles={cornerHandles} camera={snapshot.viewport} />
+      )}
       {imageCrop === null ? null : (
         <ImageCropShapes
           overlay={imageCrop}
