@@ -65,7 +65,8 @@ describe('E41-U7 effect rows', () => {
       kind: 'dropShadow',
       shadow: true,
       visible: { state: 'one', value: true },
-      color: { state: 'one', value: { r: 0, g: 0, b: 0, a: 0.25 } },
+      hex: { state: 'one', value: '#000000' },
+      alpha: { state: 'one', value: 0.25 },
       offsetX: { state: 'one', value: 0 },
       offsetY: { state: 'one', value: 4 },
       radius: { state: 'one', value: 8 },
@@ -74,7 +75,8 @@ describe('E41-U7 effect rows', () => {
     expect(rows[1]).toMatchObject({
       kind: 'layerBlur',
       shadow: false,
-      color: { state: 'none' },
+      hex: { state: 'none' },
+      alpha: { state: 'none' },
       radius: { state: 'one', value: 4 },
     });
     ok(target, { type: 'setEffect', ids: [b], index: 0, patch: { offsetY: 10 } });
@@ -114,7 +116,7 @@ describe('E41-U7 the commands of the controls', () => {
       offsetY: -5,
       radius: 12,
     });
-    expect(opacityText(row().color)).toBe('25');
+    expect(opacityText(row().alpha)).toBe('25');
     ok(target, effectOpacityCommand(nodes(), row(), '60 %')!);
     expect(nodes()[0]!.effects[0]).toMatchObject({ color: { r: 1, g: 0, b: 0, a: 0.6 } });
     ok(target, toggleEffectCommand(nodes(), row()));

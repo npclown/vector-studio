@@ -6,7 +6,7 @@ import type {
   Effect,
   NodeV8,
 } from '@vector-studio/react';
-import { numberText, parseHex, parseNumber, type Common } from './appearance-model.js';
+import { colorHex, numberText, parseHex, parseNumber, type Common } from './appearance-model.js';
 
 // E41-U7 (E41 contract, section 6): the property panel's "Effects" section. Each row is one
 // effect index; with several nodes selected a row covers every selected node that has an effect
@@ -37,7 +37,11 @@ export type EffectRow = Readonly<{
   /** The family the holders share, or 'mixed' (the kind select is then disabled). */
   family: 'shadow' | 'blur' | 'mixed';
   visible: Common<boolean>;
-  color: Common<Color>;
+  /** V77-N3: the shadow colour as `#rrggbb` and its alpha, compared apart. */
+  hex: Common<string>;
+  alpha: Common<number>;
+  /** The first holder's shadow colour, unrounded, which an opacity edit keeps; null without one. */
+  lead: Color | null;
   offsetX: Common<number>;
   offsetY: Common<number>;
   radius: Common<number>;
@@ -78,7 +82,9 @@ export function effectRows(nodes: readonly NodeV8[]): readonly EffectRow[] {
       shadow: effects.some(isShadow),
       family: family.state === 'one' ? family.value : 'mixed',
       visible: commonOf(effects, (effect) => effect.visible),
-      color: commonOf(shadows, (effect) => effect.color),
+      hex: commonOf(shadows, (effect) => colorHex(effect.color)),
+      alpha: commonOf(shadows, (effect) => effect.color.a),
+      lead: shadows[0]?.color ?? null,
       offsetX: commonOf(shadows, (effect) => effect.offsetX),
       offsetY: commonOf(shadows, (effect) => effect.offsetY),
       radius: commonOf(effects, (effect) => effect.radius),
@@ -162,20 +168,20 @@ export function effectNumberCommand(
   return { type: 'setEffect', ids: ids(nodes), index: row.index, patch: { [key]: value } };
 }
 
-/** A shadow colour from a hex field or picker, keeping the shown alpha (opaque when mixed). */
+/** A shadow colour from a hex field or picker, keeping the shown alpha (opaque when they differ). */
 export function effectColorCommand(
   nodes: readonly NodeV8[],
   row: EffectRow,
   hex: string,
 ): Command | null {
-  const color = parseHex(hex, row.color.state === 'one' ? row.color.value.a : 1);
+  const color = parseHex(hex, row.alpha.state === 'one' ? row.alpha.value : 1);
   if (color === null) return null;
   return { type: 'setEffect', ids: ids(nodes), index: row.index, patch: { color } };
 }
 
 /** The shadow colour's opacity in percent, as the field shows it, or null when mixed. */
-export const opacityText = (color: Common<Color>): string | null =>
-  color.state === 'one' ? numberText(Math.round(color.value.a * 1000) / 10) : null;
+export const opacityText = (alpha: Common<number>): string | null =>
+  alpha.state === 'one' ? numberText(Math.round(alpha.value * 1000) / 10) : null;
 
 /** An opacity field's commit (0 to 100 %), keeping the shown colour; null when not a value. */
 export function effectOpacityCommand(
@@ -183,14 +189,13 @@ export function effectOpacityCommand(
   row: EffectRow,
   text: string,
 ): Command | null {
-  if (row.color.state !== 'one') return null;
   const percent = parseNumber(text.replace(/%\s*$/u, ''), 0, 100);
-  if (percent === null) return null;
+  if (percent === null || row.hex.state !== 'one' || row.lead === null) return null;
   return {
     type: 'setEffect',
     ids: ids(nodes),
     index: row.index,
-    patch: { color: { ...row.color.value, a: percent / 100 } },
+    patch: { color: { ...row.lead, a: percent / 100 } },
   };
 }
 
