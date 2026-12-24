@@ -31,7 +31,7 @@ import {
   type Common,
   type PaintKind,
 } from './appearance-model.js';
-import { GradientControls } from './appearance-panel.js';
+import { GradientControls, gradientToggle } from './appearance-panel.js';
 import { booleanActions } from './boolean-model.js';
 import {
   addEffectCommand,
@@ -63,6 +63,7 @@ import {
   gridColorCommand,
   gridNumberCommand,
   gridNumberKeys,
+  gridNumberRule,
   gridNumberText,
   gridOpacityCommand,
   gridOpacityText,
@@ -106,6 +107,7 @@ import { pathActions, SIMPLIFY_NOTE } from './path-model.js';
 import { CanvasSection } from './canvas-panel.js';
 import { ColorWell, Swatches, textEditButton } from './color-controls.js';
 import { Captioned, Choice, ColourPair, NARROW_FIELD, Row, TextField } from './fields.js';
+import { NUMBERS } from './number-input.js';
 import { FontField } from './font-field.js';
 import {
   ARROWS,
@@ -163,6 +165,7 @@ import {
   useInstanceFocus,
   type InstanceFocus,
 } from './instance-focus.js';
+import { gradientEditTarget } from './gradient-model.js';
 import { countRender } from './render-probe.js';
 import { strokesOf } from './stroke-model.js';
 import {
@@ -289,6 +292,7 @@ function TransformSection({
             <TextField
               identity={fieldIdentity(nodes)}
               label={label}
+              number={key === 'width' || key === 'height' ? NUMBERS.size : NUMBERS.any}
               value={target === null ? null : targetText(target, key)}
               disabled={
                 target === null ||
@@ -563,16 +567,33 @@ function TextSection({
   const only = editable ? texts[0]! : null;
   // The run fields edit the text edit selection, the whole text without one, and are disabled
   // for a collapsed caret, where they show the caret's run (M8-Q9 (a)).
-  const range = only === null ? null : textRange(only, textEdit);
-  const runStyle = textRunStyle(texts, textEdit);
+  // In gradient edit mode on a range of the text they edit that range (V91-U2).
+  const graded = useEditorSelector((snapshot) => snapshot.gradientEdit);
+  const runSelection =
+    graded !== null && graded.id === only?.id && graded.paint.kind === 'text'
+      ? { id: graded.id, anchor: graded.paint.start, focus: graded.paint.end }
+      : textEdit;
+  const range = only === null ? null : textRange(only, runSelection);
+  const runStyle = textRunStyle(texts, runSelection);
   const { family, size, color, paints, weight } = runStyle;
   // V85-U1: the runs' common paint kind, null when mixed.
   const paintType = choiceOf(commonOf(paints, paintKind));
   const lead = leadGradient(paints);
   const runsDisabled = only === null || range === null;
+  // For a caret the toggle shows disabled, as the other gradient controls do.
+  const gradientEdit =
+    only === null
+      ? undefined
+      : range === null
+        ? { active: false, toggle: () => undefined }
+        : gradientToggle(
+            gradientEditTarget(document, only, { kind: 'text', ...range }),
+            graded,
+            run,
+          );
   // The run fields' draft also resets when the text edit selection moves, since a canvas press
   // that commits a typed value can leave the caret on a run showing the old value (M8-R4).
-  const runIdentity = `${fieldIdentity(texts)} ${textEdit?.anchor ?? ''}-${textEdit?.focus ?? ''}`;
+  const runIdentity = `${fieldIdentity(texts)} ${runSelection?.anchor ?? ''}-${runSelection?.focus ?? ''}`;
   const setStyle = (style: Parameters<typeof textStyleCommand>[2]) =>
     only !== null && range !== null && run(textStyleCommand(only, range, style));
   // V-25 slice 5: the hex field, the colour picker and the swatches write the run colour with
@@ -654,6 +675,7 @@ function TextSection({
         <TextField
           identity={fieldIdentity(texts)}
           label="Letter spacing"
+          number={NUMBERS.letterSpacing}
           caption="Letter spacing"
           value={commonText(commonOf(texts, (node) => node.letterSpacing))}
           disabled={only === null}
@@ -666,6 +688,7 @@ function TextSection({
         <TextField
           identity={fieldIdentity(texts)}
           label="Line height"
+          number={NUMBERS.lineHeight}
           caption="Line height"
           value={commonText(commonOf(texts, (node) => node.lineHeight))}
           disabled={only === null}
@@ -699,6 +722,7 @@ function TextSection({
         <TextField
           identity={runIdentity}
           label="Font size"
+          number={NUMBERS.fontSize}
           caption="Size"
           value={commonText(size)}
           disabled={runsDisabled}
@@ -787,6 +811,7 @@ function TextSection({
           disabled={runsDisabled}
           onLeaveTextEdit={exitTextEdit}
           write={(paint) => setStyle({ color: paint })}
+          edit={gradientEdit}
         />
       )}
     </Section>
@@ -936,6 +961,7 @@ function EffectRowFields({
           <TextField
             identity={identity}
             label={`${name} opacity`}
+            number={NUMBERS.opacity}
             caption="Opacity"
             suffix="%"
             width={NARROW_FIELD}
@@ -956,6 +982,7 @@ function EffectRowFields({
           <TextField
             identity={identity}
             label={`${name} ${label}`}
+            number={key === 'radius' ? NUMBERS.effectRadius : NUMBERS.effectOffset}
             value={commonText(row[key])}
             disabled={disabled}
             commit={(text) => {
@@ -1158,6 +1185,7 @@ function AutoLayoutSection({
           <TextField
             identity={identity}
             label="Gap"
+            number={NUMBERS.gap}
             value={commonText(state.gap)}
             commit={(text) => {
               const command = gapCommand(state, text);
@@ -1203,6 +1231,7 @@ function AutoLayoutSection({
               <TextField
                 identity={identity}
                 label="Line gap"
+                number={NUMBERS.gap}
                 value={commonText(state.lineGap)}
                 commit={(text) => {
                   const command = lineGapCommand(state, text);
@@ -1222,6 +1251,7 @@ function AutoLayoutSection({
             <TextField
               identity={identity}
               label={`Padding ${side}`}
+              number={NUMBERS.padding}
               value={commonText(state.padding[index]!)}
               commit={(text) => {
                 const command = paddingCommand(state, index, text);
@@ -1308,6 +1338,7 @@ function LimitFields({
           key={key}
           identity={identity}
           label={label}
+          number={key.startsWith('min') ? NUMBERS.minSize : NUMBERS.maxSize}
           caption={label}
           width={56}
           disabled={!enabled}
@@ -1673,6 +1704,7 @@ function LayerControlsSection({
               <TextField
                 identity={`${identity} ${node.opacity}`}
                 label="Layer opacity"
+                number={NUMBERS.opacity}
                 caption="Opacity"
                 suffix="%"
                 value={opacityPercent(node.opacity)}
@@ -1826,6 +1858,7 @@ function LayoutGridSection({ node, run }: { node: GridHolder; run: Run }) {
                 <TextField
                   identity={identity}
                   label={`${name} ${GRID_NUMBER_LABELS[key].toLowerCase()}`}
+                  number={gridNumberRule(grid, key)}
                   value={gridNumberText(grid, key)}
                   commit={(text) => send(gridNumberCommand(node, index, key, text))}
                 />
@@ -1850,6 +1883,7 @@ function LayoutGridSection({ node, run }: { node: GridHolder; run: Run }) {
             <TextField
               identity={identity}
               label={`${name} opacity`}
+              number={NUMBERS.opacity}
               caption="Opacity"
               suffix="%"
               width={NARROW_FIELD}

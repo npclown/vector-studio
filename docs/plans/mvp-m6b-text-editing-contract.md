@@ -1,6 +1,6 @@
 # MVP M6b contract: text editing
 
-Amended 2026-12-23 by [V-49](viz-v49-text-styles-contract.md) (bold, italic and underline): the text edit state and commands (M6b-S1, S2), key routing (5.1, a style chord acts before rule 1) and the forced end (7.3).
+Amended 2026-12-23 by [V-49](viz-v49-text-styles-contract.md) (bold, italic and underline): the text edit state and commands (M6b-S1, S2), key routing (5.1, a style chord acts before rule 1) and the forced end (7.3). Since 2026-12-24 `enterGradientEdit` also takes the forced end ([V-91](viz-v91-gradient-handles-contract.md)).
 
 Amended 2026-12-24 by [V-70](viz-v70-text-formatting-contract.md): the typing style holds `weight`, `Mod+Shift+X` is a style chord, `Mod+Shift+*` and `Mod+Shift+8` are list chords, a pending node may be a list, and Enter and Backspace can end a list item (V70-E5, E7).
 
