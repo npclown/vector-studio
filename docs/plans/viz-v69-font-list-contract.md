@@ -1,6 +1,6 @@
 # V-69 contract: choose a font from a list
 
-Status: implemented, in review, Full tier (user-visible behavior). Visualization-track item [V-69](d9-visualization-track.md#status-index). The user asked for it on 2026-12-24 ("빠진 기능들도 … 동시에 작업해", to a list whose item 3 is "글꼴 목록(지금은 이름을 직접 입력)": a font list, because today the name is typed). The choices in section 5 are adopted as recommended under the user's standing instruction of 2026-10-24 (추천안 자동 채택, recommended option auto-adopted).
+Status: DONE 2026-12-24 (#630), with the hand check of V69-A4 open (section 6), Full tier (user-visible behavior). Visualization-track item [V-69](d9-visualization-track.md#status-index). The user asked for it on 2026-12-24 ("빠진 기능들도 … 동시에 작업해", to a list whose item 3 is "글꼴 목록(지금은 이름을 직접 입력)": a font list, because today the name is typed). The choices in section 5 are adopted as recommended under the user's standing instruction of 2026-10-24 (추천안 자동 채택, recommended option auto-adopted).
 
 ## 1. Need
 
@@ -77,4 +77,6 @@ No command, schema, port or stored format changes, and no public export changes.
 - Third review (2026-12-24, at `03630d9`): both NOT READY on one point: a highlight that came from typing still moved when fonts arrived late. Fixed with two tests.
 - Fourth review (2026-12-24, at `73819f1`): contract READY WITH FOLLOW-UPS, diff READY, nothing blocking. Applied: empty text is refused after late fonts too, and F4's wording. A click in the list also no longer activates a `<label>` around the field, for the V-62 captions.
 - Merged with `4aa63840` (V-62): the field has its caption `Family`, its arrow button stands beside it instead of over it (V62-A6 allows no overlap), and the container runs above were repeated with `test:v62-panel-names`, all PASS.
-- NOT RUN so far: every headed run, the list with real installed fonts, the hand check of A4, and Safari.
+- Review of the V-62 merge (2026-12-24, at `dfdd22b3`): READY.
+- Headed on the main PC (2026-12-24, at `dfdd22b3`): 164 of 164, 82 each in Chrome and Edge, none skipped: `test:v69-font-list` 17, `test:v62-panel-names` 5, `test:v57-canvas-focus` 11, `test:v58-rename-pages` 6, `test:v49-text-styles` 6, `test:m6b-next-host` 19, `test:m8-next-host` 18. With the permission granted the list held 214 rows and opened in under 0.2 s.
+- NOT RUN: the hand check of A4 (the browser's own prompt, Alt+Tab with the list open), asked of the user, and Safari.
