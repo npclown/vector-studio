@@ -41,6 +41,7 @@ import type {
   ImageScaleMode,
   PathVerb,
   Stroke,
+  StrokeAlign,
   TextStyleKey,
   TextTraits,
   TextNodeV8,
@@ -300,7 +301,12 @@ export type NodeProps = Readonly<{
  * merged over the node's stroke, or over `DEFAULT_PATH_STROKE` (line, path, custom) or
  * `DEFAULT_SHAPE_STROKE` (other types) when it has none.
  */
-export type StrokePatch = Readonly<Partial<Stroke>>;
+export type StrokePatch = Readonly<
+  Partial<Omit<Stroke, 'align'>> & {
+    /** V71-E1: `center` removes the position. */
+    align?: 'center' | StrokeAlign;
+  }
+>;
 
 /**
  * The appearance `setStyle` sets (section 4.2): at least one key. A key applies to each listed

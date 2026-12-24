@@ -468,6 +468,81 @@ class Painter {
     }
   }
 
+  /**
+   * V71-E5: a path whose stroke lies on one side of its edge, in a layer of its own so that cutting
+   * the stroke, drawn at twice its width, erases nothing below. Inside, the fill floods the layer
+   * below the stroke and both are cut to the shape at once, so no fill shows around the stroke.
+   * Outside, the shape is cut out of the stroke and the fill, cut to the shape, is added. Every cut
+   * draws the same bitmap of the shape: a browser can antialias one path differently from one
+   * composite operation to the next, and then the two coverages would not sum to 1 along the edge.
+   */
+  alignedPath(
+    context: Context,
+    fill: ScenePaint | null,
+    stroke: PathStroke,
+    m: Matrix,
+    path: Path2D,
+    geometry: ScenePathGeometry,
+  ): void {
+    const { surface: shape, context: mask } = this.layer();
+    setMatrix(mask, m);
+    mask.fillStyle = '#000';
+    mask.fill(path, geometry.fillRule);
+    const cut = (target: Context, operation: 'destination-in' | 'destination-out') => {
+      target.globalCompositeOperation = operation;
+      this.composite(target, shape, 1);
+    };
+    const { surface, context: layer } = this.layer();
+    const inside = stroke.align === 'inside';
+    if (inside && fill !== null) this.flood(layer, fill, m, geometry);
+    this.paint(layer, stroke.color, m, (target) => {
+      this.strokeStyle(target, { ...stroke, width: 2 * stroke.width });
+      target.stroke(path);
+    });
+    cut(layer, inside ? 'destination-in' : 'destination-out');
+    if (!inside && fill !== null) {
+      const { surface: filled, context: target } = this.layer();
+      this.flood(target, fill, m, geometry);
+      cut(target, 'destination-in');
+      layer.globalCompositeOperation = 'lighter';
+      this.composite(layer, filled, 1);
+    }
+    this.composite(context, surface, 1);
+  }
+
+  /**
+   * Covers the pixels of `geometry` under `m`, and more, with `fill`, on an empty layer that the
+   * caller cuts to the shape.
+   */
+  flood(context: Context, fill: ScenePaint, m: Matrix, geometry: ScenePathGeometry): void {
+    if (!('kind' in fill) || fill.kind !== 'image') {
+      this.paint(context, fill, m, (target) => {
+        target.setTransform(1, 0, 0, 1, 0, 0);
+        target.fillRect(0, 0, this.width, this.height);
+      });
+      return;
+    }
+    // The box of the shape and 2 px around it: an antialiased edge reaches past the shape.
+    const by = 2 / Math.max(Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2])), 1e-6);
+    const xs = geometry.points.filter((_, i) => i % 2 === 0);
+    const ys = geometry.points.filter((_, i) => i % 2 === 1);
+    const least = (values: number[]) => values.reduce((a, b) => Math.min(a, b), Infinity) - by;
+    const most = (values: number[]) => values.reduce((a, b) => Math.max(a, b), -Infinity) + by;
+    const [x0, y0, x1, y1] = [least(xs), least(ys), most(xs), most(ys)];
+    const box: ScenePathGeometry = {
+      kind: 'path',
+      verbs: ['move', 'line', 'line', 'line', 'close'],
+      points: [x0, y0, x1, y0, x1, y1, x0, y1],
+      fillRule: 'nonzero',
+    };
+    // The image and its extended edge texels are drawn side by side; added, their antialiased
+    // edges sum to the full coverage, but for rounding in the browser (contract section 11).
+    context.save();
+    context.globalCompositeOperation = 'lighter';
+    this.imageFill(context, fill, m, pathOf(box), box);
+    context.restore();
+  }
+
   strokeStyle(target: Context, stroke: PathStroke): void {
     target.lineWidth = stroke.width;
     target.lineCap = stroke.cap;
@@ -532,6 +607,10 @@ class Painter {
       }
       case 'path': {
         const path = pathOf(node.geometry);
+        if (node.stroke?.align !== undefined && node.stroke.width > 0) {
+          this.alignedPath(context, node.fill, node.stroke, m, path, node.geometry);
+          return;
+        }
         if (node.fill !== null) {
           const fill = node.fill;
           if ('kind' in fill && fill.kind === 'image') {

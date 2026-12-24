@@ -140,6 +140,17 @@ function growBox(box: Box, by: number): Box {
   };
 }
 
+/** The box of a path's points, or null without any. */
+function pointsBox({ points }: ScenePathGeometry): Box | null {
+  let box: Box | null = null;
+  for (let i = 0; i + 1 < points.length; i += 2) {
+    const x = points[i]!;
+    const y = points[i + 1]!;
+    box = unionBox(box, { minX: x, minY: y, maxX: x, maxY: y });
+  }
+  return box;
+}
+
 /**
  * V45-S4: how far `effects` draw past their content (`output`), and how far away content can
  * change a pixel (`sample`, which counts inner shadows too), in the node's units.
@@ -172,13 +183,10 @@ function contentBox(
     case 'path': {
       const stroked = node.stroke !== null && node.stroke.width > 0;
       if (node.fill === null && !stroked) break;
-      const { points } = node.geometry;
-      for (let i = 0; i + 1 < points.length; i += 2) {
-        const x = points[i]!;
-        const y = points[i + 1]!;
-        box = unionBox(box, { minX: x, minY: y, maxX: x, maxY: y });
+      box = pointsBox(node.geometry);
+      if (box !== null && stroked) {
+        box = growBox(box, strokeGrowth(node.stroke, node.stroke.align));
       }
-      if (box !== null && stroked) box = growBox(box, strokeGrowth(node.stroke));
       break;
     }
     case 'text':
@@ -738,6 +746,35 @@ class SvgWriter {
     return out;
   }
 
+  /**
+   * V71-E4: the stroke of a path on one side of its edge: the stroke at twice its width, inside
+   * under a clip path of the shape, outside under a mask that hides the shape. The mask's region is
+   * the stroke's bounds and 1 unit: the default one ignores the stroke width.
+   */
+  private alignedStroke(stroke: PathStroke, geometry: ScenePathGeometry): string {
+    const box = pointsBox(geometry);
+    if (box === null) return '';
+    const d = svgPathData(geometry);
+    let cut: string;
+    if (stroke.align === 'inside') {
+      const id = this.id('c');
+      this.defs.push(
+        `<clipPath id="${id}"><path d="${d}" clip-rule="${geometry.fillRule}"/></clipPath>`,
+      );
+      cut = ` clip-path="url(#${id})"`;
+    } else {
+      const id = this.id('m');
+      const { minX, minY, maxX, maxY } = growBox(box, strokeGrowth(stroke, stroke.align) + 1);
+      const region = `x="${svgNumber(minX)}" y="${svgNumber(minY)}" width="${svgNumber(maxX - minX)}" height="${svgNumber(maxY - minY)}"`;
+      this.defs.push(
+        `<mask id="${id}" maskUnits="userSpaceOnUse" ${region}><rect ${region} fill="#ffffff"/><path d="${d}" fill="#000000" fill-rule="${geometry.fillRule}"/></mask>`,
+      );
+      cut = ` mask="url(#${id})"`;
+    }
+    const drawn = this.stroke({ ...stroke, width: 2 * stroke.width });
+    return `<path d="${d}" fill="none"${drawn}${cut}/>`;
+  }
+
   private text(runs: readonly SceneTextRun[]): string {
     return runs
       .map((run) => {
@@ -789,19 +826,25 @@ class SvgWriter {
         return body === '' ? '' : `<g${head}${clip}>${body}</g>`;
       }
       case 'path': {
-        if (node.fill !== null && isSceneImagePaint(node.fill) && !repeats(node.fill)) {
-          const stroke = this.stroke(node.stroke);
+        const { fill, geometry } = node;
+        const aligned = node.stroke?.align !== undefined && node.stroke.width > 0;
+        const image = fill !== null && isSceneImagePaint(fill) && !repeats(fill);
+        if (image) {
+          const stroke = aligned ? '' : this.stroke(node.stroke);
           const body =
-            this.imageFill(node.fill, node.geometry) +
-            (stroke === ' stroke="none"'
-              ? ''
-              : `<path d="${svgPathData(node.geometry)}" fill="none"${stroke}/>`);
+            this.imageFill(fill, geometry) +
+            (aligned
+              ? this.alignedStroke(node.stroke, geometry)
+              : stroke === ' stroke="none"'
+                ? ''
+                : `<path d="${svgPathData(geometry)}" fill="none"${stroke}/>`);
           return body === '' ? '' : `<g${head}>${body}</g>`;
         }
-        const fill = this.paint('fill', node.fill);
-        const rule =
-          node.fill !== null && node.geometry.fillRule === 'evenodd' ? ' fill-rule="evenodd"' : '';
-        return `<path${head} d="${svgPathData(node.geometry)}"${fill}${rule}${this.stroke(node.stroke)}/>`;
+        const rule = fill !== null && geometry.fillRule === 'evenodd' ? ' fill-rule="evenodd"' : '';
+        const shape = `d="${svgPathData(geometry)}"${this.paint('fill', fill)}${rule}`;
+        if (!aligned) return `<path${head} ${shape}${this.stroke(node.stroke)}/>`;
+        const under = fill === null ? '' : `<path ${shape}/>`;
+        return `<g${head}>${under}${this.alignedStroke(node.stroke, geometry)}</g>`;
       }
       case 'text': {
         const body = this.text(node.runs);
