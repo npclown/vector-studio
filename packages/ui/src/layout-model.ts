@@ -1,9 +1,11 @@
 import type {
   AutoLayout,
+  AutoLayoutPatch,
   AxisSizing,
   Command,
   CommandResult,
   DocumentV8,
+  LayoutLimits,
   LayoutSizing,
   NodeV8,
 } from '@vector-studio/react';
@@ -14,7 +16,12 @@ import { parseNumber, type Common } from './appearance-model.js';
 // is one `setLayout` over the selected nodes (one undo step); add and remove are
 // `addAutoLayout` and `removeAutoLayout`.
 
-type LayoutNode = NodeV8 & { autoLayout?: AutoLayout; layoutSizing?: LayoutSizing };
+type LayoutNode = NodeV8 & {
+  autoLayout?: AutoLayout;
+  layoutSizing?: LayoutSizing;
+  layoutPosition?: 'absolute';
+  layoutLimits?: LayoutLimits;
+};
 
 const FIXED: LayoutSizing = { horizontal: 'fixed', vertical: 'fixed' };
 
@@ -28,9 +35,19 @@ function parentOf(document: DocumentV8, node: NodeV8): NodeV8 | undefined {
   return Object.hasOwn(document.nodes, node.parent) ? document.nodes[node.parent] : undefined;
 }
 
-/** Whether `node` is a child of an auto-layout frame (its X/Y are the layout's). */
-export function inAutoLayout(document: DocumentV8, node: NodeV8): boolean {
+/** Whether `node` is a child of an auto-layout frame, absolute or not. */
+function layoutChild(document: DocumentV8, node: NodeV8): boolean {
   return autoLayoutOf(parentOf(document, node)) !== null;
+}
+
+/** Whether auto layout places `node` in its parent: its X/Y are the layout's (V78-P1). */
+export function inAutoLayout(document: DocumentV8, node: NodeV8): boolean {
+  return layoutChild(document, node) && (node as LayoutNode).layoutPosition !== 'absolute';
+}
+
+/** Whether `node` is an absolute child of an auto-layout frame (V78-P1). */
+export function isAbsoluteChild(document: DocumentV8, node: NodeV8): boolean {
+  return layoutChild(document, node) && !inAutoLayout(document, node);
 }
 
 function commonOf<N, T>(values: readonly N[], read: (value: N) => T): Common<T> {
@@ -54,6 +71,10 @@ export type AutoLayoutSection = Readonly<{
   padding: readonly Common<number>[];
   primaryAlign: Common<AutoLayout['primaryAlign']>;
   counterAlign: Common<AutoLayout['counterAlign']>;
+  /** V-78, section 5: whether the rows wrap, or null unless every holder is a row. */
+  wrap: Common<boolean> | null;
+  /** The space between lines, `gap` while unset, or null unless every holder wraps. */
+  lineGap: Common<number> | null;
 }>;
 
 export function autoLayoutSection(nodes: readonly NodeV8[]): AutoLayoutSection | null {
@@ -61,6 +82,7 @@ export function autoLayoutSection(nodes: readonly NodeV8[]): AutoLayoutSection |
   if (frames.length === 0) return null;
   const holders = frames.filter((node) => autoLayoutOf(node) !== null);
   const layouts = holders.map((node) => autoLayoutOf(node)!);
+  const rows = layouts.length > 0 && layouts.every((l) => l.direction === 'horizontal');
   return {
     frames,
     holders,
@@ -69,6 +91,11 @@ export function autoLayoutSection(nodes: readonly NodeV8[]): AutoLayoutSection |
     padding: [0, 1, 2, 3].map((i) => commonOf(layouts, (l) => l.padding[i]!)),
     primaryAlign: commonOf(layouts, (l) => l.primaryAlign),
     counterAlign: commonOf(layouts, (l) => l.counterAlign),
+    wrap: rows ? commonOf(layouts, (l) => l.wrap === true) : null,
+    lineGap:
+      rows && layouts.every((l) => l.wrap === true)
+        ? commonOf(layouts, (l) => l.counterGap ?? l.gap)
+        : null,
   };
 }
 
@@ -92,10 +119,7 @@ export const ALIGN_LABELS: Readonly<Record<string, string>> = {
 };
 
 /** `setLayout` of an auto layout patch on the frames that have it. */
-export function layoutPatchCommand(
-  section: AutoLayoutSection,
-  patch: Partial<AutoLayout>,
-): Command {
+export function layoutPatchCommand(section: AutoLayoutSection, patch: AutoLayoutPatch): Command {
   return { type: 'setLayout', ids: section.holders.map((n) => n.id), autoLayout: patch };
 }
 
@@ -103,6 +127,13 @@ export function layoutPatchCommand(
 export function gapCommand(section: AutoLayoutSection, text: string): Command | null {
   const value = parseNumber(text);
   return value === null ? null : layoutPatchCommand(section, { gap: value });
+}
+
+/** A line gap edit (V-78); an empty text makes it follow the gap, null when not a number. */
+export function lineGapCommand(section: AutoLayoutSection, text: string): Command | null {
+  if (text.trim() === '') return layoutPatchCommand(section, { counterGap: null });
+  const value = parseNumber(text);
+  return value === null ? null : layoutPatchCommand(section, { counterGap: value });
 }
 
 /**
@@ -164,6 +195,26 @@ export function resizingSection(
   return { nodes, horizontal: axis('horizontal'), vertical: axis('vertical') };
 }
 
+export type Placement = 'auto' | 'absolute';
+
+/** The "Placement" select's value (V-78, section 5), or null unless all are layout children. */
+export function placementOf(
+  document: DocumentV8,
+  nodes: readonly NodeV8[],
+): Common<Placement> | null {
+  if (nodes.length === 0 || !nodes.every((node) => layoutChild(document, node))) return null;
+  return commonOf(nodes, (node) => (inAutoLayout(document, node) ? 'auto' : 'absolute'));
+}
+
+export const PLACEMENT_LABELS: Readonly<Record<Placement, string>> = {
+  auto: 'In layout',
+  absolute: 'Absolute',
+};
+
+export function placementCommand(nodes: readonly NodeV8[], value: Placement): Command {
+  return { type: 'setLayout', ids: nodes.map((n) => n.id), layoutPosition: value };
+}
+
 export const SIZING_LABELS: Readonly<Record<AxisSizing, string>> = {
   fixed: 'Fixed',
   hug: 'Hug',
@@ -176,6 +227,66 @@ export function sizingCommand(
   value: AxisSizing,
 ): Command {
   return { type: 'setLayout', ids: nodes.map((n) => n.id), layoutSizing: { [axis]: value } };
+}
+
+/** The size limit fields of the "Resizing" section (V-78, section 5), in their order. */
+export const LIMITS = Object.freeze([
+  { key: 'minWidth', axis: 'horizontal', label: 'Min width' },
+  { key: 'maxWidth', axis: 'horizontal', label: 'Max width' },
+  { key: 'minHeight', axis: 'vertical', label: 'Min height' },
+  { key: 'maxHeight', axis: 'vertical', label: 'Max height' },
+] as const);
+
+export type LimitKey = (typeof LIMITS)[number]['key'];
+
+/** One limit field: the common limit, null for none, and whether it can be edited now. */
+export type LimitField = Readonly<{
+  key: LimitKey;
+  label: string;
+  value: Common<number | null>;
+  enabled: boolean;
+}>;
+
+/** Whether the limits of `node`, a frame with auto layout or a child of one, hold on `axis`. */
+function limitsHold(document: DocumentV8, node: NodeV8, axis: 'horizontal' | 'vertical'): boolean {
+  if (autoLayoutOf(node) !== null) return true;
+  if (fillDisabled(node, axis)) return false;
+  if (node.type !== 'text' || node.sizing === 'fixed') return true;
+  if (node.sizing === 'autoHeight' && axis === 'horizontal') return true;
+  // A text that sizes itself takes its limits only where it fills the axis.
+  const parent = parentOf(document, node)!;
+  const layout = autoLayoutOf(parent)!;
+  const wraps = layout.wrap === true && layout.direction === 'horizontal';
+  const inert = layoutSizingOf(parent)[axis] === 'hug' && !(wraps && axis === 'vertical');
+  return layoutSizingOf(node)[axis] === 'fill' && !inert;
+}
+
+/** The limit fields, or null unless every node is an auto-layout frame or laid out by one. */
+export function limitFields(
+  document: DocumentV8,
+  nodes: readonly NodeV8[],
+): readonly LimitField[] | null {
+  const offered = (node: NodeV8) =>
+    autoLayoutOf(node) !== null ||
+    (inAutoLayout(document, node) && node.type !== 'group' && node.type !== 'maskGroup');
+  if (nodes.length === 0 || !nodes.every(offered)) return null;
+  return LIMITS.map(({ key, axis, label }) => ({
+    key,
+    label,
+    value: commonOf(nodes, (node) => (node as LayoutNode).layoutLimits?.[key] ?? null),
+    enabled: nodes.every((node) => limitsHold(document, node, axis)),
+  }));
+}
+
+/** A limit edit; an empty text removes the limit, null when not a number. */
+export function limitCommand(
+  nodes: readonly NodeV8[],
+  key: LimitKey,
+  text: string,
+): Command | null {
+  const value = text.trim() === '' ? null : parseNumber(text);
+  if (value === null && text.trim() !== '') return null;
+  return { type: 'setLayout', ids: nodes.map((n) => n.id), layoutLimits: { [key]: value } };
 }
 
 /** The context menu's auto layout item: remove when a selected frame has it, else add. */

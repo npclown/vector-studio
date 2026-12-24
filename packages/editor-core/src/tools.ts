@@ -60,7 +60,9 @@ import {
   type TextEditTarget,
   type TextToolSupport,
 } from './text-edit.js';
+import { autoLayoutOf, isAbsolute, takesLimits, withinLimits } from './auto-layout.js';
 import { resizeInOwnAxes, scaleAbout } from './resize.js';
+import type { ScaledAxes } from './text.js';
 import {
   SNAP_PX,
   boxOfFrame,
@@ -1249,6 +1251,12 @@ function resizeAxes(
   };
 }
 
+/** The axes that a resize scales, before a limit holds them. */
+const scaledAxes = ({ x, y }: ReturnType<typeof resizeAxes>): ScaledAxes => ({
+  x: x.scale !== 1,
+  y: y.scale !== 1,
+});
+
 /** A frame scaled about `(ox, oy)` by signed scales, with sizes at least 0. */
 function scaledFrame(frame: Frame, ox: number, sx: number, oy: number, sy: number): Frame {
   const x = scaled(ox, frame.x, sx);
@@ -1917,6 +1925,30 @@ export function createSelectTool(
     return { dx: dx + result.ox, dy: dy + result.oy, overlay: result.overlay };
   }
 
+  /**
+   * `axes` with each scale held so that the size of the one resized node stays within its limits
+   * (V78-E5): the fixed point stays, and a flip keeps its sign. The resize ends an automatic text
+   * size on the axis it scales, so a text takes its limits there.
+   */
+  function withLimits(
+    axes: ReturnType<typeof resizeAxes>,
+    current: Extract<SelectState, { kind: 'resize' }>,
+    context: ToolContext,
+  ): ReturnType<typeof resizeAxes> {
+    const [id, ...others] = current.frames.keys();
+    if (id === undefined || others.length > 0) return axes;
+    const { nodes } = context.query({ type: 'document' });
+    const node = nodes[id]!;
+    const participant = autoLayoutOf(nodes[node.parent]) !== null && !isAbsolute(node);
+    const { width, height } = current.frames.get(id)!;
+    const held = (own: typeof axes.x, on: 'horizontal' | 'vertical', size: number) => {
+      if (own.scale === 1 || size === 0 || !takesLimits(node, on, participant, true)) return own;
+      const next = withinLimits(node, on, Math.abs(own.scale) * size) / size;
+      return { ...own, scale: own.scale < 0 ? -next : next };
+    };
+    return { x: held(axes.x, 'horizontal', width), y: held(axes.y, 'vertical', height) };
+  }
+
   function resize(
     current: Extract<SelectState, { kind: 'resize' }>,
     dx: number,
@@ -1930,7 +1962,9 @@ export function createSelectTool(
       // In the node's own axes about the opposite handle (section 4.4, rotated node), or with Alt
       // about the box's centre.
       const delta = rotate(-handles.turn, dx, dy);
-      const axes = resizeAxes(box, handle, delta.x, delta.y, modifiers);
+      const own = resizeAxes(box, handle, delta.x, delta.y, modifiers);
+      const scaled = scaledAxes(own);
+      const axes = withLimits(own, current, context);
       const sx = axes.x.scale;
       const sy = axes.y.scale;
       const fixed = (at: number) => (modifiers.alt ? 0.5 : 1 - at);
@@ -1948,10 +1982,11 @@ export function createSelectTool(
         sx,
         sy,
       );
-      resizeFrames(current, [{ id: handles.id, frame }], sx < 0, sy < 0, context);
+      resizeFrames(current, [{ id: handles.id, frame }], axes, scaled, context);
       return;
     }
-    const { x, y } = resizeAxes(box, handle, dx, dy, modifiers);
+    const own = resizeAxes(box, handle, dx, dy, modifiers);
+    const { x, y } = withLimits(own, current, context);
     if (handles.mode === 'map') {
       // Several nodes: each maps by the box scale as in a group resize (section 4.4); a negative
       // scale mirrors them about the anchor.
@@ -1963,24 +1998,26 @@ export function createSelectTool(
       id,
       frame: scaledFrame(frame, x.origin, x.scale, y.origin, y.scale),
     }));
-    resizeFrames(current, frames, x.scale < 0, y.scale < 0, context);
+    resizeFrames(current, frames, { x, y }, scaledAxes(own), context);
   }
 
   /**
-   * A `setFrames` resize update; once a gesture has flipped an axis (V-24), a `mirror` edit
-   * instead, which applies the frames and sets the content again from the pre-gesture state,
+   * A `resize` update, `setFrames` by hand; once a gesture has flipped an axis (V-24), a `mirror`
+   * edit instead, which applies the frames and sets the content again from the pre-gesture state,
    * mirrored along the flipped axes, in one update, so dragging back restores it.
    */
   function resizeFrames(
     current: Extract<SelectState, { kind: 'resize' }>,
     frames: readonly { id: string; frame: Frame }[],
-    x: boolean,
-    y: boolean,
+    axes: ReturnType<typeof resizeAxes>,
+    scaled: ScaledAxes,
     context: ToolContext,
   ): void {
+    const x = axes.x.scale < 0;
+    const y = axes.y.scale < 0;
     if (x || y) current.flipped = true;
-    if (current.flipped) context.gesture.edit({ kind: 'mirror', frames, x, y });
-    else context.gesture.update({ type: 'setFrames', frames });
+    if (current.flipped) context.gesture.edit({ kind: 'mirror', frames, x, y, scaled });
+    else context.gesture.edit({ kind: 'resize', frames, scaled });
   }
 
   /**

@@ -34,7 +34,7 @@ import { addFill, moveFill, removeFill, setFill } from './fill-commands.js';
 import { insertImages, setImageFill, setImagePaint } from './image-commands.js';
 import { tableCommand } from './table-commands.js';
 import { defaultBlendMode, paintFill } from './fills.js';
-import { hugSizing, inferAutoLayout } from './auto-layout.js';
+import { hugSizing, inferAutoLayout, isAbsolute } from './auto-layout.js';
 import {
   addAutoLayoutToFrames,
   allFrames,
@@ -42,7 +42,14 @@ import {
   setLayout,
   withoutAutoLayout,
 } from './layout-commands.js';
-import { Draft, fail, withSizing, type Failure } from './draft.js';
+import {
+  Draft,
+  fail,
+  withPosition,
+  withSizing,
+  type Failure,
+  type GestureOrigin,
+} from './draft.js';
 import { outlineStrokes } from './outline-command.js';
 import { simplifyPaths } from './simplify-command.js';
 import { ExpansionCache, expansionFailure } from './expansion.js';
@@ -84,6 +91,7 @@ import {
   isAuto,
   MIN_AUTHORED_TEXT_SIZE,
   refitFrame,
+  type ScaledAxes,
   type TextLayouter,
 } from './text.js';
 import { refitText, setText, setTextList, setTextProps, setTextStyle } from './text-edits.js';
@@ -289,7 +297,12 @@ export function applyEdit(
   const refit = context.refit ?? true;
   const expansions = context.expansions ?? new ExpansionCache((node) => custom.check(node));
   const finish = (draft: Draft) =>
-    draft.finish((node) => custom.check(node), { refit, expansions, layout: context.layout });
+    draft.finish((node) => custom.check(node), {
+      refit,
+      expansions,
+      layout: context.layout,
+      origin: context.gestureOrigin,
+    });
   switch (command.type) {
     case 'createRectangle':
     case 'createEllipse':
@@ -342,7 +355,8 @@ export function applyEdit(
           const origin =
             base !== undefined && Object.hasOwn(base.nodes, entry.id) ? base.nodes[entry.id] : node;
           const before = (origin?.type === 'text' ? origin : node) as TextNodeV8;
-          const rule = frameRule(before, result.node.frame);
+          const scaled = context.resizing;
+          const rule = frameRule(before, result.node.frame, scaled);
           if (rule.refit) refits.add(entry.id);
           next.push({ ...result.node, sizing: rule.sizing });
           continue;
@@ -353,7 +367,11 @@ export function applyEdit(
       // V-34 sections 4.1 and 4.2: the targets are placement candidates, and every node whose
       // size this command changes (against the pre-gesture state in a gesture) is resized.
       const sizeBase = context.resizeBase ?? document;
-      for (const node of next) draft.markPlaced(node.id);
+      // V-34 section 4.1: a node resized by hand is no candidate, also when a limit holds its size.
+      for (const node of next) {
+        if (context.resizing === undefined) draft.markPlaced(node.id);
+        else draft.fromBase.add(node.id);
+      }
       for (const node of next) {
         let before = draft.node(node.id)!.frame;
         draft.setChecked(node, true);
@@ -526,7 +544,9 @@ export function applyEdit(
         const child = document.nodes[id]!;
         const moved = relocate(child.frame, child.rotation, space, node.rotation, IDENTITY, 0);
         const opacity = node.opacity === 1 ? child.opacity : child.opacity * node.opacity;
-        draft.set({ ...child, parent: owner, ...moved, opacity });
+        const freed = { ...child, parent: owner, ...moved, opacity };
+        // V78-E4: the children of an absolute group stay absolute.
+        draft.set(isAbsolute(node) ? withPosition(freed, true) : freed);
         draft.keepIndex(id, false);
       }
       draft.setChildren(owner, [
@@ -719,11 +739,10 @@ export function refitGesture(
   touched: Iterable<string>,
   custom: CustomRules = NO_CUSTOM,
   expansions: ExpansionCache = new ExpansionCache((node) => custom.check(node)),
-  /** V-34 section 4.3: the gesture's placement targets and resizes, and the text layouter. */
+  /** V-34 section 4.3: the gesture's placement targets and the text layouter. */
   marks: Readonly<{
     placed?: Iterable<string>;
     indexed?: ReadonlyMap<string, boolean>;
-    resized?: ReadonlyMap<string, Frame>;
     layout?: TextLayouter | undefined;
   }> = {},
 ): EditResult {
@@ -734,7 +753,6 @@ export function refitGesture(
     placementBase: base,
     placed: marks.placed,
     indexed: marks.indexed,
-    resized: marks.resized,
     layout: marks.layout,
   });
   if ('ok' in document) return document;
@@ -744,22 +762,27 @@ export function refitGesture(
   return { ok: true, document, touched: [...draft.touched], created: [] };
 }
 
+type ResizeFrames = readonly Readonly<{ id: string; frame: Frame }>[];
+
 /**
  * Package-internal gesture edits for the built-in tools, for placements no public command
  * expresses (M1 contract, section 4.4 and 7): `map` resizes a multi-selection by a page-space
  * scale, each node mapped from its pre-gesture state as in a group resize; `line` moves the
- * endpoints of a line to page points; `mirror` is a resize dragged past the opposite side: the
+ * endpoints of a line to page points; `resize` is `setFrames` by a handle, which scales the axes
+ * `scaled`; `mirror` is a resize dragged past the opposite side: the
  * editor applies `frames` as a `setFrames` update, then each node's content returns to its
  * pre-gesture state and is mirrored along the flipped own axes (`mirrorContent`), so updates do
- * not compound; both land as one update. `applyGestureEdit` itself applies only the mirror step.
+ * not compound; both land as one update. The editor applies `resize` and the frames of `mirror`.
  */
 export type GestureEdit =
   | Readonly<{ kind: 'map'; ids: readonly string[]; map: ScaleMap }>
+  | Readonly<{ kind: 'resize'; frames: ResizeFrames; scaled: ScaledAxes }>
   | Readonly<{
       kind: 'mirror';
-      frames: readonly Readonly<{ id: string; frame: Frame }>[];
+      frames: ResizeFrames;
       x: boolean;
       y: boolean;
+      scaled: ScaledAxes;
     }>
   | Readonly<{ kind: 'line'; id: string; start: PagePoint; end: PagePoint }>;
 
@@ -770,10 +793,11 @@ export type GestureEdit =
 export function applyGestureEdit(
   document: DocumentV8,
   base: DocumentV8,
-  edit: GestureEdit,
+  edit: Exclude<GestureEdit, { kind: 'resize' }>,
   custom: CustomRules = NO_CUSTOM,
   expansions: ExpansionCache = new ExpansionCache((node) => custom.check(node)),
   layout?: TextLayouter,
+  starts: GestureOrigin['starts'] = new Map(),
 ): EditResult {
   const draft = new Draft(document);
   if (edit.kind === 'map') {
@@ -791,7 +815,10 @@ export function applyGestureEdit(
         }
       }
     }
-    for (const id of edit.ids) mapNodeInPageSpace(draft, id, edit.map);
+    for (const id of edit.ids) {
+      draft.fromBase.add(id);
+      mapNodeInPageSpace(draft, id, edit.map);
+    }
     for (const id of edit.ids) markResizedSubtree(draft, base, id);
   } else if (edit.kind === 'mirror') {
     const ids = edit.frames.map((entry) => entry.id);
@@ -823,11 +850,18 @@ export function applyGestureEdit(
     const start = onPage ? edit.start : apply(inverse, edit.start.x, edit.start.y);
     const end = onPage ? edit.end : apply(inverse, edit.end.x, edit.end.y);
     const { frame, unit } = fitPoints([start.x, start.y, end.x, end.y], node.rotation);
+    draft.fromBase.add(edit.id);
     draft.set({ ...node, frame, points: [unit[0]!, unit[1]!, unit[2]!, unit[3]!] });
   }
   // Text mapped by a uniform scale refits on every update (M6a contract, section 6.3).
   return success(
-    draft.finish((node) => custom.check(node), { refit: false, expansions, layout }),
+    draft.finish((node) => custom.check(node), {
+      refit: false,
+      expansions,
+      layout,
+      // A mirror follows the update that resized the frame (V78-P2), so it starts from there.
+      origin: edit.kind === 'mirror' ? undefined : { document: base, starts },
+    }),
     draft,
     [],
   );
@@ -1502,10 +1536,11 @@ function buildGroup(
     );
   }
   const draft = new Draft(document);
-  draft.set(container);
+  // V78-E4: the container takes the members' place, out of the flow when they all are.
+  draft.set(withPosition(container, nodes.every(isAbsolute)));
   for (const node of nodes) {
     draft.set({
-      ...node,
+      ...withPosition(node, false),
       parent: id,
       frame: { ...node.frame, x: node.frame.x - minX, y: node.frame.y - minY },
     });

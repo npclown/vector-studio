@@ -553,6 +553,8 @@ describe('M5-A03 model stays unchanged and import-free', () => {
       'envelope.ts',
       'index.ts',
       'json-scan.ts',
+      // V-78: the keys of the size limits.
+      'layout-limits.ts',
       'parse.ts',
       'serialize.ts',
       // V-49: the run style equality and flags.

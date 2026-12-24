@@ -81,6 +81,7 @@ export type {
   InstanceNodeV8,
   JsonValue,
   LayerBlurEffect,
+  LayoutLimits,
   LayoutSizing,
   LeafNodeV8,
   LineNodeV6,

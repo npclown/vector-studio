@@ -73,17 +73,25 @@ import {
   ALIGN_LABELS,
   COUNTER_ALIGNS,
   PADDING_SIDES,
+  PLACEMENT_LABELS,
   PRIMARY_ALIGNS,
   SIZING_LABELS,
   autoLayoutSection,
   gapCommand,
   inAutoLayout,
   layoutPatchCommand,
+  limitCommand,
+  limitFields,
+  lineGapCommand,
   paddingCommand,
+  placementCommand,
+  placementOf,
   resizingSection,
   runAddAutoLayout,
   sizingCommand,
   type AutoLayoutSection as AutoLayoutState,
+  type LimitField,
+  type Placement,
   type ResizingSection as ResizingState,
 } from './layout-model.js';
 import { AppearancePanel, ImageControls, type ImageSupport } from './appearance-panel.js';
@@ -1002,7 +1010,7 @@ function Toggle<T extends string>({
 }
 
 /**
- * V-34 section 6: the "Auto layout" section for a selection with frames: "+" when none has auto
+ * V-34 section 6, V-78 section 5 (wrap and line gap): the "Auto layout" section for a selection with frames: "+" when none has auto
  * layout; otherwise direction, gap, padding, main and cross alignment and "−", "mixed" where the
  * frames differ. Each edit is one `setLayout`.
  */
@@ -1102,6 +1110,42 @@ function AutoLayoutSection({
           −
         </button>
       </Row>
+      {state.wrap !== null && (
+        <Row>
+          <label>
+            <input
+              type="checkbox"
+              aria-label="Wrap"
+              data-testid="auto-layout-wrap"
+              data-mixed={state.wrap.state === 'one' ? undefined : 'true'}
+              ref={(input) => {
+                if (input !== null) input.indeterminate = state.wrap?.state === 'mixed';
+              }}
+              checked={state.wrap.state === 'one' && state.wrap.value}
+              onChange={(event) =>
+                void run(layoutPatchCommand(state, { wrap: event.currentTarget.checked }))
+              }
+            />{' '}
+            Wrap
+          </label>
+          {state.lineGap !== null && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+              <span aria-hidden="true" style={{ opacity: 0.6 }}>
+                Line gap
+              </span>
+              <TextField
+                identity={identity}
+                label="Line gap"
+                value={commonText(state.lineGap)}
+                commit={(text) => {
+                  const command = lineGapCommand(state, text);
+                  return command !== null && run(command);
+                }}
+              />
+            </label>
+          )}
+        </Row>
+      )}
       <Row>
         {PADDING_SIDES.map((side, index) => (
           <label key={side} style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
@@ -1140,50 +1184,119 @@ function AutoLayoutSection({
   );
 }
 
+/** V-78 section 5: whether the selected children of auto-layout frames are in the flow. */
+function PlacementSection({
+  nodes,
+  value,
+  run,
+}: {
+  nodes: readonly NodeV8[];
+  value: Common<Placement>;
+  run: Run;
+}) {
+  return (
+    <Section legend="Position in layout">
+      <Captioned caption="Placement">
+        <select
+          style={MENU_STYLE}
+          aria-label="Placement"
+          data-testid="layout-placement"
+          data-mixed={value.state === 'one' ? undefined : 'true'}
+          value={value.state === 'one' ? value.value : ''}
+          onChange={(event) =>
+            void run(placementCommand(nodes, event.currentTarget.value as Placement))
+          }
+        >
+          {value.state !== 'one' && (
+            <option value="" disabled>
+              mixed
+            </option>
+          )}
+          {(['auto', 'absolute'] as const).map((choice) => (
+            <option key={choice} value={choice}>
+              {PLACEMENT_LABELS[choice]}
+            </option>
+          ))}
+        </select>
+      </Captioned>
+    </Section>
+  );
+}
+
+/** V-78 section 5: the four size limit fields; an emptied field removes the limit. */
+function LimitFields({
+  nodes,
+  fields,
+  run,
+}: {
+  nodes: readonly NodeV8[];
+  fields: readonly LimitField[];
+  run: Run;
+}) {
+  const identity = JSON.stringify(nodes.map((node) => node.id));
+  return (
+    <Row>
+      {fields.map(({ key, label, value, enabled }) => (
+        <TextField
+          key={key}
+          identity={identity}
+          label={label}
+          caption={label}
+          width={56}
+          disabled={!enabled}
+          value={value.state === 'one' ? String(value.value ?? '') : null}
+          commit={(text) => {
+            const command = limitCommand(nodes, key, text);
+            return command !== null && run(command);
+          }}
+        />
+      ))}
+    </Row>
+  );
+}
+
 /**
  * V-34 section 6: the "Resizing" W and H selects (Fixed / Hug / Fill), Fill disabled for the
  * nodes that count as fixed under it (groups, rotated nodes, zero-size paths).
  */
-function ResizingSection({ state, run }: { state: ResizingState; run: Run }) {
+function SizingSelects({ state, run }: { state: ResizingState; run: Run }) {
   return (
-    <Section legend="Resizing">
-      <Row>
-        {(['horizontal', 'vertical'] as const).map((axis) => {
-          const { value, choices } = state[axis];
-          return (
-            <Captioned key={axis} caption={axis === 'horizontal' ? 'Width' : 'Height'}>
-              <select
-                style={MENU_STYLE}
-                aria-label={axis === 'horizontal' ? 'Width sizing' : 'Height sizing'}
-                data-testid={`resizing-${axis}`}
-                data-mixed={value.state === 'one' ? undefined : 'true'}
-                value={value.state === 'one' ? value.value : ''}
-                onChange={(event) =>
-                  void run(
-                    sizingCommand(
-                      state.nodes,
-                      axis,
-                      event.currentTarget.value as 'fixed' | 'hug' | 'fill',
-                    ),
-                  )
-                }
-              >
-                {value.state !== 'one' && (
-                  <option value="" disabled>
-                    mixed
-                  </option>
-                )}
-                {choices.map((choice) => (
-                  <option key={choice.value} value={choice.value} disabled={!choice.enabled}>
-                    {SIZING_LABELS[choice.value]}
-                  </option>
-                ))}
-              </select>
-            </Captioned>
-          );
-        })}
-      </Row>
-    </Section>
+    <Row>
+      {(['horizontal', 'vertical'] as const).map((axis) => {
+        const { value, choices } = state[axis];
+        return (
+          <Captioned key={axis} caption={axis === 'horizontal' ? 'Width' : 'Height'}>
+            <select
+              style={MENU_STYLE}
+              aria-label={axis === 'horizontal' ? 'Width sizing' : 'Height sizing'}
+              data-testid={`resizing-${axis}`}
+              data-mixed={value.state === 'one' ? undefined : 'true'}
+              value={value.state === 'one' ? value.value : ''}
+              onChange={(event) =>
+                void run(
+                  sizingCommand(
+                    state.nodes,
+                    axis,
+                    event.currentTarget.value as 'fixed' | 'hug' | 'fill',
+                  ),
+                )
+              }
+            >
+              {value.state !== 'one' && (
+                <option value="" disabled>
+                  mixed
+                </option>
+              )}
+              {choices.map((choice) => (
+                <option key={choice.value} value={choice.value} disabled={!choice.enabled}>
+                  {SIZING_LABELS[choice.value]}
+                </option>
+              ))}
+            </select>
+          </Captioned>
+        );
+      })}
+    </Row>
   );
 }
 
@@ -1842,13 +1955,15 @@ export function PropertySections() {
     setStatus(refusalText(result));
     return result.ok ? { ok: true, ids: result.ids } : { ok: false, ids: [] };
   };
-  // V-34 section 6: children of auto-layout frames take no constraints.
+  // V-34 section 6: the children auto layout places take no constraints.
   const constrained = constrainedNodes(document, nodes).filter(
     (node) => !inAutoLayout(document, node),
   );
   const laidOut = nodes.some((node) => inAutoLayout(document, node));
   const autoLayout = autoLayoutSection(nodes);
+  const placement = placementOf(document, nodes);
   const resizing = resizingSection(document, nodes);
+  const limits = limitFields(document, nodes);
   const texts = textNodes(nodes);
   const gridHolder = layoutGridTarget(nodes);
   return (
@@ -1881,7 +1996,13 @@ export function PropertySections() {
       {autoLayout !== null && (
         <AutoLayoutSection state={autoLayout} keymap={keymap} run={run} execute={execute} />
       )}
-      {resizing !== null && <ResizingSection state={resizing} run={run} />}
+      {placement !== null && <PlacementSection nodes={nodes} value={placement} run={run} />}
+      {(resizing !== null || limits !== null) && (
+        <Section legend="Resizing">
+          {resizing !== null && <SizingSelects state={resizing} run={run} />}
+          {limits !== null && <LimitFields nodes={nodes} fields={limits} run={run} />}
+        </Section>
+      )}
       <EffectsSection document={document} nodes={nodes} run={run} />
       {gridHolder !== null && <LayoutGridSection node={gridHolder} run={run} />}
       <BooleanSection document={document} selection={selection} keymap={keymap} run={run} />

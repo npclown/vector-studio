@@ -26,4 +26,6 @@ The failure of the first run was A06's SVG comparison, 6/255 at a limit of 6: a 
 
 Headless Chromium on SwiftShader, the merge of #644 included. `V72_OUTPUT_DIR=<dir> pnpm test:v30-export` for the image and stroke scenes: 7/7. `tooling/compare-export-pdf.py`, with PDFium against the 2x PNG: `cropped-images` 14.0/255 outside its neighbourhood (limit 16), block 6.2 (limit 16). It is drawn 8 times larger and reduced, as `flipped-content` is and for the same reason; at the plain size it reads 23.0/255.
 
+After the merge of #641 and V-78 (#650), which change the panel and the resize gesture: `pnpm test:v83-image-crop` 1/1 and `pnpm test:v68-instance-image` 1/1 in the container. NOT RUN: a headed repeat on that tree.
+
 ![Crop mode in the studio: the whole picture faint around an ellipse, with four corner handles](crop-mode.png)

@@ -1,3 +1,4 @@
+export { LIMIT_KEYS } from './layout-limits.js';
 export {
   DOCUMENT_ERROR_CODES,
   imageDataBytes,
