@@ -407,6 +407,8 @@ const DOCUMENT_COMMANDS = new Set([
   'deleteNodes',
   'groupNodes',
   'booleanNodes',
+  'outlineStrokes',
+  'simplifyPaths',
   'addEffect',
   'setEffect',
   'removeEffect',
@@ -484,6 +486,7 @@ const RELATIVE_COMMANDS: ReadonlySet<string> = new Set([
   'distributeNodes',
   'flipNodes',
   'reorderNodes',
+  'simplifyPaths',
   // MVP M3 contract, section 3 (M3-Q10).
   'movePathAnchors',
   'setPathHandle',
@@ -491,6 +494,14 @@ const RELATIVE_COMMANDS: ReadonlySet<string> = new Set([
   'removePathAnchors',
   'closePathSubpath',
   'openPathSubpath',
+]);
+
+/** The actions a key repeat does not run again; it is consumed. */
+const ONCE_PER_PRESS: ReadonlySet<string> = new Set([
+  'toggleTextStyle',
+  'flip',
+  'outlineStroke',
+  'simplify',
 ]);
 
 /**
@@ -565,6 +576,9 @@ const ERROR_CODES: ReadonlySet<string> = new Set<EditorErrorCode>([
   'editor.boolean-empty',
   'editor.boolean-too-large',
   'editor.boolean-failed',
+  'editor.no-stroke',
+  'editor.outline-too-large',
+  'editor.outline-failed',
   'editor.effect-limit',
   'editor.fill-limit',
   'editor.image-invalid',
@@ -1427,9 +1441,13 @@ class EditorCore implements Editor {
       // E41-B3: the boolean result becomes the selection, and undo restores the inputs'. A
       // result on another page than the active one is not selectable (`normalizeSelection`).
       // V32-E2: the inserted rectangles become the selection, and undo restores the old one.
-      const selects = command.type === 'booleanNodes' || command.type === 'insertImages';
+      // V75-O6: the listed layers stay selected, the replaced ones as their replacements.
+      const selects =
+        command.type === 'booleanNodes' ||
+        command.type === 'insertImages' ||
+        command.type === 'outlineStrokes';
       const selected = selects
-        ? (normalizeSelection(result.document, this.activePage, result.created) ?? [])
+        ? (normalizeSelection(result.document, this.activePage, result.ids ?? result.created) ?? [])
         : result.created;
       const entry: HistoryEntry = {
         before: base,
@@ -2124,9 +2142,8 @@ class EditorCore implements Editor {
     // clipboard event alone (section 6).
     const clipboardAction = binding.action === 'copy' || binding.action === 'cut';
     if (clipboardAction && this.selection.length === 0) return done(false);
-    // V49-E3, V53-K1: a held key would switch back and forth.
-    const alternates = binding.action === 'toggleTextStyle' || binding.action === 'flip';
-    if (alternates && event.repeat === true) return done(true);
+    // V49-E3, V53-K1: a held key would switch back and forth. V75-K1: it would act again.
+    if (event.repeat === true && ONCE_PER_PRESS.has(binding.action ?? '')) return done(true);
     return { ...this.runAction(binding), consumed: true };
   }
 
@@ -2221,6 +2238,15 @@ class EditorCore implements Editor {
         const op = (binding.args as { op: 'union' | 'subtract' | 'intersect' | 'exclude' }).op;
         return this.run({ type: 'booleanNodes', ids: selection, op });
       }
+      // V75-K1: one screen pixel at the current zoom is the strength of Simplify.
+      case 'outlineStroke':
+        return selection.length === 0
+          ? nothing
+          : this.run({ type: 'outlineStrokes', ids: selection });
+      case 'simplify':
+        return selection.length === 0
+          ? nothing
+          : this.run({ type: 'simplifyPaths', ids: selection, tolerance: 1 / this.viewport.zoom });
       case 'addAutoLayout': {
         // V-34 section 5: a wrapping frame becomes the selection.
         if (selection.length === 0) return nothing;

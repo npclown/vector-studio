@@ -496,6 +496,16 @@ export type DocumentCommand =
       ids: readonly string[];
       op: 'union' | 'subtract' | 'intersect' | 'exclude';
     }>
+  /**
+   * V-75 contract, section 2: the strokes of the listed layers and of those below them become
+   * filled paths. Returns the listed IDs, a replaced layer's exchanged for its replacement's.
+   */
+  | Readonly<{ type: 'outlineStrokes'; ids: readonly string[] }>
+  /**
+   * V-75 contract, section 3: removes the points the listed paths and those below them do not
+   * need to stay within `tolerance` page units. Relative (S1); returns the changed paths.
+   */
+  | Readonly<{ type: 'simplifyPaths'; ids: readonly string[]; tolerance: number }>
   | Readonly<{ type: 'ungroupNodes'; id: string }>
   /**
    * Moves the nodes into `parent` at `index` of its other children. Entering an auto-layout frame
@@ -960,6 +970,10 @@ export type EditorErrorCode =
   | 'editor.boolean-empty'
   | 'editor.boolean-too-large'
   | 'editor.boolean-failed'
+  // V-75 contract, section 2.
+  | 'editor.no-stroke'
+  | 'editor.outline-too-large'
+  | 'editor.outline-failed'
   // E41 contract, section 6.
   | 'editor.effect-limit'
   // V-33 SVG import contract, section 2.

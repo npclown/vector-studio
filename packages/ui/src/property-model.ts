@@ -15,6 +15,7 @@ import type {
   TextRun,
   TextRunStyle,
 } from '@vector-studio/react';
+import { outlineNotice } from './path-model.js';
 import { booleanNotice } from './boolean-model.js';
 import { effectNotice } from './effects-model.js';
 import {
@@ -590,13 +591,15 @@ export function runPropertyAction(
 
 /**
  * A refused command's code and path as the panel shows it, or '' for a success; a refused boolean
- * shows its notice (E41-U3b), and so does a refused effect add past the limits (E41-U7).
+ * shows its notice (E41-U3b), and so do a refused effect add past the limits (E41-U7) and a
+ * refused outline (V75-U2).
  */
 export const refusalText = (result: CommandResult): string =>
   result.ok
     ? ''
     : (booleanNotice(result) ??
       effectNotice(result) ??
+      outlineNotice(result) ??
       `${result.code} ${result.path ?? ''}`.trimEnd());
 
 /**

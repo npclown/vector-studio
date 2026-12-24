@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { Dash } from '@vector-studio/model';
+import { dashRun } from '../../packages/editor-core/src/dash-run.js';
 import {
+  distance,
+  signedArea,
+  type BSegment,
+} from '../../packages/editor-core/src/boolean/index.js';
+import { contoursPath, outlineContours } from '../../packages/editor-core/src/boolean-command.js';
+import { lineContent } from '../../packages/editor-core/src/projector.js';
+import {
+  fillOutline,
+  OUTLINE_MAX_SEGMENTS,
   outlineTolerance,
   strokeOutline,
   windingAt,
@@ -8,7 +18,7 @@ import {
   type StrokeStyle,
 } from '../../packages/editor-core/src/stroke-outline.js';
 import { expandDash } from '../../packages/renderer-core/src/stroke-dash.js';
-import { inStroke, subpaths, type P } from '../support/v75-stroke-oracle.js';
+import { evaluate, inStroke, subpaths, type P } from '../support/v75-stroke-oracle.js';
 
 // V-75 (docs/plans/viz-v75-outline-simplify-contract.md), V75-A01 to A03 and A05: the region of an
 // outlined stroke against an independent test of the B2 stroke rules.
@@ -170,7 +180,7 @@ describe('V75-A01: the outline covers the stroke', () => {
   it('300 random paths', { timeout: 300_000 }, () => {
     const next = random(75);
     const bad: string[] = [];
-    for (let n = 0; n < Number(process.env.V75_N ?? 300); n += 1) {
+    for (let n = 0; n < 300; n += 1) {
       const verbs: string[] = [];
       const points: number[] = [];
       const p = () => points.push(Math.round(next() * 1000) / 10, Math.round(next() * 1000) / 10);
@@ -209,4 +219,268 @@ describe('V75-A01: the outline covers the stroke', () => {
     }
     expect(bad).toEqual([]);
   });
+});
+
+/** Whether two contours of `contours`, or two segments of one, cross inside both. */
+function crossings(contours: readonly Contour[]): number {
+  const segments = contours.flat();
+  const inside = (s: BSegment, p: P) => distance(p, s.p0) > 1e-3 && distance(p, s.p1) > 1e-3;
+  const box = (s: BSegment) => {
+    const list = s.kind === 'line' ? [s.p0, s.p1] : [s.p0, s.c1, s.c2, s.p1];
+    const [xs, ys] = [list.map((p) => p.x), list.map((p) => p.y)];
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as const;
+  };
+  const at = (s: BSegment, t: number): P => {
+    const list = s.kind === 'line' ? [s.p0, s.p1] : [s.p0, s.c1, s.c2, s.p1];
+    return evaluate(list, t);
+  };
+  const boxes = segments.map(box);
+  let count = 0;
+  for (let i = 0; i < segments.length; i += 1) {
+    const [a, A] = [segments[i]!, boxes[i]!];
+    for (let j = i + 1; j < segments.length; j += 1) {
+      const [b, B] = [segments[j]!, boxes[j]!];
+      if (A[0] > B[2] || B[0] > A[2] || A[1] > B[3] || B[1] > A[3]) continue;
+      // Chords of 1/32 of each segment that properly cross.
+      const [ps, qs] = [a, b].map((s) => Array.from({ length: 33 }, (_, k) => at(s, k / 32)));
+      for (let m = 0; m < 32; m += 1) {
+        for (let n = 0; n < 32; n += 1) {
+          const [p, p2, q, q2] = [ps![m]!, ps![m + 1]!, qs![n]!, qs![n + 1]!];
+          const side = (o: P, d: P, r: P) => (d.x - o.x) * (r.y - o.y) - (d.y - o.y) * (r.x - o.x);
+          const proper =
+            side(p, p2, q) * side(p, p2, q2) < 0 && side(q, q2, p) * side(q, q2, p2) < 0;
+          if (proper && inside(a, p) && inside(b, q)) count += 1;
+        }
+      }
+    }
+  }
+  return count;
+}
+
+describe('V75-A02: the outline is clean', () => {
+  const sizes = (shape: Shape, s: StrokeStyle) =>
+    outline(shape, s)
+      .map((contour) => contour.length)
+      .sort((a, b) => a - b);
+
+  it('gives simple shapes few points', () => {
+    expect(sizes(SHAPES.rectangle!, style())).toEqual([4, 4]);
+    expect(sizes(SHAPES.line!, style())).toEqual([4]);
+    const ring = sizes(circle(50), style({ width: 4 }));
+    expect(ring).toHaveLength(2);
+    expect(Math.max(...ring)).toBeLessThanOrEqual(8);
+  });
+
+  it('leaves no crossing edges', { timeout: 60_000 }, () => {
+    for (const [name, shape] of Object.entries(SHAPES)) {
+      for (const join of ['miter', 'round', 'bevel'] as const) {
+        const contours = outline(shape, style({ join, cap: 'round' }));
+        expect(crossings(contours), `${name} ${join}`).toBe(0);
+      }
+    }
+  });
+
+  it('counters wind against outer contours', () => {
+    const [outer, inner] = [...outline(SHAPES.rectangle!, style())]
+      .map((contour) => signedArea(contour))
+      .sort((a, b) => Math.abs(b) - Math.abs(a));
+    expect(Math.sign(outer!)).toBe(-Math.sign(inner!));
+  });
+
+  it('refuses more than 4,096 dashes and more segments than the limit', () => {
+    const dash = (length: number) =>
+      strokeOutline(
+        { ...line(0, 0, length, 0), fillRule: 'nonzero' },
+        style({ width: 1, dash: { pattern: [1, 1], phase: 0 } }),
+      );
+    expect(dash(8191).ok).toBe(true);
+    expect(dash(8193)).toEqual({ ok: false, code: 'too-large' });
+    // 256 lines of round dashes with a round cap at each end.
+    const many: Shape = {
+      verbs: Array.from({ length: 512 }, (_, i) => (i % 2 === 0 ? 'move' : 'line')),
+      points: Array.from({ length: 256 }, (_, i) => [0, i * 9, 300, i * 9]).flat(),
+    };
+    const round = style({ width: 2, cap: 'round', dash: { pattern: [6, 14], phase: 0 } });
+    const result = strokeOutline({ ...many, fillRule: 'nonzero' }, round);
+    const total = result.ok ? result.contours.flat().length : Infinity;
+    expect(total <= OUTLINE_MAX_SEGMENTS || !result.ok).toBe(true);
+  });
+
+  it('gives nothing for a butt-capped point', () => {
+    const source = { ...SHAPES.point!, fillRule: 'nonzero' as const };
+    expect(strokeOutline(source, style())).toEqual({ ok: false, code: 'empty' });
+  });
+
+  it('keeps large strokes under 5 s', { timeout: 30_000 }, () => {
+    const next = random(9);
+    const scribble: number[] = [500, 500];
+    for (let i = 0; i < 2000; i += 1) {
+      scribble.push(scribble.at(-2)! + next() * 60 - 30, scribble.at(-2)! + next() * 60 - 30);
+    }
+    const start = performance.now();
+    outline(line(...scribble), style({ width: 3 }));
+    const drawn = performance.now();
+    const length = 4000;
+    const wave = cubic(0, 0, length / 3, 900, (2 * length) / 3, -900, length, 0);
+    const dashes = outline(wave, style({ width: 1, dash: { pattern: [0.6, 0.5], phase: 0 } }));
+    expect(dashes.length).toBeGreaterThan(3500);
+    expect(drawn - start).toBeLessThan(5000);
+    expect(performance.now() - drawn).toBeLessThan(5000);
+  });
+
+  it('draws the same region when the engine refuses a set of pieces', () => {
+    // 300 crossing strokes in a small box are past what the engine takes in one union.
+    const next = random(12);
+    const points = Array.from({ length: 602 }, () => Math.round(next() * 1000) / 10);
+    const shape = line(...points);
+    expect(wrong(shape, style({ width: 0.4 }), 300, 3)).toEqual([]);
+  });
+});
+
+describe('V75-A03: dashes and arrowheads match the renderer and the projector', () => {
+  it('splits as `expandDash` does', () => {
+    const dashes: Dash[] = [
+      { pattern: [12, 8], phase: 0 },
+      { pattern: [15, 5, 3], phase: 7 },
+      { pattern: [30, 1], phase: 20 },
+      { pattern: [0, 14], phase: -3 },
+      { pattern: [500, 1], phase: 0 },
+      { pattern: [5, 0], phase: 0 },
+    ];
+    for (const [name, shape] of Object.entries(SHAPES)) {
+      if (name === 'point') continue;
+      for (const dash of dashes) {
+        const expected = expandDash(shape.verbs as never, shape.points, dash);
+        if (expected.status === 'dash-limit') throw new Error('dash-limit');
+        const segments = outlineContours(shape, [1, 0, 0, 1, 0, 0])[0]!;
+        const isClosed = shape.verbs.at(-1) === 'close';
+        // `outlineContours` closes an open subpath with a line.
+        const open = isClosed ? segments : segments.slice(0, -1);
+        const run = { segments: open, closed: isClosed, at: open[0]!.p0 };
+        const ends = (list: readonly { p0: P; p1: P }[], at: P) => [
+          list[0]?.p0 ?? at,
+          list.at(-1)?.p1 ?? at,
+        ];
+        const mine = dashRun(run, dash)!.map((r) => ends(r.segments, r.at));
+        const theirs = subpaths(expected.path.verbs, expected.path.points).map((sub) =>
+          ends(
+            sub.segs.map((s) => ({ p0: s[0]!, p1: s.at(-1)! })),
+            sub.at,
+          ),
+        );
+        const order = (list: P[][]) =>
+          list
+            .map((e) => e.map((p) => [p.x, p.y]))
+            .sort((a, b) => a[0]![0]! - b[0]![0]! || a[0]![1]! - b[0]![1]!);
+        const [a, b] = [order(mine), order(theirs)];
+        expect(a.length, `${name} ${JSON.stringify(dash)}`).toBe(b.length);
+        const total = Math.hypot(200, 200);
+        a.flat(2).forEach((v, i) => {
+          expect(Math.abs(v - b.flat(2)[i]!)).toBeLessThan(1e-6 * total);
+        });
+      }
+    }
+  });
+
+  it('covers the arrows the projector draws', () => {
+    const base = {
+      id: 'l',
+      parent: 'p',
+      name: 'Line',
+      type: 'line',
+      frame: { x: 0, y: 0, width: 120, height: 50 },
+      rotation: 0,
+      constraints: { horizontal: 'start', vertical: 'start' },
+      opacity: 1,
+      visible: true,
+      effects: [],
+      blendMode: 'normal',
+      points: [0, 0, 1, 1],
+    } as const;
+    const next = random(5);
+    for (const [startArrow, endArrow] of [
+      ['none', 'triangle'],
+      ['triangle', 'triangle'],
+      ['line', 'triangle'],
+      ['line', 'line'],
+    ] as const) {
+      for (const dash of [null, { pattern: [9, 5], phase: 2 }]) {
+        for (const cap of ['butt', 'round', 'square'] as const) {
+          const stroke = {
+            ...style({ width: 6, cap, dash }),
+            color: { r: 0, g: 0, b: 0, a: 1 },
+          };
+          const content = lineContent({ ...base, startArrow, endArrow, stroke });
+          if (content.style.stroke !== null) continue;
+          const source = { ...content.geometry, fillRule: 'nonzero' as const };
+          const result = fillOutline(source, 6);
+          if (!result.ok) throw new Error(result.code);
+          expect(crossings(result.contours)).toBe(0);
+          const pieces = outlineContours(source, [1, 0, 0, 1, 0, 0]);
+          for (let i = 0; i < 1500; i += 1) {
+            const p = { x: next() * 170 - 25, y: next() * 100 - 25 };
+            const same = (windingAt(pieces, p) !== 0) === (windingAt(result.contours, p) !== 0);
+            if (same) continue;
+            const edge = pieces.flat().some((s) => {
+              const d = { x: s.p1.x - s.p0.x, y: s.p1.y - s.p0.y };
+              const l = d.x * d.x + d.y * d.y;
+              const t = Math.min(1, Math.max(0, ((p.x - s.p0.x) * d.x + (p.y - s.p0.y) * d.y) / l));
+              return Math.hypot(s.p0.x + t * d.x - p.x, s.p0.y + t * d.y - p.y) < 0.05;
+            });
+            expect(edge, `${startArrow} ${endArrow} ${cap} ${JSON.stringify(p)}`).toBe(true);
+          }
+        }
+      }
+    }
+  });
+});
+
+describe('V75-A05: strokes inside and outside the edge', () => {
+  // A counter that winds the same way, so `evenodd` makes the hole.
+  const ring: Shape = {
+    verbs: [...SHAPES.rectangle!.verbs, 'move', 'line', 'line', 'line', 'close'],
+    points: [...SHAPES.rectangle!.points, 25, 20, 75, 20, 75, 45, 25, 45],
+  };
+  const cases: [string, Shape, 'nonzero' | 'evenodd'][] = [
+    ['square', SHAPES.rectangle!, 'nonzero'],
+    ['ring', ring, 'evenodd'],
+    ['star, nonzero', SHAPES.star!, 'nonzero'],
+    ['star, evenodd', SHAPES.star!, 'evenodd'],
+    ['circle', circle(40), 'nonzero'],
+  ];
+  for (const [name, shape, fillRule] of cases) {
+    it(name, () => {
+      const s = style({ width: 4, join: 'round' });
+      const oracle = subpaths(shape.verbs, shape.points);
+      const fill = outlineContours(shape, [1, 0, 0, 1, 0, 0]);
+      const filled = (p: P) =>
+        fillRule === 'nonzero' ? windingAt(fill, p) !== 0 : windingAt(fill, p) % 2 !== 0;
+      const next = random(6);
+      for (const align of ['inside', 'outside'] as const) {
+        const result = strokeOutline({ ...shape, fillRule }, s, align);
+        if (!result.ok) throw new Error(result.code);
+        expect(crossings(result.contours)).toBe(0);
+        const wide = (p: P) =>
+          inStroke(p, oracle, { ...s, width: 8 }, []) && filled(p) === (align === 'inside');
+        let strays = 0;
+        for (let i = 0; i < 3000; i += 1) {
+          const p = { x: next() * 130 - 15, y: next() * 130 - 15 };
+          const inside = windingAt(result.contours, p) !== 0;
+          if (inside === wide(p)) continue;
+          const beside = Array.from({ length: 8 }, (_, k) => (k * Math.PI) / 4).some(
+            (a) => wide({ x: p.x + 0.05 * Math.cos(a), y: p.y + 0.05 * Math.sin(a) }) === inside,
+          );
+          if (!beside) strays += 1;
+        }
+        expect(strays, align).toBe(0);
+      }
+    });
+  }
+});
+
+/** The outline as path data keeps its contours. */
+it('V75-O3: contours survive as path data', () => {
+  const contours = outline(SHAPES.star!, style());
+  const { verbs, points } = contoursPath(contours);
+  expect(outlineContours({ verbs, points }, [1, 0, 0, 1, 0, 0])).toEqual(contours);
 });

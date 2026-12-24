@@ -258,19 +258,72 @@ export function fitSingleCubic(
   tolerance: number,
   iterations = 8,
 ): { curve: Cubic; error: number } {
-  const last = points.length - 1;
-  let u = chordParameters(points, 0, last);
-  let curve = generate(points, 0, last, u, t1, t2);
-  let { error } = maxError(points, 0, last, curve, u);
-  let best = { curve, error };
-  for (let i = 0; i < iterations && best.error > tolerance * tolerance; i += 1) {
-    const c = curve;
-    u = u.map((t, k) => newton(c, points[k]!, t));
-    curve = generate(points, 0, last, u, t1, t2);
-    ({ error } = maxError(points, 0, last, curve, u));
-    if (error < best.error) best = { curve, error };
+  // The steps of `fitRange` without its splits and, for speed, without a vector per term.
+  const n = points.length;
+  const p0 = points[0]!;
+  const p3 = points[n - 1]!;
+  const chord = dist(p0, p3);
+  const t12 = dot(t1, t2);
+  const u = chordParameters(points, 0, n - 1);
+  let best = { alpha1: 0, alpha2: 0, error: Infinity };
+  for (let round = 0; ; round += 1) {
+    let c00 = 0;
+    let c01 = 0;
+    let c11 = 0;
+    let x0 = 0;
+    let x1 = 0;
+    for (let i = 0; i < n; i += 1) {
+      const t = u[i]!;
+      const mt = 1 - t;
+      const b1 = 3 * mt * mt * t;
+      const b2 = 3 * mt * t * t;
+      const start = mt * mt * mt + b1;
+      const end = b2 + t * t * t;
+      const x = points[i]!.x - p0.x * start - p3.x * end;
+      const y = points[i]!.y - p0.y * start - p3.y * end;
+      c00 += b1 * b1;
+      c01 += b1 * b2 * t12;
+      c11 += b2 * b2;
+      x0 += b1 * (t1.x * x + t1.y * y);
+      x1 += b2 * (t2.x * x + t2.y * y);
+    }
+    const det = c00 * c11 - c01 * c01;
+    let alpha1 = det === 0 ? 0 : (x0 * c11 - x1 * c01) / det;
+    let alpha2 = det === 0 ? 0 : (c00 * x1 - c01 * x0) / det;
+    const epsilon = 1e-6 * chord;
+    if (!(alpha1 > epsilon) || !(alpha2 > epsilon) || alpha1 > 2 * chord || alpha2 > 2 * chord) {
+      alpha1 = chord / 3;
+      alpha2 = chord / 3;
+    }
+    // The curve as `((a t + b) t + c) t + p0`.
+    const x1c = 3 * t1.x * alpha1;
+    const y1c = 3 * t1.y * alpha1;
+    const x2 = p3.x + t2.x * alpha2;
+    const y2 = p3.y + t2.y * alpha2;
+    const bx = 3 * (x2 - p0.x) - 2 * x1c;
+    const by = 3 * (y2 - p0.y) - 2 * y1c;
+    const ax = p3.x - p0.x - x1c - bx;
+    const ay = p3.y - p0.y - y1c - by;
+    let error = 0;
+    for (let i = 1; i < n - 1; i += 1) {
+      const t = u[i]!;
+      const x = ((ax * t + bx) * t + x1c) * t + p0.x - points[i]!.x;
+      const y = ((ay * t + by) * t + y1c) * t + p0.y - points[i]!.y;
+      error = Math.max(error, x * x + y * y);
+      // One Newton step to a nearer point, for the next round.
+      const dx = (3 * ax * t + 2 * bx) * t + x1c;
+      const dy = (3 * ay * t + 2 * by) * t + y1c;
+      const slope = dx * dx + dy * dy + x * (6 * ax * t + 2 * bx) + y * (6 * ay * t + 2 * by);
+      const next = Math.abs(slope) < 1e-12 ? t : t - (x * dx + y * dy) / slope;
+      u[i] = Number.isFinite(next) ? Math.min(1, Math.max(0, next)) : t;
+    }
+    if (error < best.error) best = { alpha1, alpha2, error };
+    if (round >= iterations || best.error <= tolerance * tolerance) break;
   }
-  return { curve: best.curve, error: Math.sqrt(best.error) };
+  return {
+    curve: [p0, add(p0, scale(t1, best.alpha1)), add(p3, scale(t2, best.alpha2)), p3],
+    error: Math.sqrt(best.error),
+  };
 }
 
 function endTangent(points: readonly Vec[], from: number, step: 1 | -1): Vec {

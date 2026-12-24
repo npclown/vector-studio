@@ -427,12 +427,12 @@ class RunPieces {
       t0: tangentAt(seg, 0),
       t1: tangentAt(seg, 1),
     }));
-    const joins: [Part, Part][] = [];
+    const joins = new Map<Part, Part>();
     parts.forEach((part, i) => {
       const next = parts[i + 1] ?? (run.closed ? parts[0]! : null);
       if (next === null) return;
       if (Math.abs(angleBetween(part.t1, next.t0)) * r > tau) {
-        joins.push([part, next]);
+        joins.set(part, next);
         return;
       }
       // O2: directions this close meet in one shared normal.
@@ -441,8 +441,12 @@ class RunPieces {
       next.t0 = mean;
     });
     if (!run.closed && parts.length === 1 && this.single(parts[0]!)) return;
-    for (const part of parts) this.sweep(part);
-    for (const [a, b] of joins) this.join(a, b);
+    // In order along the run, so that the halves `united` makes hold neighbours.
+    for (const part of parts) {
+      this.sweep(part);
+      const next = joins.get(part);
+      if (next !== undefined) this.join(part, next);
+    }
     if (run.closed) return;
     const first = parts[0]!;
     const last = parts[parts.length - 1]!;
@@ -719,7 +723,7 @@ function tidied(contours: readonly Contour[], tau: number): BSegment[][] {
   const out: BSegment[][] = [];
   for (const contour of contours) {
     const length = contour.reduce((sum, s) => sum + distance(s.p0, s.p1), 0);
-    if (Math.abs(signedArea(contour)) <= tau * length) continue;
+    if (Math.abs(signedArea(contour)) <= (tau / 4) * length) continue;
     const joined: BSegment[] = [];
     for (const s of contour) {
       const last = joined[joined.length - 1];
