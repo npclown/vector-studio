@@ -123,10 +123,10 @@ describe('E23 U3 paint shader variants (section 4, Pipelines; E23-A08 hash part)
     }).toEqual({
       analytic: '06b0839c15b93141d1caa72596484b0aa02f53e74f1e58b74959fb5b92af527d',
       mesh: '1986fd23ccd14b745c039d11afc938fdeec009768c7d2f266f38ce5010df59ee',
-      analyticClip: '8d2cd6f84c65b9210f30bb27162e6f39e692e7e2f7e2eae1568f5cd2a4232b8d',
-      meshClip: '07336225c7571364e4f5197d82301c806af77e1b18aee09ee8cb12c769cea8f4',
-      analyticMask: '5516d032c1acaca8cf98abc4149e94b8a1849553ede367f3a84b46aced5859c1',
-      meshMask: '91f04c22dad73e04f5c4c37aab6b9fbd72cce904b2b27a773dc236c10517655b',
+      analyticClip: '07b78efc4cd7143402b8ad61bb1b825b30cc64e07144324f4dd0a417cf920657',
+      meshClip: '476d3c7fd4190dfefa252090d1ae87cdd5e6d331ad0b7eab6c022aa96e571787',
+      analyticMask: 'b3404f383c3435ccc1fcca2254595828e6e1fba0cf92c9b47833f9adde95b992',
+      meshMask: 'f4c4b6031c636bb63294e84622ddb1a93e34a3efe384ab400d9301299db52d38',
     });
     for (const code of [PRIMITIVE_ANALYTIC_SHADER, MESH_FILL_SHADER, MESH_FILL_CLIP_SHADER]) {
       expect(code).not.toContain('paintValue');

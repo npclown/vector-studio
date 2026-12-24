@@ -12,7 +12,7 @@ At 6e9963e0, a fresh clone after install and build:
 These runs do not replace the main PC's.
 
 - **V87-A03** (`test:v87-swiftshader`): 25 scenes at 1x and 4x against the CPU oracle, interior 0.00/255 (limit 2), edges 1.16/255 at 1x and 1.20/255 at 4x (limit 4).
-- **V87-A04**: the SHA-256 of every P4 rect, mask, nesting and opacity scene at 1x and 4x is the same before and after the renderer change (3f9577c9 against the renderer commit of this branch). The throwaway spec and its hashes were not kept, so the main PC's `p4-clip-mask.spec.ts` above is the repeatable part of A04.
+- **V87-A04**: the SHA-256 of every P4 rect, mask, nesting and opacity scene at 1x and 4x is the same before and after the renderer change (3f9577c9 against the renderer commit of this branch). The throwaway spec and its hashes were not kept, so the main PC's `p4-clip-mask.spec.ts` above is the repeatable part of A04. After the shorter shader code (contract, K2's amendment of 2026-12-24) the comparison was repeated: the 176 frames that the images tests of `p4-clip-mask.spec.ts` capture at DPR 1, 1x and 4x, have the same SHA-256 each with the code of f5867b0c and with the new code (the list of them hashes to `ddd06ce842a0b5d71ae139d6725d66637809b8fd4ed46bacb0c474a51fa6675f`), and both tests pass.
 - **V87-A10 and A11** (`test:v87-frame-corners`): 8/8. The printed `A05` label is the export suite's own (the SVG against the PNG, V-45), not V87-A05.
 
 ```text

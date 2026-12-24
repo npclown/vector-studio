@@ -75,24 +75,11 @@ struct ClipState {
 @group(${CLIP_BIND_GROUP_INDEX}) @binding(${CLIP_BINDINGS.state}) var<uniform> clipState: ClipState;
 @group(${CLIP_BIND_GROUP_INDEX}) @binding(${CLIP_BINDINGS.mask}) var clipMask: texture_2d<f32>;
 
-fn clipSegmentDistance(point: vec2f, start: vec2f, end: vec2f) -> f32 {
-  let delta = end - start;
-  let denominator = dot(delta, delta);
-  if (denominator == 0.0) {
-    return distance(point, start);
-  }
-  let amount = clamp(dot(point - start, delta) / denominator, 0.0, 1.0);
-  return distance(point, start + amount * delta);
-}
-
+// P4-K1's signed distance to the rectangle's outline, in closed form: the same value as the
+// nearest of the four edges, with a fraction of the code.
 fn clipRectangleDistance(point: vec2f, size: vec2f) -> f32 {
-  var boundaryDistance = 1e30;
-  boundaryDistance = min(boundaryDistance, clipSegmentDistance(point, vec2f(0.0, 0.0), vec2f(size.x, 0.0)));
-  boundaryDistance = min(boundaryDistance, clipSegmentDistance(point, vec2f(size.x, 0.0), vec2f(size.x, size.y)));
-  boundaryDistance = min(boundaryDistance, clipSegmentDistance(point, vec2f(size.x, size.y), vec2f(0.0, size.y)));
-  boundaryDistance = min(boundaryDistance, clipSegmentDistance(point, vec2f(0.0, size.y), vec2f(0.0, 0.0)));
-  let inside = point.x >= 0.0 && point.y >= 0.0 && point.x <= size.x && point.y <= size.y;
-  return select(boundaryDistance, -boundaryDistance, inside);
+  let beyond = max(-point, point - size);
+  return length(max(beyond, vec2f(0.0))) + min(max(beyond.x, beyond.y), 0.0);
 }
 
 // One lane per corner, in the order of the radii: the offset from the point to the centre of the

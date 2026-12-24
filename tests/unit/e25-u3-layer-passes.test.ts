@@ -173,12 +173,12 @@ describe('E25 U3 layer variant sources (section 4; E25-A08 hash part)', () => {
     }).toEqual({
       analytic: '06b0839c15b93141d1caa72596484b0aa02f53e74f1e58b74959fb5b92af527d',
       mesh: '1986fd23ccd14b745c039d11afc938fdeec009768c7d2f266f38ce5010df59ee',
-      analyticClip: '8d2cd6f84c65b9210f30bb27162e6f39e692e7e2f7e2eae1568f5cd2a4232b8d',
-      meshClip: '07336225c7571364e4f5197d82301c806af77e1b18aee09ee8cb12c769cea8f4',
+      analyticClip: '07b78efc4cd7143402b8ad61bb1b825b30cc64e07144324f4dd0a417cf920657',
+      meshClip: '476d3c7fd4190dfefa252090d1ae87cdd5e6d331ad0b7eab6c022aa96e571787',
       analyticPaint: '6db0473154c502aad249a997fb26768b704542ef45ea56e83081c0fc17086787',
-      analyticPaintClip: '0838771550dcc2af89952c6a4173d9f3806cf862c344716e5dcda2102d4cd76a',
+      analyticPaintClip: '07480606eae2273abc63f8c2ecea2938a3839b75b23016b5baa46cf67ae494f8',
       meshPaint: 'b5eb6d5f914fc97003f781d3eaf7043f13c5b8df3babd84936cc7c96cd346cf0',
-      meshPaintClip: '0b0ae20b552233c424452edb02c114ccd2eb3bb8e62d84c953de26b200c1cc12',
+      meshPaintClip: 'ce5da04badc8d7f8c3ed5f6f8d4e0fdd18be7d9239910ee0a7e94b1e4c774724',
     });
   });
 
