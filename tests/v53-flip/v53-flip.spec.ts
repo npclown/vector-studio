@@ -398,6 +398,15 @@ test('V67-A07 an image, a text and an instance are drawn and exported mirrored',
       svg: picturesOf(boxes, await exported(page, board!, 'svg', at)),
     };
   };
+  // An inserted image decodes in the background, and frames until then are drawn without it.
+  await ok(page, { type: 'setSelection', ids: [] });
+  await expect
+    .poll(
+      async () =>
+        picturesOf(boxes, await pixels(page, at)).every((shown) => rightmost(shown, 'r') >= 0),
+      { message: 'every layer is on the canvas', timeout: 30_000 },
+    )
+    .toBe(true);
   const before = await shots();
   for (const axis of ['horizontal', 'vertical'] as const) {
     for (const id of [image!, text!, instance!]) {
