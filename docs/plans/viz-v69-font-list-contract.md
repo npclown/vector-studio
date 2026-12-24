@@ -22,16 +22,16 @@ A row shows the name in the interface font and a sample, `Aa가`, in the font it
 
 **V69-F3 choosing.** Typing filters to one list without groups: families whose name, or Korean name for the common Korean ones (맑은 고딕 for Malgun Gothic, before and after F4), contains the text; names that start with it come first. The arrow keys move the highlight and wrap around. A click on a row, or Enter on the highlighted one, takes it: one `setTextStyle { family }` over the same range as before, one undo step, none when nothing changes. Then the list closes. After a click the focus goes to the arrow button, from where the studio gives it back to the canvas (V-57), so text editing goes on; after Enter it stays in the field. The arrow button belongs to the M8-R4 text edit focus target, as the field does.
 
-The list closes without choosing on Escape (which also restores the field's value), when the focus leaves the field, when the selection changes, when the panel scrolls the field away from it, and when the window is resized. While the *window* loses focus (Alt+Tab, the browser's permission prompt) nothing is committed, restored or closed. Keys that belong to an IME composition are ignored.
+The list closes without choosing on Escape (which also restores the field's value, with the list closed too), when the focus leaves the field, when the selection changes, when the panel scrolls the field away from it, and when the window is resized. While the *window* loses focus (Alt+Tab, the browser's permission prompt) nothing is committed, restored or closed. Keys that belong to an IME composition are ignored.
 
-**V69-F4 all installed fonts.** Where the browser has `queryLocalFonts` (Chromium), the list ends with a row, `Show all installed fonts`, reached like any other. It calls the function, for which the browser may ask the user. The result is kept for the rest of the page's life. When the Permissions API says `local-fonts` is granted already, opening the list loads them without the row; when it cannot say, the row stays. After a refusal the list keeps its rows and says `Fonts are blocked for this site. Allow them in the site settings.`; after any other failure or an empty result, `The browser did not list the fonts.` The row stays for another try. The names are kept in memory only and never stored or sent; a document stores only the family chosen.
+**V69-F4 all installed fonts.** Where the browser has `queryLocalFonts` (Chromium), the list ends with a row, `Show all installed fonts`, reached like any other. It calls the function, for which the browser may ask the user. The result is kept for the rest of the page's life. When the Permissions API says `local-fonts` is granted already, opening the list loads them without the row; when it cannot say, the row stays. After a refusal the list keeps its rows and says `Fonts are blocked for this site. Allow them in the site settings.`; after any other failure or an empty result, `The browser did not list the fonts.` The row stays for another try. Fonts that arrive while the list is open keep the highlight on the same row. When the automatic load fails, nothing is said and the row stays. The names are kept in memory only and never stored or sent; a document stores only the family chosen.
 
 **V69-F5 typed names.** The first rule that fits decides:
 
 | Text in the field | Enter | Leaving the field |
 | --- | --- | --- |
-| Unchanged | Closes the list | Nothing |
 | A row was highlighted with the arrow keys | Takes that row | The rules below |
+| Unchanged | Closes the list | Nothing |
 | A listed name or a Korean name, ASCII case ignored (`Missing` ones too) | Commits the listed name, in the document's spelling first | The same |
 | Another name the browser can draw | Commits it as typed | The same |
 | Part of a listed name (a search) | Takes the first match, which is highlighted; opens the list if it is closed | Restores the old value, no command |
@@ -43,10 +43,10 @@ No command, schema, port or stored format changes, and no public export changes.
 
 ## 3. Acceptance criteria
 
-- **V69-A1** F2, F3, F5 (model): grouping, sort, duplicates, `Missing`, filter order, Korean names before and after F4, and every row of the F5 table. Unit tests.
+- **V69-A1** F2, F3, F5 (model): grouping, sort, duplicates, `Missing`, filter order, Korean names before and after F4, and what a typed text means in the F5 table. Unit tests; the table's Enter, leaving and highlight cases are in A3's spec.
 - **V69-A2** F1 (markup): `combobox` with `aria-expanded`, `aria-controls` and its label, disabled at a caret and for several nodes, the list absent until opened. Unit tests; existing panel tests pass unchanged.
 - **V69-A3** in the studio: open by button and choose by click, the run changes in one undo step and typing goes on in text edit mode over the same selection, also with a drawable draft typed first; choose by keyboard; filter; Escape; a partial name then a canvas press changes nothing; a window blur with a draft typed runs no command and keeps the list, the text edit mode and the selection; Enter during a composition does nothing; the list is inside the window at the bottom of a short one. `test:v69-font-list`, headless in the cloud and headed in Chrome and Edge on the main PC.
-- **V69-A4** F4: with a stubbed `queryLocalFonts` returning 600 families, refusing, and returning nothing, by click and by keyboard, the list behaves as written; with the real one and the permission granted by the test, a headed run lists more families than before it. The browser's own prompt cannot be pressed by the test: a hand check presses it and looks for the list still open with all fonts.
+- **V69-A4** F4: with a stubbed `queryLocalFonts` returning 600 families, refusing, and returning nothing, by click and by keyboard, the list behaves as written; with the real one and the permission granted by the test, a headed run lists more families than before it. The browser's own prompt cannot be pressed by the test: a hand check presses it and looks for the list still open with all fonts, and leaves the window with Alt+Tab while the list is open.
 - **V69-A5** a family chosen from the list (a test web font registered for it) changes the text's measured width. Same spec.
 - **V69-A6** `pnpm check`, `test:v49-text-styles`, `test:v57-canvas-focus`, `test:v58-rename-pages`, `test:m6b-next-host` and `test:m8-next-host` pass.
 
@@ -58,6 +58,7 @@ No command, schema, port or stored format changes, and no public export changes.
 - A host page's own web fonts, icon fonts included, are listed.
 - Text that only an instance override holds does not count for *In this document*.
 - The sample falls back per character, as the canvas does, so a Latin font shows `가` in the fallback font.
+- In text edit mode, a press on an empty part of the canvas ends the mode before the field is left, so an uncommitted name is dropped. The other run fields (size, colour) do the same today.
 - At a caret, and for several selected nodes, the field stays disabled as before (M8-Q9).
 
 ## 5. Choices (adopted as recommended, 2026-12-24)
@@ -67,6 +68,9 @@ No command, schema, port or stored format changes, and no public export changes.
 - **Unlisted partial names.** (a) Treated as a search, with a row to use them as typed (recommended: otherwise searching `mal` and clicking away would set a font called "mal"). (b) Committed as typed. Adopted (a).
 
 ## 6. Record
+
 - Contract review r1 (2026-12-24): NOT READY, two blocking findings (focus and window blur undefined; commit rules in conflict), ten should-fix and eight nits; all applied.
 - V69-F3's closing rule changed while implementing: the list closes when a scroll moved the field, not on any scroll, because a scroll that ends just before the press reports itself after it.
-- Container run (2026-12-24, Node 24.22.1, headless Chromium), all PASS: `test:v69-font-list` 10 with 1 skipped (the real installed fonts need a desktop browser), `test:v57-canvas-focus` 11, `test:v58-rename-pages` 6, `test:v49-text-styles` 6, `test:m8-next-host` 18. `test:m6b-next-host` NOT RUN there (it needs headed Chrome and Edge). `test:unit`: 6925 of 6926; the one failure, the V34-A08 time limit (5.9 ms against 5 ms), came while other tests loaded the machine and passed when run alone. Screenshots, looked at: [the list](../evidence/v69/font-list.png), [filtered](../evidence/v69/font-list-filter.png).
+- Container run (2026-12-24, Node 24.22.1, headless Chromium), all PASS: `test:v69-font-list` 12 with 1 skipped (the real installed fonts need a desktop browser), `test:v57-canvas-focus` 11, `test:v58-rename-pages` 6, `test:v49-text-styles` 6, `test:m8-next-host` 18. `test:m6b-next-host` 19. The format, lint, type and boundary checks pass (the parts of `pnpm check`). `test:unit`: 6925 of 6926; the one failure, the V34-A08 time limit (5.9 ms against 5 ms), came while other tests loaded the machine and passed when run alone. Screenshots, looked at: [the list](../evidence/v69/font-list.png), [filtered](../evidence/v69/font-list-filter.png).
+- Contract and diff review (2026-12-24, on the first commit): both NOT READY, one blocking finding each: the highlight was kept by row number, so fonts that arrived late moved it and Enter took another font (fixed, with a test), and two rows of the F5 table stood in the wrong order. The seven should-fix are applied or disclosed in section 4; of the nits, all but one: the list does not follow a panel that moves without a scroll.
+- NOT RUN so far: every headed run, the list with real installed fonts, and the hand check of A4.

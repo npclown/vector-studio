@@ -65,6 +65,9 @@ const ROW_STYLE: CSSProperties = {
   contentVisibility: 'auto',
 };
 
+const rowKey = (group: Group, option: Option): string =>
+  option.kind === 'font' ? `${group.label ?? ''} ${option.entry.family}` : `# ${option.kind}`;
+
 /** What the browser and the document offered when the list opened (V69-F2). */
 type Offer = Readonly<{ list: FontList; canDraw: (family: string) => boolean }>;
 
@@ -92,8 +95,8 @@ export function FontField({
   const [draft, setDraft] = useState(shown);
   const [invalid, setInvalid] = useState(false);
   const [offer, setOffer] = useState<Offer | null>(null);
-  /** The row the arrow keys moved to, or null for the typed text's own row. */
-  const [moved, setMoved] = useState<number | null>(null);
+  /** The key of the row the arrow keys moved to, or null for the typed text's own row. */
+  const [moved, setMoved] = useState<string | null>(null);
   const [note, setNote] = useState<keyof typeof NOTES | null>(null);
   const [place, setPlace] = useState<CSSProperties | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -103,6 +106,8 @@ export function FontField({
   const fieldTop = useRef(0);
   /** A choice moves focus to the button; that blur is not the user leaving the field. */
   const choosing = useRef(false);
+  /** The browser has been asked for the installed fonts and has not answered. */
+  const asking = useRef(false);
   const id = useId();
 
   // As `TextField`: a new value or target replaces the draft, during render. A new target, or a
@@ -138,10 +143,13 @@ export function FontField({
     return [{ label: null, options: [...fonts(matchFonts(list, text)), ...use, ...installed] }];
   }, [offer, filtering, text]);
   const options = groups.flatMap((group) => group.options);
+  // Rows by key, so a list that is read again keeps the highlight on the same row.
+  const keys = groups.flatMap((group) => group.options.map((option) => rowKey(group, option)));
 
   /** The row that stands for the field's text: the current family, or what Enter would take. */
   const typedRow = (): number => {
     if (offer === null) return -1;
+    if (text === '') return -1;
     let family = shown;
     if (filtering) {
       const typed = typedFont(text, offer.list, offer.canDraw);
@@ -153,7 +161,8 @@ export function FontField({
       (option) => option.kind === 'font' && foldName(option.entry.family) === wanted,
     );
   };
-  const active = moved !== null && moved < options.length ? moved : typedRow();
+  const movedTo = moved === null ? -1 : keys.indexOf(moved);
+  const active = movedTo >= 0 ? movedTo : typedRow();
 
   /** Reads the browser's fonts again. */
   const read = (): Offer | null => {
@@ -179,8 +188,10 @@ export function FontField({
   };
 
   const latest = useRef(read);
+  const isOpen = useRef(open);
   useEffect(() => {
     latest.current = read;
+    isOpen.current = open;
   });
   // While open: a web font that loads, and an earlier permission, change the list; a scroll of
   // the panel or a resize would leave it away from its field.
@@ -235,7 +246,7 @@ export function FontField({
     else if (top + ROW_HEIGHT > list.scrollTop + list.clientHeight) {
       list.scrollTop = top + ROW_HEIGHT - list.clientHeight;
     }
-  }, [active, offer, place]);
+  }, [active, offer, place, text]);
 
   const send = (family: string) => {
     close();
@@ -245,12 +256,14 @@ export function FontField({
   /** Takes a row, by pointer or by Enter. */
   const choose = (option: Option, byPointer: boolean) => {
     if (option.kind === 'installed') {
+      if (asking.current) return;
+      asking.current = true;
       setNote(null);
       void loadInstalled().then((result) => {
+        asking.current = false;
         if (result !== 'loaded') setNote(result);
         // Closed meanwhile: the next opening reads the new fonts.
-        else setOffer((last) => (last === null ? null : latest.current()));
-        setMoved(null);
+        else if (isOpen.current) setOffer(latest.current());
       });
       return;
     }
@@ -263,7 +276,8 @@ export function FontField({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.nativeEvent.isComposing) return;
+    // Safari ends a composition with an Enter that only its key code (229) tells apart.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       if (!open) {
@@ -272,16 +286,16 @@ export function FontField({
       } else if (options.length > 0) {
         const step = event.key === 'ArrowDown' ? 1 : -1;
         const from = active < 0 && step < 0 ? 0 : active;
-        setMoved((from + step + options.length) % options.length);
+        setMoved(keys[(from + step + options.length) % options.length]!);
       }
-    } else if (event.key === 'Escape' && open) {
+    } else if (event.key === 'Escape' && (open || draft !== shown)) {
       event.stopPropagation();
       close();
       setDraft(shown);
       setInvalid(false);
     } else if (event.key === 'Enter') {
-      if (open && moved !== null && options[moved] !== undefined) {
-        choose(options[moved], false);
+      if (open && movedTo >= 0) {
+        choose(options[movedTo]!, false);
         return;
       }
       if (draft === shown) {
@@ -425,7 +439,8 @@ export function FontField({
                   index += 1;
                   const at = index;
                   const family = option.kind === 'font' ? option.entry.family : null;
-                  const current = value !== null && family === value;
+                  const current =
+                    value !== null && family !== null && foldName(family) === foldName(value);
                   return (
                     <div
                       key={option.kind === 'font' ? `font ${option.entry.family}` : option.kind}
@@ -451,11 +466,13 @@ export function FontField({
               </div>
             ))}
           </div>
-          {note !== null && (
-            <p role="status" data-testid="font-note" style={{ margin: 0, padding: '4px 8px' }}>
-              {NOTES[note]}
-            </p>
-          )}
+          <p
+            role="status"
+            data-testid="font-note"
+            style={{ margin: 0, padding: note === null ? 0 : '4px 8px' }}
+          >
+            {note === null ? '' : NOTES[note]}
+          </p>
         </div>
       )}
     </span>

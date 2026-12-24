@@ -1,7 +1,8 @@
 import { cssFamily, foldName } from './font-model.js';
 
 // V-69 contract (docs/plans/viz-v69-font-list-contract.md), V69-F2 and F4: what the browser says
-// about fonts. Called from event handlers and effects only, never while rendering.
+// about fonts. Called from event handlers and effects; only the test `createCanDraw` returns may run
+// while rendering, since it always gives the same answer.
 
 const SAMPLE = 'mmmmmmmmmmlliWQ@&029';
 

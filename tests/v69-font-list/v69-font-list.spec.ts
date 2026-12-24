@@ -75,24 +75,27 @@ const row = (page: Page, family: string) =>
 const active = (page: Page) => list(page).locator('[data-active]');
 
 /** Replaces the browser's own list of installed fonts, which would ask for a permission. */
-const stub = (page: Page, answer: 'many' | 'refused' | 'empty', granted = false) =>
+const stub = (
+  page: Page,
+  answer: 'many' | 'refused' | 'empty',
+  { granted = false, delay = 0 } = {},
+) =>
   page.addInitScript(
-    ([kind, allowed]) => {
+    ([kind, allowed, wait]) => {
       const scope = window as unknown as Stub;
-      scope.queryLocalFonts = () => {
+      scope.queryLocalFonts = async () => {
         scope.__fontCalls = (scope.__fontCalls ?? 0) + 1;
-        if (kind === 'refused') return Promise.reject(new DOMException('no', 'NotAllowedError'));
-        if (kind === 'empty') return Promise.resolve([]);
-        return Promise.resolve(
-          Array.from({ length: 1200 }, (_, index) => ({
-            family: `Local ${String(Math.floor(index / 2)).padStart(3, '0')}`,
-          })),
-        );
+        await new Promise((resolve) => setTimeout(resolve, wait));
+        if (kind === 'refused') throw new DOMException('no', 'NotAllowedError');
+        if (kind === 'empty') return [];
+        return Array.from({ length: 1200 }, (_, index) => ({
+          family: `Local ${String(Math.floor(index / 2)).padStart(3, '0')}`,
+        }));
       };
       navigator.permissions.query = () =>
         Promise.resolve({ state: allowed ? 'granted' : 'prompt' } as PermissionStatus);
     },
-    [answer, granted] as const,
+    [answer, granted, delay] as const,
   );
 
 test('a font chosen by click changes the text in one step', async ({ page }) => {
@@ -172,14 +175,14 @@ test('choosing by keyboard, filtering and Escape', async ({ page }) => {
 
 test('leaving the field drops a search and commits a name', async ({ page }) => {
   const id = await open(page);
-  const heading = page.locator('.vs-pages h2');
+  const canvas = page.locator('[data-testid="canvas-host"] canvas');
   await field(page).fill('test sa');
-  await heading.click();
+  await canvas.click({ position: { x: 120, y: 120 } });
   await expect(list(page)).toHaveCount(0);
   await expect(field(page)).toHaveValue('Arial');
   expect((await state(page, id)).runs).toEqual(['Hello world|Arial']);
   await field(page).fill('No Such Font Here');
-  await heading.click();
+  await page.locator('.vs-pages h2').click();
   expect((await state(page, id)).runs).toEqual(['Hello world|No Such Font Here']);
 });
 
@@ -232,12 +235,55 @@ test('all installed fonts on request, by click and by keyboard', async ({ page }
 });
 
 test('an earlier permission loads the installed fonts on opening', async ({ page }) => {
-  await stub(page, 'many', true);
+  await stub(page, 'many', { granted: true });
   await open(page);
   await button(page).click();
   await expect(row(page, 'Local 000')).toHaveCount(1);
   await expect(page.getByTestId('font-installed')).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as Stub).__fontCalls)).toBe(1);
+});
+
+test('fonts that arrive late keep the highlighted row', async ({ page }) => {
+  await stub(page, 'many', { granted: true, delay: 700 });
+  const id = await open(page);
+  await field(page).focus();
+  await page.keyboard.press('ArrowDown');
+  while ((await active(page).getAttribute('data-family')) !== FAMILY) {
+    await page.keyboard.press('ArrowUp');
+  }
+  await expect(row(page, 'Local 000')).toHaveCount(1);
+  await expect(active(page)).toHaveAttribute('data-family', FAMILY);
+  // Highlighted without typing, Enter takes the row.
+  await page.keyboard.press('Enter');
+  expect((await state(page, id)).runs).toEqual([`Hello world|${FAMILY}`]);
+});
+
+test('Enter on an unchanged field, and a highlight that is left', async ({ page }) => {
+  const id = await open(page);
+  await field(page).focus();
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await expect(list(page)).toHaveCount(0);
+  await page.keyboard.press('ArrowDown');
+  // Past Arial's row among all fonts, which follows the one of the document.
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(active(page)).not.toHaveAttribute('data-family', 'Arial');
+  await page.locator('.vs-pages h2').click();
+  await expect(list(page)).toHaveCount(0);
+  expect((await state(page, id)).runs).toEqual(['Hello world|Arial']);
+
+  // A search whose list was closed: Enter opens it again, and Escape restores the field.
+  await field(page).fill('test sa');
+  await page.setViewportSize({ width: 1270, height: 900 });
+  await expect(list(page)).toHaveCount(0);
+  await field(page).press('Enter');
+  await expect(active(page)).toHaveAttribute('data-family', FAMILY);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(list(page)).toHaveCount(0);
+  await field(page).press('Escape');
+  await expect(field(page)).toHaveValue('Arial');
+  expect((await state(page, id)).runs).toEqual(['Hello world|Arial']);
 });
 
 for (const [answer, note] of [
