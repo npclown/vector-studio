@@ -557,6 +557,8 @@ export type Outcome = Readonly<{
   /** Outside: the least red + green on the shared edge. Inside: the most red around the stroke. */
   seamWorst: number | null;
   worst: number;
+  /** The pixel of `worst` and its colour, or '' when every settled pixel is exact. */
+  worstAt: string;
   failures: string[];
 }>;
 
@@ -588,6 +590,7 @@ export function check(
   let seamPixels = 0;
   let seamWorst: number | null = null;
   let worst = 0;
+  let worstAt = '';
   const samplesAt = (x: number, y: number) => {
     const wx = x / scale + origin.x;
     const wy = y / scale + origin.y;
@@ -609,7 +612,10 @@ export function check(
         if (colour.some((channel, i) => i < 3 && channel > 0)) painted += 1;
         observed.forEach((value, i) => {
           const difference = Math.abs(value - 255 * colour[i]!);
-          worst = Math.max(worst, difference);
+          if (difference > worst) {
+            worst = difference;
+            worstAt = `(${x},${y}) ${key} rgb ${observed.join()}`;
+          }
           if (difference > tolerance)
             fail(`(${x},${y}) ${key} rgb ${observed.join()} channel ${i} expected ${colour[i]}`);
         });
@@ -647,5 +653,5 @@ export function check(
   }
   if (painted === 0) fail('no settled painted pixel');
   if (fixture.seams !== undefined && seamPixels === 0) fail('no seam pixel');
-  return { painted, settled, seamPixels, seamWorst, worst, failures };
+  return { painted, settled, seamPixels, seamWorst, worst, worstAt, failures };
 }

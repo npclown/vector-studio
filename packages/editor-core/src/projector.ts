@@ -19,6 +19,7 @@ import type {
   SceneTextUnderline,
   TextLayoutResult,
 } from '@vector-studio/contracts';
+import { SCENE_TEXT_MAX_CLUSTERS } from '@vector-studio/contracts';
 import type {
   ContainerBlendMode,
   DocumentV8,
@@ -47,6 +48,7 @@ import {
 import { localTransform, multiply, type Matrix } from './geometry.js';
 import { lineDashes, type LineDash } from './line-dash.js';
 import { effectiveStrokeAlign } from './stroke-align.js';
+import { layoutMarkers } from './text-lists.js';
 import { nodeText, type TextLayouter } from './text.js';
 import type { DiagnosticEvent } from './types.js';
 
@@ -653,7 +655,9 @@ type TextContent = Pick<
  * M6c-P1: the scene content of text node `node` from its layout `layout` (M6a contract, section
  * 3.1): `generation` and `lang` of the result, and one scene run per maximal sequence of clusters
  * with the same run index on one line, in text order, with the run's font list, size, face, colour
- * and bars (V49-R2), copied as fills are. Every cluster is emitted, whitespace included; an empty node has none.
+ * and bars (V49-R2), copied as fills are. Every cluster is emitted, whitespace included; an empty
+ * node has none. A list marker is a run of its own before its line's (V70-R3); the last markers
+ * that would pass the scene's cluster bound are left out.
  */
 export function textContent(node: TextNodeV8, layout: TextLayoutResult): TextContent {
   const text = nodeText(node.runs);
@@ -681,9 +685,29 @@ export function textContent(node: TextNodeV8, layout: TextLayoutResult): TextCon
       ...(bar !== null && style.strikethrough === true ? { strikethrough: bar } : {}),
     });
   };
+  const markers = layoutMarkers(layout).slice(
+    0,
+    Math.max(0, SCENE_TEXT_MAX_CLUSTERS - layout.clusters.length),
+  );
+  let marked = 0;
+  const mark = (line: number) => {
+    for (; marked < markers.length && markers[marked]!.line <= line; marked += 1) {
+      const { text: glyph, run, x, y, advance, fontList } = markers[marked]!;
+      const { size, color, weight, italic } = node.runs[run]!;
+      runs.push({
+        fontList,
+        size,
+        color,
+        clusters: [{ text: glyph, x, y, advance }],
+        ...(weight === undefined || weight === 400 ? {} : { weight }),
+        ...(italic === true ? { italic: true } : {}),
+      });
+    }
+  };
   for (const cluster of layout.clusters) {
     if (current === null || current.run !== cluster.run || current.line !== cluster.line) {
       if (current !== null) close(current);
+      mark(cluster.line);
       current = { run: cluster.run, line: cluster.line, clusters: [] };
     }
     current.clusters.push({
@@ -694,6 +718,7 @@ export function textContent(node: TextNodeV8, layout: TextLayoutResult): TextCon
     });
   }
   if (current !== null) close(current);
+  mark(Infinity);
   return { kind: 'text', generation: layout.generation, lang: layout.lang, runs };
 }
 

@@ -39,7 +39,12 @@ const smoke: Project[] = [
       ...devices['Desktop Chrome'],
       viewport,
       headless: true,
-      launchOptions: { executablePath: chromium, args: webGpuArguments },
+      launchOptions: {
+        executablePath: chromium,
+        args: webGpuArguments,
+        // Without a UTF-8 locale, Chromium on Linux drops a download name that is not ASCII.
+        env: { ...process.env, LC_ALL: 'C.UTF-8' } as Record<string, string>,
+      },
     },
   },
 ];

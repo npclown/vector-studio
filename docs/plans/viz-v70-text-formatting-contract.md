@@ -1,6 +1,6 @@
 # V-70 contract: strikethrough, font weights, vertical alignment and bullet lists
 
-Status: APPROVED 2026-12-24 (r3; reviews in section 11), in implementation (units in section 11), Full tier (optional fields of schema v8 and one replaced field, optional fields of three `contracts` types, commands and key bindings, product behavior). Visualization-track item [V-70](d9-visualization-track.md#status-index); it touches the rendering track's glyph atlas, so the review covers both tracks. Requested by the user on 2026-12-24 ("빠진 기능들도 남은 불편들을 해결하고 동시에 가능하면 동시에 작업해", to a list whose feature 4 is "취소선, 다양한 굵기, 세로 정렬, 글머리 목록"). It follows [V-49](viz-v49-text-styles-contract.md) and lifts the deferrals of font weight, vertical alignment and lists in the [M6 text plan](mvp-m6-text-plan.md). Questions V70-Q1 to Q7 (section 8) take the recommended option under the user's standing rule of 2026-10-24 (추천안 자동 채택).
+Status: APPROVED 2026-12-24 (r3; reviews in section 11), IMPLEMENTED 2026-12-24 (#639, #643), Full tier (optional fields of schema v8 and one replaced field, optional fields of three `contracts` types, commands and key bindings, product behavior). Visualization-track item [V-70](d9-visualization-track.md#status-index); it touches the rendering track's glyph atlas, so the review covers both tracks. Requested by the user on 2026-12-24 ("빠진 기능들도 남은 불편들을 해결하고 동시에 가능하면 동시에 작업해", to a list whose feature 4 is "취소선, 다양한 굵기, 세로 정렬, 글머리 목록"). It follows [V-49](viz-v49-text-styles-contract.md) and lifts the deferrals of font weight, vertical alignment and lists in the [M6 text plan](mvp-m6-text-plan.md). Questions V70-Q1 to Q7 (section 8) take the recommended option under the user's standing rule of 2026-10-24 (추천안 자동 채택).
 
 Parallel items of the same list, in their own threads: V-67 (flip image, text and instance content) changes the document first, then this item, then V-71 (stroke position). Implementation starts after V-67's change has merged. V-62 (property panel) and V-69 (font picker) change the same Text section, so section 6 names controls, not their place.
 
@@ -119,6 +119,7 @@ It is a built-in action with `args: { list: 'bullet' }`, checked with the keymap
 - With an opacity below 1, a strikethrough is blended over its glyphs, so the crossings are darker on the canvas. SVG and PNG export apply a node's opacity to the whole text, so they differ there; a translucent text colour overlaps in the exports too.
 - An instance stretched on one axis draws an auto-sized source text in a `fixed` box, so a stored vertical alignment then shows (V70-L4).
 - A paragraph of digits or punctuation alone that becomes its own segment can take the font's locale forms and change width slightly, since text-dom judges the bidi override per request.
+- Toggling a list over a whole text that ends in an LF leaves its empty last paragraph plain (V70-E4's rule for a range that ends at a paragraph's first offset).
 - V-49's page-less scene limit holds for a strikethrough too (a scene whose only text is struck-through no-break spaces).
 
 ## 10. Amended documents
@@ -127,8 +128,11 @@ This contract owns its changes to V-49 (S1, S2, L1, L2, R1, R3, E1, E2, E4, U1),
 
 ## 11. Record
 
-Units (2026-12-24): **U1** is the whole document part (S1 to S6, with E6 so that every edit keeps a valid document), weights (L1) and the strikethrough (R1, R2, their parts of E1, E2, E8, U1 and U2). It goes first because V-71 waits for the document change. **U2** is vertical alignment and lists (L2 to L4, R3, E3 to E5, E7 and the rest). Between the two, a document that holds `verticalAlign` or `paragraphs` keeps them, but nothing draws or sets them.
+Units (2026-12-24): **U1** is the whole document part (S1 to S6, with E6 so that every edit keeps a valid document), weights (L1) and the strikethrough (R1, R2, their parts of E1, E2, E8, U1 and U2). It goes first because V-71 waits for the document change. **U2** is vertical alignment and lists (L2 to L4, R3, E3 to E5, E7 and the rest). With U1 alone, a document that holds `verticalAlign` or `paragraphs` keeps them, but nothing draws or sets them.
 
 - Contract review r1 (2026-12-24): NOT READY, two blocking findings (a trailing empty plain paragraph lost its line; the composed layout's generation was undefined), nine should-fix and seven nits; all applied in r2, three of them as disclosures.
 - Contract review r2 (2026-12-24): READY WITH FOLLOW-UPS, no blocking finding; one should-fix (the error codes of whole run styles) and six nits, all applied in r3.
 - U1 implementation review (2026-12-24, commit 26207af): READY WITH FOLLOW-UPS, no blocking finding; two should-fix (clipboard fragments below v8 took the new run and node keys; no unit test of the scene equality and the PNG text) and eight nits, all applied.
+- U1 headed run (2026-12-24, main PC, Chrome and Edge, 476a86d): 256 of 260; the one failing test (M8-A14, Tab from Font size to Text colour) did not know the new weight menu between them, was corrected and passed at d21ec2b.
+- U2 implementation review (2026-12-24, commit b105d73): READY WITH FOLLOW-UPS, no blocking finding; three should-fix (the Bullet list button counted locked texts; the live resize, clicks, selection and font load of A4 and the held key outside edit mode had no unit test) and seven nits, all applied.
+- U2 headed run (2026-12-24, main PC, Chrome and Edge, 86fb923, fresh clone): 250 of 250. Per browser: v70 5/5, v49 6/6, m2 6/6, m6b 19/19, m6c 54/54, m8 18/18, v57 11/11, v62 5/5, v54 1/1. With U1's run this completes V70-A8.

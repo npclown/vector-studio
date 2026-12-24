@@ -64,6 +64,7 @@ Non-destructive boolean groups, stroke outlining, and path simplification are de
 - Nine font weights, italic, underline, and strikethrough per run ([V-49](plans/viz-v49-text-styles-contract.md), [V-70](plans/viz-v70-text-formatting-contract.md))
 - Wrapping and auto width/height
 - Letter spacing, line height, and paragraph alignment
+- Vertical alignment of the text in a fixed-size box, and bullet lists of one level ([V-70](plans/viz-v70-text-formatting-contract.md))
 - Normal caret and selection behavior
 - Korean IME composition
 - System fonts and host-provided web fonts, chosen from a searchable list or typed by name ([V-69](plans/viz-v69-font-list-contract.md))
@@ -71,7 +72,7 @@ Non-destructive boolean groups, stroke outlining, and path simplification are de
 
 ## Containers
 
-Frames can contain nested children, have background and border, clip their content, act as future export or animation-scene boundaries, and support basic resize constraints. Auto layout (direction, gap, padding, alignment, hug and fill sizing) is supported since the user's request of 2026-11-12, which lifted its deferral ([V-34](plans/viz-v34-auto-layout-contract.md)); wrap, absolute-positioned children and min/max sizes stay deferred.
+Frames can contain nested children, have background and border, clip their content, act as future export or animation-scene boundaries, and support basic resize constraints. Auto layout (direction, gap, padding, alignment, hug and fill sizing) is supported since the user's request of 2026-11-12, which lifted its deferral ([V-34](plans/viz-v34-auto-layout-contract.md)). Wrapping, absolute-positioned children and minimum and maximum sizes were deferred until 2026-12-24 and are now in scope ([V-78](plans/viz-v78-auto-layout-options-contract.md), which lists what has landed).
 
 Groups scale their children proportionally when resized.
 
@@ -116,6 +117,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Duplicating a page with its layers, guides, background and grid (since 2026-12-23, approved by the user; [V-55 contract](plans/viz-v55-duplicate-page-contract.md))
 - Align and distribute
 - Flip horizontal and vertical, in place (since 2026-12-23, approved by the user; [V-53 contract](plans/viz-v53-flip-contract.md)); images, text and instance content mirror too since 2026-12-24 ([V-67](plans/viz-v67-flip-content-contract.md)), and only custom shapes keep their direction
+- Outline stroke, which turns a stroke into an editable filled shape, and Simplify, which removes points of a path that its shape does not need (since 2026-12-24, picked from the feature inventory under the user's request for new work; [V-75 contract](plans/viz-v75-outline-simplify-contract.md))
 - Number keys set the opacity of the selected layers: `5` is 50%, `0` is 100%, and two quick digits such as `4` `5` are 45% (since 2026-12-24, requested by the user; [V-73 contract](plans/viz-v73-opacity-keys-contract.md))
 - Snapping to object/frame edges and centers, equal spacing, and rotation angles
 - Rulers, page guides and frame layout grids (grid, columns, rows), with snapping to guides and grid lines (since 2026-11-12, requested by the user; [V-38 contract](plans/viz-v38-rulers-guides-grids-contract.md))
@@ -139,7 +141,7 @@ All persistent changes occur through commands and transactions. Continuous point
 - Restore document content and the last open page
 - The next-host studio autosaves by default, warns before leaving with unsaved work, and never lets one tab silently replace another tab's saved work (since 2026-12-23, [V-43](plans/viz-v43-default-autosave-contract.md))
 - The studio can start a new, blank document (since 2026-12-23, approved by the user; [V-51](plans/viz-v51-new-document-contract.md))
-- The studio keeps several named files in the browser: a new or opened document is added and replaces none, a list opens, renames and deletes them, and it asks before work that is not stored is left (since 2026-12-24, asked for by the user; [V-66](plans/viz-v66-stored-files-contract.md)). Where the browser stores nothing it asks before it replaces a document that is not blank
+- The studio keeps several named files in the browser: a new or opened document is added and replaces none, a list opens, renames and deletes them, a delete can be undone until the list closes, a saved file carries the document's name ([V-76](plans/viz-v76-file-names-contract.md)), and it asks before work that is not stored is left (since 2026-12-24, asked for by the user; [V-66](plans/viz-v66-stored-files-contract.md)). Where the browser stores nothing it asks before it replaces a document that is not blank
 - The studio reopens a file at its last canvas position and zoom (since 2026-12-24, [V-66](plans/viz-v66-stored-files-contract.md))
 - Do not restore transient selection, hover, or panel state initially
 
@@ -168,7 +170,7 @@ Decided 2026-10-24 for P3 ([E11-Q3 (a)](plans/d9-e11-p3-c03-c05-closure-contract
 
 Initially, trusted extensions are registered by the host at build time. They may contribute node definitions, tools, commands, shortcuts, and UI panels. Extensions use commands, queries, and events rather than mutating the store or renderer directly.
 
-Untrusted plugins, sandbox execution, a marketplace, import of formats other than SVG, raster editing, animation, and real-time collaboration are deferred. Export to PNG (at a scale) and SVG of the page, the selection or an artboard is supported since 2026-11-09 (requested by the user; [V-30 export contract](plans/viz-v30-export-contract.md)), with shadows and blurs since 2026-12-23, except a background blur in SVG, which is left out and reported ([V-45 contract](plans/viz-v45-export-effects-contract.md)); other formats (JPEG, PDF) and export settings stored in the document stay deferred. SVG import is supported since 2026-11-12 (requested by the user): SVG markup pasted on the canvas, SVG files pasted, dropped on the canvas or chosen in an Import section become editable paths, rectangles, ellipses, groups, mask groups and text ([V-33 SVG import contract](plans/viz-v33-svg-import-contract.md)); raster content, patterns, masks, filters and markers in an SVG are dropped and reported.
+Untrusted plugins, sandbox execution, a marketplace, import of formats other than SVG, raster editing, animation, and real-time collaboration are deferred. Export to PNG (at a scale) and SVG of the page, the selection or an artboard is supported since 2026-11-09 (requested by the user; [V-30 export contract](plans/viz-v30-export-contract.md)), with shadows and blurs since 2026-12-23 ([V-45 contract](plans/viz-v45-export-effects-contract.md)). JPEG, PDF (shapes as vectors, text as pictures), background blur in SVG, and exporting each artboard or selected layer by itself in one ZIP or PDF are supported since 2026-12-24 (requested by the user; [V-72 contract](plans/viz-v72-export-formats-contract.md)); export settings stored in the document stay deferred. SVG import is supported since 2026-11-12 (requested by the user): SVG markup pasted on the canvas, SVG files pasted, dropped on the canvas or chosen in an Import section become editable paths, rectangles, ellipses, groups, mask groups and text ([V-33 SVG import contract](plans/viz-v33-svg-import-contract.md)); raster content, patterns, masks, filters and markers in an SVG are dropped and reported.
 
 Future considerations (recorded 2026-11-04 at the user's request; no work is scheduled). Today's extension surface ([host API guide](host-api.md#extensions)) covers path-shaped custom node types that use the node's own fill and stroke, commands, tools, key bindings and UI panels; import or export (deferred above) could later be built as extension commands on the public commands and queries. These need engine or core changes first, because the scene contract or the extension boundary has no place for them:
 

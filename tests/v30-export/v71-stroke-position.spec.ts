@@ -242,11 +242,16 @@ for (const align of ['inside', 'outside'] as const) {
         }
       }
     }
-    const worst = (part: string) =>
-      Object.entries(report)
-        .filter(([key]) => key.includes(part))
-        .map(([key, { worst: value, seamWorst }]) => `${key}: ${value.toFixed(1)}, ${seamWorst}`);
-    console.log(['V71-A09 worst settled difference, worst seam', ...worst('@')].join('\n'));
+    const lines = Object.entries(report).map(([key, { worst, worstAt, seamWorst }]) => {
+      const place = worst > 2 ? ` at ${worstAt}` : '';
+      return `${key}: ${worst.toFixed(1)}, ${seamWorst}${place}`;
+    });
+    console.log(
+      [
+        `V71-A09 worst settled difference, worst seam: ${align}, ${test.info().project.name}, ${fixtures.length} fixtures`,
+        ...lines,
+      ].join('\n'),
+    );
     expect(errors).toEqual([]);
     expect(failures, JSON.stringify(failures, null, 2)).toEqual({});
   });

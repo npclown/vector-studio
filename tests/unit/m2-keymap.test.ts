@@ -253,7 +253,8 @@ describe('M2-A11 default bindings run their actions through input', () => {
     // M2-U4 adds duplicate, nudge and reorder, M2-U5 Enter and Escape (section 7), E41-U3 the
     // four booleans, V-31 lock and hide (V31-E5), V-38 the rulers and layout grid toggles, V-34 the
     // two auto-layout bindings, V-49 bold, italic and underline, V-54
-    // copy and paste style, V-70 strikethrough.
+    // copy and paste style, V-70 strikethrough
+    // and the bullet list, V-75 outline stroke.
     expect(chords).toEqual([
       '-',
       '=',
@@ -266,6 +267,7 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'Ctrl+Alt+KeyC',
       'Ctrl+Alt+KeyI',
       'Ctrl+Alt+KeyM',
+      'Ctrl+Alt+KeyO',
       'Ctrl+Alt+KeyS',
       'Ctrl+Alt+KeyU',
       'Ctrl+Alt+KeyV',
@@ -279,6 +281,8 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'Ctrl+KeyY',
       'Ctrl+KeyZ',
       'Ctrl+Shift+$',
+      'Ctrl+Shift+*',
+      'Ctrl+Shift+Digit8',
       'Ctrl+Shift+KeyG',
       'Ctrl+Shift+KeyH',
       'Ctrl+Shift+KeyL',
@@ -899,6 +903,14 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
       result: () => ({ ok: true, ids: ['n7'], consumed: true }),
       check: booleanResult,
     },
+    // V-75 contract, V75-K1: `b` has no stroke (tests/unit/v75-path-controls.test.ts has the rest).
+    {
+      chord: 'Mod+Alt+O',
+      key: 'o',
+      modifiers: mods('ctrl', 'alt'),
+      result: () => ({ ok: false, code: 'editor.no-stroke', consumed: true }),
+      check: order(['a', 'b', 'c']),
+    },
     // V-34 contract, section 5: Shift+A wraps the selection in an auto-layout frame and selects
     // it; Shift+Alt+A removes the auto layout.
     {
@@ -1053,6 +1065,19 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
     {
       chord: 'Mod+Shift+X',
       key: 'X',
+      modifiers: mods('ctrl', 'shift'),
+      check: order(['a', 'b', 'c']),
+    },
+    // V70-E5.
+    {
+      chord: 'Mod+Shift+*',
+      key: '*',
+      modifiers: mods('ctrl', 'shift'),
+      check: order(['a', 'b', 'c']),
+    },
+    {
+      chord: 'Mod+Shift+8',
+      key: '8',
       modifiers: mods('ctrl', 'shift'),
       check: order(['a', 'b', 'c']),
     },
