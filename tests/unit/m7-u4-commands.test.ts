@@ -698,10 +698,10 @@ describe('setNodeProps and setFrames on instances and symbols (M7-A07, section 5
     );
     fails(
       setup,
-      { type: 'setNodeProps', id: 's1', props: { cornerRadii: [1, 1, 1, 1] } },
+      { type: 'setNodeProps', id: 's1', props: { symbol: 's2' } as never },
       {
         code: 'editor.invalid-command',
-        path: '/props/cornerRadii',
+        path: '/props/symbol',
       },
     );
     // Any opacity in [0, 1] since M4-U3 (MVP M4 contract, M4-L1); 1.5 fails.

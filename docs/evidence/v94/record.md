@@ -4,7 +4,7 @@ Contract: [V-94](../../plans/viz-v94-shortcuts-contract.md).
 
 ## Cloud, 2026-12-24
 
-Linux container, no GPU: Node 24.22.1, Chromium from Playwright (headless), SwiftShader for WebGPU. The code includes main at 261db7e4 (V-93). After the browser runs only the shortcut list's rule for chords that the canvas takes before the keymap changed; the unit tests of V-94 and `test:v94-shortcuts` ran again on it.
+Linux container, no GPU: Node 24.22.1, Chromium from Playwright (headless), SwiftShader for WebGPU. The code includes main at 261db7e4 (V-93); merged later with 3fca1611 (V-87), after which the unit suite (8172), v94 and m2 ran again. After the browser runs only the shortcut list's rule for chords that the canvas takes before the keymap changed; the unit tests of V-94 and `test:v94-shortcuts` ran again on it.
 
 | Check | Criterion | Result |
 | --- | --- | --- |

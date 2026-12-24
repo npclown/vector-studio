@@ -221,6 +221,17 @@ function fillPath(path: string | undefined, fromFill: boolean): string | undefin
   return path === '/fills' || path === '/fills/0' ? '/fill' : path;
 }
 
+const FRAME_PROPS = [
+  ...COMMON_PROPS,
+  'fill',
+  'fills',
+  'stroke',
+  'moreStrokes',
+  'layoutGrids',
+  'clipContent',
+  'cornerRadii',
+] as const;
+
 /** The `fills` of a created node from the command's `fill` or `fills` (V35-S5). */
 function createdFills(
   command: Readonly<{ fill?: FillPaint | null; fills?: readonly Fill[] }>,
@@ -239,10 +250,11 @@ const PROPS: Readonly<Record<NodeV8['type'], readonly string[]>> = {
   group: COMMON_PROPS,
   maskGroup: COMMON_PROPS,
   // V-38 contract, V38-C2: a frame's or symbol's `layoutGrids`.
-  frame: [...COMMON_PROPS, 'fill', 'fills', 'stroke', 'moreStrokes', 'layoutGrids', 'clipContent'],
+  // V-84 and V-87: and whether it clips, and its corner radii.
+  frame: FRAME_PROPS,
   // M7 contract: a symbol has a frame's props (section 1.2), an instance only the common ones
   // (section 5.1; its opacity any in `[0, 1]` since M4-U3, M4 contract, section 5).
-  symbol: [...COMMON_PROPS, 'fill', 'fills', 'stroke', 'moreStrokes', 'layoutGrids', 'clipContent'],
+  symbol: FRAME_PROPS,
   // V-37 contract, section 2.1: a set has a frame's props.
   symbolSet: [...COMMON_PROPS, 'fill', 'fills', 'stroke', 'moreStrokes'],
   instance: COMMON_PROPS,

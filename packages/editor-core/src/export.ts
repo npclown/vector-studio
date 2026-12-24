@@ -28,6 +28,7 @@ import {
 import { contentBox, effectReach, growBox, pointsBox, type Box } from './export-boxes.js';
 import { apply, boundsOfPoints, invertRigid, multiply } from './geometry.js';
 import {
+  clampedRadii,
   ellipseOutline,
   projectPage,
   rectangleOutline,
@@ -55,6 +56,19 @@ export type ExportSource = Readonly<{
   layout: TextLayouter | undefined;
 }>;
 
+type ExportContainer = Extract<ExportNode, { kind: 'container' }>;
+
+/** V87-R5: the outline of a rounded rect clip, or nothing for any other. */
+function clipOutline(clip: SceneClip): Pick<ExportContainer, 'clipOutline'> {
+  if (clip?.kind !== 'rect' || clip.cornerRadii === undefined) return {};
+  const { x, y, width, height } = clip;
+  const radii = clampedRadii(clip.cornerRadii, width, height);
+  if (radii.every((radius) => radius === 0)) return {};
+  const outline = rectangleOutline(width, height, radii);
+  const points = outline.points.map((value, lane) => value + (lane % 2 === 0 ? x : y));
+  return { clipOutline: { ...outline, points } };
+}
+
 /** V30-S3: a scene node as an export node, primitives turned into paths. */
 function exportNode(node: RenderNodeSnapshot, transform: SceneAffine): ExportNode | null {
   const base = {
@@ -66,7 +80,13 @@ function exportNode(node: RenderNodeSnapshot, transform: SceneAffine): ExportNod
   };
   switch (node.kind) {
     case 'container':
-      return { ...base, kind: 'container', children: node.children, clip: node.clip };
+      return {
+        ...base,
+        kind: 'container',
+        children: node.children,
+        clip: node.clip,
+        ...clipOutline(node.clip),
+      };
     case 'path':
       return {
         ...base,
@@ -608,18 +628,22 @@ class SvgWriter {
   }
 
   /** The `clip-path` attribute of a container, or null when the clip covers nothing. */
-  private clip(owner: string, clip: SceneClip, children: readonly string[]): string | null {
+  private clip(owner: string, node: ExportContainer): string | null {
     let attribute = this.clips.get(owner);
     if (attribute === undefined) {
-      attribute = this.writeClip(clip, children);
+      attribute = this.writeClip(node);
       this.clips.set(owner, attribute);
     }
     return attribute;
   }
 
-  private writeClip(clip: SceneClip, children: readonly string[]): string | null {
+  private writeClip({ clip, clipOutline, children }: ExportContainer): string | null {
     if (clip === null) return '';
     const id = this.id('c');
+    if (clipOutline !== undefined) {
+      this.defs.push(`<clipPath id="${id}"><path d="${svgPathData(clipOutline)}"/></clipPath>`);
+      return ` clip-path="url(#${id})"`;
+    }
     if (clip.kind === 'rect') {
       this.defs.push(
         `<clipPath id="${id}"><rect x="${svgNumber(clip.x)}" y="${svgNumber(clip.y)}" width="${svgNumber(clip.width)}" height="${svgNumber(clip.height)}"/></clipPath>`,
@@ -783,8 +807,7 @@ class SvgWriter {
           if (inner !== '') {
             const id = ancestors[depth]!;
             const around = this.scene.nodes.get(id)!;
-            const cut =
-              around.kind === 'container' ? this.clip(id, around.clip, around.children) : '';
+            const cut = around.kind === 'container' ? this.clip(id, around) : '';
             inner = `<g${matrixAttribute(around.transform)}${cut ?? ''}>${inner}</g>`;
           }
           inner = levels[depth]!.map((id) => this.use(this.names.get(id)!, '')).join('') + inner;
@@ -800,7 +823,7 @@ class SvgWriter {
   private element(node: ExportNode, head: string, page: SceneAffine): string {
     switch (node.kind) {
       case 'container': {
-        const clip = this.clip(node.id, node.clip, node.children);
+        const clip = this.clip(node.id, node);
         if (clip === null) return '';
         const body = paintedChildren(this.scene, node)
           .map((child) => this.node(child, page))

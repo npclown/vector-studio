@@ -224,7 +224,7 @@ describe('E22-K1 and K2 tiled mask passes', () => {
       ],
     ]);
     // Each tile binds its own pass record after maxIndex.
-    const stride = 1280;
+    const stride = 1792;
     const offsets = fixture.calls
       .filter((call) => call[0] === 'setBindGroup' && call[1] === 1)
       .slice(0, 4)
@@ -255,7 +255,7 @@ describe('E22-K1 and K2 tiled mask passes', () => {
     };
     queue.writeBuffer.mockClear();
     submitted(scene.submitPrimitivePacket(packet));
-    const stride = 1280;
+    const stride = 1792;
     const lanes = new Map<number, number[]>();
     for (const [buffer, offset, bytes] of queue.writeBuffer.mock.calls) {
       if (!buffer.label.includes('clip-states') || offset === 0) continue;

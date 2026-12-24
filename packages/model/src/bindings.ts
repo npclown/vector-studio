@@ -1,3 +1,4 @@
+import { cornerRadiiOf, takesCorners, withCornerRadii } from './corners.js';
 import { samePaint } from './paint.js';
 import { mapRuns, sameTypography, typographyOf, withRunTypography } from './text-style.js';
 import type {
@@ -76,7 +77,7 @@ export function bindingKeyAllowed(type: string, key: BindingKey): boolean {
     case 'opacity':
       return true;
     case 'cornerRadius':
-      return type === 'rectangle';
+      return type === 'rectangle' || type === 'frame' || type === 'symbol';
   }
 }
 
@@ -192,9 +193,9 @@ export function boundValue(node: NodeV8, key: BindingKey): BindingValue | null {
     case 'opacity':
       return node.opacity;
     case 'cornerRadius': {
-      const radii = record.cornerRadii as readonly number[] | undefined;
-      if (radii === undefined || radii.some((radius) => radius !== radii[0])) return null;
-      return radii[0]!;
+      const radii = cornerRadiiOf(node);
+      if (radii === null || radii.some((radius) => radius !== radii[0])) return null;
+      return radii[0];
     }
     case 'text': {
       if (node.type !== 'text') return null;
@@ -274,8 +275,8 @@ export function withBoundValue(
     case 'opacity':
       return typeof value === 'number' ? { ...node, opacity: value } : null;
     case 'cornerRadius':
-      return typeof value === 'number'
-        ? ({ ...node, cornerRadii: [value, value, value, value] } as NodeV8)
+      return typeof value === 'number' && takesCorners(node)
+        ? withCornerRadii(node, [value, value, value, value])
         : null;
     case 'text':
       if (node.type !== 'text' || typeof value === 'number') return null;

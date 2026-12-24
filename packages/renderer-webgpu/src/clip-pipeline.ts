@@ -25,8 +25,11 @@ export const CLIP_FRAME_SIZE = 16;
 export const CLIP_RECT_SIZE = 32;
 /** U4: the state header, rect count, mask flag, mask texel offset and pixel shift. */
 export const CLIP_STATE_HEADER_SIZE = 32;
-/** The state record: the header and the fixed rect array. */
-export const CLIP_STATE_SIZE = CLIP_STATE_HEADER_SIZE + CLIP_MAX_RECTS * CLIP_RECT_SIZE;
+/** V87-K3: the corner radii, a `vec4f` per rect level, follow the fixed rect array. */
+export const CLIP_RADII_OFFSET = CLIP_STATE_HEADER_SIZE + CLIP_MAX_RECTS * CLIP_RECT_SIZE;
+const CLIP_RADII_SIZE = 16;
+/** The state record: the header, the rects and their radii. */
+export const CLIP_STATE_SIZE = CLIP_RADII_OFFSET + CLIP_MAX_RECTS * CLIP_RADII_SIZE;
 
 export const CLIP_BINDINGS = Object.freeze({ frame: 0, state: 1, mask: 2 });
 
@@ -34,13 +37,15 @@ const FRAGMENT_VISIBILITY = 0x2;
 
 /**
  * The clip block. `clipCoverage` is P4-K1 for every rect level of the draw's state, multiplied:
- * P1's signed rectangle distance at radius 0 (the radius-0 terms of `roundedRectangleDistance`,
- * in the same order) and P1's `analyticCoverage` rule. The pixel, shifted by the state's pixel
+ * P1's signed rectangle distance at radius 0 (the function of `roundedRectangleDistance`, here in
+ * closed form: V87-K2) and P1's `analyticCoverage` rule. The pixel, shifted by the state's pixel
  * shift into target pixels (non-zero only in a mask pass, whose attachment covers the level's
  * device rect), is mapped to the world through the camera rebased to the packet origin, then
  * into each rect's frame; the loop bound is read from a uniform, so `fwidth` stays in uniform
  * control flow. U4: a state with a mask multiplies by its mask texture's texel at the pixel
- * plus the state's texel offset, and by 0 outside the texture.
+ * plus the state's texel offset, and by 0 outside the texture. V87-K2: a level whose bit is set in
+ * `roundedLevels` takes the largest of its box distance and, for each round corner whose region
+ * holds the point, the distance to that corner's circle.
  */
 export const CLIP_BLOCK = /* wgsl */ `
 struct ClipFrame {
@@ -60,32 +65,33 @@ struct ClipState {
   hasMask: u32,
   maskOffset: vec2i,
   pixelShift: vec2f,
-  padding: vec2f,
+  roundedLevels: u32,
+  padding: f32,
   rects: array<ClipRect, ${CLIP_MAX_RECTS}>,
+  radii: array<vec4f, ${CLIP_MAX_RECTS}>,
 };
 
 @group(${CLIP_BIND_GROUP_INDEX}) @binding(${CLIP_BINDINGS.frame}) var<uniform> clipFrame: ClipFrame;
 @group(${CLIP_BIND_GROUP_INDEX}) @binding(${CLIP_BINDINGS.state}) var<uniform> clipState: ClipState;
 @group(${CLIP_BIND_GROUP_INDEX}) @binding(${CLIP_BINDINGS.mask}) var clipMask: texture_2d<f32>;
 
-fn clipSegmentDistance(point: vec2f, start: vec2f, end: vec2f) -> f32 {
-  let delta = end - start;
-  let denominator = dot(delta, delta);
-  if (denominator == 0.0) {
-    return distance(point, start);
-  }
-  let amount = clamp(dot(point - start, delta) / denominator, 0.0, 1.0);
-  return distance(point, start + amount * delta);
+// P4-K1's signed distance to the rectangle's outline, in closed form: the same value as the
+// nearest of the four edges, with a fraction of the code.
+fn clipRectangleDistance(point: vec2f, size: vec2f) -> f32 {
+  let beyond = max(-point, point - size);
+  return length(max(beyond, vec2f(0.0))) + min(max(beyond.x, beyond.y), 0.0);
 }
 
-fn clipRectangleDistance(point: vec2f, size: vec2f) -> f32 {
-  var boundaryDistance = 1e30;
-  boundaryDistance = min(boundaryDistance, clipSegmentDistance(point, vec2f(0.0, 0.0), vec2f(size.x, 0.0)));
-  boundaryDistance = min(boundaryDistance, clipSegmentDistance(point, vec2f(size.x, 0.0), vec2f(size.x, size.y)));
-  boundaryDistance = min(boundaryDistance, clipSegmentDistance(point, vec2f(size.x, size.y), vec2f(0.0, size.y)));
-  boundaryDistance = min(boundaryDistance, clipSegmentDistance(point, vec2f(0.0, size.y), vec2f(0.0, 0.0)));
-  let inside = point.x >= 0.0 && point.y >= 0.0 && point.x <= size.x && point.y <= size.y;
-  return select(boundaryDistance, -boundaryDistance, inside);
+// One lane per corner, in the order of the radii: the offset from the point to the centre of the
+// corner's circle, along the box's two edges. Vectors keep this code, which is in every clipped
+// module, short.
+fn clipCornersDistance(point: vec2f, size: vec2f, radii: vec4f) -> f32 {
+  let far = size - point;
+  let x = radii - vec4f(point.x, far.x, far.x, point.x);
+  let y = radii - vec4f(point.y, point.y, far.y, far.y);
+  let holds = (radii > vec4f(0.0)) & (x > vec4f(0.0)) & (y > vec4f(0.0));
+  let corners = select(vec4f(-1e30), sqrt(x * x + y * y) - radii, holds);
+  return max(max(corners.x, corners.y), max(corners.z, corners.w));
 }
 
 fn clipCoverage(pixel: vec2f) -> f32 {
@@ -95,7 +101,13 @@ fn clipCoverage(pixel: vec2f) -> f32 {
   for (var index = 0u; index < count; index += 1u) {
     let rect = clipState.rects[index];
     let local = (rect.linear.xy * world.x + rect.linear.zw * world.y) + rect.translation;
-    let contourDistance = clipRectangleDistance(local, rect.size);
+    var contourDistance = clipRectangleDistance(local, rect.size);
+    if ((clipState.roundedLevels & (1u << index)) != 0u) {
+      contourDistance = max(
+        contourDistance,
+        clipCornersDistance(local, rect.size, clipState.radii[index]),
+      );
+    }
     let filterWidth = max(fwidth(contourDistance), 1e-6);
     coverage *= clamp(0.5 - contourDistance / filterWidth, 0.0, 1.0);
   }
@@ -329,7 +341,7 @@ export type ClipStateInput = Readonly<{
 /**
  * A state record: the header, then per rect the world-to-local linear part, the translation
  * rebased to the packet origin (`L·origin + t`, in binary64 before the one rounding, so the GPU
- * never cancels large terms) and the size. Without `lanes` (U3) the record must have no mask
+ * never cancels large terms) and the size, and the radii of rounded levels. Without `lanes` (U3) the record must have no mask
  * level and at least one rect; with them (U4) a record under a mask level needs a mask offset,
  * and a record may have no rect. Null when a lane is not a finite binary32, a size is negative,
  * a shift or offset is not an integer, or those rules fail.
@@ -341,7 +353,10 @@ export function packClipState(
 ): Uint8Array | null {
   if (
     record.rects.length > CLIP_MAX_RECTS ||
-    record.rects.some((rect) => !(rect.width >= 0 && rect.height >= 0))
+    record.rects.some(
+      (rect) =>
+        !(rect.width >= 0 && rect.height >= 0) || rect.radii?.some((radius) => !(radius >= 0)),
+    )
   ) {
     return null;
   }
@@ -366,6 +381,7 @@ export function packClipState(
     view.setFloat32(16, lanes.pixelShift[0], true);
     view.setFloat32(20, lanes.pixelShift[1], true);
   }
+  let roundedLevels = 0;
   for (const [index, rect] of record.rects.entries()) {
     const [a, b, c, d, e, f] = rect.toLocal;
     const values = [
@@ -384,6 +400,14 @@ export function packClipState(
       if (!Number.isFinite(rounded)) return null;
       view.setFloat32(base + lane * 4, rounded, true);
     }
+    if (rect.radii === undefined) continue;
+    roundedLevels |= 1 << index;
+    for (const [corner, radius] of rect.radii.entries()) {
+      const rounded = Math.fround(radius);
+      if (!Number.isFinite(rounded)) return null;
+      view.setFloat32(CLIP_RADII_OFFSET + index * CLIP_RADII_SIZE + corner * 4, rounded, true);
+    }
   }
+  view.setUint32(24, roundedLevels >>> 0, true);
   return bytes;
 }

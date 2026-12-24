@@ -355,8 +355,8 @@ function readFields(
     }
     // Below schema v8 a node has no `autoLayout` or `layoutSizing` (V-34 contract, section 2):
     // both are unknown keys there, and absent means no auto layout and fixed sizing. So are a
-    // text's and an instance's flips (V67-S2), a frame's `clipContent` (V84-S1) and `moreStrokes`
-    // (V86-S2).
+    // text's and an instance's flips (V67-S2), a frame's `clipContent` (V84-S1) and its
+    // `cornerRadii`, which a rectangle had before (V87-S1), and `moreStrokes` (V86-S2).
     const layoutWritten =
       schemaVersion < 8 && isRecord(raw)
         ? (
@@ -366,6 +366,7 @@ function readFields(
               'layoutPosition',
               'layoutLimits',
               'clipContent',
+              ...(raw.type === 'rectangle' ? [] : (['cornerRadii'] as const)),
               'flipX',
               'flipY',
               'moreStrokes',
@@ -1187,7 +1188,7 @@ export function paste(
           // The effective opacity, as `detachInstances` writes it (MVP M4 contract, section 5).
           opacity: node.opacity * how.source.opacity,
           children: (how.expansion?.children ?? []).map((child) => map.get(child)!),
-          // V35-S4: the instance keeps its own mode; the source's fills and border, or the
+          // V35-S4: the instance keeps its own mode; the source's fills, border and radii, or the
           // instance's override of them (V37-X1).
           ...sourceAppearance(node as InstanceNodeV8, how.source),
           // E41-S10: the effects the instance drew with, its own or else its source's.

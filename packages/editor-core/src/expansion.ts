@@ -17,6 +17,7 @@ import { deepFreeze } from './freeze.js';
 import {
   mapNode,
   mirrorFills,
+  mirrorRadii,
   mirrorStrokes,
   mirrorSymbolChild,
   refitGroup,
@@ -157,12 +158,15 @@ function sameChildOverride(a: ChildOverride, b: ChildOverride): boolean {
   return text && (a.props === b.props || JSON.stringify(a.props) === JSON.stringify(b.props));
 }
 
+/** What an instance draws of its source's own box (V87-S2: the radii are absent when square). */
+export type SourceAppearance = RootAppearance & Readonly<Pick<SymbolNodeV8, 'cornerRadii'>>;
+
 /**
- * The fills and strokes an instance takes from its source: the source's own, unless the instance
- * overrides them under the source's key (V37-X1, M7 section 4.1); a flipped instance's are
- * mirrored (V67-E4), as they are drawn.
+ * The fills, strokes and corner radii an instance takes from its source: the source's own, unless
+ * the instance overrides them under the source's key (V37-X1, M7 section 4.1); a flipped
+ * instance's are mirrored (V67-E4), as they are drawn.
  */
-export function sourceAppearance(instance: InstanceNodeV8, source: SymbolNodeV8): RootAppearance {
+export function sourceAppearance(instance: InstanceNodeV8, source: SymbolNodeV8): SourceAppearance {
   const overrides = instance.overrides;
   const own =
     overrides !== undefined && Object.hasOwn(overrides, source.id)
@@ -171,6 +175,7 @@ export function sourceAppearance(instance: InstanceNodeV8, source: SymbolNodeV8)
   return mirroredAppearance(instance, {
     fills: own?.fills !== undefined ? own.fills : source.fills,
     ...overriddenStrokes(source, own),
+    ...(source.cornerRadii === undefined ? {} : { cornerRadii: source.cornerRadii }),
   });
 }
 
@@ -180,8 +185,8 @@ export function sourceAppearance(instance: InstanceNodeV8, source: SymbolNodeV8)
  */
 export function mirroredAppearance(
   instance: InstanceNodeV8,
-  appearance: RootAppearance,
-): RootAppearance {
+  appearance: SourceAppearance,
+): SourceAppearance {
   const mirror = mirrorOf(instance);
   if (mirror === null) return appearance;
   const mx = mirror.x && mirror.width !== 0;
@@ -189,6 +194,9 @@ export function mirroredAppearance(
   return {
     fills: mirrorFills(appearance.fills, mx, my),
     ...mirrorStrokes(appearance, mx, my),
+    ...(appearance.cornerRadii === undefined
+      ? {}
+      : { cornerRadii: mirrorRadii(appearance.cornerRadii, mirror.x, mirror.y) }),
   };
 }
 

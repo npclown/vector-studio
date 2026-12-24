@@ -5733,6 +5733,7 @@ function deeplyFrozenClipRecord(record: ClipPacketPart['states'][number]): boole
   }
   for (const rect of record.rects) {
     if (!Object.isFrozen(rect) || !Object.isFrozen(rect.toLocal)) return false;
+    if (rect.radii !== undefined && !Object.isFrozen(rect.radii)) return false;
   }
   return true;
 }

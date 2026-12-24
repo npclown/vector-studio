@@ -96,7 +96,7 @@ export function styleKeys(type: NodeV8['type']): readonly (keyof StyleProps)[] {
   if (STROKE_TYPES.has(type)) keys.push('stroke', 'strokes');
   keys.push('opacity', 'blendMode');
   if (type === 'rectangle') keys.push('cornerRadii');
-  if (type === 'frame' || type === 'symbol') keys.push('clipContent');
+  if (type === 'frame' || type === 'symbol') keys.push('clipContent', 'cornerRadii');
   return keys;
 }
 
@@ -377,6 +377,13 @@ export function dashPatch(
     };
   }
   return lead === null ? {} : { dash: { pattern: [...lead.pattern], phase: edit.phase } };
+}
+
+/** The corner radii `node` shows, four zeros for a square frame or symbol, or null (V87-C2). */
+export function radiiOf(node: NodeV8): CornerRadii | null {
+  if (node.type === 'rectangle') return node.cornerRadii;
+  if (node.type !== 'frame' && node.type !== 'symbol') return null;
+  return node.cornerRadii ?? [0, 0, 0, 0];
 }
 
 /**
