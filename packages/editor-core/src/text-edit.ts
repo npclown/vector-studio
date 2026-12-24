@@ -59,11 +59,12 @@ export interface TextEditSupport {
 export interface TextToolSupport extends TextEditSupport {
   /**
    * Starts edit mode on a pending node with its top-left at the page point `origin`: `autoWidth`
-   * with a zero-width frame when `width` is null, else `autoHeight` of that width; its height is
-   * its empty layout's. The parent is the scope if set, else the active page; the index on top;
-   * the style the session `textStyle`. The tool becomes `select`. False without a port.
+   * with a zero-width frame when `box` is null, else `fixed` of that size, or `autoHeight` of its
+   * width when it is lower than the empty layout (V82-R1). An automatic height is that
+   * layout's. The parent is the scope if set, else the active page; the index on top; the style
+   * the session `textStyle`. The tool becomes `select`. False without a port.
    */
-  startPending(origin: PagePoint, width: number | null): boolean;
+  startPending(origin: PagePoint, box: Readonly<{ width: number; height: number }> | null): boolean;
 }
 
 /** Whether two pending nodes are the same one: equal fields, since a pending node has no ID. */
@@ -92,7 +93,7 @@ export function pendingParentHolds(document: DocumentV8, page: string, parent: s
 /**
  * The text node a pending node stands for (section 4.3), which gives its empty layout: one empty
  * run in its style, the `createText` defaults (`left`, letter spacing 0, line height 1.2),
- * wrapping at the frame width for `autoHeight`, a bullet when its list is on (V70-E5).
+ * wrapping at the frame width unless `autoWidth`, a bullet when its list is on (V70-E5).
  */
 export function pendingNode(pending: TextEditPending): TextNodeV8 {
   return {

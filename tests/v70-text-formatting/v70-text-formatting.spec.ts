@@ -265,6 +265,51 @@ test('V70-A8 the vertical alignment menu moves the text of a fixed box', async (
   expect(errors).toEqual([]);
 });
 
+// V-82 contract (docs/plans/viz-v82-dragged-text-box-contract.md), V82-A3.
+test('V82-A3 a dragged text box keeps its size and aligns vertically', async ({ page }) => {
+  const errors = await open(page);
+  const first = await setup(page);
+  await run(page, { type: 'exitTextEdit' });
+  await run(page, { type: 'deleteNodes', ids: [first] });
+  await run(page, { type: 'setSnapping', enabled: false });
+  await page.getByTestId('tool-text').click();
+  const canvas = (await page.locator('[data-testid="canvas-host"] canvas').boundingBox())!;
+  await page.mouse.move(canvas.x + LEFT, canvas.y + TOP);
+  await page.mouse.down();
+  await page.mouse.move(canvas.x + LEFT + 100, canvas.y + TOP + 100);
+  await page.mouse.move(canvas.x + LEFT + BOX.width, canvas.y + TOP + BOX.height);
+  await page.mouse.up();
+  await page.keyboard.type('HHHH');
+  const node = await page.evaluate(() => {
+    const { editor } = (window as unknown as { __p5Host: Hook }).__p5Host;
+    return editor.query({ type: 'node', id: editor.getSnapshot().selection[0]! }) as TextNodeV8;
+  });
+  expect(node.sizing).toBe('fixed');
+  const { x, y, width, height } = node.frame;
+  for (const [actual, expected] of [
+    [x, LEFT],
+    [y, TOP],
+    [width, BOX.width],
+    [height, BOX.height],
+  ] as const) {
+    expect(Math.abs(actual - expected)).toBeLessThanOrEqual(1);
+  }
+  const menu = page.getByLabel('Vertical align', { exact: true });
+  await expect(menu).toBeEnabled();
+  await run(page, { type: 'exitTextEdit' });
+  const line = (await layoutOf(page, node.id)).height;
+  const tops: Record<string, number> = {};
+  for (const value of ['top', 'bottom']) {
+    if (value === 'bottom') await menu.selectOption(value);
+    for (const [source, pixels, origin] of await pictures(page, node.id)) {
+      const ink = inkBox(pixels, origin, { left: 0, right: 240, top: 0, bottom: BOX.height })!;
+      if (value === 'top') tops[source] = ink.top;
+      else expect(Math.abs(ink.top - tops[source]! - (height - line)), source).toBeLessThan(2);
+    }
+  }
+  expect(errors).toEqual([]);
+});
+
 test('V70-A8 text laid out in segments keeps the lines of one request', async ({ page }) => {
   const errors = await open(page);
   const count = await page.evaluate(() => {
