@@ -120,6 +120,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-104 | Copy the selected layers to the system clipboard as a PNG image or as SVG text, from the right click menus, the command search and with Ctrl+Shift+C (comparison with Figma, 2026-12-24) | Full | Done | Done 2026-12-25 (#675), headed Chrome and Edge 86/86; [contract and record](viz-v104-copy-as-contract.md#7-record) |
 | V-105 | A pen path in progress keeps its anchors when a press is cancelled, as by the second finger of a pinch (follow-up of V-103) | Full | Done | Done 2026-12-25 (#678), headed Chrome and Edge reported 26/26; [contract and record](viz-v105-pen-path-pinch-contract.md#6-documents-and-record) |
 | V-107 | The corner radii of a selected rectangle, frame or component are dragged by handles inside its corners on the canvas, all four together or one with Alt (comparison with Figma, 2026-12-24) | Full | Done | Done 2026-12-25 (#676), headed Chrome and Edge 84/84; [contract and record](viz-v107-corner-handles-contract.md#8-record) |
+| V-110 | A Star tool in the studio's toolbar draws a star by dragging, as the other shapes; its points and inner ratio change in the panel, also with the arrow keys (inventory 2026-12-24) | Full | Implemented, in review | [contract and record](viz-v110-star-tool-contract.md#7-record) |
 
 ## V-1: path appearance editing
 

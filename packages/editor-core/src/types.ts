@@ -71,6 +71,8 @@ export type ToolName =
   /** V-40: the freehand pencil and the regular polygon tools. */
   | 'pencil'
   | 'polygon'
+  /** V-110: the star tool, present when the `ext.star` node type is registered. */
+  | 'star'
   /** V-39 contract, E7. */
   | 'eyedropper';
 

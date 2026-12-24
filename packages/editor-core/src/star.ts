@@ -69,6 +69,9 @@ function starPath(data: JsonValue, frame: Frame) {
   };
 }
 
+/** The custom node type of a star. */
+export const STAR_TYPE = 'ext.star';
+
 /**
  * `ext.star`, the sample extension: the custom node type `ext.star` and the command
  * `ext.star.create`, whose arguments are `StarCreateArgs`.

@@ -16,6 +16,7 @@ export const TOOL_NAMES: readonly ToolName[] = [
   'text',
   'pencil',
   'polygon',
+  'star',
   'eyedropper',
 ];
 
@@ -99,7 +100,8 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = deepFreeze([
   { chord: 'L', action: 'setTool', args: { tool: 'line' } },
   { chord: 'F', action: 'setTool', args: { tool: 'frame' } },
   { chord: 'P', action: 'setTool', args: { tool: 'path' } },
-  // V-40: the pencil on Shift+P (Figma); the polygon tool has no default chord.
+  // V-40: the pencil on Shift+P (Figma); the polygon tool has no default chord, nor has the
+  // star tool (V-110).
   { chord: 'Shift+P', action: 'setTool', args: { tool: 'pencil' } },
   { chord: 'T', action: 'setTool', args: { tool: 'text' } },
   { chord: 'I', action: 'setTool', args: { tool: 'eyedropper' } },

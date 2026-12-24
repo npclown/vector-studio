@@ -328,14 +328,22 @@ function drawTarget(
   };
 }
 
+/** What a box tool creates: a command type, or a create command without its frame and placement. */
+type BoxCreate =
+  | 'createRectangle'
+  | 'createEllipse'
+  | 'createFrame'
+  | Omit<Extract<DocumentCommand, { type: 'createCustomNode' }>, 'frame' | 'rotation' | 'parent'>;
+
 /**
- * The rectangle, ellipse and frame tools: a drag from a to b creates the box between them; Shift
- * makes it square and Alt centres it on a (V-47 contract, section 2).
+ * The rectangle, ellipse and frame tools, and the star tool (V-110): a drag from a to b creates
+ * the box between them; Shift makes it square and Alt centres it on a (V-47 contract, section 2).
  */
 export function createBoxTool(
-  type: 'createRectangle' | 'createEllipse' | 'createFrame' = 'createRectangle',
+  create: BoxCreate = 'createRectangle',
   options: DrawOptions = {},
 ): Tool {
+  const made = typeof create === 'string' ? { type: create } : create;
   let drag: {
     start: PagePoint;
     id: string | null;
@@ -355,7 +363,7 @@ export function createBoxTool(
       if (target === null) {
         const frame = dragBox(drag.start, end.point, modifiers);
         if (drag.id === null) {
-          const result = context.gesture.update({ type, frame });
+          const result = context.gesture.update({ ...made, frame });
           if (result.ok) drag.id = result.ids[0] ?? null;
         } else {
           context.gesture.update({ type: 'setFrames', frames: [{ id: drag.id, frame }] });
@@ -369,7 +377,7 @@ export function createBoxTool(
         if (drag.id === null) {
           const placed = relocate(local, 0, target.matrix, target.rotation, IDENTITY, 0);
           const result = context.gesture.update({
-            type,
+            ...made,
             frame: placed.frame,
             rotation: placed.rotation,
             parent: target.parent,
@@ -387,7 +395,7 @@ export function createBoxTool(
             // adoption.
             drag.target = null;
             const frame = dragBox(drag.start, end.point, modifiers);
-            const page = context.gesture.update({ type, frame });
+            const page = context.gesture.update({ ...made, frame });
             if (page.ok) drag.id = page.ids[0] ?? null;
           }
         } else {

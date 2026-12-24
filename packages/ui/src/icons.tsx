@@ -25,6 +25,10 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
     </>
   ),
   polygon: <path d="M8 2 L14 6.5 L11.7 13.5 H4.3 L2 6.5 Z" />,
+  // V-110: a five-pointed star.
+  star: (
+    <path d="M8 1.5 L9.7 6.2 L14.7 6.3 L10.7 9.4 L12.1 14.2 L8 11.4 L3.9 14.2 L5.3 9.4 L1.3 6.3 L6.3 6.2 Z" />
+  ),
   // V-39: a pipette, tip at the lower left.
   eyedropper: (
     <path d="M2.5 13.5 L3.5 12.5 L9 7 M7 5 L11 9 M9 3 L13 7 M10.2 1.8 A2 2 0 0 1 14.2 5.8 L12.5 7.5 L8.5 3.5 Z M9 7 L3.5 12.5" />

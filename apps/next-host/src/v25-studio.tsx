@@ -362,10 +362,10 @@ const STUDIO_CSS = `
 .vs-notices > output, .vs-topbar-end > .vs-refusal { margin: 0; white-space: normal; overflow-wrap: anywhere; }
 .vs-topbar-end > .vs-refusal { right: 8px; max-width: min(280px, calc(100% - 16px)); }
 /* V-46: a narrower bar drops the name, then puts the toolbar on its own row. */
-@media (max-width: 1589px) {
+@media (max-width: 1629px) {
   .vs-brand { display: none; }
 }
-@media (max-width: 1489px) {
+@media (max-width: 1529px) {
   .vs-brand { display: inline; }
   .vs-topbar { grid-template-columns: 1fr auto; row-gap: 0; padding-block: 4px 3px; }
   /* A bar of exactly 64 px (98 when wrapped): whole, so pointer events meet the canvas exactly,

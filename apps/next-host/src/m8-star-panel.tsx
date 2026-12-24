@@ -65,6 +65,33 @@ export function starFieldEdit(
   };
 }
 
+/** One arrow key press: a point, or 0.01 of the ratio; ten times that with Shift (V-110). */
+const STEPS: Readonly<Record<StarField, number>> = { points: 1, innerRatio: 0.01 };
+const LIMITS: Readonly<Record<StarField, readonly [number, number]>> = {
+  points: [3, 32],
+  innerRatio: [0.01, 0.99],
+};
+
+/**
+ * V-110: the text of a field after ArrowUp or ArrowDown, from its valid text or else the star's
+ * value, kept inside the field's range; null for another key.
+ */
+export function starFieldStep(
+  data: StarData,
+  field: StarField,
+  text: string,
+  key: string,
+  shift: boolean,
+): string | null {
+  if (key !== 'ArrowUp' && key !== 'ArrowDown') return null;
+  const typed = text.trim() === '' ? Number.NaN : Number(text.trim());
+  const from = Number.isFinite(typed) ? typed : data[field];
+  const step = STEPS[field] * (shift ? 10 : 1) * (key === 'ArrowUp' ? 1 : -1);
+  const [min, max] = LIMITS[field];
+  const next = Math.min(max, Math.max(min, from + step));
+  return String(field === 'points' ? Math.round(next) : Math.round(next * 100) / 100);
+}
+
 const LABELS: Readonly<Record<StarField, string>> = { points: 'Points', innerRatio: 'Inner ratio' };
 const ROW = { display: 'flex', gap: 8, alignItems: 'center' } as const;
 
@@ -82,9 +109,9 @@ function StarFieldInput({
   const execute = useEditorCommands();
   const [draft, setDraft] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
-  const commit = () => {
-    if (draft === null) return;
-    const edit = starFieldEdit(id, data, field, draft);
+  const commit = (text: string | null = draft) => {
+    if (text === null) return;
+    const edit = starFieldEdit(id, data, field, text);
     if (edit.invalid) {
       setInvalid(true);
       return;
@@ -95,6 +122,17 @@ function StarFieldInput({
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') commit();
+    // V-110: the arrow keys step the value and apply it at once.
+    const stepped = starFieldStep(
+      data,
+      field,
+      draft ?? String(data[field]),
+      event.key,
+      event.shiftKey,
+    );
+    if (stepped === null) return;
+    event.preventDefault();
+    commit(stepped);
   };
   return (
     <label style={ROW}>
@@ -110,7 +148,7 @@ function StarFieldInput({
           setInvalid(false);
         }}
         onKeyDown={onKeyDown}
-        onBlur={commit}
+        onBlur={() => commit()}
       />
     </label>
   );
@@ -126,11 +164,15 @@ function useSelectedStar(): Readonly<{ id: string; data: StarData }> | null {
 
 const COLUMN = { display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 } as const;
 
+/** V-110: the studio's column is narrower than two fields with their names, so they wrap. */
+const WRAPPED_ROW = { ...ROW, flexWrap: 'wrap', whiteSpace: 'nowrap' } as const;
+
 /** The selected star's two fields, and the last refusal's code. */
 function StarFields({
   refusal,
   onResult,
-}: Readonly<{ refusal: string; onResult: (result: CommandResult) => void }>) {
+  wrap = false,
+}: Readonly<{ refusal: string; onResult: (result: CommandResult) => void; wrap?: boolean }>) {
   const star = useSelectedStar();
   return (
     <>
@@ -138,7 +180,7 @@ function StarFields({
         <p style={{ margin: 0 }}>select one star</p>
       ) : (
         // Keyed by node, so a draft does not carry over to another star.
-        <div key={star.id} role="group" aria-label="star" style={ROW}>
+        <div key={star.id} role="group" aria-label="star" style={wrap ? WRAPPED_ROW : ROW}>
           <StarFieldInput id={star.id} data={star.data} field="points" onResult={onResult} />
           <StarFieldInput id={star.id} data={star.data} field="innerRatio" onResult={onResult} />
         </div>
@@ -179,7 +221,7 @@ export function StudioStarPanel() {
   const [refusal, setRefusal] = useState('');
   return (
     <div style={COLUMN}>
-      <StarFields refusal={refusal} onResult={(result) => setRefusal(refusalOf(result))} />
+      <StarFields wrap refusal={refusal} onResult={(result) => setRefusal(refusalOf(result))} />
     </div>
   );
 }
