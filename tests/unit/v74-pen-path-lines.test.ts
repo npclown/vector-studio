@@ -43,20 +43,27 @@ const place = (shape: Shape) =>
     (name) => shape[name],
   );
 
-/** V74-D1 for the overlay's lines, of which there are `count`. */
-function expectCasedLines(drawn: readonly Shape[], count: number) {
+/** V74-D1 for the overlay's `count` lines, the first of them `first` px wide (V79-D1). */
+function expectCasedLines(drawn: readonly Shape[], count: number, first = 2) {
+  const width = (index: number) => (index === 0 ? first : 2);
   const lines = drawn.filter(({ tag }) => tag === 'path' || tag === 'line');
   expect(lines).toHaveLength(2 * count);
   const [casings, blues] = [lines.slice(0, count), lines.slice(count)];
-  for (const casing of casings)
+  casings.forEach((casing, index) =>
     expect(casing).toMatchObject({
       stroke: WHITE,
-      'stroke-width': '4',
+      'stroke-width': String(width(index) + 2),
       'stroke-linejoin': 'round',
       fill: 'none',
-    });
-  for (const blue of blues)
-    expect(blue).toMatchObject({ stroke: BLUE, 'stroke-width': '2', fill: 'none' });
+    }),
+  );
+  blues.forEach((blue, index) =>
+    expect(blue).toMatchObject({
+      stroke: BLUE,
+      'stroke-width': String(width(index)),
+      fill: 'none',
+    }),
+  );
   expect(casings.map(place)).toEqual(blues.map(place));
   // No casing is drawn over a marker either.
   expect(drawn.slice(0, count)).toEqual(casings);
@@ -117,8 +124,14 @@ describe('V74-A1 path edit', () => {
     ok(editor, { type: 'enterPathEdit', id: id! });
     ok(editor, { type: 'setPathSelection', anchors: [{ subpath: 0, anchor: 0 }] });
     const drawn = shapes(editor);
-    // The selected anchor's handle and the one at the segment's other end.
-    expectCasedLines(drawn, 2);
+    // The path's outline (V-79), the selected anchor's handle and the one at the segment's other end.
+    expectCasedLines(drawn, 3, 1.5);
+    // V79-A2: the outline's white line is the lowest, and its blue one is below the handle lines.
+    expect(drawn[0]!['tag']).toBe('path');
+    expect(drawn[3]).toMatchObject({
+      'data-testid': 'path-outline',
+      'stroke-linejoin': 'round',
+    });
     expectRims(drawn, 'path-handle', 2);
     expectRims(drawn, 'path-anchor', 2);
     expect(drawn.find((shape) => shape['data-selected'] === 'true')).toMatchObject({ fill: BLUE });
