@@ -48,8 +48,9 @@ No command, query, schema or stored format changes. A copy is not an edit: the d
 - After "Copy as SVG", Ctrl+V in the studio imports that SVG as new layers (V-33), not as a copy of the layers; after "Copy as PNG" the system clipboard has no text, so Ctrl+V pastes the editor's own last copy.
 - The menu shows the chord also when a host turned the key off, and both items are enabled for a selection that draws nothing; the notice then says so.
 - Browsers re-encode a PNG written to the clipboard, so the tests compare size and pixels, not bytes. Not checked: pasting into other applications, browsers other than Chromium, and an image near the size limit.
-- Not tested: the `copyAsPngShortcut={false}` wiring of `EditorCanvas` and `ShortcutList` (the hook it clears and the list's rule are), a write refused for a PNG that painted (Node has no canvas, and the browser tests grant the permission), and whether the keeper's restore runs when the test runner itself is stopped (Ctrl+C).
-- A copy from a menu of the M8 layout or of a host without `EditorToolbar` shows no notice unless the host subscribes.
+- Not tested: the `copyAsPngShortcut={false}` wiring of `EditorCanvas`, `ShortcutList` and `CommandSearch`, the command search's chord on a Mac keymap, (the hook it clears and the list's rule are), a write refused for a PNG that painted (Node has no canvas, and the browser tests grant the permission), and whether the keeper's restore runs when the test runner itself is stopped (Ctrl+C).
+- A host keymap that binds Ctrl or Cmd+Shift+C to another action does not get the key while the canvas takes it; the shortcut list leaves that binding out, but the command search and the menus still show the chord beside that action (Place image's key has the same gap since V-98).
+- A copy from a menu or the command search of the M8 layout or of a host without `EditorToolbar` shows no notice unless the host subscribes.
 
 ## 5. Documents
 
@@ -72,3 +73,4 @@ This item updates `docs/requirements.md` (export), `docs/host-api.md` (Export, U
 - Second review (2026-12-25): NOT READY, one blocking finding. Applied: one worker for the suite (Chrome and Edge in parallel could each have kept the other's seed and lost the owner's content); clipboard text is compared in the page; the restore runs also when the keeper page cannot come to the front; the keeper's own test never runs on Windows; the disclosures above on copies made during a run and on the clipboard history marker.
 - Third review (2026-12-25): READY WITH FOLLOW-UPS, no blocking finding. Applied: an empty or zero-byte first read of the clipboard is read again for 2 s before it is believed, and the disclosures on the clipboard history.
 - After the sync with main at `d3808a41` (2026-12-25), which brought the command search of V-98: its list is built from the shortcut list's names, so "Copy as PNG" had become an entry the editor refused. Section V104-M2 and its tests were added; reviewed as a fourth round.
+- Fourth review (2026-12-25, at `a8e24302`): READY WITH FOLLOW-UPS, no blocking finding. Applied: the disclosures on a host binding of the same chord and on the untested parts, and a pointer in the V-98 contract. Container run after the sync: `test:v104-copy-as` 3 of 3 and `test:v98-command-search` 10 of 10, headless.

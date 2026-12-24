@@ -124,7 +124,7 @@ const slug = (action: string, args: Args = {}) =>
  * Every command of the search for the editor's state (V98-U1, U2), in the shortcut list's order:
  * its names, then snapping, the component commands and the keymap's bindings without a name.
  * `placeImage` false leaves Place image without its chord, and `copyAsPng` false Copy as PNG
- * (V-104), which "Copy as SVG" follows.
+ * (V-104); "Copy as SVG" is listed after it.
  */
 export function commandEntries(
   input: CommandSearchInput,
