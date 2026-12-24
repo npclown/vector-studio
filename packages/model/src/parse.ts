@@ -170,6 +170,8 @@ export const MAX_DASH_ENTRIES = 16;
 export const MAX_EFFECTS = 8;
 /** V35-S3: the most fills a node holds. */
 export const MAX_FILLS = 16;
+/** V86-S1: the most strokes of one node, `stroke` included. */
+export const MAX_STROKES = 16;
 
 /** V32-M1: the largest side of an image asset, in pixels. */
 export const MAX_IMAGE_SIDE = 32768;
@@ -1192,6 +1194,12 @@ function readStrokeV8(value: unknown, path: Path): Stroke {
   return align === 'center' ? stroke : { ...stroke, align };
 }
 
+/** V86-S1, S2: the strokes above `stroke`, bottom first. */
+function readMoreStrokes(value: unknown, path: Path): Stroke[] {
+  if (!Array.isArray(value) || value.length >= MAX_STROKES) invalid(path);
+  return readArray(value, path, readStrokeV8);
+}
+
 /** M4-S3: the one v6 stroke, in the key order `color, width, cap, join, miterLimit, dash`. */
 function readStroke(value: unknown, path: Path): Stroke {
   const record = readRecord(value, STROKE_KEYS, path);
@@ -1475,8 +1483,10 @@ function readOverrideTargets(
     }
     for (const field of OVERRIDE_FIELDS) {
       if (!Object.hasOwn(override, field)) continue;
-      const own = field === 'fills' || field === 'stroke';
-      if (own ? !(field in target) : isSource) {
+      // V86-S3: `moreStrokes` applies to every node with a `stroke`, whether it has a list or not.
+      const needed = field === 'moreStrokes' ? 'stroke' : field;
+      const own = needed === 'fills' || needed === 'stroke';
+      if (own ? !(needed in target) : isSource) {
         throw new Failure('document.invalid-field', ['nodes', key, 'overrides', name, field]);
       }
     }
@@ -1617,7 +1627,15 @@ function readVariant(value: unknown, path: Path): Record<string, string> {
   );
 }
 
-const OVERRIDE_FIELDS = ['fill', 'fills', 'stroke', 'opacity', 'visible', 'effects'] as const;
+const OVERRIDE_FIELDS = [
+  'fill',
+  'fills',
+  'stroke',
+  'moreStrokes',
+  'opacity',
+  'visible',
+  'effects',
+] as const;
 
 /**
  * V37-S3, the values: each override a non-empty object of the fields above, read in that order
@@ -1650,6 +1668,9 @@ function readNodeOverrides(value: unknown, path: Path): Record<string, NodeOverr
         }
         if (Object.hasOwn(entry, 'stroke')) {
           result.stroke = readNullable(entry.stroke, [...at, 'stroke'], readStrokeV8);
+        }
+        if (Object.hasOwn(entry, 'moreStrokes')) {
+          result.moreStrokes = readMoreStrokes(entry.moreStrokes, [...at, 'moreStrokes']);
         }
         if (Object.hasOwn(entry, 'opacity')) {
           result.opacity = readNumber(entry.opacity, [...at, 'opacity'], 0, 1);
@@ -2145,6 +2166,10 @@ function readNodeFields(
   ) {
     keys.push('layoutGrids');
   }
+  // V86-S1: `moreStrokes` is optional, after `stroke`.
+  const listed =
+    schema.strokeAlign === 'read' && keys.includes('stroke') && Object.hasOwn(value, 'moreStrokes');
+  if (listed) keys.push('moreStrokes');
   // V70-S3 and S4: a text's optional keys, after `lineHeight`.
   if (schema.textStyles === 'read' && type === 'text') {
     keys.push(...['verticalAlign', 'paragraphs'].filter((key) => Object.hasOwn(value, key)));
@@ -2186,10 +2211,17 @@ function readNodeFields(
   }
   const readers = strokeReaders(schema);
   const fill = () => readNullable(record.fill, [...path, 'fill'], readers.fill);
-  const shapeStroke = () =>
-    readNullable(record.stroke, [...path, 'stroke'], readers.shape) as Stroke | null;
-  const pathStroke = () =>
-    readNullable(record.stroke, [...path, 'stroke'], readers.path) as Stroke | null;
+  const strokes = (reader: Readers['shape'] | Readers['path']) => {
+    const stroke = readNullable(record.stroke, [...path, 'stroke'], reader) as Stroke | null;
+    if (!listed) return { stroke };
+    const at = [...path, 'moreStrokes'];
+    const moreStrokes = readMoreStrokes(record.moreStrokes, at);
+    if (moreStrokes.length === 0) return { stroke };
+    if (stroke === null) invalid(at);
+    return { stroke, moreStrokes };
+  };
+  const shapeStrokes = () => strokes(readers.shape);
+  const pathStrokes = () => strokes(readers.path);
   const children = () =>
     readArray(record.children, [...path, 'children'], (entry, entryPath) =>
       readIdV2(entry, entryPath),
@@ -2201,21 +2233,21 @@ function readNodeFields(
         type,
         cornerRadii: readTuple4(record.cornerRadii, [...path, 'cornerRadii'], 0, Infinity),
         fill: fill(),
-        stroke: shapeStroke(),
+        ...shapeStrokes(),
       };
     case 'ellipse':
       return {
         ...base,
         type,
         fill: fill(),
-        stroke: shapeStroke(),
+        ...shapeStrokes(),
       };
     case 'line':
       return {
         ...base,
         type,
         points: readTuple4(record.points, [...path, 'points'], 0, 1),
-        stroke: pathStroke(),
+        ...pathStrokes(),
         startArrow: readEnum(record.startArrow, ARROWS, [...path, 'startArrow']),
         endArrow: readEnum(record.endArrow, ARROWS, [...path, 'endArrow']),
       };
@@ -2225,7 +2257,7 @@ function readNodeFields(
         type,
         path: readPathData(record.path, [...path, 'path']),
         fill: fill(),
-        stroke: pathStroke(),
+        ...pathStrokes(),
       };
     case 'custom':
       return {
@@ -2234,7 +2266,7 @@ function readNodeFields(
         customType: readId(record.customType, [...path, 'customType']),
         data: readJson(record.data, [...path, 'data']),
         fill: fill(),
-        stroke: pathStroke(),
+        ...pathStrokes(),
       };
     case 'group':
     case 'maskGroup':
@@ -2247,11 +2279,13 @@ function readNodeFields(
         type,
         children: children(),
         fill: fill(),
-        stroke: shapeStroke(),
+        ...shapeStrokes(),
       };
       if (!keys.includes('layoutGrids')) return container;
       const layoutGrids = readLayoutGrids(record.layoutGrids, [...path, 'layoutGrids']);
-      return layoutGrids.length === 0 ? container : ({ ...container, layoutGrids } as NodeV6);
+      return layoutGrids.length === 0
+        ? container
+        : ({ ...container, layoutGrids } as unknown as NodeV6);
     }
     case 'instance': {
       const symbol = readIdV2(record.symbol, [...path, 'symbol']);

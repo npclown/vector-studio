@@ -90,6 +90,7 @@
     "test:v35-next-host": "playwright test --config playwright.v35-studio.config.ts",
     "test:v35-swiftshader": "playwright test --config playwright.v35-swiftshader.config.ts",
     "test:v71-stroke-position": "playwright test --config playwright.v71-stroke-position.config.ts",
+    "test:v86-multiple-strokes": "playwright test --config playwright.v86-multiple-strokes.config.ts",
     "test:v71-swiftshader": "playwright test --config playwright.v71-swiftshader.config.ts",
     "test:v85-swiftshader": "playwright test --config playwright.v85-swiftshader.config.ts",
     "test:v85-text-gradient": "playwright test --config playwright.v85-text-gradient.config.ts",

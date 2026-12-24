@@ -25,6 +25,7 @@ import {
 } from './edit-support.js';
 import { sameRuns, type ExpansionCache } from './expansion.js';
 import { readAsset, withAssets } from './image-commands.js';
+import { overrideNeeds } from './strokes.js';
 import {
   ancestors,
   childrenOf,
@@ -50,7 +51,14 @@ const START = { horizontal: 'start', vertical: 'start' } as const;
 const SET_BORDER = { r: 0x97 / 255, g: 0x47 / 255, b: 1, a: 1 } as const;
 /** The room a new set leaves around its variants (section 4.1). */
 const SET_MARGIN = 20;
-const OVERRIDE_FIELDS = ['fills', 'stroke', 'opacity', 'visible', 'effects'] as const;
+const OVERRIDE_FIELDS = [
+  'fills',
+  'stroke',
+  'moreStrokes',
+  'opacity',
+  'visible',
+  'effects',
+] as const;
 
 const escaped = (key: string) => key.replaceAll('~', '~0').replaceAll('/', '~1');
 const unchanged = (document: DocumentV8): EditResult => ({
@@ -286,11 +294,13 @@ function nodeAtPath(
 
 /** Whether `field` of an override applies to `target`, the source itself when `root` (V37-S3). */
 function applies(field: string, target: NodeV8, root: boolean): boolean {
-  return field === 'fills' || field === 'stroke' ? field in target : !root;
+  const needs = overrideNeeds(field);
+  return needs === null ? !root : needs in target;
 }
 
-/** The value of override field `field` the node has itself. */
-const ownValue = (node: NodeV8, field: string): unknown => (node as unknown as Loose)[field];
+/** The value of override field `field` the node has itself; no `moreStrokes` is `[]` (V86-S3). */
+const ownValue = (node: NodeV8, field: string): unknown =>
+  (node as unknown as Loose)[field] ?? (field === 'moreStrokes' ? [] : undefined);
 
 /**
  * `setInstanceVariant { id, values }` (section 4.1): the checks in order are the shape

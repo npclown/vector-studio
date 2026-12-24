@@ -339,6 +339,7 @@ describe('M4 section 8: the panel helpers', () => {
       fills: { fills: [] },
       blendMode: { blendMode: 'multiply' },
       stroke: { stroke: { width: 7 } },
+      strokes: { strokes: [] },
       opacity: { opacity: 0.25 },
       cornerRadii: { cornerRadii: [1, 2, 3, 4] },
       clipContent: { clipContent: false },

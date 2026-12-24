@@ -10,6 +10,7 @@ import {
 import type { Tool, ToolContext } from './editor.js';
 import type { ExpansionCache } from './expansion.js';
 import { paintHitAt, type CustomGeometry, type PaintHit } from './hit-test.js';
+import { nodeStrokes } from './strokes.js';
 import type { DocumentCommand, PagePoint, ToolOverlay } from './types.js';
 
 // V-39 contract (docs/plans/viz-v39-styles-variables-contract.md), E6 and E7: the colour under a
@@ -70,8 +71,7 @@ export function paintColorAt(paint: Paint, unit: PagePoint): Color {
 function hitPaint(hit: PaintHit): Paint | null {
   const node: NodeV8 = hit.node;
   if (node.type === 'text') return hit.part === 'fill' ? (node.runs[0]?.color ?? null) : null;
-  if (hit.part === 'stroke')
-    return 'stroke' in node && node.stroke !== null ? node.stroke.color : null;
+  if (hit.part === 'stroke') return hit.stroke?.color ?? null;
   // V-35: the top fill that draws (fills are bottom first).
   if (!('fills' in node)) return null;
   const top = [...node.fills].reverse().find((fill) => fill.visible && fill.opacity > 0);
@@ -111,7 +111,8 @@ function takesFill(node: NodeV8): boolean {
 
 /**
  * The commands that apply `color` to `ids` (E7): `fill` where the node has a fill field (Shift:
- * the stroke colour, a null stroke getting the default), a line's stroke colour, a text node's
+ * the colour of the topmost stroke, V86-E3, a layer without one getting the default), a line's
+ * topmost stroke likewise, a text node's
  * run colour over its whole text. Groups and instances take nothing. Empty when nothing applies.
  */
 export function eyedropperCommands(
@@ -121,7 +122,8 @@ export function eyedropperCommands(
   stroke: boolean,
 ): DocumentCommand[] {
   const fills: string[] = [];
-  const strokes: string[] = [];
+  /** The nodes per number of strokes, so that each group shares its top one's index. */
+  const strokes = new Map<number, string[]>();
   const commands: DocumentCommand[] = [];
   for (const id of ids) {
     const node = document.nodes[id];
@@ -130,12 +132,19 @@ export function eyedropperCommands(
       const length = node.runs.reduce((sum, run) => sum + run.text.length, 0);
       commands.push({ type: 'setTextStyle', id, start: 0, end: length, style: { color } });
     } else if (!stroke && takesFill(node)) fills.push(id);
-    else if ('stroke' in node) strokes.push(id);
+    else if ('stroke' in node) {
+      const count = nodeStrokes(node).length;
+      strokes.set(count, [...(strokes.get(count) ?? []), id]);
+    }
   }
   const list: DocumentCommand[] = [];
   if (fills.length > 0) list.push({ type: 'setStyle', ids: fills, style: { fill: color } });
-  if (strokes.length > 0) {
-    list.push({ type: 'setStyle', ids: strokes, style: { stroke: { color } } });
+  const bottom = [...(strokes.get(0) ?? []), ...(strokes.get(1) ?? [])];
+  if (bottom.length > 0) {
+    list.push({ type: 'setStyle', ids: bottom, style: { stroke: { color } } });
+  }
+  for (const [count, group] of strokes) {
+    if (count > 1) list.push({ type: 'setStroke', ids: group, index: count - 1, patch: { color } });
   }
   return [...list, ...commands];
 }

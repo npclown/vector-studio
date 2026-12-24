@@ -397,6 +397,36 @@ const SCENES: Readonly<Record<string, (page: Page, root: string) => Promise<unkn
     await style(page, solid, { stroke: stroke(fade, 8, { align: 'outside' }) });
   },
   'inside-stroke-over-fill': insideStroke,
+  // V-86 (docs/plans/viz-v86-multiple-strokes-contract.md): three strokes on a layer.
+  'multiple-strokes': async (page, root) => {
+    const strokes = [
+      stroke(BLUE, 14),
+      stroke({ ...GOLD, a: 0.5 }, 5, { align: 'inside' }),
+      stroke(RED, 3, { align: 'outside' }),
+    ];
+    const box = await rectangle(page, root, { x: 25, y: 25, width: 60, height: 40 }, TEAL, 0.3);
+    const oval = await ok(page, {
+      type: 'createEllipse',
+      frame: { x: 115, y: 20, width: 65, height: 50 },
+      fill: null,
+      parent: root,
+    });
+    const line = await ok(page, {
+      type: 'createLine',
+      start: { x: 25, y: 120 },
+      end: { x: 90, y: 100 },
+      parent: root,
+    });
+    for (const id of [box, oval, line]) await style(page, id, { strokes });
+    const card = await ok(page, {
+      type: 'createFrame',
+      frame: { x: 120, y: 95, width: 60, height: 45 },
+      fill: WHITE,
+      parent: root,
+    });
+    await style(page, card, { strokes });
+    await rectangle(page, card, { x: 40, y: 25, width: 40, height: 40 }, TEAL);
+  },
   'clips-and-mask': async (page, root) => {
     const outer = await ok(page, {
       type: 'createFrame',
