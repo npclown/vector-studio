@@ -24,21 +24,17 @@ export function flipActions(
   }));
 }
 
-/** Shown after a flip of content the document cannot mirror (V53-U2). */
-export const FLIP_NOTE = 'Images, text, instances and custom shapes keep their direction.';
+/** Shown after a flip of content the document cannot mirror (V67-U1). */
+export const FLIP_NOTE = 'Custom shapes keep their direction.';
 
-/** Whether a flip of `ids` leaves some content, at any depth, unmirrored (V53-E4). */
+/** Whether a flip of `ids` leaves a custom node, at any depth, unmirrored (V67-E5). */
 export function keepsDirection(document: DocumentV8, ids: readonly string[]): boolean {
   return ids.some((id) => {
     const node = document.nodes[id];
     if (node === undefined) return false;
-    if (node.type === 'text' || node.type === 'instance' || node.type === 'custom') return true;
-    if (
-      'fills' in node &&
-      node.fills.some(({ paint }) => 'kind' in paint && paint.kind === 'image')
-    ) {
-      return true;
-    }
-    return 'children' in node && keepsDirection(document, node.children);
+    if (node.type === 'instance') return keepsDirection(document, [node.symbol]);
+    return (
+      node.type === 'custom' || ('children' in node && keepsDirection(document, node.children))
+    );
   });
 }

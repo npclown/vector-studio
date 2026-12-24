@@ -71,6 +71,7 @@ export type {
   GroupNodeV8,
   InnerShadowEffect,
   ImageAsset,
+  ContentFlip,
   ImagePaint,
   ImageScaleMode,
   FillPaint,

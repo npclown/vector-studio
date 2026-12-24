@@ -119,7 +119,22 @@ export function nodeTarget(
   model: CaretModel,
 ): TextEditTarget {
   const { width, height } = node.frame;
-  return { ...nodePlacement(document, node), model, width, height, pending: false };
+  const placement = mirroredPlacement(nodePlacement(document, node), node);
+  return { ...placement, model, width, height, pending: false };
+}
+
+/** V67-E3: the placement of a flipped text, whose layout is drawn mirrored in its box. */
+function mirroredPlacement(placement: NodePlacement, node: TextNodeV8): NodePlacement {
+  const { flipX, flipY, frame } = node;
+  if (flipX !== true && flipY !== true) return placement;
+  const mirror = ({ x, y }: PagePoint): PagePoint => ({
+    x: flipX === true ? frame.width - x : x,
+    y: flipY === true ? frame.height - y : y,
+  });
+  return {
+    toPage: (l) => placement.toPage(mirror(l)),
+    toLocal: (p) => mirror(placement.toLocal(p)),
+  };
 }
 
 /** A pending node's target over `model` (its empty layout). */

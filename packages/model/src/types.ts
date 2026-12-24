@@ -528,6 +528,13 @@ export type BlendMode =
   | 'luminosity';
 export type ContainerBlendMode = BlendMode | 'passThrough';
 
+/**
+ * V-67 contract (docs/plans/viz-v67-flip-content-contract.md), V67-S1: whether the content is
+ * mirrored left to right (`flipX`) and top to bottom (`flipY`) in its own box. Absent or `false`
+ * is not mirrored, and a validated value has a key only when it is `true`.
+ */
+export type ContentFlip = Readonly<{ flipX?: boolean; flipY?: boolean }>;
+
 /** V-32 (V32-M3): how an image paint fits its node. */
 export type ImageScaleMode = 'fill' | 'fit' | 'stretch' | 'tile';
 
@@ -540,7 +547,8 @@ export type ImagePaint = Readonly<{
   image: string;
   scaleMode: ImageScaleMode;
   scale: number;
-}>;
+}> &
+  ContentFlip;
 
 /** V-32 (V32-M3): the paint of a fill slot; strokes keep `Paint`. */
 export type FillPaint = Paint | ImagePaint;
@@ -603,7 +611,13 @@ export type CustomNodeV8 = Omit<CustomNodeV6, 'fill'> &
   NodeLock &
   NodeBindings &
   NodeSizing;
-export type TextNodeV8 = TextNode & LeafBlend & NodeEffects & NodeLock & NodeBindings & NodeSizing;
+export type TextNodeV8 = TextNode &
+  LeafBlend &
+  NodeEffects &
+  NodeLock &
+  ContentFlip &
+  NodeBindings &
+  NodeSizing;
 export type GroupNodeV8 = GroupNode &
   ContainerBlend &
   NodeEffects &
@@ -639,6 +653,7 @@ export type InstanceNodeV8 = InstanceNodeV5 &
   ContainerBlend &
   NodeEffects &
   NodeLock &
+  ContentFlip &
   NodeBindings &
   NodeSizing &
   Readonly<{ overrides?: Readonly<Record<string, NodeOverride>> }>;

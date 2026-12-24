@@ -147,7 +147,7 @@ Checks in the M1 section 4.3.1 order: command shape (`editor.invalid-command` at
 
 ### 6.2 Auto sizing and the growth anchor (M6-T3)
 
-`autoWidth`: width and height from the layout with `width: null`. `autoHeight`: stored width, height from the layout. `fixed`: nothing refits; overflow is drawn, not clipped. When the size changes from `(w, h)` to `(w', h')`, the **anchor** stays put on the page: the point at `(a·w, 0)` of the box in the node's own axes, `a` = 0, 0.5 or 1 for `left`, `center`, `right` (M6a-Q5). With `c` the old centre and `R` the node rotation, the new centre is `c + R(a·w − w/2, −h/2) − R(a·w' − w'/2, −h'/2)`, and `x' = cx' − w'/2`, `y' = cy' − h'/2`; at rotation 0 this is computed exactly as `x' = x + a·(w − w')`, `y' = y`.
+`autoWidth`: width and height from the layout with `width: null`. `autoHeight`: stored width, height from the layout. `fixed`: nothing refits; overflow is drawn, not clipped. When the size changes from `(w, h)` to `(w', h')`, the **anchor** stays put on the page: the point at `(a·w, 0)` of the box in the node's own axes, `a` = 0, 0.5 or 1 for `left`, `center`, `right` (M6a-Q5). With `c` the old centre and `R` the node rotation, the new centre is `c + R(a·w − w/2, −h/2) − R(a·w' − w'/2, −h'/2)`, and `x' = cx' − w'/2`, `y' = cy' − h'/2`; at rotation 0 this is computed exactly as `x' = x + a·(w − w')`, `y' = y`. On a mirrored text the anchor is the drawn one: `a` swaps sides under `flipX`, and the bottom edge stays under `flipY` ([V-67](viz-v67-flip-content-contract.md), 2026-12-24).
 
 ### 6.3 Resize and scale (M6-T4, M6-T4a)
 

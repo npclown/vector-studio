@@ -2,8 +2,10 @@ import type { RendererSceneSynchronization } from '@vector-studio/contracts';
 import type { PagePoint } from '@vector-studio/editor-core';
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
@@ -14,6 +16,7 @@ import {
   syncViewportSize,
   type KeyLike,
 } from './canvas-input.js';
+import { CanvasRenderer } from './canvas-renderer.js';
 import { useEditor } from './context.js';
 import { placeImagesFromPicker } from './image-input.js';
 import { MIN_INPUT_FONT_PX, TextInputHost, createMessageScheduler } from './text-input.js';
@@ -36,8 +39,15 @@ import { MIN_INPUT_FONT_PX, TextInputHost, createMessageScheduler } from './text
 export type RendererHandle = Readonly<{
   renderer: RendererSceneSynchronization;
   dispose(): void;
+  /**
+   * V-63: changes the canvas to a new size and draws it in the next animation frame, keeping the
+   * renderer. The renderer owns the canvas's `width` and `height`. Without it, or when it throws,
+   * the canvas disposes the renderer and calls the factory again.
+   */
+  resize?(size: CanvasSize): void;
 }>;
 
+/** CSS pixels, and the device pixels per CSS pixel. */
 export type CanvasSize = Readonly<{ width: number; height: number; devicePixelRatio: number }>;
 
 export type RendererFactory = (
@@ -51,7 +61,7 @@ export type EditorCanvasProps = Readonly<{
   height: number;
   createRenderer?: RendererFactory;
   onRendererError?: (error: unknown) => void;
-  /** Called once the factory's renderer is attached to the editor. */
+  /** Called once a renderer the factory created is attached to the editor; not on a resize. */
   onRendererReady?: () => void;
   className?: string;
   style?: CSSProperties;
@@ -75,13 +85,6 @@ export type EditorCanvasProps = Readonly<{
    */
   onCanvasDoubleClick?: (point: PagePoint) => void;
 }>;
-
-/**
- * Renderer creation per canvas, chained: a creation waits until the previous one has settled
- * and been released, so two renderers never configure one canvas context at once (StrictMode
- * runs every effect twice in development, and a size change re-runs it).
- */
-const creations = new WeakMap<HTMLCanvasElement, Promise<void>>();
 
 /** M6b-H1's fixed textarea styles; its place, `font-size` and height are set at event time. */
 const TEXTAREA_STYLE: CSSProperties = {
@@ -145,6 +148,9 @@ export function EditorCanvas({
 }: EditorCanvasProps) {
   const editor = useEditor();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  // V63-D3: React writes the first size only; writing the attributes again would clear the canvas
+  // and replace the device pixels its renderer set.
+  const [initial] = useState({ width, height });
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const heightRef = useRef(height);
   heightRef.current = height;
@@ -217,49 +223,49 @@ export function EditorCanvas({
     };
   }, [input, text]);
 
+  // The renderer follows the size without this effect running again (V-63).
+  const sizeRef = useRef({ width, height });
+  sizeRef.current = { width, height };
+  const rendererRef = useRef<CanvasRenderer | null>(null);
   useEffect(() => {
     const canvas = canvasRef.current;
     if (canvas === null || createRenderer === undefined) return;
-    // The effect may be torn down (StrictMode, unmount) before the factory resolves.
-    let active = true;
-    let release: (() => void) | null = null;
-    const previous = creations.get(canvas) ?? Promise.resolve();
-    const current = previous.then(async () => {
-      if (!active) return;
-      try {
-        const handle = await createRenderer(canvas, {
-          width,
-          height,
-          devicePixelRatio: window.devicePixelRatio,
-        });
-        if (!active) {
-          handle.dispose();
-          return;
-        }
-        const detach = editor.attachRenderer(handle.renderer);
-        release = () => {
-          detach();
-          handle.dispose();
-        };
-        onReady.current?.();
-      } catch (error) {
-        if (active) onError.current?.(error);
-      }
-    });
-    creations.set(canvas, current);
+    const renderer = new CanvasRenderer(
+      {
+        canvas,
+        createRenderer,
+        attach: (value) => editor.attachRenderer(value),
+        onReady: () => onReady.current?.(),
+        onError: (error) => onError.current?.(error),
+      },
+      { ...sizeRef.current, devicePixelRatio: window.devicePixelRatio },
+    );
+    rendererRef.current = renderer;
     return () => {
-      active = false;
-      release?.();
-      release = null;
+      rendererRef.current = null;
+      renderer.dispose();
     };
-  }, [editor, createRenderer, width, height]);
+  }, [editor, createRenderer]);
+
+  // V63-D2: a layout effect, so the browser does not paint between the size change, which clears
+  // the canvas, and the renderer's next animation frame.
+  useLayoutEffect(() => {
+    if (createRenderer !== undefined) {
+      rendererRef.current?.resize({ width, height, devicePixelRatio: window.devicePixelRatio });
+      return;
+    }
+    const canvas = canvasRef.current;
+    if (canvas === null) return;
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+  }, [createRenderer, width, height]);
 
   return (
     <div style={{ position: 'relative', width, height }}>
       <canvas
         ref={canvasRef}
-        width={width}
-        height={height}
+        width={initial.width}
+        height={initial.height}
         tabIndex={0}
         data-text-edit-focus=""
         className={className}

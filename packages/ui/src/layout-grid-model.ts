@@ -149,6 +149,19 @@ export function gridOpacityCommand(node: GridHolder, index: number, text: string
 
 /** The type and alignment choices, as their stored values. */
 export const GRID_TYPES: readonly LayoutGrid['type'][] = ['grid', 'columns', 'rows'];
+/** V62-N2: the type menu's words. */
+export const GRID_TYPE_NAMES: Readonly<Record<LayoutGrid['type'], string>> = Object.freeze({
+  grid: 'Grid',
+  columns: 'Columns',
+  rows: 'Rows',
+});
+/** V62-N2: the alignment menu's words, for columns and for rows. */
+export const GRID_ALIGN_NAMES: Readonly<
+  Record<BandLayoutGrid['type'], Readonly<Record<BandLayoutGrid['align'], string>>>
+> = Object.freeze({
+  columns: Object.freeze({ stretch: 'Stretch', start: 'Left', center: 'Centre', end: 'Right' }),
+  rows: Object.freeze({ stretch: 'Stretch', start: 'Top', center: 'Centre', end: 'Bottom' }),
+});
 export const GRID_ALIGNS: readonly BandLayoutGrid['align'][] = [
   'stretch',
   'start',

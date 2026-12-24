@@ -34,11 +34,11 @@ export function CanvasSection() {
   return (
     <fieldset data-testid="canvas-panel">
       <legend>Canvas</legend>
-      <Row>
-        <span>Background</span>
+      <Row end>
         <TextField
           identity={page.id}
           label="Canvas background"
+          caption="Background"
           value={fields.background}
           commit={(text) => run(backgroundCommand(page, text))}
         />
@@ -49,11 +49,11 @@ export function CanvasSection() {
           commit={(hex) => run(backgroundCommand(page, hex))}
         />
       </Row>
-      <Row>
-        <span>Grid</span>
+      <Row end>
         <TextField
           identity={page.id}
           label="Canvas grid colour"
+          caption="Grid colour"
           value={fields.gridColor}
           commit={(text) => run(gridColorCommand(page, text))}
         />
@@ -66,16 +66,17 @@ export function CanvasSection() {
         <TextField
           identity={page.id}
           label="Canvas grid opacity"
+          caption="Grid opacity"
+          suffix="%"
           value={fields.gridOpacity}
           commit={(text) => run(gridOpacityCommand(page, text))}
         />
-        <span aria-hidden="true">%</span>
       </Row>
-      <Row>
-        <span>Grid size</span>
+      <Row end>
         <TextField
           identity={page.id}
           label="Canvas grid size"
+          caption="Grid size"
           value={fields.gridSize}
           commit={(text) => run(gridSizeCommand(page, text))}
         />

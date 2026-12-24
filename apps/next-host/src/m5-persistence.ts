@@ -12,7 +12,9 @@ import {
   type Autosave,
   type AutosaveTimers,
   type DocumentStore,
+  type OpenResult,
   type PersistenceErrorCode,
+  type ReadResult,
   type WriteResult,
 } from '@vector-studio/persistence-idb';
 import { studioLayout } from './v25-layout';
@@ -184,7 +186,17 @@ export type PersistenceOptions = {
    * waits (the autosave's `holdWhile`); the host calls `release()` when the press ends.
    */
   pressed?: () => boolean;
+  /**
+   * V66-H5: a store the caller has opened and read, and whose document it has just loaded into
+   * the editor (a blank one when `read` failed). The session then starts within the call.
+   */
+  opened?: OpenedStore;
 };
+
+/** V-66: an entry opened ahead of its session; a failed open has no `read`. */
+export type OpenedStore =
+  | Readonly<{ open: Extract<OpenResult, { ok: true }>; read: ReadResult }>
+  | Readonly<{ open: Extract<OpenResult, { ok: false }>; read?: undefined }>;
 
 export type PersistenceSession = Readonly<{
   /** Resolves when the open and restore have finished or failed (and autosave is attached, if it is). */
@@ -268,6 +280,32 @@ export function attachPersistence(
     if (empty && editor.query({ type: 'document' }) !== baseDocument) scheduler.schedule();
   };
 
+  /** The entry could not be read, or there is none. */
+  const settleWithout = (target: DocumentStore, read: ReadResult): void => {
+    if (!read.ok) {
+      failed('restore', read);
+      return;
+    }
+    report({ state: 'empty' });
+    attach(target, true);
+  };
+
+  /** V66-H5: the caller has done the open, the read and the load. */
+  const adopt = ({ open, read }: OpenedStore): void => {
+    if (!open.ok) {
+      failed('open', open);
+      return;
+    }
+    store = open.store;
+    if (read === undefined || !read.ok || read.envelope === null) {
+      settleWithout(store, read ?? { ok: true, envelope: null });
+      return;
+    }
+    baseline = committed();
+    report({ state: 'restored' });
+    attach(store, false);
+  };
+
   const start = async (): Promise<void> => {
     report({ state: 'restoring' });
     const opened = await openDocumentStore({
@@ -287,13 +325,8 @@ export function attachPersistence(
     store = options.wrapStore === undefined ? opened.store : options.wrapStore(opened.store);
     const read = await store.read();
     if (disposed) return;
-    if (!read.ok) {
-      failed('restore', read);
-      return;
-    }
-    if (read.envelope === null) {
-      report({ state: 'empty' });
-      attach(store, true);
+    if (!read.ok || read.envelope === null) {
+      settleWithout(store, read);
       return;
     }
     if (editor.query({ type: 'document' }) !== baseDocument) {
@@ -313,9 +346,13 @@ export function attachPersistence(
 
   // A throw from the adapter or the editor ends the restore as a failure, never as an unhandled
   // rejection; autosave stays off as after any failed restore.
-  const ready = start().catch(() => {
-    failed('restore', { code: 'persistence.read-failed', path: '' });
-  });
+  let ready = Promise.resolve();
+  if (options.opened !== undefined) adopt(options.opened);
+  else {
+    ready = start().catch(() => {
+      failed('restore', { code: 'persistence.read-failed', path: '' });
+    });
+  }
 
   return {
     ready,
