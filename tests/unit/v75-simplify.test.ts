@@ -140,6 +140,26 @@ describe('V75-A06: the search', () => {
     expect(simplifySegments(contour, true, 0.5)).toBeNull();
   });
 
+  it('takes no fewer points away when the view is zoomed out further', () => {
+    const circle = lines(ring(64, 50), true);
+    for (const zoom of [2, 1, 0.2, 0.1, 0.05, 0.02]) {
+      const parts = simplifySegments(circle, true, 1 / zoom)!;
+      expect(parts.length, `zoom ${zoom}`).toBeLessThanOrEqual(8);
+      expect(off(drawn(circle, parts), circle)).toBeLessThanOrEqual(1 / zoom);
+    }
+  });
+
+  it('takes 10,000 close points at a wide tolerance in under 2 s', () => {
+    const next = random(21);
+    const points = Array.from({ length: 10_001 }, (_, i) => ({
+      x: i / 10,
+      y: 100 * Math.sin(i / 600) + next() / 5,
+    }));
+    const start = performance.now();
+    simplifySegments(lines(points), false, 50);
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+
   it('keeps corners and the points of a closed shape', () => {
     const square = [
       { x: 0, y: 0 },

@@ -76,7 +76,11 @@ function gridOf(s: Seg, h: Seg, n: number): Float64Array {
     grid = new Float64Array(4 * (n + 1));
     for (let i = 0; i <= n; i += 1) {
       const p = evaluate(s, i / n);
-      const d = evaluate(h, i / n);
+      let d = evaluate(h, i / n);
+      // A handle on its end point leaves no derivative there, only a direction.
+      if (d.x === 0 && d.y === 0 && (i === 0 || i === n)) d = tangent(s, i === 0 ? 0 : 1);
+      // Where the curve stands still inside, the direction just after; a cusp's disk is separate.
+      else if (d.x === 0 && d.y === 0) d = evaluate(h, (i + 1e-3) / n);
       grid.set([p.x, p.y, d.x, d.y], 4 * i);
     }
     grids.set(s, grid);

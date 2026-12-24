@@ -25,7 +25,7 @@ Two neighbouring segments whose directions differ by an angle `α` with `α · w
 
 The engine takes a limited number of segments at once and can refuse a set. The pieces of a subpath are therefore combined in halves, and halves that cannot be combined, or whose combination fails a check of its inside and outside against the pieces at sample points, stay separate contours. They all wind the same way, so `nonzero` still draws the right region, with some contours overlapping; the renderer draws overlaps (E39-K5). Only a positioned stroke (O9) needs one more boolean step, and the command fails with `editor.outline-failed` when that step does.
 
-More than 4,096 dashes on a target, or more than 65,536 result segments in one command, is `editor.outline-too-large`. A failure changes nothing.
+More than 4,096 dashes on a target, more than 131,072 segments in the pieces of a target before they are combined, or more than 65,536 result segments in one command, is `editor.outline-too-large`. A failure changes nothing.
 
 **V75-O4 a shape without a drawing fill** (`fillDraws`) is replaced by one new `path` node in its place. It keeps the name, constraints, rotation, opacity, visibility, lock, blend mode and effects, and its page placement. Its only fill is the stroke's paint; a gradient is remapped so that every pixel keeps its colour, with an axis of size 0 counted as 1, as the projector does (`composePaint`). It has no stroke. Fills of the old shape that do not draw are dropped.
 
@@ -52,13 +52,13 @@ More than 4,096 dashes on a target, or more than 65,536 result segments in one c
 
 A replacement is allowed when the run and the new segment are within 0.9 of the tolerance of each other, measured both ways at at least 16 sample points per segment (the margin covers what lies between samples), and the new cubic turns by at most 135°, so a circle keeps at least three points. Among the runs S6 examines in a pass, the subpath gets the fewest segments, and among those the least error.
 
-**V75-S3 corners.** A point is a corner when the path's direction turns by more than 30° across it, judged between the points of the path that lie four tolerances before and after it (or the subpath's ends) and by its own tangents where a neighbouring segment is longer than that. Corners, the ends of an open subpath and the first point of a closed one are always kept. Jitter below about half the tolerance therefore does not count as corners.
+**V75-S3 corners.** A point is a corner when the path's direction turns by more than 30° across it, judged twice: by the path's own directions on both sides of the point, and between the points of the path that lie four tolerances before and after it (or the subpath's ends) and by its own tangents where a neighbouring segment is longer than that. Corners, the ends of an open subpath and the first point of a closed one are always kept. Jitter below about half the tolerance therefore does not count as corners, and neither do the points of a smooth curve that is small against the tolerance.
 
 **V75-S4 what stays.** The number of subpaths, their order, open or closed, the fill rule, the stroke, the fills and the node's ID stay. A closed subpath keeps at least 3 points, or 2 when one of its segments is a curve. A subpath that would not lose a point is untouched. The frame is refitted as in every path edit (M3 section 3.1), which leaves an unchanged box alone.
 
 **V75-S5 result.** One undo step; the selection stays, and the command returns the IDs of the paths it changed. When no point can go, it returns `ids: []` and records no step and no event, and a point selection stays. It is a relative command (M2 S1), because each repeat measures from the current shape. In path editing the mode stays and a change clears the point selection.
 
-**V75-S6 limit.** A run is searched forward until eight longer runs in a row have failed, and holds at most 32 segments, so the work grows linearly with the path. When a path of more than 32 segments lost points, the search runs again over the points left, until no more go; every run is still measured against the original path. The result can therefore have more points than the least possible.
+**V75-S6 limit.** A run is searched forward until eight longer runs in a row have failed, and holds at most 32 segments, so the work grows about linearly with the path. When a path of more than 32 segments lost points, the search runs again over the points left, until no more go; every run is still measured against the original path. The result can therefore have more points than the least possible.
 
 ## 4. Shortcuts, menu and panel
 
@@ -105,6 +105,8 @@ Outlines of text (there is no glyph outline source), of frame and instance borde
 - A curve with many tight bends gives an outline with many points; Simplify reduces them.
 - Simplify measures the path itself. A wide stroke's joins can move by more than the tolerance, and dashes can shift along a path whose length changed.
 - At a zoom above 50 the curve tolerance of an outline can pass one screen pixel.
+- A very large stroke takes seconds, during which the editor does not respond: about 8 s for 10,000 lines that cross each other and 10 s for 2,000 such curves in the cloud container (single runs, not a benchmark).
+- Simplify keeps many points of a dense, jittery path that is small against the tolerance, because its jitter then counts as corners.
 - The outline of a large stroke that crosses itself very often (hundreds of crossings) keeps some overlapping contours (O3). It draws the same, but its points are not a clean single edge.
 
 ## 9. Work and documents
@@ -117,3 +119,5 @@ One pull request: this contract, the track row, the [M2 contract](mvp-m2-interac
 - Contract review r2, 2026-12-24: READY WITH FOLLOW-UPS, no blocking finding, five should-fix and eight nits, all applied in r3 before implementation.
 - Implementation notes, 2026-12-24 (for the evidence review). (1) O2's `τ` was loosened from `min(0.01, D / 100,000, w / 100)`: with the tighter value the pieces of ordinary curves had too many segments for the engine. (2) O3's fallback changed from "all pieces of the subpath, at most 100" to halves that stay separate, which keeps the result clean wherever the engine works and removes the failure for centred strokes. (3) S6 replaced one pass with runs of 512 by repeated passes with runs of 32, for A06's time limit.
 - Cloud smoke run, 2026-12-24: `test:v75-outline-simplify` 5/5 in headless Chromium on SwiftShader, no pixel away from an edge changed by more than 24/255. The headed runs of A08 and A09 are not done yet.
+- Correction to note (1), 2026-12-24: the looser `τ` is a relaxed threshold, not only a detail, because A01's bound is written in terms of it. The Primary accepted it (추천안 자동 채택); at 0.02 units it is below one screen pixel up to zoom 50 (section 8).
+- Evidence review r1, 2026-12-24: NOT READY. One blocking finding: a curve with an exact cusp at round coordinates froze the editor for up to 40 s, because rounding noise next to the cusp was read as curvature. The direction and curvature there now come from the derivative with the cusp's root divided out; the four reported curves take under 0.1 s and give one contour. Also changed: S3 (a point also needs a corner of its own, so zooming out no longer stops Simplify), linear corner search, an early limit on the pieces (O3), the test oracle at handles that lie on their end point, and tests for the limits and for a refusal by the tree depth.

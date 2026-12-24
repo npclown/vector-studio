@@ -45,6 +45,8 @@ type Source = Readonly<{
 
 /** V75-O3: the most segments of one command's results. */
 export const OUTLINE_MAX_SEGMENTS = 65_536;
+/** V75-O3: the most segments of one stroke's pieces, counted before any are combined. */
+export const OUTLINE_MAX_PIECES = 131_072;
 /** The segments of pieces combined at once; larger sets are halved first. */
 const UNION_CHUNK = 1024;
 /** Turn of one piece of a bend tighter than the stroke. */
@@ -230,6 +232,12 @@ type Part = { seg: BSegment; t0: BPoint; t1: BPoint };
 class CubicSweep {
   /** Interior reversals (ST-S8), where the direction jumps. */
   readonly cusps: number[] = [];
+  /**
+   * The points where the curve stands still, with half the second derivative over 3 there (zero
+   * where it goes on the way it came). Close to one the control points give only rounding noise for
+   * the direction, so there it comes from the derivative with that root divided out.
+   */
+  private readonly stops: Readonly<{ t: number; m: BPoint }>[] = [];
   readonly breaks: number[];
   /** The second derivative is `6 (a t + b)`, the first `3 (a t² + 2 b t + c)`. */
   private readonly a: BPoint;
@@ -255,7 +263,12 @@ class CubicSweep {
     const samples = new Set<number>();
     for (let i = 0; i <= 64; i += 1) samples.add(i / 64);
     for (const t of slow) {
-      if (this.speed(t) <= 1e-7 * scale) this.cusps.push(t);
+      if (this.speed(t) <= 1e-7 * scale) {
+        const m = { x: a.x * t + b.x, y: a.y * t + b.y };
+        const turns = Math.hypot(m.x, m.y) > 1e-4 * scale;
+        if (turns) this.cusps.push(t);
+        this.stops.push({ t, m: turns ? m : { x: 0, y: 0 } });
+      }
       // The curvature can peak in a very short stretch about the slowest point.
       for (let k = 6; k <= 40; k += 1) {
         for (const near of [t - 2 ** -k, t + 2 ** -k]) if (near > 0 && near < 1) samples.add(near);
@@ -263,7 +276,10 @@ class CubicSweep {
       samples.add(t);
     }
     const ts = [...samples].sort((x, y) => x - y);
-    const breaks = new Set([...this.cusps, ...roots01([cross(b, a), cross(c, a), cross(c, b)])]);
+    // The two inflections of a curve with a cusp are the cusp itself.
+    const breaks = new Set(
+      this.stops.length > 0 ? this.cusps : roots01([cross(b, a), cross(c, a), cross(c, b)]),
+    );
     // Where the offset on either side turns back (the radius of curvature is the half width).
     for (const side of [1, -1]) {
       for (let i = 0; i + 1 < ts.length; i += 1) {
@@ -304,10 +320,30 @@ class CubicSweep {
     return Math.sqrt(d.x * d.x + d.y * d.y) / 3;
   }
 
+  /** The nearest point where the curve stands still, or null when it never does. */
+  private stop(t: number): Readonly<{ t: number; m: BPoint }> | null {
+    let found: Readonly<{ t: number; m: BPoint }> | null = null;
+    for (const stop of this.stops) {
+      if (found === null || Math.abs(t - stop.t) < Math.abs(t - found.t)) found = stop;
+    }
+    return found;
+  }
+
   /** The curvature at `t`, positive toward the `+` side; infinite at a cusp. */
   private curvature(t: number): number {
+    const { a, b } = this;
+    const stop = this.stop(t);
+    if (stop !== null) {
+      // The derivative is `3 s (a s + 2 m)` at `s` from the stop.
+      const { m } = stop;
+      const s = t - stop.t;
+      const bend = cross(m, a);
+      if (Math.abs(bend) <= 1e-12 * Math.hypot(m.x, m.y) * Math.hypot(a.x, a.y)) return 0;
+      const rest = Math.hypot(a.x * s + 2 * m.x, a.y * s + 2 * m.y);
+      return (2 * bend) / (3 * Math.abs(s) * rest ** 3);
+    }
     const d = derivativeAt(this.seg, t);
-    const dd = { x: 6 * (this.a.x * t + this.b.x), y: 6 * (this.a.y * t + this.b.y) };
+    const dd = { x: 6 * (a.x * t + b.x), y: 6 * (a.y * t + b.y) };
     const bend = cross(d, dd);
     return bend === 0 ? 0 : bend / (d.x * d.x + d.y * d.y) ** 1.5;
   }
@@ -328,11 +364,14 @@ class CubicSweep {
   direction(t: number, from: boolean): BPoint {
     if (t === 0) return this.part.t0;
     if (t === 1) return this.part.t1;
-    if (this.cusps.includes(t)) {
-      const d = unit({ x: this.a.x * t + this.b.x, y: this.a.y * t + this.b.y });
-      return from ? d : negate(d);
-    }
-    return tangentAt(this.seg, t);
+    const stop = this.stop(t);
+    if (stop === null) return tangentAt(this.seg, t);
+    const { a } = this;
+    const { m } = stop;
+    if (m.x === 0 && m.y === 0) return unit(a);
+    const s = t - stop.t;
+    const d = unit({ x: a.x * s + 2 * m.x, y: a.y * s + 2 * m.y });
+    return s > 0 || (s === 0 && from) ? d : negate(d);
   }
 
   offset(t: number, from: boolean, side: number): BPoint {
@@ -802,11 +841,18 @@ export function strokeOutline(
     }
     runs = dashed;
   }
+  const drawn: RunPieces[] = [];
+  let work = 0;
+  for (const run of runs) {
+    const found = new RunPieces(run, style, r, tau);
+    if (found.pieces.length === 0) continue;
+    work += sizeOf(found.pieces);
+    if (work > OUTLINE_MAX_PIECES) return failure('too-large');
+    drawn.push(found);
+  }
   const results: (readonly Contour[])[] = [];
   let size = 0;
-  for (const run of runs) {
-    const { pieces, simple } = new RunPieces(run, style, r, tau);
-    if (pieces.length === 0) continue;
+  for (const { pieces, simple } of drawn) {
     const contours = simple ? pieces : united(pieces, tau);
     size += sizeOf(contours);
     if (size > OUTLINE_MAX_SEGMENTS) return failure('too-large');

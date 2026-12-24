@@ -126,6 +126,12 @@ function turnOf(s: BCubic): number {
   return sum;
 }
 
+type Track = Readonly<{
+  points: readonly BPoint[];
+  lengths: readonly number[];
+  starts: readonly number[];
+}>;
+
 /** One subpath in node-local units, with what the search asks of it. */
 export class SimplifyRuns {
   readonly count: number;
@@ -144,54 +150,68 @@ export class SimplifyRuns {
     this.limit = SAMPLED_SHARE * tolerance;
     this.level = segments.map(straight);
     this.samples = segments.map((s) => sampled(s, tolerance / 40));
-    const lengths = this.samples.map((points) =>
-      points.reduce((sum, p, i) => (i === 0 ? 0 : sum + distance(points[i - 1]!, p)), 0),
-    );
+    const track = this.track();
     this.kept = Array.from({ length: this.count + 1 }, (_, k) => {
       if (k === 0 || k === this.count) return true;
-      const back = this.direction(k, -1, lengths, closed);
-      const ahead = this.direction(k, 1, lengths, closed);
+      if (this.ownTurn(k) <= CORNER_TURN) return false;
+      const back = this.direction(k, -1, track, closed);
+      const ahead = this.direction(k, 1, track, closed);
       return back !== null && ahead !== null && angleBetween(back, ahead) > CORNER_TURN;
     });
   }
 
-  /** S3: the direction of travel before (`step` -1) or after point `k`, null without one. */
-  private direction(
-    k: number,
-    step: 1 | -1,
-    lengths: readonly number[],
-    closed: boolean,
-  ): BPoint | null {
-    const n = this.count;
-    const segment = (i: number): number | null => {
-      const index = step === 1 ? k + i : k - 1 - i;
-      if (closed) return i < n ? ((index % n) + n) % n : null;
-      return index >= 0 && index < n ? index : null;
-    };
-    const reach = CORNER_REACH * this.tolerance;
-    const origin = step === 1 ? this.segments[k]!.p0 : this.segments[k - 1]!.p1;
-    let far = origin;
-    let gone = 0;
-    for (let i = 0; gone < reach; i += 1) {
-      const index = segment(i);
-      if (index === null) break;
-      const length = lengths[index]!;
-      if (i === 0 && length > reach) {
-        return tangentAt(this.segments[index]!, step === 1 ? 0 : 1);
+  /** All samples as one polyline, with the length up to each and the index of each point. */
+  private track(): Track {
+    const points = [this.segments[0]!.p0];
+    const lengths = [0];
+    const starts = [0];
+    for (const samples of this.samples) {
+      for (let i = 1; i < samples.length; i += 1) {
+        lengths.push(lengths[lengths.length - 1]! + distance(samples[i - 1]!, samples[i]!));
+        points.push(samples[i]!);
       }
-      const points = this.samples[index]!;
-      const ordered = step === 1 ? points : [...points].reverse();
-      for (let j = 1; j < ordered.length && gone < reach; j += 1) {
-        const a = ordered[j - 1]!;
-        const b = ordered[j]!;
-        const d = distance(a, b);
-        const t = d === 0 ? 0 : Math.min(1, (reach - gone) / d);
-        far = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
-        gone += d;
-      }
+      starts.push(points.length - 1);
     }
-    const x = (far.x - origin.x) * step;
-    const y = (far.y - origin.y) * step;
+    return { points, lengths, starts };
+  }
+
+  /** S3: how far the path's own direction turns at point `k`; segments of length 0 are passed. */
+  private ownTurn(k: number): number {
+    let before = k - 1;
+    while (before >= 0 && degenerate(this.segments[before]!)) before -= 1;
+    let after = k;
+    while (after < this.count && degenerate(this.segments[after]!)) after += 1;
+    if (before < 0 || after === this.count) return 0;
+    return angleBetween(tangentAt(this.segments[before]!, 1), tangentAt(this.segments[after]!, 0));
+  }
+
+  /** S3: the direction of travel before (`step` -1) or after point `k`, null without one. */
+  private direction(k: number, step: 1 | -1, track: Track, closed: boolean): BPoint | null {
+    const { points, lengths, starts } = track;
+    const reach = CORNER_REACH * this.tolerance;
+    const neighbour = step === 1 ? k : k - 1;
+    if (lengths[starts[neighbour + 1]!]! - lengths[starts[neighbour]!]! > reach) {
+      return tangentAt(this.segments[neighbour]!, step === 1 ? 0 : 1);
+    }
+    const total = lengths[lengths.length - 1]!;
+    if (closed && reach >= total) return null;
+    let at = lengths[starts[k]!]! + step * reach;
+    if (closed) at = at < 0 ? at + total : at > total ? at - total : at;
+    else at = Math.min(total, Math.max(0, at));
+    // The stretch that holds the length `at`.
+    let lo = 0;
+    let hi = lengths.length - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (lengths[mid]! <= at) lo = mid;
+      else hi = mid;
+    }
+    const [a, b] = [points[lo]!, points[hi]!];
+    const d = lengths[hi]! - lengths[lo]!;
+    const t = d === 0 ? 0 : (at - lengths[lo]!) / d;
+    const origin = points[starts[k]!]!;
+    const x = (a.x + (b.x - a.x) * t - origin.x) * step;
+    const y = (a.y + (b.y - a.y) * t - origin.y) * step;
     return x === 0 && y === 0 ? null : { x, y };
   }
 

@@ -10,7 +10,6 @@ import { contoursPath, outlineContours } from '../../packages/editor-core/src/bo
 import { lineContent } from '../../packages/editor-core/src/projector.js';
 import {
   fillOutline,
-  OUTLINE_MAX_SEGMENTS,
   outlineTolerance,
   strokeOutline,
   windingAt,
@@ -133,6 +132,35 @@ const SHAPES: Record<string, Shape> = {
   point: line(20, 20, 20, 20),
 };
 
+/** The points inside the cubic `points` where it stops and turns back. */
+function cuspsOf(points: readonly number[]): P[] {
+  const at = (i: number): P => ({ x: points[2 * i]!, y: points[2 * i + 1]! });
+  const controls = [at(0), at(1), at(2), at(3)];
+  const legs = [0, 1, 2].map((i) => ({
+    x: controls[i + 1]!.x - controls[i]!.x,
+    y: controls[i + 1]!.y - controls[i]!.y,
+  }));
+  const speed = (t: number) => {
+    const d = evaluate(legs, t);
+    return Math.hypot(d.x, d.y);
+  };
+  const size = Math.max(...legs.map((d) => Math.hypot(d.x, d.y)));
+  const out: P[] = [];
+  for (let i = 1; i < 256; i += 1) {
+    if (speed(i / 256) > speed((i - 1) / 256) || speed(i / 256) > speed((i + 1) / 256)) continue;
+    let [lo, hi] = [(i - 1) / 256, (i + 1) / 256];
+    for (let k = 0; k < 90; k += 1) {
+      const third = (hi - lo) / 3;
+      if (speed(lo + third) < speed(hi - third)) hi -= third;
+      else lo += third;
+    }
+    const t = (lo + hi) / 2;
+    const [a, b] = [evaluate(legs, t - 1e-3), evaluate(legs, t + 1e-3)];
+    if (speed(t) < 1e-6 * size && a.x * b.x + a.y * b.y < 0) out.push(evaluate(controls, t));
+  }
+  return out;
+}
+
 describe('V75-A01: the outline covers the stroke', () => {
   for (const [name, shape] of Object.entries(SHAPES)) {
     it(name, { timeout: 60_000 }, () => {
@@ -155,6 +183,56 @@ describe('V75-A01: the outline covers the stroke', () => {
       y: 0,
     }));
     expect(wrong(flat, style(), 2000, 3, at)).toEqual([]);
+  });
+
+  it('exact cusps at round coordinates, quickly and without overlaps', () => {
+    const cases = [
+      { points: [60, 40, 40, 20, 70, 60, 30, 0], width: 20 },
+      { points: [0, 40, 60, 100, 40, 20, 40, 100], width: 4 },
+      { points: [0, 40, 60, 100, 40, 20, 40, 100], width: 2 },
+      { points: [0, 80, 50, 10, 0, 0, 50, 90], width: 20 },
+    ];
+    for (const { points, width } of cases) {
+      const start = performance.now();
+      expect(outline(cubic(...points), style({ width })).length).toBeLessThanOrEqual(2);
+      expect(performance.now() - start).toBeLessThan(2000);
+      expect(wrong(cubic(...points), style({ width }), 2000, 5, cuspsOf(points))).toEqual([]);
+    }
+  });
+
+  it('a curve that stands still and goes on has no disk', () => {
+    const stall = cubic(0, 0, 9, 9, 0, 0, 9, 9);
+    expect(wrong(stall, style({ width: 40 }), 2000, 6)).toEqual([]);
+  });
+
+  it('handles on their end points', () => {
+    const shape = cubic(100, 50, 100, 50, 100, 100, 100, 100, 0, 0, 100, 0, 0, 0);
+    for (const cap of ['butt', 'round', 'square'] as const) {
+      expect(wrong(shape, style({ cap, width: 40 }), 2000, 7), cap).toEqual([]);
+    }
+  });
+
+  it('200 random paths on a coarse grid', { timeout: 300_000 }, () => {
+    const next = random(76);
+    const bad: string[] = [];
+    for (let n = 0; n < 200; n += 1) {
+      const points = Array.from(
+        { length: 2 + 6 * (1 + (n % 3)) },
+        () => 25 * Math.floor(next() * 5),
+      );
+      const shape = cubic(...points);
+      if (points.every((v, i) => v === points[i % 2])) continue;
+      const cusps = points
+        .slice(2)
+        .flatMap((_, i) => (i % 6 === 0 ? cuspsOf(points.slice(i, i + 8)) : []));
+      const s = style({
+        width: [4, 20, 40][Math.floor(next() * 3)]!,
+        cap: (['butt', 'round', 'square'] as const)[Math.floor(next() * 3)]!,
+        join: (['miter', 'round', 'bevel'] as const)[Math.floor(next() * 3)]!,
+      });
+      if (wrong(shape, s, 200, n, cusps).length > 0) bad.push(JSON.stringify([points, s]));
+    }
+    expect(bad).toEqual([]);
   });
 
   it('dashes, with a phase and across a closed seam', { timeout: 60_000 }, () => {
@@ -295,15 +373,15 @@ describe('V75-A02: the outline is clean', () => {
       );
     expect(dash(8191).ok).toBe(true);
     expect(dash(8193)).toEqual({ ok: false, code: 'too-large' });
-    // 256 lines of round dashes with a round cap at each end.
-    const many: Shape = {
-      verbs: Array.from({ length: 512 }, (_, i) => (i % 2 === 0 ? 'move' : 'line')),
-      points: Array.from({ length: 256 }, (_, i) => [0, i * 9, 300, i * 9]).flat(),
-    };
-    const round = style({ width: 2, cap: 'round', dash: { pattern: [6, 14], phase: 0 } });
-    const result = strokeOutline({ ...many, fillRule: 'nonzero' }, round);
-    const total = result.ok ? result.contours.flat().length : Infinity;
-    expect(total <= OUTLINE_MAX_SEGMENTS || !result.ok).toBe(true);
+    // The pieces of 40,000 lines are over the limit before any are combined.
+    const next = random(8);
+    const many = line(...Array.from({ length: 80_002 }, () => next() * 1000));
+    const start = performance.now();
+    expect(strokeOutline({ ...many, fillRule: 'nonzero' }, style())).toEqual({
+      ok: false,
+      code: 'too-large',
+    });
+    expect(performance.now() - start).toBeLessThan(2000);
   });
 
   it('gives nothing for a butt-capped point', () => {
