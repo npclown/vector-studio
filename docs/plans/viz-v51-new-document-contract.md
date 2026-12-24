@@ -8,6 +8,8 @@ Since V-43 the studio at `/` saves and restores the last document, so a reload n
 
 ## 2. Behavior
 
+*V-66 amendment (2026-12-24, [V-66 contract](viz-v66-stored-files-contract.md)):* where the browser stores files, "New file" adds a file, leaves the current one stored, and asks only when work is not stored (V66-H6, H7). H3 and H4 below stay for a studio without persistence (`?persist=0`); H1, H2 and H5 are unchanged, except that a new file is also made from a blank canvas after a failed restore.
+
 **V51-H1 button.** The studio's file controls gain **New file** (accessible name "New file") before "Save file". The M8 layout does not get it: its first row has no width left. It is disabled while saved work is being opened (`restoring`), since a new document then would meet V43-H5's conflict.
 
 **V51-H2 blank document.** A document is blank when it equals the one the studio starts with, IDs aside: one page named "Page 1" with no background, guides or other setting, no nodes, no styles, variables or images (a unit test holds the host's copy equal to a new editor's document). The check runs at the press, on the live document. On a blank document New file asks nothing and leaves the document and its undo history alone (an undone drawing can still be redone); it only resets the camera and clears the file status.
@@ -37,7 +39,7 @@ No package, command, schema or stored format changes. The change is in `apps/nex
 
 ## 4. Disclosures
 
-- There is still one stored document per browser profile. A list of documents is a separate, larger item.
+- There is still one stored document per browser profile. A list of documents is a separate, larger item, done since as V-66.
 - "Start new" cannot be undone. The dialog and the file are the protection.
 - Another open tab still shows the old document and does not warn on closing; an edit there becomes a conflict.
 - An unfinished pen path ends when focus leaves the canvas, as with any other control, and is in neither the file nor the question. An image still being read when the dialog opens may be missing from the file, or land in the new document.
