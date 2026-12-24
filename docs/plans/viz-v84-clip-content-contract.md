@@ -1,6 +1,6 @@
 # V-84: a "Clip content" switch for frames
 
-Status: contract, 2026-12-24. Full tier: it changes the document format, a public command and what the user sees. Picked under the user's request of 2026-12-24 to go on with recommended work; the questions of section 7 take their recommended option (추천안 자동 채택 2026-12-24).
+Status: done, 2026-12-24 (#651). Full tier: it changes the document format, a public command and what the user sees. Picked under the user's request of 2026-12-24 to go on with recommended work; the questions of section 7 take their recommended option (추천안 자동 채택 2026-12-24).
 
 ## 1. Goal and scope
 
@@ -85,3 +85,4 @@ One pull request: this contract, `requirements.md` (section on frames), `host-ap
 - r2 (`reviewer`): READY WITH FOLLOW-UPS, applied: the outside drag holds for open parents only and across an artboard's edge, and artboards keep today's check of clipping ancestors. The questions of section 7 take option (a), 추천안 자동 채택 2026-12-24.
 - Implementation, 2026-12-24. Unit tests: `tests/unit/v84-clip-content.test.ts` (A01 to A04, A06), `v84-clip-adoption.test.ts` (A05), `v84-clip-panel.test.ts` (A07). A08 and A09: `tests/v84-clip-content/`, passed headless in the cloud container (software WebGPU). The open frame's PNG equals that of a group of the same background and badge in every pixel, also with a shadow at opacity 0.5 and with a background blur; the SVG is within 3/255 away from edges. The PDF, drawn at 72 dpi with `pdftoppm`, is within 1/255 of the PNG in every pixel; the suite itself checks the PDF's page size, and in its content that the badge is filled and whether a clip is set.
 - Review of the implementation (`reviewer`), 2026-12-24: READY WITH FOLLOW-UPS, applied: the studio's automatic text, caret and pen colour (V-25 slice 7) also reads layers outside an open frame, the mask group case of A04, and exports of the clipping frame in A08.
+- A08 and A09, 2026-12-24: headed Chrome and Edge on the main PC at d5b401ea, 5/5 each, with eight neighbouring suites ([record](../evidence/v84/record.md)).

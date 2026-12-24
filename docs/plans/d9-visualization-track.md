@@ -94,7 +94,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-83 | Crop an image inside its shape: move and scale the picture behind the shape (V-32 backlog, 2026-12-24) | Full | Done | U1 and U2 done 2026-12-24 (#649); [contract](viz-v83-image-crop-contract.md), [record](../evidence/v83/record.md) |
 | V-81 | Reusable text styles: a named font, size, weight and spacing that several texts share (V-39 limit, 2026-12-24) | Full | In progress | Contract adopted 2026-12-24; U1 (document, editor) waits for V-71 and V-78's document changes ([contract](viz-v81-text-styles-contract.md#8-amended-documents-and-units)) |
 | V-82 | A text box dragged out with the text tool keeps its size, so its text can be aligned vertically at once (V-70 follow-up, 2026-12-24) | Full | Done | Done 2026-12-24 (#648), headed Chrome and Edge ([record](viz-v82-dragged-text-box-contract.md#5-record)) |
-| V-84 | A "Clip content" switch for frames and components (V-78 backlog, 2026-12-24) | Full | R5 | Implemented, reviewed, waits for the headed run; [contract and record](viz-v84-clip-content-contract.md#9-units-and-record) |
+| V-84 | A "Clip content" switch for frames and components (V-78 backlog, 2026-12-24) | Full | Done | Done 2026-12-24 (#651); [contract](viz-v84-clip-content-contract.md), [record](../evidence/v84/record.md) |
 
 ## V-1: path appearance editing
 
