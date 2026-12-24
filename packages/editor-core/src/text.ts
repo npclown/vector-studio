@@ -1,13 +1,15 @@
 import type { TextLayoutPort, TextLayoutRequest, TextLayoutResult } from '@vector-studio/contracts';
 import {
   sameTextStyle,
+  textStyleKeyOn,
   textStyleOf,
   type ContentFlip,
   type Frame,
-  type TextFlag,
+  type TextParagraph,
   type TextNodeV8,
   type TextRun,
   type TextRunStyle,
+  type TextStyleKey,
 } from '@vector-studio/model';
 import { deepFreeze } from './freeze.js';
 import { rotate } from './geometry.js';
@@ -39,13 +41,13 @@ export function requestRun(
     text,
     family: style.family,
     size: style.size,
-    ...(style.bold === true ? { bold: true } : {}),
+    ...(style.weight === undefined || style.weight === 400 ? {} : { weight: style.weight }),
     ...(style.italic === true ? { italic: true } : {}),
   };
 }
 
 /**
- * The request of a node (section 5): its runs without colour and underline, `width` null for `autoWidth`, else
+ * The request of a node (section 5): its runs without colour, underline and strikethrough, `width` null for `autoWidth`, else
  * the stored frame width, and its alignment, letter spacing and line height.
  */
 export function layoutRequest(node: TextNodeV8): TextLayoutRequest {
@@ -395,15 +397,15 @@ export function styleBefore(runs: readonly TextRun[], offset: number): Style {
   return textStyleOf(runs[runs.length - 1]!);
 }
 
-/** Whether every character of `[start, end)` has `flag` on; false for an empty range (V49-E2). */
-export function flagOnOver(
+/** Whether every character of `[start, end)` has `key` on; false for an empty range (V49-E2). */
+export function styleKeyOnOver(
   runs: readonly TextRun[],
   start: number,
   end: number,
-  flag: TextFlag,
+  key: TextStyleKey,
 ): boolean {
   const covered = sliceRuns(runs, start, end);
-  return covered.length > 0 && covered.every((run) => run[flag] === true);
+  return covered.length > 0 && covered.every((run) => textStyleKeyOn(run, key));
 }
 
 /** The runs cut to `[start, end)`, empty pieces dropped. */
@@ -473,4 +475,33 @@ export function restyleText(
     [...sliceRuns(runs, 0, start), ...middle, ...sliceRuns(runs, end, length)],
     textStyleOf(runs[0]!),
   );
+}
+
+/** The number of LFs of `text` before `offset`: the paragraph that holds it (V70-S4). */
+export function paragraphAt(text: string, offset: number): number {
+  let count = 0;
+  for (let at = text.indexOf('\n'); at !== -1 && at < offset; at = text.indexOf('\n', at + 1)) {
+    count += 1;
+  }
+  return count;
+}
+
+/**
+ * V70-E6: the paragraphs of a node text `before` once `[start, end)` is replaced with `text`: each
+ * paragraph the replacement leaves takes the entry of the one holding `start`, except that
+ * deleting from a paragraph's first offset leaves the entry of the one holding `end`.
+ */
+export function replaceParagraphs(
+  paragraphs: readonly TextParagraph[],
+  before: string,
+  start: number,
+  end: number,
+  text: string,
+): readonly TextParagraph[] {
+  const first = paragraphAt(before, start);
+  const last = paragraphAt(before, end);
+  const lineStart = start === 0 || before.charCodeAt(start - 1) === 10;
+  const entry = paragraphs[text.length === 0 && lineStart ? last : first]!;
+  const added = Array.from({ length: text.split('\n').length }, () => entry);
+  return [...paragraphs.slice(0, first), ...added, ...paragraphs.slice(last + 1)];
 }

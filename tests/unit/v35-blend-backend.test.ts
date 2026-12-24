@@ -6,7 +6,7 @@ import {
   type WebGpuBackendOptions,
   type WebGpuPlatform,
 } from '@vector-studio/renderer-webgpu';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GpuRecorder, installRecordedBrowserGpu } from '../support/e10-gpu-recorder.js';
 import { createCountingPort, identity, rectangleNode } from '../support/v3a-path-harness.js';
 import { ScriptedStrokeMeshPort } from '../support/st-u6-stroke-harness.js';
@@ -170,7 +170,8 @@ describe('V-35 U4 K7 fallback when the canvas refuses TEXTURE_BINDING', () => {
 
   it('at 4x the canvas is not read, so blending stays available', async () => {
     const h = await setup({ blend: 'v0', platform: droppingUsage });
-    expect(h.backend.blendPipelineAvailable).toBe(true);
+    // V-64: the blend pipelines follow the ready state.
+    await vi.waitFor(() => expect(h.backend.blendPipelineAvailable).toBe(true));
     h.service.replaceSnapshot(scene());
     h.service.setCamera({ position: { x: 0, y: 0 }, zoom: 1 });
     h.clock.tick();

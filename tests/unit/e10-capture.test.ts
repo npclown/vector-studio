@@ -530,10 +530,10 @@ describe('E10-A5 count pass', () => {
     expect(modules).toContain(`sha256:${sha}`);
     // P1, mesh, E17 reset, count and readout modules; P1, mesh and E17 reset pipelines plus
     // three count pipelines and the E17 count reset pipeline. Re-baselined for E39: the main
-    // and count sets each gain two stencil and two cover pipelines.
+    // and count sets each gain two stencil and two cover pipelines. V-71: four trim pipelines each.
     expect(h.result.supported && h.backend.getStatistics()).toMatchObject({
       shaderModulesCreated: 5,
-      pipelinesCreated: 30,
+      pipelinesCreated: 38,
     });
     const capture = await h.pending;
     expect(capture.counts!.samples).toBe(4);

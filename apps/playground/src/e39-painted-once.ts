@@ -15,7 +15,11 @@ import { WebGpuBackend } from '@vector-studio/renderer-webgpu';
 // E10 test hooks from its query string (`samples=1|4`, `dpr`) and draws the scenes the spec hands
 // it through the product path (the release WASM fill and stroke ports, PrimitiveRendererService
 // and WebGpuBackend), returning the frame capture with the E10 count image (E39-R9). The spec
-// (tests/gpu/e39-painted-once.spec.ts) checks the counts and colours in Node.
+// (tests/gpu/e39-painted-once.spec.ts) checks the counts and colours in Node. With
+// `features=all` the page also draws clips, masks, isolated opacity and shadows, for the pixels of
+// inside and outside strokes (V-71 contract, V71-A06; tests/gpu/v71-stroke-position.spec.ts). With
+// `hooks=none` no test hook is set, so the pipelines are created in stages as in a host (V64-K6);
+// `render` is then unavailable and `show` draws a scene for a screenshot.
 
 export type E39Scene = Readonly<{
   nodes: readonly RenderNodeSnapshot[];
@@ -38,6 +42,8 @@ export type E39PaintedOnceApi = Readonly<{
   /** Physical size of the canvas. */
   physical: Readonly<{ width: number; height: number }>;
   render(scene: E39Scene): Promise<E39RenderResult>;
+  /** Draws a scene and resolves with its diagnostics once its frame was submitted. */
+  show(scene: E39Scene): Promise<readonly string[]>;
 }>;
 
 declare global {
@@ -52,6 +58,7 @@ const VIEWPORT = Object.freeze({ width: 160, height: 120 });
 const parameters = new URLSearchParams(window.location.search);
 const samples = parameters.get('samples') === '1' ? 1 : 4;
 const dpr = Number(parameters.get('dpr') ?? '1');
+const allFeatures = parameters.get('features') === 'all';
 const physical = Object.freeze({ width: VIEWPORT.width * dpr, height: VIEWPORT.height * dpr });
 
 function base64(bytes: Uint8Array): string {
@@ -67,11 +74,11 @@ canvas.style.width = `${VIEWPORT.width}px`;
 canvas.style.height = `${VIEWPORT.height}px`;
 document.body.append(canvas);
 const diagnostics: RendererDiagnostic[] = [];
-const backend = new WebGpuBackend({
-  sampleCountForTesting: samples,
-  frameCaptureForTesting: true,
-  countPassForTesting: true,
-});
+const backend = new WebGpuBackend(
+  parameters.get('hooks') === 'none'
+    ? {}
+    : { sampleCountForTesting: samples, frameCaptureForTesting: true, countPassForTesting: true },
+);
 backend.subscribeDiagnostics((event) => diagnostics.push(event));
 let service: PrimitiveRendererService | null = null;
 let revision = 0;
@@ -88,6 +95,7 @@ async function start() {
     strokeMesh: await createStrokeMeshPort(bytes),
     // The leak fixture's zero-alpha gradient needs gradient paints (E23).
     paints: 'gradient',
+    ...(allFeatures ? { clips: 'all', groups: 'isolated', effects: 'v0' } : {}),
   });
   backend.attachPrimitiveFrameSource(service);
   const result = await backend.initialize({
@@ -103,9 +111,8 @@ async function start() {
 
 const ready = start();
 
-async function render(scene: E39Scene): Promise<E39RenderResult> {
+function apply(scene: E39Scene): void {
   if (service === null) throw new Error('e39: not ready');
-  const from = diagnostics.length;
   revision += 1;
   const applied = service.replaceSnapshot({
     identity: { documentId: 'e39', pageId: 'page' },
@@ -115,6 +122,22 @@ async function render(scene: E39Scene): Promise<E39RenderResult> {
   });
   if (applied.status !== 'applied') throw new Error(`e39: scene ${applied.status}`);
   service.setCamera(scene.camera);
+}
+
+const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+async function show(scene: E39Scene): Promise<readonly string[]> {
+  const from = diagnostics.length;
+  const before = backend.getStatistics().framesSubmitted;
+  apply(scene);
+  while (backend.getStatistics().framesSubmitted === before) await nextFrame();
+  await nextFrame();
+  return diagnostics.slice(from).map((event) => event.code);
+}
+
+async function render(scene: E39Scene): Promise<E39RenderResult> {
+  const from = diagnostics.length;
+  apply(scene);
   // Let the scene's own frame settle first, so the capture is of the settled scene.
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const capture = await backend.captureFrameForTesting({ counts: true });
@@ -123,7 +146,7 @@ async function render(scene: E39Scene): Promise<E39RenderResult> {
     height: capture.height,
     sampleCount: capture.sampleCount,
     devicePixelRatio: capture.devicePixelRatio,
-    record: service.getLastDrawRecordForTesting(),
+    record: service!.getLastDrawRecordForTesting(),
     diagnostics: diagnostics.slice(from).map((event) => event.code),
     rgbaBase64: base64(capture.rgba),
     counts: {
@@ -133,4 +156,4 @@ async function render(scene: E39Scene): Promise<E39RenderResult> {
   };
 }
 
-window.__vectorStudioE39 = Object.freeze({ ready, physical, render });
+window.__vectorStudioE39 = Object.freeze({ ready, physical, render, show });

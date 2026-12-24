@@ -22,6 +22,7 @@ import type {
   ScenePoint,
   SceneRejectionReason,
   SceneStroke,
+  SceneStrokeAlign,
   SceneTextCluster,
   SceneTextRun,
   SceneTextUnderline,
@@ -37,11 +38,12 @@ import {
   SCENE_TEXT_MAX_CLUSTER_UNITS,
   SCENE_TEXT_MAX_CLUSTERS,
   SCENE_TEXT_MAX_RUNS,
+  TEXT_FACE_WEIGHTS,
   SCENE_TEXT_MAX_FONT_LIST,
   SCENE_TEXT_MAX_LANG,
   SCENE_TEXT_MAX_SIZE,
 } from '@vector-studio/contracts';
-import { hasFiniteSceneArithmetic } from './scene-numeric.js';
+import { hasFiniteSceneArithmetic, isAlignedStroke } from './scene-numeric.js';
 
 /** Port presence, fixed when a mirror is constructed (P3 V3 contract, section a). */
 export type PathNodeSupport = 'supported' | 'unsupported';
@@ -514,7 +516,8 @@ function copyNode(value: unknown, pathNodes: PathSupport): ValidatedNode | null 
       !paintsSupported([style.fill, style.stroke?.color ?? null], pathNodes) ||
       !dashSupported(style.stroke, pathNodes) ||
       pathNodes.pathNodes !== 'supported' ||
-      (style.fill !== null && pathNodes.pathFills !== 'supported') ||
+      ((style.fill !== null || isAlignedStroke(style.stroke)) &&
+        pathNodes.pathFills !== 'supported') ||
       (style.stroke !== null && style.stroke.width > 0 && pathNodes.pathStrokes !== 'supported') ||
       effectsUnsupported ||
       blendUnsupported;
@@ -596,9 +599,11 @@ function copyLang(value: unknown): string | null {
 }
 
 function copyTextRun(value: unknown): SceneTextRun | null {
-  // V49-R1: the optional face flags, each exactly `true`, and the underline.
+  // V49-R1: the optional face, the underline and (V70-R1) the strikethrough.
   const optional = isRecord(value)
-    ? ['bold', 'italic', 'underline'].filter((field) => Object.hasOwn(value, field))
+    ? ['weight', 'italic', 'underline', 'strikethrough'].filter((field) =>
+        Object.hasOwn(value, field),
+      )
     : [];
   if (!hasExactFields(value, ['fontList', 'size', 'color', 'clusters', ...optional])) return null;
   const record = value as Record<string, unknown>;
@@ -618,22 +623,29 @@ function copyTextRun(value: unknown): SceneTextRun | null {
   ) {
     return null;
   }
-  const faces: { bold?: true; italic?: true } = {};
-  for (const field of ['bold', 'italic'] as const) {
+  const extra: {
+    -readonly [K in 'weight' | 'italic' | 'underline' | 'strikethrough']?: SceneTextRun[K];
+  } = {};
+  if (optional.includes('weight')) {
+    const weight = TEXT_FACE_WEIGHTS.find((one) => one === record.weight);
+    if (weight === undefined) return null;
+    extra.weight = weight;
+  }
+  if (optional.includes('italic')) {
+    if (record.italic !== true) return null;
+    extra.italic = true;
+  }
+  for (const field of ['underline', 'strikethrough'] as const) {
     if (!optional.includes(field)) continue;
-    if (record[field] !== true) return null;
-    faces[field] = true;
+    const bar = copyTextBar(record[field]);
+    if (bar === null || clusters.length === 0) return null;
+    extra[field] = bar;
   }
-  if (!optional.includes('underline')) {
-    return Object.freeze({ fontList, size, color, clusters, ...faces });
-  }
-  const underline = copyTextUnderline(record.underline);
-  if (underline === null || clusters.length === 0) return null;
-  return Object.freeze({ fontList, size, color, clusters, ...faces, underline });
+  return Object.freeze({ fontList, size, color, clusters, ...extra });
 }
 
 /** V49-R1: a finite start and a finite width > 0. */
-function copyTextUnderline(value: unknown): SceneTextUnderline | null {
+function copyTextBar(value: unknown): SceneTextUnderline | null {
   if (!hasExactFields(value, ['x', 'width'])) return null;
   const record = value as Record<string, unknown>;
   const x = copyFiniteNumber(record.x);
@@ -780,10 +792,14 @@ function copyPathStyle(value: unknown): PathStyle | null {
 
 /** B2 stroke contract, section 5 validation rows; every failure here is invalid-value. */
 function copyPathStroke(value: unknown): PathStroke | null {
-  // E24-S2: the five B2 fields and an optional `dash`, kept in the producer's form.
+  // E24-S2: the five B2 fields and an optional `dash`, kept in the producer's form; V71-R1: an
+  // optional `align`.
   const hasDash = isRecord(value) && Object.hasOwn(value, 'dash');
+  const hasAlign = isRecord(value) && Object.hasOwn(value, 'align');
   const fields = ['color', 'width', 'cap', 'join', 'miterLimit'];
-  if (!hasExactFields(value, hasDash ? [...fields, 'dash'] : fields)) return null;
+  if (hasDash) fields.push('dash');
+  if (hasAlign) fields.push('align');
+  if (!hasExactFields(value, fields)) return null;
   const record = value as Record<string, unknown>;
   const color = copyStrokePaint(record.color);
   const width = copyNonnegativeNumber(record.width);
@@ -804,10 +820,21 @@ function copyPathStroke(value: unknown): PathStroke | null {
   ) {
     return null;
   }
-  if (!hasDash) return Object.freeze({ color, width, cap, join, miterLimit });
-  const dash = copyDash(record.dash);
+  const align = hasAlign ? record.align : undefined;
+  if (hasAlign && align !== 'inside' && align !== 'outside') return null;
+  // V71-G1: an aligned stroke is meshed at twice its width.
+  if (hasAlign && !Number.isFinite(2 * width)) return null;
+  const dash = hasDash ? copyDash(record.dash) : null;
   if (dash === undefined) return null;
-  return Object.freeze({ color, width, cap, join, miterLimit, dash });
+  return Object.freeze({
+    color,
+    width,
+    cap,
+    join,
+    miterLimit,
+    ...(hasDash ? { dash } : {}),
+    ...(hasAlign ? { align: align as SceneStrokeAlign } : {}),
+  });
 }
 
 /**
@@ -1273,10 +1300,12 @@ function textRunEquals(left: SceneTextRun, right: SceneTextRun): boolean {
     left.fontList === right.fontList &&
     left.size === right.size &&
     colorEquals(left.color, right.color) &&
-    left.bold === right.bold &&
+    left.weight === right.weight &&
     left.italic === right.italic &&
     left.underline?.x === right.underline?.x &&
     left.underline?.width === right.underline?.width &&
+    left.strikethrough?.x === right.strikethrough?.x &&
+    left.strikethrough?.width === right.strikethrough?.width &&
     left.clusters.length === right.clusters.length &&
     left.clusters.every((cluster, index) => {
       const other = right.clusters[index]!;
@@ -1335,6 +1364,7 @@ function nullablePathStrokeEquals(left: PathStroke | null, right: PathStroke | n
         left.cap === right.cap &&
         left.join === right.join &&
         left.miterLimit === right.miterLimit &&
+        left.align === right.align &&
         paintEquals(left.color, right.color) &&
         nullableDashEquals(left.dash ?? null, right.dash ?? null);
 }

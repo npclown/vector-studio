@@ -1,5 +1,9 @@
 import type { TextLayoutRequest } from '@vector-studio/contracts';
-import { SCENE_TEXT_MAX_LANG, SCENE_TEXT_MAX_SIZE } from '@vector-studio/contracts';
+import {
+  SCENE_TEXT_MAX_LANG,
+  SCENE_TEXT_MAX_SIZE,
+  TEXT_FACE_WEIGHTS,
+} from '@vector-studio/contracts';
 
 // Input checks of the M6a contract (docs/plans/mvp-m6a-text-model-contract.md, sections 2 and 4).
 
@@ -33,6 +37,11 @@ export function isValidFamily(value: unknown): value is string {
   return true;
 }
 
+/** V70-L1: absent for regular, else one of the other eight weights. */
+export function isFaceWeight(value: unknown): boolean {
+  return value === undefined || (TEXT_FACE_WEIGHTS as readonly unknown[]).includes(value);
+}
+
 /** V49-L1: an optional boolean. */
 export function isFlag(value: unknown): value is boolean | undefined {
   return value === undefined || typeof value === 'boolean';
@@ -54,13 +63,13 @@ export function checkRequest(request: TextLayoutRequest): void {
   if (!Array.isArray(runs) || runs.length === 0) throw new TypeError('text-dom: no runs');
   for (const run of runs as readonly unknown[]) {
     if (typeof run !== 'object' || run === null) throw new TypeError('text-dom: invalid run');
-    const { text, family, size, bold, italic } = run as Record<string, unknown>;
+    const { text, family, size, weight, italic } = run as Record<string, unknown>;
     if (typeof text !== 'string') throw new TypeError('text-dom: invalid run text');
     if (!isValidFamily(family)) throw new TypeError('text-dom: invalid run family');
     if (typeof size !== 'number' || !(size > 0 && size <= SCENE_TEXT_MAX_SIZE)) {
       throw new TypeError('text-dom: invalid run size');
     }
-    if (!isFlag(bold)) throw new TypeError('text-dom: invalid run bold');
+    if (!isFaceWeight(weight)) throw new TypeError('text-dom: invalid run weight');
     if (!isFlag(italic)) throw new TypeError('text-dom: invalid run italic');
   }
   if (width !== null && !(typeof width === 'number' && Number.isFinite(width) && width >= 0)) {

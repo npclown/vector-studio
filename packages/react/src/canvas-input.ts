@@ -88,6 +88,8 @@ export type KeyLike = ModifierKeys &
     isComposing: boolean;
     /** `KeyboardEvent.keyCode`: 229 while an IME processes the key (M6b contract, 5.1 rule 1). */
     keyCode?: number;
+    /** `KeyboardEvent.timeStamp` (V-73 contract, V73-I1). */
+    timeStamp?: number;
     preventDefault(): void;
   }>;
 
@@ -468,6 +470,7 @@ export class CanvasInput {
       repeat: event.repeat,
       composing: event.isComposing,
       ...(event.keyCode === 229 ? { ime: true } : {}),
+      ...(event.timeStamp === undefined ? {} : { time: event.timeStamp }),
       modifiers: modifiersOf(event),
     } as const;
     // The binding the keymap would run, looked up before the action can change the keymap.

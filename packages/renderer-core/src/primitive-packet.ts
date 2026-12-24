@@ -167,6 +167,13 @@ export type MeshFillDraw = MeshCoverage &
      * of its instance record (stroke slot + 1). Absent on every other draw; layoutVersion stays 0.
      */
     composite?: 'joint-fill';
+    /**
+     * V-71 contract, V71-K3b: only on a joint fill draw with winding coverage: its stroke is cut
+     * to the inside or the outside of the fill. `jointBoth`, only with `inside`, encodes the
+     * joint-both cover (0 < opacity < 1). Without `strokeAlign` the pair draws as E39-R6 states.
+     */
+    strokeAlign?: 'inside' | 'outside';
+    jointBoth?: true;
     /** P4 contract, U2: the 1-based clip state of a clipped draw; absent when unclipped. */
     clipState?: number;
     /**

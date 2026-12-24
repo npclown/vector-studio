@@ -61,7 +61,7 @@ Non-destructive boolean groups, stroke outlining, and path simplification are de
 
 - Multiple styled runs in a text node
 - Font family, size, and color per run
-- Bold, italic, and underline per run ([V-49](plans/viz-v49-text-styles-contract.md))
+- Nine font weights, italic, underline, and strikethrough per run ([V-49](plans/viz-v49-text-styles-contract.md), [V-70](plans/viz-v70-text-formatting-contract.md))
 - Wrapping and auto width/height
 - Letter spacing, line height, and paragraph alignment
 - Normal caret and selection behavior
@@ -115,6 +115,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Duplicating a page with its layers, guides, background and grid (since 2026-12-23, approved by the user; [V-55 contract](plans/viz-v55-duplicate-page-contract.md))
 - Align and distribute
 - Flip horizontal and vertical, in place (since 2026-12-23, approved by the user; [V-53 contract](plans/viz-v53-flip-contract.md)); images, text and instance content mirror too since 2026-12-24 ([V-67](plans/viz-v67-flip-content-contract.md)), and only custom shapes keep their direction
+- Number keys set the opacity of the selected layers: `5` is 50%, `0` is 100%, and two quick digits such as `4` `5` are 45% (since 2026-12-24, requested by the user; [V-73 contract](plans/viz-v73-opacity-keys-contract.md))
 - Snapping to object/frame edges and centers, equal spacing, and rotation angles
 - Rulers, page guides and frame layout grids (grid, columns, rows), with snapping to guides and grid lines (since 2026-11-12, requested by the user; [V-38 contract](plans/viz-v38-rulers-guides-grids-contract.md))
 - A per-page canvas background colour and a canvas-wide grid with its colour and size, shown with the Grids toggle (since 2026-11-13, requested by the user; [V-41 contract](plans/viz-v41-canvas-background-grid-contract.md))
@@ -125,7 +126,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Configurable shortcuts, which in the studio work right after a mouse press on a panel or after Enter or Escape closes a rename field (since 2026-12-23; [V-57](plans/viz-v57-canvas-focus-contract.md) and [V-58](plans/viz-v58-rename-page-double-click-contract.md) contracts)
 - Alt-drag duplication and keyboard nudging
 - Overlap-selection cycling and frame-entry editing
-- Minimal layer and property panels
+- Minimal layer and property panels; every property field shows its name and every menu shows words, and by default the studio shows no debugging panel, and its sample Star panel only for a selected star (since 2026-12-24, [V-62](plans/viz-v62-panel-names-contract.md))
 
 All persistent changes occur through commands and transactions. Continuous pointer movement and text input are merged into useful history steps. Selection, hover, viewport, and panel state are not document history.
 
@@ -136,8 +137,10 @@ All persistent changes occur through commands and transactions. Continuous point
 - Optional IndexedDB adapter with autosave
 - Restore document content and the last open page
 - The next-host studio autosaves by default, warns before leaving with unsaved work, and never lets one tab silently replace another tab's saved work (since 2026-12-23, [V-43](plans/viz-v43-default-autosave-contract.md))
-- The studio can start a new, blank document, and asks before it replaces a document that is not blank (since 2026-12-23, approved by the user; [V-51](plans/viz-v51-new-document-contract.md))
-- Do not restore transient selection, hover, zoom, or panel state initially
+- The studio can start a new, blank document (since 2026-12-23, approved by the user; [V-51](plans/viz-v51-new-document-contract.md))
+- The studio keeps several named files in the browser: a new or opened document is added and replaces none, a list opens, renames and deletes them, and it asks before work that is not stored is left (since 2026-12-24, asked for by the user; [V-66](plans/viz-v66-stored-files-contract.md)). Where the browser stores nothing it asks before it replaces a document that is not blank
+- The studio reopens a file at its last canvas position and zoom (since 2026-12-24, [V-66](plans/viz-v66-stored-files-contract.md))
+- Do not restore transient selection, hover, or panel state initially
 
 ## Path rendering failures
 
@@ -146,6 +149,7 @@ Decided 2026-10-24 for P3 ([E11-Q3 (a)](plans/d9-e11-p3-c03-c05-closure-contract
 - **O1, not drawn.** If either drawable paint of a path fails, the whole path (fill and stroke) is not drawn. Codes: `invalid-path`, `invalid-tolerance`, `invalid-stroke`, `numeric-range`, `work-limit`, `unsupported-geometry` (path scope); `internal-error`, `resource-limit`, `invalid-request`, `disposed` (batch scope); `tolerance-range`, `fringe-range`, `fringe-unsupported`, `packing-range`, `invalid-response`, `invalid-mesh`, `port-version`, `mesh-pipeline-unavailable` (renderer scope). This is P3 product behavior; later kernel work may shrink the inputs that reach it (classes of input: see the addendum). E24 (2026-10-29) adds `dash-limit` (renderer scope): a dashed stroke of more than 4,096 dashes ([E24-K8](plans/d9-e24-dash-contract.md)).
 - **O2, drawn without its coverage fringe.** Code `fringe-work-cap`: a paint mesh with more than 128 distinct boundary vertices draws its region triangles only. This outcome lasts only while the TypeScript fringe builder ships; its placement decision (E12, or E6) removes or re-decides it. E39 (2026-11-07) adds `path-coarsened` (renderer scope): the paint draws, but from a mesh the kernel built at a coarser tolerance than requested to stay within its size bound ([E39-K4](plans/d9-e39-gpu-stencil-path-contract.md)).
 - **O3, hidden by the joint overlay.** Code `overlay-unsupported`: a path with both paints at an opacity between 0 and 1 whose joint overlay cannot be built is not drawn, fill included. This outcome lasts only while the TypeScript overlay builder ships, as O2.
+- **O4, drawn without its positioned stroke.** Code `stroke-align-unsupported` (renderer scope, since 2026-12-24): the fill draws and the inside or outside stroke does not, because one of the path's two meshes is not one the stencil can count (for a fill, a winding bound of 120 or more) ([V71-K5](plans/viz-v71-stroke-position-contract.md#5-drawing-renderer-core-renderer-webgpu)).
 - **Not failures.** A renderer without a fringe builder draws meshes without a fringe, and a path with a singular transform is not drawn. Neither is reported.
 - **Rejected, not drawn less.** A renderer without a stroke port rejects a scene that holds a stroke of width > 0 as `unsupported-feature` (a stroke of width 0 is accepted and draws nothing), and the editor reports the diagnostic `editor.renderer-unsupported`, leaves that path (fill included) out until an edit touches it, and draws the rest of the page; a fill-only scene draws as usual. Decided 2026-11-04 by the user ([pre-alpha gate PA-U8](plans/pre-alpha-gate-plan.md#10-progress)): the wording follows the B2 stroke contract's amendment S4 (ST-A10) instead of the earlier "draws fills only".
 

@@ -57,10 +57,37 @@ export interface WebGpuResourceTracker {
   release(id: string): void;
 }
 
+/**
+ * V-64 contract, V64-K1: the pipeline groups a staged creation finishes after its result, in the
+ * order they are created. The primitive and mesh pipelines always come with the result.
+ */
+export const DEFERRED_PIPELINE_GROUPS = Object.freeze([
+  'clip',
+  'paint',
+  'layer',
+  'text',
+  'effect',
+  'blend',
+] as const);
+export type RequestedPipelineGroup = (typeof DEFERRED_PIPELINE_GROUPS)[number];
+/**
+ * V-71 contract, V71-K3c: `trim` is the one group no option asks for. A staged scene has it
+ * pending from the first packet with a stroke cut to one side until the trims exist.
+ */
+export type DeferredPipelineGroup = RequestedPipelineGroup | 'trim';
+
 export interface WebGpuPrimitiveScenePort extends PrimitivePacketConsumer {
   readonly sampleCount: 1 | 4;
   readonly shaderModulesCreated: number;
   readonly pipelinesCreated: number;
+  /**
+   * V-64 contract, V64-K2: the requested groups a staged creation has not settled yet; absent or
+   * empty when every group is settled. A group in it is neither available nor unavailable (its
+   * `...PipelineAvailable` below is false, but nothing is drawn without it), and a
+   * packet that needs it is not submitted (`not-ready`). `trim` is in it only while its pipelines
+   * are being created, and has no availability flag.
+   */
+  readonly pendingPipelineGroups?: ReadonlySet<DeferredPipelineGroup>;
   /**
    * P3 V3 section f: true when this generation created the mesh pipeline. Absent or false means
    * the mesh path is unavailable: mesh draws and writes are skipped with a skipped mesh receipt.
@@ -234,6 +261,14 @@ export interface WebGpuPrimitiveSceneOptions {
    * when a 4x pipeline is unavailable; 1 creates 1x only. Absent: try 4x, then fall back.
    */
   readonly sampleCount?: 1 | 4;
+  /**
+   * V-64 contract, V64-K1: makes the creation staged. The result then settles once the primitive
+   * and mesh pipelines exist, and the other requested groups follow in the background. Called
+   * once per requested group, after the scene has it or it has failed; never after a disposal.
+   * The `trim` group is created when a packet first needs it, so its call can come at any time,
+   * and twice: the trims of effect layers can be needed later than the others.
+   */
+  readonly onPipelineGroupSettled?: (group: DeferredPipelineGroup) => void;
   /** @internal Tests only (E10 contract, section 5): creates the count pipelines. */
   readonly countPass?: boolean;
 }

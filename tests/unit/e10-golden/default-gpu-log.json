@@ -1068,6 +1068,210 @@
     }
   ],
   [
+    "device#2.createRenderPipelineAsync",
+    {
+      "depthStencil": {
+        "depthCompare": "always",
+        "depthWriteEnabled": false,
+        "format": "stencil8",
+        "stencilBack": {
+          "compare": "equal",
+          "depthFailOp": "keep",
+          "failOp": "keep",
+          "passOp": "zero"
+        },
+        "stencilFront": {
+          "compare": "equal",
+          "depthFailOp": "keep",
+          "failOp": "keep",
+          "passOp": "zero"
+        },
+        "stencilReadMask": 127,
+        "stencilWriteMask": 128
+      },
+      "fragment": {
+        "entryPoint": "meshStencilFragmentMain",
+        "module": "ShaderModule#17",
+        "targets": [
+          {
+            "format": "bgra8unorm",
+            "writeMask": 0
+          }
+        ]
+      },
+      "label": "vector-studio/e39-mesh-stencil-trim-inside-nonzero-bgra8unorm-4x",
+      "layout": "PipelineLayout#16",
+      "multisample": {
+        "alphaToCoverageEnabled": false,
+        "count": 4,
+        "mask": 4294967295
+      },
+      "primitive": {
+        "cullMode": "none",
+        "frontFace": "ccw",
+        "topology": "triangle-list"
+      },
+      "vertex": {
+        "buffers": [],
+        "entryPoint": "meshVertexMain",
+        "module": "ShaderModule#17"
+      }
+    }
+  ],
+  [
+    "device#2.createRenderPipelineAsync",
+    {
+      "depthStencil": {
+        "depthCompare": "always",
+        "depthWriteEnabled": false,
+        "format": "stencil8",
+        "stencilBack": {
+          "compare": "equal",
+          "depthFailOp": "keep",
+          "failOp": "keep",
+          "passOp": "zero"
+        },
+        "stencilFront": {
+          "compare": "equal",
+          "depthFailOp": "keep",
+          "failOp": "keep",
+          "passOp": "zero"
+        },
+        "stencilReadMask": 1,
+        "stencilWriteMask": 128
+      },
+      "fragment": {
+        "entryPoint": "meshStencilFragmentMain",
+        "module": "ShaderModule#17",
+        "targets": [
+          {
+            "format": "bgra8unorm",
+            "writeMask": 0
+          }
+        ]
+      },
+      "label": "vector-studio/e39-mesh-stencil-trim-inside-evenodd-bgra8unorm-4x",
+      "layout": "PipelineLayout#16",
+      "multisample": {
+        "alphaToCoverageEnabled": false,
+        "count": 4,
+        "mask": 4294967295
+      },
+      "primitive": {
+        "cullMode": "none",
+        "frontFace": "ccw",
+        "topology": "triangle-list"
+      },
+      "vertex": {
+        "buffers": [],
+        "entryPoint": "meshVertexMain",
+        "module": "ShaderModule#17"
+      }
+    }
+  ],
+  [
+    "device#2.createRenderPipelineAsync",
+    {
+      "depthStencil": {
+        "depthCompare": "always",
+        "depthWriteEnabled": false,
+        "format": "stencil8",
+        "stencilBack": {
+          "compare": "not-equal",
+          "depthFailOp": "keep",
+          "failOp": "keep",
+          "passOp": "zero"
+        },
+        "stencilFront": {
+          "compare": "not-equal",
+          "depthFailOp": "keep",
+          "failOp": "keep",
+          "passOp": "zero"
+        },
+        "stencilReadMask": 127,
+        "stencilWriteMask": 128
+      },
+      "fragment": {
+        "entryPoint": "meshStencilFragmentMain",
+        "module": "ShaderModule#17",
+        "targets": [
+          {
+            "format": "bgra8unorm",
+            "writeMask": 0
+          }
+        ]
+      },
+      "label": "vector-studio/e39-mesh-stencil-trim-outside-nonzero-bgra8unorm-4x",
+      "layout": "PipelineLayout#16",
+      "multisample": {
+        "alphaToCoverageEnabled": false,
+        "count": 4,
+        "mask": 4294967295
+      },
+      "primitive": {
+        "cullMode": "none",
+        "frontFace": "ccw",
+        "topology": "triangle-list"
+      },
+      "vertex": {
+        "buffers": [],
+        "entryPoint": "meshVertexMain",
+        "module": "ShaderModule#17"
+      }
+    }
+  ],
+  [
+    "device#2.createRenderPipelineAsync",
+    {
+      "depthStencil": {
+        "depthCompare": "always",
+        "depthWriteEnabled": false,
+        "format": "stencil8",
+        "stencilBack": {
+          "compare": "not-equal",
+          "depthFailOp": "keep",
+          "failOp": "keep",
+          "passOp": "zero"
+        },
+        "stencilFront": {
+          "compare": "not-equal",
+          "depthFailOp": "keep",
+          "failOp": "keep",
+          "passOp": "zero"
+        },
+        "stencilReadMask": 1,
+        "stencilWriteMask": 128
+      },
+      "fragment": {
+        "entryPoint": "meshStencilFragmentMain",
+        "module": "ShaderModule#17",
+        "targets": [
+          {
+            "format": "bgra8unorm",
+            "writeMask": 0
+          }
+        ]
+      },
+      "label": "vector-studio/e39-mesh-stencil-trim-outside-evenodd-bgra8unorm-4x",
+      "layout": "PipelineLayout#16",
+      "multisample": {
+        "alphaToCoverageEnabled": false,
+        "count": 4,
+        "mask": 4294967295
+      },
+      "primitive": {
+        "cullMode": "none",
+        "frontFace": "ccw",
+        "topology": "triangle-list"
+      },
+      "vertex": {
+        "buffers": [],
+        "entryPoint": "meshVertexMain",
+        "module": "ShaderModule#17"
+      }
+    }
+  ],
+  [
     "device#2.createTexture",
     {
       "format": "stencil8",
@@ -1108,7 +1312,7 @@
         {
           "binding": 0,
           "resource": {
-            "buffer": "Buffer#35",
+            "buffer": "Buffer#39",
             "offset": 0,
             "size": 512
           }
@@ -1116,7 +1320,7 @@
         {
           "binding": 1,
           "resource": {
-            "buffer": "Buffer#35",
+            "buffer": "Buffer#39",
             "offset": 512,
             "size": 768
           }
@@ -1124,7 +1328,7 @@
         {
           "binding": 2,
           "resource": {
-            "buffer": "Buffer#35",
+            "buffer": "Buffer#39",
             "offset": 1280,
             "size": 768
           }
@@ -1132,7 +1336,7 @@
         {
           "binding": 3,
           "resource": {
-            "buffer": "Buffer#35",
+            "buffer": "Buffer#39",
             "offset": 2048,
             "size": 64
           }
@@ -1140,7 +1344,7 @@
         {
           "binding": 4,
           "resource": {
-            "buffer": "Buffer#35",
+            "buffer": "Buffer#39",
             "offset": 2304,
             "size": 32
           }
@@ -1165,7 +1369,7 @@
         {
           "binding": 0,
           "resource": {
-            "buffer": "Buffer#37",
+            "buffer": "Buffer#41",
             "offset": 0,
             "size": 512
           }
@@ -1173,7 +1377,7 @@
         {
           "binding": 1,
           "resource": {
-            "buffer": "Buffer#37",
+            "buffer": "Buffer#41",
             "offset": 512,
             "size": 4096
           }
@@ -1181,7 +1385,7 @@
         {
           "binding": 2,
           "resource": {
-            "buffer": "Buffer#37",
+            "buffer": "Buffer#41",
             "offset": 4608,
             "size": 4096
           }
@@ -1189,7 +1393,7 @@
         {
           "binding": 3,
           "resource": {
-            "buffer": "Buffer#37",
+            "buffer": "Buffer#41",
             "offset": 8704,
             "size": 4096
           }
@@ -1197,7 +1401,7 @@
         {
           "binding": 4,
           "resource": {
-            "buffer": "Buffer#37",
+            "buffer": "Buffer#41",
             "offset": 12800,
             "size": 1024
           }
@@ -1205,7 +1409,7 @@
         {
           "binding": 5,
           "resource": {
-            "buffer": "Buffer#37",
+            "buffer": "Buffer#41",
             "offset": 13824,
             "size": 32
           }
@@ -1217,7 +1421,7 @@
   ],
   [
     "queue#1.writeBuffer",
-    "Buffer#35",
+    "Buffer#39",
     0,
     "bytes:32:fbc0ab4c9c4edb7dcb82e15b0f88e84f99dfcc56b2939f78236dcf004158a87a",
     0,
@@ -1225,7 +1429,7 @@
   ],
   [
     "queue#1.writeBuffer",
-    "Buffer#35",
+    "Buffer#39",
     512,
     "bytes:48:336d1a79b2b218c19a0ebb7afe8cb15b00a4abd97378adb33b4ed85bddec10bf",
     0,
@@ -1233,7 +1437,7 @@
   ],
   [
     "queue#1.writeBuffer",
-    "Buffer#35",
+    "Buffer#39",
     1280,
     "bytes:48:ee35911cddf900e97f93602ea5846f3f017ac0bcf3bdb00303f4cad423c7cd7f",
     0,
@@ -1241,7 +1445,7 @@
   ],
   [
     "queue#1.writeBuffer",
-    "Buffer#35",
+    "Buffer#39",
     2048,
     "bytes:4:df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119",
     0,
@@ -1249,7 +1453,7 @@
   ],
   [
     "queue#1.writeBuffer",
-    "Buffer#35",
+    "Buffer#39",
     2304,
     "bytes:32:3a70f2cf80c37e15ed741949424bcbaab7fea9eaa872b6593da524cfc515e1c9",
     0,
@@ -1257,7 +1461,7 @@
   ],
   [
     "queue#1.writeBuffer",
-    "Buffer#37",
+    "Buffer#41",
     0,
     "bytes:448:985f669e7bbf1b84531fd735c6d083ea34360c9662159cb28f452ecc558a64ef",
     0,
@@ -1265,7 +1469,7 @@
   ],
   [
     "queue#1.writeBuffer",
-    "Buffer#37",
+    "Buffer#41",
     512,
     "bytes:2432:03830e5e7005ef05e8701766c5f65a083204cae52b51546401598e3bb3de6f58",
     0,
@@ -1273,7 +1477,7 @@
   ],
   [
     "queue#1.writeBuffer",
-    "Buffer#37",
+    "Buffer#41",
     4608,
     "bytes:2128:6480f09818598f2cd9bc9b694d46802d48ecca79ce81140a33bdb3dc390d223f",
     0,
@@ -1281,7 +1485,7 @@
   ],
   [
     "queue#1.writeBuffer",
-    "Buffer#37",
+    "Buffer#41",
     8704,
     "bytes:3584:e3c0e3b3c4e242c289931c7bdf950d6ad9229bf6a2c593b3454476fe3a1c351c",
     0,
@@ -1289,7 +1493,7 @@
   ],
   [
     "queue#1.writeBuffer",
-    "Buffer#37",
+    "Buffer#41",
     12800,
     "bytes:320:c0f6dcfa028cfb8b902e2c319202915df7aa3b8ee921e16658b2aca2f9243f33",
     0,
@@ -1297,24 +1501,24 @@
   ],
   [
     "queue#1.writeBuffer",
-    "Buffer#37",
+    "Buffer#41",
     13824,
     "bytes:32:486aad6ce24eaaae83bd5e806cf5e65d41bac06e72715f0f3baa6e4c808a7784",
     0,
     32
   ],
   ["context#4.getCurrentTexture"],
-  ["getCurrentTexture#50.createView"],
-  ["Texture#34.createView"],
+  ["getCurrentTexture#54.createView"],
+  ["Texture#38.createView"],
   [
     "device#2.createCommandEncoder",
     {
       "label": "vector-studio/primitive-frame"
     }
   ],
-  ["Texture#33.createView"],
+  ["Texture#37.createView"],
   [
-    "CommandEncoder#53.beginRenderPass",
+    "CommandEncoder#57.beginRenderPass",
     {
       "colorAttachments": [
         {
@@ -1325,46 +1529,46 @@
             "r": 0
           },
           "loadOp": "clear",
-          "resolveTarget": "View#51",
+          "resolveTarget": "View#55",
           "storeOp": "discard",
-          "view": "View#52"
+          "view": "View#56"
         }
       ],
       "depthStencilAttachment": {
         "stencilClearValue": 0,
         "stencilLoadOp": "clear",
         "stencilStoreOp": "discard",
-        "view": "View#54"
+        "view": "View#58"
       },
       "label": "vector-studio/primitive-pass"
     }
   ],
-  ["beginRenderPass#55.setPipeline", "RenderPipeline#14"],
-  ["beginRenderPass#55.setBindGroup", 0, "BindGroup#36"],
-  ["beginRenderPass#55.setVertexBuffer", 0, "Buffer#10", 0, 32],
-  ["beginRenderPass#55.setIndexBuffer", "Buffer#12", "uint16", 0, 12],
-  ["beginRenderPass#55.setPipeline", "RenderPipeline#19"],
-  ["beginRenderPass#55.setBindGroup", 0, "BindGroup#38"],
-  ["beginRenderPass#55.setStencilReference", 1],
-  ["beginRenderPass#55.draw", 30, 1, 0, 0],
-  ["beginRenderPass#55.setStencilReference", 2],
-  ["beginRenderPass#55.draw", 30, 1, 30, 1],
-  ["beginRenderPass#55.setStencilReference", 3],
-  ["beginRenderPass#55.draw", 54, 1, 60, 2],
-  ["beginRenderPass#55.setPipeline", "RenderPipeline#20"],
-  ["beginRenderPass#55.setStencilReference", 4],
-  ["beginRenderPass#55.draw", 30, 1, 144, 3],
-  ["beginRenderPass#55.setPipeline", "RenderPipeline#19"],
-  ["beginRenderPass#55.setStencilReference", 5],
-  ["beginRenderPass#55.draw", 54, 1, 174, 4],
-  ["beginRenderPass#55.setPipeline", "RenderPipeline#14"],
-  ["beginRenderPass#55.setBindGroup", 0, "BindGroup#36"],
-  ["beginRenderPass#55.setVertexBuffer", 0, "Buffer#10", 0, 32],
-  ["beginRenderPass#55.setIndexBuffer", "Buffer#12", "uint16", 0, 12],
-  ["beginRenderPass#55.drawIndexed", 6, 1, 0, 0, 0],
-  ["beginRenderPass#55.end"],
-  ["CommandEncoder#53.finish"],
-  ["queue#1.submit", ["finish#80"]],
+  ["beginRenderPass#59.setPipeline", "RenderPipeline#14"],
+  ["beginRenderPass#59.setBindGroup", 0, "BindGroup#40"],
+  ["beginRenderPass#59.setVertexBuffer", 0, "Buffer#10", 0, 32],
+  ["beginRenderPass#59.setIndexBuffer", "Buffer#12", "uint16", 0, 12],
+  ["beginRenderPass#59.setPipeline", "RenderPipeline#19"],
+  ["beginRenderPass#59.setBindGroup", 0, "BindGroup#42"],
+  ["beginRenderPass#59.setStencilReference", 1],
+  ["beginRenderPass#59.draw", 30, 1, 0, 0],
+  ["beginRenderPass#59.setStencilReference", 2],
+  ["beginRenderPass#59.draw", 30, 1, 30, 1],
+  ["beginRenderPass#59.setStencilReference", 3],
+  ["beginRenderPass#59.draw", 54, 1, 60, 2],
+  ["beginRenderPass#59.setPipeline", "RenderPipeline#20"],
+  ["beginRenderPass#59.setStencilReference", 4],
+  ["beginRenderPass#59.draw", 30, 1, 144, 3],
+  ["beginRenderPass#59.setPipeline", "RenderPipeline#19"],
+  ["beginRenderPass#59.setStencilReference", 5],
+  ["beginRenderPass#59.draw", 54, 1, 174, 4],
+  ["beginRenderPass#59.setPipeline", "RenderPipeline#14"],
+  ["beginRenderPass#59.setBindGroup", 0, "BindGroup#40"],
+  ["beginRenderPass#59.setVertexBuffer", 0, "Buffer#10", 0, 32],
+  ["beginRenderPass#59.setIndexBuffer", "Buffer#12", "uint16", 0, 12],
+  ["beginRenderPass#59.drawIndexed", 6, 1, 0, 0, 0],
+  ["beginRenderPass#59.end"],
+  ["CommandEncoder#57.finish"],
+  ["queue#1.submit", ["finish#84"]],
   ["queue#1.onSubmittedWorkDone"],
   [
     "device#2.createBuffer",
@@ -1381,7 +1585,7 @@
         {
           "binding": 0,
           "resource": {
-            "buffer": "Buffer#83",
+            "buffer": "Buffer#87",
             "offset": 0,
             "size": 512
           }
@@ -1389,7 +1593,7 @@
         {
           "binding": 1,
           "resource": {
-            "buffer": "Buffer#83",
+            "buffer": "Buffer#87",
             "offset": 512,
             "size": 4096
           }
@@ -1397,7 +1601,7 @@
         {
           "binding": 2,
           "resource": {
-            "buffer": "Buffer#83",
+            "buffer": "Buffer#87",
             "offset": 4608,
             "size": 4096
           }
@@ -1405,7 +1609,7 @@
         {
           "binding": 3,
           "resource": {
-            "buffer": "Buffer#83",
+            "buffer": "Buffer#87",
             "offset": 8704,
             "size": 4096
           }
@@ -1413,7 +1617,7 @@
         {
           "binding": 4,
           "resource": {
-            "buffer": "Buffer#83",
+            "buffer": "Buffer#87",
             "offset": 12800,
             "size": 1024
           }
@@ -1421,7 +1625,7 @@
         {
           "binding": 5,
           "resource": {
-            "buffer": "Buffer#83",
+            "buffer": "Buffer#87",
             "offset": 13824,
             "size": 32
           }
@@ -1433,7 +1637,7 @@
   ],
   [
     "queue#1.writeBuffer",
-    "Buffer#35",
+    "Buffer#39",
     2304,
     "bytes:32:40966af5e3cdd81583286ef27f00601a9ecb6e4adc8590f81279e1dd3a0249a7",
     0,
@@ -1441,7 +1645,7 @@
   ],
   [
     "queue#1.writeBuffer",
-    "Buffer#83",
+    "Buffer#87",
     0,
     "bytes:448:b8f3fedf4d98f54a6b011c9ae0d85d69dfb93d328528d1d0597202ea1b5e64cc",
     0,
@@ -1449,7 +1653,7 @@
   ],
   [
     "queue#1.writeBuffer",
-    "Buffer#83",
+    "Buffer#87",
     512,
     "bytes:2432:1dbda8b88b2d6d5360b82085029cc0a0ecf7b2691a78980cd5ca9dbcb81a69ec",
     0,
@@ -1457,7 +1661,7 @@
   ],
   [
     "queue#1.writeBuffer",
-    "Buffer#83",
+    "Buffer#87",
     4608,
     "bytes:1808:4b1321f528f3c04e854e025d496104beb2fdde4a94ef109d02ec4e55618b2bd6",
     0,
@@ -1465,7 +1669,7 @@
   ],
   [
     "queue#1.writeBuffer",
-    "Buffer#83",
+    "Buffer#87",
     8704,
     "bytes:3584:e3c0e3b3c4e242c289931c7bdf950d6ad9229bf6a2c593b3454476fe3a1c351c",
     0,
@@ -1473,7 +1677,7 @@
   ],
   [
     "queue#1.writeBuffer",
-    "Buffer#83",
+    "Buffer#87",
     12800,
     "bytes:320:60a8b82aadf9a1379778a736e88ffcfc3df780f9c1849a8153f6760000e08f27",
     0,
@@ -1481,24 +1685,24 @@
   ],
   [
     "queue#1.writeBuffer",
-    "Buffer#83",
+    "Buffer#87",
     13824,
     "bytes:32:c1c66d0dabfa3f7e9c46c2988121f915a7408af39f613a44aa9fba2ebf3b6f6c",
     0,
     32
   ],
   ["context#4.getCurrentTexture"],
-  ["getCurrentTexture#92.createView"],
-  ["Texture#34.createView"],
+  ["getCurrentTexture#96.createView"],
+  ["Texture#38.createView"],
   [
     "device#2.createCommandEncoder",
     {
       "label": "vector-studio/primitive-frame"
     }
   ],
-  ["Texture#33.createView"],
+  ["Texture#37.createView"],
   [
-    "CommandEncoder#95.beginRenderPass",
+    "CommandEncoder#99.beginRenderPass",
     {
       "colorAttachments": [
         {
@@ -1509,51 +1713,51 @@
             "r": 0
           },
           "loadOp": "clear",
-          "resolveTarget": "View#93",
+          "resolveTarget": "View#97",
           "storeOp": "discard",
-          "view": "View#94"
+          "view": "View#98"
         }
       ],
       "depthStencilAttachment": {
         "stencilClearValue": 0,
         "stencilLoadOp": "clear",
         "stencilStoreOp": "discard",
-        "view": "View#96"
+        "view": "View#100"
       },
       "label": "vector-studio/primitive-pass"
     }
   ],
-  ["beginRenderPass#97.setPipeline", "RenderPipeline#14"],
-  ["beginRenderPass#97.setBindGroup", 0, "BindGroup#36"],
-  ["beginRenderPass#97.setVertexBuffer", 0, "Buffer#10", 0, 32],
-  ["beginRenderPass#97.setIndexBuffer", "Buffer#12", "uint16", 0, 12],
-  ["beginRenderPass#97.setPipeline", "RenderPipeline#19"],
-  ["beginRenderPass#97.setBindGroup", 0, "BindGroup#84"],
-  ["beginRenderPass#97.setStencilReference", 1],
-  ["beginRenderPass#97.draw", 30, 1, 0, 0],
-  ["beginRenderPass#97.setStencilReference", 2],
-  ["beginRenderPass#97.draw", 30, 1, 30, 1],
-  ["beginRenderPass#97.setStencilReference", 3],
-  ["beginRenderPass#97.draw", 54, 1, 60, 2],
-  ["beginRenderPass#97.setPipeline", "RenderPipeline#20"],
-  ["beginRenderPass#97.setStencilReference", 4],
-  ["beginRenderPass#97.draw", 30, 1, 144, 3],
-  ["beginRenderPass#97.setPipeline", "RenderPipeline#19"],
-  ["beginRenderPass#97.setStencilReference", 5],
-  ["beginRenderPass#97.draw", 54, 1, 174, 4],
-  ["beginRenderPass#97.setPipeline", "RenderPipeline#14"],
-  ["beginRenderPass#97.setBindGroup", 0, "BindGroup#36"],
-  ["beginRenderPass#97.setVertexBuffer", 0, "Buffer#10", 0, 32],
-  ["beginRenderPass#97.setIndexBuffer", "Buffer#12", "uint16", 0, 12],
-  ["beginRenderPass#97.drawIndexed", 6, 1, 0, 0, 0],
-  ["beginRenderPass#97.end"],
-  ["CommandEncoder#95.finish"],
-  ["queue#1.submit", ["finish#122"]],
-  ["Texture#34.destroy"],
-  ["Texture#33.destroy"],
-  ["Buffer#35.destroy"],
-  ["Buffer#83.destroy"],
-  ["Buffer#37.destroy"],
+  ["beginRenderPass#101.setPipeline", "RenderPipeline#14"],
+  ["beginRenderPass#101.setBindGroup", 0, "BindGroup#40"],
+  ["beginRenderPass#101.setVertexBuffer", 0, "Buffer#10", 0, 32],
+  ["beginRenderPass#101.setIndexBuffer", "Buffer#12", "uint16", 0, 12],
+  ["beginRenderPass#101.setPipeline", "RenderPipeline#19"],
+  ["beginRenderPass#101.setBindGroup", 0, "BindGroup#88"],
+  ["beginRenderPass#101.setStencilReference", 1],
+  ["beginRenderPass#101.draw", 30, 1, 0, 0],
+  ["beginRenderPass#101.setStencilReference", 2],
+  ["beginRenderPass#101.draw", 30, 1, 30, 1],
+  ["beginRenderPass#101.setStencilReference", 3],
+  ["beginRenderPass#101.draw", 54, 1, 60, 2],
+  ["beginRenderPass#101.setPipeline", "RenderPipeline#20"],
+  ["beginRenderPass#101.setStencilReference", 4],
+  ["beginRenderPass#101.draw", 30, 1, 144, 3],
+  ["beginRenderPass#101.setPipeline", "RenderPipeline#19"],
+  ["beginRenderPass#101.setStencilReference", 5],
+  ["beginRenderPass#101.draw", 54, 1, 174, 4],
+  ["beginRenderPass#101.setPipeline", "RenderPipeline#14"],
+  ["beginRenderPass#101.setBindGroup", 0, "BindGroup#40"],
+  ["beginRenderPass#101.setVertexBuffer", 0, "Buffer#10", 0, 32],
+  ["beginRenderPass#101.setIndexBuffer", "Buffer#12", "uint16", 0, 12],
+  ["beginRenderPass#101.drawIndexed", 6, 1, 0, 0, 0],
+  ["beginRenderPass#101.end"],
+  ["CommandEncoder#99.finish"],
+  ["queue#1.submit", ["finish#126"]],
+  ["Texture#38.destroy"],
+  ["Texture#37.destroy"],
+  ["Buffer#39.destroy"],
+  ["Buffer#87.destroy"],
+  ["Buffer#41.destroy"],
   ["Buffer#10.destroy"],
   ["Buffer#12.destroy"],
   ["context#4.unconfigure"],
