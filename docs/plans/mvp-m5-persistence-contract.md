@@ -48,7 +48,7 @@ New `ENVELOPE_ERROR_CODES`, exported from `model` beside `DOCUMENT_ERROR_CODES` 
 
 ## 3. Host save and load
 
-*V-66 amendment (2026-12-24, [V-66 contract](viz-v66-stored-files-contract.md)):* in the studio with persistence on, "Open file" adds a stored file and leaves the current one (V66-H6).
+*V-66 amendment (2026-12-24, [V-66 contract](viz-v66-stored-files-contract.md)):* in the studio with persistence on, "Open file" adds a stored file and leaves the current one (V66-H6), and "Save file" names the download after the file ([V-76](viz-v76-file-names-contract.md)).
 
 - **Save** (next-host toolbar "Save file"): downloads `serializeEnvelope` of the `envelope()` value of M5-S2 (the committed document and the active page) as `document.vstudio.json` through a Blob URL.
 - **Open** ("Open file", an `<input type="file">`): reads the file as text and runs the restore of section 5.2 (`parseEnvelope`, then `loadDocument`, then `setActivePage`). A failure shows `code path` in the page status and loads nothing. A successful open is a `load` and so schedules an autosave when autosave is attached.

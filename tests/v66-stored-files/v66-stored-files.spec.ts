@@ -204,14 +204,16 @@ test('V66-A7: a deleted file is gone, after a question', async ({ page }) => {
   await openList(page);
   const remove = row(page, 'Untitled').getByRole('button', { name: 'Delete Untitled' });
   await remove.click();
-  await expect(dialog(page)).toContainText('Delete “Untitled”? This cannot be undone.');
+  await expect(dialog(page)).toContainText('Delete “Untitled”?');
+  await expect(dialog(page)).not.toContainText('cannot be undone');
   await expect(dialog(page).getByRole('button', { name: 'Keep' })).toBeFocused();
   await dialog(page).getByRole('button', { name: 'Keep' }).click();
   await expect(remove).toBeFocused();
   await remove.click();
   await dialog(page).getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(dialog(page).getByRole('listitem')).toHaveCount(1);
-  await expect(dialog(page).getByRole('button', { name: 'Close' })).toBeFocused();
+  await expect(dialog(page)).toContainText('Deleted “Untitled”.');
+  await expect(dialog(page).getByRole('button', { name: 'Undo' })).toBeFocused();
   await dialog(page).getByRole('button', { name: 'Close' }).click();
   await page.waitForTimeout(700);
   await page.reload();
@@ -219,6 +221,63 @@ test('V66-A7: a deleted file is gone, after a question', async ({ page }) => {
   await openList(page);
   await expect(dialog(page).getByRole('listitem')).toHaveCount(1);
   await expectLayers(page, 2);
+});
+
+test('V76-A3: a delete can be undone until the list closes', async ({ page }, testInfo) => {
+  await twoFiles(page);
+  await openList(page);
+  const remove = row(page, 'Untitled').getByRole('button', { name: 'Delete Untitled' });
+  const undo = dialog(page).getByRole('button', { name: 'Undo' });
+  const erase = async () => {
+    await remove.click();
+    await dialog(page).getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(undo).toBeFocused();
+  };
+  await erase();
+  await testInfo.attach('undo', { body: await page.screenshot(), contentType: 'image/png' });
+  await undo.press('Enter');
+  await expect(remove).toBeFocused();
+  await expect(undo).toHaveCount(0);
+  await row(page, 'Untitled').locator('.vs-file-open').click();
+  await expect(current(page)).toHaveText('Untitled');
+  await expectLayers(page, 1);
+  await choose(page, 'Untitled 2');
+  await openList(page);
+  await erase();
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toBeHidden();
+  await openList(page);
+  await expect(dialog(page).getByRole('listitem')).toHaveCount(1);
+  await expect(undo).toHaveCount(0);
+});
+
+test('V76-A3: a saved file carries the name, and opening it takes the name', async ({ page }) => {
+  await twoFiles(page);
+  await openList(page);
+  await row(page, 'Untitled 2').getByRole('button', { name: 'Rename Untitled 2' }).click();
+  const field = dialog(page).getByRole('textbox', { name: 'file name' });
+  await field.fill('포스터 A');
+  await field.press('Enter');
+  await expect(current(page)).toHaveText('포스터 A');
+  await page.keyboard.press('Escape');
+  const downloading = page.waitForEvent('download');
+  await page.getByTestId('save-file').click();
+  const download = await downloading;
+  expect(download.suggestedFilename()).toBe('포스터 A.vstudio.json');
+  await page.getByTestId('open-file').setInputFiles({
+    name: download.suggestedFilename(),
+    mimeType: 'application/json',
+    buffer: await readFile(await download.path()),
+  });
+  await expect(current(page)).toHaveText('포스터 A 2');
+  await expectLayers(page, 2);
+});
+
+test('V76-A3: without stored files the download keeps its fixed name', async ({ page }) => {
+  await page.goto('/?persist=0');
+  const downloading = page.waitForEvent('download');
+  await page.getByTestId('save-file').click();
+  expect((await downloading).suggestedFilename()).toBe('document.vstudio.json');
 });
 
 test('V66-A7: "Open file" adds a file', async ({ page }) => {
@@ -255,6 +314,9 @@ test('V66-A7: a conflict asks before the list leaves the file', async ({ page, c
   const question = page.getByRole('dialog', { name: 'Leave without saving?' });
   await expect(question).toBeVisible();
   await expect(dialog(page)).toBeHidden();
+  const downloading = page.waitForEvent('download');
+  await question.getByRole('button', { name: 'Save file' }).click();
+  expect((await downloading).suggestedFilename()).toBe('Untitled 2.vstudio.json');
   await question.getByRole('button', { name: 'Cancel' }).click();
   await expectLayers(page, 3);
   await expect(canvas(page)).toBeFocused();

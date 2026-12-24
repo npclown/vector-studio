@@ -13,13 +13,14 @@ import type * as RecordsModule from '../../apps/next-host/src/v66-file-records';
 import type * as FilesModule from '../../apps/next-host/src/v66-stored-files';
 
 // V-66 (docs/plans/viz-v66-stored-files-contract.md): the key list (V66-A1), what a page load opens
-// (A2, A3), the last view (A4), changing files (A5) and naming and deleting them (A6).
+// (A2, A3), the last view (A4), changing files (A5) and naming and deleting them (A6). V-76
+// (docs/plans/viz-v76-file-names-contract.md): file names (V76-A1) and undoing a delete (V76-A2).
 
 const root = path.resolve(import.meta.dirname, '../..');
 const { createFileRecords } = (await import(
   path.join(root, 'apps/next-host/src/v66-file-records.ts')
 )) as typeof RecordsModule;
-const { attachStoredFiles } = (await import(
+const { attachStoredFiles, downloadName, openedName } = (await import(
   path.join(root, 'apps/next-host/src/v66-stored-files.ts')
 )) as typeof FilesModule;
 const { saveFileText } = (await import(
@@ -616,7 +617,7 @@ describe('V66-A6 naming and deleting', () => {
     expect(await page.get(first)).toBeDefined();
     const removal = await tab.files.askRemoval(first);
     if (!removal.ok) throw new Error(removal.code);
-    expect(await removal.confirm()).toEqual({ ok: true });
+    expect(await removal.confirm()).toMatchObject({ ok: true });
     expect(await page.get(first)).toBeUndefined();
     expect(page.local.getItem(PREFIX + first)).toBeNull();
   });
@@ -648,5 +649,126 @@ describe('V66-A6 naming and deleting', () => {
     expect(await page.listed(other.files)).toContainEqual(
       expect.objectContaining({ key: second, name: 'Poster', stored: true }),
     );
+  });
+});
+
+describe('V76-A1 file names', () => {
+  it.each([
+    ['Logo', 'Logo.vstudio.json', 'Logo'],
+    ['Untitled', 'Untitled.vstudio.json', 'Untitled'],
+    ['포스터 2', '포스터 2.vstudio.json', '포스터 2'],
+    [
+      'a\\b/c:d*e?f"g<h>i|j\tk\u007f',
+      'a-b-c-d-e-f-g-h-i-j-k-.vstudio.json',
+      'a-b-c-d-e-f-g-h-i-j-k-',
+    ],
+    ['data.json', 'data.json.vstudio.json', 'data.json'],
+    ['Logo.vstudio (1)', 'Logo.vstudio (1).vstudio.json', 'Logo.vstudio (1)'],
+  ])('downloads %j as %j', (name, file, opened) => {
+    expect(downloadName(name)).toBe(file);
+    expect(openedName(file)).toBe(opened);
+  });
+
+  it.each([
+    ['Logo.json', 'Logo'],
+    ['LOGO.VSTUDIO.JSON', 'LOGO'],
+    ['Logo.vstudio (1).json', 'Logo'],
+    ['Logo.vstudio(12).json', 'Logo'],
+    ['Logo (1).json', 'Logo (1)'],
+    ['.json', ''],
+  ])('opens %j as %j', (file, name) => expect(openedName(file)).toBe(name));
+
+  it('names a numbered download after its document, and one without a name "Untitled"', async () => {
+    const { tab } = await twoFiles();
+    await tab.files.openText(drawnText(), 'Logo.vstudio (1).json');
+    expect(tab.names.at(-1)).toBe('Logo');
+    await tab.files.openText(drawnText(), 'Logo.vstudio.json');
+    expect(tab.names.at(-1)).toBe('Logo 2');
+    await tab.files.openText(drawnText(), '.json');
+    expect(tab.names.at(-1)).toBe('Untitled 3');
+  });
+});
+
+describe('V76-A2 undoing a delete', () => {
+  /** "Logo", with its own page and view, deleted from the list of a tab that shows another file. */
+  async function deleted(options: Parameters<ReturnType<typeof browser>['tab']>[1] = {}) {
+    const page = browser();
+    const maker = createEditor();
+    draw(maker);
+    const [secondPage] = ok(maker, { type: 'addPage' });
+    ok(maker, { type: 'setActivePage', id: secondPage! });
+    draw(maker, 50);
+    const text = saveFileText(maker);
+    expect(maker.getSnapshot().activePage).toBe(secondPage);
+    const record = JSON.stringify({ name: 'Logo', used: 5000, camera: AWAY });
+    await page.put('other', drawnText(3));
+    page.local.setItem(`${PREFIX}other`, '{"used":9000}');
+    await page.put('logo', text);
+    page.local.setItem(`${PREFIX}logo`, record);
+    const tab = await page.tab(storage(), options);
+    const removal = await tab.files.askRemoval('logo');
+    if (!removal.ok) throw new Error(removal.code);
+    expect(removal.undoable).toBe(true);
+    const removed = await removal.confirm();
+    if (!removed.ok || removed.undo === null) throw new Error('no undo');
+    expect(await page.get('logo')).toBeUndefined();
+    expect(page.local.getItem(`${PREFIX}logo`)).toBeNull();
+    return { page, tab, text, record, undo: removed.undo };
+  }
+
+  it('brings back the document, its page, name, last use and view', async () => {
+    const { page, tab, text, record, undo } = await deleted();
+    expect(await undo()).toEqual({ ok: true });
+    expect(JSON.parse((await page.get('logo')) as string)).toEqual(JSON.parse(text));
+    expect(JSON.parse(page.local.getItem(`${PREFIX}logo`)!)).toEqual(JSON.parse(record));
+    expect(await page.listed(tab.files)).toContainEqual({
+      key: 'logo',
+      name: 'Logo',
+      used: 5000,
+      current: false,
+      stored: true,
+    });
+    expect(await tab.files.open('logo')).toEqual({ ok: true });
+    expect(viewOf(tab.editor)).toEqual(AWAY);
+  });
+
+  it('keeps what another tab stored again, with its record', async () => {
+    const { page, undo } = await deleted();
+    const theirs = drawnText(7);
+    await page.put('logo', theirs);
+    page.local.setItem(`${PREFIX}logo`, '{"name":"Theirs"}');
+    expect(await undo()).toMatchObject({ code: 'persistence.conflict' });
+    expect(await page.get('logo')).toBe(theirs);
+    expect(page.local.getItem(`${PREFIX}logo`)).toBe('{"name":"Theirs"}');
+  });
+
+  it('can be run again after a failed write', async () => {
+    const { page, record, undo } = await deleted();
+    const put = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementation(() => {
+      throw new Error('QuotaExceededError');
+    });
+    expect(await undo()).toMatchObject({ code: 'persistence.write-failed' });
+    expect(page.local.getItem(`${PREFIX}logo`)).toBeNull();
+    put.mockRestore();
+    expect(await undo()).toEqual({ ok: true });
+    expect(await page.get('logo')).toBeDefined();
+    expect(JSON.parse(page.local.getItem(`${PREFIX}logo`)!)).toEqual(JSON.parse(record));
+  });
+
+  it('reports a record the browser refuses, with the file back', async () => {
+    const { page, undo } = await deleted();
+    page.local.setItem = blocked;
+    expect(await undo()).toMatchObject({ code: 'file.name-not-saved' });
+    expect(await page.get('logo')).toBeDefined();
+  });
+
+  it('is not offered for an entry that cannot be read', async () => {
+    const { page, tab, first } = await twoFiles();
+    await page.put(first, 'not json');
+    const removal = await tab.files.askRemoval(first);
+    if (!removal.ok) throw new Error(removal.code);
+    expect(removal.undoable).toBe(false);
+    expect(await removal.confirm()).toEqual({ ok: true, undo: null });
+    expect(await page.get(first)).toBeUndefined();
   });
 });

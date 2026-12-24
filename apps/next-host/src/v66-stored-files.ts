@@ -17,7 +17,7 @@ import {
   type PersistStatus,
 } from './m5-persistence';
 import { BLANK_ENVELOPE, isBlankDocument, ORIGIN_CAMERA } from './v51-new-document';
-import type { Camera, FileRecords } from './v66-file-records';
+import type { Camera, FileRecord, FileRecords } from './v66-file-records';
 
 // V-66 contract (docs/plans/viz-v66-stored-files-contract.md): several files in one browser, each
 // an entry of the page's database under its own key, with one persistence session at a time on the
@@ -49,7 +49,16 @@ export type LeaveResult = FileResult | Unsaved;
 export type FileList = Readonly<{ ok: true; files: readonly StoredFile[] }> | Failure;
 /** The question before a delete, which holds the entry as it was when asked. */
 export type Removal =
-  Readonly<{ ok: true; confirm(): Promise<FileResult>; cancel(): void }> | Failure;
+  | Readonly<{
+      ok: true;
+      /** Whether the delete can be undone: the entry could be read (V76-H3). */
+      undoable: boolean;
+      confirm(): Promise<Removed>;
+      cancel(): void;
+    }>
+  | Failure;
+/** V76-H3: `undo` stores the file again; after a failed write it can be run again. */
+export type Removed = Readonly<{ ok: true; undo: (() => Promise<FileResult>) | null }> | Failure;
 
 export type StoredFiles = PersistenceSession &
   Readonly<{
@@ -89,6 +98,14 @@ function freeName(name: string, taken: ReadonlySet<string>): string {
 }
 
 const cleanName = (name: string): string => name.trim().slice(0, MAX_NAME_LENGTH).trim();
+
+/** V76-H1: the download name of a file called `name`. */
+export const downloadName = (name: string): string =>
+  `${name.replace(/[\\/:*?"<>|\p{Cc}]/gu, '-')}.vstudio.json`;
+
+/** V76-H2: the name of a file opened from `fileName`, which a browser may have numbered. */
+export const openedName = (fileName: string): string =>
+  fileName.replace(/(\.vstudio( ?\(\d+\))?)?\.json$/iu, '');
 
 /** V66-H2: the file a page load opens. */
 function firstFile(keys: readonly string[], records: FileRecords): string {
@@ -304,6 +321,21 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
     return { ok: true, files: files.sort((a, b) => (b.used ?? 0) - (a.used ?? 0)) };
   };
 
+  /** V76-H3: stores a deleted file again, unless another tab has done so. */
+  const putBack = async (
+    at: string,
+    envelope: PersistenceEnvelope,
+    record: FileRecord,
+  ): Promise<FileResult> => {
+    const open = await openDocumentStore({ ...place, key: at, detectConflicts: true });
+    if (!open.ok) return fail(open.code, open.path);
+    // A new store knows an absent entry, so an entry that is there again is a conflict.
+    const written = await open.store.write(envelope);
+    open.store.close();
+    if (!written.ok) return fail(written.code, written.path);
+    return records.update(at, record) ? { ok: true } : fail('file.name-not-saved');
+  };
+
   const fresh = async (envelope: PersistenceEnvelope, wanted: string): Promise<Target> => {
     const at = randomKey();
     const [opened, listed] = await Promise.all([openStore(at), list()]);
@@ -366,8 +398,7 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
     async openText(text, fileName, leaving) {
       const parsed = parseEnvelope(text);
       if (!parsed.ok) return fail(parsed.code, parsed.path);
-      const base = fileName.replace(/(\.vstudio)?\.json$/iu, '');
-      return change(() => fresh(parsed.envelope, base), leaving);
+      return change(() => fresh(parsed.envelope, openedName(fileName)), leaving);
     },
     rename(at, wanted) {
       const next = cleanName(wanted);
@@ -388,15 +419,18 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
         store.close();
         return read.ok ? fail('file.missing') : fail(read.code, read.path);
       }
+      const envelope = read.ok ? read.envelope : null;
       return {
         ok: true,
+        undoable: envelope !== null,
         async confirm() {
           if (at === key) return fail('file.current');
           const cleared = await store.clear();
           store.close();
           if (!cleared.ok) return fail(cleared.code, cleared.path);
+          const record = records.get(at);
           records.remove(at);
-          return { ok: true };
+          return { ok: true, undo: envelope === null ? null : () => putBack(at, envelope, record) };
         },
         cancel: () => store.close(),
       };
