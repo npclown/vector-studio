@@ -505,6 +505,16 @@ export type DocumentCommand =
       ids: readonly string[];
       op: 'union' | 'subtract' | 'intersect' | 'exclude';
     }>
+  /**
+   * V-75 contract, section 2: the strokes of the listed layers and of those below them become
+   * filled paths. Returns the listed IDs, a replaced layer's exchanged for its replacement's.
+   */
+  | Readonly<{ type: 'outlineStrokes'; ids: readonly string[] }>
+  /**
+   * V-75 contract, section 3: removes the points the listed paths and those below them do not
+   * need to stay within `tolerance` page units. Relative (S1); returns the changed paths.
+   */
+  | Readonly<{ type: 'simplifyPaths'; ids: readonly string[]; tolerance: number }>
   | Readonly<{ type: 'ungroupNodes'; id: string }>
   /**
    * Moves the nodes into `parent` at `index` of its other children. Entering an auto-layout frame
@@ -990,6 +1000,10 @@ export type EditorErrorCode =
   | 'editor.boolean-empty'
   | 'editor.boolean-too-large'
   | 'editor.boolean-failed'
+  // V-75 contract, section 2.
+  | 'editor.no-stroke'
+  | 'editor.outline-too-large'
+  | 'editor.outline-failed'
   // E41 contract, section 6.
   | 'editor.effect-limit'
   // V-33 SVG import contract, section 2.
@@ -1130,8 +1144,9 @@ export type Query =
   /** The SVG text of the same export, or null (V30-S5). */
   | Readonly<{ type: 'exportSvg'; ids?: readonly string[] }>
   /**
-   * What `exportSvg` of the same `ids` leaves out, in paint order: background blurs, which SVG
-   * cannot express (V-45 contract, V45-G3). Empty when nothing is left out or nothing exports.
+   * What `exportSvg` of the same `ids` leaves out, in paint order: background blurs whose
+   * copies of the backdrop would pass the limit of V-72's contract (V72-G3). Empty when nothing
+   * is left out or nothing exports.
    */
   | Readonly<{ type: 'exportSvgOmissions'; ids?: readonly string[] }>
   /**
@@ -1255,7 +1270,7 @@ export type ExportScene = Readonly<{
   images?: Readonly<Record<string, ImageAsset>>;
 }>;
 
-/** V45-G3: an effect that the SVG export leaves out; `id` is the export scene node's. */
+/** V72-G3: an effect that the SVG export leaves out; `id` is the export scene node's. */
 export type ExportOmission = Readonly<{ id: string; effect: 'backgroundBlur' }>;
 
 export type QueryResult<Q extends Query> = Q extends { type: 'document' | 'committedDocument' }

@@ -138,6 +138,9 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
   react: [
     // V-30 (export) adds the PNG export.
     'ExportPngOptions',
+    // V-72 adds the JPEG and PDF exports.
+    'ExportJpegOptions',
+    'ExportPdfOptions',
     // V-32 (images) adds the image source, the header parser and the file input.
     'ImageBlobLike',
     'ImageDocumentLike',
@@ -157,6 +160,8 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'SvgFileImport',
     'SvgFileLike',
     'createImageSource',
+    'exportJpeg',
+    'exportPdf',
     'exportPng',
     'extensionCommand',
     'imageAssetFromBlob',

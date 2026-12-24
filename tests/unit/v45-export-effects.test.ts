@@ -77,10 +77,6 @@ function svg(target: Editor): string {
   parseSvg(text);
   return text;
 }
-const omissions = (target: Editor, ids?: readonly string[]) =>
-  target.query(
-    ids === undefined ? { type: 'exportSvgOmissions' } : { type: 'exportSvgOmissions', ids },
-  );
 
 describe('V45-A01 export scene', () => {
   it('carries visible effects in order, whatever the host projects', () => {
@@ -325,28 +321,6 @@ describe('V45-A02 SVG', () => {
       frames: [{ id, frame: { x: 80, y: 10, width: 20, height: 20 } }],
     });
     expect(svg(target)).not.toContain('h1v1h-1z');
-  });
-
-  it('lists the background blurs an SVG leaves out (G3)', () => {
-    const target = editor();
-    expect(omissions(target)).toEqual([]);
-    const glass = rectangle(target, [0, 0, 20, 20]);
-    effect(target, glass, 'backgroundBlur', { radius: 8 });
-    // Nothing below it: the PNG looks the same.
-    expect(omissions(target)).toEqual([]);
-    const front = rectangle(target, [0, 0, 20, 20]);
-    effect(target, front, 'backgroundBlur', { radius: 8 });
-    expect(omissions(target)).toEqual([{ id: front, effect: 'backgroundBlur' }]);
-    expect(omissions(target, [front])).toEqual([]);
-    ok(target, { type: 'setEffect', ids: [front], index: 0, patch: { radius: 0 } });
-    expect(omissions(target)).toEqual([]);
-    ok(target, { type: 'setEffect', ids: [front], index: 0, patch: { radius: 8 } });
-    const parent = group(target, [front]);
-    expect(omissions(target)).toHaveLength(1);
-    props(target, parent, { opacity: 0.5 });
-    expect(omissions(target)).toEqual([]);
-    props(target, parent, { opacity: 0 });
-    expect(omissions(target)).toEqual([]);
   });
 });
 
