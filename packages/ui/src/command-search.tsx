@@ -2,6 +2,7 @@ import {
   copyAs,
   placeImagesFromPicker,
   useEditor,
+  useEditorQuery,
   useEditorSelector,
   type EditorSnapshot,
 } from '@vector-studio/react';
@@ -13,6 +14,7 @@ import {
   type CommandEntry,
   type HostCommand,
 } from './command-search-model.js';
+import { hasStarTool } from './editor-toolbar-model.js';
 
 /** Props of `CommandSearch`. */
 export type CommandSearchProps = Readonly<{
@@ -36,6 +38,7 @@ export type CommandSearchProps = Readonly<{
 const NO_COMMANDS: readonly HostCommand[] = [];
 
 const whole = (snapshot: EditorSnapshot) => snapshot;
+const EXTENSIONS = { type: 'extensions' } as const;
 
 /**
  * V-98 contract, V98-U4: a field that finds an editor command by name and runs it. The field keeps
@@ -50,10 +53,11 @@ export function CommandSearch({
 }: CommandSearchProps) {
   const editor = useEditor();
   const snapshot = useEditorSelector(whole);
+  const starTool = hasStarTool(useEditorQuery(EXTENSIONS));
   const [query, setQuery] = useState('');
   const entries = useMemo(
-    () => commandEntries(snapshot, placeImageShortcut, copyAsPngShortcut, commands),
-    [snapshot, placeImageShortcut, copyAsPngShortcut, commands],
+    () => commandEntries(snapshot, placeImageShortcut, copyAsPngShortcut, commands, starTool),
+    [snapshot, placeImageShortcut, copyAsPngShortcut, commands, starTool],
   );
   const matches = useMemo(() => searchCommands(entries, query), [entries, query]);
   const [picked, setPicked] = useState<number | null>(null);

@@ -8,12 +8,14 @@ type Hook = Readonly<{ editor: Editor }>;
 type Box = Readonly<{ x: number; y: number; width: number; height: number }>;
 
 const HEIGHT = 800;
-// V-108's Scale button raised both boundaries by 30 px, and the width that wraps only with the
-// Sides field from 900 to 930 px.
-const ONE_ROW = [1920, 1620, 1619, 1520];
-const TWO_ROWS = [1519, 1440, 1400, 1370, 1366, 1280, 1024];
-/** Here the toolbar wraps, at 930 px only with the Sides field. */
-const WRAPPED = [930, 900, 768, 640];
+// V-108's Scale button and V-110's Star button raised both boundaries by 30 and 40 px, to 1660
+// and 1560 px. Below 1100 px the toolbar's buttons are narrower (V110-U3), so it wraps about
+// where it did before them.
+const ONE_ROW = [1920, 1660, 1659, 1560];
+const TWO_ROWS = [1559, 1440, 1400, 1370, 1366, 1280, 1100, 1099, 1024];
+/** Here the toolbar wraps, at 930 and 900 px only with the Sides field. */
+const SIDES_ONLY = [930, 900];
+const WRAPPED = [...SIDES_ONLY, 768, 640];
 
 async function open(page: Page, width: number) {
   await page.setViewportSize({ width, height: HEIGHT });
@@ -70,13 +72,14 @@ for (const width of [...ONE_ROW, ...TWO_ROWS, ...WRAPPED]) {
       await expect(page.getByTestId('polygon-sides')).toHaveCount(tool === 'tool-polygon' ? 1 : 0);
       const bar = await barOf(page);
       // File (3), tools, history, grouping, symbols, edit, booleans, image, view (3) and zoom.
-      expect(bar.controls.length).toBeGreaterThanOrEqual(tool === 'tool-polygon' ? 34 : 33);
+      expect(bar.controls.length).toBeGreaterThanOrEqual(tool === 'tool-polygon' ? 35 : 34);
       expect(
         bar.controls.filter((control) => !control.inside || !control.hit),
         `${tool}: covered or outside`,
       ).toEqual([]);
       expect(bar.canvasTop).toBe(bar.height);
-      const wrapped = WRAPPED.includes(width) && !(width === 930 && tool === 'tool-select');
+      const wrapped =
+        WRAPPED.includes(width) && !(SIDES_ONLY.includes(width) && tool === 'tool-select');
       expect(bar.height).toBe(ONE_ROW.includes(width) ? 44 : wrapped ? 98 : 64);
       expect(bar.toolbarBelow).toBe(!ONE_ROW.includes(width));
     }

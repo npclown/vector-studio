@@ -115,6 +115,7 @@
     "test:v85-text-gradient": "playwright test --config playwright.v85-text-gradient.config.ts",
     "test:v91-gradient-handles": "playwright test --config playwright.v91-gradient-handles.config.ts",
     "test:v107-corner-handles": "playwright test --config playwright.v107-corner-handles.config.ts",
+    "test:v110-star-tool": "playwright test --config playwright.v110-star-tool.config.ts",
     "test:v20-count": "playwright test --config playwright.v20-count.config.ts",
     "test:v21-count": "playwright test --config playwright.v21-count.config.ts",
     "measure:m8-n3": "node tooling/m8-n3-measure.mjs",

@@ -157,13 +157,15 @@ const slug = (action: string, args: Args = {}) =>
  * Every command of the search for the editor's state (V98-U1, U2), in the shortcut list's order:
  * its names, then snapping, the component commands, the host's commands (V106-U1) and the keymap's
  * bindings without a name. `placeImage` false leaves Place image without its chord, and
- * `copyAsPng` false Copy as PNG (V-104); "Copy as SVG" is listed after it.
+ * `copyAsPng` false Copy as PNG (V-104); "Copy as SVG" is listed after it. `starTool` false leaves
+ * the Star tool out, for an editor without it (V-110).
  */
 export function commandEntries(
   input: CommandSearchInput,
   placeImage = true,
   copyAsPng = true,
   host: readonly HostCommand[] = [],
+  starTool = true,
 ): CommandEntry[] {
   const { keymap, selection, document } = input;
   const mac = macKeymap(keymap);
@@ -172,6 +174,7 @@ export function commandEntries(
   for (const named of NAMED_ACTIONS) {
     const { group, label, action, args } = named;
     if (NOT_SEARCHED.has(action)) continue;
+    if (!starTool && action === 'setTool' && args?.tool === 'star') continue;
     if (action === 'placeImage') {
       entries.push({
         id: action,
