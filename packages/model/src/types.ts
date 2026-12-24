@@ -663,7 +663,8 @@ export type FrameNodeV8 = Omit<FrameNodeV6, 'fill'> &
   NodeLayoutGrids &
   NodeBindings &
   NodeSizing &
-  FrameLayout;
+  FrameLayout &
+  NodeClip;
 
 /**
  * The fields of an instance's source node an instance may override (V-37 contract, V37-S3): the
@@ -700,6 +701,7 @@ export type SymbolNodeV8 = Omit<SymbolNodeV6, 'fill'> &
   NodeLayoutGrids &
   NodeBindings &
   NodeSizing &
+  NodeClip &
   Readonly<{ variant?: Readonly<Record<string, string>> }>;
 
 /** A component set (V37-S1) before V-35: a frame's v6 fields (`fill`), holding only symbols. */
@@ -877,6 +879,12 @@ export type NodeSizing = Readonly<{
 
 /** V-34's `autoLayout`, on v8 frames only (V34-S1). */
 export type FrameLayout = Readonly<{ autoLayout?: AutoLayout }>;
+
+/**
+ * V84-S1: `false` lets a frame or symbol show its content outside its box; absent means that it
+ * clips. An instance does as its source, a component set always clips.
+ */
+export type NodeClip = Readonly<{ clipContent?: false }>;
 
 /** The auto layout fields: `autoLayout` on frames only, the others on every node. */
 export type LayoutFields = Readonly<{ autoLayout?: AutoLayout }> & NodeSizing;

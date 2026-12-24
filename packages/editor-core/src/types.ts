@@ -329,6 +329,8 @@ export type NodeProps = Readonly<{
   constraints?: Constraints;
   /** Frames and symbols only (V-38 contract, V38-C2); an empty list removes them. */
   layoutGrids?: readonly LayoutGrid[];
+  /** Frames and symbols only (V84-C1): `true` removes the key. */
+  clipContent?: boolean;
 }>;
 
 /**
@@ -355,6 +357,8 @@ export type StyleProps = Readonly<{
   stroke?: StrokePatch | null;
   opacity?: number;
   cornerRadii?: CornerRadii;
+  /** V84-C1: whether a frame or symbol cuts its content at its box; other nodes keep theirs. */
+  clipContent?: boolean;
 }>;
 
 /**

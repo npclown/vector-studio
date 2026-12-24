@@ -1,7 +1,8 @@
 import type { DocumentV8, Frame, NodeV8, Stroke, StrokeAlign } from '@vector-studio/model';
-import { sourceAppearance } from './expansion.js';
+import { ExpansionCache, sourceAppearance } from './expansion.js';
 import { apply, boundsOfPoints, localTransform } from './geometry.js';
 import { effectiveStrokeAlign, outerWidth } from './stroke-align.js';
+import { isOpen } from './tree.js';
 import type { PagePoint } from './types.js';
 
 // M7 contract, section 5.1 (M7-U6 hands-on check, 2026-10-30): the visual bounds of a node in its
@@ -138,8 +139,40 @@ function borderGrowth(stroke: Stroke | null): number {
   return stroke === null ? 0 : outerWidth(stroke.width, effectiveStrokeAlign(stroke, null)) / 2;
 }
 
+/** Where a node's children are looked up: the document, or the expansion of an instance. */
+type Scope = Readonly<{
+  document: DocumentV8;
+  expansions: ExpansionCache;
+  nodeAt(id: string): NodeV8 | undefined;
+}>;
+
+/**
+ * `box` with the visual bounds of `children`, which are in the local space of the container at
+ * `frame` (origin at its top-left); hidden ones count only with `hidden`.
+ */
+function withChildren(
+  scope: Scope,
+  box: Box,
+  frame: Frame,
+  children: readonly string[],
+  hidden: boolean,
+): Box {
+  for (const id of children) {
+    const child = scope.nodeAt(id);
+    if (child === undefined || (!hidden && !child.visible)) continue;
+    const b = boundsIn(scope, child);
+    box = union(box, {
+      minX: frame.x + b.x,
+      minY: frame.y + b.y,
+      maxX: frame.x + b.x + b.width,
+      maxY: frame.y + b.y + b.height,
+    });
+  }
+  return box;
+}
+
 /** A node's visual box in its own unrotated frame (coordinates of its parent's space). */
-function ownBox(document: DocumentV8, node: NodeV8): Box {
+function ownBox({ document, expansions, nodeAt }: Scope, node: NodeV8): Box {
   switch (node.type) {
     case 'rectangle':
     case 'ellipse': {
@@ -157,31 +190,29 @@ function ownBox(document: DocumentV8, node: NodeV8): Box {
       return lineBox(node);
     case 'frame':
     case 'symbol':
-    case 'symbolSet':
-      // Content is clipped to the frame; a border follows its edge.
-      return grow(boxOf(node.frame), borderGrowth(node.stroke));
+    case 'symbolSet': {
+      // Content is clipped to the frame unless it is open (V84-R3); a border follows its edge.
+      const box = grow(boxOf(node.frame), borderGrowth(node.stroke));
+      const scope = { document, expansions, nodeAt };
+      return isOpen(node) ? withChildren(scope, box, node.frame, node.children, false) : box;
+    }
     case 'instance': {
       const source = document.nodes[node.symbol];
       const stroke = source?.type === 'symbol' ? sourceAppearance(node, source).stroke : null;
-      return grow(boxOf(node.frame), borderGrowth(stroke));
+      const box = grow(boxOf(node.frame), borderGrowth(stroke));
+      if (!isOpen(source)) return box;
+      const result = expansions.expand(document, node.id);
+      if (result === null || !result.ok) return box;
+      const { nodes, children } = result.expansion;
+      const scope = { document, expansions, nodeAt: (id: string) => nodes.get(id) };
+      return withChildren(scope, box, node.frame, children, false);
     }
     case 'group':
     case 'maskGroup': {
       // Children are in the container's local space (origin at its frame's top-left); a mask
       // group is bounded by all its children, which contain what its mask lets through.
-      let box = boxOf(node.frame);
-      for (const id of node.children) {
-        const child = document.nodes[id];
-        if (child === undefined) continue;
-        const b = visualBounds(document, child);
-        box = union(box, {
-          minX: node.frame.x + b.x,
-          minY: node.frame.y + b.y,
-          maxX: node.frame.x + b.x + b.width,
-          maxY: node.frame.y + b.y + b.height,
-        });
-      }
-      return box;
+      const scope = { document, expansions, nodeAt };
+      return withChildren(scope, boxOf(node.frame), node.frame, node.children, true);
     }
     case 'custom':
       // The extension's outline is assumed to stay inside the frame (its geometry is not known
@@ -227,10 +258,18 @@ function effectMargin(document: DocumentV8, node: NodeV8): number {
 /**
  * The visual bounds of `node` in its parent's space: its own visual box, grown by its effects'
  * reach (E41 section 5.5), turned by its rotation about its frame's centre. Contains
- * `rotatedBounds(node)`.
+ * `rotatedBounds(node)`. The content of an open instance is read through `expansions` (V84-R3).
  */
-export function visualBounds(document: DocumentV8, node: NodeV8): Frame {
-  const box = grow(ownBox(document, node), effectMargin(document, node));
+export function visualBounds(
+  document: DocumentV8,
+  node: NodeV8,
+  expansions: ExpansionCache = new ExpansionCache(),
+): Frame {
+  return boundsIn({ document, expansions, nodeAt: (id) => document.nodes[id] }, node);
+}
+
+function boundsIn(scope: Scope, node: NodeV8): Frame {
+  const box = grow(ownBox(scope, node), effectMargin(scope.document, node));
   if (node.rotation === 0) {
     return { x: box.minX, y: box.minY, width: box.maxX - box.minX, height: box.maxY - box.minY };
   }

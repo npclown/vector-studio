@@ -40,8 +40,9 @@ type Markers = Readonly<{
   anchors: readonly (Marker & Readonly<{ selected: boolean; mirrored: boolean }>)[];
   handles: readonly (Marker & Readonly<{ side: 'in' | 'out'; anchorX: number; anchorY: number }>)[];
 }>;
-const { pathMarkers } = (await import(path.join(appSource, 'm3-path-overlay.ts'))) as {
+const { pathMarkers, pathOutline } = (await import(path.join(appSource, 'm3-path-overlay.ts'))) as {
   pathMarkers: (overlay: PathEditOverlay | null, camera: EditorSnapshot['viewport']) => Markers;
+  pathOutline: (snapshot: EditorSnapshot, id: string) => string | null;
 };
 // M8-U6: the toggle-closed button's command moved to the UI package's toolbar (M8-L1); next-host's
 // copy is removed and these expectations run against `ui`'s, unchanged.
@@ -187,6 +188,47 @@ describe('M3-U4 path markers', () => {
     expect(markers.handles).toEqual([]);
   });
 
+  // V-79 contract (docs/plans/viz-v79-path-edit-outline-contract.md), V79-A1.
+  it('outlines a closed cubic path at the camera, whatever is selected', () => {
+    const target = editing(FIXTURE, 'closed', []);
+    ok(target, { type: 'setViewport', camera: { position: { x: -20, y: -20 }, zoom: 2 } });
+    expect(pathOutline(target.getSnapshot(), 'closed')).toBe(
+      'M 456 280 C 584 280 712 408 712 536 C 712 664 584 792 456 792' +
+        ' C 328 792 200 664 200 536 C 200 408 328 280 456 280 Z',
+    );
+    expect(pathOutline(target.getSnapshot(), 'g1')).toBeNull();
+    expect(pathOutline(target.getSnapshot(), 'missing')).toBeNull();
+  });
+
+  it('outlines every subpath, closed or open', () => {
+    const document = pathsDocument([
+      {
+        verbs: ['move', 'line', 'cubic', 'close', 'move', 'cubic', 'line'],
+        points: [0, 0, 40, 0, 40, 20, 20, 40, 0, 40, 10, 10, 20, 10, 30, 20, 30, 30, 100, 100],
+      },
+    ]);
+    const [id] = document.pages[0]!.children;
+    const target = editing(document, id!, []);
+    ok(target, { type: 'setViewport', camera: { position: { x: 0, y: 0 }, zoom: 1 } });
+    const numbers = pathOutline(target.getSnapshot(), id!)!.replace(/[\d.]+/gu, (value) =>
+      String(Math.round(Number(value) * 1e6) / 1e6),
+    );
+    expect(numbers).toBe('M 0 0 L 40 0 C 40 20 20 40 0 40 Z M 10 10 C 20 10 30 20 30 30 L 100 100');
+  });
+
+  it('outlines an open path in a rotated group through its anchors, without closing it', () => {
+    const target = editing(FIXTURE, 'open', []);
+    ok(target, { type: 'setViewport', camera: { position: { x: 30, y: -10 }, zoom: 1.5 } });
+    const snapshot = target.getSnapshot();
+    const { anchors } = pathMarkers(target.query({ type: 'pathOverlay' }), snapshot.viewport);
+    const outline = pathOutline(snapshot, 'open')!;
+    expect(outline.replace(/[^A-Z]/gu, '')).toBe('MLLL');
+    const numbers = outline.match(/-?[\d.]+(?:e-?\d+)?/gu)!.map(Number);
+    const expected = anchors.flatMap(({ x, y }) => [x, y]);
+    expect(numbers).toHaveLength(expected.length);
+    numbers.forEach((value, index) => expect(value).toBeCloseTo(expected[index]!, 9));
+  });
+
   it('draws one marker per anchor and visible handle, with their CSS pixel places', () => {
     const target = editing(FIXTURE, 'closed', [ref(0, 0)]);
     const snapshot = target.getSnapshot();
@@ -215,6 +257,8 @@ describe('M3-U4 path markers', () => {
       createElement(SelectionOverlay, { snapshot, handles: null, width: 960, height: 640 }),
     );
     expect(without).not.toContain('path-anchor');
+    expect(html).toContain(`data-testid="path-outline" d="${pathOutline(snapshot, 'closed')}"`);
+    expect(without).not.toContain('path-outline');
   });
 });
 
