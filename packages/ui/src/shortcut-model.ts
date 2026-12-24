@@ -17,6 +17,9 @@ type Args = Readonly<Record<string, JsonValue>>;
 /** A name for the bindings of `action` whose args hold `args`; the first entry that fits wins. */
 type Entry = readonly [label: string, action: string, args?: Args];
 
+const fits = (binding: KeyBinding, [, action, args = {}]: Entry) =>
+  binding.action === action && argsMatch(binding.args, args);
+
 const nudges = (label: string, by: number): Entry[] => [
   [label, 'nudge', { dx: -by, dy: 0 }],
   [label, 'nudge', { dx: by, dy: 0 }],
@@ -130,20 +133,28 @@ const GROUPS: readonly (readonly [title: string, entries: readonly Entry[]])[] =
   ],
 ];
 
-/** The keys that work on the canvas without a binding (V94-U2). */
-function fixedBindings(keymap: readonly KeyBinding[], placeImage: boolean): KeyBinding[] {
+/**
+ * The bindings that work on the canvas, with the keys that need none (V94-U2): the clipboard's,
+ * unless the keymap uses the action or the chord, and Place image, which comes before the keymap.
+ */
+function workingBindings(keymap: readonly KeyBinding[], placeImage: boolean): KeyBinding[] {
   const mod = macKeymap(keymap) ? 'Meta' : 'Ctrl';
   const clipboard = [
     ['copy', 'C'],
     ['cut', 'X'],
     ['paste', 'V'],
   ] as const;
+  const image = `${mod}+Shift+KeyK`;
   return [
+    ...(placeImage ? keymap.filter(({ chord }) => chord !== image) : keymap),
     { chord: 'Space', action: 'pan' },
     ...clipboard
-      .filter(([action]) => !keymap.some((binding) => binding.action === action))
-      .map(([action, key]) => ({ chord: `${mod}+Key${key}`, action })),
-    ...(placeImage ? [{ chord: `${mod}+Shift+KeyK`, action: 'placeImage' }] : []),
+      .map(([action, key]) => ({ chord: `${mod}+Key${key}`, action }))
+      .filter(
+        ({ chord, action }) =>
+          !keymap.some((binding) => binding.action === action || binding.chord === chord),
+      ),
+    ...(placeImage ? [{ chord: image, action: 'placeImage' }] : []),
   ];
 }
 
@@ -164,26 +175,25 @@ export function shortcutGroups(
   placeImage = true,
 ): readonly ShortcutGroup[] {
   const mac = macKeymap(keymap);
-  const left = new Set([...keymap, ...fixedBindings(keymap, placeImage)]);
+  const left = new Set(workingBindings(keymap, placeImage));
   const allDigits = keymap.filter(plainDigit).length === 10;
+  const take = (rows: Map<string, Set<string>>, label: string, binding: KeyBinding) => {
+    left.delete(binding);
+    const chords = rows.get(label) ?? new Set();
+    rows.set(label, chords);
+    chords.add(allDigits && plainDigit(binding) ? '0 to 9' : chordLabel(binding.chord, mac));
+  };
+  const listed = (rows: ReadonlyMap<string, ReadonlySet<string>>): ShortcutRow[] =>
+    [...rows].map(([label, chords]) => ({ label, chords: [...chords] }));
   const rowsOf = (entries: readonly Entry[]): ShortcutRow[] => {
     const rows = new Map<string, Set<string>>();
-    for (const [label, action, args = {}] of entries) {
-      for (const binding of left) {
-        if (binding.action !== action || !argsMatch(binding.args, args)) continue;
-        left.delete(binding);
-        const chords = rows.get(label) ?? new Set();
-        rows.set(label, chords);
-        chords.add(allDigits && plainDigit(binding) ? '0 to 9' : chordLabel(binding.chord, mac));
-      }
+    for (const entry of entries) {
+      for (const binding of left) if (fits(binding, entry)) take(rows, entry[0], binding);
     }
-    return [...rows].map(([label, chords]) => ({ label, chords: [...chords] }));
+    return listed(rows);
   };
   const groups = GROUPS.map(([title, entries]) => ({ title, rows: rowsOf(entries) }));
-  const other = [...left].map((binding): Entry => [
-    ownName(binding),
-    binding.action ?? '',
-    (binding.args ?? {}) as Args,
-  ]);
-  return [...groups, { title: 'Other', rows: rowsOf(other) }].filter(({ rows }) => rows.length > 0);
+  const other = new Map<string, Set<string>>();
+  for (const binding of left) take(other, ownName(binding), binding);
+  return [...groups, { title: 'Other', rows: listed(other) }].filter(({ rows }) => rows.length > 0);
 }

@@ -78,7 +78,8 @@ function useRefusal(): [string | null, (result: CommandResult | null) => void] {
   return [refusal, (result) => setRefusal(result !== null && !result.ok ? result.code : null)];
 }
 
-type Draft = Readonly<{ id: string; value: string; invalid: boolean }>;
+/** `opening` counts the starts: a restart gets a new textbox, which takes the focus again. */
+type Draft = Readonly<{ id: string; value: string; invalid: boolean; opening: number }>;
 
 /**
  * A rename textbox's state: `start` opens it on a target, `commit` (Enter or blur) applies the
@@ -91,11 +92,13 @@ function useRename(
   const [draft, setDraft] = useState<Draft | null>(null);
   // Enter closes the textbox, and the browser may then blur it: commit only once per opening.
   const open = useRef<string | null>(null);
+  const openings = useRef(0);
   return {
     draft,
     start: (id: string, value: string) => {
       open.current = id;
-      setDraft({ id, value, invalid: false });
+      openings.current += 1;
+      setDraft({ id, value, invalid: false, opening: openings.current });
     },
     change: (value: string) => {
       setDraft((current) => (current === null ? null : { ...current, value, invalid: false }));
@@ -342,6 +345,7 @@ const LayerRowItem = memo(function LayerRowItem({
       ) : null}
       {draft !== null ? (
         <NameInput
+          key={draft.opening}
           label="layer name"
           draft={draft}
           onChange={actions.renameChange}

@@ -10,6 +10,8 @@ import {
   type Modifiers,
 } from '../../packages/editor-core/src/index.js';
 import { BUILTIN_ACTIONS } from '../../packages/editor-core/src/keymap.js';
+import { multiply } from '../../packages/editor-core/src/geometry.js';
+import { projectPage } from '../../packages/editor-core/src/projector.js';
 import { alignButtons } from '../../packages/ui/src/align-model.js';
 import { shortcutGroups } from '../../packages/ui/src/shortcut-model.js';
 import { createFakeTextLayout } from '../support/fake-text-layout.js';
@@ -141,7 +143,8 @@ describe('V94-A01 align keys', () => {
       expect(alignButtons(document, selection, keymap).align[2]!.command !== null, ids.join()).toBe(
         runs,
       );
-      press(target, { key: 'd', code: 'KeyD' }, 'alt');
+      const pressed = press(target, { key: 'd', code: 'KeyD' }, 'alt');
+      expect(pressed, ids.join()).toMatchObject({ ok: true, consumed: true });
       expect(undoDepth(target) > 0, ids.join()).toBe(runs);
       if (!runs) expect(documentIn(target)).toBe(document);
     }
@@ -229,6 +232,13 @@ describe('V94-A02 requests and no-ops', () => {
       select(target, id!);
       ok(target, { type: 'enterGradientEdit', id: id!, paint: { kind: 'fill', index: 0 } });
     },
+    (target) => {
+      const [id] = ok(target, { type: 'createRectangle', frame: box(0, 0, 50, 50) });
+      ok(target, { type: 'setImageFill', ids: [id!], asset: makeAsset(1, 200, 100) });
+      select(target, id!);
+      ok(target, { type: 'enterImageCrop', id: id! });
+      expect(target.query({ type: 'imageCrop' })?.id).toBe(id);
+    },
   ];
 
   it('F2, Ctrl+Alt+G and Shift+X do nothing in the edit modes and without a layer for them', () => {
@@ -286,6 +296,23 @@ describe('V94-A02 requests and no-ops', () => {
   });
 });
 
+/** What the page draws, bottom first: each leaf with its transform to the page; nothing clips. */
+function drawn(target: Editor) {
+  const { nodes } = projectPage(documentIn(target), 'p1', () => null);
+  return [...nodes.values()].flatMap((entry) => {
+    if (entry.kind === 'container') {
+      expect(entry.clip).toBeNull();
+      return [];
+    }
+    let world = entry.transform;
+    let up = nodes.get(entry.parentId ?? '');
+    for (; up !== undefined; up = nodes.get(up.parentId ?? '')) {
+      world = multiply(up.transform, world);
+    }
+    return [{ ...entry, parentId: null, transform: world }];
+  });
+}
+
 describe('V94-A03 frame selection', () => {
   it('wraps the selection in an open frame at its place, as a group would', () => {
     const layers = [
@@ -317,6 +344,8 @@ describe('V94-A03 frame selection', () => {
       Object.values(documentIn(editor).nodes).filter((node) => node.id !== id);
     expect(others(target)).toEqual(others(grouped));
     expect(documentIn(target).pages).toEqual(documentIn(grouped).pages);
+    expect(drawn(target)).toEqual(drawn(grouped));
+    expect(drawn(target)).toHaveLength(5);
     expect(parseDocument(serializeDocument(documentIn(target)))).toMatchObject({
       ok: true,
       document: documentIn(target),
@@ -555,6 +584,19 @@ describe('V94-A05 bindings go along', () => {
     expect(at(half.target).bindings).toBeUndefined();
   });
 
+  it('a colour variable goes along too, and not at half opacity', () => {
+    for (const [opacity, kept] of [
+      [1, true],
+      [0.5, false],
+    ] as const) {
+      const target = editorOf([layer({ fills: [fill(RED, { opacity })], stroke: null })]);
+      const [red] = ok(target, { type: 'createVariable', name: 'R', kind: 'color', value: RED });
+      ok(target, { type: 'bindProperty', ids: ['a'], key: 'fill', ref: { variable: red! } });
+      swap(target, 'a');
+      expect(at(target).bindings).toEqual(kept ? { stroke: { variable: red } } : undefined);
+    }
+  });
+
   it("never gives a new fill the hidden one's binding", () => {
     // The stroke has the very paint of the hidden fill's style.
     const { target } = bound({ fills: [fill(RED, { visible: false })], stroke: stroke(RED) }, [
@@ -630,6 +672,22 @@ describe('V94-A06 the list', () => {
     expect(row(groups, 'Place image')).toEqual([`${mod}+Shift+K`]);
   });
 
+  it('gives a taken chord to what runs on it', () => {
+    const keymap = editorOf([]).query({ type: 'keymap' });
+    const taken = [
+      ...keymap,
+      { chord: 'Ctrl+KeyC', action: 'duplicate' },
+      { chord: 'Ctrl+Shift+KeyK', action: 'undo' },
+    ];
+    // EditorCanvas takes the Place image key before the keymap, the clipboard's after it.
+    const placing = shortcutGroups(taken);
+    expect(row(placing, 'Copy')).toBeUndefined();
+    expect(row(placing, 'Duplicate')).toEqual(['Ctrl+D', 'Ctrl+C']);
+    expect(row(placing, 'Undo')).toEqual(['Ctrl+Z']);
+    expect(row(placing, 'Place image')).toEqual(['Ctrl+Shift+K']);
+    expect(row(shortcutGroups(taken, false), 'Undo')).toEqual(['Ctrl+Z', 'Ctrl+Shift+K']);
+  });
+
   it('has a name for every built-in action a host may bind', () => {
     const args: Readonly<Record<string, object>> = {
       setTool: { tool: 'polygon' },
@@ -676,6 +734,8 @@ describe('V94-A06 the list', () => {
         ...keymap,
         { chord: 'F8', action: 'acme.star', args: { points: 5 } },
         { chord: 'F9', action: 'setTool', args: { tool: 'acme.tool' } },
+        { chord: 'F10', action: 'acme.text', args: 'abc' },
+        { chord: 'F11', action: 'acme.list', args: [1, 2] },
       ],
       false,
     );
@@ -698,6 +758,8 @@ describe('V94-A06 the list', () => {
       rows: [
         { label: 'acme.star', chords: ['F8'] },
         { label: 'acme.tool', chords: ['F9'] },
+        { label: 'acme.text', chords: ['F10'] },
+        { label: 'acme.list', chords: ['F11'] },
       ],
     });
   });

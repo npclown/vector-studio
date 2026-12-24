@@ -118,6 +118,23 @@ test('F2 renames a deep layer outside the view of the list', async ({ page }) =>
   expect((await node(page, outer)).frame.x).toBe(1);
 });
 
+test('F2 takes the focus again while a refused name is still open', async ({ page }) => {
+  await openStudio(page);
+  const a = await square(page, 0, 0, 40);
+  await select(page, a);
+  await canvas(page).focus();
+  await page.keyboard.press('F2');
+  await page.keyboard.press('Delete');
+  await canvas(page).focus();
+  const field = page.getByRole('textbox', { name: 'layer name' });
+  await expect(field).toHaveAttribute('aria-invalid', 'true');
+  await page.keyboard.press('F2');
+  await expect(field).toBeFocused();
+  await page.keyboard.type('New');
+  await page.keyboard.press('Enter');
+  expect(await node(page, a)).toMatchObject({ name: 'New' });
+});
+
 test('the align, frame and swap keys work on the canvas', async ({ page }) => {
   await openStudio(page);
   const a = await square(page, 0, 0, 40);
