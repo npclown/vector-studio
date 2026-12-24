@@ -63,42 +63,54 @@ async function client(page: Page, x: number, y: number) {
 
 type Held = Readonly<{
   types: readonly string[];
-  text: string | null;
+  /**
+   * Whether its plain text is the expected one, or null without text. The text itself stays in
+   * the page: on a person's machine it may be something they copied during the run.
+   */
+  textIs: boolean | null;
   /** The PNG's size and the RGBA of the pixels asked for, or null without an image. */
   image: Readonly<{ width: number; height: number; pixels: readonly number[][] }> | null;
 }>;
 
-/** What the system clipboard holds; `at` are pixels of its image to read. */
-async function held(page: Page, at: readonly (readonly [number, number])[] = []): Promise<Held> {
-  return page.evaluate(async (points) => {
-    const [item] = await navigator.clipboard.read();
-    if (item === undefined) return { types: [], text: null, image: null };
-    const text = item.types.includes('text/plain')
-      ? await (await item.getType('text/plain')).text()
-      : null;
-    if (!item.types.includes('image/png')) return { types: [...item.types], text, image: null };
-    const bitmap = await createImageBitmap(await item.getType('image/png'), {
-      premultiplyAlpha: 'none',
-      colorSpaceConversion: 'none',
-    });
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
-    const context = canvas.getContext('2d', { willReadFrequently: true })!;
-    context.drawImage(bitmap, 0, 0);
-    const pixels = points.map(([x, y]) => [...context.getImageData(x, y, 1, 1).data]);
-    return {
-      types: [...item.types],
-      text,
-      image: { width: bitmap.width, height: bitmap.height, pixels },
-    };
-  }, at);
+/**
+ * What the system clipboard holds; `at` are pixels of its image to read, and `expected` the
+ * text to compare its plain text with (line ends apart: Windows writes its own).
+ */
+async function held(
+  page: Page,
+  at: readonly (readonly [number, number])[] = [],
+  expected: string | null = null,
+): Promise<Held> {
+  return page.evaluate(
+    async ({ points, wanted }) => {
+      const [item] = await navigator.clipboard.read();
+      if (item === undefined) return { types: [], textIs: null, image: null };
+      const textIs = item.types.includes('text/plain')
+        ? (await (await item.getType('text/plain')).text()).replaceAll('\r\n', '\n') === wanted
+        : null;
+      if (!item.types.includes('image/png')) return { types: [...item.types], textIs, image: null };
+      const bitmap = await createImageBitmap(await item.getType('image/png'), {
+        premultiplyAlpha: 'none',
+        colorSpaceConversion: 'none',
+      });
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
+      const context = canvas.getContext('2d', { willReadFrequently: true })!;
+      context.drawImage(bitmap, 0, 0);
+      const pixels = points.map(([x, y]) => [...context.getImageData(x, y, 1, 1).data]);
+      return {
+        types: [...item.types],
+        textIs,
+        image: { width: bitmap.width, height: bitmap.height, pixels },
+      };
+    },
+    { points: at, wanted: expected },
+  );
 }
 
 const notice = (page: Page) => page.getByTestId('copy-as-notice');
 const RED = { r: 1, g: 0, b: 0, a: 1 };
 const BLUE = { r: 0, g: 0, b: 1, a: 1 };
 const SEED = 'v104 seed';
-/** Windows writes line ends of its own into clipboard text. */
-const lines = (text: string | null) => text?.replaceAll('\r\n', '\n') ?? null;
 
 /** The studio with a red 80 × 60 and a blue 40 × 40 rectangle, 20 apart, without strokes. */
 async function open(page: Page) {
@@ -150,7 +162,7 @@ test('V104-A4 the canvas menu copies the layer as a PNG image and as SVG text', 
     [40, 30],
     [79, 59],
   ]);
-  expect(png.text).toBeNull();
+  expect(png.types).not.toContain('text/plain');
   expect(png.image).toEqual({
     width: 80,
     height: 60,
@@ -165,7 +177,7 @@ test('V104-A4 the canvas menu copies the layer as a PNG image and as SVG text', 
   await expect(notice(page)).toHaveText('Copied as SVG');
   const { svg } = await exportOf(page, [red]);
   expect(svg).toMatch(/^<svg /u);
-  await expect.poll(async () => lines((await held(page)).text)).toBe(svg);
+  await expect.poll(async () => (await held(page, [], svg)).textIs).toBe(true);
   expect((await held(page)).types).not.toContain('image/png');
 
   // Neither copy is an edit, and the editor's own clipboard (Ctrl+V's fallback) stays empty.
@@ -228,7 +240,7 @@ test('V104-A5 the key, a layer row and a selection that draws nothing', async ({
   await page.getByTestId('context-copy-as-svg').click();
   await expect(notice(page)).toHaveText('Copied as SVG');
   const { svg } = await exportOf(page, [blue]);
-  await expect.poll(async () => lines((await held(page)).text)).toBe(svg);
+  await expect.poll(async () => (await held(page, [], svg)).textIs).toBe(true);
 
   // A hidden layer draws nothing: a notice, and the clipboard keeps what it held.
   await ok(page, { type: 'setLayerState', ids: [blue], visible: false });
@@ -236,6 +248,6 @@ test('V104-A5 the key, a layer row and a selection that draws nothing', async ({
   await page.getByTestId('context-copy-as-png').click();
   await expect(notice(page)).toHaveText('Nothing to copy as PNG: the selection draws nothing');
   await expect(notice(page)).toHaveAttribute('data-outcome', 'not-copied');
-  expect(lines((await held(page)).text)).toBe(svg);
+  expect((await held(page, [], svg)).textIs).toBe(true);
   expect(errors).toEqual([]);
 });

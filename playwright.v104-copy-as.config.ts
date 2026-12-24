@@ -49,7 +49,8 @@ export default defineConfig({
   outputDir: './test-results/v104-copy-as',
   globalSetup: './tests/support/headed-wasm-setup.ts',
   fullyParallel: false,
-  workers: headedWorkers(),
+  // One worker: Chrome and Edge share the one system clipboard that the tests keep and restore.
+  workers: headedWorkers({ serial: true }),
   retries: 0,
   reporter: headedReporter,
   timeout: 90_000,

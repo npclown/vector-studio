@@ -85,7 +85,8 @@ export const test = base.extend<{ keptClipboard: void }>({
         for (const other of context.pages()) {
           if (other !== keeper) await other.close().catch(() => undefined);
         }
-        await keeper.bringToFront();
+        // Best effort: the restore is tried also when the page cannot come to the front.
+        await keeper.bringToFront().catch(() => undefined);
         await restoreClipboard(keeper);
         await keeper.close();
       }
