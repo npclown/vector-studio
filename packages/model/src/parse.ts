@@ -10,6 +10,7 @@ import {
   bindingKeyAllowed,
   bindingTarget,
   type BindingTables,
+  MAX_TEXT_STYLES,
 } from './bindings.js';
 import {
   isTextWeight,
@@ -18,6 +19,7 @@ import {
   sameTextStyle,
   TEXT_FLAGS,
   textTraitsOf,
+  TYPOGRAPHY_KEYS,
 } from './text-style.js';
 import type {
   CornerRadii,
@@ -34,6 +36,8 @@ import type {
   ImageMimeType,
   Color,
   ColorStyle,
+  NamedTextStyle,
+  Typography,
   ContainerBlendMode,
   Variable,
   VariableSet,
@@ -879,7 +883,8 @@ type Schema = Readonly<{
   effectKinds: 'v7' | 'v8';
   /**
    * V-39 (V39-S1 to S6): `read` reads a node's optional `bindings` and a document's optional
-   * `colorStyles` and `variables`; absent (every older input) means none, which is their default.
+   * `colorStyles`, `textStyles` (V-81) and `variables`; absent (every older input) means none,
+   * which is their default.
    */
   tables?: 'read';
   /**
@@ -1243,6 +1248,9 @@ function isContainerType(type: string): boolean {
   );
 }
 
+/** The ranges of a text's or a text style's letter spacing and line height, in em. */
+const LETTER_SPACING = [-1, 10] as const;
+const LINE_HEIGHT = [0.1, 10] as const;
 const SIZINGS: readonly TextNode['sizing'][] = ['autoWidth', 'autoHeight', 'fixed'];
 const ALIGNS: readonly TextNode['align'][] = ['left', 'center', 'right'];
 
@@ -1927,6 +1935,86 @@ function readColorStyles(value: unknown, path: Path): ColorStyle[] {
   });
 }
 
+/** One field of a typography (V81-S1), by the rules of the text field it names. */
+function readTypographyField(key: keyof Typography, value: unknown, path: Path): unknown {
+  switch (key) {
+    case 'family':
+      return readFamily(value, path);
+    case 'size': {
+      const size = readNumber(value, path, 0, 4096);
+      if (size === 0) invalid(path);
+      return size;
+    }
+    case 'weight':
+      if (!isTextWeight(value)) invalid(path);
+      return value;
+    case 'italic':
+      return readBoolean(value, path);
+    case 'letterSpacing':
+      return readNumber(value, path, ...LETTER_SPACING);
+    case 'lineHeight':
+      return readNumber(value, path, ...LINE_HEIGHT);
+  }
+}
+
+/** The fields of a typography with `weight` 400 and `italic` false dropped, in key order. */
+function typographyFrom(fields: Readonly<Record<string, unknown>>): Typography {
+  const entries = TYPOGRAPHY_KEYS.map((key) => [key, fields[key]] as const);
+  return Object.fromEntries(
+    entries.filter(
+      ([key, value]) =>
+        value !== undefined &&
+        !(key === 'weight' && value === 400) &&
+        !(key === 'italic' && value === false),
+    ),
+  ) as Typography;
+}
+
+/**
+ * V81-E1, E2: the typography `base` with the given fields of `style` over it, normalized, or the
+ * first field, in key order, that is bad or that nothing gives. Unknown keys are not judged.
+ */
+export function validateTypography(
+  style: Readonly<Record<string, unknown>>,
+  base: Typography | null,
+): Typography | Readonly<{ bad: keyof Typography }> {
+  const fields: Record<string, unknown> = { ...base };
+  for (const key of TYPOGRAPHY_KEYS) {
+    if (style[key] === undefined) {
+      if (fields[key] === undefined && key !== 'weight' && key !== 'italic') return { bad: key };
+      continue;
+    }
+    try {
+      fields[key] = readTypographyField(key, style[key], []);
+    } catch (error) {
+      if (error instanceof Failure) return { bad: key };
+      throw error;
+    }
+  }
+  return typographyFrom(fields);
+}
+
+/** V81-S1: 1 to 1,000 text styles, each `id`, `name` and a typography. */
+function readTextStyles(value: unknown, path: Path): NamedTextStyle[] {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_TEXT_STYLES) {
+    invalid(path);
+  }
+  return readArray(value, path, (entry, entryPath) => {
+    const keys = TYPOGRAPHY_KEYS.filter(
+      (key) =>
+        (key !== 'weight' && key !== 'italic') ||
+        (isPlainObject(entry) && Object.hasOwn(entry, key)),
+    );
+    const record = readRecord(entry, ['id', 'name', ...keys], entryPath);
+    const id = readIdV2(record.id, [...entryPath, 'id']);
+    const name = readTableName(record.name, [...entryPath, 'name']);
+    const fields = Object.fromEntries(
+      keys.map((key) => [key, readTypographyField(key, record[key], [...entryPath, key])]),
+    );
+    return { id, name, ...typographyFrom(fields) };
+  });
+}
+
 const VARIABLE_TYPES: readonly Variable['type'][] = ['color', 'number'];
 
 /**
@@ -2200,8 +2288,12 @@ function readNodeFields(
         runs,
         sizing: readEnum(record.sizing, SIZINGS, [...path, 'sizing']),
         align: readEnum(record.align, ALIGNS, [...path, 'align']),
-        letterSpacing: readNumber(record.letterSpacing, [...path, 'letterSpacing'], -1, 10),
-        lineHeight: readNumber(record.lineHeight, [...path, 'lineHeight'], 0.1, 10),
+        letterSpacing: readNumber(
+          record.letterSpacing,
+          [...path, 'letterSpacing'],
+          ...LETTER_SPACING,
+        ),
+        lineHeight: readNumber(record.lineHeight, [...path, 'lineHeight'], ...LINE_HEIGHT),
         ...readTextLayoutStyles(record, runs, path),
       };
     }
@@ -2358,6 +2450,7 @@ type Tree<D extends { pages: unknown; nodes: unknown } = DocumentV8> = Readonly<
   id: string;
   /** V-39: present only when read at v8 and given. */
   colorStyles?: readonly ColorStyle[];
+  textStyles?: readonly NamedTextStyle[];
   variables?: VariableSet;
   pages: D['pages'];
   nodes: D['nodes'];
@@ -2365,7 +2458,7 @@ type Tree<D extends { pages: unknown; nodes: unknown } = DocumentV8> = Readonly<
 
 /** A v8 document read with the schema of its source version (an older one when migrating). */
 function readDocumentV8(value: Record<string, unknown>, schema: Schema): DocumentV8 {
-  const { id, colorStyles, variables, pages, nodes } = readTree(value, schema, true);
+  const { id, colorStyles, textStyles, variables, pages, nodes } = readTree(value, schema, true);
   // V32-M1: absent stays absent, which means no images.
   const images =
     schema.images === 'read' && Object.hasOwn(value, 'images')
@@ -2376,6 +2469,7 @@ function readDocumentV8(value: Record<string, unknown>, schema: Schema): Documen
     schemaVersion: 8,
     id,
     ...(colorStyles === undefined ? {} : { colorStyles }),
+    ...(textStyles === undefined ? {} : { textStyles }),
     ...(variables === undefined ? {} : { variables }),
     pages,
     nodes,
@@ -2513,10 +2607,12 @@ function compareKeys(left: string, right: string): number {
  * `validateFragmentTree`.
  */
 function readTree(value: Record<string, unknown>, schema: Schema, references: boolean): Tree {
-  // V39-S1, S2: a v8 document (not a fragment) may add `colorStyles` and `variables`.
+  // V39-S1, S2 and V81-S1: a v8 document (not a fragment) may add its tables.
   const optional =
     schema.tables === 'read' && references && isPlainObject(value)
-      ? (['colorStyles', 'variables'] as const).filter((key) => Object.hasOwn(value, key))
+      ? (['colorStyles', 'textStyles', 'variables'] as const).filter((key) =>
+          Object.hasOwn(value, key),
+        )
       : [];
   // V32-M1: a v8 document may carry `images`, which `readDocumentV8` reads.
   const images = schema.images === 'read' && isPlainObject(value) && Object.hasOwn(value, 'images');
@@ -2683,10 +2779,11 @@ function readTree(value: Record<string, unknown>, schema: Schema, references: bo
     }
   }
   if (schema.tables !== 'read' || !references) return { id, pages, nodes };
-  const { colorStyles, variables } = readTables(record, id, pages, nodes);
+  const { colorStyles, textStyles, variables } = readTables(record, id, pages, nodes);
   return {
     id,
     ...(colorStyles === undefined ? {} : { colorStyles }),
+    ...(textStyles === undefined ? {} : { textStyles }),
     ...(variables === undefined ? {} : { variables }),
     pages,
     nodes,
@@ -2708,6 +2805,9 @@ function readTables(
   const colorStyles = Object.hasOwn(record, 'colorStyles')
     ? readColorStyles(record.colorStyles, ['colorStyles'])
     : undefined;
+  const textStyles = Object.hasOwn(record, 'textStyles')
+    ? readTextStyles(record.textStyles, ['textStyles'])
+    : undefined;
   const variables = Object.hasOwn(record, 'variables')
     ? readVariables(record.variables, ['variables'])
     : undefined;
@@ -2719,6 +2819,7 @@ function readTables(
     taken.add(key);
   };
   colorStyles?.forEach((style, index) => claim(style.id, ['colorStyles', index, 'id']));
+  textStyles?.forEach((style, index) => claim(style.id, ['textStyles', index, 'id']));
   variables?.items.forEach((item, index) => claim(item.id, ['variables', 'items', index, 'id']));
   variables?.modes.forEach((mode, index) => claim(mode.id, ['variables', 'modes', index, 'id']));
   if (variables !== undefined && !variables.modes.some((mode) => mode.id === variables.mode)) {
@@ -2726,6 +2827,7 @@ function readTables(
   }
   const tables: BindingTables = {
     ...(colorStyles === undefined ? {} : { colorStyles }),
+    ...(textStyles === undefined ? {} : { textStyles }),
     ...(variables === undefined ? {} : { variables }),
   };
   for (const key of Object.keys(nodes).sort(compareUnits)) {

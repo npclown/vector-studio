@@ -13,6 +13,7 @@ import {
   type BindingRef,
   type Bindings,
   type BindingTables,
+  type BindingValue,
   type Color,
   type ContainerBlendMode,
   type CornerRadii,
@@ -32,6 +33,7 @@ import {
   cornerRadiiOf,
   takesCorners,
   withCornerRadii,
+  type Typography,
 } from '@vector-studio/model';
 import { Draft, fail, type Failure } from './draft.js';
 import {
@@ -47,7 +49,7 @@ import { paintFill } from './fills.js';
 import { deepFreeze } from './freeze.js';
 import { withAssets } from './image-commands.js';
 import { isLocked } from './hit-test.js';
-import { setBindings } from './table-commands.js';
+import { followTypography, setBindings } from './table-commands.js';
 import { restyleText, textLength } from './text.js';
 import { documentTree, nodePath, pageOf } from './tree.js';
 import type { DocumentCommand } from './types.js';
@@ -192,7 +194,7 @@ function resolved(style: CopiedStyle, tables: BindingTables): CopiedStyle {
 }
 
 /** The style with the part `key` binds set to `value`, whose kind `bindingTypeFits` checked. */
-function withValue(style: CopiedStyle, key: BindingKey, value: Paint | number): CopiedStyle {
+function withValue(style: CopiedStyle, key: BindingKey, value: BindingValue): CopiedStyle {
   switch (key) {
     case 'fill': {
       const top = style.fills?.at(-1);
@@ -217,6 +219,21 @@ function withValue(style: CopiedStyle, key: BindingKey, value: Paint | number): 
       return style.text === undefined
         ? style
         : { ...style, text: { ...style.text, run: { ...style.text.run, color: value as Color } } };
+    case 'textStyle': {
+      if (style.text === undefined) return style;
+      const { family, size, weight, italic, letterSpacing, lineHeight } = value as Typography;
+      const { color, underline, strikethrough } = style.text.run;
+      const run = {
+        family,
+        size,
+        color,
+        ...(weight === undefined ? {} : { weight }),
+        ...(italic === undefined ? {} : { italic }),
+        ...(underline === undefined ? {} : { underline }),
+        ...(strikethrough === undefined ? {} : { strikethrough }),
+      };
+      return { ...style, text: { ...style.text, run, letterSpacing, lineHeight } };
+    }
   }
 }
 
@@ -303,6 +320,7 @@ function styled(node: NodeV8, style: CopiedStyle): NodeV8 {
           ...run,
         }),
       });
+      written.set('textStyle', style.bindings.textStyle);
     } else if (color !== null) {
       next.runs = restyleText(node.runs, 0, textLength(node.runs), { color: color.color });
     }
@@ -453,6 +471,11 @@ export function pasteStyle(
       draft.markTextRefit(node.id);
     }
   }
+  // V81-E5: only a paste that binds a text style reaches the instances' own texts.
+  followTypography(
+    draft,
+    nodes.filter((node) => draft.node(node.id)?.bindings?.textStyle !== undefined),
+  );
   if (draft.touched.size === 0) return unchanged;
   return success(finish(draft), draft, []);
 }
