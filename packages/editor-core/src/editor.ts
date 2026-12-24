@@ -499,6 +499,7 @@ const DOCUMENT_COMMANDS = new Set([
   'alignNodes',
   'distributeNodes',
   'flipNodes',
+  'scaleNodes',
   'reorderNodes',
   'nudgeNodes',
   'duplicateNodes',
@@ -551,6 +552,7 @@ const RELATIVE_COMMANDS: ReadonlySet<string> = new Set([
   'alignNodes',
   'distributeNodes',
   'flipNodes',
+  'scaleNodes',
   'reorderNodes',
   'simplifyPaths',
   // MVP M3 contract, section 3 (M3-Q10).
@@ -1199,6 +1201,20 @@ class EditorCore implements Editor {
         this.cropSupport,
         this.gradientSupport,
         this.platform,
+      ),
+    );
+    // V-108 contract, section 3: the select tool whose handle drag scales.
+    this.tools.set(
+      'scale',
+      createSelectTool(
+        (node) => this.extensions.geometry(node),
+        this.expansions,
+        null,
+        options.adoptIntoFrames === true,
+        null,
+        null,
+        this.platform,
+        true,
       ),
     );
     const draw = {
@@ -2430,7 +2446,8 @@ class EditorCore implements Editor {
   /** V93-K2: the sibling that `selectSibling` selects, or null when it selects nothing. */
   private siblingOf(direction: 'next' | 'previous'): string | null {
     const editing = this.pathEdit ?? this.imageCrop ?? this.gradientEdit;
-    if (this.tool !== 'select' || editing !== null) return null;
+    // V108-T2: the scale tool selects as the select tool does.
+    if ((this.tool !== 'select' && this.tool !== 'scale') || editing !== null) return null;
     const tree = documentTree(this.document);
     const selected = new Set(this.selection);
     const parents = new Set(this.selection.map((id) => tree.node(id)!.parent));

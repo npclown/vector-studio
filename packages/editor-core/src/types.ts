@@ -63,6 +63,8 @@ import type {
 
 export type ToolName =
   | 'select'
+  /** V-108 contract, section 3: the select tool whose handle drag scales the selection. */
+  | 'scale'
   | 'rectangle'
   | 'ellipse'
   | 'line'
@@ -745,6 +747,12 @@ export type DocumentCommand =
    * direction.
    */
   | Readonly<{ type: 'flipNodes'; ids: readonly string[]; axis: 'horizontal' | 'vertical' }>
+  /**
+   * Scales the nodes and everything in them that is measured in page units (strokes, corner
+   * radii, effects, text sizes, auto-layout spacing) by `factor` in `[0.01, 100]` about the page
+   * point `origin`, by default the centre of their boxes (V-108). A relative command.
+   */
+  | Readonly<{ type: 'scaleNodes'; ids: readonly string[]; factor: number; origin?: PagePoint }>
   /** Moves the nodes within their own parents; the last child is on top. */
   | Readonly<{ type: 'reorderNodes'; ids: readonly string[]; op: ReorderOp }>
   /** Moves the nodes by the page vector `(dx, dy)`. */

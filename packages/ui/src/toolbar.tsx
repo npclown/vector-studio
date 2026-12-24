@@ -16,7 +16,7 @@ import {
   runAction,
   symbolActions,
   toolButtons,
-  toolbarTools,
+  rowTools,
   zoomActions,
   zoomLabel,
   type ActionButton,
@@ -85,7 +85,7 @@ export function ToolbarPrimaryRow({ children }: ToolbarRowProps) {
   const [refusal, show] = useRefusal();
   return (
     <div role="toolbar" aria-label="tools" style={ROW_1}>
-      {toolButtons(toolbarTools(extensions), tool).map((button) => (
+      {toolButtons(rowTools(extensions), tool).map((button) => (
         <button
           key={button.testId}
           type="button"

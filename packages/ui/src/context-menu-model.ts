@@ -471,7 +471,8 @@ export function contextClickSelects(
 ): boolean {
   const { tool, pathEdit, textEdit, imageCrop, gradientEdit } = snapshot;
   const modes = [pathEdit, textEdit, imageCrop, gradientEdit];
-  if (tool !== 'select' || modes.some((mode) => mode !== null)) return false;
+  // V108-T2: the scale tool selects as the select tool does.
+  if ((tool !== 'select' && tool !== 'scale') || modes.some((mode) => mode !== null)) return false;
   if (handles === null || snapshot.selection.length === 0) return true;
   return !insideSelectionBox(handles, point, BOX_MARGIN / snapshot.viewport.zoom);
 }

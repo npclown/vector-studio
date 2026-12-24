@@ -89,6 +89,7 @@ import {
   setPathHandle,
 } from './paths.js';
 import { mapNodeInPageSpace, mirrorContent, resizeContainer, type ScaleMap } from './resize.js';
+import { scaleNodes } from './scale-command.js';
 import {
   frameRule,
   isAuto,
@@ -621,6 +622,8 @@ export function applyEdit(
       return distributeNodes(document, command, context, finish);
     case 'flipNodes':
       return flipNodes(document, command, context, finish);
+    case 'scaleNodes':
+      return scaleNodes(document, command, context, finish);
     case 'reorderNodes':
       return reorderNodes(document, command, context, finish);
     case 'nudgeNodes':
