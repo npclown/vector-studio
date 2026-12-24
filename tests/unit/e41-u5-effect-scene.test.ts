@@ -164,15 +164,15 @@ describe('E41 U5 effect pipeline creation', () => {
     });
     expect(scene.effectPipelineAvailable).toBe(true);
     // Composite, four analytic, four mesh and two text modules; per mesh module a fill, a
-    // joint and seven covers, and four stencil passes over the plain one. U5c: the effect
+    // joint and seven covers, and eight stencil passes over the plain one. U5c: the effect
     // composite's clip variant and its shifted form.
     expect(scene.shaderModulesCreated).toBe(without.scene.shaderModulesCreated + 1 + 11 + 2);
     expect(scene.pipelinesCreated).toBe(
-      without.scene.pipelinesCreated + 8 + 1 + 4 + 36 + 4 + 2 + 2,
+      without.scene.pipelinesCreated + 8 + 1 + 4 + 36 + 8 + 2 + 2,
     );
     const labels = fixture.pipelineLabels.filter((label) => label.endsWith('+shift-v0'));
-    expect(labels).toHaveLength(48);
-    expect(new Set(labels).size).toBe(48);
+    expect(labels).toHaveLength(52);
+    expect(new Set(labels).size).toBe(52);
     expect(fixture.modules).toContain(MESH_FILL_SHIFTED_SHADER);
     expect(fixture.modules).toContain(TEXT_CLIP_SHIFTED_SHADER);
     creation.dispose();

@@ -21,6 +21,7 @@ import {
   type SceneColor,
   type SceneDash,
   type SceneFillRule,
+  type SceneStrokeAlign,
   type SceneStrokeCap,
   type SceneStrokeJoin,
   type StrokeMeshFailureCode,
@@ -54,6 +55,8 @@ import {
 import {
   getPathLocalPointBounds,
   getPathLocalStrokeBounds,
+  isAlignedStroke,
+  strokeMeshWidth,
   transformSceneBounds,
   type SceneBounds,
 } from './scene-numeric.js';
@@ -118,7 +121,8 @@ export type PathMeshRendererFailureCode =
   | 'mesh-pipeline-unavailable'
   | 'overlay-unsupported'
   | 'dash-limit'
-  | 'path-coarsened';
+  | 'path-coarsened'
+  | 'stroke-align-unsupported';
 export type PathMeshFailureCode =
   StrokeMeshFailureCode | PathMeshBatchFailureCode | PathMeshRendererFailureCode;
 
@@ -173,6 +177,13 @@ export type PathMeshDraw = Readonly<{
    * both paints drawn at 0 < opacity < 1. Its stroke draw follows unchanged.
    */
   composite?: 'joint-fill';
+  /**
+   * V71-K3b: on a joint fill draw over a winding mesh, the side its stroke is cut to, at any
+   * opacity; the fill colour is transparent when the path has no fill paint. `jointBoth` asks
+   * for E39-R6's joint-both cover, for an inside stroke at 0 < opacity < 1.
+   */
+  strokeAlign?: SceneStrokeAlign;
+  jointBoth?: true;
   /** The served overlay variant of a joint fill draw (addendum section 4.2); absent otherwise. */
   overlay?: Readonly<{ id: symbol; data: JointOverlay }>;
   /** P4 contract, U4: present only on a mask source's fill draw, which never paints. */
@@ -857,7 +868,7 @@ export class PathMeshPipeline {
       // width > 0 and stroke world bounds meeting the viewport. A path is culled only when
       // neither paint's bounds meet it.
       cullItems = [];
-      const drawable = PAINTS.filter((paint) => {
+      const inView = PAINTS.filter((paint) => {
         if (this.#channels[paint] === undefined || pathPaintKey(path, paint) === null) return false;
         const worldBounds = this.#worldBounds(path, revision, paint);
         if (worldBounds === null) return false;
@@ -868,6 +879,14 @@ export class PathMeshPipeline {
         cullItems.push({ ...tested, drawn });
         return drawn;
       });
+      // V71-K1: an aligned stroke is cut by the fill mesh, so the fill is drawable with it, with
+      // no fill paint or out of view as well.
+      const aligned =
+        path.maskSource !== true &&
+        isAlignedStroke(node.style.stroke) &&
+        inView.includes('stroke') &&
+        this.#channels.fill !== undefined;
+      const drawable = aligned ? PAINTS : inView;
       if (drawable.length === 0) {
         culled(path, revision);
         continue;
@@ -908,7 +927,7 @@ export class PathMeshPipeline {
         // One state code per node, paint and prepare, in a fixed order: the exact bucket ranges
         // of section c, the f32 orientation check of the packed lanes, then the stroke's dash
         // expansion (E24-K8), which does not depend on the camera.
-        const key = pathPaintKey(path, paint)!;
+        const key = aligned && paint === 'fill' ? fillKeyOf(node) : pathPaintKey(path, paint)!;
         const expansion =
           key.paint === 'stroke' && key.dash !== null
             ? this.#dashExpansion(path.id, revision, node, key.dash)
@@ -944,7 +963,11 @@ export class PathMeshPipeline {
             color:
               path.maskSource === true
                 ? MASK_SOURCE_COLOR
-                : paintColorLanes(paint === 'fill' ? node.style.fill! : node.style.stroke!.color),
+                : paint === 'stroke'
+                  ? paintColorLanes(node.style.stroke!.color)
+                  : node.style.fill === null
+                    ? NO_FILL_COLOR
+                    : paintColorLanes(node.style.fill),
           }),
         );
         if (this.#lookup(paint, path.id, e) !== undefined) continue;
@@ -1068,6 +1091,26 @@ export class PathMeshPipeline {
       });
       if (failed) {
         volatile = true;
+        continue;
+      }
+      // V71-K2, K5: a path whose stroke lies on one side of its outline.
+      const align = path.maskSource === true ? undefined : path.node.style.stroke?.align;
+      if (align !== undefined && items.some((item) => item.paint === 'stroke')) {
+        const served = alignedDraws(path.node, align, pathDraws);
+        if (served === null) {
+          // Not kept: the state holds while the frame evaluates it again.
+          volatile = true;
+          frameStates.set(
+            stateKey(path.id, 'stroke'),
+            Object.freeze({ nodeId: path.id, paint: 'stroke', code: 'stroke-align-unsupported' }),
+          );
+          if (path.node.style.fill !== null) {
+            draws.push(...pathDraws.filter((draw) => draw.paint === 'fill'));
+          }
+          continue;
+        }
+        draws.push(...served);
+        keep(path, items, entries as MeshEntry[], served, null);
         continue;
       }
       // ST-U7 addendum, section 4.1: the joint condition. Both paints are drawn (neither failed
@@ -2234,7 +2277,9 @@ export function pathMeshNoticeDiagnostic(
         ? 'is drawn without its joint coverage'
         : notice.failureCode === 'path-coarsened'
           ? 'is drawn at a coarser tolerance'
-          : 'is not drawn';
+          : notice.failureCode === 'stroke-align-unsupported'
+            ? 'is drawn without its inside or outside stroke'
+            : 'is not drawn';
   const subject =
     notice.nodeId === null ? 'Mesh paths are not drawn' : `Path ${notice.nodeId} ${outcome}`;
   return Object.freeze({
@@ -2325,6 +2370,37 @@ function strokeRequest(request: PendingRequest, requestId: number): StrokeMeshRe
   });
 }
 
+/** V71-K1: the colour of a fill mesh that only cuts an aligned stroke. */
+const NO_FILL_COLOR: SceneColor = Object.freeze({ r: 0, g: 0, b: 0, a: 0 });
+
+/**
+ * V71-K2 and K5: the draws of a path with an aligned stroke, from its served fill and stroke
+ * draws (a paint with an empty mesh has none): the fill's joint draw then the stroke's, or null
+ * when a mesh is not one the stencil can count (E39-K5's partition fallback).
+ */
+function alignedDraws(
+  node: PathNode,
+  align: SceneStrokeAlign,
+  pathDraws: readonly PathMeshDraw[],
+): readonly PathMeshDraw[] | null {
+  const fill = pathDraws.find((draw) => draw.paint !== 'stroke');
+  const stroke = pathDraws.find((draw) => draw.paint === 'stroke');
+  if (stroke === undefined) return fill === undefined || node.style.fill === null ? [] : [fill];
+  // An empty fill region has no inside, and everything is outside it.
+  if (fill === undefined) return align === 'inside' ? [] : [stroke];
+  if (fill.coverage !== 'winding' || stroke.coverage !== 'union') return null;
+  const both = align === 'inside' && node.opacity > 0 && node.opacity < 1;
+  return [
+    Object.freeze({
+      ...fill,
+      composite: 'joint-fill' as const,
+      strokeAlign: align,
+      ...(both ? { jointBoth: true as const } : {}),
+    }),
+    stroke,
+  ];
+}
+
 /** P4-K2: a mask source draws an opaque white shape. */
 const MASK_SOURCE_COLOR: SceneColor = Object.freeze({ r: 1, g: 1, b: 1, a: 1 });
 
@@ -2334,23 +2410,24 @@ const MASK_SOURCE_COLOR: SceneColor = Object.freeze({ r: 1, g: 1, b: 1, a: 1 });
  */
 function pathPaintKey(path: DerivedPath, paint: PathPaint): PaintKey | null {
   if (path.maskSource !== true) return paintKeyOf(path.node, paint);
-  return paint === 'fill'
-    ? Object.freeze({ paint: 'fill', fillRule: path.node.geometry.fillRule })
-    : null;
+  return paint === 'fill' ? fillKeyOf(path.node) : null;
+}
+
+/** The fill key, whatever the fill paint. */
+function fillKeyOf(node: PathNode): PaintKey {
+  return Object.freeze({ paint: 'fill', fillRule: node.geometry.fillRule });
 }
 
 /** The paint's key fields, or null when the node has no such paint to draw. */
 function paintKeyOf(node: PathNode, paint: PathPaint): PaintKey | null {
   if (paint === 'fill') {
-    return node.style.fill === null
-      ? null
-      : Object.freeze({ paint: 'fill', fillRule: node.geometry.fillRule });
+    return node.style.fill === null ? null : fillKeyOf(node);
   }
   const stroke = node.style.stroke;
   if (stroke === null || !(stroke.width > 0)) return null;
   return Object.freeze({
     paint: 'stroke',
-    width: stroke.width,
+    width: strokeMeshWidth(stroke),
     cap: stroke.cap,
     join: stroke.join,
     miterLimit: stroke.miterLimit,
@@ -2386,7 +2463,8 @@ function strokeBoundsEqual(left: PathStroke | null, right: PathStroke | null): b
     : left.width === right.width &&
         left.cap === right.cap &&
         left.join === right.join &&
-        left.miterLimit === right.miterLimit;
+        left.miterLimit === right.miterLimit &&
+        left.align === right.align;
 }
 
 function stateKey(nodeId: string, paint: PathPaint | null): string {

@@ -230,6 +230,8 @@ These remain contract work in the [raster coverage readiness](plans/p3-raster-co
 - **Opacity and vertices.** Overlay vertices are derived cache data, built once per pair of served variants. Color and opacity changes rebuild no port mesh, which is how the "do not rebuild vertices" rule above applies.
 - **Requirements.** No requirement text changes.
 
+**Strokes on one side of the outline (V-71, 2026-12-24, [contract](plans/viz-v71-stroke-position-contract.md)).** A scene path stroke may carry `align: 'inside' | 'outside'`. Its mesh is the stroke at twice the width, and the path's fill mesh is requested even without a fill paint. Both draw as [E39](plans/d9-e39-gpu-stencil-path-contract.md)'s joint pair at every opacity (stroke mark in stencil bit 7, fill winding in the low 7 bits), with a colourless trim pass between the stencil passes and the covers that clears bit 7 on the wrong side of the fill. Both paints read the same samples, so they meet without a gap or an overlap. Moving a stroke to the other side builds no mesh. A path whose meshes the stencil cannot count draws without its stroke and reports `stroke-align-unsupported`.
+
 All V3 results are functional evidence. Precision is UNVERIFIED against the 0.25 physical-pixel target until B4 has A04 evidence, and no Q4 threshold is claimed.
 
 **P3 mesh extent decision (2026-10-07).** For meshes whose vertices lie far offscreen (failure class A), the user approved R2 mechanism K1. Region meshes are clipped against a power-of-two grid that is fixed in local space. The level is chosen so that a tile spans at most 256 physical px. Each tile has its own cell-centre carrier, and its Steiner points use exact rational references.

@@ -186,7 +186,13 @@ export function meshCoverStencilState(rule: MeshCoverRule): GPUDepthStencilState
  * E39-R1: the stencil pass of a winding mesh (fill) or a union mesh (stroke). E39-R6: a joint
  * path's stroke marks bit 7 and its fill counts in the low 7 bits.
  */
-export type MeshStencilKind = 'winding' | 'union' | 'joint-stroke' | 'joint-fill';
+export type MeshStencilKind = 'winding' | 'union' | 'joint-stroke' | 'joint-fill' | MeshTrimKind;
+
+/**
+ * V-71 contract, V71-K3: after the joint stencil passes, clears the stroke bit where the sample
+ * is not on the stroke's side of the fill. Drawn over the stroke's cover quad with no colour.
+ */
+export type MeshTrimKind = `trim-${'inside' | 'outside'}-${MeshCoverRule}`;
 
 /** Every stencil pass kind, for creation and eviction. */
 export const MESH_STENCIL_KINDS: readonly MeshStencilKind[] = Object.freeze([
@@ -194,6 +200,10 @@ export const MESH_STENCIL_KINDS: readonly MeshStencilKind[] = Object.freeze([
   'union',
   'joint-stroke',
   'joint-fill',
+  'trim-inside-nonzero',
+  'trim-inside-evenodd',
+  'trim-outside-nonzero',
+  'trim-outside-evenodd',
 ]);
 
 /** E39-R6: the joint stroke's stencil bit; the fill's winding count is the low 7 bits. */
@@ -291,8 +301,15 @@ export function meshJointCoverReference(cover: MeshJointCover): number {
  */
 export type MeshJointStep = Readonly<
   | { stage: 'stencil'; kind: 'joint-stroke' | 'joint-fill'; draw: 'fill' | 'stroke' }
+  | { stage: 'trim'; kind: MeshTrimKind; draw: 'stroke' }
   | { stage: 'cover'; cover: MeshJointCover; draw: 'fill' | 'stroke' }
 >;
+
+/** V71-K3b: the side a joint path's stroke is cut to, and whether it needs the both cover. */
+export type MeshStrokeAlign = Readonly<{
+  strokeAlign?: 'inside' | 'outside';
+  jointBoth?: true;
+}>;
 
 /** A mesh draw's range for E39-R6's encoding: its instance and its variant's triangles. */
 export type MeshJointDrawRange = Readonly<{
@@ -308,20 +325,24 @@ export type MeshJointDrawRange = Readonly<{
  */
 export function encodeMeshJoint(
   pass: GPURenderPassEncoder,
-  fill: MeshJointDrawRange,
+  fill: MeshJointDrawRange & MeshStrokeAlign,
   stroke: MeshJointDrawRange,
   rule: MeshCoverRule,
-  stencil: (kind: 'joint-stroke' | 'joint-fill') => GPURenderPipeline,
+  stencil: (kind: MeshStencilKind) => GPURenderPipeline,
   cover: (cover: MeshJointCover) => GPURenderPipeline,
   bindCover: () => void = () => {},
 ): void {
-  for (const step of meshJointSteps(rule)) {
+  for (const step of meshJointSteps(rule, fill)) {
     const draw = step.draw === 'fill' ? fill : stroke;
     const stencilTriangles = draw.triangleCount - 2;
     if (step.stage === 'stencil') {
       pass.setPipeline(stencil(step.kind));
       pass.setStencilReference(meshStencilPassReference(step.kind));
       pass.draw(3 * stencilTriangles, 1, 3 * draw.firstTriangle, draw.instance);
+    } else if (step.stage === 'trim') {
+      pass.setPipeline(stencil(step.kind));
+      pass.setStencilReference(meshStencilPassReference(step.kind));
+      pass.draw(6, 1, 3 * (draw.firstTriangle + stencilTriangles), draw.instance);
     } else {
       pass.setPipeline(cover(step.cover));
       bindCover();
@@ -331,7 +352,27 @@ export function encodeMeshJoint(
   }
 }
 
-export function meshJointSteps(rule: MeshCoverRule): readonly MeshJointStep[] {
+/**
+ * E39-R6's steps, and V71-K2's for a stroke cut to one side: the trim follows the stencil
+ * passes, and the both cover is encoded only when asked for. At opacity 1 its formula has no
+ * value under an opaque stroke, and the fill cover paints its samples.
+ */
+export function meshJointSteps(
+  rule: MeshCoverRule,
+  { strokeAlign, jointBoth }: MeshStrokeAlign = {},
+): readonly MeshJointStep[] {
+  if (strokeAlign !== undefined) {
+    return [
+      { stage: 'stencil', kind: 'joint-stroke', draw: 'stroke' },
+      { stage: 'stencil', kind: 'joint-fill', draw: 'fill' },
+      { stage: 'trim', kind: `trim-${strokeAlign}-${rule}`, draw: 'stroke' },
+      ...(jointBoth === true
+        ? [{ stage: 'cover', cover: `joint-both-${rule}`, draw: 'fill' } as const]
+        : []),
+      { stage: 'cover', cover: `joint-fill-${rule}`, draw: 'fill' },
+      { stage: 'cover', cover: 'joint-stroke', draw: 'stroke' },
+    ];
+  }
   return [
     { stage: 'stencil', kind: 'joint-stroke', draw: 'stroke' },
     { stage: 'stencil', kind: 'joint-fill', draw: 'fill' },
@@ -346,6 +387,7 @@ export function meshJointSteps(rule: MeshCoverRule): readonly MeshJointStep[] {
  * down (wrapping); a union mesh replaces with the draw's reference, 1.
  */
 export function meshStencilPassState(kind: MeshStencilKind): GPUDepthStencilState {
+  if (isTrimKind(kind)) return meshTrimStencilState(kind);
   const face = (passOp: GPUStencilOperation) =>
     ({ compare: 'always', failOp: 'keep', depthFailOp: 'keep', passOp }) as const;
   const counted = kind === 'winding' || kind === 'joint-fill';
@@ -367,9 +409,32 @@ export function meshStencilPassState(kind: MeshStencilKind): GPUDepthStencilStat
   };
 }
 
+function isTrimKind(kind: MeshStencilKind): kind is MeshTrimKind {
+  return kind.startsWith('trim-');
+}
+
+/** V71-K3: reference 0 under the fill rule's count mask; a pass zeroes the stroke bit alone. */
+function meshTrimStencilState(kind: MeshTrimKind): GPUDepthStencilState {
+  const face = {
+    compare: kind.startsWith('trim-inside') ? 'equal' : 'not-equal',
+    failOp: 'keep',
+    depthFailOp: 'keep',
+    passOp: 'zero',
+  } as const;
+  return {
+    format: MESH_STENCIL_FORMAT,
+    depthWriteEnabled: false,
+    depthCompare: 'always',
+    stencilFront: face,
+    stencilBack: face,
+    stencilReadMask: kind.endsWith('nonzero') ? MESH_JOINT_COUNT_MASK : 0x01,
+    stencilWriteMask: MESH_JOINT_STROKE_BIT,
+  };
+}
+
 /**
  * E39-R8: the stencil pass's reference: 1 for a union mesh (replace), 0x80 for a joint stroke,
- * 0 for a counted mesh.
+ * 0 for a counted mesh and a trim.
  */
 export function meshStencilPassReference(kind: MeshStencilKind): number {
   return kind === 'union' ? 1 : kind === 'joint-stroke' ? MESH_JOINT_STROKE_BIT : 0;

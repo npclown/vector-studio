@@ -15,7 +15,9 @@ import { WebGpuBackend } from '@vector-studio/renderer-webgpu';
 // E10 test hooks from its query string (`samples=1|4`, `dpr`) and draws the scenes the spec hands
 // it through the product path (the release WASM fill and stroke ports, PrimitiveRendererService
 // and WebGpuBackend), returning the frame capture with the E10 count image (E39-R9). The spec
-// (tests/gpu/e39-painted-once.spec.ts) checks the counts and colours in Node.
+// (tests/gpu/e39-painted-once.spec.ts) checks the counts and colours in Node. With
+// `features=all` the page also draws clips, masks, isolated opacity and shadows, for the pixels of
+// inside and outside strokes (V-71 contract, V71-A06; tests/gpu/v71-stroke-position.spec.ts).
 
 export type E39Scene = Readonly<{
   nodes: readonly RenderNodeSnapshot[];
@@ -52,6 +54,7 @@ const VIEWPORT = Object.freeze({ width: 160, height: 120 });
 const parameters = new URLSearchParams(window.location.search);
 const samples = parameters.get('samples') === '1' ? 1 : 4;
 const dpr = Number(parameters.get('dpr') ?? '1');
+const allFeatures = parameters.get('features') === 'all';
 const physical = Object.freeze({ width: VIEWPORT.width * dpr, height: VIEWPORT.height * dpr });
 
 function base64(bytes: Uint8Array): string {
@@ -88,6 +91,7 @@ async function start() {
     strokeMesh: await createStrokeMeshPort(bytes),
     // The leak fixture's zero-alpha gradient needs gradient paints (E23).
     paints: 'gradient',
+    ...(allFeatures ? { clips: 'all', groups: 'isolated', effects: 'v0' } : {}),
   });
   backend.attachPrimitiveFrameSource(service);
   const result = await backend.initialize({

@@ -220,7 +220,7 @@ describe('P4 U3 pipeline creation', () => {
     expect(scene).toMatchObject({
       clipPipelineAvailable: true,
       meshPipelineAvailable: true,
-      pipelinesCreated: 30,
+      pipelinesCreated: 34,
       shaderModulesCreated: 7,
     });
     expect(fixture.pipelineLabels).toEqual([
@@ -232,6 +232,10 @@ describe('P4 U3 pipeline creation', () => {
       'vector-studio/e39-mesh-stencil-union-bgra8unorm-4x',
       'vector-studio/e39-mesh-stencil-joint-stroke-bgra8unorm-4x',
       'vector-studio/e39-mesh-stencil-joint-fill-bgra8unorm-4x',
+      'vector-studio/e39-mesh-stencil-trim-inside-nonzero-bgra8unorm-4x',
+      'vector-studio/e39-mesh-stencil-trim-inside-evenodd-bgra8unorm-4x',
+      'vector-studio/e39-mesh-stencil-trim-outside-nonzero-bgra8unorm-4x',
+      'vector-studio/e39-mesh-stencil-trim-outside-evenodd-bgra8unorm-4x',
       'vector-studio/p3-mesh-cover-nonzero-4x',
       'vector-studio/p3-mesh-cover-evenodd-4x',
       'vector-studio/p3-mesh-cover-joint-both-nonzero-4x',
@@ -286,7 +290,7 @@ describe('P4 U3 pipeline creation', () => {
       MESH_FILL_CLIP_SHADER,
       MESH_FILL_MASK_SHADER,
     ]);
-    expect(accounting.snapshot().byCategory['render-pipeline'].live).toBe(30);
+    expect(accounting.snapshot().byCategory['render-pipeline'].live).toBe(34);
     creation.dispose();
     expect(accounting.snapshot().live).toBe(0);
   });
@@ -296,7 +300,7 @@ describe('P4 U3 pipeline creation', () => {
     const { scene, creation } = await nativeScene(fixture, { meshPipeline: true });
     expect(scene).toMatchObject({
       clipPipelineAvailable: false,
-      pipelinesCreated: 15,
+      pipelinesCreated: 19,
       shaderModulesCreated: 3,
     });
     expect(fixture.modules.some((code) => code.includes('clipCoverage'))).toBe(false);
@@ -325,9 +329,9 @@ describe('P4 U3 pipeline creation', () => {
     expect(scene).toMatchObject({
       clipPipelineAvailable: false,
       meshPipelineAvailable: true,
-      pipelinesCreated: 15,
+      pipelinesCreated: 19,
     });
-    expect(accounting.snapshot().byCategory['render-pipeline'].live).toBe(15);
+    expect(accounting.snapshot().byCategory['render-pipeline'].live).toBe(19);
     creation.dispose();
     expect(accounting.snapshot().live).toBe(0);
   });

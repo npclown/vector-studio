@@ -246,6 +246,7 @@ export type {
   ScenePoint,
   SceneRejectionReason,
   SceneStroke,
+  SceneStrokeAlign,
   SceneStrokeCap,
   SceneStrokeJoin,
   SceneSynchronizationState,

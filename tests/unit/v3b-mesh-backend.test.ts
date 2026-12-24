@@ -187,7 +187,7 @@ describe('V3b mesh pipeline creation (V3-A13)', () => {
     expect(scene).toMatchObject({
       meshPipelineAvailable: true,
       // E17 section 3: the stencil reset pipeline and its module.
-      pipelinesCreated: 15,
+      pipelinesCreated: 19,
       shaderModulesCreated: 3,
     });
     expect(fixture.pipelineLabels).toEqual([
@@ -199,6 +199,10 @@ describe('V3b mesh pipeline creation (V3-A13)', () => {
       'vector-studio/e39-mesh-stencil-union-bgra8unorm-4x',
       'vector-studio/e39-mesh-stencil-joint-stroke-bgra8unorm-4x',
       'vector-studio/e39-mesh-stencil-joint-fill-bgra8unorm-4x',
+      'vector-studio/e39-mesh-stencil-trim-inside-nonzero-bgra8unorm-4x',
+      'vector-studio/e39-mesh-stencil-trim-inside-evenodd-bgra8unorm-4x',
+      'vector-studio/e39-mesh-stencil-trim-outside-nonzero-bgra8unorm-4x',
+      'vector-studio/e39-mesh-stencil-trim-outside-evenodd-bgra8unorm-4x',
       'vector-studio/p3-mesh-cover-nonzero-4x',
       'vector-studio/p3-mesh-cover-evenodd-4x',
       'vector-studio/p3-mesh-cover-joint-both-nonzero-4x',
@@ -213,10 +217,11 @@ describe('V3b mesh pipeline creation (V3-A13)', () => {
       const receipt = submitted(scene.submitPrimitivePacket(h.source.prepare(target)!));
       h.source.acknowledge(receipt);
     }
-    // Five frames later, still exactly the fifteen pipelines (ST-U7 addendum's joint pipeline over
-    // the same module, E17's stencil reset, E39's four stencil passes and seven covers) and three
+    // Five frames later, still exactly the nineteen pipelines (ST-U7 addendum's joint pipeline over
+    // the same module, E17's stencil reset, E39's four stencil passes and
+    // seven covers, V-71's four trims) and three
     // shader modules of creation.
-    expect(fixture.pipelineLabels).toHaveLength(15);
+    expect(fixture.pipelineLabels).toHaveLength(19);
     expect(fixture.shaderLabels).toHaveLength(3);
     creation.dispose();
     expect(accounting.snapshot().live).toBe(0);

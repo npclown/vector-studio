@@ -351,6 +351,24 @@ function validMeshCoverage(
   );
 }
 
+/** V71-K3b: `strokeAlign` only on a joint draw over a winding mesh, `jointBoth` only inside. */
+function validStrokeAlign(
+  draw: Readonly<{
+    composite?: unknown;
+    coverage?: unknown;
+    strokeAlign?: unknown;
+    jointBoth?: unknown;
+  }>,
+): boolean {
+  if (draw.strokeAlign === undefined) return draw.jointBoth === undefined;
+  return (
+    draw.composite === 'joint-fill' &&
+    draw.coverage === 'winding' &&
+    (draw.strokeAlign === 'inside' || draw.strokeAlign === 'outside') &&
+    (draw.jointBoth === undefined || (draw.jointBoth === true && draw.strokeAlign === 'inside'))
+  );
+}
+
 /** E39-R8: the cover rule of a winding or union draw. */
 function meshCoverRule(draw: Readonly<{ coverage?: string; fillRule?: string }>): MeshCoverRule {
   return draw.coverage === 'winding' && draw.fillRule === 'evenodd' ? 'evenodd' : 'nonzero';
@@ -1320,11 +1338,11 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
       textVariants +
       (effect === null ? 0 : 1 + effect.shifted.modules);
     this.pipelinesCreated =
-      // E39-R8: with the mesh path, four stencil pass pipelines per target (two plain, two
-      // joint) and seven covers per mesh variant (two rules, five joint covers; plain, clip,
+      // E39-R8: with the mesh path, eight stencil pass pipelines per target (two plain, two
+      // joint, V71-K3's four trims) and seven covers per mesh variant (two rules, five joint covers; plain, clip,
       // paint, layer) and in the count pass; the mask pass has one stencil and two covers.
-      (mesh === null ? 1 : 15) +
-      (count === null ? 0 : countModules + 13) +
+      (mesh === null ? 1 : 19) +
+      (count === null ? 0 : countModules + 17) +
       (clip === null ? 0 : clip.mesh === null ? 2 : 15) +
       (paint === null
         ? 0
@@ -5039,7 +5057,8 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
           !validMeshCoverage(draw) ||
           (draw.coverage !== undefined &&
             draw.composite !== undefined &&
-            draw.coverage !== 'winding')
+            draw.coverage !== 'winding') ||
+          !validStrokeAlign(draw)
         ) {
           throw new TypeError('Invalid mesh draw.');
         }
