@@ -11,6 +11,8 @@ At 256e13ef, all suites, 264 of 264 (each browser): `test:v87-frame-corners` 8/8
 
 That run showed a seam between an image and an outside border at a round corner: white of 82 on the canvas and 63 in the PNG. V87-R6, added after that run, removes it.
 
+At d238f730, with V87-R6, 156 of 156 (each browser): `test:v87-frame-corners` 8/8, `test:v84-clip-content` 5/5, `test:v86-multiple-strokes` 1/1, `test:v30-export` 64/64. The seam is 0 on the canvas and in the PNG, as for a rounded rectangle. Canvas against PNG, of 255, the same in both browsers: plain 1.00, drop shadow 4.00, inner shadow 5.00, outside border 1.00, frame against rectangle 0.00. SVG against PNG at most 2.00.
+
 ### First draw (V87-A05)
 
 `tooling/measure-first-draw.mjs`, main e62757a3 (before V-85, V-86 and V-87) and the branch alternating, two rounds with the server ports swapped, ten runs per side after a discarded warm-up. AMD Ryzen 7 3700X, GeForce GTX 1660 SUPER. Medians of `firstDrawn` in ms; both sides create 156 pipelines from 42 modules.
