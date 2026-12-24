@@ -321,7 +321,7 @@ export type NodeProps = Readonly<{
   locked?: boolean;
   /** Custom nodes only. */
   data?: JsonValue;
-  /** Rectangles only. */
+  /** Rectangles, frames and symbols; four zeros remove them from the latter two (V87-C1). */
   cornerRadii?: CornerRadii;
   /** Lines only. */
   startArrow?: Arrow;

@@ -65,7 +65,7 @@ Out of scope: component sets, a radius override on one instance, corner smoothin
 | V87-A10 | R5: PNG, JPEG, PDF and SVG cut an image and a coloured child at the corners and match the canvas, also with a drop shadow and with an outside border. A frame with no fill, an image over its whole box and an outside border is captured, and what shows through between image and border is recorded; a square clip's SVG and PDF text is unchanged | Browser, `test:v87-frame-corners`; unit |
 | V87-A11 | In the studio: a card with a child over its corner, the radius typed, the corner cut, a click there reaching the page, undo | Headed `test:v87-frame-corners`, Chrome and Edge |
 
-Existing unit tests pass unchanged, but for tables that list the types or keys taking radii, the size of the clip state record, and two assertions of `v54-copy-style.test.ts` that E4 changes on purpose: a frame now takes a rectangle's radii, and a square frame's style now squares a rectangle. No claim is made about frame time with many rounded clips.
+Existing unit tests pass unchanged, but for tables that list the types or keys taking radii, the size of the clip state record, the pinned hashes of the clipped shaders, the list of the model's files, a refusal case of `m7-u4-commands.test.ts` that used the key on a component, and two assertions of `v54-copy-style.test.ts` that E4 changes on purpose: a frame now takes a rectangle's radii, and a square frame's style now squares a rectangle. No claim is made about frame time with many rounded clips.
 
 ## 8. Questions (recommended option first)
 
@@ -88,3 +88,4 @@ Existing unit tests pass unchanged, but for tables that list the types or keys t
 One pull request: this contract; `requirements.md`, `host-api.md`, the Clipping section of `graphics-engine-architecture.md` and P4-K1 (K1's and K2's amendments of P4-S1 and P4-K1), M1 section 5, V-54's table, V-39's key table and V83-E4; the track row; code, tests and evidence.
 
 - 2026-12-24 r1 (`reviewer`): READY WITH FOLLOW-UPS, 5 should-fix and 8 smaller findings, all taken into the text above. The questions of section 8 take option (a), 추천안 자동 채택 2026-12-24.
+- 2026-12-24 implementation review (`reviewer`): READY WITH FOLLOW-UPS, no code defect; the missing tests of A02, A07, A08 and A10, a stale type comment and the record's gaps are taken in.

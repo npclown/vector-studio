@@ -7,7 +7,7 @@ import {
   type Editor,
   type PagePoint,
 } from '../../packages/editor-core/src/index.js';
-import { boundsOf, hitsAt } from '../../packages/editor-core/src/hit-test.js';
+import { boundsOf, hitsAt, paintHitAt } from '../../packages/editor-core/src/hit-test.js';
 import {
   fillOutline,
   projectPage,
@@ -335,6 +335,14 @@ describe('V87-A07 hits', () => {
     expect(hit(card(big), { x: 197, y: 197 })).toEqual(['a', 'f']);
   });
 
+  it('the eyedropper reads what lies behind the corner', () => {
+    const nodes = [rect('back', 'p1', box(0, 0, 300, 300)), ...empty(big)];
+    const read = (point: PagePoint) =>
+      paintHitAt(documentOf(nodes), 'p1', point, 1, noCustom)?.node.id;
+    expect(read(CORNER)).toBe('back');
+    expect(read(INSIDE)).toBe('f');
+  });
+
   it('what lies behind the corner is hit there', () => {
     const nodes = [rect('back', 'p1', box(0, 0, 300, 300)), ...card(big)];
     expect(hit(nodes, CORNER)).toEqual(['back']);
@@ -544,6 +552,38 @@ describe('V87-A08 commands and edits', () => {
     expect(paste(placed, 'r', 'i')).toBeUndefined();
     const square = rect('q', 'p1', box(0, 0, 50, 50));
     expect(paste([...card(ROUND), square], 'q', 'f')).toBeUndefined();
+  });
+
+  it('E3 and E4: a radius binding goes along with a copied style and a detach', () => {
+    const target = editorOf([
+      ...card({}, 'symbol'),
+      instance('i'),
+      rect('r', 'p1', box(0, 0, 50, 50)),
+    ]);
+    const [variable] = ok(target, {
+      type: 'createVariable',
+      name: 'Radius',
+      kind: 'number',
+      value: 12,
+    });
+    const ref = { variable: variable! };
+    ok(target, { type: 'bindProperty', ids: ['f'], key: 'cornerRadius', ref });
+    ok(target, { type: 'copyStyle', id: 'i' });
+    ok(target, { type: 'pasteStyle', ids: ['r'] });
+    ok(target, { type: 'detachInstances', ids: ['i'] });
+    for (const id of ['f', 'i', 'r']) {
+      expect(nodeIn(target, id), id).toMatchObject({
+        cornerRadii: [12, 12, 12, 12],
+        bindings: { cornerRadius: ref },
+      });
+    }
+    const { mode } = target.query({ type: 'document' }).variables!;
+    ok(target, { type: 'updateVariable', id: variable!, values: { [mode]: 0 } });
+    expect(['f', 'i', 'r'].map((id) => radiiOf(target, id))).toEqual([
+      undefined,
+      undefined,
+      [0, 0, 0, 0],
+    ]);
   });
 });
 

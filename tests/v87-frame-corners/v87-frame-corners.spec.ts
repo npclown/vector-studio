@@ -49,6 +49,9 @@ function save(name: string, data: Buffer) {
 const SHADOW: readonly EffectInput[] = [
   { kind: 'dropShadow', radius: 8, offsetX: 4, offsetY: 6, color: SHADE },
 ];
+const INNER: readonly EffectInput[] = [
+  { kind: 'innerShadow', radius: 8, offsetX: 4, offsetY: 6, color: SHADE },
+];
 const border = (color: Rgb, width: number) => ({ color, width, align: 'outside' }) as const;
 
 async function openCanvas(page: Page) {
@@ -165,6 +168,7 @@ const SCENES: Readonly<
 > = {
   plain: { effects: [], stroke: null },
   'drop shadow': { effects: SHADOW, stroke: null },
+  'inner shadow': { effects: INNER, stroke: null },
   'outside border': { effects: [], stroke: border(BLUE, 6) },
 };
 
@@ -177,8 +181,8 @@ for (const [name, { effects, stroke }] of Object.entries(SCENES)) {
     if (stroke !== null) await ok(page, { type: 'setStyle', ids: [id], style: { stroke } });
     const image = await png(page, own, 1);
     save(`${name}.png`, await exportFile(page, own, 'png', 2));
-    // Just inside and outside the 48 unit corner, in the red child.
-    expect(at(image, 72, 62)).toEqual([255, 0, 0, 255]);
+    // Just inside and outside the 48 unit corner, in the red child; out of the inner shadow's reach.
+    expect(at(image, name === 'inner shadow' ? 100 : 72, 62)).toEqual([255, 0, 0, 255]);
     if (name === 'plain') expect(at(image, 54, 44)).toEqual([255, 255, 255, 255]);
     await matchesSvg(page, own, `v87-${name}`, image);
     const shown = await onCanvas(page);

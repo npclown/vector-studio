@@ -6,6 +6,8 @@ import {
   extendClipChain,
   type ClipChain,
 } from '../../packages/renderer-core/src/clip-resolution.js';
+import { PathMeshPipeline } from '../../packages/renderer-core/src/path-mesh-pipeline.js';
+import { PrimitiveSceneSource } from '../../packages/renderer-core/src/primitive-scene-source.js';
 import { RetainedSceneMirror } from '../../packages/renderer-core/src/scene-mirror.js';
 import {
   CLIP_MAX_RECTS,
@@ -15,6 +17,7 @@ import {
   clipStateStride,
   packClipState,
 } from '../../packages/renderer-webgpu/src/clip-pipeline.js';
+import { createCountingPort, pathNode, target } from '../support/v3a-path-harness.js';
 
 // V-87 contract (docs/plans/viz-v87-frame-corners-contract.md), A02: the rounded rect clip of the
 // scene (K1), its state record (K3) and what a changed radius rewrites (K5).
@@ -153,5 +156,39 @@ describe('V87-K5 invalidation', () => {
     const record = frame(rounded([4, 4, 4, 5]));
     expect(table.writes).toBe(2);
     expect(Object.isFrozen(record.rects[0]!.radii)).toBe(true);
+  });
+
+  it('changes the key of a mask below it, and builds no geometry', () => {
+    const mirror = new RetainedSceneMirror(undefined, {
+      pathNodes: 'supported',
+      pathFills: 'supported',
+      clips: 'supported',
+    });
+    const port = createCountingPort();
+    const source = new PrimitiveSceneSource(mirror, new PathMeshPipeline({ port }));
+    let revision = 0;
+    const key = (clip: SceneClip) => {
+      revision += 1;
+      const points = [0, 0, 80, 0, 0, 50];
+      const result = mirror.replaceSnapshot({
+        ...snapshot(clip, revision),
+        nodes: [
+          { ...container(clip), children: ['m'] },
+          { ...container({ kind: 'mask' }, 'm'), parentId: 'c', children: ['s', 'p'] },
+          pathNode('s', 0, { parentId: 'm', points }),
+          pathNode('p', 10, { parentId: 'm', points, fill: { r: 1, g: 0, b: 0, a: 1 } }),
+        ],
+      });
+      expect(result.status).toBe('applied');
+      return source.prepare(target)!.clip!.masks[0]!.key;
+    };
+    const square = key(box);
+    const built = port.calls.flat().length;
+    expect(built).toBeGreaterThan(0);
+    expect(key(rounded([0, 0, 0, 0]))).toBe(square);
+    const four = key(rounded([4, 4, 4, 4]));
+    expect(four).not.toBe(square);
+    expect(key(rounded([4, 4, 4, 5]))).not.toBe(four);
+    expect(port.calls.flat()).toHaveLength(built);
   });
 });

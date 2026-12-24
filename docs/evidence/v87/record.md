@@ -2,17 +2,19 @@
 
 ## Cloud runs, 2026-12-24 (software GPU, Chromium)
 
-These runs stand in for no headed run; the main PC's results follow when they exist.
+The runs below do not replace the main PC. **NOT RUN yet**, because they need its GPU and browsers: A03, A10 and A11 in headed Chrome and Edge, `p4-clip-mask.spec.ts` (A04), and the first-draw time (A05).
 
 - **V87-A03** (`test:v87-swiftshader`): 25 scenes at 1x and 4x against the CPU oracle, interior 0.00/255 (limit 2), edges 1.16/255 at 1x and 1.20/255 at 4x (limit 4).
-- **V87-A04**: the SHA-256 of every P4 rect, mask, nesting and opacity scene at 1x and 4x is the same before and after the renderer change (a throwaway spec, not kept).
-- **V87-A10 and A11** (`test:v87-frame-corners`): 7/7.
+- **V87-A04**: the SHA-256 of every P4 rect, mask, nesting and opacity scene at 1x and 4x is the same before and after the renderer change (3f9577c9 against the renderer commit of this branch). The throwaway spec and its hashes were not kept, so `p4-clip-mask.spec.ts` on the main PC is the repeatable part of A04.
+- **V87-A10 and A11** (`test:v87-frame-corners`): 8/8. The printed `A05` label is the export suite's own (the SVG against the PNG, V-45), not V87-A05.
 
 ```text
 A05 v87-plain: 0.00/255 at , 3.8 % excluded, draws 0.00
 A10 plain, canvas against PNG: 1.00/255 at (52, 81) channel 1: 178.0 for 179.0
 A05 v87-drop shadow: 3.00/255 at (201, 145) channel 2: 170.0 for 173.0, 4.5 % excluded, draws 3.00
 A10 drop shadow, canvas against PNG: 5.00/255 at (194, 164) channel 0: 218.0 for 223.0
+A05 v87-inner shadow: 1.00/255 at (60, 83) channel 2: 147.0 for 148.0, 4.3 % excluded, draws 1.00
+A10 inner shadow, canvas against PNG: 5.00/255 at (82, 46) channel 0: 139.0 for 134.0
 A05 v87-outside border: 0.00/255 at , 6.0 % excluded, draws 0.00
 A10 outside border, canvas against PNG: 5.00/255 at (108, 159) channel 1: 5.0 for 0.0
 A10 frame against rectangle: 0.00/255 at
