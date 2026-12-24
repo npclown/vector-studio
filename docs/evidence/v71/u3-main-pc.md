@@ -4,6 +4,7 @@ Contract: [V-71](../../plans/viz-v71-stroke-position-contract.md), V71-A06 (thro
 
 - Date: 2026-12-24. Revision: b58a4800, a fresh clone, installed and built; the only changed files were the Playwright configurations, with port 4196 instead of 4194. Headed Chrome and Edge, GTX 1660 SUPER.
 - Result: 98 of 98 passed. In each browser: `test:v71-stroke-position` 1/1, `test:v30-export` 20/20, `test:m4-next-host` 5/5, `test:m8-next-host` 18/18, and the GPU spec `v71-stroke-position` 5/5.
+- Again after the merge with V-72's PDF writer and V-75's `outlineStrokes`, at fbfde25d: 112 of 112. In each browser: `test:v30-export` 51/51 and `test:v75-outline-simplify` 5/5. A09 gave the same values.
 
 **A09, exported PNG and SVG** (26 fixtures inside, 27 outside, at 1x and 2x). Away from the edges, colours are exact but for 0.5/255 at opacity 0.5, up to 1.0/255 with a gradient stroke, and the pixel below. No seam failed its limit.
 

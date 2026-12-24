@@ -15,7 +15,9 @@ import { RecordingRenderer } from '../support/p5-recording-renderer.js';
 // frame's background changes its parent with the stroke's position (R2). Every document also
 // survives serializing.
 
-const RUNS = 40;
+// Eight tests of five seeds each: a slow machine needs seconds for all of them.
+const FIRST_SEEDS = [1, 6, 11, 16, 21, 26, 31, 36];
+const SEEDS = 5;
 const STEPS = 25;
 const OPTIONS = { projectBlend: true, projectEffects: 'v1', projectImages: true } as const;
 
@@ -42,9 +44,9 @@ const sceneOf = ({ mirror }: RecordingRenderer) => {
   return { root: scene.rootOrder, nodes: new Map(scene.nodes.map((node) => [node.id, node])) };
 };
 
-it('V71-A02 keeps a live scene equal to a fresh one through random edits', () => {
+it.each(FIRST_SEEDS)('V71-A02 keeps a live scene equal to a fresh one, seeds from %i', (first) => {
   let below = 0;
-  for (let seed = 1; seed <= RUNS; seed += 1) {
+  for (let seed = first; seed < first + SEEDS; seed += 1) {
     const next = random(seed);
     const pick = <T>(values: readonly T[]): T => values[Math.floor(next() * values.length)]!;
     const editor = createEditor({ ids: createCounterIdSource('n'), ...OPTIONS });
@@ -174,5 +176,5 @@ it('V71-A02 keeps a live scene equal to a fresh one through random edits', () =>
     expect(live.calls.filter(({ result }) => result.status === 'invalid-scene')).toEqual([]);
   }
   // The edits did reach frames whose background lies below their content.
-  expect(below).toBeGreaterThan(100);
+  expect(below).toBeGreaterThan(20);
 });
