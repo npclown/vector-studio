@@ -16,4 +16,6 @@ The other 21 scenes pass now too. The exported SVG of the three scenes matches t
 
 Unit tests (`tests/unit/v89-joined-dashes.test.ts`) hold `joinedDashes` to `expandDash` of `renderer-core` on 60 random closed outlines and to exact results for the boundary cases, one dash around a whole outline among them: there the PNG itself has the notch (Chromium's 2D canvas), so no scene compares it.
 
+Headed run on the main PC (GTX 1660 SUPER), 2026-12-24, at `bc6041eb`: `test:v30-export`, files `v72-formats` and `v71-stroke`, 88 of 88 (Chrome 44, Edge 44). No scene needed a second draw, and the only settled SVG differences above 2 are V-71's known five at 6.0. `compare-export-pdf.py` was NOT RUN there, because that PC has no Python; the cloud run above is the evidence for the PDF. It passed again, 24 of 24, after the merge with #654 (`166a3b38`).
+
 Not checked: PDF viewers other than PDFium, and SVG viewers other than Chromium.

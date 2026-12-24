@@ -37,7 +37,7 @@ Out of scope: rounded frame corners, a switch on component sets or on one instan
   - An artboard still moves into a frame only when its whole box lies inside that frame's own box, open or not, and no clipping ancestor of that frame hides a corner.
   - **Drag by the outside part.** A dragged node keeps its open parent frame when the press was outside that frame's box, the node's page bounds still meet the frame's, and the innermost owner at the release is the one at the press, or an ancestor of the parent, or the page. So nudging a badge by the part that hangs out leaves it in its card, also across an artboard's edge; dragging it clear of the card, or into another frame, moves it out. The copies of an Alt-drag follow the same rule, only the copies left out of the search. A component that joins a set (V-37) does so first.
   - Otherwise as today: a badge pressed inside the card and dropped with the pointer outside leaves the card.
-  - Components, sets and instances are entered no more than today.
+  - Components and instances are entered no more than today. A set takes a dragged component (V-37) wherever the set shows and is the front-most frame or set under the pointer, so also on the part that hangs out of an open frame, and over a frame behind it (V-90, 2026-12-24). With a session scope, the scope's content is searched before the page, for sets as for frames. A set that is locked, or in a locked group, takes none, as a locked frame does (V31-E4).
 - **V84-E4 kept by edits.** The field stays with the frame through copy, duplicate and page copies, `createSymbol` of one frame (the symbol gets it), detaching an instance by command, by deleting its component, or by pasting it where its component is missing (the frame gets the source's), auto layout on or off, and every resize. A symbol made around several nodes clips, as today.
 
 ## 5. Command and panel
@@ -74,7 +74,6 @@ All existing unit tests pass unchanged, but for the style table of `m4-u4-next-h
 - Content far outside an open frame makes its opacity, blend or effect layer larger, as with a group.
 - A component set always clips, so on the canvas a variant's hanging part can be cut there while its instances show it whole.
 - Text that runs over its own box is drawn past an open frame's edge but not counted in the size of an export, as in a group today.
-- A component dropped on the part of a component set that hangs out of an open frame goes to the page: sets are entered no more than before. Backlog.
 - Zoom to fit uses the frames' boxes, so a page's outermost hanging content can lie outside the view.
 
 ## 9. Units and record
@@ -86,3 +85,4 @@ One pull request: this contract, `requirements.md` (section on frames), `host-ap
 - Implementation, 2026-12-24. Unit tests: `tests/unit/v84-clip-content.test.ts` (A01 to A04, A06), `v84-clip-adoption.test.ts` (A05), `v84-clip-panel.test.ts` (A07). A08 and A09: `tests/v84-clip-content/`, passed headless in the cloud container (software WebGPU). The open frame's PNG equals that of a group of the same background and badge in every pixel, also with a shadow at opacity 0.5 and with a background blur; the SVG is within 3/255 away from edges. The PDF, drawn at 72 dpi with `pdftoppm`, is within 1/255 of the PNG in every pixel; the suite itself checks the PDF's page size, and in its content that the badge is filled and whether a clip is set.
 - Review of the implementation (`reviewer`), 2026-12-24: READY WITH FOLLOW-UPS, applied: the studio's automatic text, caret and pen colour (V-25 slice 7) also reads layers outside an open frame, the mask group case of A04, and exports of the clipping frame in A08.
 - A08 and A09, 2026-12-24: headed Chrome and Edge on the main PC at d5b401ea, 5/5 each, with eight neighbouring suites ([record](../evidence/v84/record.md)).
+- V-90 (2026-12-24): E3's last line amended; a set takes a dragged component on its part outside an open frame too. Unit tests send the pointer events of the drop. Headed on the main PC at `66ab35b3`: `test:v84-clip-content` 5 of 5, `test:v37-next-host` 1 of 1 and `test:m7-next-host` 2 of 2, in Chrome and in Edge each. These suites do not make this drop, and it has not been made with a real mouse yet.
