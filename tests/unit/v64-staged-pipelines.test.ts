@@ -324,6 +324,27 @@ describe('V-64 staged pipelines', () => {
     expect(h.backend.getBackgroundBlurSkippedForTesting()).toBe(0);
   });
 
+  it('a resize while a frame is held holds the next one too, then draws at the new size (A3, V-63)', async () => {
+    const reference = start();
+    await reference.base();
+    for (let group = 0; group < GROUPS.length; group += 1) await reference.release();
+    reference.backend.resize({ width: 80, height: 40 }, 1);
+    reference.show(SCENES.blend);
+    const expected = reference.frame();
+    expect(expected.submitted).toBe(1);
+
+    const h = start();
+    await h.base();
+    h.show(SCENES.blend);
+    expect(h.frame().submitted).toBe(0);
+    h.backend.resize({ width: 80, height: 40 }, 1);
+    expect(h.clock.asked).toBe(true);
+    expect(h.frame().submitted).toBe(0);
+    for (let group = 0; group < GROUPS.length; group += 1) await h.release();
+    expect(h.clock.asked).toBe(true);
+    expect(h.frame()).toEqual(expected);
+  });
+
   it('asks for no redraw once a later frame has replaced the held one (A3)', async () => {
     const h = start();
     await h.base();

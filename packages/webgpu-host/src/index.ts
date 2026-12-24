@@ -91,6 +91,11 @@ export type WebGpuRendererCanvasSize = Readonly<{
 export type WebGpuRendererHandle = Readonly<{
   renderer: RendererSceneSynchronization;
   dispose(): void;
+  /**
+   * V-63: changes the canvas size in place; the device, pipelines and caches stay. Throws while
+   * the backend is not ready, for example after its device was lost.
+   */
+  resize(size: WebGpuRendererCanvasSize): void;
 }>;
 
 /** The parts a stage hook receives; the factory owns and disposes all of them. */
@@ -102,6 +107,7 @@ export type WebGpuRendererParts = Readonly<{
   /** The renderer the editor will receive so far: the service, or an earlier stage's wrapper. */
   renderer: RendererSceneSynchronization;
   canvas: HTMLCanvasElement;
+  /** The size at creation; the handle's `resize` changes it later. */
   size: WebGpuRendererCanvasSize;
   /**
    * Registers a release for something the stage created. Register each one as soon as it exists:
@@ -293,7 +299,13 @@ export function createWebGpuRendererFactory(
       });
       if (!capability.supported) throw new WebGpuUnavailableError(capability.diagnostic);
       await runStage(options.afterInitialize);
-      return { renderer, dispose };
+      return {
+        renderer,
+        dispose,
+        resize: ({ width, height, devicePixelRatio }) => {
+          backend.resize({ width, height }, devicePixelRatio);
+        },
+      };
     } catch (error) {
       dispose();
       throw error;
