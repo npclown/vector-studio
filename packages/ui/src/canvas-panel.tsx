@@ -14,6 +14,7 @@ import {
 } from './canvas-model.js';
 import { ColorWell } from './color-controls.js';
 import { Row, TextField } from './fields.js';
+import { NUMBERS } from './number-input.js';
 
 /**
  * V-41 contract, V41-U1: the property panel's Canvas section, shown while nothing is selected:
@@ -66,6 +67,7 @@ export function CanvasSection() {
         <TextField
           identity={page.id}
           label="Canvas grid opacity"
+          number={NUMBERS.opacity}
           caption="Grid opacity"
           suffix="%"
           value={fields.gridOpacity}
@@ -76,6 +78,7 @@ export function CanvasSection() {
         <TextField
           identity={page.id}
           label="Canvas grid size"
+          number={NUMBERS.gridSize}
           caption="Grid size"
           value={fields.gridSize}
           commit={(text) => run(gridSizeCommand(page, text))}
