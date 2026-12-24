@@ -65,6 +65,9 @@ const ROW_STYLE: CSSProperties = {
   contentVisibility: 'auto',
 };
 
+/** No row's key. */
+const NO_ROW = '';
+
 const rowKey = (group: Group, option: Option): string =>
   option.kind === 'font'
     ? `${group.label ?? ''} ${foldName(option.entry.family)}`
@@ -102,7 +105,10 @@ export function FontField({
   const [draft, setDraft] = useState(shown);
   const [invalid, setInvalid] = useState(false);
   const [offer, setOffer] = useState<Offer | null>(null);
-  /** The key of the row the arrow keys moved to, or null for the typed text's own row. */
+  /**
+   * The key of the highlighted row when it does not follow the text: the arrow keys moved there, or
+   * the list was read again (`NO_ROW` when it had no highlight then). Null: the text's own row.
+   */
   const [moved, setMoved] = useState<string | null>(null);
   const [note, setNote] = useState<keyof typeof NOTES | null>(null);
   const [place, setPlace] = useState<CSSProperties | null>(null);
@@ -195,9 +201,16 @@ export function FontField({
 
   const latest = useRef(read);
   const isOpen = useRef(open);
+  const highlighted = useRef(NO_ROW);
   useEffect(() => {
     latest.current = read;
     isOpen.current = open;
+    highlighted.current = moved ?? keys[active] ?? NO_ROW;
+  });
+  /** Reads the fonts again while the list is open. Enter goes on taking what is highlighted now. */
+  const readAgain = useRef(() => {
+    setMoved(highlighted.current);
+    setOffer(latest.current());
   });
   // While open: a web font that loads, and an earlier permission, change the list; a scroll of
   // the panel or a resize would leave it away from its field.
@@ -206,7 +219,7 @@ export function FontField({
     let live = true;
     const page = input.current!.ownerDocument;
     const refresh = () => {
-      if (live) setOffer(latest.current());
+      if (live) readAgain.current();
     };
     const scrolled = () => {
       // Another scroller, the list itself, or a scroll that ended before the opening.
@@ -266,7 +279,7 @@ export function FontField({
       void loadInstalled().then((result) => {
         if (result !== 'loaded') setNote(result);
         // Closed meanwhile: the next opening reads the new fonts.
-        else if (isOpen.current) setOffer(latest.current());
+        else if (isOpen.current) readAgain.current();
       });
       return;
     }
@@ -299,6 +312,12 @@ export function FontField({
     } else if (event.key === 'Enter') {
       if (open && moved !== null) {
         if (movedTo >= 0) choose(options[movedTo]!, false);
+        else if (draft === shown) close();
+        else if (moved === NO_ROW) {
+          // Text that stood for itself, unless the new fonts made it a search.
+          const typed = typedFont(draft, offer.list, offer.canDraw);
+          if (typed.kind === 'name') send(typed.family);
+        }
         return;
       }
       if (draft === shown) {
@@ -412,6 +431,8 @@ export function FontField({
           data-testid="font-list"
           // A press in the list, its scrollbar included, leaves focus in the field.
           onMouseDown={(event) => event.preventDefault()}
+          // A `<label>` around the field must not move the focus of a choice back to it.
+          onClick={(event) => event.preventDefault()}
           style={{
             ...(place ?? { position: 'fixed', visibility: 'hidden' }),
             zIndex: 1000,

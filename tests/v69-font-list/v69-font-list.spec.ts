@@ -77,7 +77,7 @@ const active = (page: Page) => list(page).locator('[data-active]');
 /** Replaces the browser's own list of installed fonts, which would ask for a permission. */
 const stub = (
   page: Page,
-  answer: 'many' | 'other' | 'refused' | 'empty',
+  answer: 'many' | 'other' | 'earlier' | 'refused' | 'empty',
   { granted = false, delay = 0 } = {},
 ) =>
   page.addInitScript(
@@ -88,6 +88,7 @@ const stub = (
         await new Promise((resolve) => setTimeout(resolve, wait));
         if (kind === 'refused') throw new DOMException('no', 'NotAllowedError');
         if (kind === 'empty') return [];
+        if (kind === 'earlier') return [{ family: 'Test Sans Other' }];
         if (kind === 'other') return [{ family: 'Vector Tested' }];
         return Array.from({ length: 1200 }, (_, index) => ({
           family: `Local ${String(Math.floor(index / 2)).padStart(3, '0')}`,
@@ -261,6 +262,33 @@ test('fonts that arrive late keep the highlighted row', async ({ page }) => {
   // Highlighted without typing, Enter takes the row.
   await page.keyboard.press('Enter');
   expect((await state(page, id)).runs).toEqual([`Hello world|${FAMILY}`]);
+});
+
+test('fonts that arrive late keep what a typed text highlighted', async ({ page }) => {
+  await stub(page, 'earlier', { granted: true, delay: 700 });
+  const id = await open(page);
+  await field(page).fill('test sa');
+  await expect(active(page)).toHaveAttribute('data-family', FAMILY);
+  // The new font starts with the text, so it is listed first.
+  await expect(page.getByTestId('font-option').first()).toHaveText(/^Test Sans Other/u);
+  await expect(active(page)).toHaveAttribute('data-family', FAMILY);
+  await page.keyboard.press('Enter');
+  expect((await state(page, id)).runs).toEqual([`Hello world|${FAMILY}`]);
+});
+
+test('late fonts do not turn a typed name into another font', async ({ page }) => {
+  await stub(page, 'earlier', { granted: true, delay: 700 });
+  const id = await open(page);
+  await field(page).fill('Sans Ot');
+  await expect(active(page)).toHaveCount(0);
+  await expect(row(page, 'Test Sans Other')).toHaveCount(1);
+  await expect(active(page)).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  expect((await state(page, id)).runs).toEqual(['Hello world|Arial']);
+  // Typing makes it a search.
+  await page.keyboard.type('h');
+  await page.keyboard.press('Enter');
+  expect((await state(page, id)).runs).toEqual(['Hello world|Test Sans Other']);
 });
 
 test('a highlighted row that the late fonts leave out is not replaced', async ({ page }) => {
