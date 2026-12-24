@@ -1,13 +1,14 @@
-import type {
-  Editor,
-  ExportNode,
-  ExportScene,
-  PathStroke,
-  SceneBlendMode,
-  SceneGradient,
-  SceneImagePaint,
-  ScenePaint,
-  ScenePathGeometry,
+import {
+  joinedDashes,
+  type Editor,
+  type ExportNode,
+  type ExportScene,
+  type PathStroke,
+  type SceneBlendMode,
+  type SceneGradient,
+  type SceneImagePaint,
+  type ScenePaint,
+  type ScenePathGeometry,
 } from '@vector-studio/editor-core';
 import type { EffectPart, Layer } from './export-effects.js';
 import {
@@ -144,6 +145,17 @@ function pathOperators({ verbs, points }: ScenePathGeometry, m: Matrix = IDENTIT
     else parts.push('h');
   }
   return parts.join('\n');
+}
+
+/**
+ * The operators that stroke `geometry` at `stroke`'s width (V72-P5): PDFium does not join the last
+ * dash of a closed outline to the first one, so where they meet the dashes are written themselves.
+ */
+function strokedPath(geometry: ScenePathGeometry, stroke: PathStroke): string {
+  const dashes = stroke.dash == null ? null : joinedDashes(geometry, stroke.dash, stroke.cap);
+  return dashes === null
+    ? `${strokeOperators(stroke)}\n${pathOperators(geometry)}\nS`
+    : `${strokeOperators({ ...stroke, dash: null })}\n${pathOperators(dashes)}\nS`;
 }
 
 const channel = (value: number) => pdfNumber(Math.min(1, Math.max(0, value)));
@@ -470,14 +482,7 @@ class PageWriter {
     if (stroke.align !== undefined) {
       await this.alignedStroke(out, node, stroke, toOrigin, page);
     } else {
-      await this.paint(
-        out,
-        stroke.color,
-        toOrigin,
-        page,
-        true,
-        `${strokeOperators(stroke)}\n${path}\nS`,
-      );
+      await this.paint(out, stroke.color, toOrigin, page, true, strokedPath(node.geometry, stroke));
     }
   }
 
@@ -496,7 +501,7 @@ class PageWriter {
     if (box === null) return;
     const path = pathOperators(node.geometry);
     const evenOdd = node.geometry.fillRule === 'evenodd' ? '*' : '';
-    const draw = `${strokeOperators({ ...stroke, width: 2 * stroke.width })}\n${path}\nS`;
+    const draw = strokedPath(node.geometry, { ...stroke, width: 2 * stroke.width });
     out.push('q');
     if (stroke.align === 'inside') {
       out.push(`${path}\nW${evenOdd} n`);

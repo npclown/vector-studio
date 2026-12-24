@@ -123,6 +123,7 @@ describe('M8-A01 editor-core re-exports its model and contracts reach', () => {
       'extensionCommand',
       // V-33 (SVG import contract, section 2).
       'isSvgText',
+      'joinedDashes',
       'layoutGridLines',
       'starExtension',
       'svgToFragment',

@@ -14,6 +14,7 @@ export {
   type LayoutGridGeometry,
   type LayoutGridLine,
 } from './layout-grid.js';
+export { joinedDashes } from './joined-dashes.js';
 export { starExtension, type StarCreateArgs } from './star.js';
 export { extensionCommand, type ExtensionCommandBuilder } from './extension-command.js';
 export {
