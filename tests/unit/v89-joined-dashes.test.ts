@@ -58,6 +58,20 @@ describe('V72-P5 joined dashes (V-89)', () => {
     expect(text(joinedDashes(box, dash, 'round'))).toContain(dot);
   });
 
+  it('takes a sliver that rounding leaves of a dash as one without length', () => {
+    // 29 units long: with the phase of 1 a dash begins at its very end.
+    const beside = shape(
+      ['move', 'line', ...BOX],
+      [20, 60, 43.2, 77.4, 20, 20, 60, 20, 60, 40, 20, 40],
+    );
+    const dash = { pattern: [20, 10], phase: 1 };
+    const starts = (cap: 'butt' | 'round') =>
+      joinedDashes(beside, dash, cap)!.verbs.filter((verb) => verb === 'move').length;
+    expect(starts('butt')).toBe(5);
+    expect(starts('round')).toBe(6);
+    expect(joinedDashes(beside, dash, 'square')).toBeNull();
+  });
+
   it('dashes every subpath, and joins closed ones only', () => {
     const dash = { pattern: [20, 40], phase: 10 };
     const line: readonly Verb[] = ['move', 'line'];

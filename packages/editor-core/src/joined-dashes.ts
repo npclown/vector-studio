@@ -1,9 +1,21 @@
 import type { Dash, Stroke } from '@vector-studio/model';
 import type { ScenePathGeometry } from '@vector-studio/contracts';
-import type { BSegment } from './boolean/index.js';
+import type { BPoint, BSegment } from './boolean/index.js';
 import { dashRun, type StrokeRun } from './dash-run.js';
 import { LINE_DASH_LIMIT } from './line-dash.js';
 import { runsOf } from './stroke-outline.js';
+
+/** Below this size a dash is a point: rounding leaves such slivers, which written files round away. */
+const MIN_SIZE = 1e-5;
+
+/** Whether `piece` has no length a direction could be read from. */
+function isPoint({ segments, closed }: StrokeRun): boolean {
+  if (closed) return false;
+  const start = segments[0]?.p0;
+  const near = (p: BPoint) =>
+    Math.abs(p.x - start!.x) < MIN_SIZE && Math.abs(p.y - start!.y) < MIN_SIZE;
+  return segments.every((s) => near(s.p1) && (s.kind === 'line' || (near(s.c1) && near(s.c2))));
+}
 
 /** Whether outline lies on both sides of `outline`'s start in `piece`, one of its dashes. */
 function passesStart(piece: StrokeRun, { closed, at }: StrokeRun): boolean {
@@ -41,8 +53,9 @@ export function joinedDashes(
     points.push(s.p1.x, s.p1.y);
     verbs.push(s.kind);
   };
-  for (const { segments, closed, at } of pieces) {
-    if (segments.length === 0) {
+  for (const piece of pieces) {
+    const { segments, closed, at } = piece;
+    if (isPoint(piece)) {
       if (cap === 'butt') continue;
       if (cap === 'square') return null;
       verbs.push('move', 'line');
