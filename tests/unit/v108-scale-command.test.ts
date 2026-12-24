@@ -527,6 +527,8 @@ describe('V108-A03: values', () => {
     expect(effects().map((effect) => effect.spread)).toEqual([3, -500, undefined]);
     scale(e, [a], 100);
     expect(effects().map((effect) => effect.spread)).toEqual([300, -1000, undefined]);
+    scale(e, [a], 100);
+    expect(effects().map((effect) => effect.spread)).toEqual([1000, -1000, undefined]);
   });
 
   it('holds an image scale in its range', () => {
