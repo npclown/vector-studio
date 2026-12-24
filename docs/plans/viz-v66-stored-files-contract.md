@@ -10,6 +10,8 @@ A *file* below is a document stored in this browser, with a name. Everything her
 
 ## 2. Behavior
 
+*V-76 amendment (2026-12-24, [V-76 contract](viz-v76-file-names-contract.md)):* a delete can be undone until the dialog closes (H4), "Open file" also drops a repeated download's number (H6), and "Save file" carries the file's name.
+
 **V66-H1 storage.** Each file is one entry of the existing database and object store (`vector-studio-next-host`, `envelopes`), under its own key. The database version, the envelope and the document schema do not change. The entry `default`, written by every earlier version, is simply a file, so work saved before this change is there, unmoved. A new file gets a random key (at least 64 random bits, without `crypto.randomUUID`, which needs a secure context), never one made from a name or a count, so two tabs cannot pick the same. The entries alone decide which files exist.
 
 What is not document content is one `localStorage` record per file, `vector-studio-next-host:file:<key>`: the name, the time of last use (set when the file opens and at each save) and the last camera. It is written synchronously, so it survives an immediate reload. Each write reads the record again and changes only its own field, so a camera never undoes a rename in another tab; a save puts the name back if it is missing (H8). The first save of a document that was not restored also writes this tab's camera, and after "Discard stored document" its name, since the record is about work that is gone. A new file's record begins with its first successful write. A missing or invalid record or field means "Untitled", an unknown time and no saved view; it never hides a file. `sessionStorage` holds the key of the tab's own file.
@@ -66,9 +68,8 @@ An entry that is there but cannot be parsed opens as a blank canvas with M5's er
 - Names, times and views are in `localStorage`. If only that is cleared, the files stay but are called "Untitled".
 - The recorded view is the canvas's top left corner and zoom, one per file. In a window of another size the same corner is shown, not the same centre. With one file in two tabs, the last camera moved is kept.
 - Browser storage is still limited and can be evicted; "Save file" stays the durable copy. The dialog does not show sizes. A write that does not fit fails with its code, as before.
-- Deleting a file cannot be undone, and a tab that shows it is told only at its next write. A blank file left behind stays in the list until deleted.
+- A delete can be undone only while the list stays open (V-76). A tab that shows the deleted file is told only at its next write. A blank file left behind stays in the list until deleted.
 - A rename in another tab shows on this tab's button only once the list is read.
-- "Save file" still downloads `document.vstudio.json`, whatever the file's name.
 - An earlier build of the page (a rollback) sees only `default`; the other entries stay.
 - An image still being read when the file changes may land in the newly opened one (V-51's disclosure).
 

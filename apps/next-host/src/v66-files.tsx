@@ -5,6 +5,8 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { ignoreRepeat } from './v51-new-file-button';
 import {
   MAX_NAME_LENGTH,
+  UNTITLED,
+  type FileResult,
   type LeaveResult,
   type Removal,
   type StoredFile,
@@ -128,6 +130,9 @@ type RowMode =
   | Readonly<{ kind: 'rename'; key: string }>
   | Readonly<{ kind: 'delete'; key: string; removal: Extract<Removal, { ok: true }> }>;
 
+/** A deleted file and how to bring it back. */
+type Deleted = Readonly<{ file: StoredFile; undo: () => Promise<FileResult> }>;
+
 function RenameField({
   file,
   onDone,
@@ -181,6 +186,9 @@ export function FileSection({
   const [list, setList] = useState<readonly StoredFile[]>([]);
   const [mode, setMode] = useState<RowMode | null>(null);
   const [message, setMessage] = useState('');
+  /** V76-H3: the last delete, which can be undone while the dialog stays open. */
+  const [deleted, setDeleted] = useState<Deleted | null>(null);
+  const deletedText = useId();
   /** The control that gets focus once it is there again. */
   const focusNext = useRef<string | null>(null);
   useEffect(() => {
@@ -188,9 +196,13 @@ export function FileSection({
     const selector = focusNext.current;
     focusNext.current = null;
     dialog.current?.querySelector<HTMLElement>(selector)?.focus();
-  }, [mode, list]);
+  }, [mode, list, deleted]);
   const rowControl = (key: string, control: string) =>
     `[data-file="${CSS.escape(key)}"] [data-control="${control}"]`;
+
+  /** Counts the times the dialog closed. */
+  const closed = useRef(0);
+  const busy = useRef(false);
 
   const refresh = async () => {
     const result = await files.list();
@@ -203,6 +215,11 @@ export function FileSection({
     setList([]);
     dialog.current?.showModal();
     await refresh();
+  };
+  const onClose = () => {
+    closed.current += 1;
+    setDeleted(null);
+    endMode();
   };
   const endMode = () => {
     if (mode?.kind === 'delete') mode.removal.cancel();
@@ -259,12 +276,54 @@ export function FileSection({
     focusNext.current = rowControl(file.key, 'keep');
     setMode({ kind: 'delete', key: file.key, removal });
   };
-  const remove = async (removal: Extract<Removal, { ok: true }>) => {
-    const result = await removal.confirm();
-    focusNext.current = '[data-control="close"]';
+  /** Runs a delete or an undo, one at a time; null when the dialog closed meanwhile. */
+  const inDialog = async <T,>(run: () => Promise<T>): Promise<T | null> => {
+    if (busy.current) return null;
+    busy.current = true;
+    const visit = closed.current;
+    const result = await run();
+    busy.current = false;
+    if (visit === closed.current) return result;
+    // Opened again meanwhile, it may show the list from before.
+    if (dialog.current?.open === true) await refresh();
+    return null;
+  };
+  const remove = async (file: StoredFile, removal: Extract<Removal, { ok: true }>) => {
+    const result = await inDialog(() => removal.confirm());
+    if (result === null) return;
+    const undo = result.ok ? result.undo : null;
+    focusNext.current = `[data-control="${undo === null ? 'close' : 'undo'}"]`;
     setMode(null);
+    if (result.ok) setDeleted(undo === null ? null : { file, undo });
     setMessage(result.ok ? '' : failureText(result));
     await refresh();
+  };
+  const undo = async ({ file, undo: putBack }: Deleted) => {
+    // The list is read before Undo goes, so the row is there to get focus.
+    const done = await inDialog(async () => ({
+      result: await putBack(),
+      listed: await files.list(),
+    }));
+    if (done === null) return;
+    const { result, listed } = done;
+    const taken = !result.ok && result.code === 'persistence.conflict';
+    const unnamed = !result.ok && result.code === 'file.name-not-saved';
+    setMessage(
+      taken
+        ? 'Another tab has stored this file again. That version was kept.'
+        : unnamed
+          ? `The file is back as “${UNTITLED}”. The browser did not store its name.`
+          : !result.ok
+            ? failureText(result)
+            : listed.ok
+              ? ''
+              : failureText(listed),
+    );
+    if (listed.ok) setList(listed.files);
+    if (!result.ok && !taken && !unnamed) return;
+    const row = listed.ok && listed.files.some(({ key }) => key === file.key);
+    focusNext.current = row ? rowControl(file.key, 'delete') : '[data-control="close"]';
+    setDeleted(null);
   };
 
   return (
@@ -288,7 +347,7 @@ export function FileSection({
         data-testid="files-dialog"
         aria-labelledby={title}
         onKeyDown={ignoreRepeat}
-        onClose={endMode}
+        onClose={onClose}
       >
         <h2 id={title}>Files in this browser</h2>
         <ul>
@@ -298,11 +357,13 @@ export function FileSection({
                 <RenameField file={file} onDone={(wanted) => void rename(file, wanted)} />
               ) : mode?.key === file.key && mode.kind === 'delete' ? (
                 <>
-                  <span className="vs-file-name">Delete “{file.name}”? This cannot be undone.</span>
+                  <span className="vs-file-name">
+                    Delete “{file.name}”?{mode.removal.undoable ? '' : ' This cannot be undone.'}
+                  </span>
                   <button
                     type="button"
                     className="vs-dialog-danger"
-                    onClick={() => void remove(mode.removal)}
+                    onClick={() => void remove(file, mode.removal)}
                   >
                     Delete
                   </button>
@@ -364,6 +425,19 @@ export function FileSection({
             </li>
           ))}
         </ul>
+        {deleted !== null && (
+          <p>
+            <span id={deletedText}>Deleted “{deleted.file.name}”.</span>{' '}
+            <button
+              type="button"
+              data-control="undo"
+              aria-describedby={deletedText}
+              onClick={() => void undo(deleted)}
+            >
+              Undo
+            </button>
+          </p>
+        )}
         <p role="status">{message}</p>
         <div className="vs-dialog-actions">
           <button type="button" data-control="close" onClick={() => dialog.current?.close()}>
