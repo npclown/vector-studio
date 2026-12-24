@@ -21,6 +21,21 @@ export type CommandEntry = Readonly<{
   run: (execute: (command: Command) => CommandResult) => CommandResult | null;
 }>;
 
+/**
+ * A command of the host's own interface for the search (V-106 contract, V106-U1), such as the
+ * studio's New file: test ID `command-host-<id>`.
+ */
+export type HostCommand = Readonly<{
+  id: string;
+  label: string;
+  group: string;
+  /** Its shortcut as a person reads it. */
+  shortcut?: string;
+  /** Whether it would do nothing now; a disabled command is greyed and does not run. */
+  disabled?: boolean;
+  run: () => void;
+}>;
+
 /** What the list depends on. */
 export type CommandSearchInput = Pick<
   EditorSnapshot,
@@ -114,10 +129,14 @@ const slug = (action: string, args: Args = {}) =>
 
 /**
  * Every command of the search for the editor's state (V98-U1, U2), in the shortcut list's order:
- * its names, then snapping, the component commands and the keymap's bindings without a name.
- * `placeImage` false leaves Place image without its chord.
+ * its names, then snapping, the component commands, the host's commands (V106-U1) and the keymap's
+ * bindings without a name. `placeImage` false leaves Place image without its chord.
  */
-export function commandEntries(input: CommandSearchInput, placeImage = true): CommandEntry[] {
+export function commandEntries(
+  input: CommandSearchInput,
+  placeImage = true,
+  host: readonly HostCommand[] = [],
+): CommandEntry[] {
   const { keymap, selection, document } = input;
   const mac = macKeymap(keymap);
   const entries: CommandEntry[] = [];
@@ -168,6 +187,19 @@ export function commandEntries(input: CommandSearchInput, placeImage = true): Co
       shortcut: null,
       disabled: button.disabled,
       run: (execute) => runAction(execute, button),
+    });
+  }
+  for (const command of host) {
+    entries.push({
+      id: `host-${command.id}`,
+      label: command.label,
+      group: command.group,
+      shortcut: command.shortcut ?? null,
+      disabled: command.disabled === true,
+      run: () => {
+        command.run();
+        return null;
+      },
     });
   }
   for (const binding of keymap) {

@@ -224,6 +224,8 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     // V-30 (export).
     'ExportPanel',
     // V-33 (SVG import).
+    // V-106 (the host's commands in the command search).
+    'HostCommand',
     'ImportPanel',
     // V-37 (the focused layer of an instance).
     'InstanceFocus',
