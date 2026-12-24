@@ -1,7 +1,6 @@
-import { createHash } from 'node:crypto';
-import { crc32, deflateSync } from 'node:zlib';
 import type { Command, Editor, PagePoint } from '@vector-studio/editor-core';
 import { expect, test, type Page } from '@playwright/test';
+import { QUARTER_COLOURS, quarterPicture, type QuarterColour } from '../support/quarter-picture.js';
 
 // V-83 contract (docs/plans/viz-v83-image-crop-contract.md), V83-A08: an ellipse at page box
 // (100, 100, 100 x 100) with a 200 x 100 picture of four colours is cropped with the mouse, the
@@ -15,44 +14,10 @@ type Hook = Readonly<{
 type Frame = Readonly<{ width: number; devicePixelRatio: number; rgba: ArrayLike<number> }>;
 type CaptureHook = Readonly<{ capture: () => Promise<Frame> }>;
 
-const COLOURS = { red: [255, 0, 0], green: [0, 255, 0], blue: [0, 0, 255], white: [255, 255, 255] };
-type Name = keyof typeof COLOURS;
+type Name = QuarterColour;
+const COLOURS = QUARTER_COLOURS;
 const ALL: readonly Name[] = ['red', 'green', 'blue', 'white'];
-
-/** A 200 x 100 PNG: red and green above, blue and white below. */
-function picture() {
-  const [width, height] = [200, 100];
-  const rows = Buffer.concat(
-    Array.from({ length: height }, (_, y) =>
-      Buffer.from([
-        0,
-        ...Array.from({ length: width }, (__, x) => {
-          return COLOURS[ALL[(y < height / 2 ? 0 : 2) + (x < width / 2 ? 0 : 1)]!];
-        }).flat(),
-      ]),
-    ),
-  );
-  const chunk = (type: string, body: Buffer) => {
-    const size = Buffer.alloc(4);
-    size.writeUInt32BE(body.length);
-    const data = Buffer.concat([Buffer.from(type, 'latin1'), body]);
-    const check = Buffer.alloc(4);
-    check.writeUInt32BE(crc32(data));
-    return Buffer.concat([size, data, check]);
-  };
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(width, 0);
-  header.writeUInt32BE(height, 4);
-  header.set([8, 2, 0, 0, 0], 8);
-  const bytes = Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk('IHDR', header),
-    chunk('IDAT', deflateSync(rows)),
-    chunk('IEND', Buffer.alloc(0)),
-  ]);
-  const key = createHash('sha256').update(bytes).digest('hex');
-  return { key, mimeType: 'image/png', width, height, data: bytes.toString('base64') } as const;
-}
+const picture = () => quarterPicture(ALL);
 
 async function ok(page: Page, command: Command): Promise<readonly string[]> {
   const result = await page.evaluate((text: string) => {

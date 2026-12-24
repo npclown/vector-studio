@@ -160,6 +160,7 @@ describe('E25 U3 layer variant sources (section 4; E25-A08 hash part)', () => {
     // E23 U3 pins the base, clip and mask hashes; these are the paint modules' at 095abeb.
     // E39-U2 re-baselined the mesh modules (cover quad, stencil fragment, no-discard flag). V-32
     // (V32-K6) re-baselined the paint modules (+paint-v1: the image branch and group 2 bindings).
+    // V-87 (V87-K2) re-baselined the clip modules (rounded rect levels).
     expect({
       analytic: hash(PRIMITIVE_ANALYTIC_SHADER),
       mesh: hash(MESH_FILL_SHADER),
@@ -172,12 +173,12 @@ describe('E25 U3 layer variant sources (section 4; E25-A08 hash part)', () => {
     }).toEqual({
       analytic: '06b0839c15b93141d1caa72596484b0aa02f53e74f1e58b74959fb5b92af527d',
       mesh: '1986fd23ccd14b745c039d11afc938fdeec009768c7d2f266f38ce5010df59ee',
-      analyticClip: '434bc1d2768c1b9d09c385a2ac4f524f3d6976e183fb9324e0612a7a176efc0d',
-      meshClip: '0f07200d57b117259f9c9a09be743dc59280918c0adf42b44eeb0e4eb5dd535e',
+      analyticClip: '07b78efc4cd7143402b8ad61bb1b825b30cc64e07144324f4dd0a417cf920657',
+      meshClip: '476d3c7fd4190dfefa252090d1ae87cdd5e6d331ad0b7eab6c022aa96e571787',
       analyticPaint: '6db0473154c502aad249a997fb26768b704542ef45ea56e83081c0fc17086787',
-      analyticPaintClip: '8ccb6dfa822d2b11485b61426ba4a7548861007ba43043648cacaa16d90c40c1',
+      analyticPaintClip: '07480606eae2273abc63f8c2ecea2938a3839b75b23016b5baa46cf67ae494f8',
       meshPaint: 'b5eb6d5f914fc97003f781d3eaf7043f13c5b8df3babd84936cc7c96cd346cf0',
-      meshPaintClip: 'ef1f923c5a56ce6dcad84260424756c71be97ea9a1b58c76b249ddd312c8f838',
+      meshPaintClip: 'ce5da04badc8d7f8c3ed5f6f8d4e0fdd18be7d9239910ee0a7e94b1e4c774724',
     });
   });
 
@@ -672,7 +673,7 @@ describe('E25 U3 nesting, tiles, ties and variants', () => {
       ['drawIndexed', 6, 1, 0, 0, 0],
       ['setPipeline', `${stencilP1}+clip-v0+layer-v0`],
       // Clip records stay target-based: the same state offset as in the main pass.
-      ['setBindGroup', 1, 'primitive/1/clip-states-1/bind-group', 1280],
+      ['setBindGroup', 1, 'primitive/1/clip-states-1/bind-group', 1792],
       ['setBindGroup', 2, layerEmpty],
       ['drawIndexed', 6, 1, 0, 0, 1],
     ]);
@@ -1047,7 +1048,7 @@ describe('E25 U3 sample counts, stencil and state after composites', () => {
       ['setBindGroup', 2, 'primitive/1/paint-primitives-2/bind-group'],
       ['drawIndexed', 6, 1, 0, 0, 2],
       ['setPipeline', `${stencilP1}+clip-v0+layer-v0`],
-      ['setBindGroup', 1, 'primitive/1/clip-states-1/bind-group', 1280],
+      ['setBindGroup', 1, 'primitive/1/clip-states-1/bind-group', 1792],
       ['setBindGroup', 2, layerEmpty],
       ['drawIndexed', 6, 1, 0, 0, 3],
     ]);

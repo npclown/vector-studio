@@ -19,9 +19,11 @@ import type {
   SceneTextRun,
   SceneTextUnderline,
   TextLayoutResult,
+  SceneClip,
 } from '@vector-studio/contracts';
 import { SCENE_TEXT_MAX_CLUSTERS } from '@vector-studio/contracts';
 import type {
+  CornerRadii,
   ContainerBlendMode,
   DocumentV8,
   Effect,
@@ -905,7 +907,13 @@ export function fillOutline(
   const { width, height } = node.frame;
   switch (node.type) {
     case 'rectangle':
-      return rectangleOutline(width, height, clampedRadii(node.cornerRadii, width, height));
+    case 'frame':
+    case 'symbol':
+      return rectangleOutline(
+        width,
+        height,
+        clampedRadii(node.cornerRadii ?? ZERO_RADII, width, height),
+      );
     case 'ellipse':
       return ellipseOutline(width, height);
     case 'path':
@@ -915,7 +923,7 @@ export function fillOutline(
       return geometry === null ? null : pathGeometry(geometry, 1, 1);
     }
     default:
-      return rectangleOutline(width, height, [0, 0, 0, 0]);
+      return rectangleOutline(width, height, ZERO_RADII);
   }
 }
 
@@ -1246,7 +1254,37 @@ type FrameUnit = Readonly<{
   blendMode: ContainerBlendMode;
   /** V84-S1: `false` when the content shows outside the box; an instance's is its source's. */
   clipContent?: false;
+  /** V87-S2: the stored radii; an instance's are its source's, mirrored. Absent when square. */
+  cornerRadii?: CornerRadii;
 }>;
+
+/**
+ * The clip of a rounded frame's content. Under a solid, opaque border outside the edge it reaches
+ * to the middle of that border, which is drawn over it (V87-R6): cut at the edge itself, content
+ * and border would each cover a part of the edge's pixels and let what lies behind show through.
+ */
+function roundedClip(
+  width: number,
+  height: number,
+  radii: CornerRadii,
+  strokes: readonly Stroke[],
+): SceneClip {
+  const covering = strokes.filter(
+    ({ align, dash, color }) =>
+      align === 'outside' && dash === null && !('stops' in color) && color.a === 1,
+  );
+  const grow = Math.max(0, ...covering.map((stroke) => stroke.width / 2));
+  const [tl, tr, br, bl] = radii;
+  return {
+    kind: 'rect',
+    x: -grow || 0,
+    y: -grow || 0,
+    width: width + 2 * grow,
+    height: height + 2 * grow,
+    // Also at a square corner, so that a bevelled border still covers it.
+    cornerRadii: [tl + grow, tr + grow, br + grow, bl + grow],
+  };
+}
 
 /**
  * The scene nodes of a frame (section 5), outer first: the outer container, its content
@@ -1255,6 +1293,8 @@ type FrameUnit = Readonly<{
  * the instance's frame, not the source's.
  * With a border inside or outside the edge the background is the border's outline too, below the
  * content container instead of in it, whose clip has other edges (V71-R2).
+ * Round corners (V87-R1, R2) are cut from a clipping frame's content, the square background with
+ * it, so one edge is antialiased once; an open frame's background is itself round.
  */
 function frameSnapshots(
   node: FrameUnit,
@@ -1267,10 +1307,14 @@ function frameSnapshots(
   const { width, height } = node.frame;
   const content = frameContentId(node.id);
   const inner = { transform: IDENTITY_TRANSFORM, visible: true, opacity: 1 };
-  const rectangle = { kind: 'rectangle' as const, width, height, cornerRadii: ZERO_RADII };
+  const radii = clampedRadii(node.cornerRadii ?? ZERO_RADII, width, height);
+  const round = radii.some((radius) => radius > 0);
+  const open = node.clipContent === false;
+  const box = (cornerRadii: CornerRadii) =>
+    ({ kind: 'rectangle', width, height, cornerRadii }) as const;
   const strokes = nodeStrokes(node);
   const outlined = boxOutlined(strokes, width, height);
-  const outline = () => rectangleOutline(width, height, ZERO_RADII);
+  const outline = () => rectangleOutline(width, height, radii);
   // V35-P3: one background leaf per drawing fill, the first one under today's ID.
   const backgrounds: RenderNodeSnapshot[] = [];
   node.fills.forEach((fill, index) => {
@@ -1283,7 +1327,7 @@ function frameSnapshots(
       ...blendField(fill.blendMode, false, blend),
       ...(outlined
         ? { kind: 'path', geometry: outline() }
-        : { kind: 'primitive', geometry: rectangle }),
+        : { kind: 'primitive', geometry: box(open ? radii : ZERO_RADII) }),
       style: { fill: composeFillPaint(fill, width, height, images), stroke: null },
     });
   });
@@ -1295,7 +1339,7 @@ function frameSnapshots(
     ...(rectanglePrimitive(stroke, width, height)
       ? {
           kind: 'primitive',
-          geometry: rectangle,
+          geometry: box(radii),
           style: { fill: null, stroke: primitiveStroke(stroke, width, height) },
         }
       : {
@@ -1329,7 +1373,11 @@ function frameSnapshots(
       kind: 'container',
       children: outlined ? children : [...backgroundIds, ...children],
       // V84-R1: an open frame's content is not cut.
-      clip: node.clipContent === false ? null : { kind: 'rect', x: 0, y: 0, width, height },
+      clip: open
+        ? null
+        : round
+          ? roundedClip(width, height, radii, strokes)
+          : { kind: 'rect', x: 0, y: 0, width, height },
     },
   ];
   snapshots.push(...backgrounds, ...borders);
@@ -1779,7 +1827,15 @@ function keepEqual(
 function sameClip(a: ContainerSnapshot['clip'], b: ContainerSnapshot['clip']): boolean {
   if (a === null || b === null) return a === b;
   if (a.kind === 'mask' || b.kind === 'mask') return a.kind === b.kind;
-  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
+  const { cornerRadii: left = ZERO_RADII } = a;
+  const { cornerRadii: right = ZERO_RADII } = b;
+  return (
+    a.x === b.x &&
+    a.y === b.y &&
+    a.width === b.width &&
+    a.height === b.height &&
+    left.every((radius, corner) => radius === right[corner])
+  );
 }
 
 function sameEffects(

@@ -564,8 +564,8 @@ describe('E41 U5 effect passes in a frame', () => {
     const main = at('vector-studio/e41-effect-composite-v0-clip-4x');
     expect(shifted).toBeGreaterThan(0);
     expect(main).toBeGreaterThan(shifted);
-    // The clip-state stride: 1056 bytes rounded up to the 256-byte offset alignment.
-    const stride = 1280;
+    // The clip-state stride: 1568 bytes rounded up to the 256-byte offset alignment.
+    const stride = 1792;
     const clipGroup = (from: number) =>
       calls.slice(from).find((call) => call[0] === 'setBindGroup' && call[1] === 1)!;
     expect(clipGroup(shifted)[3]).toBe(compositeOf(card).clipState! * stride);

@@ -46,7 +46,7 @@ A "Fill" image is scaled to cover its shape and centred, so the middle of the pi
 - Undo and redo keep it while the conditions hold. Cancelling a gesture keeps it.
 - Instances do not qualify (section 9).
 
-**V83-E4 `imageCropOverlay` query.** Null outside the mode, else `{ id, image, corners, box, outline, fillRule }`: `image` the table key, `corners` the page points of the image's own top-left, top-right, bottom-right and bottom-left corners (so a flip or rotation shows in their order), `box` those of the node's frame, `outline` the verbs and page points of the shape's fill outline, a custom shape's included.
+**V83-E4 `imageCropOverlay` query.** Null outside the mode, else `{ id, image, corners, box, outline, fillRule }`: `image` the table key, `corners` the page points of the image's own top-left, top-right, bottom-right and bottom-left corners (so a flip or rotation shows in their order), `box` those of the node's frame, `outline` the verbs and page points of the shape's fill outline, a custom shape's and a rounded frame's ([V-87](viz-v87-frame-corners-contract.md)) included.
 
 **V83-E5 other queries.** `handles` is null in the mode, as in path edit mode, so the property panel's fields read the frame as they do there. A right click selects nothing in the mode and opens the layer menu for the cropped shape; a command from it ends the mode when E3 says so.
 

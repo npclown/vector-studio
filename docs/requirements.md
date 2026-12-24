@@ -72,7 +72,7 @@ Non-destructive boolean groups, stroke outlining, and path simplification are de
 
 ## Containers
 
-Frames can contain nested children, have background and border, clip their content, act as future export or animation-scene boundaries, and support basic resize constraints. Auto layout (direction, gap, padding, alignment, hug and fill sizing) is supported since the user's request of 2026-11-12, which lifted its deferral ([V-34](plans/viz-v34-auto-layout-contract.md)). Since V-78 ([contract](plans/viz-v78-auto-layout-options-contract.md)) a row can wrap its children into lines with their own gap, and a child can leave the flow, stay where it is put and follow its constraints. An auto-layout frame and the layers it places can have minimum and maximum widths and heights. Since V-84 ([contract](plans/viz-v84-clip-content-contract.md)) a frame or component can show its content outside its edges; clipping stays the default.
+Frames can contain nested children, have background and border, clip their content, act as future export or animation-scene boundaries, and support basic resize constraints. Auto layout (direction, gap, padding, alignment, hug and fill sizing) is supported since the user's request of 2026-11-12, which lifted its deferral ([V-34](plans/viz-v34-auto-layout-contract.md)). Since V-78 ([contract](plans/viz-v78-auto-layout-options-contract.md)) a row can wrap its children into lines with their own gap, and a child can leave the flow, stay where it is put and follow its constraints. An auto-layout frame and the layers it places can have minimum and maximum widths and heights. Since V-84 ([contract](plans/viz-v84-clip-content-contract.md)) a frame or component can show its content outside its edges; clipping stays the default. Since V-87 ([contract](plans/viz-v87-frame-corners-contract.md)) a frame or component can have rounded corners, along which it also cuts its content.
 
 Groups scale their children proportionally when resized.
 
@@ -102,7 +102,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Stroke position on a closed outline: centred on the edge, inside it or outside it (since 2026-12-24, requested by the user; [V-71 contract](plans/viz-v71-stroke-position-contract.md)). An open path or a line keeps the value and draws centred
 - Several strokes per layer, up to 16, each with its own paint, width, position, join, cap and dash (since 2026-12-24, requested by the user; [V-86 contract](plans/viz-v86-multiple-strokes-contract.md))
 - Opacity
-- Independent rectangle corner radii
+- Independent corner radii of rectangles, and of frames and components since V-87
 
 - Drop shadows and layer blur ([E41](plans/d9-e41-boolean-effects-contract.md))
 - Inner shadows and background blur ([V-36](plans/viz-v36-inner-shadow-background-blur-contract.md)); background blur shows only on layers outside groups with opacity or effects

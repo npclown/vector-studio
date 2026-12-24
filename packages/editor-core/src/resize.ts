@@ -9,6 +9,8 @@ import {
   type FillPaint,
   type Stroke,
   type TextNodeV8,
+  takesCorners,
+  type CornerRadii,
 } from '@vector-studio/model';
 import {
   apply,
@@ -198,6 +200,14 @@ function swapEnds(constraint: Constraint): Constraint {
   return constraint === 'start' ? 'end' : constraint === 'end' ? 'start' : constraint;
 }
 
+/** Corner radii `[tl, tr, br, bl]` swapped as their corners turn over. */
+export function mirrorRadii(radii: CornerRadii, mx: boolean, my: boolean): CornerRadii {
+  let [tl, tr, br, bl] = radii;
+  if (mx) [tl, tr, br, bl] = [tr, tl, bl, br];
+  if (my) [tl, tr, br, bl] = [bl, br, tr, tl];
+  return [tl, tr, br, bl];
+}
+
 /** Unit-box points `[x0, y0, x1, y1, ...]` mirrored about the box's centre lines. */
 function mirrorUnit(points: readonly number[], mx: boolean, my: boolean): number[] {
   return points.map((value, i) => ((i % 2 === 0 ? mx : my) ? 1 - value : value));
@@ -288,11 +298,8 @@ export function mirrorContent(tree: WritableTree, id: string, mx: boolean, my: b
   } else if (next.type === 'line') {
     const [x0, y0, x1, y1] = mirrorUnit(next.points, px, py);
     next = { ...next, points: [x0!, y0!, x1!, y1!] };
-  } else if (next.type === 'rectangle') {
-    let [tl, tr, br, bl] = next.cornerRadii;
-    if (mx) [tl, tr, br, bl] = [tr, tl, bl, br];
-    if (my) [tl, tr, br, bl] = [bl, br, tr, tl];
-    next = { ...next, cornerRadii: [tl, tr, br, bl] };
+  } else if (takesCorners(next) && next.cornerRadii !== undefined) {
+    next = { ...next, cornerRadii: mirrorRadii(next.cornerRadii, mx, my) };
   }
   if (next !== node) tree.set(next);
 }
