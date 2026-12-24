@@ -1068,6 +1068,11 @@ type SelectState =
        */
       hit: string | null;
       leaves: boolean;
+      /**
+       * A press on a layer inside a selected one (V95-D1): nothing moves before the pointer is
+       * `DRAG_THRESHOLD` away, so a click there still selects that layer.
+       */
+      slack: boolean;
       /** The moving nodes' page-aligned bounds before the gesture, and the snap candidates. */
       bounds: Box | null;
       candidates: () => SnapSet;
@@ -1135,6 +1140,8 @@ type SelectState =
        * (snapping with it) and `leaves` applies only to a click.
        */
       container: boolean;
+      /** As a move's `slack` (V95-D3): no copy is made before the threshold. */
+      slack: boolean;
       /**
        * The copies' duplicated frames, parent-chain rotations and snap candidates; null before
        * the first movement.
@@ -1842,8 +1849,18 @@ export function createSelectTool(
     // moves; otherwise a handle wins over the node under it.
     const reach = (4 * HANDLE_RADIUS) / zoom;
     const small = handles !== null && (handles.box.width < reach || handles.box.height < reach);
+    // V95-D1: a layer inside a selected one, which a drag moves in its place.
+    const tree = documentTree(document);
+    const within =
+      hit !== null &&
+      !event.modifiers.shift &&
+      !selection.includes(hit) &&
+      selection.some((id) => isAncestor(tree, id, hit));
     const movesSmall =
-      small && hit !== null && selection.includes(hit) && insideHandles(handles, event.point);
+      small &&
+      hit !== null &&
+      (selection.includes(hit) || within) &&
+      insideHandles(handles, event.point);
     // V-29: an edge between the handles resizes from on or just outside the box (inside it a
     // press keeps acting on the node or the selection there, V-27).
     const edgesOn = !edgesOff && handles !== null && !insideHandles(handles, event.point);
@@ -1930,6 +1947,7 @@ export function createSelectTool(
             selection,
             inBox: true,
             container: false,
+            slack: false,
             copies: null,
           };
         }
@@ -1953,7 +1971,7 @@ export function createSelectTool(
       // Alt-drag: the selection and scope changes wait for the first movement or the release
       // (sections 4.3 and 5).
       if (context.gesture.begin()) {
-        const moveSet = selection.includes(hit) || container ? selection : [hit];
+        const moveSet = selection.includes(hit) || container || within ? selection : [hit];
         const bounds = boundsOf(document, moveSet);
         state = {
           kind: 'duplicate',
@@ -1966,6 +1984,7 @@ export function createSelectTool(
           selection,
           inBox: false,
           container,
+          slack: within,
           copies: null,
         };
       }
@@ -1975,6 +1994,12 @@ export function createSelectTool(
     if (event.modifiers.shift) {
       const ids = held.includes(hit) ? held.filter((id) => id !== hit) : [...held, hit];
       context.execute({ type: 'setSelection', ids });
+      return;
+    }
+    // V-95 (Figma): a drag from a layer inside a selected one (a child of a selected top-level
+    // frame or component, for example) moves the selection; a click still selects that layer.
+    if (within) {
+      beginMove(event, context, hit, false, true);
       return;
     }
     if (!selection.includes(hit)) context.execute({ type: 'setSelection', ids: [hit] });
@@ -1987,6 +2012,7 @@ export function createSelectTool(
     context: ToolContext,
     hit: string | null,
     leaves: boolean,
+    slack = false,
   ): void {
     if (context.gesture.begin()) {
       const ids = context.query({ type: 'selection' });
@@ -2001,6 +2027,7 @@ export function createSelectTool(
         moved: false,
         hit,
         leaves,
+        slack,
         bounds: bounds === null ? null : boxOfFrame(bounds),
         candidates: lazySnapSet(context, ids),
       };
@@ -2226,6 +2253,14 @@ export function createSelectTool(
     const dx = event.point.x - state.start.x;
     const dy = event.point.y - state.start.y;
     if (!state.moved && dx === 0 && dy === 0) return;
+    if (
+      !state.moved &&
+      (state.kind === 'move' || state.kind === 'duplicate') &&
+      state.slack &&
+      distance(event.point, state.start) < DRAG_THRESHOLD / zoomOf(context)
+    ) {
+      return;
+    }
     state.moved = true;
     if (state.kind === 'crop') {
       cropMove(state, event, context);

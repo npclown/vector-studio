@@ -85,6 +85,7 @@
     "test:v87-frame-corners": "playwright test --config playwright.v87-frame-corners.config.ts",
     "test:v93-select-inner": "playwright test --config playwright.v93-select-inner.config.ts",
     "test:v94-shortcuts": "playwright test --config playwright.v94-shortcuts.config.ts",
+    "test:v95-drag-inside-selected": "playwright test --config playwright.v95-drag-inside-selected.config.ts",
     "test:e26": "playwright test --config playwright.e26.config.ts",
     "test:e41-next-host": "playwright test --config playwright.e41-studio.config.ts",
     "test:v34-next-host": "playwright test --config playwright.v34-studio.config.ts",
