@@ -88,7 +88,7 @@ Dragging a field's name to change its value, units such as `px`, functions, a de
 | ID | Criterion | Evidence |
 | --- | --- | --- |
 | V92-A1 | F2, F3: a table of texts and results for the three percent kinds with every example above, precedence, signs, spaces, parentheses, rounding, blank and refused texts, and plain numbers read as before | Unit test |
-| V92-A2 | F4: steps with and without Shift, at, over and beyond each sort of limit, an empty start, no float noise after repeated steps | Unit test |
+| V92-A2 | F4: steps with and without Shift, at, over and beyond each sort of limit, no float noise after repeated steps | Unit test |
 | V92-A3 | F1: the kind, step and limits of every number field, and no `data-number` on any other text field, against a fixed list of names over rendered panels that open every section; the three fields of an opened text style in the studio | Unit test; `pnpm test:v92-number-fields` |
 | V92-A4 | In the studio: calculations in W, `50%`, an opacity, a refused text, `50*2` where 100 stands; arrows with and without Shift, a held key, a typed text before a press, Ctrl with an arrow, a stop at a limit; the undo depth of each, and no second command on blur | `pnpm test:v92-number-fields`, headed Chrome and Edge on the main PC |
 | V92-A5 | F6 in the studio: two rectangles with different radii take `10+5` in one step; `50%` is refused; the arrows change nothing and mark nothing. Clearing a size limit and the line gap still works | The same spec |
@@ -100,3 +100,7 @@ Dragging a field's name to change its value, units such as `px`, functions, a de
 
 - Contract review r1, 2026-12-24: NOT READY, three blocking findings (blank texts, limits and exclusive minimums, the letter spacing step), eight should-fix and five nits. All applied: the table in F1, the rules of F3 and F4 with examples, and the acceptance rows.
 - Contract review r2, 2026-12-24: NOT READY, one blocking finding (the canvas grid size's upper limit), four should-fix and five nits. All applied as the reviewer described, who saw no need for a third full review.
+- Diff review of d36b8209, 2026-12-24: READY WITH FOLLOW-UPS, no blocking finding. Applied: A2 no longer names the empty start, which A5 covers in the studio; A3's list of plain text fields is fixed names; A6 reads the text selection.
+- Cloud, headless Chromium, 2026-12-24: `v92-number-fields` 5/5, `m8-next-host` 18/18, `v34-next-host` 1/1, `v35-next-host` 3/3, `v39-styles` 5/5, `e41-next-host` 8/8, `v49-text-styles` 6/6, `v62-panel-names` 5/5, `v77-no-colour` 3/3, `v78-auto-layout` 3/3, `v83-image-crop` 1/1, `v85-text-gradient` 3/3, `v86-multiple-strokes` 1/1, `v38-rulers` 6/7 (the Canvas background test needs a real GPU: `CaptureError: not-ready`). `m4-next-host` has no headless project and runs on the main PC only.
+- Not tested: an arrow key while an IME composes or with Meta.
+- Known limit: a step rounds to 12 significant digits, so numbers of 13 digits or more do not step exactly.

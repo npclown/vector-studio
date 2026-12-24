@@ -327,7 +327,27 @@ describe('V92-A3 the number fields', () => {
     });
     // The names, colours, lists and pickers that stay plain text.
     const others = [...all.keys()].filter((label) => all.get(label) === null);
-    for (const label of others) expect(label).toMatch(/name|colour|background|pattern|family/iu);
-    expect(others).toContain('Dash pattern');
+    expect(others.sort()).toEqual([
+      'Canvas background',
+      'Canvas grid colour',
+      'Dash pattern',
+      'Effect 1 colour',
+      'Fill 2 colour',
+      'Fill colour',
+      'Fill stop 1 colour',
+      'Fill stop 2 colour',
+      'Font family',
+      'Layer fill colour',
+      'Layer stroke colour',
+      'Layout grid 1 colour',
+      'Layout grid 2 colour',
+      'Mode name',
+      'Name',
+      'Stroke colour',
+      'Stroke stop 1 colour',
+      'Stroke stop 2 colour',
+      'Text colour',
+      'Variable 1 name',
+    ]);
   });
 });

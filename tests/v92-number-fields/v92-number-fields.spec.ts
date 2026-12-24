@@ -279,5 +279,10 @@ test('V92-A6 arrow keys in the font size keep the text selection', async ({ page
   expect(state.position).toEqual({ x: 100, y: 100 });
   await page.keyboard.press('ArrowDown');
   await expect(field(page, 'Font size')).toHaveValue('29');
+  const selection = await page.evaluate(() => {
+    const { textEdit } = (window as unknown as { __p5Host: Hook }).__p5Host.editor.getSnapshot();
+    return textEdit === null ? null : [textEdit.anchor, textEdit.focus];
+  });
+  expect(selection).toEqual([1, 3]);
   expect(errors).toEqual([]);
 });
