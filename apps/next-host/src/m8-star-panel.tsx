@@ -116,32 +116,31 @@ function StarFieldInput({
   );
 }
 
-/** The `ext.star` panel body (M8-N2); a panel component takes no props (M8-P4). */
-export function StarPanel() {
-  const execute = useEditorCommands();
+/** The selected star, or null when the selection is not exactly one star. */
+function useSelectedStar(): Readonly<{ id: string; data: StarData }> | null {
   const selection = useSelection();
   const node = useNode(selection.length === 1 ? selection[0]! : '');
   const data = selection.length === 1 ? starData(node) : null;
-  const [refusal, setRefusal] = useState('');
-  const show = (result: CommandResult) =>
-    setRefusal(result.ok ? '' : `${result.code} ${result.path ?? ''}`.trimEnd());
-  const create = () => {
-    const result = execute(CREATE_STAR.command({ frame: { ...PANEL_STAR_FRAME } }));
-    show(result);
-    if (result.ok) execute({ type: 'setSelection', ids: result.ids });
-  };
+  return data === null || node === null ? null : { id: node.id, data };
+}
+
+const COLUMN = { display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 } as const;
+
+/** The selected star's two fields, and the last refusal's code. */
+function StarFields({
+  refusal,
+  onResult,
+}: Readonly<{ refusal: string; onResult: (result: CommandResult) => void }>) {
+  const star = useSelectedStar();
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13 }}>
-      <button type="button" onClick={create}>
-        Create star
-      </button>
-      {data === null || node === null ? (
+    <>
+      {star === null ? (
         <p style={{ margin: 0 }}>select one star</p>
       ) : (
         // Keyed by node, so a draft does not carry over to another star.
-        <div key={node.id} role="group" aria-label="star" style={ROW}>
-          <StarFieldInput id={node.id} data={data} field="points" onResult={show} />
-          <StarFieldInput id={node.id} data={data} field="innerRatio" onResult={show} />
+        <div key={star.id} role="group" aria-label="star" style={ROW}>
+          <StarFieldInput id={star.id} data={star.data} field="points" onResult={onResult} />
+          <StarFieldInput id={star.id} data={star.data} field="innerRatio" onResult={onResult} />
         </div>
       )}
       {refusal !== '' && (
@@ -149,6 +148,38 @@ export function StarPanel() {
           {refusal}
         </p>
       )}
+    </>
+  );
+}
+
+const refusalOf = (result: CommandResult): string =>
+  result.ok ? '' : `${result.code} ${result.path ?? ''}`.trimEnd();
+
+/** The `ext.star` panel body (M8-N2); a panel component takes no props (M8-P4). */
+export function StarPanel() {
+  const execute = useEditorCommands();
+  const [refusal, setRefusal] = useState('');
+  const create = () => {
+    const result = execute(CREATE_STAR.command({ frame: { ...PANEL_STAR_FRAME } }));
+    setRefusal(refusalOf(result));
+    if (result.ok) execute({ type: 'setSelection', ids: result.ids });
+  };
+  return (
+    <div style={COLUMN}>
+      <button type="button" onClick={create}>
+        Create star
+      </button>
+      <StarFields refusal={refusal} onResult={(result) => setRefusal(refusalOf(result))} />
+    </div>
+  );
+}
+
+/** The studio's `ext.star` panel body (V62-D1): the selected star's fields only. */
+export function StudioStarPanel() {
+  const [refusal, setRefusal] = useState('');
+  return (
+    <div style={COLUMN}>
+      <StarFields refusal={refusal} onResult={(result) => setRefusal(refusalOf(result))} />
     </div>
   );
 }
@@ -164,4 +195,10 @@ export const STAR_PANEL: PanelContribution = Object.freeze({
 export const starUiExtension: UiExtension = Object.freeze({
   extension: 'ext.star',
   panels: Object.freeze([STAR_PANEL]),
+});
+
+/** V62-D1: the studio's star panel, without "Create star". */
+export const studioStarUiExtension: UiExtension = Object.freeze({
+  extension: 'ext.star',
+  panels: Object.freeze([Object.freeze({ ...STAR_PANEL, component: StudioStarPanel })]),
 });

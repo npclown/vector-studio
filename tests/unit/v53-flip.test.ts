@@ -279,7 +279,7 @@ describe('V53-A03 content', () => {
     expect(frameOf(target, symbols[0]!)).not.toEqual(at);
   });
 
-  it('leaves an image, a text and an instance as they are, and moves them', () => {
+  it('mirrors an image, a text and an instance in their boxes (V-67), and moves them', () => {
     const target = editor();
     const [picture] = ok(target, {
       type: 'insertImages',
@@ -297,18 +297,18 @@ describe('V53-A03 content', () => {
     for (const id of [picture!, text!, instance!]) {
       const before = doc(target);
       flip(target, [id], 'horizontal');
-      expect(doc(target)).toBe(before);
-      expect(keepsDirection(before, [id])).toBe(true);
+      expect(doc(target)).not.toEqual(before);
+      expect(frameOf(target, id)).toEqual(before.nodes[id]!.frame);
+      expect(keepsDirection(before, [id])).toBe(false);
+      flip(target, [id], 'horizontal');
+      expect(doc(target)).toEqual(before);
     }
     const marker = rect(target, f(400, 0, 10, 10));
     const { x, width } = frameOf(target, text!);
     const runs = node(target, text!, 'text').runs;
     flip(target, [text!, marker], 'horizontal');
     expect(frameOf(target, text!).x).toBe(410 + x - x - width);
-    expect(node(target, text!, 'text').runs).toEqual(runs);
-    expect(keepsDirection(doc(target), [marker])).toBe(false);
-    const [group] = ok(target, { type: 'groupNodes', ids: [text!, marker], kind: 'group' });
-    expect(keepsDirection(doc(target), [group!])).toBe(true);
+    expect(node(target, text!, 'text')).toMatchObject({ runs, flipX: true });
   });
 
   describe('auto layout', () => {

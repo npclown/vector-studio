@@ -293,6 +293,13 @@ describe('M8-N2: the ?test=1&faults=1 fault panels', () => {
       faults.testUiPanels,
     ]);
     expect(layout.hostContributions('?test=1&faults=1', true)).toEqual([]);
+    // V62-D1: the studio has the star's fields only, and "Create star" with `?debug=1`.
+    for (const search of ['', '?test=1&layout=studio']) {
+      expect(layout.hostContributions(search, false)).toEqual([star.studioStarUiExtension]);
+    }
+    for (const search of ['?debug=1', '?test=1&layout=studio&debug=1', '?layout=legacy']) {
+      expect(layout.hostContributions(search, false)).toEqual([star.starUiExtension]);
+    }
     // The page registers the `test.ui` editor extension under the same query only.
     expect(PAGE).toMatch(
       /extraExtensions: faultPanelsQuery\(window\.location\.search\) \? \[testUiExtension\] : \[\],/u,

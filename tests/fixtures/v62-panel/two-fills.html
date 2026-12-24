@@ -1,0 +1,261 @@
+<aside aria-label="Appearance" data-testid="appearance-panel" style="width:300px;max-height:640px;overflow-y:auto;font-size:13px">
+<fieldset>
+<legend>Fill</legend>
+<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
+<button type="button" aria-label="Add fill" title="Add a fill" data-testid="fill-add">+</button>
+</div>
+<div role="group" aria-label="Fill 1" data-testid="fill-row-0">
+<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
+<label>
+<input type="checkbox" aria-label="Fill visible" data-testid="fill-0-visible" checked=""/> <!-- -->visible</label>
+<input type="text" aria-label="Fill opacity" aria-invalid="false" size="8" value="100"/>
+<span>%</span>
+<select aria-label="Fill blend mode" data-testid="fill-0-blend">
+<option value="normal" selected="">Normal</option>
+<optgroup label="Darken">
+<option value="darken">Darken</option>
+<option value="multiply">Multiply</option>
+<option value="colorBurn">Color burn</option>
+</optgroup>
+<optgroup label="Lighten">
+<option value="lighten">Lighten</option>
+<option value="screen">Screen</option>
+<option value="colorDodge">Color dodge</option>
+</optgroup>
+<optgroup label="Contrast">
+<option value="overlay">Overlay</option>
+<option value="softLight">Soft light</option>
+<option value="hardLight">Hard light</option>
+</optgroup>
+<optgroup label="Inversion">
+<option value="difference">Difference</option>
+<option value="exclusion">Exclusion</option>
+</optgroup>
+<optgroup label="Component">
+<option value="hue">Hue</option>
+<option value="saturation">Saturation</option>
+<option value="color">Color</option>
+<option value="luminosity">Luminosity</option>
+</optgroup>
+</select>
+<button type="button" aria-label="Move fill up" data-testid="fill-0-up" disabled="">↑</button>
+<button type="button" aria-label="Move fill down" data-testid="fill-0-down">↓</button>
+<button type="button" aria-label="Remove fill" data-testid="fill-0-remove">−</button>
+</div>
+<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
+<select aria-label="Fill type">
+<option value="none">none</option>
+<option value="solid" selected="">solid</option>
+<option value="linear">linear</option>
+<option value="radial">radial</option>
+<option value="image">Image</option>
+</select>
+<span style="position:relative;display:inline-flex">
+<button id="_" type="button" aria-label="Fill style" title="Fill style" aria-haspopup="menu" aria-expanded="false" data-testid="fill-bind" style="padding:0 4px;line-height:1">
+<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+<circle cx="3" cy="3" r="1.5" fill="currentColor">
+</circle>
+<circle cx="9" cy="3" r="1.5" fill="currentColor">
+</circle>
+<circle cx="3" cy="9" r="1.5" fill="currentColor">
+</circle>
+<circle cx="9" cy="9" r="1.5" fill="currentColor">
+</circle>
+</svg>
+</button>
+</span>
+</div>
+<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
+<input type="color" aria-label="Fill colour picker" data-testid="fill-colour-picker" title="Fill colour picker" style="width:28px;height:24px;padding:0;border:none;background:none" value="#2b8a3e"/>
+<input type="text" aria-label="Fill colour" aria-invalid="false" size="8" value="#2b8a3e"/>
+<input type="text" aria-label="Fill alpha" aria-invalid="false" size="8" value="1"/>
+</div>
+<div role="group" aria-label="Fill swatches" data-testid="fill-swatches" style="display:flex;flex-wrap:wrap;gap:4px;margin:4px 0">
+<button type="button" aria-label="Fill swatch #000000" aria-pressed="false" data-testid="fill-swatch-000000" title="#000000" style="width:18px;height:18px;padding:0;border-radius:3px;border:1px solid rgba(128, 128, 128, 0.6);background:#000000;cursor:pointer;opacity:1">
+</button>
+<button type="button" aria-label="Fill swatch #ffffff" aria-pressed="false" data-testid="fill-swatch-ffffff" title="#ffffff" style="width:18px;height:18px;padding:0;border-radius:3px;border:1px solid rgba(128, 128, 128, 0.6);background:#ffffff;cursor:pointer;opacity:1">
+</button>
+<button type="button" aria-label="Fill swatch #757575" aria-pressed="false" data-testid="fill-swatch-757575" title="#757575" style="width:18px;height:18px;padding:0;border-radius:3px;border:1px solid rgba(128, 128, 128, 0.6);background:#757575;cursor:pointer;opacity:1">
+</button>
+<button type="button" aria-label="Fill swatch #d9d9d9" aria-pressed="false" data-testid="fill-swatch-d9d9d9" title="#d9d9d9" style="width:18px;height:18px;padding:0;border-radius:3px;border:1px solid rgba(128, 128, 128, 0.6);background:#d9d9d9;cursor:pointer;opacity:1">
+</button>
+<button type="button" aria-label="Fill swatch #f24822" aria-pressed="false" data-testid="fill-swatch-f24822" title="#f24822" style="width:18px;height:18px;padding:0;border-radius:3px;border:1px solid rgba(128, 128, 128, 0.6);background:#f24822;cursor:pointer;opacity:1">
+</button>
+<button type="button" aria-label="Fill swatch #ff8a00" aria-pressed="false" data-testid="fill-swatch-ff8a00" title="#ff8a00" style="width:18px;height:18px;padding:0;border-radius:3px;border:1px solid rgba(128, 128, 128, 0.6);background:#ff8a00;cursor:pointer;opacity:1">
+</button>
+<button type="button" aria-label="Fill swatch #ffcd29" aria-pressed="false" data-testid="fill-swatch-ffcd29" title="#ffcd29" style="width:18px;height:18px;padding:0;border-radius:3px;border:1px solid rgba(128, 128, 128, 0.6);background:#ffcd29;cursor:pointer;opacity:1">
+</button>
+<button type="button" aria-label="Fill swatch #14ae5c" aria-pressed="false" data-testid="fill-swatch-14ae5c" title="#14ae5c" style="width:18px;height:18px;padding:0;border-radius:3px;border:1px solid rgba(128, 128, 128, 0.6);background:#14ae5c;cursor:pointer;opacity:1">
+</button>
+<button type="button" aria-label="Fill swatch #0fa5a0" aria-pressed="false" data-testid="fill-swatch-0fa5a0" title="#0fa5a0" style="width:18px;height:18px;padding:0;border-radius:3px;border:1px solid rgba(128, 128, 128, 0.6);background:#0fa5a0;cursor:pointer;opacity:1">
+</button>
+<button type="button" aria-label="Fill swatch #0d99ff" aria-pressed="false" data-testid="fill-swatch-0d99ff" title="#0d99ff" style="width:18px;height:18px;padding:0;border-radius:3px;border:1px solid rgba(128, 128, 128, 0.6);background:#0d99ff;cursor:pointer;opacity:1">
+</button>
+<button type="button" aria-label="Fill swatch #9747ff" aria-pressed="false" data-testid="fill-swatch-9747ff" title="#9747ff" style="width:18px;height:18px;padding:0;border-radius:3px;border:1px solid rgba(128, 128, 128, 0.6);background:#9747ff;cursor:pointer;opacity:1">
+</button>
+<button type="button" aria-label="Fill swatch #ff24bd" aria-pressed="false" data-testid="fill-swatch-ff24bd" title="#ff24bd" style="width:18px;height:18px;padding:0;border-radius:3px;border:1px solid rgba(128, 128, 128, 0.6);background:#ff24bd;cursor:pointer;opacity:1">
+</button>
+</div>
+</div>
+<div role="group" aria-label="Fill 2" data-testid="fill-row-1">
+<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
+<label>
+<input type="checkbox" aria-label="Fill 2 visible" data-testid="fill-1-visible" checked=""/> <!-- -->visible</label>
+<input type="text" aria-label="Fill 2 opacity" aria-invalid="false" size="8" value="100"/>
+<span>%</span>
+<select aria-label="Fill 2 blend mode" data-testid="fill-1-blend">
+<option value="normal" selected="">Normal</option>
+<optgroup label="Darken">
+<option value="darken">Darken</option>
+<option value="multiply">Multiply</option>
+<option value="colorBurn">Color burn</option>
+</optgroup>
+<optgroup label="Lighten">
+<option value="lighten">Lighten</option>
+<option value="screen">Screen</option>
+<option value="colorDodge">Color dodge</option>
+</optgroup>
+<optgroup label="Contrast">
+<option value="overlay">Overlay</option>
+<option value="softLight">Soft light</option>
+<option value="hardLight">Hard light</option>
+</optgroup>
+<optgroup label="Inversion">
+<option value="difference">Difference</option>
+<option value="exclusion">Exclusion</option>
+</optgroup>
+<optgroup label="Component">
+<option value="hue">Hue</option>
+<option value="saturation">Saturation</option>
+<option value="color">Color</option>
+<option value="luminosity">Luminosity</option>
+</optgroup>
+</select>
+<button type="button" aria-label="Move fill 2 up" data-testid="fill-1-up">↑</button>
+<button type="button" aria-label="Move fill 2 down" data-testid="fill-1-down" disabled="">↓</button>
+<button type="button" aria-label="Remove fill 2" data-testid="fill-1-remove">−</button>
+</div>
+<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
+<select aria-label="Fill 2 type">
+<option value="none">none</option>
+<option value="solid" selected="">solid</option>
+<option value="linear">linear</option>
+<option value="radial">radial</option>
+</select>
+</div>
+<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
+<input type="color" aria-label="Fill 2 colour picker" data-testid="fill-2-colour-picker" title="Fill 2 colour picker" style="width:28px;height:24px;padding:0;border:none;background:none" value="#ff0000"/>
+<input type="text" aria-label="Fill 2 colour" aria-invalid="false" size="8" value="#ff0000"/>
+<input type="text" aria-label="Fill 2 alpha" aria-invalid="false" size="8" value="1"/>
+</div>
+<div role="group" aria-label="Fill 2 swatches" data-testid="fill-2-swatches" style="display:flex;flex-wrap:wrap;gap:4px;margin:4px 0">
+<button type="button" aria-label="Fill 2 swatch #000000" aria-pressed="false" data-testid="fill-2-swatch-000000" title="#000000" style="width:18px;height:18px;padding:0;border-radius:3px;border:1px solid rgba(128, 128, 128, 0.6);background:#000000;cursor:pointer;opacity:1">
+</button>
+<button type="button" aria-label="Fill 2 swatch #ffffff" aria-pressed="false" data-testid="fill-2-swatch-ffffff" title="#ffffff" style="width:18px;height:18px;padding:0;border-radius:3px;border:1px solid rgba(128, 128, 128, 0.6);background:#ffffff;cursor:pointer;opacity:1">
+</button>
+<button type="button" aria-label="Fill 2 swatch #757575" aria-pressed="false" data-testid="fill-2-swatch-757575" title="#757575" style="width:18px;height:18px;padding:0;border-radius:3px;border:1px solid rgba(128, 128, 128, 0.6);background:#757575;cursor:pointer;opacity:1">
+</button>
+<button type="button" aria-label="Fill 2 swatch #d9d9d9" aria-pressed="false" data-testid="fill-2-swatch-d9d9d9" title="#d9d9d9" style="width:18px;height:18px;padding:0;border-radius:3px;border:1px solid rgba(128, 128, 128, 0.6);background:#d9d9d9;cursor:pointer;opacity:1">
+</button>
+<button type="button" aria-label="Fill 2 swatch #f24822" aria-pressed="false" data-testid="fill-2-swatch-f24822" title="#f24822" style="width:18px;height:18px;padding:0;border-radius:3px;border:1px solid rgba(128, 128, 128, 0.6);background:#f24822;cursor:pointer;opacity:1">
+</button>
+<button type="button" aria-label="Fill 2 swatch #ff8a00" aria-pressed="false" data-testid="fill-2-swatch-ff8a00" title="#ff8a00" style="width:18px;height:18px;padding:0;border-radius:3px;border:1px solid rgba(128, 128, 128, 0.6);background:#ff8a00;cursor:pointer;opacity:1">
+</button>
+<button type="button" aria-label="Fill 2 swatch #ffcd29" aria-pressed="false" data-testid="fill-2-swatch-ffcd29" title="#ffcd29" style="width:18px;height:18px;padding:0;border-radius:3px;border:1px solid rgba(128, 128, 128, 0.6);background:#ffcd29;cursor:pointer;opacity:1">
+</button>
+<button type="button" aria-label="Fill 2 swatch #14ae5c" aria-pressed="false" data-testid="fill-2-swatch-14ae5c" title="#14ae5c" style="width:18px;height:18px;padding:0;border-radius:3px;border:1px solid rgba(128, 128, 128, 0.6);background:#14ae5c;cursor:pointer;opacity:1">
+</button>
+<button type="button" aria-label="Fill 2 swatch #0fa5a0" aria-pressed="false" data-testid="fill-2-swatch-0fa5a0" title="#0fa5a0" style="width:18px;height:18px;padding:0;border-radius:3px;border:1px solid rgba(128, 128, 128, 0.6);background:#0fa5a0;cursor:pointer;opacity:1">
+</button>
+<button type="button" aria-label="Fill 2 swatch #0d99ff" aria-pressed="false" data-testid="fill-2-swatch-0d99ff" title="#0d99ff" style="width:18px;height:18px;padding:0;border-radius:3px;border:1px solid rgba(128, 128, 128, 0.6);background:#0d99ff;cursor:pointer;opacity:1">
+</button>
+<button type="button" aria-label="Fill 2 swatch #9747ff" aria-pressed="false" data-testid="fill-2-swatch-9747ff" title="#9747ff" style="width:18px;height:18px;padding:0;border-radius:3px;border:1px solid rgba(128, 128, 128, 0.6);background:#9747ff;cursor:pointer;opacity:1">
+</button>
+<button type="button" aria-label="Fill 2 swatch #ff24bd" aria-pressed="false" data-testid="fill-2-swatch-ff24bd" title="#ff24bd" style="width:18px;height:18px;padding:0;border-radius:3px;border:1px solid rgba(128, 128, 128, 0.6);background:#ff24bd;cursor:pointer;opacity:1">
+</button>
+</div>
+</div>
+</fieldset>
+<fieldset>
+<legend>Stroke</legend>
+<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
+<label>
+<input type="checkbox" aria-label="Stroke"/> <!-- -->stroke</label>
+</div>
+</fieldset>
+<fieldset>
+<legend>Layer</legend>
+<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
+<input type="range" aria-label="Opacity" aria-valuetext="1" min="0" max="1" step="0.01" value="1"/>
+<output aria-label="Opacity value">1</output>
+<span style="position:relative;display:inline-flex">
+<button id="_" type="button" aria-label="Opacity variable" title="Opacity variable" aria-haspopup="menu" aria-expanded="false" data-testid="opacity-bind" style="padding:0 4px;line-height:1">
+<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+<circle cx="3" cy="3" r="1.5" fill="currentColor">
+</circle>
+<circle cx="9" cy="3" r="1.5" fill="currentColor">
+</circle>
+<circle cx="3" cy="9" r="1.5" fill="currentColor">
+</circle>
+<circle cx="9" cy="9" r="1.5" fill="currentColor">
+</circle>
+</svg>
+</button>
+</span>
+</div>
+<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
+<select aria-label="Blend mode" data-testid="layer-blend">
+<option value="normal" selected="">Normal</option>
+<optgroup label="Darken">
+<option value="darken">Darken</option>
+<option value="multiply">Multiply</option>
+<option value="colorBurn">Color burn</option>
+</optgroup>
+<optgroup label="Lighten">
+<option value="lighten">Lighten</option>
+<option value="screen">Screen</option>
+<option value="colorDodge">Color dodge</option>
+</optgroup>
+<optgroup label="Contrast">
+<option value="overlay">Overlay</option>
+<option value="softLight">Soft light</option>
+<option value="hardLight">Hard light</option>
+</optgroup>
+<optgroup label="Inversion">
+<option value="difference">Difference</option>
+<option value="exclusion">Exclusion</option>
+</optgroup>
+<optgroup label="Component">
+<option value="hue">Hue</option>
+<option value="saturation">Saturation</option>
+<option value="color">Color</option>
+<option value="luminosity">Luminosity</option>
+</optgroup>
+</select>
+</div>
+</fieldset>
+<fieldset>
+<legend>Corner radii</legend>
+<div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
+<button type="button" aria-label="Link corner radii" aria-pressed="true">link</button>
+<input type="text" aria-label="Corner radius top left" aria-invalid="false" size="8" value="0"/>
+<input type="text" aria-label="Corner radius top right" aria-invalid="false" size="8" value="0"/>
+<input type="text" aria-label="Corner radius bottom right" aria-invalid="false" size="8" value="0"/>
+<input type="text" aria-label="Corner radius bottom left" aria-invalid="false" size="8" value="0"/>
+<span style="position:relative;display:inline-flex">
+<button id="_" type="button" aria-label="Corner radius variable" title="Corner radius variable" aria-haspopup="menu" aria-expanded="false" data-testid="corner-radius-bind" style="padding:0 4px;line-height:1">
+<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+<circle cx="3" cy="3" r="1.5" fill="currentColor">
+</circle>
+<circle cx="9" cy="3" r="1.5" fill="currentColor">
+</circle>
+<circle cx="3" cy="9" r="1.5" fill="currentColor">
+</circle>
+<circle cx="9" cy="9" r="1.5" fill="currentColor">
+</circle>
+</svg>
+</button>
+</span>
+</div>
+</fieldset>
+</aside>

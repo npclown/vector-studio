@@ -61,7 +61,7 @@ The editor passed the pre-alpha gate with these misses disclosed. The [exit reco
 - **Memory** on the stress document at device pixel ratio 2: the measured floor is 250.0 to 251.4 MB against a 256,000,000-byte bound. It is not verified under the bound and could exceed it.
 - **Lower-tier GPUs** (integrated graphics) are not measured; the user decided no lower-tier check runs before this alpha.
 - **Presentation latency** (pointer to screen) is unverified, and batch geometry throughput misses its target.
-- **Known intermittent bug**: sometimes a drag stops applying moves and its release is lost. An autosave write was seen during the press both times it occurred; the cause is not yet found.
+- **Known intermittent bug**: sometimes a drag stops applying moves and its release is lost. An autosave write was seen during the press both times it occurred; the cause is not yet found. Since 2026-12-23 a drag survives a lost focus or pointer capture and a missed release, which may be the cause; the bug itself was not reproduced ([V-44](docs/plans/viz-v44-drag-focus-loss-contract.md)).
 - **Other known costs**: the first frame of 10,000 miter-joined rectangles takes about 20 s, a keystroke takes 331 to 353 ms (median) in a text node grown to 16,384 units, and input with a real Korean IME is not verified.
 - **Geometry**: precision is unverified (A04), and the [P3 exit record](docs/evidence/p3-exit/5ddec4e/README.md) discloses known defect classes (an A01 crack, A02 and A08 inconclusive).
 

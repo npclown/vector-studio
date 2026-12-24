@@ -540,7 +540,7 @@ describe('V32-E3 the clipboard carries images', () => {
 });
 
 describe('V32-M6 an image paint through a flip and a boolean', () => {
-  it('a flip leaves the image paint unchanged and still mirrors a gradient', () => {
+  it('a flip mirrors the image paint (V-67) and a gradient', () => {
     const target = editor();
     const [r1] = ok(target, { type: 'insertImages', assets: [a], at });
     const gradient = {
@@ -558,7 +558,14 @@ describe('V32-M6 an image paint through a flip and a boolean', () => {
     mirrorContent(draft, r1!, true, true);
     const flipped = draft.node(r1!);
     const fills = flipped !== undefined && 'fills' in flipped ? flipped.fills : [];
-    expect(fills[0]!.paint).toEqual({ kind: 'image', image: a.key, scaleMode: 'fill', scale: 1 });
+    expect(fills[0]!.paint).toEqual({
+      kind: 'image',
+      image: a.key,
+      scaleMode: 'fill',
+      scale: 1,
+      flipX: true,
+      flipY: true,
+    });
     expect(fills[1]!.paint).toMatchObject({ transform: [-1, -0, -0, -1, 1, 1] });
   });
 

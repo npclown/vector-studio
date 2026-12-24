@@ -42,7 +42,7 @@ The MVP requirements below describe the intended editor, not a claim that the gr
 - Mask group
 - Simplified symbol and symbol instance
 
-Images are supported as an image fill paint since 2026-11-12 (requested by the user; [V-32 contract](plans/viz-v32-image-contract.md)): pasting, dropping or placing a PNG, JPEG, WebP or GIF image creates a rectangle filled with it, and any fillable shape can take an image fill (fill, fit, stretch or tile). Image strokes, crop mode, image adjustments and animated images are deferred.
+Images are supported as an image fill paint since 2026-11-12 (requested by the user; [V-32 contract](plans/viz-v32-image-contract.md)): pasting, dropping or placing a PNG, JPEG, WebP or GIF image creates a rectangle filled with it, and any fillable shape can take an image fill (fill, fit, stretch or tile), as can a layer of a component instance as its override (since 2026-12-24, requested by the user; [V-68 contract](plans/viz-v68-instance-image-fill-contract.md)). Image strokes, crop mode, image adjustments and animated images are deferred.
 
 ## Path editing
 
@@ -107,14 +107,14 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 
 ## Editing behavior
 
-- Click, additive, and marquee selection
+- Click, additive, and marquee selection, with an outline that shows on any colour (since 2026-12-24; [V-65 contract](plans/viz-v65-selection-outline-contract.md))
 - Move, resize, and rotate
 - Shift draws square boxes and keeps proportions while resizing; Alt draws and resizes from the centre (since 2026-12-23, requested by the user; [V-47 contract](plans/viz-v47-drag-modifiers-contract.md))
 - Grouping and layer reordering, also by dragging rows in the layer tree, within a container or into another ([V-48 contract](plans/viz-v48-layer-drag-contract.md))
 - Copying the style of one layer (fills, stroke, effects, opacity, blend mode, corner radii, text style) and pasting it onto others (since 2026-12-23, approved by the user; [V-54 contract](plans/viz-v54-copy-style-contract.md))
 - Duplicating a page with its layers, guides, background and grid (since 2026-12-23, approved by the user; [V-55 contract](plans/viz-v55-duplicate-page-contract.md))
 - Align and distribute
-- Flip horizontal and vertical, in place (since 2026-12-23, approved by the user; [V-53 contract](plans/viz-v53-flip-contract.md)); images, text and instances keep their own direction
+- Flip horizontal and vertical, in place (since 2026-12-23, approved by the user; [V-53 contract](plans/viz-v53-flip-contract.md)); images, text and instance content mirror too since 2026-12-24 ([V-67](plans/viz-v67-flip-content-contract.md)), and only custom shapes keep their direction
 - Snapping to object/frame edges and centers, equal spacing, and rotation angles
 - Rulers, page guides and frame layout grids (grid, columns, rows), with snapping to guides and grid lines (since 2026-11-12, requested by the user; [V-38 contract](plans/viz-v38-rulers-guides-grids-contract.md))
 - A per-page canvas background colour and a canvas-wide grid with its colour and size, shown with the Grids toggle (since 2026-11-13, requested by the user; [V-41 contract](plans/viz-v41-canvas-background-grid-contract.md))
@@ -125,7 +125,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Configurable shortcuts, which in the studio work right after a mouse press on a panel or after Enter or Escape closes a rename field (since 2026-12-23; [V-57](plans/viz-v57-canvas-focus-contract.md) and [V-58](plans/viz-v58-rename-page-double-click-contract.md) contracts)
 - Alt-drag duplication and keyboard nudging
 - Overlap-selection cycling and frame-entry editing
-- Minimal layer and property panels
+- Minimal layer and property panels; every property field shows its name and every menu shows words, and by default the studio shows no debugging panel, and its sample Star panel only for a selected star (since 2026-12-24, [V-62](plans/viz-v62-panel-names-contract.md))
 
 All persistent changes occur through commands and transactions. Continuous pointer movement and text input are merged into useful history steps. Selection, hover, viewport, and panel state are not document history.
 

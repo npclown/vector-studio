@@ -41,7 +41,7 @@ Alternatives not chosen: an overflow "more" menu hides tools and needs new keybo
 ## 4. Limits
 
 - Below 640 px the bar is not specified: the two sidebars alone take 520 px.
-- From 894 to 986 px (container fonts) the Sides field adds a toolbar row, so choosing the polygon tool there makes the canvas 34 px shorter and recreates its renderer. Outside that range the row count is the same with both tools.
+- From 894 to 986 px (container fonts) the Sides field adds a toolbar row, so choosing the polygon tool there makes the canvas 34 px shorter and recreates its renderer (since [V-63](viz-v63-canvas-resize-contract.md) the renderer resizes in place). Outside that range the row count is the same with both tools.
 - In the two-row layout Tab still goes file controls, toolbar, view toggles, zoom: the DOM order is unchanged.
 
 ## 5. Documents to update with the change

@@ -1,4 +1,4 @@
-import type { RendererFactory, RendererHandle } from '@vector-studio/react';
+import type { RendererFactory } from '@vector-studio/react';
 import { benchBackendOptions, pageBench } from './e26-bench';
 import {
   createGlyphRasterLog,
@@ -76,6 +76,8 @@ export const createWebGpuRenderer =
     const bench = pageBench();
     // M6c-U4: under `?test=1` the host's service calls the port through a log (the probe does not).
     let rasterLog: GlyphRasterLog | null = null;
+    // V-63: registers the text probe again for a new canvas size (`?test=1` only).
+    let probeAt: ((next: typeof size) => void) | null = null;
     const factory = host.createWebGpuRendererFactory({
       imageSource,
       wasm: async () => {
@@ -140,16 +142,20 @@ export const createWebGpuRenderer =
             const recorder = new probe.SceneRecorder();
             const renderer = recorder.wrap(service);
             log.setGeneration(() => recorder.newestTextGeneration());
-            releases.push(
-              probe.attachTextProbe({
+            let detachProbe: (() => void) | null = null;
+            probeAt = (next) => {
+              detachProbe?.();
+              detachProbe = probe.attachTextProbe({
                 recorder,
-                size,
+                size: next,
                 glyphRaster,
                 createBackend: () => new webgpu.WebGpuBackend({ frameCaptureForTesting: true }),
                 createService: (target) =>
                   new core.PrimitiveRendererService(target, hostRendererOptions(glyphRaster)),
-              }),
-            );
+              });
+            };
+            probeAt(size);
+            releases.push(() => detachProbe?.());
             return { renderer };
           }
         : undefined,
@@ -162,6 +168,12 @@ export const createWebGpuRenderer =
             }
           : undefined,
     });
-    const handle: RendererHandle = await factory(canvas, size);
-    return handle;
+    const handle = await factory(canvas, size);
+    return {
+      ...handle,
+      resize: (next) => {
+        handle.resize(next);
+        probeAt?.(next);
+      },
+    };
   };

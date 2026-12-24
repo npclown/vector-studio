@@ -11,6 +11,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { inTextEditFocus } from './color-controls.js';
+import { Captioned } from './fields.js';
 import {
   canListInstalled,
   createCanDraw,
@@ -83,6 +84,7 @@ type Offer = Readonly<{
 
 export function FontField({
   label,
+  caption,
   value,
   identity,
   disabled,
@@ -91,6 +93,8 @@ export function FontField({
   onLeaveTextEdit,
 }: {
   label: string;
+  /** V62-N1: the visible name above the field, a part of `label`. */
+  caption: string;
   /** The shown family, or null when mixed. */
   value: string | null;
   /** What the field edits, as `TextField`'s. */
@@ -356,151 +360,150 @@ export function FontField({
 
   let index = -1;
   return (
-    <span style={{ position: 'relative', display: 'inline-flex' }}>
-      <input
-        ref={input}
-        type="text"
-        role="combobox"
-        aria-label={label}
-        aria-autocomplete="list"
-        aria-expanded={open}
-        aria-controls={`${id}-list`}
-        aria-activedescendant={open && active >= 0 ? `${id}-${active}` : undefined}
-        aria-invalid={invalid}
-        autoComplete="off"
-        spellCheck={false}
-        data-mixed={value === null ? 'true' : undefined}
-        placeholder={value === null ? 'mixed' : undefined}
-        value={draft}
-        disabled={disabled}
-        size={8}
-        style={{ paddingRight: 18 }}
-        onChange={(event) => {
-          setDraft(event.currentTarget.value);
-          setMoved(null);
-          if (!open) openList();
-        }}
-        onKeyDown={onKeyDown}
-        onBlur={onBlur}
-        data-text-edit-focus=""
-      />
-      <button
-        ref={trigger}
-        type="button"
-        tabIndex={-1}
-        aria-label="Show fonts"
-        title="Show fonts"
-        aria-expanded={open}
-        aria-controls={`${id}-list`}
-        data-testid="font-list-button"
-        disabled={disabled}
-        // The press never takes focus: opening gives it to the field.
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={() => {
-          input.current?.focus({ preventScroll: true });
-          if (open) {
-            close();
-            return;
-          }
-          openList();
-          input.current?.select();
-        }}
-        onBlur={(event) => {
-          if (!inTextEditFocus(event.relatedTarget)) onLeaveTextEdit();
-        }}
-        data-text-edit-focus=""
-        style={{
-          position: 'absolute',
-          top: 1,
-          bottom: 1,
-          right: 1,
-          width: 16,
-          padding: 0,
-          display: 'grid',
-          placeItems: 'center',
-          border: 'none',
-          background: 'none',
-        }}
-      >
-        <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true">
-          <path d="M1 2.5 L4 5.5 L7 2.5" fill="none" stroke="currentColor" strokeWidth="1.2" />
-        </svg>
-      </button>
-      {open && (
-        <div
-          ref={popup}
-          data-testid="font-list"
-          // A press in the list, its scrollbar included, leaves focus in the field.
+    <Captioned caption={caption}>
+      <span style={{ display: 'flex' }}>
+        <input
+          ref={input}
+          type="text"
+          role="combobox"
+          aria-label={label}
+          aria-autocomplete="list"
+          aria-expanded={open}
+          aria-controls={`${id}-list`}
+          aria-activedescendant={open && active >= 0 ? `${id}-${active}` : undefined}
+          aria-invalid={invalid}
+          autoComplete="off"
+          spellCheck={false}
+          data-mixed={value === null ? 'true' : undefined}
+          placeholder={value === null ? 'mixed' : undefined}
+          value={draft}
+          disabled={disabled}
+          size={8}
+          style={{ flex: '1 1 0', minWidth: 0, boxSizing: 'border-box' }}
+          onChange={(event) => {
+            setDraft(event.currentTarget.value);
+            setMoved(null);
+            if (!open) openList();
+          }}
+          onKeyDown={onKeyDown}
+          onBlur={onBlur}
+          data-text-edit-focus=""
+        />
+        <button
+          ref={trigger}
+          type="button"
+          tabIndex={-1}
+          aria-label="Show fonts"
+          title="Show fonts"
+          aria-expanded={open}
+          aria-controls={`${id}-list`}
+          data-testid="font-list-button"
+          disabled={disabled}
+          // The press never takes focus: opening gives it to the field.
           onMouseDown={(event) => event.preventDefault()}
-          // A `<label>` around the field must not move the focus of a choice back to it.
-          onClick={(event) => event.preventDefault()}
+          onClick={() => {
+            input.current?.focus({ preventScroll: true });
+            if (open) {
+              close();
+              return;
+            }
+            openList();
+            input.current?.select();
+          }}
+          onBlur={(event) => {
+            if (!inTextEditFocus(event.relatedTarget)) onLeaveTextEdit();
+          }}
+          data-text-edit-focus=""
           style={{
-            ...(place ?? { position: 'fixed', visibility: 'hidden' }),
-            zIndex: 1000,
-            width: LIST_WIDTH,
-            boxSizing: 'border-box',
-            overflowY: 'auto',
-            overscrollBehavior: 'contain',
-            padding: '4px 0',
-            background: 'var(--vs-bg, #fff)',
-            border: '1px solid rgba(128, 128, 128, 0.5)',
-            borderRadius: 6,
-            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.2)',
+            flex: 'none',
+            width: 16,
+            padding: 0,
+            display: 'grid',
+            placeItems: 'center',
+            border: 'none',
+            background: 'none',
           }}
         >
-          <div role="listbox" id={`${id}-list`} aria-label="Fonts">
-            {groups.map((group) => (
-              <div
-                key={group.label ?? 'rows'}
-                role={group.label === null ? 'presentation' : 'group'}
-                aria-label={group.label ?? undefined}
-              >
-                {group.label !== null && (
-                  <div aria-hidden="true" style={{ padding: '4px 8px', opacity: 0.7 }}>
-                    {group.label}
-                  </div>
-                )}
-                {group.options.map((option) => {
-                  index += 1;
-                  const at = index;
-                  const family = option.kind === 'font' ? option.entry.family : null;
-                  const current =
-                    value !== null && family !== null && foldName(family) === foldName(value);
-                  return (
-                    <div
-                      key={option.kind === 'font' ? `font ${option.entry.family}` : option.kind}
-                      id={`${id}-${at}`}
-                      role="option"
-                      aria-selected={current}
-                      data-index={at}
-                      data-active={at === active ? '' : undefined}
-                      data-family={family ?? undefined}
-                      data-testid={option.kind === 'font' ? 'font-option' : `font-${option.kind}`}
-                      title={family ?? undefined}
-                      onClick={() => choose(option, true)}
-                      style={{
-                        ...ROW_STYLE,
-                        ...(at === active ? { background: 'var(--vs-hover, #f0f0f0)' } : {}),
-                        ...(current ? { fontWeight: 600 } : {}),
-                      }}
-                    >
-                      <OptionText option={option} />
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
-          </div>
-          <p
-            role="status"
-            data-testid="font-note"
-            style={{ margin: 0, padding: note === null ? 0 : '4px 8px' }}
+          <svg width="8" height="8" viewBox="0 0 8 8" aria-hidden="true">
+            <path d="M1 2.5 L4 5.5 L7 2.5" fill="none" stroke="currentColor" strokeWidth="1.2" />
+          </svg>
+        </button>
+        {open && (
+          <div
+            ref={popup}
+            data-testid="font-list"
+            // A press in the list, its scrollbar included, leaves focus in the field.
+            onMouseDown={(event) => event.preventDefault()}
+            // The caption's `<label>` must not move the focus of a choice back to it.
+            onClick={(event) => event.preventDefault()}
+            style={{
+              ...(place ?? { position: 'fixed', visibility: 'hidden' }),
+              zIndex: 1000,
+              width: LIST_WIDTH,
+              boxSizing: 'border-box',
+              overflowY: 'auto',
+              overscrollBehavior: 'contain',
+              padding: '4px 0',
+              background: 'var(--vs-bg, #fff)',
+              border: '1px solid rgba(128, 128, 128, 0.5)',
+              borderRadius: 6,
+              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.2)',
+            }}
           >
-            {note === null ? '' : NOTES[note]}
-          </p>
-        </div>
-      )}
-    </span>
+            <div role="listbox" id={`${id}-list`} aria-label="Fonts">
+              {groups.map((group) => (
+                <div
+                  key={group.label ?? 'rows'}
+                  role={group.label === null ? 'presentation' : 'group'}
+                  aria-label={group.label ?? undefined}
+                >
+                  {group.label !== null && (
+                    <div aria-hidden="true" style={{ padding: '4px 8px', opacity: 0.7 }}>
+                      {group.label}
+                    </div>
+                  )}
+                  {group.options.map((option) => {
+                    index += 1;
+                    const at = index;
+                    const family = option.kind === 'font' ? option.entry.family : null;
+                    const current =
+                      value !== null && family !== null && foldName(family) === foldName(value);
+                    return (
+                      <div
+                        key={option.kind === 'font' ? `font ${option.entry.family}` : option.kind}
+                        id={`${id}-${at}`}
+                        role="option"
+                        aria-selected={current}
+                        data-index={at}
+                        data-active={at === active ? '' : undefined}
+                        data-family={family ?? undefined}
+                        data-testid={option.kind === 'font' ? 'font-option' : `font-${option.kind}`}
+                        title={family ?? undefined}
+                        onClick={() => choose(option, true)}
+                        style={{
+                          ...ROW_STYLE,
+                          ...(at === active ? { background: 'var(--vs-hover, #f0f0f0)' } : {}),
+                          ...(current ? { fontWeight: 600 } : {}),
+                        }}
+                      >
+                        <OptionText option={option} />
+                      </div>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+            <p
+              role="status"
+              data-testid="font-note"
+              style={{ margin: 0, padding: note === null ? 0 : '4px 8px' }}
+            >
+              {note === null ? '' : NOTES[note]}
+            </p>
+          </div>
+        )}
+      </span>
+    </Captioned>
   );
 }
 

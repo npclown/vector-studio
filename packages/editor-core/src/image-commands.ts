@@ -5,7 +5,9 @@ import {
   validateNode,
   type DocumentV8,
   type Fill,
+  type FillPaint,
   type ImageAsset,
+  type ImagePaint,
   type ImageScaleMode,
   type NodeV8,
 } from '@vector-studio/model';
@@ -46,13 +48,13 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-type ReadAsset = Readonly<{ key: string; asset: ImageAsset }>;
+export type ReadAsset = Readonly<{ key: string; asset: ImageAsset }>;
 
 /**
  * V32-E1: an `ImageAssetInput` checked with the model's table rules (V32-M1, M2: key, magic
  * bytes, sizes), or `editor.image-invalid` at `path`.
  */
-function readAsset(value: unknown, path: string): ReadAsset | Failure {
+export function readAsset(value: unknown, path: string): ReadAsset | Failure {
   if (!isPlainRecord(value)) return fail('editor.image-invalid', path);
   const { key, mimeType, width, height, data } = value;
   const asset = validateImageAsset(key, { mimeType, width, height, data });
@@ -63,7 +65,7 @@ function readAsset(value: unknown, path: string): ReadAsset | Failure {
  * The table with `reads` added (V32-E1): a key already present with another entry is
  * `editor.image-invalid` at the asset's path; an identical entry is a no-op.
  */
-function withAssets(
+export function withAssets(
   table: DocumentV8['images'],
   reads: readonly ReadAsset[],
   paths: readonly string[],
@@ -257,21 +259,28 @@ export function setImageFill(
   if ('ok' in table) return table;
   const targets = nodes.filter((node): node is Filled => 'fills' in node);
   if (targets.length === 0) return fail('editor.image-no-target', '/ids');
-  const paint = {
-    kind: 'image' as const,
+  // V67-E2: an image that replaces an image keeps its flips.
+  const paintOver = (old: FillPaint | undefined): ImagePaint => ({
+    kind: 'image',
     image: read.key,
     scaleMode: mode ?? 'fill',
     scale: 1,
-  };
+    ...(old !== undefined && isImagePaint(old)
+      ? {
+          ...(old.flipX === true ? { flipX: true } : {}),
+          ...(old.flipY === true ? { flipY: true } : {}),
+        }
+      : {}),
+  });
   return commit(
     document,
     targets.map((node) => ({
       ...node,
       fills:
         node.fills.length === 0
-          ? [paintFill(paint)]
+          ? [paintFill(paintOver(undefined))]
           : node.fills.map((fill, index) =>
-              index === node.fills.length - 1 ? { ...fill, paint } : fill,
+              index === node.fills.length - 1 ? { ...fill, paint: paintOver(fill.paint) } : fill,
             ),
     })),
     table.images,

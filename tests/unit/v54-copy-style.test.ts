@@ -435,7 +435,7 @@ describe('V54-A03 instances', () => {
     }
   });
 
-  it("leaves an instance's fills for an image fill", () => {
+  it("makes an image fill an instance's override (V-68)", () => {
     const target = editor();
     const { symbol, instances } = withInstances(target, 1);
     const [image] = ok(target, {
@@ -445,9 +445,8 @@ describe('V54-A03 instances', () => {
     });
     styleOf(target, image!, { stroke: STROKE });
     transfer(target, image!, instances[0]!);
-    expect(overrides(target, instances[0]!)).toEqual({
-      [symbol]: { stroke: node(target, image!).stroke },
-    });
+    const { fills, stroke } = node(target, image!);
+    expect(overrides(target, instances[0]!)).toEqual({ [symbol]: { fills, stroke } });
   });
 });
 

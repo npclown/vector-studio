@@ -552,9 +552,17 @@ export type DocumentCommand =
   | Readonly<{ type: 'setInstanceVariant'; id: string; values: Readonly<Record<string, string>> }>
   /**
    * Sets property overrides of the source node `node` (the source itself included) inside
-   * instance `id`; a value equal to the source node's removes that field. Returns empty `ids`.
+   * instance `id`; a value equal to the source node's removes that field. `assets` are images
+   * that `props.fills` names, added to the image table in the same step (V-68). Returns empty
+   * `ids`.
    */
-  | Readonly<{ type: 'setInstanceOverride'; id: string; node: string; props: NodeOverride }>
+  | Readonly<{
+      type: 'setInstanceOverride';
+      id: string;
+      node: string;
+      props: NodeOverride;
+      assets?: readonly ImageAssetInput[];
+    }>
   /** Removes the property and text overrides of `node` in instance `id`, or every one. */
   | Readonly<{ type: 'resetInstanceOverrides'; id: string; node?: string }>
   /**
@@ -573,7 +581,8 @@ export type DocumentCommand =
   | Readonly<{ type: 'distributeNodes'; ids: readonly string[]; axis: DistributeAxis }>
   /**
    * Mirrors the nodes in place about the centre of their boxes (V-53): `horizontal` swaps left and
-   * right. Image fills, text, instance content and custom nodes keep their direction.
+   * right. Images, text and instance content mirror too (V-67); only custom nodes keep their
+   * direction.
    */
   | Readonly<{ type: 'flipNodes'; ids: readonly string[]; axis: 'horizontal' | 'vertical' }>
   /** Moves the nodes within their own parents; the last child is on top. */

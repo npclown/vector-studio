@@ -175,6 +175,16 @@ test('choosing by keyboard, filtering and Escape', async ({ page }) => {
   await expect(row(page, 'Vector Test')).toContainText('Missing');
 });
 
+test('the caption opens nothing and keeps the text edit selection', async ({ page }) => {
+  const id = await open(page);
+  await run(page, { type: 'enterTextEdit', id, anchor: 0 });
+  await run(page, { type: 'setTextSelection', anchor: 0, focus: 5 });
+  await page.locator('[data-caption]', { hasText: 'Family' }).click();
+  await expect(field(page)).toBeFocused();
+  await expect(list(page)).toHaveCount(0);
+  expect((await state(page, id)).range).toEqual([0, 5]);
+});
+
 test('leaving the field drops a search and commits a name', async ({ page }) => {
   const id = await open(page);
   const canvas = page.locator('[data-testid="canvas-host"] canvas');
