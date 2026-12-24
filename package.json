@@ -71,6 +71,7 @@
     "test:v49-text-styles": "playwright test --config playwright.v49-text-styles.config.ts",
     "test:v57-canvas-focus": "playwright test --config playwright.v57-canvas-focus.config.ts",
     "test:v58-rename-pages": "playwright test --config playwright.v58-rename-pages.config.ts",
+    "test:v64-first-draw": "playwright test --config playwright.v64-first-draw.config.ts",
     "test:e26": "playwright test --config playwright.e26.config.ts",
     "test:e41-next-host": "playwright test --config playwright.e41-studio.config.ts",
     "test:v34-next-host": "playwright test --config playwright.v34-studio.config.ts",

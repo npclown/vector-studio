@@ -182,10 +182,6 @@ describe('ST-U7 joint pipeline creation (addendum section 4.5)', () => {
       'vector-studio/e39-mesh-stencil-union-bgra8unorm-4x',
       'vector-studio/e39-mesh-stencil-joint-stroke-bgra8unorm-4x',
       'vector-studio/e39-mesh-stencil-joint-fill-bgra8unorm-4x',
-      'vector-studio/e39-mesh-stencil-trim-inside-nonzero-bgra8unorm-4x',
-      'vector-studio/e39-mesh-stencil-trim-inside-evenodd-bgra8unorm-4x',
-      'vector-studio/e39-mesh-stencil-trim-outside-nonzero-bgra8unorm-4x',
-      'vector-studio/e39-mesh-stencil-trim-outside-evenodd-bgra8unorm-4x',
       'vector-studio/p3-mesh-cover-nonzero-4x',
       'vector-studio/p3-mesh-cover-evenodd-4x',
       'vector-studio/p3-mesh-cover-joint-both-nonzero-4x',
@@ -193,6 +189,11 @@ describe('ST-U7 joint pipeline creation (addendum section 4.5)', () => {
       'vector-studio/p3-mesh-cover-joint-fill-nonzero-4x',
       'vector-studio/p3-mesh-cover-joint-fill-evenodd-4x',
       'vector-studio/p3-mesh-cover-joint-stroke-4x',
+      // V71-K3c: the trims come last.
+      'vector-studio/e39-mesh-stencil-trim-inside-nonzero-bgra8unorm-4x',
+      'vector-studio/e39-mesh-stencil-trim-inside-evenodd-bgra8unorm-4x',
+      'vector-studio/e39-mesh-stencil-trim-outside-nonzero-bgra8unorm-4x',
+      'vector-studio/e39-mesh-stencil-trim-outside-evenodd-bgra8unorm-4x',
     ]);
     const joint = fixture.descriptors.find((descriptor) => descriptor.label?.includes('joint'))!;
     const fill = fixture.descriptors.find((descriptor) => descriptor.label?.includes('mesh-fill'))!;

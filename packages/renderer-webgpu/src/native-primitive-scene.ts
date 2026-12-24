@@ -94,12 +94,15 @@ import {
   MeshStencilSequence,
   MESH_JOINT_COVERS,
   MESH_STENCIL_KINDS,
+  MESH_TRIM_KINDS,
   meshJointCoverKind,
   encodeMeshJoint,
+  isMeshTrimKind,
   type MeshCoverRule,
   type MeshJointCover,
   type MeshPipelineKind,
   type MeshStencilKind,
+  type MeshTrimKind,
 } from './mesh-pipeline.js';
 import {
   LAYER_BIND_GROUP_INDEX,
@@ -226,14 +229,17 @@ import {
   textVariantSource,
   type TextVariant,
 } from './text-pipeline.js';
-import type {
-  WebGpuCanvasContextPort,
-  WebGpuPrimitiveSceneCreationPort,
-  WebGpuPrimitiveSceneOptions,
-  WebGpuPrimitiveScenePort,
-  WebGpuPrimitiveSceneResult,
-  WebGpuResourceTracker,
-  WebGpuSceneCaptureRequestForTesting,
+import {
+  DEFERRED_PIPELINE_GROUPS,
+  type DeferredPipelineGroup,
+  type RequestedPipelineGroup,
+  type WebGpuCanvasContextPort,
+  type WebGpuPrimitiveSceneCreationPort,
+  type WebGpuPrimitiveSceneOptions,
+  type WebGpuPrimitiveScenePort,
+  type WebGpuPrimitiveSceneResult,
+  type WebGpuResourceTracker,
+  type WebGpuSceneCaptureRequestForTesting,
 } from './webgpu-platform.js';
 
 /**
@@ -325,10 +331,19 @@ interface MeshPipelineState {
   readonly stencil: MeshStencilPipelines;
   /** E39-R2: the plain cover pipelines. */
   readonly cover: MeshCoverPipelines;
+  readonly stencilSource: MeshStencilSource;
 }
 
 /** E39-R1: a target's stencil pass pipelines, by mesh coverage. */
-type MeshStencilPipelines = Readonly<Record<MeshStencilKind, GPURenderPipeline>>;
+type MeshStencilPipelines = Readonly<
+  Record<Exclude<MeshStencilKind, MeshTrimKind>, GPURenderPipeline>
+>;
+/** V71-K3: the trims of one set of stencil passes. */
+type MeshTrimPipelines = Readonly<Record<MeshTrimKind, GPURenderPipeline>>;
+/** V71-K3c: the trims by the stencil passes they go with; undefined until they were created. */
+type MeshTrimSets = { plain?: MeshTrimPipelines | null; shifted?: MeshTrimPipelines | null };
+/** The module and layout a set's stencil passes and trims share. */
+type MeshStencilSource = Readonly<{ shader: GPUShaderModule; layout: GPUPipelineLayout }>;
 /**
  * E39-R2: a variant's cover pipelines, by rule (a union mesh uses `nonzero`), and E39-R6's joint
  * covers. A mask tile pass has the two rule covers only (a mask source is never joint).
@@ -367,6 +382,14 @@ function validStrokeAlign(
     (draw.strokeAlign === 'inside' || draw.strokeAlign === 'outside') &&
     (draw.jointBoth === undefined || (draw.jointBoth === true && draw.strokeAlign === 'inside'))
   );
+}
+
+/** The pipeline of a joint draw's stencil pass or trim; the caller has checked for the trims. */
+function jointStencilPipeline(
+  stencil: MeshStencilPipelines,
+  trims: MeshTrimPipelines | null | undefined,
+): (kind: MeshStencilKind) => GPURenderPipeline {
+  return (kind) => (isMeshTrimKind(kind) ? trims![kind] : stencil[kind]);
 }
 
 /** E39-R8: the cover rule of a winding or union draw. */
@@ -517,6 +540,8 @@ type LayerDrawPipelines = Readonly<
     analytic: GPURenderPipeline;
     /** Null without the mesh path. */
     stencil: MeshStencilPipelines | null;
+    /** V71-K3c: absent or null when this set has no trims; an aligned joint is then not drawn. */
+    trims?: MeshTrimPipelines | null;
     text: GPURenderPipeline | null;
     textClip: GPURenderPipeline | null;
     /** E41 U5c: the effect composite's clip variant for this set's passes, or null. */
@@ -539,6 +564,7 @@ type ShiftedLayerPipelines = LayerDrawPipelines &
     names: readonly string[];
     /** E41 U5c: the effect composite's clip variant for the main pass and E25 passes. */
     targetCompositeClip: GPURenderPipeline | null;
+    stencilSource: MeshStencilSource | null;
   }>;
 
 /** E28 U3: an atlas page; a new texture is a new incarnation. */
@@ -1118,10 +1144,15 @@ function frozenResult(
 }
 
 class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
-  readonly shaderModulesCreated: number;
-  readonly pipelinesCreated: number;
+  readonly #meshShaderModulesCreated: number;
+  readonly #pending: Set<DeferredPipelineGroup>;
+  /** V71-K3c: the trims created so far, and how a staged scene asks for the ones it needs. */
+  readonly #trims: MeshTrimSets;
+  readonly #requestTrims: ((shifted: ShiftedLayerPipelines | null, plain: boolean) => void) | null;
   readonly meshPipelineAvailable: boolean;
-  readonly clipPipelineAvailable: boolean;
+  get clipPipelineAvailable(): boolean {
+    return this.#clip !== null;
+  }
   readonly sampleCount: 1 | 4;
   readonly #device: GPUDevice;
   readonly #context: NativeCanvasContextPort;
@@ -1133,7 +1164,7 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
   readonly #bindGroupLayout: GPUBindGroupLayout;
   readonly #vertexBuffer: GPUBuffer;
   readonly #indexBuffer: GPUBuffer;
-  readonly #staticResourceIds: readonly string[];
+  readonly #staticResourceIds: Iterable<string>;
   #target: PrimitiveTarget | null = null;
   #attachment: GPUTexture | undefined;
   #attachmentId: string | undefined;
@@ -1154,7 +1185,7 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
   /** The capture of a captured submission until it settles; failed on dispose. */
   #inFlight: PendingCapture | null = null;
   #currentMeshArena: MeshArenaState | undefined;
-  readonly #clip: ClipPipelineState | null;
+  #clip: ClipPipelineState | null;
   #clipBuffer: ClipBufferState | undefined;
   #nextClipBuffer = 1;
   /** @internal Tests only (P4-A06): state records written to the clip buffer so far. */
@@ -1172,23 +1203,31 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
     this.#reusePackedClipStates = false;
     this.#packedClipStates.clear();
   }
-  readonly paintPipelineAvailable: boolean;
-  readonly #paint: PaintPipelineState | null;
-  readonly layerPipelineAvailable: boolean;
-  readonly #layer: LayerPipelineState | null;
+  get paintPipelineAvailable(): boolean {
+    return this.#paint !== null;
+  }
+  #paint: PaintPipelineState | null;
+  get layerPipelineAvailable(): boolean {
+    return this.#layer !== null;
+  }
+  #layer: LayerPipelineState | null;
   /** E25 section 4: the layer tile edge, `layerTileSizeForTesting` or 1024. */
   readonly #layerTileSize: number;
   #nextLayerFrame = 1;
   #layerPasses = 0;
   /** E41 U5: true when the effect pipelines exist; effect roots then draw with their effects. */
-  readonly effectPipelineAvailable: boolean;
-  readonly #effect: EffectPipelineState | null;
+  get effectPipelineAvailable(): boolean {
+    return this.#effect !== null;
+  }
+  #effect: EffectPipelineState | null;
   /** @internal Tests only (E41-A05): effect roots composite `L`, without their effects. */
   readonly #effectContentForTesting: boolean;
   #effectPasses = 0;
   /** V35-K7: true when the backdrop snapshot and blend composite pipelines exist. */
-  readonly blendPipelineAvailable: boolean;
-  readonly #blend: BlendPipelineState | null;
+  get blendPipelineAvailable(): boolean {
+    return this.#blend !== null;
+  }
+  #blend: BlendPipelineState | null;
   /** V35-K8: backdrop splits so far (one per end-and-resume of a pass around a snapshot). */
   #blendSplits = 0;
   /** V35-K8: the splits encoded in the frame being built, added at its submission. */
@@ -1209,8 +1248,10 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
   #backgroundBlurSkipped = 0;
   /** V-36 section 5.2: background blurs drawn in the frame being built. */
   #frameBackgroundBlurs = 0;
-  readonly textPipelineAvailable: boolean;
-  readonly #text: TextPipelineState | null;
+  get textPipelineAvailable(): boolean {
+    return this.#text !== null;
+  }
+  #text: TextPipelineState | null;
   /** E28 section 4, Atlas pages: index i holds page i, as the packet's `pageCount` asks. */
   #textPages: TextPage[] = [];
   #nextTextPage = 1;
@@ -1258,7 +1299,7 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
     vertexBuffer: GPUBuffer,
     indexBuffer: GPUBuffer,
     resources: WebGpuResourceTracker,
-    staticResourceIds: readonly string[],
+    staticResourceIds: Iterable<string>,
     mesh: MeshPipelineState | null = null,
     meshShaderModulesCreated = 0,
     count: CountPipelineState | null = null,
@@ -1271,25 +1312,50 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
     effect: EffectPipelineState | null = null,
     effectContentForTesting = false,
     blend: BlendPipelineState | null = null,
+    pending: Iterable<DeferredPipelineGroup> = [],
+    trims: MeshTrimSets = {},
+    requestTrims: ((shifted: ShiftedLayerPipelines | null, plain: boolean) => void) | null = null,
   ) {
+    this.#trims = { ...trims };
+    this.#requestTrims = requestTrims;
+    this.#pending = new Set(pending);
+    this.#meshShaderModulesCreated = meshShaderModulesCreated;
     this.#blend = blend;
-    this.blendPipelineAvailable = blend !== null;
     this.#effect = effect;
-    this.effectPipelineAvailable = effect !== null;
     this.#effectContentForTesting = effectContentForTesting;
     this.#text = text;
-    this.textPipelineAvailable = text !== null;
     this.#layerTileSize = layerTileSize;
     this.#layer = layer;
-    this.layerPipelineAvailable = layer !== null;
     this.#mesh = mesh;
     this.#clip = clip;
-    this.clipPipelineAvailable = clip !== null;
     this.#paint = paint;
-    this.paintPipelineAvailable = paint !== null;
     this.#count = count;
     this.#stencil = stencil;
     this.meshPipelineAvailable = mesh !== null;
+    this.#device = device;
+    this.#context = context;
+    this.#format = format;
+    this.#generation = generation;
+    this.sampleCount = sampleCount;
+    this.#pipelineCache = pipelineCache;
+    this.#pipeline = pipeline;
+    this.#bindGroupLayout = bindGroupLayout;
+    this.#vertexBuffer = vertexBuffer;
+    this.#indexBuffer = indexBuffer;
+    this.#resources = resources;
+    this.#staticResourceIds = staticResourceIds;
+  }
+
+  /** What the generation has created so far; a staged creation (V-64) adds its groups later. */
+  #created(): Readonly<{ modules: number; pipelines: number }> {
+    const mesh = this.#mesh;
+    const count = this.#count;
+    const clip = this.#clip;
+    const paint = this.#paint;
+    const layer = this.#layer;
+    const text = this.#text;
+    const effect = this.#effect;
+    const blend = this.#blend;
     // E10 contract, section 5: one count module (two at 4x, with the readout) and two count
     // pipelines (three at 4x); none without the countPass option. E17 section 3: the mesh path
     // adds the reset pipeline, and the count pass its own reset pipeline over the same module.
@@ -1328,41 +1394,135 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
         : [text.plain, text.clip, text.layer, text.clipLayer].filter(
             (pipeline) => pipeline !== null,
           ).length;
-    this.shaderModulesCreated =
+    // V-35, V35-K4 and K5: the snapshot and each blend composite variant, one module and one
+    // pipeline each.
+    const blendPipelines =
+      blend === null
+        ? 0
+        : [blend.snapshot, blend.plain, blend.clip, blend.shifted, blend.clipShifted].filter(
+            (pipeline) => pipeline !== null,
+          ).length;
+    const modules =
       1 +
-      meshShaderModulesCreated +
+      this.#meshShaderModulesCreated +
       countModules +
       clipModules +
       paintModules +
       layerModules +
       textVariants +
-      (effect === null ? 0 : 1 + effect.shifted.modules);
-    this.pipelinesCreated =
-      // E39-R8: with the mesh path, eight stencil pass pipelines per target (two plain, two
-      // joint, V71-K3's four trims) and seven covers per mesh variant (two rules, five joint
-      // covers; plain, clip, paint, layer) and in the count pass; the mask pass has one stencil
-      // and two covers.
-      (mesh === null ? 1 : 19) +
+      (effect === null ? 0 : 1 + effect.shifted.modules) +
+      blendPipelines;
+    const pipelines =
+      // E39-R8: with the mesh path, four stencil pass pipelines per target (two plain, two
+      // joint) and seven covers per mesh variant (two rules, five joint covers; plain, clip,
+      // paint, layer) and in the count pass; the mask pass has one stencil and two covers.
+      (mesh === null ? 1 : 15) +
       (count === null ? 0 : countModules + 17) +
+      // V71-K3c: four trims for the main and tile passes, four for the shifted ones.
+      4 * Object.values(this.#trims).filter((trims) => trims != null).length +
       (clip === null ? 0 : clip.mesh === null ? 2 : 15) +
       (paint === null
         ? 0
         : (1 + (paint.mesh === null ? 0 : 9)) * (paint.analyticClip === null ? 1 : 2)) +
       (layer === null ? 0 : 1 + analyticLayerModules + 9 * meshLayerModules) +
       textVariants +
-      (effect === null ? 0 : EFFECT_PASS_KINDS.length + effect.shifted.names.length);
-    this.#device = device;
-    this.#context = context;
-    this.#format = format;
-    this.#generation = generation;
-    this.sampleCount = sampleCount;
-    this.#pipelineCache = pipelineCache;
-    this.#pipeline = pipeline;
-    this.#bindGroupLayout = bindGroupLayout;
-    this.#vertexBuffer = vertexBuffer;
-    this.#indexBuffer = indexBuffer;
-    this.#resources = resources;
-    this.#staticResourceIds = staticResourceIds;
+      (effect === null ? 0 : EFFECT_PASS_KINDS.length + effect.shifted.names.length) +
+      blendPipelines;
+    return { modules, pipelines };
+  }
+
+  public get shaderModulesCreated(): number {
+    return this.#created().modules;
+  }
+
+  public get pipelinesCreated(): number {
+    return this.#created().pipelines;
+  }
+
+  public get pendingPipelineGroups(): ReadonlySet<DeferredPipelineGroup> {
+    return this.#pending;
+  }
+
+  /**
+   * V-64 contract, V64-K1: a staged creation's group is done: `state` holds its pipelines, or is
+   * empty when the group is unavailable for this generation.
+   */
+  public settlePipelineGroup(
+    group: RequestedPipelineGroup,
+    state: Readonly<{
+      clip?: ClipPipelineState | null;
+      paint?: PaintPipelineState | null;
+      layer?: LayerPipelineState | null;
+      text?: TextPipelineState | null;
+      effect?: EffectPipelineState | null;
+      blend?: BlendPipelineState | null;
+    }>,
+  ): void {
+    this.#requireActive();
+    this.#clip = state.clip ?? this.#clip;
+    this.#paint = state.paint ?? this.#paint;
+    this.#layer = state.layer ?? this.#layer;
+    this.#text = state.text ?? this.#text;
+    this.#effect = state.effect ?? this.#effect;
+    this.#blend = state.blend ?? this.#blend;
+    this.#pending.delete(group);
+  }
+
+  /** V71-K3c: requested trims are done; a set is null when its creation failed. */
+  public settleTrims(sets: MeshTrimSets): void {
+    this.#requireActive();
+    Object.assign(this.#trims, sets);
+    this.#pending.delete('trim');
+  }
+
+  /**
+   * V-71 contract, V71-K3c: whether the packet waits for trims, which it asks for when it is the
+   * first to need them. Most documents have no stroke cut to one side, and every pipeline a
+   * browser compiles takes room in its shader cache, so they are not created up front.
+   */
+  #needsTrims(packet: PrimitivePacket): boolean {
+    if (this.#requestTrims === null || this.#mesh === null) return false;
+    const plain = this.#trims.plain === undefined;
+    const effect = this.#effect;
+    const shifted = this.#trims.shifted === undefined && effect !== null;
+    if (!plain && !shifted) return false;
+    const layers = packet.layers?.layers ?? [];
+    const aligned = (draws: readonly MeshFillDraw[] | undefined) =>
+      draws?.some((draw) => draw.strokeAlign !== undefined) === true;
+    const inLayer = layers.some((layer) => aligned(layer.meshDraws));
+    if (!inLayer && !aligned(packet.mesh?.draws)) return false;
+    // Only a layer in or of an effect root draws through the shifted set.
+    const needsShifted = shifted && inLayer && layers.some((layer) => layer.effect !== undefined);
+    if (!plain && !needsShifted) return false;
+    if (!this.#pending.has('trim')) {
+      this.#pending.add('trim');
+      this.#requestTrims(needsShifted ? effect.shifted : null, plain);
+    }
+    return true;
+  }
+
+  /**
+   * V-64 contract, V64-K2: whether the packet draws something whose pipelines are still being
+   * created. Such a packet is not submitted: without them the draw would be left out.
+   */
+  #needsPendingGroup(packet: PrimitivePacket): boolean {
+    const pending = this.#pending;
+    if (pending.size === 0) return false;
+    const layers = packet.layers?.layers ?? [];
+    return (
+      (pending.has('clip') && packet.clip !== undefined) ||
+      (pending.has('paint') && packet.paint !== undefined) ||
+      (pending.has('text') && packet.text !== undefined) ||
+      (pending.has('layer') && layers.length > 0) ||
+      (pending.has('effect') && layers.some((layer) => layer.effect !== undefined)) ||
+      (pending.has('blend') &&
+        layers.some((layer) => layer.blend !== undefined || layer.backdrop !== undefined))
+    );
+  }
+
+  /** V35-K4: whether a blend snapshot reads, or once its group settles may read, a target. */
+  #snapshotsTargets(): boolean {
+    return this.#blend !== null || this.#pending.has('blend');
   }
 
   /** V41-R3: the main pass's clear value, premultiplied; opaque black until set. */
@@ -1432,7 +1592,7 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
         sampleCount: this.sampleCount,
         format: this.#format,
         // V35-K4: under blend 'v0' the backdrop snapshot reads the attachment.
-        usage: RENDER_ATTACHMENT_USAGE | (this.#blend === null ? 0 : TEXTURE_BINDING_USAGE),
+        usage: RENDER_ATTACHMENT_USAGE | (this.#snapshotsTargets() ? TEXTURE_BINDING_USAGE : 0),
       });
     } catch (error) {
       if (stencil !== undefined) this.#discardStencilAttachment(stencil);
@@ -1508,6 +1668,9 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
     if (this.#disposed || this.#target === null) return Object.freeze({ status: 'not-ready' });
     if (packet.generation !== this.#generation) {
       return Object.freeze({ status: 'stale-generation' });
+    }
+    if (this.#needsPendingGroup(packet) || this.#needsTrims(packet)) {
+      return Object.freeze({ status: 'not-ready' });
     }
 
     let validated: ValidatedPacket;
@@ -1863,6 +2026,7 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
                 ? this.#mesh!.cover
                 : clipPipelines!.meshCover;
             if (covers === null) continue;
+            if (draw.strokeAlign !== undefined && this.#trims.plain == null) continue;
             // encodeMeshJoint sets each step's pipeline; group 0 may be set before it.
             if (bound === null || bound.startsWith('analytic')) {
               pass.setBindGroup(0, meshArena!.bindGroup);
@@ -1873,7 +2037,7 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
               draw,
               jointStroke,
               meshCoverRule(draw),
-              (kind) => this.#mesh!.stencil[kind],
+              jointStencilPipeline(this.#mesh!.stencil, this.#trims.plain),
               (cover) => covers[cover],
               () => {
                 if (painted) bindPaint(meshPaintGroup(draw), state !== 0);
@@ -3486,7 +3650,7 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
       this.sampleCount,
       4,
       (this.sampleCount === 4 ? 0 : TEXTURE_COPY_SOURCE_USAGE) |
-        (this.#blend === null ? 0 : TEXTURE_BINDING_USAGE),
+        (this.#snapshotsTargets() ? TEXTURE_BINDING_USAGE : 0),
     );
     const resolve =
       this.sampleCount === 4
@@ -3709,6 +3873,7 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
       ...pipelines,
       analytic: this.#pipeline,
       stencil: this.#mesh?.stencil ?? null,
+      trims: this.#trims.plain ?? null,
       text: this.#text?.layer ?? null,
       textClip: this.#text?.clipLayer ?? null,
       compositeClip: this.#effect?.compositeClip ?? null,
@@ -3721,6 +3886,7 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
         ? null
         : Object.freeze({
             ...this.#effect.shifted,
+            trims: this.#trims.shifted ?? null,
             blendComposite: this.#blend?.shifted ?? null,
             blendCompositeClip: this.#blend?.clipShifted ?? null,
           });
@@ -4018,6 +4184,7 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
               ? set.meshCover
               : set.meshCoverClip;
           if (covers === null || stencilPipelines === null) continue;
+          if (draw.strokeAlign !== undefined && set.trims == null) continue;
           // encodeMeshJoint sets each step's pipeline; group 0 may be set before it, and the
           // stencil passes of the shifted set take the empty groups (their covers bind theirs).
           bind0('mesh');
@@ -4030,7 +4197,7 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
             draw,
             jointStroke,
             meshCoverRule(draw),
-            (kind) => stencilPipelines[kind],
+            jointStencilPipeline(stencilPipelines, set.trims),
             (cover) => covers[cover],
             () => {
               bind1(state);
@@ -5694,7 +5861,63 @@ export function createNativePrimitiveSceneCreation(
     }
   };
 
-  const result = (async (): Promise<WebGpuPrimitiveSceneResult> => {
+  let staged: WebGpuPrimitiveSceneResult | undefined;
+  /**
+   * V71-K3c: creates the trims over a stencil source, all at once. A failure leaves them null and
+   * nothing cached or tracked: a joint that needs them is then not drawn in this generation.
+   */
+  const createTrims = async (
+    cache: PipelineCache<GPURenderPipeline>,
+    source: MeshStencilSource,
+    sampleCount: 1 | 4,
+    shifted: boolean,
+  ): Promise<MeshTrimPipelines | null> => {
+    const keyOf = (kind: MeshTrimKind) => {
+      const key = meshStencilPipelineKey(format, sampleCount, kind);
+      return shifted ? shiftedLayerVariantKey(key) : key;
+    };
+    try {
+      const trims = await createEach(MESH_TRIM_KINDS, (kind) =>
+        cache.getOrCreate(keyOf(kind), () => {
+          const descriptor = createMeshStencilPipelineDescriptor(
+            source.shader,
+            source.layout,
+            format,
+            sampleCount,
+            kind,
+          );
+          return device.createRenderPipelineAsync(
+            shifted
+              ? variantDescriptor(
+                  descriptor,
+                  `${LAYER_VARIANT_SUFFIX}${SHIFTED_LAYER_VARIANT_SUFFIX}`,
+                )
+              : descriptor,
+          );
+        }),
+      );
+      if (disposed) return null;
+      for (const kind of MESH_TRIM_KINDS) {
+        track(`${prefix}/${shifted ? 'shifted-' : ''}mesh-stencil-${kind}-pipeline`, {
+          category: 'render-pipeline',
+        });
+      }
+      return Object.freeze(trims);
+    } catch {
+      if (!disposed) for (const kind of MESH_TRIM_KINDS) cache.evict(keyOf(kind));
+      return null;
+    }
+  };
+  const notifySettled = (group: DeferredPipelineGroup) => {
+    try {
+      options.onPipelineGroupSettled?.(group);
+    } catch {
+      // A listener's error must not keep the later groups from being created.
+    }
+  };
+  const create = async (
+    resolveStaged: (result: WebGpuPrimitiveSceneResult) => void,
+  ): Promise<WebGpuPrimitiveSceneResult> => {
     if (!isNativeCanvasContext(context)) {
       throw new TypeError('Browser primitive scene requires a browser canvas context.');
     }
@@ -5886,6 +6109,7 @@ export function createNativePrimitiveSceneCreation(
             bindGroupLayout: meshBindGroupLayout,
             stencil: stencilPipelines,
             cover: coverPipelines,
+            stencilSource: Object.freeze({ shader: meshShader, layout: meshPipelineLayout }),
           });
           if (options.countPass === true) {
             count = await createCountPipelines(
@@ -5924,6 +6148,74 @@ export function createNativePrimitiveSceneCreation(
         });
       }
     }
+    // V-64 contract, V64-K1: a staged creation hands over the scene here. The groups below then
+    // settle one by one in the scene, which releases what they track (`tracked` is live).
+    const settled = options.onPipelineGroupSettled;
+    if (settled !== undefined && !disposed) {
+      const cache = pipelineCache;
+      const requestTrims = async (shifted: ShiftedLayerPipelines | null, plain: boolean) => {
+        const [plainTrims, shiftedTrims] = await Promise.all([
+          plain ? createTrims(cache, mesh!.stencilSource, sampleCount, false) : undefined,
+          shifted === null || shifted.stencilSource === null
+            ? undefined
+            : createTrims(cache, shifted.stencilSource, sampleCount, true),
+        ]);
+        if (disposed) return;
+        scene!.settleTrims({
+          ...(plain ? { plain: plainTrims! } : {}),
+          ...(shifted === null ? {} : { shifted: shiftedTrims ?? null }),
+        });
+        notifySettled('trim');
+      };
+      scene = new NativePrimitiveScene(
+        device,
+        context,
+        format,
+        generation,
+        sampleCount,
+        pipelineCache,
+        pipeline,
+        bindGroupLayout,
+        vertexBuffer,
+        indexBuffer,
+        resources,
+        tracked,
+        mesh,
+        meshShaderModulesCreated,
+        count,
+        stencil,
+        null,
+        null,
+        null,
+        options.layerTileSizeForTesting,
+        null,
+        null,
+        options.effectContentForTesting === true,
+        null,
+        DEFERRED_PIPELINE_GROUPS.filter((group) => options[`${group}Pipeline`] === true),
+        {},
+        (shifted, plain) => void requestTrims(shifted, plain),
+      );
+      // The scene owns the buffers now; it shares the cache and `tracked` with the groups below.
+      vertexBuffer = undefined;
+      indexBuffer = undefined;
+      staged = Object.freeze({ scene, fellBackFrom4x });
+      resolveStaged(staged);
+    }
+    const settleGroup = (
+      group: RequestedPipelineGroup,
+      state: Parameters<NativePrimitiveScene['settlePipelineGroup']>[1],
+    ) => {
+      if (settled === undefined || options[`${group}Pipeline`] !== true) return;
+      if (disposed) {
+        // The scene was disposed before it had these; what they track is released at the end.
+        state.clip?.defaultMask.destroy();
+        state.paint?.images.dispose();
+        return;
+      }
+      scene!.settlePipelineGroup(group, state);
+      notifySettled(group);
+    };
     // P4 contract, U3: the clip variants, created here like the mesh path and never on the
     // frame path. A failure leaves them unavailable: unclipped draws are unaffected, and a
     // clipped draw is not drawn.
@@ -6115,6 +6407,7 @@ export function createNativePrimitiveSceneCreation(
         clip = null;
       }
     }
+    settleGroup('clip', { clip });
     // E23 contract, U3: the paint variants, created here like the clip variants and never on
     // the frame path. A failure leaves them unavailable: solid draws are unaffected, and a
     // gradient draw is not drawn.
@@ -6300,6 +6593,7 @@ export function createNativePrimitiveSceneCreation(
         paint = null;
       }
     }
+    settleGroup('paint', { paint });
     // E25 contract, U3: the layer variants and the composite pipeline, created here like the
     // paint variants and never on the frame path. A failure, or an adapter with fewer than 4
     // bind groups, leaves them unavailable, and the content of isolated containers is then not
@@ -6552,6 +6846,7 @@ export function createNativePrimitiveSceneCreation(
         layer = null;
       }
     }
+    settleGroup('layer', { layer });
     // E28 contract, U3: the text pipelines and the sampler, created here like the layer
     // variants and never on the frame path: the plain variant, the clip one with the clip
     // variants, and the layer and combined ones with the layer pipeline. A failure leaves text
@@ -6642,6 +6937,7 @@ export function createNativePrimitiveSceneCreation(
         text = null;
       }
     }
+    settleGroup('text', { text });
     // E41 contract, U5: the effect module and its five pipelines, created here like the layer
     // variants and never on the frame path, and only with the layer pipeline (effect roots are
     // layers). A failure leaves them unavailable: effect roots then composite their content
@@ -6727,6 +7023,7 @@ export function createNativePrimitiveSceneCreation(
         effect = null;
       }
     }
+    settleGroup('effect', { effect });
     // V-35 contract, V35-K4 and K5: the backdrop snapshot pipeline and the blend composite
     // variants, created here like the effect pipelines and never on the frame path, and only
     // with the layer pipeline (blend roots are layers). A failure leaves them unavailable: blend
@@ -6852,6 +7149,17 @@ export function createNativePrimitiveSceneCreation(
         blend = null;
       }
     }
+    settleGroup('blend', { blend });
+    if (staged !== undefined && !disposed) return staged;
+    // V71-K3c: without staging every pipeline comes with the scene, the trims last.
+    const trims: MeshTrimSets = {};
+    if (mesh !== null && !disposed) {
+      const source = effect?.shifted.stencilSource ?? null;
+      [trims.plain, trims.shifted] = await Promise.all([
+        createTrims(pipelineCache, mesh.stencilSource, sampleCount, false),
+        source === null ? null : createTrims(pipelineCache, source, sampleCount, true),
+      ]);
+    }
     if (disposed || vertexBuffer === undefined || indexBuffer === undefined) {
       throw new Error('Primitive scene creation completed after disposal.');
     }
@@ -6881,17 +7189,35 @@ export function createNativePrimitiveSceneCreation(
       effect,
       options.effectContentForTesting === true,
       blend,
+      [],
+      trims,
     );
     vertexBuffer = undefined;
     indexBuffer = undefined;
     pipelineCache = undefined;
     tracked.clear();
     return Object.freeze({ scene, fellBackFrom4x });
-  })().catch((error: unknown) => {
-    releasePending();
-    throw error instanceof Error
-      ? error
-      : new Error('Primitive scene creation failed.', { cause: error });
+  };
+  // A staged creation settles the result itself; what `create` settles with is then ignored.
+  const result = new Promise<WebGpuPrimitiveSceneResult>((resolve, reject) => {
+    create(resolve).then(resolve, (error: unknown) => {
+      if (staged === undefined || disposed) releasePending();
+      else {
+        // V64-K1: no group stays pending, or the frames that need it would be held for good.
+        for (const group of [...scene!.pendingPipelineGroups]) {
+          if (disposed) break;
+          // The trims have their own request, which always settles.
+          if (group === 'trim') continue;
+          scene!.settlePipelineGroup(group, {});
+          notifySettled(group);
+        }
+      }
+      reject(
+        error instanceof Error
+          ? error
+          : new Error('Primitive scene creation failed.', { cause: error }),
+      );
+    });
   });
 
   return Object.freeze({ result, dispose });
@@ -7128,7 +7454,7 @@ async function createShiftedLayerPipelines(
           ),
       );
     // E39-R1: the stencil passes over the plain mesh module, with its full layout.
-    const stencilPass = (stencilKind: MeshStencilKind) =>
+    const stencilPass = (stencilKind: Exclude<MeshStencilKind, MeshTrimKind>) =>
       pipeline(
         `shifted-mesh-stencil-${stencilKind}-pipeline`,
         shiftedLayerVariantKey(meshStencilPipelineKey(format, sampleCount, stencilKind)),
@@ -7146,7 +7472,13 @@ async function createShiftedLayerPipelines(
         ? createEach(MESH_STENCIL_KINDS, stencilPass).then((passes) => Object.freeze(passes))
         : null,
     ]);
-    return { fill, joint, cover, stencil: stencilPasses };
+    return {
+      fill,
+      joint,
+      cover,
+      stencil: stencilPasses,
+      source: Object.freeze({ shader, layout }),
+    };
   };
   const textVariant = async (variant: 'layer' | 'clip-layer') => {
     const clipped = variant === 'clip-layer';
@@ -7263,6 +7595,7 @@ async function createShiftedLayerPipelines(
     meshCoverPaint: meshPaint?.cover ?? null,
     meshCoverPaintClip: meshPaintClip?.cover ?? null,
     stencil: meshPlain?.stencil ?? null,
+    stencilSource: meshPlain?.source ?? null,
     text: textPlain,
     textClip,
     fullLayouts: true,
@@ -7280,7 +7613,7 @@ async function createMeshStencilPipelines(
   format: GPUTextureFormat,
   sampleCount: 1 | 4,
 ): Promise<MeshStencilPipelines> {
-  const create = (kind: MeshStencilKind) =>
+  const create = (kind: Exclude<MeshStencilKind, MeshTrimKind>) =>
     pipelineCache.getOrCreate(meshStencilPipelineKey(format, sampleCount, kind), () =>
       device.createRenderPipelineAsync(
         createMeshStencilPipelineDescriptor(shader, layout, format, sampleCount, kind),
@@ -7333,7 +7666,7 @@ async function createCountPipelines(
   // vertex entry and meshStencilFragmentMain are MESH_FILL_SHADER's). The covers write 1 with
   // no discard under the cover stencil states.
   const stencilPipelines: Partial<Record<MeshStencilKind, GPURenderPipeline>> = {};
-  for (const kind of MESH_STENCIL_KINDS) {
+  for (const kind of [...MESH_STENCIL_KINDS, ...MESH_TRIM_KINDS]) {
     stencilPipelines[kind] = await device.createRenderPipelineAsync(
       createMeshStencilPipelineDescriptor(
         module,
@@ -7370,7 +7703,7 @@ async function createCountPipelines(
     coverPipelines as Record<MeshCoverRule | MeshJointCover, GPURenderPipeline>,
   );
   for (const name of [
-    ...MESH_STENCIL_KINDS.map((kind) => `stencil-${kind}`),
+    ...[...MESH_STENCIL_KINDS, ...MESH_TRIM_KINDS].map((kind) => `stencil-${kind}`),
     ...MESH_COVER_NAMES.map((name) => `cover-${name}`),
   ]) {
     track(`${prefix}/e39-count-${name}-pipeline`, { category: 'render-pipeline' });

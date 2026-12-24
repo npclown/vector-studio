@@ -284,7 +284,7 @@ describe('E23 U3 pipeline creation', () => {
       shaderModulesCreated: 11,
     });
     // E39-U2: each mesh paint variant also has its two cover pipelines.
-    expect(fixture.pipelineLabels.slice(34)).toEqual([
+    expect(fixture.pipelineLabels.slice(30, 50)).toEqual([
       'vector-studio/p1-analytic-primitive-stencil-4x+paint-v1',
       'vector-studio/p1-analytic-primitive-stencil-4x+paint-v1+clip-v0',
       'vector-studio/p3-mesh-fill-4x+paint-v1',
@@ -815,7 +815,10 @@ describe('E23 U3 render.paint-unavailable and the service option (E23-A07)', () 
   it('the backend creates the scene with paintPipeline only when asked', async () => {
     const asked = fakeDevice(true);
     const one = await start('gradient', [asked]);
-    expect(asked.createPrimitiveScene.mock.calls[0]).toContainEqual({ paintPipeline: true });
+    expect(asked.createPrimitiveScene.mock.calls[0]).toContainEqual({
+      paintPipeline: true,
+      onPipelineGroupSettled: expect.any(Function) as unknown,
+    });
     one.backend.dispose();
     one.service.dispose();
     const solid = fakeDevice(false);

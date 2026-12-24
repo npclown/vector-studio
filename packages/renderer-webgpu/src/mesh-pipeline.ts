@@ -194,12 +194,16 @@ export type MeshStencilKind = 'winding' | 'union' | 'joint-stroke' | 'joint-fill
  */
 export type MeshTrimKind = `trim-${'inside' | 'outside'}-${MeshCoverRule}`;
 
-/** Every stencil pass kind, for creation and eviction. */
-export const MESH_STENCIL_KINDS: readonly MeshStencilKind[] = Object.freeze([
+/** The stencil pass kinds every scene has. */
+export const MESH_STENCIL_KINDS = Object.freeze([
   'winding',
   'union',
   'joint-stroke',
   'joint-fill',
+] as const satisfies readonly MeshStencilKind[]);
+
+/** V71-K3c: the trims, created only once a frame draws a stroke cut to one side. */
+export const MESH_TRIM_KINDS: readonly MeshTrimKind[] = Object.freeze([
   'trim-inside-nonzero',
   'trim-inside-evenodd',
   'trim-outside-nonzero',
@@ -387,7 +391,7 @@ export function meshJointSteps(
  * down (wrapping); a union mesh replaces with the draw's reference, 1.
  */
 export function meshStencilPassState(kind: MeshStencilKind): GPUDepthStencilState {
-  if (isTrimKind(kind)) return meshTrimStencilState(kind);
+  if (isMeshTrimKind(kind)) return meshTrimStencilState(kind);
   const face = (passOp: GPUStencilOperation) =>
     ({ compare: 'always', failOp: 'keep', depthFailOp: 'keep', passOp }) as const;
   const counted = kind === 'winding' || kind === 'joint-fill';
@@ -409,7 +413,7 @@ export function meshStencilPassState(kind: MeshStencilKind): GPUDepthStencilStat
   };
 }
 
-function isTrimKind(kind: MeshStencilKind): kind is MeshTrimKind {
+export function isMeshTrimKind(kind: MeshStencilKind): kind is MeshTrimKind {
   return kind.startsWith('trim-');
 }
 

@@ -634,210 +634,6 @@
         "depthWriteEnabled": false,
         "format": "stencil8",
         "stencilBack": {
-          "compare": "equal",
-          "depthFailOp": "keep",
-          "failOp": "keep",
-          "passOp": "zero"
-        },
-        "stencilFront": {
-          "compare": "equal",
-          "depthFailOp": "keep",
-          "failOp": "keep",
-          "passOp": "zero"
-        },
-        "stencilReadMask": 127,
-        "stencilWriteMask": 128
-      },
-      "fragment": {
-        "entryPoint": "meshStencilFragmentMain",
-        "module": "ShaderModule#17",
-        "targets": [
-          {
-            "format": "bgra8unorm",
-            "writeMask": 0
-          }
-        ]
-      },
-      "label": "vector-studio/e39-mesh-stencil-trim-inside-nonzero-bgra8unorm-4x",
-      "layout": "PipelineLayout#16",
-      "multisample": {
-        "alphaToCoverageEnabled": false,
-        "count": 4,
-        "mask": 4294967295
-      },
-      "primitive": {
-        "cullMode": "none",
-        "frontFace": "ccw",
-        "topology": "triangle-list"
-      },
-      "vertex": {
-        "buffers": [],
-        "entryPoint": "meshVertexMain",
-        "module": "ShaderModule#17"
-      }
-    }
-  ],
-  [
-    "device#2.createRenderPipelineAsync",
-    {
-      "depthStencil": {
-        "depthCompare": "always",
-        "depthWriteEnabled": false,
-        "format": "stencil8",
-        "stencilBack": {
-          "compare": "equal",
-          "depthFailOp": "keep",
-          "failOp": "keep",
-          "passOp": "zero"
-        },
-        "stencilFront": {
-          "compare": "equal",
-          "depthFailOp": "keep",
-          "failOp": "keep",
-          "passOp": "zero"
-        },
-        "stencilReadMask": 1,
-        "stencilWriteMask": 128
-      },
-      "fragment": {
-        "entryPoint": "meshStencilFragmentMain",
-        "module": "ShaderModule#17",
-        "targets": [
-          {
-            "format": "bgra8unorm",
-            "writeMask": 0
-          }
-        ]
-      },
-      "label": "vector-studio/e39-mesh-stencil-trim-inside-evenodd-bgra8unorm-4x",
-      "layout": "PipelineLayout#16",
-      "multisample": {
-        "alphaToCoverageEnabled": false,
-        "count": 4,
-        "mask": 4294967295
-      },
-      "primitive": {
-        "cullMode": "none",
-        "frontFace": "ccw",
-        "topology": "triangle-list"
-      },
-      "vertex": {
-        "buffers": [],
-        "entryPoint": "meshVertexMain",
-        "module": "ShaderModule#17"
-      }
-    }
-  ],
-  [
-    "device#2.createRenderPipelineAsync",
-    {
-      "depthStencil": {
-        "depthCompare": "always",
-        "depthWriteEnabled": false,
-        "format": "stencil8",
-        "stencilBack": {
-          "compare": "not-equal",
-          "depthFailOp": "keep",
-          "failOp": "keep",
-          "passOp": "zero"
-        },
-        "stencilFront": {
-          "compare": "not-equal",
-          "depthFailOp": "keep",
-          "failOp": "keep",
-          "passOp": "zero"
-        },
-        "stencilReadMask": 127,
-        "stencilWriteMask": 128
-      },
-      "fragment": {
-        "entryPoint": "meshStencilFragmentMain",
-        "module": "ShaderModule#17",
-        "targets": [
-          {
-            "format": "bgra8unorm",
-            "writeMask": 0
-          }
-        ]
-      },
-      "label": "vector-studio/e39-mesh-stencil-trim-outside-nonzero-bgra8unorm-4x",
-      "layout": "PipelineLayout#16",
-      "multisample": {
-        "alphaToCoverageEnabled": false,
-        "count": 4,
-        "mask": 4294967295
-      },
-      "primitive": {
-        "cullMode": "none",
-        "frontFace": "ccw",
-        "topology": "triangle-list"
-      },
-      "vertex": {
-        "buffers": [],
-        "entryPoint": "meshVertexMain",
-        "module": "ShaderModule#17"
-      }
-    }
-  ],
-  [
-    "device#2.createRenderPipelineAsync",
-    {
-      "depthStencil": {
-        "depthCompare": "always",
-        "depthWriteEnabled": false,
-        "format": "stencil8",
-        "stencilBack": {
-          "compare": "not-equal",
-          "depthFailOp": "keep",
-          "failOp": "keep",
-          "passOp": "zero"
-        },
-        "stencilFront": {
-          "compare": "not-equal",
-          "depthFailOp": "keep",
-          "failOp": "keep",
-          "passOp": "zero"
-        },
-        "stencilReadMask": 1,
-        "stencilWriteMask": 128
-      },
-      "fragment": {
-        "entryPoint": "meshStencilFragmentMain",
-        "module": "ShaderModule#17",
-        "targets": [
-          {
-            "format": "bgra8unorm",
-            "writeMask": 0
-          }
-        ]
-      },
-      "label": "vector-studio/e39-mesh-stencil-trim-outside-evenodd-bgra8unorm-4x",
-      "layout": "PipelineLayout#16",
-      "multisample": {
-        "alphaToCoverageEnabled": false,
-        "count": 4,
-        "mask": 4294967295
-      },
-      "primitive": {
-        "cullMode": "none",
-        "frontFace": "ccw",
-        "topology": "triangle-list"
-      },
-      "vertex": {
-        "buffers": [],
-        "entryPoint": "meshVertexMain",
-        "module": "ShaderModule#17"
-      }
-    }
-  ],
-  [
-    "device#2.createRenderPipelineAsync",
-    {
-      "depthStencil": {
-        "depthCompare": "always",
-        "depthWriteEnabled": false,
-        "format": "stencil8",
-        "stencilBack": {
           "compare": "not-equal",
           "depthFailOp": "zero",
           "failOp": "zero",
@@ -1253,6 +1049,210 @@
         ]
       },
       "label": "vector-studio/p3-mesh-cover-joint-stroke-4x",
+      "layout": "PipelineLayout#16",
+      "multisample": {
+        "alphaToCoverageEnabled": false,
+        "count": 4,
+        "mask": 4294967295
+      },
+      "primitive": {
+        "cullMode": "none",
+        "frontFace": "ccw",
+        "topology": "triangle-list"
+      },
+      "vertex": {
+        "buffers": [],
+        "entryPoint": "meshVertexMain",
+        "module": "ShaderModule#17"
+      }
+    }
+  ],
+  [
+    "device#2.createRenderPipelineAsync",
+    {
+      "depthStencil": {
+        "depthCompare": "always",
+        "depthWriteEnabled": false,
+        "format": "stencil8",
+        "stencilBack": {
+          "compare": "equal",
+          "depthFailOp": "keep",
+          "failOp": "keep",
+          "passOp": "zero"
+        },
+        "stencilFront": {
+          "compare": "equal",
+          "depthFailOp": "keep",
+          "failOp": "keep",
+          "passOp": "zero"
+        },
+        "stencilReadMask": 127,
+        "stencilWriteMask": 128
+      },
+      "fragment": {
+        "entryPoint": "meshStencilFragmentMain",
+        "module": "ShaderModule#17",
+        "targets": [
+          {
+            "format": "bgra8unorm",
+            "writeMask": 0
+          }
+        ]
+      },
+      "label": "vector-studio/e39-mesh-stencil-trim-inside-nonzero-bgra8unorm-4x",
+      "layout": "PipelineLayout#16",
+      "multisample": {
+        "alphaToCoverageEnabled": false,
+        "count": 4,
+        "mask": 4294967295
+      },
+      "primitive": {
+        "cullMode": "none",
+        "frontFace": "ccw",
+        "topology": "triangle-list"
+      },
+      "vertex": {
+        "buffers": [],
+        "entryPoint": "meshVertexMain",
+        "module": "ShaderModule#17"
+      }
+    }
+  ],
+  [
+    "device#2.createRenderPipelineAsync",
+    {
+      "depthStencil": {
+        "depthCompare": "always",
+        "depthWriteEnabled": false,
+        "format": "stencil8",
+        "stencilBack": {
+          "compare": "equal",
+          "depthFailOp": "keep",
+          "failOp": "keep",
+          "passOp": "zero"
+        },
+        "stencilFront": {
+          "compare": "equal",
+          "depthFailOp": "keep",
+          "failOp": "keep",
+          "passOp": "zero"
+        },
+        "stencilReadMask": 1,
+        "stencilWriteMask": 128
+      },
+      "fragment": {
+        "entryPoint": "meshStencilFragmentMain",
+        "module": "ShaderModule#17",
+        "targets": [
+          {
+            "format": "bgra8unorm",
+            "writeMask": 0
+          }
+        ]
+      },
+      "label": "vector-studio/e39-mesh-stencil-trim-inside-evenodd-bgra8unorm-4x",
+      "layout": "PipelineLayout#16",
+      "multisample": {
+        "alphaToCoverageEnabled": false,
+        "count": 4,
+        "mask": 4294967295
+      },
+      "primitive": {
+        "cullMode": "none",
+        "frontFace": "ccw",
+        "topology": "triangle-list"
+      },
+      "vertex": {
+        "buffers": [],
+        "entryPoint": "meshVertexMain",
+        "module": "ShaderModule#17"
+      }
+    }
+  ],
+  [
+    "device#2.createRenderPipelineAsync",
+    {
+      "depthStencil": {
+        "depthCompare": "always",
+        "depthWriteEnabled": false,
+        "format": "stencil8",
+        "stencilBack": {
+          "compare": "not-equal",
+          "depthFailOp": "keep",
+          "failOp": "keep",
+          "passOp": "zero"
+        },
+        "stencilFront": {
+          "compare": "not-equal",
+          "depthFailOp": "keep",
+          "failOp": "keep",
+          "passOp": "zero"
+        },
+        "stencilReadMask": 127,
+        "stencilWriteMask": 128
+      },
+      "fragment": {
+        "entryPoint": "meshStencilFragmentMain",
+        "module": "ShaderModule#17",
+        "targets": [
+          {
+            "format": "bgra8unorm",
+            "writeMask": 0
+          }
+        ]
+      },
+      "label": "vector-studio/e39-mesh-stencil-trim-outside-nonzero-bgra8unorm-4x",
+      "layout": "PipelineLayout#16",
+      "multisample": {
+        "alphaToCoverageEnabled": false,
+        "count": 4,
+        "mask": 4294967295
+      },
+      "primitive": {
+        "cullMode": "none",
+        "frontFace": "ccw",
+        "topology": "triangle-list"
+      },
+      "vertex": {
+        "buffers": [],
+        "entryPoint": "meshVertexMain",
+        "module": "ShaderModule#17"
+      }
+    }
+  ],
+  [
+    "device#2.createRenderPipelineAsync",
+    {
+      "depthStencil": {
+        "depthCompare": "always",
+        "depthWriteEnabled": false,
+        "format": "stencil8",
+        "stencilBack": {
+          "compare": "not-equal",
+          "depthFailOp": "keep",
+          "failOp": "keep",
+          "passOp": "zero"
+        },
+        "stencilFront": {
+          "compare": "not-equal",
+          "depthFailOp": "keep",
+          "failOp": "keep",
+          "passOp": "zero"
+        },
+        "stencilReadMask": 1,
+        "stencilWriteMask": 128
+      },
+      "fragment": {
+        "entryPoint": "meshStencilFragmentMain",
+        "module": "ShaderModule#17",
+        "targets": [
+          {
+            "format": "bgra8unorm",
+            "writeMask": 0
+          }
+        ]
+      },
+      "label": "vector-studio/e39-mesh-stencil-trim-outside-evenodd-bgra8unorm-4x",
       "layout": "PipelineLayout#16",
       "multisample": {
         "alphaToCoverageEnabled": false,

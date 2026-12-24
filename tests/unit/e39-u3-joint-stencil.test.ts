@@ -49,17 +49,7 @@ import { okResult, ScriptedFillMeshPort, squareMesh } from '../support/v3a-path-
 
 describe('E39-R6 joint stencil states', () => {
   it('marks the stroke in bit 7 and counts the fill in the low 7 bits', () => {
-    expect(MESH_STENCIL_KINDS).toEqual([
-      'winding',
-      'union',
-      'joint-stroke',
-      'joint-fill',
-      // V-71's trims (v71-stroke-trim.test.ts).
-      'trim-inside-nonzero',
-      'trim-inside-evenodd',
-      'trim-outside-nonzero',
-      'trim-outside-evenodd',
-    ]);
+    expect(MESH_STENCIL_KINDS).toEqual(['winding', 'union', 'joint-stroke', 'joint-fill']);
     expect(MESH_JOINT_STROKE_BIT).toBe(0x80);
     const stroke = meshStencilPassState('joint-stroke');
     expect(stroke.stencilFront).toEqual({
