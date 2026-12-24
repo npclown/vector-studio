@@ -42,6 +42,7 @@ import {
   TEXT_LINE_HEIGHT,
   type EditResult,
   type GestureEdit,
+  DEFAULT_RECTANGLE_FILL,
 } from './edits.js';
 import {
   ExtensionRegistry,
@@ -130,6 +131,7 @@ import {
 } from './text-edit.js';
 import { normalizeInputText, textKeyRoute } from './text-input.js';
 import { POLYGON_SIDES, isPolygonSides } from './freehand.js';
+import { STAR_TYPE } from './star.js';
 import {
   createBoxTool,
   createLineTool,
@@ -1236,6 +1238,24 @@ class EditorCore implements Editor {
         draw,
       ),
     );
+    // V-110: the star tool draws `ext.star` nodes, so it exists with that node type only. A star
+    // is a shape like the rectangle: the default fill and no stroke; its data is the type's
+    // defaults.
+    if (this.extensions.hasNodeType(STAR_TYPE)) {
+      this.tools.set(
+        'star',
+        createBoxTool(
+          {
+            type: 'createCustomNode',
+            customType: STAR_TYPE,
+            name: 'Star',
+            fill: DEFAULT_RECTANGLE_FILL,
+            stroke: null,
+          },
+          draw,
+        ),
+      );
+    }
     this.tools.set(
       'text',
       createTextTool((node) => this.extensions.geometry(node), this.expansions, this.textSupport),

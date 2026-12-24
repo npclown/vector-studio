@@ -37,6 +37,7 @@ import {
   toolTitle,
   withShortcut,
   zoomPercent,
+  editorToolbarTools,
 } from './editor-toolbar-model.js';
 import { Icon, hasIcon } from './icons.js';
 import {
@@ -44,7 +45,6 @@ import {
   runAction,
   symbolActions,
   toolButtons,
-  toolbarTools,
   zoomActions,
   type ActionButton,
 } from './toolbar-model.js';
@@ -244,7 +244,7 @@ export function EditorToolbar({ children }: EditorToolbarProps) {
     ['symbols', ['create-symbol', 'create-instance', 'detach']],
     ['edit', ['toggle-closed', 'delete']],
   ];
-  const tools = toolbarTools(extensions);
+  const tools = editorToolbarTools(extensions);
   const run = (button: ActionButton) => show(runAction(execute, button));
   // E41-U3b: the four booleans, enabled when the selection qualifies (E41 section 2.1).
   const qualifies = useEditorSelector((snapshot) =>
