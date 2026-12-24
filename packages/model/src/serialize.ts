@@ -85,6 +85,7 @@ function stroke(value: Stroke): Ordered {
     join: value.join,
     miterLimit: value.miterLimit,
     dash: nullable(value.dash, dash),
+    ...(value.align === undefined ? {} : { align: value.align }),
   };
 }
 
@@ -446,7 +447,7 @@ export function orderedDocument(document: DocumentV8): Ordered {
  * contract, sections 2 and 9; M4 contract, section 2; E41 contract, section 3): two-space indentation, fixed key order and
  * a final newline. A paint is written as a colour (`r, g, b, a`) or a gradient (`kind`,
  * `transform`, `stops`, each `offset`, `color`, then `spread`), a stroke as `color`, `width`,
- * `cap`, `join`, `miterLimit`, `dash` (`null` or `pattern`, `phase`). A
+ * `cap`, `join`, `miterLimit`, `dash` (`null` or `pattern`, `phase`), then `align` when not centred (V71-S1). A
  * symbol's keys are in a frame's order, an instance's in the base order followed by `symbol` and
  * `textOverrides` (its keys in code unit order, each value `{ runs }`), a text
  * node's in the base order followed by `runs` (each `text`, `family`, `size`, `color`, then

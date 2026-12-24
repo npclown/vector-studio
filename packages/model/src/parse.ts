@@ -923,6 +923,8 @@ type Schema = Readonly<{
   textStyles?: 'read';
   /** V-67 (V67-S2): the optional `flipX` and `flipY` of a text and an instance, read only at v8. */
   flips?: 'read';
+  /** V-71 (V71-S2): a stroke's optional `align`, read only at v8. */
+  strokeAlign?: 'read';
 }>;
 
 const V4_TYPES = Object.keys(NODE_KEYS_V2) as Exclude<NodeTypeKey, 'symbolSet'>[];
@@ -999,6 +1001,7 @@ const V8: Schema = {
   images: 'read',
   textStyles: 'read',
   flips: 'read',
+  strokeAlign: 'read',
 };
 /** v8 nodes of an input below v6, already migrated: v8 fields, the older opacity rule. */
 const V8_OLDER_OPACITY: Schema = { ...V8, ...OLDER };
@@ -1170,9 +1173,21 @@ function readDash(value: unknown, path: Path): Dash {
   return { pattern, phase: readNumber(record.phase, [...path, 'phase']) };
 }
 
+const STROKE_KEYS = ['color', 'width', 'cap', 'join', 'miterLimit', 'dash'] as const;
+const STROKE_ALIGNS = ['center', 'inside', 'outside'] as const;
+
+/** V71-S1: a v8 stroke, with the optional `align` last; `'center'` normalizes to no key. */
+function readStrokeV8(value: unknown, path: Path): Stroke {
+  if (!isPlainObject(value) || !Object.hasOwn(value, 'align')) return readStroke(value, path);
+  const { align: written, ...rest } = value;
+  const stroke = readStroke(rest, path);
+  const align = readEnum(written, STROKE_ALIGNS, [...path, 'align']);
+  return align === 'center' ? stroke : { ...stroke, align };
+}
+
 /** M4-S3: the one v6 stroke, in the key order `color, width, cap, join, miterLimit, dash`. */
 function readStroke(value: unknown, path: Path): Stroke {
-  const record = readRecord(value, ['color', 'width', 'cap', 'join', 'miterLimit', 'dash'], path);
+  const record = readRecord(value, STROKE_KEYS, path);
   return {
     color: readPaint(record.color, [...path, 'color']),
     width: readNumber(record.width, [...path, 'width'], 0),
@@ -1191,6 +1206,8 @@ type Readers = Readonly<{
 
 /** The fill and stroke readers at v6: paints and the one stroke (M4-S1 to S4). */
 const READ_V6: Readers = { shape: readStroke, path: readStroke, fill: readPaint };
+/** At v8: a stroke may hold `align` (V71-S2). */
+const READ_V8: Readers = { ...READ_V6, shape: readStrokeV8, path: readStrokeV8 };
 /** Before v6: colours and the v5 `RectStroke` and `PathStroke`. */
 const READ_V5: Readers = { shape: readRectStroke, path: readPathStroke, fill: readColor };
 /** The v5 readers, each stroke given the keys `migrateV5toV6` adds (M4-M1). */
@@ -1208,6 +1225,7 @@ const READ_V5_TO_V6: Readers = {
 
 /** The fill and stroke readers of one schema. */
 function strokeReaders(schema: Schema): Readers {
+  if (schema.strokeAlign === 'read') return READ_V8;
   if (schema.appearance === 'read') return READ_V6;
   return schema.appearance === 'none' ? READ_V5 : READ_V5_TO_V6;
 }
@@ -1597,7 +1615,7 @@ function readNodeOverrides(value: unknown, path: Path): Record<string, NodeOverr
           result.fills = readFills(entry.fills, [...at, 'fills']);
         }
         if (Object.hasOwn(entry, 'stroke')) {
-          result.stroke = readNullable(entry.stroke, [...at, 'stroke'], readStroke);
+          result.stroke = readNullable(entry.stroke, [...at, 'stroke'], readStrokeV8);
         }
         if (Object.hasOwn(entry, 'opacity')) {
           result.opacity = readNumber(entry.opacity, [...at, 'opacity'], 0, 1);

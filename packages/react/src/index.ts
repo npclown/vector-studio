@@ -269,6 +269,7 @@ export type {
   SnapOverlay,
   StarCreateArgs,
   Stroke,
+  StrokeAlign,
   StrokeCap,
   StrokeJoin,
   StrokePatch,

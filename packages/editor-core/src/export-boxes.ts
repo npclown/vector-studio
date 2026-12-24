@@ -1,4 +1,4 @@
-import type { SceneAffine, SceneEffect } from '@vector-studio/contracts';
+import type { SceneAffine, SceneEffect, ScenePathGeometry } from '@vector-studio/contracts';
 import { apply, boundsOfPoints } from './geometry.js';
 import type { ExportNode } from './types.js';
 import { strokeGrowth } from './visual-bounds.js';
@@ -18,13 +18,24 @@ function unionBox(a: Box | null, b: Box | null): Box | null {
   };
 }
 
-function growBox(box: Box, by: number): Box {
+export function growBox(box: Box, by: number): Box {
   return {
     minX: box.minX - by,
     minY: box.minY - by,
     maxX: box.maxX + by,
     maxY: box.maxY + by,
   };
+}
+
+/** The box of a path's points, or null without any. */
+export function pointsBox({ points }: ScenePathGeometry): Box | null {
+  let box: Box | null = null;
+  for (let i = 0; i + 1 < points.length; i += 2) {
+    const x = points[i]!;
+    const y = points[i + 1]!;
+    box = unionBox(box, { minX: x, minY: y, maxX: x, maxY: y });
+  }
+  return box;
 }
 
 /** The bounds of `box` mapped by `m`. */
@@ -75,13 +86,10 @@ export function contentBox(
     case 'path': {
       const stroked = node.stroke !== null && node.stroke.width > 0;
       if (node.fill === null && !stroked) break;
-      const { points } = node.geometry;
-      for (let i = 0; i + 1 < points.length; i += 2) {
-        const x = points[i]!;
-        const y = points[i + 1]!;
-        box = unionBox(box, { minX: x, minY: y, maxX: x, maxY: y });
+      box = pointsBox(node.geometry);
+      if (box !== null && stroked) {
+        box = growBox(box, strokeGrowth(node.stroke, node.stroke.align));
       }
-      if (box !== null && stroked) box = growBox(box, strokeGrowth(node.stroke));
       break;
     }
     case 'text':

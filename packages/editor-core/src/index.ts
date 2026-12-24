@@ -116,6 +116,7 @@ export type {
   RectangleNodeV6,
   RectangleNodeV8,
   Stroke,
+  StrokeAlign,
   StrokeCap,
   StrokeJoin,
   SymbolNodeV6,
