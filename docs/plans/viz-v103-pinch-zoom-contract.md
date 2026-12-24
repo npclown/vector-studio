@@ -1,6 +1,6 @@
 # V-103 contract: zoom with pinch gestures
 
-Status: implemented 2026-12-25, Full tier (user-visible behavior). Visualization-track item [V-103](d9-visualization-track.md#status-index), "pinch zoom" of the comparison with Figma of 2026-12-24, picked by the Primary under the user's request to keep starting new work. The questions in section 6 take the recommended option (추천안 자동 채택 2026-12-25).
+Status: DONE 2026-12-25 (#674), Full tier (user-visible behavior). Visualization-track item [V-103](d9-visualization-track.md#status-index), "pinch zoom" of the comparison with Figma of 2026-12-24, picked by the Primary under the user's request to keep starting new work. The questions in section 6 take the recommended option (추천안 자동 채택 2026-12-25).
 
 The change is in `EditorCanvas`'s input mapping (`packages/react/src/canvas-input.ts`). No change to `editor-core`, the document, commands, the keymap, the renderer, `next-host`, or dependencies.
 
