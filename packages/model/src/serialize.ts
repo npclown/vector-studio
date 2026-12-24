@@ -199,6 +199,8 @@ function nodeV8(value: NodeV8): Ordered {
       padding: [...a.padding],
       primaryAlign: a.primaryAlign,
       counterAlign: a.counterAlign,
+      ...(a.wrap === true ? { wrap: true } : {}),
+      ...(a.counterGap === undefined ? {} : { counterGap: a.counterGap }),
     };
   }
   if (layout.layoutSizing !== undefined) {

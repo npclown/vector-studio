@@ -1698,7 +1698,7 @@ const AXIS_SIZINGS: readonly AxisSizing[] = ['fixed', 'hug', 'fill'];
 export const MAX_LAYOUT_SPACING = 10000;
 
 /**
- * V34-S1 to S3: `autoLayout` on a frame only, exact keys; `layoutSizing` exact keys, `hug` only
+ * V34-S1 to S3 and V78-S1: `autoLayout` on a frame only, exact keys; `layoutSizing` exact keys, `hug` only
  * on a frame with `autoLayout`, fixed on both axes normalized away.
  */
 function readLayoutFields(
@@ -1712,11 +1712,15 @@ function readLayoutFields(
   if (Object.hasOwn(value, 'autoLayout')) {
     const at = [...path, 'autoLayout'];
     if (node.type !== 'frame') invalid(at);
+    // V78-S1: `wrap` and `counterGap` are optional; a false `wrap` is dropped.
+    if (!isPlainObject(autoLayout)) invalid(at);
+    const { wrap, counterGap, ...required } = autoLayout;
     const record = readRecord(
-      autoLayout,
+      required,
       ['direction', 'gap', 'padding', 'primaryAlign', 'counterAlign'],
       at,
     );
+    const wraps = Object.hasOwn(autoLayout, 'wrap') && readBoolean(wrap, [...at, 'wrap']);
     const padding = record.padding;
     if (!Array.isArray(padding) || padding.length !== 4) invalid([...at, 'padding']);
     const pad = readArray(padding, [...at, 'padding'], (entry, entryPath) =>
@@ -1730,6 +1734,17 @@ function readLayoutFields(
         padding: [pad[0]!, pad[1]!, pad[2]!, pad[3]!],
         primaryAlign: readEnum(record.primaryAlign, PRIMARY_ALIGNS, [...at, 'primaryAlign']),
         counterAlign: readEnum(record.counterAlign, COUNTER_ALIGNS, [...at, 'counterAlign']),
+        ...(wraps ? { wrap: true as const } : {}),
+        ...(Object.hasOwn(autoLayout, 'counterGap')
+          ? {
+              counterGap: readNumber(
+                counterGap,
+                [...at, 'counterGap'],
+                -MAX_LAYOUT_SPACING,
+                MAX_LAYOUT_SPACING,
+              ),
+            }
+          : {}),
       },
     };
   }

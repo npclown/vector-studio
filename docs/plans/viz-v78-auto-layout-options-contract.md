@@ -45,7 +45,7 @@ A hugging F held at a limit is larger or smaller than its content; step 5 aligns
 
 With wrap in effect, V-34 3.2 is replaced, after L3's clamps, by these steps. `gap` is on the main axis, `lineGap` is `counterGap` or `gap`.
 
-**V78-W1 breaking.** A participant's *basis* is its box width, or `clamp(1)` when it fills the width and F's width is not hug. The *line limit* is `main − pm`, or for an F that hugs its width its clamped maximum minus `pm` (no maximum: no limit, one line). Participants go into lines in order; one starts a new line when the line is not empty and `used + gap + basis > limit + 1e−6`. The tolerance keeps a line whose sizes add up to the width exactly from breaking on a rounding error. A participant wider than the limit gets a line of its own and overflows.
+**V78-W1 breaking.** A participant's *basis* is its box width, or `clamp(1)` when it fills the width and F's width is not hug. The *line limit* is `main − pm`, or for an F that hugs its width its clamped maximum minus `pm` (no maximum: no limit, one line). Participants go into lines in order; one starts a new line when the line is not empty and `used + gap + basis > limit + 1e−6`. The tolerance keeps a line whose sizes add up to the width exactly from breaking on a rounding error. A participant wider than the limit gets a line of its own and overflows. An auto-layout participant that hugs its width and fills the height is laid out before the breaking, since W3 lays it out and a loaded document may hold an old width for it (V34-S4).
 
 **V78-W2 widths.** If F hugs its width and has participants, `main = clamp(max(0, pm + widest line))`, a line being its boxes and gaps. Otherwise each line shares its own free space among its width-fill children (L3).
 
@@ -113,7 +113,7 @@ No canvas handles, menu entries or key bindings are added.
 | V78-A05 | L1 to L3, E5: limit layouts of section 7, handles on every side with Alt, Shift, a flip and rotation, a typed size, a min above a max | U4 | Unit |
 | V78-A06 | E7: each patch, removal, refusal and its path, several nodes as one step, no step without a change | U2 to U4 | Unit |
 | V78-A07 | Panel models: visibility, mixed, disabled, one command per edit; V-62's name test | U2 to U4 | Unit (ui) |
-| V78-A08 | Every V-34 unit test passes unchanged; documents without the new fields give equal results | U2 to U4 | CI |
+| V78-A08 | Every V-34 unit test passes unchanged, but for the one that used `wrap` as its example of an unknown key; documents without the new fields give equal results | U2 to U4 | CI |
 | V78-A09 | V34-A08's bounds hold with wrap and with limits: 1,000 participants (100 fill, all limited) in lines ≤ 5 ms, the 10-deep nest ≤ 1 ms, median of 5; record in `docs/evidence/v78/` | U2, U4 | Unit timing |
 | V78-A10 | In the studio: turn wrap on and narrow the frame, set the line gap, drag a child to another line; make a child absolute, drag it, resize the frame; give fill children a minimum width and narrow the frame until they wrap; undo each | U2 to U4 | Headed `test:v78-auto-layout`, Chrome and Edge |
 
@@ -156,3 +156,4 @@ Each unit is one pull request the user can use by itself. They merge in this ord
 - 2026-12-24 r1 (`reviewer`): NOT READY, 3 blocking (start state of absolute children, a freeze loop that rounding could keep running, limits of a line of height-fill children) and 15 others. r2 takes all of them.
 - r2 (`reviewer`): NOT READY, 2 blocking (paint order of absolute children under drops and copies, gesture updates that resize a child and a badge together) and 9 others. r3 takes all of them.
 - r3 (`reviewer`): READY WITH FOLLOW-UPS, applied: order of several candidates in E2a, precedence of a mirror in P2, and three clarifications. The questions of section 9 take option (a), 추천안 자동 채택 2026-12-24.
+- U2 (wrap), 2026-12-24: implemented. Unit tests `tests/unit/v78-u2-wrap.test.ts` (A01 to A03, A06, A07, A09), cost record [a09-layout-cost.md](../evidence/v78/a09-layout-cost.md), studio flow `test:v78-auto-layout` (A10; headed run on the main PC in the pull request).

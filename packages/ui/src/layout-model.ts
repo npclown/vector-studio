@@ -1,5 +1,6 @@
 import type {
   AutoLayout,
+  AutoLayoutPatch,
   AxisSizing,
   Command,
   CommandResult,
@@ -54,6 +55,10 @@ export type AutoLayoutSection = Readonly<{
   padding: readonly Common<number>[];
   primaryAlign: Common<AutoLayout['primaryAlign']>;
   counterAlign: Common<AutoLayout['counterAlign']>;
+  /** V-78, section 5: whether the rows wrap, or null unless every holder is a row. */
+  wrap: Common<boolean> | null;
+  /** The space between lines, `gap` while unset, or null unless every holder wraps. */
+  lineGap: Common<number> | null;
 }>;
 
 export function autoLayoutSection(nodes: readonly NodeV8[]): AutoLayoutSection | null {
@@ -61,6 +66,7 @@ export function autoLayoutSection(nodes: readonly NodeV8[]): AutoLayoutSection |
   if (frames.length === 0) return null;
   const holders = frames.filter((node) => autoLayoutOf(node) !== null);
   const layouts = holders.map((node) => autoLayoutOf(node)!);
+  const rows = layouts.length > 0 && layouts.every((l) => l.direction === 'horizontal');
   return {
     frames,
     holders,
@@ -69,6 +75,11 @@ export function autoLayoutSection(nodes: readonly NodeV8[]): AutoLayoutSection |
     padding: [0, 1, 2, 3].map((i) => commonOf(layouts, (l) => l.padding[i]!)),
     primaryAlign: commonOf(layouts, (l) => l.primaryAlign),
     counterAlign: commonOf(layouts, (l) => l.counterAlign),
+    wrap: rows ? commonOf(layouts, (l) => l.wrap === true) : null,
+    lineGap:
+      rows && layouts.every((l) => l.wrap === true)
+        ? commonOf(layouts, (l) => l.counterGap ?? l.gap)
+        : null,
   };
 }
 
@@ -92,10 +103,7 @@ export const ALIGN_LABELS: Readonly<Record<string, string>> = {
 };
 
 /** `setLayout` of an auto layout patch on the frames that have it. */
-export function layoutPatchCommand(
-  section: AutoLayoutSection,
-  patch: Partial<AutoLayout>,
-): Command {
+export function layoutPatchCommand(section: AutoLayoutSection, patch: AutoLayoutPatch): Command {
   return { type: 'setLayout', ids: section.holders.map((n) => n.id), autoLayout: patch };
 }
 
@@ -103,6 +111,13 @@ export function layoutPatchCommand(
 export function gapCommand(section: AutoLayoutSection, text: string): Command | null {
   const value = parseNumber(text);
   return value === null ? null : layoutPatchCommand(section, { gap: value });
+}
+
+/** A line gap edit (V-78); an empty text makes it follow the gap, null when not a number. */
+export function lineGapCommand(section: AutoLayoutSection, text: string): Command | null {
+  if (text.trim() === '') return layoutPatchCommand(section, { counterGap: null });
+  const value = parseNumber(text);
+  return value === null ? null : layoutPatchCommand(section, { counterGap: value });
 }
 
 /**

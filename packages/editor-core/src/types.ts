@@ -351,6 +351,17 @@ export type ImageAssetInput = Readonly<{
   data: string;
 }>;
 
+/**
+ * `setLayout`'s patch of a frame's auto layout: `wrap: false` turns wrapping off, and
+ * `counterGap: null` makes the space between lines follow `gap` (V-78 contract, V78-E7).
+ */
+export type AutoLayoutPatch = Readonly<
+  Partial<Omit<AutoLayout, 'wrap' | 'counterGap'>> & {
+    wrap?: boolean;
+    counterGap?: number | null;
+  }
+>;
+
 /** Commands that change the document; each successful one is one transaction. */
 export type DocumentCommand =
   | (Readonly<{
@@ -489,12 +500,13 @@ export type DocumentCommand =
   | Readonly<{ type: 'moveFill'; ids: readonly string[]; from: number; to: number }>
   /**
    * V-34 contract, section 5: patches the auto layout of the listed frames that have it (`null`
-   * removes it) and the `layoutSizing` of every listed node, in one transaction.
+   * removes it; in a patch `wrap: false` and `counterGap: null` remove those keys, V-78 contract,
+   * V78-E7) and the `layoutSizing` of every listed node, in one transaction.
    */
   | Readonly<{
       type: 'setLayout';
       ids: readonly string[];
-      autoLayout?: Partial<AutoLayout> | null;
+      autoLayout?: AutoLayoutPatch | null;
       layoutSizing?: Partial<LayoutSizing>;
     }>
   /**

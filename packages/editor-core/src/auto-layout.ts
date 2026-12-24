@@ -176,6 +176,170 @@ function settle(env: LayoutEnv, id: string, marks: ReadonlySet<string>): void {
   else if (isGroup(current)) refitGroup(env.tree, id);
 }
 
+/** V78-W1: how far a line may pass the limit by rounding before it breaks. */
+const WRAP_TOLERANCE = 1e-6;
+
+/** Whether `layout` puts its participants in lines (V78-S1): rows only. */
+export function wraps(layout: AutoLayout): boolean {
+  return layout.wrap === true && layout.direction === 'horizontal';
+}
+
+/**
+ * The lines of a wrapping frame (V78-W1): its participants in order, a new line starting where
+ * the next one's basis does not fit. A width-fill child counts with the smallest share; a frame
+ * that hugs its width has no limit.
+ */
+export function linesOf(frame: NodeV8, parts: readonly NodeV8[]): NodeV8[][] {
+  const { gap, padding } = autoLayoutOf(frame)!;
+  const hug = layoutSizingOf(frame).horizontal === 'hug';
+  const limit = hug ? Infinity : frame.frame.width - (padding[3] + padding[1]);
+  const lines: NodeV8[][] = [];
+  let used = 0;
+  for (const part of parts) {
+    const basis = !hug && takesFill(part, 'horizontal') ? MIN_FILL_SIZE : boxOf(part).width;
+    const line = lines.at(-1);
+    if (line === undefined || used + gap + basis > limit + WRAP_TOLERANCE) {
+      lines.push([part]);
+      used = basis;
+    } else {
+      line.push(part);
+      used += gap + basis;
+    }
+  }
+  return lines;
+}
+
+/** Moves `child` so that its box's origin lands on `(x, y)` (section 3.4). */
+function moveBoxTo(env: LayoutEnv, child: NodeV8, x: number, y: number): void {
+  const box = boxOf(child);
+  const dx = x - box.x;
+  const dy = y - box.y;
+  if (dx === 0 && dy === 0) return;
+  const { frame } = child;
+  env.tree.set({ ...child, frame: { ...frame, x: frame.x + dx, y: frame.y + dy } });
+}
+
+/** Gives the frame `id` its size, its top-left corner fixed; returns whether it changed. */
+function setSize(env: LayoutEnv, id: string, width: number, height: number): boolean {
+  const node = env.tree.node(id)!;
+  if (width === node.frame.width && height === node.frame.height) return false;
+  env.tree.set({ ...node, frame: anchoredResize(node.frame, node.rotation, width, height) });
+  return true;
+}
+
+const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0);
+
+/** The positions on the main axis of one line's boxes of `sizes` (section 3.4). */
+function mainPositions(
+  layout: AutoLayout,
+  sizes: readonly number[],
+  main: number,
+  padStart: number,
+  pm: number,
+  filled: boolean,
+): number[] {
+  const n = sizes.length;
+  const total = sum(sizes);
+  let step = layout.gap;
+  let offset = padStart;
+  const free = main - pm - total - layout.gap * Math.max(0, n - 1);
+  if (layout.primaryAlign === 'center') offset += free / 2;
+  else if (layout.primaryAlign === 'end') offset += free;
+  else if (layout.primaryAlign === 'spaceBetween' && n >= 2 && !filled) {
+    step = (main - pm - total) / (n - 1);
+  }
+  return sizes.map((size) => {
+    const at = offset;
+    offset += size + step;
+    return at;
+  });
+}
+
+/**
+ * Lays out a wrapping frame (V-78 contract, section 3.2): lines, widths, line heights and height
+ * fill, the frame's height, positions. Returns whether the frame's own frame changed.
+ */
+function layoutWrapped(env: LayoutEnv, id: string): boolean {
+  const start = env.tree.node(id)!;
+  const layout = autoLayoutOf(start)!;
+  const [top, right, bottom, left] = layout.padding;
+  const pm = left + right;
+  const pc = top + bottom;
+  const { gap } = layout;
+  const lineGap = layout.counterGap ?? gap;
+  const sizing = layoutSizingOf(start);
+  const hugWidth = sizing.horizontal === 'hug';
+  let { width, height } = start.frame;
+  // W1: a frame that hugs its width and fills the line height is laid out below, so its width is
+  // settled first; a loaded document may hold an old one (V34-S4).
+  for (const child of participantsOf(env, start)) {
+    if (
+      autoLayoutOf(child) !== null &&
+      layoutSizingOf(child).horizontal === 'hug' &&
+      takesFill(child, 'vertical')
+    ) {
+      layoutFrame(env, child.id);
+    }
+  }
+  const lines = linesOf(start, participantsOf(env, start)).map((line) => line.map((c) => c.id));
+  if (lines.length === 0) return false;
+  const nodesOf = (line: readonly string[]) => line.map((child) => env.tree.node(child)!);
+  const widthOf = (node: NodeV8) => boxOf(node).width;
+  const gapsOf = (line: readonly string[]) => gap * (line.length - 1);
+
+  // W2: the frame hugs its widest line, or each line shares its free width.
+  if (hugWidth) {
+    const used = lines.map((line) => sum(nodesOf(line).map(widthOf)) + gapsOf(line));
+    width = Math.max(0, pm + Math.max(...used));
+  } else {
+    for (const line of lines) {
+      const nodes = nodesOf(line);
+      const fillers = nodes.filter((c) => takesFill(c, 'horizontal'));
+      if (fillers.length === 0) continue;
+      const filling = new Set(fillers);
+      const fixed = sum(nodes.filter((c) => !filling.has(c)).map(widthOf));
+      const free = width - pm - fixed - gapsOf(line);
+      const share = Math.max(MIN_FILL_SIZE, free / fillers.length);
+      for (const child of fillers) resizeFill(env, child.id, 'horizontal', share);
+    }
+  }
+  // W3: line heights from the children that do not fill them, then height fill.
+  const heights = lines.map((line) => {
+    const nodes = nodesOf(line);
+    const fillers = nodes.filter((c) => takesFill(c, 'vertical'));
+    const all = fillers.length === nodes.length;
+    let tallest = all || fillers.length === 0 ? 0 : MIN_FILL_SIZE;
+    for (const node of nodes) {
+      if (all || !takesFill(node, 'vertical')) tallest = Math.max(tallest, boxOf(node).height);
+    }
+    if (!all) for (const child of fillers) resizeFill(env, child.id, 'vertical', tallest);
+    return tallest;
+  });
+  // W4: the frame's height.
+  const content = sum(heights) + lineGap * (lines.length - 1);
+  if (sizing.vertical === 'hug') height = Math.max(0, pc + content);
+  const changed = setSize(env, id, width, height);
+
+  // W5: the lines as one block, each child in its line.
+  const at = (room: number, size: number) =>
+    layout.counterAlign === 'center'
+      ? (room - size) / 2
+      : layout.counterAlign === 'end'
+        ? room - size
+        : 0;
+  let y = top + at(height - pc, content);
+  for (const [index, line] of lines.entries()) {
+    const nodes = nodesOf(line);
+    const filled = !hugWidth && nodes.some((c) => takesFill(c, 'horizontal'));
+    const xs = mainPositions(layout, nodes.map(widthOf), width, left, pm, filled);
+    for (const [i, child] of nodes.entries()) {
+      moveBoxTo(env, child, xs[i]!, y + at(heights[index]!, boxOf(child).height));
+    }
+    y += heights[index]! + lineGap;
+  }
+  return changed;
+}
+
 /**
  * Lays out the auto-layout frame `id` (section 3.2): cross fill, main hug, main fill, cross
  * hug, positions. Returns whether the frame's own frame changed.
@@ -184,6 +348,7 @@ export function layoutFrame(env: LayoutEnv, id: string): boolean {
   const start = env.tree.node(id);
   const layout = autoLayoutOf(start);
   if (start === undefined || layout === null) return false;
+  if (wraps(layout)) return layoutWrapped(env, id);
   const mainAxis: Axis = layout.direction;
   const crossAxis: Axis = mainAxis === 'horizontal' ? 'vertical' : 'horizontal';
   const [top, right, bottom, left] = layout.padding;
@@ -231,48 +396,20 @@ export function layoutFrame(env: LayoutEnv, id: string): boolean {
   if (crossHug && n > 0) cross = pc + parts.reduce((max, c) => Math.max(max, boxCross(c)), 0);
 
   // The frame's own size, its top-left corner fixed.
-  const current = env.tree.node(id)!;
-  const width = mainAxis === 'horizontal' ? main : cross;
-  const height = mainAxis === 'horizontal' ? cross : main;
-  let changed = false;
-  if (width !== current.frame.width || height !== current.frame.height) {
-    env.tree.set({
-      ...current,
-      frame: anchoredResize(current.frame, current.rotation, width, height),
-    });
-    changed = true;
-  }
+  const changed =
+    mainAxis === 'horizontal' ? setSize(env, id, main, cross) : setSize(env, id, cross, main);
 
   // 5. Positions.
-  const sizes = parts.map(boxMain);
-  const total = sizes.reduce((sum, s) => sum + s, 0);
   const hasMainFill = !mainHug && parts.some((c) => takesFill(c, mainAxis));
-  let step = gap;
-  let offset = padMain;
-  const free = main - pm - total - gaps;
-  if (layout.primaryAlign === 'center') offset += free / 2;
-  else if (layout.primaryAlign === 'end') offset += free;
-  else if (layout.primaryAlign === 'spaceBetween' && n >= 2 && !hasMainFill) {
-    step = (main - pm - total) / (n - 1);
-  }
+  const offsets = mainPositions(layout, parts.map(boxMain), main, padMain, pm, hasMainFill);
   for (const [index, child] of parts.entries()) {
-    const box = boxOf(child);
-    const c = sizeOn(box, crossAxis);
+    const c = boxCross(child);
     let crossAt = padCross;
     if (layout.counterAlign === 'center') crossAt = padCross + (cross - pc - c) / 2;
     else if (layout.counterAlign === 'end') crossAt = cross - padCrossEnd - c;
-    const x = mainAxis === 'horizontal' ? offset : crossAt;
-    const y = mainAxis === 'horizontal' ? crossAt : offset;
-    const dx = x - box.x;
-    const dy = y - box.y;
-    if (dx !== 0 || dy !== 0) {
-      const node = env.tree.node(child.id)!;
-      env.tree.set({
-        ...node,
-        frame: { ...node.frame, x: node.frame.x + dx, y: node.frame.y + dy },
-      });
-    }
-    offset += sizes[index]! + step;
+    const offset = offsets[index]!;
+    if (mainAxis === 'horizontal') moveBoxTo(env, child, offset, crossAt);
+    else moveBoxTo(env, child, crossAt, offset);
   }
   return changed;
 }

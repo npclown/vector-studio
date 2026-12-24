@@ -807,13 +807,19 @@ export type BindingKey = 'fill' | 'stroke' | 'text' | 'opacity' | 'strokeWidth' 
 export type Bindings = Readonly<Partial<Record<BindingKey, BindingRef>>>;
 // V-34 auto layout (contract sections 2 and 3): optional fields on the unreleased v8.
 
-/** A frame's auto layout (V34-S1): padding is top, right, bottom, left. */
+/**
+ * A frame's auto layout (V34-S1): padding is top, right, bottom, left. `wrap` and `counterGap`
+ * (V78-S1) take effect only while `direction` is `horizontal`; `counterGap`, the space between
+ * lines, is `gap` when absent.
+ */
 export type AutoLayout = Readonly<{
   direction: 'horizontal' | 'vertical';
   gap: number;
   padding: readonly [number, number, number, number];
   primaryAlign: 'start' | 'center' | 'end' | 'spaceBetween';
   counterAlign: 'start' | 'center' | 'end';
+  wrap?: true;
+  counterGap?: number;
 }>;
 
 /** One axis of a node's sizing (V34-S2). */

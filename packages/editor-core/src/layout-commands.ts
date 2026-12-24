@@ -1,6 +1,5 @@
 import {
   validateNode,
-  type AutoLayout,
   type DocumentV8,
   type LayoutFields,
   type LayoutSizing,
@@ -28,7 +27,15 @@ import type { DocumentCommand } from './types.js';
 type Finish = (draft: Draft) => DocumentV8 | Failure;
 type LayoutNode = NodeV8 & LayoutFields;
 
-const LAYOUT_KEYS = ['direction', 'gap', 'padding', 'primaryAlign', 'counterAlign'] as const;
+const LAYOUT_KEYS = [
+  'direction',
+  'gap',
+  'padding',
+  'primaryAlign',
+  'counterAlign',
+  'wrap',
+  'counterGap',
+] as const;
 const AXES = ['horizontal', 'vertical'] as const;
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
@@ -138,7 +145,10 @@ export function setLayout(
     if (layout === null) {
       if (current !== null) node = withoutAutoLayout(node);
     } else if (layout !== undefined && current !== null) {
-      node = { ...node, autoLayout: { ...current, ...layout } as AutoLayout } as unknown as NodeV8;
+      const next: Record<string, unknown> = { ...current, ...layout };
+      // V78-E7: `null` removes the line gap (the model drops a false `wrap`).
+      if (next.counterGap === null) delete next.counterGap;
+      node = { ...node, autoLayout: next } as unknown as NodeV8;
     }
     if (sizing !== undefined) {
       const next = { ...layoutSizingOf(node), ...(sizing as Partial<LayoutSizing>) };

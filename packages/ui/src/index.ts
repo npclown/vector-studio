@@ -50,6 +50,7 @@ export type {
   BindingRef,
   Bindings,
   AutoLayout,
+  AutoLayoutPatch,
   AxisSizing,
   CameraApplyResult,
   CanvasSize,

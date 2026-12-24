@@ -72,7 +72,7 @@ Non-destructive boolean groups, stroke outlining, and path simplification are de
 
 ## Containers
 
-Frames can contain nested children, have background and border, clip their content, act as future export or animation-scene boundaries, and support basic resize constraints. Auto layout (direction, gap, padding, alignment, hug and fill sizing) is supported since the user's request of 2026-11-12, which lifted its deferral ([V-34](plans/viz-v34-auto-layout-contract.md)). Wrapping, absolute-positioned children and minimum and maximum sizes were deferred until 2026-12-24 and are now in scope ([V-78](plans/viz-v78-auto-layout-options-contract.md), which lists what has landed).
+Frames can contain nested children, have background and border, clip their content, act as future export or animation-scene boundaries, and support basic resize constraints. Auto layout (direction, gap, padding, alignment, hug and fill sizing) is supported since the user's request of 2026-11-12, which lifted its deferral ([V-34](plans/viz-v34-auto-layout-contract.md)). Since V-78 ([contract](plans/viz-v78-auto-layout-options-contract.md)) a row can wrap its children into lines with their own gap; absolute-positioned children and minimum and maximum sizes follow under the same contract.
 
 Groups scale their children proportionally when resized.
 

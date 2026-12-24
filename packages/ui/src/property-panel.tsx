@@ -77,6 +77,7 @@ import {
   gapCommand,
   inAutoLayout,
   layoutPatchCommand,
+  lineGapCommand,
   paddingCommand,
   resizingSection,
   runAddAutoLayout,
@@ -1000,7 +1001,7 @@ function Toggle<T extends string>({
 }
 
 /**
- * V-34 section 6: the "Auto layout" section for a selection with frames: "+" when none has auto
+ * V-34 section 6, V-78 section 5 (wrap and line gap): the "Auto layout" section for a selection with frames: "+" when none has auto
  * layout; otherwise direction, gap, padding, main and cross alignment and "−", "mixed" where the
  * frames differ. Each edit is one `setLayout`.
  */
@@ -1100,6 +1101,42 @@ function AutoLayoutSection({
           −
         </button>
       </Row>
+      {state.wrap !== null && (
+        <Row>
+          <label>
+            <input
+              type="checkbox"
+              aria-label="Wrap"
+              data-testid="auto-layout-wrap"
+              data-mixed={state.wrap.state === 'one' ? undefined : 'true'}
+              ref={(input) => {
+                if (input !== null) input.indeterminate = state.wrap?.state === 'mixed';
+              }}
+              checked={state.wrap.state === 'one' && state.wrap.value}
+              onChange={(event) =>
+                void run(layoutPatchCommand(state, { wrap: event.currentTarget.checked }))
+              }
+            />{' '}
+            Wrap
+          </label>
+          {state.lineGap !== null && (
+            <label style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+              <span aria-hidden="true" style={{ opacity: 0.6 }}>
+                Line gap
+              </span>
+              <TextField
+                identity={identity}
+                label="Line gap"
+                value={commonText(state.lineGap)}
+                commit={(text) => {
+                  const command = lineGapCommand(state, text);
+                  return command !== null && run(command);
+                }}
+              />
+            </label>
+          )}
+        </Row>
+      )}
       <Row>
         {PADDING_SIDES.map((side, index) => (
           <label key={side} style={{ display: 'flex', alignItems: 'center', gap: 2 }}>

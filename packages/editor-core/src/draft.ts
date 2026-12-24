@@ -24,8 +24,10 @@ import {
   autoLayoutOf,
   layoutFrame,
   layoutSizingOf,
+  linesOf,
   NoTextLayoutError,
   participantsOf,
+  wraps,
 } from './auto-layout.js';
 import type { ExpansionCache } from './expansion.js';
 import { imageKeys } from './fills.js';
@@ -644,7 +646,7 @@ export class Draft implements WritableTree {
       }
       if (old !== undefined && old.parent !== now?.parent) seed(old.parent);
     }
-    for (const [owner, ids] of candidates) this.dropOrder(owner, ids);
+    for (const [owner, ids] of candidates) this.dropOrder(owner, ids, before(owner), before);
     const env = { tree: this, measure, floating };
     while (pending.size > 0) {
       // Innermost first: the deepest pending node before any of its ancestors.
@@ -693,8 +695,16 @@ export class Draft implements WritableTree {
     }
   }
 
-  /** Section 4.1: each candidate moves before the first participant whose centre is past its own. */
-  private dropOrder(owner: string, ids: readonly string[]): void {
+  /**
+   * Section 4.1: each candidate moves before the first participant whose centre is past its own;
+   * in a frame that wraps before and after the edit, within the line under it (V78-E2).
+   */
+  private dropOrder(
+    owner: string,
+    ids: readonly string[],
+    old: NodeV8 | undefined,
+    before: (id: string) => NodeV8 | undefined,
+  ): void {
     const frame = this.nodes.get(owner)!;
     const layout = autoLayoutOf(frame)!;
     const centre = (id: string) => {
@@ -709,6 +719,16 @@ export class Draft implements WritableTree {
     );
     if (moving.length === 0) return;
     const list = childrenOf(this, owner).filter((id) => !moving.includes(id));
+    const oldLayout = autoLayoutOf(old);
+    if (old !== undefined && oldLayout !== null && wraps(oldLayout) && wraps(layout)) {
+      const parts = childrenOf({ node: before, page: () => undefined }, owner)
+        .map((id) => before(id))
+        .filter((node) => node?.visible === true) as NodeV8[];
+      if (parts.length > 0) {
+        this.setChildren(owner, this.dropIntoLines(linesOf(old, parts), list, moving));
+        return;
+      }
+    }
     for (const id of moving) {
       const own = centre(id);
       const index = list.findIndex(
@@ -718,6 +738,47 @@ export class Draft implements WritableTree {
       else list.splice(index, 0, id);
     }
     this.setChildren(owner, list);
+  }
+
+  /**
+   * V78-E2: `list` with each `moving` child put into the line under its centre, before the first
+   * child of that line whose centre is right of its own. `lines` are the lines before the edit.
+   */
+  private dropIntoLines(
+    lines: readonly (readonly NodeV8[])[],
+    list: readonly string[],
+    moving: readonly string[],
+  ): string[] {
+    const spans = lines.map((line) => {
+      const boxes = line.map((node) => rotatedBounds(node));
+      return {
+        top: Math.min(...boxes.map((box) => box.y)),
+        bottom: Math.max(...boxes.map((box) => box.y + box.height)),
+      };
+    });
+    const lineOf = new Map(lines.flatMap((line, i) => line.map((node) => [node.id, i] as const)));
+    const centre = (id: string) => {
+      const box = rotatedBounds(this.nodes.get(id)!);
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const out = [...list];
+    for (const id of moving) {
+      const own = centre(id);
+      const found = spans.findIndex(
+        ({ bottom }, i) => i < spans.length - 1 && own.y < (bottom + spans[i + 1]!.top) / 2,
+      );
+      const target = found < 0 ? spans.length - 1 : found;
+      const inLine = (other: string) =>
+        lineOf.get(other) === target && this.nodes.get(other)!.visible;
+      let index = out.findIndex((other) => inLine(other) && centre(other).x > own.x);
+      if (index < 0) index = out.reduce((last, other, i) => (inLine(other) ? i : last), -1) + 1;
+      if (index === 0 && !inLine(out[0]!)) {
+        index = out.findIndex((o) => (lineOf.get(o) ?? -1) > target && this.nodes.get(o)!.visible);
+      }
+      lineOf.set(id, target);
+      out.splice(index < 0 ? out.length : index, 0, id);
+    }
+    return out;
   }
 }
 
