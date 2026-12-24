@@ -30,6 +30,8 @@ const OWN_VALUES = [
   'CanvasContextMenu',
   // V-41 (canvas background and grid).
   'CanvasSection',
+  // V-101 (component list).
+  'ComponentList',
   'EditorPanels',
   'EditorToolbar',
   // V-30 (export).

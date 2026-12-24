@@ -212,6 +212,8 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'CanvasContextMenuProps',
     // V-41 (canvas background and grid).
     'CanvasSection',
+    // V-101 (component list).
+    'ComponentList',
     'EditorPanels',
     // V-25 (editor UI usability) adds the icon toolbar, the zoom menu and the tree's props.
     'EditorToolbar',
