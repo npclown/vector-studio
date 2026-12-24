@@ -61,7 +61,7 @@ export function isGroup(node: NodeV8 | undefined): node is GroupNodeV8 {
 
 /**
  * The scope in which `id` is a selection target: its nearest container ancestor, or null when that
- * is the page or a top-level frame or symbol, whose children are targets at the page already (M7
+ * is the page or a top-level frame, symbol or symbol set, whose children are targets at the page already (M7
  * contract, section 1.2).
  */
 export function scopeAbove(tree: TreeView, id: string): string | null {

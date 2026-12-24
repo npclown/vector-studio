@@ -119,6 +119,17 @@ test('Tab leaves the canvas with the selection kept', async ({ page }) => {
   expect(await focus(page)).toBe('canvas');
   await page.keyboard.press('Tab');
   expect([await focus(page), await selection(page)]).toEqual(['after', [ids.a]]);
+  // On to a field of the property panel, which still shows the layer.
+  const inPanel = () =>
+    page.evaluate(
+      () => document.activeElement?.closest('input') !== null && document.activeElement !== null,
+    );
+  for (let i = 0; i < 40 && !(await inPanel()); i += 1) await page.keyboard.press('Tab');
+  expect([await inPanel(), await focus(page), await selection(page)]).toEqual([
+    true,
+    'after',
+    [ids.a],
+  ]);
 });
 
 test('without a selection Tab leaves the canvas at once', async ({ page }) => {

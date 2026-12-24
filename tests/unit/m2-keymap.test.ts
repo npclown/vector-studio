@@ -1074,7 +1074,10 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
       chord: 'Ctrl+M',
       key: 'm',
       modifiers: mods('ctrl'),
-      check: (s) => expect(s.target.query({ type: 'selection' })).toEqual([s.b]),
+      check: (s) => {
+        expect(press(s.target, 'Tab')).toEqual({ ok: true, ids: [], consumed: false });
+        expect(s.target.query({ type: 'selection' })).toEqual([s.b]);
+      },
     },
     // V-38 contract, V38-C4.
     {

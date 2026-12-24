@@ -121,13 +121,14 @@ const scene = (): Loose[] => [
   group('h', 'g', box(100, 0, 100, 100), ['c', 'd']),
   rect('c', 'h', box(0, 0, 40, 40)),
   rect('d', 'h', box(60, 60, 40, 40)),
-  frame('f', 'p1', box(300, 0, 200, 200), ['n', 'k'], { fill: { r: 1, g: 1, b: 1, a: 1 } }),
+  frame('f', 'p1', box(300, 0, 200, 200), ['n', 'k'], { fill: WHITE }),
   frame('n', 'f', box(20, 20, 100, 100), ['e'], { fill: { r: 1, g: 0, b: 1, a: 1 } }),
   rect('e', 'n', box(10, 10, 30, 30)),
   rect('k', 'f', box(140, 140, 40, 40)),
 ];
 const B = at(20, 20);
 const C = at(120, 20);
+const WHITE = { r: 1, g: 1, b: 1, a: 1 };
 const D = at(180, 80);
 const E = at(345, 45);
 const N = at(400, 100);
@@ -215,6 +216,30 @@ describe('V93-A01 a click with the deep key', () => {
     expect(selected(target)).toEqual(['k']);
   });
 
+  it('takes a layer of a variant in a top-level set, and never the source of a mask', () => {
+    const set = editorOf([
+      { ...frame('s', 'p1', box(0, 0, 200, 100), ['v']), type: 'symbolSet' },
+      {
+        ...frame('v', 's', box(10, 10, 100, 80), ['b'], { fill: WHITE, variant: { state: 'on' } }),
+        type: 'symbol',
+      },
+      rect('b', 'v', box(0, 0, 40, 40)),
+    ]);
+    click(set, at(30, 30));
+    expect([selected(set), scope(set)]).toEqual([['b'], 'v']);
+    click(set, at(100, 80));
+    expect([selected(set), scope(set)]).toEqual([['v'], null]);
+    const mask = editorOf([
+      group('g', 'p1', box(0, 0, 100, 100), ['m', 'b'], { type: 'maskGroup' }),
+      path('m', 'g', box(0, 0, 100, 100), [0, 0, 1, 0, 1, 1, 0, 1]),
+      rect('b', 'g', box(0, 0, 40, 40)),
+    ]);
+    click(mask, at(20, 20));
+    expect(selected(mask)).toEqual(['b']);
+    click(mask, at(80, 80));
+    expect(selected(mask)).toEqual([]);
+  });
+
   it('with Shift toggles, and its selected ancestors and descendants leave', () => {
     const both = mods('ctrl', 'shift');
     const target = editorOf(scene());
@@ -297,6 +322,14 @@ describe('V93-A02 a press with the deep key waits', () => {
     select(corner, 'g');
     drag(corner, [at(200, 100), at(210, 110), at(220, 110)]);
     expect(corner.query({ type: 'node', id: 'g' })?.frame.width).toBeGreaterThan(200);
+    const turn = [at(206, 106), at(180, 140), at(150, 150)];
+    const [now, before] = [editorOf(scene()), editorOf(scene(), { platform: 'mac' })];
+    [now, before].forEach((each) => {
+      select(each, 'g');
+      drag(each, turn);
+    });
+    expect(now.query({ type: 'node', id: 'g' })?.rotation).not.toBe(0);
+    expect(documentText(now)).toBe(documentText(before));
     const edge = editorOf([
       group('g', 'p1', box(0, 0, 200, 100), ['c', 'd']),
       rect('c', 'g', box(0, 0, 200, 60)),
@@ -337,7 +370,7 @@ describe('V93-A03 modes, a lost press and double clicks', () => {
     const nested = (platform: 'mac' | 'other') => {
       const each = editorOf(
         [
-          frame('f', 'p1', box(0, 0, 200, 100), ['c', 'o'], { fill: { r: 1, g: 1, b: 1, a: 1 } }),
+          frame('f', 'p1', box(0, 0, 200, 100), ['c', 'o'], { fill: WHITE }),
           path('c', 'f', box(0, 0, 40, 40), [0, 0, 1, 0, 1, 1, 0, 1]),
           rect('o', 'f', box(10, 10, 20, 20)),
         ],
@@ -384,6 +417,15 @@ describe('V93-A03 modes, a lost press and double clicks', () => {
         ok(t, { type: 'setTool', tool: 'select' });
       },
     ],
+    [
+      'a page change',
+      (t) => {
+        const [page] = ok(t, { type: 'addPage' });
+        ok(t, { type: 'setActivePage', id: page! });
+        ok(t, { type: 'setActivePage', id: 'p1' });
+        select(t, 'k');
+      },
+    ],
   ])('%s drops the waiting press', (_, drop) => {
     const target = editorOf(scene());
     select(target, 'k');
@@ -399,11 +441,9 @@ describe('V93-A03 modes, a lost press and double clicks', () => {
     select(target, 'k');
     const before = documentText(target);
     send(target, 'pointerdown', C, CTRL);
-    expect([key(target, 'Delete'), tab(target), key(target, 'z', CTRL)]).toEqual([
-      true,
-      true,
-      true,
-    ]);
+    for (const name of ['Delete', 'Tab', 'z', 'Shift', 'Alt', 'Control']) {
+      expect([name, key(target, name, CTRL)]).toEqual([name, true]);
+    }
     expect([documentText(target), selected(target)]).toEqual([before, ['k']]);
     ok(target, { type: 'deleteNodes', ids: ['c'] });
     send(target, 'pointerup', C, CTRL);
@@ -420,6 +460,12 @@ describe('V93-A03 modes, a lost press and double clicks', () => {
     const entered = editorOf(scene());
     doubleClick(entered, N);
     expect(scope(entered)).toBe('n');
+    // With Shift the clicks toggle twice.
+    const both = editorOf(scene());
+    click(both, C, mods('ctrl', 'shift'));
+    expect(selected(both)).toEqual(['c']);
+    click(both, C, mods('ctrl', 'shift'));
+    expect(selected(both)).toEqual([]);
   });
 });
 
@@ -470,6 +516,42 @@ describe('V93-A04 the parent and sibling keys', () => {
     ok(target, { type: 'enterPathEdit', id: 'c' });
     parent(target);
     expect([target.query({ type: 'pathEdit' }), selected(target)]).toEqual([null, ['g']]);
+  });
+
+  it('ends crop mode for an inner picture; breaks the line in a text', () => {
+    const target = editorOf([
+      group('g', 'p1', box(0, 0, 100, 100), ['i', 'd']),
+      rect('i', 'g', box(0, 0, 100, 100)),
+      text('d', 'g', box(0, 0, 60, 20), 'hello'),
+      rect('q', 'p1', box(200, 0, 100, 100)),
+    ]);
+    ok(target, { type: 'setImageFill', ids: ['i', 'q'], asset: makeAsset(1, 200, 100) });
+    ok(target, { type: 'enterImageCrop', id: 'q' });
+    expect([parent(target), target.query({ type: 'imageCrop' })?.id]).toEqual([true, 'q']);
+    expect([tab(target), key(target, 'm', CTRL), tab(target)]).toEqual([false, true, false]);
+    ok(target, { type: 'enterImageCrop', id: 'i' });
+    parent(target);
+    expect([target.query({ type: 'imageCrop' }), selected(target)]).toEqual([null, ['g']]);
+    ok(target, { type: 'enterTextEdit', id: 'd' });
+    parent(target);
+    expect(target.query({ type: 'textEdit' })).toMatchObject({ id: 'd' });
+    // `releaseTab` does nothing there: after the text, Tab selects siblings.
+    key(target, 'm', CTRL);
+    ok(target, { type: 'exitTextEdit' });
+    select(target, 'd');
+    expect([tab(target), selected(target)]).toEqual([true, ['i']]);
+  });
+
+  it('two siblings give their one parent; the pen takes the key for its path', () => {
+    const target = editorOf(scene());
+    select(target, 'c', 'd');
+    parent(target);
+    expect([selected(target), scope(target)]).toEqual([['h'], 'g']);
+    ok(target, { type: 'setTool', tool: 'path' });
+    for (const point of [at(20, 200), at(60, 240)]) click(target, point, none);
+    const count = Object.keys(target.query({ type: 'document' }).nodes).length;
+    parent(target);
+    expect(Object.keys(target.query({ type: 'document' }).nodes)).toHaveLength(count + 1);
   });
 
   const row = (extra: Record<string, unknown> = {}, last: Record<string, unknown> = {}) => [
@@ -538,15 +620,30 @@ describe('V93-A05 leaving the canvas', () => {
     target.execute({ type: 'input', event: { kind: 'pointercancel', modifiers: none } });
 
   it('a Tab that selects nothing is not consumed', () => {
-    const locked = editorOf([
-      group('g', 'p1', box(0, 0, 90, 40), ['b', 'c'], { locked: true }),
-      rect('b', 'g', box(0, 0, 40, 40)),
-      rect('c', 'g', box(50, 0, 40, 40)),
-    ]);
-    select(locked, 'b');
+    const inside = (extra: Record<string, unknown>) => {
+      const target = editorOf([
+        group('g', 'p1', box(0, 0, 90, 40), ['b', 'c'], extra),
+        rect('b', 'g', box(0, 0, 40, 40)),
+        path('c', 'g', box(50, 0, 40, 40), [0, 0, 1, 0, 1, 1]),
+      ]);
+      select(target, 'b');
+      return target;
+    };
+    const locked = inside({ locked: true });
+    const hidden = inside({ visible: false });
+    const editing = inside({});
+    ok(editing, { type: 'enterPathEdit', id: 'c' });
     const drawing = chosen('c');
     ok(drawing, { type: 'setTool', tool: 'rectangle' });
-    const cases = { none: chosen(), parents: chosen('c', 'k'), only: chosen('e'), locked, drawing };
+    const cases = {
+      none: chosen(),
+      parents: chosen('c', 'k'),
+      only: chosen('e'),
+      locked,
+      drawing,
+      hidden,
+      editing,
+    };
     for (const [name, target] of Object.entries({ ...cases, all: chosen('c', 'd') })) {
       const before = selected(target);
       expect([name, tab(target), tab(target, 'shift')]).toEqual([name, false, false]);
@@ -584,6 +681,17 @@ describe('V93-A05 leaving the canvas', () => {
     blur(target);
     // Focus given back by a program after that does not count as a Tab.
     expect(tab(target)).toBe(true);
+  });
+
+  it('forgets a Tab pressed during a gesture, which moved the focus on', () => {
+    const target = chosen('c');
+    send(target, 'pointerdown', K);
+    send(target, 'pointermove', at(K.x + 20, K.y));
+    expect(tab(target)).toBe(false);
+    send(target, 'pointerup', at(K.x + 20, K.y));
+    select(target, 'c');
+    up(target);
+    expect(tab(target)).toBe(false);
   });
 
   it("a Ctrl+Tab's key-up and a Tab pressed here release nothing", () => {

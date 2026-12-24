@@ -1,6 +1,6 @@
 # V-93 contract: select inner layers directly
 
-Status: draft, 2026-12-24, Full tier. Visualization-track item [V-93](d9-visualization-track.md#status-index), from the feature inventory of 2026-12-24 under the user's request to keep starting new work. Figma's behaviour is the model. The questions in section 5 take the recommended option (추천안 자동 채택 2026-12-24).
+Status: implemented 2026-12-24, Full tier. Visualization-track item [V-93](d9-visualization-track.md#status-index), from the feature inventory of 2026-12-24 under the user's request to keep starting new work. Figma's behaviour is the model. The questions in section 5 take the recommended option (추천안 자동 채택 2026-12-24).
 
 It amends the [M2 contract](mvp-m2-interaction-contract.md), sections 4.1, 4.2, 5 and 7, and the Tab lines of the [V-57 contract](viz-v57-canvas-focus-contract.md) (V57-F4 and section 5): one gesture of the select tool, three keymap actions and four default chords, all in `editor-core`. `docs/requirements.md` and `docs/host-api.md` say what is new. No change to the document, commands, renderer, other packages or dependencies.
 
@@ -65,7 +65,7 @@ It amends the [M2 contract](mvp-m2-interaction-contract.md), sections 4.1, 4.2, 
 
 - No outline shows which inner layer a Ctrl+click would take before it is pressed.
 - A selected sibling outside the view stays outside; `Shift+2` zooms to it.
-- `Ctrl+M` is not shown in the studio, so a keyboard user has to be told of it; the host API document names it, and the planned list of shortcuts in the studio is to show it (follow-up in the track). In Edge on Windows Ctrl+M mutes the tab; on the canvas it no longer does. That Edge gives the page the key first is not shown by Playwright, which sends keys to the page: NOT RUN until tried by hand.
+- `Ctrl+M` is not shown in the studio, so a keyboard user has to be told of it; the host API document names it, and a list of shortcuts in the studio, which the feature inventory of 2026-12-24 names as later work, is to show it. In Edge on Windows Ctrl+M mutes the tab; on the canvas it no longer does. That Edge gives the page the key first is not shown by Playwright, which sends keys to the page: NOT RUN until tried by hand.
 - After switching to another window and back, `Ctrl+M` is needed although the focus once came by Tab. A Ctrl+Tab whose Ctrl is let go before Tab counts as coming by Tab.
 - After coming to the canvas by Tab, another key or a press is needed before Tab selects siblings.
 - In a top-level frame that was entered by a double-click, a Ctrl+click, Tab or Shift+Enter sets the scope to the page, whose rules already reach that frame's children; a marquee then selects among the page's children.
@@ -75,3 +75,5 @@ It amends the [M2 contract](mvp-m2-interaction-contract.md), sections 4.1, 4.2, 
 
 - Review 1 of the contract (`reviewer`), 2026-12-24: NOT READY. Blocking: Tab could leave the canvas only without a selection, so the keyboard could not reach the property panel for a selected layer; K3 now has two ways that keep it. Its should-fix points on waiting presses, edit modes, the scope's background, groups, order, held keys and other tools are taken. The planned `aria-description` is dropped: hosts can rebind the keys, and the canvas has no role that would carry it.
 - Review 2 of the contract (`reviewer`), 2026-12-24: READY WITH FOLLOW-UPS. Taken: what a lost focus does to the released state, Ctrl+Tab, focus given by a program, held keys and text edit mode in K3, and the limits on `Ctrl+M`.
+- Implementation review (`reviewer`), 2026-12-24: READY WITH FOLLOW-UPS on 26a531c6. Taken: Tab inside a hidden container, Shift and Alt while a press waits, a Tab pressed during a gesture, and the missing tests.
+- Checks in the cloud container, 2026-12-24: `pnpm check`; `test:v93-select-inner` 4/4 and `test:m2-next-host` 6/6 in headless Chromium. Headed Chrome and Edge: pending. Not run: `Ctrl+M` in Edge from a physical keyboard; a Mac.

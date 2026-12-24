@@ -2513,6 +2513,7 @@ export function createSelectTool(
           if (state.last !== null) cropMove(state, { ...state.last, modifiers }, context);
           return true;
         }
+        if (state.kind === 'deep') return true;
         if (state.kind !== 'resize') return false;
         const { last } = state;
         if (last !== null && reshapes(last, modifiers)) {

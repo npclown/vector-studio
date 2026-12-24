@@ -2274,8 +2274,10 @@ class EditorCore implements Editor {
         if (event.kind === 'keydown' && event.repeat !== true && !modifier) {
           this.tabReleased = false;
         }
-      } else if (event.kind === 'keydown' && event.repeat !== true) this.tabDown = true;
-      else {
+      } else if (event.kind === 'keydown' && event.repeat !== true) {
+        // During a gesture Tab is the browser's, so its key-up may go elsewhere.
+        this.tabDown = this.gestureState === null;
+      } else {
         if (!this.tabDown && !ctrl && !alt && !meta) this.tabReleased = true;
         if (event.kind === 'keyup') this.tabDown = false;
       }
@@ -2291,6 +2293,10 @@ class EditorCore implements Editor {
     const [parent] = parents;
     if (parent === undefined || parents.size > 1) return null;
     const node = tree.node(parent);
+    // Inside a hidden container every sibling is hidden.
+    if (node !== undefined && [node, ...ancestors(tree, parent)].some((up) => !up.visible)) {
+      return null;
+    }
     const flows = node !== undefined && 'autoLayout' in node && node.autoLayout !== undefined;
     const children = [...childrenOf(tree, parent)];
     // The layer list shows the top child first.
