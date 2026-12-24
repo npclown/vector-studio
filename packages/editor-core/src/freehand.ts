@@ -89,7 +89,7 @@ export function smooth(
   return out;
 }
 
-type Cubic = readonly [Vec, Vec, Vec, Vec];
+export type Cubic = readonly [Vec, Vec, Vec, Vec];
 
 function bezier(c: Cubic, t: number): Vec {
   const mt = 1 - t;
@@ -244,6 +244,33 @@ function fitRange(
   if (length(centre) === 0) centre = unit(sub(points[split - 1]!, points[split]!));
   fitRange(points, first, split, t1, centre, error, out, depth + 1);
   fitRange(points, split, last, scale(centre, -1), t2, error, out, depth + 1);
+}
+
+/**
+ * One cubic through all of `points` with unit end tangents `t1` (leaving the first point) and
+ * `t2` (leaving the last one, backwards), and its largest distance from a point. Reparameterizes
+ * until the error is within `tolerance` or stops falling (V-75).
+ */
+export function fitSingleCubic(
+  points: readonly PagePoint[],
+  t1: PagePoint,
+  t2: PagePoint,
+  tolerance: number,
+  iterations = 8,
+): { curve: Cubic; error: number } {
+  const last = points.length - 1;
+  let u = chordParameters(points, 0, last);
+  let curve = generate(points, 0, last, u, t1, t2);
+  let { error } = maxError(points, 0, last, curve, u);
+  let best = { curve, error };
+  for (let i = 0; i < iterations && best.error > tolerance * tolerance; i += 1) {
+    const c = curve;
+    u = u.map((t, k) => newton(c, points[k]!, t));
+    curve = generate(points, 0, last, u, t1, t2);
+    ({ error } = maxError(points, 0, last, curve, u));
+    if (error < best.error) best = { curve, error };
+  }
+  return { curve: best.curve, error: Math.sqrt(best.error) };
 }
 
 function endTangent(points: readonly Vec[], from: number, step: 1 | -1): Vec {
