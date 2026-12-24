@@ -6,6 +6,7 @@ import type { JsonValue, KeyBinding, ToolId } from '@vector-studio/react';
 /** The display names of the built-in tools; an extension tool shows its ID. */
 export const TOOL_NAMES: Readonly<Record<string, string>> = Object.freeze({
   select: 'Select',
+  scale: 'Scale',
   rectangle: 'Rectangle',
   ellipse: 'Ellipse',
   line: 'Line',

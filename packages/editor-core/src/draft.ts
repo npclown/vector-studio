@@ -110,6 +110,8 @@ export class Draft implements WritableTree {
   readonly indexed = new Map<string, boolean>();
   /** Nodes a command resized, with their frame before (V-34 section 4.2). */
   readonly resized = new Map<string, Frame>();
+  /** Absolute children scaled with their frame, by the frame's multiplied size (V108-E7). */
+  private readonly scaledAbsolutes = new Map<string, Size>();
   /** The absolute children this edit mapped (`absoluteStarts`). */
   private readonly starts = new Map<string, Omit<AbsoluteStart, 'result'>>();
   private readonly nodes: Map<string, NodeV8>;
@@ -245,6 +247,14 @@ export class Draft implements WritableTree {
   /** Records a node the command resized from `before` (V-34 section 4.2); the first wins. */
   markResized(id: string, before: Frame): void {
     if (!this.resized.has(id)) this.resized.set(id, before);
+  }
+
+  /**
+   * Records an absolute child that a scale multiplied together with its auto-layout frame, whose
+   * multiplied size is `owner` (V108-E7): its constraints apply from that size only.
+   */
+  markScaledAbsolute(id: string, owner: Size): void {
+    this.scaledAbsolutes.set(id, { width: owner.width, height: owner.height });
   }
 
   /** Marks a text node for the refit step of `finish` (M6a contract, section 6.3). */
@@ -782,6 +792,8 @@ export class Draft implements WritableTree {
     commanded: ReadonlyMap<string, NodeV8 | undefined>,
     origin: GestureOrigin | undefined,
   ): Readonly<{ size: Size; restored: boolean }> | null {
+    const scaled = this.scaledAbsolutes.get(id);
+    if (scaled !== undefined) return { size: scaled, restored: false };
     const live = this.base.nodes;
     const own = (nodes: DocumentV8['nodes']) =>
       Object.hasOwn(nodes, owner) &&

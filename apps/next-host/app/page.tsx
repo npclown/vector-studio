@@ -816,7 +816,9 @@ function Surface({
       });
     } else setPenCursor(null);
     let zone: HandleCursor | null = null;
-    if (current.tool === 'select' && (box !== null || imageCrop !== null || gradient !== null)) {
+    // V108-T2: the scale tool has the select tool's handles and cursors.
+    const selects = current.tool === 'select' || current.tool === 'scale';
+    if (selects && (box !== null || imageCrop !== null || gradient !== null)) {
       const { position, zoom } = current.viewport;
       const rect = canvas.getBoundingClientRect();
       const point = {
