@@ -233,7 +233,10 @@ function canonical(chord: string, mac: boolean): string {
   const modifiers = parts
     .map((part) => (part === 'Mod' ? (mac ? 'Meta' : 'Ctrl') : part))
     .sort((x, y) => order.indexOf(x) - order.indexOf(y));
-  return [...modifiers, /^[A-Za-z]$/u.test(key) ? `Key${key.toUpperCase()}` : key].join('+');
+  const token = key
+    .replace(/^[a-z]$/iu, (k) => `Key${k.toUpperCase()}`)
+    .replace(/^\d$/u, 'Digit$&');
+  return [...modifiers, token].join('+');
 }
 
 /** Presses a chord on the focused canvas and returns the keydown records it produced. */
@@ -381,6 +384,21 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
     expect(await frameOf(page, ids.a)).toEqual(before);
   }
 
+  // V-73: each digit sets the opacity of `a`; the undo between them keeps them single.
+  const opacityOf = async (id: string) => (await readDocument(page)).nodes[id]!.opacity;
+  for (let digit = 1; digit <= 9; digit += 1) {
+    await step(`${digit}`);
+    expect(await opacityOf(ids.a)).toBe(digit / 10);
+    await press(page, 'Mod+Z');
+  }
+  await page.evaluate(
+    (id) =>
+      window.__p5Host!.editor.execute({ type: 'setStyle', ids: [id], style: { opacity: 0.5 } }),
+    ids.a,
+  );
+  await step('0');
+  expect(await opacityOf(ids.a)).toBe(1);
+
   // Reorder `a` within the page.
   const index = async () => (await pageChildren(page)).indexOf(ids.a);
   const start = await index();
@@ -488,7 +506,7 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
   expect((await readDocument(page)).nodes[ids.F]).not.toHaveProperty('autoLayout');
   expect((await snapshotOf(page)).selection).toEqual([ids.F]);
 
-  // V-49: bold, italic and underline on a selected text node, then undone with its creation.
+  // V-49, V-70: bold, italic, underline and strikethrough on a selected text node, then undone with its creation.
   const text = await page.evaluate(() => {
     const { editor } = window.__p5Host!;
     const result = editor.execute({
@@ -500,15 +518,16 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
     editor.execute({ type: 'setSelection', ids: result.ids });
     return result.ids[0]!;
   });
-  for (const [chord, flag] of [
-    ['Mod+B', 'bold'],
-    ['Mod+I', 'italic'],
-    ['Mod+U', 'underline'],
+  for (const [chord, style] of [
+    ['Mod+B', { weight: 700 }],
+    ['Mod+I', { italic: true }],
+    ['Mod+U', { underline: true }],
+    ['Mod+Shift+X', { strikethrough: true }],
   ] as const) {
     await step(chord);
-    expect((await readDocument(page)).nodes[text]).toMatchObject({ runs: [{ [flag]: true }] });
+    expect((await readDocument(page)).nodes[text]).toMatchObject({ runs: [style] });
   }
-  for (let i = 0; i < 4; i += 1) await press(page, 'Mod+Z');
+  for (let i = 0; i < 5; i += 1) await press(page, 'Mod+Z');
   expect((await readDocument(page)).nodes[text]).toBeUndefined();
 
   // V-54 (contract, V54-E4): copy the style of `F` and paste it onto itself, which changes nothing.

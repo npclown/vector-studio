@@ -11,7 +11,7 @@ import type { PathMeshFailureCode } from '../../packages/renderer-core/src/path-
 import { isPathNotice, PATH_NOTICE_CODE } from '../../apps/playground/src/path-notices.js';
 import { NOTICE_CODE } from '../../apps/playground/src/viz-v1-appearance-state.js';
 
-const OUTCOME: Record<PathMeshFailureCode, 'O1' | 'O2' | 'O3'> = {
+const OUTCOME: Record<PathMeshFailureCode, 'O1' | 'O2' | 'O3' | 'O4'> = {
   'invalid-path': 'O1',
   'invalid-tolerance': 'O1',
   'invalid-stroke': 'O1',
@@ -34,6 +34,7 @@ const OUTCOME: Record<PathMeshFailureCode, 'O1' | 'O2' | 'O3'> = {
   'fringe-work-cap': 'O2',
   'path-coarsened': 'O2',
   'overlay-unsupported': 'O3',
+  'stroke-align-unsupported': 'O4',
 };
 
 const root = path.resolve(import.meta.dirname, '..', '..');
@@ -103,14 +104,14 @@ describe('E11-U4', () => {
       text.indexOf('## Platform and performance'),
     );
     const bullets = Object.fromEntries(
-      (['O1', 'O2', 'O3'] as const).map((o) => [
+      (['O1', 'O2', 'O3', 'O4'] as const).map((o) => [
         o,
         section.split('\n').find((line) => line.startsWith(`- **${o},`)) ?? '',
       ]),
     );
     for (const [code, outcome] of Object.entries(OUTCOME)) {
       expect(bullets[outcome], code).toContain(`\`${code}\``);
-      for (const other of ['O1', 'O2', 'O3'].filter((o) => o !== outcome))
+      for (const other of ['O1', 'O2', 'O3', 'O4'].filter((o) => o !== outcome))
         expect(bullets[other], code).not.toContain(`\`${code}\``);
     }
     expect(section).toContain(`\`${DIAGNOSTIC_CODES.PATH_MESH_FAILURE}\``);

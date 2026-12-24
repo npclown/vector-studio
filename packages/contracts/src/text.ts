@@ -4,13 +4,22 @@
 
 export type GlyphRasterPhase = 0 | 0.25 | 0.5 | 0.75;
 
+/**
+ * A run's weight other than the regular 400 (V-70 contract,
+ * docs/plans/viz-v70-text-formatting-contract.md, V70-L1); an absent weight is 400.
+ */
+export type TextFaceWeight = 100 | 200 | 300 | 500 | 600 | 700 | 800 | 900;
+export const TEXT_FACE_WEIGHTS: readonly TextFaceWeight[] = Object.freeze([
+  100, 200, 300, 500, 600, 700, 800, 900,
+]);
+
 export interface GlyphRasterRequest {
   /** One grapheme cluster (E28-S2). */
   readonly text: string;
   readonly fontList: string;
   readonly lang: string;
-  /** V49-R3: the bold or italic face, present only when true; a port may ignore them. */
-  readonly bold?: true;
+  /** V49-R3, V70-L1: the face, only when not regular or upright; a port may ignore them. */
+  readonly weight?: TextFaceWeight;
   readonly italic?: true;
   /** The size bucket, in device px (E28-K2). */
   readonly pixelSize: number;
@@ -54,15 +63,15 @@ export interface GlyphRasterPort {
 // M6a-A12 DPR or size-linearity checks fail, the implementation switches to a fixed reference
 // scale internally (requests multiplied, results divided); this interface does not change.
 
-/** One style run of a text node, without its colour and underline, which do not affect layout. */
+/** One style run of a text node, without its colour, underline and strikethrough, which do not affect layout. */
 export type TextLayoutRun = Readonly<{
   text: string;
   /** One family name (M6a-S3), never a CSS list; the port builds the font list. */
   family: string;
   /** Page units, in (0, SCENE_TEXT_MAX_SIZE]. */
   size: number;
-  /** V49-L1: the bold or italic face, present only when true; a port may ignore them. */
-  bold?: true;
+  /** V49-L1, V70-L1: the face, only when not regular or upright; a port may ignore them. */
+  weight?: TextFaceWeight;
   italic?: true;
 }>;
 

@@ -162,7 +162,7 @@ Style data is stored separately from geometry so color and opacity changes do no
 - CPU-side records track allocation ranges and revisions.
 - Uploads are coalesced once per animation frame.
 - Static geometry is reused until its cache key changes.
-- Pipeline creation is cached and never performed in the hot interaction path.
+- Pipeline creation is cached and never performed in the hot interaction path. Pipelines are created at initialization and at device recovery; a frame waits only for the groups of pipelines it draws with ([V-64 contract](plans/viz-v64-staged-first-draw-contract.md)). One group is an exception: the trims of inside and outside strokes are created once, when a frame first needs them ([V71-K3c](plans/viz-v71-stroke-position-contract.md)).
 - Render only on invalidation while idle; use `requestAnimationFrame` continuously during interaction or future animation playback.
 - Device loss invalidates GPU caches and reconstructs them from the retained render scene.
 
@@ -229,6 +229,8 @@ These remain contract work in the [raster coverage readiness](plans/p3-raster-co
 - **Its terms.** It is a time-bounded D8-interim exception in the pattern of V3-Q3 (c), removed at the R2/K1 placement decision. The port meshes stay WASM-produced, and every other draw uses them unchanged.
 - **Opacity and vertices.** Overlay vertices are derived cache data, built once per pair of served variants. Color and opacity changes rebuild no port mesh, which is how the "do not rebuild vertices" rule above applies.
 - **Requirements.** No requirement text changes.
+
+**Strokes on one side of the outline (V-71, 2026-12-24, [contract](plans/viz-v71-stroke-position-contract.md)).** A scene path stroke may carry `align: 'inside' | 'outside'`. Its mesh is the stroke at twice the width, and the path's fill mesh is requested even without a fill paint. Both draw as [E39](plans/d9-e39-gpu-stencil-path-contract.md)'s joint pair at every opacity (stroke mark in stencil bit 7, fill winding in the low 7 bits), with a colourless trim pass between the stencil passes and the covers that clears bit 7 on the wrong side of the fill. Both paints read the same samples, so they meet without a gap or an overlap. Moving a stroke to the other side builds no mesh. A path whose meshes the stencil cannot count draws without its stroke and reports `stroke-align-unsupported`.
 
 All V3 results are functional evidence. Precision is UNVERIFIED against the 0.25 physical-pixel target until B4 has A04 evidence, and no Q4 threshold is claimed.
 

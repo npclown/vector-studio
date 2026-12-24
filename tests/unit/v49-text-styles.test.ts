@@ -7,6 +7,7 @@ import {
   type DocumentV8,
   type TextNodeV8,
   type TextRun,
+  type TextWeight,
 } from '@vector-studio/model';
 import { RetainedSceneMirror } from '@vector-studio/renderer-core';
 import { EditorProvider, PropertySections } from '@vector-studio/ui';
@@ -46,7 +47,7 @@ import { v6Node, v8Node } from '../support/schema-v7.js';
 const black: Color = { r: 0, g: 0, b: 0, a: 1 };
 const none: Modifiers = { shift: false, alt: false, meta: false, ctrl: false };
 const ctrl: Modifiers = { ...none, ctrl: true };
-type Flags = { bold?: boolean; italic?: boolean; underline?: boolean };
+type Flags = { weight?: TextWeight; italic?: boolean; underline?: boolean };
 
 const run = (text: string, flags: Flags = {}, size = 10): TextRun => ({
   text,
@@ -90,11 +91,11 @@ const parse = (value: unknown) => parseDocument(JSON.stringify(value));
 describe('V49-A1 model', () => {
   it('round trips the flags after color and drops false', () => {
     const result = parse(
-      doc([node('t', [run('a', { underline: true, bold: true, italic: false }), run('b')])]),
+      doc([node('t', [run('a', { underline: true, weight: 700, italic: false }), run('b')])]),
     );
     if (!result.ok) throw new Error(`${result.code} ${result.path}`);
     const [first, second] = (result.document.nodes.t as TextNodeV8).runs;
-    expect(Object.keys(first!)).toEqual(['text', 'family', 'size', 'color', 'bold', 'underline']);
+    expect(Object.keys(first!)).toEqual(['text', 'family', 'size', 'color', 'weight', 'underline']);
     expect(Object.keys(second!)).toEqual(['text', 'family', 'size', 'color']);
     const text = serializeDocument(result.document);
     expect(text).not.toContain('italic');
@@ -103,7 +104,7 @@ describe('V49-A1 model', () => {
   });
 
   it('rejects a value that is not a boolean, at the field', () => {
-    for (const field of ['bold', 'italic', 'underline']) {
+    for (const field of ['italic', 'underline']) {
       for (const value of [null, 1, 'true']) {
         expect(parse(doc([node('t', [run('a'), { ...run('b'), [field]: value }])]))).toMatchObject({
           ok: false,
@@ -125,13 +126,13 @@ describe('V49-A1 model', () => {
       });
     };
     expect(old({}).ok).toBe(true);
-    expect(old({ bold: true })).toMatchObject({ ok: false });
+    expect(old({ weight: 700 })).toMatchObject({ ok: false });
   });
 
   it('merges adjacent runs of one style only: absent equals false', () => {
-    expect(sameTextStyle(run('a'), run('b', { bold: false }))).toBe(true);
-    for (const flag of ['bold', 'italic', 'underline']) {
-      expect(sameTextStyle(run('a'), run('b', { [flag]: true })), flag).toBe(false);
+    expect(sameTextStyle(run('a'), run('b', { weight: 400 }))).toBe(true);
+    for (const flags of [{ weight: 700 }, { italic: true }, { underline: true }] as const) {
+      expect(sameTextStyle(run('a'), run('b', flags))).toBe(false);
     }
   });
 });
@@ -139,26 +140,27 @@ describe('V49-A1 model', () => {
 describe('V49-A2 layout', () => {
   it('sets the declarations and the ascent key only for a set flag', () => {
     const style = { fontList: '"A"', size: 10, letterSpacing: 0, lineHeight: 1.2 };
-    const names = (flags: Flags) => runDeclarations({ ...style, ...flags });
+    const names = (flags: Omit<Flags, 'weight'> & { weight?: 700 }) =>
+      runDeclarations({ ...style, ...flags });
     const plain = names({});
-    const extra = (flags: Flags) =>
+    const extra = (flags: Parameters<typeof names>[0]) =>
       names(flags).filter((entry) => !plain.some((p) => p[0] === entry[0] && p[1] === entry[1]));
-    expect(extra({ bold: true })).toEqual([['font-weight', '700']]);
+    expect(extra({ weight: 700 })).toEqual([['font-weight', '700']]);
     expect(extra({ italic: true })).toEqual([['font-style', 'italic']]);
-    expect(extra({ bold: false, italic: false })).toEqual([]);
+    expect(extra({ italic: false })).toEqual([]);
     const keys = [
       ascentKey('"A"', 10),
-      ascentKey('"A"', 10, true),
-      ascentKey('"A"', 10, false, true),
-      ascentKey('"A"', 10, true, true),
+      ascentKey('"A"', 10, 700),
+      ascentKey('"A"', 10, 400, true),
+      ascentKey('"A"', 10, 700, true),
     ];
     expect(new Set(keys).size).toBe(4);
   });
 
   it('rejects a flag that is not a boolean', () => {
-    const request = (bold: unknown) =>
+    const request = (italic: unknown) =>
       ({
-        runs: [{ text: 'a', family: 'A', size: 10, bold }],
+        runs: [{ text: 'a', family: 'A', size: 10, italic }],
         width: null,
         align: 'left',
         letterSpacing: 0,
@@ -176,9 +178,9 @@ describe('V49-A2 layout', () => {
     layout({});
     layout({ underline: true });
     expect(port.layoutCalls).toBe(1);
-    layout({ bold: true });
+    layout({ weight: 700 });
     layout({ italic: true });
-    layout({ bold: true, italic: true });
+    layout({ weight: 700, italic: true });
     expect(port.layoutCalls).toBe(4);
   });
 });
@@ -191,13 +193,13 @@ function scene(runs: readonly TextRun[], props: Record<string, unknown> = {}) {
 describe('V49-A3 scene', () => {
   it('emits face flags and underline spans per run and line, without trailing spaces', () => {
     const runs = scene([
-      run('ab ', { underline: true, bold: true }),
+      run('ab ', { underline: true, weight: 700 }),
       run('cd ', { underline: true }),
     ]);
     // "ab " is 5 + 5 + 2.5 and inside the line; "cd " ends the line, whose content ends at 22.5.
-    expect(runs.map(({ bold, italic, underline }) => ({ bold, italic, underline }))).toEqual([
-      { bold: true, italic: undefined, underline: { x: 0, width: 12.5 } },
-      { bold: undefined, italic: undefined, underline: { x: 12.5, width: 10 } },
+    expect(runs.map(({ weight, italic, underline }) => ({ weight, italic, underline }))).toEqual([
+      { weight: 700, italic: undefined, underline: { x: 0, width: 12.5 } },
+      { weight: undefined, italic: undefined, underline: { x: 12.5, width: 10 } },
     ]);
     const lines = scene([run('ab cd', { underline: true })], {
       sizing: 'fixed',
@@ -243,10 +245,10 @@ describe('V49-A3 scene', () => {
   };
 
   it('validates the optional fields', () => {
-    const good = { bold: true, italic: true, underline: { x: 0, width: 5 } };
+    const good = { weight: 700, italic: true, underline: { x: 0, width: 5 } };
     expect(mirror([{ ...sceneRun, ...good }])).toBe('applied');
     for (const bad of [
-      { bold: false },
+      { weight: 400 },
       { italic: 1 },
       { underline: null },
       { underline: { x: 0, width: 0 } },
@@ -334,11 +336,11 @@ describe('V49-A4 atlas plan', () => {
     const atlas = new GlyphAtlasPlan(port);
     const base = textNode('t', [['a', 10]]);
     if (base.kind !== 'text') throw new Error('text');
-    const faces = [{}, { bold: true }, { italic: true }, { bold: true, italic: true }] as const;
+    const faces = [{}, { weight: 700 }, { italic: true }, { weight: 700, italic: true }] as const;
     const leaf = { ...base, runs: faces.map((face) => ({ ...base.runs[0]!, ...face })) };
     planTextFrame(atlas, [{ id: 't', node: leaf, world: IDENTITY }], true, camera, target);
-    expect(port.requests.map(({ bold, italic }) => ({ bold, italic }))).toEqual(
-      faces.map((face) => ({ bold: undefined, italic: undefined, ...face })),
+    expect(port.requests.map(({ weight, italic }) => ({ weight, italic }))).toEqual(
+      faces.map((face) => ({ weight: undefined, italic: undefined, ...face })),
     );
   });
 });
@@ -363,7 +365,7 @@ const edit = (target: Editor, anchor: number, focus = anchor, id = 't') =>
 const runsOf = (target: Editor, id = 't') =>
   (target.query({ type: 'node', id }) as TextNodeV8).runs.map((r) => [
     r.text,
-    `${r.bold === true ? 'b' : ''}${r.italic === true ? 'i' : ''}${r.underline === true ? 'u' : ''}`,
+    `${r.weight === 700 ? 'b' : ''}${r.italic === true ? 'i' : ''}${r.underline === true ? 'u' : ''}`,
   ]);
 const depth = (target: Editor) => target.getSnapshot().history.undoDepth;
 const typing = (target: Editor) => target.getSnapshot().textEdit?.typing;
@@ -371,7 +373,7 @@ const done: CommandResult = { ok: true, ids: [], consumed: true };
 
 describe('V49-A5 commands and keys', () => {
   it('toggles a selection: on when mixed, then off, one step each, selection kept', () => {
-    const target = editor([node('t', [run('ab', { bold: true }), run(' cd')])]);
+    const target = editor([node('t', [run('ab', { weight: 700 }), run(' cd')])]);
     edit(target, 0, 5);
     expect(toggle(target, 'bold').ok).toBe(true);
     expect(runsOf(target)).toEqual([['ab cd', 'b']]);
@@ -400,9 +402,9 @@ describe('V49-A5 commands and keys', () => {
     edit(target, 5);
     toggle(target, 'bold');
     toggle(target, 'underline');
-    expect(typing(target)).toEqual({ bold: true, underline: true });
+    expect(typing(target)).toEqual({ weight: 700, underline: true });
     toggle(target, 'underline');
-    expect(typing(target)).toEqual({ bold: true });
+    expect(typing(target)).toEqual({ weight: 700 });
     expect(depth(target)).toBe(0);
     type(target, 'x');
     type(target, 'y');
@@ -412,7 +414,7 @@ describe('V49-A5 commands and keys', () => {
       ['xy', 'b'],
     ]);
     toggle(target, 'bold');
-    expect(typing(target)).toEqual({ bold: false });
+    expect(typing(target)).toEqual({ weight: 400 });
     type(target, 'z');
     expect(runsOf(target).at(-1)).toEqual(['z', '']);
   });
@@ -450,7 +452,7 @@ describe('V49-A5 commands and keys', () => {
     ]);
     input(target, { kind: 'compositionend', data: '' });
     expect(runsOf(target)).toEqual([['ab cd', '']]);
-    expect(typing(target)).toEqual({ bold: true });
+    expect(typing(target)).toEqual({ weight: 700 });
     input(target, { kind: 'compositionstart' });
     input(target, { kind: 'compositionupdate', data: '가' });
     input(target, { kind: 'compositionupdate', data: '각' });
@@ -466,7 +468,7 @@ describe('V49-A5 commands and keys', () => {
     input(target, { kind: 'compositionupdate', data: '가' });
     expect(press(target, 'b', { code: 'KeyB', composing: true })).toEqual(done);
     expect(runsOf(target)).toEqual([['ab cd가', '']]);
-    expect(typing(target)).toEqual({ bold: true });
+    expect(typing(target)).toEqual({ weight: 700 });
   });
 
   it('a pending node takes the style; the text tool style stays', () => {
@@ -494,7 +496,7 @@ describe('V49-A5 commands and keys', () => {
   it('outside edit mode: every selected unlocked text, one step; a no-op without text', () => {
     const target = editor([
       node('t', [run('ab')]),
-      node('u', [run('cd', { bold: true })]),
+      node('u', [run('cd', { weight: 700 })]),
       node('l', [run('ef')], { locked: true }),
     ]);
     expect(toggle(target, 'bold')).toEqual({ ok: true, ids: [] });
@@ -543,7 +545,7 @@ describe('V49-A5 commands and keys', () => {
   });
 
   it('drops typing flags that a document change makes redundant', () => {
-    const target = editor([node('t', [run('a'), run('bc', { bold: true })])]);
+    const target = editor([node('t', [run('a'), run('bc', { weight: 700 })])]);
     edit(target, 0);
     toggle(target, 'bold');
     toggle(target, 'italic');
@@ -553,10 +555,10 @@ describe('V49-A5 commands and keys', () => {
     expect(typing(target)).toEqual({ italic: true });
 
     const undone = editor([node('t', [run('abcd')])]);
-    undone.execute({ type: 'setTextStyle', id: 't', start: 0, end: 4, style: { bold: true } });
+    undone.execute({ type: 'setTextStyle', id: 't', start: 0, end: 4, style: { weight: 700 } });
     edit(undone, 3);
     toggle(undone, 'bold');
-    expect(typing(undone)).toEqual({ bold: false });
+    expect(typing(undone)).toEqual({ weight: 400 });
     undone.execute({ type: 'undo' });
     expect(typing(undone)).toBeUndefined();
   });
@@ -568,11 +570,11 @@ describe('V49-A5 commands and keys', () => {
     input(target, { kind: 'compositionstart' });
     input(target, { kind: 'compositionupdate', data: 'ㄱ' });
     input(target, { kind: 'compositionend', data: '' });
-    expect(typing(target)).toEqual({ bold: true });
+    expect(typing(target)).toEqual({ weight: 700 });
   });
 
   it('the text tool style, a plain paste and copied text carry the flags', () => {
-    const target = editor([node('t', [run('ab', { bold: true, underline: true }), run('cd')])]);
+    const target = editor([node('t', [run('ab', { weight: 700, underline: true }), run('cd')])]);
     const style = { family: 'Test', size: 10, color: black, italic: true };
     expect(target.execute({ type: 'setTextToolStyle', style }).ok).toBe(true);
     target.execute({ type: 'setViewportSize', width: 800, height: 600 });
@@ -602,12 +604,12 @@ describe('V49-A5 commands and keys', () => {
       type: 'setInstanceText',
       id: instance,
       node: 't',
-      runs: [run('ab cd', { bold: true })],
+      runs: [run('ab cd', { weight: 700 })],
     });
     const parsed = parseDocument(serializeDocument(target.getSnapshot().document));
     if (!parsed.ok) throw new Error(parsed.code);
     expect(parsed.document.nodes[instance]).toMatchObject({
-      textOverrides: { t: { runs: [{ text: 'ab cd', bold: true }] } },
+      textOverrides: { t: { runs: [{ text: 'ab cd', weight: 700 }] } },
     });
   });
 
@@ -626,13 +628,13 @@ describe('V49-A5 commands and keys', () => {
     const set = (style: unknown, text = 'x') =>
       target.execute({ type: 'setText', id: 't', start: 1, end: 1, text, style } as Command);
     expect(set({})).toMatchObject({ code: 'editor.invalid-command', path: '/style' });
-    expect(set({ bold: 1 })).toMatchObject({
+    expect(set({ weight: 1 })).toMatchObject({
       code: 'editor.invalid-command',
-      path: '/style/bold',
+      path: '/style/weight',
     });
     expect(set({ size: 0.1 }).ok).toBe(false);
-    expect(set({ bold: 1 }, '').ok).toBe(false);
-    expect(set({ bold: true }).ok).toBe(true);
+    expect(set({ weight: 1 }, '').ok).toBe(false);
+    expect(set({ weight: 700 }).ok).toBe(true);
     expect(runsOf(target)).toEqual([
       ['a', ''],
       ['x', 'b'],
@@ -643,13 +645,13 @@ describe('V49-A5 commands and keys', () => {
 
 describe('V49-A6 SVG and panel', () => {
   it('exports the face and the underline bar before the text', () => {
-    const target = editor([node('t', [run('ab', { bold: true, italic: true, underline: true })])]);
+    const target = editor([node('t', [run('ab', { weight: 700, italic: true, underline: true })])]);
     const svg = JSON.stringify(target.query({ type: 'exportSvg', ids: ['t'] })).replace(
       /\\"/g,
       '"',
     );
     expect(svg).toMatch(
-      /<rect x="0" y="[\d.]+" width="10" height="0\.6"[^>]*\/><text [^>]*font-weight="bold" font-style="italic"/u,
+      /<rect x="0" y="[\d.]+" width="10" height="0\.6"[^>]*\/><text [^>]*font-weight="700" font-style="italic"/u,
     );
   });
 
@@ -664,7 +666,7 @@ describe('V49-A6 SVG and panel', () => {
       skipped: result.skipped,
       runs: text.runs.map((r) => [
         r.text,
-        r.bold === true,
+        r.weight === 700,
         r.italic === true,
         r.underline === true,
       ]),
@@ -688,11 +690,9 @@ describe('V49-A6 SVG and panel', () => {
       ],
     });
     const one = (attributes: string) => convert(wrap(`<text ${attributes}>a</text>`));
-    expect(one('font-weight="600"')).toEqual({
-      skipped: ['font-weight'],
-      runs: [['a', true, false, false]],
-    });
-    expect(one('font-weight="300"')).toEqual({
+    // V70-E8: numeric weights are kept as they are.
+    expect(one('font-weight="600"').skipped).toEqual([]);
+    expect(one('font-weight="lighter"')).toEqual({
       skipped: ['font-weight'],
       runs: [['a', false, false, false]],
     });
@@ -709,7 +709,7 @@ describe('V49-A6 SVG and panel', () => {
         runs: [['a', false, false, true]],
       });
     }
-    expect(one('text-decoration="underline line-through"')).toEqual({
+    expect(one('text-decoration="underline overline"')).toEqual({
       skipped: ['text-decoration'],
       runs: [['a', false, false, true]],
     });
@@ -732,7 +732,9 @@ describe('V49-A6 SVG and panel', () => {
   };
 
   it('the panel draws the three buttons, also on a pending node', () => {
-    const target = editor([node('t', [run('ab', { bold: true }), run('cd', { underline: true })])]);
+    const target = editor([
+      node('t', [run('ab', { weight: 700 }), run('cd', { underline: true })]),
+    ]);
     target.execute({ type: 'setSelection', ids: ['t'] });
     expect(pressed(target)).toEqual(['mixed', 'false', 'mixed']);
     target.execute({ type: 'setSelection', ids: [] });
@@ -748,7 +750,7 @@ describe('V49-A6 SVG and panel', () => {
   });
 
   it('the panel shows the selection, a mix and the typing style', () => {
-    const target = editor([node('t', [run('ab', { bold: true }), run('cd')])]);
+    const target = editor([node('t', [run('ab', { weight: 700 }), run('cd')])]);
     const shown = () => {
       const { bold, italic } = textRunStyle(
         [target.query({ type: 'node', id: 't' }) as TextNodeV8],

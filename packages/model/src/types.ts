@@ -195,18 +195,31 @@ export type DocumentV3 = Readonly<{
 
 // Document schema v4 (MVP M6a contract, section 2): v3 plus the text leaf.
 
+/** A run's weight (V-70 contract, V70-S2), read only at v8; absent means 400. */
+export type TextWeight = 100 | 200 | 300 | 400 | 500 | 600 | 700 | 800 | 900;
+
 /**
- * The on/off styles of a run (V-49 contract, V49-S1), read only at v8. Absent means false; a
- * validated run holds a key only when it is `true`.
+ * The on/off styles of a run (V-49 contract, V49-S1; V70-S1), read only at v8. Absent means
+ * false; a validated run holds a key only when it is `true`.
  */
-export type TextFlags = Readonly<{ bold?: boolean; italic?: boolean; underline?: boolean }>;
+export type TextFlags = Readonly<{
+  italic?: boolean;
+  underline?: boolean;
+  strikethrough?: boolean;
+}>;
+
+/** A run's weight and flags; a validated run holds no weight of 400. */
+export type TextTraits = Readonly<{ weight?: TextWeight }> & TextFlags;
+
+/** One paragraph of a text node (V70-S4): its list, absent for none. */
+export type TextParagraph = Readonly<{ list?: 'bullet' }>;
 
 /**
  * A style run (M6a-S1 to S3): `size` in page units in `(0, 4096]`, `color` straight alpha. The
  * node text is the concatenation of its runs' `text`.
  */
 export type TextRun = Readonly<{ text: string; family: string; size: number; color: Color }> &
-  TextFlags;
+  TextTraits;
 
 /**
  * A text leaf (M6a-S1 to S5): canonical runs (at least one; adjacent runs differ in style), at
@@ -223,6 +236,10 @@ export type TextNode = NodeBaseV2 &
     letterSpacing: number;
     /** A multiple of each run's size (CSS unitless). */
     lineHeight: number;
+    /** V70-S3, read only at v8: where a `fixed` box holds its text; absent means the top. */
+    verticalAlign?: 'middle' | 'bottom';
+    /** V70-S4, read only at v8: one entry per paragraph; absent when none has a list. */
+    paragraphs?: readonly TextParagraph[];
   }>;
 
 export type LeafNodeV4 = LeafNodeV3 | TextNode;

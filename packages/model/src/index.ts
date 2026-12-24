@@ -72,12 +72,20 @@ export {
 export { MAX_DEPTH, scanJson, type ScanFinding, type ScanOptions } from './json-scan.js';
 export { serializeDocument } from './serialize.js';
 export {
+  isTextWeight,
+  paragraphCount,
+  paragraphsField,
   sameTextStyle,
   TEXT_FLAGS,
-  textFlagsOf,
+  TEXT_STYLE_KEYS,
+  TEXT_WEIGHTS,
+  textStyleKeyOn,
+  textStyleKeyPatch,
   textStyleOf,
+  textTraitsOf,
   type TextFlag,
   type TextRunStyle,
+  type TextStyleKey,
 } from './text-style.js';
 export {
   BINDING_KEYS,

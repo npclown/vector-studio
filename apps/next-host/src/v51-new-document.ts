@@ -1,4 +1,5 @@
 import type { DocumentV8, Editor } from '@vector-studio/editor-core';
+import type { PersistenceEnvelope } from '@vector-studio/model';
 import { loadEnvelope, type RestoreResult } from './m5-persistence';
 
 // V-51 contract (docs/plans/viz-v51-new-document-contract.md): the studio's blank document, kept
@@ -11,6 +12,12 @@ const BLANK: DocumentV8 = {
   pages: [{ id: 'node-2', name: 'Page 1', children: [] }],
   nodes: {},
 };
+export const BLANK_ENVELOPE: PersistenceEnvelope = {
+  document: BLANK,
+  lastOpenPageId: BLANK.pages[0]!.id,
+};
+/** The camera of a new document. */
+export const ORIGIN_CAMERA = { position: { x: 0, y: 0 }, zoom: 1 };
 
 const withoutIds = (document: DocumentV8): string =>
   JSON.stringify({
@@ -30,12 +37,9 @@ export function isBlankDocument(document: DocumentV8): boolean {
  */
 export function startNewDocument(editor: Editor): RestoreResult {
   if (!isBlankDocument(editor.getSnapshot().document)) {
-    const loaded = loadEnvelope(editor, { document: BLANK, lastOpenPageId: BLANK.pages[0]!.id });
+    const loaded = loadEnvelope(editor, BLANK_ENVELOPE);
     if (!loaded.ok) return loaded;
   }
-  const moved = editor.execute({
-    type: 'setViewport',
-    camera: { position: { x: 0, y: 0 }, zoom: 1 },
-  });
+  const moved = editor.execute({ type: 'setViewport', camera: ORIGIN_CAMERA });
   return moved.ok ? moved : { ok: false, code: moved.code, path: moved.path ?? '' };
 }

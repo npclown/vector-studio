@@ -7,7 +7,9 @@ import {
   DOCUMENT_ERROR_CODES,
   MAX_TEXT_LENGTH,
   isValidId,
-  TEXT_FLAGS,
+  TEXT_STYLE_KEYS,
+  textStyleKeyOn,
+  textStyleKeyPatch,
   textStyleOf,
   validateAnyDocument,
   type Color,
@@ -16,6 +18,8 @@ import {
   type Frame,
   type ParseResult,
   type TextFlag,
+  type TextStyleKey,
+  type TextTraits,
   type TextNodeV8,
 } from '@vector-studio/model';
 import {
@@ -62,12 +66,13 @@ import {
   eventChord,
   isModifierKey,
   isSpaceKey,
+  typesOtherOnDigit,
   validateLayer,
   type CanonicalBinding,
 } from './keymap.js';
 import { SceneProjector, type EffectProjection } from './projector.js';
 import {
-  flagOnOver,
+  styleKeyOnOver,
   TextLayoutCache,
   layoutRequest,
   requestRun,
@@ -328,6 +333,15 @@ type TextStepKind = 'insert' | 'replace' | 'backward' | 'forward' | 'own';
  * and the kind that may still merge into it. Any break clears it.
  */
 type TextMerge = Readonly<{ entry: HistoryEntry; kind: 'insert' | 'backward' | 'forward' }>;
+
+/**
+ * The first digit of an opacity (V-73 contract, V73-K3): when it was pressed, and the undo step it
+ * recorded, or null when it changed nothing.
+ */
+type OpacityFirst = Readonly<{ digit: number; time: number; entry: HistoryEntry | null }>;
+
+/** V73-K3: the longest time from the first digit to the second, in milliseconds. */
+const OPACITY_PAIR_MS = 1000;
 
 /** Adds an update's V-34 placement targets and resizes to the gesture (section 4.1). */
 function collectLayoutMarks(gesture: Gesture, result: EditResult): void {
@@ -654,7 +668,8 @@ function isInputEvent(value: unknown): value is InputEvent {
         optional(event.code, 'string') &&
         optional(event.repeat, 'boolean') &&
         optional(event.composing, 'boolean') &&
-        optional(event.ime, 'boolean')
+        optional(event.ime, 'boolean') &&
+        (event.time === undefined || Number.isFinite(event.time))
       );
     case 'keyup':
       return typeof event.key === 'string' && optional(event.code, 'string');
@@ -693,6 +708,7 @@ function copyInput(event: InputEvent): InputEvent {
           repeat: event.repeat ?? false,
           composing: event.composing ?? false,
           ...(event.ime === undefined ? {} : { ime: event.ime }),
+          ...(event.time === undefined ? {} : { time: event.time }),
           modifiers,
         };
       case 'keyup':
@@ -940,6 +956,8 @@ class EditorCore implements Editor {
    * redo changes the document; applied only when edit mode is still on `id`.
    */
   private textCaretRestore: Readonly<{ id: string; caret: TextCaret }> | null = null;
+  /** V73-K3: the opacity digit the next one may complete, or null. */
+  private opacityFirst: OpacityFirst | null = null;
   /** The open text merge (section 8.2), or null after a break. */
   private textMerge: TextMerge | null = null;
   private extensionDepth = 0;
@@ -2120,6 +2138,13 @@ class EditorCore implements Editor {
     const chord = eventChord(event, event.modifiers);
     const binding = chord === null ? undefined : this.bindings.get(chord);
     if (binding === undefined) return done(false);
+    if (binding.action === 'opacityDigit') {
+      if (typesOtherOnDigit(event, binding.chord)) return done(false);
+      if (event.repeat === true) return done(true);
+      const { digit } = binding.args as { digit: number };
+      return { ...this.opacityDigit(digit, event.time), consumed: true };
+    }
+    this.opacityFirst = null;
     // A copy or cut with an empty selection is not consumed, so the host leaves the browser's
     // clipboard event alone (section 6).
     const clipboardAction = binding.action === 'copy' || binding.action === 'cut';
@@ -2271,7 +2296,7 @@ class EditorCore implements Editor {
         // V49-E3.
         return this.run({
           type: 'toggleTextStyle',
-          key: (binding.args as { key: TextFlag }).key,
+          key: (binding.args as { key: TextStyleKey }).key,
         });
       case 'toggleVisible': {
         // V31-E5: hide all when any selected node is visible, else show all; one step.
@@ -2336,6 +2361,59 @@ class EditorCore implements Editor {
         return this.run(binding.args === undefined ? command : { ...command, args: binding.args });
       }
     }
+  }
+
+  /**
+   * V73-K2 to K4: a digit sets the selection's opacity in tenths at once (0 is 100%), and a second
+   * one in time makes the two an exact percentage that replaces the first one's undo step.
+   */
+  private opacityDigit(digit: number, time: number | undefined): CommandResult {
+    const first = this.opacityFirst;
+    this.opacityFirst = null;
+    if (this.selection.length === 0) return { ok: true, ids: [] };
+    const set = (opacity: number) =>
+      ({ type: 'setStyle', ids: this.selection, style: { opacity } }) as const;
+    if (
+      first !== null &&
+      time !== undefined &&
+      time >= first.time &&
+      time - first.time <= OPACITY_PAIR_MS
+    ) {
+      const command = set((10 * first.digit + digit) / 100);
+      return first.entry === null ? this.run(command) : this.replaceStep(first.entry, command);
+    }
+    const { document } = this;
+    const result = this.run(set(digit === 0 ? 1 : digit / 10));
+    if (result.ok && time !== undefined) {
+      const changed = this.document !== document;
+      this.opacityFirst = { digit, time, entry: changed ? this.undoStack.at(-1)! : null };
+    }
+    return result;
+  }
+
+  /**
+   * V73-K4: runs `command`, which draws no ID, on the document before the top step `entry` and puts
+   * its step in that one's place, or none when it changes nothing there.
+   */
+  private replaceStep(entry: HistoryEntry, command: DocumentCommand): CommandResult {
+    const base = entry.before;
+    const result = applyEdit(base, command, this.context(true));
+    if (!result.ok) return result;
+    this.interrupt();
+    this.undoStack.pop();
+    if (result.document !== base) {
+      this.undoStack.push({
+        before: base,
+        after: result.document,
+        touched: result.touched,
+        drawn: [],
+        caret: null,
+      });
+    }
+    // A node only the first digit changed is back at its `base` value and must be drawn again.
+    const touched = new Set([...entry.touched, ...result.touched]);
+    this.changeDocument(result.document, 'command', touched);
+    return { ok: true, ids: [] };
   }
 
   /**
@@ -2737,6 +2815,7 @@ class EditorCore implements Editor {
     const previous = this.document;
     this.document = document;
     this.revision += 1;
+    this.opacityFirst = null;
     // Any document change breaks the merge (section 8.2); a text step records its own merge
     // after its change (`recordTextStep`).
     this.textMerge = null;
@@ -2843,6 +2922,7 @@ class EditorCore implements Editor {
     const same =
       ids.length === this.selection.length && ids.every((id, i) => id === this.selection[i]);
     if (same) return;
+    this.opacityFirst = null;
     this.selection = Object.freeze([...ids]);
     this.refresh({ type: 'session', field: 'selection' });
     // A selection other than `[id]` ends path and text edit mode.
@@ -3117,15 +3197,16 @@ class EditorCore implements Editor {
    * (M6b section 7.3).
    */
   private toggleTextStyle(key: unknown): CommandResult {
-    if (!(TEXT_FLAGS as readonly unknown[]).includes(key)) {
+    if (!(TEXT_STYLE_KEYS as readonly unknown[]).includes(key)) {
       return failure('editor.invalid-command', '/key');
     }
-    const flag = key as TextFlag;
+    const styleKey = key as TextStyleKey;
     const edit = this.textEdit;
-    if (edit === null) return this.toggleSelectedTexts(flag);
+    if (edit === null) return this.toggleSelectedTexts(styleKey);
     if (edit.pending !== null) {
       const { pending } = edit;
-      const style = textStyleOf({ ...pending.style, [flag]: pending.style[flag] !== true });
+      const patch = textStyleKeyPatch(styleKey, !textStyleKeyOn(pending.style, styleKey));
+      const style = textStyleOf({ ...pending.style, ...patch });
       this.setTextEditState({ ...edit, pending: { ...pending, style } });
       return { ok: true, ids: [] };
     }
@@ -3134,15 +3215,18 @@ class EditorCore implements Editor {
     const start = Math.min(edit.anchor, edit.focus);
     const end = Math.max(edit.anchor, edit.focus);
     if (start < end) {
-      const on = !flagOnOver(node.runs, start, end, flag);
-      return this.run({ type: 'setTextStyle', id: node.id, start, end, style: { [flag]: on } });
+      const style = textStyleKeyPatch(styleKey, !styleKeyOnOver(node.runs, start, end, styleKey));
+      return this.run({ type: 'setTextStyle', id: node.id, start, end, style });
     }
     // The typing style holds only what differs from the style the next character would take.
-    const base = styleBefore(node.runs, start)[flag] === true;
-    const typing: { bold?: boolean; italic?: boolean; underline?: boolean } = { ...edit.typing };
-    const on = !(typing[flag] ?? base);
-    if (on === base) delete typing[flag];
-    else typing[flag] = on;
+    const base = styleBefore(node.runs, start);
+    const on = !textStyleKeyOn({ ...base, ...edit.typing }, styleKey);
+    const { [styleKey === 'bold' ? 'weight' : styleKey]: _old, ...rest } = edit.typing ?? {};
+    void _old;
+    const typing: TextTraits =
+      on === textStyleKeyOn(base, styleKey)
+        ? rest
+        : { ...rest, ...textStyleKeyPatch(styleKey, on) };
     this.setTextEditState(
       Object.keys(typing).length === 0 ? freezeTextEdit(edit, true) : { ...edit, typing },
     );
@@ -3164,19 +3248,19 @@ class EditorCore implements Editor {
   }
 
   /** V49-E2 outside edit mode: every selected, unlocked text node's whole text, as one step. */
-  private toggleSelectedTexts(flag: TextFlag): CommandResult {
+  private toggleSelectedTexts(key: TextStyleKey): CommandResult {
     const nodes = this.selection.flatMap((id) => {
       const node = editableText(this.document, this.activePage, id);
       return node === undefined || isLocked(this.document, id) ? [] : [node];
     });
     if (nodes.length === 0) return { ok: true, ids: [] };
-    const on = !nodes.every((node) => node.runs.every((run) => run[flag] === true));
+    const on = !nodes.every((node) => node.runs.every((run) => textStyleKeyOn(run, key)));
     const commands = nodes.map((node): DocumentCommand => ({
       type: 'setTextStyle',
       id: node.id,
       start: 0,
       end: textLength(node.runs),
-      style: { [flag]: on },
+      style: textStyleKeyPatch(key, on),
     }));
     if (commands.length === 1) return this.run(commands[0]!);
     this.interrupt();
@@ -3970,7 +4054,7 @@ class EditorCore implements Editor {
   }
 
   /**
-   * V49-E2: after a document change at an unmoved caret, the typing style keeps only the flags that
+   * V49-E2: after a document change at an unmoved caret, the typing style keeps only the fields that
    * still differ from the style the next character would take. Not while composing, whose own text
    * already has the style.
    */
@@ -3981,8 +4065,10 @@ class EditorCore implements Editor {
       edit.id === null ? undefined : editableText(this.document, this.activePage, edit.id);
     if (node === undefined) return;
     const base = styleBefore(node.runs, edit.focus);
-    const kept = Object.entries(edit.typing).filter(
-      ([flag, on]) => on !== (base[flag as TextFlag] === true),
+    const kept = Object.entries(edit.typing).filter(([key, value]) =>
+      key === 'weight'
+        ? value !== (base.weight ?? 400)
+        : value !== (base[key as TextFlag] === true),
     );
     if (kept.length === Object.keys(edit.typing).length) return;
     this.setTextEditState(
