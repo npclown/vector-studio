@@ -697,8 +697,8 @@ type TextContent = Pick<
  * 3.1): `generation` and `lang` of the result, and one scene run per maximal sequence of clusters
  * with the same run index on one line, in text order, with the run's font list, size, face, colour
  * and bars (V49-R2), copied as fills are. Every cluster is emitted, whitespace included; an empty
- * node has none. A list marker is a run of its own before its line's (V70-R3); the last markers
- * that would pass the scene's cluster bound are left out.
+ * node has none. A list marker is a run of its own before its line's (V70-R3, V112-R1); the last markers
+ * that would pass the scene's cluster bound are left out whole.
  */
 export function textContent(node: TextNodeV8, layout: TextLayoutResult): TextContent {
   const text = nodeText(node.runs);
@@ -730,20 +730,25 @@ export function textContent(node: TextNodeV8, layout: TextLayoutResult): TextCon
       ...(bar !== null && style.strikethrough === true ? { strikethrough: bar } : {}),
     });
   };
-  const markers = layoutMarkers(layout).slice(
-    0,
-    Math.max(0, SCENE_TEXT_MAX_CLUSTERS - layout.clusters.length),
-  );
+  // V112-R1: the longest prefix of the markers whose clusters fit beside the text's.
+  let room = SCENE_TEXT_MAX_CLUSTERS - layout.clusters.length;
+  const all = layoutMarkers(layout);
+  let kept = 0;
+  while (kept < all.length && all[kept]!.clusters.length <= room) {
+    room -= all[kept]!.clusters.length;
+    kept += 1;
+  }
+  const markers = all.slice(0, kept);
   let marked = 0;
   const mark = (line: number) => {
     for (; marked < markers.length && markers[marked]!.line <= line; marked += 1) {
-      const { text: glyph, run, x, y, advance, fontList } = markers[marked]!;
+      const { run, y, fontList, clusters } = markers[marked]!;
       const { size, weight, italic } = node.runs[run]!;
       runs.push({
         fontList,
         size,
         color: colors[run]!,
-        clusters: [{ text: glyph, x, y, advance }],
+        clusters: clusters.map(({ text: glyph, x, advance }) => ({ text: glyph, x, y, advance })),
         ...(weight === undefined || weight === 400 ? {} : { weight }),
         ...(italic === true ? { italic: true } : {}),
       });

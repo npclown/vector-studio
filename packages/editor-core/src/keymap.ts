@@ -70,6 +70,8 @@ export const BUILTIN_ACTIONS: ReadonlySet<string> = new Set([
   'toggleTextStyle',
   // V-70 contract, V70-E5.
   'toggleTextList',
+  // V-112 contract, V112-E4: `shiftTextListLevel { by }`.
+  'shiftTextListLevel',
   // V-54 contract, V54-E4.
   'copyStyle',
   'pasteStyle',
@@ -159,6 +161,9 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = deepFreeze([
   // V70-E5: Shift+8 by its character, and by its key while composing.
   { chord: 'Mod+Shift+*', action: 'toggleTextList', args: { list: 'bullet' } },
   { chord: 'Mod+Shift+8', action: 'toggleTextList', args: { list: 'bullet' } },
+  // V-112 contract, V112-E3: Shift+7 on US and Korean layouts, and the token while composing.
+  { chord: 'Mod+Shift+&', action: 'toggleTextList', args: { list: 'number' } },
+  { chord: 'Mod+Shift+7', action: 'toggleTextList', args: { list: 'number' } },
   // V-53 contract, V53-K1 (Figma).
   { chord: 'Shift+H', action: 'flip', args: { axis: 'horizontal' } },
   { chord: 'Shift+V', action: 'flip', args: { axis: 'vertical' } },
@@ -360,7 +365,7 @@ const isFiniteNumber = (value: unknown) => typeof value === 'number' && Number.i
  * tool, or an extension tool `tool(id)` accepts),
  * `nudge { dx, dy }` (finite page units), `reorder { op }`, `align { edge }`,
  * `distribute { axis }`, `flip { axis }` (V-53), `boolean { op }` (E41) and `duplicate { offset? }` with a finite page
- * vector, `toggleTextStyle { key }` (V49-E3), `toggleTextList { list }` (V70-E5),
+ * vector, `toggleTextStyle { key }` (V49-E3), `toggleTextList { list }` (V70-E5), `shiftTextListLevel { by }` (V112-E4),
  * `opacityDigit { digit }` (V73-K1), `selectSibling { direction }` (V93-K2). Other actions take any JSON `args` (an extension
  * command validates its own).
  */
@@ -401,7 +406,9 @@ function argsValid(
     case 'toggleTextStyle':
       return record !== null && (TEXT_STYLE_KEYS as readonly unknown[]).includes(record.key);
     case 'toggleTextList':
-      return record !== null && record.list === 'bullet';
+      return record !== null && (record.list === 'bullet' || record.list === 'number');
+    case 'shiftTextListLevel':
+      return record !== null && (record.by === 1 || record.by === -1);
     case 'opacityDigit': {
       const digit = record?.digit;
       return Number.isInteger(digit) && (digit as number) >= 0 && (digit as number) <= 9;

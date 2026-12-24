@@ -19,6 +19,7 @@ import {
   type TextFlag,
   type TextStyleKey,
   type TextTraits,
+  type TextListKind,
   type TextNodeV8,
   type NodeV8,
 } from '@vector-studio/model';
@@ -100,6 +101,7 @@ import {
   requestRun,
   styleBefore,
   textLength,
+  LIST_LEVELS,
   touchedParagraphs,
   type TextLayouter,
 } from './text.js';
@@ -511,6 +513,7 @@ const DOCUMENT_COMMANDS = new Set([
   'setText',
   'setTextStyle',
   'setTextList',
+  'indentTextList',
   'setTextProps',
   'refitText',
   // V-32 contract, V32-E2.
@@ -584,7 +587,7 @@ const ONCE_PER_PRESS: ReadonlySet<string> = new Set([
  * section 7.3), then run on the committed document: every document command, `undo`, `redo`,
  * `loadDocument`, `setTool`, `setSelection`, `setScope`, `enterTextEdit`, `enterPathEdit`,
  * `enterImageCrop` (V83-E3), `enterGradientEdit` (V91-E1), `exitTextEdit`, `endComposition`, `setActivePage` (also to the
- * current page), `toggleTextStyle` (V49-E2) and `toggleTextList` (V70-E5). The input paths
+ * current page), `toggleTextStyle` (V49-E2), `toggleTextList` (V70-E5) and `shiftTextListLevel` (V112-E4). The input paths
  * (`pointercancel`, a press, an acting edit-mode key) end it in `dispatch`.
  */
 const FORCED_END_COMMANDS: ReadonlySet<string> = new Set([
@@ -604,6 +607,7 @@ const FORCED_END_COMMANDS: ReadonlySet<string> = new Set([
   'setActivePage',
   'toggleTextStyle',
   'toggleTextList',
+  'shiftTextListLevel',
 ]);
 
 /** Extension commands may nest this deep through `runCommand` (P5-U5). */
@@ -1935,6 +1939,8 @@ class EditorCore implements Editor {
         return this.toggleTextStyle(command.key);
       case 'toggleTextList':
         return this.toggleTextList(command.list);
+      case 'shiftTextListLevel':
+        return this.shiftTextListLevel(command.by);
       case 'setPolygonSides':
         if (!isPolygonSides(command.sides)) return failure('editor.invalid-command', '/sides');
         this.setPolygonSides(command.sides);
@@ -2708,8 +2714,17 @@ class EditorCore implements Editor {
           key: (binding.args as { key: TextStyleKey }).key,
         });
       case 'toggleTextList':
-        // V70-E5.
-        return this.run({ type: 'toggleTextList', list: 'bullet' });
+        // V70-E5, V112-E3.
+        return this.run({
+          type: 'toggleTextList',
+          list: (binding.args as { list: TextListKind }).list,
+        });
+      case 'shiftTextListLevel':
+        // V112-E4.
+        return this.run({
+          type: 'shiftTextListLevel',
+          by: (binding.args as { by: 1 | -1 }).by,
+        });
       case 'toggleVisible': {
         // V31-E5: hide all when any selected node is visible, else show all; one step.
         if (selection.length === 0) return nothing;
@@ -3788,38 +3803,68 @@ class EditorCore implements Editor {
    * (M6b section 7.3).
    */
   private toggleTextList(list: unknown): CommandResult {
-    if (list !== 'bullet') return failure('editor.invalid-command', '/list');
+    if (list !== 'bullet' && list !== 'number') return failure('editor.invalid-command', '/list');
     const edit = this.textEdit;
     if (edit !== null && edit.pending !== null) {
-      this.setPendingList(edit, edit.pending.list === undefined);
+      this.setPendingList(edit, edit.pending.list === list ? null : list);
       return { ok: true, ids: [] };
     }
-    const nodes = edit === null ? this.freeTexts() : [this.document.nodes[edit.id!] as TextNodeV8];
-    const ranges = nodes.map((node) => ({
-      node,
-      start: edit === null ? 0 : Math.min(edit.anchor, edit.focus),
-      end: edit === null ? textLength(node.runs) : Math.max(edit.anchor, edit.focus),
-    }));
+    const ranges = this.listRanges();
     const listed = ranges.every(({ node, start, end }) => {
       const { first, last } = touchedParagraphs(nodeText(node.runs), start, end);
       const touched = node.paragraphs?.slice(first, last + 1);
-      return touched !== undefined && touched.every((paragraph) => paragraph.list === 'bullet');
+      return touched !== undefined && touched.every((paragraph) => paragraph.list === list);
     });
     const commands = ranges.map(({ node, start, end }): DocumentCommand => ({
       type: 'setTextList',
       id: node.id,
       start,
       end,
-      list: listed ? null : 'bullet',
+      list: listed ? null : list,
     }));
     return this.runTogether(commands);
   }
 
-  /** V70-E5: turns a pending node's list on or off; no step. */
-  private setPendingList(edit: TextEditState, on: boolean): void {
+  /**
+   * V70-E5 rules 1 and 3: the ranges a list command works on: the selection or caret of the edited
+   * text, else the whole text of every selected text node that is not locked.
+   */
+  private listRanges(): Readonly<{ node: TextNodeV8; start: number; end: number }>[] {
+    const edit = this.textEdit;
+    const nodes = edit === null ? this.freeTexts() : [this.document.nodes[edit.id!] as TextNodeV8];
+    return nodes.map((node) => ({
+      node,
+      start: edit === null ? 0 : Math.min(edit.anchor, edit.focus),
+      end: edit === null ? textLength(node.runs) : Math.max(edit.anchor, edit.focus),
+    }));
+  }
+
+  /**
+   * `shiftTextListLevel` (V-112 contract, V112-E4). `run` has already committed an active
+   * composition. A node no paragraph of which would move gets no command, so a key that changes
+   * nothing records nothing.
+   */
+  private shiftTextListLevel(by: unknown): CommandResult {
+    if (by !== 1 && by !== -1) return failure('editor.invalid-command', '/by');
+    if (this.textEdit !== null && this.textEdit.pending !== null) return { ok: true, ids: [] };
+    const commands = this.listRanges().flatMap(({ node, start, end }): DocumentCommand[] => {
+      const { first, last } = touchedParagraphs(nodeText(node.runs), start, end);
+      const moves = node.paragraphs
+        ?.slice(first, last + 1)
+        .some(
+          ({ list, level = 1 }) =>
+            list !== undefined && level + by >= 1 && level + by <= LIST_LEVELS,
+        );
+      return moves === true ? [{ type: 'indentTextList', id: node.id, start, end, by }] : [];
+    });
+    return this.runTogether(commands);
+  }
+
+  /** V70-E5, V112-E3: sets a pending node's list, or turns it off for null; no step. */
+  private setPendingList(edit: TextEditState, list: TextListKind | null): void {
     const { list: _list, ...pending } = edit.pending!;
     void _list;
-    this.setTextEditState({ ...edit, pending: on ? { ...pending, list: 'bullet' } : pending });
+    this.setTextEditState({ ...edit, pending: list === null ? pending : { ...pending, list } });
   }
 
   /** `copyStyle { id? }` (V-54 contract, V54-E1): reads the live document, as `copy` does. */
@@ -3945,11 +3990,16 @@ class EditorCore implements Editor {
       case 'consume':
         return done(true);
       case 'style': {
-        // V49-E3; a key repeat would flip the style back and forth.
+        // V49-E3; a key repeat would flip the style back and forth. A level goes on (V112-E4).
         const binding = this.bindings.get(route.chord);
-        if (event.repeat === true || binding === undefined) return done(true);
+        if (binding === undefined) return done(true);
+        if (event.repeat === true && ONCE_PER_PRESS.has(binding.action ?? '')) return done(true);
         return { ...this.runAction(binding), consumed: true };
       }
+      case 'level':
+        // V112-E5: consumed whether or not a paragraph changed.
+        this.run({ type: 'shiftTextListLevel', by: route.by });
+        return done(true);
       case 'exit':
         // Escape: edit mode ends, the node stays selected (section 3.3).
         this.run({ type: 'exitTextEdit' });
@@ -4007,7 +4057,7 @@ class EditorCore implements Editor {
         edit.pending.list !== undefined &&
         (action.type === 'lineBreak' || action.movement === 'left')
       ) {
-        this.setPendingList(edit, false);
+        this.setPendingList(edit, null);
         return { ok: true, ids: [] };
       }
       return action.type === 'lineBreak'
@@ -4015,7 +4065,7 @@ class EditorCore implements Editor {
         : { ok: true, ids: [] };
     }
     if (edit.id === null) return { ok: true, ids: [] };
-    if (this.endsBullet(edit, action)) return this.clearBullet(edit.id, edit.focus);
+    if (this.endsBullet(edit, action)) return this.clearBullet(edit.id, edit.focus, action.type);
     if (action.type === 'lineBreak') {
       const start = Math.min(edit.anchor, edit.focus);
       return this.editText(edit.id, start, Math.max(edit.anchor, edit.focus), '\n', 'own');
@@ -4036,8 +4086,8 @@ class EditorCore implements Editor {
   }
 
   /**
-   * V70-E7: whether the action, at a collapsed caret, is Enter in an empty bullet paragraph or a
-   * character-wise Backspace at the first offset of a bullet paragraph.
+   * V70-E7: whether the action, at a collapsed caret, is Enter in an empty list paragraph or a
+   * character-wise Backspace at the first offset of a list paragraph.
    */
   private endsBullet(
     { id, anchor, focus }: TextEditState,
@@ -4046,17 +4096,27 @@ class EditorCore implements Editor {
     const node = this.document.nodes[id!] as TextNodeV8;
     if (anchor !== focus || node.paragraphs === undefined) return false;
     const text = nodeText(node.runs);
-    if (node.paragraphs[paragraphAt(text, focus)]?.list !== 'bullet') return false;
+    if (node.paragraphs[paragraphAt(text, focus)]?.list === undefined) return false;
     if (focus > 0 && text[focus - 1] !== '\n') return false;
     if (action.type === 'delete') return action.movement === 'left';
     return focus === text.length || text[focus] === '\n';
   }
 
-  /** V70-E7: clears the list of the paragraph at `offset`, as a step of its own. */
-  private clearBullet(id: string, offset: number): CommandResult {
+  /**
+   * V70-E7, V112-E6: clears the list of the paragraph at `offset`, as a step of its own; Enter
+   * above the first level moves the paragraph one level out instead.
+   */
+  private clearBullet(id: string, offset: number, action: 'delete' | 'lineBreak'): CommandResult {
     const { anchor, focus, affinity } = this.textEdit!;
     const depth = this.undoStack.length;
-    const result = this.run({ type: 'setTextList', id, start: offset, end: offset, list: null });
+    const node = this.document.nodes[id] as TextNodeV8;
+    const nested = node.paragraphs![paragraphAt(nodeText(node.runs), offset)]!.level !== undefined;
+    const range = { id, start: offset, end: offset };
+    const result = this.run(
+      action === 'lineBreak' && nested
+        ? { type: 'indentTextList', ...range, by: -1 }
+        : { type: 'setTextList', ...range, list: null },
+    );
     if (result.ok) this.recordTextStep(depth, id, 'own', { anchor, focus, affinity }, false);
     return result;
   }

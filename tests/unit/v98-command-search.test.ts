@@ -713,6 +713,9 @@ describe('V98-A06 search', () => {
       'Underline',
       'Strikethrough',
       'Bullet list',
+      'Numbered list',
+      'Increase list level',
+      'Decrease list level',
     ]);
     expect(labels('rectangle tool')).toEqual(['Rectangle']);
     expect(labels('component')).toEqual([

@@ -397,7 +397,9 @@ function nodeV6(value: NodeV6 | SymbolSetNodeV6): Ordered {
         lineHeight: value.lineHeight,
         ...(value.verticalAlign !== undefined && { verticalAlign: value.verticalAlign }),
         ...(value.paragraphs !== undefined && {
-          paragraphs: value.paragraphs.map(({ list }) => (list === undefined ? {} : { list })),
+          paragraphs: value.paragraphs.map(({ list, level }) =>
+            list === undefined ? {} : level === undefined ? { list } : { list, level },
+          ),
         }),
       };
   }

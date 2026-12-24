@@ -212,7 +212,11 @@ export type TextFlags = Readonly<{
 export type TextTraits = Readonly<{ weight?: TextWeight }> & TextFlags;
 
 /** One paragraph of a text node (V70-S4): its list, absent for none. */
-export type TextParagraph = Readonly<{ list?: 'bullet' }>;
+/** V112-S1: the kinds of list a paragraph can be. */
+export type TextListKind = 'bullet' | 'number';
+/** V112-S1: a list paragraph's level below the first; absent is the first. */
+export type TextListLevel = 2 | 3 | 4 | 5;
+export type TextParagraph = Readonly<{ list?: TextListKind; level?: TextListLevel }>;
 
 /**
  * A style run (M6a-S1 to S3): `size` in page units in `(0, 4096]`; `color` straight alpha, or since

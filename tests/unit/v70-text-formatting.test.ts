@@ -162,7 +162,7 @@ describe('V70-A1 document', () => {
       invalidAt(node('t', text, { paragraphs: value }), '/paragraphs');
     }
     invalidAt(node('t', text, { paragraphs: [{}, null] }), '/paragraphs/1');
-    invalidAt(node('t', text, { paragraphs: [{}, { list: 'number' }] }), '/paragraphs/1/list');
+    invalidAt(node('t', text, { paragraphs: [{}, { list: 'numbers' }] }), '/paragraphs/1/list');
     expect(parse(doc([node('t', text, { paragraphs: [{}, { level: 1 }] })])).ok).toBe(false);
   });
 

@@ -121,6 +121,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-105 | A pen path in progress keeps its anchors when a press is cancelled, as by the second finger of a pinch (follow-up of V-103) | Full | Done | Done 2026-12-25 (#678), headed Chrome and Edge reported 26/26; [contract and record](viz-v105-pen-path-pinch-contract.md#6-documents-and-record) |
 | V-107 | The corner radii of a selected rectangle, frame or component are dragged by handles inside its corners on the canvas, all four together or one with Alt (comparison with Figma, 2026-12-24) | Full | Done | Done 2026-12-25 (#676), headed Chrome and Edge 84/84; [contract and record](viz-v107-corner-handles-contract.md#8-record) |
 | V-109 | A spread value for drop shadows and inner shadows, in the document, the canvas, the panel and the exports (ranked gap list 2026-12-24) | Full | Done | Done 2026-12-25 (#679), headed Chrome and Edge 274/274; [contract and record](viz-v109-shadow-spread-contract.md#9-record) |
+| V-112 | Numbered lists beside the bullet lists, and up to five levels for both, moved with Tab while editing (ranked gap list 2026-12-24) | Full | Implemented, waiting for review | [contract and record](viz-v112-list-levels-contract.md#10-record) |
 
 ## V-1: path appearance editing
 

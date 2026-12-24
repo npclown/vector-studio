@@ -100,6 +100,7 @@ export const NEEDS_SELECTION: ReadonlySet<string> = new Set([
   // In text edit mode the edited layer is the selection.
   'toggleTextStyle',
   'toggleTextList',
+  'shiftTextListLevel',
 ]);
 
 /** The group of the shortcut list that the "Select same ..." entries join. */

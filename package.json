@@ -84,6 +84,7 @@
     "test:v84-clip-content": "playwright test --config playwright.v84-clip-content.config.ts",
     "test:v87-frame-corners": "playwright test --config playwright.v87-frame-corners.config.ts",
     "test:v109-shadow-spread": "playwright test --config playwright.v109-shadow-spread.config.ts",
+    "test:v112-list-levels": "playwright test --config playwright.v112-list-levels.config.ts",
     "test:v93-select-inner": "playwright test --config playwright.v93-select-inner.config.ts",
     "test:v94-shortcuts": "playwright test --config playwright.v94-shortcuts.config.ts",
     "test:v96-layer-search-menu": "playwright test --config playwright.v96-layer-search-menu.config.ts",

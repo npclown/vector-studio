@@ -501,7 +501,7 @@ const TEXT_FLAG_STYLES: Readonly<Record<TextStyleKey, CSSProperties>> = {
   strikethrough: { fontWeight: 400, textDecoration: 'line-through' },
 };
 
-/** V49-U1, V70-U1: Bold, Italic, Underline and Strikethrough, then Bullet list. */
+/** V49-U1, V70-U1, V112-U1: Bold, Italic, Underline and Strikethrough, then the two lists. */
 function TextStyleButtons({
   document,
   texts,
@@ -541,6 +541,15 @@ function TextStyleButtons({
         onLeaveTextEdit={onLeaveTextEdit}
       >
         <Icon name="bullet-list" />
+      </TextToggle>
+      <TextToggle
+        name="numbered-list"
+        label="Numbered list"
+        value={textListState(free, textEdit, 'number')}
+        onClick={() => void execute({ type: 'toggleTextList', list: 'number' })}
+        onLeaveTextEdit={onLeaveTextEdit}
+      >
+        <Icon name="numbered-list" />
       </TextToggle>
     </div>
   );
