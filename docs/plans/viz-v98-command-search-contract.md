@@ -55,7 +55,7 @@ It amends the default keymap of the [M2 contract](mvp-m2-interaction-contract.md
 - A host that removes its canvas during a press, or sends its own pointer events without the release, leaves `runAction` refused until the next release or `pointercancel`. A release names no button, so a host that sends a secondary button's release during a primary press ends the refusal early; `EditorCanvas` sends none.
 - The text style entries are greyed for a new text that has no layer yet; the studio's box ends text edit mode before, so this shows only in a host's own menu.
 - `runAction` in text edit mode runs the action's command, so `delete` removes the layer, where the Delete key removes a character.
-- Commands of the studio's own controls are not in the list: New file, export, import, pages, styles and the property panel's fields.
+- Commands of the studio's own controls are not in the list: New file, export, import, pages, styles and the property panel's fields. (Since [V-106](viz-v106-command-search-studio-contract.md) the file, import, export and page buttons are.)
 - Paste from the box pastes what was copied in this editor; it does not read the system clipboard, as `Ctrl+V` and the right-click menu do.
 - A command that fails, such as a boolean operation the kernel refuses, closes the box and shows nothing, as its key does.
 - No list of recent commands, no fuzzy matching of misspelt words, and names in English only.

@@ -11,6 +11,7 @@ import {
   nextCommandIndex,
   searchCommands,
   type CommandEntry,
+  type HostCommand,
 } from './command-search-model.js';
 
 /** Props of `CommandSearch`. */
@@ -24,7 +25,15 @@ export type CommandSearchProps = Readonly<{
   placeImageShortcut?: boolean;
   /** `EditorCanvas`'s prop of that name: whether Ctrl or Cmd+Shift+C copies as a PNG (V-104). */
   copyAsPngShortcut?: boolean;
+  /**
+   * V106-U1: the host's own commands, such as a file menu's, listed after the editor's named
+   * entries and before "Other". Pass a
+   * list that changes only when a command does.
+   */
+  commands?: readonly HostCommand[];
 }>;
+
+const NO_COMMANDS: readonly HostCommand[] = [];
 
 const whole = (snapshot: EditorSnapshot) => snapshot;
 
@@ -37,13 +46,14 @@ export function CommandSearch({
   onRun,
   placeImageShortcut = true,
   copyAsPngShortcut = true,
+  commands = NO_COMMANDS,
 }: CommandSearchProps) {
   const editor = useEditor();
   const snapshot = useEditorSelector(whole);
   const [query, setQuery] = useState('');
   const entries = useMemo(
-    () => commandEntries(snapshot, placeImageShortcut, copyAsPngShortcut),
-    [snapshot, placeImageShortcut, copyAsPngShortcut],
+    () => commandEntries(snapshot, placeImageShortcut, copyAsPngShortcut, commands),
+    [snapshot, placeImageShortcut, copyAsPngShortcut, commands],
   );
   const matches = useMemo(() => searchCommands(entries, query), [entries, query]);
   const [picked, setPicked] = useState<number | null>(null);

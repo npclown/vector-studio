@@ -7,6 +7,7 @@ import type {
 } from '@vector-studio/react';
 import { clipboardChord } from './context-menu-model.js';
 import { ACTION_NAMES, chordLabel, macKeymap, shortcutFor } from './editor-toolbar-model.js';
+import { SAME_LABELS, SAME_PROPERTIES, selectSameActions } from './select-same-model.js';
 import { NAMED_ACTIONS, isNamed, ownName } from './shortcut-model.js';
 import { runAction, symbolActions } from './toolbar-model.js';
 
@@ -29,10 +30,33 @@ export type CommandEntry = Readonly<{
   run: (execute: (command: Command) => CommandResult) => CommandResult | null;
 }>;
 
+/**
+ * A command of the host's own interface for the search (V-106 contract, V106-U1), such as the
+ * studio's New file: test ID `command-host-<id>`.
+ */
+export type HostCommand = Readonly<{
+  /** Unique among the host's commands. */
+  id: string;
+  label: string;
+  group: string;
+  /** Its shortcut as a person reads it. */
+  shortcut?: string;
+  /** Whether it would do nothing now; a disabled command is greyed and does not run. */
+  disabled?: boolean;
+  run: () => void;
+}>;
+
 /** What the list depends on. */
 export type CommandSearchInput = Pick<
   EditorSnapshot,
-  'document' | 'selection' | 'keymap' | 'history' | 'pathEdit' | 'hasCopiedStyle' | 'snapping'
+  | 'document'
+  | 'activePage'
+  | 'selection'
+  | 'keymap'
+  | 'history'
+  | 'pathEdit'
+  | 'hasCopiedStyle'
+  | 'snapping'
 >;
 
 /** V98-U1: the names of the shortcut list that are keys to hold or press, not commands to pick. */
@@ -78,6 +102,14 @@ export const NEEDS_SELECTION: ReadonlySet<string> = new Set([
   'toggleTextList',
 ]);
 
+/** The group of the shortcut list that the "Select same ..." entries join. */
+const SELECTION = 'Selection';
+
+// V106-U2: the menu's "Select same ..." items come after the last searched name of Selection.
+const LAST_SELECTION = NAMED_ACTIONS.filter(
+  ({ group, action }) => group === SELECTION && !NOT_SEARCHED.has(action),
+).at(-1);
+
 const CLIPBOARD_KEYS: Readonly<Record<string, string>> = { copy: 'C', cut: 'X', paste: 'V' };
 
 function disabled(input: CommandSearchInput, action: string): boolean {
@@ -122,19 +154,22 @@ const slug = (action: string, args: Args = {}) =>
 
 /**
  * Every command of the search for the editor's state (V98-U1, U2), in the shortcut list's order:
- * its names, then snapping, the component commands and the keymap's bindings without a name.
- * `placeImage` false leaves Place image without its chord, and `copyAsPng` false Copy as PNG
- * (V-104); "Copy as SVG" is listed after it.
+ * its names, then snapping, the component commands, the host's commands (V106-U1) and the keymap's
+ * bindings without a name. `placeImage` false leaves Place image without its chord, and
+ * `copyAsPng` false Copy as PNG (V-104); "Copy as SVG" is listed after it.
  */
 export function commandEntries(
   input: CommandSearchInput,
   placeImage = true,
   copyAsPng = true,
+  host: readonly HostCommand[] = [],
 ): CommandEntry[] {
   const { keymap, selection, document } = input;
   const mac = macKeymap(keymap);
   const entries: CommandEntry[] = [];
-  for (const { group, label, action, args } of NAMED_ACTIONS) {
+  const sames = selectSameActions(document, input.activePage, selection);
+  for (const named of NAMED_ACTIONS) {
+    const { group, label, action, args } = named;
     if (NOT_SEARCHED.has(action)) continue;
     if (action === 'placeImage') {
       entries.push({
@@ -189,6 +224,19 @@ export function commandEntries(
         run: (execute) => execute({ type: 'setSnapping', enabled: !input.snapping }),
       });
     }
+    if (named === LAST_SELECTION) {
+      for (const property of SAME_PROPERTIES) {
+        const ids = sames.find((same) => same.property === property)?.ids ?? null;
+        entries.push({
+          id: `select-same-${property}`,
+          label: SAME_LABELS[property],
+          group,
+          shortcut: null,
+          disabled: ids === null,
+          run: (execute) => (ids === null ? null : execute({ type: 'setSelection', ids })),
+        });
+      }
+    }
   }
   const types = selection.map((id) => document.nodes[id]?.type ?? '');
   for (const button of symbolActions(selection, types)) {
@@ -199,6 +247,19 @@ export function commandEntries(
       shortcut: null,
       disabled: button.disabled,
       run: (execute) => runAction(execute, button),
+    });
+  }
+  for (const command of host) {
+    entries.push({
+      id: `host-${command.id}`,
+      label: command.label,
+      group: command.group,
+      shortcut: command.shortcut ?? null,
+      disabled: command.disabled === true,
+      run: () => {
+        command.run();
+        return null;
+      },
     });
   }
   for (const binding of keymap) {
