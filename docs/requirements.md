@@ -42,7 +42,7 @@ The MVP requirements below describe the intended editor, not a claim that the gr
 - Mask group
 - Simplified symbol and symbol instance
 
-Images are supported as an image fill paint since 2026-11-12 (requested by the user; [V-32 contract](plans/viz-v32-image-contract.md)): pasting, dropping or placing a PNG, JPEG, WebP or GIF image creates a rectangle filled with it, and any fillable shape can take an image fill (fill, fit, stretch or tile), as can a layer of a component instance as its override (since 2026-12-24, requested by the user; [V-68 contract](plans/viz-v68-instance-image-fill-contract.md)). Image strokes, crop mode, image adjustments and animated images are deferred.
+Images are supported as an image fill paint since 2026-11-12 (requested by the user; [V-32 contract](plans/viz-v32-image-contract.md)): pasting, dropping or placing a PNG, JPEG, WebP or GIF image creates a rectangle filled with it, and any fillable shape can take an image fill (fill, fit, stretch or tile), as can a layer of a component instance as its override (since 2026-12-24, requested by the user; [V-68 contract](plans/viz-v68-instance-image-fill-contract.md)). The user can choose which part of a Fill image shows, by moving and scaling the image inside its shape (approved 2026-12-24 under the user's request to go on with recommended work, in progress; [V-83 contract](plans/viz-v83-image-crop-contract.md)). Image strokes, image adjustments and animated images are deferred.
 
 ## Path editing
 

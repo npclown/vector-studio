@@ -88,6 +88,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-70 | Strikethrough, nine font weights, vertical alignment and bullet lists (gap list feature 4, user request 2026-12-24) | Full | Done | U1 #639 (document, weights, strikethrough) and U2 #643 (vertical alignment, lists) 2026-12-24 ([record](viz-v70-text-formatting-contract.md#11-record)) |
 | V-71 | Strokes inside or outside a shape's edge, beside today's centred stroke (user request 2026-12-24) | Full | In progress | U2 (renderer) done 2026-12-24 (#636); U3 (document, editor, exports, panel) next, after V-70's format change ([contract](viz-v71-stroke-position-contract.md#12-record)) |
 | V-78 | Auto layout: wrapping lines, absolute children, and minimum and maximum sizes (V-34 backlog, 2026-12-24) | Full | In progress | U1 (contract) done 2026-12-24 (#645); U2 (wrap) next ([contract](viz-v78-auto-layout-options-contract.md#8-units)) |
+| V-83 | Crop an image inside its shape: move and scale the picture behind the shape (V-32 backlog, 2026-12-24) | Full | In progress | U1 (contract) in review; U2 after the document changes of V-71, V-78 and V-81 ([contract](viz-v83-image-crop-contract.md#10-units)) |
 
 ## V-1: path appearance editing
 
