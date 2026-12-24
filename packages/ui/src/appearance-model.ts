@@ -61,6 +61,15 @@ export const LINE_JOIN_NAMES: Readonly<Record<Stroke['join'], string>> = Object.
   bevel: 'Bevel',
 });
 
+/** V71-U1: a stroke's position as the panel shows it; `center` is a stroke without `align`. */
+export type StrokePosition = NonNullable<StrokePatch['align']>;
+/** V71-U1: the stroke position menu's words. */
+export const STROKE_POSITION_NAMES: Readonly<Record<StrokePosition, string>> = Object.freeze({
+  center: 'Centre',
+  inside: 'Inside',
+  outside: 'Outside',
+});
+
 /** Section 8: the most stops the panel keeps, `MAX_GRADIENT_STOPS` (M4-S2). */
 export const PANEL_MAX_STOPS = 16;
 /** M4-S4: the most dash entries. */
@@ -133,6 +142,23 @@ export const isSolid = (paint: FillPaint | null): paint is Color =>
 /** A node's stroke, or null. */
 export const strokeOf = (node: NodeV8): Stroke | null =>
   'stroke' in node && STROKE_TYPES.has(node.type) ? node.stroke : null;
+
+/**
+ * V71-U1: whether a stroke position can take effect on `node`, by editor-core's rule (V71-S3): not
+ * on a line, and on a path only when it has a segment and each subpath with one is closed. A
+ * custom shape counts as able, since its outline is not known here.
+ */
+export function takesStrokeAlign(node: NodeV8): boolean {
+  if (!STROKE_TYPES.has(node.type) || node.type === 'line') return false;
+  if (node.type !== 'path') return true;
+  const { verbs } = node.path;
+  return (
+    verbs.some((verb) => verb === 'line' || verb === 'cubic') &&
+    verbs.every(
+      (verb, i) => (verb !== 'line' && verb !== 'cubic') || (verbs[i + 1] ?? 'move') !== 'move',
+    )
+  );
+}
 
 export const isGradient = (paint: FillPaint | null): paint is Gradient =>
   paint !== null && 'kind' in paint && paint.kind !== 'image';

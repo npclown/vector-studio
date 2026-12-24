@@ -18,6 +18,10 @@ thinner.
 `flipped-content` is drawn 8 times larger and reduced: PDFium places a turned, mirrored image up to
 half a pixel of its drawing off, which is not in the file and shrinks with a larger drawing.
 
+`inside-stroke-over-fill` may lie 64/255 outside: PDFium antialiases the clip of the stroke and the
+fill below it one after the other, so up to a quarter of the fill shows along the edge (V-71
+contract, section 11).
+
 Every scene of SCENES must be there, and no other, so start with an empty directory.
 """
 
@@ -29,6 +33,7 @@ import pypdfium2 as pdfium
 from PIL import Image
 
 SCENES = {
+    "aligned-strokes",
     "clips-and-mask",
     "flipped-content",
     "glass-edge-opacity",
@@ -39,6 +44,7 @@ SCENES = {
     "gradients-linear",
     "gradients-radial-stroke",
     "images",
+    "inside-stroke-over-fill",
     "layer-blur",
     "opacity-and-blend",
     "shadow-over-blend",
@@ -48,7 +54,12 @@ SCENES = {
     "text-list",
 }
 PIXEL_LIMIT = 8
-PIXEL_LIMITS = {"text": 16, "images": 16, "flipped-content": 16}
+PIXEL_LIMITS = {
+    "text": 16,
+    "images": 16,
+    "flipped-content": 16,
+    "inside-stroke-over-fill": 64,
+}
 REACH = {"glass-turned": 5}
 FINER = {"flipped-content": 8}
 BLOCK_LIMIT = 16

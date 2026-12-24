@@ -187,6 +187,21 @@ async function flippedContent(page: Page, root: string) {
   await ok(page, { type: 'flipNodes', ids: [instance], axis: 'horizontal' });
 }
 
+/** A turned rectangle with a fading stroke inside its edge (V-71). */
+async function insideStroke(page: Page, root: string): Promise<string> {
+  const id = await rectangle(page, root, { x: 20, y: 20, width: 70, height: 50 }, GOLD, 0.2);
+  const fade = gradient(
+    'linear',
+    [1, 0, 0, 1, 0, 0],
+    [
+      [0, BLUE],
+      [1, { ...TEAL, a: 0.2 }],
+    ],
+  );
+  await style(page, id, { stroke: stroke(fade, 10, { align: 'inside' }) });
+  return id;
+}
+
 /** V72-A03's scenes, each drawn into a 200 × 160 board without a fill. */
 const SCENES: Readonly<Record<string, (page: Page, root: string) => Promise<unknown>>> = {
   'flipped-content': flippedContent,
@@ -310,6 +325,48 @@ const SCENES: Readonly<Record<string, (page: Page, root: string) => Promise<unkn
     });
     await style(page, sharp, { stroke: stroke(RED, 5, { miterLimit: 10 }) });
   },
+  // V-71 (docs/plans/viz-v71-stroke-position-contract.md): strokes inside and outside the edge.
+  'aligned-strokes': async (page, root) => {
+    const inside = await insideStroke(page, root);
+    await style(page, inside, { fill: null });
+    const outside = await rectangle(
+      page,
+      root,
+      { x: 120, y: 25, width: 50, height: 35 },
+      GOLD,
+      0.3,
+    );
+    await style(page, outside, { stroke: stroke(BLUE, 9, { align: 'outside' }) });
+    const nested = (points: readonly number[], fillRule: 'evenodd' | 'nonzero') =>
+      ok(page, {
+        type: 'createPath',
+        verbs: ['move', 'line', 'line', 'line', 'close', 'move', 'line', 'line', 'line', 'close'],
+        points,
+        fillRule,
+        fill: null,
+        parent: root,
+      });
+    const ring = await nested(
+      [20, 95, 90, 95, 90, 145, 20, 145, 40, 110, 70, 110, 70, 130, 40, 130],
+      'evenodd',
+    );
+    await style(page, ring, { stroke: stroke({ ...RED, a: 0.5 }, 6, { align: 'outside' }) });
+    // With `nonzero` the inner square is part of the shape, so its edge has no outside.
+    const solid = await nested(
+      [120, 95, 180, 95, 180, 140, 120, 140, 135, 105, 165, 105, 165, 125, 135, 125],
+      'nonzero',
+    );
+    const fade = gradient(
+      'linear',
+      [1, 0, 0, 1, 0, 0],
+      [
+        [0, { ...BLACK, a: 0.2 }],
+        [1, BLACK],
+      ],
+    );
+    await style(page, solid, { stroke: stroke(fade, 8, { align: 'outside' }) });
+  },
+  'inside-stroke-over-fill': insideStroke,
   'clips-and-mask': async (page, root) => {
     const outer = await ok(page, {
       type: 'createFrame',

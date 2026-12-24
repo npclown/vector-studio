@@ -334,6 +334,26 @@ describe('V72-A02 PDF', () => {
     expect(form).toContain('0 0 1 rg');
   });
 
+  it('clips an inside stroke to the shape and masks the shape out of an outside one (V-71)', async () => {
+    const target = editor();
+    const line = { color: RED, width: 3, cap: 'butt', join: 'miter', miterLimit: 4, dash: null };
+    const id = rectangle(target, [0, 0, 40, 20], { stroke: { ...line, align: 'inside' } });
+    const shape = '0 0 m\n40 0 l\n40 20 l\n0 20 l\nh';
+    const content = (objects: string[]) => objects.find((body) => body.includes(' cm\n'))!;
+    let objects = await pdf(target);
+    expect(content(objects)).toContain(`q\n${shape}\nW n\nq\n1 0 0 RG\n6 w 0 J 0 j 4 M`);
+    expect(objects.join('\n')).not.toContain('/SMask');
+
+    ok(target, { type: 'setStyle', ids: [id], style: { stroke: { align: 'outside' } } });
+    objects = await pdf(target);
+    expect(content(objects)).not.toContain('6 w');
+    expect(objects.some((body) => body.includes('6 w 0 J 0 j 4 M'))).toBe(true);
+    const mask = objects.find((body) => body.includes('/CS /DeviceGray'))!;
+    // Past the mitres, 4 half-widths of the doubled stroke, by 1.
+    expect(mask).toContain(`1 g\n-13 -13 66 46 re f\n0 g\n${shape}\nf`);
+    expect(objects.join('\n')).toContain('/S /Luminosity');
+  });
+
   it('takes a gradient to the space of its stream, and masks one with alpha', async () => {
     const target = editor();
     const id = rectangle(target, [30, 40, 100, 50]);

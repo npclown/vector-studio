@@ -1,6 +1,7 @@
-import type { DocumentV8, Frame, NodeV8, Stroke } from '@vector-studio/model';
+import type { DocumentV8, Frame, NodeV8, Stroke, StrokeAlign } from '@vector-studio/model';
 import { sourceAppearance } from './expansion.js';
 import { apply, boundsOfPoints, localTransform } from './geometry.js';
+import { effectiveStrokeAlign, outerWidth } from './stroke-align.js';
 import type { PagePoint } from './types.js';
 
 // M7 contract, section 5.1 (M7-U6 hands-on check, 2026-10-30): the visual bounds of a node in its
@@ -56,19 +57,23 @@ function pathBox(node: Extract<NodeV8, { type: 'path' }>): Box {
     });
   }
   if (stroke === null || !(stroke.width > 0) || points.length === 0) return box;
-  return grow(box, strokeGrowth(stroke));
+  return grow(box, strokeGrowth(stroke, effectiveStrokeAlign(stroke, node.path.verbs)));
 }
 
-/** The renderer's growth of a stroked outline's point box: w/2 · k (see above). */
+/**
+ * The renderer's growth of a stroked outline's point box: w/2 · k (see above), with w the
+ * `outerWidth` of a stroke on side `align` (V71-G2).
+ */
 export function strokeGrowth(
   stroke: Pick<Stroke, 'width' | 'cap' | 'join' | 'miterLimit'>,
+  align: StrokeAlign | undefined,
 ): number {
   const k = Math.max(
     1,
     stroke.join === 'miter' ? Math.min(stroke.miterLimit, MITER_CAP) : 1,
     stroke.cap === 'square' ? 1.5 : 1,
   );
-  return (stroke.width / 2) * k;
+  return (outerWidth(stroke.width, align) / 2) * k;
 }
 
 /**
@@ -110,7 +115,7 @@ function lineBox(node: Extract<NodeV8, { type: 'line' }>): Box {
       outline = include(outline, at(tip, u, -4 * w, 2 * w));
       outline = include(outline, at(tip, u, -4 * w, -2 * w));
     }
-    return grow(outline, strokeGrowth(stroke));
+    return grow(outline, strokeGrowth(stroke, undefined));
   }
   for (const [arrow, tip, u] of ends) {
     // The shaft's corners at this end: a square cap moves them w/2 outward at every end but a
@@ -128,6 +133,11 @@ function lineBox(node: Extract<NodeV8, { type: 'line' }>): Box {
   return box;
 }
 
+/** How far a rectangular border reaches out of its frame (V71-G2). */
+function borderGrowth(stroke: Stroke | null): number {
+  return stroke === null ? 0 : outerWidth(stroke.width, effectiveStrokeAlign(stroke, null)) / 2;
+}
+
 /** A node's visual box in its own unrotated frame (coordinates of its parent's space). */
 function ownBox(document: DocumentV8, node: NodeV8): Box {
   switch (node.type) {
@@ -139,7 +149,7 @@ function ownBox(document: DocumentV8, node: NodeV8): Box {
       const stroke = node.stroke;
       if (stroke === null) return boxOf(node.frame);
       const square = stroke.dash !== null && stroke.cap === 'square';
-      return grow(boxOf(node.frame), (stroke.width / 2) * (square ? Math.SQRT2 : 1));
+      return grow(boxOf(node.frame), borderGrowth(stroke) * (square ? Math.SQRT2 : 1));
     }
     case 'path':
       return pathBox(node);
@@ -148,12 +158,12 @@ function ownBox(document: DocumentV8, node: NodeV8): Box {
     case 'frame':
     case 'symbol':
     case 'symbolSet':
-      // Content is clipped to the frame; a border is centred on its edge.
-      return grow(boxOf(node.frame), node.stroke === null ? 0 : node.stroke.width / 2);
+      // Content is clipped to the frame; a border follows its edge.
+      return grow(boxOf(node.frame), borderGrowth(node.stroke));
     case 'instance': {
       const source = document.nodes[node.symbol];
       const stroke = source?.type === 'symbol' ? sourceAppearance(node, source).stroke : null;
-      return grow(boxOf(node.frame), stroke === null ? 0 : stroke.width / 2);
+      return grow(boxOf(node.frame), borderGrowth(stroke));
     }
     case 'group':
     case 'maskGroup': {
@@ -176,9 +186,13 @@ function ownBox(document: DocumentV8, node: NodeV8): Box {
     case 'custom':
       // The extension's outline is assumed to stay inside the frame (its geometry is not known
       // here); the projector strokes it as a path, so a stroke grows the frame by the path rule.
+      // The outline may be open, where an inside stroke draws centred (V71-S3).
       return node.stroke === null || !(node.stroke.width > 0)
         ? boxOf(node.frame)
-        : grow(boxOf(node.frame), strokeGrowth(node.stroke));
+        : grow(
+            boxOf(node.frame),
+            strokeGrowth(node.stroke, node.stroke.align === 'outside' ? 'outside' : undefined),
+          );
     default:
       // Text draws inside its frame here.
       return boxOf(node.frame);

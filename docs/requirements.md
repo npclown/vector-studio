@@ -99,6 +99,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Stroke color and width
 - Dash pattern
 - Stroke join and cap
+- Stroke position on a closed outline: centred on the edge, inside it or outside it (since 2026-12-24, requested by the user; [V-71 contract](plans/viz-v71-stroke-position-contract.md)). An open path or a line keeps the value and draws centred
 - Opacity
 - Independent rectangle corner radii
 

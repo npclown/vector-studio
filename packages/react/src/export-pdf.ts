@@ -115,10 +115,11 @@ function leafBox(node: Exclude<ExportNode, { kind: 'container' }>): Box | null {
     }
   } else {
     const { stroke } = node;
+    // V71-G2: an inside stroke stays in the shape, and an outside one reaches out its whole width.
+    const width = stroke === null || stroke.align === 'inside' ? 0 : stroke.width;
     const reach =
-      stroke === null
-        ? 0
-        : (stroke.width / 2) * Math.max(1.5, stroke.join === 'miter' ? stroke.miterLimit : 1);
+      (stroke?.align === 'outside' ? width : width / 2) *
+      Math.max(1.5, stroke?.join === 'miter' ? stroke.miterLimit : 1);
     const p = node.geometry.points;
     for (let at = 0; at + 1 < p.length; at += 2) add(p[at]!, p[at + 1]!, reach);
   }
@@ -466,7 +467,10 @@ class PageWriter {
     } else if (fill !== null) {
       await this.paint(out, fill, toOrigin, page, false, `${path}\nf${evenOdd}`);
     }
-    if (stroke !== null && stroke.width > 0) {
+    if (stroke === null || !(stroke.width > 0)) return;
+    if (stroke.align !== undefined) {
+      await this.alignedStroke(out, node, stroke, toOrigin, page);
+    } else {
       await this.paint(
         out,
         stroke.color,
@@ -476,6 +480,43 @@ class PageWriter {
         `${strokeOperators(stroke)}\n${path}\nS`,
       );
     }
+  }
+
+  /**
+   * V71-E4 in PDF: the stroke at twice its width, inside under a clip of the shape, outside under
+   * a soft mask that hides the shape, because PDF has no clip to the outside of a path.
+   */
+  private async alignedStroke(
+    out: string[],
+    node: PathNode,
+    stroke: PathStroke,
+    toOrigin: Matrix,
+    page: Matrix,
+  ): Promise<void> {
+    const box = leafBox(node);
+    if (box === null) return;
+    const path = pathOperators(node.geometry);
+    const evenOdd = node.geometry.fillRule === 'evenodd' ? '*' : '';
+    const draw = `${strokeOperators({ ...stroke, width: 2 * stroke.width })}\n${path}\nS`;
+    out.push('q');
+    if (stroke.align === 'inside') {
+      out.push(`${path}\nW${evenOdd} n`);
+      await this.paint(out, stroke.color, toOrigin, page, true, draw);
+    } else {
+      const { minX, minY, maxX, maxY } = grow(box, 1);
+      const around = [minX, minY, maxX - minX, maxY - minY].map((value) => pdfNumber(value));
+      const mask = `1 g\n${around.join(' ')} re f\n0 g\n${path}\nf${evenOdd}`;
+      const inner: string[] = [];
+      // In a group, so that a gradient's own soft mask and this one both apply.
+      await this.paint(inner, stroke.color, IDENTITY, page, true, draw);
+      out.push(
+        this.state(
+          `/SMask << /Type /Mask /S /Luminosity /G ${await this.group(mask, page, 'DeviceGray')} >>`,
+        ),
+        `/${this.resources.name('XObject', await this.group(inner.join('\n'), page, 'DeviceRGB'))} Do`,
+      );
+    }
+    out.push('Q');
   }
 
   /** Writes a container's clip; false when it covers nothing. */

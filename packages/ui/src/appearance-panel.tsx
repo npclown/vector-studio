@@ -46,7 +46,9 @@ import {
   removeStop,
   solidFromHex,
   strokeOf,
+  STROKE_POSITION_NAMES,
   styleCommand,
+  takesStrokeAlign,
   tileScaleCommand,
   tileScaleText,
   toDegrees,
@@ -470,7 +472,7 @@ function GradientControls({
   );
 }
 
-/** The stroke controls (section 8): on and off, paint, width, cap, join, miter limit and dash. */
+/** The stroke controls (section 8): on and off, paint, width, position, cap, join, miter limit and dash. */
 function StrokeControls({
   nodes,
   commit,
@@ -495,6 +497,9 @@ function StrokeControls({
     return values.size === 1 ? [...values][0]! : null;
   };
   const lead = strokes[0] ?? null;
+  // V71-U1: the layers whose stroke can lie on one side of the edge.
+  const placed = stroked.filter(takesStrokeAlign);
+  const positions = new Set(placed.map((node) => strokeOf(node)!.align ?? 'center'));
   return (
     <fieldset>
       <legend>Stroke</legend>
@@ -538,6 +543,21 @@ function StrokeControls({
               label="Stroke width variable"
               testId="stroke-width"
             />
+            {placed.length > 0 && (
+              <Choice
+                label="Stroke position"
+                caption="Position"
+                names={STROKE_POSITION_NAMES}
+                value={positions.size === 1 ? [...positions][0]! : null}
+                options={['center', 'inside', 'outside'] as const}
+                onChange={(align) =>
+                  commit(
+                    { stroke: { align } },
+                    placed.map((node) => node.id),
+                  )
+                }
+              />
+            )}
             <Choice
               label="Stroke cap"
               caption="Cap"

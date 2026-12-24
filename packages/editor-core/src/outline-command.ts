@@ -33,6 +33,7 @@ import {
   type Contour,
   type OutlineResult,
 } from './stroke-outline.js';
+import { effectiveStrokeAlign } from './stroke-align.js';
 import { childrenOf, documentTree, nodePath, subtree, treeDepthViolation } from './tree.js';
 import type { DocumentCommand } from './types.js';
 
@@ -93,6 +94,7 @@ function strokeRegion(node: Stroked & { stroke: Stroke }, custom: CustomRules): 
           ? ellipseOutline(width, height)
           : rectangleOutline(width, height, clampedRadii(node.cornerRadii, width, height)),
         node.stroke,
+        effectiveStrokeAlign(node.stroke, null),
       );
     case 'line': {
       const { geometry, style } = lineContent(node);
@@ -108,10 +110,16 @@ function strokeRegion(node: Stroked & { stroke: Stroke }, custom: CustomRules): 
           fillRule: node.path.fillRule,
         },
         node.stroke,
+        effectiveStrokeAlign(node.stroke, node.path.verbs),
       );
     case 'custom': {
       const geometry = custom.geometry?.(node) ?? null;
-      return geometry === null ? nothing : strokeOutline(geometry, node.stroke);
+      if (geometry === null) return nothing;
+      return strokeOutline(
+        geometry,
+        node.stroke,
+        effectiveStrokeAlign(node.stroke, geometry.verbs),
+      );
     }
   }
 }

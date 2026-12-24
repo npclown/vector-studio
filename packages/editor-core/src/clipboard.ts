@@ -360,6 +360,11 @@ function readFields(
             Object.hasOwn(raw, field),
           )
         : undefined;
+    // So is a stroke's `align` (V71-S2).
+    const alignWritten =
+      schemaVersion < 8 && isRecord(raw) && isRecord(raw.stroke)
+        ? Object.hasOwn(raw.stroke, 'align')
+        : false;
     if (older) {
       const rest = { ...(candidate as Record<string, unknown>) };
       delete rest.textOverrides;
@@ -404,6 +409,7 @@ function readFields(
     if (layoutWritten !== undefined) {
       return fail('document.invalid-field', mapPath(name, key, `/${layoutWritten}`));
     }
+    if (alignWritten) return fail('document.invalid-field', mapPath(name, key, '/stroke/align'));
     const styleWritten = schemaVersion < 8 && isRecord(raw) ? textStyleKeyIn(raw) : null;
     if (styleWritten !== null) {
       return fail('document.invalid-field', mapPath(name, key, styleWritten));

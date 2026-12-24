@@ -1174,7 +1174,7 @@ function create(
 
 /** The keys of `setStyle`'s `style` and of a stroke patch (MVP M4 contract, section 4.2). */
 const STYLE_KEYS = ['fill', 'fills', 'stroke', 'opacity', 'cornerRadii', 'blendMode'];
-const STROKE_KEYS = ['color', 'width', 'cap', 'join', 'miterLimit', 'dash'];
+const STROKE_KEYS = ['color', 'width', 'cap', 'join', 'miterLimit', 'dash', 'align'];
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

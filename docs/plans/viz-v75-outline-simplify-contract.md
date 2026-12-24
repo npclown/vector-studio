@@ -39,7 +39,7 @@ More than 4,096 dashes on a target, more than 131,072 segments in the pieces of 
 
 **V75-O8 auto layout.** Auto layout places a layer by its frame, and a converted layer is larger by the stroke width. Its siblings therefore move apart and a hugging parent grows. A `fill` or `hug` sizing of the shape is not carried over; the converted layer has a fixed size, and it keeps its index among its siblings (V48-E1). In a parent of fixed size, siblings with `fill` sizing shrink instead.
 
-**V75-O9 stroke position.** V-71 adds strokes inside and outside the edge in its unit U3, which is not merged. The outline function takes the position as an argument from the start, with G1's region: the stroke at twice the document's width `w`, cut by, or cut out of, the shape's fill. Whichever of V-75 and V-71 U3 merges second passes the document's `align` to it and adds the command test.
+**V75-O9 stroke position.** A stroke inside or outside the edge (V-71) becomes G1's region: the stroke at twice the document's width `w`, cut by, or cut out of, the shape's fill. The position counts where it takes effect (V71-S3), so an open path or a line is outlined centred. V-71's unit U3 passes the document's `align` and holds the command test.
 
 ## 3. `simplifyPaths { ids, tolerance }`
 
