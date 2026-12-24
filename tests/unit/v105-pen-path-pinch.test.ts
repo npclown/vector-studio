@@ -96,6 +96,17 @@ describe('V105-A01 a cancelled press in the pen tool', () => {
     expect(s.pending()).toEqual([[300, 300]]);
   });
 
+  it('a cancel straight after a cancelled press, as a blur sends it, resets', () => {
+    const s = setup();
+    s.click(100, 100);
+    s.click(200, 100);
+    s.down(300, 100);
+    s.cancel();
+    expect(s.pending()).toHaveLength(2);
+    s.cancel();
+    expect(s.pending()).toBeNull();
+  });
+
   it('a later press is a press again, and a second cancel without one resets', () => {
     const s = setup();
     s.click(100, 100);
