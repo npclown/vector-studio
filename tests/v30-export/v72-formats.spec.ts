@@ -135,8 +135,54 @@ async function stripes(page: Page, root: string, width = 20) {
 
 const SHAPE: Frame = { x: 20, y: 20, width: 120, height: 80 };
 
+/** Two images, one of them turned, a text with a shadow and an instance, each flipped (V-67). */
+async function flippedContent(page: Page, root: string) {
+  const photo = await rectangle(page, root, { x: 10, y: 10, width: 80, height: 50 }, WHITE);
+  const turned = await rectangle(page, root, { x: 110, y: 20, width: 70, height: 50 }, WHITE, 0.3);
+  await ok(page, {
+    type: 'setImageFill',
+    ids: [photo, turned],
+    asset: await asset(page, 'photo'),
+    scaleMode: 'stretch',
+  });
+  const word = await text(page, root, { x: 5, y: 80, width: 110, height: 70 }, 'F가', 50);
+  await addEffects(page, word, [drop(4, 8, 0)]);
+  await ok(page, { type: 'flipNodes', ids: [photo], axis: 'horizontal' });
+  await ok(page, { type: 'flipNodes', ids: [turned], axis: 'vertical' });
+  await ok(page, { type: 'flipNodes', ids: [word], axis: 'horizontal' });
+  // A symbol beside the board, different in each corner, and its instance.
+  const symbol = await ok(page, {
+    type: 'createFrame',
+    frame: { x: 0, y: 400, width: 70, height: 60 },
+    fill: GOLD,
+    stroke: null,
+  });
+  const ramp = await rectangle(page, symbol, { x: 0, y: 400, width: 40, height: 30 }, RED);
+  await style(page, ramp, {
+    fill: gradient(
+      'linear',
+      [1, 0, 0, 1, 0, 0],
+      [
+        [0, BLUE],
+        [1, TEAL],
+      ],
+    ),
+  });
+  await text(page, symbol, { x: 30, y: 430, width: 40, height: 30 }, 'R', 22);
+  await ok(page, { type: 'createSymbol', ids: [symbol] });
+  const instance = await ok(page, {
+    type: 'createInstance',
+    symbol,
+    frame: { x: 120, y: 90, width: 70, height: 60 },
+  });
+  await ok(page, { type: 'moveNodes', ids: [instance], parent: root, index: 3 });
+  await addEffects(page, instance, [drop(4, 4, 4)]);
+  await ok(page, { type: 'flipNodes', ids: [instance], axis: 'horizontal' });
+}
+
 /** V72-A03's scenes, each drawn into a 200 × 160 board without a fill. */
 const SCENES: Readonly<Record<string, (page: Page, root: string) => Promise<unknown>>> = {
+  'flipped-content': flippedContent,
   'gradients-linear': async (page, root) => {
     const pad = await rectangle(page, root, { x: 10, y: 10, width: 180, height: 40 }, RED);
     await style(page, pad, {
@@ -506,6 +552,13 @@ const GLASS_CASES: Readonly<Record<string, (page: Page, root: string) => Promise
     const id = await rectangle(page, root, GLASS_FRAME, GOLD);
     await addEffects(page, id, [blur(12)]);
     await blend(page, id, 'multiply');
+  },
+  'flipped-text': async (page, root) => {
+    await stripes(page, root);
+    const id = await text(page, root, { x: 30, y: 20, width: 140, height: 120 }, 'F', 110);
+    await addEffects(page, id, [blur(8)]);
+    await opacity(page, id, 0.5);
+    await ok(page, { type: 'flipNodes', ids: [id], axis: 'horizontal' });
   },
   corner: async (page, root) => {
     await rectangle(page, root, { ...BOARD }, TEAL);

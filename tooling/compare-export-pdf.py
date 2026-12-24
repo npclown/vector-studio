@@ -10,10 +10,13 @@ PDFium moves edges and pictures by up to a pixel, so a pixel fails when a channe
 at its edges, so the mean of a 16 x 16 block may differ by 16/255 at most, which is what moving
 one full-contrast edge by a pixel does; a missing 1-unit black line makes 32.
 
-Two scenes, `text` and `images`, may lie 16/255 outside, as PDFium resamples their pictures. The
+The scenes of text and images may lie 16/255 outside, as PDFium resamples their pictures. The
 range of `glass-turned` reaches 5 pixels, a pixel across an edge of that slope: the PNG gives a
 half-covered pixel at the edge of turned glass the whole blur, and at 4 pixels per unit that rim is
 thinner.
+
+`flipped-content` is drawn 8 times larger and reduced: PDFium places a turned, mirrored image up to
+half a pixel off, whatever the zoom, and that is not in the file.
 
 Every scene of SCENES must be there, and no other, so start with an empty directory.
 """
@@ -27,6 +30,7 @@ from PIL import Image
 
 SCENES = {
     "clips-and-mask",
+    "flipped-content",
     "glass-edge-opacity",
     "glass-middle",
     "glass-over-glass",
@@ -43,8 +47,9 @@ SCENES = {
     "text",
 }
 PIXEL_LIMIT = 8
-PIXEL_LIMITS = {"text": 16, "images": 16}
+PIXEL_LIMITS = {"text": 16, "images": 16, "flipped-content": 16}
 REACH = {"glass-turned": 5}
+FINER = {"flipped-content": 8}
 BLOCK_LIMIT = 16
 BLOCK = 16
 
@@ -58,7 +63,9 @@ def neighbourhood(image, pick, reach):
 
 def compare(pdf, png, directory):
     page = pdfium.PdfDocument(pdf)[0]
-    actual = np.asarray(page.render(scale=2).to_pil().convert("RGB")).astype(float)
+    finer = FINER.get(pdf.stem, 1)
+    drawn = page.render(scale=2 * finer).to_pil().convert("RGB").reduce(finer)
+    actual = np.asarray(drawn).astype(float)
     image = np.asarray(Image.open(png).convert("RGBA")).astype(float)
     alpha = image[..., 3:] / 255
     expected = image[..., :3] * alpha + 255 * (1 - alpha)
