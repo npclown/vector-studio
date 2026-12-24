@@ -573,7 +573,8 @@ export type DocumentCommand =
   | Readonly<{ type: 'distributeNodes'; ids: readonly string[]; axis: DistributeAxis }>
   /**
    * Mirrors the nodes in place about the centre of their boxes (V-53): `horizontal` swaps left and
-   * right. Image fills, text, instance content and custom nodes keep their direction.
+   * right. Images, text and instance content mirror too (V-67); only custom nodes keep their
+   * direction.
    */
   | Readonly<{ type: 'flipNodes'; ids: readonly string[]; axis: 'horizontal' | 'vertical' }>
   /** Moves the nodes within their own parents; the last child is on top. */

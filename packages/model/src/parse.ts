@@ -55,6 +55,7 @@ import type {
   NodeV1,
   Paint,
   FillPaint,
+  ContentFlip,
   ImagePaint,
   ImageScaleMode,
   PageV1,
@@ -908,6 +909,8 @@ type Schema = Readonly<{
   images?: 'read';
   /** V-49 (V49-S3): the runs' optional `bold`, `italic` and `underline`, read only at v8. */
   textFlags?: 'read';
+  /** V-67 (V67-S2): the optional `flipX` and `flipY` of a text and an instance, read only at v8. */
+  flips?: 'read';
 }>;
 
 const V4_TYPES = Object.keys(NODE_KEYS_V2) as Exclude<NodeTypeKey, 'symbolSet'>[];
@@ -983,6 +986,7 @@ const V8: Schema = {
   autoLayout: 'read',
   images: 'read',
   textFlags: 'read',
+  flips: 'read',
 };
 /** v8 nodes of an input below v6, already migrated: v8 fields, the older opacity rule. */
 const V8_OLDER_OPACITY: Schema = { ...V8, ...OLDER };
@@ -1010,18 +1014,31 @@ function readPaint(value: unknown, path: Path): Paint {
 }
 
 const IMAGE_PAINT_KEYS = ['kind', 'image', 'scaleMode', 'scale'] as const;
+const FLIP_KEYS = ['flipX', 'flipY'] as const;
+
+/** V67-S1: the flips that are `true`; an absent or `false` one normalizes to no key. */
+function readFlip(record: Record<string, unknown>, path: Path): ContentFlip {
+  const out: { flipX?: true; flipY?: true } = {};
+  for (const key of FLIP_KEYS) {
+    if (Object.hasOwn(record, key) && readBoolean(record[key], [...path, key])) out[key] = true;
+  }
+  return out;
+}
+
 const IMAGE_SCALE_MODES: readonly ImageScaleMode[] = ['fill', 'fit', 'stretch', 'tile'];
 const MIN_IMAGE_SCALE = 0.01;
 const MAX_IMAGE_SCALE = 100;
 
 /**
  * V32-M3: a fill slot's paint, a `Paint` or an image paint (exactly `kind, image, scaleMode,
- * scale`). Whether `image` names a table entry is checked with the document (V32-M4).
+ * scale`, and the optional `flipX` and `flipY`, V67-S1). Whether `image` names a table entry
+ * is checked with the document (V32-M4).
  */
 function readFillPaint(value: unknown, path: Path): FillPaint {
-  if (!hasExactKeys(value, IMAGE_PAINT_KEYS) || value.kind !== 'image') {
-    return readPaint(value, path);
-  }
+  if (!isPlainObject(value) || value.kind !== 'image') return readPaint(value, path);
+  // V67-S1: the optional flips; any other key set fails at the paint.
+  const flips = FLIP_KEYS.filter((key) => Object.hasOwn(value, key));
+  if (!hasExactKeys(value, [...IMAGE_PAINT_KEYS, ...flips])) invalid(path);
   if (typeof value.image !== 'string' || !IMAGE_KEY.test(value.image)) {
     invalid([...path, 'image']);
   }
@@ -1030,6 +1047,7 @@ function readFillPaint(value: unknown, path: Path): FillPaint {
     image: value.image,
     scaleMode: readEnum(value.scaleMode, IMAGE_SCALE_MODES, [...path, 'scaleMode']),
     scale: readNumber(value.scale, [...path, 'scale'], MIN_IMAGE_SCALE, MAX_IMAGE_SCALE),
+    ...readFlip(value, path),
   };
 }
 
@@ -1430,9 +1448,10 @@ function readNode(key: string, value: unknown, path: Path, schema: Schema): Node
     readBoolean(record.locked, [...path, 'locked'])
       ? { locked: true as const }
       : {};
+  const flip = schema.flips === 'read' && takesFlip(node.type) ? readFlip(record, path) : {};
   // V-37: a symbol's `variant` or an instance's non-empty `overrides` (read at v8 only).
   const optional = schema.variants === 'read' ? readOptional(node.type, record, path, schema) : {};
-  const result = { ...withFills, blendMode, effects, ...lock, ...optional };
+  const result = { ...withFills, blendMode, effects, ...lock, ...flip, ...optional };
   const bound = (hasBindings
     ? { ...result, bindings: readBindings(bindings, node.type, [...path, 'bindings']) }
     : result) as unknown as NodeV8;
@@ -1857,6 +1876,11 @@ function readEffects(value: unknown, path: Path, kinds: readonly Effect['kind'][
   });
 }
 
+/** V67-S1: the node types with `flipX` and `flipY`. */
+function takesFlip(type: string): boolean {
+  return type === 'text' || type === 'instance';
+}
+
 /** One node's fields before `effects`; typed as v6 whatever the schema. */
 function readNodeFields(
   key: string,
@@ -1882,7 +1906,11 @@ function readNodeFields(
   if (schema.effects === 'read' && schema.locked === 'read' && Object.hasOwn(value, 'locked')) {
     keys.push('locked');
   }
-  // V-37: a symbol's `variant` and an instance's `overrides`, after `locked`.
+  // V67-S2: a text's and an instance's flips, after `locked`.
+  if (schema.flips === 'read' && takesFlip(type)) {
+    keys.push(...FLIP_KEYS.filter((key) => Object.hasOwn(value, key)));
+  }
+  // V-37: a symbol's `variant` and an instance's `overrides`, after the flips.
   const optionalKey = type === 'symbol' ? 'variant' : type === 'instance' ? 'overrides' : null;
   if (schema.variants === 'read' && optionalKey !== null && Object.hasOwn(value, optionalKey)) {
     keys.push(optionalKey);

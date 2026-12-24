@@ -8,6 +8,7 @@ import type {
   Effect,
   Fill,
   FillPaint,
+  ContentFlip,
   ImagePaint,
   JsonValue,
   LayoutGrid,
@@ -46,9 +47,23 @@ function paint(value: Paint): Ordered {
   };
 }
 
-/** V32-M3 key order: `kind, image, scaleMode, scale`. */
+/** V67-S3: `flipX`, `flipY`, each only when true. */
+function flips(value: ContentFlip): Ordered {
+  return {
+    ...(value.flipX === true && { flipX: true }),
+    ...(value.flipY === true && { flipY: true }),
+  };
+}
+
+/** V32-M3 key order: `kind, image, scaleMode, scale`, then the flips (V67-S3). */
 function imagePaint(value: ImagePaint): Ordered {
-  return { kind: 'image', image: value.image, scaleMode: value.scaleMode, scale: value.scale };
+  return {
+    kind: 'image',
+    image: value.image,
+    scaleMode: value.scaleMode,
+    scale: value.scale,
+    ...flips(value),
+  };
 }
 
 function fillPaint(value: FillPaint): Ordered {
@@ -151,7 +166,8 @@ function fill(value: Fill): Ordered {
 /**
  * A v8 node: the v6 fields with `fills` in `fill`'s place (V35-S2), then `layoutGrids` (V38-S2),
  * `blendMode` (V35-S2), `effects` (E41-S1), `autoLayout` and `layoutSizing` when present
- * (V34-S4), `locked` only when true (V31-S1), then `bindings` when present (V39-S7).
+ * (V34-S4), `locked` only when true (V31-S1), a text's or instance's flips (V67-S3), then
+ * `bindings` when present (V39-S7).
  */
 function nodeV8(value: NodeV8): Ordered {
   const fills = 'fills' in value ? value.fills : null;
@@ -191,6 +207,7 @@ function nodeV8(value: NodeV8): Ordered {
     };
   }
   if (value.locked === true) node.locked = true;
+  if (value.type === 'text' || value.type === 'instance') Object.assign(node, flips(value));
   // V39-S7: `bindings` last, keys in BINDING_KEYS order, each `{ style }` or `{ variable }`.
   if (value.bindings !== undefined) {
     const bindings: Ordered = {};

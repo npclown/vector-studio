@@ -39,7 +39,7 @@ import {
   type EditContext,
   type EditResult,
 } from './edit-support.js';
-import { sourceAppearance } from './expansion.js';
+import { mirroredAppearance, sourceAppearance } from './expansion.js';
 import { paintFill } from './fills.js';
 import { deepFreeze } from './freeze.js';
 import { isLocked } from './hit-test.js';
@@ -128,14 +128,18 @@ export function copiedStyle(document: DocumentV8, node: NodeV8): CopiedStyle {
       : {}),
     bindings:
       node.type === 'instance' && source !== undefined
-        ? instanceBindings(node, source)
+        ? instanceBindings(node, source, drawn as SymbolNodeV8)
         : { ...node.bindings },
     images,
   });
 }
 
 /** V54-S6: the symbol's bindings of what `instance` does not override, and its own opacity's. */
-function instanceBindings(instance: InstanceNodeV8, source: SymbolNodeV8): Bindings {
+function instanceBindings(
+  instance: InstanceNodeV8,
+  source: SymbolNodeV8,
+  drawn: Pick<SymbolNodeV8, 'fills' | 'stroke'>,
+): Bindings {
   const overrides = instance.overrides;
   const own =
     overrides !== undefined && Object.hasOwn(overrides, source.id) ? overrides[source.id]! : {};
@@ -143,9 +147,12 @@ function instanceBindings(instance: InstanceNodeV8, source: SymbolNodeV8): Bindi
   const take = (key: BindingKey, ref: BindingRef | undefined) => {
     if (ref !== undefined) refs[key] = ref;
   };
-  if (own.fills === undefined) take('fill', source.bindings?.fill);
+  // V67-E6: a paint the instance's flip mirrored is no longer its style's.
+  if (own.fills === undefined && same(drawn.fills, source.fills)) {
+    take('fill', source.bindings?.fill);
+  }
   if (own.stroke === undefined) {
-    take('stroke', source.bindings?.stroke);
+    if (same(drawn.stroke, source.stroke)) take('stroke', source.bindings?.stroke);
     take('strokeWidth', source.bindings?.strokeWidth);
   }
   take('opacity', instance.bindings?.opacity);
@@ -309,15 +316,19 @@ function withRootOverride(
   const own: { -readonly [K in keyof NodeOverride]: NodeOverride[K] } = {
     ...(Object.hasOwn(current, source.id) ? current[source.id] : {}),
   };
+  // V67-E6: compared as drawn, and stored in the symbol's space.
+  const drawn = mirroredAppearance(instance, source);
+  const stored = (paints: Partial<Pick<SymbolNodeV8, 'fills' | 'stroke'>>) =>
+    mirroredAppearance(instance, { fills: [], stroke: null, ...paints });
   const fills = fillPart(style)?.fills;
   // V54-S5: a style with an image fill leaves an instance's fills unchanged.
   if (fills !== undefined && !fills.some((fill) => isImagePaint(fill.paint))) {
-    if (same(fills, source.fills)) delete own.fills;
-    else own.fills = fills;
+    if (same(fills, drawn.fills)) delete own.fills;
+    else own.fills = stored({ fills }).fills;
   }
   if (style.stroke !== undefined) {
-    if (same(style.stroke, source.stroke)) delete own.stroke;
-    else own.stroke = style.stroke;
+    if (same(style.stroke, drawn.stroke)) delete own.stroke;
+    else own.stroke = stored({ stroke: style.stroke }).stroke;
   }
   const overrides = Object.fromEntries(
     [
