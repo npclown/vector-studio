@@ -1,10 +1,12 @@
 import {
   isImagePaint,
+  type Effect,
   type Fill,
   type FillPaint,
   type NodeV8,
   type Stroke,
 } from '@vector-studio/model';
+import { spreadSceneBound } from './shadow-spread.js';
 import { nodeStrokes } from './strokes.js';
 
 // V-35 contract (docs/plans/viz-v35-fills-blend-contract.md), section 2: helpers over a node's
@@ -79,8 +81,13 @@ export function drawingFills(fills: readonly Fill[]): number {
  * strokes): the outer and content nodes, one background per drawing fill (V35-P3) and one border
  * per stroke (V86-R2).
  */
-export function frameSceneCount(fills: readonly Fill[], strokes: readonly Stroke[]): number {
-  return 2 + drawingFills(fills) + strokes.length;
+export function frameSceneCount(
+  fills: readonly Fill[],
+  strokes: readonly Stroke[],
+  effects?: readonly Effect[],
+): number {
+  // V109-R5: the shadow nodes of a unit whose shadows have a spread, as an upper bound.
+  return 2 + drawingFills(fills) + strokes.length + spreadSceneBound('frame', effects);
 }
 
 /**
@@ -98,6 +105,11 @@ export function leafSceneCount(node: NodeV8): number {
     drawing += 1;
     if (fill.blendMode !== 'normal') blended = true;
   }
-  if (drawing <= 1 && !blended && strokes <= 1) return 1;
-  return 1 + drawing + strokes;
+  // V109-R5: a rectangle or ellipse whose shadows have a spread is a container too.
+  const shadows =
+    node.type === 'rectangle' || node.type === 'ellipse'
+      ? spreadSceneBound('leaf', node.effects)
+      : 0;
+  if (shadows === 0 && drawing <= 1 && !blended && strokes <= 1) return 1;
+  return 1 + drawing + strokes + shadows;
 }

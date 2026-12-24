@@ -39,6 +39,7 @@ export const NUMBERS = Object.freeze({
   imageZoom: rule('percent', 1, 100, 10_000),
   effectOffset: rule('value', 1, -10_000, 10_000),
   effectRadius: rule('value', 1, 0, 1000),
+  effectSpread: rule('value', 1, -1000, 1000),
   gap: rule('value', 1, -10_000, 10_000),
   padding: rule('value', 1, 0, 10_000),
   minSize: rule('value', 1, 0, 100_000),

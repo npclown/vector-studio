@@ -43,6 +43,8 @@ const EFFECT_FIELDS: readonly Readonly<{ key: EffectNumberKey; label: string; sh
     { key: 'offsetX', label: 'X', shadow: true },
     { key: 'offsetY', label: 'Y', shadow: true },
     { key: 'radius', label: 'Blur', shadow: false },
+    // V109-C2.
+    { key: 'spread', label: 'Spread', shadow: true },
   ];
 
 /** The prefix of the test IDs of an owner's effects. */
@@ -165,7 +167,13 @@ export function EffectRowFields({
           <TextField
             identity={identity}
             label={`${name} ${label}`}
-            number={key === 'radius' ? NUMBERS.effectRadius : NUMBERS.effectOffset}
+            number={
+              key === 'radius'
+                ? NUMBERS.effectRadius
+                : key === 'spread'
+                  ? NUMBERS.effectSpread
+                  : NUMBERS.effectOffset
+            }
             value={commonText(row[key])}
             disabled={disabled}
             commit={(text) => {

@@ -44,6 +44,7 @@ import type {
 import { fillDraws, imageKeys } from './fills.js';
 import {
   DEFAULT_PAGE_BACKGROUND,
+  MAX_EFFECTS,
   MAX_FILLS,
   MAX_STROKES,
   isImagePaint,
@@ -57,6 +58,16 @@ import {
 import { localTransform, multiply, type Matrix } from './geometry.js';
 import { cropPlacement } from './image-placement.js';
 import { lineDashes, type LineDash } from './line-dash.js';
+import {
+  fillCoverage,
+  grownOutline,
+  innerReach,
+  layerOutline,
+  showsSpread,
+  spreadOf,
+  visibleShadows,
+  type OutlineBox,
+} from './shadow-spread.js';
 import { effectiveStrokeAlign } from './stroke-align.js';
 import { nodeStrokes } from './strokes.js';
 import { layoutMarkers } from './text-lists.js';
@@ -1037,6 +1048,208 @@ export function strokeLeafId(nodeId: string, index = 0): string {
   return `${nodeId}\u0000stroke${index === 0 ? '' : index}`;
 }
 
+/** V109-R5: the scene IDs of the nodes a layer that shows spread adds. */
+export function shadowBodyId(nodeId: string): string {
+  return `${nodeId}\u0000body`;
+}
+export function dropShadowId(nodeId: string, index: number): string {
+  return `${nodeId}\u0000shadow${index}`;
+}
+export function innerShadowId(nodeId: string, index: number): string {
+  return `${nodeId}\u0000inner${index}`;
+}
+
+/** `geometry` moved by `(dx, dy)`. */
+function movedPoints(geometry: ScenePathGeometry, dx: number, dy: number): number[] {
+  return geometry.points.map((value, index) => value + (index % 2 === 0 ? dx : dy) + 0);
+}
+
+/** The path of `outline` (a rounded rectangle, or its ellipse) in the layer's space. */
+function outlinePath(outline: OutlineBox, ellipse: boolean): ScenePathGeometry {
+  const local = ellipse
+    ? ellipseOutline(outline.width, outline.height)
+    : rectangleOutline(outline.width, outline.height, outline.radii);
+  return { ...local, points: movedPoints(local, outline.x, outline.y) };
+}
+
+/** What `spreadShadows` gives a layer that shows spread (V109-R2 to R5). */
+type SpreadShadows = Readonly<{
+  /** The container's scene effects: the layer blur alone. */
+  effects: { effects?: readonly SceneEffect[] };
+  /** Drop shadow nodes, bottom first, children of the layer's container. */
+  under: readonly RenderNodeSnapshot[];
+  /** Inner shadow nodes in list order, each the parent's child; the rest follow in `nodes`. */
+  over: readonly string[];
+  /** Every node of `over`, a parent before its children. */
+  nodes: readonly RenderNodeSnapshot[];
+}>;
+
+/**
+ * V109-R2 to R5: the shadow nodes of a layer that shows spread, or null when it does not
+ * (V109-R1; a mask source and a projector without effects pass `emit` false). `innerParent` is
+ * the container the inner shadows are children of: the layer's own for a rectangle or ellipse,
+ * which get a clip or mask of their own, and a frame unit's content container (`framed`), whose
+ * clip cuts them at the box.
+ */
+function spreadShadows(
+  id: string,
+  shape: 'rectangle' | 'ellipse',
+  box: Readonly<{ width: number; height: number; radii: CornerRadii }>,
+  fills: readonly Fill[],
+  strokes: readonly Stroke[],
+  effects: readonly Effect[],
+  emit: EffectProjection,
+  innerParent: string,
+  framed: boolean,
+): SpreadShadows | null {
+  if (emit === false) return null;
+  const inner = emit === 'v1';
+  const { width, height } = box;
+  if (!showsSpread({ shape: framed ? 'frame' : shape, width, height, fills, effects }, inner)) {
+    return null;
+  }
+  const ellipse = shape === 'ellipse';
+  const outline = layerOutline(width, height, ellipse ? ZERO_RADII : box.radii, strokes);
+  // V109-R4: a frame's inner shadows are cut by its own clip, at the box.
+  const cut = framed ? layerOutline(width, height, box.radii, []) : outline;
+  const coverage = fillCoverage(fills);
+  const common = { visible: true, opacity: 1 } as const;
+  const blur = (radius: number): { effects?: readonly SceneEffect[] } =>
+    radius > 0 ? { effects: [{ kind: 'layerBlur', sigma: radius / 2 }] } : {};
+  const under: RenderNodeSnapshot[] = [];
+  const over: string[] = [];
+  const nodes: RenderNodeSnapshot[] = [];
+  for (const { effect, index } of visibleShadows(effects, inner)) {
+    const spread = spreadOf(effect);
+    if (effect.kind === 'dropShadow') {
+      const grown = grownOutline(outline, spread);
+      if (grown === null) continue;
+      under.push({
+        id: dropShadowId(id, index),
+        parentId: id,
+        transform: [1, 0, 0, 1, grown.x + effect.offsetX + 0, grown.y + effect.offsetY + 0],
+        ...common,
+        ...blur(effect.radius),
+        kind: 'primitive',
+        geometry: ellipse
+          ? { kind: 'ellipse', width: grown.width, height: grown.height }
+          : {
+              kind: 'rectangle',
+              width: grown.width,
+              height: grown.height,
+              cornerRadii: grown.radii,
+            },
+        style: { fill: { ...effect.color, a: effect.color.a * coverage }, stroke: null },
+      });
+      continue;
+    }
+    const reach = innerReach(effect);
+    const far = new Outline().polygon([
+      { x: cut.x - reach, y: cut.y - reach },
+      { x: cut.x + cut.width + reach, y: cut.y - reach },
+      { x: cut.x + cut.width + reach, y: cut.y + cut.height + reach },
+      { x: cut.x - reach, y: cut.y + cut.height + reach },
+    ]);
+    const hole = grownOutline(cut, 0 - spread);
+    const holePath = hole === null ? null : outlinePath(hole, ellipse);
+    const pathId = innerShadowId(id, index);
+    const path = (parentId: string): RenderNodeSnapshot => ({
+      id: pathId,
+      parentId,
+      transform: [1, 0, 0, 1, effect.offsetX, effect.offsetY],
+      ...common,
+      ...blur(effect.radius),
+      kind: 'path',
+      geometry: {
+        kind: 'path',
+        verbs: [...far.verbs, ...(holePath?.verbs ?? [])],
+        points: [...far.points, ...(holePath?.points ?? [])],
+        fillRule: 'evenodd',
+      },
+      style: { fill: effect.color, stroke: null },
+    });
+    if (framed) {
+      over.push(pathId);
+      nodes.push(path(innerParent));
+      continue;
+    }
+    const containerId = `${pathId}c`;
+    over.push(containerId);
+    if (ellipse) {
+      const maskId = `${pathId}m`;
+      nodes.push(
+        {
+          id: containerId,
+          parentId: innerParent,
+          transform: IDENTITY_TRANSFORM,
+          ...common,
+          kind: 'container',
+          children: [maskId, pathId],
+          clip: { kind: 'mask' },
+        },
+        {
+          id: maskId,
+          parentId: containerId,
+          transform: [1, 0, 0, 1, cut.x, cut.y],
+          ...common,
+          kind: 'primitive',
+          geometry: { kind: 'ellipse', width: cut.width, height: cut.height },
+          style: { fill: MASK_IMAGE_COVERAGE, stroke: null },
+        },
+        path(containerId),
+      );
+      continue;
+    }
+    nodes.push(
+      {
+        id: containerId,
+        parentId: innerParent,
+        transform: IDENTITY_TRANSFORM,
+        ...common,
+        kind: 'container',
+        children: [pathId],
+        clip: {
+          kind: 'rect',
+          x: cut.x,
+          y: cut.y,
+          width: cut.width,
+          height: cut.height,
+          ...(cut.radii.some((radius) => radius > 0) ? { cornerRadii: cut.radii } : {}),
+        },
+      },
+      path(containerId),
+    );
+  }
+  return {
+    effects: effectField(
+      effects.filter((effect) => effect.kind === 'layerBlur'),
+      emit,
+    ),
+    under,
+    over,
+    nodes,
+  };
+}
+
+/**
+ * V109-R5: the body of a layer that shows spread, holding what the layer draws without its
+ * shadows. Its layer blur of σ 0 makes it an effect root, as the layer is without spread, so
+ * its content blends inside it.
+ */
+function shadowBody(id: string, children: readonly string[]): RenderNodeSnapshot {
+  return {
+    id: shadowBodyId(id),
+    parentId: id,
+    transform: IDENTITY_TRANSFORM,
+    visible: true,
+    opacity: 1,
+    effects: [{ kind: 'layerBlur', sigma: 0 }],
+    kind: 'container',
+    children,
+    clip: null,
+  };
+}
+
 /** What a leaf projection emits: effects (E41-S6), blend modes (V35-P4), as a mask source. */
 export type LeafEmit = Readonly<{
   effects: EffectProjection;
@@ -1150,7 +1363,31 @@ export function projectLeaf(
         return content === null ? null : [{ ...base, ...content }];
       }
       const strokes = nodeStrokes(node);
+      // V109-R5: a rectangle or ellipse that shows spread is a container of its shadow nodes
+      // and a body holding its fill and stroke leaves.
+      const shadows =
+        node.type === 'rectangle' || node.type === 'ellipse'
+          ? spreadShadows(
+              node.id,
+              node.type,
+              {
+                width,
+                height,
+                radii:
+                  node.type === 'rectangle'
+                    ? clampedRadii(node.cornerRadii, width, height)
+                    : ZERO_RADII,
+              },
+              node.fills,
+              strokes,
+              node.effects,
+              effects,
+              node.id,
+              false,
+            )
+          : null;
       if (
+        shadows === null &&
         strokes.length < 2 &&
         (drawing.length === 0 ||
           (drawing.length === 1 &&
@@ -1166,6 +1403,7 @@ export function projectLeaf(
           : [{ ...base, ...blendField(node.blendMode, false, blend), ...content }];
       }
       const leaves: RenderNodeSnapshot[] = [];
+      const within = shadows === null ? {} : { parentId: shadowBodyId(node.id) };
       const outlined = boxOutlined(strokes, width, height);
       for (const { fill, index } of drawing) {
         const content = filledContent(
@@ -1179,6 +1417,7 @@ export function projectLeaf(
         leaves.push({
           id: fillLeafId(node.id, index),
           ...inner,
+          ...within,
           opacity: imageLeafOpacity(fill),
           ...blendField(fill.blendMode, false, blend),
           ...content,
@@ -1187,9 +1426,34 @@ export function projectLeaf(
       for (const [index, stroke] of strokes.entries()) {
         const content = filledContent(node, custom, null, stroke);
         if (content === null) return null;
-        leaves.push({ id: strokeLeafId(node.id, index), ...inner, ...content });
+        leaves.push({ id: strokeLeafId(node.id, index), ...inner, ...within, ...content });
       }
-      return expanded(leaves);
+      if (shadows === null) return expanded(leaves);
+      return [
+        {
+          id: node.id,
+          parentId,
+          transform: base.transform,
+          visible: node.visible,
+          opacity: node.opacity,
+          ...shadows.effects,
+          ...(node.blendMode === 'normal' ? {} : blendField(node.blendMode, false, blend)),
+          kind: 'container',
+          children: [
+            ...shadows.under.map((shadow) => shadow.id),
+            shadowBodyId(node.id),
+            ...shadows.over,
+          ],
+          clip: null,
+        },
+        ...shadows.under,
+        shadowBody(
+          node.id,
+          leaves.map((leaf) => leaf.id),
+        ),
+        ...leaves,
+        ...shadows.nodes,
+      ];
     }
     default:
       return null;
@@ -1202,12 +1466,12 @@ export function projectLeaf(
  */
 function expandedLeaf(snapshot: RenderNodeSnapshot, id: string, scene: string): RenderNodeSnapshot {
   const map = (value: string) => (value.startsWith(id) ? scene + value.slice(id.length) : value);
-  if (snapshot.id === id) {
-    return snapshot.kind === 'container'
-      ? { ...snapshot, id: scene, children: snapshot.children.map(map) }
-      : { ...snapshot, id: scene };
-  }
-  return { ...snapshot, id: map(snapshot.id), parentId: scene };
+  // V109-R5: a shadow container's children and a nested node's parent are renamed too.
+  const renamed =
+    snapshot.kind === 'container'
+      ? { ...snapshot, id: map(snapshot.id), children: snapshot.children.map(map) }
+      : { ...snapshot, id: map(snapshot.id) };
+  return snapshot.id === id ? renamed : { ...renamed, parentId: map(snapshot.parentId ?? id) };
 }
 
 /**
@@ -1315,13 +1579,29 @@ function frameSnapshots(
   const strokes = nodeStrokes(node);
   const outlined = boxOutlined(strokes, width, height);
   const outline = () => rectangleOutline(width, height, radii);
+  // V109-R5: a clipping unit that shows spread holds its shadow nodes and a body with the rest.
+  const shadows =
+    open || (node as { type?: string }).type === 'symbolSet'
+      ? null
+      : spreadShadows(
+          node.id,
+          'rectangle',
+          { width, height, radii },
+          node.fills,
+          strokes,
+          node.effects,
+          effects,
+          content,
+          true,
+        );
+  const holder = shadows === null ? node.id : shadowBodyId(node.id);
   // V35-P3: one background leaf per drawing fill, the first one under today's ID.
   const backgrounds: RenderNodeSnapshot[] = [];
   node.fills.forEach((fill, index) => {
     if (!fillDraws(fill)) return;
     backgrounds.push({
       id: index === 0 ? frameBackgroundId(node.id) : `${frameBackgroundId(node.id)}${index}`,
-      parentId: outlined ? node.id : content,
+      parentId: outlined ? holder : content,
       ...inner,
       opacity: imageLeafOpacity(fill),
       ...blendField(fill.blendMode, false, blend),
@@ -1334,7 +1614,7 @@ function frameSnapshots(
   // M4-P3: a border is a primitive as a rectangle is, else the M4-P4 outline with no fill.
   const borders = strokes.map((stroke, index): RenderNodeSnapshot => ({
     id: frameBorderId(node.id, index),
-    parentId: node.id,
+    parentId: holder,
     ...inner,
     ...(rectanglePrimitive(stroke, width, height)
       ? {
@@ -1349,6 +1629,7 @@ function frameSnapshots(
         }),
   }));
   const backgroundIds = backgrounds.map((background) => background.id);
+  const own = [...(outlined ? backgroundIds : []), content, ...borders.map((border) => border.id)];
   const snapshots: RenderNodeSnapshot[] = [
     {
       id: node.id,
@@ -1356,22 +1637,22 @@ function frameSnapshots(
       transform: localTransform(node.frame, node.rotation),
       visible: node.visible,
       opacity: node.opacity,
-      ...effectField(node.effects, effects),
+      ...(shadows === null ? effectField(node.effects, effects) : shadows.effects),
       ...containerBlend(node.blendMode, blend),
       kind: 'container',
-      children: [
-        ...(outlined ? backgroundIds : []),
-        content,
-        ...borders.map((border) => border.id),
-      ],
+      children: shadows === null ? own : [...shadows.under.map((shadow) => shadow.id), holder],
       clip: null,
     },
     {
       id: content,
-      parentId: node.id,
+      parentId: holder,
       ...inner,
       kind: 'container',
-      children: outlined ? children : [...backgroundIds, ...children],
+      children: [
+        ...(outlined ? [] : backgroundIds),
+        ...children,
+        ...(shadows === null ? [] : shadows.over),
+      ],
       // V84-R1: an open frame's content is not cut.
       clip: open
         ? null
@@ -1381,6 +1662,9 @@ function frameSnapshots(
     },
   ];
   snapshots.push(...backgrounds, ...borders);
+  if (shadows !== null) {
+    snapshots.push(shadowBody(node.id, own), ...shadows.under, ...shadows.nodes);
+  }
   return snapshots;
 }
 
@@ -1691,7 +1975,8 @@ export function projectPage(
         blend && !masked,
         images,
       ),
-      entry?.snapshots.slice(0, 2 + MAX_FILLS + MAX_STROKES),
+      // V109-R5: a unit that shows spread adds a body and a node per shadow.
+      entry?.snapshots.slice(0, 3 + MAX_FILLS + MAX_STROKES + MAX_EFFECTS),
     );
     return {
       node,

@@ -423,6 +423,15 @@ function readFields(
       return fail('document.invalid-field', mapPath(name, key, `/${layoutWritten}`));
     }
     if (alignWritten) return fail('document.invalid-field', mapPath(name, key, '/stroke/align'));
+    // So is a shadow's `spread` (V109-S2), read from what was written: the model drops a 0.
+    if (schemaVersion < 8 && isRecord(raw) && Array.isArray(raw.effects)) {
+      const index = raw.effects.findIndex(
+        (effect: unknown) => isRecord(effect) && Object.hasOwn(effect, 'spread'),
+      );
+      if (index >= 0) {
+        return fail('document.invalid-field', mapPath(name, key, `/effects/${index}/spread`));
+      }
+    }
     const styleWritten = schemaVersion < 8 && isRecord(raw) ? textStyleKeyIn(raw) : null;
     if (styleWritten !== null) {
       return fail('document.invalid-field', mapPath(name, key, styleWritten));
@@ -923,7 +932,8 @@ function resolveInstances(
     if (carried === undefined) {
       const nodes = subtreeOf(fragment.sourceNodes, node.symbol);
       const root = nodes[0] as SymbolNodeV8;
-      const count = frameSceneCount(root.fills, nodeStrokes(root)) + sceneCount(nodes.slice(1));
+      const count =
+        frameSceneCount(root.fills, nodeStrokes(root), root.effects) + sceneCount(nodes.slice(1));
       carried = { nodes, count };
       carriedOf.set(node.symbol, carried);
     }

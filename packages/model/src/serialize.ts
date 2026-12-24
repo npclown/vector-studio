@@ -142,7 +142,7 @@ function compareCodeUnits(a: string, b: string): number {
 
 /**
  * E41-S2 and V36-S1 key order: `kind`, then a blur's `visible, radius` or a shadow's
- * `visible, color, offsetX, offsetY, radius`.
+ * `visible, color, offsetX, offsetY, radius` and, when not 0, `spread` (V109-S1).
  */
 function effect(value: Effect): Ordered {
   if (value.kind === 'layerBlur' || value.kind === 'backgroundBlur') {
@@ -155,6 +155,8 @@ function effect(value: Effect): Ordered {
     offsetX: value.offsetX,
     offsetY: value.offsetY,
     radius: value.radius,
+    // V109-S1: after `radius`, only when not 0.
+    ...(value.spread !== undefined && value.spread !== 0 && { spread: value.spread }),
   };
 }
 

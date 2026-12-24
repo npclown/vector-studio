@@ -10,6 +10,7 @@ import {
   type SymbolSetNode,
 } from '@vector-studio/model';
 import { fillDraws, leafSceneCount } from './fills.js';
+import { spreadLevels } from './shadow-spread.js';
 import { IDENTITY, localTransform, multiply, type Matrix } from './geometry.js';
 
 // Tree queries over a v2 document (M1 contract, M1-S3). The model bounds the tree depth by 256,
@@ -181,7 +182,9 @@ export function sourceClipLevels(tree: TreeView, source: string): SourceClipLeve
     const entry = tree.node(id);
     if (entry === undefined) continue;
     const clips = clipsChildren(entry);
-    if (level > node) node = level;
+    // V109-R4: a rectangle's or ellipse's inner shadow path sits one clip level down.
+    const own = level + (spreadLevels((key) => tree.node(key), entry).inner ? 1 : 0);
+    if (own > node) node = own;
     if (clips && level > container) container = level;
     if (isContainer(entry)) {
       for (const child of entry.children) stack.push([child, clips ? level + 1 : level]);
@@ -236,7 +239,9 @@ export function clipDepthViolation(
       const node = tree.node(id);
       if (node === undefined) continue;
       const clips = clipsChildren(node);
-      if (depth > MAX_CLIP_DEPTH || (clips && depth > MAX_CLIP_CONTAINER_DEPTH)) return id;
+      // V109-R4: a rectangle's or ellipse's inner shadow path sits one clip level down.
+      const own = depth + (spreadLevels((key) => tree.node(key), node).inner ? 1 : 0);
+      if (own > MAX_CLIP_DEPTH || (clips && depth > MAX_CLIP_CONTAINER_DEPTH)) return id;
       if (
         instances &&
         node.type === 'instance' &&
@@ -266,6 +271,40 @@ export function instanceClipViolation(tree: TreeView, instances: readonly string
     if (instanceClipBreaks(clipDepth(tree, id), levelsOf(node.symbol))) return id;
   }
   return null;
+}
+
+/**
+ * V109-R4: the nodes a change from `base` to `document` gives the clip level of an inner shadow
+ * with spread (`roots`), and the instances of each source that holds one (`instances`): what
+ * the clip-depth checks of a command visit besides the subtrees whose ancestry changed.
+ */
+export function spreadClipChange(
+  base: DocumentV8,
+  document: DocumentV8,
+  touched: Iterable<string>,
+): Readonly<{ roots: readonly string[]; instances: readonly string[] }> {
+  const tree = documentTree(document);
+  const at = (id: string) => (Object.hasOwn(base.nodes, id) ? base.nodes[id] : undefined);
+  const roots: string[] = [];
+  const sources = new Set<string>();
+  for (const id of touched) {
+    const node = tree.node(id);
+    if (node === undefined || !spreadLevels((key) => tree.node(key), node).inner) continue;
+    const before = at(id);
+    if (before !== undefined && spreadLevels(at, before).inner) continue;
+    roots.push(id);
+    const source = ancestors(tree, id).find((entry) => entry.type === 'symbol');
+    if (source !== undefined) sources.add(source.id);
+  }
+  const instances: string[] = [];
+  if (sources.size > 0) {
+    for (const id in document.nodes) {
+      if (!Object.hasOwn(document.nodes, id)) continue;
+      const node = document.nodes[id]!;
+      if (node.type === 'instance' && sources.has(node.symbol)) instances.push(id);
+    }
+  }
+  return { roots, instances };
 }
 
 /** The first node of the subtrees of `roots` (pre-order) deeper than the M1-S3 bound, or null. */
@@ -370,16 +409,38 @@ export function isolates(tree: TreeView, node: NodeV8): boolean {
   return opacity < 1 && leafSceneCount(node) > 1;
 }
 
-/** The isolation count of `id`: its container ancestors that isolate (V35-P6). */
+/**
+ * V109-R5: whether `node` shows spread under a container that is a layer by itself (opacity
+ * below 1, a mode, a layer blur), so that its body sits one level below that container: the
+ * layer then takes two isolation levels where `isolates` counts one.
+ */
+function spreadLayered(tree: TreeView, node: NodeV8): boolean {
+  if (!spreadLevels((key) => tree.node(key), node).body) return false;
+  const mode = isContainer(node) || node.type === 'instance' ? 'passThrough' : 'normal';
+  return (
+    effectiveOpacity(tree, node) < 1 ||
+    node.blendMode !== mode ||
+    drawnEffects(tree, node).some((effect) => effect.visible && effect.kind === 'layerBlur')
+  );
+}
+
+/** The isolation levels `node` puts its content below itself: 0, 1, or 2 (V109-R5). */
+function isolationLevels(tree: TreeView, node: NodeV8): number {
+  return isolates(tree, node) ? (spreadLayered(tree, node) ? 2 : 1) : 0;
+}
+
+/** The isolation count of `id`: the levels of its container ancestors that isolate (V35-P6). */
 export function isolationCount(tree: TreeView, id: string): number {
-  return ancestors(tree, id).filter((node) => isolates(tree, node)).length;
+  let count = 0;
+  for (const node of ancestors(tree, id)) count += isolationLevels(tree, node);
+  return count;
 }
 
 /** The isolation count a new child of `owner` (a page or container) has. */
 export function childIsolationCount(tree: TreeView, owner: string): number {
   const node = tree.node(owner);
   if (!isContainer(node)) return 0;
-  return isolationCount(tree, owner) + (isolates(tree, node) ? 1 : 0);
+  return isolationCount(tree, owner) + isolationLevels(tree, node);
 }
 
 /**
@@ -397,15 +458,17 @@ function sourceIsolationLevels(tree: TreeView, source: string): SourceIsolationL
     const [id, level] = stack.pop()!;
     const entry = tree.node(id);
     if (entry === undefined) continue;
-    if (level > node) node = level;
+    // V109-R5: a layer whose body sits a level down is a unit one level lower.
+    const lower = spreadLayered(tree, entry) ? 1 : 0;
+    if (level + lower > node) node = level + lower;
     if (entry.type !== 'group' && entry.type !== 'maskGroup' && isolates(tree, entry)) {
-      if (level > unit) unit = level;
+      if (level + lower > unit) unit = level + lower;
     }
     // A fill leaf with a mode is a leaf layer, at or below its node's level (V35-P6).
     const offset = blendedFillOffset(tree, entry);
     if (offset !== null && level + offset > unit) unit = level + offset;
     if (isContainer(entry)) {
-      const next = isolates(tree, entry) ? level + 1 : level;
+      const next = level + isolationLevels(tree, entry);
       for (const child of entry.children) stack.push([child, next]);
     }
   }
@@ -437,6 +500,8 @@ export function isolationBreaks(
   count: number,
   levelsOf: (source: string) => SourceIsolationLevels = isolationLevelsMemo(tree),
 ): boolean {
+  // V109-R5: a layer whose body sits a level down counts as one level lower.
+  count += spreadLayered(tree, node) ? 1 : 0;
   if (count > MAX_ISOLATION_COUNT) return true;
   // A frame unit or a leaf that is a layer puts its content one level below it (V35-P6).
   const layered = node.type !== 'group' && node.type !== 'maskGroup' && isolates(tree, node);
@@ -469,7 +534,7 @@ function isolationViolators(
       if (node === undefined) continue;
       if (isolationBreaks(tree, node, count, levelsOf)) found.add(id);
       if (isContainer(node)) {
-        const next = isolates(tree, node) ? count + 1 : count;
+        const next = count + isolationLevels(tree, node);
         for (const child of node.children) stack.push([child, next]);
       }
     }
@@ -540,6 +605,7 @@ export function isolationViolation(
         before.opacity === 1 &&
         node.opacity < 1) ||
       (!isolates(baseTree, before) && isolates(tree, node)) ||
+      (!spreadLayered(baseTree, before) && spreadLayered(tree, node)) ||
       (blendedFillOffset(baseTree, before) ?? -1) < (blendedFillOffset(tree, node) ?? -1)
     ) {
       changed.push(id);

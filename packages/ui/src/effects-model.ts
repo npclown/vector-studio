@@ -48,6 +48,8 @@ export type EffectRow = Readonly<{
   offsetX: Common<number>;
   offsetY: Common<number>;
   radius: Common<number>;
+  /** V109-C2: the shadows' spread, an absent one as 0. */
+  spread: Common<number>;
 }>;
 
 /** The common value of `read` over `values`, compared as JSON (as the property model's). */
@@ -65,6 +67,8 @@ function commonOf<N, T>(values: readonly N[], read: (value: N) => T): Common<T> 
 /** The S3 field ranges the panel accepts; the model checks every value again. */
 export const EFFECT_RADIUS_RANGE = Object.freeze([0, 1000] as const);
 export const EFFECT_OFFSET_RANGE = Object.freeze([-10_000, 10_000] as const);
+/** V109-S1. */
+export const EFFECT_SPREAD_RANGE = Object.freeze([-1000, 1000] as const);
 
 /** The rows for the selected nodes, one per index up to the longest list. */
 export function effectRows(nodes: readonly EffectHolder[]): readonly EffectRow[] {
@@ -91,6 +95,7 @@ export function effectRows(nodes: readonly EffectHolder[]): readonly EffectRow[]
       offsetX: commonOf(shadows, (effect) => effect.offsetX),
       offsetY: commonOf(shadows, (effect) => effect.offsetY),
       radius: commonOf(effects, (effect) => effect.radius),
+      spread: commonOf(shadows, (effect) => effect.spread ?? 0),
     });
   }
   return rows;
@@ -159,7 +164,7 @@ export function toggleEffectCommand(nodes: readonly EffectHolder[], row: EffectR
   return { type: 'setEffect', ids: ids(nodes), index: row.index, patch: { visible } };
 }
 
-export type EffectNumberKey = 'offsetX' | 'offsetY' | 'radius';
+export type EffectNumberKey = 'offsetX' | 'offsetY' | 'radius' | 'spread';
 
 /** A number field's commit, or null when the text cannot be a value in S3's range. */
 export function effectNumberCommand(
@@ -168,7 +173,12 @@ export function effectNumberCommand(
   key: EffectNumberKey,
   text: string,
 ): Command | null {
-  const [min, max] = key === 'radius' ? EFFECT_RADIUS_RANGE : EFFECT_OFFSET_RANGE;
+  const [min, max] =
+    key === 'radius'
+      ? EFFECT_RADIUS_RANGE
+      : key === 'spread'
+        ? EFFECT_SPREAD_RANGE
+        : EFFECT_OFFSET_RANGE;
   const value = parseNumber(text, min, max);
   if (value === null) return null;
   return { type: 'setEffect', ids: ids(nodes), index: row.index, patch: { [key]: value } };
@@ -259,6 +269,49 @@ export function backgroundBlurNested(
   );
 }
 
+/**
+ * V109-C3: whether the spread at `row` does not show on a selected layer: the layer has a visible
+ * shadow there with a spread other than 0 and does not meet V109-R1's conditions (a rectangle,
+ * an ellipse, or a frame, component or instance that clips its content; a box with two sides
+ * above 0; a fill that draws; no visible background blur). As `spreadIgnored` of `editor-core`,
+ * which a unit test holds it to.
+ */
+export function spreadIgnored(
+  document: DocumentV8,
+  nodes: readonly NodeV8[],
+  row: EffectRow,
+): boolean {
+  return nodes.some((node) => {
+    const effect = node.effects[row.index];
+    if (effect === undefined || !effect.visible) return false;
+    if (effect.kind !== 'dropShadow' && effect.kind !== 'innerShadow') return false;
+    if ((effect.spread ?? 0) === 0) return false;
+    let holder: NodeV8 | undefined = node;
+    if (node.type === 'instance') {
+      holder = Object.hasOwn(document.nodes, node.symbol) ? document.nodes[node.symbol] : undefined;
+      if (holder?.type !== 'symbol') return true;
+    }
+    if (holder === undefined) return true;
+    const shaped =
+      holder.type === 'rectangle' ||
+      holder.type === 'ellipse' ||
+      ((holder.type === 'frame' || holder.type === 'symbol') && holder.clipContent !== false);
+    if (!shaped || !('fills' in holder)) return true;
+    return !(
+      node.frame.width > 0 &&
+      node.frame.height > 0 &&
+      holder.fills.some((fill) => fill.visible && fill.opacity > 0) &&
+      !drawnEffects(document, node).some(
+        (entry) => entry.visible && entry.kind === 'backgroundBlur',
+      )
+    );
+  });
+}
+
+/** The note shown under a shadow row that `spreadIgnored` marks. */
+export const SPREAD_IGNORED_NOTE =
+  'Spread shows only on rectangles, ellipses and frames that clip their content, with a fill and without a background blur';
+
 /** The note shown under a background-blur row that `backgroundBlurNested` marks. */
 export const BACKGROUND_BLUR_NESTED_NOTE =
   'Background blur shows only outside groups with opacity or effects';
@@ -279,7 +332,7 @@ export const DEFAULT_EFFECTS: Readonly<Record<Effect['kind'], Effect>> = {
 };
 
 const PATCH_KEYS = {
-  shadow: ['visible', 'color', 'offsetX', 'offsetY', 'radius'],
+  shadow: ['visible', 'color', 'offsetX', 'offsetY', 'radius', 'spread'],
   blur: ['visible', 'radius'],
 } as const;
 
@@ -303,7 +356,13 @@ export function editedEffects(
     const kind = command.patch.kind ?? effect.kind;
     if (effectFamily(kind) !== family) return effect;
     const keys = PATCH_KEYS[family].filter((key) => Object.hasOwn(patch, key));
-    return { ...effect, kind, ...Object.fromEntries(keys.map((key) => [key, patch[key]])) };
+    const { spread, ...edited } = {
+      ...effect,
+      kind,
+      ...Object.fromEntries(keys.map((key) => [key, patch[key]])),
+    } as Effect & { spread?: unknown };
+    // V109-S1: a spread of 0 is no key.
+    return spread === undefined || spread === 0 ? edited : { ...edited, spread };
   }) as readonly Effect[];
 }
 

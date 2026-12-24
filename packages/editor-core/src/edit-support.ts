@@ -16,6 +16,7 @@ import {
   instanceClipViolation,
   instanceTreeViolation,
   isolationViolation,
+  spreadClipChange,
   nestedSymbolViolation,
   nodePath,
   symbolChange,
@@ -190,9 +191,19 @@ export function success(
   const tree = documentTree(document);
   const tall = instanceTreeViolation(tree, change.instances);
   if (tall !== null) return fail('document.invalid-field', nodePath(tall, '/parent'));
-  const rejected = structural(document, draft.touched, clipRoots, change.roots);
+  // V109-R4: a rectangle's or ellipse's first inner shadow with spread adds a clip level.
+  const spread = spreadClipChange(draft.base, document, draft.touched);
+  const rejected = structural(
+    document,
+    draft.touched,
+    spread.roots.length === 0 ? clipRoots : [...clipRoots, ...spread.roots],
+    change.roots,
+  );
   if (rejected !== null) return rejected;
-  const deep = instanceClipViolation(tree, change.instances);
+  const deep = instanceClipViolation(
+    tree,
+    spread.instances.length === 0 ? change.instances : [...change.instances, ...spread.instances],
+  );
   if (deep !== null) return fail('editor.clip-depth', nodePath(deep, '/parent'));
   // The isolation count right after the clip depth (MVP M4 contract, sections 4.3 and 4.4).
   const isolated = isolationViolation(draft.base, document, draft.touched);
