@@ -344,6 +344,8 @@ export { EditorToolbar, ZoomMenu, type EditorToolbarProps } from './editor-toolb
 
 // V-94: every shortcut of the canvas, from the live keymap.
 export { ShortcutList, type ShortcutListProps } from './shortcut-list.js';
+// V-98: a field that finds an editor command by name and runs it.
+export { CommandSearch, type CommandSearchProps } from './command-search.js';
 
 // V-25 slice 10: the canvas's right click menu.
 export {

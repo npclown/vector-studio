@@ -999,6 +999,11 @@ export type SessionCommand =
   | Readonly<{ type: 'zoomTo'; target: 'fit' | 'selection' | 'actual' }>
   /** Replaces the host keymap layer. */
   | Readonly<{ type: 'setKeymap'; bindings: readonly KeyBinding[] }>
+  /**
+   * Runs a built-in keymap action as its key would, bound or not (V-98 contract, V98-E2 to E4);
+   * `args` as in a binding. An extension's command is run with `runCommand`.
+   */
+  | Readonly<{ type: 'runAction'; action: string; args?: JsonValue }>
   /** Turns snapping on or off (M2 contract, section 4.2); Ctrl or Meta held also disables it. */
   | Readonly<{ type: 'setSnapping'; enabled: boolean }>
   /** Shows or hides the host's rulers and guides (V-38 contract, V38-C3). */
@@ -1586,7 +1591,9 @@ export type EditorEvent =
  */
 export type RequestEvent =
   | Readonly<{ type: 'request'; request: 'rename'; id: string }>
-  | Readonly<{ type: 'request'; request: 'showShortcuts' }>;
+  | Readonly<{ type: 'request'; request: 'showShortcuts' }>
+  /** V98-E1: the host's command search. */
+  | Readonly<{ type: 'request'; request: 'showCommands' }>;
 
 /**
  * A structured diagnostic from the scene projector (plan section 4.5). The text variant (MVP M6c

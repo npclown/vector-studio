@@ -566,6 +566,8 @@ const ONCE_PER_PRESS: ReadonlySet<string> = new Set([
   'frameSelection',
   'swapFillStroke',
   'showShortcuts',
+  // V98-E1.
+  'showCommands',
 ]);
 
 /**
@@ -1935,6 +1937,8 @@ class EditorCore implements Editor {
         }
         return { ok: true, ids: [] };
       }
+      case 'runAction':
+        return this.runNamedAction(command);
       case 'runCommand': {
         const extension =
           typeof command.id === 'string' ? this.extensions.command(command.id) : undefined;
@@ -2410,6 +2414,40 @@ class EditorCore implements Editor {
   }
 
   /**
+   * V98-E2 to E4: a built-in action without its key. What only a key event decides is left out:
+   * the pair of opacity digits, and whether a key that does nothing stays the browser's.
+   */
+  private runNamedAction(command: Extract<Command, { type: 'runAction' }>): CommandResult {
+    const nothing: CommandResult = { ok: true, ids: [] };
+    // Checked as a binding of this action on a key that no rule refuses.
+    const layer = validateLayer(
+      [{ chord: 'F1', action: command.action, args: command.args }],
+      this.platform,
+      () => false,
+      (id) => this.extensions.tool(id) !== undefined,
+    );
+    if (!layer.ok) {
+      return failure('editor.invalid-command', layer.path.endsWith('/args') ? '/args' : '/action');
+    }
+    const binding = layer.bindings[0]!;
+    if (binding.action === null) return failure('editor.invalid-command', '/action');
+    this.endTextGesture();
+    if (this.gestureState !== null || this.pan !== null) return failure('editor.gesture-active');
+    if (binding.action === 'opacityDigit') {
+      return this.opacityDigit((binding.args as { digit: number }).digit, undefined);
+    }
+    this.opacityFirst = null;
+    if (binding.action === 'selectSibling') {
+      const { direction } = binding.args as { direction: 'next' | 'previous' };
+      const sibling = this.siblingOf(direction);
+      return sibling === null ? nothing : this.selectWithScope([sibling]);
+    }
+    const clipboardAction = binding.action === 'copy' || binding.action === 'cut';
+    if (clipboardAction && this.selection.length === 0) return nothing;
+    return this.runAction(binding);
+  }
+
+  /**
    * A bound action (M2 contract, section 7). Selection actions run their command on the current
    * selection and do nothing on an empty one; any other action is an extension command.
    */
@@ -2519,6 +2557,10 @@ class EditorCore implements Editor {
       case 'showShortcuts':
         // V94-K5.
         this.emit({ type: 'request', request: 'showShortcuts' });
+        return nothing;
+      case 'showCommands':
+        // V98-E1.
+        this.emit({ type: 'request', request: 'showCommands' });
         return nothing;
       case 'swapFillStroke':
         // V94-K4.

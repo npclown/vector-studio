@@ -1,0 +1,118 @@
+import {
+  placeImagesFromPicker,
+  useEditor,
+  useEditorSelector,
+  type EditorSnapshot,
+} from '@vector-studio/react';
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  commandEntries,
+  nextCommandIndex,
+  searchCommands,
+  type CommandEntry,
+} from './command-search-model.js';
+
+/** Props of `CommandSearch`. */
+export type CommandSearchProps = Readonly<{
+  /**
+   * Called when an entry is picked, before it runs: the host closes its box and gives the focus
+   * back here, so a command that asks for a field can take it after.
+   */
+  onRun: () => void;
+  /** `EditorCanvas`'s prop of that name: whether Ctrl or Cmd+Shift+K places an image. */
+  placeImageShortcut?: boolean;
+}>;
+
+const whole = (snapshot: EditorSnapshot) => snapshot;
+
+/**
+ * V-98 contract, V98-U4: a field that finds an editor command by name and runs it. The field keeps
+ * the focus; the arrow keys move the active row and Enter runs it. It carries `vs-*` class names
+ * and no colours, and no box of its own: the host puts it in a dialog.
+ */
+export function CommandSearch({ onRun, placeImageShortcut = true }: CommandSearchProps) {
+  const editor = useEditor();
+  const snapshot = useEditorSelector(whole);
+  const [query, setQuery] = useState('');
+  const entries = useMemo(
+    () => commandEntries(snapshot, placeImageShortcut),
+    [snapshot, placeImageShortcut],
+  );
+  const matches = useMemo(() => searchCommands(entries, query), [entries, query]);
+  const [picked, setPicked] = useState<number | null>(null);
+  // Until a key or the pointer picks a row, the first enabled match is the active one.
+  const active =
+    picked !== null && picked < matches.length ? picked : nextCommandIndex(matches, -1, 1);
+  const list = useRef<HTMLUListElement>(null);
+  const id = useId();
+  const optionId = (index: number) => `${id}-${index}`;
+  useEffect(() => {
+    list.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' });
+  }, [active, matches]);
+
+  const run = (entry: CommandEntry | undefined) => {
+    if (entry === undefined || entry.disabled) return;
+    onRun();
+    if (entry.placeImage === true) void placeImagesFromPicker(editor).catch(() => undefined);
+    else entry.run((command) => editor.execute(command));
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      setPicked(nextCommandIndex(matches, active, event.key === 'ArrowDown' ? 1 : -1));
+    } else if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      if (!event.repeat) run(matches[active]);
+    }
+  };
+  return (
+    <div className="vs-command-search" data-testid="command-search">
+      <input
+        type="text"
+        role="combobox"
+        aria-label="Search commands"
+        aria-expanded
+        aria-controls={`${id}-list`}
+        aria-autocomplete="list"
+        aria-activedescendant={active < 0 ? undefined : optionId(active)}
+        placeholder="Search commands"
+        autoComplete="off"
+        spellCheck={false}
+        autoFocus
+        value={query}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          setPicked(null);
+        }}
+        onKeyDown={onKeyDown}
+      />
+      <ul ref={list} id={`${id}-list`} role="listbox" aria-label="Commands">
+        {matches.map((entry, index) => (
+          <li
+            key={entry.id}
+            id={optionId(index)}
+            role="option"
+            aria-selected={index === active}
+            aria-disabled={entry.disabled}
+            data-testid={`command-${entry.id}`}
+            // The field keeps the focus.
+            onMouseDown={(event) => event.preventDefault()}
+            onMouseMove={() => {
+              if (!entry.disabled && index !== active) setPicked(index);
+            }}
+            onClick={() => run(entry)}
+          >
+            <span className="vs-command-label">{entry.label}</span>
+            <span className="vs-command-group">{entry.group}</span>
+            {entry.shortcut === null ? null : <kbd>{entry.shortcut}</kbd>}
+          </li>
+        ))}
+      </ul>
+      {matches.length === 0 ? (
+        <p className="vs-command-empty" role="status">
+          No command matches
+        </p>
+      ) : null}
+    </div>
+  );
+}

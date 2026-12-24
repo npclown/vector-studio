@@ -49,7 +49,7 @@ export type ContextMenuInput = Readonly<{
  * `copy`, `cut` and `paste` actions are unbound by default), else the browser's own chord for
  * `key`, which the canvas handles as a DOM clipboard event: ⌘ on a Mac keymap, Ctrl otherwise.
  */
-function clipboardChord(keymap: readonly KeyBinding[], action: string, key: string): string {
+export function clipboardChord(keymap: readonly KeyBinding[], action: string, key: string): string {
   return (
     shortcutFor(keymap, action) ??
     chordLabel(`${macKeymap(keymap) ? 'Meta' : 'Ctrl'}+Key${key}`, macKeymap(keymap))

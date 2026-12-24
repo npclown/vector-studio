@@ -1,0 +1,206 @@
+import type { Command, CommandResult, EditorSnapshot, JsonValue } from '@vector-studio/react';
+import { clipboardChord } from './context-menu-model.js';
+import { ACTION_NAMES, chordLabel, macKeymap, shortcutFor } from './editor-toolbar-model.js';
+import { NAMED_ACTIONS, isNamed, ownName } from './shortcut-model.js';
+import { runAction, symbolActions } from './toolbar-model.js';
+
+// V-98 contract, V98-U1 to U3: the command search as a pure model over the editor's snapshot.
+
+/** One command of the search: test ID `command-<id>`. */
+export type CommandEntry = Readonly<{
+  id: string;
+  label: string;
+  group: string;
+  /** Its shortcut as a person reads it, or null. */
+  shortcut: string | null;
+  /** Whether it would do nothing now (V98-U2); a disabled entry does not run. */
+  disabled: boolean;
+  /** Set for Place image, which opens a file picker in place of a command. */
+  placeImage?: true;
+  /** Runs it; null when nothing was sent. */
+  run: (execute: (command: Command) => CommandResult) => CommandResult | null;
+}>;
+
+/** What the list depends on. */
+export type CommandSearchInput = Pick<
+  EditorSnapshot,
+  'document' | 'selection' | 'keymap' | 'history' | 'pathEdit' | 'hasCopiedStyle' | 'snapping'
+>;
+
+/** V98-U1: the names of the shortcut list that are keys to hold or press, not commands to pick. */
+export const NOT_SEARCHED: ReadonlySet<string> = new Set([
+  'pan',
+  'nudge',
+  'opacityDigit',
+  'releaseTab',
+  'showCommands',
+]);
+
+/** V98-U2: the actions that do nothing without a selected layer. */
+export const NEEDS_SELECTION: ReadonlySet<string> = new Set([
+  'zoomToSelection',
+  'enterScope',
+  'selectParent',
+  'copy',
+  'cut',
+  'duplicate',
+  'delete',
+  'copyStyle',
+  'pasteStyle',
+  'rename',
+  'toggleVisible',
+  'toggleLocked',
+  'reorder',
+  'align',
+  'distribute',
+  'flip',
+  'group',
+  'ungroup',
+  'frameSelection',
+  'maskGroup',
+  'addAutoLayout',
+  'removeAutoLayout',
+  'swapFillStroke',
+  'boolean',
+  'outlineStroke',
+  'simplify',
+]);
+
+const CLIPBOARD_KEYS: Readonly<Record<string, string>> = { copy: 'C', cut: 'X', paste: 'V' };
+
+function disabled(input: CommandSearchInput, action: string): boolean {
+  if (NEEDS_SELECTION.has(action) && input.selection.length === 0) return true;
+  switch (action) {
+    case 'undo':
+      return input.history.undoDepth === 0;
+    case 'redo':
+      return input.history.redoDepth === 0;
+    case 'togglePathClosed':
+      return input.pathEdit === null;
+    case 'pasteStyle':
+      return !input.hasCopiedStyle;
+    default:
+      return false;
+  }
+}
+
+const slug = (action: string, args: Readonly<Record<string, JsonValue>> = {}) =>
+  [action, ...Object.values(args).map(String)].join('-');
+
+/**
+ * Every command of the search for the editor's state (V98-U1, U2), in the shortcut list's order:
+ * its names, then snapping, the component commands and the keymap's bindings without a name.
+ * `placeImage` false leaves Place image without its chord.
+ */
+export function commandEntries(input: CommandSearchInput, placeImage = true): CommandEntry[] {
+  const { keymap, selection, document } = input;
+  const mac = macKeymap(keymap);
+  const entries: CommandEntry[] = [];
+  for (const { group, label, action, args } of NAMED_ACTIONS) {
+    if (NOT_SEARCHED.has(action)) continue;
+    if (action === 'placeImage') {
+      entries.push({
+        id: action,
+        label,
+        group,
+        shortcut: placeImage ? chordLabel(`${mac ? 'Meta' : 'Ctrl'}+Shift+KeyK`, mac) : null,
+        disabled: false,
+        placeImage: true,
+        run: () => null,
+      });
+      continue;
+    }
+    const key = CLIPBOARD_KEYS[action];
+    entries.push({
+      id: slug(action, args),
+      label,
+      group,
+      shortcut:
+        key === undefined ? shortcutFor(keymap, action, args) : clipboardChord(keymap, action, key),
+      disabled: disabled(input, action),
+      run: (execute) =>
+        execute({ type: 'runAction', action, ...(args === undefined ? {} : { args }) }),
+    });
+    if (action === 'toggleLayoutGrids') {
+      entries.push({
+        id: 'setSnapping',
+        label: 'Snapping on or off',
+        group,
+        shortcut: null,
+        disabled: false,
+        run: (execute) => execute({ type: 'setSnapping', enabled: !input.snapping }),
+      });
+    }
+  }
+  const types = selection.map((id) => document.nodes[id]?.type ?? '');
+  for (const button of symbolActions(selection, types)) {
+    entries.push({
+      id: button.testId,
+      label: ACTION_NAMES[button.testId] ?? button.label,
+      group: 'Components',
+      shortcut: null,
+      disabled: button.disabled,
+      run: (execute) => runAction(execute, button),
+    });
+  }
+  for (const binding of keymap) {
+    if (binding.action === null || isNamed(binding)) continue;
+    const { action, args, chord } = binding;
+    // Without a name it is an extension's tool, which `setTool` takes, or its command.
+    const command: Command =
+      action === 'setTool'
+        ? { type: 'runAction', action, ...(args === undefined ? {} : { args }) }
+        : { type: 'runCommand', id: action, ...(args === undefined ? {} : { args }) };
+    entries.push({
+      id: `other-${chord}`,
+      label: ownName(binding),
+      group: 'Other',
+      shortcut: chordLabel(chord, mac),
+      disabled: false,
+      run: (execute) => execute(command),
+    });
+  }
+  return entries;
+}
+
+const wordsOf = (text: string) => text.toLowerCase().split(/\s+/u).filter(Boolean);
+
+/** The class of a match (V98-U3), lower first, or null when `entry` does not match. */
+function matchClass(entry: CommandEntry, words: readonly string[]): number | null {
+  const label = entry.label.toLowerCase();
+  if (label.startsWith(words.join(' '))) return 0;
+  const labelWords = wordsOf(label);
+  if (words.every((word) => labelWords.some((part) => part.startsWith(word)))) return 1;
+  if (words.every((word) => label.includes(word))) return 2;
+  const group = entry.group.toLowerCase();
+  return words.every((word) => label.includes(word) || group.includes(word)) ? 3 : null;
+}
+
+/** The entries that match `query`, best first (V98-U3); all of them for an empty query. */
+export function searchCommands(
+  entries: readonly CommandEntry[],
+  query: string,
+): readonly CommandEntry[] {
+  const words = wordsOf(query);
+  if (words.length === 0) return entries;
+  return entries
+    .map((entry, index) => ({ entry, index, rank: matchClass(entry, words) }))
+    .filter((match): match is typeof match & { rank: number } => match.rank !== null)
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .map(({ entry }) => entry);
+}
+
+/** The enabled entry `step` rows from `active` (-1 for none), wrapping; -1 when none is enabled. */
+export function nextCommandIndex(
+  entries: readonly CommandEntry[],
+  active: number,
+  step: 1 | -1,
+): number {
+  const count = entries.length;
+  const from = active < 0 && step < 0 ? count : active;
+  for (let i = 1; i <= count; i += 1) {
+    const index = (((from + step * i) % count) + count) % count;
+    if (!entries[index]!.disabled) return index;
+  }
+  return -1;
+}

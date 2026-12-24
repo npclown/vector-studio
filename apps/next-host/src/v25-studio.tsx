@@ -21,6 +21,7 @@ import { ViewToggles } from './v38-rulers';
 import { WebGpuGuidePanel } from './v50-webgpu-guide';
 import { useCanvasFocusReturn } from './v57-canvas-focus';
 import { useShortcutsDialog } from './v94-shortcuts';
+import { useCommandSearchDialog } from './v98-command-search';
 
 export { studioLayout } from './v25-layout';
 
@@ -95,7 +96,12 @@ function StudioStatus({
   persistence,
   file,
   onShortcuts,
-}: StudioStatusProps & Readonly<{ onShortcuts: (event: MouseEvent) => void }>) {
+  onCommands,
+}: StudioStatusProps &
+  Readonly<{
+    onShortcuts: (event: MouseEvent) => void;
+    onCommands: (event: MouseEvent) => void;
+  }>) {
   const count = useEditorSelector(
     (snapshot) =>
       snapshot.document.pages.find((value) => value.id === snapshot.activePage)?.children.length ??
@@ -124,6 +130,9 @@ function StudioStatus({
           </span>
         ))}
       </div>
+      <button type="button" data-testid="commands" aria-haspopup="dialog" onClick={onCommands}>
+        Commands
+      </button>
       <button type="button" data-testid="shortcuts" aria-haspopup="dialog" onClick={onShortcuts}>
         Shortcuts
       </button>
@@ -156,6 +165,14 @@ export function StudioShell({
   const root = useRef<HTMLDivElement>(null);
   useCanvasFocusReturn(root);
   const shortcuts = useShortcutsDialog();
+  const commands = useCommandSearchDialog();
+  // A status bar dialog gives the focus back to where it was: after a pointer press, the canvas.
+  const opens = (show: () => void) => (event: MouseEvent) => {
+    if (event.detail > 0) {
+      root.current?.querySelector<HTMLElement>('.vs-canvas canvas')?.focus({ preventScroll: true });
+    }
+    show();
+  };
   // V-39 U4: the Local styles panel takes the right column when nothing is selected.
   const nothingSelected = useEditorSelector((snapshot) => snapshot.selection.length === 0);
   // V-62, V62-D1: the sample extension's panel shows for a selected star only, and the path data
@@ -210,17 +227,11 @@ export function StudioShell({
       </aside>
       <StudioStatus
         {...status}
-        onShortcuts={(event) => {
-          // The dialog gives the focus back to where it was: after a pointer press, the canvas.
-          if (event.detail > 0) {
-            root.current
-              ?.querySelector<HTMLElement>('.vs-canvas canvas')
-              ?.focus({ preventScroll: true });
-          }
-          shortcuts.show();
-        }}
+        onShortcuts={opens(shortcuts.show)}
+        onCommands={opens(commands.show)}
       />
       {shortcuts.dialog}
+      {commands.dialog}
     </div>
   );
 }
@@ -524,6 +535,17 @@ const STUDIO_CSS = `
 .vs-files-dialog li > input { flex: 1; margin-left: 4px; }
 .vs-file-open { flex: 1; min-width: 0; }
 
+.vs-studio .vs-command-dialog { width: min(520px, calc(100vw - 32px)); margin-top: 12vh; padding: 8px; }
+.vs-command-search input { box-sizing: border-box; width: 100%; padding: 7px 10px; border: 1px solid var(--vs-border); border-radius: 6px; font: inherit; font-size: 13px; color: inherit; background: var(--vs-bg); }
+.vs-command-search input:focus-visible { outline: 2px solid var(--vs-accent); outline-offset: -1px; }
+.vs-command-search ul { list-style: none; margin: 8px 0 0; padding: 0; max-height: min(420px, calc(76vh - 80px)); overflow-y: auto; }
+.vs-command-search li { display: flex; align-items: center; gap: 8px; padding: 5px 10px; border-radius: 4px; cursor: default; }
+.vs-command-search li[aria-selected='true'] { background: var(--vs-accent-soft); }
+.vs-command-search li[aria-disabled='true'] { color: var(--vs-muted); opacity: 0.6; }
+.vs-command-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-command-group { color: var(--vs-muted); font-size: 11px; white-space: nowrap; }
+.vs-command-search kbd { padding: 1px 5px; border: 1px solid var(--vs-border); border-radius: 4px; background: var(--vs-hover); font: inherit; font-size: 11px; white-space: nowrap; }
+.vs-command-empty { margin: 8px 10px 4px; color: var(--vs-muted); }
 .vs-shortcuts-dialog { width: min(760px, calc(100vw - 32px)); }
 .vs-shortcuts-scroll { max-height: calc(100vh - 160px); overflow-y: auto; }
 .vs-shortcuts-scroll:focus-visible { outline: 2px solid var(--vs-accent); outline-offset: 2px; }
