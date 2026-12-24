@@ -458,6 +458,11 @@ function LayerRowMenu({
     latest.current.onClose();
     if (refocus) latest.current.onDone(false);
   });
+  // Something else emptied the selection under the menu: nothing is left to act on.
+  const empty = groups.length === 0;
+  useEffect(() => {
+    if (empty) latest.current.onClose();
+  }, [empty]);
   const pick = (entry: ContextMenuItem) => {
     onClose();
     // A command runs before the first pause of `runItem`, so `onDone` sees its result.
@@ -648,6 +653,10 @@ export function LayerTree({
       setExpanded((open) => new Set([...open, ...above]));
       reveal.current = true;
     }
+    // New results show from their first row.
+    if (search && layerSearchQuery(value) !== query && layerSearchQuery(value) !== '') {
+      if (list.current !== null) list.current.scrollTop = 0;
+    }
     setText(value);
   };
   useLayoutEffect(() => {
@@ -696,8 +705,9 @@ export function LayerTree({
     const row = index === null ? undefined : rows[index];
     if (item === null || row === undefined) return;
     event.preventDefault();
-    // No menu, the browser's neither, in the middle of a row drag.
-    if (drag !== null) return;
+    // No menu, the browser's neither, in the middle of a row press or drag (a Mac Ctrl+click
+    // holds the primary button too, and opens it).
+    if (drag !== null || ((event.buttons & 1) !== 0 && !event.ctrlKey)) return;
     if (!row.selected) {
       const result = execute(rowClickCommand(selection, row.id, false));
       show(result);

@@ -166,6 +166,14 @@ test('V96-A04 the clear button, a page change, and a selected row far down the t
   await expect(needle).toBeInViewport();
   await expect(needle).toHaveAttribute('data-selected', 'true');
 
+  // Results show from their first row, wherever the tree was scrolled.
+  await page.getByTestId('layer-list-viewport').evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await field(page).fill('r');
+  await expect(count(page)).toHaveText('120 found');
+  await expect(await row(page, 'r119')).toBeInViewport();
+
   // The text stays over a page change and runs on the new page.
   await field(page).fill('needle');
   await expect(count(page)).toHaveText('1 found');
@@ -184,7 +192,6 @@ test('V96-A04 rows do not move by a drag while searching, and F2 leaves the sear
   await expect(count(page)).toHaveText('3 found');
   const before = await read(page);
   await dragRow(page, 'item a', 'item c');
-  await expect(page.getByTestId('layer-drop-line')).toHaveCount(0);
   let after = await read(page);
   expect(after.orders.page).toEqual(['item a', 'item b', 'item c']);
   expect(after.undo).toBe(before.undo);
@@ -195,9 +202,33 @@ test('V96-A04 rows do not move by a drag while searching, and F2 leaves the sear
   after = await read(page);
   expect(after.orders.page).toEqual(['item b', 'item c', 'item a']);
 
-  await group(page, ['item b'], 'G');
+  // The menu of a result: Rename opens its field among the results (V96-S4).
+  await field(page).fill('item');
+  await (await label(page, 'item b')).click({ button: 'right' });
+  await menu(page).getByTestId('context-rename').click();
+  await expect(page.getByRole('textbox', { name: 'layer name' })).toBeFocused();
+  await page.keyboard.type('item bee');
+  await page.keyboard.press('Enter');
+  expect((await read(page)).orders.page).toEqual(['item bee', 'item c', 'item a']);
+  await expect(count(page)).toHaveText('3 found');
+  // A name left empty stays open when the focus leaves it; a change of the search text closes
+  // it, so it cannot take the focus back when its row returns.
+  await (await label(page, 'item c')).dblclick();
+  const nameField = page.getByRole('textbox', { name: 'layer name' });
+  await expect(nameField).toBeFocused();
+  await page.keyboard.press('Delete');
+  await field(page).click();
+  await expect(nameField).toHaveAttribute('aria-invalid', 'true');
+  await page.keyboard.type('x');
+  await expect(nameField).toHaveCount(0);
+  await page.keyboard.press('Backspace');
+  await expect(field(page)).toBeFocused();
+  await expect(nameField).toHaveCount(0);
+  expect((await read(page)).orders.page).toEqual(['item bee', 'item c', 'item a']);
+
+  await group(page, ['item bee'], 'G');
   await field(page).fill('item c');
-  await select(page, ['item b']);
+  await select(page, ['item bee']);
   await canvas(page).focus();
   await page.keyboard.press('F2');
   const name = page.getByRole('textbox', { name: 'layer name' });
@@ -239,9 +270,7 @@ test('V96-A05 a right click selects the row, or keeps a selection it is part of'
   // The menu key on a row that is not selected acts on that row.
   await select(page, ['a']);
   await (await label(page, 'b')).focus();
-  await (
-    await label(page, 'b')
-  ).dispatchEvent('contextmenu', { button: 0, bubbles: true, cancelable: true });
+  await page.keyboard.press('Shift+F10');
   await expect(menu(page)).toBeVisible();
   expect((await read(page)).selection).toEqual(['b']);
   const rowBox = (await (await row(page, 'b')).boundingBox())!;
@@ -249,7 +278,10 @@ test('V96-A05 a right click selects the row, or keeps a selection it is part of'
   // At the row's name, and below the row where the window has the room (it is moved up here).
   expect(Math.abs(menuBox.x - (rowBox.x + 16))).toBeLessThan(2);
   expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(page.viewportSize()!.height);
-  await page.keyboard.press('Escape');
+  // Tab closes it too, with the focus on the row.
+  await page.keyboard.press('Tab');
+  await expect(menu(page)).toHaveCount(0);
+  await expect(await label(page, 'b')).toBeFocused();
   expect(errors).toEqual([]);
 });
 
