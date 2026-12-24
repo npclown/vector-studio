@@ -4,6 +4,7 @@ import type {
   CommandResult,
   DocumentV8,
   Effect,
+  Fill,
   NodeV8,
 } from '@vector-studio/react';
 import { colorHex, numberText, parseHex, parseNumber, type Common } from './appearance-model.js';
@@ -287,9 +288,15 @@ export function spreadIgnored(
     if (effect.kind !== 'dropShadow' && effect.kind !== 'innerShadow') return false;
     if ((effect.spread ?? 0) === 0) return false;
     let holder: NodeV8 | undefined = node;
+    let fills: readonly Fill[] | undefined;
     if (node.type === 'instance') {
       holder = Object.hasOwn(document.nodes, node.symbol) ? document.nodes[node.symbol] : undefined;
       if (holder?.type !== 'symbol') return true;
+      // The instance's override of its source's own fills (V37-X1).
+      fills =
+        node.overrides !== undefined && Object.hasOwn(node.overrides, holder.id)
+          ? node.overrides[holder.id]?.fills
+          : undefined;
     }
     if (holder === undefined) return true;
     const shaped =
@@ -300,7 +307,13 @@ export function spreadIgnored(
     return !(
       node.frame.width > 0 &&
       node.frame.height > 0 &&
-      holder.fills.some((fill) => fill.visible && fill.opacity > 0) &&
+      (fills ?? holder.fills).some(
+        (fill) =>
+          fill.visible &&
+          fill.opacity > 0 &&
+          // A fully transparent colour casts nothing.
+          !('a' in fill.paint && fill.paint.a === 0),
+      ) &&
       !drawnEffects(document, node).some(
         (entry) => entry.visible && entry.kind === 'backgroundBlur',
       )

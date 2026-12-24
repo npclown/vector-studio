@@ -182,7 +182,7 @@ export function sourceClipLevels(tree: TreeView, source: string): SourceClipLeve
     const entry = tree.node(id);
     if (entry === undefined) continue;
     const clips = clipsChildren(entry);
-    // V109-R4: a rectangle's or ellipse's inner shadow path sits one clip level down.
+    // V109-R5b: a rectangle's or ellipse's inner shadow path sits one clip level down.
     const own = level + (spreadLevels((key) => tree.node(key), entry).inner ? 1 : 0);
     if (own > node) node = own;
     if (clips && level > container) container = level;
@@ -239,7 +239,7 @@ export function clipDepthViolation(
       const node = tree.node(id);
       if (node === undefined) continue;
       const clips = clipsChildren(node);
-      // V109-R4: a rectangle's or ellipse's inner shadow path sits one clip level down.
+      // V109-R5b: a rectangle's or ellipse's inner shadow path sits one clip level down.
       const own = depth + (spreadLevels((key) => tree.node(key), node).inner ? 1 : 0);
       if (own > MAX_CLIP_DEPTH || (clips && depth > MAX_CLIP_CONTAINER_DEPTH)) return id;
       if (
@@ -274,7 +274,7 @@ export function instanceClipViolation(tree: TreeView, instances: readonly string
 }
 
 /**
- * V109-R4: the nodes a change from `base` to `document` gives the clip level of an inner shadow
+ * V109-R5b: the nodes a change from `base` to `document` gives the clip level of an inner shadow
  * with spread (`roots`), and the instances of each source that holds one (`instances`): what
  * the clip-depth checks of a command visit besides the subtrees whose ancestry changed.
  */
@@ -382,10 +382,13 @@ function blendedFillOffset(tree: TreeView, node: NodeV8): number | null {
   if (node.type === 'instance') {
     const source = tree.node(node.symbol);
     if (source?.type !== 'symbol' || !hasBlendedFill(source)) return null;
-    return isolates(tree, node) ? 1 : 0;
+    return isolationLevels(tree, node);
   }
   if (!hasBlendedFill(node)) return null;
-  if (isContainer(node)) return isolates(tree, node) ? 1 : 0;
+  // V109-R5b: in a layer that may show spread the fill leaves sit in its body.
+  if (isContainer(node) || spreadLevels((key) => tree.node(key), node).body) {
+    return isolationLevels(tree, node);
+  }
   const opacity = effectiveOpacity(tree, node);
   const effects = drawnEffects(tree, node).some((effect) => effect.visible) && opacity > 0;
   return opacity < 1 || node.blendMode !== 'normal' || effects ? 1 : 0;
@@ -424,9 +427,28 @@ function spreadLayered(tree: TreeView, node: NodeV8): boolean {
   );
 }
 
-/** The isolation levels `node` puts its content below itself: 0, 1, or 2 (V109-R5). */
+/** The isolation levels `node` puts its content below itself: 0, 1, or 2 (V109-R5b). */
 function isolationLevels(tree: TreeView, node: NodeV8): number {
   return isolates(tree, node) ? (spreadLayered(tree, node) ? 2 : 1) : 0;
+}
+
+/**
+ * V109-R5b: how many levels below `node`'s own count its shadow shapes sit (each a blurred leaf,
+ * a layer of its own), or null when it may not show spread: a frame unit's inner shadow sits in
+ * the body, any other shape beside it.
+ */
+function shadowLeafOffset(tree: TreeView, node: NodeV8): number | null {
+  const levels = spreadLevels((key) => tree.node(key), node);
+  if (!levels.body) return null;
+  return levels.frameInner ? isolationLevels(tree, node) : spreadLayered(tree, node) ? 1 : 0;
+}
+
+/** The lowest leaf layer of `node` itself, as levels below its count, or null (V35-P6, R5b). */
+function leafLayerOffset(tree: TreeView, node: NodeV8): number | null {
+  const fill = blendedFillOffset(tree, node);
+  const shadow = shadowLeafOffset(tree, node);
+  if (fill === null) return shadow;
+  return shadow === null ? fill : Math.max(fill, shadow);
 }
 
 /** The isolation count of `id`: the levels of its container ancestors that isolate (V35-P6). */
@@ -464,8 +486,9 @@ function sourceIsolationLevels(tree: TreeView, source: string): SourceIsolationL
     if (entry.type !== 'group' && entry.type !== 'maskGroup' && isolates(tree, entry)) {
       if (level + lower > unit) unit = level + lower;
     }
-    // A fill leaf with a mode is a leaf layer, at or below its node's level (V35-P6).
-    const offset = blendedFillOffset(tree, entry);
+    // A fill leaf with a mode is a leaf layer, at or below its node's level (V35-P6); so is a
+    // shadow shape (V109-R5b).
+    const offset = leafLayerOffset(tree, entry);
     if (offset !== null && level + offset > unit) unit = level + offset;
     if (isContainer(entry)) {
       const next = level + isolationLevels(tree, entry);
@@ -500,15 +523,16 @@ export function isolationBreaks(
   count: number,
   levelsOf: (source: string) => SourceIsolationLevels = isolationLevelsMemo(tree),
 ): boolean {
-  // V109-R5: a layer whose body sits a level down counts as one level lower.
+  // A fill leaf with a mode is a leaf layer, at or below the node's count (V35-P6); so is a
+  // shadow shape (V109-R5b).
+  const offset = leafLayerOffset(tree, node);
+  if (offset !== null && count + offset > MAX_ISOLATED_UNIT_COUNT) return true;
+  // V109-R5b: a layer whose body sits a level down counts as one level lower.
   count += spreadLayered(tree, node) ? 1 : 0;
   if (count > MAX_ISOLATION_COUNT) return true;
   // A frame unit or a leaf that is a layer puts its content one level below it (V35-P6).
   const layered = node.type !== 'group' && node.type !== 'maskGroup' && isolates(tree, node);
   if (layered && count > MAX_ISOLATED_UNIT_COUNT) return true;
-  // A fill leaf with a mode is a leaf layer, at or below the node's count (V35-P6).
-  const offset = blendedFillOffset(tree, node);
-  if (offset !== null && count + offset > MAX_ISOLATED_UNIT_COUNT) return true;
   if (node.type !== 'instance') return false;
   const levels = levelsOf(node.symbol);
   const below = count + (isolates(tree, node) ? 1 : 0);
@@ -605,8 +629,8 @@ export function isolationViolation(
         before.opacity === 1 &&
         node.opacity < 1) ||
       (!isolates(baseTree, before) && isolates(tree, node)) ||
-      (!spreadLayered(baseTree, before) && spreadLayered(tree, node)) ||
-      (blendedFillOffset(baseTree, before) ?? -1) < (blendedFillOffset(tree, node) ?? -1)
+      isolationLevels(baseTree, before) < isolationLevels(tree, node) ||
+      (leafLayerOffset(baseTree, before) ?? -1) < (leafLayerOffset(tree, node) ?? -1)
     ) {
       changed.push(id);
     }

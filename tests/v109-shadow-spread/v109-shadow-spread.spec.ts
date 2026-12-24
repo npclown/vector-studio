@@ -83,7 +83,7 @@ const SCENES: readonly Scene[] = [
   { name: 'drop-negative', shape: 'rectangle', radius: 16, shadows: [drop(4, 4, 8, -6)] },
   { name: 'drop-small-radius', shape: 'rectangle', radius: 6, shadows: [drop(6, 10, 12, 24)] },
   { name: 'inner', shape: 'rectangle', radius: 16, shadows: [inner(3, 5, 10, 6)] },
-  { name: 'inner-negative', shape: 'rectangle', radius: 16, shadows: [inner(0, 0, 6, -4)] },
+  { name: 'inner-negative', shape: 'rectangle', radius: 16, shadows: [inner(4, 6, 12, -4)] },
   { name: 'ellipse-drop', shape: 'ellipse', shadows: [drop(6, 10, 12, 8)] },
   { name: 'ellipse-inner', shape: 'ellipse', shadows: [inner(3, 5, 10, 6)] },
   { name: 'stroke', shape: 'rectangle', radius: 16, stroke: 12, shadows: [drop(6, 10, 12, 8)] },
@@ -315,7 +315,7 @@ for (const scene of SCENES) {
     const expected = await reference(page, scene);
     const image = await png(page, parent, 1);
     await picture(page, image, `${scene.name}.export.png`);
-    compare(`A08 ${scene.name}`, image, expected, 8);
+    compare(`A08 ${scene.name}`, image, expected, 6);
     await matchesSvg(page, parent, `v109-${scene.name}`, image);
   });
 }

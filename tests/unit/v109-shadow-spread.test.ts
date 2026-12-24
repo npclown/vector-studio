@@ -45,6 +45,7 @@ import {
 import {
   documentTree,
   documentClipViolation,
+  documentIsolationViolation,
   isolationBreaks,
   isolationCount,
 } from '../../packages/editor-core/src/tree.js';
@@ -775,6 +776,290 @@ describe('V109-A04 the nodes of a layer that shows spread (R2 to R6)', () => {
   });
 });
 
+describe('V109-A03 the isolation rule counts every shape of a layer that shows spread (R5b)', () => {
+  const HALF = { opacity: 0.5 };
+  const MULTIPLY = fill({ r: 0, g: 1, b: 0, a: 1 }, { blendMode: 'multiply' });
+  /** `inside` under `depth` nested groups at opacity 0.5, `beside` on the page. */
+  const under = (depth: number, inside: Json[], beside: Json[] = []) => {
+    const nodes: Json[] = [...beside];
+    for (let i = 0; i < depth; i += 1) {
+      nodes.push(
+        node(`g${i}`, i === 0 ? 'p' : `g${i - 1}`, 'group', {
+          ...HALF,
+          children: i === depth - 1 ? inside.map((entry) => entry.id as string) : [`g${i + 1}`],
+        }),
+      );
+    }
+    const last = `g${depth - 1}`;
+    return raw([...nodes, ...inside.map((entry) => ({ ...entry, parent: last }))]);
+  };
+  const instance = (extra: Json = {}) =>
+    node('i', '', 'instance', { symbol: 's', textOverrides: {}, ...extra });
+  /** `free`: the edit adds no level, so it is never refused (the rule counted it before). */
+  type Case = readonly [
+    name: string,
+    build: (depth: number) => Json,
+    command: Command,
+    free?: boolean,
+  ];
+  const cases: readonly Case[] = [
+    [
+      'a spread on a rectangle',
+      (depth) => under(depth, [node('a', '', 'rectangle', { effects: [DROP] })]),
+      patch('a', { spread: 2 }),
+      true,
+    ],
+    [
+      'a spread on a rectangle with an inner shadow under opacity',
+      (depth) => under(depth, [node('a', '', 'rectangle', { ...HALF, effects: [INNER] })]),
+      patch('a', { spread: 2 }),
+    ],
+    [
+      "a spread on a clipping frame's inner shadow",
+      (depth) => under(depth, [node('a', '', 'frame', { effects: [INNER] })]),
+      patch('a', { spread: 2 }),
+    ],
+    [
+      'a spread on a component with an instance under opacity',
+      (depth) => under(depth, [instance(HALF)], [node('s', 'p', 'symbol', { effects: [DROP] })]),
+      patch('s', { spread: 2 }),
+    ],
+    [
+      'a fill on a component with a spread',
+      (depth) =>
+        under(
+          depth,
+          [instance(HALF)],
+          [node('s', 'p', 'symbol', { fills: [], effects: [spread(INNER, 2)] })],
+        ),
+      { type: 'addFill', ids: ['s'] },
+      true,
+    ],
+    [
+      'clipping on a component with a spread',
+      (depth) =>
+        under(
+          depth,
+          [instance(HALF)],
+          [node('s', 'p', 'symbol', { clipContent: false, effects: [spread(INNER, 2)] })],
+        ),
+      { type: 'setNodeProps', id: 's', props: { clipContent: true } },
+    ],
+    [
+      'a spread on a layered rectangle with a blended fill inside a component',
+      (depth) =>
+        under(
+          depth,
+          [instance()],
+          [
+            node('s', 'p', 'symbol', { children: ['a'] }),
+            node('a', 's', 'rectangle', { ...HALF, fills: [fill(red), MULTIPLY], effects: [DROP] }),
+          ],
+        ),
+      patch('a', { spread: 2 }),
+    ],
+    [
+      'a spread on a component whose instance overrides its fill',
+      (depth) =>
+        under(
+          depth,
+          [instance({ ...HALF, overrides: { s: { fills: [fill(red)] } } })],
+          [node('s', 'p', 'symbol', { fills: [], effects: [INNER] })],
+        ),
+      patch('s', { spread: 2 }),
+    ],
+  ];
+
+  for (const [name, build, command, free = false] of cases) {
+    it(`${name}: accepted only where the scene and the saved document still hold`, () => {
+      const outcomes = new Set<string>();
+      for (let depth = 27; depth <= 32; depth += 1) {
+        const start = validateDocument(build(depth));
+        if (!start.ok) throw new Error(`${start.code} at ${start.path}`);
+        if (documentIsolationViolation(start.document) !== null) continue;
+        accepted(start.document);
+        const target = createEditor({
+          document: start.document,
+          ids: createCounterIdSource('n'),
+        });
+        const result = target.execute(command);
+        outcomes.add(result.ok ? 'ok' : result.code);
+        if (!result.ok) continue;
+        const after = target.getSnapshot().document;
+        expect([depth, documentIsolationViolation(after)]).toEqual([depth, null]);
+        accepted(after);
+      }
+      expect([...outcomes].sort()).toEqual(free ? ['ok'] : ['editor.isolation-depth', 'ok']);
+    });
+  }
+});
+
+describe('V109 the rest of A01, A02, A04 to A06', () => {
+  const rectangle = (target: Editor, effects: Effect[]) => {
+    const id = run(target, {
+      type: 'createRectangle',
+      frame: { x: 0, y: 0, width: 20, height: 20 },
+    })[0]!;
+    effects.forEach((effect, index) => {
+      const { kind, ...rest } = effect as Effect & Json;
+      run(target, { type: 'addEffect', ids: [id], kind });
+      run(target, patch(id, rest, index));
+    });
+    return id;
+  };
+  const strip = (effect: Json) =>
+    Object.fromEntries(Object.entries(effect).filter(([key]) => key !== 'visible'));
+
+  it('A01: a fragment keeps it, an older fragment is refused also at 0; an override takes it', () => {
+    const from = editor();
+    const id = rectangle(from, [strip(spread(DROP, 6)) as Effect]);
+    run(from, { type: 'copy', ids: [id] });
+    const copied = from.query({ type: 'clipboard' })!;
+    const into = editor();
+    const pasted = run(into, { type: 'paste', text: copied })[0]!;
+    expect(effectsOf(into, pasted)).toEqual([spread(DROP, 6)]);
+
+    const start = copied.indexOf('{');
+    for (const value of [6, 0]) {
+      const body = JSON.parse(copied.slice(start)) as { schemaVersion: number; nodes: Json };
+      body.schemaVersion = 7;
+      for (const entry of Object.values(body.nodes) as Json[]) {
+        entry.fill = red;
+        delete entry.fills;
+        delete entry.blendMode;
+        (entry.effects as Json[])[0]!.spread = value;
+      }
+      const result = editor().execute({
+        type: 'paste',
+        text: copied.slice(0, start) + JSON.stringify(body),
+      });
+      expect(result).toMatchObject({ ok: false, code: 'document.invalid-field' });
+      expect((result as { path: string }).path).toMatch(/\/effects\/0\/spread$/u);
+    }
+
+    const document = doc([
+      node('s', 'p', 'symbol', { children: ['a'] }),
+      node('a', 's', 'rectangle'),
+      node('i', 'p', 'instance', {
+        symbol: 's',
+        textOverrides: {},
+        overrides: { a: { effects: [spread(DROP, 3), { ...spread(INNER, 0) }] } },
+      }),
+    ]);
+    const held = document.nodes.i as unknown as { overrides: { a: { effects: Effect[] } } };
+    expect(held.overrides.a.effects).toEqual([spread(DROP, 3), INNER]);
+    const text = serializeDocument(document);
+    const again = parseDocument(text);
+    if (!again.ok) throw new Error(again.code);
+    expect(serializeDocument(again.document)).toBe(text);
+    const bad = raw([
+      node('s', 'p', 'symbol', { children: ['a'] }),
+      node('a', 's', 'rectangle'),
+      node('i', 'p', 'instance', {
+        symbol: 's',
+        textOverrides: {},
+        overrides: { a: { effects: [spread(DROP, 1001)] } },
+      }),
+    ]);
+    expect(validateDocument(bad)).toMatchObject({
+      ok: false,
+      path: '/nodes/i/overrides/a/effects/0/spread',
+    });
+  });
+
+  it('A02: a copied style, a duplicate and an updated effect style carry it', () => {
+    const target = editor();
+    const from = rectangle(target, [strip(spread(DROP, 6)) as Effect]);
+    const to = rectangle(target, []);
+    run(target, { type: 'copyStyle', id: from });
+    run(target, { type: 'pasteStyle', ids: [to] });
+    expect(effectsOf(target, to)).toEqual([spread(DROP, 6)]);
+    const copy = run(target, { type: 'duplicateNodes', ids: [from] })[0]!;
+    expect(effectsOf(target, copy)).toEqual([spread(DROP, 6)]);
+
+    const style = run(target, {
+      type: 'createEffectStyle',
+      name: 'Card',
+      effects: [DROP],
+    })[0]!;
+    run(target, { type: 'bindProperty', ids: [to], key: 'effectStyle', ref: { style } });
+    expect(effectsOf(target, to)).toEqual([DROP]);
+    run(target, {
+      type: 'updateEffectStyle',
+      id: style,
+      effects: [spread(DROP, 7)],
+    });
+    expect(effectsOf(target, to)).toEqual([spread(DROP, 7)]);
+    expect(target.getSnapshot().document.nodes[to]!.bindings).toMatchObject({
+      effectStyle: { style },
+    });
+  });
+
+  it("A04: an inner shadow of a stroked rectangle is cut at the stroke's outer edge", () => {
+    const projection = accepted(
+      doc([
+        node('a', 'p', 'rectangle', {
+          stroke: stroke({ align: 'outside' }),
+          effects: [spread(INNER, 3)],
+        }),
+      ]),
+    );
+    // The outline is the 40 × 30 box grown by the 4-unit outside stroke; square corners stay.
+    expect(at(projection, `${innerShadowId('a', 0)}c`)).toMatchObject({
+      clip: { kind: 'rect', x: -4, y: -4, width: 48, height: 38 },
+    });
+    const ring = at(projection, innerShadowId('a', 0));
+    if (ring.kind !== 'path') throw new Error('not a path');
+    // The hole: the outline shrunk by 3.
+    expect(ring.geometry.points.slice(8, 16)).toEqual([-1, -1, 41, -1, 41, 31, -1, 31]);
+  });
+
+  it('R1, S7: a fully transparent fill shows no spread; a hidden shadow adds no scene node', () => {
+    const clear = fill({ ...red, a: 0 });
+    const document = doc([
+      node('a', 'p', 'rectangle', { fills: [clear], effects: [spread(INNER, 3)] }),
+      node('b', 'p', 'rectangle', { effects: [{ ...spread(DROP, 3), visible: false }] }),
+    ]);
+    expect(nodeShowsSpread(document, document.nodes.a!)).toBe(false);
+    expect(
+      rowSpreadIgnored(document, [document.nodes.a!], effectRows([document.nodes.a!])[0]!),
+    ).toBe(true);
+    expect(project(document).nodes.has(shadowBodyId('a'))).toBe(false);
+    expect(leafSceneCount(document.nodes.b!)).toBe(
+      leafSceneCount({ ...document.nodes.b!, effects: [] }),
+    );
+  });
+
+  it("R8, C3: an instance's fill override decides, as in the projection", () => {
+    const effects = [spread(DROP, 9)];
+    const over = { overrides: { s: { fills: [fill(red)] } } };
+    const none = { overrides: { t: { fills: [] } } };
+    const document = doc([
+      node('s', 'p', 'symbol', { fills: [], effects }),
+      node('i', 'p', 'instance', { symbol: 's', textOverrides: {}, ...over }),
+      node('t', 'p', 'symbol', { effects }),
+      node('j', 'p', 'instance', { symbol: 't', textOverrides: {}, ...none }),
+      node('k', 'p', 'instance', { symbol: 't', textOverrides: {}, effects }),
+      node('l', 'p', 'instance', { symbol: 't', textOverrides: {}, effects, ...none }),
+    ]);
+    const projection = project(document);
+    for (const [id, shows] of [
+      ['i', true],
+      ['j', false],
+      ['k', true],
+      ['l', false],
+    ] as const) {
+      const value = document.nodes[id]!;
+      expect([id, projection.nodes.has(shadowBodyId(id))]).toEqual([id, shows]);
+      expect([id, nodeShowsSpread(document, value)]).toEqual([id, shows]);
+      const row = effectRows([value])[0];
+      if (row !== undefined) {
+        expect([id, rowSpreadIgnored(document, [value], row)]).toEqual([id, !shows]);
+      }
+    }
+  });
+});
+
 describe('V109-A05 bounds (R8)', () => {
   it('grow by a positive spread on a layer that shows it only', () => {
     const bounds = (type: string, effects: Effect[]) => {
@@ -864,7 +1149,7 @@ describe('V109-A06 the panel (C2, C3)', () => {
     }
   });
 
-  it('the panel shows the note for a text layer with a spread', () => {
+  it('the panel shows the note for a layer without a fill', () => {
     const target = editor();
     const id = run(target, {
       type: 'createEllipse',

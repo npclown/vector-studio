@@ -191,7 +191,7 @@ export function success(
   const tree = documentTree(document);
   const tall = instanceTreeViolation(tree, change.instances);
   if (tall !== null) return fail('document.invalid-field', nodePath(tall, '/parent'));
-  // V109-R4: a rectangle's or ellipse's first inner shadow with spread adds a clip level.
+  // V109-R5b: a rectangle's or ellipse's first inner shadow with spread adds a clip level.
   const spread = spreadClipChange(draft.base, document, draft.touched);
   const rejected = structural(
     document,

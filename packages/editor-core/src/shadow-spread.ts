@@ -31,8 +31,8 @@ export type SpreadSubject = Readonly<{
  */
 export function showsSpread(subject: SpreadSubject, inner = true): boolean {
   if (!(subject.width > 0 && subject.height > 0)) return false;
-  // V35-R5's `fillDraws`, repeated here so that `fills.ts` can count this module's nodes.
-  if (!subject.fills.some((fill) => fill.visible && fill.opacity > 0)) return false;
+  // A fill draws (V35-R5's `fillDraws`) and is not a fully transparent colour.
+  if (!(fillCoverage(subject.fills) > 0)) return false;
   let spread = false;
   for (const effect of subject.effects) {
     if (!effect.visible) continue;
@@ -46,8 +46,8 @@ export function showsSpread(subject: SpreadSubject, inner = true): boolean {
 /**
  * The V109-R1 subject of a document node, or null for a type that never shows spread: a
  * rectangle or ellipse; a frame or component that clips its content; an instance of such a
- * component, with the fills it draws by default and its own effects or else its source's
- * (E41-S10). An instance's fill overrides are not read here.
+ * component, with the fills it draws (its override of the source's own, V37-X1, or the source's)
+ * and its own effects or else its source's (E41-S10).
  */
 export function spreadSubject(
   nodeAt: (id: string) => NodeV8 | undefined,
@@ -66,11 +66,15 @@ export function spreadSubject(
     case 'instance': {
       const source = nodeAt(node.symbol);
       if (source?.type !== 'symbol' || source.clipContent === false) return null;
+      const own =
+        node.overrides !== undefined && Object.hasOwn(node.overrides, source.id)
+          ? node.overrides[source.id]
+          : undefined;
       return {
         shape: 'frame',
         width,
         height,
-        fills: source.fills,
+        fills: own?.fills ?? source.fills,
         effects: node.effects.length > 0 ? node.effects : source.effects,
       };
     }
@@ -97,9 +101,11 @@ export function spreadSceneBound(
   shape: 'frame' | 'leaf',
   effects: readonly Effect[] | undefined,
 ): number {
-  if (effects === undefined || !effects.some((effect) => spreadOf(effect) !== 0)) return 0;
+  if (effects === undefined) return 0;
+  if (!effects.some((effect) => effect.visible && spreadOf(effect) !== 0)) return 0;
   let count = 1;
   for (const effect of effects) {
+    if (!effect.visible) continue;
     if (effect.kind === 'dropShadow') count += 1;
     else if (effect.kind === 'innerShadow') count += shape === 'frame' ? 1 : 3;
   }
@@ -107,21 +113,26 @@ export function spreadSceneBound(
 }
 
 /**
- * The scene levels a layer that shows spread adds below itself, for the document's depth rules:
- * `body` when its content sits in R5's body, `inner` when it is a rectangle or ellipse with a
- * visible inner shadow, whose path sits one clip level down.
+ * V109-R5b: what the document's depth rules count for a layer, read conservatively: its type and
+ * its visible shadows only, whatever its fills, box and other effects (an instance's fill
+ * override can change those without touching the instance's source). `body` when a visible
+ * shadow has a spread, so its content may sit in R5's body; `inner` when it is then a rectangle
+ * or ellipse with a visible inner shadow, whose path sits one clip level down; `frameInner` when
+ * it is then a frame unit with one, whose path sits inside the body.
  */
 export function spreadLevels(
   nodeAt: (id: string) => NodeV8 | undefined,
   node: NodeV8,
-): Readonly<{ body: boolean; inner: boolean }> {
+): Readonly<{ body: boolean; inner: boolean; frameInner: boolean }> {
   const subject = spreadSubject(nodeAt, node);
-  if (subject === null || !showsSpread(subject)) return { body: false, inner: false };
+  const body =
+    subject !== null && subject.effects.some((effect) => effect.visible && spreadOf(effect) !== 0);
+  const inner =
+    body && subject.effects.some((effect) => effect.visible && effect.kind === 'innerShadow');
   return {
-    body: true,
-    inner:
-      subject.shape !== 'frame' &&
-      subject.effects.some((effect) => effect.visible && effect.kind === 'innerShadow'),
+    body,
+    inner: inner && subject.shape !== 'frame',
+    frameInner: inner && subject.shape === 'frame',
   };
 }
 
