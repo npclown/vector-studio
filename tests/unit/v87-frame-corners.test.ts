@@ -281,6 +281,11 @@ describe('V87-A06 projection', () => {
     // Any one of several strokes does, and the widest counts.
     const thin = { moreStrokes: [stroke({ width: 2, align: 'outside' })] };
     expect(clipOf({}, thin)).toMatchObject(grown);
+    const wide = { moreStrokes: [stroke({ width: 12, align: 'outside' })] };
+    expect(clipOf({}, wide)).toMatchObject({ x: -6, width: 112 });
+    const glass = { ...black, a: 0.5 };
+    const clear = { moreStrokes: [stroke({ width: 12, align: 'outside', color: glass })] };
+    expect(clipOf({}, clear)).toMatchObject(grown);
     const kept = { ...edge, cornerRadii: ROUND.cornerRadii };
     for (const extra of [
       { align: 'inside' },
@@ -292,6 +297,25 @@ describe('V87-A06 projection', () => {
     expect(clipIn(card({ ...ROUND, stroke: stroke({ width: 8 }) }))).toEqual(kept);
     // A square frame draws as before V-87.
     expect(clipIn(card({ stroke: stroke({ width: 8, align: 'outside' }) }))).toEqual(edge);
+  });
+
+  it('R6: an edit of the border moves the clip, for a component and its instance', () => {
+    const outside = stroke({ width: 8, align: 'outside' });
+    const target = editorOf([...card({ ...ROUND, stroke: outside }, 'symbol'), instance('i')]);
+    const renderer = new RecordingRenderer();
+    target.attachRenderer(renderer);
+    const clips = (style: object) => {
+      renderer.calls.length = 0;
+      ok(target, { type: 'setStyle', ids: ['f'], style });
+      return renderer.calls
+        .filter((call) => call.method === 'applyChanges')
+        .flatMap(({ input }) => input.updated)
+        .flatMap((node) =>
+          node.kind === 'container' && node.clip?.kind === 'rect' ? [node.clip.x] : [],
+        );
+    };
+    expect(clips({ stroke: { width: 4 } })).toEqual([-2, -2]);
+    expect(clips({ stroke: { color: { ...black, a: 0.5 } } })).toEqual([0, 0]);
   });
 
   it('S3: the drawn radii fit the box, the stored ones stay', () => {

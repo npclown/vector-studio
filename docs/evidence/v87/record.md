@@ -9,7 +9,7 @@ At 6e9963e0, a fresh clone after install and build:
 
 At 256e13ef, all suites, 264 of 264 (each browser): `test:v87-frame-corners` 8/8, `test:v84-clip-content` 5/5, `test:v83-image-crop` 1/1, `test:v53-flip` 5/5, `test:v54-copy-style` 1/1, `test:v39-styles` 5/5, `test:v62-panel-names` 5/5, `test:v37-next-host` 1/1, m1 1/1, m2 6/6, m4 5/5, m7 2/2, m8 18/18, `test:v30-export` 58/58, and the GPU specs `v87-rounded-clip` 2/2 (interior 1.00, edges 0.91 of 255) and `p4-clip-mask` 9/9. SVG against PNG at most 2.00 of 255, canvas against PNG at most 5.00.
 
-That run showed a seam between an image and an outside border at a round corner: white of 82 on the canvas and 63 in the PNG. V87-R6 removes it; the later head's run is below.
+That run showed a seam between an image and an outside border at a round corner: white of 82 on the canvas and 63 in the PNG. V87-R6, added after that run, removes it.
 
 ### First draw (V87-A05)
 
@@ -46,4 +46,4 @@ A10 seam, white showing through of 255: {"png":{"corner":0,"elsewhere":0},"canva
 A10 seam of a rectangle: {"png":{"corner":0,"elsewhere":0},"canvas":{"corner":0,"elsewhere":0}}
 ```
 
-**The seam.** Before V87-R6 up to 64 of 255 showed through in the PNG and 83 on the canvas, within 1.5 units of the edge; with it nothing does, as for a rounded rectangle with the same image and border.
+**The seam.** In these cloud runs, before V87-R6 up to 64 of 255 showed through in the PNG and 83 on the canvas, within 1.5 units of the edge; with it nothing does, as for a rounded rectangle with the same image and border.
