@@ -31,7 +31,9 @@ export function placementRequest(placement: E28Placement): GlyphRasterRequest {
     lang: placement.lang,
     pixelSize: placement.bucket,
     phaseX: placement.phaseX as GlyphRasterRequest['phaseX'],
-    ...(placement.bold === true ? { bold: true } : {}),
+    ...(placement.weight === undefined
+      ? {}
+      : { weight: placement.weight as NonNullable<GlyphRasterRequest['weight']> }),
     ...(placement.italic === true ? { italic: true } : {}),
   };
 }
@@ -43,7 +45,7 @@ export const requestKey = (request: GlyphRasterRequest) =>
     request.lang,
     request.pixelSize,
     request.phaseX,
-    request.bold === true,
+    request.weight ?? 400,
     request.italic === true,
   ]);
 

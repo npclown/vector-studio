@@ -1,3 +1,4 @@
+import type { TextFaceWeight } from '@vector-studio/contracts';
 import type { Editor, TextRun } from '@vector-studio/editor-core';
 import {
   referenceStyle,
@@ -397,7 +398,7 @@ export function placeReference(
       nodeText,
       fontList: layout.fontLists[run]!,
       size: drawn === undefined ? node.runs[run]!.size * scale : displayedSize(drawn, dpr),
-      bold: node.runs[run]!.bold === true,
+      weight: node.runs[run]!.weight as TextFaceWeight | undefined,
       italic: node.runs[run]!.italic === true,
       letterSpacing: node.letterSpacing,
       lineHeight: node.lineHeight,
@@ -526,7 +527,7 @@ export async function readReference(pngBase64: string): Promise<FrameCrop> {
 }
 
 function runKey(fontList: string, run: TextRun): string {
-  return JSON.stringify([fontList, run.size, run.bold === true, run.italic === true]);
+  return JSON.stringify([fontList, run.size, run.weight ?? 400, run.italic === true]);
 }
 
 /** The flowed DOM block of the leaf `id` at its displayed size (positions, recorded only). */
@@ -543,7 +544,7 @@ export function flowedReference(editor: Editor, id: string): FlowedReference {
       nodeText: node.runs.map((value) => value.text).join(''),
       fontList: layout.fontLists[run]!,
       size: node.runs[run]!.size * scale,
-      bold: node.runs[run]!.bold === true,
+      weight: node.runs[run]!.weight as TextFaceWeight | undefined,
       italic: node.runs[run]!.italic === true,
       letterSpacing: node.letterSpacing,
       lineHeight: node.lineHeight,

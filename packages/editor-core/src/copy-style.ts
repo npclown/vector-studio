@@ -282,9 +282,10 @@ function styled(node: NodeV8, style: CopiedStyle): NodeV8 {
       const { run, ...props } = style.text;
       Object.assign(next, props, {
         runs: restyleText(node.runs, 0, textLength(node.runs), {
-          bold: false,
+          weight: 400,
           italic: false,
           underline: false,
+          strikethrough: false,
           ...run,
         }),
       });
@@ -351,11 +352,11 @@ const rootFills = ({ overrides, symbol }: InstanceNodeV8): readonly Fill[] | und
     ? overrides[symbol]!.fills
     : undefined;
 
-/** What a text's layout depends on besides its characters: not its colours or underlines. */
+/** What a text's layout depends on besides its characters: not its colours or bars. */
 function typography({ runs, align, letterSpacing, lineHeight }: TextNodeV8): string {
   const spans: { style: string; length: number }[] = [];
-  for (const { text, family, size, bold, italic } of runs) {
-    const style = JSON.stringify([family, size, bold === true, italic === true]);
+  for (const { text, family, size, weight, italic } of runs) {
+    const style = JSON.stringify([family, size, weight ?? 400, italic === true]);
     const last = spans.at(-1);
     if (last?.style === style) last.length += text.length;
     else spans.push({ style, length: text.length });

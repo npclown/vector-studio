@@ -1,4 +1,5 @@
 import {
+  SCENE_TEXT_STRIKETHROUGH_RISE,
   SCENE_TEXT_UNDERLINE_OFFSET,
   SCENE_TEXT_UNDERLINE_THICKNESS,
 } from '@vector-studio/contracts';
@@ -150,22 +151,27 @@ export function clusterLocalBounds(cluster: SceneTextCluster, size: number): Sce
   };
 }
 
-/** V49-R1: a run's underline bar in local units, or null without one. */
-export function underlineLocalBounds(run: SceneTextRun): SceneBounds | null {
+/** V49-R1, V70-R1: a run's underline or strikethrough in local units, or null without one. */
+export function textBarLocalBounds(
+  run: SceneTextRun,
+  kind: 'underline' | 'strikethrough',
+): SceneBounds | null {
+  const bar = run[kind];
   const first = run.clusters[0];
-  if (run.underline === undefined || first === undefined) return null;
-  const minY = first.y + SCENE_TEXT_UNDERLINE_OFFSET * run.size;
+  if (bar === undefined || first === undefined) return null;
+  const top = kind === 'underline' ? SCENE_TEXT_UNDERLINE_OFFSET : -SCENE_TEXT_STRIKETHROUGH_RISE;
+  const minY = first.y + top * run.size;
   return {
-    minX: run.underline.x,
+    minX: bar.x,
     minY,
-    maxX: run.underline.x + run.underline.width,
+    maxX: bar.x + bar.width,
     maxY: minY + SCENE_TEXT_UNDERLINE_THICKNESS * run.size,
   };
 }
 
 /**
  * E28-K9: a text node's local bound, the union of its clusters' bounds and, since V-49, of its
- * underlines; null without a cluster
+ * underlines and strikethroughs; null without a cluster
  * or when the union is not finite.
  */
 export function getTextLocalBounds(
@@ -177,8 +183,10 @@ export function getTextLocalBounds(
   let maxY = Number.NEGATIVE_INFINITY;
   for (const run of node.runs) {
     const bounds = run.clusters.map((cluster) => clusterLocalBounds(cluster, run.size));
-    const underline = underlineLocalBounds(run);
-    if (underline !== null) bounds.push(underline);
+    for (const kind of ['underline', 'strikethrough'] as const) {
+      const bar = textBarLocalBounds(run, kind);
+      if (bar !== null) bounds.push(bar);
+    }
     for (const bound of bounds) {
       minX = Math.min(minX, bound.minX);
       maxX = Math.max(maxX, bound.maxX);

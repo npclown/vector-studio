@@ -2,6 +2,8 @@
 
 Status: DONE 2026-12-23 (#618; record in section 8), Full tier (two editor commands, a snapshot field, two default key bindings, user-visible behavior). Visualization-track item [V-54](d9-visualization-track.md#status-index). The user approved the item on 2026-12-23 ("어 진행해", to the coordinator's list that names "스타일 복사"). Questions V54-Q1 to Q6 (section 6) take the recommended option under the user's standing rule of 2026-10-24 (추천안 자동 채택, recommended option auto-adopted).
 
+Amended 2026-12-24 by [V-70](viz-v70-text-formatting-contract.md): a copied text style carries the weight and the strikethrough (S2).
+
 ## 1. What a user can do
 
 - Select one layer and choose **Copy style** in the right click menu, or press Ctrl+Alt+C (⌥⌘C on a Mac).
@@ -20,7 +22,7 @@ Status: DONE 2026-12-23 (#618; record in section 8), Full tier (two editor comma
 | Stroke: paint, width, caps, joins, dash, or none | nodes with a `stroke` field, instances (S5) | the same types |
 | Corner radii | rectangles | rectangles |
 | Line arrows | lines | lines |
-| Text: family, size, bold, italic, underline of the first run; alignment, letter spacing, line height | text | text, over all its runs |
+| Text: family, size, weight, italic, underline, strikethrough of the first run; alignment, letter spacing, line height | text | text, over all its runs |
 | Colour style and variable bindings | S6 | S6 |
 
 A part the source's type does not have leaves the target's own value. Except as S2, S4 and S5 say, a part it has but which is empty (no fill, no stroke, no effect) empties the target's, so the target ends up looking like the source. A target that takes no part is skipped without an error. When a part is not applied, the target's own bindings of it stay. Name, frame, rotation, constraints, visibility, lock, layout, layout grids, path data and a text's sizing mode and characters are never part of a style.
