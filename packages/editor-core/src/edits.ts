@@ -494,6 +494,9 @@ export function applyEdit(
     case 'createColorStyle':
     case 'updateColorStyle':
     case 'removeColorStyle':
+    case 'createTextStyle':
+    case 'updateTextStyle':
+    case 'removeTextStyle':
     case 'createVariable':
     case 'updateVariable':
     case 'removeVariable':

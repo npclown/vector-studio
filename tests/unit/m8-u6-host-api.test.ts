@@ -138,6 +138,8 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'SvgImportOptions',
     'SvgTextMeasure',
     'SvgTextRun',
+    // V-81 (text styles) adds the command input of a typography.
+    'TypographyInput',
     'extensionCommand',
     'isSvgText',
     'layoutGridLines',

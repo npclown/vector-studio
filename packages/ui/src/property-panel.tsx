@@ -115,6 +115,7 @@ import {
   TEXT_ALIGN_NAMES,
   TEXT_FLAG_BUTTONS,
   TEXT_WEIGHT_NAMES,
+  TEXT_WEIGHTS,
   TEXT_SIZINGS,
   TEXT_SIZING_NAMES,
   TRANSFORM_FIELDS,
@@ -186,7 +187,7 @@ import {
   visibleOverrideCommand,
 } from './variant-model.js';
 import { RowBinding, type BindRun } from './style-controls.js';
-import { bindingState, tablesOfDocument } from './styles-model.js';
+import { bindingState, createTextStyleCommand, tablesOfDocument } from './styles-model.js';
 
 // MVP M8 contract, section 7.3 (M8-R1 to M8-R5, M8-U5): the property panel. Under the moved M4
 // appearance panel come the transform, layer (name and visibility), line, constraint, text and
@@ -427,8 +428,6 @@ function ConstraintSection({
   );
 }
 
-const TEXT_WEIGHTS = Object.keys(TEXT_WEIGHT_NAMES) as (keyof typeof TEXT_WEIGHT_NAMES)[];
-
 /** A toggle of the text; a press keeps the canvas's focus and text selection (V49-U1). */
 function TextToggle({
   name,
@@ -497,7 +496,7 @@ function TextStyleButtons({
   // V70-E5: the toggle leaves locked texts alone.
   const free = texts.filter((node) => !lockedInTree(document, node.id));
   return (
-    <div role="group" aria-label="Text style" style={{ display: 'flex', gap: 4 }}>
+    <div role="group" aria-label="Text formatting" style={{ display: 'flex', gap: 4 }}>
       {TEXT_FLAG_BUTTONS.map(({ key, label }) => (
         <TextToggle
           key={key}
@@ -581,6 +580,20 @@ function TextSection({
   };
   return (
     <Section legend="Text">
+      {/* V81-U1: the text style the whole of each selected text follows. */}
+      <Row>
+        <span aria-hidden="true" style={{ fontSize: 11, opacity: 0.7 }}>
+          Text style
+        </span>
+        <RowBinding
+          binder={{ tables, run: bindRun }}
+          nodes={texts}
+          bindingKey="textStyle"
+          label="Text style"
+          testId="text-style"
+          create={createTextStyleCommand(tables, texts[0]!)}
+        />
+      </Row>
       <Row end>
         <Choice
           label="Text sizing"

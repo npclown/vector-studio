@@ -1,13 +1,15 @@
-import { sameTextStyle } from './text-style.js';
+import { mapRuns, sameTypography, typographyOf, withRunTypography } from './text-style.js';
 import type {
   BindingKey,
   BindingRef,
   Color,
   ColorStyle,
   DocumentV8,
+  NamedTextStyle,
   NodeV8,
   Paint,
   TextRun,
+  Typography,
   Variable,
   VariableSet,
 } from './types.js';
@@ -24,11 +26,14 @@ export const BINDING_KEYS: readonly BindingKey[] = Object.freeze([
   'opacity',
   'strokeWidth',
   'cornerRadius',
+  'textStyle',
 ]);
 
 /** The most colour styles, and the most variables (V39-S1, S2). */
 export const MAX_COLOR_STYLES = 1000;
 export const MAX_VARIABLES = 1000;
+/** The most text styles (V81-S1). */
+export const MAX_TEXT_STYLES = 1000;
 /** The most modes of the variable set (V39-S2). */
 export const MAX_VARIABLE_MODES = 16;
 /** The longest style, variable or mode name in UTF-16 units (V39-S3). */
@@ -66,6 +71,7 @@ export function bindingKeyAllowed(type: string, key: BindingKey): boolean {
     case 'strokeWidth':
       return STROKE_TYPES.has(type);
     case 'text':
+    case 'textStyle':
       return type === 'text';
     case 'opacity':
       return true;
@@ -82,18 +88,25 @@ export function isPaintKey(key: BindingKey): boolean {
 /** The tables a binding resolves against: a document's, or a draft's. */
 export type BindingTables = Readonly<{
   colorStyles?: readonly ColorStyle[];
+  textStyles?: readonly NamedTextStyle[];
   variables?: VariableSet;
 }>;
+
+/** The value of a bound property: a typography for `textStyle`. */
+export type BindingValue = Paint | number | Typography;
 
 /** What a reference names, or null when it names nothing. */
 export type BindingTarget =
   | Readonly<{ kind: 'style'; style: ColorStyle }>
+  | Readonly<{ kind: 'textStyle'; style: NamedTextStyle }>
   | Readonly<{ kind: 'variable'; variable: Variable }>;
 
 export function bindingTarget(tables: BindingTables, ref: BindingRef): BindingTarget | null {
   if ('style' in ref) {
     const style = tables.colorStyles?.find((entry) => entry.id === ref.style);
-    return style === undefined ? null : { kind: 'style', style };
+    if (style !== undefined) return { kind: 'style', style };
+    const text = tables.textStyles?.find((entry) => entry.id === ref.style);
+    return text === undefined ? null : { kind: 'textStyle', style: text };
   }
   const variable = tables.variables?.items.find((entry) => entry.id === ref.variable);
   return variable === undefined ? null : { kind: 'variable', variable };
@@ -112,9 +125,12 @@ export function bindingRange(key: BindingKey): readonly [number, number] {
 /**
  * Whether `target` may bind `key` at all (V39-S4's reference column, E3's `binding-type`): a
  * style or colour variable on a paint key, a style with a solid paint on `text`, a number
- * variable on a number key.
+ * variable on a number key, a text style on `textStyle` alone (V81-S3).
  */
 export function bindingTypeFits(target: BindingTarget, key: BindingKey): boolean {
+  if (key === 'textStyle' || target.kind === 'textStyle') {
+    return key === 'textStyle' && target.kind === 'textStyle';
+  }
   if (target.kind === 'style') {
     if (!isPaintKey(key)) return false;
     return key !== 'text' || isColor(target.style.paint);
@@ -136,10 +152,27 @@ export function bindingRangeFits(target: BindingTarget, key: BindingKey): boolea
 export function resolvedValue(
   target: BindingTarget,
   mode: string | undefined,
-): Paint | number | undefined {
+): BindingValue | undefined {
   if (target.kind === 'style') return target.style.paint;
+  if (target.kind === 'textStyle') return typographyFields(target.style);
   if (mode === undefined || !Object.hasOwn(target.variable.values, mode)) return undefined;
   return target.variable.values[mode];
+}
+
+function typographyFields(style: Typography): Typography {
+  const { family, size, weight, italic, letterSpacing, lineHeight } = style;
+  return {
+    family,
+    size,
+    ...(weight === undefined ? {} : { weight }),
+    ...(italic === undefined ? {} : { italic }),
+    letterSpacing,
+    lineHeight,
+  };
+}
+
+function isTypography(value: BindingValue): value is Typography {
+  return typeof value !== 'number' && 'lineHeight' in value;
 }
 
 /** Deep equality of two paints (V39-S5): per channel, gradients by kind, transform, stops, spread. */
@@ -161,9 +194,9 @@ export function samePaint(a: Paint, b: Paint): boolean {
 
 /**
  * The current value of a node's bound property, or null when the field is absent or null (or,
- * for `text`, the runs disagree; for `cornerRadius`, the radii differ).
+ * for `text` and `textStyle`, the runs disagree; for `cornerRadius`, the radii differ).
  */
-export function boundValue(node: NodeV8, key: BindingKey): Paint | number | null {
+export function boundValue(node: NodeV8, key: BindingKey): BindingValue | null {
   const record = node as Partial<Record<string, unknown>>;
   switch (key) {
     case 'fill': {
@@ -191,6 +224,8 @@ export function boundValue(node: NodeV8, key: BindingKey): Paint | number | null
       const first = node.runs[0]!.color;
       return node.runs.every((run) => samePaint(run.color, first)) ? first : null;
     }
+    case 'textStyle':
+      return node.type === 'text' ? typographyOf(node) : null;
   }
 }
 
@@ -210,22 +245,18 @@ export function bindingHolds(
   const actual = boundValue(node, key);
   if (expected === undefined || actual === null) return false;
   if (typeof expected === 'number' || typeof actual === 'number') return expected === actual;
+  if (isTypography(expected) || isTypography(actual)) {
+    return isTypography(expected) && isTypography(actual) && sameTypography(expected, actual);
+  }
   return samePaint(expected, actual);
 }
 
 /** Runs with `color` everywhere, adjacent runs of one style merged (M6a-S1). */
 export function recolourRuns(runs: readonly TextRun[], color: Color): TextRun[] {
-  const merged: TextRun[] = [];
-  for (const run of runs) {
-    const next = { ...run, color: { r: color.r, g: color.g, b: color.b, a: color.a } };
-    const last = merged[merged.length - 1];
-    if (last !== undefined && sameTextStyle(last, next)) {
-      merged[merged.length - 1] = { ...last, text: last.text + next.text };
-    } else {
-      merged.push(next);
-    }
-  }
-  return merged;
+  return mapRuns(runs, (run) => ({
+    ...run,
+    color: { r: color.r, g: color.g, b: color.b, a: color.a },
+  }));
 }
 
 /**
@@ -236,10 +267,16 @@ export function recolourRuns(runs: readonly TextRun[], color: Color): TextRun[] 
 export function withBoundValue(
   node: NodeV8,
   key: BindingKey,
-  value: Paint | number,
+  value: BindingValue,
   defaultStroke: (node: NodeV8) => Readonly<Record<string, unknown>>,
 ): NodeV8 | null {
   if (!bindingKeyAllowed(node.type, key)) return null;
+  if (key === 'textStyle') {
+    if (node.type !== 'text' || !isTypography(value)) return null;
+    const { letterSpacing, lineHeight } = value;
+    return { ...node, runs: withRunTypography(node.runs, value), letterSpacing, lineHeight };
+  }
+  if (isTypography(value)) return null;
   const record = node as unknown as Record<string, unknown>;
   const stroke = record.stroke as Record<string, unknown> | null | undefined;
   switch (key) {
@@ -272,10 +309,11 @@ export function withBoundValue(
   }
 }
 
-/** The table IDs of a document: styles, variables and modes (V39-S3). */
+/** The table IDs of a document: styles, variables and modes (V39-S3, V81-S1). */
 export function tableIds(document: BindingTables): string[] {
   return [
     ...(document.colorStyles ?? []).map((style) => style.id),
+    ...(document.textStyles ?? []).map((style) => style.id),
     ...(document.variables?.items ?? []).map((variable) => variable.id),
     ...(document.variables?.modes ?? []).map((mode) => mode.id),
   ];
@@ -285,6 +323,7 @@ export function tableIds(document: BindingTables): string[] {
 export function tablesOf(document: DocumentV8): BindingTables {
   return {
     ...(document.colorStyles === undefined ? {} : { colorStyles: document.colorStyles }),
+    ...(document.textStyles === undefined ? {} : { textStyles: document.textStyles }),
     ...(document.variables === undefined ? {} : { variables: document.variables }),
   };
 }
