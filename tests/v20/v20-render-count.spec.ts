@@ -490,7 +490,8 @@ test('V20-A04 rename and focus pins, and Tab through the rows', async ({ page })
   expect(forward.every((value, index) => index === 0 || value - forward[index - 1]! <= 1)).toBe(
     true,
   );
-  expect(forward[forward.length - 1]!).toBeGreaterThanOrEqual(3 * perView + 1);
+  // Exactly three stops per row: a control that leaves or joins the Tab order shows here.
+  expect(forward[forward.length - 1]!).toBe(3 * perView + 2);
   for (let index = 0; index < tabs; index += 1) await page.keyboard.press('Shift+Tab');
   expect(await position()).toBe(1);
 });
