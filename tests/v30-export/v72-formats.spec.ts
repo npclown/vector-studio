@@ -670,10 +670,13 @@ test('V72-A04, A07 what a batch leaves out, and its messages', async ({ page }) 
   await separate.check();
 
   // Glasses over each other double the copies: the last ones of 16 are over the limit (G3).
+  const glasses: string[] = [];
   for (const [index, x] of [0, 100].entries()) {
     for (let i = 0; i < 16; i += 1) {
       const frame = { x: x + 10, y: 10, width: 20, height: 20 };
-      await addEffects(page, await rectangle(page, boards[index]!, frame, GLASS), [blur(4)]);
+      const id = await rectangle(page, boards[index]!, frame, GLASS);
+      await addEffects(page, id, [blur(4)]);
+      glasses.push(id);
     }
   }
   const omitted = await page.evaluate(
@@ -727,6 +730,7 @@ test('V72-A04, A07 what a batch leaves out, and its messages', async ({ page }) 
   await page.evaluate(() => (window as unknown as { restore: () => void }).restore());
 
   // A layer over the limits of a scratch surface, on the second PDF page.
+  await ok(page, { type: 'deleteNodes', ids: glasses });
   const huge = { x: -9000, y: -9000, width: 19_000, height: 19_000 };
   const layer = await rectangle(page, boards[1]!, huge, RED);
   await ok(page, {
