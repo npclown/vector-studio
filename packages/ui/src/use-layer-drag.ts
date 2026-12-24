@@ -52,7 +52,7 @@ type Tree = Readonly<{
 }>;
 
 /** Swallows the click the current release makes, and no later one. */
-function swallowClick(): void {
+export function swallowClick(): void {
   const swallow = (event: Event) => {
     event.stopPropagation();
     event.preventDefault();
@@ -66,7 +66,7 @@ function swallowClick(): void {
  * After a drag that ended with its button held: swallows the click its release makes. A new
  * press, or a move that shows the release was missed, disarms it. Returns the disarm.
  */
-function swallowRelease(pointerId: number): () => void {
+export function swallowRelease(pointerId: number): () => void {
   const disarm = () => {
     window.removeEventListener('pointerup', up, true);
     window.removeEventListener('pointermove', move, true);
@@ -86,7 +86,7 @@ function swallowRelease(pointerId: number): () => void {
   return disarm;
 }
 
-const primaryHeld = (event: PointerEvent) => (event.buttons & 1) !== 0;
+export const primaryHeld = (event: PointerEvent) => (event.buttons & 1) !== 0;
 
 /** The live drag, and the handler that starts one from a press on a row. */
 export function useLayerDrag(tree: Tree): Readonly<{

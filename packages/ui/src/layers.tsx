@@ -16,12 +16,18 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type MouseEvent,
 } from 'react';
+import { ContextMenuView, refusalText, runItem } from './context-menu.js';
+import { layerMenuItems, type ContextMenuItem } from './context-menu-model.js';
 import {
+  ancestorIds,
   createLayerRowCache,
   layerRows,
+  layerSearchQuery,
+  searchLayerRows,
   lockCommand,
   mountedIndexes,
   windowRange,
@@ -39,9 +45,11 @@ import {
 } from './layer-model.js';
 import { Icon } from './icons.js';
 import { INDENT, insideAny } from './layer-drag.js';
+import { pageKeyStep, pageStepCommand } from './page-drag.js';
 import { countRender } from './render-probe.js';
 import { runAction, type ActionButton } from './toolbar-model.js';
 import { useLayerDrag } from './use-layer-drag.js';
+import { usePageDrag, type PageDragView } from './use-page-drag.js';
 
 // MVP M8 contract, section 7.2 (M8-L2 to L4, M8-Q7 (a)): the page list and the layer tree. Each
 // control commits through one public command, so a document edit is one undo step; an invalid
@@ -66,16 +74,42 @@ const LIST = {
   userSelect: 'none',
 } as const;
 const LIST_ROWS = { margin: 0, padding: 0 } as const;
+const SEARCH_INPUT = { flex: 1, minWidth: 0 } as const;
 // V48-D4: the host's accent colour, or the system's.
 const DROP_COLOR = 'var(--vs-accent, Highlight)';
 const DROP_LINE_PX = 2;
 
+/**
+ * V97-D2: the marks of entry `index` of the page list during a drag: the dragged page's button at
+ * half opacity, and a line on the edge of the entry beside the target gap. The line is an inset
+ * shadow, so the list keeps its size.
+ */
+function pageDragMarks(view: PageDragView | null, id: string, index: number, count: number) {
+  if (view === null) return {};
+  const edge =
+    view.gap === index ? 'before' : view.gap === count && index === count - 1 ? 'after' : null;
+  if (edge === null)
+    return view.id === id ? { 'data-page-dragged': '', style: { opacity: 0.5 } } : {};
+  const sign = edge === 'before' ? 1 : -1;
+  const offset = view.column ? `0 ${sign * DROP_LINE_PX}px` : `${sign * DROP_LINE_PX}px 0`;
+  return { 'data-page-drop': edge, style: { boxShadow: `inset ${offset} 0 ${DROP_COLOR}` } };
+}
+
 const documentOf = (snapshot: EditorSnapshot) => snapshot.document;
 
-/** Shows the code of the last refused command until the next command succeeds. */
-function useRefusal(): [string | null, (result: CommandResult | null) => void] {
+/**
+ * Shows the code of the last refused command until the next command succeeds; `notice` gives a
+ * refusal other words (V96-M4).
+ */
+function useRefusal(): [
+  string | null,
+  (result: CommandResult | null, notice?: string | null) => void,
+] {
   const [refusal, setRefusal] = useState<string | null>(null);
-  return [refusal, (result) => setRefusal(result !== null && !result.ok ? result.code : null)];
+  return [
+    refusal,
+    (result, notice) => setRefusal(result !== null && !result.ok ? (notice ?? result.code) : null),
+  ];
 }
 
 /** `opening` counts the starts: a restart gets a new textbox, which takes the focus again. */
@@ -127,9 +161,12 @@ function NameInput({
   onChange,
   onCommit,
   onCancel,
+  marks = {},
 }: Readonly<{
   label: string;
   draft: Draft;
+  /** V97-D2: the drop mark of a page's textbox. */
+  marks?: Readonly<{ 'data-page-drop'?: string; style?: CSSProperties }>;
   onChange: (value: string) => void;
   onCommit: () => void;
   onCancel: () => void;
@@ -148,7 +185,8 @@ function NameInput({
       // A double-click opened it to type in.
       autoFocus
       value={draft.value}
-      style={NAME_INPUT}
+      {...marks}
+      style={{ ...NAME_INPUT, ...marks.style }}
       // V94-U4: typing replaces the name.
       onFocus={(event) => event.currentTarget.select()}
       onChange={(event) => onChange(event.target.value)}
@@ -204,10 +242,24 @@ export function PageList() {
   const { draft } = rename;
   /** The row that took the first click of the current series, if one did. */
   const clicked = useRef<string | null>(null);
+  /** V97-D3: a drag ended the click series, so the next click on a row counts as a first one. */
+  const fresh = useRef(false);
+  /** The click after a drag opens no rename, whatever its count. */
+  const single = useRef(false);
+  const nav = useRef<HTMLElement | null>(null);
+  const drag = usePageDrag({
+    nav,
+    pages,
+    send: (command) => show(execute(command)),
+    onStart: () => {
+      clicked.current = null;
+      fresh.current = true;
+    },
+  });
   return (
     <div role="group" aria-label="pages" style={PAGES}>
-      <nav data-testid="pages" style={ROW}>
-        {pageButtons(pages, active).map((button) =>
+      <nav ref={nav} data-testid="pages" style={ROW}>
+        {pageButtons(pages, active).map((button, index) =>
           draft !== null && draft.id === button.id ? (
             <NameInput
               key={button.testId}
@@ -216,6 +268,7 @@ export function PageList() {
               onChange={rename.change}
               onCommit={rename.commit}
               onCancel={rename.cancel}
+              marks={pageDragMarks(drag.view, button.id, index, pages.length)}
             />
           ) : (
             <button
@@ -223,12 +276,27 @@ export function PageList() {
               type="button"
               data-testid={button.testId}
               aria-pressed={button.pressed}
+              {...pageDragMarks(drag.view, button.id, index, pages.length)}
+              onPointerDown={(event) => drag.onPointerDown(event, button.id)}
+              onKeyDown={(event) => {
+                const step = pageKeyStep(event);
+                if (step === 0) return;
+                // Alt+ArrowLeft and Alt+ArrowRight are the browser's back and forward.
+                event.preventDefault();
+                const command = pageStepCommand(pages, button.id, step);
+                // React keeps the focus on the button it moves.
+                if (command !== null) show(execute(command));
+              }}
               onClick={(event) => {
-                if (event.detail <= 1) clicked.current = button.id;
+                if (event.detail <= 1 || fresh.current) clicked.current = button.id;
+                // The browser may count this click as the second of the series the drag was in.
+                single.current = fresh.current && event.detail > 1;
+                fresh.current = false;
                 if (clicked.current === button.id) show(execute(button.command));
               }}
               onDoubleClick={() => {
-                if (clicked.current === button.id) rename.start(button.id, button.label);
+                if (single.current) single.current = false;
+                else if (clicked.current === button.id) rename.start(button.id, button.label);
               }}
             >
               {button.label}
@@ -239,6 +307,8 @@ export function PageList() {
       <Actions
         buttons={pageActions(pages, active)}
         onRun={(button, event) => {
+          // A press on an action starts or continues a series of its own (V97-D3).
+          fresh.current = false;
           if (event.detail > 1) return;
           clicked.current = null;
           show(runPageAction(execute, button));
@@ -257,6 +327,10 @@ export function PageList() {
 export type LayerTreeProps = Readonly<{
   /** The tree's CSS height: 240 px by default (M8-N3), or e.g. `'100%'` to fill its parent. */
   height?: number | string;
+  /** V96-S1: a field above the list that finds layers by name. Off by default. */
+  search?: boolean;
+  /** V96-M1: a right click menu on the rows, styled as `CanvasContextMenu`. Off by default. */
+  rowMenu?: boolean;
 }>;
 
 /** Shift or Mod (Ctrl or Meta), as the canvas reads them, toggles a row in the selection. */
@@ -401,6 +475,71 @@ const LayerRowItem = memo(function LayerRowItem({
   );
 });
 
+/** Where the row menu is open: CSS px in the window, and the row it was opened on. */
+type RowMenuAt = Readonly<{ left: number; top: number; id: string }>;
+
+/**
+ * The menu of a layer row (V96-M2 to M4), mounted while it is open: the canvas menu's items for
+ * the selection and "Rename". `onDone` follows every close that returns the focus, after a
+ * picked command has run; `renamed` is true when the pick opened a name field instead.
+ */
+function LayerRowMenu({
+  at,
+  onClose,
+  onDone,
+  onRename,
+  report,
+}: Readonly<{
+  at: RowMenuAt;
+  onClose: () => void;
+  onDone: (renamed: boolean) => void;
+  onRename: (id: string) => void;
+  report: (result: CommandResult | null, notice: string | null) => void;
+}>) {
+  const editor = useEditor();
+  const execute = useEditorCommands();
+  const snapshot = useEditorSelector((value) => value);
+  const renamed = useRef(false);
+  const groups = layerMenuItems(snapshot, (id) => {
+    renamed.current = true;
+    onRename(id);
+  });
+  // Stable while the menu is open: the view listens for outside presses with it.
+  const latest = useRef({ onClose, onDone });
+  useLayoutEffect(() => {
+    latest.current = { onClose, onDone };
+  });
+  const [close] = useState(() => (refocus: boolean) => {
+    latest.current.onClose();
+    if (refocus) latest.current.onDone(false);
+  });
+  // Something else emptied the selection under the menu: nothing is left to act on.
+  const empty = groups.length === 0;
+  useEffect(() => {
+    if (empty) latest.current.onClose();
+  }, [empty]);
+  const pick = (entry: ContextMenuItem) => {
+    onClose();
+    // A command runs before the first pause of `runItem`, so `onDone` sees its result.
+    const running = runItem(editor, execute, entry, { x: 0, y: 0 });
+    onDone(renamed.current);
+    void running.then((result) => {
+      if (!renamed.current) report(result, refusalText(result));
+    });
+  };
+  return (
+    <ContextMenuView
+      at={at}
+      fixed
+      label="layer"
+      testId="layer-context-menu"
+      groups={groups}
+      onClose={close}
+      onPick={pick}
+    />
+  );
+}
+
 /** The index of the row that contains `target`, from its `data-index`, or null. */
 function rowIndexOf(target: EventTarget | null): number | null {
   if (!(target instanceof Element)) return null;
@@ -434,10 +573,20 @@ function rowIndexOf(target: EventTarget | null): number | null {
  * V-48: dragging a row moves it, or the selection it is in, to the shown line or into the outlined
  * container, with one `moveNodes` (contract docs/plans/viz-v48-layer-drag-contract.md).
  *
+ * V-96 (contract docs/plans/viz-v96-layer-search-menu-contract.md): with `search`, a field above
+ * the list (`layer-search`) shows the layers of the page whose name contains its text, flat and in
+ * the tree's order, with their number (`layer-search-count`); emptying it opens the tree at the
+ * selection. With `rowMenu`, a right click on a row selects it, unless it is selected, and opens
+ * a menu (`layer-context-menu`) with the canvas menu's items and "Rename".
+ *
  * V-25: `height` sets the tree's height (default 240 px, M8-N3); a host that sizes the tree
  * itself passes `'100%'` and gives the parent a definite height.
  */
-export function LayerTree({ height = TREE_HEIGHT }: LayerTreeProps = {}) {
+export function LayerTree({
+  height = TREE_HEIGHT,
+  search = false,
+  rowMenu = false,
+}: LayerTreeProps = {}) {
   countRender('layers');
   const execute = useEditorCommands();
   const document = useEditorSelector(documentOf);
@@ -446,9 +595,15 @@ export function LayerTree({ height = TREE_HEIGHT }: LayerTreeProps = {}) {
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const [refusal, show] = useRefusal();
   const [cache] = useState(createLayerRowCache);
+  // V96-S2: the search text (React state, as the expansions) and its query; '' shows the tree.
+  const [text, setText] = useState('');
+  const query = search ? layerSearchQuery(text) : '';
   const rows = useMemo(
-    () => layerRows(document, active, expanded, selection, cache),
-    [document, active, expanded, selection, cache],
+    () =>
+      query === ''
+        ? layerRows(document, active, expanded, selection, cache)
+        : searchLayerRows(document, active, query, selection, cache),
+    [document, active, expanded, selection, cache, query],
   );
   const rename = useRename(
     (id, value) => {
@@ -492,13 +647,12 @@ export function LayerTree({ height = TREE_HEIGHT }: LayerTreeProps = {}) {
     () =>
       editor.subscribe((event) => {
         if (event.type !== 'request' || event.request !== 'rename') return;
-        const { nodes } = editor.getSnapshot().document;
-        const node = nodes[event.id]!;
-        const above: string[] = [];
-        for (let up = nodes[node.parent]; up !== undefined; up = nodes[up.parent]) {
-          above.push(up.id);
-        }
-        setExpanded((current) => new Set([...current, ...above]));
+        const current = editor.getSnapshot().document;
+        const node = current.nodes[event.id]!;
+        const above = ancestorIds(current, node.id);
+        // V96-S6: the row shows in the tree, not among the results of a search.
+        setText('');
+        setExpanded((open) => new Set([...open, ...above]));
         latest.current.rename.start(node.id, node.name);
       }),
     [editor],
@@ -541,6 +695,52 @@ export function LayerTree({ height = TREE_HEIGHT }: LayerTreeProps = {}) {
     return () => observer.disconnect();
   }, []);
 
+  // V96-S5: when the query becomes empty the tree opens at the selection, and the topmost
+  // selected row is brought into view once its rows are laid out.
+  const searchField = useRef<HTMLInputElement | null>(null);
+  const reveal = useRef(false);
+  const changeSearch = (value: string) => {
+    if (value === text) return;
+    // An open name field would take the focus when its row comes back.
+    if (draft !== null) rename.cancel();
+    if (query !== '' && layerSearchQuery(value) === '') {
+      const above = selection.flatMap((id) => ancestorIds(document, id));
+      setExpanded((open) => new Set([...open, ...above]));
+      reveal.current = true;
+    }
+    // New results show from their first row.
+    if (search && layerSearchQuery(value) !== query && layerSearchQuery(value) !== '') {
+      if (list.current !== null) list.current.scrollTop = 0;
+    }
+    setText(value);
+  };
+  useLayoutEffect(() => {
+    if (!reveal.current || query !== '' || rowHeight === null) return;
+    reveal.current = false;
+    const element = list.current;
+    const index = rows.findIndex((row) => row.selected);
+    if (element === null || index < 0) return;
+    const top = index * rowHeight;
+    if (top < element.scrollTop || top + rowHeight > element.scrollTop + element.clientHeight) {
+      element.scrollTop = Math.max(0, top - (element.clientHeight - rowHeight) / 2);
+    }
+  });
+
+  // V96-M1 and M4: the row menu, and the row that gets the focus once it has closed.
+  const [menu, setMenu] = useState<RowMenuAt | null>(null);
+  const [refocus, setRefocus] = useState<Readonly<{ id: string }> | null>(null);
+  useLayoutEffect(() => {
+    if (refocus === null) return;
+    setRefocus(null);
+    const names = [
+      ...(list.current?.querySelectorAll<HTMLElement>('button[data-testid^="layer-name-"]') ?? []),
+    ];
+    const target =
+      names.find((name) => name.getAttribute('data-testid') === `layer-name-${refocus.id}`) ??
+      names.find((name) => name.getAttribute('aria-pressed') === 'true');
+    target?.focus({ preventScroll: true });
+  }, [refocus]);
+
   const { view: drag, onPointerDown } = useLayerDrag({
     list,
     document,
@@ -551,6 +751,33 @@ export function LayerTree({ height = TREE_HEIGHT }: LayerTreeProps = {}) {
     show,
   });
   const drop = drag?.drop ?? null;
+  const onContextMenu = (event: MouseEvent<HTMLUListElement>) => {
+    const { target } = event;
+    // An open name field keeps the browser's menu for its text, as does the list below the rows.
+    if (!(target instanceof Element) || target.closest('input') !== null) return;
+    const item = target.closest('li[data-index]');
+    const index = rowIndexOf(item);
+    const row = index === null ? undefined : rows[index];
+    if (item === null || row === undefined) return;
+    event.preventDefault();
+    // No menu, the browser's neither, in the middle of a row press or drag (a Mac Ctrl+click
+    // holds the primary button too, and opens it).
+    if (drag !== null || ((event.buttons & 1) !== 0 && !event.ctrlKey)) return;
+    if (!row.selected) {
+      const result = execute(rowClickCommand(selection, row.id, false));
+      show(result);
+      if (!result.ok) return;
+    }
+    // The menu key or Shift+F10 on a focused control: no pointer position (a right button press
+    // reports button 2; a Mac Ctrl+click button 0 with Ctrl). The menu opens below the row.
+    const keyboard = event.button !== 2 && !event.ctrlKey;
+    const box = item.getBoundingClientRect();
+    setMenu({
+      id: row.id,
+      left: keyboard ? box.left + row.depth * INDENT + 16 : event.clientX,
+      top: keyboard ? box.bottom : event.clientY,
+    });
+  };
 
   const count = rows.length;
   const range = windowRange(count, rowHeight, view.scrollTop, view.height);
@@ -579,6 +806,47 @@ export function LayerTree({ height = TREE_HEIGHT }: LayerTreeProps = {}) {
           onRun={(button) => show(runAction(execute, button))}
         />
       </div>
+      {search ? (
+        <div role="search" data-testid="layer-search-row" style={ROW}>
+          <input
+            ref={searchField}
+            type="text"
+            data-testid="layer-search"
+            aria-label="Search layers"
+            placeholder="Search layers"
+            autoComplete="off"
+            spellCheck={false}
+            value={text}
+            style={SEARCH_INPUT}
+            onChange={(event) => changeSearch(event.target.value)}
+            onKeyDown={(event) => {
+              // The key belongs to the input method (as V58-R2).
+              if (event.nativeEvent.isComposing || event.key !== 'Escape' || text === '') return;
+              event.preventDefault();
+              changeSearch('');
+            }}
+          />
+          {text === '' ? null : (
+            <button
+              type="button"
+              data-testid="layer-search-clear"
+              aria-label="Clear search"
+              title="Clear search"
+              onClick={() => {
+                changeSearch('');
+                searchField.current?.focus();
+              }}
+            >
+              ×
+            </button>
+          )}
+        </div>
+      ) : null}
+      {query === '' ? null : (
+        <output role="status" data-testid="layer-search-count">
+          {rows.length === 0 ? 'No layers found' : `${rows.length} found`}
+        </output>
+      )}
       {refusal === null ? null : (
         <output role="status" data-testid="layers-refusal">
           {refusal}
@@ -592,7 +860,9 @@ export function LayerTree({ height = TREE_HEIGHT }: LayerTreeProps = {}) {
               ? LIST_ROWS
               : { ...LIST_ROWS, position: 'relative', height: count * rowHeight }
           }
-          onPointerDown={onPointerDown}
+          // V96-S4: a drop position among results names no place in the tree.
+          onPointerDown={query === '' ? onPointerDown : undefined}
+          onContextMenu={rowMenu ? onContextMenu : undefined}
           onFocus={(event) => {
             const index = rowIndexOf(event.target);
             setFocusedId(index === null ? null : (rows[index]?.id ?? null));
@@ -638,6 +908,18 @@ export function LayerTree({ height = TREE_HEIGHT }: LayerTreeProps = {}) {
           />
         )}
       </div>
+      {menu === null ? null : (
+        <LayerRowMenu
+          at={menu}
+          onClose={() => setMenu(null)}
+          onDone={(renamed) => setRefocus(renamed ? null : { id: menu.id })}
+          onRename={(id) => {
+            const row = rows.find((entry) => entry.id === id);
+            if (row !== undefined) rename.start(row.id, row.name);
+          }}
+          report={show}
+        />
+      )}
     </section>
   );
 }
