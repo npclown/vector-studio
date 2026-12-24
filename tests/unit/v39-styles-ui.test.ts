@@ -80,16 +80,15 @@ describe('V39-A07 the style menus and panel model', () => {
     expect(bindingState(tables, two, 'fill')).toEqual({ state: 'mixed' });
   });
 
-  it('lists styles and colour variables for paints, gradients not for text', () => {
-    const names = (key: 'fill' | 'text') => paintOptions(tables, key).map((o) => o.label.name);
-    expect(names('fill')).toEqual(['Color 1', 'Ramp', 'Primary']);
-    expect(names('text')).toEqual(['Color 1', 'Primary']);
-    expect(paintOptions(tables, 'fill')[1]!.label).toEqual({
+  it('lists styles and colour variables for paints', () => {
+    const names = paintOptions(tables).map((o) => o.label.name);
+    expect(names).toEqual(['Color 1', 'Ramp', 'Primary']);
+    expect(paintOptions(tables)[1]!.label).toEqual({
       name: 'Ramp',
       swatch: 'linear-gradient(90deg, rgba(255, 0, 0, 1) 0%, rgba(0, 0, 255, 0.5) 100%)',
       value: 'Gradient',
     });
-    expect(paintOptions({}, 'fill')).toEqual([]);
+    expect(paintOptions({})).toEqual([]);
   });
 
   it('lists number variables in range in every mode', () => {

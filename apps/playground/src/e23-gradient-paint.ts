@@ -541,7 +541,11 @@ function placements(snapshot: RenderSceneSnapshot, camera: RenderCamera): E28Pla
           mode: snapped ? 'snapped' : 'general',
           corner: snap === null ? null : [snap.px, snap.py],
           map,
-          color: { ...run.color, a: run.color.a * item.opacity },
+          // A gradient (V-85) has no one colour; its spec computes the paint itself.
+          color:
+            'kind' in run.color
+              ? { r: 0, g: 0, b: 0, a: 0 }
+              : { ...run.color, a: run.color.a * item.opacity },
         });
       });
     });

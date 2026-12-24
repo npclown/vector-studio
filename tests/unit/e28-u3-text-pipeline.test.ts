@@ -199,10 +199,10 @@ describe('E28 U3 text modules (section 4, Text pipeline; E28-A07 hash part)', ()
       layer: hash(TEXT_LAYER_SHADER),
       clipLayer: hash(TEXT_CLIP_LAYER_SHADER),
     }).toEqual({
-      plain: '7da39a8ecef9ccfb2a17c1394d52b531047d418467d96e41fc5806012c194103',
-      clip: '5de1217cf9f218c240631be67238463e134d71514b5f67df69be8161567d18d6',
-      layer: 'ac40eb0dc10e87c8da006770af997242416eaf0e66db975eb03578124fbc05a8',
-      clipLayer: '5384120bd60bb4e9ee7afa9ffe16a5424f7bdea83ef640c964e0fd359ee210f0',
+      plain: '13ce09c0aa6b0bc77d466ece13fd982a0bbfe9ff1ab8cb8cf127f02fa96a2e38',
+      clip: '864790ca440facaea05cae4f6a13b014ffcb45c4c58d209d267a3d82ff53a007',
+      layer: '42c1d52e72e39c9d421c20ce0c9c6c2d6bd223e7ad935d0a2f10174f28a4f40a',
+      clipLayer: '9511443d9e1527631fd2afe92906fc97aa88c4b61aa295b39866c80f7202f96d',
     });
   });
 
@@ -225,9 +225,9 @@ describe('E28 U3 text modules (section 4, Text pipeline; E28-A07 hash part)', ()
     expect(TEXT_SHADER).toContain('clamp(input.bitmap, vec2f(0.5)');
   });
 
-  it('keys the variants under e28-text-v1 (V-49) with the clip and layer suffixes', () => {
+  it('keys the variants under e28-text-v2 (V-85) with the clip and layer suffixes', () => {
     expect(textPipelineKey('bgra8unorm', 4, true)).toEqual({
-      shaderKey: 'e28-text-v1',
+      shaderKey: 'e28-text-v2',
       layoutKey: 'e28-text-v0',
       vertexLayoutKey: 'none-6-v0',
       targetFormat: 'bgra8unorm',
@@ -235,12 +235,12 @@ describe('E28 U3 text modules (section 4, Text pipeline; E28-A07 hash part)', ()
       sampleCount: 4,
     });
     expect(textPipelineKey('rgba8unorm', 1, false, 'clip-layer')).toMatchObject({
-      shaderKey: 'e28-text-v1+clip-v0+layer-v0',
+      shaderKey: 'e28-text-v2+clip-v0+layer-v0',
       layoutKey: 'e28-text-v0+p4-clip-v0+e25-layer-v0',
       renderStateKey: 'premultiplied-source-over/no-depth/no-cull/triangle-list-v1',
       sampleCount: 1,
     });
-    expect(textPipelineKey('bgra8unorm', 4, false, 'clip').shaderKey).toBe('e28-text-v1+clip-v0');
+    expect(textPipelineKey('bgra8unorm', 4, false, 'clip').shaderKey).toBe('e28-text-v2+clip-v0');
     expect(textPipelineKey('bgra8unorm', 4, false, 'layer').layoutKey).toBe(
       'e28-text-v0+e25-layer-v0',
     );

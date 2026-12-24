@@ -263,6 +263,9 @@ class Converter {
   private hasText = false;
   private readonly useStack: string[] = [];
 
+  /** V85-E5: the text gradients whose transform is still in page space. */
+  private readonly pageGradients = new Set<Paint>();
+
   constructor(
     private readonly root: XmlElement,
     private readonly options: SvgImportOptions,
@@ -1023,6 +1026,13 @@ class Converter {
     };
   }
 
+  /** Whether two runs of a text have one style, their gradients in one space (V85-E5). */
+  private sameRun(a: TextRunStyle, b: TextRunStyle): boolean {
+    return (
+      sameTextStyle(a, b) && this.pageGradients.has(a.color) === this.pageGradients.has(b.color)
+    );
+  }
+
   private text(
     element: XmlElement,
     ctm: Matrix,
@@ -1043,7 +1053,7 @@ class Converter {
       for (const child of node.children) {
         if (!isElement(child)) {
           pieces.push({
-            ...this.runStyle(node, nodeStyle),
+            ...this.runStyle(node, nodeStyle, ctm),
             text: collapse(child.text, preserve),
             newline: false,
           });
@@ -1063,7 +1073,7 @@ class Converter {
           anchor = { x: x ?? 0, y: y ?? 0 };
           lineY = y;
         } else if (y !== null && lineY !== null && y !== lineY) {
-          pieces.push({ ...this.runStyle(child, childStyle), text: '', newline: true });
+          pieces.push({ ...this.runStyle(child, childStyle, ctm), text: '', newline: true });
           lineY = y;
         }
         const space = child.attributes.get('xml:space');
@@ -1093,7 +1103,7 @@ class Converter {
       if (text === '' || piece.size <= 0) continue;
       total += text;
       const last = runs[runs.length - 1];
-      if (last !== undefined && sameTextStyle(last, piece)) last.text += text;
+      if (last !== undefined && this.sameRun(last, piece)) last.text += text;
       else runs.push({ text, ...textStyleOf(piece) });
     }
     if (!preserve) {
@@ -1123,7 +1133,7 @@ class Converter {
     const merged: typeof sized = [];
     for (const run of sized) {
       const last = merged[merged.length - 1];
-      if (last !== undefined && sameTextStyle(last, run)) last.text += run.text;
+      if (last !== undefined && this.sameRun(last, run)) last.text += run.text;
       else merged.push({ ...run });
     }
     for (const run of merged) this.textUnits += run.text.length;
@@ -1162,6 +1172,21 @@ class Converter {
       height,
     };
     if (!Object.values(frame).every(Number.isFinite)) return null;
+    // V85-E5: the frame is known now, so a gradient in page space maps into its unit box, and runs
+    // that become equal merge again.
+    const toUnit = invert(
+      multiply(localTransform(frame, rotation), [frame.width, 0, 0, frame.height, 0, 0]),
+    );
+    const placed: TextRun[] = [];
+    for (const run of merged) {
+      const color = this.inFrame(run.color, toUnit);
+      const last = placed.at(-1);
+      if (last !== undefined && sameTextStyle(last, { ...run, color })) {
+        placed[placed.length - 1] = { ...last, text: last.text + run.text };
+      } else {
+        placed.push({ ...run, color });
+      }
+    }
     this.hasText = true;
     this.counted();
     return {
@@ -1169,10 +1194,41 @@ class Converter {
       name: label,
       frame,
       rotation,
-      runs: merged,
+      runs: placed,
       align,
       opacity: parseOpacity(style.opacity),
     };
+  }
+
+  /** V85-E5: `paint`, a gradient in page space moved into a text frame's unit box. */
+  private inFrame(paint: Paint, toUnit: Matrix | null): Paint {
+    if (!('kind' in paint) || !this.pageGradients.has(paint)) return paint;
+    const transform = toUnit === null ? null : multiply(toUnit, paint.transform);
+    // As `gradient` for a shape: a map that cannot be inverted leaves the last stop's colour.
+    return transform === null || !transform.every(Number.isFinite) || invert(transform) === null
+      ? paint.stops.at(-1)!.color
+      : { ...paint, transform };
+  }
+
+  /**
+   * V85-E5: the paint of a text's fill. A `userSpaceOnUse` gradient is still in page space, and is
+   * noted in `pageGradients`; an `objectBoundingBox` one is in the unit box of the frame.
+   */
+  private textPaint(style: Style, ctm: Matrix): Paint | null {
+    const url = parseUrl(style.fill);
+    const target = url === null ? undefined : this.ids.get(url.id);
+    const user =
+      target !== undefined && this.gradientAttribute(target, 'gradientUnits') === 'userSpaceOnUse';
+    const paint = this.paint(
+      style.fill,
+      style['fill-opacity'],
+      style,
+      user ? ctm : IDENTITY,
+      { x: 0, y: 0, width: 1, height: 1 },
+      IDENTITY,
+    );
+    if (user && paint !== null && 'kind' in paint) this.pageGradients.add(paint);
+    return paint;
   }
 
   /**
@@ -1225,7 +1281,7 @@ class Converter {
     return 'default';
   }
 
-  private runStyle(element: XmlElement, style: Style): TextRunStyle {
+  private runStyle(element: XmlElement, style: Style, ctm: Matrix): TextRunStyle {
     const families = cssFamilies(style['font-family']);
     const firstFamily = families[0];
     const family =
@@ -1233,20 +1289,7 @@ class Converter {
         ? (this.options.defaultFamily ?? 'Arial')
         : firstFamily.slice(0, 128);
     const size = Number(style['font-size']);
-    // A gradient fill takes its first stop (V33-M6); text colour is solid.
-    const url = parseUrl(style.fill);
-    const target = url === null ? undefined : this.ids.get(url.id);
-    const kind = target === undefined ? '' : localName(target.name);
-    const stops =
-      kind === 'linearGradient' || kind === 'radialGradient'
-        ? this.gradientStops(target!, parseOpacity(style['fill-opacity']))
-        : [];
-    const fill =
-      stops.length > 0
-        ? stops[0]!.color
-        : this.paint(style.fill, style['fill-opacity'], style, IDENTITY, null, null);
-    const color =
-      fill === null ? { r: 0, g: 0, b: 0, a: 0 } : 'kind' in fill ? fill.stops[0]!.color : fill;
+    const color = this.textPaint(style, ctm) ?? { r: 0, g: 0, b: 0, a: 0 };
     // V49-E4, V70-E8.
     const slant = this.nearest(element, 'font-style') ?? 'normal';
     const decorations = this.decorations(element);
@@ -1434,7 +1477,7 @@ function emit(roots: readonly Converted[]): { roots: string[]; nodes: Record<str
 }
 
 /**
- * V33-C1: converts SVG text into clipboard fragment text (version 2, schema 7) whose roots are
+ * V33-C1: converts SVG text into clipboard fragment text (version 2, schema 8) whose roots are
  * the drawn content in page space, or fails with `editor.invalid-svg` (V33-C2: not well-formed,
  * not an SVG, an entity DOCTYPE, the size, depth and node limits) or `editor.empty-svg` (nothing
  * drawn).
@@ -1460,7 +1503,7 @@ export function svgToFragment(text: string, options: SvgImportOptions = {}): Svg
   }
   const body = JSON.stringify({
     fragmentVersion: 2,
-    schemaVersion: 7,
+    schemaVersion: 8,
     roots: emitted.roots,
     nodes: emitted.nodes,
     sources: [],

@@ -8,9 +8,11 @@ import {
   type GlyphRasterResult,
   type RenderNodeSnapshot,
   type SceneAffine,
+  type SceneGradient,
   type SceneTextRun,
   type TextFaceWeight,
 } from '@vector-studio/contracts';
+import { buildGradientRecord } from './paint-records.js';
 import { clusterLocalBounds, textBarLocalBounds, type SceneBounds } from './scene-numeric.js';
 
 export { clusterLocalBounds, getTextLocalBounds } from './scene-numeric.js';
@@ -36,6 +38,10 @@ const BITMAP_EDGE_MAX = 1024;
 const GUTTER = 1;
 /** Floats per instance record (section 4, Packet). */
 export const TEXT_INSTANCE_FLOATS = 16;
+/** V85-R1: the instance slots of one gradient record. */
+export const TEXT_GRADIENT_SLOTS = 6;
+/** V85-R2: added to the mode of an instance whose colour lanes name a gradient record. */
+const GRADIENT_MODE = 4;
 /** Section 5: the queue limits of the text warnings, as for `render.clip-resource-limit`. */
 const NOTICES_QUEUED = 4096;
 export const TEXT_NOTICES_PER_PACKET = 32;
@@ -1062,11 +1068,21 @@ export type TextLeaf = Readonly<{
 export type TextLeafDraw = Readonly<{ first: number; count: number; page: number }>;
 export type TextFrame = Readonly<{
   atlas: AtlasFrame;
-  /** `TEXT_INSTANCE_FLOATS` floats per drawn cluster and bar (V49-R4, V70-R2). */
+  /**
+   * `TEXT_INSTANCE_FLOATS` floats per drawn cluster and bar (V49-R4, V70-R2), after the frame's
+   * gradient records of `TEXT_GRADIENT_SLOTS` slots each (V85-R1), which no draw covers.
+   */
   instances: Float32Array;
   /** Per leaf, its draws in cluster order; empty when nothing of it is drawn. */
   draws: readonly (readonly TextLeafDraw[])[];
 }>;
+
+/** A run's gradient in target pixels; it gets its record slot when an instance first uses it. */
+type GradientInk = { readonly record: readonly number[]; slot: number | null };
+
+/** V85-R2: what colours a run's instances: premultiplied lanes, or a gradient under an opacity. */
+type Ink =
+  readonly [number, number, number, number] | Readonly<{ gradient: GradientInk; opacity: number }>;
 
 type Placed = Readonly<{
   leaf: number;
@@ -1077,21 +1093,49 @@ type Placed = Readonly<{
   snapped: boolean;
   px: number;
   py: number;
-  color: readonly [number, number, number, number];
+  ink: Ink;
 }>;
 
 /** V49-R4, V70-R2: a bar's record, drawn before the cluster whose request index is `before`. */
-type Solid = Readonly<{ leaf: number; before: number; record: readonly number[] }>;
+type Solid = Readonly<{ leaf: number; before: number; quad: readonly number[]; ink: Ink }>;
+
+const KIND_CODES = { linear: 0, radial: 1 } as const;
+const SPREAD_CODES = { pad: 0, reflect: 1, repeat: 2 } as const;
+const MAX_STOPS = 16;
 
 /**
- * V49-R4: the instance record of an underline or strikethrough bar whose top-left maps to `(x, y)` and whose
- * width and height vectors map to `(xx, xy)` and `(yx, yy)`, in device px: the quad outset by
- * 1 px along each axis, its lengths and mode 2.
+ * V85-R1: the record of a gradient under the device map of its leaf: the kind, spread and stop
+ * count, the linear and translation lanes of the affine from target pixels to gradient space, 16
+ * offsets, 16 premultiplied colours and one unused `vec4f`. Null when a lane is not finite in
+ * binary32 (E23-K8).
  */
-function solidRecord(
-  [x, y, xx, xy, yx, yy]: readonly [number, number, number, number, number, number],
-  color: Placed['color'],
-): readonly number[] {
+function gradientInk(gradient: SceneGradient, map: SceneAffine): GradientInk | null {
+  const built = buildGradientRecord(gradient, map, { x: 0, y: 0 });
+  if (built === null || built.kind === 'image') return null;
+  const record = new Array<number>(TEXT_GRADIENT_SLOTS * TEXT_INSTANCE_FLOATS).fill(0);
+  const put = (at: number, lanes: readonly number[]) => {
+    lanes.forEach((lane, index) => (record[at + index] = lane));
+  };
+  put(0, [KIND_CODES[built.kind], SPREAD_CODES[built.spread], built.offsets.length]);
+  put(4, built.map);
+  put(12, built.offsets);
+  put(12 + MAX_STOPS, built.colors);
+  return { record, slot: null };
+}
+
+/**
+ * V49-R4: the instance record, without its colour, of an underline or strikethrough bar whose
+ * top-left maps to `(x, y)` and whose width and height vectors map to `(xx, xy)` and `(yx, yy)`, in
+ * device px: the quad outset by 1 px along each axis, its lengths and mode 2.
+ */
+function solidRecord([x, y, xx, xy, yx, yy]: readonly [
+  number,
+  number,
+  number,
+  number,
+  number,
+  number,
+]): readonly number[] {
   const lengthX = Math.hypot(xx, xy);
   const lengthY = Math.hypot(yx, yy);
   const ux = xx / lengthX;
@@ -1111,7 +1155,6 @@ function solidRecord(
     lengthY + 2,
     0,
     2,
-    ...color,
   ];
 }
 
@@ -1123,23 +1166,19 @@ function barRecord(
   map: SceneAffine,
   sigma: number,
   snapped: boolean,
-  color: Placed['color'],
 ): readonly number[] | null {
   const [a, b, c, d, e, f] = map;
   const width = bar.maxX - bar.minX;
   const height = bar.maxY - bar.minY;
   if (!snapped) {
-    return solidRecord(
-      [
-        a * bar.minX + c * bar.minY + e,
-        b * bar.minX + d * bar.minY + f,
-        a * width,
-        b * width,
-        c * height,
-        d * height,
-      ],
-      color,
-    );
+    return solidRecord([
+      a * bar.minX + c * bar.minY + e,
+      b * bar.minX + d * bar.minY + f,
+      a * width,
+      b * width,
+      c * height,
+      d * height,
+    ]);
   }
   // The glyphs' snapped baseline (`snappedPlacement`), so the gap does not vary with the phase.
   const baseline = roundHalfUp(b * run.clusters[0]!.x + d * run.clusters[0]!.y + f);
@@ -1151,7 +1190,20 @@ function barRecord(
       ? Math.max(1, roundHalfUp(SCENE_TEXT_UNDERLINE_OFFSET * run.size * sigma))
       : -Math.max(1, roundHalfUp(SCENE_TEXT_STRIKETHROUGH_RISE * run.size * sigma));
   const thickness = Math.max(1, roundHalfUp(height * sigma));
-  return solidRecord([left, baseline + offset, right - left, 0, 0, thickness], color);
+  return solidRecord([left, baseline + offset, right - left, 0, 0, thickness]);
+}
+
+/**
+ * A gradient's identity by value, kept with the object: a scene holds one for many runs and frames.
+ */
+const gradientKeys = new WeakMap<SceneGradient, string>();
+function gradientKey(gradient: SceneGradient): string {
+  let key = gradientKeys.get(gradient);
+  if (key === undefined) {
+    key = JSON.stringify(gradient);
+    gradientKeys.set(gradient, key);
+  }
+  return key;
 }
 
 /**
@@ -1178,19 +1230,33 @@ export function planTextFrame(
     const sigma = Math.sqrt(Math.abs(a * d - b * c));
     const uniform = isUniformScale(map, sigma);
     const opacity = leaf.node.opacity;
+    // V85-R1: one record per distinct gradient of the leaf.
+    const gradients = new Map<string, GradientInk | null>();
     for (const run of leaf.node.runs) {
       const size = run.size * sigma;
       if (!(size >= 0.5)) continue;
       const bucket = sizeBucket(size);
       const snapped = uniform && size <= E28_RASTER_CAP;
-      const alpha = run.color.a * opacity;
-      const color = [run.color.r * alpha, run.color.g * alpha, run.color.b * alpha, alpha] as const;
+      let ink: Ink;
+      if ('kind' in run.color) {
+        const key = gradientKey(run.color);
+        let gradient = gradients.get(key);
+        if (gradient === undefined) {
+          gradient = gradientInk(run.color, map);
+          gradients.set(key, gradient);
+        }
+        if (gradient === null) continue;
+        ink = { gradient, opacity };
+      } else {
+        const alpha = run.color.a * opacity;
+        ink = [run.color.r * alpha, run.color.g * alpha, run.color.b * alpha, alpha];
+      }
       // V49-R4, V70-R2: the underline goes under the run's glyphs and the strikethrough over them.
       const addBar = (kind: 'underline' | 'strikethrough') => {
         const bar = textBarLocalBounds(run, kind);
         if (bar === null || !deviceBoundMeets(map, bar, target.width, target.height, guard)) return;
-        const record = barRecord(run, kind, bar, map, sigma, snapped, color);
-        if (record !== null) solids.push({ leaf: leafIndex, before: requests.length, record });
+        const quad = barRecord(run, kind, bar, map, sigma, snapped);
+        if (quad !== null) solids.push({ leaf: leafIndex, before: requests.length, quad, ink });
       };
       addBar('underline');
       for (const cluster of run.clusters) {
@@ -1220,7 +1286,7 @@ export function planTextFrame(
           snapped,
           px: snap?.px ?? 0,
           py: snap?.py ?? 0,
-          color,
+          ink,
         });
       }
       addBar('strikethrough');
@@ -1228,6 +1294,20 @@ export function planTextFrame(
   });
   const frame = atlas.plan(target.generation, requests, holdsText, sceneGenerations);
   const records: number[] = [];
+  const paints: number[] = [];
+  // Appends 12 quad lanes (the last is the mode) and the colour lanes.
+  const push = (quad: readonly number[], ink: Ink) => {
+    if (!('gradient' in ink)) {
+      records.push(...quad, ...ink);
+      return;
+    }
+    const { gradient, opacity } = ink;
+    if (gradient.slot === null) {
+      gradient.slot = paints.length / TEXT_INSTANCE_FLOATS;
+      paints.push(...gradient.record);
+    }
+    records.push(...quad.slice(0, 11), quad[11]! + GRADIENT_MODE, gradient.slot, opacity, 0, 0);
+  };
   const draws: TextLeafDraw[][] = leaves.map(() => []);
   const addDraw = (leaf: number, first: number, page: number) => {
     const list = draws[leaf]!;
@@ -1245,7 +1325,7 @@ export function planTextFrame(
       if (frame.pageCount === 0) continue;
       const solid = solids[nextSolid]!;
       addDraw(solid.leaf, records.length / TEXT_INSTANCE_FLOATS, 0);
-      records.push(...solid.record);
+      push(solid.quad, solid.ink);
     }
   };
   frame.resolutions.forEach((resolution, index) => {
@@ -1254,23 +1334,17 @@ export function planTextFrame(
     const entry = resolution.entry;
     const cluster = placed[index]!;
     const first = records.length / TEXT_INSTANCE_FLOATS;
+    const quad: number[] = [];
     if (cluster.snapped && !resolution.fallback) {
       // E28-K3, snapped: the bitmap unscaled on whole pixels.
-      records.push(
-        cluster.px - entry.left,
-        cluster.py - entry.top,
-        entry.width,
-        0,
-        0,
-        entry.height,
-      );
+      quad.push(cluster.px - entry.left, cluster.py - entry.top, entry.width, 0, 0, entry.height);
     } else {
       // E28-K3, general: bitmap point u maps to o + (size / b) · M_lin · (u − (left + phaseX, top)).
       const [a, b, c, d] = cluster.map;
       const scale = cluster.size / entry.bucket;
       const ux = -(entry.left + entry.phaseX);
       const uy = -entry.top;
-      records.push(
+      quad.push(
         cluster.ox + scale * (a * ux + c * uy),
         cluster.oy + scale * (b * ux + d * uy),
         scale * a * entry.width,
@@ -1280,23 +1354,23 @@ export function planTextFrame(
       );
     }
     const general = !cluster.snapped || resolution.fallback;
-    records.push(
-      entry.x,
-      entry.y,
-      entry.width,
-      entry.height,
-      entry.page,
-      general ? 1 : 0,
-      ...cluster.color,
-    );
+    quad.push(entry.x, entry.y, entry.width, entry.height, entry.page, general ? 1 : 0);
+    push(quad, cluster.ink);
     addDraw(cluster.leaf, first, entry.page);
   });
   addSolids(frame.resolutions.length);
+  // V85-R1: the records come first, so the instances start after them.
+  const shift = paints.length / TEXT_INSTANCE_FLOATS;
+  const instances = new Float32Array(paints.length + records.length);
+  instances.set(paints);
+  instances.set(records, paints.length);
   return Object.freeze({
     atlas: frame,
-    instances: new Float32Array(records),
+    instances,
     draws: Object.freeze(
-      draws.map((list) => Object.freeze(list.map((draw) => Object.freeze(draw)))),
+      draws.map((list) =>
+        Object.freeze(list.map((draw) => Object.freeze({ ...draw, first: draw.first + shift }))),
+      ),
     ),
   });
 }

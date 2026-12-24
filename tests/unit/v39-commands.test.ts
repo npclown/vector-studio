@@ -175,9 +175,7 @@ describe('V39-A02 colour style commands', () => {
   it('fails in E3 order', () => {
     const target = editor();
     const a = rect(target);
-    const t = text(target);
     const s = style(target);
-    const g = style(target, gradient, 'Gradient');
     expect(failure(target, { type: 'createColorStyle', name: '', paint: red })).toEqual({
       code: 'editor.invalid-command',
       path: '/name',
@@ -196,12 +194,6 @@ describe('V39-A02 colour style commands', () => {
     });
     expect(failure(target, { type: 'removeColorStyle', id: 'zz' })).toEqual({
       code: 'editor.unknown-style',
-    });
-    // A gradient style cannot bind text; a style bound to text cannot become a gradient.
-    expect(bind(target, [t], 'text', { style: g })).toMatchObject({ code: 'editor.binding-type' });
-    bind(target, [t], 'text', { style: s });
-    expect(failure(target, { type: 'updateColorStyle', id: s, paint: gradient })).toEqual({
-      code: 'editor.binding-type',
     });
     // A style on a number key.
     expect(bind(target, [a], 'opacity', { style: s })).toMatchObject({

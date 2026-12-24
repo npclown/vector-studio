@@ -294,6 +294,39 @@ describe('V72-A02 PDF', () => {
   };
   const pageOf = (objects: string[]) => objects.filter((body) => body.includes('/Type /Page '));
 
+  it('writes the dashes themselves where one passes the start of a closed outline (V72-P5)', async () => {
+    const strokeOf = async (phase: number, extra: object = {}) => {
+      const target = editor();
+      const stroke = {
+        color: RED,
+        width: 4,
+        cap: 'butt',
+        join: 'miter',
+        miterLimit: 4,
+        dash: { pattern: [20, 40], phase },
+        ...extra,
+      } as const;
+      ok(target, {
+        type: 'createPath',
+        verbs: ['move', 'line', 'line', 'line', 'close'],
+        points: [0, 0, 40, 0, 40, 20, 0, 20],
+        fill: null,
+        stroke,
+      });
+      const content = (await pdf(target)).join('\n');
+      return /[\d.]+ w [^S]*\nS/.exec(content)![0];
+    };
+    // One dash turns the corner at (0, 0), and one path holds every dash.
+    const joined = '40 10 m\n40 20 l\n30 20 l\n0 10 m\n0 0 l\n10 0 l\nS';
+    expect(await strokeOf(10)).toBe(`4 w 0 J 0 j 4 M\n${joined}`);
+    expect(await strokeOf(10, { align: 'inside' })).toBe(`8 w 0 J 0 j 4 M\n${joined}`);
+    expect(await strokeOf(10, { align: 'outside' })).toBe(`8 w 0 J 0 j 4 M\n${joined}`);
+    // In a gap at the start there is nothing to join.
+    expect(await strokeOf(30)).toBe(
+      '4 w 0 J 0 j 4 M\n[20 40] 30 d\n0 0 m\n40 0 l\n40 20 l\n0 20 l\nh\nS',
+    );
+  });
+
   it('writes shapes, strokes, clips and groups as operators', async () => {
     const target = editor();
     const board = frame(target, [10, 20, 100, 50]);
@@ -306,7 +339,7 @@ describe('V72-A02 PDF', () => {
         cap: 'round',
         join: 'bevel',
         miterLimit: 4,
-        dash: { pattern: [5, 2], phase: 3 },
+        dash: { pattern: [5, 2], phase: 6 },
       },
     });
     let objects = await pdf(target);
@@ -315,7 +348,7 @@ describe('V72-A02 PDF', () => {
     expect(content).toContain('0 0 100 50 re W n');
     expect(content).toContain('1 0 0 1 10 10 cm');
     expect(content).toContain('0 0 1 rg\n0 0 m\n40 0 l\n40 20 l\n0 20 l\nh\nf\nQ');
-    expect(content).toContain('3 w 1 J 2 j 4 M\n[5 2] 3 d\n0 0 m');
+    expect(content).toContain('3 w 1 J 2 j 4 M\n[5 2] 6 d\n0 0 m');
     expect(content.match(/^q$/gm)!.length).toBe(content.match(/^Q$/gm)!.length);
     expect(objects.join('\n')).toContain('<< /ca 0.5 /CA 0.5 >>');
     expect(pageOf(objects)).toHaveLength(1);

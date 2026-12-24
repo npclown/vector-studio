@@ -1,8 +1,8 @@
+import { samePaint } from './paint.js';
 import { mapRuns, sameTypography, typographyOf, withRunTypography } from './text-style.js';
 import type {
   BindingKey,
   BindingRef,
-  Color,
   ColorStyle,
   DocumentV8,
   NamedTextStyle,
@@ -112,11 +112,6 @@ export function bindingTarget(tables: BindingTables, ref: BindingRef): BindingTa
   return variable === undefined ? null : { kind: 'variable', variable };
 }
 
-/** Whether `paint` is a solid colour. */
-export function isColor(paint: Paint): paint is Color {
-  return !('stops' in paint);
-}
-
 /** The inclusive range of a number key (V39-S5); paint keys have none. */
 export function bindingRange(key: BindingKey): readonly [number, number] {
   return key === 'opacity' ? [0, 1] : [0, Infinity];
@@ -124,16 +119,15 @@ export function bindingRange(key: BindingKey): readonly [number, number] {
 
 /**
  * Whether `target` may bind `key` at all (V39-S4's reference column, E3's `binding-type`): a
- * style or colour variable on a paint key, a style with a solid paint on `text`, a number
- * variable on a number key, a text style on `textStyle` alone (V81-S3).
+ * style or colour variable on a paint key (V85-S4: `text` included), a number variable on a
+ * number key, a text style on `textStyle` alone (V81-S3).
  */
 export function bindingTypeFits(target: BindingTarget, key: BindingKey): boolean {
   if (key === 'textStyle' || target.kind === 'textStyle') {
     return key === 'textStyle' && target.kind === 'textStyle';
   }
   if (target.kind === 'style') {
-    if (!isPaintKey(key)) return false;
-    return key !== 'text' || isColor(target.style.paint);
+    return isPaintKey(key);
   }
   return isPaintKey(key) ? target.variable.type === 'color' : target.variable.type === 'number';
 }
@@ -173,23 +167,6 @@ function typographyFields(style: Typography): Typography {
 
 function isTypography(value: BindingValue): value is Typography {
   return typeof value !== 'number' && 'lineHeight' in value;
-}
-
-/** Deep equality of two paints (V39-S5): per channel, gradients by kind, transform, stops, spread. */
-export function samePaint(a: Paint, b: Paint): boolean {
-  if (isColor(a) || isColor(b)) {
-    return isColor(a) && isColor(b) && a.r === b.r && a.g === b.g && a.b === b.b && a.a === b.a;
-  }
-  return (
-    a.kind === b.kind &&
-    a.spread === b.spread &&
-    a.transform.every((value, index) => value === b.transform[index]) &&
-    a.stops.length === b.stops.length &&
-    a.stops.every(
-      (stop, index) =>
-        stop.offset === b.stops[index]!.offset && samePaint(stop.color, b.stops[index]!.color),
-    )
-  );
 }
 
 /**
@@ -251,17 +228,14 @@ export function bindingHolds(
   return samePaint(expected, actual);
 }
 
-/** Runs with `color` everywhere, adjacent runs of one style merged (M6a-S1). */
-export function recolourRuns(runs: readonly TextRun[], color: Color): TextRun[] {
-  return mapRuns(runs, (run) => ({
-    ...run,
-    color: { r: color.r, g: color.g, b: color.b, a: color.a },
-  }));
+/** Runs with `color`, a paint, everywhere; adjacent runs of one style merged (M6a-S1). */
+export function recolourRuns(runs: readonly TextRun[], color: Paint): TextRun[] {
+  return mapRuns(runs, (run) => ({ ...run, color }));
 }
 
 /**
  * The node with its `key` property set to `value` (E1, E2), or null when the node cannot take it
- * (no such field, a null field other than `fill` and `stroke`, a gradient on `text`). A null
+ * (no such field, a null field other than `fill` and `stroke`). A null
  * `stroke` is created from `defaultStroke`.
  */
 export function withBoundValue(
@@ -304,7 +278,7 @@ export function withBoundValue(
         ? ({ ...node, cornerRadii: [value, value, value, value] } as NodeV8)
         : null;
     case 'text':
-      if (node.type !== 'text' || typeof value === 'number' || !isColor(value)) return null;
+      if (node.type !== 'text' || typeof value === 'number') return null;
       return { ...node, runs: recolourRuns(node.runs, value) };
   }
 }
