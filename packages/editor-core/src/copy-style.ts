@@ -42,6 +42,7 @@ import {
 import { sourceAppearance } from './expansion.js';
 import { paintFill } from './fills.js';
 import { deepFreeze } from './freeze.js';
+import { withAssets } from './image-commands.js';
 import { isLocked } from './hit-test.js';
 import { setBindings } from './table-commands.js';
 import { restyleText, textLength } from './text.js';
@@ -310,8 +311,7 @@ function withRootOverride(
     ...(Object.hasOwn(current, source.id) ? current[source.id] : {}),
   };
   const fills = fillPart(style)?.fills;
-  // V54-S5: a style with an image fill leaves an instance's fills unchanged.
-  if (fills !== undefined && !fills.some((fill) => isImagePaint(fill.paint))) {
+  if (fills !== undefined) {
     if (same(fills, source.fills)) delete own.fills;
     else own.fills = fills;
   }
@@ -330,6 +330,12 @@ function withRootOverride(
   const rest = same(style.effects, source.effects) ? { ...base, effects: [] } : base;
   return Object.keys(overrides).length === 0 ? rest : { ...rest, overrides };
 }
+
+/** The fills `instance` overrides its symbol's root layer with, or undefined. */
+const rootFills = ({ overrides, symbol }: InstanceNodeV8): readonly Fill[] | undefined =>
+  overrides !== undefined && Object.hasOwn(overrides, symbol)
+    ? overrides[symbol]!.fills
+    : undefined;
 
 /** What a text's layout depends on besides its characters: not its colours or underlines. */
 function typography({ runs, align, letterSpacing, lineHeight }: TextNodeV8): string {
@@ -379,6 +385,8 @@ export function pasteStyle(
   }
   const draft = new Draft(document);
   const style = resolved(copied, draft.tables);
+  const assets = Object.entries(style.images).map(([key, asset]) => ({ key, asset }));
+  const paths = assets.map(({ key }) => `/images/${key}`);
   // V54-S5: instances last, so each compares with its symbol as the paste leaves it.
   const nodes = ids.map((id) => document.nodes[id]!);
   const isInstance = (node: NodeV8) => node.type === 'instance';
@@ -394,13 +402,26 @@ export function pasteStyle(
     if (!result.ok) return fail(result.code, nodePath(node.id, result.path));
     const rejected = custom.check(deepFreeze(result.node));
     if (rejected !== null) return fail(rejected.code, nodePath(node.id, rejected.path));
-    if (sameNode(result.node, node)) continue;
+    // V68-C2: the images come with the fills; a key held with other data is refused.
+    const takesFills = 'fills' in result.node || result.node.type === 'instance';
+    const table = withAssets(draft.images, takesFills ? assets : [], paths);
+    if ('ok' in table) return table;
+    if (sameNode(result.node, node) && table.images === draft.images) continue;
+    if (result.node.type === 'instance') {
+      const fills = rootFills(result.node);
+      const changed = !same(fills, rootFills(node as InstanceNodeV8));
+      for (const [index, { paint }] of (changed ? (fills ?? []) : []).entries()) {
+        if (isImagePaint(paint) && !Object.hasOwn(table.images ?? {}, paint.image)) {
+          const symbol = result.node.symbol.replaceAll('~', '~0').replaceAll('/', '~1');
+          const at = `/overrides/${symbol}/fills/${index}/paint/image`;
+          return fail('editor.image-invalid', nodePath(node.id, at));
+        }
+      }
+    }
+    draft.setImages(table.images);
     draft.setChecked(result.node, true);
     if (node.type === 'text' && typography(node) !== typography(result.node as TextNodeV8)) {
       draft.markTextRefit(node.id);
-    }
-    if ('fills' in result.node && Object.keys(style.images).length > 0) {
-      draft.setImages({ ...draft.images, ...style.images });
     }
   }
   if (draft.touched.size === 0) return unchanged;

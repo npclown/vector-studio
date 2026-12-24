@@ -1,7 +1,4 @@
 import {
-  imageAssetFromBlob,
-  pickImageFiles,
-  raiseImageNotice,
   useEditor,
   useEditorCommands,
   useEditorSelector,
@@ -64,7 +61,16 @@ import {
   type PaintKind,
 } from './appearance-model.js';
 import { ColorWell, Swatches } from './color-controls.js';
-import { Captioned, Choice, NARROW_FIELD, PlainFields, Row, TextField } from './fields.js';
+import {
+  ButtonGroup,
+  Captioned,
+  Choice,
+  NARROW_FIELD,
+  PlainFields,
+  Row,
+  TextField,
+} from './fields.js';
+import { chooseImageAsset } from './image-choice.js';
 import {
   addFillCommand,
   BLEND_GROUPS,
@@ -252,7 +258,7 @@ function PaintControls({
 }
 
 /** What the fill's image controls need (V32-H3). */
-type ImageSupport = Readonly<{
+export type ImageSupport = Readonly<{
   /** The nodes the image fill commands address. */
   ids: readonly string[];
   /** The document's image table, for the thumbnail. */
@@ -292,14 +298,18 @@ function useThumbnailUrl(
  * The image fill's controls (V32-H3): a thumbnail of the first selected image, "Choose image…",
  * the scale mode and, for Tile, the scale in percent (100 is the image's own size).
  */
-function ImageControls({
+export function ImageControls({
   paints,
   image,
+  prefix = 'Fill',
 }: {
   paints: readonly (FillPaint | null)[];
   image: ImageSupport;
+  /** Starts the labels; its slug starts the test IDs. */
+  prefix?: string;
 }) {
   const plain = useContext(PlainFields);
+  const slug = prefix.toLowerCase().replaceAll(' ', '-');
   const lead = leadImage(paints);
   const modes = new Set(paints.map((paint) => (isImagePaint(paint) ? paint.scaleMode : null)));
   const scales = new Set(paints.map((paint) => (isImagePaint(paint) ? paint.scale : null)));
@@ -308,23 +318,23 @@ function ImageControls({
   return (
     <>
       <Row>
-        {lead !== null && (
+        {lead !== null && Object.hasOwn(image.images ?? {}, lead.image) && (
           <img
-            data-testid="fill-image-thumbnail"
-            alt="Fill image"
+            data-testid={`${slug}-image-thumbnail`}
+            alt={`${prefix} image`}
             src={src ?? undefined}
             width={32}
             height={32}
             style={{ objectFit: 'contain', background: '#8883' }}
           />
         )}
-        <button type="button" data-testid="fill-image-choose" onClick={() => image.choose()}>
+        <button type="button" data-testid={`${slug}-image-choose`} onClick={() => image.choose()}>
           Choose image…
         </button>
       </Row>
       <Row end>
         <Choice
-          label="Fill scale mode"
+          label={`${prefix} scale mode`}
           caption="Scale mode"
           value={mode}
           options={IMAGE_SCALE_MODES}
@@ -333,7 +343,7 @@ function ImageControls({
         />
         {mode === 'tile' && (
           <TextField
-            label="Tile scale"
+            label={prefix === 'Fill' ? 'Tile scale' : `${prefix} tile scale`}
             caption="Tile scale"
             suffix="%"
             value={scales.size === 1 ? tileScaleText([...scales][0]!) : null}
@@ -698,32 +708,34 @@ function FillRow({
             void run(setFillCommand(nodes, index, { blendMode: mode as BlendMode }))
           }
         />
-        <button
-          type="button"
-          aria-label={`Move ${lower} up`}
-          data-testid={`fill-${position}-up`}
-          disabled={position === 0}
-          onClick={() => void run(moveFillCommand(nodes, fills.length, position, 'up'))}
-        >
-          ↑
-        </button>
-        <button
-          type="button"
-          aria-label={`Move ${lower} down`}
-          data-testid={`fill-${position}-down`}
-          disabled={position === fills.length - 1}
-          onClick={() => void run(moveFillCommand(nodes, fills.length, position, 'down'))}
-        >
-          ↓
-        </button>
-        <button
-          type="button"
-          aria-label={`Remove ${lower}`}
-          data-testid={`fill-${position}-remove`}
-          onClick={() => void run(removeFillCommand(nodes, index))}
-        >
-          −
-        </button>
+        <ButtonGroup>
+          <button
+            type="button"
+            aria-label={`Move ${lower} up`}
+            data-testid={`fill-${position}-up`}
+            disabled={position === 0}
+            onClick={() => void run(moveFillCommand(nodes, fills.length, position, 'up'))}
+          >
+            ↑
+          </button>
+          <button
+            type="button"
+            aria-label={`Move ${lower} down`}
+            data-testid={`fill-${position}-down`}
+            disabled={position === fills.length - 1}
+            onClick={() => void run(moveFillCommand(nodes, fills.length, position, 'down'))}
+          >
+            ↓
+          </button>
+          <button
+            type="button"
+            aria-label={`Remove ${lower}`}
+            data-testid={`fill-${position}-remove`}
+            onClick={() => void run(removeFillCommand(nodes, index))}
+          >
+            −
+          </button>
+        </ButtonGroup>
       </Row>
       <PaintControls
         prefix={prefix}
@@ -1022,13 +1034,8 @@ export function AppearancePanel({ layout = 'aside' }: AppearancePanelProps) {
     },
     choose: () => {
       void (async () => {
-        const file = (await pickImageFiles())[0];
-        if (file === undefined) return;
-        const asset = await imageAssetFromBlob(file).catch(() => null);
-        if (asset === null) {
-          raiseImageNotice(editor, [file.name]);
-          return;
-        }
+        const asset = await chooseImageAsset(editor);
+        if (asset === null) return;
         const result = execute({
           type: 'setImageFill',
           ids: fillIds,

@@ -18,7 +18,14 @@ import {
   type TextNodeV8,
 } from '@vector-studio/react';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
-import { colorHex, fillOf, parseNumber, type Common } from './appearance-model.js';
+import {
+  colorHex,
+  fillPaintOf,
+  isImagePaint,
+  paintKind,
+  parseNumber,
+  type Common,
+} from './appearance-model.js';
 import { booleanActions } from './boolean-model.js';
 import {
   addEffectCommand,
@@ -76,7 +83,7 @@ import {
   type AutoLayoutSection as AutoLayoutState,
   type ResizingSection as ResizingState,
 } from './layout-model.js';
-import { AppearancePanel } from './appearance-panel.js';
+import { AppearancePanel, ImageControls, type ImageSupport } from './appearance-panel.js';
 import { AlignSection } from './align-section.js';
 import { FLIP_NOTE, flipActions, keepsDirection } from './flip-model.js';
 import { Icon } from './icons.js';
@@ -139,14 +146,17 @@ import {
   addPropertyCommand,
   addVariantAction,
   combineAction,
+  chooseLayerImage,
   effectOverrideCommand,
   fillOverrideCommand,
   fillText,
+  imagePaintOverrideCommand,
   instanceLayers,
   instanceVariantCommand,
   layerControls,
   opacityOverrideCommand,
   opacityPercent,
+  overrideCommand,
   removePropertyCommand,
   renamePropertyCommand,
   resetAllAction,
@@ -1286,14 +1296,26 @@ function LayerControlsSection({
   run: Run;
   runAction: (action: PropertyAction) => void;
 }) {
+  const editor = useEditor();
   const controls = layerControls(document, id, layer);
   if (controls === null) return null;
   const { node } = controls;
-  const fillShown = fillOf(node);
+  const fillShown = fillPaintOf(node);
+  // V68-C3: the image controls address the node; their commands become overrides of the layer.
+  const image: ImageSupport = {
+    ids: [layer],
+    images: document.images,
+    choose: () => void chooseLayerImage(editor, id, layer, run),
+    run: (command) => {
+      const override = imagePaintOverrideCommand(document, id, layer, command);
+      return override !== null && run(override);
+    },
+  };
   const strokeShown = 'stroke' in node ? node.stroke : null;
   const fill = fillText(fillShown);
   const strokeText = strokeShown === null ? '' : fillText(strokeShown.color);
   const identity = `${id}/${layer}`;
+  const singleFill = controls.fill && !('fills' in node && node.fills.length > 1);
   const reset = resetLayerAction(id, layer);
   const setFill = (hex: string) => {
     const command = fillOverrideCommand(id, layer, fillShown, hex);
@@ -1317,10 +1339,10 @@ function LayerControlsSection({
             // A single-colour edit would replace every fill (V35-S5), as in the appearance panel.
             <p data-testid="layer-fill-multiple">Multiple fills</p>
           )}
-          {controls.fill && !('fills' in node && node.fills.length > 1) && (
+          {singleFill && (
             <Row end>
               <TextField
-                identity={`${identity} ${fill ?? ''}`}
+                identity={`${identity} ${fill ?? paintKind(fillShown)}`}
                 label="Layer fill colour"
                 caption="Fill colour"
                 value={fill}
@@ -1334,6 +1356,31 @@ function LayerControlsSection({
               />
             </Row>
           )}
+          {singleFill &&
+            (isImagePaint(fillShown) ? (
+              <>
+                <ImageControls paints={[fillShown]} image={image} prefix="Layer fill" />
+                <Row>
+                  <button
+                    type="button"
+                    data-testid="layer-fill-remove"
+                    onClick={() => void run(overrideCommand(id, layer, { fills: [] }))}
+                  >
+                    Remove fill
+                  </button>
+                </Row>
+              </>
+            ) : (
+              <Row>
+                <button
+                  type="button"
+                  data-testid="layer-fill-image-choose"
+                  onClick={() => image.choose()}
+                >
+                  Choose image…
+                </button>
+              </Row>
+            ))}
           {controls.stroke && (
             <Row end>
               <TextField

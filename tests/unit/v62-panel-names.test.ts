@@ -179,6 +179,19 @@ const CASES: Readonly<Record<string, () => Control[]>> = {
         }),
     ]),
   ),
+  'an instance layer with a tiled image': () => {
+    const target = createEditor({
+      ids: createCounterIdSource('n'),
+      textLayout: createFakeTextLayout(),
+    });
+    const ids = rect(target);
+    ok(target, { type: 'setImageFill', ids, asset: makeAsset(5), scaleMode: 'tile' });
+    const [symbol] = ok(target, { type: 'createSymbol', ids });
+    const [id] = ok(target, { type: 'createInstance', symbol: symbol! });
+    ok(target, { type: 'setSelection', ids: [id!] });
+    setInstanceFocus(target, id!, ids[0]!);
+    return panel(target);
+  },
   ...Object.fromEntries(
     (['set1', 'sA', 'inst1'] as const).map((id) => [
       `the variants fixture's ${id}`,
@@ -238,6 +251,8 @@ describe('V62-A1 visible names', () => {
       'Property 1 name',
       'Layer fill colour',
       'Layer opacity',
+      'Layer fill scale mode',
+      'Layer fill tile scale',
       'Canvas grid opacity',
     ]) {
       expect(labels, label).toContain(label);

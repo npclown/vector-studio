@@ -14,6 +14,13 @@ const RED = { r: 1, g: 0, b: 0, a: 1 };
 const BOX = { x: 40, y: 40, width: 120, height: 80 };
 const PNG =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+const IMAGE = {
+  key: createHash('sha256').update(Buffer.from(PNG, 'base64')).digest('hex'),
+  mimeType: 'image/png',
+  width: 1,
+  height: 1,
+  data: PNG,
+} as const;
 const SHOTS = process.env.V62_SHOTS;
 
 async function open(page: Page, url: string) {
@@ -101,9 +108,7 @@ const SELECTIONS: Readonly<Record<string, (page: Page) => Promise<readonly strin
   path: (page) => ok(page, { type: 'createPath', verbs: ['move', 'line'], points: [0, 0, 40, 20] }),
   image: async (page) => {
     const ids = await ok(page, { type: 'createRectangle', frame: BOX });
-    const key = createHash('sha256').update(Buffer.from(PNG, 'base64')).digest('hex');
-    const asset = { key, mimeType: 'image/png', width: 1, height: 1, data: PNG } as const;
-    await ok(page, { type: 'setImageFill', ids, asset, scaleMode: 'tile' });
+    await ok(page, { type: 'setImageFill', ids, asset: IMAGE, scaleMode: 'tile' });
     return ids;
   },
   'auto-child': async (page) => {
@@ -189,6 +194,14 @@ for (const [layout, url] of [
     for (const [name, build] of Object.entries(SELECTIONS)) {
       await select(page, await build(page));
       await check(page, layout, name);
+      if (name !== 'rectangle') continue;
+      // A fill row's up, down and remove buttons stay together.
+      const tops = await Promise.all(
+        ['up', 'down', 'remove'].map(
+          async (id) => (await page.getByTestId(`fill-0-${id}`).boundingBox())!.y,
+        ),
+      );
+      expect(new Set(tops).size).toBe(1);
     }
     // The component sections: a set, one of its variants, an instance with a focused layer.
     await open(page, `${url}&fixture=v37-variants`);
@@ -204,6 +217,9 @@ for (const [layout, url] of [
     await page.getByTestId('instance-layer-rA').click();
     await expect(page.getByLabel('Layer fill colour', { exact: true })).toBeVisible();
     await check(page, layout, 'instance');
+    await ok(page, { type: 'setImageFill', ids: ['rA'], asset: IMAGE, scaleMode: 'tile' });
+    await expect(page.getByLabel('Layer fill tile scale')).toBeVisible();
+    await check(page, layout, 'instance-image');
     expect(errors).toEqual([]);
   });
 }

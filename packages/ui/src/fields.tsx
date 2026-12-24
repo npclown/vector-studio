@@ -248,6 +248,10 @@ export const ColourPair = ({ children }: { children: ReactNode }) => (
   </span>
 );
 
+/** Buttons that stay on one line when their row wraps (V-62). */
+export const ButtonGroup = ({ children }: { children: ReactNode }) =>
+  useContext(PlainFields) ? children : <span style={{ display: 'flex', gap: 4 }}>{children}</span>;
+
 /** A row of controls; `end` lines its other controls up with captioned fields (V62-N1). */
 export const Row = ({ children, end = false }: { children: ReactNode; end?: boolean }) => {
   const plain = useContext(PlainFields);

@@ -1,6 +1,6 @@
 # V-62 contract: names in the property panel, no demo panels, the eyedropper icon
 
-Status: implemented, in review. Full tier (user-visible behaviour). Visualization-track item [V-62](d9-visualization-track.md#status-index). The user asked for it on 2026-12-24 ("남은 불편들을 해결하고": fix the remaining inconveniences), items 1 to 3 of the list they were given. The choices in section 4 are adopted as recommended under the user's standing instruction of 2026-10-24 (추천안 자동 채택, recommended option auto-adopted).
+Status: DONE 2026-12-24 (#635). Full tier (user-visible behaviour). Visualization-track item [V-62](d9-visualization-track.md#status-index). The user asked for it on 2026-12-24 ("남은 불편들을 해결하고": fix the remaining inconveniences), items 1 to 3 of the list they were given. The choices in section 4 are adopted as recommended under the user's standing instruction of 2026-10-24 (추천안 자동 채택, recommended option auto-adopted).
 
 ## 1. Need
 
@@ -101,4 +101,5 @@ It also records what the user reported on 2026-12-24 after trying both on the ma
 - Re-review of the corrections (2026-12-24): ACCEPTED, no blocking item.
 - Cloud container (2026-12-24, headless Chromium on SwiftShader with classic scrollbars, Node 22.24.0): `test:v62-panel-names` 5/5; [the panel in the studio](../evidence/v62/panel-studio.png) for a rectangle (two parts), a text, a frame and an instance. Also passing: m8 18/18, e41 8/8, v34 1/1, v35 3/3, v37 1/1, v42 2/2, v46 17/17, v49 6/6, v53 3/3, v57 11/11. `test:unit`: every test but `p3-b0r-identity`, the known Node 22 failure.
 - One test each of `test:v38-rulers` (the software renderer fails, so a frame cannot be captured) and `test:v39-styles` (a focus check in a page that has no window focus) fails in the container, with the same errors at `c9133e2`.
-- V62-A8 on the main PC: NOT RUN yet.
+- V62-A8, headed on the main PC (2026-12-24, at `6678acb6`): PASS, 107 of 107 each in Chrome and Edge, none skipped: v62 5, m4 5, m6b 19, m8 18, e41 8, v34 1, v35 3, v37 1, v38 7, v39 1, v42 2, v46 17, v49 6, v53 3, v57 11. The two tests that fail in the container pass there.
+- That run's screenshot showed a fill row's up button on another line than down and remove. They now wrap together, and the spec checks it. The sync with V-68 also gave its two new "Layer overrides" fields their names. Both changes were checked in the container only.

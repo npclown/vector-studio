@@ -42,7 +42,7 @@ The MVP requirements below describe the intended editor, not a claim that the gr
 - Mask group
 - Simplified symbol and symbol instance
 
-Images are supported as an image fill paint since 2026-11-12 (requested by the user; [V-32 contract](plans/viz-v32-image-contract.md)): pasting, dropping or placing a PNG, JPEG, WebP or GIF image creates a rectangle filled with it, and any fillable shape can take an image fill (fill, fit, stretch or tile). Image strokes, crop mode, image adjustments and animated images are deferred.
+Images are supported as an image fill paint since 2026-11-12 (requested by the user; [V-32 contract](plans/viz-v32-image-contract.md)): pasting, dropping or placing a PNG, JPEG, WebP or GIF image creates a rectangle filled with it, and any fillable shape can take an image fill (fill, fit, stretch or tile), as can a layer of a component instance as its override (since 2026-12-24, requested by the user; [V-68 contract](plans/viz-v68-instance-image-fill-contract.md)). Image strokes, crop mode, image adjustments and animated images are deferred.
 
 ## Path editing
 
@@ -107,7 +107,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 
 ## Editing behavior
 
-- Click, additive, and marquee selection
+- Click, additive, and marquee selection, with an outline that shows on any colour (since 2026-12-24; [V-65 contract](plans/viz-v65-selection-outline-contract.md))
 - Move, resize, and rotate
 - Shift draws square boxes and keeps proportions while resizing; Alt draws and resizes from the centre (since 2026-12-23, requested by the user; [V-47 contract](plans/viz-v47-drag-modifiers-contract.md))
 - Grouping and layer reordering, also by dragging rows in the layer tree, within a container or into another ([V-48 contract](plans/viz-v48-layer-drag-contract.md))
