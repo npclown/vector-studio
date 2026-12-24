@@ -884,8 +884,8 @@ type Schema = Readonly<{
   effectKinds: 'v7' | 'v8';
   /**
    * V-39 (V39-S1 to S6): `read` reads a node's optional `bindings` and a document's optional
-   * `colorStyles`, `textStyles` (V-81), `effectStyles` (V-88) and `variables`; absent (every older input) means none,
-   * which is their default.
+   * `colorStyles`, `textStyles` (V-81), `effectStyles` (V-88) and `variables`; absent (every older
+   * input) means none, which is their default.
    */
   tables?: 'read';
   /**

@@ -41,8 +41,9 @@ import {
 } from './styles-model.js';
 
 // V-39 contract (docs/plans/viz-v39-styles-variables-contract.md), U4: the Local styles panel.
-// It lists the document's colour styles, text styles (V-81), effect styles (V-88) and variables and edits them
-// through the section 3 table commands only (one command, one undo step each); a refused command shows its code.
+// It lists the document's colour styles, text styles (V-81), effect styles (V-88) and
+// variables and edits them through the section 3 table commands only (one command, one undo step
+// each); a refused command shows its code or its notice.
 
 const SWATCH = {
   display: 'inline-block',

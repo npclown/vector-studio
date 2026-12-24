@@ -3,6 +3,8 @@ import {
   createEditor,
   type Command,
   type Editor,
+  type ExtensionTool,
+  type ToolApi,
 } from '@vector-studio/editor-core';
 import {
   parseDocument,
@@ -36,10 +38,22 @@ const BLUR: Effect = { kind: 'layerBlur', visible: true, radius: 4 };
 const BACK: Effect = { kind: 'backgroundBlur', visible: true, radius: 6 };
 const LOOK: readonly Effect[] = [SHADOW, BLUR];
 
+let held: ToolApi | null = null;
+const holdTool: ExtensionTool = {
+  id: 'ext.hold',
+  input(event, api) {
+    if (event.kind !== 'pointerdown') return false;
+    held = api;
+    return true;
+  },
+  reset() {},
+};
+
 const editor = (document?: DocumentV8): Editor =>
   createEditor({
     ids: createCounterIdSource('n'),
     textLayout: createFakeTextLayout(),
+    extensions: [{ id: 'ext.hold', tools: [holdTool] }],
     ...(document === undefined ? {} : { document }),
   });
 
@@ -389,6 +403,36 @@ describe('V88-A2 updating a style from nodes (E1b)', () => {
     expect(effects(target, other)).toEqual(LOOK);
   });
 
+  it('is no step for a user of the style whose keys are in another order', () => {
+    const { target, id, styleId } = bound();
+    ok(target, { type: 'setLayerState', ids: [id], locked: true });
+    const before = depth(target);
+    const same: Command = { type: 'updateEffectStyle', id: styleId, effects: LOOK, ids: [id] };
+    expect(ok(target, same)).toEqual([]);
+    expect(depth(target)).toBe(before);
+    // A second layer joins: only that one is returned.
+    const other = rect(target, 40);
+    expect(step(target, { ...same, ids: [id, other] })).toEqual([other]);
+  });
+
+  it('is checked for depth after the update only, and a refusal changes nothing', () => {
+    const target = editor();
+    let top = rect(target);
+    const groups: string[] = [];
+    for (let i = 0; i < 33; i += 1) {
+      top = ok(target, { type: 'groupNodes', ids: [top], kind: 'group' })[0]!;
+      groups.push(top);
+    }
+    ok(target, { type: 'setStyle', ids: groups.slice(1), style: { opacity: 0.5 } });
+    const id = makeStyle(target, [SHADOW]);
+    const update = (effects: readonly Effect[]) =>
+      ({ type: 'updateEffectStyle', id, name: 'New', effects, ids: [groups[0]!] }) as const;
+    expect(refused(target, update([BLUR]))).toMatch(/^editor\.isolation-depth /u);
+    const hidden = [{ ...SHADOW, visible: false }];
+    expect(step(target, update(hidden))).toEqual([groups[0]]);
+    expect(effects(target, groups[0]!)).toEqual(hidden);
+  });
+
   const runOf = (content: string, more: Partial<TextRun> = {}): TextRun => ({
     text: content,
     family: 'Test',
@@ -435,6 +479,30 @@ describe('V88-A2 updating a style from nodes (E1b)', () => {
     expect(own.runs).toEqual([runOf('buy', { size: 20, weight: 700 })]);
     ok(target, { type: 'undo' });
     expect(text(target, label)).toEqual(shown);
+  });
+
+  it("a second listed text of another look takes its instances' words along", () => {
+    const target = editor();
+    const make = (size: number) =>
+      ok(target, {
+        type: 'createText',
+        frame: { x: 0, y: 0, width: 0, height: 0 },
+        runs: [runOf('abcd', { size })],
+        sizing: 'autoWidth',
+      })[0]!;
+    const [label, first] = [make(33), make(20)] as const;
+    const source = ok(target, { type: 'createSymbol', ids: [label] })[0]!;
+    const frame = { x: 0, y: 100, width: 20, height: 12 };
+    const one = ok(target, { type: 'createInstance', symbol: source, frame })[0]!;
+    const own = [runOf('buy', { size: 33 })];
+    ok(target, { type: 'setInstanceText', id: one, node: label, runs: own });
+    const { letterSpacing, lineHeight } = text(target, first);
+    const style = { family: 'Test', size: 10, letterSpacing, lineHeight };
+    const id = ok(target, { type: 'createTextStyle', name: 'T', style })[0]!;
+    const ids = [first, label];
+    expect(step(target, { type: 'updateTextStyle', id, style: { size: 20 }, ids })).toEqual(ids);
+    const { runs } = (doc(target).nodes[one] as InstanceNodeV8).textOverrides[label]!;
+    expect(runs).toEqual([runOf('buy', { size: 20 })]);
   });
 });
 
@@ -487,10 +555,43 @@ describe('V88-A3 following and detaching', () => {
       { type: 'setStyle', ids: [id], style: { opacity: 0.5, fill: RED } },
       { type: 'setFrames', frames: [{ id, frame: { x: 0, y: 0, width: 80, height: 10 } }] },
       { type: 'setEffect', ids: [id], index: 0, patch: { visible: true } },
+      { type: 'setStyle', ids: [id], style: { blendMode: 'multiply' } },
+      { type: 'rotateNodes', ids: [id], angle: 1 },
       { type: 'flipNodes', ids: [id], axis: 'horizontal' },
     ] as Command[]) {
       run(target, command);
       expect(refOf(target, id), command.type).toEqual({ style: styleId });
+    }
+    const group = ok(target, { type: 'groupNodes', ids: [id], kind: 'group' })[0]!;
+    const { x, y, width, height } = doc(target).nodes[group]!.frame;
+    const frame = { x, y, width: width * 2, height: height * 2 };
+    step(target, { type: 'setFrames', frames: [{ id: group, frame }] });
+    expect(refOf(target, id)).toEqual({ style: styleId });
+    expect(effects(target, id)).toEqual(LOOK);
+  });
+
+  it('follows a gesture, whose last commands decide, in one step', () => {
+    for (const keeps of [true, false]) {
+      const { target, id, styleId } = bound();
+      ok(target, { type: 'setTool', tool: 'ext.hold' });
+      const modifiers = { shift: false, alt: false, meta: false, ctrl: false };
+      const event = { kind: 'pointerdown', point: { x: 0, y: 0 }, modifiers } as const;
+      ok(target, { type: 'input', event });
+      const before = depth(target);
+      const { gesture } = held!;
+      expect(gesture.begin()).toBe(true);
+      gesture.replace([{ type: 'updateEffectStyle', id: styleId, effects: [BACK], ids: [id] }]);
+      expect(effects(target, id)).toEqual([BACK]);
+      gesture.replace([{ type: 'setEffect', ids: [id], index: 0, patch: { radius: 9 } }]);
+      expect(refOf(target, id)).toBeUndefined();
+      if (keeps) gesture.replace([{ type: 'setStyle', ids: [id], style: { opacity: 0.5 } }]);
+      gesture.commit();
+      expect(depth(target)).toBe(before + 1);
+      expect(refOf(target, id)).toEqual(keeps ? { style: styleId } : undefined);
+      expect(effects(target, id)).toEqual(keeps ? LOOK : [{ ...SHADOW, radius: 9 }, BLUR]);
+      ok(target, { type: 'undo' });
+      expect(refOf(target, id)).toEqual({ style: styleId });
+      expect(effects(target, id)).toEqual(LOOK);
     }
   });
 });

@@ -67,7 +67,7 @@ Labels and captions follow V-62, and test IDs follow V-81's: `effect-style-<n>-â
 - **V88-A5** E5: duplicate, paste in the document and into another one, a boolean result, detach instance and a detaching paste with own effects (also equal to the component's and unbound) and with the component's, `outlineStroke` in both forms, copy style in its three cases, onto and from an instance, twice in a row without a second step, and across a `loadDocument`.
 - **V88-A6** U1, U2: models and markup for one, several, mixed, masked and effect-less layers, and an instance that draws its component's effects; no row in `Layer effects`; each control's command is one undo step; all four kinds and a kind change; the limits' notice; the only effect cannot be removed.
 - **V88-A7** U3: both menus, for a detached text and layer, on several nodes, on a style already in use, without styles, for a text below 0.5, and for a layer without effects; a regular text into a bold italic style; keyboard use, focus and `Back`; one undo step.
-- **V88-A8** the new types and commands are exported with TSDoc and are in the API list tests; `host-api.md` and `requirements.md` describe them.
+- **V88-A8** the new types and commands are exported with TSDoc, and a package's own ones are in the API list tests (types re-exported from `model` are not listed there); `host-api.md` and `requirements.md` describe them.
 - **V88-A9** headed, main PC, Chrome and Edge, through the coordinator: in the studio, create an effect style from one rectangle, apply it to a second, edit the shadow in the panel and check that both change on the canvas and in a PNG export; change one directly and update the style from it; the same update for a text style. The V-39 suite (with V-81), V-54, V-62, V-70, E-41 effects and m8 specs still pass.
 
 ## 6. Disclosures
@@ -78,6 +78,8 @@ Labels and captions follow V-62, and test IDs follow V-81's: `effect-style-<n>-â
 - `Update a style` asks which style to update; the editor does not remember which style a text or layer left.
 - `Create style` and `Update a style` use the first run of the first selected text, or the first selected layer, and give that look to the whole of every selected one: a text with one bold word becomes uniform.
 - An instance that draws its component's effects shows no style in the panel, though it follows the component's.
+- `ids` counts a listed text as a user of the style before the update: words of its instances that have the style's old look change with it, even if that text never used the style.
+- In a host without a text layout port, `updateTextStyle` with an auto-sized text in `ids` is refused with `editor.no-text-layout`, also when that text already has the new look.
 - `Create style` stays two undo steps, as in V-39.
 - Styles cannot be reordered or grouped, and a style's field cannot be bound to a variable. A layer copied into another document loses the binding (V39-Q6).
 - A build from before this change rejects documents with the new keys. No build has been released.
@@ -99,3 +101,6 @@ This contract owns its changes to V-39 (S3 to S7, E1 to E4, U2, U4 and the limit
 ## 9. Record
 
 - 2026-12-24, independent review of r1: NOT READY, one blocking item (updating a style from a directly edited component text left the instances' own words behind), nine should-fix and eight nits. All applied in r2; the blocking one by E1b, one command instead of two. r2 was not reviewed again before the implementation; its review covers E1b.
+- 2026-12-24, independent review of the implementation and of E1b: READY WITH FOLLOW-UPS, no blocking item. Applied: `ids` naming a user of the style whose keys are in another order (a locked layer) no longer records an undo step; tests for gestures, scale and blend mode (A3), the depth limit with `ids`, a second listed text of another look, one undo step per panel control, and all kinds in `Layer effects`; the two `ids` limits are in section 6; A8's wording. Not applied: a listed text that already has the new look is still laid out again. `bindProperty` still records a step for the same reordered keys, as before this change. The changes made after the review were not reviewed again.
+- V88-A1 to A8: `tests/unit/v88-effect-styles.test.ts`, `tests/unit/v88-effect-styles-ui.test.ts`, `tests/unit/v37-ui.test.ts` and `tests/unit/m8-u6-host-api.test.ts` pass, and `tests/v39-styles/v88-effect-styles.spec.ts` passes in headless Chromium, with the shadows measured in the PNG export.
+- V88-A9 (headed, with the canvas pixels): open.

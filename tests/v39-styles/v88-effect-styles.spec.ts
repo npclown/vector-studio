@@ -192,8 +192,14 @@ test('V88-A6 the panel adds, changes and removes all kinds of effects of a style
   const at = (name: string) => panel.getByTestId(`effect-style-1-${name}`);
   const kinds = async () =>
     (await docOf(page)).effectStyles![0]!.effects.map((effect) => effect.kind);
+  /** One panel action is one undo step. */
+  const step = async (edit: () => Promise<unknown>) => {
+    const before = await undoDepth(page);
+    await edit();
+    await expect.poll(() => undoDepth(page)).toBe(before + 1);
+  };
   for (const name of ['add-inner-shadow', 'add-blur', 'add-background-blur']) {
-    await at(name).click();
+    await step(() => at(name).click());
   }
   expect(await kinds()).toEqual(['dropShadow', 'innerShadow', 'layerBlur', 'backgroundBlur']);
   await expect(at('summary')).toHaveText('Drop shadow, Inner shadow, Layer blur, Background blur');
@@ -205,10 +211,10 @@ test('V88-A6 the panel adds, changes and removes all kinds of effects of a style
   await at('add-blur').click();
   await expect(page.getByTestId('styles-error')).toContainText('at most one layer blur');
   expect(await kinds()).toHaveLength(4);
-  await at('effect-0-kind').selectOption('innerShadow');
+  await step(() => at('effect-0-kind').selectOption('innerShadow'));
   await expect(page.getByTestId('styles-error')).toHaveCount(0);
-  await at('effect-1-visible').uncheck();
-  for (const index of [3, 2]) await at(`effect-${index}-remove`).click();
+  await step(() => at('effect-1-visible').uncheck());
+  for (const index of [3, 2]) await step(() => at(`effect-${index}-remove`).click());
   const { effects } = (await docOf(page)).effectStyles![0]!;
   expect(effects).toMatchObject([
     { kind: 'innerShadow', visible: true },

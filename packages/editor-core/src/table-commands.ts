@@ -272,7 +272,7 @@ function onActivePage(document: DocumentV8, ids: readonly string[], context: Edi
 /**
  * V88-E1b: binds the listed nodes that take `key` to the style `id` as the draft's tables still
  * have it, so that the resync after the update restyles them with its other users. Returns the
- * nodes it bound, as they were, or a failure.
+ * listed nodes that take `key`, as they were, or a failure.
  */
 function adopt(
   document: DocumentV8,
@@ -291,11 +291,16 @@ function adopt(
   if (nodes.length === 0) return fail('editor.invalid-command', '/ids');
   const ref = { style: id };
   const value = resolvedValue(bindingTarget(draft.tables, ref)!, undefined)!;
-  for (const node of nodes) {
+  // A user of the style already holds its value; rewriting it would only reorder its keys.
+  const joining = nodes.filter((node) => {
+    const bound = node.bindings?.[key];
+    return bound === undefined || !('style' in bound) || bound.style !== id;
+  });
+  for (const node of joining) {
     const next = withBoundValue(node, key, value, defaultStroke)!;
     draft.set(setBindings(next, withBinding(node.bindings, key, ref)));
   }
-  followTypography(draft, nodes);
+  followTypography(draft, joining);
   return nodes;
 }
 
