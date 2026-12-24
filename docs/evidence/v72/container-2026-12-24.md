@@ -28,10 +28,11 @@ The PDF comparison of [V72-A03](../../plans/viz-v72-export-formats-contract.md#7
 | shadows | 1.0 | 5.6 |
 | strokes | 0.0 | 2.4 |
 | text | 15.0 | 11.2 |
+| text-list | 1.0 | 5.4 |
 
 `flipped-content` is drawn 8 times larger and reduced. At the normal 2 px per unit it reads 59/255, with 183 pixels over 16, all at a sharp edge inside the turned, mirrored image: PDFium puts that image up to half a pixel of its drawing off. At twice that size it already reads 12/255. The offset of the image, by least squares, is 0.28 px at the normal size and 0.03 px in the finer drawing, so it is not in the file.
 
-The table was measured again after the merge of V-70 (#639, with `b6a99d3` as the source), with a bold, struck-through line added to `text`: the rows are the same.
+The table was measured again after the merge of V-70 (#639, with `b6a99d3` as the source), with a bold, struck-through line added to `text`: the rows are the same. `text-list` came after the merge of V-70's lists (#643).
 
 ## Smoke run
 

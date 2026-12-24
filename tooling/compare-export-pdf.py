@@ -45,6 +45,7 @@ SCENES = {
     "shadows",
     "strokes",
     "text",
+    "text-list",
 }
 PIXEL_LIMIT = 8
 PIXEL_LIMITS = {"text": 16, "images": 16, "flipped-content": 16}

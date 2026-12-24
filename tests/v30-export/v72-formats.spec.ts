@@ -377,6 +377,22 @@ const SCENES: Readonly<Record<string, (page: Page, root: string) => Promise<unkn
     );
     await opacity(page, pale, 0.5);
   },
+  'text-list': async (page, root) => {
+    // V-70's bullets, wrapped, at the bottom and in the middle of taller boxes.
+    const list = { list: 'bullet' };
+    const place = (x: number, verticalAlign: string, content: string, paragraphs: object[]) =>
+      ok(page, {
+        type: 'createText',
+        frame: { x, y: 10, width: 85, height: 140 },
+        sizing: 'fixed',
+        verticalAlign,
+        paragraphs,
+        runs: [{ text: content, family: 'Noto Sans KR', size: 16, color: BLACK }],
+        parent: root,
+      } as Command);
+    await place(10, 'bottom', '가나 one two three\nLast', [list, list]);
+    await place(105, 'middle', 'Plain\nPoint', [{}, list]);
+  },
   shadows: async (page, root) => {
     const id = await rectangle(page, root, { x: 40, y: 30, width: 100, height: 70 }, GOLD);
     await addEffects(page, id, [
