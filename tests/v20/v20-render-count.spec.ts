@@ -480,8 +480,8 @@ test('V20-A04 rename and focus pins, and Tab through the rows', async ({ page })
       Number(document.activeElement?.closest('li')?.getAttribute('aria-posinset') ?? 0),
     );
   const forward: number[] = [await position()];
-  // Two controls per row (name, visibility): two Tabs per row.
-  const tabs = 2 * 3 * perView + 2;
+  // Three controls per row (name, lock since V-31, visibility): three Tabs per row.
+  const tabs = 3 * 3 * perView + 3;
   for (let index = 0; index < tabs; index += 1) {
     await page.keyboard.press('Tab');
     forward.push(await position());
