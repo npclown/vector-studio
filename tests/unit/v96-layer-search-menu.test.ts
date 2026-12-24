@@ -207,6 +207,7 @@ describe('V96-A03 the row menu items (V96-M2)', () => {
       ['context-copy', 'context-cut', 'context-duplicate', 'context-delete'],
       ['context-rename'],
       ['context-copy-style', 'context-paste-style'],
+      ['context-select-same-fill'],
       ['context-front', 'context-forward', 'context-backward', 'context-back'],
       ['context-flip-horizontal', 'context-flip-vertical'],
       ['context-group', 'context-frame-selection', 'context-ungroup', 'context-mask'],
