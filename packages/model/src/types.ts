@@ -784,6 +784,8 @@ export type DocumentV8 = Readonly<{
   id: string;
   /** V-39 (V39-S1): named paints, 1 to 1,000 when present, in panel order. */
   colorStyles?: readonly ColorStyle[];
+  /** V-81 (V81-S1): named typographies, 1 to 1,000 when present, in panel order. */
+  textStyles?: readonly NamedTextStyle[];
   /** V-39 (V39-S2): the variables and their modes, present only with a variable. */
   variables?: VariableSet;
   /** One or more pages. */
@@ -802,6 +804,22 @@ export type DocumentV8 = Readonly<{
 
 /** A named paint (V39-S1). */
 export type ColorStyle = Readonly<{ id: string; name: string; paint: Paint }>;
+
+/**
+ * What a text style sets (V81-S1): `family`, `size`, `weight` and `italic` of every run and the
+ * node's `letterSpacing` and `lineHeight`. An absent weight is 400.
+ */
+export type Typography = Readonly<{
+  family: string;
+  size: number;
+  weight?: TextWeight;
+  italic?: true;
+  letterSpacing: number;
+  lineHeight: number;
+}>;
+
+/** A named typography (V81-S1). */
+export type NamedTextStyle = Readonly<{ id: string; name: string }> & Typography;
 
 /** One mode of the variable set (V39-S2). */
 export type VariableMode = Readonly<{ id: string; name: string }>;
@@ -823,11 +841,12 @@ export type VariableSet = Readonly<{
   items: readonly Variable[];
 }>;
 
-/** What a binding names: a colour style or a variable (V39-S4). */
+/** What a binding names: a colour style, a text style (`textStyle` only) or a variable (V39-S4). */
 export type BindingRef = Readonly<{ style: string }> | Readonly<{ variable: string }>;
 
 /** The node properties a binding can hold (V39-S4), in canonical order. */
-export type BindingKey = 'fill' | 'stroke' | 'text' | 'opacity' | 'strokeWidth' | 'cornerRadius';
+export type BindingKey =
+  'fill' | 'stroke' | 'text' | 'opacity' | 'strokeWidth' | 'cornerRadius' | 'textStyle';
 
 /** A node's bindings (V39-S4): never empty when present. */
 export type Bindings = Readonly<Partial<Record<BindingKey, BindingRef>>>;

@@ -1,4 +1,12 @@
-import type { TextFlags, TextParagraph, TextRun, TextTraits, TextWeight } from './types.js';
+import type {
+  TextFlags,
+  TextNodeV8,
+  TextParagraph,
+  TextRun,
+  TextTraits,
+  TextWeight,
+  Typography,
+} from './types.js';
 
 // The style of a text run (V-49 contract, docs/plans/viz-v49-text-styles-contract.md, S1, S2; V-70
 // contract, docs/plans/viz-v70-text-formatting-contract.md, S1, S2): one equality and one copy, so
@@ -57,6 +65,88 @@ export function sameTextStyle(a: TextRunStyle, b: TextRunStyle): boolean {
     (a.weight ?? 400) === (b.weight ?? 400) &&
     TEXT_FLAGS.every((flag) => (a[flag] === true) === (b[flag] === true))
   );
+}
+
+/** The part of a typography that runs hold (V81-S1). */
+export type RunTypography = Omit<Typography, 'letterSpacing' | 'lineHeight'>;
+
+/** The fields of a typography, in key order (V81-S4). */
+export const TYPOGRAPHY_KEYS: readonly (keyof Typography)[] = Object.freeze([
+  'family',
+  'size',
+  'weight',
+  'italic',
+  'letterSpacing',
+  'lineHeight',
+]);
+
+/** Whether two styles agree in the fields a typography sets on runs (V81-S2). */
+export function sameRunTypography(
+  a: Pick<TextRun, 'family' | 'size'> & TextTraits,
+  b: Pick<TextRun, 'family' | 'size'> & TextTraits,
+): boolean {
+  return (
+    a.family === b.family &&
+    a.size === b.size &&
+    (a.weight ?? 400) === (b.weight ?? 400) &&
+    (a.italic === true) === (b.italic === true)
+  );
+}
+
+/** The typography all `runs` share, or null when they differ (V81-S2). */
+export function runTypography(runs: readonly TextRun[]): RunTypography | null {
+  const first = runs[0]!;
+  if (!runs.every((run) => sameRunTypography(first, run))) return null;
+  return {
+    family: first.family,
+    size: first.size,
+    ...(first.weight !== undefined && first.weight !== 400 ? { weight: first.weight } : {}),
+    ...(first.italic === true ? { italic: true } : {}),
+  };
+}
+
+/** The typography of a text node, or null when its runs differ (V81-S2). */
+export function typographyOf(
+  node: Pick<TextNodeV8, 'runs' | 'letterSpacing' | 'lineHeight'>,
+): Typography | null {
+  const run = runTypography(node.runs);
+  if (run === null) return null;
+  return { ...run, letterSpacing: node.letterSpacing, lineHeight: node.lineHeight };
+}
+
+export function sameTypography(a: Typography, b: Typography): boolean {
+  return (
+    sameRunTypography(a, b) && a.letterSpacing === b.letterSpacing && a.lineHeight === b.lineHeight
+  );
+}
+
+/** `runs` with each run's style mapped, adjacent runs of one style merged (M6a-S1). */
+export function mapRuns(runs: readonly TextRun[], map: (run: TextRun) => TextRun): TextRun[] {
+  const merged: TextRun[] = [];
+  for (const run of runs) {
+    const next = map(run);
+    const last = merged[merged.length - 1];
+    if (last !== undefined && sameTextStyle(last, next)) {
+      merged[merged.length - 1] = { ...last, text: last.text + next.text };
+    } else {
+      merged.push(next);
+    }
+  }
+  return merged;
+}
+
+/** V81-E3: `runs` in `style`, keeping each one's text, colour, underline and strikethrough. */
+export function withRunTypography(runs: readonly TextRun[], style: RunTypography): TextRun[] {
+  return mapRuns(runs, (run) => ({
+    text: run.text,
+    ...textStyleOf({
+      ...run,
+      family: style.family,
+      size: style.size,
+      weight: style.weight ?? 400,
+      italic: style.italic === true,
+    }),
+  }));
 }
 
 /** The number of paragraphs of a text (V70-S4): one more than its LFs. */

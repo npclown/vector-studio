@@ -45,6 +45,7 @@ import type {
   StrokeAlign,
   TextStyleKey,
   TextTraits,
+  Typography,
   TextNodeV8,
   TextParagraph,
   TextRun,
@@ -226,6 +227,9 @@ export type TextCaret = Readonly<{ anchor: number; focus: number; affinity: Text
 
 /** The style a new text node takes (M6b-S2): one run's family, size, colour, weight and flags. */
 export type TextStyle = Readonly<{ family: string; size: number; color: Color }> & TextTraits;
+
+/** A typography as a command takes it (V81-E1): `weight` 400 and `italic` `false` are dropped. */
+export type TypographyInput = Omit<Typography, 'italic'> & Readonly<{ italic?: boolean }>;
 
 /** A text node the text tool placed but nothing created yet (M6b contract, section 3.2). */
 export type TextEditPending = Readonly<{
@@ -852,6 +856,19 @@ export type DocumentCommand =
   | Readonly<{ type: 'updateColorStyle'; id: string; name?: string; paint?: Paint }>
   /** Removes a style; its users keep their values, detached (V39-Q7). */
   | Readonly<{ type: 'removeColorStyle'; id: string }>
+  // V-81 contract, section 3: text styles, applied with `bindProperty` and the key `textStyle`.
+  // Not `setTextStyle`, which restyles a range of one text.
+  /** Appends a text style; returns its ID. */
+  | Readonly<{ type: 'createTextStyle'; name: string; style: TypographyInput }>
+  /** Renames a text style or sets the given fields, and restyles every text that uses it. */
+  | Readonly<{
+      type: 'updateTextStyle';
+      id: string;
+      name?: string;
+      style?: Partial<TypographyInput>;
+    }>
+  /** Removes a text style; its texts keep their look, detached. */
+  | Readonly<{ type: 'removeTextStyle'; id: string }>
   /**
    * Appends a variable of `kind` with `value` in every mode, creating the set with one mode
    * `Mode 1` when there is none; returns its ID.

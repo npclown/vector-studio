@@ -2,6 +2,8 @@
 
 Status: DONE 2026-11-12 (section 12); contract APPROVED 2026-11-12 (independent review r3 READY), Full tier. Visualization-track item [V-39](d9-visualization-track.md#status-index). Owners: the visualization track (Primary). Requested by the user on 2026-11-12 (item 9 of the Figma gap list, "1~10번까지 다 진행해줘"). It moves colour styles and variables (design tokens) into the supported behavior of [requirements](../requirements.md#initial-appearance-model). Questions V39-Q1 to V39-Q8 (section 9) take the recommended option under the user's standing instruction of 2026-10-24 (추천안 자동 채택, recommended option auto-adopted) unless the user picks otherwise. Section 11 records the reviews.
 
+Amended 2026-12-24 by [V-81](viz-v81-text-styles-contract.md): text styles, a third table (`textStyles`) and the binding key `textStyle` (S3 to S7, E1 to E4, U2, U4, section 8).
+
 It changes `model` (optional document and node fields of schema v8), `editor-core` (commands, two queries, one tool, the binding rules), `react` (re-exports), `ui` (panels and controls) and `apps/next-host` (the studio mounts the panel, the overlay draws the eyedropper). It changes no scene contract, renderer, projector output or export: a bound property always holds its concrete value (V39-Q1), so every reader of the document reads it as today.
 
 ## 1. What a user can do

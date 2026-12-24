@@ -499,6 +499,10 @@ const DOCUMENT_COMMANDS = new Set([
   'createColorStyle',
   'updateColorStyle',
   'removeColorStyle',
+  // V-81 contract, section 3.
+  'createTextStyle',
+  'updateTextStyle',
+  'removeTextStyle',
   'createVariable',
   'updateVariable',
   'removeVariable',

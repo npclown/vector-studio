@@ -2,6 +2,8 @@
 
 Status: DONE 2026-12-23 (#618; record in section 8), Full tier (two editor commands, a snapshot field, two default key bindings, user-visible behavior). Visualization-track item [V-54](d9-visualization-track.md#status-index). The user approved the item on 2026-12-23 ("어 진행해", to the coordinator's list that names "스타일 복사"). Questions V54-Q1 to Q6 (section 6) take the recommended option under the user's standing rule of 2026-10-24 (추천안 자동 채택, recommended option auto-adopted).
 
+Amended 2026-12-24 by [V-81](viz-v81-text-styles-contract.md): a copied text carries its text style's binding, and pasting it reaches instance texts of the target (S6, E2).
+
 Amended 2026-12-24 by [V-70](viz-v70-text-formatting-contract.md): a copied text style carries the weight, the strikethrough and the vertical alignment (S2).
 
 ## 1. What a user can do
