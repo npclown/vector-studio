@@ -1,11 +1,14 @@
 import {
   extensionCommand,
+  readNumberText,
+  stepNumber,
   useEditorCommands,
   useNode,
   useSelection,
   type Command,
   type CommandResult,
   type NodeV8,
+  type NumberRule,
   type PanelContribution,
   type StarCreateArgs,
   type UiExtension,
@@ -42,8 +45,27 @@ export function starData(node: NodeV8 | null): StarData | null {
 }
 
 /**
- * The command for one committed field: null when the text is unchanged, invalid when the star
+ * V-114: how each field reads and steps its number, as the property panel's number fields do
+ * (V-92). The inner ratio is shown and typed in percent.
+ */
+const RULES: Readonly<Record<StarField, NumberRule>> = {
+  points: { percent: 'value', step: 1, min: 3, max: 32 },
+  innerRatio: { percent: 'percent', step: 1, min: 1, max: 99 },
+};
+
+/** Without the noise of binary fractions: 12 significant digits. */
+const rounded = (value: number): number => Number(value.toPrecision(12));
+
+/** The number a field shows: the points, or the inner ratio in percent (V-114). */
+export function starFieldValue(data: StarData, field: StarField): number {
+  return field === 'points' ? data.points : rounded(data.innerRatio * 100);
+}
+
+/**
+ * The command for one committed field: null when the value is unchanged, invalid when the star
  * extension's validator would refuse it (points an integer from 3 to 32, inner ratio in (0, 1)).
+ * The text is a number or a calculation (V-114); the inner ratio's is in percent, above 0 and
+ * below 100.
  */
 export function starFieldEdit(
   id: string,
@@ -51,12 +73,13 @@ export function starFieldEdit(
   field: StarField,
   text: string,
 ): Readonly<{ invalid: boolean; command: Command | null }> {
-  const trimmed = text.trim();
-  const value = trimmed === '' ? Number.NaN : Number(trimmed);
+  const typed = readNumberText(text, starFieldValue(data, field), RULES[field].percent);
+  if (typed === null) return { invalid: true, command: null };
+  const value = field === 'points' ? typed : rounded(typed / 100);
   const valid =
     field === 'points'
       ? Number.isInteger(value) && value >= 3 && value <= 32
-      : Number.isFinite(value) && value > 0 && value < 1;
+      : value > 0 && value < 1;
   if (!valid) return { invalid: true, command: null };
   if (value === data[field]) return { invalid: false, command: null };
   return {
@@ -65,17 +88,11 @@ export function starFieldEdit(
   };
 }
 
-/** One arrow key press: a point, or 0.01 of the ratio; ten times that with Shift (V-110). */
-const STEPS: Readonly<Record<StarField, number>> = { points: 1, innerRatio: 0.01 };
-const LIMITS: Readonly<Record<StarField, readonly [number, number]>> = {
-  points: [3, 32],
-  innerRatio: [0.01, 0.99],
-};
-
 /**
- * V-110: the text of a field after ArrowUp or ArrowDown, from its text when that is a number and
- * else from the star's value, kept inside the field's range; null for another key, and where
- * the range's end would move the value against the arrow (0.995 and ArrowUp).
+ * V-110, V-114: the text of a field after ArrowUp or ArrowDown, one point or one percent (ten
+ * with Shift) from its text when that gives a number and else from the star's value, kept inside
+ * 3 to 32 points and 1 to 99 percent; null for another key, and where the range's end would move
+ * the value against the arrow (99.5 and ArrowUp).
  */
 export function starFieldStep(
   data: StarData,
@@ -85,13 +102,14 @@ export function starFieldStep(
   shift: boolean,
 ): string | null {
   if (key !== 'ArrowUp' && key !== 'ArrowDown') return null;
-  const typed = text.trim() === '' ? Number.NaN : Number(text.trim());
-  const from = Number.isFinite(typed) ? typed : data[field];
-  const step = STEPS[field] * (shift ? 10 : 1) * (key === 'ArrowUp' ? 1 : -1);
-  const [min, max] = LIMITS[field];
-  const next = Math.min(max, Math.max(min, from + step));
-  if (step > 0 ? next < from : next > from) return null;
-  return String(field === 'points' ? Math.round(next) : Math.round(next * 100) / 100);
+  const shown = starFieldValue(data, field);
+  const from = readNumberText(text, shown, RULES[field].percent) ?? shown;
+  const steps = (shift ? 10 : 1) * (key === 'ArrowUp' ? 1 : -1);
+  const stepped = stepNumber(from, steps, RULES[field]);
+  if (stepped === null) return null;
+  const next = field === 'points' ? Math.round(stepped) : stepped;
+  if (steps > 0 ? next < from : next > from) return null;
+  return String(next);
 }
 
 const LABELS: Readonly<Record<StarField, string>> = { points: 'Points', innerRatio: 'Inner ratio' };
@@ -111,6 +129,7 @@ function StarFieldInput({
   const execute = useEditorCommands();
   const [draft, setDraft] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
+  const shown = String(starFieldValue(data, field));
   const commit = (text: string | null = draft) => {
     if (text === null) return;
     const edit = starFieldEdit(id, data, field, text);
@@ -126,13 +145,7 @@ function StarFieldInput({
     if (event.key === 'Enter') commit();
     // V-110: the arrow keys step the value and apply it at once; Shift alone changes the step.
     if (event.ctrlKey || event.altKey || event.metaKey) return;
-    const stepped = starFieldStep(
-      data,
-      field,
-      draft ?? String(data[field]),
-      event.key,
-      event.shiftKey,
-    );
+    const stepped = starFieldStep(data, field, draft ?? shown, event.key, event.shiftKey);
     if (stepped === null) return;
     event.preventDefault();
     commit(stepped);
@@ -145,7 +158,7 @@ function StarFieldInput({
         aria-label={LABELS[field]}
         aria-invalid={invalid}
         size={6}
-        value={draft ?? String(data[field])}
+        value={draft ?? shown}
         onChange={(event) => {
           setDraft(event.target.value);
           setInvalid(false);
@@ -153,6 +166,7 @@ function StarFieldInput({
         onKeyDown={onKeyDown}
         onBlur={() => commit()}
       />
+      {field === 'innerRatio' ? '%' : null}
     </label>
   );
 }

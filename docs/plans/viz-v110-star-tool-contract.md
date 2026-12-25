@@ -52,7 +52,7 @@ A star could be made only by the "Create star" button of the `ext.star` sample p
 - A drag straight along one axis makes a star without width or height, which is selected and draws nothing, as the rectangle tool makes such a rectangle (the polygon tool makes nothing there).
 - The shortcut list shows a host's chord for the tool also in an editor without it.
 - The number of points and the ratio are not changed during the drag, and the tool does not remember the last star's values.
-- The Star panel stands below Effects, its fields are plain ones (no calculations as in V-92, the ratio as a factor and not a percentage), and the layer list calls the layer "custom".
+- The Star panel stands below Effects, its fields are plain ones. (Calculations, the ratio in percent and the layer list's word came with [V-114](viz-v114-star-panel-contract.md).)
 - A star has no corner radius, no path editing and no boolean without first being outlined, as before.
 - Below 1100 px the toolbar's buttons are 3 px narrower than above it (section 3, U3).
 

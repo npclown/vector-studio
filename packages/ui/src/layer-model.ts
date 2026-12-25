@@ -113,6 +113,8 @@ export type LayerRow = Readonly<{
   testId: string;
   name: string;
   type: NodeV8['type'];
+  /** V-114: the word the row shows for its type: `type`, and `star` for an `ext.star` node. */
+  typeName: string;
   /** 0 for a child of the page, one more per container above it. */
   depth: number;
   /** A group, mask group, frame or symbol: a node with children. */
@@ -128,6 +130,11 @@ export type LayerRow = Readonly<{
   /** V32-H3: the node's topmost fill is an image paint (the row shows an image icon). */
   image: boolean;
 }>;
+
+/** V-114: the word a layer row shows for the node's type. */
+export function layerTypeName(node: NodeV8): string {
+  return node.type === 'custom' && node.customType === 'ext.star' ? 'star' : node.type;
+}
 
 /** Whether the node's topmost fill (V-35 fills are bottom first) is an image paint. */
 function hasImageFill(node: NodeV8): boolean {
@@ -217,6 +224,7 @@ function walkRows(
                 testId: `layer-${node.id}`,
                 name: node.name,
                 type: node.type,
+                typeName: layerTypeName(node),
                 depth,
                 expandable,
                 expanded: open,

@@ -119,7 +119,8 @@ test('V110-A05 a star is drawn with the Star tool and changed in the panel', asy
   expect(await green(page, { x: 250, y: 120 })).toBe(false);
   await page.getByTestId('studio').screenshot({ path: test.info().outputPath('star.png') });
 
-  // The panel: the arrow keys step the points, a typed inner ratio applies on Enter.
+  // The panel: the arrow keys step the points, a typed inner ratio, in percent and as a calculation
+  // (V-114), applies on Enter.
   const points = page.getByRole('textbox', { name: 'Points' });
   await expect(points).toHaveValue('5');
   await points.focus();
@@ -128,11 +129,16 @@ test('V110-A05 a star is drawn with the Star tool and changed in the panel', asy
   await page.keyboard.press('ArrowUp');
   await expect(points).toHaveValue('8');
   const ratio = page.getByRole('textbox', { name: 'Inner ratio' });
-  await ratio.fill('0.2');
+  await expect(ratio).toHaveValue('50');
+  await ratio.fill('10*2');
   await ratio.press('Enter');
   await ratio.press('Shift+ArrowUp');
-  await expect(ratio).toHaveValue('0.3');
+  await expect(ratio).toHaveValue('30');
   expect((await state(page)).stars[0]!.data).toEqual({ points: 8, innerRatio: 0.3 });
+  // V-114: the layer list names the layer's type.
+  await expect(page.locator('[data-testid^="layer-"]', { hasText: 'Star' }).first()).toContainText(
+    'star',
+  );
   // Both fields lie inside the right column.
   const column = (await page.getByRole('complementary', { name: 'design' }).boundingBox())!;
   for (const field of [points, ratio]) {
