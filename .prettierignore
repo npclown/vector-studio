@@ -123,3 +123,5 @@ docs/evidence/v36/a10-*/**/*.json
 docs/evidence/v36/u4-gpu-*/**/*.json
 # V-62 fixtures are rendered markup, one tag per line, compared byte-for-byte.
 tests/fixtures/v62-panel/*.html
+# Preserve the V-112 bullet fixture written by main at f03f5c8a byte-for-byte.
+docs/evidence/v112/main-f03f5c8a-bullets.json

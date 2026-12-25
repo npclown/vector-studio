@@ -6,13 +6,13 @@ import {
   canvasPixels,
   exportInk,
   exportPixels,
+  inkBox,
   LEFT,
   open,
   run,
   setup,
   TOP,
   type Hook,
-  type Pixels,
 } from '../support/text-style-page.js';
 
 // V-70 contract (docs/plans/viz-v70-text-formatting-contract.md), V70-A8: in the studio, the
@@ -139,36 +139,6 @@ const layoutOf = (page: Page, id: string): Promise<TextLayoutResult> =>
     const { editor } = (window as unknown as { __p5Host: Hook }).__p5Host;
     return editor.query({ type: 'textLayout', id: nodeId })!;
   }, id);
-
-type Box = Readonly<{ left: number; right: number; top: number; bottom: number }>;
-
-/** The bounds of the ink in a part of the text box, in page units from the box, or null. */
-function inkBox(pixels: Pixels, origin: readonly [number, number], part: Box): Box | null {
-  const { rgba, width, scale } = pixels;
-  const xs: number[] = [];
-  const ys: number[] = [];
-  for (let y = Math.round(part.top * scale); y < Math.round(part.bottom * scale); y += 1) {
-    for (let x = Math.round(part.left * scale); x < Math.round(part.right * scale); x += 1) {
-      const px = Math.round(origin[0] * scale) + x;
-      const py = Math.round(origin[1] * scale) + y;
-      if (rgba[(py * width + px) * 4]! < 128) {
-        xs.push(x);
-        ys.push(y);
-      }
-    }
-  }
-  if (xs.length === 0) return null;
-  const bound = (values: number[]) =>
-    values.reduce(([low, high], v) => [Math.min(low!, v), Math.max(high!, v)], [Infinity, -1]);
-  const [left, right] = bound(xs);
-  const [top, bottom] = bound(ys);
-  return {
-    left: left! / scale,
-    right: (right! + 1) / scale,
-    top: top! / scale,
-    bottom: (bottom! + 1) / scale,
-  };
-}
 
 /** The text box on the canvas (headed only) and in a PNG export, each with its origin. */
 async function pictures(page: Page, id: string) {

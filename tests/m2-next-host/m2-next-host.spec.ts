@@ -616,7 +616,14 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
   });
   await step('Mod+Shift+8');
   expect((await readDocument(page)).nodes[text]).not.toHaveProperty('paragraphs');
-  for (let i = 0; i < 7; i += 1) await press(page, 'Mod+Z');
+  // V-112: both chords of the numbered list, on and off again.
+  await step('Mod+Shift+&');
+  expect((await readDocument(page)).nodes[text]).toMatchObject({
+    paragraphs: [{ list: 'number' }],
+  });
+  await step('Mod+Shift+7');
+  expect((await readDocument(page)).nodes[text]).not.toHaveProperty('paragraphs');
+  for (let i = 0; i < 9; i += 1) await press(page, 'Mod+Z');
   expect((await readDocument(page)).nodes[text]).toBeUndefined();
 
   // V-54 (contract, V54-E4): copy the style of `F` and paste it onto itself, which changes nothing.

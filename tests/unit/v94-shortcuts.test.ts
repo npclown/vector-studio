@@ -701,6 +701,7 @@ describe('V94-A06 the list', () => {
       boolean: { op: 'union' },
       toggleTextStyle: { key: 'bold' },
       toggleTextList: { list: 'bullet' },
+      shiftTextListLevel: { by: 1 },
       opacityDigit: { digit: 4 },
       selectSibling: { direction: 'next' },
     };

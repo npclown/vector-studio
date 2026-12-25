@@ -564,7 +564,8 @@ test('M6b-A13: real keys follow rules 1 to 6, Tab keeps focus, the clipboard cho
     expect(after.children, key).toEqual(children);
     expect(after.textEdit, key).not.toBeNull();
   }
-  expect((await press('F2')).down?.prevented).toBe(false);
+  // F9: F2 is bound since V-94 (rename), which left this line stale until V-112 found it.
+  expect((await press('F9')).down?.prevented).toBe(false);
   // Rule 1: a `Process` keydown (keyCode 229) passes through, not prevented, changing nothing.
   await clearLog(page);
   await processKey(cdp, 'KeyG');

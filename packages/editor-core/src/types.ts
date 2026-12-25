@@ -48,6 +48,7 @@ import type {
   TextTraits,
   Typography,
   TextNodeV8,
+  TextListKind,
   TextParagraph,
   TextRun,
   TextRunStyle,
@@ -284,8 +285,8 @@ export type TextEditPending = Readonly<{
   /** `fixed` for a dragged box at least one line high (V82-R1). */
   sizing: TextNodeV8['sizing'];
   style: TextStyle;
-  /** V70-E5: the first text's paragraphs are bullets. */
-  list?: 'bullet';
+  /** V70-E5, V112-E3: the first text's paragraphs are lists of this kind. */
+  list?: TextListKind;
 }>;
 
 /**
@@ -875,15 +876,26 @@ export type DocumentCommand =
       verticalAlign?: 'top' | NonNullable<TextNodeV8['verticalAlign']>;
     }>
   /**
-   * V70-E4: makes the paragraphs `[start, end)` touches bullets, or plain for null; no step
-   * without a change.
+   * V70-E4, V112-E1: makes the paragraphs `[start, end)` touches lists of a kind, each keeping
+   * the level it has, or plain for null; no step without a change.
    */
   | Readonly<{
       type: 'setTextList';
       id: string;
       start: number;
       end: number;
-      list: 'bullet' | null;
+      list: TextListKind | null;
+    }>
+  /**
+   * V112-E2: moves the list paragraphs `[start, end)` touches one level in (1) or out (-1),
+   * within the five levels; no step without a change.
+   */
+  | Readonly<{
+      type: 'indentTextList';
+      id: string;
+      start: number;
+      end: number;
+      by: 1 | -1;
     }>
   /**
    * Refits the auto dimensions of the listed text nodes, by default every text node of the
@@ -1128,10 +1140,16 @@ export type SessionCommand =
    */
   | Readonly<{ type: 'toggleTextStyle'; key: TextStyleKey }>
   /**
-   * V70-E5: makes the touched paragraphs bullets, or plain when all are: those of the text edit
-   * selection or caret, the pending text's, else every selected, unlocked text node's.
+   * V70-E5, V112-E3: makes the touched paragraphs lists of the kind, or plain when all are: those
+   * of the text edit selection or caret, the pending text's, else every selected, unlocked text
+   * node's.
    */
-  | Readonly<{ type: 'toggleTextList'; list: 'bullet' }>
+  | Readonly<{ type: 'toggleTextList'; list: TextListKind }>
+  /**
+   * V112-E4: moves the touched list paragraphs (as `toggleTextList` finds them) one level in (1)
+   * or out (-1) as one step; nothing on a pending text.
+   */
+  | Readonly<{ type: 'shiftTextListLevel'; by: 1 | -1 }>
   /** V-40: sets the polygon tool's side count, an integer from 3 to 60. */
   | Readonly<{ type: 'setPolygonSides'; sides: number }>;
 

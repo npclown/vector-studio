@@ -917,7 +917,10 @@ describe('textKeyRoute and normalizeInputText', () => {
     expect(route('z', ctrl)).toEqual({ type: 'undo' });
     expect(route('z', meta, 'mac')).toEqual({ type: 'undo' });
     expect(route('z', meta)).toEqual({ type: 'ignore' });
-    expect(route('Tab', shift)).toEqual({ type: 'consume', rule: 5 });
+    // V112-E5: rule 5 moves the list level.
+    expect(route('Tab', shift)).toEqual({ type: 'level', by: -1 });
+    expect(route('Tab')).toEqual({ type: 'level', by: 1 });
+    expect(route('Tab', ctrl)).toEqual({ type: 'ignore' });
     expect(route('d', ctrl)).toEqual({ type: 'consume', rule: 6 });
     expect(route('c', ctrl)).toEqual({ type: 'ignore' });
   });

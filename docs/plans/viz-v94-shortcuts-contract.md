@@ -1,6 +1,6 @@
 # V-94 contract: more shortcuts, and a list of them
 
-Status: ADOPTED 2026-12-24 (r2; review in section 9). Full tier (keymap actions, a command, an event, user-visible behaviour). Visualization-track item [V-94](d9-visualization-track.md#status-index), from the feature inventory of 2026-12-24 under the user's request of that day to keep starting new work ("새로운 일을 계속 진행해"). Figma is the model. The questions in section 7 take the recommended option (추천안 자동 채택 2026-12-24).
+Status: ADOPTED 2026-12-24 (r2; review in section 9). [V-112](viz-v112-list-levels-contract.md) (V112-U2) adds three names and two fixed keys to the list. Full tier (keymap actions, a command, an event, user-visible behaviour). Visualization-track item [V-94](d9-visualization-track.md#status-index), from the feature inventory of 2026-12-24 under the user's request of that day to keep starting new work ("새로운 일을 계속 진행해"). Figma is the model. The questions in section 7 take the recommended option (추천안 자동 채택 2026-12-24).
 
 It amends the default keymap of the [M2 contract](mvp-m2-interaction-contract.md), section 7, and closes the limit of the [V-93 contract](viz-v93-select-inner-contract.md) that no list shows `Ctrl+M`. It builds on V-93. No change to the document format, the renderer, the scene contract or dependencies.
 

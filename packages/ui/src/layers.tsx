@@ -447,7 +447,7 @@ const LayerRowItem = memo(function LayerRowItem({
           <Icon name="symbol-set" />
         </span>
       ) : null}
-      <span>{row.type}</span>
+      <span>{row.typeName}</span>
       <button
         type="button"
         data-testid={`layer-lock-${row.id}`}

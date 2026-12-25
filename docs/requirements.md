@@ -36,7 +36,7 @@ The MVP requirements below describe the intended editor, not a claim that the gr
 - Ellipse
 - Line and arrow
 - Open and closed cubic Bezier path, drawn with the pen, the freehand pencil or the polygon tool (V-40)
-- Star, drawn with the star tool, with its number of points and inner ratio editable afterwards (V-110); it is stored as the `ext.star` custom node
+- Star, drawn with the star tool, with its number of points and inner ratio (in percent, V-114) editable afterwards (V-110); it is stored as the `ext.star` custom node
 - Rich text
 - Group
 - Frame
@@ -65,7 +65,8 @@ Non-destructive boolean groups, stroke outlining, and path simplification are de
 - Nine font weights, italic, underline, and strikethrough per run ([V-49](plans/viz-v49-text-styles-contract.md), [V-70](plans/viz-v70-text-formatting-contract.md))
 - Wrapping and auto width/height
 - Letter spacing, line height, and paragraph alignment
-- Vertical alignment of the text in a fixed-size box, and bullet lists of one level ([V-70](plans/viz-v70-text-formatting-contract.md))
+- Vertical alignment of the text in a fixed-size box, and bullet lists ([V-70](plans/viz-v70-text-formatting-contract.md))
+- Numbered lists, and up to five levels for both kinds of list, moved with Tab and Shift+Tab while editing ([V-112](plans/viz-v112-list-levels-contract.md))
 - Normal caret and selection behavior
 - Korean IME composition
 - System fonts and host-provided web fonts, chosen from a searchable list or typed by name ([V-69](plans/viz-v69-font-list-contract.md))

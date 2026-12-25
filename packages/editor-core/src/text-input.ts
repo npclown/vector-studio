@@ -15,8 +15,9 @@ type KeyDown = Extract<InputEvent, { kind: 'keydown' }>;
  * `passThrough` (rules 1 and 2: left to text input), `edit` (rule 3: an edit action of the
  * section 4.2 table, consumed), `caret` (rule 4: a movement or Mod+A, consumed), `exit`, `undo`
  * and `redo` (rule 4, consumed), `style` (V49-E3, before rule 1: the binding of `chord` runs,
- * also while composing; consumed), `consume` (rules 5 and 6: a consumed no-op) and `ignore` (rule
- * 6: not consumed, not passed through).
+ * also while composing; consumed), `level` (rule 5 as V112-E5 amends it: Tab and Shift+Tab move
+ * the touched list paragraphs one level in or out; consumed), `consume` (rule 6: a consumed
+ * no-op) and `ignore` (rule 6: not consumed, not passed through).
  */
 export type TextKeyRoute =
   | Readonly<{ type: 'passThrough'; rule: 1 | 2 }>
@@ -24,7 +25,8 @@ export type TextKeyRoute =
   | Readonly<{ type: 'caret'; action: Extract<TextEditKeyAction, { type: 'move' | 'selectAll' }> }>
   | Readonly<{ type: 'exit' | 'undo' | 'redo' }>
   | Readonly<{ type: 'style'; chord: string }>
-  | Readonly<{ type: 'consume'; rule: 5 | 6 }>
+  | Readonly<{ type: 'level'; by: 1 | -1 }>
+  | Readonly<{ type: 'consume'; rule: 6 }>
   | Readonly<{ type: 'ignore' }>;
 
 const graphemes = new Intl.Segmenter('ko', { granularity: 'grapheme' });
@@ -59,6 +61,13 @@ function plain(modifiers: Modifiers): boolean {
   return !modifiers.ctrl && !modifiers.meta && !modifiers.alt && !modifiers.shift;
 }
 
+/** V49-E3, V70-E5, V112-E4: the actions a bound chord runs in text edit mode. */
+const STYLE_ACTIONS: ReadonlySet<string> = new Set([
+  'toggleTextStyle',
+  'toggleTextList',
+  'shiftTextListLevel',
+]);
+
 /**
  * The route of a keydown in text edit mode (section 5.1). `bound` gives the action of a
  * canonical chord in the effective keymap, undefined when the chord is unbound.
@@ -78,7 +87,7 @@ export function textKeyRoute(
   // (V49-E3) A key that types a character still types when a host binds it to the action.
   const types =
     characterModifiers(modifiers, platform) && (isOneGrapheme(key) || key === 'Process');
-  if ((binding === 'toggleTextStyle' || binding === 'toggleTextList') && !types) {
+  if (binding !== undefined && STYLE_ACTIONS.has(binding) && !types) {
     return { type: 'style', chord: chord! };
   }
   // (1) Composing: `Process`, `isComposing` or keyCode 229.
@@ -102,7 +111,7 @@ export function textKeyRoute(
   }
   // (5) Tab and Shift+Tab.
   if (key === 'Tab' && !modifiers.ctrl && !modifiers.meta && !modifiers.alt) {
-    return { type: 'consume', rule: 5 };
+    return { type: 'level', by: modifiers.shift ? -1 : 1 };
   }
   // (6) A bound chord is a consumed no-op, except the clipboard actions, whose DOM events
   // must still fire (section 9); anything else is left to the browser.
