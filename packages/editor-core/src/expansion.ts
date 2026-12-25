@@ -1,6 +1,7 @@
 import { frameSceneCount, leafSceneCount } from './fills.js';
 import { spreadSceneBound } from './shadow-spread.js';
 import {
+  MAX_TREE_DEPTH,
   paragraphCount,
   paragraphsField,
   sameTextStyle,
@@ -26,7 +27,23 @@ import {
   type WritableTree,
 } from './resize.js';
 import { nodeStrokes, overriddenStrokes, type RootAppearance } from './strokes.js';
-import { isContainer, isGroup, nodePath, pageInstances } from './tree.js';
+import {
+  clipDepth,
+  documentTree,
+  instanceClipBreaks,
+  isContainer,
+  isGroup,
+  isolationBreaks,
+  isolationCount,
+  nodePath,
+  pageInstances,
+  sourceClipLevels,
+  sourceHeight,
+  sourceIsolationLevels,
+  treeDepth,
+  type SourceClipLevels,
+  type SourceIsolationLevels,
+} from './tree.js';
 
 // Instance expansion (MVP M7 contract, section 3): the content of an instance is derived from
 // its source, never stored. Under M7-Q4 (c) the copies of the source's descendants map by the
@@ -37,6 +54,10 @@ import { isContainer, isGroup, nodePath, pageInstances } from './tree.js';
 // override replaces the source node's runs before the map (M7-T3). The cache (M7-X4) keys every
 // result by node identity, and the checks of M7-X3 and section 4.1 run over every instance of a
 // document.
+//
+// An instance inside a source (V-122 contract, section 3) is a leaf of that source's expansion,
+// overridden, mapped and mirrored as any other; its content is the expansion of that mapped node
+// against its own source, one level down, and so on (V122-X1).
 
 /** Scene nodes the instances of one page may add (section 4.1; provisional, M7-Q13). */
 export const MAX_EXPANDED_NODES = 100_000;
@@ -55,6 +76,19 @@ export type Expansion = Readonly<{
    * are in the space of the instance's content (`0, 0, width, height`).
    */
   nodes: ReadonlyMap<string, NodeV8>;
+  /**
+   * The content of each instance in `nodes`, keyed by its ID in the order of `nodes` (V122-X1).
+   * `nodes` holds the source's own subtree only.
+   */
+  nested: ReadonlyMap<string, Expansion>;
+}>;
+
+/** What an instance's content adds below it, for the limits of V122-X3. */
+export type ContentLevels = Readonly<{
+  /** Tree levels of the deepest node. */
+  height: number;
+  clip: SourceClipLevels;
+  isolation: SourceIsolationLevels;
 }>;
 
 export type ExpansionResult =
@@ -64,20 +98,35 @@ export type ExpansionResult =
       code: 'editor.invalid-expansion';
       /** The instance's path, `/nodes/<instance>`. */
       path: string;
-      /** The source node whose expanded copy failed. */
+      /**
+       * The source node whose expanded copy failed; one in a nested instance by its path, the IDs
+       * from the outermost nested instance to the node joined by U+0000 (V122-X3).
+       */
       node: string;
     }>;
 
 /** One direct child of a source: the node objects of its subtree, in pre-order. */
-type ChildState = Readonly<{ id: string; objects: readonly NodeV8[]; count: number }>;
+type ChildState = Readonly<{
+  id: string;
+  objects: readonly NodeV8[];
+  /** The instances among `objects`. */
+  instances: readonly InstanceNodeV8[];
+  /** The scene nodes of `objects`, those of `instances` left out. */
+  count: number;
+}>;
 
-/** A source as one document holds it; reused while every node object is the same. */
+/**
+ * A source as one document holds it; reused while every node object of its subtree and every
+ * source its instances reach are the same (V122-X4).
+ */
 type SourceState = Readonly<{
   node: SymbolNodeV8;
   children: readonly ChildState[];
   /** The direct child whose subtree holds each node of the source (M7-T3, V37-S3). */
   nodeChild: ReadonlyMap<string, ChildState>;
-  /** Scene nodes one instance of the source adds (section 4.1). */
+  /** The states of the sources its instances name (V122-S4, X4). */
+  nested: ReadonlyMap<string, SourceState>;
+  /** Scene nodes one instance of the source adds (section 4.1), nested ones included (V122-S4). */
   count: number;
 }>;
 
@@ -111,12 +160,19 @@ type Subtree = Readonly<{
   nodes: readonly NodeV8[] | Readonly<{ failed: string }>;
 }>;
 
-type Entry = Readonly<{
-  instance: NodeV8;
+/** The expansion of one instance, on a page or nested in another's content. */
+type Level = Readonly<{
+  instance: InstanceNodeV8;
   source: SourceState;
   subtrees: readonly Subtree[];
-  result: ExpansionResult;
+  /** The levels of the instances in its content, by ID. */
+  nested: ReadonlyMap<string, Level>;
+  expansion: Expansion | Readonly<{ failed: string }>;
 }>;
+
+type Entry = Readonly<{ level: Level; result: ExpansionResult }>;
+
+const NO_NESTED: ReadonlyMap<string, never> = new Map<string, never>();
 
 const PASS: CustomCheck = () => null;
 
@@ -253,10 +309,14 @@ function sameOverrides(a: Overrides, b: Overrides): boolean {
  * Scene nodes an expanded subtree adds: one per node, and a frame's content, background and
  * border nodes (M1 contract, section 5) when present.
  */
-/** Scene nodes the descendants `objects` of a source add to one instance (section 4.1). */
+/**
+ * Scene nodes the descendants `objects` of a source add to one instance (section 4.1). Instances
+ * among them are left out: `ExpansionCache.count` adds what each of them adds (V122-S4).
+ */
 export function sceneCount(objects: readonly NodeV8[]): number {
   let count = 0;
   for (const node of objects) {
+    if (node.type === 'instance') continue;
     count +=
       node.type === 'frame'
         ? frameSceneCount(node.fills, nodeStrokes(node), node.effects)
@@ -282,7 +342,9 @@ export function overrideExtra(
   const count = (node: NodeV8) =>
     node.type === 'frame' || node.type === 'symbol'
       ? frameSceneCount(node.fills, nodeStrokes(node), node.effects)
-      : leafSceneCount(node);
+      : node.type === 'instance'
+        ? spreadSceneBound('frame', node.effects)
+        : leafSceneCount(node);
   let extra = own;
   for (const key of Object.keys(overrides)) {
     const node = nodeAt(key);
@@ -408,7 +470,8 @@ function expandSubtree(
  * a source is compared with its last state once per symbol per document, an instance's expansion
  * is recomputed only when the instance node or a node object of its source changed, and within a
  * recomputed expansion each subtree under a direct child of the source is reused while its node
- * objects and the scale are unchanged.
+ * objects and the scale are unchanged. The same holds at every level of nested instances: a change
+ * inside one source recomputes the levels of that source and renews those above (V122-X4).
  */
 export class ExpansionCache {
   private readonly check: CustomCheck;
@@ -417,6 +480,7 @@ export class ExpansionCache {
   private checked = new Map<string, SourceState>();
   private readonly sources = new Map<string, SourceState>();
   private readonly entries = new Map<string, Entry>();
+  private readonly contentLevels = new WeakMap<SourceState, ContentLevels>();
   /** Subtrees expanded rather than reused so far; for tests of the reuse rule. */
   computed = 0;
 
@@ -433,9 +497,29 @@ export class ExpansionCache {
     const source = this.source(document, instance.symbol);
     if (source === null) return null;
     const entry = this.entries.get(id);
-    if (entry !== undefined && entry.instance === instance && entry.source === source) {
-      return entry.result;
-    }
+    const level = this.level(entry?.level, instance, source);
+    if (entry?.level === level) return entry.result;
+    const { expansion } = level;
+    const result: ExpansionResult = deepFreeze(
+      'failed' in expansion
+        ? {
+            ok: false,
+            code: 'editor.invalid-expansion',
+            path: nodePath(id),
+            node: expansion.failed,
+          }
+        : { ok: true, expansion },
+    );
+    this.entries.set(id, { level, result });
+    return result;
+  }
+
+  /**
+   * The expansion of `instance`, a document node or a mapped copy inside another expansion,
+   * against `source` (V122-X1); `previous` is its last one, reused where it still holds.
+   */
+  private level(previous: Level | undefined, instance: InstanceNodeV8, source: SourceState): Level {
+    if (previous?.instance === instance && previous.source === source) return previous;
     const { sx, sy } = scaleOf(instance, source.node);
     const overrides = overridesByChild(instance, source);
     const mirror = mirrorOf(instance);
@@ -444,7 +528,7 @@ export class ExpansionCache {
     // become the source and instance sizes, since `startEnd` and `end` margins depend on absolute
     // sizes.
     const reusable = new Map<ChildState, Subtree>();
-    for (const subtree of entry?.subtrees ?? []) {
+    for (const subtree of previous?.subtrees ?? []) {
       if (
         subtree.sx === sx &&
         subtree.sy === sy &&
@@ -478,16 +562,69 @@ export class ExpansionCache {
       }
       for (const node of subtree.nodes) nodes.set(node.id, node);
     }
-    const result: ExpansionResult = deepFreeze(
-      failed === null
-        ? { ok: true, expansion: { children: source.node.children, nodes } }
-        : { ok: false, code: 'editor.invalid-expansion', path: nodePath(id), node: failed },
-    );
-    this.entries.set(id, { instance, source, subtrees, result });
-    return result;
+    const levels = new Map<string, Level>();
+    const nested = new Map<string, Expansion>();
+    if (failed === null && source.nested.size > 0) {
+      for (const node of nodes.values()) {
+        if (node.type !== 'instance') continue;
+        // Absent only for a source in a reference cycle or missing, which no valid document has.
+        const inner = source.nested.get(node.symbol);
+        if (inner === undefined) continue;
+        const level = this.level(previous?.nested.get(node.id), node, inner);
+        levels.set(node.id, level);
+        if ('failed' in level.expansion) {
+          failed = `${node.id}\u0000${level.expansion.failed}`;
+          break;
+        }
+        nested.set(node.id, level.expansion);
+      }
+    }
+    return {
+      instance,
+      source,
+      subtrees,
+      nested: levels.size === 0 ? NO_NESTED : levels,
+      expansion: deepFreeze(
+        failed === null
+          ? {
+              children: source.node.children,
+              nodes,
+              nested: nested.size === 0 ? NO_NESTED : nested,
+            }
+          : { failed },
+      ),
+    };
   }
 
-  /** Scene nodes one instance of `symbol` adds in `document` (section 4.1), or 0. */
+  /**
+   * What the content of instance `id` adds below it (V122-X3), or null when `id` is not an
+   * instance of a source. It does not depend on where the instance sits, and is kept while no
+   * source it reaches changes.
+   */
+  levels(document: DocumentV8, id: string): ContentLevels | null {
+    this.use(document);
+    const instance = Object.hasOwn(document.nodes, id) ? document.nodes[id]! : undefined;
+    if (instance?.type !== 'instance') return null;
+    const source = this.source(document, instance.symbol);
+    if (source === null) return null;
+    let levels = this.contentLevels.get(source);
+    if (levels === undefined) {
+      const tree = documentTree(document);
+      levels = {
+        height: sourceHeight(tree, instance.symbol),
+        clip: sourceClipLevels(tree, instance.symbol),
+        isolation: sourceIsolationLevels(tree, instance.symbol),
+      };
+      this.contentLevels.set(source, levels);
+    }
+    return levels;
+  }
+
+  /**
+   * Scene nodes one instance of `symbol` adds in `document` (section 4.1), or 0: its content
+   * through nested instances, read without expanding any (V122-S4), and with `instance` what that
+   * instance's own overrides and effects add. The content's count stops just above the caps.
+   */
   count(document: DocumentV8, symbol: string, instance?: InstanceNodeV8): number {
     this.use(document);
     const base = this.source(document, symbol)?.count ?? 0;
@@ -511,43 +648,110 @@ export class ExpansionCache {
     for (const id of this.sources.keys()) if (!holds(id, 'symbol')) this.sources.delete(id);
   }
 
+  /**
+   * The state of source `id` in `document`, or null when it is none. The sources its instances
+   * reach come first, without recursion; a source in a reference cycle, which V122-S2 refuses, is
+   * left out of the state that closes it, so every state is finite.
+   */
   private source(document: DocumentV8, id: string): SourceState | null {
     const known = this.checked.get(id);
     if (known !== undefined) return known;
-    const node = Object.hasOwn(document.nodes, id) ? document.nodes[id]! : undefined;
-    if (node?.type !== 'symbol') return null;
-    const previous = this.sources.get(id);
+    const symbolAt = (key: string) => {
+      const node = Object.hasOwn(document.nodes, key) ? document.nodes[key]! : undefined;
+      return node?.type === 'symbol' ? node : null;
+    };
+    if (symbolAt(id) === null) return null;
+    const open = new Map<string, readonly ChildState[]>();
+    const stack = [id];
+    while (stack.length > 0) {
+      const next = stack[stack.length - 1]!;
+      if (this.checked.has(next)) {
+        stack.pop();
+        continue;
+      }
+      const node = symbolAt(next)!;
+      let children = open.get(next);
+      if (children === undefined) {
+        children = this.childStates(document, node);
+        open.set(next, children);
+        const before = stack.length;
+        for (const { instances } of children) {
+          for (const { symbol } of instances) {
+            if (this.checked.has(symbol) || open.has(symbol) || symbolAt(symbol) === null) continue;
+            stack.push(symbol);
+          }
+        }
+        if (stack.length > before) continue;
+      }
+      this.checked.set(next, this.sourceState(document, node, children));
+      stack.pop();
+    }
+    return this.checked.get(id)!;
+  }
+
+  /** The subtrees of the direct children of source `node`, each reused while it is unchanged. */
+  private childStates(document: DocumentV8, node: SymbolNodeV8): readonly ChildState[] {
+    const previous = this.sources.get(node.id);
     const before = new Map(previous?.children.map((child) => [child.id, child]));
-    const children = node.children.map((child): ChildState => {
+    return node.children.map((child): ChildState => {
       const objects = subtreeObjects(document, child);
       const old = before.get(child);
       return old !== undefined && sameObjects(old.objects, objects)
         ? old
-        : { id: child, objects, count: sceneCount(objects) };
+        : {
+            id: child,
+            objects,
+            instances: objects.filter((object) => object.type === 'instance'),
+            count: sceneCount(objects),
+          };
     });
-    const unchanged =
-      previous !== undefined &&
-      previous.node === node &&
-      children.every((child, i) => child === previous.children[i]);
-    const nodeChild = new Map<string, ChildState>();
-    if (!unchanged) {
-      for (const child of children) {
-        for (const object of child.objects) nodeChild.set(object.id, child);
+  }
+
+  /** The state of source `node`, the previous one while nothing it reaches changed. */
+  private sourceState(
+    document: DocumentV8,
+    node: SymbolNodeV8,
+    children: readonly ChildState[],
+  ): SourceState {
+    const nested = new Map<string, SourceState>();
+    for (const { instances } of children) {
+      for (const { symbol } of instances) {
+        const inner = this.checked.get(symbol);
+        if (inner !== undefined) nested.set(symbol, inner);
       }
     }
-    const state: SourceState = unchanged
-      ? previous
-      : {
-          node,
-          children,
-          nodeChild,
-          // The instance's outer and content nodes, and its background and border when present.
-          count:
-            frameSceneCount(node.fills, nodeStrokes(node), node.effects) +
-            children.reduce((sum, child) => sum + child.count, 0),
-        };
-    this.sources.set(id, state);
-    this.checked.set(id, state);
+    const previous = this.sources.get(node.id);
+    if (
+      previous !== undefined &&
+      previous.node === node &&
+      children.every((child, i) => child === previous.children[i]) &&
+      nested.size === previous.nested.size &&
+      [...nested].every(([symbol, inner]) => previous.nested.get(symbol) === inner)
+    ) {
+      return previous;
+    }
+    const nodeChild = new Map<string, ChildState>();
+    // The instance's outer and content nodes, and its background and border when present.
+    let count = frameSceneCount(node.fills, nodeStrokes(node), node.effects);
+    for (const child of children) {
+      for (const object of child.objects) nodeChild.set(object.id, child);
+      count += child.count;
+      for (const instance of child.instances) {
+        count +=
+          (nested.get(instance.symbol)?.count ?? 0) +
+          overrideExtra(instance, (id) =>
+            Object.hasOwn(document.nodes, id) ? document.nodes[id] : undefined,
+          );
+      }
+    }
+    const state: SourceState = {
+      node,
+      children,
+      nodeChild,
+      nested: nested.size === 0 ? NO_NESTED : nested,
+      count: Math.min(count, MAX_EXPANDED_NODES_TOTAL + 1),
+    };
+    this.sources.set(node.id, state);
     return state;
   }
 }
@@ -629,10 +833,10 @@ export function expandInstance(
  * The expansion rules of a finished document, in the section 5.5 order: every expansion's
  * validity (`editor.invalid-expansion`, M7-X3), then the caps (`editor.expansion-limit`, section
  * 4.1), each naming the first failing instance in `pages` order, then page-tree pre-order.
- * Validity is checked up to the instance that crosses a cap, so the work stays bounded by the
- * caps; the cache makes an unchanged instance's check one lookup. The clip and tree depth through
- * an expansion are checked before this: per command for the instances a change can deepen
- * (section 5.3, `success` in `edit-support.ts`), and on load for the whole document. Null when
+ * Validity is checked for the instances before the one that crosses a cap, which is not expanded
+ * (V122-S4), so the work stays bounded by the caps; the cache makes an unchanged instance's check
+ * one lookup. The clip and tree depth through an expansion are checked before this: per command
+ * for the instances a change can deepen (section 5.3, `success` in `edit-support.ts`), and on load for the whole document. Null when
  * the document passes. `change` is optional and never changes the answer.
  */
 export function expansionFailure(
@@ -648,7 +852,7 @@ export function expansionFailure(
   if (instances.length === 0) return null;
   let crossing: string | null = null;
   let total = 0;
-  let last = instances.length - 1;
+  let end = instances.length;
   let index = 0;
   for (const page of pages) {
     let onPage = 0;
@@ -659,16 +863,43 @@ export function expansionFailure(
       total += count;
       if (onPage > MAX_EXPANDED_NODES || total > MAX_EXPANDED_NODES_TOTAL) {
         crossing = id;
-        last = index;
+        end = index;
         break;
       }
       index += 1;
     }
     if (crossing !== null) break;
   }
-  for (let i = 0; i <= last; i += 1) {
+  for (let i = 0; i < end; i += 1) {
     const result = cache.expand(document, instances[i]!);
     if (result !== null && !result.ok) return fail(result.code, result.path);
   }
   return crossing === null ? null : fail('editor.expansion-limit', nodePath(crossing));
+}
+
+/**
+ * The first of `instances` whose content passes the tree depth, the clip depth or the isolation
+ * limit where the instance sits (V122-X3), as an invalid expansion, or null. The levels come from
+ * the cache and the comparison is made here, since an instance can move without its content
+ * changing. For stored `symbol` fields V122-S3 answers the same limits first with its own codes,
+ * so nothing calls this until an override can swap a nested instance's component (unit U4).
+ */
+export function expansionDepthFailure(
+  document: DocumentV8,
+  cache: ExpansionCache,
+  instances: Iterable<string>,
+): Failure | null {
+  const tree = documentTree(document);
+  for (const id of instances) {
+    const levels = cache.levels(document, id);
+    if (levels === null) continue;
+    if (
+      treeDepth(tree, id) + levels.height > MAX_TREE_DEPTH ||
+      instanceClipBreaks(clipDepth(tree, id), levels.clip) ||
+      isolationBreaks(tree, tree.node(id)!, isolationCount(tree, id), () => levels.isolation)
+    ) {
+      return fail('editor.invalid-expansion', nodePath(id));
+    }
+  }
+  return null;
 }
