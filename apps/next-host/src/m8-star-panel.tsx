@@ -73,8 +73,11 @@ export function starFieldEdit(
   field: StarField,
   text: string,
 ): Readonly<{ invalid: boolean; command: Command | null }> {
-  const typed = readNumberText(text, starFieldValue(data, field), RULES[field].percent);
+  const shown = starFieldValue(data, field);
+  const typed = readNumberText(text, shown, RULES[field].percent);
   if (typed === null) return { invalid: true, command: null };
+  // The shown value is the star's own, also where it is a rounding of a longer ratio.
+  if (typed === shown) return { invalid: false, command: null };
   const value = field === 'points' ? typed : rounded(typed / 100);
   const valid =
     field === 'points'
@@ -130,6 +133,14 @@ function StarFieldInput({
   const [draft, setDraft] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
   const shown = String(starFieldValue(data, field));
+  // A new star or a new value from the document (an undo, another star) drops the draft, as
+  // `TextField` does, during render and not in an effect.
+  const [source, setSource] = useState({ shown, id });
+  if (source.shown !== shown || source.id !== id) {
+    setSource({ shown, id });
+    setDraft(null);
+    setInvalid(false);
+  }
   const commit = (text: string | null = draft) => {
     if (text === null) return;
     const edit = starFieldEdit(id, data, field, text);
@@ -144,11 +155,11 @@ function StarFieldInput({
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') commit();
     // V-110: the arrow keys step the value and apply it at once; Shift alone changes the step.
-    if (event.ctrlKey || event.altKey || event.metaKey) return;
-    const stepped = starFieldStep(data, field, draft ?? shown, event.key, event.shiftKey);
-    if (stepped === null) return;
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    if (event.ctrlKey || event.altKey || event.metaKey || event.nativeEvent.isComposing) return;
     event.preventDefault();
-    commit(stepped);
+    const stepped = starFieldStep(data, field, draft ?? shown, event.key, event.shiftKey);
+    if (stepped !== null) commit(stepped);
   };
   return (
     <label style={ROW}>
@@ -166,7 +177,7 @@ function StarFieldInput({
         onKeyDown={onKeyDown}
         onBlur={() => commit()}
       />
-      {field === 'innerRatio' ? '%' : null}
+      {field === 'innerRatio' ? <span aria-hidden="true">%</span> : null}
     </label>
   );
 }

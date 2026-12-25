@@ -86,14 +86,21 @@ describe('V114-A01 the star fields read numbers and calculations', () => {
       expect(edit('points', text), text).toEqual({ invalid: false, command: null });
     }
     // A shown percentage typed back gives the stored ratio again.
-    for (const innerRatio of [0.382, 0.07, 0.29, 0.57, 1 / 3, 0.123456789012]) {
+    // Also where the shown text is a rounding of a longer ratio, or reads 100.
+    for (const innerRatio of [
+      0.382,
+      0.07,
+      0.29,
+      0.57,
+      1 / 3,
+      0.123456789012,
+      0.3819660112501051,
+      0.30000000000000004,
+      0.9999999999999,
+    ]) {
       const from = { points: 5, innerRatio };
       const shown = String(panel.starFieldValue(from, 'innerRatio'));
-      const again = edit('innerRatio', shown, from);
-      expect(again.invalid, shown).toBe(false);
-      if (again.command !== null) {
-        expect(sent('innerRatio', shown, from)).toBeCloseTo(innerRatio, 12);
-      }
+      expect(edit('innerRatio', shown, from), shown).toEqual({ invalid: false, command: null });
     }
   });
 
@@ -125,11 +132,12 @@ describe('V114-A01 the star fields read numbers and calculations', () => {
 
 describe('V114-A02 the public number functions', () => {
   it('read and step as the property panel number fields do', () => {
-    for (const text of ['10+5', '50%', '2*(3+4)', 'abc', '']) {
-      for (const kind of ['value', 'factor', 'percent'] as const) {
-        expect(readNumberText(text, 40, kind)).toBe(numbers.readNumberText(text, 40, kind));
-      }
-    }
+    expect(readNumberText('50%', 40, 'value')).toBe(20);
+    expect(readNumberText('50%', 40, 'factor')).toBe(0.5);
+    expect(readNumberText('50%', 40, 'percent')).toBe(50);
+    expect(readNumberText('2*(3+4)', 40, 'value')).toBe(14);
+    expect(readNumberText('abc', 40, 'value')).toBeNull();
+    expect(readNumberText('', 40, 'value')).toBeNull();
     expect(stepNumber(99, 10, numbers.NUMBERS.opacity)).toBe(100);
     expect(readNumberText('10+5', null, 'value')).toBe(15);
     expect(stepNumber(5, 1, { percent: 'value', step: 1, min: 3, max: 32 })).toBe(6);

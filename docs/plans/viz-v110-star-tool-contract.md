@@ -8,7 +8,7 @@ A star could be made only by the "Create star" button of the `ext.star` sample p
 
 - Pick **Star** in the studio's toolbar, between Polygon and Line, or find "Star" in the command search.
 - **Drag** on the canvas: a five-pointed star fills the dragged box, with the fill of a new rectangle and no stroke. Shift makes the box square, Alt centres it on the press, the dragged corner snaps, and Escape drops it, all as for a rectangle. One drag is one undo step, and the new star is selected.
-- With the star selected, the **Star** panel shows Points (3 to 32) and Inner ratio (above 0, below 1), as before. New: ArrowUp and ArrowDown in a field step the value and apply it at once.
+- With the star selected, the **Star** panel shows Points (3 to 32) and Inner ratio (above 0, below 1; shown in percent since V-114), as before. New: ArrowUp and ArrowDown in a field step the value and apply it at once.
 
 ## 2. The tool (`editor-core`)
 
@@ -26,7 +26,7 @@ A star could be made only by the "Create star" button of the `ext.star` sample p
 
 **V110-U3 top bar (amends V46-A01, A02).** The button and its gap take about 34 px, so both V-46 breakpoints rise by 40 px, on top of V-108's 30 px: the name is hidden below 1660 px and the toolbar has its own row below 1560 px. With both new buttons the toolbar's row would wrap to a third row up to about 960 px, and with the polygon tool's Sides field up to about 1055 px, which includes 1024 px. So below 1100 px the toolbar's buttons are 29 px wide in place of 32 px (their height stays 32 px), and it wraps about where it did before the two buttons: in headless Chromium at about 880 px and below, and with the Sides field at about 973 px and below.
 
-**V110-U4 star panel.** In a Points or Inner ratio field, ArrowUp and ArrowDown change the value by 1 point or 0.01 (ten times that with Shift), from the typed text when it is a number and else from the star's value, kept within 3 to 32 and 0.01 to 0.99 and rounded to a whole number or two decimals, and commit it as Enter does (one undo step per press). A press that the range's end would turn against the arrow (0.995 and ArrowUp) does nothing, and so does one with Ctrl, Alt or Meta. In the studio the two fields wrap inside the column, which was cutting the second one off.
+**V110-U4 star panel.** In a Points or Inner ratio field, ArrowUp and ArrowDown change the value by 1 point or 0.01 (ten times that with Shift), from the typed text when it is a number and else from the star's value, kept within 3 to 32 and 0.01 to 0.99 and rounded to a whole number or two decimals, and commit it as Enter does (one undo step per press). A press that the range's end would turn against the arrow (0.995 and ArrowUp) does nothing, and so does one with Ctrl, Alt or Meta. In the studio the two fields wrap inside the column, which was cutting the second one off. V-114 (`viz-v114-star-panel-contract.md`, F2 and F3) replaces the ratio's showing and stepping: the field is in percent, a press changes it by one percent and the result is no longer rounded to two decimals.
 
 ## 4. Acceptance criteria
 

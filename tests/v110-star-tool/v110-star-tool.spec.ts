@@ -136,9 +136,11 @@ test('V110-A05 a star is drawn with the Star tool and changed in the panel', asy
   await expect(ratio).toHaveValue('30');
   expect((await state(page)).stars[0]!.data).toEqual({ points: 8, innerRatio: 0.3 });
   // V-114: the layer list names the layer's type.
-  await expect(page.locator('[data-testid^="layer-"]', { hasText: 'Star' }).first()).toContainText(
-    'star',
-  );
+  const starId = await page.evaluate(() => {
+    const { document } = (window as unknown as Hooks).__p5Host.editor.getSnapshot();
+    return Object.values(document.nodes).find((node) => node.type === 'custom')!.id;
+  });
+  await expect(page.getByTestId(`layer-${starId}`)).toContainText('star');
   // Both fields lie inside the right column.
   const column = (await page.getByRole('complementary', { name: 'design' }).boundingBox())!;
   for (const field of [points, ratio]) {

@@ -272,7 +272,7 @@ describe('M8-N2: the ext.star sample panel', () => {
       /<input type="text" aria-label="Points" aria-invalid="false" size="6" value="5"\/>/u,
     );
     expect(one).toMatch(
-      /<input type="text" aria-label="Inner ratio" aria-invalid="false" size="6" value="50"\/>%/u,
+      /<input type="text" aria-label="Inner ratio" aria-invalid="false" size="6" value="50"\/><span aria-hidden="true">%<\/span>/u,
     );
     ok(target, { type: 'setSelection', ids: [a!, b!] });
     expect(markup(target, createElement(Panel))).toContain('select one star');
