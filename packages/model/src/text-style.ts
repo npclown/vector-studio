@@ -148,7 +148,7 @@ export function mapRuns(runs: readonly TextRun[], map: (run: TextRun) => TextRun
   return merged;
 }
 
-/** V81-E3: `runs` in `style`, keeping each one's text, colour, underline and strikethrough. */
+/** V81-E3: `runs` in `style`, keeping each one's text, colour, underline, strikethrough and case. */
 export function withRunTypography(runs: readonly TextRun[], style: RunTypography): TextRun[] {
   return mapRuns(runs, (run) => ({
     text: run.text,

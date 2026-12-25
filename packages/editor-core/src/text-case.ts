@@ -9,6 +9,7 @@ const MARK = /^\p{M}$/u;
 const NUMBER = /^\p{N}$/u;
 const FORMAT = /^\p{Cf}$/u;
 const GEORGIAN = /^\p{Script=Georgian}$/u;
+const TITLE_LETTER = /^\p{Lt}$/u;
 
 /** The title-case forms that differ from the upper-case ones. */
 const TITLE_DIGRAPHS: Readonly<Record<string, string>> = { ǆ: 'ǅ', ǉ: 'ǈ', ǌ: 'ǋ', ǳ: 'ǲ' };
@@ -21,7 +22,7 @@ const upper = (codePoint: string): string => sameLength(codePoint, codePoint.toU
 const lower = (codePoint: string): string => sameLength(codePoint, codePoint.toLowerCase());
 
 function title(codePoint: string): string {
-  if (GEORGIAN.test(codePoint)) return codePoint;
+  if (GEORGIAN.test(codePoint) || TITLE_LETTER.test(codePoint)) return codePoint;
   return TITLE_DIGRAPHS[codePoint] ?? upper(codePoint);
 }
 

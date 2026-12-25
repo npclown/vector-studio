@@ -303,6 +303,8 @@ describe('V115-A2 display text', () => {
     expect(as('title', 'აბგ დე')).toBe('აბგ დე');
     expect(as('title', 'ǆa ǉb ǌc ǳd')).toBe('ǅa ǈb ǋc ǲd');
     expect(as('upper', 'ǆ')).toBe('Ǆ');
+    // A letter typed in its title form stays.
+    expect(as('title', 'ǅa ǲb')).toBe('ǅa ǲb');
   });
 
   it('looks at the code point before a run boundary', () => {
@@ -312,7 +314,7 @@ describe('V115-A2 display text', () => {
     expect(displayText([run("it'"), run('s', { case: 'title' })])).toBe("it's");
   });
 
-  it('has the length and the grapheme stops of the node text, for every code point', () => {
+  it('has the length and the grapheme stops of the node text, for every code point with a case form', () => {
     const contexts = (c: string) => [c, `a${c}`, `${c}a`, `a${c}b`, ` ${c} `, `\u0301${c}\u0301`];
     const bad: string[] = [];
     for (let value = 0; value <= 0x10ffff; value += 1) {
@@ -441,7 +443,7 @@ describe('V115-A3 layout and scene', () => {
   });
 
   it('gives a point in a gap to the line below, and carets their line height', () => {
-    const text = node('ab\ncd', { paragraphSpacing: 20, flipY: true });
+    const text = node('ab\ncd', { paragraphSpacing: 20 });
     const layout = layoutOf(text);
     const model = createCaretModel(layoutRequest(text), layout);
     expect(model.pointToOffset({ x: 0, y: 11 }).offset).toBe(0);
@@ -481,7 +483,115 @@ describe('V115-A3 layout and scene', () => {
   });
 });
 
+describe('V115-A3 the layout cache and lists in a box', () => {
+  it('gives texts that differ only in spacing their own layouts, with and without lists', () => {
+    for (const paragraphs of [undefined, [{ list: 'bullet' }, {}]]) {
+      const cache = new TextLayoutCache(createFakeTextLayout());
+      const at = (paragraphSpacing: number) =>
+        tops(cache.layout(node('ab\ncd', { paragraphSpacing, paragraphs })));
+      expect([at(8), at(16), at(8), at(0)]).toEqual([
+        [0, 20],
+        [0, 28],
+        [0, 20],
+        [0, 12],
+      ]);
+    }
+    const target = editor([node('ab\ncd')]);
+    ok(target, { type: 'setTextProps', id: 't', paragraphSpacing: 8 });
+    ok(target, { type: 'setTextProps', id: 't', paragraphSpacing: 16 });
+    expect(textNode(target).frame.height).toBe(40);
+    target.execute({ type: 'undo' });
+    expect(textNode(target)).toMatchObject({ paragraphSpacing: 8, frame: { height: 32 } });
+  });
+
+  it('places a spaced list with levels by its vertical alignment', () => {
+    const at = (verticalAlign: string) => {
+      const layout = layoutOf(
+        node('ab\ncd\nef', {
+          ...fixed(60, 100),
+          verticalAlign,
+          paragraphSpacing: 5,
+          paragraphs: [{ list: 'number' }, { list: 'bullet', level: 2 }, {}],
+        }),
+      );
+      return [tops(layout), layoutMarkers(layout).map((m) => m.y - layout.lines[m.line]!.baseline)];
+    };
+    // 36 of lines and 10 of spacing in a box of 100.
+    expect(at('bottom')).toEqual([
+      [54, 71, 88],
+      [0, 0],
+    ]);
+    expect(at('middle')).toEqual([
+      [27, 44, 61],
+      [0, 0],
+    ]);
+  });
+});
+
 describe('V115-A3 an instance drawn larger', () => {
+  it('exports an instance with the override case and the scaled sizes, without detaching', () => {
+    const target = editor([
+      node('ab\ncd', {
+        paragraphSpacing: 6,
+        frame: { x: 0, y: 0, width: 10, height: 30 },
+        constraints: { horizontal: 'scale', vertical: 'scale' },
+      }),
+    ]);
+    const symbol = ok(target, { type: 'createSymbol', ids: ['t'] })[0]!;
+    const instance = ok(target, {
+      type: 'createInstance',
+      symbol,
+      parent: 'p1',
+      x: 200,
+      y: 200,
+    } as unknown as Command)[0]!;
+    const { frame } = target.query({ type: 'node', id: instance }) as InstanceNodeV8;
+    ok(target, {
+      type: 'setFrames',
+      frames: [
+        { id: instance, frame: { ...frame, width: frame.width * 2, height: frame.height * 2 } },
+      ],
+    });
+    ok(target, {
+      type: 'setInstanceText',
+      id: instance,
+      node: 't',
+      runs: [run('x\ny', { case: 'upper' })],
+    });
+    const svg = JSON.stringify(target.query({ type: 'exportSvg', ids: [instance] }));
+    expect(svg).toMatch(/font-size=\\"20\\"/u);
+    expect(svg).toMatch(/>X<\/tspan>/u);
+    expect(svg).toMatch(/>Y<\/tspan>/u);
+    expect(svg).not.toMatch(/>[xy]<\/tspan>/u);
+    // The second line stands a doubled line and a doubled spacing below the first.
+    const ys = [...svg.matchAll(/<tspan x=\\"0\\" y=\\"([\d.]+)\\"/gu)].map((m) => Number(m[1]));
+    expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(24 + 12, 6);
+
+    // A1: the override's case in the stored bytes, and refused in a fragment below v8.
+    const bytes = serializeDocument(target.getSnapshot().document);
+    const read = parseDocument(bytes);
+    expect(read.ok && serializeDocument(read.document)).toBe(bytes);
+    expect(bytes).toContain('"case": "upper"');
+    target.execute({ type: 'copy', ids: [instance] });
+    const written = String(target.query({ type: 'clipboard' }));
+    const split = written.indexOf('\n') + 1;
+    const body = JSON.parse(written.slice(split)) as Record<string, unknown>;
+    const refused = editor([]).execute({
+      type: 'paste',
+      text: written.slice(0, split) + JSON.stringify({ ...body, schemaVersion: 7 }),
+    });
+    expect(refused).toMatchObject({ ok: false, code: 'document.invalid-field' });
+    expect(!refused.ok && refused.path?.endsWith('/textOverrides/t/runs/0/case')).toBe(true);
+    expect(
+      target.execute({
+        type: 'setInstanceText',
+        id: instance,
+        node: 't',
+        runs: [{ ...run('x'), case: 'big' }],
+      } as unknown as Command),
+    ).toMatchObject({ ok: false, code: 'document.invalid-field', path: '/runs/0/case' });
+  });
+
   it('scales the source spacing with the sizes where the expansion scales them', () => {
     const target = editor([
       node('ab\ncd', {
@@ -617,7 +727,11 @@ describe('V115-A5 commands', () => {
       runs: [{ case: 'title' }],
       frame: { height: 27 },
     });
-    expect(create(-3)).toMatchObject({ ok: false, code: 'document.invalid-field' });
+    expect(create(-3)).toMatchObject({
+      ok: false,
+      code: 'document.invalid-field',
+      path: '/paragraphSpacing',
+    });
   });
 
   const inGroup = (constraints?: object) => [
@@ -654,6 +768,13 @@ describe('V115-A5 commands', () => {
     const scaled = editor(inGroup({ horizontal: 'scale', vertical: 'scale' }));
     resizeGroup(scaled, 300, 300);
     expect(textNode(scaled)).toMatchObject({ paragraphSpacing: 18, runs: [{ size: 30 }] });
+    // Held at the greatest spacing.
+    const capped = editor(inGroup());
+    ok(capped, { type: 'setTextProps', id: 't', paragraphSpacing: 3000 });
+    const group = (capped.query({ type: 'node', id: 'g' }) as { frame: TextNodeV8['frame'] }).frame;
+    resizeGroup(capped, group.width * 2, group.height * 2);
+    expect(textNode(capped).runs[0]!.size).toBe(20);
+    expect(textNode(capped).paragraphSpacing).toBe(4096);
     const pinned = editor(inGroup({ horizontal: 'start', vertical: 'start' }));
     resizeGroup(pinned, 300, 300);
     expect(textNode(pinned)).toMatchObject({ paragraphSpacing: 6, runs: [{ size: 10 }] });
@@ -695,6 +816,23 @@ describe('V115-A5 commands', () => {
     expect(cleared).not.toHaveProperty('paragraphSpacing');
     expect(cleared.runs[0]).not.toHaveProperty('case');
     expect(cleared.frame.height).toBe(24);
+  });
+
+  it('a paste that changes only the case, or only the spacing, refits', () => {
+    const target = editor([
+      node([run('ｅ\nｆ', { case: 'upper' })], {}, 'cased'),
+      node('ab\ncd', { paragraphSpacing: 9 }, 'spaced'),
+      node('ab\ncd', {}, 'to'),
+    ]);
+    ok(target, { type: 'setTextProps', id: 'to', align: 'left' });
+    const width = () => textNode(target, 'to').frame;
+    ok(target, { type: 'copyStyle', id: 'spaced' });
+    ok(target, { type: 'pasteStyle', ids: ['to'] });
+    expect(width()).toMatchObject({ width: 10, height: 33 });
+    ok(target, { type: 'copyStyle', id: 'cased' });
+    ok(target, { type: 'pasteStyle', ids: ['to'] });
+    expect(textNode(target, 'to').runs).toMatchObject([{ text: 'ab\ncd', case: 'upper' }]);
+    expect(width()).toMatchObject({ width: 10, height: 24 });
   });
 
   it('a text style keeps the case and the spacing, also through copy style', () => {
@@ -754,6 +892,10 @@ describe('V115-A6 panel', () => {
     expect(textRunStyle([text], editing(0, 2)).case).toEqual({ state: 'one', value: 'upper' });
     expect(textRunStyle([text], editing(2, 4)).case).toEqual({ state: 'one', value: 'none' });
     expect(textRunStyle([text], editing(1, 1)).case).toEqual({ state: 'one', value: 'upper' });
+    // Several texts: the common value, or mixed.
+    const lower = node([run('xy', { case: 'lower' })], {}, 'u');
+    expect(textRunStyle([lower, lower], null).case).toEqual({ state: 'one', value: 'lower' });
+    expect(textRunStyle([lower, node('zz', {}, 'v')], null).case).toEqual({ state: 'mixed' });
     expect(textStyleCommand(text, { start: 0, end: 2 }, { case: 'title' })).toEqual({
       type: 'setTextStyle',
       id: 't',
