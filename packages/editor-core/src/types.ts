@@ -581,7 +581,7 @@ export type DocumentCommand =
         offsetX?: number;
         offsetY?: number;
         radius?: number;
-        /** A shadow only, -1,000 to 1,000; 0 removes it (V109-C1). */
+        /** A shadow only, -1,000 to 1,000; 0 removes the key (V109-C1). */
         spread?: number;
       }>;
     }>
