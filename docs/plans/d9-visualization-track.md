@@ -132,6 +132,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-117 | The layer row menu and the canvas menu group items in submenus (Copy/Paste as, Select same, Arrange, Path, Component), so that they fit a window 720 px high; the submenus work by keyboard | Full | Done | Done 2026-12-25 (#688), headed Chrome and Edge 100 passed, 0 failed; [contract and record](viz-v117-menu-submenus-contract.md#6-limits-and-record) |
 | V-118 | A submenu of the right click menus stays open while the pointer moves diagonally toward it across other items; acceptance check: unit V118-A01 and browser V118-A02 in `test:v96-layer-search-menu` | Light | Done | [V118-P1 and record](viz-v117-menu-submenus-contract.md#6-limits-and-record) |
 | V-119 | The auto-layout timing check V34-A08 is reliable under load: node reads of an edit are cached (a slowdown since V-116), and A08 times its passes after 30 warm-up passes (V34-Q7, bounds unchanged); acceptance: `tests/unit/v34-u2-auto-layout.test.ts` A08 and `tests/unit/v116-node-table.test.ts` | Full (acceptance method) | Done | [A08 record](../evidence/v34/a08-layout-cost.md#2026-12-25-why-the-test-failed-under-load) |
+| V-120 | A finished pointer press no longer takes the focus that code gave to a control afterwards, so the menu key on a layer row reaches the row (V96-A05 failed now and then); acceptance check: the new case of `test:v57-canvas-focus` and V96-A05 repeated | Light | Done | [V-57 record](viz-v57-canvas-focus-contract.md#7-record) |
 
 ## V-1: path appearance editing
 
