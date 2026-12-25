@@ -62,7 +62,7 @@ import {
 } from './draft.js';
 import { outlineStrokes } from './outline-command.js';
 import { simplifyPaths } from './simplify-command.js';
-import { ExpansionCache, expansionFailure } from './expansion.js';
+import { commandExpansions, expansionFailure, type ExpansionCache } from './expansion.js';
 import {
   freshId,
   inserted,
@@ -338,7 +338,8 @@ export function applyEdit(
 function runEdit(document: DocumentV8, command: DocumentCommand, context: EditContext): EditResult {
   const custom = context.custom ?? NO_CUSTOM;
   const refit = context.refit ?? true;
-  const expansions = context.expansions ?? new ExpansionCache((node) => custom.check(node));
+  const expansions =
+    context.expansions ?? commandExpansions((node) => custom.check(node), context.layout);
   const finish = (draft: Draft) =>
     draft.finish((node) => custom.check(node), {
       refit,
@@ -820,7 +821,7 @@ export function refitGesture(
   current: DocumentV8,
   touched: Iterable<string>,
   custom: CustomRules = NO_CUSTOM,
-  expansions: ExpansionCache = new ExpansionCache((node) => custom.check(node)),
+  expansions?: ExpansionCache,
   /** V-34 section 4.3: the gesture's placement targets and the text layouter. */
   marks: Readonly<{
     placed?: Iterable<string>;
@@ -839,7 +840,8 @@ export function refitGesture(
   });
   if ('ok' in document) return document;
   // The refit can change a group inside a source, so the expansions are checked again.
-  const expansion = expansionFailure(document, expansions, {
+  const cache = expansions ?? commandExpansions((node) => custom.check(node), marks.layout);
+  const expansion = expansionFailure(document, cache, {
     base: current,
     touched: draft.touched,
   });
@@ -882,7 +884,7 @@ export function applyGestureEdit(
   base: DocumentV8,
   edit: Exclude<GestureEdit, { kind: 'resize' }>,
   custom: CustomRules = NO_CUSTOM,
-  expansions: ExpansionCache = new ExpansionCache((node) => custom.check(node)),
+  expansions?: ExpansionCache,
   layout?: TextLayouter,
   starts: GestureOrigin['starts'] = new Map(),
 ): EditResult {
@@ -937,7 +939,7 @@ export function applyGestureEdit(
   return success(
     draft.finish((node) => custom.check(node), {
       refit: false,
-      expansions,
+      expansions: expansions ?? commandExpansions((node) => custom.check(node), layout),
       layout,
       // A mirror follows the update that resized the frame (V78-P2), so it starts from there.
       origin: edit.kind === 'mirror' ? undefined : { document: base, starts },

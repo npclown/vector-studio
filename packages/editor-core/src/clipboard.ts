@@ -29,7 +29,12 @@ import {
   type EditContext,
   type EditResult,
 } from './edit-support.js';
-import { ExpansionCache, MAX_EXPANDED_NODES, MAX_EXPANDED_NODES_TOTAL } from './expansion.js';
+import {
+  commandExpansions,
+  MAX_EXPANDED_NODES,
+  MAX_EXPANDED_NODES_TOTAL,
+  type ExpansionCache,
+} from './expansion.js';
 import { deepFreeze } from './freeze.js';
 import {
   detachedFrame,
@@ -1081,7 +1086,8 @@ function resolveInstances(
   const check = (n: NodeV8) => custom.check(n);
   const holder = fragmentSources(fragment);
   const holderTree = documentTree(holder);
-  const cache = new ExpansionCache(check);
+  // Measuring as the editor's cache does, so that the copies are what an instance shows (V124-L9).
+  const cache = commandExpansions(check, context.layout);
   let counts: { page: number; total: number } | null = null;
   const detached: string[] = [];
   for (const key of order) {
@@ -1099,7 +1105,7 @@ function resolveInstances(
     counts ??= expandedCounts(
       document,
       context.activePage,
-      context.expansions ?? new ExpansionCache(check),
+      context.expansions ?? commandExpansions(check, context.layout),
     );
     const added = cache.count(holder, node.symbol, node);
     counts.page += added;
