@@ -641,12 +641,44 @@ export type NodeBindings = Readonly<{ bindings?: Bindings }>;
  */
 export type NodeLock = Readonly<{ locked?: boolean }>;
 
+/** What a component property sets (V122-P1): a text, a visibility or the component of an instance. */
+export type ComponentPropertyType = 'text' | 'boolean' | 'instanceSwap';
+
+/**
+ * V122-P1: one property of a component, in the list of a symbol outside a set or of a symbol set,
+ * whose variants share it. `id` and `name` are distinct in the list.
+ */
+export type ComponentProperty = Readonly<{
+  id: string;
+  name: string;
+  type: ComponentPropertyType;
+}>;
+
+/** V122-P3: the value of a text, a boolean or an instance swap property. */
+export type PropertyValue = string | boolean | Readonly<{ symbol: string }>;
+
+/**
+ * V122-P2: the properties, by ID, that set a layer of a component: the content of a text, the
+ * visibility of any layer, the component of a nested instance. Absent when empty.
+ */
+export type PropertyRefs = Readonly<{ text?: string; visible?: string; symbol?: string }>;
+
+/** V122-P2: on any v8 node inside a symbol. */
+export type NodePropertyRefs = Readonly<{ propertyRefs?: PropertyRefs }>;
+
+/** V122-P1: on a symbol outside a set and on a symbol set; absent when empty. */
+export type ComponentProperties = Readonly<{ properties?: readonly ComponentProperty[] }>;
+
+/** V122-P3: values by property ID; absent when empty. */
+export type PropertyValues = Readonly<Record<string, PropertyValue>>;
+
 export type RectangleNodeV8 = Omit<RectangleNodeV6, 'fill'> &
   NodeFills &
   NodeStrokes &
   LeafBlend &
   NodeEffects &
   NodeLock &
+  NodePropertyRefs &
   NodeBindings &
   NodeSizing;
 export type EllipseNodeV8 = Omit<EllipseNodeV6, 'fill'> &
@@ -655,6 +687,7 @@ export type EllipseNodeV8 = Omit<EllipseNodeV6, 'fill'> &
   LeafBlend &
   NodeEffects &
   NodeLock &
+  NodePropertyRefs &
   NodeBindings &
   NodeSizing;
 export type LineNodeV8 = LineNodeV6 &
@@ -662,6 +695,7 @@ export type LineNodeV8 = LineNodeV6 &
   LeafBlend &
   NodeEffects &
   NodeLock &
+  NodePropertyRefs &
   NodeBindings &
   NodeSizing;
 export type PathNodeV8 = Omit<PathNodeV6, 'fill'> &
@@ -670,6 +704,7 @@ export type PathNodeV8 = Omit<PathNodeV6, 'fill'> &
   LeafBlend &
   NodeEffects &
   NodeLock &
+  NodePropertyRefs &
   NodeBindings &
   NodeSizing;
 export type CustomNodeV8 = Omit<CustomNodeV6, 'fill'> &
@@ -678,12 +713,14 @@ export type CustomNodeV8 = Omit<CustomNodeV6, 'fill'> &
   LeafBlend &
   NodeEffects &
   NodeLock &
+  NodePropertyRefs &
   NodeBindings &
   NodeSizing;
 export type TextNodeV8 = TextNode &
   LeafBlend &
   NodeEffects &
   NodeLock &
+  NodePropertyRefs &
   ContentFlip &
   NodeBindings &
   NodeSizing;
@@ -691,6 +728,7 @@ export type GroupNodeV8 = GroupNode &
   ContainerBlend &
   NodeEffects &
   NodeLock &
+  NodePropertyRefs &
   NodeBindings &
   NodeSizing;
 export type FrameNodeV8 = Omit<FrameNodeV6, 'fill'> &
@@ -699,6 +737,7 @@ export type FrameNodeV8 = Omit<FrameNodeV6, 'fill'> &
   ContainerBlend &
   NodeEffects &
   NodeLock &
+  NodePropertyRefs &
   NodeLayoutGrids &
   NodeBindings &
   NodeSizing &
@@ -710,7 +749,8 @@ export type FrameNodeV8 = Omit<FrameNodeV6, 'fill'> &
  * The fields of an instance's source node an instance may override (V-37 contract, V37-S3): the
  * appearance fields; text runs stay in `textOverrides`, and `blendMode` is not overridable
  * (V37-Q5). At least one field is present. `fills` is the node field's own list (V35-S2; V-37
- * V35 rebase amendment 2026-11-12). `symbol` applies to an instance layer only (V122-K2).
+ * V35 rebase amendment 2026-11-12). `symbol` and `properties` apply to an instance layer
+ * only (V122-K2).
  */
 export type NodeOverride = Readonly<{
   fills?: readonly Fill[];
@@ -722,6 +762,8 @@ export type NodeOverride = Readonly<{
   effects?: readonly Effect[];
   /** V122-K2: the component a nested instance shows, by its symbol's ID. */
   symbol?: string;
+  /** V122-K2: the property values of a nested instance (V122-P3). */
+  properties?: PropertyValues;
 }>;
 
 /**
@@ -732,10 +774,15 @@ export type InstanceNodeV8 = InstanceNodeV5 &
   ContainerBlend &
   NodeEffects &
   NodeLock &
+  NodePropertyRefs &
   ContentFlip &
   NodeBindings &
   NodeSizing &
-  Readonly<{ overrides?: Readonly<Record<string, NodeOverride>> }>;
+  Readonly<{
+    overrides?: Readonly<Record<string, NodeOverride>>;
+    /** V122-P3: values for the properties of the component it shows; an unknown ID has no effect. */
+    properties?: PropertyValues;
+  }>;
 
 /**
  * V37-S2: a symbol in a symbol set names its variant by property values; absent outside a set.
@@ -746,6 +793,7 @@ export type SymbolNodeV8 = Omit<SymbolNodeV6, 'fill'> &
   ContainerBlend &
   NodeEffects &
   NodeLock &
+  ComponentProperties &
   NodeLayoutGrids &
   NodeBindings &
   NodeSizing &
@@ -769,6 +817,7 @@ export type SymbolSetNode = NodeBaseV2 &
   ContainerBlend &
   NodeEffects &
   NodeLock &
+  ComponentProperties &
   NodeBindings &
   NodeSizing &
   Readonly<{

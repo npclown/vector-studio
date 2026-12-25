@@ -424,7 +424,7 @@ function withOverride(instance: InstanceNodeV8, node: string, override: Loose): 
  * that `props.fills` does not name; V68-C1), then an
  * image fill the table has no entry for (`editor.image-invalid`, V56-R2) and the expansion. A
  * field equal to the value the layer has without it removes that field's override; an override left
- * empty is removed. A `symbol` that changes carries the instance's keys below `node` by layer path,
+ * empty is removed. A nested instance's property values stay. A `symbol` that changes carries the instance's keys below `node` by layer path,
  * and one that closes a reference cycle fails with `editor.symbol-cycle` at `/props/symbol`.
  */
 export function setInstanceOverride(
@@ -509,6 +509,8 @@ export function setInstanceOverride(
     if (!Object.hasOwn(valid, field)) continue;
     if (!same(valid[field], layerValue(layer, field))) kept[field] = valid[field];
   }
+  // V122-P3: the property values of a nested instance stay, `setInstanceProperty` writes them.
+  if (valid.properties !== undefined) kept.properties = valid.properties;
   let next = withOverride(instance, node, kept);
   if (Object.hasOwn(props, 'symbol')) {
     next = carryKeys(nodesOf(document), instance, next, splitOverridePath(node));
@@ -521,7 +523,8 @@ export function setInstanceOverride(
 
 /**
  * `resetInstanceOverrides { id, node? }` (section 4.2): removes the property and text overrides of
- * `node`, or every one; on a nested instance every key below it goes too (V122-K4). The checks in
+ * `node`, or every one; on a nested instance its property values and every key below it go too
+ * (V122-K4), while the instance's own property values stay. The checks in
  * order are the shape (`editor.invalid-command` at `/id` or `/node`), `editor.unknown-node`,
  * `editor.not-an-instance` and `editor.invalid-override` (`node` names no layer, at `/node`). A
  * reset that removes nothing records no step.

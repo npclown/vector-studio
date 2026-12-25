@@ -2870,6 +2870,8 @@ export class SceneProjector {
       for (const entry of this.chain(document, id)) {
         const node = Object.hasOwn(document.nodes, entry) ? document.nodes[entry] : undefined;
         if (node?.type === 'symbol') symbols.add(entry);
+        // V122-P4: the set holds the properties of its variants.
+        if (node?.type === 'symbolSet') for (const child of node.children) symbols.add(child);
       }
     }
     return instancesReaching(document, symbols);

@@ -42,10 +42,11 @@ export function overriddenStrokes(
 /**
  * V37-S3, V86-S3: the field a node needs for an override of `field` to apply to it, or null when
  * the override applies to every node below the source; `symbol` is an instance's own field
- * (V122-K2).
+ * and `properties` one of instances only (V122-K2).
  */
 export function overrideNeeds(field: string): 'fills' | 'stroke' | 'symbol' | null {
   if (field === 'fills' || field === 'symbol') return field;
+  if (field === 'properties') return 'symbol';
   return field === 'stroke' || field === 'moreStrokes' ? 'stroke' : null;
 }
 

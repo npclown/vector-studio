@@ -1,15 +1,18 @@
 import {
   BINDING_KEYS,
+  MAX_COMPONENT_PROPERTIES,
   MAX_IMAGE_TABLE_BYTES,
   MAX_TREE_DEPTH,
   bindingHolds,
   imageDataBytes,
   isImagePaint,
   isOverridePath,
+  propertyRefFits,
   splitOverridePath,
   tablesOf,
   validateNode,
   type BindingTables,
+  type ComponentProperty,
   type Bindings,
   type DocumentV8,
   type InstanceNodeV8,
@@ -21,6 +24,7 @@ import {
   type NodeV8,
   type PageV8,
   type SymbolNodeV8,
+  type SymbolSetNode,
   type TextNodeV8,
 } from '@vector-studio/model';
 import {
@@ -35,6 +39,17 @@ import {
   type LayoutEnv,
   wraps,
 } from './auto-layout.js';
+import {
+  definedPropertyIds,
+  distinctName,
+  filteredRefs,
+  ownDefinitions,
+  outsideSet,
+  renamedValues,
+  withDefinitions,
+  withRefs,
+  withRenamedRefs,
+} from './component-properties.js';
 import type { ExpansionCache } from './expansion.js';
 import { imageKeys } from './fills.js';
 import { rotatedBounds } from './geometry.js';
@@ -42,9 +57,18 @@ import { deepFreeze } from './freeze.js';
 import { NodeTable } from './node-table.js';
 import { distinctVariant, namesOf, tupleKey, valueFromName } from './variant-names.js';
 import { refitGroup, type Size, type WritableTree } from './resize.js';
+import { mapValues, type NodeAt } from './override-paths.js';
 import { overrideNeeds } from './strokes.js';
 import { refitFrame, type TextLayouter } from './text.js';
-import { childrenOf, isContainer, isGroup, nodePath, subtree, treeDepth } from './tree.js';
+import {
+  ancestors,
+  childrenOf,
+  isContainer,
+  isGroup,
+  nodePath,
+  subtree,
+  treeDepth,
+} from './tree.js';
 import type { CommandResult, EditorErrorCode } from './types.js';
 
 // The edit draft: a mutable copy of a document that one command changes, then validates and
@@ -125,6 +149,8 @@ export class Draft implements WritableTree {
   readonly touched = new Set<string>();
   /** Nodes set from derived values, validated by `finish`. */
   private readonly unchecked = new Set<string>();
+  /** V122-P7: IDs that no node or property has, for the properties a set renews (`success`). */
+  readonly properties: string[] = [];
   /** Custom nodes whose extension check the command already ran. */
   private readonly customChecked = new Set<string>();
   /** Text nodes whose auto dimensions `finish` refits (M6a contract, sections 6.2 and 6.3). */
@@ -320,6 +346,9 @@ export class Draft implements WritableTree {
     for (const [id, keep] of options.indexed ?? []) this.indexed.set(id, keep);
     this.deleteEmptyGroups();
     this.normalizeVariants();
+    const merged = this.mergeProperties();
+    if (merged !== null) return merged;
+    this.dropPropertyRefs();
     const text = this.refitText(options.layout);
     if (text !== null) return text;
     this.dropPositions();
@@ -480,7 +509,7 @@ export class Draft implements WritableTree {
       }
     }
     if (!possible) return;
-    for (const [id, node] of this.nodes) {
+    for (const node of [...this.nodes.values()]) {
       if (node.type !== 'instance') continue;
       const keys = Object.keys(node.textOverrides);
       const kept = keys.filter((key) =>
@@ -497,9 +526,7 @@ export class Draft implements WritableTree {
       if (props === undefined) delete next.overrides;
       else next.overrides = props;
       // Removing keys keeps a valid node valid, so it needs no new field check.
-      const unchecked = this.unchecked.has(id);
-      this.setChecked(next as NodeV8, this.customChecked.has(id));
-      if (unchecked) this.unchecked.add(id);
+      this.rewrite(next as NodeV8);
     }
   }
 
@@ -633,6 +660,159 @@ export class Draft implements WritableTree {
         if (variant !== kid.variant) this.set({ ...kid, variant });
       }
     }
+  }
+
+  /**
+   * V122-P7: a symbol that left a set takes a copy of the set's properties its subtree refers to,
+   * and one that entered a set gives the set its own: an equal entry is the same property, any
+   * other is appended, under a new ID when its ID is taken (its references and the values on its
+   * instances follow) and with a V37-N2 suffix when its name is. `editor.invalid-property` at the
+   * set's list when it would pass 64.
+   */
+  private mergeProperties(): Failure | null {
+    const baseNode = (id: string) =>
+      Object.hasOwn(this.base.nodes, id) ? this.base.nodes[id] : undefined;
+    // What each touched symbol outside its set of before brings, and the sets that take it.
+    const brought = new Map<string, SymbolNodeV8>();
+    const sets = new Set<string>();
+    for (const id of this.touched) {
+      const node = this.nodes.get(id);
+      if (node?.type !== 'symbol') continue;
+      const before = baseNode(id);
+      if (before?.parent === node.parent) continue;
+      const left = before === undefined ? undefined : baseNode(before.parent);
+      const refers = () => {
+        const refs = new Set(
+          subtree(this, id).flatMap((key) => {
+            const layer = this.nodes.get(key)!;
+            return 'propertyRefs' in layer ? Object.values(layer.propertyRefs ?? {}) : [];
+          }),
+        );
+        return (property: string) => refs.has(property);
+      };
+      const alone =
+        left?.type === 'symbolSet' && ownDefinitions(left).length > 0
+          ? withDefinitions(node, ownDefinitions(outsideSet(node, left, refers())))
+          : node;
+      if (this.nodes.get(node.parent)?.type === 'symbolSet') {
+        if (ownDefinitions(alone).length === 0) continue;
+        brought.set(id, alone);
+        sets.add(node.parent);
+      } else if (alone !== node) this.set(alone);
+    }
+    if (sets.size === 0) return null;
+    const names = new Map<string, ReadonlyMap<string, string>>();
+    const merged = new Map<string, readonly ComponentProperty[]>();
+    let used: Set<string> | null = null;
+    const fresh = () => {
+      used ??= new Set([...this.nodes.keys(), ...definedPropertyIds(this.nodes.values())]);
+      for (let n = 1; ; n += 1) {
+        const id = `pending-property-${n}`;
+        if (used.has(id)) continue;
+        used.add(id);
+        this.properties.push(id);
+        return id;
+      }
+    };
+    for (const id of sets) {
+      const set = this.nodes.get(id) as SymbolSetNode;
+      const list = [...ownDefinitions(set)];
+      for (const child of set.children) {
+        const symbol = brought.get(child);
+        if (symbol === undefined) continue;
+        const { variant = {} } = this.nodes.get(child) as SymbolNodeV8;
+        const renewed = new Map<string, string>();
+        for (const entry of ownDefinitions(symbol)) {
+          const held = list.find((other) => other.id === entry.id);
+          if (held?.name === entry.name && held.type === entry.type) continue;
+          const own = held === undefined ? entry.id : fresh();
+          if (own !== entry.id) renewed.set(entry.id, own);
+          const name = distinctName(
+            entry.name,
+            (text) => list.some((other) => other.name === text) || Object.hasOwn(variant, text),
+          );
+          list.push({ id: own, name, type: entry.type });
+        }
+        if (renewed.size > 0) names.set(child, renewed);
+      }
+      if (list.length > MAX_COMPONENT_PROPERTIES) {
+        return fail('editor.invalid-property', nodePath(id, '/properties'));
+      }
+      merged.set(id, list);
+    }
+    if (names.size > 0) {
+      // The components as they were, which say what each instance shows.
+      const nodeAt: NodeAt = (id) => {
+        const node = this.nodes.get(id) ?? baseNode(id);
+        const own = brought.get(id);
+        return own === undefined ? node : { ...own, parent: baseNode(id)?.parent ?? '' };
+      };
+      const written: NodeV8[] = [];
+      for (const node of this.nodes.values()) {
+        if (node.type !== 'instance') continue;
+        let next = node;
+        for (const [symbol, renewed] of names) {
+          next = mapValues(
+            nodeAt,
+            next,
+            (shown) => shown === symbol,
+            (values) => renamedValues(values, renewed),
+          );
+        }
+        if (next !== node) written.push(next);
+      }
+      for (const node of written) this.rewrite(node);
+      for (const [symbol, renewed] of names) {
+        for (const id of subtree(this, symbol)) {
+          const node = this.nodes.get(id)!;
+          const next = withRenamedRefs(node, renewed);
+          if (next !== node) this.rewrite(next);
+        }
+      }
+    }
+    for (const id of brought.keys()) this.set(withDefinitions(this.nodes.get(id)!, []));
+    for (const [id, list] of merged) this.set(withDefinitions(this.nodes.get(id)!, list));
+    return null;
+  }
+
+  /**
+   * V122-P7: a changed node keeps only the references that fit its type, and one that is new or
+   * moved with every node below it none outside a component.
+   */
+  private dropPropertyRefs(): void {
+    const drop = (id: string, inside: boolean) => {
+      const node = this.nodes.get(id)!;
+      const refs = 'propertyRefs' in node ? node.propertyRefs : undefined;
+      if (refs === undefined) return;
+      const kept = inside ? filteredRefs(node, (field) => propertyRefFits(field, node.type))! : {};
+      if (Object.keys(kept).length < Object.keys(refs).length) this.rewrite(withRefs(node, kept));
+    };
+    const placed = (id: string) => {
+      const node = this.nodes.get(id);
+      const before = Object.hasOwn(this.base.nodes, id) ? this.base.nodes[id] : undefined;
+      return node !== undefined && before?.parent !== node.parent;
+    };
+    for (const id of [...this.touched]) {
+      const node = this.nodes.get(id);
+      if (node === undefined) continue;
+      const inside = ancestors(this, id).some((up) => up.type === 'symbol');
+      drop(id, inside);
+      // The topmost new or moved node visits what is below it.
+      if (inside || !isContainer(node) || !placed(id) || placed(node.parent)) continue;
+      const stack = [id];
+      while (stack.length > 0) {
+        const next = stack.pop()!;
+        drop(next, false);
+        if (this.nodes.get(next)!.type !== 'symbol') stack.push(...childrenOf(this, next));
+      }
+    }
+  }
+
+  /** Replaces a node by one that differs in checked fields only, keeping what is left to check. */
+  private rewrite(node: NodeV8): void {
+    const unchecked = this.unchecked.has(node.id);
+    this.setChecked(node, this.customChecked.has(node.id));
+    if (unchecked) this.unchecked.add(node.id);
   }
 
   /**

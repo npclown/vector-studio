@@ -90,11 +90,14 @@ import type {
   StrokeCap,
   StrokeJoin,
   SymbolSetNodeV6,
+  ComponentProperty,
   NodeOverride,
   TextNode,
   TextListKind,
   TextListLevel,
   TextParagraph,
+  PropertyRefs,
+  PropertyValue,
   TextOverride,
   TextRun,
 } from './types.js';
@@ -1557,6 +1560,125 @@ function isVariantText(text: string): boolean {
   return loneSurrogate(text) === -1;
 }
 
+/** V122-P1: whether `text` is the ID or the name of a component property. */
+export const isPropertyText = isVariantText;
+
+/** V122-P1: the most properties of one component. */
+export const MAX_COMPONENT_PROPERTIES = 64;
+const PROPERTY_TYPES = ['text', 'boolean', 'instanceSwap'] as const;
+
+function readPropertyText(value: unknown, path: Path): string {
+  const text = readString(value, path);
+  if (!isPropertyText(text)) invalid(path);
+  return text;
+}
+
+/** V122-P1, the list alone: 1 to 64 entries with distinct IDs and names; an empty one is absent. */
+function readComponentProperties(value: unknown, path: Path): ComponentProperty[] {
+  if (!Array.isArray(value) || value.length > MAX_COMPONENT_PROPERTIES) invalid(path);
+  const seen = { id: new Set<string>(), name: new Set<string>() };
+  return readArray(value, path, (entry, at) => {
+    const record = readRecord(entry, ['id', 'name', 'type'], at);
+    const property = {
+      id: readPropertyText(record.id, [...at, 'id']),
+      name: readPropertyText(record.name, [...at, 'name']),
+      type: readEnum(record.type, PROPERTY_TYPES, [...at, 'type']),
+    };
+    if (seen.id.has(property.id) || seen.name.has(property.name)) invalid(at);
+    seen.id.add(property.id);
+    seen.name.add(property.name);
+    return property;
+  });
+}
+
+/** V122-P2: the references of a node of `type`, each a property ID; no component has any. */
+function readPropertyRefs(value: unknown, type: string, path: Path): PropertyRefs {
+  if (type === 'symbol' || type === 'symbolSet' || !isPlainObject(value)) invalid(path);
+  const record = readRecord(
+    value,
+    (['text', 'visible', 'symbol'] as const).filter((field) => Object.hasOwn(value, field)),
+    path,
+  );
+  const refs: { -readonly [K in keyof PropertyRefs]: PropertyRefs[K] } = {};
+  for (const field of ['text', 'visible', 'symbol'] as const) {
+    if (!Object.hasOwn(record, field)) continue;
+    const at = [...path, field];
+    if (!propertyRefFits(field, type)) invalid(at);
+    refs[field] = readPropertyText(record[field], at);
+  }
+  return refs;
+}
+
+/** V122-P2: whether a node of `type` can refer to a property by `field`. */
+export function propertyRefFits(field: keyof PropertyRefs, type: string): boolean {
+  if (type === 'symbol' || type === 'symbolSet') return false;
+  return field === 'visible' || type === (field === 'text' ? 'text' : 'instance');
+}
+
+/**
+ * V122-P3, the form: values by property ID in code unit order, a text by the rule of a run's text.
+ * Whether a component is named is a tree rule (`readTree`); an unknown ID has no effect.
+ */
+function readPropertyValues(value: unknown, path: Path): Record<string, PropertyValue> {
+  if (!isPlainObject(value)) invalid(path);
+  return Object.fromEntries(
+    Object.keys(value)
+      .sort(compareCodeUnits)
+      .map((key): [string, PropertyValue] => {
+        const at = [...path, key];
+        if (!isPropertyText(key)) invalid(at);
+        const entry = value[key];
+        if (typeof entry === 'boolean') return [key, entry];
+        if (typeof entry === 'string') {
+          if (entry.length > MAX_TEXT_LENGTH || !isValidRunText(entry)) invalid(at);
+          return [key, entry];
+        }
+        const record = readRecord(entry, ['symbol'], at);
+        return [key, { symbol: readIdV2(record.symbol, [...at, 'symbol']) }];
+      }),
+  );
+}
+
+/**
+ * V122-P1 to P3 over the tree: no variant has a definition, and no property of a set the name of
+ * one of its variant properties; a reference sits inside a symbol; with `references`, a component
+ * that a value names is a symbol of the document.
+ */
+function checkProperties(
+  entries: readonly (readonly [string, NodeV8])[],
+  nodes: Readonly<Record<string, NodeV8>>,
+  symbolAbove: ReadonlyMap<string, string>,
+  setAbove: ReadonlySet<string>,
+  references: boolean,
+): void {
+  for (const [key, node] of entries) {
+    if (node.type !== 'symbol' && node.type !== 'symbolSet') continue;
+    if (node.properties === undefined) continue;
+    const at = ['nodes', key, 'properties'];
+    if (node.type === 'symbol' && setAbove.has(key)) invalid(at);
+    const first = node.type === 'symbolSet' ? nodes[node.children[0]!] : undefined;
+    const variant = first?.type === 'symbol' ? first.variant : undefined;
+    const clash = node.properties.findIndex(({ name }) => Object.hasOwn(variant ?? {}, name));
+    if (clash >= 0) invalid([...at, clash]);
+  }
+  for (const [key, node] of entries) {
+    if ('propertyRefs' in node && node.propertyRefs !== undefined && !symbolAbove.has(key)) {
+      invalid(['nodes', key, 'propertyRefs']);
+    }
+  }
+  if (!references) return;
+  for (const [key, node] of entries) {
+    if (node.type !== 'instance') continue;
+    for (const { target, field } of storedReferences(node)) {
+      if (field[0] !== 'properties' && field[2] !== 'properties') continue;
+      const type = Object.hasOwn(nodes, target) ? nodes[target]!.type : undefined;
+      const at = ['nodes', key, ...field];
+      if (type === undefined) throw new Failure('document.dangling-reference', at);
+      if (type !== 'symbol') throw new Failure('document.invalid-symbol', at);
+    }
+  }
+}
+
 /**
  * V37-S2 for one set whose children are symbols: each has 1 to 16 valid entries (at `variant` or
  * the entry), then every later child has the first child's names and values no earlier child
@@ -1626,7 +1748,11 @@ function readOverrideTargets(
       const needed = field === 'moreStrokes' ? 'stroke' : field;
       const own = needed === 'fills' || needed === 'stroke';
       const fits =
-        field === 'symbol' ? target.type === 'instance' : own ? needed in target : !isSource;
+        field === 'symbol' || field === 'properties'
+          ? target.type === 'instance'
+          : own
+            ? needed in target
+            : !isSource;
       if (!fits) {
         throw new Failure('document.invalid-field', ['nodes', key, 'overrides', name, field]);
       }
@@ -1663,6 +1789,20 @@ function readNode(key: string, value: unknown, path: Path, schema: Schema): Node
     const { bindings: own, ...rest } = value;
     raw = rest;
     bindings = own;
+  }
+  // V122-P1 to P3: the optional keys of component properties, read after the node's own fields.
+  // `properties` on another type stays an unknown key.
+  const propertyKeys: Record<string, unknown> = {};
+  if (schema.nesting === 'read' && isPlainObject(raw)) {
+    const holds = ['symbol', 'symbolSet', 'instance'].includes(raw.type as string);
+    let own: Record<string, unknown> = raw;
+    for (const field of ['propertyRefs', ...(holds ? ['properties'] : [])]) {
+      if (!Object.hasOwn(own, field)) continue;
+      const { [field]: value, ...rest } = own;
+      propertyKeys[field] = value;
+      own = rest;
+    }
+    raw = own;
   }
   // V-34 (contract, section 2): v8's optional layout fields (V78-S2 too), read apart from the
   // node's own fields and checked last (V34-S1 to S3).
@@ -1743,7 +1883,8 @@ function readNode(key: string, value: unknown, path: Path, schema: Schema): Node
   const flip = schema.flips === 'read' && takesFlip(node.type) ? readFlip(record, path) : {};
   // V-37: a symbol's `variant` or an instance's non-empty `overrides` (read at v8 only).
   const optional = schema.variants === 'read' ? readOptional(node.type, record, path, schema) : {};
-  const result = { ...withFills, blendMode, effects, ...lock, ...flip, ...optional };
+  const own = readPropertyFields(propertyKeys, node.type, path);
+  const result = { ...withFills, blendMode, effects, ...lock, ...flip, ...optional, ...own };
   const bound = (hasBindings
     ? { ...result, bindings: readBindings(bindings, node.type, [...path, 'bindings']) }
     : result) as unknown as NodeV8;
@@ -1760,6 +1901,21 @@ function readNode(key: string, value: unknown, path: Path, schema: Schema): Node
     ...(open ? { clipContent: false } : {}),
     ...(corners === null ? {} : { cornerRadii: corners }),
   };
+}
+
+/** V122-P1 to P3: `propertyRefs` and `properties` as written, each absent when empty. */
+function readPropertyFields(written: Record<string, unknown>, type: string, path: Path): object {
+  const out: Record<string, unknown> = {};
+  if (Object.hasOwn(written, 'propertyRefs')) {
+    out.propertyRefs = readPropertyRefs(written.propertyRefs, type, [...path, 'propertyRefs']);
+  }
+  if (Object.hasOwn(written, 'properties')) {
+    const read = type === 'instance' ? readPropertyValues : readComponentProperties;
+    out.properties = read(written.properties, [...path, 'properties']);
+  }
+  return Object.fromEntries(
+    Object.entries(out).filter(([, field]) => Object.keys(field as object).length > 0),
+  );
 }
 
 /** The optional fields of a v8 node: a symbol's `variant`, an instance's non-empty `overrides`. */
@@ -1806,6 +1962,7 @@ const OVERRIDE_FIELDS = [
   'visible',
   'effects',
   'symbol',
+  'properties',
 ] as const;
 
 /**
@@ -1856,8 +2013,14 @@ function readNodeOverrides(value: unknown, path: Path): Record<string, NodeOverr
         if (Object.hasOwn(entry, 'symbol')) {
           result.symbol = readIdV2(entry.symbol, [...at, 'symbol']);
         }
-        return [key, result];
-      }),
+        if (Object.hasOwn(entry, 'properties')) {
+          const values = readPropertyValues(entry.properties, [...at, 'properties']);
+          if (Object.keys(values).length > 0) result.properties = values;
+        }
+        return [key, result] as const;
+      })
+      // V122-P3: an empty value map is not written, so an override of one alone is none.
+      .filter(([, override]) => Object.keys(override).length > 0),
   );
 }
 
@@ -2854,7 +3017,7 @@ function compareKeys(left: string, right: string): number {
 /**
  * The document rules in the M7 contract's section 2 order: fields, ownership, M7-S2, the cycle
  * walk with the base tree depth, V122-S2, M7-S3 (V122-S1) together with V37-S1, V37-S2, the M7-T3 override keys with
- * V37-S3, the M7-S5 tree depth, then the group and mask rules.
+ * V37-S3, V122-P1 to P3, the M7-S5 tree depth, then the group and mask rules.
  * `references` false skips only M7-S2, the override keys (M7-T3 and V37-S3) and M7-S5, for
  * `validateFragmentTree`.
  */
@@ -3029,6 +3192,8 @@ function readTree(value: Record<string, unknown>, schema: Schema, references: bo
       }
     }
   }
+
+  checkProperties(entries, nodes, symbolAbove, setAbove, references);
 
   // M7-S5 tree depth: an expanded node sits at the instance's depth plus its depth below the
   // source, so the deepest one is the instance's depth plus the source subtree's height. No symbol

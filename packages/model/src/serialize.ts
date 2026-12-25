@@ -17,6 +17,7 @@ import type {
   LayoutFields,
   NodeV6,
   NodeOverride,
+  PropertyValues,
   NodeV8,
   Paint,
   Stroke,
@@ -177,7 +178,7 @@ function fill(value: Fill): Ordered {
  * `layoutLimits` when present (V34-S4, V78-S2, V78-S3), `clipContent` only when false (V84-S1),
  * a frame's or symbol's `cornerRadii` when present (V87-S1),
  * `locked` only when true (V31-S1), a text's or instance's flips (V67-S3), then `bindings` when
- * present (V39-S7).
+ * present (V39-S7), the V-37 keys, and `propertyRefs` and `properties` when not empty (V-122).
  */
 function nodeV8(value: NodeV8): Ordered {
   const fills = 'fills' in value ? value.fills : null;
@@ -246,8 +247,8 @@ function nodeV8(value: NodeV8): Ordered {
     }
     node.bindings = bindings;
   }
-  // V-37: a symbol's `variant` or an instance's `overrides`, last among the keys.
-  return { ...node, ...optionalFields(value) };
+  // V-37: a symbol's `variant` or an instance's `overrides`; then V-122's keys, last of all.
+  return { ...node, ...optionalFields(value), ...propertyFields(value) };
 }
 
 /** V39-S7: `modes` (`id`, `name`), `mode`, `items` (`id`, `name`, `type`, `values`). */
@@ -313,7 +314,44 @@ function optionalFields(value: NodeV8): Ordered {
   return {};
 }
 
-/** V37-S3 and V86-S3 field order: `fills, stroke, moreStrokes, opacity, visible, effects`, then K2's `symbol`. */
+/** V122-P1 to P3: `propertyRefs`, then `properties`, each only when not empty (section 8). */
+function propertyFields(value: NodeV8): Ordered {
+  const out: Ordered = {};
+  if ('propertyRefs' in value && value.propertyRefs !== undefined) {
+    const { text, visible, symbol } = value.propertyRefs;
+    const refs = {
+      ...(text !== undefined && { text }),
+      ...(visible !== undefined && { visible }),
+      ...(symbol !== undefined && { symbol }),
+    };
+    if (Object.keys(refs).length > 0) out.propertyRefs = refs;
+  }
+  if (value.type === 'instance') return { ...out, ...propertyValues(value.properties) };
+  if ('properties' in value && value.properties !== undefined && value.properties.length > 0) {
+    out.properties = value.properties.map(({ id, name, type }) => ({ id, name, type }));
+  }
+  return out;
+}
+
+/** V122-P3: `properties` with its keys in code unit order, or nothing when empty. */
+function propertyValues(values: PropertyValues | undefined): Ordered {
+  if (values === undefined || Object.keys(values).length === 0) return {};
+  return {
+    properties: Object.fromEntries(
+      Object.keys(values)
+        .sort(compareCodeUnits)
+        .map((key) => {
+          const value = values[key]!;
+          return [key, typeof value === 'object' ? { symbol: value.symbol } : value];
+        }),
+    ),
+  };
+}
+
+/**
+ * V37-S3 and V86-S3 field order: `fills, stroke, moreStrokes, opacity, visible, effects`, then
+ * K2's `symbol` and `properties`.
+ */
 function override(value: NodeOverride): Ordered {
   return {
     ...(value.fills !== undefined && { fills: value.fills.map(fill) }),
@@ -323,6 +361,7 @@ function override(value: NodeOverride): Ordered {
     ...(value.visible !== undefined && { visible: value.visible }),
     ...(value.effects !== undefined && { effects: value.effects.map(effect) }),
     ...(value.symbol !== undefined && { symbol: value.symbol }),
+    ...propertyValues(value.properties),
   };
 }
 

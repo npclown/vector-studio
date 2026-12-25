@@ -20,6 +20,7 @@ import type {
   BindingKey,
   BindingRef,
   Color,
+  ComponentPropertyType,
   Constraints,
   CornerRadii,
   DocumentErrorCode,
@@ -34,6 +35,8 @@ import type {
   NodeV8,
   PageV2,
   Paint,
+  PropertyRefs,
+  PropertyValue,
   BlendMode,
   ContainerBlendMode,
   Fill,
@@ -735,6 +738,47 @@ export type DocumentCommand =
     }>
   /** Removes the property and text overrides of `node` in instance `id`, or every one. */
   | Readonly<{ type: 'resetInstanceOverrides'; id: string; node?: string }>
+  // Component property commands (V-122 contract, V122-P5 and P6).
+  /**
+   * Adds a property of type `kind` to the component `id` of any page: a symbol outside a set, or
+   * a set, which each of its variants stands for. Returns the new property's ID.
+   */
+  | Readonly<{
+      type: 'addComponentProperty';
+      id: string;
+      name: string;
+      kind: ComponentPropertyType;
+    }>
+  /** Renames `property` of the component `id`. Returns empty `ids`. */
+  | Readonly<{ type: 'renameComponentProperty'; id: string; property: string; name: string }>
+  /**
+   * Removes `property` of the component `id` with the references to it and the values instances
+   * hold for it. Returns empty `ids`.
+   */
+  | Readonly<{ type: 'removeComponentProperty'; id: string; property: string }>
+  /**
+   * Makes `field` of the layer `node`, inside a component, follow `property` of that component:
+   * `text` a text property, `visible` a boolean, `symbol` of an instance an instance swap. `null`
+   * removes the reference. Returns empty `ids`.
+   */
+  | Readonly<{
+      type: 'setPropertyRef';
+      node: string;
+      field: keyof PropertyRefs;
+      property: string | null;
+    }>
+  /**
+   * Sets `property` of the component that instance `id` shows, or that its nested instance `node`
+   * (an override key) shows, for this instance alone; `null` removes the value. In `{ symbol }` a
+   * set stands for its first variant. Returns empty `ids`.
+   */
+  | Readonly<{
+      type: 'setInstanceProperty';
+      id: string;
+      node?: string;
+      property: string;
+      value: PropertyValue | null;
+    }>
   /**
    * Rotates by `angle` (radians, clockwise) about the page point `pivot`, by default the centre
    * of the `handles` box (MVP M2 contract, section 4.1). A relative command: inside a gesture it
@@ -1281,7 +1325,9 @@ export type EditorErrorCode =
   // V-37 contract, section 6.4.
   | 'editor.invalid-variant'
   | 'editor.no-such-variant'
-  | 'editor.invalid-override';
+  | 'editor.invalid-override'
+  // V-122 contract, V122-P5 and P6.
+  | 'editor.invalid-property';
 
 /**
  * `consumed` is present on `input` results only (M2-I3): whether navigation, the tool or a key

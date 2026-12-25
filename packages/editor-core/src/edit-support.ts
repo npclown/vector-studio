@@ -1,13 +1,24 @@
 import {
+  isPropertyText,
   isValidId,
+  splitOverridePath,
   tableIds,
   type DocumentV8,
   type NodeV8,
   type PathData,
 } from '@vector-studio/model';
+import {
+  definedPropertyIds,
+  ownDefinitions,
+  renamedValues,
+  withDefinitions,
+  withRenamedRefs,
+} from './component-properties.js';
 import type { CopiedStyle } from './copy-style.js';
 import { fail, type AbsoluteStart, type Draft, type Failure, type GestureOrigin } from './draft.js';
 import { expansionFailure, type ExpansionCache } from './expansion.js';
+import { deepFreeze } from './freeze.js';
+import { valuesAt, withValuesAt } from './override-paths.js';
 import type { CustomDefaults, CustomFailure } from './extensions.js';
 import { symbolCycle, type SymbolCycle } from './symbol-cycle.js';
 import type { ScaledAxes, TextLayouter } from './text.js';
@@ -44,6 +55,8 @@ export type EditResult =
       indexed?: readonly (readonly [string, boolean])[];
       /** V78-P2: the absolute children the edit mapped, for the gesture's next update. */
       starts?: ReadonlyMap<string, AbsoluteStart>;
+      /** V122-P7: the stand-in IDs of properties whose own `withPropertyIds` draws. */
+      properties?: readonly string[];
     }>
   | Failure;
 
@@ -122,6 +135,65 @@ export function freshId(document: DocumentV8, ids: IdSource): string | null {
     }
   }
   return null;
+}
+
+/**
+ * An ID for a new component property (V122-P5), which no node, page, table entry or property of
+ * `document` has: `editor.duplicate-id` without one, and `editor.invalid-property` at `/id` for a
+ * drawn ID that V122-P1 refuses.
+ */
+export function freshPropertyId(document: DocumentV8, ids: IdSource): string | Failure {
+  const taken = definedPropertyIds(Object.values(document.nodes));
+  for (let attempt = 0; attempt < ID_ATTEMPTS; attempt += 1) {
+    const id = freshId(document, ids);
+    if (id === null) break;
+    if (taken.has(id)) continue;
+    return isPropertyText(id) ? id : fail('editor.invalid-property', '/id');
+  }
+  return fail('editor.duplicate-id');
+}
+
+/**
+ * `result` with a drawn ID for each property that a set took over under a taken one (V122-P7): the
+ * draft gave those IDs that nothing in the document has, so that a failed command draws none.
+ */
+export function withPropertyIds(result: EditResult, ids: IdSource): EditResult {
+  if (!result.ok || result.properties === undefined) return result;
+  let { document } = result;
+  const { properties, ...rest } = result;
+  for (const from of properties) {
+    const to = freshPropertyId(document, ids);
+    if (typeof to !== 'string') return to;
+    const nodes = { ...document.nodes };
+    for (const id of result.touched) {
+      const node = nodeOf(document, id);
+      if (node !== undefined) nodes[id] = renamedProperty(node, from, to);
+    }
+    document = deepFreeze({ ...document, nodes });
+  }
+  return { ...rest, document };
+}
+
+/** `node` with property `from` named `to` in its definitions, references and values. */
+function renamedProperty(node: NodeV8, from: string, to: string): NodeV8 {
+  let next = node;
+  const definitions = ownDefinitions(node);
+  if (definitions.some(({ id }) => id === from)) {
+    next = withDefinitions(
+      next,
+      definitions.map((entry) => (entry.id === from ? { ...entry, id: to } : entry)),
+    );
+  }
+  next = withRenamedRefs(next, new Map([[from, to]]));
+  if (next.type !== 'instance') return next;
+  let instance = next;
+  for (const key of [null, ...Object.keys(instance.overrides ?? {})]) {
+    const at = key === null ? [] : splitOverridePath(key);
+    const values = valuesAt(instance, at);
+    if (values === undefined || !Object.hasOwn(values, from)) continue;
+    instance = withValuesAt(instance, at, renamedValues(values, new Map([[from, to]])));
+  }
+  return instance;
 }
 
 export function uniqueIds(ids: unknown): readonly string[] | null {
@@ -229,6 +301,7 @@ export function success(
     touched: [...draft.touched],
     created,
     ...(starts.size === 0 ? {} : { starts }),
+    ...(draft.properties.length === 0 ? {} : { properties: draft.properties }),
   };
   // V-34 section 4.1: a gesture accumulates its placement targets.
   if (draft.placed.size === 0 && draft.indexed.size === 0) return result;
