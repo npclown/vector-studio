@@ -355,6 +355,11 @@ export { EditorToolbar, ZoomMenu, type EditorToolbarProps } from './editor-toolb
 
 // V-94: every shortcut of the canvas, from the live keymap.
 export { ShortcutList, type ShortcutListProps } from './shortcut-list.js';
+
+// V-114: what a number field makes of its text and of an arrow key (V-92), for a host's own
+// fields.
+export { readNumberText, stepNumber, type NumberRule, type PercentKind } from './number-input.js';
+
 // V-98: a field that finds an editor command by name and runs it.
 export { CommandSearch, type CommandSearchProps } from './command-search.js';
 export type { HostCommand } from './command-search-model.js';
