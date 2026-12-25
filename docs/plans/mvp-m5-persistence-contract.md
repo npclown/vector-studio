@@ -35,6 +35,8 @@ type EnvelopeResult =
 
 ### 2.1 Envelope codes and their order
 
+*V-121 amendment (2026-12-25, [V-121 contract](viz-v121-newer-documents-contract.md)):* an `envelopeVersion` or a document `schemaVersion` that is an integer above this build's, or a document format revision above it, answers `envelope.newer-version` or `document.newer-version` right after step 3, before the scan (V121-F3).
+
 New `ENVELOPE_ERROR_CODES`, exported from `model` beside `DOCUMENT_ERROR_CODES` and not added to `EditorErrorCode` (the editor never sees an envelope):
 
 | Code | When |
@@ -109,6 +111,8 @@ function createAutosave(options: {
 Document content (the envelope's document) and the last open page. After a restore the editor state is that of `loadDocument` followed by `setActivePage`: history empty, selection empty (`restoreEnvelope` runs `setSelection { ids: [] }` after `loadDocument`, because a load that keeps the active page keeps surviving selected IDs, `editor.ts:1699-1707`), the active tool kept but reset, scope and path edit mode null, viewport and `snapping` unchanged (not restored; at the page's start the camera is `{ position: { x: 0, y: 0 }, zoom: 1 }`, `DEFAULT_VIEWPORT`, `editor.ts:180`, and `snapping` is true), overlay and snap null. Hover and panels are host state and are not restored.
 
 ### 5.2 Restore order and failure
+
+*V-121 amendment (2026-12-25, [V-121 contract](viz-v121-newer-documents-contract.md)):* an entry with a newer-version code is never offered for "Discard stored document" and is never written over or cleared (V121-F5, H1, H4).
 
 `restoreEnvelope(editor, text)` in next-host (shared by the IndexedDB restore and "Open file") and the IndexedDB restore stop at the first failure, in this order:
 

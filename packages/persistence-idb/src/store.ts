@@ -1,4 +1,9 @@
-import { parseEnvelope, serializeEnvelope, type PersistenceEnvelope } from '@vector-studio/model';
+import {
+  newerFormat,
+  parseEnvelope,
+  serializeEnvelope,
+  type PersistenceEnvelope,
+} from '@vector-studio/model';
 import type { PersistenceErrorCode, StoreFailure } from './codes.js';
 
 // MVP M5 contract, section 4.2 (M5-Q10 (a)): one database at IndexedDB version 1, one object
@@ -19,6 +24,8 @@ export type DocumentStoreOptions = {
    * V43-S1: refuse a `write` or `clear` with `persistence.conflict` when the entry is no longer
    * the one this store last read or wrote (another tab changed it). A new store knows an absent
    * entry, so read before writing over an existing one. Default false: the last write wins.
+   * V121-F5: an entry saved by a newer version never becomes the known one, and a `write` or
+   * `clear` refused over it answers its newer-version code, so it is never replaced or cleared.
    */
   detectConflicts?: boolean;
 };
@@ -138,6 +145,14 @@ function comparable(value: unknown): string | null | undefined {
   return value === undefined || typeof value === 'string' ? value : null;
 }
 
+const isNewer = (code: string): boolean =>
+  code === 'envelope.newer-version' || code === 'document.newer-version';
+
+/** V121-F5: the answer to a write or clear over an entry that is not the known one. */
+function refused(entry: string | null | undefined): StoreFailure {
+  return (typeof entry === 'string' ? newerFormat(entry) : null) ?? fail('persistence.conflict');
+}
+
 function createStore(database: IDBDatabase, key: string, detectConflicts: boolean): DocumentStore {
   let closed = false;
   // The last text known to be the entry's value; null means unknown, so the next write runs.
@@ -185,23 +200,25 @@ function createStore(database: IDBDatabase, key: string, detectConflicts: boolea
           if (settled) return;
           settled = true;
           const value: unknown = request.result;
-          known = comparable(value);
+          // V121-F5: a newer entry stays someone else's, so no write or clear replaces it.
+          const text = typeof value === 'string' ? value : null;
+          const parsed = text === null ? null : parseEnvelope(text);
+          if (parsed === null || parsed.ok || !isNewer(parsed.code)) known = comparable(value);
           if (value === undefined) {
             // No record: nothing is known to be stored.
             if (pending === 0) lastText = null;
             resolve({ ok: true, envelope: null });
             return;
           }
-          if (typeof value !== 'string') {
+          if (parsed === null) {
             resolve({ ok: false, code: 'envelope.malformed-json', path: '' });
             return;
           }
-          const parsed = parseEnvelope(value);
           if (!parsed.ok) {
             resolve({ ok: false, code: parsed.code, path: parsed.path });
             return;
           }
-          if (pending === 0) lastText = value;
+          if (pending === 0) lastText = text;
           resolve({ ok: true, envelope: parsed.envelope });
         };
       });
@@ -223,6 +240,7 @@ function createStore(database: IDBDatabase, key: string, detectConflicts: boolea
       return new Promise<WriteResult>((resolve) => {
         let tx: IDBTransaction;
         let outcome: 'written' | 'unchanged' | 'conflict' = 'written';
+        let found: string | null | undefined;
         try {
           tx = transaction('readwrite');
           const entries = tx.objectStore(OBJECT_STORE_NAME);
@@ -233,7 +251,10 @@ function createStore(database: IDBDatabase, key: string, detectConflicts: boolea
               const entry = comparable(current.result);
               if (entry === text) outcome = 'unchanged';
               else if (entry === known) entries.put(text, key);
-              else outcome = 'conflict';
+              else {
+                outcome = 'conflict';
+                found = entry;
+              }
             };
           } else entries.put(text, key);
         } catch {
@@ -257,7 +278,7 @@ function createStore(database: IDBDatabase, key: string, detectConflicts: boolea
           settled = true;
           pending -= 1;
           if (outcome === 'conflict') {
-            resolve(fail('persistence.conflict'));
+            resolve(refused(found));
             return;
           }
           known = text;
@@ -275,14 +296,19 @@ function createStore(database: IDBDatabase, key: string, detectConflicts: boolea
       return new Promise<ClearResult>((resolve) => {
         let tx: IDBTransaction;
         let conflict = false;
+        let found: string | null | undefined;
         try {
           tx = transaction('readwrite');
           const entries = tx.objectStore(OBJECT_STORE_NAME);
           if (detectConflicts) {
             const current = entries.get(key);
             current.onsuccess = () => {
-              if (comparable(current.result) === known) entries.delete(key);
-              else conflict = true;
+              const entry = comparable(current.result);
+              if (entry === known) entries.delete(key);
+              else {
+                conflict = true;
+                found = entry;
+              }
             };
           } else entries.delete(key);
         } catch {
@@ -302,7 +328,7 @@ function createStore(database: IDBDatabase, key: string, detectConflicts: boolea
         tx.onabort = () => end(fail('persistence.write-failed'));
         tx.oncomplete = () => {
           if (conflict) {
-            end(fail('persistence.conflict'));
+            end(refused(found));
             return;
           }
           known = undefined;

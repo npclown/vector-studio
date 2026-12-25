@@ -1,4 +1,5 @@
 import { BINDING_KEYS } from './bindings.js';
+import { REVISION_RULES, requiredRevision, type RevisionRule } from './format-revision.js';
 import { LIMIT_KEYS } from './layout-limits.js';
 import { textTraitsOf } from './text-style.js';
 import type {
@@ -412,10 +413,16 @@ function nodeV6(value: NodeV6 | SymbolSetNodeV6): Ordered {
  * The document as a plain object in canonical key order, for `serializeDocument` and the
  * persistence envelope (MVP M5 contract, M5-E3). Not exported from the package.
  */
-export function orderedDocument(document: DocumentV8): Ordered {
+export function orderedDocument(
+  document: DocumentV8,
+  rules: readonly RevisionRule[] = REVISION_RULES,
+): Ordered {
   const images = document.images;
+  // V121-F2: written only when a reader of revision 1 would not do.
+  const revision = requiredRevision(document, rules);
   return {
     schemaVersion: document.schemaVersion,
+    ...(revision > 1 ? { formatRevision: revision } : {}),
     id: document.id,
     ...(document.colorStyles === undefined
       ? {}
@@ -510,8 +517,17 @@ export function orderedDocument(document: DocumentV8): Ordered {
  * the E41-S2 key order, then its V-39 `bindings` if any. A v8 node holds `fills` (each `paint`,
  * `visible`, `opacity`, `blendMode`) where v7 held `fill`, and `blendMode` before `effects`
  * (V35-S2). The V-39, V-81 and V-88 `colorStyles`, `textStyles`, `effectStyles` and `variables`
- * follow the document `id` when present (V39-S7).
+ * follow the document `id` when present (V39-S7). `formatRevision` follows `schemaVersion` when
+ * the document uses an addition of a later format revision (V121-F2).
  */
 export function serializeDocument(document: DocumentV8): string {
   return `${JSON.stringify(orderedDocument(document), null, 2)}\n`;
+}
+
+/** `serializeDocument` with a given revision list (V121-F4's tests); not exported from the package. */
+export function serializeDocumentWith(
+  document: DocumentV8,
+  rules: readonly RevisionRule[],
+): string {
+  return `${JSON.stringify(orderedDocument(document, rules), null, 2)}\n`;
 }

@@ -38,6 +38,8 @@ import { useStudioContextMenu } from '../src/v25-context-menu';
 import {
   attachPersistence,
   createPressGate,
+  keepsOtherCopy,
+  newerPersistNote,
   offersDiscard,
   offersOverwrite,
   PERSIST_DATABASE_NAME,
@@ -90,6 +92,7 @@ import { FileSection, useFileChanges, type FileChanges } from '../src/v66-files'
 import {
   attachStoredFiles,
   downloadName,
+  fileStatusText,
   UNTITLED,
   type StoredFiles,
 } from '../src/v66-stored-files';
@@ -459,7 +462,7 @@ function FileControls({
   const create = async () => {
     const result = await studio?.changes.run((leaving) => files!.create(leaving));
     if (result == null) return;
-    onFileStatus(result.ok ? '' : `error ${result.code} ${result.path}`.trimEnd());
+    onFileStatus(fileStatusText(result));
   };
   const open = async (file: File) => {
     let text: string;
@@ -475,7 +478,7 @@ function FileControls({
         ? restoreEnvelope(editor, text)
         : await studio.changes.run((leaving) => files.openText(text, file.name, leaving));
     if (result === null) return;
-    onFileStatus(result.ok ? 'opened' : `error ${result.code} ${result.path}`.trimEnd());
+    onFileStatus(fileStatusText(result, 'opened'));
   };
   return (
     <span role="group" aria-label="file" style={{ display: 'flex', gap: 8 }}>
@@ -610,6 +613,11 @@ function Status({
             <button type="button" data-testid="persist-overwrite" onClick={persistence.overwrite}>
               Save this version
             </button>
+          )}
+          {newerPersistNote(persistence.status) !== null && (
+            <span data-testid="persist-newer" style={{ display: 'block' }}>
+              {newerPersistNote(persistence.status)}
+            </span>
           )}
         </span>
       )}
@@ -771,7 +779,7 @@ function Surface({
   const saveName =
     persistence.files === null ? SAVE_FILE_NAME : downloadName(persistence.files.name);
   const fileChanges = useFileChanges({
-    conflict: offersOverwrite(persistence.status),
+    conflict: keepsOtherCopy(persistence.status),
     onSave: () => downloadFile(editor, saveName, setFile),
     onFileStatus: setFile,
   });

@@ -14,6 +14,8 @@ It applies where the browser stores files (V66-H1). Elsewhere (`?persist=0`, the
 
 **V76-H2 "Open file".** The new file takes the chosen file's name without `.vstudio.json` or `.json` (V66-H6), and now also without the number a browser puts into a repeated download, as in `Logo.vstudio (1).json` or `Logo.vstudio(1).json`. Only one such ending is taken off. A name that is taken gets a number, as in V-66.
 
+*V-121 amendment (2026-12-25, [V-121 contract](viz-v121-newer-documents-contract.md)):* an entry that became a newer version's before Undo is kept, and Undo ends as for a conflict (V121-H3).
+
 **V76-H3 undo a delete** (amends V66-H4). The question is "Delete “name”?". After the delete the dialog says "Deleted “name”." with an **Undo** button, which has focus. Undo stores the document again under its own key with its name, last use and view, and lists it again.
 
 - It is offered for the last delete only, until the dialog closes. A rename, another question or a second delete that fails leaves it in place. A delete that ends after the dialog closed offers no Undo; an undo already started completes.

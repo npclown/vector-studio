@@ -73,6 +73,7 @@ export {
 export {
   ENVELOPE_ERROR_CODES,
   ENVELOPE_VERSION,
+  newerFormat,
   parseEnvelope,
   serializeEnvelope,
   type EnvelopeErrorCode,
@@ -134,3 +135,4 @@ export {
 } from './bindings.js';
 export type * from './types.js';
 export { isColor, samePaint } from './paint.js';
+export { FORMAT_REVISION } from './format-revision.js';
