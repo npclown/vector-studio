@@ -1,4 +1,8 @@
-import { SCENE_TEXT_MAX_CLUSTER_UNITS, type TextLayoutResult } from '@vector-studio/contracts';
+import {
+  SCENE_TEXT_MAX_CLUSTERS,
+  SCENE_TEXT_MAX_CLUSTER_UNITS,
+  type TextLayoutResult,
+} from '@vector-studio/contracts';
 import type { Color, DocumentV8, TextNodeV8, TextRun } from '@vector-studio/model';
 import { parseDocument, serializeDocument } from '@vector-studio/model';
 import { EditorProvider, PropertyPanel } from '@vector-studio/ui';
@@ -653,6 +657,21 @@ describe('V115-A11 scene, exports and text edit mode', () => {
   const truncated = () =>
     node(FOUR, { ...autoHeight(20), ...cut(2), frame: { x: 0, y: 0, width: 20, height: 24 } });
 
+  it('leaves the ellipsis out before any list marker at the cluster bound (T4)', () => {
+    const paragraphs = [{ list: 'bullet' }, { list: 'bullet' }, {}];
+    const drawn = (letters: number) => {
+      const text = node(`a\n${'c'.repeat(letters)}\n`, { ...fixed(1e6), ...cut(2), paragraphs });
+      const { runs } = textContent(text, layoutOf(text));
+      expect(runs.reduce((total, r) => total + r.clusters.length, 0)).toBeLessThanOrEqual(
+        SCENE_TEXT_MAX_CLUSTERS,
+      );
+      return runs.map((r) => r.clusters[0]!.text).join('');
+    };
+    // Room for three more clusters: both bullets and the ellipsis. Room for two: the bullets.
+    expect(drawn(SCENE_TEXT_MAX_CLUSTERS - 4)).toBe('•a•c…');
+    expect(drawn(SCENE_TEXT_MAX_CLUSTERS - 3)).toBe('•a•c');
+  });
+
   it('exports the kept characters and the ellipsis', () => {
     const target = editor([truncated()]);
     const svg = JSON.stringify(target.query({ type: 'exportSvg', ids: ['t'] }));
@@ -880,6 +899,17 @@ describe('V115-A11 scene, exports and text edit mode', () => {
     // Beside the box, and below the whole text, a press still ends the mode.
     press(7, 60);
     expect(target.getSnapshot().textEdit).toBeNull();
+    // A text that is not truncated keeps its box: a press on its overflow ends the mode.
+    const plain = attached([node(FOUR, fixed(20, 24))]).target;
+    ok(plain, { type: 'setSelection', ids: ['t'] });
+    ok(plain, { type: 'enterTextEdit', id: 't', anchor: 0 });
+    for (const kind of ['pointerdown', 'pointerup']) {
+      plain.execute({
+        type: 'input',
+        event: { kind, point: { x: 7, y: 42 }, modifiers },
+      } as Command);
+    }
+    expect(plain.getSnapshot().textEdit).toBeNull();
     // Outside the mode the box is the frame: a press below it does not select the text.
     ok(target, { type: 'setSelection', ids: [] });
     press(7, 42);
