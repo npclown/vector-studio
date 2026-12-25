@@ -74,6 +74,7 @@ describe('V122-U3 the properties of a component', () => {
       { name: 'Property 1' },
     ]);
     expect(rename('star', 'n2', '')).toBeNull();
+    expect(rename('star', 'n2', '  ')).toBeNull();
     expect(rename('star', 'n2', 'Title')).toBeNull();
     oneStep(editor, removeDefinitionCommand(component(editor, 'star'), 'n2'));
     expect(propertiesOf(editor, 'star')).toMatchObject([{ id: 'n1' }, { id: 'n3' }]);
@@ -286,6 +287,14 @@ describe('V122-U5 the Layers list under property values', () => {
           }),
         ),
       );
+      for (const [id, layer] of [['one'], ['big', 'btn']] as const) {
+        // The hint has no override, so it shows the text of the control.
+        const [control] = propertyControls(document, id, layer);
+        if (control?.type !== 'text') throw new Error('no text control');
+        const text = control.set ? control.value : control.own === 'Go!' ? 'Hint' : control.own;
+        const hint = shown(document, id, layer === undefined ? 'hint' : key(layer, 'hint'));
+        expect(hint, `seed ${seed} ${id}`).toMatchObject({ runs: [{ text }] });
+      }
       for (const id of ['one', 'big']) {
         const every = new Set(['ico', 'btn', key('btn', 'ico')]);
         for (const { id: layer } of instanceLayers(document, id, every).slice(1)) {
@@ -379,7 +388,7 @@ describe('V122-A27 the sections in the panel', () => {
     const document = base({ big: { overrides: { btn: { properties: { t: '' } } } } });
     const markup = section(html(document, ['big'], ['big', 'btn']), 'Layer properties')!;
     expect(markup).toMatch(/aria-label="Layer property Label"[^>]*placeholder=""/u);
-    expect(markup).toContain('aria-label="Reset property Label"');
+    expect(markup).toContain('aria-label="Reset layer property Label"');
     const label: [string, string] = ['big', key('btn', 'label')];
     expect(section(html(document, ['big'], label), 'Layer properties')).toBeNull();
   });

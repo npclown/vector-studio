@@ -177,6 +177,8 @@ test('V122-A28 a button component with three properties', async ({ page }) => {
   await commit(page, 'Component property 3 name', 'Kind');
   await expect(field(page, 'Component property 3 name')).toHaveAttribute('aria-invalid', 'true');
   await commit(page, 'Component property 3 name', 'Label');
+  for (const point of icons) await expectColour(page, point, BLUE);
+  await field(page, 'Add property').scrollIntoViewIfNeeded();
   await shoot(page, 'property-definitions');
 
   // The instance shows the component's own content until it sets a value.
@@ -191,7 +193,15 @@ test('V122-A28 a button component with three properties', async ({ page }) => {
   await expectPicture(page, texts[0]!, Array<number>(before[0]!.length).fill(204), false);
   expect(difference(before[0]!, before[1]!)).toBeLessThanOrEqual(3);
 
-  await step(page, () => commit(page, 'Property Label', 'Continue'));
+  // The Enter of an input method's composition commits nothing (V122-U5).
+  await field(page, 'Property Label').fill('Continue');
+  const { undo } = await read(page);
+  for (const init of [{ isComposing: true }, { keyCode: 229 }]) {
+    await field(page, 'Property Label').dispatchEvent('keydown', { key: 'Enter', ...init });
+  }
+  expect((await read(page)).undo).toBe(undo);
+  expect(await nodeOf(page, one)).not.toHaveProperty('properties');
+  await step(page, () => field(page, 'Property Label').press('Enter'));
   await expectPicture(page, texts[0]!, before[0]!, false);
   await step(page, () => field(page, 'Property Show icon').click());
   await expectColour(page, icons[0]!, GREY);
@@ -305,7 +315,7 @@ test('V122-A28 the properties of a set, and of a button inside a card', async ({
   await select(page, cards[0]!);
   await panel(page).getByTestId(`instance-layer-${chip}`).click();
   await expect(field(page, 'Layer property Marker')).not.toBeChecked();
-  await step(page, () => button(page, 'Reset property Marker').click());
+  await step(page, () => button(page, 'Reset layer property Marker').click());
   await expectColour(page, middles[0]!, BLUE);
   expect(errors).toEqual([]);
 });

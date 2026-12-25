@@ -314,6 +314,13 @@ describe('V122-A24 the definition commands (V122-P5)', () => {
       expect(refsOf(editor, 'dotL')).toEqual({ visible: 'v' });
     });
 
+    it('a reference to no property is not taken for the new one', () => {
+      const orphan = { propertyRefs: { visible: 'pending-property-1' } };
+      const editor = editorOn(base({ label: orphan }));
+      ok(editor, withRef('button', 'New', 'text', { node: 'label', field: 'text' }));
+      expect(refsOf(editor, 'label')).toEqual({ text: 'n1', visible: 'pending-property-1' });
+    });
+
     it('an undefined one is none', () => {
       const editor = editorOn(base());
       ok(editor, withRef('star', 'New', 'boolean', undefined));

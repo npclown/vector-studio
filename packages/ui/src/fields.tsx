@@ -186,8 +186,10 @@ export function TextField({
     if (next !== null) sendNumber(next);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    // V122-U5: the Enter that ends an input method's composition commits nothing.
-    if (event.key === 'Enter' && !event.nativeEvent.isComposing) send();
+    // V122-U5: the Enter that ends an input method's composition commits nothing; Safari marks it by
+    // its key code alone.
+    const composing = event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
+    if (event.key === 'Enter' && !composing) send();
     const up = event.key === 'ArrowUp';
     if (number === undefined || (!up && event.key !== 'ArrowDown')) return;
     if (event.ctrlKey || event.altKey || event.metaKey || event.nativeEvent.isComposing) return;

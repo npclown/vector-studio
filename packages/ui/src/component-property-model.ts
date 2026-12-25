@@ -88,7 +88,7 @@ export function renameDefinitionCommand(
   property: string,
   name: string,
 ): Command | null {
-  return name === '' || takenNames(document, component).has(name)
+  return name.trim() === '' || takenNames(document, component).has(name)
     ? null
     : { type: 'renameComponentProperty', id: component.id, property, name };
 }
@@ -239,7 +239,10 @@ export function propertyControls(
   const inner = shownValues(document, instance, ids, true);
   return (componentNode(document, source)?.properties ?? NONE).map((property) => {
     const value = valueOf(values, property);
-    const own = valueOf(inner, property) ?? layerDefault(document, source, property);
+    // The outermost value counts, and one of another type has no effect (V122-P3, P4).
+    const covered = value === null && Object.hasOwn(values ?? {}, property.id);
+    const own =
+      (covered ? null : valueOf(inner, property)) ?? layerDefault(document, source, property);
     const shown = value ?? own;
     const base = { id: property.id, name: property.name, set: value !== null };
     if (property.type === 'text') {

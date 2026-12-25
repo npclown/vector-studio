@@ -152,7 +152,14 @@ export function addComponentProperty(
 
 /** An ID nothing in `document` has, for a property whose own is drawn after every check. */
 function standInId(document: DocumentV8): string {
-  const taken = definedPropertyIds(Object.values(document.nodes));
+  const nodes = Object.values(document.nodes);
+  const taken = definedPropertyIds(nodes);
+  // References and values may name a property that no component has (V122-P2, P3).
+  for (const node of nodes) {
+    if ('propertyRefs' in node) {
+      for (const id of Object.values(node.propertyRefs ?? {})) taken.add(id);
+    }
+  }
   let n = 1;
   while (taken.has(`pending-property-${n}`)) n += 1;
   return `pending-property-${n}`;

@@ -164,7 +164,7 @@ export function ValuesSection({
             {control.set && (
               <button
                 type="button"
-                aria-label={`Reset property ${control.name}`}
+                aria-label={`Reset ${nested ? 'layer property' : 'property'} ${control.name}`}
                 onClick={() => void set(null)}
               >
                 Reset
