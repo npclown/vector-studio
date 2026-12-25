@@ -37,6 +37,7 @@ import type { ExpansionCache } from './expansion.js';
 import { imageKeys } from './fills.js';
 import { rotatedBounds } from './geometry.js';
 import { deepFreeze } from './freeze.js';
+import { NodeTable } from './node-table.js';
 import { distinctVariant, namesOf, tupleKey, valueFromName } from './variant-names.js';
 import { refitGroup, type Size, type WritableTree } from './resize.js';
 import { overrideNeeds } from './strokes.js';
@@ -114,7 +115,7 @@ export class Draft implements WritableTree {
   private readonly scaledAbsolutes = new Map<string, Size>();
   /** The absolute children this edit mapped (`absoluteStarts`). */
   private readonly starts = new Map<string, Omit<AbsoluteStart, 'result'>>();
-  private readonly nodes: Map<string, NodeV8>;
+  private readonly nodes: NodeTable;
   private pages: PageV8[];
   /** Nodes a gesture edit computed from their state at its beginning, besides `placed`. */
   readonly fromBase = new Set<string>();
@@ -142,7 +143,7 @@ export class Draft implements WritableTree {
   constructor(base: DocumentV8) {
     this.base = base;
     this.imageState = base.images;
-    this.nodes = new Map(Object.entries(base.nodes));
+    this.nodes = new NodeTable(base.nodes);
     this.pages = [...base.pages];
     this.tableState = tablesOf(base);
   }
@@ -415,13 +416,20 @@ export class Draft implements WritableTree {
 
   /** The current state as a frozen document, without the `finish` rules. */
   document(): DocumentV8 {
+    const nodes = this.nodes.toRecord();
+    // V-116: a frozen node record holds frozen nodes (`deepFreeze` stops at a frozen object
+    // too), so of such a base only the nodes this draft wrote can be new; the others are not
+    // visited again.
+    if (Object.isFrozen(this.base.nodes)) {
+      for (const node of this.nodes.written()) deepFreeze(node);
+      Object.freeze(nodes);
+    }
     return deepFreeze({
       schemaVersion: 8,
       id: this.base.id,
       ...this.tableState,
       pages: this.pages,
-      // fromEntries defines own properties, so a "__proto__" ID stays data.
-      nodes: Object.fromEntries(this.nodes),
+      nodes,
       // V32-M4: the image table is carried; `finish` checks and prunes it.
       ...(this.imageState === undefined ? {} : { images: this.imageState }),
     });
