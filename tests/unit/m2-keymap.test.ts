@@ -255,7 +255,8 @@ describe('M2-A11 default bindings run their actions through input', () => {
     // two auto-layout bindings, V-49 bold, italic and underline, V-54
     // copy and paste style, V-70 strikethrough
     // and the bullet list, V-75 outline stroke, V-93 the parent, sibling and release-Tab keys,
-    // V-94 align, rename, frame selection, swap and the shortcut list. V-108 the scale tool.
+    // V-94 align, rename, frame selection, swap and the shortcut list, V-108 the scale tool,
+    // V-112 the numbered list.
     expect(chords).toEqual([
       '-',
       '=',
@@ -291,8 +292,10 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'Ctrl+KeyY',
       'Ctrl+KeyZ',
       'Ctrl+Shift+$',
+      'Ctrl+Shift+&',
       'Ctrl+Shift+*',
       'Ctrl+Shift+?',
+      'Ctrl+Shift+Digit7',
       'Ctrl+Shift+Digit8',
       'Ctrl+Shift+KeyG',
       'Ctrl+Shift+KeyH',
@@ -1129,6 +1132,19 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
     {
       chord: 'Mod+Shift+8',
       key: '8',
+      modifiers: mods('ctrl', 'shift'),
+      check: order(['a', 'b', 'c']),
+    },
+    // V112-E3 (tests/unit/v112-list-levels.test.ts has the rest).
+    {
+      chord: 'Mod+Shift+&',
+      key: '&',
+      modifiers: mods('ctrl', 'shift'),
+      check: order(['a', 'b', 'c']),
+    },
+    {
+      chord: 'Mod+Shift+7',
+      key: '7',
       modifiers: mods('ctrl', 'shift'),
       check: order(['a', 'b', 'c']),
     },

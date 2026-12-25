@@ -14,6 +14,7 @@ import type {
   TextStyleKey,
   TextTraits,
   TextWeight,
+  TextListKind,
   TextNodeV8,
   TextRun,
   TextRunStyle,
@@ -536,15 +537,17 @@ export function textRunStyle(
 }
 
 /**
- * V70-U1: whether the paragraphs `toggleTextList` would touch are bullets: those of the text edit
- * selection or caret, the pending text's, else those of `texts`, the selected unlocked ones.
+ * V70-U1, V112-U1: whether the paragraphs `toggleTextList` would touch are lists of kind `list`:
+ * those of the text edit selection or caret, the pending text's, else those of `texts`, the
+ * selected unlocked ones.
  */
 export function textListState(
   texts: readonly TextNodeV8[],
   textEdit: TextEditState | null,
+  list: TextListKind = 'bullet',
 ): Common<boolean> {
   const pending = textEdit?.pending;
-  if (pending != null) return { state: 'one', value: pending.list !== undefined };
+  if (pending != null) return { state: 'one', value: pending.list === list };
   const entries = texts.flatMap((node) => {
     const edited = textEdit !== null && textEdit.id === node.id;
     const start = edited ? Math.min(textEdit.anchor, textEdit.focus) : 0;
@@ -555,7 +558,7 @@ export function textListState(
     const last = first + text.slice(start, Math.max(start, end - 1)).split('\n').length - 1;
     return Array.from(
       { length: last - first + 1 },
-      (_, index) => node.paragraphs?.[first + index]?.list === 'bullet',
+      (_, index) => node.paragraphs?.[first + index]?.list === list,
     );
   });
   return commonOf(entries, (entry) => entry);

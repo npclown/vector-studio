@@ -1,28 +1,125 @@
 import type { TextLayoutRequest, TextLayoutResult } from '@vector-studio/contracts';
-import type { TextNodeV8 } from '@vector-studio/model';
+import type { TextNodeV8, TextParagraph } from '@vector-studio/model';
 import { deepFreeze } from './freeze.js';
 
 // Placed text layout (V-70 contract, docs/plans/viz-v70-text-formatting-contract.md, V70-L2 to
-// L4): a node's bullet lists composed from port layouts, then its vertical alignment. The port
-// knows neither. Pure: the layout cache (`text.ts`) runs the requests.
+// L4, and V-112 contract, docs/plans/viz-v112-list-levels-contract.md, section 3): a node's lists
+// composed from port layouts, then its vertical alignment. The port knows neither. Pure: the
+// layout cache (`text.ts`) runs the requests.
 
-/** V70-L3: a bullet paragraph's indent, times the size of the run at its start. */
+/** V70-L3, V112-L1: a list level's indent and a bullet's slot, times the size of the run at the paragraph's start. */
 export const LIST_INDENT = 1.5;
+/** V112-L1: what a number's slot grows by for each character of its list's longest marker past two. */
+export const LIST_NUMBER_STEP = 0.7;
+/** V112-L4: the gap between a number and its text, times the size. */
+export const LIST_NUMBER_GAP = 0.4;
 
-const MARKER = '•';
+/** V112-L3: the bullets of levels 1 to 5. */
+const BULLETS = ['•', '◦', '▪', '•', '◦'] as const;
 
-/** V70-L3 rule 5: a list marker's one cluster, in the style of run `run`, before line `line`. */
+const ROMAN = [
+  [1000, 'm'],
+  [900, 'cm'],
+  [500, 'd'],
+  [400, 'cd'],
+  [100, 'c'],
+  [90, 'xc'],
+  [50, 'l'],
+  [40, 'xl'],
+  [10, 'x'],
+  [9, 'ix'],
+  [5, 'v'],
+  [4, 'iv'],
+  [1, 'i'],
+] as const;
+
+/** V112-L3: number `n` (1 or more) as a marker of `level`: decimal, letters or Roman numerals. */
+export function numberMarker(n: number, level: number): string {
+  const style = (level - 1) % 3;
+  if (style === 1) {
+    let letters = '';
+    for (let rest = n; rest > 0; rest = Math.floor((rest - 1) / 26)) {
+      letters = String.fromCharCode(97 + ((rest - 1) % 26)) + letters;
+    }
+    return `${letters}.`;
+  }
+  if (style === 2 && n < 4000) {
+    let rest = n;
+    let numeral = '';
+    for (const [value, letters] of ROMAN) {
+      for (; rest >= value; rest -= value) numeral += letters;
+    }
+    return `${numeral}.`;
+  }
+  return `${n}.`;
+}
+
+/**
+ * A list paragraph's marker text, its slot and its whole indent in ems (V112-L1 to L3); null for a
+ * plain one.
+ */
+export type ListMarker = Readonly<{ text: string; slot: number; indent: number; number: boolean }>;
+
+/** V112-L2, L3: the marker of each paragraph, numbers counted along their runs. */
+export function listMarkers(paragraphs: readonly TextParagraph[]): readonly (ListMarker | null)[] {
+  const markers: (Omit<ListMarker, 'indent'> | null)[] = paragraphs.map(() => null);
+  // The open run of numbers at each level: its paragraphs so far.
+  const open = new Map<number, number[]>();
+  const close = (from: number) => {
+    for (const [level, members] of open) {
+      if (level < from) continue;
+      open.delete(level);
+      const texts = members.map((_, index) => numberMarker(index + 1, level));
+      const longest = Math.max(...texts.map((text) => text.length));
+      const slot = LIST_INDENT + LIST_NUMBER_STEP * Math.max(0, longest - 2);
+      members.forEach((paragraph, index) => {
+        markers[paragraph] = { text: texts[index]!, slot, number: true };
+      });
+    }
+  };
+  paragraphs.forEach(({ list, level = 1 }, index) => {
+    if (list === undefined) return close(1);
+    close(level + 1);
+    if (list === 'bullet') {
+      close(level);
+      markers[index] = { text: BULLETS[level - 1]!, slot: LIST_INDENT, number: false };
+      return;
+    }
+    const members = open.get(level) ?? [];
+    open.set(level, members);
+    members.push(index);
+  });
+  close(1);
+  // V112-L1: the indent is the slots of the levels above, then the paragraph's own. A level above
+  // takes the slot of the nearest list paragraph before it at that level, while no shallower or
+  // plain paragraph stands between; a level without one takes a bullet's slot.
+  const above: number[] = [];
+  return markers.map((marker, index) => {
+    if (marker === null) {
+      above.length = 0;
+      return null;
+    }
+    const level = paragraphs[index]!.level ?? 1;
+    above.length = level - 1;
+    let indent = marker.slot;
+    for (let k = 0; k < level - 1; k += 1) indent += above[k] ?? LIST_INDENT;
+    above[level - 1] = marker.slot;
+    return { ...marker, indent };
+  });
+}
+
+/**
+ * V70-L3 rule 5, V112-L4: a list marker's clusters, in the style of run `run`, before line `line`.
+ */
 export type TextMarker = Readonly<{
-  text: string;
   run: number;
   line: number;
-  x: number;
   y: number;
-  advance: number;
   fontList: string;
+  clusters: readonly Readonly<{ text: string; x: number; advance: number }>[];
 }>;
 
-/** V70-L3 rule 1: one bullet paragraph, or a maximal sequence of plain ones. */
+/** V70-L3 rule 1, V112-L0: one list paragraph, or a maximal sequence of plain ones. */
 type Segment = Readonly<{
   /** Its first offset. */
   start: number;
@@ -32,7 +129,15 @@ type Segment = Readonly<{
   indent: number;
   /** Whether it ends in a closing LF, whose extra empty last line is dropped. */
   closed: boolean;
-  marker: Readonly<{ run: number; request: TextLayoutRequest }> | null;
+  marker: Readonly<{
+    run: number;
+    request: TextLayoutRequest;
+    text: string;
+    /** The last part of the indent, which holds the marker (V112-L1). */
+    slot: number;
+    /** For a number, the gap before its text (V112-L4); null for a bullet. */
+    gap: number | null;
+  }> | null;
 }>;
 
 const ANCHOR = { left: 0, center: 0.5, right: 1 } as const;
@@ -58,15 +163,17 @@ export function listSegments(node: TextNodeV8, whole: TextLayoutRequest): readon
   let index = 0;
   let firstRun = 0;
   const lists = node.paragraphs!;
+  const markers = listMarkers(lists);
   while (index < lists.length) {
     const start = at;
-    const bullet = lists[index]!.list === 'bullet';
+    const marker = markers[index]!;
+    const listed = marker !== null;
     // Past the paragraph's LF, or past the text for the last one.
     do {
       const lf = text.indexOf('\n', at);
       at = lf === -1 ? text.length + 1 : lf + 1;
       index += 1;
-    } while (!bullet && index < lists.length && lists[index]!.list === undefined);
+    } while (!listed && index < lists.length && lists[index]!.list === undefined);
     const closed = index < lists.length;
     const end = Math.min(at, text.length);
     const runs: number[] = [];
@@ -86,7 +193,7 @@ export function listSegments(node: TextNodeV8, whole: TextLayoutRequest): readon
       pieces.push({ ...whole.runs.at(-1)!, text: '' });
     }
     const first = whole.runs[runs[0]!]!;
-    const indent = bullet ? LIST_INDENT * first.size : 0;
+    const indent = marker === null ? 0 : marker.indent * first.size;
     segments.push({
       start,
       runs,
@@ -98,18 +205,22 @@ export function listSegments(node: TextNodeV8, whole: TextLayoutRequest): readon
       },
       indent,
       closed,
-      marker: bullet
-        ? {
-            run: runs[0]!,
-            request: {
-              runs: [{ ...first, text: MARKER }],
-              width: null,
-              align: 'left',
-              letterSpacing: 0,
-              lineHeight: whole.lineHeight,
+      marker:
+        marker === null
+          ? null
+          : {
+              run: runs[0]!,
+              text: marker.text,
+              slot: marker.slot * first.size,
+              gap: marker.number ? LIST_NUMBER_GAP * first.size : null,
+              request: {
+                runs: [{ ...first, text: marker.text }],
+                width: null,
+                align: 'left',
+                letterSpacing: 0,
+                lineHeight: whole.lineHeight,
+              },
             },
-          }
-        : null,
     });
   }
   return segments;
@@ -190,14 +301,24 @@ export function composeLists(
     const glyph = markerPart?.clusters[0];
     if (marker !== null && glyph !== undefined) {
       const line = lines[firstLine]!;
+      const { slot, gap } = marker;
+      // V112-L4: a bullet centred in its slot by its first cluster, a number ending a gap before
+      // the text unless that would leave the slot.
+      const width = markerPart!.clusters.reduce((sum, cluster) => sum + cluster.advance, 0);
+      const x =
+        gap === null
+          ? line.left - slot + (slot - glyph.advance) / 2
+          : Math.max(line.left - slot, line.left - gap - width);
       markers.push({
-        text: MARKER,
         run: marker.run,
         line: firstLine,
-        x: line.left - indent + (indent - glyph.advance) / 2,
         y: line.baseline,
-        advance: glyph.advance,
         fontList: markerPart!.fontLists[0]!,
+        clusters: markerPart!.clusters.map((cluster) => ({
+          text: marker.text.slice(cluster.start, cluster.end),
+          x: x + cluster.x - glyph.x,
+          advance: cluster.advance,
+        })),
       });
     }
     y += height;

@@ -158,6 +158,13 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
       <path d="M6 4 H14 M6 8 H14 M6 12 H14" />
     </>
   ),
+  // V-112: three items, each with a short mark of its own height in place of a digit.
+  'numbered-list': (
+    <>
+      <path d="M2.75 2.75 V5.25 M2 9.25 V6.75 H3.5 V9.25 M2 10.75 H3.5 V13.25 H2 M2 12 H3.5" />
+      <path d="M6 4 H14 M6 8 H14 M6 12 H14" />
+    </>
+  ),
   // V-53: two triangles facing each other across the mirror line.
   'flip-horizontal': <path d="M8 1.5 V14.5 M6 4 V12 H1.5 Z M10 4 V12 H14.5 Z" />,
   'flip-vertical': <path d="M1.5 8 H14.5 M4 6 H12 V1.5 Z M4 10 H12 V14.5 Z" />,

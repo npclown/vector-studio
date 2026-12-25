@@ -179,3 +179,33 @@ export async function exportInk(page: Page): Promise<Ink> {
 }
 
 export const button = (page: Page, key: string) => page.getByTestId(`text-${key}`);
+
+export type Box = Readonly<{ left: number; right: number; top: number; bottom: number }>;
+
+/** The bounds of the ink in a part of the text box, in page units from the box, or null. */
+export function inkBox(pixels: Pixels, origin: readonly [number, number], part: Box): Box | null {
+  const { rgba, width, scale } = pixels;
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (let y = Math.round(part.top * scale); y < Math.round(part.bottom * scale); y += 1) {
+    for (let x = Math.round(part.left * scale); x < Math.round(part.right * scale); x += 1) {
+      const px = Math.round(origin[0] * scale) + x;
+      const py = Math.round(origin[1] * scale) + y;
+      if (rgba[(py * width + px) * 4]! < 128) {
+        xs.push(x);
+        ys.push(y);
+      }
+    }
+  }
+  if (xs.length === 0) return null;
+  const bound = (values: number[]) =>
+    values.reduce(([low, high], v) => [Math.min(low!, v), Math.max(high!, v)], [Infinity, -1]);
+  const [left, right] = bound(xs);
+  const [top, bottom] = bound(ys);
+  return {
+    left: left! / scale,
+    right: (right! + 1) / scale,
+    top: top! / scale,
+    bottom: (bottom! + 1) / scale,
+  };
+}

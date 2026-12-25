@@ -4,6 +4,7 @@ import {
   validateNode,
   type DocumentV8,
   type TextNodeV8,
+  type TextListLevel,
   type TextParagraph,
   type TextRunStyle,
 } from '@vector-studio/model';
@@ -18,6 +19,7 @@ import {
   replaceText,
   restyleText,
   splitsPair,
+  LIST_LEVELS,
   touchedParagraphs,
   nodeText,
 } from './text.js';
@@ -195,7 +197,9 @@ export function setTextList(
   if (typeof id !== 'string') return fail('editor.invalid-command', '/id');
   if (typeof start !== 'number') return fail('editor.invalid-command', '/start');
   if (typeof end !== 'number') return fail('editor.invalid-command', '/end');
-  if (list !== 'bullet' && list !== null) return fail('editor.invalid-command', '/list');
+  if (list !== 'bullet' && list !== 'number' && list !== null) {
+    return fail('editor.invalid-command', '/list');
+  }
   const node = textNodeOf(document, id, '/id');
   if (isFailure(node)) return node;
   const range = rangeFailure(node, start, end);
@@ -207,9 +211,47 @@ export function setTextList(
   if (before.slice(first, last + 1).every((paragraph) => paragraph.list === value)) {
     return { ok: true, document, touched: [], created: [] };
   }
+  // V112-E1: a paragraph that is a list already keeps its level.
   const paragraphs = before.map((paragraph, index): TextParagraph =>
-    index < first || index > last ? paragraph : list === null ? {} : { list },
+    index < first || index > last
+      ? paragraph
+      : list === null
+        ? {}
+        : paragraph.level === undefined
+          ? { list }
+          : { list, level: paragraph.level },
   );
+  const next = validated({ ...node, paragraphs });
+  if (isFailure(next)) return next;
+  return written(document, next, context, finish);
+}
+
+/** `indentTextList` (V112-E2): the level of the list paragraphs a range touches. */
+export function indentTextList(
+  document: DocumentV8,
+  command: TextCommand<'indentTextList'>,
+  context: EditContext,
+  finish: Finish,
+): EditResult {
+  const { id, start, end, by } = command as Record<string, unknown>;
+  if (typeof id !== 'string') return fail('editor.invalid-command', '/id');
+  if (typeof start !== 'number') return fail('editor.invalid-command', '/start');
+  if (typeof end !== 'number') return fail('editor.invalid-command', '/end');
+  if (by !== 1 && by !== -1) return fail('editor.invalid-command', '/by');
+  const node = textNodeOf(document, id, '/id');
+  if (isFailure(node)) return node;
+  const range = rangeFailure(node, start, end);
+  if (range !== null) return range;
+  const { first, last } = touchedParagraphs(nodeText(node.runs), start, end);
+  let changed = false;
+  const paragraphs = (node.paragraphs ?? []).map((paragraph, index): TextParagraph => {
+    const { list, level = 1 } = paragraph;
+    const moved = Math.min(LIST_LEVELS, Math.max(1, level + by));
+    if (index < first || index > last || list === undefined || moved === level) return paragraph;
+    changed = true;
+    return moved === 1 ? { list } : { list, level: moved as TextListLevel };
+  });
+  if (!changed) return { ok: true, document, touched: [], created: [] };
   const next = validated({ ...node, paragraphs });
   if (isFailure(next)) return next;
   return written(document, next, context, finish);

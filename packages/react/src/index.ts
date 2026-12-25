@@ -322,6 +322,8 @@ export type {
   TextOverride,
   TextFlag,
   TextFlags,
+  TextListKind,
+  TextListLevel,
   TextParagraph,
   TextStyleKey,
   TextTraits,

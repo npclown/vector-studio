@@ -78,7 +78,7 @@ const fixed = (width: number, height = 100) => ({ sizing: 'fixed', frame: box(wi
 const linesOf = (layout: TextLayoutResult) =>
   layout.lines.map(({ start, end, left, top }) => [start, end, left, top]);
 const markersOf = (layout: TextLayoutResult) =>
-  layoutMarkers(layout).map(({ line, x, y }) => [line, x, y]);
+  layoutMarkers(layout).map(({ line, clusters, y }) => [line, clusters[0]!.x, y]);
 
 describe('V70-A3 lists', () => {
   it('indents bullets, hangs wrapped lines and centres each marker in its indent', () => {
@@ -130,7 +130,7 @@ describe('V70-A3 lists', () => {
     expect(layout.lines.map(({ height }) => height)).toEqual([12, 24, 12, 12]);
     expect(layoutMarkers(layout).map((marker) => marker.run)).toEqual([0, 1, 2, 2]);
     // The indent 30 and "B" 10: the marker of size 20 is 10 wide.
-    expect(layoutMarkers(layout)[1]!.x).toBe(10);
+    expect(layoutMarkers(layout)[1]!.clusters[0]!.x).toBe(10);
   });
 
   it('lays a marker out without letter spacing, and keeps the lang and the newest generation', () => {
@@ -543,7 +543,7 @@ describe('V70-A6 list commands and keys', () => {
     const target = editor();
     const base = { type: 'setTextList', id: 't', start: 0, end: 0, list: 'bullet' };
     for (const [change, code, path] of [
-      [{ list: 'number' }, 'editor.invalid-command', '/list'],
+      [{ list: 'numbers' }, 'editor.invalid-command', '/list'],
       [{ list: undefined }, 'editor.invalid-command', '/list'],
       [{ start: '0' }, 'editor.invalid-command', '/start'],
       [{ end: 99 }, 'editor.invalid-text-range', '/end'],

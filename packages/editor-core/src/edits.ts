@@ -98,7 +98,14 @@ import {
   type ScaledAxes,
   type TextLayouter,
 } from './text.js';
-import { refitText, setText, setTextList, setTextProps, setTextStyle } from './text-edits.js';
+import {
+  indentTextList,
+  refitText,
+  setText,
+  setTextList,
+  setTextProps,
+  setTextStyle,
+} from './text-edits.js';
 import { boundsOf } from './hit-test.js';
 import { clearInstanceText, setInstanceText } from './instance-text.js';
 import {
@@ -341,6 +348,8 @@ export function applyEdit(
       return setTextStyle(document, command, context, finish);
     case 'setTextList':
       return setTextList(document, command, context, finish);
+    case 'indentTextList':
+      return indentTextList(document, command, context, finish);
     case 'setTextProps':
       return setTextProps(document, command, context, finish);
     case 'refitText':

@@ -134,6 +134,9 @@ const GROUPS: readonly (readonly [title: string, entries: readonly Entry[]])[] =
       ['Underline', 'toggleTextStyle', { key: 'underline' }],
       ['Strikethrough', 'toggleTextStyle', { key: 'strikethrough' }],
       ['Bullet list', 'toggleTextList', { list: 'bullet' }],
+      ['Numbered list', 'toggleTextList', { list: 'number' }],
+      ['Increase list level', 'shiftTextListLevel', { by: 1 }],
+      ['Decrease list level', 'shiftTextListLevel', { by: -1 }],
     ],
   ],
 ];
@@ -190,6 +193,9 @@ function workingBindings(
       ),
     ...(placeImage ? [{ chord: `${mod}+Shift+KeyK`, action: 'placeImage' }] : []),
     ...(copyAsPng ? [{ chord: `${mod}+Shift+KeyC`, action: 'copyAsPng' }] : []),
+    // V112-U2: text edit mode takes these without a binding.
+    { chord: 'Tab', action: 'shiftTextListLevel', args: { by: 1 } },
+    { chord: 'Shift+Tab', action: 'shiftTextListLevel', args: { by: -1 } },
   ];
 }
 
