@@ -87,8 +87,12 @@ describe('V-116 NodeTable behaves as a Map of the record', () => {
         }
         // Reads of every key after each step: the ones before a write must not show after it.
         for (const each of KEYS) {
-          expect(table.get(each), `seed ${seed} step ${step} get ${each}`).toBe(map.get(each));
-          expect(table.has(each), `seed ${seed} step ${step} has ${each}`).toBe(map.has(each));
+          // Some 130,000 reads: an `expect` for each takes seconds, so only a difference gets one.
+          if (table.get(each) !== map.get(each) || table.has(each) !== map.has(each)) {
+            const at = `seed ${seed} step ${step} ${each}`;
+            expect(table.get(each), `${at} get`).toBe(map.get(each));
+            expect(table.has(each), `${at} has`).toBe(map.has(each));
+          }
         }
       }
       expect([...table], `seed ${seed} entries`).toEqual([...map]);
