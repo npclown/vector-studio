@@ -38,8 +38,8 @@ import { useStudioContextMenu } from '../src/v25-context-menu';
 import {
   attachPersistence,
   createPressGate,
+  keepsOtherCopy,
   newerPersistNote,
-  newerStatus,
   offersDiscard,
   offersOverwrite,
   PERSIST_DATABASE_NAME,
@@ -779,9 +779,7 @@ function Surface({
   const saveName =
     persistence.files === null ? SAVE_FILE_NAME : downloadName(persistence.files.name);
   const fileChanges = useFileChanges({
-    // V121-H4: a newer version's copy from another tab is kept as a conflict's is.
-    conflict:
-      offersOverwrite(persistence.status) || newerStatus(persistence.status) === 'other-tab',
+    conflict: keepsOtherCopy(persistence.status),
     onSave: () => downloadFile(editor, saveName, setFile),
     onFileStatus: setFile,
   });

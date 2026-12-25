@@ -175,6 +175,11 @@ export function offersOverwrite(status: PersistStatus | null): boolean {
   return status?.state === 'error' && status.code === 'persistence.conflict';
 }
 
+/** V66-H7, V121-H4: the browser holds another saved version of this file, which leaving keeps. */
+export function keepsOtherCopy(status: PersistStatus | null): boolean {
+  return offersOverwrite(status) || newerStatus(status) === 'other-tab';
+}
+
 /** "Discard stored document" is offered after a failed restore (M5-Q11 (a)) or a failed discard. */
 export function offersDiscard(status: PersistStatus | null): boolean {
   return (
@@ -437,7 +442,8 @@ export function attachPersistence(
         const read = await target.read();
         // The conflict stays, so the button can be pressed again.
         if (!read.ok && read.code.startsWith('persistence.')) return;
-        if (disposed) return;
+        // V121-H4: a session that stopped saving during the read stays stopped.
+        if (disposed || detached) return;
         // V121-H4: the entry became a newer version's; it is kept and nothing is written.
         if (!read.ok && isNewerCode(read.code)) {
           failedNewer('write', read);

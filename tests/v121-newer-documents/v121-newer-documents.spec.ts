@@ -172,7 +172,7 @@ test('V121-A7: "Open file" with a newer file changes nothing', async ({ page }, 
       mimeType: 'application/json',
       buffer: Buffer.from(text),
     });
-    await expect(page.getByTestId('studio-status')).toContainText(NEWER_FILE);
+    await expect(page.getByTestId('studio-file-status')).toHaveText(NEWER_FILE);
     await expect(current(page)).toHaveText('Untitled');
     await expectLayers(page, 1);
     if (name === 'later-revision') {

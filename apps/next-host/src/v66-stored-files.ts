@@ -216,6 +216,8 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
     if (viewTimer === null) return;
     timers.clear(viewTimer.handle);
     viewTimer = null;
+    // A session that stopped saving meanwhile (V121-H4) records no view either.
+    if (session?.attached() !== true) return;
     records.update(key, { camera: editor.getSnapshot().viewport });
   };
   const unsubscribe = editor.subscribe((event) => {

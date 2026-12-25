@@ -393,7 +393,7 @@ function browser() {
     return opened.store;
   };
   /** A page with one persistence session on `default`, as the M8 layout has. */
-  const session = async () => {
+  const session = async (wrapStore?: PersistenceModule.PersistenceOptions['wrapStore']) => {
     const editor = createEditor();
     const clock = timers();
     const statuses: PersistenceModule.PersistStatus[] = [];
@@ -402,6 +402,7 @@ function browser() {
       databaseName: DB,
       timers: clock,
       onStatus: (status) => statuses.push(status),
+      ...(wrapStore === undefined ? {} : { wrapStore }),
     });
     closers.push(() => attached.dispose());
     await attached.ready;
@@ -627,6 +628,113 @@ describe('V121-A4 a newer version saved from another tab (H4)', () => {
     },
   );
 
+  it.each(NEWER)(
+    '"Save this version" after edits during the restore (V43-H5) keeps %s',
+    async (_name, text, at) => {
+      const page = browser();
+      await page.put('default', drawn().text);
+      // An edit made while the entry is read: a restore-stage conflict, autosave never attached.
+      const editor = createEditor();
+      const clock = timers();
+      const session = host.attachPersistence(editor, {
+        indexedDB: page.factory,
+        databaseName: DB,
+        timers: clock,
+      });
+      closers.push(() => session.dispose());
+      draw(editor);
+      await session.ready;
+      expect(session.status()).toMatchObject({ stage: 'restore', code: 'persistence.conflict' });
+      expect(session.attached()).toBe(false);
+      const raw = text();
+      await page.put('default', raw);
+      await session.overwrite();
+      expect(session.status()).toEqual({ state: 'error', stage: 'write', ...at });
+      expect(session.attached()).toBe(false);
+      draw(editor, 40);
+      await clock.run();
+      await session.flush();
+      expect(await page.get('default')).toBe(raw);
+    },
+  );
+
+  it('a session that stopped during the read of "Save this version" stays stopped', async () => {
+    // The read waits at a gate, so the entry can change between the press and the read.
+    let gate: Promise<void> = Promise.resolve();
+    const page = browser();
+    await page.put('default', drawn().text);
+    const state = await page.session((store) => ({
+      ...store,
+      read: async () => {
+        await gate;
+        return store.read();
+      },
+      write: (envelope) => store.write(envelope),
+      clear: () => store.clear(),
+      close: () => store.close(),
+    }));
+    const { editor, session, clock } = state;
+    await page.put('default', drawn(4).text);
+    draw(editor, 100);
+    await clock.run();
+    expect(host.offersOverwrite(session.status())).toBe(true);
+    let open = (): void => undefined;
+    gate = new Promise((resolve) => (open = resolve));
+    const pressed = session.overwrite();
+    // Meanwhile a newer version saves, and a due write of this tab is refused over it.
+    await page.put('default', newerDocumentText());
+    draw(editor, 200);
+    await clock.run();
+    expect(session.status()).toEqual({ state: 'error', stage: 'write', ...NEWER_DOCUMENT });
+    expect(session.attached()).toBe(false);
+    // Then the newer version stores a document this build reads; the held read finds that one.
+    const readable = drawn(6).text;
+    await page.put('default', readable);
+    open();
+    await pressed;
+    await clock.run();
+    expect(session.attached()).toBe(false);
+    expect(session.status()).toEqual({ state: 'error', stage: 'write', ...NEWER_DOCUMENT });
+    expect(await page.get('default')).toBe(readable);
+  });
+
+  it('a write result that arrives after the session stopped changes nothing', async () => {
+    // The write's answer waits at a gate.
+    let gate: Promise<void> = Promise.resolve();
+    const page = browser();
+    await page.put('default', drawn().text);
+    const { editor, session, clock } = await page.session((store) => ({
+      read: () => store.read(),
+      write: async (envelope) => {
+        const result = await store.write(envelope);
+        await gate;
+        return result;
+      },
+      clear: () => store.clear(),
+      close: () => store.close(),
+    }));
+    await page.put('default', drawn(4).text);
+    draw(editor, 100);
+    await clock.run();
+    expect(host.offersOverwrite(session.status())).toBe(true);
+    // A second write is refused as a conflict, but its answer is held.
+    let open = (): void => undefined;
+    gate = new Promise((resolve) => (open = resolve));
+    draw(editor, 200);
+    await clock.run();
+    const raw = newerDocumentText();
+    await page.put('default', raw);
+    await session.overwrite();
+    const stopped = { state: 'error', stage: 'write', ...NEWER_DOCUMENT };
+    expect(session.status()).toEqual(stopped);
+    open();
+    await idle();
+    await clock.run();
+    expect(session.status()).toEqual(stopped);
+    expect(host.offersOverwrite(session.status())).toBe(false);
+    expect(await page.get('default')).toBe(raw);
+  });
+
   it('"Save this version" still writes over a readable entry', async () => {
     const state = await overtaken(newerDocumentText);
     const { page, editor, session, clock } = state;
@@ -783,6 +891,32 @@ describe('V121-A5 the stored files and a newer file (H1, H2, H3, H5)', () => {
     },
   );
 
+  it.each(NEWER)(
+    'a newer tab saves the open file (%s): Open file and another file, agreed to, keep it',
+    async (_name, text, at) => {
+      for (const leave of ['openText', 'open'] as const) {
+        const { page, tab } = await withNewerFile(() => drawn(3).text);
+        const raw = text();
+        await page.put('default', raw);
+        draw(tab.editor, 60);
+        await tab.clock.run();
+        expect(tab.files.status()).toEqual({ state: 'error', stage: 'write', ...at });
+        const shown = documentOf(tab.editor);
+        expect(
+          leave === 'open'
+            ? await tab.files.open('file-newer', shown)
+            : await tab.files.openText(drawn(2).text, 'two.vstudio.json', shown),
+        ).toEqual({ ok: true });
+        expect(count(tab.editor)).toBe(leave === 'open' ? 3 : 2);
+        draw(tab.editor, 90);
+        await tab.files.flush();
+        await tab.clock.run();
+        expect(tab.files.status()).toMatchObject({ state: 'saved' });
+        expect(await page.get('default')).toBe(raw);
+      }
+    },
+  );
+
   it.each(NEWER)('Open file with %s changes nothing', async (_name, text, at) => {
     const page = browser();
     const tab = await page.tab();
@@ -824,6 +958,25 @@ describe('V121-A6 the sentences', () => {
       expect(host.newerStatus(status)).toBe('other-tab');
       expect(host.offersDiscard(status)).toBe(false);
       expect(host.offersOverwrite(status)).toBe(false);
+    }
+  });
+
+  it('the Leave question says that the other copy is kept, for a conflict and for H4', () => {
+    const conflict = error('write', { code: 'persistence.conflict', path: '' });
+    expect(host.keepsOtherCopy(conflict)).toBe(true);
+    for (const [, , at] of NEWER) {
+      expect(host.keepsOtherCopy(error('write', at))).toBe(true);
+      expect(host.keepsOtherCopy(error('discard', at))).toBe(true);
+      // After a page load on a newer file nothing of this tab's was ever saved beside it.
+      expect(host.keepsOtherCopy(error('restore', at))).toBe(false);
+    }
+    for (const status of [
+      null,
+      { state: 'saved', count: 1 },
+      error('write', { code: 'persistence.write-failed', path: '' }),
+      error('restore', { code: 'document.invalid-field', path: '/document/id' }),
+    ] as (PersistenceModule.PersistStatus | null)[]) {
+      expect(host.keepsOtherCopy(status)).toBe(false);
     }
   });
 

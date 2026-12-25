@@ -18,7 +18,8 @@ export type RevisionRule = Readonly<{
   item: string;
   /**
    * Whether the serializer writes the addition for this document, so a default that is left out
-   * does not count. It runs at every save, and on a holder without pages (the clipboard's).
+   * does not count. It runs at every save, and also on the clipboard's holder, which has no
+   * pages of its own (an empty list).
    */
   uses(document: DocumentV8): boolean;
 }>;
