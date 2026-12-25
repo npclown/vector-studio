@@ -55,7 +55,7 @@ export type EditResult =
       indexed?: readonly (readonly [string, boolean])[];
       /** V78-P2: the absolute children the edit mapped, for the gesture's next update. */
       starts?: ReadonlyMap<string, AbsoluteStart>;
-      /** V122-P7: the stand-in IDs of properties whose own `withPropertyIds` draws. */
+      /** V122-P5, P7: the stand-in IDs of properties whose own `withPropertyIds` draws. */
       properties?: readonly string[];
     }>
   | Failure;
@@ -154,12 +154,13 @@ export function freshPropertyId(document: DocumentV8, ids: IdSource): string | F
 }
 
 /**
- * `result` with a drawn ID for each property that a set took over under a taken one (V122-P7): the
- * draft gave those IDs that nothing in the document has, so that a failed command draws none.
+ * `result` with a drawn ID for each new property (V122-P5) and for each one that a set took over
+ * under a taken ID (V122-P7), also in the IDs the command returns: the edit gave those IDs that
+ * nothing in the document has, so that a failed command draws none.
  */
 export function withPropertyIds(result: EditResult, ids: IdSource): EditResult {
   if (!result.ok || result.properties === undefined) return result;
-  let { document } = result;
+  let { document, ids: returned } = result;
   const { properties, ...rest } = result;
   for (const from of properties) {
     const to = freshPropertyId(document, ids);
@@ -170,8 +171,9 @@ export function withPropertyIds(result: EditResult, ids: IdSource): EditResult {
       if (node !== undefined) nodes[id] = renamedProperty(node, from, to);
     }
     document = deepFreeze({ ...document, nodes });
+    returned = returned?.map((id) => (id === from ? to : id));
   }
-  return { ...rest, document };
+  return { ...rest, document, ...(returned === undefined ? {} : { ids: returned }) };
 }
 
 /** `node` with property `from` named `to` in its definitions, references and values. */

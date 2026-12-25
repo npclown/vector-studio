@@ -741,13 +741,16 @@ export type DocumentCommand =
   // Component property commands (V-122 contract, V122-P5 and P6).
   /**
    * Adds a property of type `kind` to the component `id` of any page: a symbol outside a set, or
-   * a set, which each of its variants stands for. Returns the new property's ID.
+   * a set, which each of its variants stands for. With `ref`, `field` of that component's layer
+   * `node`, on the active page, then follows the property, as after `setPropertyRef`, in the same
+   * undo step. Returns the new property's ID.
    */
   | Readonly<{
       type: 'addComponentProperty';
       id: string;
       name: string;
       kind: ComponentPropertyType;
+      ref?: Readonly<{ node: string; field: keyof PropertyRefs }>;
     }>
   /** Renames `property` of the component `id`. Returns empty `ids`. */
   | Readonly<{ type: 'renameComponentProperty'; id: string; property: string; name: string }>

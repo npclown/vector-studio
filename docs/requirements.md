@@ -95,7 +95,8 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Instances can override the fill, stroke, opacity, visibility and effects of any layer of their content (V-37, 2026-11-12).
 - The studio lists the document's components, each placing an instance in the view, and an instance can be swapped for another component, keeping its place and the overrides of layers with matching names (since 2026-12-25; [V-101 contract](plans/viz-v101-component-list-swap-contract.md)).
 - A component can hold instances of other components, to any level, so a change of a button reaches every card that holds one; one card can change the text, look or component of a layer inside its button; a component cannot contain itself, and a component inside a component stays unsupported (since 2026-12-25; [V-122 contract](plans/viz-v122-nested-instances-component-properties-contract.md)).
-- Component properties are planned in the same contract; overrides of layer geometry or text style are deferred.
+- A component can define named text, boolean and instance swap properties that its layers follow: the content of a text, whether a layer shows, the component of a nested instance. An instance sets their values in the property panel, and a set's properties hold for all its variants (since 2026-12-25; same contract).
+- Overrides of layer geometry or text style are deferred.
 
 ## Initial appearance model
 

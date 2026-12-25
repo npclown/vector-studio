@@ -10,6 +10,7 @@ import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { createFakeTextLayout } from '../support/fake-text-layout.js';
+import { base } from '../support/v122-properties.js';
 import { makeAsset } from '../support/v32-images.js';
 
 type Target = ReturnType<typeof createEditor>;
@@ -220,6 +221,22 @@ const CASES: Readonly<Record<string, () => Control[]>> = {
       },
     ]),
   ),
+  // V-122, V122-U3 to U5.
+  ...Object.fromEntries(
+    (['button', 'chips', 'ico', 'label', 'one', 'big'] as const).map((id) => [
+      `the component properties fixture's ${id}`,
+      () => {
+        const target = createEditor({
+          document: base({ one: { properties: { t: 'Stop', b: false } } }),
+          ids: createCounterIdSource('n'),
+          textLayout: createFakeTextLayout(),
+        });
+        ok(target, { type: 'setSelection', ids: [id] });
+        if (id === 'big') setInstanceFocus(target, id, 'btn');
+        return panel(target);
+      },
+    ]),
+  ),
 };
 
 const seen = (name: string, label: string) =>
@@ -263,6 +280,13 @@ describe('V62-A1 visible names', () => {
       'Effect 1 kind',
       'Layout grid 3 alignment',
       'Property 1 name',
+      'Component property 1 name',
+      'Add property',
+      'Text property',
+      'Visible property',
+      'Swap property',
+      'Property Label',
+      'Layer property Kind',
       'Layer fill colour',
       'Layer opacity',
       'Layer fill scale mode',
