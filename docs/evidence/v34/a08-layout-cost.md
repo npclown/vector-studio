@@ -75,3 +75,20 @@ So the layout pass is about 1.7 times faster with the cache (1.33 to 0.78 ms by 
 No change beyond the spread between rounds, so V-116's gain is kept.
 
 Headed run on the main PC, 2026-12-25 14:01 to 14:04 KST, at 668471f (the later commits change documents only): 56 of 56 in one round in Chrome and Edge, each `test:v34-next-host` 1/1, `test:v78-auto-layout` 3/3, `test:m8-next-host` 18/18, `test:m2-next-host` 6/6.
+
+## 2026-12-25, second round: A08 under load
+
+Item V-121, for V34-Q8 of the contract. After V-119 merged, one of four runs of `pnpm check` and the whole unit suite in the cloud failed A08: the nest at 1.0196 ms against 1 ms. The ways of timing below were computed from the same passes of one run of the test with temporary logging (not committed), `main` d4bdcb2, cloud container, Node 24.22.1, other sessions' load not controlled. Nest command in ms:
+
+| Run | Q7: median of passes 31 to 35 | (b): median of passes 101 to 105 | (a): lowest of five medians, passes 31 to 55 |
+| --- | ---: | ---: | ---: |
+| Alone 1 | 0.750 | 0.517 | 0.658 |
+| Alone 2 | 0.756 | 0.324 | 0.618 |
+| Alone 3 | 1.040 | 0.636 | 0.673 |
+| Alone 4 | 0.526 | 0.316 | 0.408 |
+| Alone 5 | 0.448 | 0.558 | 0.393 |
+| In the parallel suite 1 | 0.815 | 0.638 | 0.630 |
+| In the parallel suite 2 | 0.537 | 0.688 | 0.537 |
+| In the parallel suite 3 | 0.999 | 0.361 | 0.610 |
+
+Running alone did not help: the highest value of Q7's method came from a run alone. The 1,000-participant pass in the same runs: median of passes 31 to 35 from 0.92 to 1.23 ms alone and 1.54 to 2.89 ms in the suite; the lowest single pass from 0.87 to 0.99 ms alone and 1.35 to 2.45 ms in the suite. Eight runs are few; the acceptance of V34-Q8 asks for ten runs of the suite with the changed test.
