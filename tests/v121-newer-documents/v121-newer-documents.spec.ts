@@ -159,7 +159,7 @@ test('V121-A7: "Open file" with a newer file changes nothing', async ({ page }, 
   for (const [name, text] of [
     [
       'later-revision',
-      JSON.stringify({ ...value, document: { ...value.document, formatRevision: 2 } }),
+      JSON.stringify({ ...value, document: { ...value.document, formatRevision: 99 } }),
     ],
     [
       'later-schema',

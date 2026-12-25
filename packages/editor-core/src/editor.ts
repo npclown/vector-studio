@@ -653,6 +653,7 @@ const ERROR_CODES: ReadonlySet<string> = new Set<EditorErrorCode>([
   'editor.not-a-symbol',
   'editor.not-an-instance',
   'editor.nested-symbol',
+  'editor.symbol-cycle',
   'editor.invalid-expansion',
   'editor.expansion-limit',
   'editor.not-a-text-node',

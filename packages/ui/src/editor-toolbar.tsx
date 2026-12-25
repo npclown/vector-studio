@@ -22,6 +22,7 @@ import {
   type ReactNode,
 } from 'react';
 import { booleanNotice, booleanQualifies, type BooleanOpName } from './boolean-model.js';
+import { cycleNotice } from './component-model.js';
 import {
   actionName,
   actionShortcut,
@@ -85,7 +86,7 @@ function useRefusal(): [string | null, (result: CommandResult | null) => void] {
     (result) => {
       clearTimeout(timer.current);
       const refused = result !== null && !result.ok;
-      setRefusal(refused ? (booleanNotice(result) ?? result.code) : null);
+      setRefusal(refused ? (booleanNotice(result) ?? cycleNotice(result) ?? result.code) : null);
       if (refused) timer.current = setTimeout(() => setRefusal(null), NOTICE_MS);
     },
   ];

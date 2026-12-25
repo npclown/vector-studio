@@ -172,7 +172,7 @@ const MAX_CLIP_DEPTH = 32;
  * so a long chain of components is safe, and ends on a reference cycle, which V122-S2 reports: a
  * reference back into a source being measured reads `empty`.
  */
-function sourceMemo<T>(
+export function sourceMemo<T>(
   measure: (source: string, inner: (source: string) => T) => T,
   empty: T,
 ): (source: string) => T {
@@ -797,13 +797,18 @@ export function sourceHeight(tree: TreeView, source: string): number {
 /**
  * What one change can break of the M7 nesting and depth rules (M7 contract, section 5.3).
  * `roots` are the nodes the change created, reparented or retyped (in `touched` order, each
- * listed once and no descendant of another root), the only places a `symbol` or `instance` can
- * newly sit inside a source. `instances` are the instances whose M7-S5 depth may have changed,
+ * listed once and no descendant of another root), the only places a `symbol` can newly sit inside
+ * a source. `references` are the instances inside a source among those the change placed there or
+ * gave another source, the only ones that can close a cycle (V122-S2). `instances` are the instances whose M7-S5 depth may have changed,
  * in `pages` order then page-tree pre-order: those in the subtrees of `roots`, and every instance,
  * on any page, that reaches a source that holds a root (V122-S3). A change that creates,
  * reparents or retypes nothing finds no root and costs one lookup per touched node.
  */
-export type SymbolChange = Readonly<{ roots: readonly string[]; instances: readonly string[] }>;
+export type SymbolChange = Readonly<{
+  roots: readonly string[];
+  references: readonly string[];
+  instances: readonly string[];
+}>;
 
 export function symbolChange(
   base: DocumentV8,
@@ -829,30 +834,33 @@ export function symbolChange(
     }
     moved.push(id);
   }
-  if (moved.length === 0) return { roots: [], instances: [] };
+  if (moved.length === 0) return { roots: [], references: [], instances: [] };
   const movedSet = new Set(moved);
   const roots = moved.filter((id) => !ancestors(tree, id).some((node) => movedSet.has(node.id)));
   const sources = new Set<string>();
   const found = new Set<string>();
+  const placed = new Set<string>();
   for (const root of roots) {
     const source = ancestors(tree, root).find((node) => node.type === 'symbol');
     if (source !== undefined) sources.add(source.id);
     for (const id of subtree(tree, root)) {
-      if (tree.node(id)?.type === 'instance') found.add(id);
+      if (tree.node(id)?.type !== 'instance') continue;
+      found.add(id);
+      if (source !== undefined || ancestors(tree, id).some((node) => node.type === 'symbol')) {
+        placed.add(id);
+      }
     }
   }
   for (const id of instancesReaching(document, sources)) found.add(id);
-  if (found.size === 0) return { roots, instances: [] };
-  return {
-    roots,
-    instances: pageInstances(document).flatMap((page) => page.filter((id) => found.has(id))),
-  };
+  if (found.size === 0) return { roots, references: [], instances: [] };
+  const instances = pageInstances(document).flatMap((page) => page.filter((id) => found.has(id)));
+  return { roots, references: instances.filter((id) => placed.has(id)), instances };
 }
 
 /**
- * The first `symbol` or `instance` in the subtrees of `roots` that has a `symbol` ancestor (M7-S3,
- * section 5.3: `editor.nested-symbol`), in `pages` order then page-tree pre-order, or null. A
- * `text` node does not count (M6a contract, section 9, M7-T1).
+ * The first `symbol` in the subtrees of `roots` that has a `symbol` ancestor (M7-S3, section 5.3:
+ * `editor.nested-symbol`), in `pages` order then page-tree pre-order, or null. An `instance` may
+ * have one (V122-S1), and so may a `text` node (M6a contract, section 9, M7-T1).
  */
 export function nestedSymbolViolation(
   document: DocumentV8,
@@ -868,8 +876,7 @@ export function nestedSymbolViolation(
       const [id, inSymbol] = stack.pop()!;
       const node = tree.node(id);
       if (node === undefined) continue;
-      const nests = node.type === 'symbol' || node.type === 'instance';
-      if (inSymbol && nests) found.add(id);
+      if (inSymbol && node.type === 'symbol') found.add(id);
       if (isContainer(node)) {
         const below = inSymbol || node.type === 'symbol';
         for (const child of node.children) stack.push([child, below]);

@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 8,
+  "id": "built",
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Page 1",
+      "children": [
+        "a"
+      ]
+    }
+  ],
+  "nodes": {
+    "a": {
+      "id": "a",
+      "name": "a",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 10,
+        "height": 10
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "symbol",
+      "children": [
+        "g"
+      ],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "passThrough",
+      "effects": []
+    },
+    "g": {
+      "id": "g",
+      "name": "g",
+      "parent": "a",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 10,
+        "height": 10
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "group",
+      "children": [
+        "inner"
+      ],
+      "blendMode": "passThrough",
+      "effects": []
+    },
+    "inner": {
+      "id": "inner",
+      "name": "inner",
+      "parent": "g",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 10,
+        "height": 10
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "symbol",
+      "children": [
+        "r"
+      ],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "passThrough",
+      "effects": []
+    },
+    "r": {
+      "id": "r",
+      "name": "r",
+      "parent": "inner",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 10,
+        "height": 10
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    }
+  }
+}

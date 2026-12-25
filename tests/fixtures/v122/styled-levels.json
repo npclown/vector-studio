@@ -1,0 +1,746 @@
+{
+  "schemaVersion": 8,
+  "formatRevision": 2,
+  "id": "v122-three-levels",
+  "textStyles": [
+    {
+      "id": "tiny",
+      "name": "Tiny",
+      "family": "Inter",
+      "size": 5,
+      "weight": 700,
+      "letterSpacing": 0.25,
+      "lineHeight": 1.1
+    }
+  ],
+  "effectStyles": [
+    {
+      "id": "lift",
+      "name": "Lift",
+      "effects": [
+        {
+          "kind": "dropShadow",
+          "visible": true,
+          "color": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "offsetX": 1,
+          "offsetY": 2,
+          "radius": 3
+        }
+      ]
+    }
+  ],
+  "variables": {
+    "modes": [
+      {
+        "id": "light",
+        "name": "Mode 1"
+      }
+    ],
+    "mode": "light",
+    "items": [
+      {
+        "id": "brand",
+        "name": "Brand",
+        "type": "color",
+        "values": {
+          "light": {
+            "r": 0,
+            "g": 0.5,
+            "b": 1,
+            "a": 1
+          }
+        }
+      }
+    ]
+  },
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Page 1",
+      "children": [
+        "icon",
+        "button",
+        "card",
+        "equal",
+        "wide",
+        "mirror-y"
+      ]
+    }
+  ],
+  "nodes": {
+    "button": {
+      "id": "button",
+      "name": "button",
+      "parent": "page-1",
+      "frame": {
+        "x": 40,
+        "y": 0,
+        "width": 100,
+        "height": 40
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "symbol",
+      "children": [
+        "button-bg",
+        "button-icon",
+        "button-label",
+        "button-badge"
+      ],
+      "fills": [
+        {
+          "paint": {
+            "r": 0,
+            "g": 0,
+            "b": 1,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": {
+        "color": {
+          "r": 0,
+          "g": 0,
+          "b": 0,
+          "a": 1
+        },
+        "width": 2,
+        "cap": "butt",
+        "join": "miter",
+        "miterLimit": 4,
+        "dash": null
+      },
+      "blendMode": "passThrough",
+      "effects": []
+    },
+    "button-badge": {
+      "id": "button-badge",
+      "name": "button-badge",
+      "parent": "button",
+      "frame": {
+        "x": 70,
+        "y": 5,
+        "width": 40,
+        "height": 20
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "instance",
+      "symbol": "icon",
+      "textOverrides": {},
+      "blendMode": "passThrough",
+      "effects": [],
+      "flipX": true
+    },
+    "button-bg": {
+      "id": "button-bg",
+      "name": "button-bg",
+      "parent": "button",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 40
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "fills": [
+        {
+          "paint": {
+            "r": 0,
+            "g": 0,
+            "b": 1,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "button-icon": {
+      "id": "button-icon",
+      "name": "button-icon",
+      "parent": "button",
+      "frame": {
+        "x": 10,
+        "y": 10,
+        "width": 20,
+        "height": 20
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "instance",
+      "symbol": "icon",
+      "textOverrides": {},
+      "blendMode": "passThrough",
+      "effects": []
+    },
+    "button-label": {
+      "id": "button-label",
+      "name": "button-label",
+      "parent": "button",
+      "frame": {
+        "x": 40,
+        "y": 15,
+        "width": 50,
+        "height": 10
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 1,
+            "b": 1,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "card": {
+      "id": "card",
+      "name": "card",
+      "parent": "page-1",
+      "frame": {
+        "x": 160,
+        "y": 0,
+        "width": 200,
+        "height": 100
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "symbol",
+      "children": [
+        "card-photo",
+        "card-button"
+      ],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 1,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "passThrough",
+      "effects": []
+    },
+    "card-button": {
+      "id": "card-button",
+      "name": "card-button",
+      "parent": "card",
+      "frame": {
+        "x": 60,
+        "y": 40,
+        "width": 100,
+        "height": 40
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "instance",
+      "symbol": "button",
+      "textOverrides": {},
+      "blendMode": "passThrough",
+      "effects": []
+    },
+    "card-photo": {
+      "id": "card-photo",
+      "name": "card-photo",
+      "parent": "card",
+      "frame": {
+        "x": 10,
+        "y": 10,
+        "width": 40,
+        "height": 80
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "frame",
+      "children": [
+        "card-photo-dot"
+      ],
+      "fills": [
+        {
+          "paint": {
+            "r": 0,
+            "g": 1,
+            "b": 1,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "passThrough",
+      "effects": []
+    },
+    "card-photo-dot": {
+      "id": "card-photo-dot",
+      "name": "card-photo-dot",
+      "parent": "card-photo",
+      "frame": {
+        "x": 5,
+        "y": 5,
+        "width": 10,
+        "height": 10
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "fills": [
+        {
+          "paint": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "equal": {
+      "id": "equal",
+      "name": "equal",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 120,
+        "width": 200,
+        "height": 100
+      },
+      "rotation": 0.4,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "instance",
+      "symbol": "card",
+      "textOverrides": {},
+      "blendMode": "passThrough",
+      "effects": []
+    },
+    "icon": {
+      "id": "icon",
+      "name": "icon",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 20,
+        "height": 20
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "symbol",
+      "children": [
+        "icon-dot",
+        "icon-shadow",
+        "icon-hidden",
+        "icon-locked",
+        "icon-word"
+      ],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 1,
+            "b": 1,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "passThrough",
+      "effects": [],
+      "clipContent": false
+    },
+    "icon-dot": {
+      "id": "icon-dot",
+      "name": "icon-dot",
+      "parent": "icon",
+      "frame": {
+        "x": 2,
+        "y": 4,
+        "width": 10,
+        "height": 6
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "fills": [
+        {
+          "paint": {
+            "r": 0,
+            "g": 0.5,
+            "b": 1,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": [],
+      "bindings": {
+        "fill": {
+          "variable": "brand"
+        }
+      }
+    },
+    "icon-hidden": {
+      "id": "icon-hidden",
+      "name": "hidden",
+      "parent": "icon",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 20,
+        "height": 20
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": false,
+      "type": "rectangle",
+      "cornerRadii": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "fills": [
+        {
+          "paint": {
+            "r": 0.16862745098039217,
+            "g": 0.5411764705882353,
+            "b": 0.24313725490196078,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "icon-locked": {
+      "id": "icon-locked",
+      "name": "locked",
+      "parent": "icon",
+      "frame": {
+        "x": 1,
+        "y": 16,
+        "width": 18,
+        "height": 3
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "fills": [
+        {
+          "paint": {
+            "r": 0.16862745098039217,
+            "g": 0.5411764705882353,
+            "b": 0.24313725490196078,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": [],
+      "locked": true
+    },
+    "icon-shadow": {
+      "id": "icon-shadow",
+      "name": "shadow",
+      "parent": "icon",
+      "frame": {
+        "x": 12,
+        "y": 2,
+        "width": 5,
+        "height": 5
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "fills": [
+        {
+          "paint": {
+            "r": 0.16862745098039217,
+            "g": 0.5411764705882353,
+            "b": 0.24313725490196078,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": [
+        {
+          "kind": "dropShadow",
+          "visible": true,
+          "color": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "offsetX": 1,
+          "offsetY": 2,
+          "radius": 3
+        }
+      ],
+      "bindings": {
+        "effectStyle": {
+          "style": "lift"
+        }
+      }
+    },
+    "icon-word": {
+      "id": "icon-word",
+      "name": "Text",
+      "parent": "icon",
+      "frame": {
+        "x": 2,
+        "y": 10,
+        "width": 16,
+        "height": 6
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "text",
+      "runs": [
+        {
+          "text": "Ab",
+          "family": "Inter",
+          "size": 5,
+          "color": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "weight": 700
+        }
+      ],
+      "sizing": "fixed",
+      "align": "left",
+      "letterSpacing": 0.25,
+      "lineHeight": 1.1,
+      "blendMode": "normal",
+      "effects": [],
+      "bindings": {
+        "textStyle": {
+          "style": "tiny"
+        }
+      }
+    },
+    "mirror-y": {
+      "id": "mirror-y",
+      "name": "mirror-y",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 700,
+        "width": 200,
+        "height": 100
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "instance",
+      "symbol": "card",
+      "textOverrides": {},
+      "blendMode": "passThrough",
+      "effects": [],
+      "flipY": true
+    },
+    "wide": {
+      "id": "wide",
+      "name": "wide",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 460,
+        "width": 300,
+        "height": 100
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "instance",
+      "symbol": "card",
+      "textOverrides": {},
+      "blendMode": "passThrough",
+      "effects": []
+    }
+  }
+}

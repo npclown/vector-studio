@@ -431,13 +431,15 @@ describe('M7-A01 malformed v3 documents (M7-S1 to M7-S5)', () => {
   });
 
   it('lists document.invalid-symbol after the schema v2 codes', () => {
-    expect(DOCUMENT_ERROR_CODES.slice(-5)).toEqual([
+    expect(DOCUMENT_ERROR_CODES.slice(-6)).toEqual([
       'document.cyclic-parent',
       'document.invalid-mask-source',
       'document.invalid-symbol',
       'document.invalid-variant',
       // V-121.
       'document.newer-version',
+      // V-122.
+      'document.symbol-cycle',
     ]);
   });
 
@@ -554,11 +556,11 @@ describe('M7-A01 malformed v3 documents (M7-S1 to M7-S5)', () => {
       '/nodes/s/stroke',
     ],
     [
-      'an instance inside a group inside a symbol',
+      'an instance of a symbol inside a group inside it',
       { s: symbol('s', 'p', ['g']), g: group('g', 's', ['i']), i: instance('i', 'g', 's') },
       ['s'],
-      'document.invalid-symbol',
-      '/nodes/i/parent',
+      'document.symbol-cycle',
+      '/nodes/i/symbol',
     ],
   ])('rejects %s', (_name, nodes, children, code, at) => {
     expect(failure(validateDocument(document(nodes, children)))).toEqual({ code, path: at });
@@ -629,13 +631,13 @@ describe('M7-A01 check order (section 2)', () => {
     expect(failure(validateDocument(document(nodes, children)))).toEqual(expected);
   });
 
-  it('M7-S3 before the M7-S5 tree depth', async () => {
+  it('the reference cycle (V122-S2) before the M7-S5 tree depth', async () => {
     const value = await deep();
     value.nodes.s!.children = [...(value.nodes.s!.children as string[]), 'j'];
     value.nodes.j = { ...instance('j', 's', 's'), effects: [] };
     expect(failure(validateDocument(value))).toEqual({
-      code: 'document.invalid-symbol',
-      path: '/nodes/j/parent',
+      code: 'document.symbol-cycle',
+      path: '/nodes/j/symbol',
     });
   });
 
@@ -684,7 +686,8 @@ describe('M7-A01 validateFragmentTree (section 6)', () => {
   });
 
   it.each<[string, string, string, string]>([
-    ['instance-in-symbol', 'M7-S3', 'document.invalid-symbol', '/nodes/i/parent'],
+    // The instance names the symbol that holds it, which V122-S2 refuses since V122-S1.
+    ['instance-in-symbol', 'V122-S2', 'document.symbol-cycle', '/nodes/i/symbol'],
     ['symbol-in-symbol', 'M7-S3', 'document.invalid-symbol', '/nodes/t/parent'],
     ['unsupported-version', 'the version', 'document.unsupported-version', '/schemaVersion'],
   ])('still rejects %s (%s)', async (name, _rule, code, at) => {

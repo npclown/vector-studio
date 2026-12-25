@@ -1,0 +1,89 @@
+{
+  "schemaVersion": 8,
+  "formatRevision": 2,
+  "id": "built",
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Page 1",
+      "children": [
+        "a"
+      ]
+    }
+  ],
+  "nodes": {
+    "a": {
+      "id": "a",
+      "name": "a",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 10,
+        "height": 10
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "symbol",
+      "children": [
+        "g"
+      ],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "passThrough",
+      "effects": []
+    },
+    "g": {
+      "id": "g",
+      "name": "g",
+      "parent": "a",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 10,
+        "height": 10
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "group",
+      "children": [
+        "self"
+      ],
+      "blendMode": "passThrough",
+      "effects": []
+    },
+    "self": {
+      "id": "self",
+      "name": "self",
+      "parent": "g",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 10,
+        "height": 10
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "instance",
+      "symbol": "a",
+      "textOverrides": {},
+      "blendMode": "passThrough",
+      "effects": []
+    }
+  }
+}

@@ -11,7 +11,8 @@ import { refusalText } from './property-model.js';
 /**
  * V-101 contract, section 3: the document's components (test ID `components`), one button per
  * component named `Insert <name>` that places an instance at the centre of the view and selects
- * it. Renders nothing while the document has no component. A refusal shows its code below.
+ * it; while a component is the scope, inside that component (V122-U1). Renders nothing while the
+ * document has no component. A refusal shows its code below.
  */
 export function ComponentList() {
   const editor = useEditor();

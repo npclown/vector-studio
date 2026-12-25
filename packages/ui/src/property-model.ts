@@ -22,6 +22,7 @@ import type {
 } from '@vector-studio/react';
 import { outlineNotice } from './path-model.js';
 import { booleanNotice } from './boolean-model.js';
+import { cycleNotice } from './component-model.js';
 import { effectNotice } from './effects-model.js';
 import {
   colorHex,
@@ -719,13 +720,14 @@ export function runPropertyAction(
 
 /**
  * A refused command's code and path as the panel shows it, or '' for a success; a refused boolean
- * shows its notice (E41-U3b), and so do a refused effect add past the limits (E41-U7) and a
- * refused outline (V75-U2).
+ * shows its notice (E41-U3b), and so do a refused effect add past the limits (E41-U7), a refused
+ * outline (V75-U2) and a component put into itself (V122-U1).
  */
 export const refusalText = (result: CommandResult): string =>
   result.ok
     ? ''
     : (booleanNotice(result) ??
+      cycleNotice(result) ??
       effectNotice(result) ??
       outlineNotice(result) ??
       `${result.code} ${result.path ?? ''}`.trimEnd());

@@ -36,12 +36,12 @@ import { visualBounds } from '../../packages/editor-core/src/visual-bounds.js';
 import { exportPdf } from '../../packages/react/src/export-pdf.js';
 import { createFakeTextLayout } from '../support/fake-text-layout.js';
 import { RecordingRenderer } from '../support/p5-recording-renderer.js';
+import { documentOf, editorOn, fixtureText, ok } from '../support/v122-nested.js';
 import { entry, makeAsset } from '../support/v32-images.js';
 
 // V-122 unit U2 (docs/plans/viz-v122-nested-instances-component-properties-contract.md, sections
 // 3 and 9): the projector, hit testing, visual bounds and the SVG and PDF writers for an instance
-// inside a component. The model still refuses such a document, so every document here is built
-// without its document validation and handed to `editor-core`'s functions, not to an editor.
+// inside a component. Most documents here are built without document validation and handed to `editor-core`'s functions, not to an editor.
 // Every scoped change below is also run against the whole page
 // (`tests/setup/e26-scoped-projection-check.ts`).
 
@@ -861,5 +861,172 @@ describe('V122 U2 bounds and export', () => {
       expect(await pdf(document)).toBe(await pdf(flattened(document)));
     }
     expect((await pdf(LEVELS)).length).toBeGreaterThan((await pdf(LEVELS, ['icon'])).length);
+  });
+});
+
+/**
+ * V122-A10 (unit U3): `detachInstances` itself, level by level, on a fixture whose icon shows its
+ * content outside its box and holds a fill bound to a variable, a text with a text style, a layer
+ * with an effect style, a hidden and a locked layer; its badge and a card instance are flipped.
+ */
+describe('V122-A10 a page drawn as before after every instance is detached', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const STYLES = JSON.parse(fixtureText('styled-levels.json')) as unknown;
+  const port = createFakeTextLayout();
+  /** The fixture, then the document after each round of detaching instances, until none is left. */
+  const rounds = (() => {
+    const editor = editorOn(STYLES);
+    const out = [documentOf(editor)];
+    for (;;) {
+      const { nodes } = documentOf(editor);
+      const ids = Object.keys(nodes).filter((id) => nodes[id]!.type === 'instance');
+      if (ids.length === 0) return out;
+      // The page's own instances first, so that each round leaves the next level.
+      const outer = ids.filter((id) => nodes[id]!.parent === PAGE);
+      ok(editor, { type: 'detachInstances', ids: outer.length > 0 ? outer : ids });
+      out.push(documentOf(editor));
+    }
+  })();
+  const layout = () => {
+    const texts = new TextLayoutCache(port);
+    return (node: Parameters<TextLayoutCache['layout']>[0]) => texts.layout(node);
+  };
+  const source = (document: DocumentV8): ExportSource => ({
+    document,
+    pageId: PAGE,
+    custom: noCustom,
+    expansions: new ExpansionCache(),
+    layout: layout(),
+  });
+  /** The scene in drawing order, each ID replaced by its place. */
+  const scene = (document: DocumentV8) => {
+    const { nodes, rootOrder, invalid } = projectPage(
+      document,
+      PAGE,
+      noCustom,
+      new Set(),
+      undefined,
+      new ExpansionCache(),
+      undefined,
+      layout(),
+      'v1',
+      true,
+    );
+    expect(invalid).toEqual([]);
+    const place = new Map<string, string>();
+    const visit = (id: string) => {
+      place.set(id, `#${place.size}`);
+      const node = nodes.get(id)!;
+      if (node.kind === 'container') node.children.forEach(visit);
+    };
+    rootOrder.forEach(visit);
+    expect(place.size).toBe(nodes.size);
+    return [...place.keys()].map(
+      (id) =>
+        JSON.parse(
+          JSON.stringify(nodes.get(id), (_key, value: unknown) =>
+            typeof value === 'string' ? (place.get(value) ?? value) : value,
+          ),
+        ) as unknown,
+    );
+  };
+
+  it('takes a round for each level, and keeps the styles of the innermost layers', () => {
+    const left = rounds.map(
+      ({ nodes }) => Object.values(nodes).filter((node) => node.type === 'instance').length,
+    );
+    // Three cards on the page and three instances in the components; the cards' buttons in place of
+    // the cards; two icons for each of the four buttons detached with the two in the button; none.
+    expect(left).toEqual([6, 6, 8, 0]);
+    const { nodes, variables } = rounds[rounds.length - 1]!;
+    const bound = (ref: object) =>
+      Object.values(nodes).filter((node) => JSON.stringify(node.bindings) === JSON.stringify(ref));
+    // The icon itself, two in the button, two in the card and six in the page's cards.
+    expect(variables?.items).toHaveLength(1);
+    expect(bound({ fill: { variable: 'brand' } })).toHaveLength(11);
+    // A text that an instance scaled has another size than its style: the badge's, and `wide`'s.
+    expect(bound({ textStyle: { style: 'tiny' } })).toHaveLength(5);
+    expect(bound({ effectStyle: { style: 'lift' } })).toHaveLength(11);
+    expect(Object.values(nodes).filter((node) => node.locked === true)).toHaveLength(11);
+    expect(Object.values(nodes).filter((node) => !node.visible)).toHaveLength(11);
+  });
+
+  it('the projection and the bounds are the same after every round', () => {
+    const [first, ...later] = rounds;
+    const bounds = (document: DocumentV8) =>
+      document.pages[0]!.children.map((id) =>
+        visualBounds(document, document.nodes[id]!, new ExpansionCache()),
+      );
+    const drawn = scene(first!);
+    for (const document of later) {
+      expect(scene(document)).toEqual(drawn);
+      expect(bounds(document)).toEqual(bounds(first!));
+    }
+  });
+
+  it('the SVG and the PDF are the same text', async () => {
+    // The PDF holds a shadow as a picture: every call that paints one is recorded, and each
+    // picture reads as painted all over.
+    let calls: string[] = [];
+    const record = (name: string, args: unknown[]) =>
+      calls.push(
+        `${name} ${args.map((arg) => (typeof arg === 'object' ? '' : String(arg as string | number))).join(' ')}`,
+      );
+    class Recorded {
+      constructor(
+        readonly width = 0,
+        readonly height = 0,
+      ) {}
+      getContext() {
+        const state: Record<string, unknown> = { filter: 'none' };
+        return new Proxy(state, {
+          get: (of, name: string) =>
+            name in of
+              ? of[name]
+              : (...args: number[]) => {
+                  record(name, args);
+                  return name === 'getImageData'
+                    ? { data: new Uint8ClampedArray(args[2]! * args[3]! * 4).fill(255) }
+                    : undefined;
+                },
+          set: (of, name: string, value: unknown) => {
+            record(name, [value]);
+            of[name] = value;
+            return true;
+          },
+        });
+      }
+    }
+    vi.stubGlobal('OffscreenCanvas', Recorded);
+    vi.stubGlobal(
+      'Path2D',
+      class {
+        constructor() {
+          return new Proxy(this, {
+            get:
+              (_of, name) =>
+              (...args: unknown[]) =>
+                void record(String(name), args),
+          });
+        }
+      },
+    );
+    const svg = (document: DocumentV8) =>
+      exportSceneToSvg(buildExportScene(source(document), undefined)!);
+    const pdf = async (document: DocumentV8) => {
+      const built = buildExportScene(source(document), undefined);
+      calls = [];
+      const blob = await exportPdf({ query: () => built } as unknown as Editor);
+      return { text: Buffer.from(await blob!.arrayBuffer()).toString('latin1'), calls };
+    };
+    const [first, ...later] = rounds;
+    expect(svg(first!)).toContain('#0080ff');
+    const written = await pdf(first!);
+    expect(written.calls.some((call) => call.startsWith('lineTo'))).toBe(true);
+    for (const document of later) {
+      expect(svg(document)).toBe(svg(first!));
+      expect(await pdf(document)).toEqual(written);
+    }
   });
 });

@@ -11,6 +11,7 @@ import {
   type EditorSnapshot,
 } from '@vector-studio/react';
 import { useState, type ReactNode } from 'react';
+import { cycleNotice } from './component-model.js';
 import {
   editActions,
   runAction,
@@ -42,7 +43,11 @@ const sameTypes = (a: readonly string[], b: readonly string[]): boolean =>
 /** Shows the code of the row's last refused command until its next command succeeds. */
 function useRefusal(): [string | null, (result: CommandResult | null) => void] {
   const [refusal, setRefusal] = useState<string | null>(null);
-  return [refusal, (result) => setRefusal(result !== null && !result.ok ? result.code : null)];
+  return [
+    refusal,
+    (result) =>
+      setRefusal(result !== null && !result.ok ? (cycleNotice(result) ?? result.code) : null),
+  ];
 }
 
 function Actions({

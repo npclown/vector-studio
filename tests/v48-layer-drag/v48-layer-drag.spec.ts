@@ -211,7 +211,7 @@ test('V48-A04 scrolls a long list at its edge while the pressed row leaves the w
   await expect(top).toHaveCount(1);
 });
 
-test('V48-A04 shows the code of a refused drop and changes nothing', async ({ page }) => {
+test('V48-A04 shows the reason of a refused drop and changes nothing', async ({ page }) => {
   await open(page);
   await rectangles(page, ['a', 'b', 'c']);
   const { ids } = await read(page);
@@ -221,7 +221,7 @@ test('V48-A04 shows the code of a refused drop and changes nothing', async ({ pa
   await ok(page, { type: 'setNodeProps', id: instance!, props: { name: 'I' } });
   const before = await read(page);
   await drop(page, 'I', 'S', 0.5);
-  await expect(page.getByTestId('layers-refusal')).toHaveText('editor.nested-symbol');
+  await expect(page.getByTestId('layers-refusal')).toHaveText('A component cannot contain itself.');
   const after = await read(page);
   expect(after.orders).toEqual(before.orders);
   expect(after.undo).toBe(before.undo);

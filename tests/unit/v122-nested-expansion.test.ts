@@ -30,8 +30,8 @@ import {
 
 // V-122 unit U1 (docs/plans/viz-v122-nested-instances-component-properties-contract.md, sections
 // 2, 3 and 9): the expansion, count, cycle, depth and isolation functions of `editor-core` for an
-// instance inside a component. The model still refuses such a document, so every document here is
-// built without its document validation.
+// instance inside a component. The documents here are built without document validation, broken ones
+// among them; since unit U3 the model reads the valid ones.
 
 const text = readFileSync(
   path.resolve(import.meta.dirname, '../fixtures/v122/three-levels.json'),

@@ -1,4 +1,5 @@
 import { FORMAT_REVISION } from './format-revision.js';
+import { cyclicReference } from './symbol-cycle.js';
 import { MAX_DEPTH, scanJson } from './json-scan.js';
 import { LIMIT_KEYS } from './layout-limits.js';
 import {
@@ -118,6 +119,8 @@ export const DOCUMENT_ERROR_CODES = [
   'document.invalid-variant',
   // V-121 contract, F3: a schema version or format revision above this build's.
   'document.newer-version',
+  // V-122 contract, S2: a component that contains itself through its instances.
+  'document.symbol-cycle',
 ] as const;
 
 export type DocumentErrorCode = (typeof DOCUMENT_ERROR_CODES)[number];
@@ -340,8 +343,8 @@ export function validateAnyDocumentAt(value: unknown, formatRevision: number): P
  * the page ID (the caller rewrites the fragment's `""`). It runs every rule of `validateDocument`
  * except two, which the fragment rules and the paste resolve instead: M7-S2 (each instance names
  * a `symbol` of the same document, and with it the M7-T3 rule that each text override key names a
- * text node of the instance's source) and M7-S5 (the tree depth through an expansion). M7-S3
- * nesting and the base tree depth still run. Returns the normalized node map, never a document;
+ * text node of the instance's source) and M7-S5 (the tree depth through an expansion). The
+ * cycle rule (V122-S2) within the holder, the nesting of symbols and the base tree depth still run. Returns the normalized node map, never a document;
  * no document entry point skips these rules.
  */
 export function validateFragmentTree(
@@ -1011,6 +1014,8 @@ type Schema = Readonly<{
   flips?: 'read';
   /** V-71 (V71-S2): a stroke's optional `align`, read only at v8. */
   strokeAlign?: 'read';
+  /** V-122 (V122-S1): an instance inside a symbol, accepted only at v8. */
+  nesting?: 'read';
 }>;
 
 const V4_TYPES = Object.keys(NODE_KEYS_V2) as Exclude<NodeTypeKey, 'symbolSet'>[];
@@ -1088,6 +1093,7 @@ const V8: Schema = {
   textStyles: 'read',
   flips: 'read',
   strokeAlign: 'read',
+  nesting: 'read',
 };
 /** v8 nodes of an input below v6, already migrated: v8 fields, the older opacity rule. */
 const V8_OLDER_OPACITY: Schema = { ...V8, ...OLDER };
@@ -2807,7 +2813,7 @@ function compareKeys(left: string, right: string): number {
 
 /**
  * The document rules in the M7 contract's section 2 order: fields, ownership, M7-S2, the cycle
- * walk with the base tree depth, M7-S3 together with V37-S1, V37-S2, the M7-T3 override keys with
+ * walk with the base tree depth, V122-S2, M7-S3 (V122-S1) together with V37-S1, V37-S2, the M7-T3 override keys with
  * V37-S3, the M7-S5 tree depth, then the group and mask rules.
  * `references` false skips only M7-S2, the override keys (M7-T3 and V37-S3) and M7-S5, for
  * `validateFragmentTree`.
@@ -2885,7 +2891,7 @@ function readTree(value: Record<string, unknown>, schema: Schema, references: bo
 
   // Walk down from the pages: a node never reached is on a parent cycle. The walk is iterative
   // and bounds the container depth, so later tree algorithms are bounded too. It also records
-  // each node's depth and its innermost symbol ancestor, for M7-S3 and M7-S5.
+  // each node's depth and its innermost symbol ancestor, for V122-S2, M7-S3 and M7-S5.
   const reached = new Set<string>();
   const depthOf = new Map<string, number>();
   const symbolAbove = new Map<string, string>();
@@ -2910,8 +2916,22 @@ function readTree(value: Record<string, unknown>, schema: Schema, references: bo
     if (!reached.has(key)) throw new Failure('document.cyclic-parent', ['nodes', key, 'parent']);
   }
 
-  // M7-S3: no instance and no symbol inside a symbol. A text node may be (M7-T1). V37-S1, in the
-  // same pass: a set holds only symbols and is never inside a symbol or a set.
+  // V122-S1: an instance may sit inside a symbol in a v8 document; below v8 M7-S3 holds. S2: no
+  // symbol then reaches itself through the instances it holds, in map order.
+  const nesting = schema.nesting === 'read';
+  const held = entries.flatMap(([key, node]) => {
+    const holder = symbolAbove.get(key);
+    if (node.type !== 'instance' || holder === undefined) return [];
+    const target = Object.hasOwn(nodes, node.symbol) ? nodes[node.symbol] : undefined;
+    return target?.type === 'symbol' ? [{ key, holder, target: node.symbol }] : [];
+  });
+  const cyclic = nesting ? cyclicReference(held) : null;
+  if (cyclic !== null) {
+    throw new Failure('document.symbol-cycle', ['nodes', cyclic.key, 'symbol']);
+  }
+
+  // M7-S3: no symbol inside a symbol. A text node may be (M7-T1). V37-S1, in the same pass: a set
+  // holds only symbols and is never inside a symbol or a set.
   for (const [key, node] of entries) {
     if (node.type === 'symbolSet') {
       if (symbolAbove.has(key) || setAbove.has(key)) {
@@ -2925,7 +2945,7 @@ function readTree(value: Record<string, unknown>, schema: Schema, references: bo
       }
       continue;
     }
-    const nested = node.type === 'instance' || node.type === 'symbol';
+    const nested = node.type === 'symbol' || (node.type === 'instance' && !nesting);
     if (nested && symbolAbove.has(key)) {
       throw new Failure('document.invalid-symbol', ['nodes', key, 'parent']);
     }
@@ -2961,14 +2981,10 @@ function readTree(value: Record<string, unknown>, schema: Schema, references: bo
   }
 
   // M7-S5 tree depth: an expanded node sits at the instance's depth plus its depth below the
-  // source, so the deepest one is the instance's depth plus the source subtree's height. After
-  // M7-S3 no symbol is inside another, so each node has at most one symbol ancestor.
+  // source, so the deepest one is the instance's depth plus the source subtree's height. No symbol
+  // is inside another, so each node has at most one symbol ancestor.
   if (references) {
-    const height = new Map<string, number>();
-    for (const [key, source] of symbolAbove) {
-      const below = depthOf.get(key)! - depthOf.get(source)!;
-      if (below > (height.get(source) ?? 0)) height.set(source, below);
-    }
+    const height = sourceHeights(symbolAbove, depthOf, held);
     for (const [key, node] of entries) {
       if (node.type !== 'instance') continue;
       if (depthOf.get(key)! + (height.get(node.symbol) ?? 0) > MAX_TREE_DEPTH) {
@@ -2995,6 +3011,44 @@ function readTree(value: Record<string, unknown>, schema: Schema, references: bo
     pages,
     nodes,
   };
+}
+
+/**
+ * The height of each symbol's subtree, an instance inside it adding the height of the symbol it
+ * names (V122-S3); a symbol without an entry has height 0. `held` are the instances inside
+ * symbols, which hold no cycle (V122-S2), so each symbol is measured after those it names; the
+ * walk does not recurse, so a chain of any length is safe.
+ */
+function sourceHeights(
+  symbolAbove: ReadonlyMap<string, string>,
+  depthOf: ReadonlyMap<string, number>,
+  held: readonly Readonly<{ key: string; holder: string; target: string }>[],
+): ReadonlyMap<string, number> {
+  const height = new Map<string, number>();
+  const raise = (source: string, below: number) => {
+    if (below > (height.get(source) ?? 0)) height.set(source, below);
+  };
+  const levelOf = (key: string, source: string) => depthOf.get(key)! - depthOf.get(source)!;
+  for (const [key, source] of symbolAbove) raise(source, levelOf(key, source));
+  const users = new Map<string, (readonly [string, number])[]>();
+  const waiting = new Map<string, number>();
+  for (const { key, holder, target } of held) {
+    const list = users.get(target) ?? [];
+    list.push([holder, levelOf(key, holder)]);
+    users.set(target, list);
+    waiting.set(holder, (waiting.get(holder) ?? 0) + 1);
+  }
+  const ready = [...users.keys()].filter((source) => !waiting.has(source));
+  while (ready.length > 0) {
+    const source = ready.pop()!;
+    for (const [holder, below] of users.get(source) ?? []) {
+      raise(holder, below + (height.get(source) ?? 0));
+      const left = waiting.get(holder)! - 1;
+      waiting.set(holder, left);
+      if (left === 0) ready.push(holder);
+    }
+  }
+  return height;
 }
 
 /**

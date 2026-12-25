@@ -136,3 +136,4 @@ export {
 export type * from './types.js';
 export { isColor, samePaint } from './paint.js';
 export { FORMAT_REVISION } from './format-revision.js';
+export { cyclicReference, type SourceReference } from './symbol-cycle.js';

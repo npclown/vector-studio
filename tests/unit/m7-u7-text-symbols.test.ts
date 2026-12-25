@@ -299,15 +299,22 @@ describe('M7-T3 schema v5: the instance override field (M6a contract, section 9)
       code: 'document.dangling-reference',
       path: '/nodes/i3/symbol',
     });
-    // M7-S3 before the key check.
+    // The reference cycle (V122-S2) before the key check.
     const nested = json();
     nested.nodes.i1!.textOverrides!.nope = { runs: [run('a')] };
     nested.nodes.s2!.children = ['t3', 'x'];
-    nested.nodes.x = { ...nested.nodes.i3!, id: 'x', name: 'x', parent: 's2', textOverrides: {} };
+    nested.nodes.x = {
+      ...nested.nodes.i3!,
+      symbol: 's2',
+      id: 'x',
+      name: 'x',
+      parent: 's2',
+      textOverrides: {},
+    };
     expect(validateDocument(nested)).toEqual({
       ok: false,
-      code: 'document.invalid-symbol',
-      path: '/nodes/x/parent',
+      code: 'document.symbol-cycle',
+      path: '/nodes/x/symbol',
     });
     // The key check before the group rules.
     const empty = json();

@@ -1501,6 +1501,9 @@ function InstanceVariantSection({
   );
 }
 
+/** An icon before a row's name, on its line: the studio shows icons as blocks. */
+const ICON_IN_ROW = { display: 'inline-block', marginRight: 4, verticalAlign: 'middle' } as const;
+
 /** V-37 section 6.2: the source subtree of an instance; a row focuses its layer. */
 function InstanceLayersSection({
   document,
@@ -1530,6 +1533,12 @@ function InstanceLayersSection({
               style={{ textAlign: 'left', paddingLeft: 4 + row.depth * 12 }}
               onClick={() => setInstanceFocus(editor, id, row.id)}
             >
+              {row.type === 'instance' && (
+                // V122-U1: a nested instance is one row, told apart by its icon.
+                <span data-testid={`instance-layer-icon-${row.id}`} style={ICON_IN_ROW}>
+                  <Icon name="create-instance" />
+                </span>
+              )}
               {row.name}
               {row.overridden ? ' •' : ''}
             </button>
