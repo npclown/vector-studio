@@ -87,6 +87,8 @@ test('V54-A07 copies one rectangle onto two others by menu and by key', async ({
     const at = await centre(page, index);
     await page.mouse.click(at.x, at.y, { button: 'right' });
     await expect(page.getByTestId('context-menu')).toBeVisible();
+    // V-117: both items stand in the "Copy/Paste as" submenu.
+    await page.getByTestId('context-sub-copy-paste-as').click();
   };
   await menuOn(0);
   await expect(page.getByTestId('context-paste-style')).toBeDisabled();

@@ -34,8 +34,13 @@ export type ContextMenuItem = Readonly<{
   clipboard?: ContextMenuClipboard;
   /** V104-M1: the component copies the selection's export in this format; no command runs. */
   copyAs?: CopyAsFormat;
-  /** Runs the item; null for a disabled item (nothing is sent). */
+  /** Runs the item; null for a disabled item (nothing is sent) and for a submenu's item. */
   run: ((execute: (command: Command) => CommandResult) => CommandResult | null) | null;
+  /**
+   * V117-S1: set for an item that opens a submenu of these items instead of running anything.
+   * It is disabled when every one of them is.
+   */
+  children?: readonly ContextMenuItem[];
 }>;
 
 /** The menu: groups of items, shown with a separator between groups. */
@@ -435,6 +440,76 @@ export function layerMenuItems(
     ],
     ...rest,
   ];
+}
+
+/** V117-S1: the submenus, in the order they are looked up; `match` takes an item's test ID. */
+const SUBMENUS: readonly Readonly<{ id: string; label: string; match: RegExp }>[] = [
+  {
+    id: 'copy-paste-as',
+    label: 'Copy/Paste as',
+    match: /^context-(?:copy-as-.+|copy-style|paste-style)$/u,
+  },
+  { id: 'select-same', label: 'Select same', match: /^context-select-same-.+$/u },
+  {
+    id: 'arrange',
+    label: 'Arrange',
+    match: /^context-(?:front|forward|backward|back|flip-horizontal|flip-vertical)$/u,
+  },
+  { id: 'path', label: 'Path', match: /^context-(?:outline-stroke|simplify|boolean-.+)$/u },
+  {
+    id: 'component',
+    label: 'Component',
+    match: /^context-(?:create-symbol|create-instance|detach|combine-variants)$/u,
+  },
+];
+
+/**
+ * V117-S1: the menu as it is shown. The items of each submenu leave their groups and stand, in
+ * their order, under one item `context-sub-<id>` at the place of the first of them; a group left
+ * empty goes, and neighbouring groups that hold submenu items only become one group. An item no
+ * submenu takes stays where it is, so a menu without such items (the empty canvas's) is
+ * unchanged. `contextMenuItems` and `layerMenuItems` keep giving the flat list.
+ */
+export function withSubmenus(model: ContextMenuModel): ContextMenuModel {
+  const taken = new Map<string, ContextMenuItem[]>();
+  const groups = model.map((group) =>
+    group.flatMap((entry): ContextMenuItem[] => {
+      const submenu = SUBMENUS.find(({ match }) => match.test(entry.testId));
+      if (submenu === undefined) return [entry];
+      const children = taken.get(submenu.id);
+      if (children !== undefined) {
+        children.push(entry);
+        return [];
+      }
+      const first = [entry];
+      taken.set(submenu.id, first);
+      return [
+        {
+          testId: `context-sub-${submenu.id}`,
+          label: submenu.label,
+          shortcut: null,
+          disabled: false,
+          run: null,
+          children: first,
+        },
+      ];
+    }),
+  );
+  const shown: ContextMenuItem[][] = [];
+  let lastOnlySubmenus = false;
+  for (const group of groups) {
+    if (group.length === 0) continue;
+    const entries = group.map((entry) =>
+      entry.children === undefined
+        ? entry
+        : { ...entry, disabled: entry.children.every((child) => child.disabled) },
+    );
+    const onlySubmenus = entries.every((entry) => entry.children !== undefined);
+    if (onlySubmenus && lastOnlySubmenus) shown[shown.length - 1]!.push(...entries);
+    else shown.push(entries);
+    lastOnlySubmenus = onlySubmenus;
+  }
+  return shown;
 }
 
 /** Page units, at zoom 1, around the selection box that still count as inside it. */
