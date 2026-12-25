@@ -118,7 +118,24 @@ const commit = async (page: Page, label: string, text: string) => {
 async function shoot(page: Page, name: string) {
   if (SHOTS !== undefined) await page.screenshot({ path: `${SHOTS}/${name}.png` });
 }
+/** The rows of the property list: equally wide names, and each type on the line of its name. */
+async function expectEvenRows(page: Page, count: number) {
+  const widths: number[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const name = (await field(page, `Component property ${index + 1} name`).boundingBox())!;
+    const type = (await panel(page).getByTestId(`component-property-type-${index}`).boundingBox())!;
+    widths.push(name.width);
+    const middle = (box: Box) => box.y + box.height / 2;
+    expect(Math.abs(middle(name) - middle(type)), `row ${index + 1}`).toBeLessThanOrEqual(1.5);
+  }
+  expect(Math.max(...widths) - Math.min(...widths)).toBeLessThanOrEqual(0.5);
+}
 async function reload(page: Page) {
+  // "saved" also stands in the half second before the last edit is written, so ask what a closing
+  // tab asks: the studio then saves at once, and prevents the event while an edit is unsaved.
+  const written = () =>
+    page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
+  await expect.poll(written).toBe(true);
   await expect(page.getByTestId('studio-persist')).toHaveAttribute('data-persist', 'saved');
   const { nodes } = await read(page);
   await page.reload();
@@ -178,6 +195,7 @@ test('V122-A28 a button component with three properties', async ({ page }) => {
   await expect(field(page, 'Component property 3 name')).toHaveAttribute('aria-invalid', 'true');
   await commit(page, 'Component property 3 name', 'Label');
   for (const point of icons) await expectColour(page, point, BLUE);
+  await expectEvenRows(page, 3);
   await field(page, 'Add property').scrollIntoViewIfNeeded();
   await shoot(page, 'property-definitions');
 
@@ -207,6 +225,9 @@ test('V122-A28 a button component with three properties', async ({ page }) => {
   await expectColour(page, icons[0]!, GREY);
   await step(page, () => field(page, 'Property Show icon').click());
   await expectColour(page, icons[0]!, BLUE);
+  // Switched on again it is a value of its own, though the component shows the same, so it resets.
+  expect(Object.values((await nodeOf(page, one)).properties as object)).toContain(true);
+  await expect(button(page, 'Reset property Show icon')).toBeVisible();
   await step(page, () => field(page, 'Property Kind').selectOption({ label: 'Star' }));
   await expectColour(page, icons[0]!, ORANGE);
   // The other instance is as it was.
