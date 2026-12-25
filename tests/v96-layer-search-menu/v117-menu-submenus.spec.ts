@@ -1,7 +1,7 @@
 import type { Command, Editor } from '@vector-studio/editor-core';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
-// V-117 contract (docs/plans/viz-v117-menu-submenus-contract.md), V117-A03 and A04: the submenus
+// V-117 contract (docs/plans/viz-v117-menu-submenus-contract.md), V117-A03 and A04, and V118-A02: the submenus
 // of the layer row menu and the canvas menu on the next-host studio page, in a window 720 px
 // high, with the real mouse and keyboard. Runs in playwright.v96-layer-search-menu.config.ts.
 
@@ -187,6 +187,138 @@ test('V117-A03 the layer menu fits a 720 px window and its submenus work by poin
   await page.mouse.click(area.x + area.width - 30, area.y + area.height - 30);
   await expect(rowMenu(page)).toHaveCount(0);
   await expect(page.getByTestId('context-sub-component-menu')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('V118-A02 a pointer on its way to a submenu keeps it open', async ({ page }) => {
+  const errors = await open(page);
+  const [, middle] = await squares(page);
+  await ok(page, { type: 'setSelection', ids: [] });
+  await page.getByTestId(`layer-name-${middle!}`).click({ button: 'right' });
+  const menu = rowMenu(page);
+  const arrange = menu.getByTestId('context-sub-arrange');
+  const submenu = page.getByTestId('context-sub-arrange-menu');
+  const centre = async (target: Locator) => {
+    const box = (await target.boundingBox())!;
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  };
+  const from = await centre(arrange);
+
+  // Diagonally from the item to the submenu's last item, across the items below it: the submenu
+  // never closes on the way, no other opens, and the item under the pointer can be picked.
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.move(from.x + 4, from.y, { steps: 2 });
+  await expect(submenu).toBeVisible();
+  const last = await centre(submenu.getByTestId('context-flip-vertical'));
+  const menuBox = (await menu.boundingBox())!;
+  // The way crosses another item of the menu shortly before it reaches the submenu.
+  const edge = menuBox.x + menuBox.width - 6;
+  const part = (edge - from.x) / (last.x - from.x);
+  const over = { x: edge, y: from.y + (last.y - from.y) * part };
+  const under = await page.evaluate(
+    ({ x, y }) => document.elementFromPoint(x, y)?.closest('[role="menuitem"]')?.textContent,
+    over,
+  );
+  expect(under).toBeDefined();
+  expect(under).not.toContain('Arrange');
+  // Every removal of the submenu and every other submenu is noted while the pointer moves.
+  await page.evaluate(() => {
+    const seen = { closed: false, other: false };
+    (window as unknown as { __v118: typeof seen }).__v118 = seen;
+    new MutationObserver(() => {
+      if (document.querySelector('[data-testid="context-sub-arrange-menu"]') === null) {
+        seen.closed = true;
+      }
+      if (document.querySelector('[data-testid="context-sub-path-menu"]') !== null) {
+        seen.other = true;
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  // The pointer moves in 16 steps. A step that the page takes 200 ms or more to handle (a slow
+  // software renderer) is a rest of the pointer by the page's clock, after which the item under
+  // it rightly gets its turn (P1's wait is 300 ms): such a pass tells nothing and is made again.
+  const start = { x: from.x + 4, y: from.y };
+  let told = false;
+  for (let pass = 0; pass < 5 && !told; pass += 1) {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.move(start.x, start.y, { steps: 2 });
+    await expect(submenu).toBeVisible();
+    await page.evaluate(() => {
+      const seen = (window as unknown as { __v118: { closed: boolean; other: boolean } }).__v118;
+      seen.closed = false;
+      seen.other = false;
+    });
+    let slowest = 0;
+    for (let step = 1; step <= 16; step += 1) {
+      const began = Date.now();
+      await page.mouse.move(
+        start.x + ((last.x - start.x) * step) / 16,
+        start.y + ((last.y - start.y) * step) / 16,
+      );
+      slowest = Math.max(slowest, Date.now() - began);
+    }
+    if (slowest >= 200) continue;
+    told = true;
+    expect(await page.evaluate(() => (window as unknown as { __v118: object }).__v118)).toEqual({
+      closed: false,
+      other: false,
+    });
+  }
+  expect(told, 'no pass with every step under 200 ms').toBe(true);
+  await expect(submenu).toBeVisible();
+  await expect(arrange).toHaveAttribute('aria-expanded', 'true');
+
+  // A pointer that stops on another item on the way gives that item its turn after a moment.
+  await page.mouse.move(from.x, from.y, { steps: 4 });
+  await expect(submenu).toBeVisible();
+  await page.mouse.move(over.x, over.y, { steps: 12 });
+  await expect(submenu).toHaveCount(0, { timeout: 3000 });
+
+  // A pointer that moves away from the submenu's side closes it at once, without the wait:
+  // straight down and a little to the left. A pass slower than the wait could not tell the two
+  // apart, so only a pass handled in under 200 ms is judged.
+  const group = await centre(menu.getByTestId('context-group'));
+  let judged = false;
+  for (let pass = 0; pass < 5 && !judged; pass += 1) {
+    await page.mouse.move(from.x, from.y, { steps: 4 });
+    await expect(submenu).toBeVisible();
+    const began = Date.now();
+    await page.mouse.move(from.x - 20, group.y, { steps: 3 });
+    const stillOpen = await page.evaluate(
+      () => document.querySelector('[data-testid="context-sub-arrange-menu"]') !== null,
+    );
+    if (Date.now() - began >= 200) continue;
+    judged = true;
+    expect(stillOpen).toBe(false);
+  }
+  expect(judged, 'no pass under 200 ms').toBe(true);
+
+  // A turn given by the wait opens the waiting item's submenu, and the way from that item to
+  // its submenu is kept open in the same manner: from "Select same" toward its submenu, rest on
+  // "Arrange" until it opens, then on toward the new submenu across "Path".
+  const same = menu.getByTestId('context-sub-select-same');
+  const sameAt = await centre(same);
+  await page.mouse.move(sameAt.x - 30, sameAt.y, { steps: 3 });
+  await page.mouse.move(sameAt.x - 26, sameAt.y);
+  await expect(page.getByTestId('context-sub-select-same-menu')).toBeVisible();
+  const rest = { x: sameAt.x + 40, y: from.y - 6 };
+  await page.mouse.move(rest.x, rest.y, { steps: 6 });
+  await expect(submenu).toBeVisible({ timeout: 3000 });
+  const path = await centre(menu.getByTestId('context-sub-path'));
+  await page.mouse.move(rest.x + 30, path.y - 4, { steps: 2 });
+  await expect(page.getByTestId('context-sub-path-menu')).toHaveCount(0, { timeout: 100 });
+  await expect(submenu).toBeVisible();
+
+  // A pointer that leaves the menu while an item waits opens nothing: the submenu closes.
+  await page.mouse.move(from.x, from.y, { steps: 4 });
+  await page.mouse.move(from.x + 4, from.y);
+  await expect(submenu).toBeVisible();
+  await page.mouse.move(from.x + 30, path.y, { steps: 3 });
+  const area = (await canvas(page).boundingBox())!;
+  await page.mouse.move(area.x + area.width - 40, area.y + area.height - 40);
+  await expect(submenu).toHaveCount(0, { timeout: 3000 });
+  await expect(page.getByTestId('context-sub-path-menu')).toHaveCount(0);
+  await expect(menu).toBeVisible();
   expect(errors).toEqual([]);
 });
 
