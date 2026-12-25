@@ -275,15 +275,50 @@ test('V118-A02 a pointer on its way to a submenu keeps it open', async ({ page }
   await expect(submenu).toHaveCount(0, { timeout: 3000 });
 
   // A pointer that moves away from the submenu's side closes it at once, without the wait:
-  // straight down and a little to the left.
-  await page.mouse.move(from.x, from.y, { steps: 4 });
-  await expect(submenu).toBeVisible();
+  // straight down and a little to the left. A pass slower than the wait could not tell the two
+  // apart, so only a pass handled in under 200 ms is judged.
   const group = await centre(menu.getByTestId('context-group'));
-  await page.mouse.move(from.x - 20, group.y, { steps: 3 });
-  const stillOpen = await page.evaluate(
-    () => document.querySelector('[data-testid="context-sub-arrange-menu"]') !== null,
-  );
-  expect(stillOpen).toBe(false);
+  let judged = false;
+  for (let pass = 0; pass < 5 && !judged; pass += 1) {
+    await page.mouse.move(from.x, from.y, { steps: 4 });
+    await expect(submenu).toBeVisible();
+    const began = Date.now();
+    await page.mouse.move(from.x - 20, group.y, { steps: 3 });
+    const stillOpen = await page.evaluate(
+      () => document.querySelector('[data-testid="context-sub-arrange-menu"]') !== null,
+    );
+    if (Date.now() - began >= 200) continue;
+    judged = true;
+    expect(stillOpen).toBe(false);
+  }
+  expect(judged, 'no pass under 200 ms').toBe(true);
+
+  // A turn given by the wait opens the waiting item's submenu, and the way from that item to
+  // its submenu is kept open in the same manner: from "Select same" toward its submenu, rest on
+  // "Arrange" until it opens, then on toward the new submenu across "Path".
+  const same = menu.getByTestId('context-sub-select-same');
+  const sameAt = await centre(same);
+  await page.mouse.move(sameAt.x - 30, sameAt.y, { steps: 3 });
+  await page.mouse.move(sameAt.x - 26, sameAt.y);
+  await expect(page.getByTestId('context-sub-select-same-menu')).toBeVisible();
+  const rest = { x: sameAt.x + 40, y: from.y - 6 };
+  await page.mouse.move(rest.x, rest.y, { steps: 6 });
+  await expect(submenu).toBeVisible({ timeout: 3000 });
+  const path = await centre(menu.getByTestId('context-sub-path'));
+  await page.mouse.move(rest.x + 30, path.y - 4, { steps: 2 });
+  await expect(page.getByTestId('context-sub-path-menu')).toHaveCount(0, { timeout: 100 });
+  await expect(submenu).toBeVisible();
+
+  // A pointer that leaves the menu while an item waits opens nothing: the submenu closes.
+  await page.mouse.move(from.x, from.y, { steps: 4 });
+  await page.mouse.move(from.x + 4, from.y);
+  await expect(submenu).toBeVisible();
+  await page.mouse.move(from.x + 30, path.y, { steps: 3 });
+  const area = (await canvas(page).boundingBox())!;
+  await page.mouse.move(area.x + area.width - 40, area.y + area.height - 40);
+  await expect(submenu).toHaveCount(0, { timeout: 3000 });
+  await expect(page.getByTestId('context-sub-path-menu')).toHaveCount(0);
+  await expect(menu).toBeVisible();
   expect(errors).toEqual([]);
 });
 
