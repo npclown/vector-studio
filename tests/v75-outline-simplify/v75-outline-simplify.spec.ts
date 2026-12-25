@@ -211,6 +211,8 @@ for (const scene of scenes) {
     if (scene.by === 'menu') {
       const box = (await canvas(page).boundingBox())!;
       await page.mouse.click(box.x + scene.at.x, box.y + scene.at.y, { button: 'right' });
+      // V-117: the item stands in the Path submenu.
+      await page.getByTestId('context-sub-path').click();
       await page.getByTestId('context-outline-stroke').click();
     } else if (scene.by === 'key') {
       await canvas(page).focus();

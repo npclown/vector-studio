@@ -331,8 +331,11 @@ describe('V-25 slice 10: CanvasContextMenu markup', () => {
     expect(html).toMatch(/data-testid="context-ungroup"[^>]*disabled=""/u);
     // V-34 adds the auto layout group, V-53 the flip group, V-54 the style group, V-102 the
     // "Select same" group, V-104 the "Copy as" group.
-    expect((html.match(/role="separator"/gu) ?? []).length).toBe(10);
-    expect(html).toContain('Bring to front');
+    // V-117 folds the "Copy as", style, "Select same", arrange and flip groups into one group of
+    // submenu items, and the symbol group into one item.
+    expect((html.match(/role="separator"/gu) ?? []).length).toBe(6);
+    expect(html).toContain('Arrange');
+    expect(html).not.toContain('Bring to front');
     expect(html).toContain('Ctrl+G');
   });
 });

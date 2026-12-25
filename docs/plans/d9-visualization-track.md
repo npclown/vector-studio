@@ -126,6 +126,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-111 | A resize of several layers starts every drag update from the document before the drag, also where one layer's auto layout moves the parent of another (found by the V-108 review); acceptance: `tests/unit/v111-resize-no-compound.test.ts` | Light | Done | Done 2026-12-25 ([#682](https://github.com/npclown/vector-studio/pull/682)), headed Chrome and Edge 64/64; [record](../evidence/v111/record.md) |
 | V-112 | Numbered lists beside the bullet lists, and up to five levels for both, moved with Tab while editing (ranked gap list 2026-12-24) | Full | Done | Done 2026-12-25 (#683), headed Chrome and Edge 280/280; [contract and record](viz-v112-list-levels-contract.md#10-record) |
 | V-114 | The star panel's fields take calculations and show the inner ratio in percent, and the layer list calls a star "star" (follow-up of V-110) | Full | Done | Done 2026-12-25 (#685), headed Chrome and Edge; [contract and record](viz-v114-star-panel-contract.md#6-limits-and-record) |
+| V-117 | The layer row menu and the canvas menu group items in submenus (Copy/Paste as, Select same, Arrange, Path, Component), so that they fit a window 720 px high; the submenus work by keyboard | Full | Implemented, in review | [contract and record](viz-v117-menu-submenus-contract.md#6-limits-and-record) |
 
 ## V-1: path appearance editing
 
