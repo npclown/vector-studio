@@ -298,10 +298,10 @@ describe('M7-A01 migration v2 to v3', () => {
   });
 
   it.each(['p5-model', 'm1-model', 'm7-symbols'])(
-    'fails the %s unsupported-version fixture at schemaVersion 9 (since the v8 scaffold)',
+    'fails the %s unsupported-version fixture at schemaVersion 0 (9 until V-121)',
     async (dir) => {
       const text = await read(`${dir}/malformed/unsupported-version.json`);
-      expect((JSON.parse(text) as { schemaVersion: number }).schemaVersion).toBe(9);
+      expect((JSON.parse(text) as { schemaVersion: number }).schemaVersion).toBe(0);
       expect(failure(parseDocument(text))).toEqual({
         code: 'document.unsupported-version',
         path: '/schemaVersion',
@@ -309,11 +309,11 @@ describe('M7-A01 migration v2 to v3', () => {
     },
   );
 
-  it('fails the M5 document-unsupported-version envelope at schemaVersion 9', async () => {
+  it('fails the M5 document-unsupported-version envelope at schemaVersion 0', async () => {
     const text = await read('m5-persistence/malformed/document-unsupported-version.json');
     expect(
       (JSON.parse(text) as { document: { schemaVersion: number } }).document.schemaVersion,
-    ).toBe(9);
+    ).toBe(0);
     expect(failure(parseEnvelope(text))).toEqual({
       code: 'document.unsupported-version',
       path: '/document/schemaVersion',
@@ -431,11 +431,13 @@ describe('M7-A01 malformed v3 documents (M7-S1 to M7-S5)', () => {
   });
 
   it('lists document.invalid-symbol after the schema v2 codes', () => {
-    expect(DOCUMENT_ERROR_CODES.slice(-4)).toEqual([
+    expect(DOCUMENT_ERROR_CODES.slice(-5)).toEqual([
       'document.cyclic-parent',
       'document.invalid-mask-source',
       'document.invalid-symbol',
       'document.invalid-variant',
+      // V-121.
+      'document.newer-version',
     ]);
   });
 

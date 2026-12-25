@@ -601,11 +601,15 @@ describe('M4-A02 migration v5 to v6, versions and round trips (section 2.1)', ()
     const v5 = JSON.parse(read('m7-symbols/migrated/shapes.v5.json')) as Json;
     expect(validateAnyDocument(v5).ok).toBe(true);
     const unsupported = { ok: false, code: 'document.unsupported-version', path: '/schemaVersion' };
+    const newer = { ok: false, code: 'document.newer-version', path: '/schemaVersion' };
     for (const version of [1, 2, 3, 4, 5, 6, 7, 9]) {
-      expect(validateDocument({ ...v7, schemaVersion: version })).toEqual(unsupported);
+      // V121-F3: a version above 8 is newer for a document; a fragment keeps its code.
+      expect(validateDocument({ ...v7, schemaVersion: version })).toEqual(
+        version === 9 ? newer : unsupported,
+      );
       expect(validateFragmentTree({ ...v7, schemaVersion: version })).toEqual(unsupported);
     }
-    expect(parseDocument(JSON.stringify({ ...v7, schemaVersion: 9 }))).toEqual(unsupported);
+    expect(parseDocument(JSON.stringify({ ...v7, schemaVersion: 9 }))).toEqual(newer);
   });
 
   it.each([
@@ -614,9 +618,9 @@ describe('M4-A02 migration v5 to v6, versions and round trips (section 2.1)', ()
     'm7-symbols/malformed/unsupported-version.json',
     'm6-text/malformed/unsupported-version.json',
     'm4-appearance/malformed/unsupported-version.json',
-  ])('fails %s at schemaVersion 9', (file) => {
+  ])('fails %s at schemaVersion 0 (9 until V-121, which made 9 a newer version)', (file) => {
     const text = read(file);
-    expect((JSON.parse(text) as Json).schemaVersion).toBe(9);
+    expect((JSON.parse(text) as Json).schemaVersion).toBe(0);
     expect(parseDocument(text)).toEqual({
       ok: false,
       code: 'document.unsupported-version',
@@ -625,10 +629,10 @@ describe('M4-A02 migration v5 to v6, versions and round trips (section 2.1)', ()
   });
 
   it.each(['document-unsupported-version', 'order-5-6'])(
-    'holds document schemaVersion 9 in the M5 envelope %s',
+    'holds document schemaVersion 0 in the M5 envelope %s',
     (name) => {
       const value = JSON.parse(read(`m5-persistence/malformed/${name}.json`)) as { document: Json };
-      expect(value.document.schemaVersion).toBe(9);
+      expect(value.document.schemaVersion).toBe(0);
     },
   );
 

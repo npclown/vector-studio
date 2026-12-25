@@ -427,7 +427,8 @@ describe('M7-T3 migration v4 to v5 (M7-Q11 (a))', () => {
     });
     expect(parseDocument(JSON.stringify({ ...json(), schemaVersion: 9 }))).toEqual({
       ok: false,
-      code: 'document.unsupported-version',
+      // V121-F3.
+      code: 'document.newer-version',
       path: '/schemaVersion',
     });
   });

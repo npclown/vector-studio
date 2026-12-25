@@ -1,3 +1,4 @@
+import { FORMAT_REVISION } from './format-revision.js';
 import { MAX_DEPTH, scanJson } from './json-scan.js';
 import { LIMIT_KEYS } from './layout-limits.js';
 import {
@@ -115,6 +116,8 @@ export const DOCUMENT_ERROR_CODES = [
   'document.invalid-symbol',
   // Schema v8 (V-37 contract, section 2).
   'document.invalid-variant',
+  // V-121 contract, F3: a schema version or format revision above this build's.
+  'document.newer-version',
 ] as const;
 
 export type DocumentErrorCode = (typeof DOCUMENT_ERROR_CODES)[number];
@@ -233,14 +236,19 @@ export function isValidId(value: unknown): value is string {
  * partial document is ever returned.
  */
 export function parseDocument(text: string): ParseResult {
+  return parseDocumentAt(text, FORMAT_REVISION);
+}
+
+/** `parseDocument` by a reader of `formatRevision` (V121-F4's tests); not exported from the package. */
+export function parseDocumentAt(text: string, formatRevision: number): ParseResult {
   let value: unknown;
   try {
     value = JSON.parse(text);
   } catch {
     return { ok: false, code: 'document.malformed-json', path: '' };
   }
-  const version = checkVersion(value, [1, 2, 3, 4, 5, 6, 7, 8]);
-  if (version !== null) return version;
+  const version = checkVersion(value, ANY_VERSION, formatRevision);
+  if (!version.ok) return version;
   // JSON.parse keeps the last of two equal keys, which would silently drop an entity. The scan
   // also bounds nesting, so validation never recurses deeper than MAX_DEPTH.
   const finding = scanJson(text);
@@ -253,7 +261,7 @@ export function parseDocument(text: string): ParseResult {
       path: pointer(finding.path),
     };
   }
-  return validateAnyDocument(value);
+  return validateAnyDocumentAt(value, formatRevision);
 }
 
 /**
@@ -263,9 +271,9 @@ export function parseDocument(text: string): ParseResult {
  * accepts every version.
  */
 export function validateDocument(value: unknown): ParseResult {
-  const version = checkVersion(value, [8]);
-  if (version !== null) return version;
-  return guarded(() => readDocumentV8(value as Record<string, unknown>, V8));
+  const version = checkVersion(value, [8], FORMAT_REVISION);
+  if (!version.ok) return version;
+  return guarded(() => readDocumentV8(version.record, V8));
 }
 
 /**
@@ -273,9 +281,14 @@ export function validateDocument(value: unknown): ParseResult {
  * migrated).
  */
 export function validateAnyDocument(value: unknown): ParseResult {
-  const version = checkVersion(value, [1, 2, 3, 4, 5, 6, 7, 8]);
-  if (version !== null) return version;
-  const record = value as Record<string, unknown>;
+  return validateAnyDocumentAt(value, FORMAT_REVISION);
+}
+
+/** `validateAnyDocument` by a reader of `formatRevision`; not exported from the package. */
+export function validateAnyDocumentAt(value: unknown, formatRevision: number): ParseResult {
+  const version = checkVersion(value, ANY_VERSION, formatRevision);
+  if (!version.ok) return version;
+  const { record } = version;
   if (record.schemaVersion === 1) {
     let v1: DocumentV1;
     try {
@@ -339,10 +352,11 @@ export function validateFragmentTree(
    */
   checked?: Readonly<Record<string, ImageAsset>>,
 ): FragmentTreeResult {
-  const version = checkVersion(value, [8]);
-  if (version !== null) return version;
+  // V121-F3: a fragment keeps its codes, and `formatRevision` is an unknown key of its holder.
+  const version = checkVersion(value, [8], null);
+  if (!version.ok) return version;
   try {
-    const holder = value as Record<string, unknown>;
+    const holder = version.record;
     const tree = readTree(holder, V8, false);
     // V32-M4: image paints name entries of the fragment's own `images`.
     const images =
@@ -423,12 +437,62 @@ function pointer(path: Path): string {
     .join('');
 }
 
-function checkVersion(value: unknown, versions: readonly number[]): ModelFailure | null {
+const ANY_VERSION: readonly number[] = [1, 2, 3, 4, 5, 6, 7, 8];
+const LATEST_VERSION = 8;
+
+const newer = (path: string): ModelFailure => ({ ok: false, code: 'document.newer-version', path });
+
+/**
+ * V121-F3: the newer-version answer of a document value, or null. It judges nothing else, so a
+ * value that is not a document, or is an older or a damaged one, is null.
+ */
+export function newerDocument(
+  value: unknown,
+  formatRevision = FORMAT_REVISION,
+): ModelFailure | null {
+  if (!isPlainObject(value)) return null;
+  const { schemaVersion, formatRevision: needed } = value;
+  if (Number.isInteger(schemaVersion) && (schemaVersion as number) > LATEST_VERSION) {
+    return newer('/schemaVersion');
+  }
+  return schemaVersion === LATEST_VERSION &&
+    Number.isInteger(needed) &&
+    (needed as number) > formatRevision
+    ? newer('/formatRevision')
+    : null;
+}
+
+/**
+ * The checks that come before every other (V121-F3): a plain object, `schemaVersion`, then
+ * `formatRevision`, which is dropped from the record the readers get. With `formatRevision`
+ * null (a clipboard fragment) a version above the latest is unsupported, as any other, and the
+ * key stays for the reader to refuse.
+ */
+function checkVersion(
+  value: unknown,
+  versions: readonly number[],
+  formatRevision: number | null,
+): ModelFailure | Readonly<{ ok: true; record: Record<string, unknown> }> {
   if (!isPlainObject(value)) return { ok: false, code: 'document.invalid-field', path: '' };
+  if (formatRevision !== null) {
+    const later = newerDocument(value, formatRevision);
+    if (later !== null) return later;
+  }
   if (!versions.includes(value.schemaVersion as number)) {
     return { ok: false, code: 'document.unsupported-version', path: '/schemaVersion' };
   }
-  return null;
+  if (formatRevision === null || !Object.hasOwn(value, 'formatRevision')) {
+    return { ok: true, record: value };
+  }
+  const { formatRevision: needed, ...record } = value;
+  if (
+    value.schemaVersion !== LATEST_VERSION ||
+    !Number.isInteger(needed) ||
+    (needed as number) < 1
+  ) {
+    return { ok: false, code: 'document.invalid-field', path: '/formatRevision' };
+  }
+  return { ok: true, record };
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

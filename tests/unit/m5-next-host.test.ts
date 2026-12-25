@@ -701,7 +701,7 @@ const failures: readonly Case[] = [
     path: '',
   },
   {
-    name: 'a newer envelope',
+    name: 'an envelope of no known version',
     value: read('malformed/unsupported-version.json'),
     code: 'envelope.unsupported-version',
     path: '/envelopeVersion',
@@ -725,7 +725,7 @@ const failures: readonly Case[] = [
     path: '/document/nodes/r1/opacity',
   },
   {
-    name: 'a newer document',
+    name: 'a document of no known version',
     value: read('malformed/document-unsupported-version.json'),
     code: 'document.unsupported-version',
     path: '/document/schemaVersion',
