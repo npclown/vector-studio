@@ -1,0 +1,389 @@
+[
+  {
+    "schemaVersion": 1,
+    "scenario": "v116-command-cost/v1",
+    "configuration": {
+      "sizes": [500, 2000, 8000],
+      "commands": 300,
+      "repetitions": 5,
+      "warmUpCommands": 300,
+      "frame": {
+        "x": 10,
+        "y": 20,
+        "width": 30,
+        "height": 40
+      }
+    },
+    "metric": "mean wall time of one `execute` over a run, ms (performance.now)",
+    "commit": "718c8e7aa1dacb19b288dc4b6a577192c1efb1de",
+    "dirty": true,
+    "observedAt": "2026-12-25T01:47:47.517Z",
+    "timezone": "Asia/Seoul",
+    "machine": {
+      "os": "Windows_NT 10.0.26300",
+      "cpu": "AMD Ryzen 7 3700X 8-Core Processor",
+      "logicalCores": 16,
+      "memoryBytes": 34291060736
+    },
+    "node": "v24.22.1",
+    "build": "tsc output of packages/editor-core (dist)",
+    "rows": [
+      {
+        "scenario": "move-one-layer",
+        "layers": 500,
+        "msPerCommand": [
+          0.2780646666666666, 0.2550306666666666, 0.2409990000000001, 0.26521966666666646,
+          0.23021633333333322
+        ],
+        "median": 0.2550306666666666,
+        "min": 0.23021633333333322,
+        "max": 0.2780646666666666
+      },
+      {
+        "scenario": "style-one-layer",
+        "layers": 500,
+        "msPerCommand": [
+          0.2577633333333332, 0.24033433333333315, 0.2354249999999998, 0.24675666666666682,
+          0.21949700000000044
+        ],
+        "median": 0.24033433333333315,
+        "min": 0.21949700000000044,
+        "max": 0.2577633333333332
+      },
+      {
+        "scenario": "move-one-layer",
+        "layers": 2000,
+        "msPerCommand": [
+          1.5644360000000006, 1.588087666666667, 1.5598463333333332, 1.5434946666666671,
+          1.5898349999999997
+        ],
+        "median": 1.5644360000000006,
+        "min": 1.5434946666666671,
+        "max": 1.5898349999999997
+      },
+      {
+        "scenario": "style-one-layer",
+        "layers": 2000,
+        "msPerCommand": [
+          1.6706743333333332, 1.6027266666666673, 1.5778676666666676, 1.532462999999998,
+          1.5911886666666668
+        ],
+        "median": 1.5911886666666668,
+        "min": 1.532462999999998,
+        "max": 1.6706743333333332
+      },
+      {
+        "scenario": "move-one-layer",
+        "layers": 8000,
+        "msPerCommand": [
+          6.577394333333335, 7.250303000000003, 7.908010000000001, 6.490362000000005,
+          6.718916000000002
+        ],
+        "median": 6.718916000000002,
+        "min": 6.490362000000005,
+        "max": 7.908010000000001
+      },
+      {
+        "scenario": "style-one-layer",
+        "layers": 8000,
+        "msPerCommand": [
+          6.382560999999999, 6.5603903333333315, 6.976429333333338, 6.6282846666666595,
+          6.416604333333331
+        ],
+        "median": 6.5603903333333315,
+        "min": 6.382560999999999,
+        "max": 6.976429333333338
+      }
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "scenario": "v116-command-cost/v1",
+    "configuration": {
+      "sizes": [500, 2000, 8000],
+      "commands": 300,
+      "repetitions": 5,
+      "warmUpCommands": 300,
+      "frame": {
+        "x": 10,
+        "y": 20,
+        "width": 30,
+        "height": 40
+      }
+    },
+    "metric": "mean wall time of one `execute` over a run, ms (performance.now)",
+    "commit": "0c6a9c84f0c5e6de8f9ac02ee831418b21caf0b7",
+    "dirty": true,
+    "observedAt": "2026-12-25T01:48:03.958Z",
+    "timezone": "Asia/Seoul",
+    "machine": {
+      "os": "Windows_NT 10.0.26300",
+      "cpu": "AMD Ryzen 7 3700X 8-Core Processor",
+      "logicalCores": 16,
+      "memoryBytes": 34291060736
+    },
+    "node": "v24.22.1",
+    "build": "tsc output of packages/editor-core (dist)",
+    "rows": [
+      {
+        "scenario": "move-one-layer",
+        "layers": 500,
+        "msPerCommand": [
+          0.09060333333333327, 0.040483000000000026, 0.04523533333333338, 0.046224000000000084,
+          0.05152866666666663
+        ],
+        "median": 0.046224000000000084,
+        "min": 0.040483000000000026,
+        "max": 0.09060333333333327
+      },
+      {
+        "scenario": "style-one-layer",
+        "layers": 500,
+        "msPerCommand": [
+          0.07055533333333339, 0.04330566666666679, 0.032805999999999925, 0.04188566666666664,
+          0.04105366666666668
+        ],
+        "median": 0.04188566666666664,
+        "min": 0.032805999999999925,
+        "max": 0.07055533333333339
+      },
+      {
+        "scenario": "move-one-layer",
+        "layers": 2000,
+        "msPerCommand": [
+          0.984320333333333, 0.7561516666666663, 0.789723666666667, 0.7615443333333337,
+          0.771702666666666
+        ],
+        "median": 0.771702666666666,
+        "min": 0.7561516666666663,
+        "max": 0.984320333333333
+      },
+      {
+        "scenario": "style-one-layer",
+        "layers": 2000,
+        "msPerCommand": [
+          0.7502320000000009, 0.7774233333333329, 0.7753266666666665, 0.7752389999999999,
+          0.7790973333333325
+        ],
+        "median": 0.7753266666666665,
+        "min": 0.7502320000000009,
+        "max": 0.7790973333333325
+      },
+      {
+        "scenario": "move-one-layer",
+        "layers": 8000,
+        "msPerCommand": [
+          3.216235999999999, 3.112948, 3.1966056666666676, 3.074913333333334, 3.0709646666666655
+        ],
+        "median": 3.112948,
+        "min": 3.0709646666666655,
+        "max": 3.216235999999999
+      },
+      {
+        "scenario": "style-one-layer",
+        "layers": 8000,
+        "msPerCommand": [
+          3.235215333333332, 3.297288999999995, 3.3472426666666677, 3.657465666666667,
+          3.2241740000000028
+        ],
+        "median": 3.297288999999995,
+        "min": 3.2241740000000028,
+        "max": 3.657465666666667
+      }
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "scenario": "v116-command-cost/v1",
+    "configuration": {
+      "sizes": [500, 2000, 8000],
+      "commands": 300,
+      "repetitions": 5,
+      "warmUpCommands": 300,
+      "frame": {
+        "x": 10,
+        "y": 20,
+        "width": 30,
+        "height": 40
+      }
+    },
+    "metric": "mean wall time of one `execute` over a run, ms (performance.now)",
+    "commit": "718c8e7aa1dacb19b288dc4b6a577192c1efb1de",
+    "dirty": true,
+    "observedAt": "2026-12-25T01:48:36.160Z",
+    "timezone": "Asia/Seoul",
+    "machine": {
+      "os": "Windows_NT 10.0.26300",
+      "cpu": "AMD Ryzen 7 3700X 8-Core Processor",
+      "logicalCores": 16,
+      "memoryBytes": 34291060736
+    },
+    "node": "v24.22.1",
+    "build": "tsc output of packages/editor-core (dist)",
+    "rows": [
+      {
+        "scenario": "move-one-layer",
+        "layers": 500,
+        "msPerCommand": [
+          0.26901933333333317, 0.24502266666666667, 0.24410300000000007, 0.2575286666666667,
+          0.23546099999999986
+        ],
+        "median": 0.24502266666666667,
+        "min": 0.23546099999999986,
+        "max": 0.26901933333333317
+      },
+      {
+        "scenario": "style-one-layer",
+        "layers": 500,
+        "msPerCommand": [
+          0.25077366666666684, 0.22591199999999995, 0.2266870000000002, 0.2425630000000001,
+          0.2238190000000001
+        ],
+        "median": 0.2266870000000002,
+        "min": 0.2238190000000001,
+        "max": 0.25077366666666684
+      },
+      {
+        "scenario": "move-one-layer",
+        "layers": 2000,
+        "msPerCommand": [
+          1.5964056666666662, 1.6298600000000003, 1.6202473333333334, 1.5445553333333328,
+          1.6121870000000005
+        ],
+        "median": 1.6121870000000005,
+        "min": 1.5445553333333328,
+        "max": 1.6298600000000003
+      },
+      {
+        "scenario": "style-one-layer",
+        "layers": 2000,
+        "msPerCommand": [
+          1.5607833333333323, 1.5404806666666657, 1.5428203333333326, 1.5964746666666663,
+          1.5493266666666659
+        ],
+        "median": 1.5493266666666659,
+        "min": 1.5404806666666657,
+        "max": 1.5964746666666663
+      },
+      {
+        "scenario": "move-one-layer",
+        "layers": 8000,
+        "msPerCommand": [
+          6.444521666666666, 7.1595793333333315, 6.541682666666663, 6.606500666666665,
+          6.672448666666666
+        ],
+        "median": 6.606500666666665,
+        "min": 6.444521666666666,
+        "max": 7.1595793333333315
+      },
+      {
+        "scenario": "style-one-layer",
+        "layers": 8000,
+        "msPerCommand": [
+          6.712381666666661, 6.98301966666666, 6.5561373333333295, 7.409563333333329,
+          6.5489383333333295
+        ],
+        "median": 6.712381666666661,
+        "min": 6.5489383333333295,
+        "max": 7.409563333333329
+      }
+    ]
+  },
+  {
+    "schemaVersion": 1,
+    "scenario": "v116-command-cost/v1",
+    "configuration": {
+      "sizes": [500, 2000, 8000],
+      "commands": 300,
+      "repetitions": 5,
+      "warmUpCommands": 300,
+      "frame": {
+        "x": 10,
+        "y": 20,
+        "width": 30,
+        "height": 40
+      }
+    },
+    "metric": "mean wall time of one `execute` over a run, ms (performance.now)",
+    "commit": "0c6a9c84f0c5e6de8f9ac02ee831418b21caf0b7",
+    "dirty": true,
+    "observedAt": "2026-12-25T01:48:52.298Z",
+    "timezone": "Asia/Seoul",
+    "machine": {
+      "os": "Windows_NT 10.0.26300",
+      "cpu": "AMD Ryzen 7 3700X 8-Core Processor",
+      "logicalCores": 16,
+      "memoryBytes": 34291060736
+    },
+    "node": "v24.22.1",
+    "build": "tsc output of packages/editor-core (dist)",
+    "rows": [
+      {
+        "scenario": "move-one-layer",
+        "layers": 500,
+        "msPerCommand": [
+          0.0917773333333334, 0.04423566666666659, 0.05482666666666679, 0.04071799999999996,
+          0.0435596666666667
+        ],
+        "median": 0.04423566666666659,
+        "min": 0.04071799999999996,
+        "max": 0.0917773333333334
+      },
+      {
+        "scenario": "style-one-layer",
+        "layers": 500,
+        "msPerCommand": [
+          0.06811766666666662, 0.040003000000000004, 0.03464266666666655, 0.04346233333333354,
+          0.041936666666666726
+        ],
+        "median": 0.041936666666666726,
+        "min": 0.03464266666666655,
+        "max": 0.06811766666666662
+      },
+      {
+        "scenario": "move-one-layer",
+        "layers": 2000,
+        "msPerCommand": [
+          0.8242516666666666, 0.816972333333334, 0.7667079999999995, 0.7951140000000002,
+          0.7656030000000003
+        ],
+        "median": 0.7951140000000002,
+        "min": 0.7656030000000003,
+        "max": 0.8242516666666666
+      },
+      {
+        "scenario": "style-one-layer",
+        "layers": 2000,
+        "msPerCommand": [
+          0.7731989999999996, 0.7779736666666668, 0.7732923333333338, 0.7917233333333328,
+          0.8080103333333333
+        ],
+        "median": 0.7779736666666668,
+        "min": 0.7731989999999996,
+        "max": 0.8080103333333333
+      },
+      {
+        "scenario": "move-one-layer",
+        "layers": 8000,
+        "msPerCommand": [
+          3.543086666666668, 3.137467666666668, 3.2101486666666674, 3.647041333333333,
+          3.4623243333333327
+        ],
+        "median": 3.4623243333333327,
+        "min": 3.137467666666668,
+        "max": 3.647041333333333
+      },
+      {
+        "scenario": "style-one-layer",
+        "layers": 8000,
+        "msPerCommand": [
+          3.1324039999999997, 3.4416030000000015, 3.2011673333333297, 3.226964333333338,
+          3.275723666666666
+        ],
+        "median": 3.226964333333338,
+        "min": 3.1324039999999997,
+        "max": 3.4416030000000015
+      }
+    ]
+  }
+]

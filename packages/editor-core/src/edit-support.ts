@@ -210,7 +210,9 @@ export function success(
   if (isolated !== null) return fail('editor.isolation-depth', nodePath(isolated, '/parent'));
   // Then the expansions of every instance (M7 contract, sections 3 and 4.1, order of 5.5).
   const expansion =
-    draft.expansions === undefined ? null : expansionFailure(document, draft.expansions);
+    draft.expansions === undefined
+      ? null
+      : expansionFailure(document, draft.expansions, { base: draft.base, touched: draft.touched });
   if (expansion !== null) return expansion;
   const starts = draft.absoluteStarts();
   const result = {
