@@ -167,11 +167,14 @@ describe('M8-A02 react re-exports the editor-core types and one value (M8-T2, T3
       'importSvgFiles',
       'isImageFile',
       'isSvgFile',
+      // V-122 (nested instances, V122-U6).
+      'overridePath',
       'pickImageFiles',
       'placeImageFiles',
       'placeImagesFromPicker',
       'raiseImageNotice',
       'readImageHeader',
+      'splitOverridePath',
       'subscribeCopyAsNotices',
       'subscribeImageNotices',
       'useActivePage',
@@ -191,8 +194,10 @@ describe('M8-A02 react re-exports the editor-core types and one value (M8-T2, T3
     const values = reach.exports.filter((entry) => entry.isValue);
     expect(values.filter((entry) => entry.owner !== REACT).map((entry) => entry.name)).toEqual([
       'extensionCommand',
+      'overridePath',
+      'splitOverridePath',
     ]);
-    // The one value re-export is editor-core's builder itself.
+    // The first value re-export is editor-core's builder itself.
     expect(extensionCommand).toBe(coreExtensionCommand);
     expect(extensionCommand<StarCreateArgs>('ext.star.create').command({ frame })).toStrictEqual({
       type: 'runCommand',

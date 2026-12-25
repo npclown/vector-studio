@@ -6,6 +6,7 @@ import {
   type NodeV8,
   type PagePoint,
 } from '@vector-studio/react';
+import { nestedLayer } from './nested-layers.js';
 
 // V-37 contract, section 6.3 (U4): the focused layer of an instance. The focus is UI state, not
 // editor state: one store per editor, set by a double-click on the canvas (or a row of the
@@ -16,7 +17,10 @@ import {
 export type InstanceFocus = Readonly<{
   /** The instance the panel targets. Under a selected group it is an instance inside it. */
   instance: string;
-  /** The source node ID of the focused layer (the source's own ID for its background). */
+  /**
+   * The source node ID of the focused layer (the source's own ID for its background), or the path
+   * key of one inside nested instances (V122-K1).
+   */
   layer: string;
   /** The selection the focus was made under; a different selection clears it. */
   selection: readonly string[];
@@ -32,17 +36,9 @@ export function sourceOf(document: DocumentV8, id: string): string | null {
   return nodeAt(document, node.symbol)?.type === 'symbol' ? node.symbol : null;
 }
 
-/** Whether `layer` is the source of instance `instance` or inside its subtree. */
+/** Whether `layer` names a layer of instance `instance`, its source or one at any level. */
 export function layerInSource(document: DocumentV8, instance: string, layer: string): boolean {
-  const source = sourceOf(document, instance);
-  if (source === null) return false;
-  let at = nodeAt(document, layer);
-  // The depth is bounded (M1-S3); the loop ends at the page, whose ID names no node.
-  for (let steps = 0; at !== undefined && steps < 1024; steps += 1) {
-    if (at.id === source) return true;
-    at = nodeAt(document, at.parent);
-  }
-  return false;
+  return sourceOf(document, instance) !== null && nestedLayer(document, instance, layer) !== null;
 }
 
 /** Whether a selected group's subtree holds an instance, listed front first, depth first. */

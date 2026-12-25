@@ -1,10 +1,12 @@
-import { frameSceneCount, imageKeys } from './fills.js';
+import { imageKeys } from './fills.js';
 import {
   MAX_TREE_DEPTH,
   cyclicReference,
+  isOverridePath,
   isValidId,
   scanJson,
   serializeDocument,
+  storedReferences,
   TEXT_FLAGS,
   validateFragmentTree,
   validateNode,
@@ -26,13 +28,7 @@ import {
   type EditContext,
   type EditResult,
 } from './edit-support.js';
-import {
-  ExpansionCache,
-  MAX_EXPANDED_NODES,
-  MAX_EXPANDED_NODES_TOTAL,
-  overrideExtra,
-  sceneCount,
-} from './expansion.js';
+import { ExpansionCache, MAX_EXPANDED_NODES, MAX_EXPANDED_NODES_TOTAL } from './expansion.js';
 import { deepFreeze } from './freeze.js';
 import {
   detachedFrame,
@@ -41,10 +37,10 @@ import {
   detachment,
   type Detachment,
 } from './symbols.js';
-import { remappedOverrides } from './instance-text.js';
+import { renamedReferences, withoutReferences, type NodeAt } from './override-paths.js';
 import { contentCorners } from './content-box.js';
 import { boundsOfPoints, IDENTITY, relocate } from './geometry.js';
-import { nodeStrokes, overrideNeeds } from './strokes.js';
+import { overrideNeeds } from './strokes.js';
 import {
   childrenOf,
   documentTree,
@@ -53,7 +49,7 @@ import {
   nodePath,
   pageInstances,
   pageOf,
-  sourceMemo,
+  sourceHeight,
   spaceOf,
   subtree,
   treeDepthViolation,
@@ -171,10 +167,13 @@ export function copyFragment(
   const roots = [...checked.roots].sort((a, b) => order.get(a)! - order.get(b)!);
   const nodes = new Map<string, NodeV8>();
   const symbols = new Set<string>();
+  const refer = (node: InstanceNodeV8) => {
+    for (const { target } of storedReferences(node)) symbols.add(target);
+  };
   for (const root of roots) {
     for (const id of subtree(tree, root)) {
       const node = document.nodes[id]!;
-      if (node.type === 'instance') symbols.add(node.symbol);
+      if (node.type === 'instance') refer(node);
       nodes.set(id, node);
     }
     const node = document.nodes[root]!;
@@ -190,7 +189,7 @@ export function copyFragment(
     if (nodes.has(symbol)) continue;
     for (const id of subtree(tree, symbol)) {
       const node = document.nodes[id]!;
-      if (node.type === 'instance') symbols.add(node.symbol);
+      if (node.type === 'instance') refer(node);
     }
   }
   for (const id of nodes.keys()) symbols.delete(id);
@@ -561,7 +560,7 @@ function nestingFailure(name: string, { read }: ReadMap, schemaVersion: number):
 
 /**
  * V122-S2 over both maps of a fragment: `document.symbol-cycle` at the first reference that is part
- * of a cycle, `nodes` before `sourceNodes`, each in map order. Every instance names a copied
+ * of a cycle, `nodes` before `sourceNodes`, each in S2's order. Every reference names a copied
  * symbol or a carried source, and no ID is both.
  */
 function joinedCycle(main: ReadMap, side: ReadMap): Failure | null {
@@ -575,13 +574,17 @@ function joinedCycle(main: ReadMap, side: ReadMap): Failure | null {
       if (node.type !== 'instance') return [];
       let up = byId.get(node.parent);
       while (up !== undefined && up.type !== 'symbol') up = byId.get(up.parent);
-      return up === undefined ? [] : [{ name, key, holder: up.id, target: node.symbol }];
+      if (up === undefined) return [];
+      const holder = up.id;
+      return storedReferences(node).map(({ target, field }) => ({
+        holder,
+        target,
+        path: mapPath(name, key, pointer(field)),
+      }));
     });
   });
   const found = cyclicReference(held);
-  return found === null
-    ? null
-    : fail('document.symbol-cycle', mapPath(found.name, found.key, '/symbol'));
+  return found === null ? null : fail('document.symbol-cycle', found.path);
 }
 
 /**
@@ -614,6 +617,8 @@ function overrideFailure(
     return false;
   };
   for (const name of Object.keys(overrides)) {
+    // V122-K3: a path key may name nothing.
+    if (isOverridePath(name)) continue;
     const at = `/overrides/${pointer([name]).slice(1)}`;
     const target = map.get(name);
     if (target === undefined || (name !== symbol && !below(name))) return at;
@@ -769,7 +774,7 @@ export function parseFragment(text: string, custom: CustomRules): Fragment | Fai
     nestingFailure('sourceNodes', side, schemaVersion as number);
   if (nested !== null) return nested;
   // Every instance, a carried source's included (V122-C5), names a copied symbol or a carried
-  // source, and its override keys follow M7-T3 and V37-S3 against that source.
+  // source, in its overrides too, and its override keys follow M7-T3 and V37-S3 against that source.
   const byId = new Map(main.read);
   const sideById = new Map(side.read);
   const maps = [
@@ -780,8 +785,10 @@ export function parseFragment(text: string, custom: CustomRules): Fragment | Fai
   for (const [map, read] of maps) {
     for (const [key, node] of read) {
       if (node.type !== 'instance') continue;
-      if (byId.get(node.symbol)?.type !== 'symbol' && !sourceSet.has(node.symbol)) {
-        return fail('editor.invalid-clipboard', mapPath(map, key, '/symbol'));
+      for (const { target, field } of storedReferences(node)) {
+        if (byId.get(target)?.type !== 'symbol' && !sourceSet.has(target)) {
+          return fail('editor.invalid-clipboard', mapPath(map, key, pointer(field)));
+        }
       }
     }
   }
@@ -790,6 +797,8 @@ export function parseFragment(text: string, custom: CustomRules): Fragment | Fai
     for (const [key, node] of read) {
       if (node.type !== 'instance') continue;
       for (const name of Object.keys(node.textOverrides)) {
+        // V122-K3: a path key of a v8 fragment may name nothing.
+        if ((schemaVersion as number) >= 8 && isOverridePath(name)) continue;
         if (!inSource(holding(node.symbol), name, node.symbol)) {
           const at = `/textOverrides/${pointer([name]).slice(1)}`;
           return fail('document.invalid-symbol', mapPath(map, key, at));
@@ -983,7 +992,10 @@ function sourceChoices(
     for (const symbol of reached) {
       const nodes = sourceSubtree(fragment, symbol);
       if (!isEqual(symbol, nodes)) return false;
-      for (const node of nodes) if (node.type === 'instance') reached.add(node.symbol);
+      for (const node of nodes) {
+        if (node.type !== 'instance') continue;
+        for (const { target } of storedReferences(node)) reached.add(target);
+      }
     }
     return true;
   };
@@ -1008,34 +1020,31 @@ function sourceSubtree(fragment: Fragment, symbol: string): NodeV8[] {
 }
 
 /**
- * What an instance of each source of a fragment adds, through nested instances and without
- * expanding any: its scene nodes (V122-S4, saturated above the caps) and its tree levels (V122-S3).
+ * A fragment's nodes as the override rules read them: a component is a copied symbol, else a
+ * carried source, and a layer is looked for where its component is.
  */
-function fragmentSizes(fragment: Fragment) {
-  const nodesOf = sourceMemo<readonly NodeV8[]>((symbol) => sourceSubtree(fragment, symbol), []);
-  const byId = sourceMemo<ReadonlyMap<string, NodeV8>>(
-    (symbol) => new Map(nodesOf(symbol).map((node) => [node.id, node])),
-    new Map(),
-  );
-  const added = (instance: InstanceNodeV8, content: number) =>
-    content + overrideExtra(instance, (id) => byId(instance.symbol).get(id));
-  const count = sourceMemo<number>((symbol, inner) => {
-    const [root, ...rest] = nodesOf(symbol) as [SymbolNodeV8, ...NodeV8[]];
-    let sum = frameSceneCount(root.fills, nodeStrokes(root), root.effects) + sceneCount(rest);
-    for (const node of rest) if (node.type === 'instance') sum += added(node, inner(node.symbol));
-    return Math.min(sum, MAX_EXPANDED_NODES_TOTAL + 1);
-  }, 0);
-  const height = sourceMemo<number>((symbol, inner) => {
-    const depth = new Map([[symbol, 0]]);
-    let most = 0;
-    for (const node of nodesOf(symbol)) {
-      const at = node.id === symbol ? 0 : depth.get(node.parent)! + 1;
-      depth.set(node.id, at);
-      most = Math.max(most, node.type === 'instance' ? at + inner(node.symbol) : at);
-    }
-    return most;
-  }, 0);
-  return { added: (node: InstanceNodeV8) => added(node, count(node.symbol)), height };
+function fragmentNodes({ nodes, sourceNodes }: Fragment): NodeAt {
+  return (id, source = id) => {
+    const map = Object.hasOwn(nodes, source) ? nodes : sourceNodes;
+    return Object.hasOwn(map, id) ? map[id] : undefined;
+  };
+}
+
+/**
+ * The components of a fragment as one document without pages, for counts and expansions: the
+ * carried sources and the copied symbols. IDs can repeat between the two maps of a fragment that
+ * no copy wrote; a copied symbol whose subtree then repeats a carried ID is left out, and its
+ * instances are checked in the pasted document only.
+ */
+function fragmentSources(fragment: Fragment): DocumentV8 {
+  const nodes: Record<string, NodeV8> = Object.fromEntries(Object.entries(fragment.sourceNodes));
+  for (const [id, node] of Object.entries(fragment.nodes)) {
+    if (node.type !== 'symbol') continue;
+    const members = subtreeOf(fragment.nodes, id);
+    if (members.some((member) => Object.hasOwn(fragment.sourceNodes, member.id))) continue;
+    for (const member of members) nodes[member.id] = member;
+  }
+  return { schemaVersion: 8, id: fragment.sourceHolder, pages: [], nodes };
 }
 
 /**
@@ -1058,7 +1067,9 @@ function resolveInstances(
 ): Map<string, Resolution> | Failure {
   const resolved = new Map<string, Resolution>();
   const check = (n: NodeV8) => custom.check(n);
-  const sizes = fragmentSizes(fragment);
+  const holder = fragmentSources(fragment);
+  const holderTree = documentTree(holder);
+  const cache = new ExpansionCache(check);
   let counts: { page: number; total: number } | null = null;
   const detached: string[] = [];
   for (const key of order) {
@@ -1069,7 +1080,7 @@ function resolveInstances(
       resolved.set(key, { kind });
       continue;
     }
-    if (sizes.height(node.symbol) > MAX_TREE_DEPTH) {
+    if (sourceHeight(holderTree, node.symbol) > MAX_TREE_DEPTH) {
       return fail('document.invalid-field', mapPath('nodes', key, '/parent'));
     }
     // The caps, before this instance is expanded.
@@ -1078,7 +1089,7 @@ function resolveInstances(
       context.activePage,
       context.expansions ?? new ExpansionCache(check),
     );
-    const added = sizes.added(node);
+    const added = cache.count(holder, node.symbol, node);
     counts.page += added;
     counts.total += added;
     if (counts.page > MAX_EXPANDED_NODES || counts.total > MAX_EXPANDED_NODES_TOTAL) {
@@ -1087,26 +1098,16 @@ function resolveInstances(
     detached.push(key);
   }
   if (detached.length === 0) return resolved;
-  // One holder for every detached instance, each under a key no valid ID has (U+0000). It holds
-  // the carried sources only: an instance of a copied one stays an instance, and its content is
-  // checked in the pasted document.
-  const holderNodes: Record<string, NodeV8> = Object.fromEntries(
-    Object.entries(fragment.sourceNodes),
-  );
+  // One document for every detached instance, each under a key no valid ID has (U+0000).
+  const nodes: Record<string, NodeV8> = { ...holder.nodes };
   detached.forEach((key, i) => {
-    holderNodes[`\u0000${i}`] = { ...fragment.nodes[key]!, id: `\u0000${i}` };
+    nodes[`\u0000${i}`] = { ...fragment.nodes[key]!, id: `\u0000${i}` };
   });
-  const holder: DocumentV8 = {
-    schemaVersion: 8,
-    id: fragment.sourceHolder,
-    pages: [],
-    nodes: holderNodes,
-  };
-  const cache = new ExpansionCache(check);
+  const expanded: DocumentV8 = { ...holder, nodes };
   const sourceOf = (symbol: string) => fragment.sourceNodes[symbol] as SymbolNodeV8;
   detached.forEach((key, i) => {
     const node = fragment.nodes[key] as InstanceNodeV8;
-    const result = cache.expand(holder, `\u0000${i}`);
+    const result = cache.expand(expanded, `\u0000${i}`);
     const planned =
       result?.ok === true
         ? detachment(node, result.expansion, sourceOf, (symbol) => choose(symbol) === 'detached')
@@ -1264,6 +1265,7 @@ export function paste(
     for (const key of detachedOriginals(planned)) slots.push(mapPath('sourceNodes', key));
   }
   const siblings = childrenOf(tree, target);
+  const nodeAt = fragmentNodes(fragment);
   const build = (ids: readonly string[]): EditResult => {
     const copyOf = new Map<string, string>();
     const firstSlot = new Map<string, number>();
@@ -1276,17 +1278,14 @@ export function paste(
     }
     // With its source copied, an instance refers to the copy, and its overrides name the copies of
     // the source's nodes; a linked one keeps its source and keys (M6a contract, section 9, M7-T3).
+    // So does each level its keys go through, and an override that shows a component which is
+    // neither copied nor linked is removed (V122-C5).
     const link = (node: InstanceNodeV8): InstanceNodeV8 =>
-      choose(node.symbol) === 'copied'
-        ? {
-            ...node,
-            symbol: copyOf.get(node.symbol)!,
-            textOverrides: remappedOverrides(node.textOverrides, copyOf),
-            ...(node.overrides === undefined
-              ? {}
-              : { overrides: remappedOverrides(node.overrides, copyOf) }),
-          }
-        : node;
+      renamedReferences(
+        nodeAt,
+        withoutReferences(nodeAt, node, (symbol) => choose(symbol) === 'detached'),
+        copyOf,
+      );
     const draft = new Draft(document);
     draft.setImages(merged);
     for (const id of originals) {

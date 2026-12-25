@@ -102,8 +102,9 @@ const AT_17A2B0A: Readonly<Record<'editor-core' | 'react' | 'ui', readonly strin
 
 /** The re-exports M8 added that carry a comment of their own at the re-export. */
 const REEXPORTS: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
-  'editor-core': [],
-  react: ['extensionCommand'],
+  // V-122 (V122-U6): the keys of the override commands, from the model.
+  'editor-core': ['overridePath', 'splitOverridePath'],
+  react: ['extensionCommand', 'overridePath', 'splitOverridePath'],
   ui: [],
 };
 
@@ -156,6 +157,8 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     // V-89 adds the dashes of a stroke as subpaths, for a host's own exporter.
     'joinedDashes',
     'layoutGridLines',
+    'overridePath',
+    'splitOverridePath',
     'svgToFragment',
   ],
   react: [
@@ -196,11 +199,13 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'importSvgFiles',
     'isImageFile',
     'isSvgFile',
+    'overridePath',
     'pickImageFiles',
     'placeImageFiles',
     'placeImagesFromPicker',
     'raiseImageNotice',
     'readImageHeader',
+    'splitOverridePath',
     'subscribeCopyAsNotices',
     'subscribeImageNotices',
     'useActivePage',

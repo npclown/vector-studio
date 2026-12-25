@@ -4,7 +4,7 @@ import {
   MAX_TREE_DEPTH,
   paragraphCount,
   paragraphsField,
-  sameTextStyle,
+  storedReferences,
   validateNode,
   type DocumentV8,
   type InstanceNodeV8,
@@ -12,7 +12,6 @@ import {
   type NodeV8,
   type SymbolNodeV8,
   type TextOverride,
-  type TextRun,
 } from '@vector-studio/model';
 import { fail, samePlacement, type CustomCheck, type Failure } from './draft.js';
 import { deepFreeze } from './freeze.js';
@@ -26,10 +25,18 @@ import {
   scaleAbout,
   type WritableTree,
 } from './resize.js';
+import {
+  foldInto,
+  mapsBelow,
+  nodesOf,
+  reachesNested,
+  sameRuns,
+  type NodeAt,
+  type OverrideMaps,
+} from './override-paths.js';
 import { nodeStrokes, overriddenStrokes, type RootAppearance } from './strokes.js';
 import {
   clipDepth,
-  documentTree,
   instanceClipBreaks,
   isContainer,
   isGroup,
@@ -37,12 +44,10 @@ import {
   isolationCount,
   nodePath,
   pageInstances,
-  sourceClipLevels,
-  sourceHeight,
-  sourceIsolationLevels,
+  contentLevels,
+  shownTree,
   treeDepth,
-  type SourceClipLevels,
-  type SourceIsolationLevels,
+  type ContentLevels,
 } from './tree.js';
 
 // Instance expansion (MVP M7 contract, section 3): the content of an instance is derived from
@@ -57,7 +62,9 @@ import {
 //
 // An instance inside a source (V-122 contract, section 3) is a leaf of that source's expansion,
 // overridden, mapped and mirrored as any other; its content is the expansion of that mapped node
-// against its own source, one level down, and so on (V122-X1).
+// against its own source, one level down, and so on (V122-X1). The instance's keys below it are
+// folded into it first (`foldInto`), so that node holds its effective component and overrides
+// (V122-X2) for everything that reads the expansion.
 
 /** Scene nodes the instances of one page may add (section 4.1; provisional, M7-Q13). */
 export const MAX_EXPANDED_NODES = 100_000;
@@ -81,14 +88,6 @@ export type Expansion = Readonly<{
    * `nodes` holds the source's own subtree only.
    */
   nested: ReadonlyMap<string, Expansion>;
-}>;
-
-/** What an instance's content adds below it, for the limits of V122-X3. */
-export type ContentLevels = Readonly<{
-  /** Tree levels of the deepest node. */
-  height: number;
-  clip: SourceClipLevels;
-  isolation: SourceIsolationLevels;
 }>;
 
 export type ExpansionResult =
@@ -124,14 +123,29 @@ type SourceState = Readonly<{
   children: readonly ChildState[];
   /** The direct child whose subtree holds each node of the source (M7-T3, V37-S3). */
   nodeChild: ReadonlyMap<string, ChildState>;
-  /** The states of the sources its instances name (V122-S4, X4). */
+  /** The states of the sources its instances store a reference to (V122-S4, X4). */
   nested: ReadonlyMap<string, SourceState>;
+  /** Scene nodes one instance of the source adds without the instances in it. */
+  own: number;
+  /** Scene nodes each instance in the source adds, by its ID (V122-S4). */
+  parts: ReadonlyMap<string, number>;
+  /** Whether an instance it reaches overrides below a nested instance (`reachesNested`). */
+  reaching: boolean;
   /** Scene nodes one instance of the source adds (section 4.1), nested ones included (V122-S4). */
   count: number;
 }>;
 
-/** What an instance overrides on one node: its runs (M7-T3) and its properties (V37-S3). */
-type ChildOverride = Readonly<{ text?: TextOverride; props?: NodeOverride }>;
+/**
+ * What an instance overrides on one node: its runs (M7-T3) and its properties (V37-S3), and on a
+ * nested instance what it overrides below it (V122-K1).
+ */
+type ChildOverride = Readonly<{
+  text?: TextOverride;
+  props?: NodeOverride;
+  below?: OverrideMaps;
+  /** On a swapped nested instance, the sizes `foldInto` reads: its stored and shown sources'. */
+  sizes?: readonly number[];
+}>;
 
 /** The overrides of an instance that apply inside one source child, in key order. */
 type Overrides = readonly (readonly [string, ChildOverride])[];
@@ -164,10 +178,14 @@ type Subtree = Readonly<{
 type Level = Readonly<{
   instance: InstanceNodeV8;
   source: SourceState;
+  /** The states of the sources its overrides name, by ID (V122-X4). */
+  swapped: ReadonlyMap<string, SourceState>;
   subtrees: readonly Subtree[];
   /** The levels of the instances in its content, by ID. */
   nested: ReadonlyMap<string, Level>;
   expansion: Expansion | Readonly<{ failed: string }>;
+  /** Whether it failed by the number of levels above it, which no other place shares. */
+  deep: boolean;
 }>;
 
 type Entry = Readonly<{ level: Level; result: ExpansionResult }>;
@@ -196,23 +214,13 @@ function sameObjects(a: readonly NodeV8[], b: readonly NodeV8[]): boolean {
   return a.length === b.length && a.every((node, i) => node === b[i]);
 }
 
-/** Whether two run lists are equal by value (the text and style of each run). */
-export function sameRuns(a: readonly TextRun[], b: readonly TextRun[]): boolean {
-  return (
-    a.length === b.length &&
-    a.every((run, i) => {
-      const other = b[i]!;
-      return run.text === other.text && sameTextStyle(run, other);
-    })
-  );
-}
-
 /** Whether two overrides of one node are equal by value (V37-X2), as `sameOverrides` compares. */
 function sameChildOverride(a: ChildOverride, b: ChildOverride): boolean {
   const text =
     a.text === b.text ||
     (a.text !== undefined && b.text !== undefined && sameRuns(a.text.runs, b.text.runs));
-  return text && (a.props === b.props || JSON.stringify(a.props) === JSON.stringify(b.props));
+  const equal = (x: unknown, y: unknown) => x === y || JSON.stringify(x) === JSON.stringify(y);
+  return text && equal(a.props, b.props) && equal(a.below, b.below) && equal(a.sizes, b.sizes);
 }
 
 /** What an instance draws of its source's own box (V87-S2: the radii are absent when square). */
@@ -258,7 +266,8 @@ export function mirroredAppearance(
 }
 
 /** `node` with `override` applied: the runs of a text node, then each property that fits it. */
-function applyOverride(node: NodeV8, override: ChildOverride): NodeV8 {
+function applyOverride(node: NodeV8, override: ChildOverride, nodeAt: NodeAt): NodeV8 {
+  if (node.type === 'instance') return foldInto(node, override.props, override.below, nodeAt);
   const next: Record<string, unknown> = { ...node };
   if (override.text !== undefined && node.type === 'text') {
     next.runs = override.text.runs;
@@ -328,10 +337,7 @@ export function sceneCount(objects: readonly NodeV8[]): number {
  * without (V35-P2, P3, V86-R4: a background per drawing fill, a border per stroke). An override that hides or
  * clears is not subtracted (conservative). `nodeAt` finds a node of the source subtree by ID.
  */
-export function overrideExtra(
-  instance: InstanceNodeV8,
-  nodeAt: (id: string) => NodeV8 | undefined,
-): number {
+export function overrideExtra(instance: InstanceNodeV8, nodeAt: NodeAt): number {
   const overrides = instance.overrides;
   // V109-R5: the instance's own effects can add shadow nodes to its frame unit.
   const own = spreadSceneBound('frame', instance.effects);
@@ -357,7 +363,7 @@ export function overrideExtra(
     }
     // V109-R5: overridden effects can add shadow nodes.
     const props = { fills, stroke, moreStrokes, effects } as NodeOverride;
-    const applied = applyOverride(node, { props });
+    const applied = applyOverride(node, { props }, nodeAt);
     extra += Math.max(0, count(applied) - count(node));
   }
   return extra;
@@ -394,11 +400,12 @@ function refitChanged(
 }
 
 /**
- * The expanded copies of one source child's subtree at scale `(sx, sy)` (M7-X1), each checked
- * with the model's field rules and, for a custom node, `check` (M7-X3). An overridden node takes
- * the override's fields, in the source's space, before the map (M7-T3, V37-X1). A flipped
- * instance mirrors the mapped copies last (V67-E4). At `(1, 1)` without a mirror the source's own
- * objects are the copies, an overridden node excepted.
+ * The expanded copies of one source child's subtree at scale `(sx, sy)` (M7-X1), each checked with
+ * the model's field rules and, for a custom node, `check` (M7-X3). An overridden node takes the
+ * override's fields, in the source's space, before the map (M7-T3, V37-X1). A flipped instance
+ * mirrors the mapped copies last (V67-E4). `nodeAt` finds the sources of the document, whose sizes
+ * a swapped nested instance takes (V122-X2); the groups around it then refit. At `(1, 1)` without a
+ * mirror the source's own objects are the copies, an overridden node excepted.
  */
 function expandSubtree(
   child: ChildState,
@@ -407,6 +414,7 @@ function expandSubtree(
   overrides: Overrides,
   mirror: Mirror | null,
   check: CustomCheck,
+  nodeAt: NodeAt,
 ): Subtree['nodes'] {
   let objects = child.objects;
   if (overrides.length > 0) {
@@ -414,30 +422,32 @@ function expandSubtree(
     // mapped one is (V37-X3).
     const byId = new Map(overrides);
     const applied: NodeV8[] = [];
+    let resized = false;
     for (const node of child.objects) {
       const override = byId.get(node.id);
       if (override === undefined) {
         applied.push(node);
         continue;
       }
-      const result = validateNode(applyOverride(node, override));
+      const result = validateNode(applyOverride(node, override, nodeAt));
       if (!result.ok) return { failed: node.id };
       const copy = deepFreeze(result.node);
       if (check(copy) !== null) return { failed: node.id };
       applied.push(copy);
+      if (!samePlacement(node, copy)) resized = true;
     }
     objects = applied;
+    if (resized) {
+      const local = localTree(objects);
+      refitChanged(local, child.id, new Map(child.objects.map((node) => [node.id, node])));
+      const fitted = checkedCopies(objects, local, check);
+      if ('failed' in fitted) return fitted;
+      objects = fitted;
+    }
   }
   if (sx === 1 && sy === 1 && mirror === null) return objects;
   const original = new Map(objects.map((node) => [node.id, node]));
-  const local = new Map(original);
-  const tree: WritableTree = {
-    node: (id) => local.get(id),
-    page: () => undefined,
-    set: (node) => {
-      local.set(node.id, node);
-    },
-  };
+  const tree = localTree(objects);
   // About the source's local origin, as a group resize maps its children (M7-X1).
   if (sx !== 1 || sy !== 1) {
     mapNode(tree, child.id, scaleAbout(sx, sy));
@@ -446,9 +456,30 @@ function expandSubtree(
   if (mirror !== null) {
     mirrorSymbolChild(tree, child.id, mirror.width, mirror.height, mirror.x, mirror.y);
   }
+  return checkedCopies(objects, tree, check);
+}
+
+/** A tree of `objects` alone, whose nodes can be written. */
+function localTree(objects: readonly NodeV8[]): WritableTree {
+  const local = new Map(objects.map((node) => [node.id, node]));
+  return {
+    node: (id) => local.get(id),
+    page: () => undefined,
+    set: (node) => {
+      local.set(node.id, node);
+    },
+  };
+}
+
+/** `objects` as `tree` holds them now, each changed one checked and frozen (M7-X3). */
+function checkedCopies(
+  objects: readonly NodeV8[],
+  tree: WritableTree,
+  check: CustomCheck,
+): Subtree['nodes'] {
   const out: NodeV8[] = [];
   for (const source of objects) {
-    const node = local.get(source.id)!;
+    const node = tree.node(source.id)!;
     if (node === source) {
       out.push(source);
       continue;
@@ -477,7 +508,7 @@ export class ExpansionCache {
   private checked = new Map<string, SourceState>();
   private readonly sources = new Map<string, SourceState>();
   private readonly entries = new Map<string, Entry>();
-  private readonly contentLevels = new WeakMap<SourceState, ContentLevels>();
+  private readonly measured = new WeakMap<Level, ContentLevels>();
   /** Subtrees expanded rather than reused so far; for tests of the reuse rule. */
   computed = 0;
 
@@ -494,7 +525,7 @@ export class ExpansionCache {
     const source = this.source(document, instance.symbol);
     if (source === null) return null;
     const entry = this.entries.get(id);
-    const level = this.level(entry?.level, instance, source);
+    const level = this.level(document, entry?.level, instance, source, 0);
     if (entry?.level === level) return entry.result;
     const { expansion } = level;
     const result: ExpansionResult = deepFreeze(
@@ -513,12 +544,30 @@ export class ExpansionCache {
 
   /**
    * The expansion of `instance`, a document node or a mapped copy inside another expansion,
-   * against `source` (V122-X1); `previous` is its last one, reused where it still holds.
+   * against `source` (V122-X1); `previous` is its last one, reused where it still holds. `above`
+   * counts the instances it is nested in. Each adds a tree level at least, so more than
+   * `MAX_TREE_DEPTH` of them fail here (V122-X3) and the recursion stays bounded.
    */
-  private level(previous: Level | undefined, instance: InstanceNodeV8, source: SourceState): Level {
-    if (previous?.instance === instance && previous.source === source) return previous;
+  private level(
+    document: DocumentV8,
+    previous: Level | undefined,
+    instance: InstanceNodeV8,
+    source: SourceState,
+    above: number,
+  ): Level {
+    const swapped = this.swapped(document, instance);
+    if (
+      previous?.instance === instance &&
+      previous.source === source &&
+      !previous.deep &&
+      swapped.size === previous.swapped.size &&
+      [...swapped].every(([symbol, state]) => previous.swapped.get(symbol) === state)
+    ) {
+      return previous;
+    }
+    const nodeAt = nodesOf(document);
     const { sx, sy } = scaleOf(instance, source.node);
-    const overrides = overridesByChild(instance, source);
+    const overrides = overridesByChild(instance, source, nodeAt);
     const mirror = mirrorOf(instance);
     // The reuse key is the scale and the mirror: under M7-Q4 (c) a subtree's copies are a pure
     // function of its nodes and those. If M7-Q4 ever switches to (a) (constraints), the key must
@@ -549,7 +598,7 @@ export class ExpansionCache {
           sy,
           overrides: applied,
           mirror,
-          nodes: expandSubtree(child, sx, sy, applied, mirror, this.check),
+          nodes: expandSubtree(child, sx, sy, applied, mirror, this.check, nodeAt),
         };
       }
       subtrees.push(subtree);
@@ -561,14 +610,22 @@ export class ExpansionCache {
     }
     const levels = new Map<string, Level>();
     const nested = new Map<string, Expansion>();
+    let deep = false;
     if (failed === null && source.nested.size > 0) {
       for (const node of nodes.values()) {
         if (node.type !== 'instance') continue;
         // Absent only for a source in a reference cycle or missing, which no valid document has.
-        const inner = source.nested.get(node.symbol);
+        const inner = source.nested.get(node.symbol) ?? swapped.get(node.symbol);
         if (inner === undefined) continue;
-        const level = this.level(previous?.nested.get(node.id), node, inner);
+        if (above === MAX_TREE_DEPTH) {
+          failed = node.id;
+          deep = true;
+          break;
+        }
+        const last = previous?.nested.get(node.id);
+        const level = this.level(document, last, node, inner, above + 1);
         levels.set(node.id, level);
+        deep = level.deep;
         if ('failed' in level.expansion) {
           failed = `${node.id}\u0000${level.expansion.failed}`;
           break;
@@ -576,9 +633,10 @@ export class ExpansionCache {
         nested.set(node.id, level.expansion);
       }
     }
-    return {
+    const next: Level = {
       instance,
       source,
+      swapped,
       subtrees,
       nested: levels.size === 0 ? NO_NESTED : levels,
       expansion: deepFreeze(
@@ -590,48 +648,128 @@ export class ExpansionCache {
             }
           : { failed },
       ),
+      deep,
     };
+    // The same content keeps its levels, as when an instance only moves (V122-X3).
+    const levelsBefore = previous === undefined ? undefined : this.measured.get(previous);
+    if (
+      levelsBefore !== undefined &&
+      previous!.source === source &&
+      subtrees.every((subtree, i) => subtree === previous!.subtrees[i]) &&
+      [...levels].every(([id, level]) => previous!.nested.get(id) === level)
+    ) {
+      this.measured.set(next, levelsBefore);
+    }
+    return next;
+  }
+
+  /** The states of the sources the overrides of `instance` name (V122-K2). */
+  private swapped(
+    document: DocumentV8,
+    instance: InstanceNodeV8,
+  ): ReadonlyMap<string, SourceState> {
+    if (instance.overrides === undefined) return NO_NESTED;
+    let out: Map<string, SourceState> | null = null;
+    for (const { symbol } of Object.values(instance.overrides)) {
+      const state = symbol === undefined ? null : this.source(document, symbol);
+      if (state !== null) (out ??= new Map()).set(state.node.id, state);
+    }
+    return out ?? NO_NESTED;
   }
 
   /**
-   * What the content of instance `id` adds below it (V122-X3), or null when `id` is not an
-   * instance of a source. It does not depend on where the instance sits, and is kept while no
-   * source it reaches changes.
+   * What the content of instance `id` adds below it (V122-X3), with the components and overrides
+   * its nested instances show, or null when `id` has no valid expansion. It does not depend on
+   * where the instance sits, and is kept while nothing it reaches changes.
    */
   levels(document: DocumentV8, id: string): ContentLevels | null {
-    this.use(document);
-    const instance = Object.hasOwn(document.nodes, id) ? document.nodes[id]! : undefined;
-    if (instance?.type !== 'instance') return null;
-    const source = this.source(document, instance.symbol);
-    if (source === null) return null;
-    let levels = this.contentLevels.get(source);
-    if (levels === undefined) {
-      const tree = documentTree(document);
-      levels = {
-        height: sourceHeight(tree, instance.symbol),
-        clip: sourceClipLevels(tree, instance.symbol),
-        isolation: sourceIsolationLevels(tree, instance.symbol),
-      };
-      this.contentLevels.set(source, levels);
-    }
+    const result = this.expand(document, id);
+    if (result === null || !result.ok) return null;
+    return this.levelsOf(document, this.entries.get(id)!.level);
+  }
+
+  private levelsOf(document: DocumentV8, level: Level): ContentLevels {
+    const known = this.measured.get(level);
+    if (known !== undefined) return known;
+    const inner = new Map(
+      [...level.nested].map(([id, below]) => [id, this.levelsOf(document, below)] as const),
+    );
+    const { nodes } = level.expansion as Expansion;
+    const levels = contentLevels(
+      shownTree(document, (id) => nodes.get(id)),
+      level.source.node.id,
+      (id) => inner.get(id),
+    );
+    this.measured.set(level, levels);
     return levels;
   }
 
   /**
+   * Whether instance `id` overrides below a nested instance, or reaches an instance that does: its
+   * content can then be deeper than the stored components say (V122-X3).
+   */
+  reaching(document: DocumentV8, id: string): boolean {
+    this.use(document);
+    const instance = Object.hasOwn(document.nodes, id) ? document.nodes[id]! : undefined;
+    if (instance?.type !== 'instance') return false;
+    return reachesNested(instance) || this.source(document, instance.symbol)?.reaching === true;
+  }
+
+  /**
    * Scene nodes one instance of `symbol` adds in `document` (section 4.1), or 0: its content
-   * through nested instances, read without expanding any (V122-S4), and with `instance` what that
-   * instance's own overrides and effects add. The content's count stops just above the caps.
+   * through nested instances and the components they show, read without expanding any (V122-S4),
+   * and with `instance` what that instance's own overrides and effects add. The content's count
+   * stops just above the caps.
    */
   count(document: DocumentV8, symbol: string, instance?: InstanceNodeV8): number {
     this.use(document);
-    const base = this.source(document, symbol)?.count ?? 0;
-    if (instance === undefined) return base;
-    return (
-      base +
-      overrideExtra(instance, (id) =>
-        Object.hasOwn(document.nodes, id) ? document.nodes[id] : undefined,
-      )
-    );
+    const source = this.source(document, symbol);
+    if (instance === undefined) return source?.count ?? 0;
+    this.swapped(document, instance);
+    return this.instanceCount(document, instance);
+  }
+
+  /**
+   * What `instance` adds, its sources being in `checked`. Without a key below a nested instance it
+   * is the count of its source; with one, the nested instances those keys reach are counted as
+   * they show, and the others as they are stored. A walk ends above the caps, and below
+   * `MAX_TREE_DEPTH` nested instances, which `level` refuses.
+   */
+  private instanceCount(document: DocumentV8, instance: InstanceNodeV8): number {
+    const nodeAt = nodesOf(document);
+    let total = 0;
+    const visit = (shown: InstanceNodeV8, above: number) => {
+      const source = this.checked.get(shown.symbol);
+      total += overrideExtra(shown, (id) =>
+        source === undefined || id === shown.symbol || source.nodeChild.has(id)
+          ? nodeAt(id)
+          : undefined,
+      );
+      if (source === undefined) return;
+      if (!reachesNested(shown)) {
+        total += source.count;
+        return;
+      }
+      total += source.own;
+      const below = mapsBelow(shown);
+      for (const { instances } of source.children) {
+        for (const nested of instances) {
+          if (total > MAX_EXPANDED_NODES_TOTAL) return;
+          const symbol = shown.overrides?.[nested.id]?.symbol;
+          const maps = below.get(nested.id);
+          if (symbol === undefined && maps === undefined) {
+            total += source.parts.get(nested.id)!;
+          } else if (above < MAX_TREE_DEPTH) {
+            visit(
+              foldInto(nested, symbol === undefined ? undefined : { symbol }, maps, nodeAt),
+              above + 1,
+            );
+          }
+        }
+      }
+    };
+    visit(instance, 0);
+    return total;
   }
 
   /** Starts a new document: drops the entries of nodes it no longer holds. */
@@ -673,9 +811,9 @@ export class ExpansionCache {
         open.set(next, children);
         const before = stack.length;
         for (const { instances } of children) {
-          for (const { symbol } of instances) {
-            if (this.checked.has(symbol) || open.has(symbol) || symbolAt(symbol) === null) continue;
-            stack.push(symbol);
+          for (const { target } of instances.flatMap(storedReferences)) {
+            if (this.checked.has(target) || open.has(target) || symbolAt(target) === null) continue;
+            stack.push(target);
           }
         }
         if (stack.length > before) continue;
@@ -712,9 +850,9 @@ export class ExpansionCache {
   ): SourceState {
     const nested = new Map<string, SourceState>();
     for (const { instances } of children) {
-      for (const { symbol } of instances) {
-        const inner = this.checked.get(symbol);
-        if (inner !== undefined) nested.set(symbol, inner);
+      for (const { target } of instances.flatMap(storedReferences)) {
+        const inner = this.checked.get(target);
+        if (inner !== undefined) nested.set(target, inner);
       }
     }
     const previous = this.sources.get(node.id);
@@ -729,16 +867,18 @@ export class ExpansionCache {
     }
     const nodeChild = new Map<string, ChildState>();
     // The instance's outer and content nodes, and its background and border when present.
-    let count = frameSceneCount(node.fills, nodeStrokes(node), node.effects);
+    let own = frameSceneCount(node.fills, nodeStrokes(node), node.effects);
+    let count = 0;
+    const parts = new Map<string, number>();
+    let reaching = [...nested.values()].some((inner) => inner.reaching);
     for (const child of children) {
       for (const object of child.objects) nodeChild.set(object.id, child);
-      count += child.count;
+      own += child.count;
       for (const instance of child.instances) {
-        count +=
-          (nested.get(instance.symbol)?.count ?? 0) +
-          overrideExtra(instance, (id) =>
-            Object.hasOwn(document.nodes, id) ? document.nodes[id] : undefined,
-          );
+        const part = this.instanceCount(document, instance);
+        parts.set(instance.id, part);
+        count += part;
+        if (reachesNested(instance)) reaching = true;
       }
     }
     const state: SourceState = {
@@ -746,7 +886,10 @@ export class ExpansionCache {
       children,
       nodeChild,
       nested: nested.size === 0 ? NO_NESTED : nested,
-      count: Math.min(count, MAX_EXPANDED_NODES_TOTAL + 1),
+      own,
+      parts,
+      reaching,
+      count: Math.min(own + count, MAX_EXPANDED_NODES_TOTAL + 1),
     };
     this.sources.set(node.id, state);
     return state;
@@ -757,8 +900,10 @@ export class ExpansionCache {
 function overridesByChild(
   instance: InstanceNodeV8,
   source: SourceState,
+  nodeAt: NodeAt,
 ): Map<ChildState, [string, ChildOverride][]> {
-  const merged = new Map<string, { text?: TextOverride; props?: NodeOverride }>();
+  type Mutable = { -readonly [K in keyof ChildOverride]: ChildOverride[K] };
+  const merged = new Map<string, Mutable>();
   const entry = (key: string) => {
     let value = merged.get(key);
     if (value === undefined) merged.set(key, (value = {}));
@@ -769,15 +914,26 @@ function overridesByChild(
   }
   const props = instance.overrides ?? {};
   for (const key of Object.keys(props)) entry(key).props = props[key]!;
+  for (const [key, maps] of mapsBelow(instance)) entry(key).below = maps;
   const out = new Map<ChildState, [string, ChildOverride][]>();
   for (const key of [...merged.keys()].sort()) {
     // A valid document has no key outside its source (M7-T3); any other key is ignored, and the
     // source's own key is read by `sourceAppearance`.
     const child = source.nodeChild.get(key);
+    // Below a nested instance a key that fits nothing is ignored too (V122-K3): `mapsBelow` gives
+    // no path, and `applyOverride` reads only the fields its node takes.
     if (child === undefined) continue;
     let list = out.get(child);
     if (list === undefined) out.set(child, (list = []));
-    list.push([key, merged.get(key)!]);
+    const override = merged.get(key)!;
+    const node = nodeAt(key);
+    if (node?.type === 'instance' && override.props?.symbol !== undefined) {
+      override.sizes = [node.symbol, override.props.symbol].flatMap((symbol) => {
+        const frame = nodeAt(symbol)?.frame;
+        return frame === undefined ? [] : [frame.width, frame.height];
+      });
+    }
+    list.push([key, override]);
   }
   return out;
 }
@@ -870,6 +1026,10 @@ export function expansionFailure(
   for (let i = 0; i < end; i += 1) {
     const result = cache.expand(document, instances[i]!);
     if (result !== null && !result.ok) return fail(result.code, result.path);
+    // V122-X3: only a component or look shown through an override can pass the limits here.
+    if (!cache.reaching(document, instances[i]!)) continue;
+    const deep = expansionDepthFailure(document, cache, [instances[i]!]);
+    if (deep !== null) return deep;
   }
   return crossing === null ? null : fail('editor.expansion-limit', nodePath(crossing));
 }
@@ -878,15 +1038,14 @@ export function expansionFailure(
  * The first of `instances` whose content passes the tree depth, the clip depth or the isolation
  * limit where the instance sits (V122-X3), as an invalid expansion, or null. The levels come from
  * the cache and the comparison is made here, since an instance can move without its content
- * changing. For stored `symbol` fields V122-S3 answers the same limits first with its own codes,
- * so nothing calls this until an override can swap a nested instance's component (unit U4).
+ * changing. For stored `symbol` fields V122-S3 answers the same limits first, with its own codes.
  */
 export function expansionDepthFailure(
   document: DocumentV8,
   cache: ExpansionCache,
   instances: Iterable<string>,
 ): Failure | null {
-  const tree = documentTree(document);
+  const tree = shownTree(document);
   for (const id of instances) {
     const levels = cache.levels(document, id);
     if (levels === null) continue;

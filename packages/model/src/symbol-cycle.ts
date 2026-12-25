@@ -1,8 +1,29 @@
+import type { InstanceNodeV8 } from './types.js';
+
 // Reference cycles between components (V-122 contract, V122-S2): shared by the document reader,
 // the clipboard and the commands of `editor-core`.
 
 /** A stored reference: the source it sits in, the source it names. */
 export type SourceReference = Readonly<{ holder: string; target: string }>;
+
+/** One component an instance names, and the field that names it, relative to the node. */
+export type StoredReference = Readonly<{ target: string; field: readonly string[] }>;
+
+/** V122-S2: what an instance names: its `symbol`, then the overrides' in key order. */
+export function storedReferences({
+  symbol,
+  overrides,
+}: Pick<InstanceNodeV8, 'symbol' | 'overrides'>): readonly StoredReference[] {
+  const own = { target: symbol, field: ['symbol'] };
+  if (overrides === undefined) return [own];
+  const shown = Object.keys(overrides)
+    .sort()
+    .flatMap((key) => {
+      const target = overrides[key]!.symbol;
+      return target === undefined ? [] : [{ target, field: ['overrides', key, 'symbol'] }];
+    });
+  return [own, ...shown];
+}
 
 /**
  * The first of `wanted` (all of `references` by default) that is part of a cycle, or null. A

@@ -106,7 +106,12 @@ export const cycleNotice = (result: CommandResult | null): string | null =>
 /** V101-S1: the component of instance `id`: its source's set, else its source; null for none. */
 export function componentOfInstance(document: DocumentV8, id: string): string | null {
   const instance = nodeAt(document, id);
-  const source = instance?.type === 'instance' ? nodeAt(document, instance.symbol) : undefined;
+  return instance?.type === 'instance' ? componentOfSource(document, instance.symbol) : null;
+}
+
+/** The component that symbol `id` belongs to: its set, else itself; null for none. */
+export function componentOfSource(document: DocumentV8, id: string): string | null {
+  const source = nodeAt(document, id);
   if (source?.type !== 'symbol') return null;
   return nodeAt(document, source.parent)?.type === 'symbolSet' ? source.parent : source.id;
 }

@@ -1,5 +1,6 @@
 import { FORMAT_REVISION } from './format-revision.js';
-import { cyclicReference } from './symbol-cycle.js';
+import { isOverridePath, isOverridePathForm } from './override-path.js';
+import { cyclicReference, storedReferences } from './symbol-cycle.js';
 import { MAX_DEPTH, scanJson } from './json-scan.js';
 import { LIMIT_KEYS } from './layout-limits.js';
 import {
@@ -1522,16 +1523,27 @@ function readRuns(value: unknown, path: Path, styles: boolean): TextRun[] {
  * read in UTF-16 code unit order of the keys and returned in that order. Whether each key names a
  * text node of the instance's source is a tree rule (`readTree`).
  */
-function readOverrides(value: unknown, path: Path, styles: boolean): Record<string, TextOverride> {
+function readOverrides(
+  value: unknown,
+  path: Path,
+  styles: boolean,
+  paths: boolean,
+): Record<string, TextOverride> {
   if (!isPlainObject(value)) invalid(path);
   const keys = Object.keys(value).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
   // fromEntries defines own properties, so a "__proto__" key stays data.
   return Object.fromEntries(
     keys.map((key) => {
+      if (paths) checkOverridePath(key, [...path, key]);
       const record = readRecord(value[key], ['runs'], [...path, key]);
       return [key, { runs: readRuns(record.runs, [...path, key, 'runs'], styles) }];
     }),
   );
+}
+
+/** V122-K3: a path key has 2 to 16 non-empty IDs; whether it resolves is not checked. */
+function checkOverridePath(key: string, at: Path): void {
+  if (isOverridePath(key) && !isOverridePathForm(key)) invalid(at);
 }
 
 /** The most entries of one variant, and the most UTF-16 units of a name or a value (V37-S2). */
@@ -1598,6 +1610,11 @@ function readOverrideTargets(
   symbolAbove: ReadonlyMap<string, string>,
 ): void {
   for (const [name, override] of Object.entries(overrides)) {
+    // V122-K3: a path key may name nothing; only the component it shows must exist.
+    if (isOverridePath(name)) {
+      readOverrideSymbol(key, name, override, nodes);
+      continue;
+    }
     const target = Object.hasOwn(nodes, name) ? nodes[name]! : undefined;
     const isSource = name === source;
     if (target === undefined || (!isSource && symbolAbove.get(name) !== source)) {
@@ -1608,11 +1625,28 @@ function readOverrideTargets(
       // V86-S3: `moreStrokes` applies to every node with a `stroke`, whether it has a list or not.
       const needed = field === 'moreStrokes' ? 'stroke' : field;
       const own = needed === 'fills' || needed === 'stroke';
-      if (own ? !(needed in target) : isSource) {
+      const fits =
+        field === 'symbol' ? target.type === 'instance' : own ? needed in target : !isSource;
+      if (!fits) {
         throw new Failure('document.invalid-field', ['nodes', key, 'overrides', name, field]);
       }
     }
+    readOverrideSymbol(key, name, override, nodes);
   }
+}
+
+/** V122-K2: the component an override shows is a symbol of the document (as M7-S2). */
+function readOverrideSymbol(
+  key: string,
+  name: string,
+  { symbol }: NodeOverride,
+  nodes: Readonly<Record<string, NodeV8>>,
+): void {
+  if (symbol === undefined) return;
+  const at = ['nodes', key, 'overrides', name, 'symbol'];
+  const target = Object.hasOwn(nodes, symbol) ? nodes[symbol]! : undefined;
+  if (target === undefined) throw new Failure('document.dangling-reference', at);
+  if (target.type !== 'symbol') throw new Failure('document.invalid-symbol', at);
 }
 
 /**
@@ -1771,6 +1805,7 @@ const OVERRIDE_FIELDS = [
   'opacity',
   'visible',
   'effects',
+  'symbol',
 ] as const;
 
 /**
@@ -1786,6 +1821,7 @@ function readNodeOverrides(value: unknown, path: Path): Record<string, NodeOverr
       .map((key) => {
         const entry = value[key];
         const at = [...path, key];
+        checkOverridePath(key, at);
         if (!isPlainObject(entry)) invalid(at);
         for (const field of Object.keys(entry)) {
           if (!(OVERRIDE_FIELDS as readonly string[]).includes(field)) invalid([...at, field]);
@@ -1816,6 +1852,9 @@ function readNodeOverrides(value: unknown, path: Path): Record<string, NodeOverr
         }
         if (Object.hasOwn(entry, 'effects')) {
           result.effects = readEffects(entry.effects, [...at, 'effects'], EFFECT_KINDS_V8);
+        }
+        if (Object.hasOwn(entry, 'symbol')) {
+          result.symbol = readIdV2(entry.symbol, [...at, 'symbol']);
         }
         return [key, result];
       }),
@@ -2482,6 +2521,7 @@ function readNodeFields(
               record.textOverrides,
               [...path, 'textOverrides'],
               schema.textStyles === 'read',
+              schema.nesting === 'read',
             )
           : {};
       return { ...base, type, symbol, textOverrides };
@@ -2925,10 +2965,18 @@ function readTree(value: Record<string, unknown>, schema: Schema, references: bo
     const target = Object.hasOwn(nodes, node.symbol) ? nodes[node.symbol] : undefined;
     return target?.type === 'symbol' ? [{ key, holder, target: node.symbol }] : [];
   });
-  const cyclic = nesting ? cyclicReference(held) : null;
-  if (cyclic !== null) {
-    throw new Failure('document.symbol-cycle', ['nodes', cyclic.key, 'symbol']);
-  }
+  // V122-S2 reads the components of overrides too, an instance's own `symbol` first.
+  const stored = entries.flatMap(([key, node]) => {
+    const holder = symbolAbove.get(key);
+    if (node.type !== 'instance' || holder === undefined) return [];
+    return storedReferences(node).map(({ target, field }) => ({
+      holder,
+      target,
+      at: ['nodes', key, ...field],
+    }));
+  });
+  const cyclic = nesting ? cyclicReference(stored) : null;
+  if (cyclic !== null) throw new Failure('document.symbol-cycle', cyclic.at);
 
   // M7-S3: no symbol inside a symbol. A text node may be (M7-T1). V37-S1, in the same pass: a set
   // holds only symbols and is never inside a symbol or a set.
@@ -2966,6 +3014,8 @@ function readTree(value: Record<string, unknown>, schema: Schema, references: bo
     for (const [key, node] of entries) {
       if (node.type !== 'instance' || !('textOverrides' in node)) continue;
       for (const name of Object.keys(node.textOverrides)) {
+        // V122-K3: a path key may name nothing.
+        if (nesting && isOverridePath(name)) continue;
         const target = Object.hasOwn(nodes, name) ? nodes[name]! : undefined;
         if (target?.type !== 'text' || symbolAbove.get(name) !== node.symbol) {
           throw new Failure('document.invalid-symbol', ['nodes', key, 'textOverrides', name]);

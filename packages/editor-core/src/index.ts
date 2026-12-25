@@ -17,6 +17,11 @@ export {
 export { joinedDashes } from './joined-dashes.js';
 export { starExtension, type StarCreateArgs } from './star.js';
 export { extensionCommand, type ExtensionCommandBuilder } from './extension-command.js';
+/**
+ * The keys of an instance's `textOverrides` and `overrides` that name a layer inside nested
+ * instances, as the override commands take them in `node` (V-122 contract, V122-K1 and U6).
+ */
+export { overridePath, splitOverridePath } from '@vector-studio/model';
 export {
   isSvgText,
   svgToFragment,

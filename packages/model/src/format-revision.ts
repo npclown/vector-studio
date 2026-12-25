@@ -1,3 +1,4 @@
+import { isOverridePath } from './override-path.js';
 import type { DocumentV8 } from './types.js';
 
 // V-121 contract (docs/plans/viz-v121-newer-documents-contract.md), F1 to F4: the format revision
@@ -10,7 +11,7 @@ import type { DocumentV8 } from './types.js';
  * before it would refuse (a new key, a new value, a wider range, a new node type) raises this by
  * one and adds its entry to `REVISION_RULES`, in the same change (V121-F4).
  */
-export const FORMAT_REVISION = 2;
+export const FORMAT_REVISION = 3;
 
 /** One addition to the format: its revision, its plan item, and whether a document uses it. */
 export type RevisionRule = Readonly<{
@@ -41,9 +42,26 @@ function holdsNestedInstance({ nodes }: DocumentV8): boolean {
   return false;
 }
 
+/** V122-K1, K2: whether an instance holds a path key or an override of a nested component. */
+function holdsNestedOverride({ nodes }: DocumentV8): boolean {
+  for (const id in nodes) {
+    if (!Object.hasOwn(nodes, id)) continue;
+    const node = nodes[id]!;
+    if (node.type !== 'instance') continue;
+    if (Object.keys(node.textOverrides).some(isOverridePath)) return true;
+    const { overrides } = node;
+    if (overrides === undefined) continue;
+    for (const key of Object.keys(overrides)) {
+      if (isOverridePath(key) || overrides[key]!.symbol !== undefined) return true;
+    }
+  }
+  return false;
+}
+
 /** V121-F4: one entry per revision above 1, in order. */
 export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 2, item: 'V-122 nested instance', uses: holdsNestedInstance },
+  { revision: 3, item: 'V-122 nested override', uses: holdsNestedOverride },
 ];
 
 /** V121-F2: the lowest revision a reader needs for `document`; 1 when it uses no addition. */

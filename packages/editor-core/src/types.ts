@@ -1446,12 +1446,12 @@ export type Query =
   /**
 
    * The deepest visible source node of the instance `id` under `point` (page space), or null
-   * (V-37 section 6.3); for a point in an instance that the source holds, that instance (V122-X7).
+   * (V-37 section 6.3): one inside nested instances by its path key (V122-K1, `overridePath`).
    */
   | Readonly<{ type: 'instanceLayerAt'; id: string; point: PagePoint }>
   /**
    * The page-space corners of the rotated frame of source node `node` as the expansion of
-   * instance `id` places it, or null (V-37 section 6.3).
+   * instance `id` places it, or null (V-37 section 6.3); `node` may be a path key (V122-K1).
    */
   | Readonly<{ type: 'instanceLayerCorners'; id: string; node: string }>;
 

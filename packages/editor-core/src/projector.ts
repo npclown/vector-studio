@@ -48,6 +48,7 @@ import {
   MAX_FILLS,
   MAX_STROKES,
   isImagePaint,
+  storedReferences,
 } from '@vector-studio/model';
 import { ExpansionCache, sourceAppearance, type Expansion } from './expansion.js';
 import { localTransform, multiply, type Matrix } from './geometry.js';
@@ -2480,11 +2481,14 @@ export class SceneProjector {
       const found =
         node !== undefined &&
         (node.type === 'text' ||
-          (node.type === 'instance' && hasText(node.symbol)) ||
+          shownHasText(node) ||
           ('children' in node && node.children.some(hasText)));
       holdsText.set(id, found);
       return found;
     };
+    // An override can show another component at any level below the instance (V122-K2).
+    const shownHasText = (node: NodeV8): boolean =>
+      node.type === 'instance' && storedReferences(node).some(({ target }) => hasText(target));
     const affects = (node: NodeV8): boolean =>
       node.type === 'text' && (stale === null || stale(node));
     let changed = false;
@@ -2496,8 +2500,7 @@ export class SceneProjector {
         changed = true;
       } else if (entry.instance !== undefined && hasText(id)) {
         // Without a filter also the instances whose text was left out, which has no entry.
-        const renews = (node: NodeV8) =>
-          stale === null && node.type === 'instance' && hasText(node.symbol);
+        const renews = (node: NodeV8) => stale === null && shownHasText(node);
         const next = invalidated(entry, renews, affects);
         if (next === entry) continue;
         this.memo.set(id, next);

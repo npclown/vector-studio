@@ -137,4 +137,12 @@ export type * from './types.js';
 export { isColor, samePaint } from './paint.js';
 export { FORMAT_REVISION } from './format-revision.js';
 // For `editor-core` only, which shares the search (V122-S2); a host reads the codes instead.
-export { cyclicReference, type SourceReference } from './symbol-cycle.js';
+export {
+  cyclicReference,
+  storedReferences,
+  type SourceReference,
+  type StoredReference,
+} from './symbol-cycle.js';
+export { isOverridePath, MAX_OVERRIDE_PATH } from './override-path.js';
+// V122-K1: the keys of an instance's `textOverrides` and `overrides`.
+export { overridePath, splitOverridePath } from './override-path.js';

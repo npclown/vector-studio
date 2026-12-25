@@ -564,6 +564,8 @@ describe('M5-A03 model stays unchanged and import-free', () => {
       // V-78: the keys of the size limits.
       'layout-limits.ts',
       // V-85: the kind and equality of a paint.
+      // V-122: the keys of overrides that reach into nested instances.
+      'override-path.ts',
       'paint.ts',
       'parse.ts',
       'serialize.ts',

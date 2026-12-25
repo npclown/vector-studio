@@ -17,7 +17,7 @@ import type { ExpansionCache } from './expansion.js';
 import { rotate } from './geometry.js';
 import { hasInnerContentBox } from './content-box.js';
 import { boundsOf } from './hit-test.js';
-import { remappedOverrides } from './instance-text.js';
+import { nodesOf, renamedReferences } from './override-paths.js';
 import { mapNodeInPageSpace, mirrorContent, scaleAbout } from './resize.js';
 import {
   ancestors,
@@ -486,7 +486,12 @@ function buildDuplicate(
   const draft = new Draft(document);
   for (const id of originals) {
     const node = document.nodes[id]!;
-    const copy = renamed(node, rootSet.has(id) ? node.parent : copyOf.get(node.parent)!, copyOf);
+    const copy = renamed(
+      document,
+      node,
+      rootSet.has(id) ? node.parent : copyOf.get(node.parent)!,
+      copyOf,
+    );
     if (rootSet.has(id)) copy.frame = translated(tree, node, offset.x, offset.y);
     draft.set(copy as NodeV8);
   }
@@ -517,21 +522,18 @@ function buildDuplicate(
 /**
  * A copy of `node` under `parent` with its own ID and every node reference renamed by `copyOf`. A
  * copied instance refers to the copy of its source when the source is copied too, else to the
- * same source (M7 contract, section 6, M7-Q10 (a)).
+ * same source (M7 contract, section 6, M7-Q10 (a)), and so do its overrides (V122-C5).
  */
 function renamed(
+  document: DocumentV8,
   node: NodeV8,
   parent: string,
   copyOf: ReadonlyMap<string, string>,
 ): Record<string, unknown> {
-  const copy: Record<string, unknown> = { ...node, id: copyOf.get(node.id)!, parent };
+  // An instance's overrides then name the copies of the source's nodes (M6a section 9, M7-T3).
+  const own = node.type === 'instance' ? renamedReferences(nodesOf(document), node, copyOf) : node;
+  const copy: Record<string, unknown> = { ...own, id: copyOf.get(node.id)!, parent };
   if (isContainer(node)) copy.children = node.children.map((child) => copyOf.get(child)!);
-  if (node.type === 'instance' && copyOf.has(node.symbol)) {
-    copy.symbol = copyOf.get(node.symbol);
-    // Its overrides then name the copies of the source's text nodes (M6a section 9, M7-T3).
-    copy.textOverrides = remappedOverrides(node.textOverrides, copyOf);
-    if (node.overrides !== undefined) copy.overrides = remappedOverrides(node.overrides, copyOf);
-  }
   return copy;
 }
 
@@ -567,7 +569,7 @@ export function duplicatePage(
     const draft = new Draft(document);
     for (const id of originals.slice(1)) {
       const node = document.nodes[id]!;
-      draft.setChecked(renamed(node, copyOf.get(node.parent)!, copyOf) as NodeV8, true);
+      draft.setChecked(renamed(document, node, copyOf.get(node.parent)!, copyOf) as NodeV8, true);
     }
     const children = page.children.map((child) => copyOf.get(child)!);
     const copy = { ...page, id: ids[0]!, name, children };

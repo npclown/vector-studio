@@ -400,9 +400,22 @@ test('V48-A04 renders no row while the target is unchanged', async ({ page }) =>
   await expect(line(page)).toHaveAttribute('data-gap', '2');
   expect((await counts()).layers).toBeGreaterThan(0);
   expect((await counts())['layer-row'] ?? 0).toBe(0);
+  const closed = (await read(page)).ids.G!;
   await page.mouse.move(target.x, (await at(page, 'G', 0.5)).y);
-  await expect(await row(page, 'G')).toHaveAttribute('data-drop', 'inside');
-  expect((await counts())['layer-row']).toBe(1);
+  // Read with the attribute in one call: `G` is closed and opens after a rest of 600 ms, which
+  // renders every row.
+  const rendered = await page.waitForFunction(
+    (id) =>
+      document.querySelector(`[data-testid="layer-${id}"]`)?.getAttribute('data-drop') === 'inside'
+        ? {
+            rows: (window as unknown as { __v48Counts: Record<string, number> }).__v48Counts[
+              'layer-row'
+            ],
+          }
+        : null,
+    closed,
+  );
+  expect(await rendered.jsonValue()).toEqual({ rows: 1 });
   await page.mouse.up();
 });
 

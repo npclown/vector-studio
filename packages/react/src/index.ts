@@ -91,11 +91,18 @@ export {
    * it imports `@vector-studio/editor-core` instead.
    */
   extensionCommand,
+  /**
+   * `overridePath` joins the node IDs of an override key, and `splitOverridePath` gives them back
+   * (V-122 contract, V122-K1): the key names a layer inside nested instances, for `node` of
+   * `setInstanceOverride`, `resetInstanceOverrides`, `setInstanceText` and `clearInstanceText`.
+   */
+  overridePath,
+  splitOverridePath,
 } from '@vector-studio/editor-core';
 
 // MVP M8 contract, M8-T2 and M8-T3: every type export of `editor-core`, type only and with its
 // name unchanged, so a consumer of this package alone can name every type of the public API.
-// Values other than `extensionCommand` are not re-exported, not even as type-only names.
+// Values other than those above are not re-exported, not even as type-only names.
 // `tests/unit/m8-u2-react-api.test.ts` compares this list with the exports of `editor-core`'s
 // built entry and compiles a consumer of this entry that names every type in its reach.
 export type {

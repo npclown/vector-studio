@@ -1,6 +1,11 @@
 import { hasVisibleFill } from './fills.js';
 import type { DocumentV8, Frame, NodeV8, PathData, PathVerb, Stroke } from '@vector-studio/model';
-import { cornerRadiiOf } from '@vector-studio/model';
+import {
+  cornerRadiiOf,
+  MAX_OVERRIDE_PATH,
+  overridePath,
+  splitOverridePath,
+} from '@vector-studio/model';
 import {
   apply,
   boundsOfPoints,
@@ -496,8 +501,8 @@ function unitOf(x: number, y: number, frame: Frame): PagePoint {
  * mask group or a mask source. An instance is visited as a frame with its source's fill and
  * stroke, and once for each hit of a node of its expansion (M7 contract, section 4.3); with an
  * invalid expansion (M7-X3) only its background and border are hit. `take` returns true to stop;
- * it gets the instance ID and, for a hit of its expansion, the source node ID as `layer`: for a
- * hit in the content of a nested instance, the ID of the outermost one (V122-X7).
+ * it gets the instance ID and, for a hit of its expansion, the IDs that name the layer from the
+ * instance: those of the nested instances down to it, then its own (V122-X7).
  * A frame hit on both its border and its background is visited twice.
  */
 function visitHits(
@@ -506,7 +511,7 @@ function visitHits(
   point: PagePoint,
   zoom: number,
   custom: CustomGeometry,
-  take: (id: string, hit: PaintHit, layer?: string) => boolean,
+  take: (id: string, hit: PaintHit, layer?: readonly string[]) => boolean,
   expansions: ExpansionCache,
   paint = false,
 ): void {
@@ -519,12 +524,12 @@ function visitHits(
   };
   // The tree depth is bounded by 256 (M1-S3), and through an expansion by M7-S5, so the
   // recursion is too. Each call returns true when `take` stopped the walk. Inside an expansion
-  // `view` is the expansion's tree and `owner` the instance every hit names; `layer` is the
-  // outermost nested instance the walk is in, or null.
+  // `view` is the expansion's tree and `owner` the instance every hit names; `above` holds
+  // the nested instances the walk is in, outermost first.
   const visit = (
     view: HitView,
     owner: string | null,
-    layer: string | null,
+    above: readonly string[],
     id: string,
     parentPoint: PagePoint,
     clip: Clip,
@@ -540,7 +545,7 @@ function visitHits(
       clip() &&
       (owner === null
         ? take(id, { node: painted, part, stroke, unit })
-        : take(owner, { node: painted, part, stroke, unit }, layer ?? id));
+        : take(owner, { node: painted, part, stroke, unit }, [...above, id]));
     if (!isContainer(node) && node.type !== 'instance') {
       const found = hitLeaf(node, parentPoint, zoom, custom, paint);
       if (found === null) return false;
@@ -559,7 +564,7 @@ function visitHits(
       from: number,
       within: HitView,
       as: string | null,
-      under: string | null,
+      under: readonly string[],
     ): boolean => {
       for (let i = ids.length - 1; i >= from; i -= 1) {
         if (visit(within, as, under, ids[i]!, local, inner)) return true;
@@ -567,7 +572,7 @@ function visitHits(
       return false;
     };
     if (isGroup(node)) {
-      if (node.type === 'group') return children(clip, node.children, 0, view, owner, layer);
+      if (node.type === 'group') return children(clip, node.children, 0, view, owner, above);
       const source = view.node(node.children[0]!);
       return children(
         memo(() => clip() && insideMask(source, local, zoom)),
@@ -575,7 +580,7 @@ function visitHits(
         1,
         view,
         owner,
-        layer,
+        above,
       );
     }
     // A frame paints its background, its children inside its rect, then its border; an
@@ -586,7 +591,7 @@ function visitHits(
     let content: readonly string[] = [];
     let within = view;
     let as = owner;
-    let under = layer;
+    let under = above;
     const source = node.type === 'instance' ? tree.node(node.symbol) : undefined;
     const own =
       node.type === 'instance' && source?.type === 'symbol' ? sourceAppearance(node, source) : null;
@@ -610,7 +615,7 @@ function visitHits(
         content = expansion.children;
         within = expansionTree(expansion);
         as = owner ?? id;
-        if (owner !== null) under = layer ?? id;
+        if (owner !== null) under = [...above, id];
       }
     } else {
       fill = hasVisibleFill(node.fills);
@@ -654,7 +659,7 @@ function visitHits(
   };
   const roots = tree.page(page)?.children ?? [];
   for (let i = roots.length - 1; i >= 0; i -= 1) {
-    if (visit(tree, null, null, roots[i]!, point, () => true)) return;
+    if (visit(tree, null, [], roots[i]!, point, () => true)) return;
   }
 }
 
@@ -866,11 +871,12 @@ export function boundsOf(document: DocumentV8, ids: readonly string[]): Frame | 
 /**
  * V-37 section 6.3: the deepest visible source node of the instance `id` hit at `point` (page
  * space), by the M1 section 6 rules over its expansion: the topmost leaf, or frame on its
- * background or border, in reverse paint order. A point on the instance's own background or
- * border gives its source's ID, and one anywhere in an instance that the source holds gives that
- * instance's ID (V122-X7). Null for a point outside what the instance shows (V84-E1), a
- * hidden or locked instance (or one under such an ancestor), an invalid expansion, or a node that is no
- * instance. Other nodes drawn over the instance do not hide it from the query.
+ * background or border, in reverse paint order, to any level: a layer inside nested instances by
+ * its path key (V122-K1), which below 16 levels is that of the deepest instance that has one. A
+ * point on the instance's own background or border gives its source's ID, and one on a nested
+ * instance's gives that instance (V122-X7). Null for a point outside what the instance shows
+ * (V84-E1), a hidden or locked instance (or one under such an ancestor), an invalid expansion, or a
+ * node that is no instance. Other nodes drawn over the instance do not hide it from the query.
  */
 export function instanceLayerAt(
   document: DocumentV8,
@@ -892,7 +898,8 @@ export function instanceLayerAt(
     custom,
     (hit, _paint, layer) => {
       if (hit !== id) return false;
-      found = layer ?? instance.symbol;
+      found =
+        layer === undefined ? instance.symbol : overridePath(layer.slice(0, MAX_OVERRIDE_PATH));
       return true;
     },
     expansions,
@@ -903,9 +910,10 @@ export function instanceLayerAt(
 /**
  * V-37 section 6.3: the page-space corners of the rotated frame of source node `node` as the
  * expansion of instance `id` places it (top-left, top-right, bottom-right, bottom-left in the
- * node's own axes), so the scale map and any approximated size are respected. The source's own
- * ID gives the instance's box. Null for an unknown instance, an invalid expansion or a node that
- * is not in the source's subtree.
+ * node's own axes), so the scale map and any approximated size are respected. The source's own ID
+ * gives the instance's box. A path key (V122-K1) names a layer inside nested instances, and one
+ * that ends with the component a nested instance shows gives that instance's box. Null for an
+ * unknown instance, an invalid expansion or a node that is not in the source's subtree.
  */
 export function instanceLayerCorners(
   document: DocumentV8,
@@ -922,33 +930,34 @@ export function instanceLayerCorners(
   );
   const result = expansions.expand(document, id);
   if (result === null || !result.ok) return null;
-  const { nodes } = result.expansion;
-  if (node === instance.symbol) {
-    const { width, height } = instance.frame;
-    return [
-      apply(base, 0, 0),
-      apply(base, width, 0),
-      apply(base, width, height),
-      apply(base, 0, height),
-    ];
+  let expansion: Expansion | undefined = result.expansion;
+  let matrix = base;
+  let shown: NodeV8 = instance;
+  for (const key of splitOverridePath(node)) {
+    // Set while the layer so far is an instance: the document's, then each nested one.
+    if (expansion === undefined || shown.type !== 'instance') return null;
+    if (key === shown.symbol) {
+      expansion = undefined;
+      continue;
+    }
+    const { nodes, nested }: Expansion = expansion;
+    const layer = nodes.get(key);
+    if (layer === undefined) return null;
+    // The chain inside the expansion ends at a direct child of the source, whose parent is not in
+    // the map; its depth is bounded by the tree depth.
+    let inside = localTransform(layer.frame, layer.rotation);
+    for (let up = nodes.get(layer.parent); up !== undefined; up = nodes.get(up.parent)) {
+      inside = multiply(localTransform(up.frame, up.rotation), inside);
+    }
+    matrix = multiply(matrix, inside);
+    shown = layer;
+    expansion = nested.get(key);
   }
-  let at = nodes.get(node);
-  if (at === undefined) return null;
-  let matrix = localTransform(at.frame, at.rotation);
-  // The chain inside the expansion ends at a direct child of the source, whose parent is not in
-  // the map; its depth is bounded by the tree depth.
-  for (let steps = 0; steps < 1024; steps += 1) {
-    const owner = nodes.get(at.parent);
-    if (owner === undefined) break;
-    matrix = multiply(localTransform(owner.frame, owner.rotation), matrix);
-    at = owner;
-  }
-  const whole = multiply(base, matrix);
-  const { width, height } = nodes.get(node)!.frame;
+  const { width, height } = shown.frame;
   return [
-    apply(whole, 0, 0),
-    apply(whole, width, 0),
-    apply(whole, width, height),
-    apply(whole, 0, height),
+    apply(matrix, 0, 0),
+    apply(matrix, width, 0),
+    apply(matrix, width, height),
+    apply(matrix, 0, height),
   ];
 }

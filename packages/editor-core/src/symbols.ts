@@ -21,6 +21,7 @@ import {
   type EditResult,
 } from './edit-support.js';
 import { sourceAppearance, type Expansion, type ExpansionCache } from './expansion.js';
+import { nodesOf, withoutReferences } from './override-paths.js';
 import { documentTree, isContainer, isOpen, nodePath, pageInstances, pageOf } from './tree.js';
 import type { DocumentCommand, IdSource } from './types.js';
 
@@ -33,7 +34,9 @@ import type { DocumentCommand, IdSource } from './types.js';
 //
 // A nested instance among the copies stays an instance of its own source (V122-C3), unless the
 // same command removes that source or a paste cannot link it: then it is detached in turn, to any
-// level, its copies directly after it in the ID order (V122-C4, C5).
+// level, its copies directly after it in the ID order (V122-C4, C5). The expansion has folded the
+// outer instances' keys into it, so its copy holds its effective component and overrides, and
+// `Draft.finish` drops a folded key or field that fits nothing (V122-K5).
 
 /** An instance to detach: a document or fragment node, or a mapped copy inside an expansion. */
 export type Detachment = Readonly<{
@@ -239,12 +242,25 @@ export function withDetach(
   edit: (draft: Draft) => void,
   complete: (draft: Draft) => EditResult,
 ): EditResult {
+  const nodeAt = nodesOf(document);
   const build = (planned: readonly Detachment[], drawn: readonly string[]) => {
     const draft = new Draft(document);
     let at = 0;
     for (const each of planned) {
       const { id, parent } = each.instance;
-      draft.setDetached(detachInto(draft, each, id, parent, () => drawn[at++]!));
+      // K5: a reference to a removed source that folding leaves in a copy is dropped (V122-C4).
+      const link = (nested: InstanceNodeV8) =>
+        withoutReferences(nodeAt, nested, (source) => gone.has(source));
+      draft.setDetached(detachInto(draft, each, id, parent, () => drawn[at++]!, link));
+    }
+    // V122-C4: every other reference to a removed source goes too, on any instance.
+    if (gone.size > 0) {
+      for (const node of Object.values(document.nodes)) {
+        if (node.type !== 'instance' || node.overrides === undefined) continue;
+        if (draft.node(node.id) !== node) continue;
+        const next = withoutReferences(nodeAt, node, (source) => gone.has(source));
+        if (next !== node) draft.setChecked(next, true);
+      }
     }
     edit(draft);
     return complete(draft);

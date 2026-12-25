@@ -313,7 +313,7 @@ function optionalFields(value: NodeV8): Ordered {
   return {};
 }
 
-/** V37-S3 and V86-S3 field order: `fills, stroke, moreStrokes, opacity, visible, effects`. */
+/** V37-S3 and V86-S3 field order: `fills, stroke, moreStrokes, opacity, visible, effects`, then K2's `symbol`. */
 function override(value: NodeOverride): Ordered {
   return {
     ...(value.fills !== undefined && { fills: value.fills.map(fill) }),
@@ -322,6 +322,7 @@ function override(value: NodeOverride): Ordered {
     ...(value.opacity !== undefined && { opacity: value.opacity }),
     ...(value.visible !== undefined && { visible: value.visible }),
     ...(value.effects !== undefined && { effects: value.effects.map(effect) }),
+    ...(value.symbol !== undefined && { symbol: value.symbol }),
   };
 }
 

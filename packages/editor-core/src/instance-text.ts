@@ -1,18 +1,19 @@
 import {
+  MAX_OVERRIDE_PATH,
+  splitOverridePath,
   validateNode,
   type DocumentV8,
   type InstanceNodeV8,
   type TextOverride,
 } from '@vector-studio/model';
 import { Draft, fail, type Failure } from './draft.js';
-import { sameRuns } from './expansion.js';
+import { layerAt, layerRuns, nodesOf, sameRuns } from './override-paths.js';
 import { nodeOf, success, type EditContext, type EditResult } from './edit-support.js';
 import { MIN_AUTHORED_TEXT_SIZE } from './text.js';
-import { ancestors, documentTree } from './tree.js';
 import type { DocumentCommand } from './types.js';
 
 // Instance text overrides (MVP M6a contract, section 9, M7-T3): `setInstanceText` and
-// `clearInstanceText`, and the key remap a copy of an instance takes with a copy of its source.
+// `clearInstanceText`.
 // An override holds runs only, in the source's space; the expansion applies it (`expansion.ts`)
 // and `Draft.finish` drops keys left without their text node. No port is needed.
 
@@ -21,24 +22,6 @@ type InstanceTextCommand<T extends 'setInstanceText' | 'clearInstanceText'> = Ex
   DocumentCommand,
   { type: T }
 >;
-
-/**
- * The overrides of a copied instance whose source is copied too: each key mapped to the copy of
- * its text node; a key without a copy is dropped (none in a valid document).
- */
-export function remappedOverrides<T>(
-  overrides: Readonly<Record<string, T>>,
-  copyOf: ReadonlyMap<string, string>,
-): Record<string, T> {
-  const entries: [string, T][] = [];
-  for (const key of Object.keys(overrides)) {
-    const copy = copyOf.get(key);
-    if (copy !== undefined) entries.push([copy, overrides[key]!]);
-  }
-  entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  // fromEntries defines own properties, so a "__proto__" ID stays data.
-  return Object.fromEntries(entries);
-}
 
 /** The overrides with `key` set to `value` (or removed when null), keys in code unit order. */
 function withKey(
@@ -62,11 +45,20 @@ function instanceOf(document: DocumentV8, id: string): InstanceNodeV8 | Failure 
   return node;
 }
 
-/** Whether `id` is a text node of the subtree of the instance's source. */
-function isSourceText(document: DocumentV8, instance: InstanceNodeV8, id: string): boolean {
-  const node = nodeOf(document, id);
-  if (node?.type !== 'text') return false;
-  return ancestors(documentTree(document), id).some((up) => up.id === instance.symbol);
+/**
+ * The runs that the text node named by `key` (V122-K1) shows without an override of `instance` on
+ * it, or null when it names no text node of the instance's content.
+ */
+function shownRuns(
+  document: DocumentV8,
+  instance: InstanceNodeV8,
+  key: string,
+): TextOverride['runs'] | null {
+  const ids = splitOverridePath(key);
+  if (ids.length > MAX_OVERRIDE_PATH) return null;
+  const without = { ...instance, textOverrides: withKey(instance.textOverrides, key, null) };
+  const layer = layerAt(nodesOf(document), without, ids);
+  return layer === null ? null : layerRuns(layer);
 }
 
 function isFailure(value: object): value is Failure {
@@ -112,7 +104,8 @@ export function setInstanceText(
   if (typeof node !== 'string') return fail('editor.invalid-command', '/node');
   const instance = instanceOf(document, id);
   if (isFailure(instance)) return instance;
-  if (!isSourceText(document, instance, node)) return fail('editor.not-a-text-node', '/node');
+  const shown = shownRuns(document, instance, node);
+  if (shown === null) return fail('editor.not-a-text-node', '/node');
   // The model's rules on the runs, as a load reads an override (M6a-S1 to S4).
   const prefix = `/textOverrides/${node.replaceAll('~', '~0').replaceAll('/', '~1')}`;
   const checked = validateNode({ ...instance, textOverrides: { [node]: { runs } } });
@@ -123,12 +116,11 @@ export function setInstanceText(
   const valid = (checked.node as InstanceNodeV8).textOverrides[node]!;
   const small = valid.runs.findIndex((run) => run.size < MIN_AUTHORED_TEXT_SIZE);
   if (small >= 0) return fail('editor.invalid-command', `/runs/${small}/size`);
-  const source = document.nodes[node]!;
-  const same = source.type === 'text' && sameRuns(source.runs, valid.runs);
+  const same = sameRuns(shown, valid.runs);
   const current = Object.hasOwn(instance.textOverrides, node)
     ? instance.textOverrides[node]
     : undefined;
-  if (current !== undefined && sameRuns(current.runs, valid.runs)) {
+  if (current !== undefined && !same && sameRuns(current.runs, valid.runs)) {
     return { ok: true, document, touched: [], created: [] };
   }
   return written(
@@ -159,6 +151,8 @@ export function clearInstanceText(
   const instance = instanceOf(document, id);
   if (isFailure(instance)) return instance;
   if (node === undefined) return written(document, instance, {}, finish);
-  if (!isSourceText(document, instance, node)) return fail('editor.not-a-text-node', '/node');
+  if (shownRuns(document, instance, node) === null) {
+    return fail('editor.not-a-text-node', '/node');
+  }
   return written(document, instance, withKey(instance.textOverrides, node, null), finish);
 }
