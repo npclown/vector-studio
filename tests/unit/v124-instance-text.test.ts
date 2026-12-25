@@ -233,6 +233,42 @@ describe('V124-A07 every reader sees the measured layout', () => {
     }
   });
 
+  it('a row held at its maximum width shows what the component shows with the same text', () => {
+    const text = 'A label much longer than the row';
+    for (const primaryAlign of ['start', 'center', 'end', 'spaceBetween'] as const) {
+      const row = SOURCES.nodes.row as Extract<NodeV8, { type: 'frame' }>;
+      const base = loaded(
+        withNodes(SOURCES, {
+          row: {
+            ...row,
+            autoLayout: { ...row.autoLayout!, primaryAlign },
+            layoutLimits: { minWidth: 60, maxWidth: 150 },
+          },
+        }),
+      );
+      const seen = open(withProbe(base, 'stack', [write(text, 'label')]));
+      // The same text typed into the component, beside an instance that changes nothing.
+      const edited = open(withProbe(base, 'stack', []));
+      ok(edited.editor, { type: 'setText', id: 'label', start: 0, end: 5, text });
+
+      const shown = expansionOf(documentOf(seen.editor), seen.expansions);
+      const { nodes } = documentOf(edited.editor);
+      for (const id of ['col', 'title', 'row', 'icon', 'label', 'badge', 'extra']) {
+        expect(shown.nodes.get(id)!.frame, `${primaryAlign} ${id}`).toEqual(nodes[id]!.frame);
+      }
+      // The row stops at 150 and the label, 290 wide, pushes the badge past its edge.
+      expect(frameIn(shown, 'row')[2]).toBe(150);
+      expect(frameIn(shown, 'label')[2]).toBe(290);
+      if (primaryAlign === 'start') expect(frameIn(shown, 'badge')[0]).toBe(33 + 290 + 5);
+
+      const scene = seen.renderer.mirror.readRetainedScene()!;
+      const other = edited.renderer.mirror.readRetainedScene()!;
+      const own = scene.nodes.filter(({ id }) => id.startsWith('probe'));
+      expect(own.length).toBeGreaterThan(5);
+      for (const node of own) expect(node, primaryAlign).toEqual(other.getNode(node.id));
+    }
+  });
+
   it('the bounds of an open instance reach what the longer label pushed out', () => {
     // Of a component that does not clip and has no look of its own.
     const base = loaded(
