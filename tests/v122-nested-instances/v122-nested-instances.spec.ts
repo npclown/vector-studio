@@ -4,7 +4,8 @@ import { expect, test } from '../support/clipboard-keeper.js';
 import { pixels } from '../v30-export/support.js';
 
 // V-122 contract (docs/plans/viz-v122-nested-instances-component-properties-contract.md),
-// V122-A16: a component inside a component on the next-host studio page, with the real mouse. Runs
+// V122-A16 and V122-A21: a component inside a component, and changes of one card's inner layers, on
+// the next-host studio page, with the real mouse. Runs
 // in playwright.v122-nested-instances.config.ts (headed Chrome and Edge, or the headless smoke
 // project). The copy and paste keys
 // write the system clipboard, which `clipboard-keeper` puts back (V104-T1). V122_SHOTS names a folder for the screenshots.
@@ -15,6 +16,8 @@ const SHOTS = process.env.V122_SHOTS;
 const SENTENCE = 'A component cannot contain itself.';
 const BLUE = { r: 0, g: 0, b: 1, a: 1 };
 const ORANGE = { r: 1, g: 0.5, b: 0, a: 1 };
+const GREEN = { r: 0, g: 1, b: 0, a: 1 };
+const PALE = { r: 1, g: 0.9, b: 0.8, a: 1 };
 const GREY = { r: 0.8, g: 0.8, b: 0.8, a: 1 };
 
 async function open(page: Page): Promise<string[]> {
@@ -168,9 +171,9 @@ test('V122-A16 a button component inside a card component', async ({ page }) => 
   await expectColours(page, buttons, ORANGE);
   if (SHOTS !== undefined) await page.screenshot({ path: `${SHOTS}/nested-instances.png` });
 
-  // The Layers list of a card instance shows the button as one row with the instance icon.
+  // The Layers list of a card instance shows the button as one closed row with the instance icon.
   await ok(page, { type: 'setSelection', ids: [cards[0]!] });
-  await expect(page.getByTestId('instance-layers').getByRole('button')).toHaveText([
+  await expect(page.getByTestId('instance-layers').locator('button[aria-pressed]')).toHaveText([
     'Card',
     'Card box',
     'Button',
@@ -180,7 +183,8 @@ test('V122-A16 a button component inside a card component', async ({ page }) => 
   const controls = page.getByTestId('layer-controls');
   await expect(controls.getByLabel('Layer opacity')).toBeVisible();
   await expect(controls.getByLabel('Layer visible')).toBeChecked();
-  await expect(controls.getByLabel('Layer fill colour', { exact: true })).toHaveCount(0);
+  // The button component's own background, which has no fill (V122-U2).
+  await expect(controls.getByLabel('Layer fill colour', { exact: true })).toHaveValue('');
   if (SHOTS !== undefined) await page.screenshot({ path: `${SHOTS}/nested-layer.png` });
 
   // A button cannot go into its own component.
@@ -241,5 +245,94 @@ test('V122-A16 a button component inside a card component', async ({ page }) => 
     if (Math.abs(was.data[at]! - shown.data[at]!) * 255 > 1.5) changed += 1;
   }
   expect(changed).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('V122-A21 the icon in the button of one card', async ({ page }) => {
+  const errors = await open(page);
+  await ok(page, { type: 'setViewport', camera: { position: { x: -40, y: -40 }, zoom: 1 } });
+  const place = async (symbol: string, parent: string | null, x: number, y: number) => {
+    const [id] = await ok(page, {
+      type: 'createInstance',
+      symbol,
+      ...(parent === null ? {} : { parent }),
+    });
+    const { frame } = (await read(page)).nodes[id!]!;
+    await ok(page, { type: 'setFrames', frames: [{ id: id!, frame: { ...frame, x, y } }] });
+    return id!;
+  };
+  const icon = await component(page, 'Icon', { x: 0, y: 0, width: 30, height: 30 }, BLUE);
+  const star = await component(page, 'Star', { x: 50, y: 0, width: 40, height: 20 }, ORANGE);
+  const button = await component(page, 'Button', { x: 110, y: 0, width: 120, height: 50 }, GREY);
+  const inButton = await place(icon.id, button.id, 10, 10);
+  const card = await component(page, 'Card', { x: 250, y: 0, width: 200, height: 100 }, PALE);
+  const inCard = await place(button.id, card.id, 20, 30);
+  const cards = [await place(card.id, null, 0, 150), await place(card.id, null, 220, 150)];
+  await ok(page, { type: 'setSelection', ids: [cards[0]!] });
+  // The middle of the icon in each card.
+  const icons = [
+    { x: 45, y: 205 },
+    { x: 265, y: 205 },
+  ];
+  await expectColours(page, icons, BLUE);
+
+  // A double-click on the icon focuses it, and its fill changes in that card only.
+  const box = (await canvas(page).boundingBox())!;
+  await page.mouse.dblclick(box.x + icons[0]!.x + 40, box.y + icons[0]!.y + 40);
+  const row = (...ids: string[]) => page.getByTestId(`instance-layer-${ids.join('/')}`);
+  const iconRow = row(inCard, inButton);
+  await expect(row(inCard, inButton, icon.box)).toHaveAttribute('aria-pressed', 'true');
+  const undone = async () => (await read(page)).undo;
+  let depth = await undone();
+  const step = async () => {
+    depth += 1;
+    await expect.poll(undone).toBe(depth);
+  };
+  const fill = page.getByLabel('Layer fill colour', { exact: true });
+  await expect(fill).toHaveValue('#0000ff');
+  await fill.fill('#00ff00');
+  await fill.press('Enter');
+  await step();
+  await expectColours(page, [icons[0]!], GREEN);
+  await expectColours(page, [icons[1]!], BLUE);
+  if (SHOTS !== undefined) await page.screenshot({ path: `${SHOTS}/nested-fill.png` });
+
+  // The button's row closes and opens; the icon's Component menu swaps the icon.
+  const toggle = page.getByTestId(`instance-layer-toggle-${inCard}`);
+  await toggle.click();
+  await expect(iconRow).toHaveCount(0);
+  await toggle.click();
+  await iconRow.click();
+  const menu = page.getByLabel('Layer component', { exact: true });
+  await expect(menu).toHaveValue(icon.id);
+  await menu.selectOption(star.id);
+  await step();
+  // The star's own size, 40 × 20, at the icon's top left; its box has another name than the icon's,
+  // so the green fill goes.
+  await expectColours(page, [{ x: 65, y: 195 }], ORANGE);
+  await expectColours(page, [{ x: 35, y: 215 }], GREY);
+  await expectColours(page, [icons[1]!], BLUE);
+  if (SHOTS !== undefined) await page.screenshot({ path: `${SHOTS}/nested-swap.png` });
+
+  // A fill inside the star too, so that "Reset" on the button row has two changes to clear;
+  // the focus on the icon's layer left its row open.
+  await row(inCard, inButton, star.box).click();
+  await fill.fill('#00ff00');
+  await fill.press('Enter');
+  await step();
+  await expectColours(page, [{ x: 65, y: 195 }], GREEN);
+  await row(inCard).click();
+  await page
+    .getByTestId('layer-controls')
+    .getByRole('button', { name: 'Reset', exact: true })
+    .click();
+  await step();
+  await expectColours(page, icons, BLUE);
+  await expect(row(inCard)).not.toHaveAttribute('data-overridden', 'true');
+  expect((await read(page)).nodes[cards[0]!]).not.toHaveProperty('overrides');
+
+  // One undo brings both back.
+  await ok(page, { type: 'undo' });
+  await expectColours(page, [{ x: 65, y: 195 }], GREEN);
   expect(errors).toEqual([]);
 });

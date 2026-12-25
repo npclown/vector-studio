@@ -43,8 +43,10 @@ describe('M8-A01 editor-core re-exports its model and contracts reach', () => {
   const reached = reach.names.filter((name) => name.owner === MODEL || name.owner === CONTRACTS);
   const reachedTypes = reached.filter((name) => name.viaType);
   const typeofOnly = reached.filter((name) => !name.viaType);
+  // V-122 (V122-U6): the override keys are the only values among them, pinned below.
+  const keys = ['overridePath', 'splitOverridePath'];
   const reExports = reach.exports.filter(
-    (entry) => entry.owner === MODEL || entry.owner === CONTRACTS,
+    (entry) => (entry.owner === MODEL || entry.owner === CONTRACTS) && !keys.includes(entry.name),
   );
 
   it('builds the program from the built declarations without diagnostics', () => {
@@ -106,7 +108,7 @@ describe('M8-A01 editor-core re-exports its model and contracts reach', () => {
     );
   });
 
-  it('re-exports no model or contracts value at run time', async () => {
+  it('re-exports no model or contracts value at run time but the override keys', async () => {
     const own = await runtimeKeys(EDITOR_CORE);
     expect(own).toEqual([
       'DEFAULT_FRAME_FILL',
@@ -125,13 +127,16 @@ describe('M8-A01 editor-core re-exports its model and contracts reach', () => {
       'isSvgText',
       'joinedDashes',
       'layoutGridLines',
+      // V-122 (nested instances, V122-U6): the keys the override commands take.
+      'overridePath',
+      'splitOverridePath',
       'starExtension',
       'svgToFragment',
     ]);
     const others = new Set([...(await runtimeKeys(MODEL)), ...(await runtimeKeys(CONTRACTS))]);
-    expect(own.filter((name) => others.has(name))).toEqual([]);
+    expect(own.filter((name) => others.has(name))).toEqual(keys);
     expect(reach.exports.filter((entry) => entry.isValue).map((entry) => entry.owner)).toEqual(
-      own.map(() => EDITOR_CORE),
+      own.map((name) => (keys.includes(name) ? MODEL : EDITOR_CORE)),
     );
   });
 });

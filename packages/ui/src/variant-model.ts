@@ -1,17 +1,19 @@
-import type {
-  Command,
-  DocumentV8,
-  Editor,
-  Effect,
-  Fill,
-  FillPaint,
-  ImageAssetInput,
-  InstanceNodeV8,
-  NodeOverride,
-  NodeV8,
-  Stroke,
-  SymbolNodeV8,
-  SymbolSetNode,
+import {
+  overridePath,
+  splitOverridePath,
+  type Command,
+  type DocumentV8,
+  type Editor,
+  type Effect,
+  type Fill,
+  type FillPaint,
+  type ImageAssetInput,
+  type InstanceNodeV8,
+  type NodeOverride,
+  type NodeV8,
+  type Stroke,
+  type SymbolNodeV8,
+  type SymbolSetNode,
 } from '@vector-studio/react';
 import {
   colorHex,
@@ -24,7 +26,8 @@ import {
 } from './appearance-model.js';
 import { editedEffects } from './effects-model.js';
 import { chooseImageAsset } from './image-choice.js';
-import { layerInSource, sourceOf } from './instance-focus.js';
+import { sourceOf } from './instance-focus.js';
+import { MAX_KEY_IDS, nestedLayer, nestedRuns } from './nested-layers.js';
 import type { PropertyAction } from './property-model.js';
 
 // V-37 contract, sections 6.1 and 6.2 (U4): the pure side of the variant and instance panels.
@@ -216,9 +219,8 @@ export type VariantDropdown = Readonly<{
   options: readonly VariantOption[];
 }>;
 
-/** The set of the source of instance `id`, or null when the source is in no set. */
-function setOfInstance(document: DocumentV8, id: string): SymbolSetNode | null {
-  const source = sourceOf(document, id);
+/** The set that holds component `source`, or null when it is in none. */
+function setOfSource(document: DocumentV8, source: string | null): SymbolSetNode | null {
   const symbol = source === null ? undefined : nodeAt(document, source);
   const set = symbol === undefined ? undefined : nodeAt(document, symbol.parent);
   return set?.type === 'symbolSet' ? set : null;
@@ -227,16 +229,18 @@ function setOfInstance(document: DocumentV8, id: string): SymbolSetNode | null {
 /**
  * The Variant section of an instance whose source is in a set: one dropdown per property listing
  * the set's values; a value no variant has together with the other current values is disabled.
- * Null for an instance of a source outside a set.
+ * Null for an instance of a source outside a set. With `layer`, those of that nested instance, for
+ * the component it shows (V122-U2).
  */
 export function variantDropdowns(
   document: DocumentV8,
   id: string,
+  layer?: string,
 ): readonly VariantDropdown[] | null {
-  const set = setOfInstance(document, id);
-  const instance = nodeAt(document, id);
-  if (set === null || instance?.type !== 'instance') return null;
-  const current = (nodeAt(document, instance.symbol) as SymbolNodeV8).variant ?? {};
+  const source = layer === undefined ? sourceOf(document, id) : shownComponent(document, id, layer);
+  const set = setOfSource(document, source);
+  if (set === null || source === null) return null;
+  const current = (nodeAt(document, source) as SymbolNodeV8).variant ?? {};
   const variants = symbolsOf(document, set);
   return setProperties(document, set).map((property) => ({
     name: property.name,
@@ -259,53 +263,109 @@ export const instanceVariantCommand = (id: string, name: string, value: string):
   values: { [name]: value },
 });
 
+/** The source that the nested instance `layer` of instance `id` shows, or null for another layer. */
+export const shownComponent = (document: DocumentV8, id: string, layer: string): string | null =>
+  nestedLayer(document, id, layer)?.shows ?? null;
+
+/**
+ * V122-U2: picking `value` of property `name` for the nested instance `layer`: the override that
+ * shows the variant with the other values as they are. Null when no variant has them.
+ */
+export function layerVariantCommand(
+  document: DocumentV8,
+  id: string,
+  layer: string,
+  name: string,
+  value: string,
+): Command | null {
+  const source = shownComponent(document, id, layer);
+  const set = setOfSource(document, source);
+  if (set === null || source === null) return null;
+  const wanted = { ...(nodeAt(document, source) as SymbolNodeV8).variant, [name]: value };
+  const variant = symbolsOf(document, set).find((entry) =>
+    Object.entries(wanted).every(([key, each]) => entry.variant?.[key] === each),
+  );
+  return variant === undefined ? null : overrideCommand(id, layer, { symbol: variant.id });
+}
+
 // ---------------------------------------------------------------------------------------------
 // 6.2 Instances: layers and focused layer controls
 
-/** One row of the Layers list: a node of the source subtree. */
+/** One row of the Layers list: a node of the source subtree, or of an open nested instance's. */
 export type InstanceLayerRow = Readonly<{
+  /** The node's ID, or the path key of a layer inside nested instances (V122-K1). */
   id: string;
   name: string;
   type: NodeV8['type'];
   /** 0 for the source, one more per container above the row. */
   depth: number;
-  /** The instance holds a property or text override for this node. */
+  /**
+   * The instance holds a property or text override for this layer, or on a nested instance for one
+   * below it, which its "Reset" clears too.
+   */
   overridden: boolean;
+  /** For a nested instance with layers to show: whether its row is open. */
+  open?: boolean;
 }>;
 
-/** The source subtree of instance `id` in pre-order, the source first; empty for no source. */
-export function instanceLayers(document: DocumentV8, id: string): readonly InstanceLayerRow[] {
+/**
+ * The source subtree of instance `id` in pre-order, the source first; empty for no source. The
+ * layers of a nested instance follow its row while `open` holds its key, to any level (V122-U2);
+ * the row itself stands for its component's own background.
+ */
+export function instanceLayers(
+  document: DocumentV8,
+  id: string,
+  open: ReadonlySet<string> = new Set(),
+): readonly InstanceLayerRow[] {
   const source = sourceOf(document, id);
   const instance = nodeAt(document, id) as InstanceNodeV8 | undefined;
   if (source === null || instance === undefined) return [];
+  const keys = [...Object.keys(instance.overrides ?? {}), ...Object.keys(instance.textOverrides)];
   const rows: InstanceLayerRow[] = [];
-  const visit = (node: NodeV8 | undefined, depth: number) => {
+  const visit = (node: NodeV8 | undefined, above: readonly string[], depth: number) => {
     if (node === undefined) return;
+    const ids = [...above, node.id];
+    const key = overridePath(ids);
+    const nested = node.type === 'instance';
+    const shown = nested ? shownComponent(document, id, key) : null;
+    const component = shown === null ? undefined : nodeAt(document, shown);
+    const inside =
+      component !== undefined && 'children' in component && ids.length < MAX_KEY_IDS
+        ? component.children
+        : [];
+    const opened = open.has(key);
+    const below = overridePath([key, '']);
     rows.push({
-      id: node.id,
+      id: key,
       name: node.name,
       type: node.type,
       depth,
-      overridden:
-        Object.hasOwn(instance.overrides ?? {}, node.id) ||
-        Object.hasOwn(instance.textOverrides, node.id),
+      overridden: keys.some((each) => each === key || (nested && each.startsWith(below))),
+      ...(inside.length === 0 ? {} : { open: opened }),
     });
-    if ('children' in node)
-      for (const child of node.children) visit(nodeAt(document, child), depth + 1);
+    if ('children' in node) {
+      for (const child of node.children) visit(nodeAt(document, child), above, depth + 1);
+    } else if (opened) {
+      for (const child of inside) visit(nodeAt(document, child), ids, depth + 1);
+    }
   };
-  visit(nodeAt(document, source), 0);
+  visit(nodeAt(document, source), [], 0);
   return rows;
 }
 
 /** What the focused layer's controls show and which of them apply to it. */
 export type LayerControls = Readonly<{
-  /** The source node with the instance's override applied (text runs stay the node's own). */
+  /** The source node with the overrides that show on it (text runs stay the node's own). */
   node: NodeV8;
   isSource: boolean;
   fill: boolean;
   stroke: boolean;
   /** Opacity, the visibility toggle and the Effects list do not apply to the source itself. */
   inner: boolean;
+  /** The layer whose fill and stroke show and take the edits: its own, or on a nested instance
+   * the component it shows, with its key. */
+  paint: Readonly<{ layer: string; node: NodeV8 }>;
 }>;
 
 /** The controls of `layer` of instance `id`, or null when the layer is not in its source. */
@@ -314,19 +374,47 @@ export function layerControls(
   id: string,
   layer: string,
 ): LayerControls | null {
-  const instance = nodeAt(document, id);
-  const node = nodeAt(document, layer);
-  if (instance?.type !== 'instance' || node === undefined) return null;
-  if (!layerInSource(document, id, layer)) return null;
-  const override: NodeOverride = instance.overrides?.[layer] ?? {};
-  const keys = styleKeys(node.type);
+  const found = nestedLayer(document, id, layer);
+  if (found === null) return null;
+  const { node, root, shows } = found;
+  // V122-U2: a nested instance's fill and stroke are those of the component it shows.
+  const ids = splitOverridePath(layer);
+  const background =
+    shows === null || ids.length === MAX_KEY_IDS ? null : overridePath([...ids, shows]);
+  const paint = background === null ? layer : background;
+  const painted = background === null ? node : nestedLayer(document, id, background)?.node;
+  const keys = styleKeys((painted ?? node).type);
   return {
-    node: { ...node, ...override } as NodeV8,
-    isSource: layer === instance.symbol,
+    node,
+    isSource: root,
     fill: keys.includes('fill'),
     stroke: keys.includes('stroke'),
-    inner: layer !== instance.symbol,
+    inner: !root,
+    paint: { layer: paint, node: painted ?? node },
   };
+}
+
+/**
+ * V122-U2: the text of a focused text layer as its runs show it, or null for another layer.
+ */
+export function layerText(document: DocumentV8, id: string, layer: string): string | null {
+  const runs = nestedRuns(document, id, layer);
+  return runs === null ? null : runs.map((run) => run.text).join('');
+}
+
+/**
+ * The text field's commit: `setInstanceText` with the text in the style of the shown first run.
+ * Null when the text did not change or the layer is no text.
+ */
+export function layerTextCommand(
+  document: DocumentV8,
+  id: string,
+  layer: string,
+  text: string,
+): Command | null {
+  const runs = nestedRuns(document, id, layer);
+  if (runs === null || runs.length === 0 || layerText(document, id, layer) === text) return null;
+  return { type: 'setInstanceText', id, node: layer, runs: [{ ...runs[0]!, text }] };
 }
 
 /** `setInstanceOverride` of one or more fields of `layer`. */
@@ -372,8 +460,8 @@ export function fillOverrideCommand(
  * edit: the layer is gone, takes no fills or shows several (V35-S5). */
 function shownFill(document: DocumentV8, id: string, layer: string): Fill | null | undefined {
   const controls = layerControls(document, id, layer);
-  if (controls === null || !controls.fill || !('fills' in controls.node)) return undefined;
-  const { fills } = controls.node;
+  if (controls === null || !controls.fill || !('fills' in controls.paint.node)) return undefined;
+  const { fills } = controls.paint.node;
   return fills.length > 1 ? undefined : (fills[0] ?? null);
 }
 

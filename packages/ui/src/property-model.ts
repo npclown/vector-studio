@@ -23,6 +23,7 @@ import type {
 import { outlineNotice } from './path-model.js';
 import { booleanNotice } from './boolean-model.js';
 import { cycleNotice } from './component-model.js';
+import { layerName, nestedLayer } from './nested-layers.js';
 import { effectNotice } from './effects-model.js';
 import {
   colorHex,
@@ -695,13 +696,16 @@ export function symbolSection(
       command: { type: 'detachInstances', ids: [node.id] },
       selectResult: false,
     },
-    resets: Object.keys(node.textOverrides).map((source) => ({
-      label: 'Reset text',
-      command: { type: 'clearInstanceText', id: node.id, node: source },
-      selectResult: false,
-      node: source,
-      name: Object.hasOwn(document.nodes, source) ? document.nodes[source]!.name : source,
-    })),
+    // A key inside nested instances that names nothing now is not shown (V122-K3).
+    resets: Object.keys(node.textOverrides)
+      .filter((source) => nestedLayer(document, node.id, source) !== null)
+      .map((source) => ({
+        label: 'Reset text',
+        command: { type: 'clearInstanceText', id: node.id, node: source },
+        selectResult: false,
+        node: source,
+        name: layerName(document, source),
+      })),
   };
 }
 

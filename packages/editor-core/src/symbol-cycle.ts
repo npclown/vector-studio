@@ -1,14 +1,21 @@
-import { cyclicReference, type DocumentV8, type SourceReference } from '@vector-studio/model';
+import {
+  cyclicReference,
+  storedReferences,
+  type DocumentV8,
+  type SourceReference,
+} from '@vector-studio/model';
 import { ancestors, documentTree, subtree, type TreeView } from './tree.js';
 
 // Reference cycles between components (V-122 contract, V122-S2). A source stores a reference to
-// every source that an instance in its subtree names in `symbol`; instances outside every source
-// store none that can close a cycle.
+// every source that an instance in its subtree names in `symbol` or in the `symbol` of an override
+// (V122-K2); instances outside every source store none that can close a cycle.
 
-/** A stored reference on a cycle: the instance that holds it and the field, `/symbol`. */
+/** A stored reference on a cycle: the instance that holds it and the field, as a pointer. */
 export type SymbolCycle = Readonly<{ instance: string; field: string }>;
 
-type Held = SourceReference & Readonly<{ instance: string }>;
+type Held = SourceReference & SymbolCycle;
+
+const escaped = (key: string) => key.replaceAll('~', '~0').replaceAll('/', '~1');
 
 /** The innermost source that holds node `id`, or undefined. */
 export function holdingSource(tree: TreeView, id: string): string | undefined {
@@ -27,20 +34,29 @@ export function symbolCycle(
 ): SymbolCycle | null {
   if (candidates?.length === 0) return null;
   const tree = documentTree(document);
-  const held = new Map<string, Held>();
+  const held = new Map<string, readonly Held[]>();
   for (const id in document.nodes) {
     if (!Object.hasOwn(document.nodes, id)) continue;
     const node = document.nodes[id]!;
-    if (node.type !== 'instance' || tree.node(node.symbol)?.type !== 'symbol') continue;
+    if (node.type !== 'instance') continue;
     const holder = holdingSource(tree, id);
-    if (holder !== undefined) held.set(id, { instance: id, holder, target: node.symbol });
+    if (holder === undefined) continue;
+    held.set(
+      id,
+      storedReferences(node).map(({ target, field }) => ({
+        instance: id,
+        field: `/${field.map(escaped).join('/')}`,
+        holder,
+        target,
+      })),
+    );
   }
-  const references = [...held.values()];
+  const references = [...held.values()].flat();
   const found = cyclicReference(
     references,
     candidates?.flatMap((id) => held.get(id) ?? []) ?? references,
   );
-  return found === null ? null : { instance: found.instance, field: '/symbol' };
+  return found === null ? null : { instance: found.instance, field: found.field };
 }
 
 /**
@@ -55,7 +71,8 @@ export function closesCycle(document: DocumentV8, holder: string, target: string
     if (source === holder) return true;
     for (const id of subtree(tree, source)) {
       const node = tree.node(id);
-      if (node?.type === 'instance') reached.add(node.symbol);
+      if (node?.type !== 'instance') continue;
+      for (const reference of storedReferences(node)) reached.add(reference.target);
     }
   }
   return false;

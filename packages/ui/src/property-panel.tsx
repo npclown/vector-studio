@@ -1,4 +1,5 @@
 import {
+  splitOverridePath,
   useActivePage,
   useEditor,
   useEditorCommands,
@@ -194,6 +195,9 @@ import {
   instanceLayers,
   instanceVariantCommand,
   layerControls,
+  layerText,
+  layerTextCommand,
+  layerVariantCommand,
   opacityOverrideCommand,
   opacityPercent,
   overrideCommand,
@@ -203,13 +207,21 @@ import {
   resetLayerAction,
   selectedSet,
   setProperties,
+  shownComponent,
   strokeOverrideCommand,
   variantDropdowns,
   variantFields,
   variantValueCommand,
   visibleOverrideCommand,
+  type VariantDropdown,
 } from './variant-model.js';
-import { componentOfInstance, componentRows, swapInstanceCommand } from './component-model.js';
+import {
+  componentOfInstance,
+  componentOfSource,
+  componentRows,
+  swapInstanceCommand,
+} from './component-model.js';
+import { keysAbove } from './nested-layers.js';
 import { RowBinding, type Binder, type BindRun } from './style-controls.js';
 import {
   bindingState,
@@ -1480,31 +1492,52 @@ function InstanceVariantSection({
   return (
     <Section legend="Variant">
       {dropdowns.map((dropdown) => (
-        <label key={dropdown.name} style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-          <span style={{ minWidth: 60 }}>{dropdown.name}</span>
-          <select
-            aria-label={`Variant ${dropdown.name}`}
-            value={dropdown.value}
-            onChange={(event) =>
-              void run(instanceVariantCommand(id, dropdown.name, event.currentTarget.value))
-            }
-          >
-            {dropdown.options.map((option) => (
-              <option key={option.value} value={option.value} disabled={option.disabled}>
-                {option.value}
-              </option>
-            ))}
-          </select>
-        </label>
+        <VariantMenu
+          key={dropdown.name}
+          label={`Variant ${dropdown.name}`}
+          dropdown={dropdown}
+          choose={(value) => void run(instanceVariantCommand(id, dropdown.name, value))}
+        />
       ))}
     </Section>
+  );
+}
+
+/** One property of a variant as a menu of its values. */
+function VariantMenu({
+  label,
+  dropdown,
+  choose,
+}: {
+  label: string;
+  dropdown: VariantDropdown;
+  choose: (value: string) => void;
+}) {
+  return (
+    <label style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+      <span style={{ minWidth: 60 }}>{dropdown.name}</span>
+      <select
+        aria-label={label}
+        value={dropdown.value}
+        onChange={(event) => choose(event.currentTarget.value)}
+      >
+        {dropdown.options.map((option) => (
+          <option key={option.value} value={option.value} disabled={option.disabled}>
+            {option.value}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 
 /** An icon before a row's name, on its line: the studio shows icons as blocks. */
 const ICON_IN_ROW = { display: 'inline-block', marginRight: 4, verticalAlign: 'middle' } as const;
 
-/** V-37 section 6.2: the source subtree of an instance; a row focuses its layer. */
+/**
+ * V-37 section 6.2: the source subtree of an instance; a row focuses its layer. The row of a nested
+ * instance opens to show its layers, to any level (V122-U2), and is open above a focused layer.
+ */
 function InstanceLayersSection({
   document,
   id,
@@ -1515,27 +1548,45 @@ function InstanceLayersSection({
   focus: InstanceFocus | null;
 }) {
   const editor = useEditor();
-  const rows = instanceLayers(document, id);
+  const [opened, setOpened] = useState<Readonly<Record<string, boolean>>>({});
+  const focusedLayer = focus?.instance === id ? focus.layer : null;
+  // A focus inside a nested instance opens the rows above it, which can be closed again.
+  const [shownFocus, setShownFocus] = useState<string | null>(null);
+  if (focusedLayer !== shownFocus) {
+    setShownFocus(focusedLayer);
+    const above = focusedLayer === null ? [] : keysAbove(focusedLayer);
+    if (above.some((key) => opened[key] !== true)) {
+      setOpened({ ...opened, ...Object.fromEntries(above.map((key) => [key, true])) });
+    }
+  }
+  const open = new Set(Object.keys(opened).filter((key) => opened[key]));
+  const rows = instanceLayers(document, id, open);
   if (rows.length === 0) return null;
   return (
     <Section legend="Layers">
       <div data-testid="instance-layers" style={{ display: 'flex', flexDirection: 'column' }}>
         {rows.map((row) => {
-          const focused = focus?.instance === id && focus.layer === row.id;
-          return (
+          const focused = focusedLayer === row.id;
+          const name = keyName(row.id);
+          const layer = (
             <button
               key={row.id}
               type="button"
-              data-testid={`instance-layer-${row.id}`}
+              data-testid={`instance-layer-${name}`}
               data-overridden={row.overridden ? 'true' : undefined}
               aria-pressed={focused}
               aria-label={row.overridden ? `${row.name} (overridden)` : row.name}
-              style={{ textAlign: 'left', paddingLeft: 4 + row.depth * 12 }}
+              style={{
+                textAlign: 'left',
+                ...(row.open === undefined
+                  ? { paddingLeft: 4 + row.depth * 12 }
+                  : { flex: 1, paddingLeft: 0 }),
+              }}
               onClick={() => setInstanceFocus(editor, id, row.id)}
             >
               {row.type === 'instance' && (
-                // V122-U1: a nested instance is one row, told apart by its icon.
-                <span data-testid={`instance-layer-icon-${row.id}`} style={ICON_IN_ROW}>
+                // V122-U1: a nested instance is told apart by its icon.
+                <span data-testid={`instance-layer-icon-${name}`} style={ICON_IN_ROW}>
                   <Icon name="create-instance" />
                 </span>
               )}
@@ -1543,8 +1594,91 @@ function InstanceLayersSection({
               {row.overridden ? ' •' : ''}
             </button>
           );
+          if (row.open === undefined) return layer;
+          return (
+            // The toggle stands in the indent, so names of one depth start at one place.
+            <div
+              key={row.id}
+              style={{ display: 'flex', paddingLeft: 4 + row.depth * 12 - TOGGLE_WIDTH }}
+            >
+              <button
+                type="button"
+                style={{ width: TOGGLE_WIDTH, minWidth: 0, padding: 0 }}
+                data-testid={`instance-layer-toggle-${name}`}
+                aria-expanded={row.open}
+                aria-label={`Layers of ${row.name}`}
+                onClick={() => setOpened({ ...opened, [row.id]: row.open !== true })}
+              >
+                {row.open ? '▾' : '▸'}
+              </button>
+              {layer}
+            </div>
+          );
         })}
       </div>
+    </Section>
+  );
+}
+
+/** The width of a row's open and close button, in px; no row with one is at depth 0. */
+const TOGGLE_WIDTH = 14;
+
+/** A row's key in a test ID, where U+0000 cannot be typed. */
+const keyName = (key: string): string => splitOverridePath(key).join('/');
+
+/**
+ * V122-U2: the component that a focused nested instance shows, and its variant when that is in a
+ * set. A choice writes the `symbol` override of that instance.
+ */
+function NestedInstanceSection({
+  document,
+  id,
+  layer,
+  run,
+  runAction,
+}: {
+  document: DocumentV8;
+  id: string;
+  layer: string;
+  run: Run;
+  runAction: (action: PropertyAction) => void;
+}) {
+  const activePage = useActivePage();
+  const components = useMemo(() => componentRows(document, activePage), [document, activePage]);
+  const shown = shownComponent(document, id, layer);
+  if (shown === null) return null;
+  const labels = Object.fromEntries(components.map((row) => [row.id, row.label]));
+  const dropdowns = variantDropdowns(document, id, layer) ?? [];
+  return (
+    <Section legend="Nested instance">
+      <Row>
+        <Choice
+          label="Layer component"
+          caption="Component"
+          value={componentOfSource(document, shown)}
+          options={components.map((row) => row.id)}
+          names={labels}
+          format={(component) => labels[component] ?? component}
+          onChange={(symbol) =>
+            runAction({
+              label: 'Swap component',
+              command: overrideCommand(id, layer, { symbol }),
+              selectResult: false,
+            })
+          }
+        />
+      </Row>
+      {dropdowns.map((dropdown) => (
+        <VariantMenu
+          key={dropdown.name}
+          label={`Layer variant ${dropdown.name}`}
+          dropdown={dropdown}
+          choose={(value) => {
+            const command = layerVariantCommand(document, id, layer, dropdown.name, value);
+            if (command !== null) void run(command);
+          }}
+        />
+      ))}
     </Section>
   );
 }
@@ -1556,7 +1690,8 @@ const placeholderOf = (kind: PaintKind) =>
 /**
  * V-37 section 6.2: the focused layer's controls: fill and stroke colour, opacity, visibility,
  * the effects list and "Reset". Each writes `setInstanceOverride`; opacity, visibility and
- * effects do not apply to the source itself (V37-S3).
+ * effects do not apply to the source itself (V37-S3). On a nested instance the fill and stroke are
+ * those of the component it shows, and a text layer has its text (V122-U2).
  */
 function LayerControlsSection({
   document,
@@ -1574,31 +1709,33 @@ function LayerControlsSection({
   const editor = useEditor();
   const controls = layerControls(document, id, layer);
   if (controls === null) return null;
-  const { node } = controls;
-  const fillShown = fillPaintOf(node);
+  const { node, paint } = controls;
+  const painted = paint.node;
+  const text = layerText(document, id, layer);
+  const fillShown = fillPaintOf(painted);
   // V68-C3: the image controls address the node; their commands become overrides of the layer.
   const image: ImageSupport = {
     ids: [layer],
     images: document.images,
-    choose: () => void chooseLayerImage(editor, id, layer, run),
+    choose: () => void chooseLayerImage(editor, id, paint.layer, run),
     run: (command) => {
-      const override = imagePaintOverrideCommand(document, id, layer, command);
+      const override = imagePaintOverrideCommand(document, id, paint.layer, command);
       return override !== null && run(override);
     },
   };
-  const strokeShown = 'stroke' in node ? node.stroke : null;
+  const strokeShown = 'stroke' in painted ? painted.stroke : null;
   const fill = fillText(fillShown);
   const strokeText = strokeShown === null ? '' : fillText(strokeShown.color);
   const strokeKind = paintKind(strokeShown === null ? null : strokeShown.color);
   const identity = `${id}/${layer}`;
-  const singleFill = controls.fill && !('fills' in node && node.fills.length > 1);
+  const singleFill = controls.fill && !('fills' in painted && painted.fills.length > 1);
   const reset = resetLayerAction(id, layer);
   const setFill = (hex: string) => {
-    const command = fillOverrideCommand(id, layer, fillShown, hex);
+    const command = fillOverrideCommand(id, paint.layer, fillShown, hex);
     return command !== null && run(command);
   };
   const setStroke = (hex: string) => {
-    const command = strokeOverrideCommand(id, layer, strokeShown, hex);
+    const command = strokeOverrideCommand(id, paint.layer, strokeShown, hex);
     return command !== null && run(command);
   };
   // The effects rows build node-level effect commands; they become overrides of the layer.
@@ -1611,7 +1748,23 @@ function LayerControlsSection({
       <Section legend="Layer overrides">
         <div role="group" aria-label={`Layer ${node.name}`} data-testid="layer-controls">
           <p style={{ margin: '0 0 4px' }}>{node.name}</p>
-          {controls.fill && 'fills' in node && node.fills.length > 1 && (
+          {text !== null && (
+            <label style={{ display: 'flex', flexDirection: 'column', marginBottom: 4 }}>
+              <span style={{ fontSize: 11, opacity: 0.7 }}>Text</span>
+              <textarea
+                key={`${identity} ${text}`}
+                aria-label="Layer text"
+                rows={2}
+                defaultValue={text}
+                onBlur={(event) => {
+                  const field = event.currentTarget;
+                  const command = layerTextCommand(document, id, layer, field.value);
+                  if (command !== null && !run(command)) field.value = text;
+                }}
+              />
+            </label>
+          )}
+          {controls.fill && 'fills' in painted && painted.fills.length > 1 && (
             // A single-colour edit would replace every fill (V35-S5), as in the appearance panel.
             <p data-testid="layer-fill-multiple">Multiple fills</p>
           )}
@@ -1641,7 +1794,7 @@ function LayerControlsSection({
                   <button
                     type="button"
                     data-testid="layer-fill-remove"
-                    onClick={() => void run(overrideCommand(id, layer, { fills: [] }))}
+                    onClick={() => void run(overrideCommand(id, paint.layer, { fills: [] }))}
                   >
                     Remove fill
                   </button>
@@ -1658,11 +1811,11 @@ function LayerControlsSection({
                 </button>
               </Row>
             ))}
-          {controls.stroke && strokesOf(node).length > 1 && (
+          {controls.stroke && strokesOf(painted).length > 1 && (
             // V86-U2: one colour field cannot stand for several strokes, as for fills above.
             <p data-testid="layer-stroke-multiple">Multiple strokes</p>
           )}
-          {controls.stroke && strokesOf(node).length <= 1 && (
+          {controls.stroke && strokesOf(painted).length <= 1 && (
             <Row end>
               <TextField
                 identity={`${identity} ${strokeText ?? ''} ${strokeKind}`}
@@ -1755,7 +1908,18 @@ function VariantSections({
         <SymbolSection document={document} selection={[target]} runAction={runAction} />
       )}
       {target !== null && <InstanceVariantSection document={document} id={target} run={run} />}
-      {target !== null && <InstanceLayersSection document={document} id={target} focus={focus} />}
+      {target !== null && (
+        <InstanceLayersSection key={target} document={document} id={target} focus={focus} />
+      )}
+      {target !== null && layer !== null && (
+        <NestedInstanceSection
+          document={document}
+          id={target}
+          layer={layer}
+          run={run}
+          runAction={runAction}
+        />
+      )}
       {target !== null && layer !== null && (
         <LayerControlsSection
           document={document}

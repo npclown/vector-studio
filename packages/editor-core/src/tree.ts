@@ -1,9 +1,12 @@
 import {
   MAX_TREE_DEPTH,
+  storedReferences,
   type ContainerNodeV8,
   type DocumentV8,
+  type Fill,
   type FrameNodeV8,
   type GroupNodeV8,
+  type InstanceNodeV8,
   type NodeV8,
   type PageV2,
   type SymbolNodeV8,
@@ -20,6 +23,8 @@ import { IDENTITY, localTransform, multiply, type Matrix } from './geometry.js';
 export interface TreeView {
   node(id: string): NodeV8 | undefined;
   page(id: string): PageV2 | undefined;
+  /** The fills an instance draws on its background, where they are not its source's (V122-X3). */
+  shownFills?(instance: InstanceNodeV8): readonly Fill[] | undefined;
 }
 
 export function documentTree(document: DocumentV8): TreeView {
@@ -173,7 +178,7 @@ const MAX_CLIP_DEPTH = 32;
  * reference back into a source being measured reads `empty`.
  */
 export function sourceMemo<T>(
-  measure: (source: string, inner: (source: string) => T) => T,
+  measure: (source: string, inner: (instance: InstanceNodeV8) => T) => T,
   empty: T,
 ): (source: string) => T {
   const memo = new Map<string, T>();
@@ -188,7 +193,7 @@ export function sourceMemo<T>(
       }
       open.add(next);
       const before = stack.length;
-      const value = measure(next, (id) => {
+      const value = measure(next, ({ symbol: id }) => {
         const known = memo.get(id);
         if (known !== undefined) return known;
         if (!open.has(id)) stack.push(id);
@@ -218,7 +223,7 @@ export function sourceClipLevels(tree: TreeView, source: string): SourceClipLeve
 function measureClipLevels(
   tree: TreeView,
   source: string,
-  inner: (source: string) => SourceClipLevels,
+  inner: (instance: InstanceNodeV8) => SourceClipLevels,
 ): SourceClipLevels {
   let node = -1;
   let container = -1;
@@ -234,7 +239,7 @@ function measureClipLevels(
     // A nested instance projects as a frame, with its content one level below it (V122-S3).
     if ((clips || entry.type === 'instance') && level > container) container = level;
     if (entry.type === 'instance') {
-      const levels = inner(entry.symbol);
+      const levels = inner(entry);
       if (levels.node >= 0) node = Math.max(node, level + 1 + levels.node);
       if (levels.container >= 0) container = Math.max(container, level + 1 + levels.container);
     }
@@ -345,7 +350,8 @@ export function spreadClipChange(
 
 /**
  * The instances of `document` whose content reaches one of `sources`, in one or several steps
- * (V122-S3, X5): the instances of those sources, of the sources that hold these, and so on. In
+ * (V122-S3, X5): the instances that store a reference to those sources, those to the sources that
+ * hold these, and so on. In
  * node map order.
  */
 export function instancesReaching(document: DocumentV8, sources: Iterable<string>): Set<string> {
@@ -359,9 +365,11 @@ export function instancesReaching(document: DocumentV8, sources: Iterable<string
     const node = document.nodes[id]!;
     if (node.type !== 'instance') continue;
     instances.push(id);
-    const list = bySource.get(node.symbol);
-    if (list === undefined) bySource.set(node.symbol, [id]);
-    else list.push(id);
+    for (const { target } of storedReferences(node)) {
+      const list = bySource.get(target);
+      if (list === undefined) bySource.set(target, [id]);
+      else list.push(id);
+    }
   }
   // A source added during the walk is visited by it.
   for (const source of reached) {
@@ -373,7 +381,10 @@ export function instancesReaching(document: DocumentV8, sources: Iterable<string
   return new Set(
     instances.filter((id) => {
       const node = tree.node(id);
-      return node?.type === 'instance' && reached.has(node.symbol);
+      return (
+        node?.type === 'instance' &&
+        storedReferences(node).some(({ target }) => reached.has(target))
+      );
     }),
   );
 }
@@ -452,7 +463,9 @@ export function hasBlendedFill(node: NodeV8): boolean {
 function blendedFillOffset(tree: TreeView, node: NodeV8): number | null {
   if (node.type === 'instance') {
     const source = tree.node(node.symbol);
-    if (source?.type !== 'symbol' || !hasBlendedFill(source)) return null;
+    if (source?.type !== 'symbol') return null;
+    const fills = tree.shownFills?.(node);
+    if (!hasBlendedFill(fills === undefined ? source : { ...source, fills })) return null;
     return isolationLevels(tree, node);
   }
   if (!hasBlendedFill(node)) return null;
@@ -546,14 +559,10 @@ export type SourceIsolationLevels = Readonly<{ node: number; unit: number }>;
 
 const NO_ISOLATION_LEVELS: SourceIsolationLevels = { node: -1, unit: -1 };
 
-export function sourceIsolationLevels(tree: TreeView, source: string): SourceIsolationLevels {
-  return isolationLevelsMemo(tree)(source);
-}
-
 function measureIsolationLevels(
   tree: TreeView,
   source: string,
-  inner: (source: string) => SourceIsolationLevels,
+  inner: (instance: InstanceNodeV8) => SourceIsolationLevels,
 ): SourceIsolationLevels {
   let node = -1;
   let unit = -1;
@@ -577,7 +586,7 @@ function measureIsolationLevels(
       for (const child of entry.children) stack.push([child, next]);
     } else if (entry.type === 'instance') {
       const next = level + isolationLevels(tree, entry);
-      const levels = inner(entry.symbol);
+      const levels = inner(entry);
       if (levels.node >= 0) node = Math.max(node, next + levels.node);
       if (levels.unit >= 0) unit = Math.max(unit, next + levels.unit);
     }
@@ -603,7 +612,7 @@ export function isolationBreaks(
   tree: TreeView,
   node: NodeV8,
   count: number,
-  levelsOf: (source: string) => SourceIsolationLevels = isolationLevelsMemo(tree),
+  levelsOf?: (source: string) => SourceIsolationLevels,
 ): boolean {
   // A fill leaf with a mode is a leaf layer, at or below the node's count (V35-P6); so is a
   // shadow shape (V109-R5b).
@@ -616,7 +625,7 @@ export function isolationBreaks(
   const layered = node.type !== 'group' && node.type !== 'maskGroup' && isolates(tree, node);
   if (layered && count > MAX_ISOLATED_UNIT_COUNT) return true;
   if (node.type !== 'instance') return false;
-  const levels = levelsOf(node.symbol);
+  const levels = (levelsOf ?? isolationLevelsMemo(tree))(node.symbol);
   const below = count + (isolates(tree, node) ? 1 : 0);
   return (
     (levels.node >= 0 && below + levels.node > MAX_ISOLATION_COUNT) ||
@@ -760,18 +769,71 @@ export function isolationViolation(
  * instance inside it adds the height of its own source's subtree (V122-S3).
  */
 function heightMemo(tree: TreeView): (source: string) => number {
-  return sourceMemo((source, inner) => {
-    let height = 0;
-    const stack: [string, number][] = [[source, 0]];
-    while (stack.length > 0) {
-      const [id, below] = stack.pop()!;
-      const node = tree.node(id);
-      const deepest = node?.type === 'instance' ? below + inner(node.symbol) : below;
-      if (deepest > height) height = deepest;
-      for (const child of childrenOf(tree, id)) stack.push([child, below + 1]);
-    }
-    return height;
-  }, 0);
+  return sourceMemo((source, inner) => measureHeight(tree, source, inner), 0);
+}
+
+function measureHeight(
+  tree: TreeView,
+  source: string,
+  inner: (instance: InstanceNodeV8) => number,
+): number {
+  let height = 0;
+  const stack: [string, number][] = [[source, 0]];
+  while (stack.length > 0) {
+    const [id, below] = stack.pop()!;
+    const node = tree.node(id);
+    const deepest = node?.type === 'instance' ? below + inner(node) : below;
+    if (deepest > height) height = deepest;
+    for (const child of childrenOf(tree, id)) stack.push([child, below + 1]);
+  }
+  return height;
+}
+
+/** What an instance's content adds below it, for the limits of V122-X3. */
+export type ContentLevels = Readonly<{
+  /** Tree levels of the deepest node. */
+  height: number;
+  clip: SourceClipLevels;
+  isolation: SourceIsolationLevels;
+}>;
+
+/**
+ * The levels of one expansion of `source`, whose nodes `tree` holds; `inner` gives those of a
+ * nested instance by its ID, which counts as empty without one.
+ */
+export function contentLevels(
+  tree: TreeView,
+  source: string,
+  inner: (id: string) => ContentLevels | undefined,
+): ContentLevels {
+  return {
+    height: measureHeight(tree, source, ({ id }) => inner(id)?.height ?? 0),
+    clip: measureClipLevels(tree, source, ({ id }) => inner(id)?.clip ?? NO_CLIP_LEVELS),
+    isolation: measureIsolationLevels(
+      tree,
+      source,
+      ({ id }) => inner(id)?.isolation ?? NO_ISOLATION_LEVELS,
+    ),
+  };
+}
+
+/**
+ * `document` with the nodes `expanded` gives in place of its own, and each instance's background
+ * as its overrides show it.
+ */
+export function shownTree(
+  document: DocumentV8,
+  expanded: (id: string) => NodeV8 | undefined = () => undefined,
+): TreeView {
+  const tree = documentTree(document);
+  return {
+    ...tree,
+    node: (id) => expanded(id) ?? tree.node(id),
+    shownFills: ({ symbol, overrides }) =>
+      overrides !== undefined && Object.hasOwn(overrides, symbol)
+        ? overrides[symbol]!.fills
+        : undefined,
+  };
 }
 
 /**
@@ -799,7 +861,7 @@ export function sourceHeight(tree: TreeView, source: string): number {
  * `roots` are the nodes the change created, reparented or retyped (in `touched` order, each
  * listed once and no descendant of another root), the only places a `symbol` can newly sit inside
  * a source. `references` are the instances inside a source among those the change placed there or
- * gave another source, the only ones that can close a cycle (V122-S2). `instances` are the instances whose M7-S5 depth may have changed,
+ * gave another source or an override that shows one, the only ones that can close a cycle (V122-S2). `instances` are the instances whose M7-S5 depth may have changed,
  * in `pages` order then page-tree pre-order: those in the subtrees of `roots`, and every instance,
  * on any page, that reaches a source that holds a root (V122-S3). A change that creates,
  * reparents or retypes nothing finds no root and costs one lookup per touched node.
@@ -817,10 +879,16 @@ export function symbolChange(
 ): SymbolChange {
   const tree = documentTree(document);
   const moved: string[] = [];
+  const placed = new Set<string>();
   for (const id of touched) {
     if (!Object.hasOwn(document.nodes, id)) continue;
     const node = document.nodes[id]!;
     const before = Object.hasOwn(base.nodes, id) ? base.nodes[id] : undefined;
+    // V122-K4: an override that shows another component is a new reference too. The content it
+    // brings is measured by `expansionDepthFailure`, not by the stored depth rules.
+    if (before?.type === 'instance' && node.type === 'instance' && refersElsewhere(before, node)) {
+      if (ancestors(tree, id).some((entry) => entry.type === 'symbol')) placed.add(id);
+    }
     // An instance whose source changes counts as reparented (V-37 contract, section 1.2).
     const resourced =
       before?.type === 'instance' && node.type === 'instance' && before.symbol !== node.symbol;
@@ -834,12 +902,11 @@ export function symbolChange(
     }
     moved.push(id);
   }
-  if (moved.length === 0) return { roots: [], references: [], instances: [] };
+  if (moved.length === 0) return { roots: [], references: [...placed], instances: [] };
   const movedSet = new Set(moved);
   const roots = moved.filter((id) => !ancestors(tree, id).some((node) => movedSet.has(node.id)));
   const sources = new Set<string>();
   const found = new Set<string>();
-  const placed = new Set<string>();
   for (const root of roots) {
     const source = ancestors(tree, root).find((node) => node.type === 'symbol');
     if (source !== undefined) sources.add(source.id);
@@ -852,9 +919,20 @@ export function symbolChange(
     }
   }
   for (const id of instancesReaching(document, sources)) found.add(id);
-  if (found.size === 0) return { roots, references: [], instances: [] };
-  const instances = pageInstances(document).flatMap((page) => page.filter((id) => found.has(id)));
-  return { roots, references: instances.filter((id) => placed.has(id)), instances };
+  if (found.size === 0 && placed.size === 0) return { roots, references: [], instances: [] };
+  const inOrder = pageInstances(document).flat();
+  return {
+    roots,
+    references: inOrder.filter((id) => placed.has(id)),
+    instances: inOrder.filter((id) => found.has(id)),
+  };
+}
+
+/** Whether `node` stores a reference to a source that `before` stored none to. */
+function refersElsewhere(before: InstanceNodeV8, node: InstanceNodeV8): boolean {
+  if (before === node || before.overrides === node.overrides) return false;
+  const known = new Set(storedReferences(before).map(({ target }) => target));
+  return storedReferences(node).some(({ target }) => !known.has(target));
 }
 
 /**

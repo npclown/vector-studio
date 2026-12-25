@@ -94,7 +94,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 - Symbols can be combined into a component set of variants named by property values; an instance can switch its variant (V-37, 2026-11-12).
 - Instances can override the fill, stroke, opacity, visibility and effects of any layer of their content (V-37, 2026-11-12).
 - The studio lists the document's components, each placing an instance in the view, and an instance can be swapped for another component, keeping its place and the overrides of layers with matching names (since 2026-12-25; [V-101 contract](plans/viz-v101-component-list-swap-contract.md)).
-- A component can hold instances of other components, to any level, so a change of a button reaches every card that holds one; a component cannot contain itself, and a component inside a component stays unsupported (since 2026-12-25; [V-122 contract](plans/viz-v122-nested-instances-component-properties-contract.md)).
+- A component can hold instances of other components, to any level, so a change of a button reaches every card that holds one; one card can change the text, look or component of a layer inside its button; a component cannot contain itself, and a component inside a component stays unsupported (since 2026-12-25; [V-122 contract](plans/viz-v122-nested-instances-component-properties-contract.md)).
 - Overrides that reach into a nested instance, and component properties, are planned in the same contract; overrides of layer geometry or text style are deferred.
 
 ## Initial appearance model

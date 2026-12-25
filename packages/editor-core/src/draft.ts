@@ -5,6 +5,8 @@ import {
   bindingHolds,
   imageDataBytes,
   isImagePaint,
+  isOverridePath,
+  splitOverridePath,
   tablesOf,
   validateNode,
   type BindingTables,
@@ -458,7 +460,8 @@ export class Draft implements WritableTree {
    * node is dropped (V37-X4), an override left empty and an empty map are removed. Runs only when
    * the change can have done so: a touched instance, or a touched node that was a text node or a
    * container in `base`, or left, changed type or changed parent; then it visits every instance
-   * with overrides.
+   * with overrides. A key below a nested instance stays while that is an instance of the source's
+   * subtree, whatever the rest of it names (V122-K3).
    */
   private pruneOverrides(): void {
     let possible = false;
@@ -480,7 +483,11 @@ export class Draft implements WritableTree {
     for (const [id, node] of this.nodes) {
       if (node.type !== 'instance') continue;
       const keys = Object.keys(node.textOverrides);
-      const kept = keys.filter((key) => this.isSourceText(key, node.symbol));
+      const kept = keys.filter((key) =>
+        isOverridePath(key)
+          ? this.reachesInstance(key, node.symbol)
+          : this.isSourceText(key, node.symbol),
+      );
       const props = this.keptProps(node);
       if (kept.length === keys.length && props === node.overrides) continue;
       const next: Record<string, unknown> = {
@@ -506,6 +513,11 @@ export class Draft implements WritableTree {
     let changed = false;
     const out: Record<string, NodeOverride> = {};
     for (const key of Object.keys(overrides)) {
+      if (isOverridePath(key)) {
+        if (this.reachesInstance(key, instance.symbol)) out[key] = overrides[key]!;
+        else changed = true;
+        continue;
+      }
       const target = this.nodes.get(key);
       const isSource = key === instance.symbol;
       if (
@@ -526,6 +538,12 @@ export class Draft implements WritableTree {
     }
     if (!changed) return overrides;
     return Object.keys(out).length === 0 ? undefined : out;
+  }
+
+  /** V122-K3: whether the first ID of a path key names an instance below `symbol`. */
+  private reachesInstance(key: string, symbol: string): boolean {
+    const [first] = splitOverridePath(key);
+    return this.nodes.get(first!)?.type === 'instance' && this.isBelow(first!, symbol);
   }
 
   /** Whether `symbol` is a proper ancestor of `id`. */

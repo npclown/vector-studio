@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { RenderChangeSet } from '@vector-studio/contracts';
-import { validateNode, type DocumentV8, type Fill, type NodeV8 } from '@vector-studio/model';
+import {
+  overridePath,
+  validateNode,
+  type DocumentV8,
+  type Fill,
+  type NodeV8,
+} from '@vector-studio/model';
 import type { RetainedSceneMirrorOptions } from '@vector-studio/renderer-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyEdit } from '../../packages/editor-core/src/edits.js';
@@ -695,6 +701,7 @@ describe('V122-A09 hit testing (V122-X7)', () => {
     instanceLayerAt(document, PAGE, id, point, 1, noCustom);
   const hit = (document: DocumentV8, point: PagePoint) =>
     deepestHit(document, PAGE, point, 1, noCustom);
+  const KEY = overridePath(['card-button', 'button-icon', 'icon-dot']);
   /** The button without its own rectangles, so that its own background shows. */
   const BARE = edited(LEVELS, {
     'button-bg': { visible: false },
@@ -708,21 +715,23 @@ describe('V122-A09 hit testing (V122-X7)', () => {
     expect(hit(LEVELS, { x: 160 + 75, y: 57 })).toBe('card-button');
   });
 
-  it('instanceLayerAt answers the button for every layer in it and for its own box', () => {
-    expect(layerAt(LEVELS, DOT)).toBe('card-button');
-    expect(layerAt(LEVELS, { x: 120, y: 180 })).toBe('card-button');
+  it('instanceLayerAt answers the layer in the button by its path key, and the button for its own box', () => {
+    expect(layerAt(LEVELS, DOT)).toBe(KEY);
+    expect(layerAt(LEVELS, { x: 120, y: 180 })).toBe(overridePath(['card-button', 'button-label']));
     expect(layerAt(BARE, { x: 120, y: 180 })).toBe('card-button');
     // On its border, half outside its box, and on the card around it.
     expect(layerAt(BARE, { x: 59, y: 165 })).toBe('card-button');
     expect(layerAt(LEVELS, { x: 180, y: 200 })).toBe('card');
     expect(layerAt(LEVELS, { x: 17, y: 137 })).toBe('card-photo-dot');
-    // From the button instance in the card component, the icon is the layer.
-    expect(layerAt(LEVELS, { x: 160 + 75, y: 57 }, 'card-button')).toBe('button-icon');
+    // From the button instance in the card component, the key starts at the icon.
+    expect(layerAt(LEVELS, { x: 160 + 75, y: 57 }, 'card-button')).toBe(
+      overridePath(['button-icon', 'icon-dot']),
+    );
   });
 
   it('a hidden level is skipped', () => {
     const only = edited(BARE, { button: { fills: [], stroke: null } });
-    expect(layerAt(only, DOT)).toBe('card-button');
+    expect(layerAt(only, DOT)).toBe(KEY);
     expect(layerAt(edited(only, { 'button-icon': { visible: false } }), DOT)).toBe('card');
     expect(layerAt(edited(LEVELS, { 'card-button': { visible: false } }), DOT)).toBe('card');
     const hidden = edited(LEVELS, { equal: { visible: false } });
@@ -735,7 +744,7 @@ describe('V122-A09 hit testing (V122-X7)', () => {
       'button-icon': { locked: true },
       'icon-dot': { locked: true },
     });
-    expect([layerAt(inside, DOT), hit(inside, DOT)]).toEqual(['card-button', 'equal']);
+    expect([layerAt(inside, DOT), hit(inside, DOT)]).toEqual([KEY, 'equal']);
     const locked = edited(LEVELS, { equal: { locked: true } });
     expect([layerAt(locked, DOT), hit(locked, DOT)]).toEqual([null, null]);
   });
@@ -745,7 +754,9 @@ describe('V122-A09 hit testing (V122-X7)', () => {
     const only = edited(LEVELS, { button: { stroke: null }, card: { fills: [] } });
     expect(hit(only, { x: 165, y: 175 })).toBeNull();
     const open = edited(only, { button: { stroke: null, clipContent: false } });
-    expect(layerAt(open, { x: 165, y: 175 })).toBe('card-button');
+    expect(layerAt(open, { x: 165, y: 175 })).toBe(
+      overridePath(['card-button', 'button-badge', 'icon-dot']),
+    );
   });
 
   it('the eyedropper reads the paint of the innermost level', () => {
@@ -774,6 +785,11 @@ describe('V122-A09 hit testing (V122-X7)', () => {
     expect(corners('wide')).toEqual(box(90, 500, 150, 40));
     expect(corners('mirror-x')).toEqual(box(40, 620, 100, 40));
     expect(corners('mirror-y')).toEqual(box(60, 720, 100, 40));
+    // A path key gives the box of a layer in the button.
+    const label = overridePath(['card-button', 'button-label']);
+    expect(instanceLayerCorners(LEVELS, 'double', label)).toMatchObject(
+      box(200, 350, 100, 20).map(([x, y]) => ({ x, y })),
+    );
     // A quarter turn about the centre (100, 170) of the card instance.
     expect(corners('equal', edited(LEVELS, { equal: { rotation: Math.PI / 2 } }))).toEqual([
       [110, 130],

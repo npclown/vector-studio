@@ -710,7 +710,7 @@ export type FrameNodeV8 = Omit<FrameNodeV6, 'fill'> &
  * The fields of an instance's source node an instance may override (V-37 contract, V37-S3): the
  * appearance fields; text runs stay in `textOverrides`, and `blendMode` is not overridable
  * (V37-Q5). At least one field is present. `fills` is the node field's own list (V35-S2; V-37
- * V35 rebase amendment 2026-11-12).
+ * V35 rebase amendment 2026-11-12). `symbol` applies to an instance layer only (V122-K2).
  */
 export type NodeOverride = Readonly<{
   fills?: readonly Fill[];
@@ -720,9 +720,14 @@ export type NodeOverride = Readonly<{
   opacity?: number;
   visible?: boolean;
   effects?: readonly Effect[];
+  /** V122-K2: the component a nested instance shows, by its symbol's ID. */
+  symbol?: string;
 }>;
 
-/** V37-S3: `overrides` is keyed by node IDs of the source subtree; absent when empty. */
+/**
+ * V37-S3: `overrides` is keyed by node IDs of the source subtree, or by paths into its nested
+ * instances (V122-K1, `overridePath`); absent when empty.
+ */
 export type InstanceNodeV8 = InstanceNodeV5 &
   ContainerBlend &
   NodeEffects &

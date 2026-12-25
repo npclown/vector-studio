@@ -1,16 +1,17 @@
 import {
   isImagePaint,
+  MAX_OVERRIDE_PATH,
+  overridePath,
+  splitOverridePath,
   validateDocument,
   validateNode,
   type DocumentV8,
   type Fill,
   type Frame,
   type InstanceNodeV8,
-  type NodeOverride,
   type NodeV8,
   type SymbolNodeV8,
   type SymbolSetNode,
-  type TextOverride,
 } from '@vector-studio/model';
 import { isAbsolute } from './auto-layout.js';
 import { Draft, fail, withPosition, type Failure } from './draft.js';
@@ -23,17 +24,19 @@ import {
   type EditContext,
   type EditResult,
 } from './edit-support.js';
-import { sameRuns, type ExpansionCache } from './expansion.js';
+import type { ExpansionCache } from './expansion.js';
 import { readAsset, withAssets } from './image-commands.js';
-import { overrideNeeds } from './strokes.js';
 import {
-  ancestors,
-  childrenOf,
-  documentTree,
-  nodePath,
-  pageOf,
-  treeDepthViolation,
-} from './tree.js';
+  applies,
+  carryKeys,
+  layerAt,
+  layerValue,
+  nodesOf,
+  OVERRIDE_FIELDS,
+  withMaps,
+  type Layer,
+} from './override-paths.js';
+import { childrenOf, documentTree, nodePath, pageOf, treeDepthViolation } from './tree.js';
 import type { DocumentCommand } from './types.js';
 import { distinctVariant, valueFromName } from './variant-names.js';
 import { visualBounds } from './visual-bounds.js';
@@ -51,15 +54,6 @@ const START = { horizontal: 'start', vertical: 'start' } as const;
 const SET_BORDER = { r: 0x97 / 255, g: 0x47 / 255, b: 1, a: 1 } as const;
 /** The room a new set leaves around its variants (section 4.1). */
 const SET_MARGIN = 20;
-const OVERRIDE_FIELDS = [
-  'fills',
-  'stroke',
-  'moreStrokes',
-  'opacity',
-  'visible',
-  'effects',
-] as const;
-
 const escaped = (key: string) => key.replaceAll('~', '~0').replaceAll('/', '~1');
 const unchanged = (document: DocumentV8): EditResult => ({
   ok: true,
@@ -258,50 +252,6 @@ export function setVariantProperties(
   return success(finished, draft, []);
 }
 
-/** The path of `id` below `source`: each node's name and its index among same-named siblings. */
-function layerPath(
-  document: DocumentV8,
-  source: string,
-  id: string,
-): readonly (readonly [string, number])[] | null {
-  const path: (readonly [string, number])[] = [];
-  let at = id;
-  while (at !== source) {
-    const node = document.nodes[at];
-    const parent = node === undefined ? undefined : document.nodes[node.parent];
-    if (node === undefined || parent === undefined || !('children' in parent)) return null;
-    const named = parent.children.filter((child) => document.nodes[child]?.name === node.name);
-    path.unshift([node.name, named.indexOf(at)]);
-    at = parent.id;
-  }
-  return path;
-}
-
-/** The node of the subtree of `root` at `path`, or undefined. */
-function nodeAtPath(
-  document: DocumentV8,
-  root: string,
-  path: readonly (readonly [string, number])[],
-): NodeV8 | undefined {
-  let node = document.nodes[root];
-  for (const [name, index] of path) {
-    if (node === undefined || !('children' in node)) return undefined;
-    const named = node.children.filter((child) => document.nodes[child]?.name === name);
-    node = named[index] === undefined ? undefined : document.nodes[named[index]];
-  }
-  return node;
-}
-
-/** Whether `field` of an override applies to `target`, the source itself when `root` (V37-S3). */
-function applies(field: string, target: NodeV8, root: boolean): boolean {
-  const needs = overrideNeeds(field);
-  return needs === null ? !root : needs in target;
-}
-
-/** The value of override field `field` the node has itself; no `moreStrokes` is `[]` (V86-S3). */
-const ownValue = (node: NodeV8, field: string): unknown =>
-  (node as unknown as Loose)[field] ?? (field === 'moreStrokes' ? [] : undefined);
-
 /**
  * `setInstanceVariant { id, values }` (section 4.1): the checks in order are the shape
  * (`editor.invalid-command` at `/id`, `/values` or `/values/<name>`), `editor.unknown-node`
@@ -370,13 +320,10 @@ function retarget(
   const frame: Frame = unresized
     ? { ...instance.frame, width: target.frame.width, height: target.frame.height }
     : instance.frame;
-  const carried = carryOverrides(document, instance, source, target);
   const name = rename && namedAsComponent(document, instance, source) ? target.name : instance.name;
-  const next: Loose = { ...instance, name, symbol: target.id, frame, textOverrides: carried.text };
-  if (carried.props === undefined) delete next.overrides;
-  else next.overrides = carried.props;
+  const swapped = { ...instance, name, symbol: target.id, frame };
   const draft = new Draft(document);
-  draft.setChecked(next as unknown as NodeV8, true);
+  draft.setChecked(carryKeys(nodesOf(document), instance, swapped, []), true);
   const result = success(finish(draft), draft, []);
   return !result.ok && result.code === 'editor.symbol-cycle' ? fail(result.code, at) : result;
 }
@@ -434,76 +381,32 @@ const sortedCopy = (variant: Readonly<Record<string, string>>) =>
   );
 
 /**
- * The overrides of `instance` carried from `source` to `target` by layer path (V37-Q3): a key
- * moves to the target's node at the same path and is dropped when there is none; a field the
- * target node cannot take, or that equals its own value, is dropped; a text key moves to a text
- * node only.
+ * The instance `id` of the active page and the layer that key `node` names in it (V122-K1), or a
+ * failure. The layer has the values it shows without that key.
  */
-function carryOverrides(
-  document: DocumentV8,
-  instance: InstanceNodeV8,
-  source: SymbolNodeV8,
-  target: SymbolNodeV8,
-): { text: Record<string, TextOverride>; props: Record<string, NodeOverride> | undefined } {
-  const mapKey = (key: string) => {
-    const path = layerPath(document, source.id, key);
-    const node = path === null ? undefined : nodeAtPath(document, target.id, path);
-    return node === undefined ? null : { node, root: path!.length === 0 };
-  };
-  const text: Record<string, TextOverride> = {};
-  for (const key of Object.keys(instance.textOverrides).sort(byUnits)) {
-    const found = mapKey(key);
-    const override = instance.textOverrides[key]!;
-    if (found === null || found.node.type !== 'text') continue;
-    if (sameRuns(found.node.runs, override.runs)) continue;
-    text[found.node.id] = override;
-  }
-  const merged = new Map<string, Loose>();
-  for (const key of Object.keys(instance.overrides ?? {})) {
-    const found = mapKey(key);
-    if (found === null) continue;
-    const kept: Loose = {};
-    const own = instance.overrides![key]! as Loose;
-    for (const field of OVERRIDE_FIELDS) {
-      if (!Object.hasOwn(own, field)) continue;
-      if (!applies(field, found.node, found.root)) continue;
-      if (same(own[field], ownValue(found.node, field))) continue;
-      kept[field] = own[field];
-    }
-    if (Object.keys(kept).length > 0) merged.set(found.node.id, kept);
-  }
-  const keys = [...merged.keys()].sort(byUnits);
-  return {
-    text: Object.fromEntries(
-      Object.keys(text)
-        .sort(byUnits)
-        .map((key) => [key, text[key]!]),
-    ),
-    props:
-      keys.length === 0
-        ? undefined
-        : Object.fromEntries(keys.map((key) => [key, merged.get(key)!])),
-  };
-}
-
-/** The instance `id` of the active page whose source subtree holds `node`, or a failure. */
 function overridable(
   document: DocumentV8,
   context: EditContext,
   id: string,
   node: string | undefined,
-): { instance: InstanceNodeV8; target: NodeV8 | undefined } | Failure {
+): { instance: InstanceNodeV8; layer: Layer | undefined } | Failure {
   const instance = onPage(document, context, id);
   if (instance === undefined) return fail('editor.unknown-node');
   if (instance.type !== 'instance') return fail('editor.not-an-instance');
-  if (node === undefined) return { instance, target: undefined };
-  const target = nodeOf(document, node);
-  const inside =
-    target !== undefined &&
-    (node === instance.symbol ||
-      ancestors(documentTree(document), node).some((up) => up.id === instance.symbol));
-  if (!inside) return fail('editor.invalid-override', '/node');
-  return { instance, target };
+  if (node === undefined) return { instance, layer: undefined };
+  const without = withOverride(instance, node, {});
+  const ids = splitOverridePath(node);
+  const layer = ids.length > MAX_OVERRIDE_PATH ? null : layerAt(nodesOf(document), without, ids);
+  if (layer === null) return fail('editor.invalid-override', '/node');
+  return { instance, layer };
+}
+
+/** `instance` with `override` under key `node`, or without that key when it is empty. */
+function withOverride(instance: InstanceNodeV8, node: string, override: Loose): InstanceNodeV8 {
+  const entries = Object.entries(instance.overrides ?? {}).filter(([key]) => key !== node);
+  if (Object.keys(override).length > 0) entries.push([node, override]);
+  entries.sort(([a], [b]) => byUnits(a, b));
+  return withMaps(instance, { text: instance.textOverrides, props: Object.fromEntries(entries) });
 }
 
 /**
@@ -512,13 +415,17 @@ function overridable(
  * (`editor.invalid-command` at `/id`, `/node`, `/props`, `/props/<key>`: an unknown or undefined
  * field, or `/assets`: no list, or one without `props.fills`), `editor.unknown-node` (also off the
  * active page), `editor.not-an-instance`,
- * `editor.invalid-override` (`node` outside the source subtree, at `/node`), then V37-S3's values
- * and applicability (`document.invalid-field` at `/nodes/<id>/overrides/<node>/<field>`), then the
+ * `editor.invalid-override` (`node`, a node ID or a path into nested instances (V122-K1), names no
+ * layer, at `/node`), then V37-S3's values
+ * and applicability (`document.invalid-field` at `/nodes/<id>/overrides/<node>/<field>`), then a
+ * `symbol` that names no component (`document.dangling-reference` or `document.invalid-symbol` at
+ * that field, V122-K2; a set stands for its first child), then the
  * `assets` (`editor.image-invalid` at `/assets/<index>`: invalid, a key held with other data, or one
  * that `props.fills` does not name; V68-C1), then an
  * image fill the table has no entry for (`editor.image-invalid`, V56-R2) and the expansion. A
- * field equal to the source node's own value removes that field's override; an override left
- * empty is removed.
+ * field equal to the value the layer has without it removes that field's override; an override left
+ * empty is removed. A `symbol` that changes carries the instance's keys below `node` by layer path,
+ * and one that closes a reference cycle fails with `editor.symbol-cycle` at `/props/symbol`.
  */
 export function setInstanceOverride(
   document: DocumentV8,
@@ -526,12 +433,13 @@ export function setInstanceOverride(
   context: EditContext,
   finish: Finish,
 ): EditResult {
-  const { id, node, props, assets } = command as Loose;
+  const { id, node, props: given, assets } = command as Loose;
   if (typeof id !== 'string') return fail('editor.invalid-command', '/id');
   if (typeof node !== 'string') return fail('editor.invalid-command', '/node');
-  if (!isObject(props) || Object.keys(props).length === 0) {
+  if (!isObject(given) || Object.keys(given).length === 0) {
     return fail('editor.invalid-command', '/props');
   }
+  let props = given;
   for (const key of Object.keys(props)) {
     if (!(OVERRIDE_FIELDS as readonly string[]).includes(key) || props[key] === undefined) {
       return fail('editor.invalid-command', `/props/${escaped(key)}`);
@@ -545,16 +453,30 @@ export function setInstanceOverride(
   }
   const found = overridable(document, context, id, node);
   if ('ok' in found) return found;
-  const { instance, target } = found;
+  const { instance } = found;
+  const layer = found.layer!;
+  if (Object.hasOwn(props, 'symbol') && typeof props.symbol === 'string') {
+    let source = nodeOf(document, props.symbol);
+    if (source?.type === 'symbolSet') source = nodeOf(document, source.children[0]!);
+    if (source !== undefined) props = { ...props, symbol: source.id };
+  }
   const current = instance.overrides ?? {};
   const merged = { ...(Object.hasOwn(current, node) ? current[node] : {}), ...props } as Loose;
   const checked = validateNode({ ...instance, overrides: { ...current, [node]: merged } });
   if (!checked.ok) return fail(checked.code, nodePath(id, checked.path));
   const valid = (checked.node as InstanceNodeV8).overrides![node]! as Loose;
-  const root = node === instance.symbol;
   for (const field of OVERRIDE_FIELDS) {
-    if (Object.hasOwn(props, field) && !applies(field, target!, root)) {
+    if (Object.hasOwn(props, field) && !applies(field, layer)) {
       return fail('document.invalid-field', nodePath(id, `/overrides/${escaped(node)}/${field}`));
+    }
+  }
+  if (Object.hasOwn(props, 'symbol')) {
+    const type = nodeOf(document, valid.symbol)?.type;
+    if (type !== 'symbol') {
+      return fail(
+        type === undefined ? 'document.dangling-reference' : 'document.invalid-symbol',
+        nodePath(id, `/overrides/${escaped(node)}/symbol`),
+      );
     }
   }
   let images = document.images;
@@ -580,28 +502,28 @@ export function setInstanceOverride(
       }
     }
   }
-  // A value equal to the source node's own is no override.
+  // A value the layer has without this instance's field is no override. The field may stand over
+  // one that an inner instance stores (V122-X2).
   const kept: Loose = {};
   for (const field of OVERRIDE_FIELDS) {
     if (!Object.hasOwn(valid, field)) continue;
-    if (!same(valid[field], ownValue(target!, field))) kept[field] = valid[field];
+    if (!same(valid[field], layerValue(layer, field))) kept[field] = valid[field];
   }
-  const rest = Object.keys(current).filter((key) => key !== node);
-  const keys = Object.keys(kept).length > 0 ? [...rest, node] : rest;
-  const overrides =
-    keys.length === 0
-      ? undefined
-      : Object.fromEntries(
-          keys.sort(byUnits).map((key) => [key, key === node ? kept : current[key]!]),
-        );
-  return writeOverrides(document, instance, instance.textOverrides, overrides, finish, images);
+  let next = withOverride(instance, node, kept);
+  if (Object.hasOwn(props, 'symbol')) {
+    next = carryKeys(nodesOf(document), instance, next, splitOverridePath(node));
+  }
+  const result = writeOverrides(document, instance, next, finish, images);
+  return !result.ok && result.code === 'editor.symbol-cycle'
+    ? fail(result.code, '/props/symbol')
+    : result;
 }
 
 /**
  * `resetInstanceOverrides { id, node? }` (section 4.2): removes the property and text overrides of
- * `node`, or every one. The checks in order are the shape (`editor.invalid-command` at `/id` or
+ * `node`, or every one; on a nested instance every key below it goes too (V122-K4). The checks in order are the shape (`editor.invalid-command` at `/id` or
  * `/node`), `editor.unknown-node`, `editor.not-an-instance` and `editor.invalid-override` (`node`
- * outside the source subtree, at `/node`). A reset that removes nothing records no step.
+ * names no layer, at `/node`). A reset that removes nothing records no step.
  */
 export function resetInstanceOverrides(
   document: DocumentV8,
@@ -616,19 +538,19 @@ export function resetInstanceOverrides(
   }
   const found = overridable(document, context, id, node);
   if ('ok' in found) return found;
-  const { instance } = found;
-  if (node === undefined) return writeOverrides(document, instance, {}, undefined, finish);
-  const without = <T>(record: Readonly<Record<string, T>> | undefined) => {
-    const entries = Object.entries(record ?? {}).filter(([key]) => key !== node);
-    return entries.length === 0 ? undefined : Object.fromEntries(entries);
-  };
-  return writeOverrides(
-    document,
-    instance,
-    without(instance.textOverrides) ?? {},
-    without(instance.overrides),
-    finish,
-  );
+  const { instance, layer } = found;
+  const below = layer?.node.type === 'instance' ? overridePath([node!, '']) : null;
+  const without = <T>(record: Readonly<Record<string, T>> = {}) =>
+    Object.fromEntries(
+      Object.entries(record).filter(
+        ([key]) => node !== undefined && key !== node && !(below !== null && key.startsWith(below)),
+      ),
+    );
+  const next = withMaps(instance, {
+    text: without(instance.textOverrides),
+    props: without(instance.overrides),
+  });
+  return writeOverrides(document, instance, next, finish);
 }
 
 /**
@@ -638,24 +560,20 @@ export function resetInstanceOverrides(
 function writeOverrides(
   document: DocumentV8,
   instance: InstanceNodeV8,
-  textOverrides: InstanceNodeV8['textOverrides'],
-  overrides: InstanceNodeV8['overrides'],
+  next: InstanceNodeV8,
   finish: Finish,
   images: DocumentV8['images'] = document.images,
 ): EditResult {
   // A new table entry alone is a change: it restores an image the document had lost (V68-C1).
   if (
     images === document.images &&
-    same(textOverrides, instance.textOverrides) &&
-    same(overrides, instance.overrides)
+    same(next.textOverrides, instance.textOverrides) &&
+    same(next.overrides, instance.overrides)
   ) {
     return unchanged(document);
   }
-  const next: Loose = { ...instance, textOverrides };
-  if (overrides === undefined) delete next.overrides;
-  else next.overrides = overrides;
   const draft = new Draft(document);
   draft.setImages(images);
-  draft.setChecked(next as unknown as NodeV8, true);
+  draft.setChecked(next, true);
   return success(finish(draft), draft, []);
 }
