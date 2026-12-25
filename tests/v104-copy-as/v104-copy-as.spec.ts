@@ -148,6 +148,8 @@ test('V104-A4 the canvas menu copies the layer as a PNG image and as SVG text', 
   const menuItem = async (id: string) => {
     await page.mouse.click(at.x, at.y, { button: 'right' });
     await expect(page.getByTestId('context-menu')).toBeVisible();
+    // V-117: both items stand in the "Copy/Paste as" submenu.
+    await page.getByTestId('context-sub-copy-paste-as').click();
     await page.getByTestId(id).click();
     await expect(page.getByTestId('context-menu')).toBeHidden();
   };
@@ -237,6 +239,7 @@ test('V104-A5 the key, a layer row and a selection that draws nothing', async ({
   await ok(page, { type: 'setSelection', ids: [] });
   await page.getByTestId(`layer-name-${blue}`).click({ button: 'right' });
   await expect(page.getByTestId('layer-context-menu')).toBeVisible();
+  await page.getByTestId('context-sub-copy-paste-as').click();
   await page.getByTestId('context-copy-as-svg').click();
   await expect(notice(page)).toHaveText('Copied as SVG');
   const { svg } = await exportOf(page, [blue]);
@@ -258,6 +261,7 @@ test('V104-A5 the key, a layer row and a selection that draws nothing', async ({
   // A hidden layer draws nothing: a notice, and the clipboard keeps what it held.
   await ok(page, { type: 'setLayerState', ids: [blue], visible: false });
   await page.getByTestId(`layer-name-${blue}`).click({ button: 'right' });
+  await page.getByTestId('context-sub-copy-paste-as').click();
   await page.getByTestId('context-copy-as-png').click();
   await expect(notice(page)).toHaveText('Nothing to copy as PNG: the selection draws nothing');
   await expect(notice(page)).toHaveAttribute('data-outcome', 'not-copied');

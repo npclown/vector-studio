@@ -129,6 +129,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-114 | The star panel's fields take calculations and show the inner ratio in percent, and the layer list calls a star "star" (follow-up of V-110) | Full | Done | Done 2026-12-25 (#685), headed Chrome and Edge; [contract and record](viz-v114-star-panel-contract.md#6-limits-and-record) |
 | V-115 | Letter case (as typed, upper, lower, title) for a text or a part of it and a space between paragraphs, in the Text section and in every export; truncation with an ellipsis as a second stage (ranked gap list 2026-12-24) | Full | Stage 1 done | Stage 1 done 2026-12-25 (#687), stage 2 not started; [contract and record](viz-v115-text-case-spacing-contract.md#11-record) |
 | V-116 | A document command costs less as a page grows: an edit no longer copies and re-freezes every node (coordinator's backlog pick, 2026-12-25; no behaviour or format change); acceptance: `tests/unit/v116-node-table.test.ts` and `pnpm check` | Light | Done | Done 2026-12-25 ([#686](https://github.com/npclown/vector-studio/pull/686)), headed Chrome and Edge 92/92; [record](../evidence/v116/record.md) |
+| V-117 | The layer row menu and the canvas menu group items in submenus (Copy/Paste as, Select same, Arrange, Path, Component), so that they fit a window 720 px high; the submenus work by keyboard | Full | Done | Done 2026-12-25 (#688), headed Chrome and Edge 100 passed, 0 failed; [contract and record](viz-v117-menu-submenus-contract.md#6-limits-and-record) |
 
 ## V-1: path appearance editing
 

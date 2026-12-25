@@ -173,6 +173,8 @@ test('V53-A06 buttons, keys and menu items flip a triangle, and undo restores it
     ['context-flip-vertical', VERTICAL],
   ] as const) {
     await page.mouse.click(box.x + 175, box.y + 125, { button: 'right' });
+    // V-117: the flips stand in the Arrange submenu.
+    await page.getByTestId('context-sub-arrange').click();
     await page.getByTestId(item).click();
     expect(await points(page, id)).toEqual(expected);
     await undone();

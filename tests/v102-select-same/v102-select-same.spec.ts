@@ -95,13 +95,16 @@ test('V102-A04 "Select same fill" takes the red layers at any depth, not hidden 
   await rightClick(page, 40, 40);
   await expect(menu(page)).toBeVisible();
   expect((await state(page)).selection).toEqual([ids.red]);
-  const fill = menu(page).getByTestId('context-select-same-fill');
+  // V-117: the items stand in the "Select same" submenu, which opens beside its item.
+  await menu(page).getByTestId('context-sub-select-same').click();
+  const same = page.getByTestId('context-sub-select-same-menu');
+  const fill = same.getByTestId('context-select-same-fill');
   await expect(fill).toHaveText('Select same fill');
   await expect(fill).toBeEnabled();
   // No other layer has the teal stroke; a square is no text and no instance.
-  await expect(menu(page).getByTestId('context-select-same-stroke')).toBeDisabled();
+  await expect(same.getByTestId('context-select-same-stroke')).toBeDisabled();
   for (const absent of ['effect', 'font', 'text', 'component']) {
-    await expect(menu(page).getByTestId(`context-select-same-${absent}`)).toHaveCount(0);
+    await expect(same.getByTestId(`context-select-same-${absent}`)).toHaveCount(0);
   }
   if (process.env.V102_SHOTS !== undefined) {
     await fill.scrollIntoViewIfNeeded();
@@ -123,13 +126,15 @@ test('V102-A04 "Select same component" from an instance, and the items in a laye
   await rightClick(page, 440, 190);
   await expect(menu(page)).toBeVisible();
   expect((await state(page)).selection).toEqual([ids.first]);
-  await menu(page).getByTestId('context-select-same-component').click();
+  await menu(page).getByTestId('context-sub-select-same').click();
+  await page.getByTestId('context-select-same-component').click();
   expect((await state(page)).selection).toEqual([ids.first, ids.second]);
 
   // The row of "teal": its fill is shared by "mate" in the group and by the component's part.
   await page.getByTestId(`layer-name-${ids.teal}`).click({ button: 'right' });
   await expect(rowMenu(page)).toBeVisible();
-  await rowMenu(page).getByTestId('context-select-same-fill').click();
+  await rowMenu(page).getByTestId('context-sub-select-same').click();
+  await page.getByTestId('context-select-same-fill').click();
   const { selection } = await state(page);
   expect(selection[0]).toBe(ids.teal);
   expect(selection).toContain(ids.mate);

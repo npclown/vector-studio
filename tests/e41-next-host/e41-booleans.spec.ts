@@ -93,6 +93,8 @@ async function contextMenu(page: Page, item: string) {
   const at = await client(page, { x: 75, y: 75 });
   await page.mouse.click(at.x, at.y, { button: 'right' });
   await expect(page.getByTestId('context-menu')).toBeVisible();
+  // V-117: the booleans stand in the Path submenu.
+  await page.getByTestId('context-sub-path').click();
   await page.getByTestId(`context-${item}`).click();
   await expect(page.getByTestId('context-menu')).toBeHidden();
 }
@@ -152,6 +154,8 @@ test('E41-A12 booleans: context menu, keys, panel, undo and a refusal notice', a
   const [c, d] = await pair(page, true);
   const at = await client(page, { x: 50, y: 50 });
   await page.mouse.click(at.x, at.y, { button: 'right' });
+  // V-117: the booleans stand in the Path submenu.
+  await page.getByTestId('context-sub-path').click();
   await page.getByTestId('context-boolean-intersect').click();
   await expect(page.getByTestId('context-refusal')).toHaveText(
     'The boolean result is empty, so nothing changed',

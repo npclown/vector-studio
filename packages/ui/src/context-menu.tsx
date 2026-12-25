@@ -10,14 +10,17 @@ import {
 import {
   Fragment,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type FocusEvent as ReactFocusEvent,
 } from 'react';
 import {
   contextClickSelects,
   contextMenuItems,
+  withSubmenus,
   type ContextMenuItem,
   type ContextMenuModel,
 } from './context-menu-model.js';
@@ -131,43 +134,109 @@ type ContextMenuViewProps = Readonly<{
   onPick: (entry: ContextMenuItem) => void;
 }>;
 
+/** The placing of a menu: CSS px, and the height it may take before it scrolls. */
+type Placing = Readonly<{ left: number; top: number; maxHeight?: number }>;
+
+/** An element's size in whole CSS px, rounded up, so a placing by it never overflows by a part. */
+function boxSize(element: HTMLElement): Readonly<{ width: number; height: number }> {
+  const box = element.getBoundingClientRect();
+  return { width: Math.ceil(box.width), height: Math.ceil(box.height) };
+}
+
+/** The `menuitem` buttons of a menu element, in order. */
+function menuButtons(menu: HTMLElement | null): HTMLButtonElement[] {
+  return [...(menu?.querySelectorAll<HTMLButtonElement>(':scope > [role="menuitem"]') ?? [])];
+}
+
+/** One item's button. */
+function ItemButton({
+  entry,
+  expanded,
+  controls,
+  onPick,
+  onPointerEnter,
+}: Readonly<{
+  entry: ContextMenuItem;
+  /** For an item with a submenu: whether it is open, and then the submenu element's ID. */
+  expanded?: boolean;
+  controls?: string;
+  onPick: () => void;
+  onPointerEnter?: () => void;
+}>) {
+  const submenu = entry.children !== undefined;
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      className="vs-menu-item"
+      data-testid={entry.testId}
+      tabIndex={-1}
+      disabled={entry.disabled}
+      aria-haspopup={submenu ? 'menu' : undefined}
+      aria-expanded={submenu ? expanded === true : undefined}
+      aria-controls={expanded === true ? controls : undefined}
+      onClick={onPick}
+      onPointerEnter={onPointerEnter}
+    >
+      <span>{entry.label}</span>
+      <span className="vs-menu-shortcut" aria-hidden={submenu ? true : undefined}>
+        {submenu ? '\u25B8' : (entry.shortcut ?? '')}
+      </span>
+    </button>
+  );
+}
+
 /**
- * The menu both context menus show (V-25 slice 10, V96-M3). The first enabled item takes focus,
- * ArrowUp, ArrowDown, Home and End move between enabled items, Escape, Tab or a wheel closes it
- * (`onClose(true)`), and a press outside or a window blur closes it (`onClose(false)`). A menu
- * taller than its bounds scrolls. Keys do not leave it.
+ * The menu both context menus show (V-25 slice 10, V96-M3), with the submenus of `withSubmenus`
+ * (V-117). The first enabled item takes focus, ArrowUp, ArrowDown, Home and End move between
+ * enabled items, Escape, Tab or a wheel closes it (`onClose(true)`), and a press outside or a
+ * window blur closes it (`onClose(false)`). A menu taller than its bounds scrolls. Keys do not
+ * leave it.
+ *
+ * An item with a submenu opens it beside itself when the pointer comes over it or it is pressed,
+ * and with ArrowRight, Enter or Space, which also move focus to its first enabled item. In the
+ * submenu the same keys move between items; ArrowLeft or Escape closes it and returns focus to
+ * its item, and Tab closes the whole menu. The pointer over another item of the menu closes it.
  */
 export function ContextMenuView({
   at,
   fixed,
   label,
   testId,
-  groups,
+  groups: flat,
   onClose,
   onPick,
 }: ContextMenuViewProps) {
   const menu = useRef<HTMLDivElement>(null);
-  const [offset, setOffset] = useState<Readonly<{
-    left: number;
-    top: number;
-    maxHeight?: number;
-  }> | null>(null);
+  const submenu = useRef<HTMLDivElement>(null);
+  const submenuId = useId();
+  const [offset, setOffset] = useState<Placing | null>(null);
+  const [bounds, setBounds] = useState({ width: Infinity, height: Infinity });
+  // The open submenu: its item's test ID, and whether its first item takes focus once placed.
+  const [open, setOpen] = useState<Readonly<{ testId: string; focus: boolean }> | null>(null);
+  const [subOffset, setSubOffset] = useState<Placing | null>(null);
+  const groups = withSubmenus(flat);
   const items = groups.flat();
   const enabled = items.map((entry) => !entry.disabled);
+  const parent = open === null ? undefined : items.find((entry) => entry.testId === open.testId);
+  const children = parent?.disabled === false ? (parent.children ?? []) : [];
   // Kept inside its bounds: to the left of the press when it would overflow on the right, moved
   // up when it would overflow at the bottom, then clamped to the top-left corner.
   useLayoutEffect(() => {
+    setOpen(null);
     if (at === null || menu.current === null) {
       setOffset(null);
       return;
     }
     const element = menu.current;
-    const parent = element.offsetParent as HTMLElement | null;
+    const container = element.offsetParent as HTMLElement | null;
     const root = element.ownerDocument.documentElement;
-    const width = fixed ? root.clientWidth : (parent?.clientWidth ?? Infinity);
-    const height = fixed ? root.clientHeight : (parent?.clientHeight ?? Infinity);
-    const left = at.left + element.offsetWidth > width ? at.left - element.offsetWidth : at.left;
-    const top = at.top + element.offsetHeight > height ? height - element.offsetHeight : at.top;
+    const width = fixed ? root.clientWidth : (container?.clientWidth ?? Infinity);
+    const height = fixed ? root.clientHeight : (container?.clientHeight ?? Infinity);
+    const size = boxSize(element);
+    const left = at.left + size.width > width ? at.left - size.width : at.left;
+    const top = at.top + size.height > height ? height - size.height : at.top;
+    setBounds({ width, height });
     // Bounds shorter than the menu cap its height; the menu then scrolls.
     setOffset({
       left: Math.max(0, left),
@@ -175,20 +244,69 @@ export function ContextMenuView({
       ...(Number.isFinite(height) ? { maxHeight: height } : {}),
     });
   }, [at, fixed]);
+  // V117-S3: the submenu stands to the right of the menu at its item's height, to the left when
+  // it would overflow on the right, moved up when it would overflow at the bottom.
+  useLayoutEffect(() => {
+    const element = submenu.current;
+    const main = menu.current;
+    if (open === null || offset === null || element === null || main === null) {
+      setSubOffset(null);
+      return;
+    }
+    const button = main.querySelector<HTMLElement>(`[data-testid="${open.testId}"]`);
+    if (button === null) {
+      setSubOffset(null);
+      return;
+    }
+    const down = button.getBoundingClientRect().top - main.getBoundingClientRect().top;
+    const size = boxSize(element);
+    const right = offset.left + boxSize(main).width;
+    const left = right + size.width > bounds.width ? offset.left - size.width : right;
+    const top =
+      offset.top + down + size.height > bounds.height
+        ? bounds.height - size.height
+        : offset.top + down;
+    setSubOffset({
+      left: Math.max(0, left),
+      top: Math.max(0, top),
+      ...(Number.isFinite(bounds.height) ? { maxHeight: bounds.height } : {}),
+    });
+  }, [open, offset, bounds]);
   // Once placed (a hidden menu cannot take focus), the first enabled item takes focus.
   useEffect(() => {
     if (at === null || offset === null) return;
     const first = nextMenuIndex(enabled, -1, 'ArrowDown');
-    if (first !== null) focusItem(first);
+    if (first !== null) menuButtons(menu.current)[first]?.focus();
     // Only on opening; the items' enable state is read again on each key press.
   }, [offset]);
+  useEffect(() => {
+    if (subOffset === null || open === null || !open.focus) return;
+    const first = nextMenuIndex(
+      children.map((entry) => !entry.disabled),
+      -1,
+      'ArrowDown',
+    );
+    if (first !== null) menuButtons(submenu.current)[first]?.focus();
+    // Only when the submenu is placed.
+  }, [subOffset]);
+  // The document changed under an open submenu so that nothing in it can be picked: it closes,
+  // and a focus that went with its buttons returns to the menu.
+  const emptied = open !== null && children.length === 0;
+  useEffect(() => {
+    if (!emptied) return;
+    setOpen(null);
+    if (menu.current?.contains(document.activeElement) !== true) {
+      const first = nextMenuIndex(enabled, -1, 'ArrowDown');
+      if (first !== null) menuButtons(menu.current)[first]?.focus({ preventScroll: true });
+    }
+  }, [emptied]);
   useEffect(() => {
     if (at === null) return;
     // A press outside focuses its own target; a wheel focuses nothing, so the host refocuses.
     const outside = (event: Event) => {
-      if (!(event.target instanceof Node) || !menu.current?.contains(event.target)) {
-        onClose(event.type === 'wheel');
-      }
+      const inside = (element: HTMLElement | null) =>
+        event.target instanceof Node && element?.contains(event.target) === true;
+      if (!inside(menu.current) && !inside(submenu.current)) onClose(event.type === 'wheel');
     };
     const blur = () => onClose(false);
     document.addEventListener('pointerdown', outside, true);
@@ -200,71 +318,171 @@ export function ContextMenuView({
       window.removeEventListener('blur', blur);
     };
   }, [at, onClose]);
-  function focusItem(index: number) {
-    menu.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')[index]?.focus();
-  }
-  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+  /** Escape and Tab in either menu; true when the key was one of them. */
+  const closes = (event: ReactKeyboardEvent<HTMLDivElement>, escape: () => void): boolean => {
     // Keys stay in the menu: the canvas's shortcuts must not run under it.
     event.stopPropagation();
-    if (event.key === 'Escape' || event.key === 'Tab') {
-      // Both hand focus back to the host, so its shortcuts keep working.
-      event.preventDefault();
-      onClose(true);
-      return;
-    }
-    const buttons = [...(menu.current?.querySelectorAll('[role="menuitem"]') ?? [])];
+    if (event.key !== 'Escape' && event.key !== 'Tab') return false;
+    // Both hand focus back to the host, so its shortcuts keep working.
+    event.preventDefault();
+    if (event.key === 'Escape') escape();
+    else onClose(true);
+    return true;
+  };
+  const move = (
+    event: ReactKeyboardEvent<HTMLDivElement>,
+    element: HTMLElement | null,
+    states: readonly boolean[],
+  ) => {
+    const buttons = menuButtons(element);
     const next = nextMenuIndex(
-      enabled,
-      buttons.indexOf(document.activeElement as Element),
+      states,
+      buttons.indexOf(document.activeElement as HTMLButtonElement),
       event.key,
     );
     if (next === null) return;
     event.preventDefault();
-    focusItem(next);
+    buttons[next]?.focus();
+  };
+  const button = (id: string | undefined) =>
+    id === undefined
+      ? null
+      : (menu.current?.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`) ?? null);
+  /**
+   * Closes the open submenu, or replaces it with `next`'s. A focus inside it would be lost with
+   * its buttons, so it first moves to `to` when that item is enabled, else to the submenu's item.
+   */
+  const leave = (to: ContextMenuItem | null, next: ContextMenuItem | null = null) => {
+    if (submenu.current?.contains(document.activeElement) === true) {
+      const target = to !== null && !to.disabled ? button(to.testId) : button(open?.testId);
+      target?.focus({ preventScroll: true });
+    }
+    setOpen(next === null ? null : { testId: next.testId, focus: false });
+  };
+  /** A held Enter must not pick the first item of the submenu it has just opened. */
+  const repeated = (event: ReactKeyboardEvent<HTMLDivElement>): boolean => {
+    if (event.key !== 'Enter' || !event.repeat) return false;
+    event.preventDefault();
+    return true;
+  };
+  /**
+   * A press on a disabled item or between items takes the focus to the page, where no key would
+   * reach the menu: the item that had it takes it back.
+   */
+  const keepFocus = (event: ReactFocusEvent<HTMLDivElement>) => {
+    const left = event.target;
+    if (event.relatedTarget !== null) return;
+    setTimeout(() => {
+      const active = left.ownerDocument.activeElement;
+      if (left.isConnected && (active === null || active === left.ownerDocument.body)) {
+        left.focus({ preventScroll: true });
+      }
+    });
+  };
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (closes(event, () => onClose(true)) || repeated(event)) return;
+    const focused = items[menuButtons(menu.current).indexOf(document.activeElement as never)];
+    if (event.key === 'ArrowRight' && focused?.children !== undefined && !focused.disabled) {
+      event.preventDefault();
+      setOpen({ testId: focused.testId, focus: true });
+      return;
+    }
+    move(event, menu.current, enabled);
+  };
+  const toParent = () => {
+    const index = items.findIndex((entry) => entry.testId === open?.testId);
+    setOpen(null);
+    menuButtons(menu.current)[index]?.focus();
+  };
+  const onSubmenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (closes(event, toParent) || repeated(event)) return;
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      toParent();
+      return;
+    }
+    move(
+      event,
+      submenu.current,
+      children.map((entry) => !entry.disabled),
+    );
   };
   if (at === null) return null;
+  const placed = (position: Placing | null, fallback: Readonly<{ left: number; top: number }>) =>
+    ({
+      position: fixed ? 'fixed' : 'absolute',
+      left: position?.left ?? fallback.left,
+      top: position?.top ?? fallback.top,
+      maxHeight: position?.maxHeight,
+      overflowY: 'auto',
+      boxSizing: 'border-box',
+      margin: 0,
+      visibility: position === null ? 'hidden' : 'visible',
+    }) as const;
   return (
-    <div
-      ref={menu}
-      role="menu"
-      aria-label={label}
-      className="vs-menu vs-context-menu"
-      data-testid={testId}
-      onKeyDown={onKeyDown}
-      onContextMenu={(event) => event.preventDefault()}
-      style={{
-        position: fixed ? 'fixed' : 'absolute',
-        left: offset?.left ?? at.left,
-        top: offset?.top ?? at.top,
-        maxHeight: offset?.maxHeight,
-        overflowY: 'auto',
-        boxSizing: 'border-box',
-        margin: 0,
-        zIndex: 20,
-        visibility: offset === null ? 'hidden' : 'visible',
-      }}
-    >
-      {groups.map((group, index) => (
-        <Fragment key={group[0]!.testId}>
-          {index === 0 ? null : <div role="separator" className="vs-menu-separator" />}
-          {group.map((entry) => (
-            <button
-              key={entry.testId}
-              type="button"
-              role="menuitem"
-              className="vs-menu-item"
-              data-testid={entry.testId}
-              tabIndex={-1}
-              disabled={entry.disabled}
-              onClick={() => onPick(entry)}
-            >
-              <span>{entry.label}</span>
-              <span className="vs-menu-shortcut">{entry.shortcut ?? ''}</span>
-            </button>
+    <>
+      <div
+        ref={menu}
+        role="menu"
+        aria-label={label}
+        className="vs-menu vs-context-menu"
+        data-testid={testId}
+        onKeyDown={onKeyDown}
+        onBlur={keepFocus}
+        onScroll={() => {
+          if (open !== null) leave(null);
+        }}
+        onContextMenu={(event) => event.preventDefault()}
+        style={{ ...placed(offset, at), zIndex: 20 }}
+      >
+        {groups.map((group, index) => (
+          <Fragment key={group[0]!.testId}>
+            {index === 0 ? null : <div role="separator" className="vs-menu-separator" />}
+            {group.map((entry) =>
+              entry.children === undefined ? (
+                <ItemButton
+                  key={entry.testId}
+                  entry={entry}
+                  onPick={() => onPick(entry)}
+                  onPointerEnter={() => {
+                    if (open !== null) leave(entry);
+                  }}
+                />
+              ) : (
+                <ItemButton
+                  key={entry.testId}
+                  entry={entry}
+                  expanded={open?.testId === entry.testId}
+                  onPick={() => setOpen({ testId: entry.testId, focus: true })}
+                  controls={submenuId}
+                  onPointerEnter={() => {
+                    if (open?.testId !== entry.testId) leave(entry, entry.disabled ? null : entry);
+                  }}
+                />
+              ),
+            )}
+          </Fragment>
+        ))}
+      </div>
+      {parent === undefined || children.length === 0 ? null : (
+        <div
+          ref={submenu}
+          id={submenuId}
+          role="menu"
+          aria-label={parent.label}
+          className="vs-menu vs-context-menu vs-submenu"
+          data-testid={`${parent.testId}-menu`}
+          onKeyDown={onSubmenuKeyDown}
+          onBlur={keepFocus}
+          onContextMenu={(event) => event.preventDefault()}
+          style={{ ...placed(subOffset, offset ?? at), zIndex: 21 }}
+        >
+          {children.map((entry) => (
+            <ItemButton key={entry.testId} entry={entry} onPick={() => onPick(entry)} />
           ))}
-        </Fragment>
-      ))}
-    </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -284,7 +502,8 @@ export function refusalText(result: CommandResult | null): string | null {
  * and is disabled when it would do nothing. It follows the menu pattern: the first enabled item
  * takes focus, ArrowUp, ArrowDown, Home and End move between enabled items, Escape, Tab, a pick
  * or a wheel closes it (`onClose(true)`), and a press outside or a window blur closes it
- * (`onClose(false)`). A menu taller than its offset parent scrolls. A refused command shows its
+ * (`onClose(false)`). Since V-117 some items stand in submenus (`withSubmenus`, `ContextMenuView`).
+ * A menu taller than its offset parent scrolls. A refused command shows its
  * code (`context-refusal`) after it closes; a refused boolean or outline shows its notice (E41-U3b,
  * V75-U2).
  */
