@@ -56,9 +56,9 @@ const instance: Loose = {
   textOverrides: {},
 };
 
-/** `nodes` with the frame `id` as a component. */
-const asComponent = (nodes: readonly Loose[], id = 'f') =>
-  nodes.map((node) => (node.id === id ? { ...node, type: 'symbol' } : node));
+/** `nodes` with the row as a component. */
+const asComponent = (nodes: readonly Loose[]) =>
+  nodes.map((node) => (node.id === 'f' ? { ...node, type: 'symbol' } : node));
 
 describe.each(HOLDERS)('V126-A01 copies of a %s', (holder) => {
   useHolder(holder);
@@ -93,7 +93,11 @@ describe('V126-A01 nested copies and gestures', () => {
   it('keeps the order in a row inside a copied frame', () => {
     const target = editorOf([frame('o', 'p1', box(0, 0, 200, 100), ['f']), ...row('ahbi', 'o')]);
     const [copy] = ok(target, { type: 'duplicateNodes', ids: ['o'] });
-    expect(names(target, nodeIn(target, copy!).children![0]!)).toBe('ahbi');
+    ok(target, { type: 'copy', ids: ['o'] });
+    const [pasted] = ok(target, { type: 'paste' });
+    for (const id of [copy!, pasted!]) {
+      expect(names(target, nodeIn(target, id).children![0]!)).toBe('ahbi');
+    }
   });
 
   it('keeps the order of a duplicate made in a gesture, and a later drop into it', () => {
@@ -152,25 +156,30 @@ describe('V126-A03 the other ways a frame is copied or rebuilt', () => {
     expect(names(target, 'f')).toBe('ahbi');
   });
 
-  // The component itself, and a plain component that holds the row.
-  const plain = [
-    frame('o', 'p1', box(0, 0, 90, 20), ['f']),
-    ...row('ahbi', 'o'),
-    { ...instance, symbol: 'o' },
-  ];
+  // An instance of the row itself, and of a plain component that holds the row.
   it.each([
-    ['a row', [...asComponent(row('ahbi')), instance], 'f', false],
-    ['a component holding a row', asComponent(plain, 'o'), 'o', true],
-  ] as const)('detaches an instance of %s', (_, nodes, source, nested) => {
+    ['ahbi', false],
+    ['ahbz', false],
+    ['ahbi', true],
+    ['ahbz', true],
+  ])('detaches an instance of %s, inside a plain component: %s', (order, nested) => {
+    const source = nested ? 'o' : 'f';
+    const nodes = nested
+      ? [
+          { ...frame('o', 'p1', box(0, 0, 90, 20), ['f']), type: 'symbol' },
+          ...row(order, 'o'),
+          { ...instance, symbol: 'o' },
+        ]
+      : [...asComponent(row(order)), instance];
     const orderIn = (target: Editor, id: string) =>
       names(target, nested ? nodeIn(target, id).children![0]! : id);
     const detached = editorOf(nodes);
     ok(detached, { type: 'detachInstances', ids: ['k'] });
-    expect(orderIn(detached, 'k')).toBe('ahbi');
+    expect(orderIn(detached, 'k')).toBe(order);
 
     const orphaned = editorOf(nodes);
     ok(orphaned, { type: 'deleteNodes', ids: [source] });
-    expect(orderIn(orphaned, 'k')).toBe('ahbi');
+    expect(orderIn(orphaned, 'k')).toBe(order);
 
     const from = editorOf(nodes);
     ok(from, { type: 'copy', ids: ['k'] });
@@ -178,7 +187,7 @@ describe('V126-A03 the other ways a frame is copied or rebuilt', () => {
     const text = from.query({ type: 'clipboard' }) as string;
     const [pasted] = ok(other, { type: 'paste', text });
     expect(nodeIn(other, pasted!).type).toBe('frame');
-    expect(orderIn(other, pasted!)).toBe('ahbi');
+    expect(orderIn(other, pasted!)).toBe(order);
   });
 });
 

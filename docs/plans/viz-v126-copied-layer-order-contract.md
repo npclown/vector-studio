@@ -20,7 +20,7 @@ Reproduced at `46cda0ba` with a row `f` whose `children` are `a`, `h` (hidden), 
 
 **V126-E1.** The children of an auto-layout frame or component that the edit itself creates are never drop candidates: F keeps the `children` list the command gave it. F did not exist before the edit, so there is no order to drop into. This covers a duplicated, pasted or wrapping F, at any depth of a copied subtree, and replaces V78-E2a's exemption with its condition on absolute children. "Creates" means that `placementBase` does not hold F, as all of V-34 section 4.3 is judged, so a copy made in a gesture keeps its order at the commit too, and a layer moved into it later in that gesture keeps the place the update gave it.
 
-A frame that takes the place of an instance has the instance's ID, so it existed before and this rule does not cover it. V125-D5 does, for every copy a detach makes, so V78-E2a's clause for instances goes too.
+A frame that takes the place of an instance has the instance's ID, so it existed before and this rule does not cover it. V125-D5 does, for every copy a detach makes, so V78-E2a's clause for instances goes too. One gesture that detaches an instance and then moves one of the copies makes that copy a candidate at its commit, now also beside an absolute child; no tool of the editor does this.
 
 Unchanged: a copy put into an F that existed before is a candidate; V125-D5; the order, places and sizes of the visible layers of every copy (with all of them moving, the old rule kept their order too); seeds and the layout pass; stored documents, whose orders are not repaired, since a changed order cannot be told from a chosen one.
 
@@ -42,3 +42,6 @@ In an F that existed before, the same reordering remains whenever no visible chi
 ## 5. Record
 
 - 2026-12-26: contract review r1 (`reviewer`) of the text before implementation: READY WITH FOLLOW-UPS, one of them blocking (the headed run may not be waived), all applied: A06, the limits in section 3, detach and gestures in E1, the cases of A01 to A03.
+- 2026-12-26: implemented in [#710](https://github.com/npclown/vector-studio/pull/710) (`Draft.refit`). A01 to A04: `tests/unit/v126-copied-layer-order.test.ts` passes, and 22 of its first 46 cases fail with the old rule. In the cloud container (Linux, Node 22.24) at `5a06e8b0` `vitest run` gave 9,657 passed, 12 skipped and 1 failed: `p3-b0r-identity`, whose pinned digest depends on the Node version and which passes there on Node 24.24. Typecheck, lint, format and boundaries pass.
+- 2026-12-26: diff review r1 (`reviewer`) at `5a06e8b0`: READY WITH FOLLOW-UPS, none blocking, applied: this record, the gesture limit in section 2, a detach beside an absolute child and a paste of a nested row in the tests.
+- A06: NOT RUN yet, pending on the main PC.
