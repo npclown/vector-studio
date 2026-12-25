@@ -125,7 +125,13 @@ const set = (id: string, node: string, props: object, more: object = {}): Comman
   props,
   ...more,
 });
-const expectLoads = (editor: Editor) => expect(read(JSON.parse(textOf(editor)))).toBeNull();
+/** The text an editor wrote loads again and opens, which also checks every expansion (V122-X3). */
+function expectLoads(editor: Editor) {
+  const text = textOf(editor);
+  const value = JSON.parse(text) as unknown;
+  expect(read(value)).toBeNull();
+  expect(textOf(editorOn(value))).toBe(text);
+}
 
 /** What `root` draws, its scene nodes in order with each ID replaced by its place. */
 function drawn(document: DocumentV8, root: string) {
@@ -622,6 +628,56 @@ describe('V122-A19 commands with a path key (V122-K4)', () => {
   });
 });
 
+describe('V122-S4 the caps count what a path key shows', () => {
+  it('counts the scene nodes that the instance projects', () => {
+    const plain = editorOn(base());
+    // A text draws nothing without a text layout.
+    ok(plain, { type: 'deleteNodes', ids: ['label'] });
+    const before = projectPage(documentOf(plain), 'page-1', () => null).nodes.size;
+    const size = (editor: Editor) =>
+      internalsOf(editor).expansions.count(documentOf(editor), 'card', heldBy(editor, 'one'));
+    const added = size(plain);
+    ok(plain, set('one', ICON, { symbol: 'button' }));
+    const after = projectPage(documentOf(plain), 'page-1', () => null).nodes.size;
+    expect(size(plain) - added).toBe(after - before);
+    expect(after).toBeGreaterThan(before);
+  });
+
+  it('refuses a swap by path key that passes them', () => {
+    // Each `d` holds the one before twice: `d11` is more than 2,048 instances.
+    const doubling = Object.fromEntries(
+      Array.from({ length: 11 }, (_, n) => {
+        const inner = n === 0 ? 'icon' : `d${n}`;
+        return [
+          `d${n + 1}`,
+          symbol({ [`l${n}`]: instance(inner), [`r${n}`]: instance(inner) }),
+        ] as const;
+      }),
+    );
+    const editor = editorOn(
+      build({
+        icon: symbol({ dot: {} }),
+        ...doubling,
+        button: symbol({ ico: instance('icon') }),
+        card: symbol({ btn: instance('button') }),
+        ...Object.fromEntries(Array.from({ length: 30 }, (_, n) => [`c${n}`, instance('card')])),
+      }),
+    );
+    let refused: string | null = null;
+    for (let n = 0; n < 30 && refused === null; n += 1) {
+      const command = set(`c${n}`, ICON, { symbol: 'd11' });
+      const before = documentOf(editor);
+      const result = editor.execute(command);
+      if (result.ok) continue;
+      refused = result.code;
+      expect(documentOf(editor)).toBe(before);
+      expect(n).toBeGreaterThan(0);
+    }
+    expect(refused).toBe('editor.expansion-limit');
+    expectLoads(editor);
+  });
+});
+
 describe('V122-A20 folding, images, deletion and copies (V122-K5, K6, C4, C5)', () => {
   const overridden = () =>
     base({
@@ -743,6 +799,93 @@ describe('V122-A20 folding, images, deletion and copies (V122-K5, K6, C4, C5)', 
       expectLoads(editor);
     },
   );
+
+  describe('a component is copied with the card, but not the component around it', () => {
+    const OVER = { [DOT]: { fills: GREEN }, [LABEL]: { opacity: 0.5 } };
+    const copies: [string, (editor: Editor, ids: string[]) => readonly string[]][] = [
+      ['duplicateNodes', (editor, ids) => ok(editor, { type: 'duplicateNodes', ids })],
+      ['paste', (editor, ids) => ok(editor, { type: 'paste', text: copied(editor, ids) })],
+    ];
+
+    it.each(copies)('%s keeps the keys, since the copy shows the original', (_name, copy) => {
+      for (const ids of [
+        ['button', 'one'],
+        ['icon', 'one'],
+        ['icon', 'button', 'one'],
+      ]) {
+        const document = base({ one: { overrides: OVER } });
+        const editor = editorOn(document);
+        const own = copy(editor, ids).at(-1)!;
+        expect(nodeOf(editor, own), ids.join()).toMatchObject({ symbol: 'card', overrides: OVER });
+        expect(drawn(documentOf(editor), own)).toEqual(drawn(document, 'one'));
+        expectLoads(editor);
+      }
+    });
+
+    it.each(copies)('%s renames down to the first instance that is not copied', (_name, copy) => {
+      // The card component and the icon are copied, the button between them is not.
+      const document = base({ one: { overrides: OVER } });
+      const editor = editorOn(document);
+      const own = heldBy(editor, copy(editor, ['icon', 'card', 'one']).at(-1)!);
+      const btn = Object.values(documentOf(editor).nodes).find(
+        (node) => node.name === 'btn' && node.parent === own.symbol,
+      )!;
+      expect(btn.id).not.toBe('btn');
+      expect(own.overrides).toEqual({
+        [key(btn.id, 'ico', 'dot')]: { fills: GREEN },
+        [key(btn.id, 'label')]: { opacity: 0.5 },
+      });
+      expect(drawn(documentOf(editor), own.id)).toEqual(drawn(document, 'one'));
+    });
+
+    it.each(copies)(
+      '%s renames below a component that the card itself swapped in',
+      (_name, copy) => {
+        const DOT2 = key('btn', 'ico', 'dot2');
+        const overrides = { [ICON]: { symbol: 'star' }, [DOT2]: { fills: GREEN } };
+        const document = base({ one: { overrides } });
+        const editor = editorOn(document);
+        const own = heldBy(editor, copy(editor, ['star', 'one']).at(-1)!);
+        const star = own.overrides![ICON]!.symbol!;
+        expect(star).not.toBe('star');
+        const dot = Object.values(documentOf(editor).nodes).find((node) => node.parent === star)!;
+        expect(own.overrides).toEqual({
+          [ICON]: { symbol: star },
+          [key('btn', 'ico', dot.id)]: { fills: GREEN },
+        });
+        expect(drawn(documentOf(editor), own.id)).toEqual(drawn(document, 'one'));
+        // The same swap stored inside the uncopied card stays on the original star.
+        const inner = base({
+          btn: { overrides: { ico: { symbol: 'star' } } },
+          one: { overrides: { [DOT2]: { fills: GREEN } } },
+        });
+        const other = editorOn(inner);
+        const kept = heldBy(other, copy(other, ['star', 'one']).at(-1)!);
+        expect(kept.overrides).toEqual({ [DOT2]: { fills: GREEN } });
+      },
+    );
+
+    it('duplicatePage keeps the look of a card whose component is on another page', () => {
+      const all = base({ one: { overrides: OVER } });
+      const [page] = all.pages;
+      const nodes = { ...all.nodes, card: { ...all.nodes.card!, parent: 'page-2' } };
+      const document = {
+        ...all,
+        pages: [
+          { ...page!, children: page!.children.filter((id) => id !== 'card') },
+          { id: 'page-2', name: 'Page 2', children: ['card'] },
+        ],
+        nodes,
+      } as DocumentV8;
+      const editor = editorOn(document);
+      ok(editor, { type: 'duplicatePage', id: 'page-1' });
+      const copy = Object.values(documentOf(editor).nodes).find(
+        (node) => node.name === 'one' && node.id !== 'one',
+      )!;
+      expect(copy).toMatchObject({ symbol: 'card', overrides: OVER });
+      expectLoads(editor);
+    });
+  });
 
   it('keeps the keys when a loose layer of an uncopied component is copied beside the card', () => {
     const document = overridden();

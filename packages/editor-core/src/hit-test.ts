@@ -874,9 +874,9 @@ export function boundsOf(document: DocumentV8, ids: readonly string[]): Frame | 
  * background or border, in reverse paint order, to any level: a layer inside nested instances by
  * its path key (V122-K1), which below 16 levels is that of the deepest instance that has one. A
  * point on the instance's own background or border gives its source's ID, and one on a nested
- * instance's gives that instance (V122-X7). Null for a point outside what the instance shows (V84-E1), a
- * hidden or locked instance (or one under such an ancestor), an invalid expansion, or a node that is no
- * instance. Other nodes drawn over the instance do not hide it from the query.
+ * instance's gives that instance (V122-X7). Null for a point outside what the instance shows
+ * (V84-E1), a hidden or locked instance (or one under such an ancestor), an invalid expansion, or a
+ * node that is no instance. Other nodes drawn over the instance do not hide it from the query.
  */
 export function instanceLayerAt(
   document: DocumentV8,
@@ -910,10 +910,10 @@ export function instanceLayerAt(
 /**
  * V-37 section 6.3: the page-space corners of the rotated frame of source node `node` as the
  * expansion of instance `id` places it (top-left, top-right, bottom-right, bottom-left in the
- * node's own axes), so the scale map and any approximated size are respected. The source's own
- * ID gives the instance's box. A path key (V122-K1) names a layer inside nested instances, and one
- * that ends with the component a nested instance shows gives that instance's box. Null for an unknown instance, an invalid expansion or a node that
- * is not in the source's subtree.
+ * node's own axes), so the scale map and any approximated size are respected. The source's own ID
+ * gives the instance's box. A path key (V122-K1) names a layer inside nested instances, and one
+ * that ends with the component a nested instance shows gives that instance's box. Null for an
+ * unknown instance, an invalid expansion or a node that is not in the source's subtree.
  */
 export function instanceLayerCorners(
   document: DocumentV8,

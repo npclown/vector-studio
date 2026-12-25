@@ -355,10 +355,30 @@ export function withoutReferences(
 }
 
 /**
+ * Which instance stores the component that the nested instance named by `ids` shows (V122-X2): 0
+ * for `instance`, else n for the nested instance that the first n IDs name, the last by its own
+ * `symbol`.
+ */
+function referrer(nodeAt: NodeAt, instance: InstanceNodeV8, ids: readonly string[]): number {
+  for (let above = 0; above < ids.length; above += 1) {
+    const holder =
+      above === 0
+        ? instance
+        : nodeAt(
+            ids[above - 1]!,
+            shownSource(nodeAt, instance, ids.slice(0, above - 1)) ?? undefined,
+          );
+    if (holder?.type !== 'instance') break;
+    if (own(holder.overrides, overridePath(ids.slice(above)))?.symbol !== undefined) return above;
+  }
+  return ids.length;
+}
+
+/**
  * A copied instance with every source and layer it names renamed to its copy (M7 section 6,
  * V122-C5): its `symbol` and each override's when that source was copied, and each ID of a key when
- * the source that holds that layer was copied. Any other ID stays, but a one-ID key whose layer has
- * no copy is dropped (none in a valid document).
+ * the copy shows the copied source at that level. Any other ID stays, but a one-ID key whose layer
+ * has no copy is dropped (none in a valid document).
  */
 export function renamedReferences(
   nodeAt: NodeAt,
@@ -368,10 +388,15 @@ export function renamedReferences(
   const rename = (key: string): string | null => {
     const ids = splitOverridePath(key);
     if (ids.length === 1 && copyOf.has(instance.symbol)) return copyOf.get(key) ?? null;
+    // Whether each ID so far names a layer of a copied source, which the copy then goes through.
+    const copied: boolean[] = [];
     return overridePath(
       ids.map((id, index) => {
         const source = shownSource(nodeAt, instance, ids.slice(0, index));
-        return source !== null && copyOf.has(source) ? (copyOf.get(id) ?? id) : id;
+        // An uncopied instance on the way keeps naming the original source.
+        const from = referrer(nodeAt, instance, ids.slice(0, index));
+        copied.push(source !== null && copyOf.has(source) && (from === 0 || copied[from - 1]!));
+        return copied[index] ? (copyOf.get(id) ?? id) : id;
       }),
     );
   };

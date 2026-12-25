@@ -521,9 +521,10 @@ export function setInstanceOverride(
 
 /**
  * `resetInstanceOverrides { id, node? }` (section 4.2): removes the property and text overrides of
- * `node`, or every one; on a nested instance every key below it goes too (V122-K4). The checks in order are the shape (`editor.invalid-command` at `/id` or
- * `/node`), `editor.unknown-node`, `editor.not-an-instance` and `editor.invalid-override` (`node`
- * names no layer, at `/node`). A reset that removes nothing records no step.
+ * `node`, or every one; on a nested instance every key below it goes too (V122-K4). The checks in
+ * order are the shape (`editor.invalid-command` at `/id` or `/node`), `editor.unknown-node`,
+ * `editor.not-an-instance` and `editor.invalid-override` (`node` names no layer, at `/node`). A
+ * reset that removes nothing records no step.
  */
 export function resetInstanceOverrides(
   document: DocumentV8,

@@ -857,14 +857,15 @@ export function sourceHeight(tree: TreeView, source: string): number {
 }
 
 /**
- * What one change can break of the M7 nesting and depth rules (M7 contract, section 5.3).
- * `roots` are the nodes the change created, reparented or retyped (in `touched` order, each
- * listed once and no descendant of another root), the only places a `symbol` can newly sit inside
- * a source. `references` are the instances inside a source among those the change placed there or
- * gave another source or an override that shows one, the only ones that can close a cycle (V122-S2). `instances` are the instances whose M7-S5 depth may have changed,
- * in `pages` order then page-tree pre-order: those in the subtrees of `roots`, and every instance,
- * on any page, that reaches a source that holds a root (V122-S3). A change that creates,
- * reparents or retypes nothing finds no root and costs one lookup per touched node.
+ * What one change can break of the M7 nesting and depth rules (M7 contract, section 5.3). `roots`
+ * are the nodes the change created, reparented or retyped (in `touched` order, each listed once and
+ * no descendant of another root), the only places a `symbol` can newly sit inside a source.
+ * `references` are the instances inside a source among those the change placed there or gave
+ * another source or an override that shows one, the only ones that can close a cycle (V122-S2).
+ * `instances` are the instances whose M7-S5 depth may have changed, in `pages` order then page-tree
+ * pre-order: those in the subtrees of `roots`, and every instance, on any page, that reaches a
+ * source that holds a root (V122-S3). A change that creates, reparents or retypes nothing finds no
+ * root and costs one lookup per touched node.
  */
 export type SymbolChange = Readonly<{
   roots: readonly string[];

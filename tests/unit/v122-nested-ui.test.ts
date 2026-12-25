@@ -6,7 +6,7 @@ import { insertComponentCommand } from '../../packages/ui/src/component-model.js
 import { layerInSource } from '../../packages/ui/src/instance-focus.js';
 import { keysAbove, nestedLayer } from '../../packages/ui/src/nested-layers.js';
 import { refusalText as menuRefusal } from '../../packages/ui/src/context-menu.js';
-import { addEffectCommand } from '../../packages/ui/src/effects-model.js';
+import { addEffectCommand, spreadIgnored } from '../../packages/ui/src/effects-model.js';
 import { layerDropCommand } from '../../packages/ui/src/layer-drag.js';
 import { refusalText, symbolSection } from '../../packages/ui/src/property-model.js';
 import {
@@ -161,6 +161,31 @@ describe('V122-U2 the layers of a nested instance', () => {
     expect(paint().node).toMatchObject({ fills: [{ paint: { r: 0, g: 1, b: 0 } }] });
     ok(editor, overrideCommand('equal', 'card-button', { symbol: 'icon' }));
     expect(paint()).toMatchObject({ layer: key('card-button', 'icon'), node: { id: 'icon' } });
+  });
+
+  it('the spread note reads the component that shows, with its fill (V109-R1)', () => {
+    const editor = levels();
+    const ignored = () => {
+      const { node } = layerControls(documentOf(editor), 'equal', 'card-button')!;
+      return spreadIgnored(documentOf(editor), [node], { index: 0 } as Parameters<
+        typeof spreadIgnored
+      >[2]);
+    };
+    const shadow = {
+      kind: 'dropShadow' as const,
+      visible: true,
+      color: { r: 0, g: 0, b: 0, a: 1 },
+      offsetX: 0,
+      offsetY: 0,
+      radius: 4,
+      spread: 5,
+    };
+    ok(editor, overrideCommand('equal', 'card-button', { effects: [shadow] }));
+    const background = key('card-button', 'button');
+    ok(editor, fillOverrideCommand('equal', background, null, '#00ff00')!);
+    expect(ignored()).toBe(false);
+    ok(editor, fillOverrideCommand('equal', background, null, '')!);
+    expect(ignored()).toBe(true);
   });
 
   it('reads every layer as the expansion shows it', () => {

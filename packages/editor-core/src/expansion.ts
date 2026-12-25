@@ -400,12 +400,12 @@ function refitChanged(
 }
 
 /**
- * The expanded copies of one source child's subtree at scale `(sx, sy)` (M7-X1), each checked
- * with the model's field rules and, for a custom node, `check` (M7-X3). An overridden node takes
- * the override's fields, in the source's space, before the map (M7-T3, V37-X1). A flipped
- * instance mirrors the mapped copies last (V67-E4). `nodeAt` finds the sources of the document,
- * whose sizes a swapped nested instance takes (V122-X2); the groups around it then refit. At `(1, 1)` without a mirror the source's own
- * objects are the copies, an overridden node excepted.
+ * The expanded copies of one source child's subtree at scale `(sx, sy)` (M7-X1), each checked with
+ * the model's field rules and, for a custom node, `check` (M7-X3). An overridden node takes the
+ * override's fields, in the source's space, before the map (M7-T3, V37-X1). A flipped instance
+ * mirrors the mapped copies last (V67-E4). `nodeAt` finds the sources of the document, whose sizes
+ * a swapped nested instance takes (V122-X2); the groups around it then refit. At `(1, 1)` without a
+ * mirror the source's own objects are the copies, an overridden node excepted.
  */
 function expandSubtree(
   child: ChildState,
