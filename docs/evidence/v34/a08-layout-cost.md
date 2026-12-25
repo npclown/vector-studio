@@ -73,3 +73,5 @@ So the layout pass is about 1.7 times faster with the cache (1.33 to 0.78 ms by 
 | style one layer | 8,000 | 3.1844, 3.1303 | 3.2502, 3.0887 |
 
 No change beyond the spread between rounds, so V-116's gain is kept.
+
+Headed run on the main PC, 2026-12-25 14:01 to 14:04 KST, at 668471f (the later commits change documents only): 56 of 56 in one round in Chrome and Edge, each `test:v34-next-host` 1/1, `test:v78-auto-layout` 3/3, `test:m8-next-host` 18/18, `test:m2-next-host` 6/6.
