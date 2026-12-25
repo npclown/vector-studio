@@ -1,6 +1,6 @@
 # V-127 contract: a layer moved or grouped without passing a visible one leaves the hidden layers in place
 
-Status: APPROVED 2026-12-26 (추천안 자동 채택). Full tier (user-visible behaviour of existing commands; no API or format change). Visualization-track item [V-127](d9-visualization-track.md#status-index), the limit [V-126](viz-v126-copied-layer-order-contract.md#3-out-of-scope) left open.
+Status: DONE 2026-12-26 ([#712](https://github.com/npclown/vector-studio/pull/712)), approved 2026-12-26 (추천안 자동 채택). Full tier (user-visible behaviour of existing commands; no API or format change). Visualization-track item [V-127](d9-visualization-track.md#status-index), the limit [V-126](viz-v126-copied-layer-order-contract.md#3-out-of-scope) left open.
 
 ## 1. The fault
 
@@ -66,4 +66,4 @@ Unchanged: which nodes are candidates, the sequence of the participants after ev
 - 2026-12-26: contract review r3 (`reviewer`), with a prototype and about 45,000 random runs: READY WITH FOLLOW-UPS, none blocking, all applied: copies of several layers, `order: 'index'`, V-48 amended, and exact wording for the badge.
 - 2026-12-26: implemented in [#712](https://github.com/npclown/vector-studio/pull/712) (`Draft.dropOrder` and `keepOthers`). A01 to A06: `tests/unit/v127-drop-keeps-hidden.test.ts`, 80 cases, among them 6,000 random runs of which 4,685 make an edit, passes; 56 of the first 71 cases fail with the old rule. In the cloud container (Linux, Node 22.24) at `c955f903` `vitest run` gave 9,731 passed, 12 skipped and 1 failed: `p3-b0r-identity`, whose pinned digest needs Node 24 (see [V-126](viz-v126-copied-layer-order-contract.md#5-record)). A07: only V126-A04 changed. Typecheck, lint, format and boundaries pass.
 - 2026-12-26: diff review r1 (`reviewer`) at `c955f903`, with 16 wrong rules tried against the tests: READY WITH FOLLOW-UPS, none blocking, applied: eight more cases (a hidden absolute child, a column, a commit beside a badge, creating, pasting, ungrouping and variants), no change of the code but a comment.
-- A09: NOT RUN yet, pending on the main PC.
+- A09, 2026-12-26 at `ffb70ae1` on the main PC, headed Chrome and Edge: 24 passed, 0 failed, no repeats (per browser `test:v34-next-host` 1, `test:v78-auto-layout` 3, `test:v125-layout-components` 2, `test:m2-next-host` 6). In a frame One, Two (hidden), Three, a nudge of One by 1 px keeps the order, by command and by arrow key, where `3eca9dcd` gives Two, One, Three; undo restores the document.
