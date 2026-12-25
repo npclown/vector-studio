@@ -115,7 +115,7 @@ The child's frame takes the new size with its top-left corner kept, then:
 
 ### 4.4 Out of the pass
 
-Loading, `loadDocument`, undo and redo take stored frames as they are. A font load changes text sizes but leaves stored frames until the next `refitText` (disclosed). Instance expansions copy the source's stored frames; an instance resized against its source maps an auto-layout frame inside it by the constraints, without layout (disclosed, backlog).
+Loading, `loadDocument`, undo and redo take stored frames as they are. A font load changes text sizes but leaves stored frames until the next `refitText` (disclosed). Instance expansions copy the source's stored frames; an instance resized against its source maps an auto-layout frame inside it by the constraints, without layout (disclosed, backlog). Since 2026-12-25 the [V-124 contract](viz-v124-instance-auto-layout-contract.md), section 3, lays out the frames around a layer that an instance changes.
 
 ## 5. Commands and keys
 

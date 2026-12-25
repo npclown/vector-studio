@@ -92,6 +92,13 @@ export type LayoutEnv = Readonly<{
   floating?: ReadonlySet<string>;
   /** Collects the frames laid out, whose absolute children the draft then places (V78-P2). */
   laidOut?: Set<string>;
+  /**
+   * Without `measure`, a text keeps the frame and sizing its resize gave it and the layout does
+   * not fail: an instance expansion (V124-L6).
+   */
+  skipsMissingLayouter?: boolean;
+  /** Called at every `layoutFrame`, for the counters of an expansion (V-124 section 6). */
+  onLayout?: () => void;
 }>;
 
 type Axis = 'horizontal' | 'vertical';
@@ -179,7 +186,10 @@ function recordingTree(tree: WritableTree, marks: Set<string>): WritableTree {
 function measureText(env: LayoutEnv, id: string): void {
   const node = env.tree.node(id);
   if (node?.type !== 'text' || node.sizing === 'fixed') return;
-  if (env.measure === undefined) throw new NoTextLayoutError();
+  if (env.measure === undefined) {
+    if (env.skipsMissingLayouter === true) return;
+    throw new NoTextLayoutError();
+  }
   const frame = refitFrame(node, env.measure(node));
   if (frame !== node.frame) env.tree.set({ ...node, frame });
 }
@@ -485,6 +495,7 @@ export function layoutFrame(env: LayoutEnv, id: string): boolean {
   const layout = autoLayoutOf(start);
   if (start === undefined || layout === null) return false;
   env.laidOut?.add(id);
+  env.onLayout?.();
   if (wraps(layout)) return layoutWrapped(env, id);
   const mainAxis: Axis = layout.direction;
   const crossAxis: Axis = mainAxis === 'horizontal' ? 'vertical' : 'horizontal';
