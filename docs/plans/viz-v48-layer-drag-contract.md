@@ -41,7 +41,7 @@ There is no target, and no mark, when: a moved node is a component set's new chi
 
 ## 3. Command (`editor-core`)
 
-**V48-E1.** `moveNodes` gains `order?: 'drop' | 'index'`, default `'drop'`, today's behavior. It matters only when a node enters an auto-layout frame from another parent: V34 section 4.1 then reorders it by its position on the page, which ignores `index`. With `'index'` the node is no drop-order candidate and keeps the given index, and the frame lays out around it. Any other value fails `editor.invalid-command` at `/order`. A gesture carries the flag to its commit. A later `moveNodes` of the node without `'index'`, or a later command that places it (V34 section 4.1 targets), clears it, and `replace` keeps only the flags of its own commands.
+**V48-E1.** `moveNodes` gains `order?: 'drop' | 'index'`, default `'drop'`, today's behavior. It matters only when a node enters an auto-layout frame from another parent: V34 section 4.1 then reorders it by its position on the page, which ignores `index`. (Since 2026-12-26 `index` counts among the hidden and absolute children where it fits that order, [V127-E1](viz-v127-drop-keeps-hidden-contract.md#2-the-rule).) With `'index'` the node is no drop-order candidate and keeps the given index, and the frame lays out around it. Any other value fails `editor.invalid-command` at `/order`. A gesture carries the flag to its commit. A later `moveNodes` of the node without `'index'`, or a later command that places it (V34 section 4.1 targets), clears it, and `replace` keeps only the flags of its own commands.
 
 ## 4. Unchanged
 
