@@ -396,6 +396,7 @@ describe('M8-R4: text fields (M8-Q9 (a))', () => {
     italic: off,
     underline: off,
     strikethrough: off,
+    case: { state: 'one', value: 'none' },
   };
 
   it('the run fields edit the non-collapsed selection, else the whole text; a caret disables them', () => {

@@ -125,3 +125,5 @@ docs/evidence/v36/u4-gpu-*/**/*.json
 tests/fixtures/v62-panel/*.html
 # Preserve the V-112 bullet fixture written by main at f03f5c8a byte-for-byte.
 docs/evidence/v112/main-f03f5c8a-bullets.json
+# Preserve the V-115 text fixture written by main at d4c5d834 byte-for-byte.
+docs/evidence/v115/main-d4c5d834-texts.json

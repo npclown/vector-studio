@@ -1,5 +1,6 @@
 import { samePaint } from './paint.js';
 import type {
+  TextCase,
   TextFlags,
   TextNodeV8,
   TextParagraph,
@@ -23,6 +24,15 @@ export function isTextWeight(value: unknown): value is TextWeight {
   return (TEXT_WEIGHTS as readonly unknown[]).includes(value);
 }
 
+/** V115-S1: the cases, as typed first. */
+export const TEXT_CASES: readonly TextCase[] = ['none', 'upper', 'lower', 'title'];
+export function isTextCase(value: unknown): value is TextCase {
+  return (TEXT_CASES as readonly unknown[]).includes(value);
+}
+
+/** V115-S2: the greatest space between paragraphs, in page units. */
+export const MAX_PARAGRAPH_SPACING = 4096;
+
 /** What the style toggles switch (V70-E2): bold is a weight of 600 or more. */
 export type TextStyleKey = 'bold' | TextFlag;
 export const TEXT_STYLE_KEYS: readonly TextStyleKey[] = ['bold', ...TEXT_FLAGS];
@@ -39,13 +49,14 @@ export function textStyleKeyPatch(key: TextStyleKey, on: boolean): TextTraits {
 /** A run's style: everything but its text. */
 export type TextRunStyle = Omit<TextRun, 'text'>;
 
-/** The weight and flags of `value` as a stored run holds them: no 400 and no `false`. */
+/** The weight, flags and case of `value` as a stored run holds them: no 400, `false` or `none`. */
 export function textTraitsOf(value: TextTraits): TextTraits {
   return {
     ...(value.weight !== undefined && value.weight !== 400 ? { weight: value.weight } : {}),
     ...(value.italic === true ? { italic: true } : {}),
     ...(value.underline === true ? { underline: true } : {}),
     ...(value.strikethrough === true ? { strikethrough: true } : {}),
+    ...(value.case !== undefined && value.case !== 'none' ? { case: value.case } : {}),
   };
 }
 
@@ -54,14 +65,18 @@ export function textStyleOf(run: TextRunStyle): TextRunStyle {
   return { family: run.family, size: run.size, color: run.color, ...textTraitsOf(run) };
 }
 
-/** Whether two runs have one style (V49-S2); an absent weight is 400, an absent flag `false`. */
+/**
+ * Whether two runs have one style (V49-S2); an absent weight is 400, an absent flag `false` and an
+ * absent case `none` (V115-S1).
+ */
 export function sameTextStyle(a: TextRunStyle, b: TextRunStyle): boolean {
   return (
     a.family === b.family &&
     a.size === b.size &&
     samePaint(a.color, b.color) &&
     (a.weight ?? 400) === (b.weight ?? 400) &&
-    TEXT_FLAGS.every((flag) => (a[flag] === true) === (b[flag] === true))
+    TEXT_FLAGS.every((flag) => (a[flag] === true) === (b[flag] === true)) &&
+    (a.case ?? 'none') === (b.case ?? 'none')
   );
 }
 

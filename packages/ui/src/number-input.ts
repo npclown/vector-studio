@@ -33,6 +33,7 @@ export const NUMBERS = Object.freeze({
   fontSize: rule('value', 1, 0, 4096, true),
   letterSpacing: rule('factor', 0.01, -1, 10),
   lineHeight: rule('factor', 0.1, 0.1, 10),
+  paragraphSpacing: rule('value', 1, 0, 4096),
   alpha: rule('factor', 0.01, 0, 1),
   opacity: rule('percent', 1, 0, 100),
   tileScale: rule('percent', 1, 1, 10_000),

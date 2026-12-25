@@ -1,4 +1,5 @@
 import {
+  isTextCase,
   isTextWeight,
   TEXT_FLAGS,
   validateNode,
@@ -36,8 +37,15 @@ import type { DocumentCommand } from './types.js';
 type Finish = (draft: Draft) => DocumentV8 | Failure;
 type TextCommand<T extends DocumentCommand['type']> = Extract<DocumentCommand, { type: T }>;
 
-const STYLE_KEYS: readonly string[] = ['family', 'size', 'color', 'weight', ...TEXT_FLAGS];
-const PROP_KEYS = ['sizing', 'align', 'letterSpacing', 'lineHeight', 'verticalAlign'] as const;
+const STYLE_KEYS: readonly string[] = ['family', 'size', 'color', 'weight', ...TEXT_FLAGS, 'case'];
+const PROP_KEYS = [
+  'sizing',
+  'align',
+  'letterSpacing',
+  'lineHeight',
+  'verticalAlign',
+  'paragraphSpacing',
+] as const;
 
 /** `id` names a text node: `editor.unknown-node`, then `editor.not-a-text-node` at `path`. */
 function textNodeOf(document: DocumentV8, id: string, path: string): TextNodeV8 | Failure {
@@ -103,6 +111,10 @@ function givenStyle(style: unknown): Partial<TextRunStyle> | Failure {
     }
     if (key === 'weight' && !isTextWeight(value)) {
       return fail('editor.invalid-command', '/style/weight');
+    }
+    // V115-E1.
+    if (key === 'case' && !isTextCase(value)) {
+      return fail('editor.invalid-command', '/style/case');
     }
   }
   // A plain copy; the model's rules judge the other values.

@@ -134,6 +134,7 @@ export type {
   TextOverride,
   TextFlag,
   TextFlags,
+  TextCase,
   TextListKind,
   TextListLevel,
   TextParagraph,
