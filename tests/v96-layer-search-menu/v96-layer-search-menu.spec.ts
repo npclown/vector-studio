@@ -353,6 +353,10 @@ test('V96-A05 the menu stays in the window, and the canvas menu still works', as
   expect(box.y).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(size.width);
   expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+  // Since V-104 the menu has more items than a 900 px window holds, so it fills the window and
+  // scrolls; the End key brings the last item into view, as for a user.
+  await page.keyboard.press('End');
+  await expect(menu(page).getByTestId('context-zoom-selection')).toBeFocused();
   await expect(menu(page).getByTestId('context-zoom-selection')).toBeInViewport();
 
   // A right click on the canvas closes it and opens the canvas's own menu.
