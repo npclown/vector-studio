@@ -107,9 +107,9 @@ In the run of 12.759 ms the five group medians were 12.76, 0.79, 0.86, 0.89 and 
 
 ### Acceptance of V-123 (2026-12-25)
 
-Same container and Node, test of commit a8ba64d; exploratory numbers, as above. "First group" is Q7's value in the same run.
+Same container and Node, test of commit a8ba64d; exploratory numbers, as above. "First group" is the median of passes 31 to 35, the passes that Q7 takes; the nest may be slightly warmer there than in Q7's own test, since 20 more layout passes run before it.
 
-**(1) Ten consecutive runs of the whole unit suite** (`npx vitest run --reporter=verbose`, one after another): 10 of 10 passed, 402 files and 8,839 tests each. The highest nest value is 0.498 ms, against the margin of 0.8 ms. In run 5 Q7's method would have failed with 1.710 ms. ms:
+**(1) Ten consecutive runs of the whole unit suite** (`npx vitest run --reporter=verbose`, one after another): 10 of 10 passed, 402 files and 8,839 tests each. The highest nest value is 0.498 ms, against the margin of 0.8 ms. In run 5 the first group alone was 1.710 ms, over the bound, so Q7's method would very likely have failed there. ms:
 
 | Run | Nest | Nest, first group | 1,000 participants | 1,000 participants, first group |
 | --- | ---: | ---: | ---: | ---: |
@@ -136,4 +136,6 @@ Three runs alone, before those: nest 0.389, 0.358, 0.537 ms (first group 0.526, 
 | 2 | 0.721, 0.788, 0.758 ms | 0.758 ms | 1.74 | 3 of 3 pass |
 | 3 | 1.381, 1.212, 1.110 ms | 1.212 ms | 2.79 | 3 of 3 fail |
 
-Both ratios are within 25% of the factor. The wait imitates a command that is slower throughout; it does not show how a slowdown of one part would read.
+Both ratios are within 25% of the factor. The values at factor 1 spread from 0.392 to 0.643 ms, so three runs are a noisy baseline; the independent review repeated the check with 0.424, 0.400, 0.393 ms at factor 1 and got 2.00 and 2.85, with 3 of 3 failing at factor 3. The wait imitates a command that is slower throughout; it does not show how a slowdown of one part would read.
+
+After the merge of `main` 99461e9 (a883605) the whole unit suite passed once more: 403 files, 8,898 tests, nest 0.428 ms (first group 0.920) and 1,000 participants 1.356 ms.

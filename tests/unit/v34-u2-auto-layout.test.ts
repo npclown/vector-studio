@@ -1213,7 +1213,7 @@ describe('V34-A08 cost', () => {
     // The contract's method since 2026-12-25 (V34-Q7, V34-Q8): WARM_UP untimed passes, so the
     // bound is on the cost after warm-up, then the lowest of the medians of GROUPS groups of five,
     // so a burst of other work on the machine does not decide it. The first pass and the median of
-    // the first group (Q7's value) are logged beside it.
+    // the first group (the passes Q7 takes) are logged beside it.
     const WARM_UP = 30;
     const GROUPS = 5;
     const PASSES = WARM_UP + 5 * GROUPS;
