@@ -91,4 +91,16 @@ Item V-121, for V34-Q8 of the contract. After V-119 merged, one of four runs of 
 | In the parallel suite 2 | 0.537 | 0.688 | 0.537 |
 | In the parallel suite 3 | 0.999 | 0.361 | 0.610 |
 
-Running alone did not help: the highest value of Q7's method came from a run alone. The 1,000-participant pass in the same runs: median of passes 31 to 35 from 0.92 to 1.23 ms alone and 1.54 to 2.89 ms in the suite; the lowest single pass from 0.87 to 0.99 ms alone and 1.35 to 2.45 ms in the suite. Eight runs are few; the acceptance of V34-Q8 asks for ten runs of the suite with the changed test.
+Each run made 130 passes of the nest's `setFrames` command, alone with `npx vitest run tests/unit/v34-u2-auto-layout.test.ts -t A08` and in the suite with `npx vitest run tests/unit`. Running alone did not help the nest: the highest value of Q7's method came from a run alone. The 1,000-participant pass in the same runs: median of passes 31 to 35 from 0.92 to 1.23 ms alone and 1.54 to 2.89 ms in the suite; the lowest single pass from 0.87 to 0.99 ms alone and 1.35 to 2.45 ms in the suite. Eight runs are few; the acceptance of V34-Q8 asks for ten runs of the suite with the changed test.
+
+The independent review of V34-Q8 measured the same three ways with its own copy of the test (nest, ms, lowest to highest run):
+
+| Condition | Q7 | (a) | (b) |
+| --- | ---: | ---: | ---: |
+| Alone, 6 runs | 0.417 to 0.736 | 0.377 to 0.594 | 0.315 to 0.377 |
+| Alone, V-119's read cache taken out, 6 runs | 0.439 to 0.501 | 0.375 to 0.427 | 0.306 to 0.340 |
+| In the parallel suite (cut off after A08), 3 runs | 0.396 to 0.578 | 0.396 to 0.465 | 0.389 to 0.392 |
+| Beside 8 busy, allocating processes, 4 runs | 0.427 to 0.718 | 0.388 to 0.666 | 0.363 to 0.685 |
+| Beside 16 of them, 4 runs | 0.457 to 12.759 | 0.405 to 0.792 | 0.336 to 0.597 |
+
+In the run of 12.759 ms the five group medians were 12.76, 0.79, 0.86, 0.89 and 16.39 ms. For the 1,000-participant pass, method (a) gave 0.931 to 1.077 ms with the read cache and 1.691 to 1.847 ms without it.

@@ -1210,19 +1210,28 @@ describe('V34-A08 cost', () => {
       (nodes[0]!.children as string[]).push(`r${i}`);
     }
     const document = doc(nodes);
-    // The contract's method since 2026-12-25: WARM_UP untimed passes, then the median of five,
-    // so the bound is on the cost after warm-up, which is what a session pays after its first
-    // edits. The first pass is logged as it is.
+    // The contract's method since 2026-12-25 (V34-Q7, V34-Q8): WARM_UP untimed passes, so the
+    // bound is on the cost after warm-up, then the lowest of the medians of GROUPS groups of five,
+    // so a burst of other work on the machine does not decide it. The first pass and the median of
+    // the first group (Q7's value) are logged beside it.
     const WARM_UP = 30;
+    const GROUPS = 5;
+    const PASSES = WARM_UP + 5 * GROUPS;
+    const medians = (values: readonly number[]) =>
+      Array.from({ length: GROUPS }, (_, group) => {
+        const from = WARM_UP + 5 * group;
+        return values.slice(from, from + 5).sort((a, b) => a - b)[2]!;
+      });
     const times: number[] = [];
-    for (let k = 0; k < WARM_UP + 5; k += 1) {
+    for (let k = 0; k < PASSES; k += 1) {
       const draft = new Draft(document);
       const t0 = performance.now();
       layoutFrame({ tree: draft, measure: undefined }, 'f');
       times.push(performance.now() - t0);
     }
     const firstPass = times[0]!;
-    const median = times.slice(WARM_UP).sort((a, b) => a - b)[2]!;
+    const groups = medians(times);
+    const lowest = Math.min(...groups);
     const nest: Loose[] = [];
     for (let i = 0; i < 10; i += 1) {
       nest.push(
@@ -1238,7 +1247,7 @@ describe('V34-A08 cost', () => {
     }
     nest.push(rect('leaf', 'n9', { x: 0, y: 0, width: 10, height: 10 }));
     const nestTimes: number[] = [];
-    for (let k = 0; k < WARM_UP + 5; k += 1) {
+    for (let k = 0; k < PASSES; k += 1) {
       const target = editorOf(nest, false);
       const t0 = performance.now();
       ok(target, {
@@ -1249,15 +1258,16 @@ describe('V34-A08 cost', () => {
       expect(frameOf(target, 'n0').width).toBe(31);
     }
     const firstCommand = nestTimes[0]!;
-    const nestMedian = nestTimes.slice(WARM_UP).sort((a, b) => a - b)[2]!;
+    const nestGroups = medians(nestTimes);
+    const nestLowest = Math.min(...nestGroups);
     console.log(
-      `V34-A08 1000 participants median ${median.toFixed(3)} ms (first pass ${firstPass.toFixed(3)} ms); 10-deep nest command median ${nestMedian.toFixed(3)} ms (first command ${firstCommand.toFixed(3)} ms)`,
+      `V34-A08 1000 participants ${lowest.toFixed(3)} ms (first group ${groups[0]!.toFixed(3)}, first pass ${firstPass.toFixed(3)}); 10-deep nest command ${nestLowest.toFixed(3)} ms (first group ${nestGroups[0]!.toFixed(3)}, first command ${firstCommand.toFixed(3)})`,
     );
     // V34-A08's bounds hold in the cloud container where the record is taken; the Windows CI
     // runners only log, so a slow shared runner cannot fail an unrelated change.
     if (process.env.CI === undefined) {
-      expect(median).toBeLessThanOrEqual(5);
-      expect(nestMedian).toBeLessThanOrEqual(1);
+      expect(lowest).toBeLessThanOrEqual(5);
+      expect(nestLowest).toBeLessThanOrEqual(1);
     }
   });
 });
