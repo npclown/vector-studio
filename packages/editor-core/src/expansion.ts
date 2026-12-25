@@ -581,12 +581,37 @@ function overridesByChild(
   return out;
 }
 
-function hasInstance(document: DocumentV8): boolean {
-  for (const id in document.nodes) {
-    if (Object.hasOwn(document.nodes, id) && document.nodes[id]!.type === 'instance') return true;
+/** Documents found to hold no instance (V-116), so a document made from one needs no scan. */
+const WITHOUT_INSTANCES = new WeakSet<DocumentV8>();
+
+/**
+ * Whether `document` holds an instance. With `change`, the document it was made from and every
+ * node that differs between the two, a base known to hold none answers from those nodes alone.
+ */
+function hasInstance(document: DocumentV8, change?: DocumentChange): boolean {
+  if (WITHOUT_INSTANCES.has(document)) return false;
+  let found = false;
+  if (change !== undefined && WITHOUT_INSTANCES.has(change.base)) {
+    for (const id of change.touched) {
+      if (Object.hasOwn(document.nodes, id) && document.nodes[id]!.type === 'instance') {
+        found = true;
+        break;
+      }
+    }
+  } else {
+    for (const id in document.nodes) {
+      if (Object.hasOwn(document.nodes, id) && document.nodes[id]!.type === 'instance') {
+        found = true;
+        break;
+      }
+    }
   }
-  return false;
+  if (!found) WITHOUT_INSTANCES.add(document);
+  return found;
 }
+
+/** A document's origin: the document an edit started from and every node the edit wrote. */
+export type DocumentChange = Readonly<{ base: DocumentV8; touched: Iterable<string> }>;
 
 /**
  * The expansion of instance `id` (M7-X1, M7-X2): a pure function of the document, null when `id`
@@ -608,11 +633,16 @@ export function expandInstance(
  * caps; the cache makes an unchanged instance's check one lookup. The clip and tree depth through
  * an expansion are checked before this: per command for the instances a change can deepen
  * (section 5.3, `success` in `edit-support.ts`), and on load for the whole document. Null when
- * the document passes.
+ * the document passes. `change` is optional and never changes the answer.
  */
-export function expansionFailure(document: DocumentV8, cache: ExpansionCache): Failure | null {
-  // A document without instances pays one scan of its node map, not the page walks.
-  if (!hasInstance(document)) return null;
+export function expansionFailure(
+  document: DocumentV8,
+  cache: ExpansionCache,
+  change?: DocumentChange,
+): Failure | null {
+  // A document without instances pays one scan of its node map, not the page walks, and none
+  // when `change` names a base already known to hold no instance (V-116).
+  if (!hasInstance(document, change)) return null;
   const pages = pageInstances(document);
   const instances = pages.flat();
   if (instances.length === 0) return null;
