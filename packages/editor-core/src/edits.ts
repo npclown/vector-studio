@@ -814,7 +814,10 @@ export function refitGesture(
   });
   if ('ok' in document) return document;
   // The refit can change a group inside a source, so the expansions are checked again.
-  const expansion = expansionFailure(document, expansions);
+  const expansion = expansionFailure(document, expansions, {
+    base: current,
+    touched: draft.touched,
+  });
   if (expansion !== null) return expansion;
   return { ok: true, document, touched: [...draft.touched], created: [] };
 }
