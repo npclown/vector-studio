@@ -125,7 +125,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-110 | A Star tool in the studio's toolbar draws a star by dragging, as the other shapes; its points and inner ratio change in the panel, also with the arrow keys (inventory 2026-12-24) | Full | Done | Done 2026-12-25 (#681), headed Chrome and Edge 128/128; [contract and record](viz-v110-star-tool-contract.md#7-record) |
 | V-111 | A resize of several layers starts every drag update from the document before the drag, also where one layer's auto layout moves the parent of another (found by the V-108 review); acceptance: `tests/unit/v111-resize-no-compound.test.ts` | Light | Done | Done 2026-12-25 ([#682](https://github.com/npclown/vector-studio/pull/682)), headed Chrome and Edge 64/64; [record](../evidence/v111/record.md) |
 | V-112 | Numbered lists beside the bullet lists, and up to five levels for both, moved with Tab while editing (ranked gap list 2026-12-24) | Full | Done | Done 2026-12-25 (#683), headed Chrome and Edge 280/280; [contract and record](viz-v112-list-levels-contract.md#10-record) |
-| V-114 | The star panel's fields take calculations and show the inner ratio in percent, and the layer list calls a star "star" (follow-up of V-110) | Full | Implemented, in review | [contract and record](viz-v114-star-panel-contract.md#6-limits-and-record) |
+| V-114 | The star panel's fields take calculations and show the inner ratio in percent, and the layer list calls a star "star" (follow-up of V-110) | Full | Done | Done 2026-12-25 (#685), headed Chrome and Edge; [contract and record](viz-v114-star-panel-contract.md#6-limits-and-record) |
 
 ## V-1: path appearance editing
 
