@@ -167,13 +167,59 @@ const MAX_CLIP_CONTAINER_DEPTH = 31;
 const MAX_CLIP_DEPTH = 32;
 
 /**
- * The clip levels the frames, mask groups and symbols strictly between a source and its
- * descendants add (M7 contract, M7-S5): the most below any descendant (`node`) and below any
- * descendant that clips (`container`); -1 when there is none.
+ * `measure` once per source within one check, a source after the sources its instances name
+ * (V122-S3): `inner` gives the value of a nested instance's source. It walks without recursion,
+ * so a long chain of components is safe, and ends on a reference cycle, which V122-S2 reports: a
+ * reference back into a source being measured reads `empty`.
+ */
+function sourceMemo<T>(
+  measure: (source: string, inner: (source: string) => T) => T,
+  empty: T,
+): (source: string) => T {
+  const memo = new Map<string, T>();
+  return (source) => {
+    const open = new Set<string>();
+    const stack = [source];
+    while (stack.length > 0) {
+      const next = stack[stack.length - 1]!;
+      if (memo.has(next)) {
+        stack.pop();
+        continue;
+      }
+      open.add(next);
+      const before = stack.length;
+      const value = measure(next, (id) => {
+        const known = memo.get(id);
+        if (known !== undefined) return known;
+        if (!open.has(id)) stack.push(id);
+        return empty;
+      });
+      // With a source still to measure, `next` is measured again after it.
+      if (stack.length === before) memo.set(next, value);
+    }
+    return memo.get(source)!;
+  };
+}
+
+/**
+ * The clip levels the frames, mask groups, symbols and nested instances strictly between a source
+ * and its descendants add, the content of nested instances included (M7 contract, M7-S5;
+ * V122-S3): the most below any descendant (`node`) and below any descendant that clips
+ * (`container`); -1 when there is none.
  */
 export type SourceClipLevels = Readonly<{ node: number; container: number }>;
 
+const NO_CLIP_LEVELS: SourceClipLevels = { node: -1, container: -1 };
+
 export function sourceClipLevels(tree: TreeView, source: string): SourceClipLevels {
+  return clipLevelsMemo(tree)(source);
+}
+
+function measureClipLevels(
+  tree: TreeView,
+  source: string,
+  inner: (source: string) => SourceClipLevels,
+): SourceClipLevels {
   let node = -1;
   let container = -1;
   const stack: [string, number][] = childrenOf(tree, source).map((id) => [id, 0]);
@@ -185,7 +231,13 @@ export function sourceClipLevels(tree: TreeView, source: string): SourceClipLeve
     // V109-R5b: a rectangle's or ellipse's inner shadow path sits one clip level down.
     const own = level + (spreadLevels((key) => tree.node(key), entry).inner ? 1 : 0);
     if (own > node) node = own;
-    if (clips && level > container) container = level;
+    // A nested instance projects as a frame, with its content one level below it (V122-S3).
+    if ((clips || entry.type === 'instance') && level > container) container = level;
+    if (entry.type === 'instance') {
+      const levels = inner(entry.symbol);
+      if (levels.node >= 0) node = Math.max(node, level + 1 + levels.node);
+      if (levels.container >= 0) container = Math.max(container, level + 1 + levels.container);
+    }
     if (isContainer(entry)) {
       for (const child of entry.children) stack.push([child, clips ? level + 1 : level]);
     }
@@ -208,15 +260,7 @@ export function instanceClipBreaks(depth: number, levels: SourceClipLevels): boo
 
 /** `sourceClipLevels` once per source within one check. */
 function clipLevelsMemo(tree: TreeView): (source: string) => SourceClipLevels {
-  const memo = new Map<string, SourceClipLevels>();
-  return (source) => {
-    let levels = memo.get(source);
-    if (levels === undefined) {
-      levels = sourceClipLevels(tree, source);
-      memo.set(source, levels);
-    }
-    return levels;
-  };
+  return sourceMemo((source, inner) => measureClipLevels(tree, source, inner), NO_CLIP_LEVELS);
 }
 
 /**
@@ -275,7 +319,7 @@ export function instanceClipViolation(tree: TreeView, instances: readonly string
 
 /**
  * V109-R5b: the nodes a change from `base` to `document` gives the clip level of an inner shadow
- * with spread (`roots`), and the instances of each source that holds one (`instances`): what
+ * with spread (`roots`), and the instances that reach a source that holds one (`instances`): what
  * the clip-depth checks of a command visit besides the subtrees whose ancestry changed.
  */
 export function spreadClipChange(
@@ -296,15 +340,42 @@ export function spreadClipChange(
     const source = ancestors(tree, id).find((entry) => entry.type === 'symbol');
     if (source !== undefined) sources.add(source.id);
   }
+  return { roots, instances: [...instancesReaching(document, sources)] };
+}
+
+/**
+ * The instances of `document` whose content reaches one of `sources`, in one or several steps
+ * (V122-S3, X5): the instances of those sources, of the sources that hold these, and so on. In
+ * node map order.
+ */
+export function instancesReaching(document: DocumentV8, sources: Iterable<string>): Set<string> {
+  const reached = new Set(sources);
+  if (reached.size === 0) return new Set();
+  const tree = documentTree(document);
   const instances: string[] = [];
-  if (sources.size > 0) {
-    for (const id in document.nodes) {
-      if (!Object.hasOwn(document.nodes, id)) continue;
-      const node = document.nodes[id]!;
-      if (node.type === 'instance' && sources.has(node.symbol)) instances.push(id);
+  const bySource = new Map<string, string[]>();
+  for (const id in document.nodes) {
+    if (!Object.hasOwn(document.nodes, id)) continue;
+    const node = document.nodes[id]!;
+    if (node.type !== 'instance') continue;
+    instances.push(id);
+    const list = bySource.get(node.symbol);
+    if (list === undefined) bySource.set(node.symbol, [id]);
+    else list.push(id);
+  }
+  // A source added during the walk is visited by it.
+  for (const source of reached) {
+    for (const id of bySource.get(source) ?? []) {
+      const holder = ancestors(tree, id).find((node) => node.type === 'symbol');
+      if (holder !== undefined) reached.add(holder.id);
     }
   }
-  return { roots, instances };
+  return new Set(
+    instances.filter((id) => {
+      const node = tree.node(id);
+      return node?.type === 'instance' && reached.has(node.symbol);
+    }),
+  );
 }
 
 /** The first node of the subtrees of `roots` (pre-order) deeper than the M1-S3 bound, or null. */
@@ -466,13 +537,24 @@ export function childIsolationCount(tree: TreeView, owner: string): number {
 }
 
 /**
- * The isolation levels the containers strictly between a source and its descendants add: the
- * most below any descendant (`node`) and below any `frame` descendant at opacity below 1
- * (`unit`); -1 when there is none.
+ * The isolation levels the containers and nested instances strictly between a source and its
+ * descendants add, the content of nested instances included (V122-S3): the most below any
+ * descendant (`node`) and below any `frame` descendant at opacity below 1 (`unit`); -1 when there
+ * is none.
  */
 export type SourceIsolationLevels = Readonly<{ node: number; unit: number }>;
 
-function sourceIsolationLevels(tree: TreeView, source: string): SourceIsolationLevels {
+const NO_ISOLATION_LEVELS: SourceIsolationLevels = { node: -1, unit: -1 };
+
+export function sourceIsolationLevels(tree: TreeView, source: string): SourceIsolationLevels {
+  return isolationLevelsMemo(tree)(source);
+}
+
+function measureIsolationLevels(
+  tree: TreeView,
+  source: string,
+  inner: (source: string) => SourceIsolationLevels,
+): SourceIsolationLevels {
   let node = -1;
   let unit = -1;
   const stack: [string, number][] = childrenOf(tree, source).map((id) => [id, 0]);
@@ -493,21 +575,21 @@ function sourceIsolationLevels(tree: TreeView, source: string): SourceIsolationL
     if (isContainer(entry)) {
       const next = level + isolationLevels(tree, entry);
       for (const child of entry.children) stack.push([child, next]);
+    } else if (entry.type === 'instance') {
+      const next = level + isolationLevels(tree, entry);
+      const levels = inner(entry.symbol);
+      if (levels.node >= 0) node = Math.max(node, next + levels.node);
+      if (levels.unit >= 0) unit = Math.max(unit, next + levels.unit);
     }
   }
   return { node, unit };
 }
 
 function isolationLevelsMemo(tree: TreeView): (source: string) => SourceIsolationLevels {
-  const memo = new Map<string, SourceIsolationLevels>();
-  return (source) => {
-    let levels = memo.get(source);
-    if (levels === undefined) {
-      levels = sourceIsolationLevels(tree, source);
-      memo.set(source, levels);
-    }
-    return levels;
-  };
+  return sourceMemo(
+    (source, inner) => measureIsolationLevels(tree, source, inner),
+    NO_ISOLATION_LEVELS,
+  );
 }
 
 /**
@@ -619,7 +701,8 @@ function restyled(before: NodeV8, node: NodeV8): boolean {
  * 4.3), or null. These are visited: the subtrees of the nodes the change created, reparented or
  * retyped, of an instance whose source changed, of a container or instance whose opacity it
  * lowered from 1, of a node it made isolate, gave a fill with a mode (V35-P6) or a level or
- * shadow shape of V109-R5b, and every instance of each source that holds such a node or is one.
+ * shadow shape of V109-R5b, and every instance that reaches a source that holds such a node or is
+ * one, in one or several steps (V122-S3).
  * An instance's levels also follow its source's look where the source's own levels stay (its
  * own opacity, mode and effects decide the rest), so every instance of a source whose effects,
  * fills, mode, opacity or clipping the change touched, on the source or inside it, is visited
@@ -668,33 +751,27 @@ export function isolationViolation(
     const source = ancestors(tree, id).find((node) => node.type === 'symbol');
     if (source !== undefined) sources.add(source.id);
   }
-  const instances: string[] = [];
-  if (sources.size > 0) {
-    for (const id in document.nodes) {
-      if (!Object.hasOwn(document.nodes, id)) continue;
-      const node = document.nodes[id]!;
-      if (node.type === 'instance' && sources.has(node.symbol)) instances.push(id);
-    }
-  }
+  const instances = instancesReaching(document, sources);
   return firstInDocument(document, isolationViolators(tree, roots, instances));
 }
 
-/** The height of each source's subtree (0 for an empty source), once per source in one check. */
+/**
+ * The height of each source's subtree (0 for an empty source), once per source in one check; an
+ * instance inside it adds the height of its own source's subtree (V122-S3).
+ */
 function heightMemo(tree: TreeView): (source: string) => number {
-  const heights = new Map<string, number>();
-  return (source) => {
-    let height = heights.get(source);
-    if (height !== undefined) return height;
-    height = 0;
+  return sourceMemo((source, inner) => {
+    let height = 0;
     const stack: [string, number][] = [[source, 0]];
     while (stack.length > 0) {
       const [id, below] = stack.pop()!;
-      if (below > height) height = below;
+      const node = tree.node(id);
+      const deepest = node?.type === 'instance' ? below + inner(node.symbol) : below;
+      if (deepest > height) height = deepest;
       for (const child of childrenOf(tree, id)) stack.push([child, below + 1]);
     }
-    heights.set(source, height);
     return height;
-  };
+  }, 0);
 }
 
 /**
@@ -723,8 +800,8 @@ export function sourceHeight(tree: TreeView, source: string): number {
  * listed once and no descendant of another root), the only places a `symbol` or `instance` can
  * newly sit inside a source. `instances` are the instances whose M7-S5 depth may have changed,
  * in `pages` order then page-tree pre-order: those in the subtrees of `roots`, and every instance,
- * on any page, of each source that holds a root. A change that creates, reparents or retypes
- * nothing finds no root and costs one lookup per touched node.
+ * on any page, that reaches a source that holds a root (V122-S3). A change that creates,
+ * reparents or retypes nothing finds no root and costs one lookup per touched node.
  */
 export type SymbolChange = Readonly<{ roots: readonly string[]; instances: readonly string[] }>;
 
@@ -764,13 +841,7 @@ export function symbolChange(
       if (tree.node(id)?.type === 'instance') found.add(id);
     }
   }
-  if (sources.size > 0) {
-    for (const id in document.nodes) {
-      if (!Object.hasOwn(document.nodes, id)) continue;
-      const node = document.nodes[id]!;
-      if (node.type === 'instance' && sources.has(node.symbol)) found.add(id);
-    }
-  }
+  for (const id of instancesReaching(document, sources)) found.add(id);
   if (found.size === 0) return { roots, instances: [] };
   return {
     roots,

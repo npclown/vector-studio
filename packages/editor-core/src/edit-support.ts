@@ -177,8 +177,8 @@ export function structural(
  * (`editor.clip-depth`), the isolation count of the change (`editor.isolation-depth`, MVP M4
  * contract, section 4.3), then every expansion's validity and the caps. The depth checks visit
  * only the instances of `symbolChange` (section 5.3): those in a created, reparented or retyped
- * subtree and every instance of a source that holds one, so a change that adds nothing to a
- * source and moves no instance checks none.
+ * subtree and every instance that reaches a source that holds one, in one or several steps
+ * (V122-S3), so a change that adds nothing to a source and moves no instance checks none.
  */
 export function success(
   document: DocumentV8 | Failure,
