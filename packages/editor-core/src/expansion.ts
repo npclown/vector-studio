@@ -1,3 +1,4 @@
+import type { TextLayoutResult } from '@vector-studio/contracts';
 import { frameSceneCount, leafSceneCount } from './fills.js';
 import { spreadSceneBound } from './shadow-spread.js';
 import {
@@ -12,6 +13,7 @@ import {
   type NodeOverride,
   type NodeV8,
   type SymbolNodeV8,
+  type TextNodeV8,
   type TextOverride,
 } from '@vector-studio/model';
 import { fail, samePlacement, type CustomCheck, type Failure } from './draft.js';
@@ -635,6 +637,22 @@ export class ExpansionCache {
     return next;
   }
 
+  /**
+   * The layout of `node`. A port may change its generation inside a layout call, whose listener
+   * then reads this cache again, maybe for another document: the run under way goes on with its
+   * own document and generation.
+   */
+  private measure(node: TextNodeV8): TextLayoutResult {
+    const { document, checked, generation } = this;
+    try {
+      return this.text!.layout(node);
+    } finally {
+      this.document = document;
+      this.checked = checked;
+      this.generation = generation;
+    }
+  }
+
   /** Whether a result holds in the current text layout generation (V124-L6). */
   private holds({ generation }: Readonly<{ generation: number | null }>): boolean {
     return generation === null || generation === this.generation;
@@ -652,7 +670,7 @@ export class ExpansionCache {
       child.objects,
       overrides.flatMap(([id, { text }]) => (text === undefined ? [] : [id])),
       {
-        layout: this.text?.layout,
+        layout: this.text === undefined ? undefined : (node) => this.measure(node),
         onLayout: () => (this.layouts += 1),
         onMeasure: () => (this.measures += 1),
       },
@@ -1178,16 +1196,32 @@ function hasInstance(document: DocumentV8, change?: DocumentChange): boolean {
 export type DocumentChange = Readonly<{ base: DocumentV8; touched: Iterable<string> }>;
 
 /**
- * The expansion of instance `id` (M7-X1, M7-X2): a pure function of the document, null when `id`
- * is not an instance of a source in it. `check` is the extension check of custom nodes (M7-X3).
- * No text is measured (V124-L6).
+ * A cache for one command or check of a caller that has none of the editor's: it measures with
+ * `layout`, the editor's text layout when it has one, and lives in one text layout generation
+ * (V124-L6).
+ */
+export function commandExpansions(
+  check: CustomCheck,
+  layout: TextLayouter | undefined,
+): ExpansionCache {
+  return new ExpansionCache(
+    check,
+    layout === undefined ? undefined : { layout, generation: () => 0 },
+  );
+}
+
+/**
+ * The expansion of instance `id` (M7-X1, M7-X2), null when `id` is not an instance of a source in
+ * `document`: a function of the document and, with `layout`, of what that measures (V124-L6).
+ * `check` is the extension check of custom nodes (M7-X3).
  */
 export function expandInstance(
   document: DocumentV8,
   id: string,
   check: CustomCheck = PASS,
+  layout?: TextLayouter,
 ): ExpansionResult | null {
-  return new ExpansionCache(check).expand(document, id);
+  return commandExpansions(check, layout).expand(document, id);
 }
 
 /**
