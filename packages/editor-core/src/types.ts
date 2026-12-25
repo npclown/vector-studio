@@ -667,7 +667,7 @@ export type DocumentCommand =
   /**
    * Moves the nodes into `parent` at `index` of its other children. Entering an auto-layout frame
    * reorders them by their place on the page (V-34 section 4.1), keeping `index` where it fits
-   * that order (V-127), unless `order` is `'index'` (V-48), which always keeps it.
+   * that order and is not above an absolute child on top of the others (V-127), unless `order` is `'index'` (V-48), which always keeps it.
    */
   | Readonly<{
       type: 'moveNodes';

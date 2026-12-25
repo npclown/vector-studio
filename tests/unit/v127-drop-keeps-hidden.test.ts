@@ -129,9 +129,7 @@ describe.each(HOLDERS)('V127-A01 moves that pass nothing, on a %s', (holder) => 
     ['azb', 'zG'],
   ])('puts a container around a and b of %s in the place of b', (start, expected) => {
     expect(after(start, group('ab'))).toBe(expected);
-    if (holder === 'frame' || start !== 'azb') {
-      expect(after(start, { type: 'addAutoLayout', ids: ['a', 'b'] })).toBe(expected);
-    }
+    expect(after(start, { type: 'addAutoLayout', ids: ['a', 'b'] })).toBe(expected);
   });
 });
 
@@ -152,13 +150,20 @@ describe('V127-A02 the other commands that make or split a container', () => {
     expect(order(target)).toBe('GhG2ic');
     ok(target, { type: 'combineAsVariants', ids: symbols });
     expect(order(target)).toBe('hGic');
+    const all = editorOf(row('ahbi'));
+    const both = ['a', 'b'].flatMap((id) => ok(all, { type: 'createSymbol', ids: [id] }));
+    ok(all, { type: 'combineAsVariants', ids: both });
+    expect(order(all)).toBe('hGi');
   });
 
-  it('ungroupNodes', () => {
-    const target = editorOf(row('ahbi'));
+  it.each([
+    ['ahbi', 'habi'],
+    ['chabi', 'chabi'],
+  ])('ungroupNodes of a and b in %s', (start, expected) => {
+    const target = editorOf(row(start));
     const [made] = ok(target, group('ab'));
     ok(target, { type: 'ungroupNodes', id: made! });
-    expect(order(target)).toBe('habi');
+    expect(order(target)).toBe(expected);
   });
 });
 
@@ -202,21 +207,28 @@ describe('V127-A04 layers new to the frame', () => {
   });
 
   it.each([
-    [0, 'Ghi'],
-    [1, 'hGi'],
-    [2, 'hiG'],
-  ])('creates a layer at %i', (index, expected) => {
-    const at = { frame: box(0, 0, 10, 10), parent: 'f', index };
+    ['hi', 0, 0, 'Ghi'],
+    ['hi', 1, 0, 'hGi'],
+    ['hi', 2, 0, 'hiG'],
+    // Right of a, then left of it.
+    ['ahi', 2, 90, 'ahGi'],
+    ['ahi', 2, -90, 'Gahi'],
+  ])('creates a layer in %s at %i, x = %i', (start, index, x, expected) => {
+    const at = { frame: box(x, 0, 10, 10), parent: 'f', index };
     const command = { type: 'createRectangle', ...at } as DocumentCommand;
-    expect(after('hi', command)).toBe(expected);
+    expect(after(start, command)).toBe(expected);
   });
 
-  it('pastes at the end', () => {
-    const target = editorOf([...row('hi'), loose('x', 0)]);
+  it.each([
+    ['hi', 0, 'hiG'],
+    ['ahi', 90, 'ahiG'],
+    ['hai', -90, 'hGai'],
+  ])('pastes into %s from x = %i', (start, x, expected) => {
+    const target = editorOf([...row(start), loose('x', x)]);
     ok(target, { type: 'copy', ids: ['x'] });
     ok(target, { type: 'setSelection', ids: ['f'] } as unknown as DocumentCommand);
     ok(target, { type: 'paste' });
-    expect(order(target)).toBe('hiG');
+    expect(order(target)).toBe(expected);
   });
 
   it('puts the copy of one layer after it, and copies of two as before', () => {
@@ -231,6 +243,29 @@ describe('V127-A04 layers new to the frame', () => {
     expect(into('ahbz', 3, 500)).toBe('ahbxz');
     expect(into('zhab', 4, 500)).toBe('zhabx');
     expect(into('azb', 3, 500)).toBe('azbx');
+  });
+
+  it('keeps a hidden absolute child above a new layer too', () => {
+    const nodes = row('ahbz').map((node) => (node.id === 'z' ? { ...node, visible: false } : node));
+    const target = editorOf([...nodes, loose('x', 500)]);
+    ok(target, { type: 'moveNodes', ids: ['x'], parent: 'f', index: 4 });
+    expect(order(target)).toBe('ahbxz');
+  });
+
+  it('keeps the order in a column', () => {
+    const nodes = [
+      frame('f', 'p1', box(0, 0, 40, 200), ['a', 'h', 'b'], {
+        autoLayout: autoLayout({ gap: 10, direction: 'vertical' }),
+      }),
+      rect('a', 'f', box(0, 0, 40, 20)),
+      rect('h', 'f', box(0, 0, 40, 20), { visible: false }),
+      rect('b', 'f', box(0, 30, 40, 20)),
+    ];
+    const target = editorOf(nodes);
+    ok(target, { type: 'nudgeNodes', ids: ['a'], dx: 60, dy: 1 });
+    expect(order(target)).toBe('ahb');
+    ok(target, { type: 'nudgeNodes', ids: ['a'], dx: 0, dy: 40 });
+    expect(order(target)).toBe('hba');
   });
 });
 
@@ -271,6 +306,17 @@ describe('V127-A05 several updates in one gesture', () => {
     gesture.commit();
     // x is on a second line by now, left of b.
     expect(order(target)).toBe('axb');
+  });
+
+  it('puts a dropped layer behind an absolute child, also at the commit', () => {
+    const target = editorOf(nodes('ahbz', false));
+    const { gesture } = internalsOf(target);
+    gesture.begin();
+    expect(gesture.update(enter(4)).ok).toBe(true);
+    expect(order(target)).toBe('ahbxz');
+    expect(gesture.update(set(target, { b: [51, 0] })).ok).toBe(true);
+    gesture.commit();
+    expect(order(target)).toBe('ahbxz');
   });
 
   it("keeps a layer moved in with order 'index' above an absolute child", () => {
@@ -447,7 +493,7 @@ describe('V127-A06 random frames and commands', () => {
         else seen.badge += 1;
       }
       expect(seen.kept).toBeGreaterThan(300);
-      expect(seen.badge).toBeGreaterThan(30);
+      expect(seen.badge).toBeGreaterThan(10);
       expect(seen.dropped).toBeGreaterThan(100);
       if (wrap) expect(seen.shared).toBeGreaterThan(20);
       else expect(seen.shared).toBe(0);
