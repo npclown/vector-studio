@@ -557,8 +557,8 @@ function checkedCopies(objects: readonly NodeV8[], tree: WritableTree, check: Cu
  *
  * An instance's plain and laid-out results (V124-L7) are cached apart. The laid-out run
  * starts from the copies with the overrides alone, which the plain run made before the two part;
- * neither reuses the mapped copies of the other, so what is shown depends on the document and the text layout generation
- * alone, never on the edits before.
+ * neither reuses the mapped copies of the other, so what is shown depends on the document and the
+ * text layout generation alone, never on the edits before.
  */
 export class ExpansionCache {
   private readonly check: CustomCheck;

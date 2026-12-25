@@ -9,7 +9,12 @@ import {
   type EditorEvent,
 } from '../../packages/editor-core/src/index.js';
 import { internalsOf } from '../../packages/editor-core/src/editor.js';
-import { ExpansionCache, type Expansion } from '../../packages/editor-core/src/expansion.js';
+import { applyEdit } from '../../packages/editor-core/src/edits.js';
+import {
+  ExpansionCache,
+  expandInstance,
+  type Expansion,
+} from '../../packages/editor-core/src/expansion.js';
 import {
   expandedId,
   frameContentId,
@@ -359,6 +364,27 @@ describe('V124-A07 every reader sees the measured layout', () => {
     expect(caches.filter(({ text }) => text === undefined)).toEqual([]);
   });
 
+  it('a command without an expansion cache measures with its layouter', () => {
+    const document = withProbe(SOURCES, 'stack', [write('A longer label', 'label')]);
+    const layouts = new TextLayoutCache(createFakeTextLayout());
+    const layout = (node: TextNodeV8) => layouts.layout(node);
+    const wanted = frameIn(expansionOf(document), 'badge');
+    const alone = expandInstance(document, 'probe', undefined, layout);
+    expect(alone?.ok === true && frameIn(alone.expansion, 'badge')).toEqual(wanted);
+    const ids = createCounterIdSource('n');
+    const result = applyEdit(
+      document,
+      { type: 'detachInstances', ids: ['probe'] },
+      { ids, activePage: 'page-1', layout },
+    );
+    if (!result.ok) throw new Error(result.code);
+    const badge = result.created
+      .map((id) => result.document.nodes[id]!)
+      .concat(result.touched.map((id) => result.document.nodes[id]!))
+      .find((node) => node?.name === 'badge');
+    expect(badge?.frame).toMatchObject({ x: wanted[0] });
+  });
+
   it('a load and a check measure nothing', () => {
     const port = createFakeTextLayout();
     const document = withProbe(SOURCES, 'stack', [write('A longer label', 'label')]);
@@ -616,7 +642,7 @@ describe('V124-A08 a new text layout generation', () => {
     expect(seen.expansions.computed).toBeGreaterThan(computed);
 
     // The document of the run has another component to swap in than the editor's, which shows it on
-    // a page that is not drawn.
+    // the page and on one that is not drawn. The run leaves neither document the other's sources.
     const card = (id: string, text: string) => ({
       ...probe(SOURCES, 'card', [swap('bL', 'btn'), write(text, 'btn', 'LLabel')]),
       id,
@@ -625,8 +651,8 @@ describe('V124-A08 a new text layout generation', () => {
     const second = { id: 'page-2', name: 'Page 2', children: ['later'] };
     const start = loaded({
       ...SOURCES,
-      pages: [...SOURCES.pages, second],
-      nodes: { ...SOURCES.nodes, later },
+      pages: [{ ...SOURCES.pages[0], children: [...SOURCES.pages[0]!.children, 'first'] }, second],
+      nodes: { ...SOURCES.nodes, first: card('first', 'First'), later },
     });
     const nested = open(start, port);
     const drawnFrom = documentOf(nested.editor);
@@ -638,8 +664,10 @@ describe('V124-A08 a new text layout generation', () => {
     const inside = expansionOf(wider, nested.expansions, 'page');
     expect(armed).toBe(false);
     expect(geometry(inside)).toEqual(geometry(expansionOf(wider, undefined, 'page')));
-    expect(geometry(expansionOf(drawnFrom, nested.expansions, 'later'))).toEqual(
-      geometry(expansionOf(drawnFrom, undefined, 'later')),
-    );
+    for (const document of [wider, drawnFrom]) {
+      expect(geometry(expansionOf(document, nested.expansions, 'later'))).toEqual(
+        geometry(expansionOf(document, undefined, 'later')),
+      );
+    }
   });
 });
