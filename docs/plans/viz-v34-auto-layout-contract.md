@@ -145,7 +145,7 @@ Loading, `loadDocument`, undo and redo take stored frames as they are. A font lo
 | V34-A05 | Panel and menu models: sections per selection, Mixed values, Fill disabled for fixed-counting children, one `setLayout` per multi-selection edit | Unit (ui) |
 | V34-A06 | next-host flows: Shift+A on three rectangles, gap change reflows on the canvas, Fill on one child, drag reorder, undo; Chrome and Edge | Headed spec `test:v34-next-host` on the reference PC |
 | V34-A07 | Identity: every existing unit, geometry and SwiftShader suite passes unchanged apart from the schema version | CI |
-| V34-A08 | Cost: one pass on a frame of 1,000 participants (100 fill) ≤ 5 ms and a 10-deep nest of hug frames ≤ 1 ms, median of 5, CI container | Unit timing, record in `docs/evidence/v34/` |
+| V34-A08 | Cost: one pass on a frame of 1,000 participants (100 fill) ≤ 5 ms and a 10-deep nest of hug frames ≤ 1 ms, median of 5 after 30 untimed passes (method changed 2026-12-25, V34-Q7; the bounds are unchanged), CI container | Unit timing, record in `docs/evidence/v34/` |
 
 ## 8. Fixtures
 
@@ -159,6 +159,7 @@ The text fixtures use a fake `TextLayouter`: each character 10 units wide, lines
 - **V34-Q4 resizing a hug or fill axis.** (a) the axis becomes fixed (Figma). (b) refuse the resize.
 - **V34-Q5 Shift+A on other nodes.** (a) wrap them in a new auto-layout frame (Figma). (b) frames only.
 - **V34-Q6 hidden children.** (a) take no space (Figma). (b) take space.
+- **V34-Q7 how A08 is timed (2026-12-25, item V-119, recommended option adopted automatically under the user's standing rule).** (a) Each of the two measures runs 30 untimed passes and then takes the median of five; the bounds of 5 ms and 1 ms stay, and the first pass is logged. (b) Keep the median of the first five passes and raise the bounds. (c) Keep both and let the test fail under load. Adopted (a): the first five passes time code the engine has not compiled yet, so their median grew with every feature added to a command and failed under a loaded machine while the layout of the nest itself cost the same; (a) bounds what an edit costs in a running session and still fails on a slowdown of the layout. What (a) gives up: the cost of the first edits of a session is no longer bounded by A08, only logged. The measurements and the real slowdown found on the way are in [the A08 record](../evidence/v34/a08-layout-cost.md#2026-12-25-why-the-test-failed-under-load).
 
 ## 10. Units
 
