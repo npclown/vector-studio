@@ -420,7 +420,7 @@ describe('V122-A03 depth and isolation through nested instances (V122-S3, V122-X
 
   it('a command that spreads such a shadow two components down fails at the page instance', () => {
     const { spread, ...flat } = innerShadow;
-    const command = { type: 'setEffect', ids: ['q'], index: 0, patch: { spread } } as Command;
+    const command: Command = { type: 'setEffect', ids: ['q'], index: 0, patch: { spread } };
     expect(edit(shadowed(29, [flat]), command)).toMatchObject({ ok: true });
     expect(edit(shadowed(30, [flat]), command)).toEqual({
       ok: false,

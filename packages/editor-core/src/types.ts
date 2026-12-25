@@ -581,6 +581,8 @@ export type DocumentCommand =
         offsetX?: number;
         offsetY?: number;
         radius?: number;
+        /** A shadow only, -1,000 to 1,000; 0 removes the key (V109-C1). */
+        spread?: number;
       }>;
     }>
   /** Removes the effect at `index` of each listed node that has one. */
