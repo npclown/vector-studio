@@ -147,6 +147,31 @@ test('V117-A03 the layer menu fits a 720 px window and its submenus work by poin
   await expect(menu.getByTestId('context-sub-path')).toBeFocused();
   await arrange.hover();
 
+  // A press on a disabled item, in the menu or a submenu, leaves the focus where it was.
+  await menu.getByTestId('context-sub-copy-paste-as').click();
+  const copyAs = page.getByTestId('context-sub-copy-paste-as-menu');
+  await expect(copyAs.getByTestId('context-copy-as-png')).toBeFocused();
+  await copyAs.getByTestId('context-paste-style').click({ force: true });
+  await expect(copyAs.getByTestId('context-copy-as-png')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await menu.getByTestId('context-ungroup').click({ force: true });
+  await expect(menu.getByTestId('context-sub-copy-paste-as')).toBeFocused();
+
+  // A document change that leaves an open submenu without an item to pick closes it, and the
+  // focus returns to the menu: without its stroke the layer has nothing for "Path".
+  await menu.getByTestId('context-sub-path').click();
+  await expect(page.getByTestId('context-outline-stroke')).toBeFocused();
+  await ok(page, { type: 'setStyle', ids: [middle!], style: { stroke: null } });
+  await expect(page.getByTestId('context-sub-path-menu')).toHaveCount(0);
+  await expect(menu.getByTestId('context-sub-path')).toHaveCount(0);
+  await expect(menu.getByTestId('context-copy')).toBeFocused();
+  await ok(page, {
+    type: 'setStyle',
+    ids: [middle!],
+    style: { stroke: { color: { r: 0, g: 0, b: 0, a: 1 }, width: 4 } },
+  });
+  await arrange.hover();
+
   // A pick in the submenu runs the item and closes both.
   await submenu.getByTestId('context-back').click();
   await expect(menu).toHaveCount(0);

@@ -15,6 +15,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type FocusEvent as ReactFocusEvent,
 } from 'react';
 import {
   contextClickSelects,
@@ -364,6 +365,20 @@ export function ContextMenuView({
     event.preventDefault();
     return true;
   };
+  /**
+   * A press on a disabled item or between items takes the focus to the page, where no key would
+   * reach the menu: the item that had it takes it back.
+   */
+  const keepFocus = (event: ReactFocusEvent<HTMLDivElement>) => {
+    const left = event.target;
+    if (event.relatedTarget !== null) return;
+    setTimeout(() => {
+      const active = left.ownerDocument.activeElement;
+      if (left.isConnected && (active === null || active === left.ownerDocument.body)) {
+        left.focus({ preventScroll: true });
+      }
+    });
+  };
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (closes(event, () => onClose(true)) || repeated(event)) return;
     const focused = items[menuButtons(menu.current).indexOf(document.activeElement as never)];
@@ -413,6 +428,7 @@ export function ContextMenuView({
         className="vs-menu vs-context-menu"
         data-testid={testId}
         onKeyDown={onKeyDown}
+        onBlur={keepFocus}
         onScroll={() => {
           if (open !== null) leave(null);
         }}
@@ -457,6 +473,7 @@ export function ContextMenuView({
           className="vs-menu vs-context-menu vs-submenu"
           data-testid={`${parent.testId}-menu`}
           onKeyDown={onSubmenuKeyDown}
+          onBlur={keepFocus}
           onContextMenu={(event) => event.preventDefault()}
           style={{ ...placed(subOffset, offset ?? at), zIndex: 21 }}
         >
