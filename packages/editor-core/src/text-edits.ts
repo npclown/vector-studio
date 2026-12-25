@@ -45,6 +45,8 @@ const PROP_KEYS = [
   'lineHeight',
   'verticalAlign',
   'paragraphSpacing',
+  'truncate',
+  'maxLines',
 ] as const;
 
 /** `id` names a text node: `editor.unknown-node`, then `editor.not-a-text-node` at `path`. */
@@ -284,7 +286,16 @@ export function setTextProps(
   if (Object.keys(props).length === 0) return fail('editor.invalid-command');
   const node = textNodeOf(document, raw.id, '/id');
   if (isFailure(node)) return node;
-  const next = validated(withTextSizing({ ...node, ...props }, node));
+  // V115-E6: `truncate: false` removes both keys, then `maxLines` is set, or removed by null.
+  const { truncate, maxLines, ...plain } = props as { truncate?: unknown; maxLines?: unknown };
+  const merged: Record<string, unknown> = { ...node, ...plain };
+  if (truncate === false) {
+    delete merged.truncate;
+    delete merged.maxLines;
+  } else if (truncate !== undefined) merged.truncate = truncate;
+  if (maxLines === null) delete merged.maxLines;
+  else if (maxLines !== undefined) merged.maxLines = maxLines;
+  const next = validated(withTextSizing(merged as TextNodeV8, node));
   if (isFailure(next)) return next;
   return written(document, next, context, finish);
 }

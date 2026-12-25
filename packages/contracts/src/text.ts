@@ -99,7 +99,9 @@ export type TextLayoutRequest = Readonly<{
  * non-space cluster), so it is never negative under negative letter spacing. `left` is the aligned
  * start, `max(0, (W - width) * k)` with `W` the result width and `k` 0, 0.5 or 1 by `align`, so a
  * line wider than the box starts at 0. An empty line has `width` 0 and `left` at its alignment
- * point.
+ * point. In the editor's layout of a truncated text (V-115, V115-T3) the lines after the last
+ * kept one are absent, and that line's `width` includes its ellipsis, which has no cluster, so
+ * its `end` can lie past its last cluster.
  */
 export type TextLayoutLine = Readonly<{
   start: number;

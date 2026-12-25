@@ -436,6 +436,8 @@ export const LETTER_SPACING_RANGE = Object.freeze([-1, 10] as const);
 export const LINE_HEIGHT_RANGE = Object.freeze([0.1, 10] as const);
 /** V115-U2: `paragraphSpacing` in page units, `[0, 4096]`. */
 export const PARAGRAPH_SPACING_RANGE = Object.freeze([0, 4096] as const);
+/** V115-U3: `maxLines`, an integer in `[1, 1000]`. */
+export const MAX_LINES_RANGE = Object.freeze([1, 1000] as const);
 /** A run's size, in `(0, 4096]` (M6a-S1). */
 export const MAX_FONT_SIZE = 4096;
 
@@ -617,9 +619,20 @@ export type TextProps = Readonly<
   Partial<
     Pick<TextNodeV8, 'sizing' | 'align' | 'letterSpacing' | 'lineHeight' | 'paragraphSpacing'> & {
       verticalAlign: TextVerticalAlign;
+      /** V115-U3. */
+      truncate: boolean;
+      /** V115-U3: null removes the limit. */
+      maxLines: number | null;
     }
   >
 >;
+
+/** V115-U3: the common line limit as its field shows it: empty without one, null when mixed. */
+export function maxLinesText(texts: readonly TextNodeV8[]): string | null {
+  const common = commonOf(texts, (node) => node.maxLines ?? null);
+  if (common.state !== 'one') return common.state === 'none' ? '' : null;
+  return common.value === null ? '' : numberText(common.value);
+}
 
 /** One text prop edit as one `setTextProps`. */
 export function textPropsCommand(node: TextNodeV8, props: TextProps): Command {

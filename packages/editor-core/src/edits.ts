@@ -1135,6 +1135,8 @@ function create(
         ...(command.paragraphSpacing === undefined
           ? {}
           : { paragraphSpacing: command.paragraphSpacing }),
+        ...(command.truncate === undefined ? {} : { truncate: command.truncate }),
+        ...(command.maxLines === undefined ? {} : { maxLines: command.maxLines }),
       };
       break;
     case 'createInstance': {

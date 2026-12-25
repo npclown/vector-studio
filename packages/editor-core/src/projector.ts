@@ -743,7 +743,14 @@ export function textContent(node: TextNodeV8, layout: TextLayoutResult): TextCon
   const markers = all.slice(0, kept);
   let marked = 0;
   const mark = (line: number) => {
-    for (; marked < markers.length && markers[marked]!.line <= line; marked += 1) {
+    // V115-T4: the ellipsis of a cut text comes after its line's runs, so at the end.
+    for (
+      ;
+      marked < markers.length &&
+      markers[marked]!.line <= line &&
+      (line === Infinity || markers[marked]!.after !== true);
+      marked += 1
+    ) {
       const { run, y, fontList, clusters } = markers[marked]!;
       const { size, weight, italic } = node.runs[run]!;
       runs.push({
