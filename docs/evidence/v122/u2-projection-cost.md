@@ -20,3 +20,19 @@ Median ms per edit in each round:
 
 - **Plain instances.** An edit inside a component with 100 instances projects in about 0.94 ms instead of 1.6 ms here, since an instance now keeps its own frame nodes when only a layer inside it changed: the branch without that shortcut took 1.64 to 1.76 ms in three rounds before it was added (medians only, raw runs not kept), as main did. The first gesture round of the branch is slower than the others in both columns. Moving one instance projects in 0.06 to 0.07 ms instead of 0.05 ms in all three rounds, about 0.01 ms more; that may be noise.
 - **Nested instances.** An edit of the innermost icon projects in about 3 ms, for 205 changed scene nodes, on top of the 2 ms that the edit itself takes since U1.
+
+## Main PC
+
+The script ran twice on each build on the main PC (AMD Ryzen 7 3700X, Node v24.22.1), main at e9eedc72 and this branch at 523e03e4. `nested` ran on the branch only. Raw: [`u2-projection-cost-main-pc.json`](u2-projection-cost-main-pc.json). Median ms per edit, first and second round:
+
+| Page | Step | Edit, main | Edit, branch | Projection, main | Projection, branch |
+| --- | --- | ---: | ---: | ---: | ---: |
+| flat | source-edit | 0.64, 0.64 | 0.69, 0.67 | 1.57, 1.56 | 0.93, 0.87 |
+| flat | gesture-update | 0.62, 0.62 | 0.61, 0.61 | 1.44, 1.46 | 0.85, 0.82 |
+| flat | instance-move | 0.17, 0.19 | 0.17, 0.16 | 0.06, 0.06 | 0.06, 0.06 |
+| nested | source-edit | not run | 2.02, 1.98 | not run | 3.00, 2.94 |
+| nested | gesture-update | not run | 1.95, 1.97 | not run | 2.83, 2.87 |
+| nested | instance-move | not run | 0.15, 0.15 | not run | 0.06, 0.06 |
+
+- The projection of an edit with plain instances is cheaper here too. The slower instance move of the cloud runs does not show.
+- The edit itself was 5 to 8 % slower on the branch in `source-edit` in both rounds, but not in `gesture-update`. Two rounds do not tell whether that is noise.
