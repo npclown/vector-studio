@@ -1,6 +1,6 @@
 # V-126 contract: a copied auto-layout frame keeps the order of its layers
 
-Status: APPROVED 2026-12-26 (추천안 자동 채택). Full tier (user-visible behaviour of existing commands; no API or format change). Visualization-track item [V-126](d9-visualization-track.md#status-index), a fault found during [V-125 U2](viz-v125-layout-components-contract.md#15-record).
+Status: DONE 2026-12-26 ([#710](https://github.com/npclown/vector-studio/pull/710)), approved 2026-12-26 (추천안 자동 채택). Full tier (user-visible behaviour of existing commands; no API or format change). Visualization-track item [V-126](d9-visualization-track.md#status-index), a fault found during [V-125 U2](viz-v125-layout-components-contract.md#15-record).
 
 ## 1. The fault
 
@@ -44,4 +44,4 @@ In an F that existed before, the same reordering remains whenever no visible chi
 - 2026-12-26: contract review r1 (`reviewer`) of the text before implementation: READY WITH FOLLOW-UPS, one of them blocking (the headed run may not be waived), all applied: A06, the limits in section 3, detach and gestures in E1, the cases of A01 to A03.
 - 2026-12-26: implemented in [#710](https://github.com/npclown/vector-studio/pull/710) (`Draft.refit`). A01 to A04: `tests/unit/v126-copied-layer-order.test.ts` passes, and 22 of its first 46 cases fail with the old rule. In the cloud container (Linux, Node 22.24) at `5a06e8b0` `vitest run` gave 9,657 passed, 12 skipped and 1 failed: `p3-b0r-identity`, whose pinned digest depends on the Node version and which passes there on Node 24.24. Typecheck, lint, format and boundaries pass.
 - 2026-12-26: diff review r1 (`reviewer`) at `5a06e8b0`: READY WITH FOLLOW-UPS, none blocking, applied: this record, the gesture limit in section 2, a detach beside an absolute child and a paste of a nested row in the tests.
-- A06: NOT RUN yet, pending on the main PC.
+- A06, 2026-12-26 at `7e96baa9` on the main PC, headed Chrome and Edge: 24 passed, 0 failed, no repeats (per browser `test:v34-next-host` 1, `test:v78-auto-layout` 3, `test:v125-layout-components` 2, `test:m2-next-host` 6). A document made on `46cda0ba` with a hidden second layer in a frame and in a component opens with the same picture and stored bytes, and its duplicates and pasted copies keep the order, where `46cda0ba` puts the hidden layer first.
