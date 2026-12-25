@@ -775,6 +775,17 @@ function TextSection({
           onLeaveTextEdit={exitTextEdit}
           onChange={(value) => void setStyle({ weight: Number(value) as TextWeight })}
         />
+        {/* V115-U1: how the covered runs' characters are shown. */}
+        <Choice
+          label="Letter case"
+          caption="Case"
+          value={choiceOf(runStyle.case)}
+          options={TEXT_CASE_OPTIONS}
+          names={TEXT_CASE_NAMES}
+          disabled={runsDisabled}
+          onLeaveTextEdit={exitTextEdit}
+          onChange={(value) => void setStyle({ case: value })}
+        />
         <Choice
           label="Text type"
           caption="Type"
@@ -796,19 +807,6 @@ function TextSection({
           testId="text-colour"
           paint={color.state === 'one' ? color.value : null}
           onLeaveTextEdit={exitTextEdit}
-        />
-      </Row>
-      {/* V115-U1: how the covered runs' characters are shown. */}
-      <Row end>
-        <Choice
-          label="Letter case"
-          caption="Case"
-          value={choiceOf(runStyle.case)}
-          options={TEXT_CASE_OPTIONS}
-          names={TEXT_CASE_NAMES}
-          disabled={runsDisabled}
-          onLeaveTextEdit={exitTextEdit}
-          onChange={(value) => void setStyle({ case: value })}
         />
       </Row>
       {paintType === 'solid' && (

@@ -52,7 +52,7 @@ In every case a mark (`\p{M}`) keeps its character, so that the grapheme boundar
 
 ## 5. Panel (`ui`)
 
-**V115-U1.** The Text section gains a `Letter case` menu (caption `Case`; `As typed`, `UPPERCASE`, `lowercase`, `Title Case`) in a row of its own after the row of `Font weight` and the paint type, with the run fields' rules (M8-R4): the text edit selection or the whole text, or the range of gradient edit mode (V91-U2); disabled at a collapsed caret, empty when the covered runs differ. The section of a pending text does not show it.
+**V115-U1.** The Text section gains a `Letter case` menu (caption `Case`; `As typed`, `UPPERCASE`, `lowercase`, `Title Case`) after `Font weight` in its row, with the run fields' rules (M8-R4): the text edit selection or the whole text, or the range of gradient edit mode (V91-U2); disabled at a collapsed caret, empty when the covered runs differ. The section of a pending text does not show it.
 
 **V115-U2.** It gains a `Paragraph spacing` number field (caption `Paragraph`) after `Line height`, with the number rules of [V-92](viz-v92-number-fields-contract.md): values from 0 to 4096, a step of 1.
 
