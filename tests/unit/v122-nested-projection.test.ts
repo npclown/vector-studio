@@ -802,10 +802,13 @@ describe('V122 U2 bounds and export', () => {
       'OffscreenCanvas',
       class {
         getContext() {
-          return new Proxy({ filter: 'none' }, {
-            get: (of, name) => (name === 'filter' ? of.filter : () => undefined),
-            set: () => true,
-          });
+          return new Proxy(
+            { filter: 'none' },
+            {
+              get: (of, name) => (name === 'filter' ? of.filter : () => undefined),
+              set: () => true,
+            },
+          );
         }
       },
     );
