@@ -1083,9 +1083,9 @@ function Toggle<T extends string>({
 }
 
 /**
- * V-34 section 6, V-78 section 5 (wrap and line gap): the "Auto layout" section for a selection with frames: "+" when none has auto
- * layout; otherwise direction, gap, padding, main and cross alignment and "−", "mixed" where the
- * frames differ. Each edit is one `setLayout`.
+ * V-34 section 6, V-78 section 5 (wrap and line gap): the "Auto layout" section for a selection
+ * with frames or components (V125-C1): "+" when none has auto layout; otherwise direction, gap,
+ * padding, main and cross alignment and "−", "mixed" where they differ. Each edit is one `setLayout`.
  */
 function AutoLayoutSection({
   state,

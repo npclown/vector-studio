@@ -625,7 +625,8 @@ export type DocumentCommand =
   /** Moves the stroke at `from` to `to` on each listed node that has both indices. */
   | Readonly<{ type: 'moveStroke'; ids: readonly string[]; from: number; to: number }>
   /**
-   * V-34 contract, section 5: patches the auto layout of the listed frames that have it (`null`
+   * V-34 contract, section 5: patches the auto layout of the listed frames and components (V-125
+   * contract, V125-C1) that have it (`null`
    * removes it; in a patch `wrap: false` and `counterGap: null` remove those keys, V-78 contract,
    * V78-E7) and the `layoutSizing` of every listed node, in one transaction.
    */
@@ -640,11 +641,11 @@ export type DocumentCommand =
       layoutLimits?: LayoutLimitsPatch;
     }>
   /**
-   * V-34 section 5: frames get an inferred auto layout; other nodes of one parent are wrapped in
-   * a new auto-layout frame (returns its ID).
+   * V-34 section 5, V125-C1: frames and components get an inferred auto layout; a selection with
+   * any other node, all of one parent, is wrapped in a new auto-layout frame (returns its ID).
    */
   | Readonly<{ type: 'addAutoLayout'; ids: readonly string[] }>
-  /** V-34 section 5: removes the auto layout of each listed frame that has it. */
+  /** V-34 section 5: removes the auto layout of each listed frame or component that has it. */
   | Readonly<{ type: 'removeAutoLayout'; ids: readonly string[] }>
   /** E41 contract, section 2: replaces sibling shapes by one path, the `op` of their areas. */
   | Readonly<{

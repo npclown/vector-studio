@@ -25,8 +25,12 @@ type LayoutNode = NodeV8 & {
 
 const FIXED: LayoutSizing = { horizontal: 'fixed', vertical: 'fixed' };
 
+/** Whether `node` can have auto layout: a frame, or a component (V125-C1). */
+const takesAutoLayout = (node: NodeV8): node is Extract<NodeV8, { type: 'frame' | 'symbol' }> =>
+  node.type === 'frame' || node.type === 'symbol';
+
 export const autoLayoutOf = (node: NodeV8 | undefined): AutoLayout | null =>
-  node?.type === 'frame' ? ((node as LayoutNode).autoLayout ?? null) : null;
+  node !== undefined && takesAutoLayout(node) ? (node.autoLayout ?? null) : null;
 
 export const layoutSizingOf = (node: NodeV8): LayoutSizing =>
   (node as LayoutNode).layoutSizing ?? FIXED;
@@ -61,10 +65,10 @@ function commonOf<N, T>(values: readonly N[], read: (value: N) => T): Common<T> 
   return found === null ? { state: 'none' } : { state: 'one', value: found.value };
 }
 
-/** The "Auto layout" section's state for the selected frames, or null without frames. */
+/** The "Auto layout" section's state for the selected frames and components, or null without. */
 export type AutoLayoutSection = Readonly<{
   frames: readonly NodeV8[];
-  /** The selected frames that have auto layout. */
+  /** The selected frames and components that have auto layout. */
   holders: readonly NodeV8[];
   direction: Common<AutoLayout['direction']>;
   gap: Common<number>;
@@ -78,7 +82,7 @@ export type AutoLayoutSection = Readonly<{
 }>;
 
 export function autoLayoutSection(nodes: readonly NodeV8[]): AutoLayoutSection | null {
-  const frames = nodes.filter((node) => node.type === 'frame');
+  const frames = nodes.filter(takesAutoLayout);
   if (frames.length === 0) return null;
   const holders = frames.filter((node) => autoLayoutOf(node) !== null);
   const layouts = holders.map((node) => autoLayoutOf(node)!);

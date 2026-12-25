@@ -46,11 +46,10 @@ import { tableCommand } from './table-commands.js';
 import { defaultBlendMode, paintFill } from './fills.js';
 import { hugSizing, inferAutoLayout, isAbsolute } from './auto-layout.js';
 import {
-  addAutoLayoutToFrames,
-  allFrames,
+  addAutoLayoutInPlace,
+  allTakeAutoLayout,
   removeAutoLayout,
   setLayout,
-  withoutAutoLayout,
 } from './layout-commands.js';
 import {
   Draft,
@@ -512,8 +511,8 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
       const ids = uniqueIds(command.ids);
       if (ids === null || ids.length === 0) return fail('editor.invalid-command', '/ids');
       if (ids.some((id) => nodeOf(document, id) === undefined)) return fail('editor.unknown-node');
-      if (allFrames(document, ids)) {
-        return addAutoLayoutToFrames(
+      if (allTakeAutoLayout(document, ids)) {
+        return addAutoLayoutInPlace(
           document,
           ids.map((id) => document.nodes[id]!),
           custom,
@@ -1554,8 +1553,8 @@ function createSymbol(
   const only = document.nodes[ids[0]!]!;
   if (ids.length === 1 && only.type === 'frame') {
     const draft = new Draft(document);
-    // V-34 section 4.2 (V34-Q2): a symbol carries no auto layout.
-    draft.set({ ...withoutAutoLayout(only), type: 'symbol' } as NodeV8);
+    // V125-C2: with its auto layout, its hug axes and its size limits.
+    draft.set({ ...only, type: 'symbol' });
     const result = success(finish(draft), draft, []);
     return result.ok ? { ...result, ids: [only.id] } : result;
   }

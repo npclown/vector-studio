@@ -30,10 +30,10 @@ export const FIXED_SIZING: LayoutSizing = Object.freeze({ horizontal: 'fixed', v
 /** The smallest size a fill share gives (section 3.2), so a child can always grow back. */
 export const MIN_FILL_SIZE = 1;
 
-/** The auto layout of `node`, or null (only a frame carries one, V34-S1). */
+/** The auto layout of `node`, or null (only a frame, V34-S1, or a symbol, V125-S1, has one). */
 export function autoLayoutOf(node: NodeV8 | undefined): AutoLayout | null {
-  if (node?.type !== 'frame') return null;
-  return (node as LayoutNode).autoLayout ?? null;
+  if (node?.type !== 'frame' && node?.type !== 'symbol') return null;
+  return node.autoLayout ?? null;
 }
 
 export function layoutSizingOf(node: NodeV8): LayoutSizing {

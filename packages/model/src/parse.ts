@@ -2110,8 +2110,9 @@ const AXIS_SIZINGS: readonly AxisSizing[] = ['fixed', 'hug', 'fill'];
 export const MAX_LAYOUT_SPACING = 10000;
 
 /**
- * V34-S1 to S3 and V78-S1: `autoLayout` on a frame only, exact keys; `layoutSizing` exact keys, `hug` only
- * on a frame with `autoLayout`, fixed on both axes normalized away.
+ * V34-S1 to S3, V78-S1 and V125-S1: `autoLayout` on a frame or symbol only, exact keys;
+ * `layoutSizing` exact keys, `hug` only on a node with `autoLayout`, fixed on both axes normalized
+ * away.
  */
 function readLayoutFields(
   node: NodeV8,
@@ -2127,7 +2128,7 @@ function readLayoutFields(
   let out: NodeV8 & LayoutFields = node;
   if (Object.hasOwn(value, 'autoLayout')) {
     const at = [...path, 'autoLayout'];
-    if (node.type !== 'frame') invalid(at);
+    if (node.type !== 'frame' && node.type !== 'symbol') invalid(at);
     // V78-S1: `wrap` and `counterGap` are optional; a false `wrap` is dropped.
     if (!isPlainObject(autoLayout)) invalid(at);
     const { wrap, counterGap, ...required } = autoLayout;

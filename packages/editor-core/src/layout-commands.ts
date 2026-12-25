@@ -110,10 +110,10 @@ function commit(
 }
 
 /**
- * `setLayout` (section 5): `autoLayout` patches the listed frames that have it (others are
- * unchanged; `null` removes it), `layoutSizing` patches every listed node with section 4.2's
- * text rules, `layoutPosition` then takes it out of the flow or back, and `layoutLimits` patches
- * its size limits (V78-E7); a result the model refuses refuses the command.
+ * `setLayout` (section 5): `autoLayout` patches the listed frames and components (V125-C1)
+ * that have it (others are unchanged; `null` removes it), `layoutSizing` patches every listed node
+ * with section 4.2's text rules, `layoutPosition` then takes it out of the flow or back, and
+ * `layoutLimits` patches its size limits (V78-E7); a result the model refuses refuses the command.
  */
 export function setLayout(
   document: DocumentV8,
@@ -201,7 +201,7 @@ export function setLayout(
   return commit(document, changed, custom, finish);
 }
 
-/** `removeAutoLayout` (section 5): each listed frame with auto layout loses it. */
+/** `removeAutoLayout` (section 5): each listed frame or component with auto layout loses it. */
 export function removeAutoLayout(
   document: DocumentV8,
   command: Extract<DocumentCommand, { type: 'removeAutoLayout' }>,
@@ -216,10 +216,11 @@ export function removeAutoLayout(
 }
 
 /**
- * `addAutoLayout` rule 1 (section 5): every listed node is a frame; each without auto layout
- * gets the inferred one, its participants re-sorted into their slots of `children`.
+ * `addAutoLayout` rule 1 (section 5, V125-C1): every listed node is a frame or component; each
+ * without auto layout gets the inferred one, its participants re-sorted into their slots of
+ * `children`.
  */
-export function addAutoLayoutToFrames(
+export function addAutoLayoutInPlace(
   document: DocumentV8,
   nodes: readonly NodeV8[],
   custom: CustomRules,
@@ -227,7 +228,7 @@ export function addAutoLayoutToFrames(
 ): EditResult {
   const changed: NodeV8[] = [];
   for (const node of nodes) {
-    if (node.type !== 'frame' || autoLayoutOf(node) !== null) continue;
+    if (!takesAutoLayout(node) || autoLayoutOf(node) !== null) continue;
     const slots: number[] = [];
     const parts: NodeV8[] = [];
     node.children.forEach((id, index) => {
@@ -251,7 +252,12 @@ export function addAutoLayoutToFrames(
   return commit(document, changed, custom, finish);
 }
 
-/** Whether `addAutoLayout` takes rule 1 (every listed node a frame). */
-export function allFrames(document: DocumentV8, ids: readonly string[]): boolean {
-  return ids.every((id) => document.nodes[id]?.type === 'frame');
+const takesAutoLayout = (
+  node: NodeV8 | undefined,
+): node is Extract<NodeV8, { type: 'frame' | 'symbol' }> =>
+  node?.type === 'frame' || node?.type === 'symbol';
+
+/** Whether `addAutoLayout` takes rule 1 (every listed node a frame or component, V125-C1). */
+export function allTakeAutoLayout(document: DocumentV8, ids: readonly string[]): boolean {
+  return ids.every((id) => takesAutoLayout(document.nodes[id]));
 }

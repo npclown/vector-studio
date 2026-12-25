@@ -25,7 +25,7 @@ Owners: this file owns V-34's rules, criteria, fixtures and evidence. The [M1 co
 
 ## 2. Schema (v8 fields)
 
-- **V34-S1 frame field.** A `frame` node may carry `autoLayout?: AutoLayout`, with exactly these keys. Absent means no auto layout. Other node types reject the key (`document.invalid-field`, path `/autoLayout`), symbols included (V34-Q2).
+- **V34-S1 frame field.** A `frame` node may carry `autoLayout?: AutoLayout`, with exactly these keys. Absent means no auto layout. Other node types reject the key (`document.invalid-field`, path `/autoLayout`), symbols included (V34-Q2). Since 2026-12-26 a `symbol` takes it too, with `hug` (S3) while it has it, `createSymbol` keeps it (section 4.2), and rule 1 of `addAutoLayout` (section 5) reads "frames or components": [V-125](viz-v125-layout-components-contract.md), S1, C1 and C2.
 
 ```ts
 type AutoLayout = Readonly<{

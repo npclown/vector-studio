@@ -30,6 +30,7 @@ import {
   type Box,
   type Loose,
 } from '../support/v78-layout-documents.js';
+import { HOLDERS, useHolder } from '../support/v125-holders.js';
 
 // V-78 U3 (docs/plans/viz-v78-auto-layout-options-contract.md): absolute children of auto-layout
 // frames. V78-A01, A04, A06 and A07 for `layoutPosition`.
@@ -134,7 +135,8 @@ describe('V78-A01 layoutPosition in the document', () => {
   });
 });
 
-describe('V78-P1 and E1 absolute children are out of the flow', () => {
+describe.each(HOLDERS)('V78-P1 and E1 absolute children are out of the flow, on a %s', (holder) => {
+  useHolder(holder);
   it('takes no space and stays where it is put', () => {
     const target = editorOf(card());
     ok(target, size('a', box(0, 0, 60, 20)));
@@ -184,7 +186,8 @@ describe('V78-P1 and E1 absolute children are out of the flow', () => {
   });
 });
 
-describe('V78-P2 absolute children follow their constraints', () => {
+describe.each(HOLDERS)('V78-P2 absolute children follow their constraints, on a %s', (holder) => {
+  useHolder(holder);
   it.each([
     ['start', box(80, -5, 20, 10)],
     ['center', box(100, -5, 20, 10)],
@@ -471,7 +474,10 @@ describe('V78-P2 absolute children follow their constraints', () => {
   });
 });
 
-describe('V78-E2a, E4 and detach', () => {
+describe.each(HOLDERS)('V78-E2a, E4 and detach, on a %s', (holder) => {
+  useHolder(holder);
+  // These cases put the card, or a layer of it, into a component, which holds no other component.
+  const onFrame = it.runIf(holder === 'frame');
   const loose = (id: string, x: number) => rect(id, 'p1', box(x, 300, 10, 10));
 
   it('drops children behind the badge, one or two', () => {
@@ -550,7 +556,7 @@ describe('V78-E2a, E4 and detach', () => {
     },
   );
 
-  it('passes the field to a symbol, a boolean result and a wrapping frame', () => {
+  onFrame('passes the field to a symbol, a boolean result and a wrapping frame', () => {
     const symbol = editorOf(card());
     const [made] = ok(symbol, { type: 'createSymbol', ids: ['z'] });
     expect(positionOf(symbol, made!)).toBe('absolute');
@@ -563,7 +569,7 @@ describe('V78-E2a, E4 and detach', () => {
     expect(frameIn(wrapped, 'f').width).toBe(90);
   });
 
-  it('passes the field to a boolean result and a component set', () => {
+  onFrame('passes the field to a boolean result and a component set', () => {
     const nodes = card();
     nodes[0] = { ...nodes[0]!, children: ['a', 'b', 'z', 'y'] };
     nodes.push(rect('y', 'f', box(90, 0, 20, 10), ABSOLUTE));
@@ -604,7 +610,7 @@ describe('V78-E2a, E4 and detach', () => {
   const childNamed = (target: Editor, id: string, name: string) =>
     nodeIn(target, id).children!.find((child) => nodeIn(target, child).name === name)!;
 
-  it('keeps the field of the copies when an instance is detached, resized or not', () => {
+  onFrame('keeps the field of the copies when an instance is detached, resized or not', () => {
     const { target, symbol, instance } = instanced();
     ok(target, { type: 'detachInstances', ids: [instance] });
     const inner = childNamed(target, instance, 'f');
@@ -643,7 +649,7 @@ describe('V78-E2a, E4 and detach', () => {
     expect(frameIn(target, 'f').width).toBe(90);
   });
 
-  it('reflects an absolute child in the box of its frame in a flipped instance', () => {
+  onFrame('reflects an absolute child in the box of its frame in a flipped instance', () => {
     const { target, instance } = instanced();
     ok(target, { type: 'flipNodes', ids: [instance], axis: 'horizontal' });
     ok(target, { type: 'detachInstances', ids: [instance] });
@@ -654,7 +660,8 @@ describe('V78-E2a, E4 and detach', () => {
   });
 });
 
-describe('V78-E1 and P3 flips and alignment', () => {
+describe.each(HOLDERS)('V78-E1 and P3 flips and alignment, on a %s', (holder) => {
+  useHolder(holder);
   it('turns an absolute child over where it is', () => {
     const target = editorOf(card());
     ok(target, { type: 'flipNodes', ids: ['z'], axis: 'horizontal' });
@@ -685,7 +692,8 @@ describe('V78-E1 and P3 flips and alignment', () => {
   });
 });
 
-describe('V78-A06 setLayout.layoutPosition', () => {
+describe.each(HOLDERS)('V78-A06 setLayout.layoutPosition, on a %s', (holder) => {
+  useHolder(holder);
   it('takes a child out of the flow and puts it back at its index, one step each', () => {
     const target = editorOf(card());
     ok(target, { type: 'setLayout', ids: ['a'], layoutPosition: 'absolute' });

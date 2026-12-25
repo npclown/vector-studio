@@ -29,6 +29,7 @@ import {
   type Box,
   type Loose,
 } from '../support/v78-layout-documents.js';
+import { HOLDERS, useHolder } from '../support/v125-holders.js';
 
 // V-78 U4 (docs/plans/viz-v78-auto-layout-options-contract.md): minimum and maximum sizes.
 // V78-A01, A02, A04 to A07 and A09 for `layoutLimits`.
@@ -353,7 +354,8 @@ function drag(
   return live;
 }
 
-describe('V78-A05 resizing by hand', () => {
+describe.each(HOLDERS)('V78-A05 resizing by hand, on a %s', (holder) => {
+  useHolder(holder);
   /** A frame of 100 × 50 at (100, 100), from 60 × 30 to 150 × 80. */
   const card = (extra: Record<string, unknown> = {}) =>
     editorOf([
@@ -483,7 +485,8 @@ describe('V78-A05 resizing by hand', () => {
   });
 });
 
-describe('V78-A04 with limits', () => {
+describe.each(HOLDERS)('V78-A04 with limits, on a %s', (holder) => {
+  useHolder(holder);
   it('maps an absolute child from the start to the held size, not through the typed one', () => {
     const target = editorOf([
       frame('f', 'p1', box(0, 0, 100, 50), ['z'], {
@@ -540,7 +543,8 @@ describe('V78-A04 with limits', () => {
   });
 });
 
-describe('V78-A06 setLayout.layoutLimits', () => {
+describe.each(HOLDERS)('V78-A06 setLayout.layoutLimits, on a %s', (holder) => {
+  useHolder(holder);
   const plain = () => editorOf(row(300, {}, [{}, limits({ maxWidth: 90 })]));
 
   it('patches every listed node in one step and removes with null', () => {
