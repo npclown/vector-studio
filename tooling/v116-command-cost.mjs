@@ -55,8 +55,8 @@ const scenarios = {
   'style-one-layer': (ids, index) => ({
     type: 'setStyle',
     ids: [ids[index % ids.length]],
-    // Each visit of a layer flips its opacity, also when the count is even.
-    style: { opacity: 0.25 + ((index + Math.floor(index / ids.length)) % 2) * 0.5 },
+    // Each visit of a layer flips its opacity, whatever the count.
+    style: { opacity: 0.25 + (Math.floor(index / ids.length) % 2) * 0.5 },
   }),
 };
 

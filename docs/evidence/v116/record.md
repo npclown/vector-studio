@@ -4,7 +4,7 @@ Item [V-116](../../plans/d9-visualization-track.md#status-index), light tier. Th
 
 ## Cause
 
-Measured at `main` d4c5d834 with a CPU profile of `setFrames` on one layer of a page of 2,000 rectangles (built `editor-core`, no renderer, cloud container). Four steps of every command visited every node of the document, whatever the command changed:
+Measured at `main` d4c5d834 with a CPU profile of `setFrames` on one layer of a page of 2,000 rectangles (built `editor-core`, no renderer, cloud container). Four steps of every command visited every node of the document, whatever the command changed. The profile itself is not committed; the independent review's own profile gave 28%, 23%, 16%, 13% and 15% for the first five rows.
 
 | Step                                                                       | Share of the command |
 | -------------------------------------------------------------------------- | -------------------- |
@@ -36,11 +36,17 @@ All inside `packages/editor-core`; no public type, command, event or document fo
 | style one layer | 2,000  | 1.760            | 0.554           |
 | style one layer | 8,000  | 6.698            | 2.256           |
 
+The two records were taken with the script as of d26b7a6d; the review then found that its style scenario changed nothing on most commands for an odd layer count, which is corrected and does not touch these even counts.
+
 Raw records with every repetition: [before](cloud-before-d4c5d834.json) (its `dirty` flag is the measuring script alone, copied onto `main`) and [after](cloud-after-d26b7a6d.json).
 
 ## What is left
 
 - A command still grows with the page, at about a third of the earlier cost. After the change 54% of a command at 2,000 layers is the one copy of the node record that a new document needs, since `DocumentV8.nodes` is a plain record. Removing it needs another shape for the stored nodes, which is a change of a public type and so a full-tier item of its own; it is not started.
-- A document with component instances keeps the page walk of the expansion check on every command. Not measured here.
+- A document with component instances keeps the scan for the first instance and the page walk of the expansion check on every command. The review measured one such case, one instance after 2,000 layers: 2.35 ms before and 1.26 ms after, one run each.
 - The renderer's part of a command (the projector) is outside this measurement; E26 and E30 cover it.
 - Creating a layer also copies the page's list of children, which grows with the page.
+
+## Review
+
+Independent review at 4b72b9d2, 2026-12-25: READY WITH FOLLOW-UPS, no blocking finding. Its probes: a shadow Map beside every `NodeTable` in 210 unit test files (44,913 drafts, no mismatch, every finished document frozen), the instance shortcut against a full scan (55,933 checks, no disagreement), and 150 random sequences of 120 commands on `main` and on this branch with equal results, events, documents and key order. Its random sequences did not include text, images, styles, variables or extension nodes. Follow-ups taken: the script's odd-count fault, a test that a document with an instance is never remembered as one without, and two corrections of this record.

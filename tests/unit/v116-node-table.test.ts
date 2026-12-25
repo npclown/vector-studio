@@ -160,6 +160,17 @@ describe('V-116 a finished document stays frozen and shares its unchanged nodes'
       expansionFailure(withOne, cache, { base: without, touched: [instance, symbol] }),
     ).toBeNull();
     expect(cache.computed).toBeGreaterThan(0);
+    // A document with an instance is never remembered as one without: asked again, and for a
+    // document made from it by an edit of another layer, the check still runs.
+    const second = new ExpansionCache();
+    expect(expansionFailure(withOne, second)).toBeNull();
+    expect(second.computed).toBeGreaterThan(0);
+    const other = run({ type: 'createRectangle', frame, name: 'C' })[0]!;
+    const third = new ExpansionCache();
+    expect(
+      expansionFailure(target.getSnapshot().document, third, { base: withOne, touched: [other] }),
+    ).toBeNull();
+    expect(third.computed).toBeGreaterThan(0);
     // Removing it again is seen too: the document after is one without instances.
     run({ type: 'deleteNodes', ids: [instance] });
     const again = new ExpansionCache();
