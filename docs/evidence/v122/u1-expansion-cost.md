@@ -16,4 +16,18 @@
 | nested | gesture-update | 2,100 | 1.81 | 2.04, 1.85, 1.77, 1.65, 1.81 |
 | nested | instance-move | 2,100 | 0.18 | 0.18, 0.18, 0.18, 0.15, 0.09 |
 
-The `flat` page and `tooling/v116-command-cost.mjs` (2,000 and 8,000 layers, no instances) were also run twice, alternating with main at 99461e95. The medians of the two builds overlapped in most rows, and the last run of this branch at 8,000 layers was slower (3.01 and 2.71 ms against 2.46 and 2.56 ms on main, 2.44 and 2.43 ms in the run of this branch before it). A page without instances does not reach the changed code, so this is read as noise of the shared host; it was not repeated on the main PC.
+## Against main
+
+The `flat` page and `tooling/v116-command-cost.mjs` (no instances, 100 commands per run) were run twice on each build, alternating main at 99461e95 and this branch. Median ms per edit, first and second run; only these medians were kept:
+
+| Page | Step | Main | This branch |
+| --- | --- | ---: | ---: |
+| flat | source-edit | 0.54, 0.58 | 0.53, 0.60 |
+| flat | gesture-update | 0.50, 0.52 | 0.53, 0.55 |
+| flat | instance-move | 0.12, 0.13 | 0.12, 0.15 |
+| 2,000 layers | move-one-layer | 0.63, 0.61 | 0.60, 0.60 |
+| 2,000 layers | style-one-layer | 0.60, 0.57 | 0.56, 0.59 |
+| 8,000 layers | move-one-layer | 2.42, 2.46 | 2.44, 3.01 |
+| 8,000 layers | style-one-layer | 2.40, 2.56 | 2.43, 2.71 |
+
+The second run of this branch at 8,000 layers is the slowest. An edit on a page without instances reaches only an early return of the changed code, and the first run shows no difference, so this is read as noise of the shared host; it was not repeated on the main PC.

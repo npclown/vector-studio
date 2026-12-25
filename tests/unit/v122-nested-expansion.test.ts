@@ -394,6 +394,41 @@ describe('V122-A03 depth and isolation through nested instances (V122-S3, V122-X
     }
   });
 
+  /** `q`, in no frame of `inner`, has an inner shadow with spread: its path clips one level down. */
+  const shadowed = (frames: number, effects: readonly object[]) =>
+    build({
+      p: instance('outer'),
+      inner: symbol({ q: { effects } }),
+      outer: symbol(wrapped('a', 'frame', frames, { oi: instance('inner') })),
+    });
+  const innerShadow = {
+    kind: 'innerShadow',
+    visible: true,
+    color: { r: 0, g: 0, b: 0, a: 1 },
+    offsetX: 0,
+    offsetY: 0,
+    radius: 0,
+    spread: 2,
+  } as const;
+
+  it('the clip level of an inner shadow with spread counts through a nested instance', () => {
+    // `q` sits at 1 + frames + 1 and its shadow one lower: 32 with 29 frames.
+    expect(documentClipViolation(shadowed(29, [innerShadow]))).toBeNull();
+    expect(documentClipViolation(shadowed(30, []))).toBeNull();
+    expect(documentClipViolation(shadowed(30, [innerShadow]))).toBe('p');
+  });
+
+  it('a command that spreads such a shadow two components down fails at the page instance', () => {
+    const { spread, ...flat } = innerShadow;
+    const command = { type: 'setEffect', ids: ['q'], index: 0, patch: { spread } } as Command;
+    expect(edit(shadowed(29, [flat]), command)).toMatchObject({ ok: true });
+    expect(edit(shadowed(30, [flat]), command)).toEqual({
+      ok: false,
+      code: 'editor.clip-depth',
+      path: '/nodes/p/parent',
+    });
+  });
+
   it('an empty nested instance still counts as the frame it projects as', () => {
     const nested = (frames: number) =>
       build({

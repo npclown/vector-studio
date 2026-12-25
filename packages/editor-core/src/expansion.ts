@@ -306,11 +306,8 @@ function sameOverrides(a: Overrides, b: Overrides): boolean {
 }
 
 /**
- * Scene nodes an expanded subtree adds: one per node, and a frame's content, background and
- * border nodes (M1 contract, section 5) when present.
- */
-/**
- * Scene nodes the descendants `objects` of a source add to one instance (section 4.1). Instances
+ * Scene nodes the descendants `objects` of a source add to one instance (section 4.1): one per
+ * node, and a frame's content, background and border nodes when present. Instances
  * among them are left out: `ExpansionCache.count` adds what each of them adds (V122-S4).
  */
 export function sceneCount(objects: readonly NodeV8[]): number {
@@ -836,8 +833,8 @@ export function expandInstance(
  * Validity is checked for the instances before the one that crosses a cap, which is not expanded
  * (V122-S4), so the work stays bounded by the caps; the cache makes an unchanged instance's check
  * one lookup. The clip and tree depth through an expansion are checked before this: per command
- * for the instances a change can deepen (section 5.3, `success` in `edit-support.ts`), and on load for the whole document. Null when
- * the document passes. `change` is optional and never changes the answer.
+ * for the instances a change can deepen (section 5.3, `success` in `edit-support.ts`), and on
+ * load for the whole document. Null when the document passes. `change` is optional and never changes the answer.
  */
 export function expansionFailure(
   document: DocumentV8,

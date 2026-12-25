@@ -800,8 +800,8 @@ export function sourceHeight(tree: TreeView, source: string): number {
  * listed once and no descendant of another root), the only places a `symbol` or `instance` can
  * newly sit inside a source. `instances` are the instances whose M7-S5 depth may have changed,
  * in `pages` order then page-tree pre-order: those in the subtrees of `roots`, and every instance,
- * on any page, that reaches a source that holds a root (V122-S3). A change that creates, reparents or retypes
- * nothing finds no root and costs one lookup per touched node.
+ * on any page, that reaches a source that holds a root (V122-S3). A change that creates,
+ * reparents or retypes nothing finds no root and costs one lookup per touched node.
  */
 export type SymbolChange = Readonly<{ roots: readonly string[]; instances: readonly string[] }>;
 
