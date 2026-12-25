@@ -34,6 +34,8 @@ import type { PagePoint } from './types.js';
 // A `symbol` is hit as a frame; an `instance` (MVP M7 contract, section 4.3) is hit as a frame
 // on its source's background and border and wherever a node of its expansion, read from the
 // editor's expansion cache, would be hit inside its content clip, and the hit names the instance.
+// An instance inside an expansion (V-122 contract, V122-X7) is hit the same way, and the hit
+// names the instance on the page.
 
 /**
  * V-31 contract, V31-S2: whether `id` is effectively locked, that is it or a container above it
@@ -457,9 +459,16 @@ function memo(test: () => boolean): Clip {
   return () => (value ??= test());
 }
 
+/** A tree the walk below visits, with the content of the instances in it. */
+type HitView = TreeView & Readonly<{ content(instance: string): Expansion | undefined }>;
+
 /** The nodes of one instance's expansion as a tree, for the walk below. */
-function expansionTree(expansion: Expansion): TreeView {
-  return { node: (id) => expansion.nodes.get(id), page: () => undefined };
+function expansionTree(expansion: Expansion): HitView {
+  return {
+    node: (id) => expansion.nodes.get(id),
+    page: () => undefined,
+    content: (id) => expansion.nested.get(id),
+  };
 }
 
 /**
@@ -487,7 +496,8 @@ function unitOf(x: number, y: number, frame: Frame): PagePoint {
  * mask group or a mask source. An instance is visited as a frame with its source's fill and
  * stroke, and once for each hit of a node of its expansion (M7 contract, section 4.3); with an
  * invalid expansion (M7-X3) only its background and border are hit. `take` returns true to stop;
- * it gets the instance ID and, for a hit of its expansion, the source node ID as `layer`.
+ * it gets the instance ID and, for a hit of its expansion, the source node ID as `layer`: for a
+ * hit in the content of a nested instance, the ID of the outermost one (V122-X7).
  * A frame hit on both its border and its background is visited twice.
  */
 function visitHits(
@@ -500,13 +510,21 @@ function visitHits(
   expansions: ExpansionCache,
   paint = false,
 ): void {
-  const tree = documentTree(document);
+  const tree: HitView = {
+    ...documentTree(document),
+    content: (id) => {
+      const result = expansions.expand(document, id);
+      return result?.ok === true ? result.expansion : undefined;
+    },
+  };
   // The tree depth is bounded by 256 (M1-S3), and through an expansion by M7-S5, so the
   // recursion is too. Each call returns true when `take` stopped the walk. Inside an expansion
-  // `view` is the expansion's tree and `owner` the instance every hit names.
+  // `view` is the expansion's tree and `owner` the instance every hit names; `layer` is the
+  // outermost nested instance the walk is in, or null.
   const visit = (
-    view: TreeView,
+    view: HitView,
     owner: string | null,
+    layer: string | null,
     id: string,
     parentPoint: PagePoint,
     clip: Clip,
@@ -522,7 +540,7 @@ function visitHits(
       clip() &&
       (owner === null
         ? take(id, { node: painted, part, stroke, unit })
-        : take(owner, { node: painted, part, stroke, unit }, id));
+        : take(owner, { node: painted, part, stroke, unit }, layer ?? id));
     if (!isContainer(node) && node.type !== 'instance') {
       const found = hitLeaf(node, parentPoint, zoom, custom, paint);
       if (found === null) return false;
@@ -539,16 +557,17 @@ function visitHits(
       inner: Clip,
       ids: readonly string[],
       from: number,
-      within: TreeView,
+      within: HitView,
       as: string | null,
+      under: string | null,
     ): boolean => {
       for (let i = ids.length - 1; i >= from; i -= 1) {
-        if (visit(within, as, ids[i]!, local, inner)) return true;
+        if (visit(within, as, under, ids[i]!, local, inner)) return true;
       }
       return false;
     };
     if (isGroup(node)) {
-      if (node.type === 'group') return children(clip, node.children, 0, view, owner);
+      if (node.type === 'group') return children(clip, node.children, 0, view, owner, layer);
       const source = view.node(node.children[0]!);
       return children(
         memo(() => clip() && insideMask(source, local, zoom)),
@@ -556,6 +575,7 @@ function visitHits(
         1,
         view,
         owner,
+        layer,
       );
     }
     // A frame paints its background, its children inside its rect, then its border; an
@@ -566,6 +586,7 @@ function visitHits(
     let content: readonly string[] = [];
     let within = view;
     let as = owner;
+    let under = layer;
     const source = node.type === 'instance' ? tree.node(node.symbol) : undefined;
     const own =
       node.type === 'instance' && source?.type === 'symbol' ? sourceAppearance(node, source) : null;
@@ -584,11 +605,12 @@ function visitHits(
         painted = { ...withStrokes(source, strokes), fills: own.fills };
       }
       // Outside the box of an instance that clips nothing inside hits, so it is not expanded.
-      const result = shown ? expansions.expand(document, node.id) : null;
-      if (result !== null && result.ok) {
-        content = result.expansion.children;
-        within = expansionTree(result.expansion);
-        as = owner ?? node.id;
+      const expansion = shown ? view.content(id) : undefined;
+      if (expansion !== undefined) {
+        content = expansion.children;
+        within = expansionTree(expansion);
+        as = owner ?? id;
+        if (owner !== null) under = layer ?? id;
       }
     } else {
       fill = hasVisibleFill(node.fills);
@@ -623,6 +645,7 @@ function visitHits(
         0,
         within,
         as,
+        under,
       )
     ) {
       return true;
@@ -631,7 +654,7 @@ function visitHits(
   };
   const roots = tree.page(page)?.children ?? [];
   for (let i = roots.length - 1; i >= 0; i -= 1) {
-    if (visit(tree, null, roots[i]!, point, () => true)) return;
+    if (visit(tree, null, null, roots[i]!, point, () => true)) return;
   }
 }
 
@@ -844,7 +867,8 @@ export function boundsOf(document: DocumentV8, ids: readonly string[]): Frame | 
  * V-37 section 6.3: the deepest visible source node of the instance `id` hit at `point` (page
  * space), by the M1 section 6 rules over its expansion: the topmost leaf, or frame on its
  * background or border, in reverse paint order. A point on the instance's own background or
- * border gives its source's ID. Null for a point outside what the instance shows (V84-E1), a
+ * border gives its source's ID, and one anywhere in an instance that the source holds gives that
+ * instance's ID (V122-X7). Null for a point outside what the instance shows (V84-E1), a
  * hidden or locked instance (or one under such an ancestor), an invalid expansion, or a node that is no
  * instance. Other nodes drawn over the instance do not hide it from the query.
  */

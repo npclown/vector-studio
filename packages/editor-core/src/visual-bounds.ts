@@ -1,6 +1,6 @@
 import { nodeShowsSpread, spreadOf } from './shadow-spread.js';
 import type { DocumentV8, Frame, NodeV8, Stroke, StrokeAlign } from '@vector-studio/model';
-import { ExpansionCache, sourceAppearance } from './expansion.js';
+import { ExpansionCache, sourceAppearance, type Expansion } from './expansion.js';
 import { apply, boundsOfPoints, localTransform } from './geometry.js';
 import { effectiveStrokeAlign, outerWidth } from './stroke-align.js';
 import { isOpen } from './tree.js';
@@ -144,8 +144,9 @@ function borderGrowth(stroke: Stroke | null): number {
 /** Where a node's children are looked up: the document, or the expansion of an instance. */
 type Scope = Readonly<{
   document: DocumentV8;
-  expansions: ExpansionCache;
   nodeAt(id: string): NodeV8 | undefined;
+  /** The content of an instance there (V122-X1), or undefined when it is invalid. */
+  contentAt(id: string): Expansion | undefined;
 }>;
 
 /**
@@ -182,7 +183,7 @@ function ownBox(scope: Scope, node: NodeV8): Box {
       .map((stroke) => ownBox(scope, withStrokes(node, [stroke]) as NodeV8))
       .reduce(union);
   }
-  const { document, expansions } = scope;
+  const { document } = scope;
   switch (node.type) {
     case 'rectangle':
     case 'ellipse': {
@@ -210,10 +211,14 @@ function ownBox(scope: Scope, node: NodeV8): Box {
       const drawn = source?.type === 'symbol' ? nodeStrokes(sourceAppearance(node, source)) : [];
       const box = grow(boxOf(node.frame), Math.max(0, ...drawn.map(borderGrowth)));
       if (!isOpen(source)) return box;
-      const result = expansions.expand(document, node.id);
-      if (result === null || !result.ok) return box;
-      const { nodes, children } = result.expansion;
-      const inside = { document, expansions, nodeAt: (id: string) => nodes.get(id) };
+      const expansion = scope.contentAt(node.id);
+      if (expansion === undefined) return box;
+      const { nodes, nested, children } = expansion;
+      const inside: Scope = {
+        document,
+        nodeAt: (id) => nodes.get(id),
+        contentAt: (id) => nested.get(id),
+      };
       return withChildren(inside, box, node.frame, children, false);
     }
     case 'group':
@@ -276,7 +281,11 @@ export function visualBounds(
   node: NodeV8,
   expansions: ExpansionCache = new ExpansionCache(),
 ): Frame {
-  return boundsIn({ document, expansions, nodeAt: (id) => document.nodes[id] }, node);
+  const contentAt = (id: string) => {
+    const result = expansions.expand(document, id);
+    return result?.ok === true ? result.expansion : undefined;
+  };
+  return boundsIn({ document, nodeAt: (id) => document.nodes[id], contentAt }, node);
 }
 
 function boundsIn(scope: Scope, node: NodeV8): Frame {
