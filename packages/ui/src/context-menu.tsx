@@ -10,6 +10,7 @@ import {
 import {
   Fragment,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -150,12 +151,14 @@ function menuButtons(menu: HTMLElement | null): HTMLButtonElement[] {
 function ItemButton({
   entry,
   expanded,
+  controls,
   onPick,
   onPointerEnter,
 }: Readonly<{
   entry: ContextMenuItem;
-  /** For an item with a submenu: whether it is open. */
+  /** For an item with a submenu: whether it is open, and then the submenu element's ID. */
   expanded?: boolean;
+  controls?: string;
   onPick: () => void;
   onPointerEnter?: () => void;
 }>) {
@@ -170,6 +173,7 @@ function ItemButton({
       disabled={entry.disabled}
       aria-haspopup={submenu ? 'menu' : undefined}
       aria-expanded={submenu ? expanded === true : undefined}
+      aria-controls={expanded === true ? controls : undefined}
       onClick={onPick}
       onPointerEnter={onPointerEnter}
     >
@@ -204,6 +208,7 @@ export function ContextMenuView({
 }: ContextMenuViewProps) {
   const menu = useRef<HTMLDivElement>(null);
   const submenu = useRef<HTMLDivElement>(null);
+  const submenuId = useId();
   const [offset, setOffset] = useState<Placing | null>(null);
   const [bounds, setBounds] = useState({ width: Infinity, height: Infinity });
   // The open submenu: its item's test ID, and whether its first item takes focus once placed.
@@ -283,6 +288,17 @@ export function ContextMenuView({
     if (first !== null) menuButtons(submenu.current)[first]?.focus();
     // Only when the submenu is placed.
   }, [subOffset]);
+  // The document changed under an open submenu so that nothing in it can be picked: it closes,
+  // and a focus that went with its buttons returns to the menu.
+  const emptied = open !== null && children.length === 0;
+  useEffect(() => {
+    if (!emptied) return;
+    setOpen(null);
+    if (menu.current?.contains(document.activeElement) !== true) {
+      const first = nextMenuIndex(enabled, -1, 'ArrowDown');
+      if (first !== null) menuButtons(menu.current)[first]?.focus({ preventScroll: true });
+    }
+  }, [emptied]);
   useEffect(() => {
     if (at === null) return;
     // A press outside focuses its own target; a wheel focuses nothing, so the host refocuses.
@@ -327,8 +343,29 @@ export function ContextMenuView({
     event.preventDefault();
     buttons[next]?.focus();
   };
+  const button = (id: string | undefined) =>
+    id === undefined
+      ? null
+      : (menu.current?.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`) ?? null);
+  /**
+   * Closes the open submenu, or replaces it with `next`'s. A focus inside it would be lost with
+   * its buttons, so it first moves to `to` when that item is enabled, else to the submenu's item.
+   */
+  const leave = (to: ContextMenuItem | null, next: ContextMenuItem | null = null) => {
+    if (submenu.current?.contains(document.activeElement) === true) {
+      const target = to !== null && !to.disabled ? button(to.testId) : button(open?.testId);
+      target?.focus({ preventScroll: true });
+    }
+    setOpen(next === null ? null : { testId: next.testId, focus: false });
+  };
+  /** A held Enter must not pick the first item of the submenu it has just opened. */
+  const repeated = (event: ReactKeyboardEvent<HTMLDivElement>): boolean => {
+    if (event.key !== 'Enter' || !event.repeat) return false;
+    event.preventDefault();
+    return true;
+  };
   const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (closes(event, () => onClose(true))) return;
+    if (closes(event, () => onClose(true)) || repeated(event)) return;
     const focused = items[menuButtons(menu.current).indexOf(document.activeElement as never)];
     if (event.key === 'ArrowRight' && focused?.children !== undefined && !focused.disabled) {
       event.preventDefault();
@@ -343,7 +380,7 @@ export function ContextMenuView({
     menuButtons(menu.current)[index]?.focus();
   };
   const onSubmenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (closes(event, toParent)) return;
+    if (closes(event, toParent) || repeated(event)) return;
     if (event.key === 'ArrowLeft') {
       event.preventDefault();
       toParent();
@@ -376,7 +413,9 @@ export function ContextMenuView({
         className="vs-menu vs-context-menu"
         data-testid={testId}
         onKeyDown={onKeyDown}
-        onScroll={() => setOpen(null)}
+        onScroll={() => {
+          if (open !== null) leave(null);
+        }}
         onContextMenu={(event) => event.preventDefault()}
         style={{ ...placed(offset, at), zIndex: 20 }}
       >
@@ -389,7 +428,9 @@ export function ContextMenuView({
                   key={entry.testId}
                   entry={entry}
                   onPick={() => onPick(entry)}
-                  onPointerEnter={() => setOpen(null)}
+                  onPointerEnter={() => {
+                    if (open !== null) leave(entry);
+                  }}
                 />
               ) : (
                 <ItemButton
@@ -397,10 +438,9 @@ export function ContextMenuView({
                   entry={entry}
                   expanded={open?.testId === entry.testId}
                   onPick={() => setOpen({ testId: entry.testId, focus: true })}
+                  controls={submenuId}
                   onPointerEnter={() => {
-                    if (!entry.disabled && open?.testId !== entry.testId) {
-                      setOpen({ testId: entry.testId, focus: false });
-                    }
+                    if (open?.testId !== entry.testId) leave(entry, entry.disabled ? null : entry);
                   }}
                 />
               ),
@@ -411,6 +451,7 @@ export function ContextMenuView({
       {parent === undefined || children.length === 0 ? null : (
         <div
           ref={submenu}
+          id={submenuId}
           role="menu"
           aria-label={parent.label}
           className="vs-menu vs-context-menu vs-submenu"
@@ -444,7 +485,8 @@ export function refusalText(result: CommandResult | null): string | null {
  * and is disabled when it would do nothing. It follows the menu pattern: the first enabled item
  * takes focus, ArrowUp, ArrowDown, Home and End move between enabled items, Escape, Tab, a pick
  * or a wheel closes it (`onClose(true)`), and a press outside or a window blur closes it
- * (`onClose(false)`). A menu taller than its offset parent scrolls. A refused command shows its
+ * (`onClose(false)`). Since V-117 some items stand in submenus (`withSubmenus`, `ContextMenuView`).
+ * A menu taller than its offset parent scrolls. A refused command shows its
  * code (`context-refusal`) after it closes; a refused boolean or outline shows its notice (E41-U3b,
  * V75-U2).
  */

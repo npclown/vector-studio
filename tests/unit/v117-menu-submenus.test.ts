@@ -71,7 +71,7 @@ describe('V117-A01 the flat menu folds into submenus', () => {
     );
     for (const entry of leaves(shown)) expect(flat.flat()).toContain(entry);
     expect(flat.flat().length).toBeGreaterThan(24);
-    expect(shown.flat().length).toBeLessThanOrEqual(19);
+    expect(shown.flat().length).toBeLessThanOrEqual(18);
     expect(ids(shown)).toEqual([
       ['context-copy', 'context-cut', 'context-paste', 'context-duplicate', 'context-delete'],
       ['context-sub-copy-paste-as', 'context-sub-arrange', 'context-sub-path'],

@@ -102,10 +102,10 @@ test('V117-A03 the layer menu fits a 720 px window and its submenus work by poin
   await fits(page, submenu);
   const menuBox = (await menu.boundingBox())!;
   const subBox = (await submenu.boundingBox())!;
-  const beside =
-    Math.abs(subBox.x - (menuBox.x + menuBox.width)) <= 1 ||
-    Math.abs(subBox.x + subBox.width - menuBox.x) <= 1;
-  expect(beside).toBe(true);
+  // To the right of the menu, at its item's height, and the focus has not moved.
+  expect(Math.abs(subBox.x - (menuBox.x + menuBox.width))).toBeLessThanOrEqual(1);
+  expect(Math.abs(subBox.y - (await arrange.boundingBox())!.y)).toBeLessThanOrEqual(1);
+  await expect(menu.getByTestId('context-copy')).toBeFocused();
   await expect(submenu.getByRole('menuitem')).toHaveText([
     /^Bring to front/u,
     /^Bring forward/u,
@@ -123,6 +123,29 @@ test('V117-A03 the layer menu fits a 720 px window and its submenus work by poin
   await expect(page.getByTestId('context-sub-path-menu')).toBeVisible();
   await arrange.hover();
   await expect(page.getByTestId('context-sub-path-menu')).toHaveCount(0);
+
+  // A disabled item closes it as well ("Ungroup" for a rectangle).
+  await menu.getByTestId('context-ungroup').hover();
+  await expect(submenu).toHaveCount(0);
+
+  // The focus is never lost with a submenu: pressed open, the focus is in it; the pointer over
+  // a plain item brings the focus to that item, and over another submenu item to that one.
+  await arrange.click();
+  await expect(submenu.getByTestId('context-front')).toBeFocused();
+  await menu.getByTestId('context-duplicate').hover();
+  await expect(submenu).toHaveCount(0);
+  await expect(menu.getByTestId('context-duplicate')).toBeFocused();
+  await arrange.click();
+  await expect(submenu.getByTestId('context-front')).toBeFocused();
+  await menu.getByTestId('context-sub-path').hover();
+  await expect(menu.getByTestId('context-sub-path')).toBeFocused();
+  await expect(page.getByTestId('context-sub-path-menu')).toBeVisible();
+  await arrange.click();
+  await menu.getByTestId('context-ungroup').hover();
+  await expect(arrange).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(menu.getByTestId('context-sub-path')).toBeFocused();
+  await arrange.hover();
 
   // A pick in the submenu runs the item and closes both.
   await submenu.getByTestId('context-back').click();
@@ -189,6 +212,21 @@ test('V117-A04 the submenus work by keyboard, in the layer menu and the canvas m
   await expect(menu).toHaveCount(0);
   expect((await state(page)).order).toEqual([back, front, middle]);
 
+  // A held Enter opens the submenu and picks nothing in it.
+  await page.getByTestId(`layer-name-${front!}`).click({ button: 'right' });
+  await rowMenu(page).getByTestId('context-sub-component').focus();
+  const before = await state(page);
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter');
+  await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(page.getByTestId('context-sub-component-menu')).toBeVisible();
+  await expect(rowMenu(page)).toBeVisible();
+  expect(await state(page)).toEqual(before);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(rowMenu(page)).toHaveCount(0);
+
   // Tab in a submenu closes the whole menu.
   await page.getByTestId(`layer-name-${front!}`).click({ button: 'right' });
   await rowMenu(page).getByTestId('context-sub-arrange').focus();
@@ -198,7 +236,7 @@ test('V117-A04 the submenus work by keyboard, in the layer menu and the canvas m
   await expect(rowMenu(page)).toHaveCount(0);
   await expect(submenu).toHaveCount(0);
 
-  // The canvas menu has the same submenus, fits, and opens them to the left near the right edge.
+  // The canvas menu has the same submenus and fits.
   await ok(page, { type: 'setSelection', ids: [back!] });
   await ok(page, { type: 'zoomTo', target: 'selection' });
   const area = (await canvas(page).boundingBox())!;
@@ -213,6 +251,10 @@ test('V117-A04 the submenus work by keyboard, in the layer menu and the canvas m
   await expect(copyAs.getByTestId('context-copy-as-png')).toBeFocused();
   await expect(copyAs.getByRole('menuitem')).toHaveCount(4);
   await fits(page, copyAs);
+  await expect(canvasMenu.getByTestId('context-sub-copy-paste-as')).toHaveAttribute(
+    'aria-controls',
+    (await copyAs.getAttribute('id'))!,
+  );
   await page.screenshot({ path: test.info().outputPath('canvas-submenu.png') });
   // A key in the submenu does not reach the canvas: the layer is still there after Delete.
   await page.keyboard.press('Delete');
@@ -221,5 +263,28 @@ test('V117-A04 the submenus work by keyboard, in the layer menu and the canvas m
   await page.keyboard.press('Escape');
   await expect(canvasMenu).toHaveCount(0);
   await expect(canvas(page)).toBeFocused();
+
+  // Near the canvas's right edge the menu stands left of the press and its submenu left of it;
+  // near the left edge the submenu stands to the right.
+  for (const side of ['right', 'left'] as const) {
+    // Inside the zoomed layer, which spans the canvas from about a tenth to 87 % of its width.
+    const x = area.x + area.width * (side === 'right' ? 0.84 : 0.14);
+    await page.mouse.click(x, area.y + area.height / 2, { button: 'right' });
+    await expect(canvasMenu).toBeVisible();
+    expect((await state(page)).selection).toEqual([back]);
+    await canvasMenu.getByTestId('context-sub-arrange').hover();
+    const sub = page.getByTestId('context-sub-arrange-menu');
+    await expect(sub).toBeVisible();
+    const menuBox = (await canvasMenu.boundingBox())!;
+    const subBox = (await sub.boundingBox())!;
+    const gap =
+      side === 'right'
+        ? subBox.x + subBox.width - menuBox.x
+        : subBox.x - (menuBox.x + menuBox.width);
+    expect(Math.abs(gap), side).toBeLessThanOrEqual(1);
+    await fits(page, sub);
+    await page.keyboard.press('Escape');
+    await expect(canvasMenu).toHaveCount(0);
+  }
   expect(errors).toEqual([]);
 });
