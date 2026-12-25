@@ -196,5 +196,6 @@ it('V126-A04 places a copy dropped into an existing row by its centre', () => {
   const [copy] = ok(target, { type: 'duplicateNodes', ids: ['a'] });
   const children = nodeIn(target, 'f').children!;
   expect(children.filter((id) => id !== copy)).toEqual(['a', 'h', 'b', 'i']);
-  expect(children.indexOf(copy!)).toBe(2);
+  // V127-E1: directly after its original, where the command put it.
+  expect(children.indexOf(copy!)).toBe(1);
 });
