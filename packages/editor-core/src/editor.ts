@@ -2271,7 +2271,10 @@ class EditorCore implements Editor {
       cache === null
         ? undefined
         : (node) =>
-            node.truncate === true && this.textEdit?.id === node.id
+            // The node object itself: an instance's copy with other runs or sizes stays cut.
+            node.truncate === true &&
+            this.textEdit?.id === node.id &&
+            this.document.nodes[node.id] === node
               ? cache.whole(node)
               : cache.layout(node),
       this.projectEffects,
@@ -3791,11 +3794,12 @@ class EditorCore implements Editor {
   private nodeTextTarget(node: TextNodeV8): TextEditTarget | null {
     const cache = this.textLayouts;
     if (cache === null) return null;
-    // V115-T5: carets work on the whole layout of a truncated text.
-    const whole = cache.whole(node);
-    const model = this.caretModel(whole, () => layoutRequest(node));
+    // V115-T5, T6: the edited truncated text works on its whole layout, and its pressable box
+    // reaches down to it; any other text, also for the press that enters the mode, on the cut one.
     const edited = node.truncate === true && this.textEdit?.id === node.id;
-    return nodeTarget(this.document, node, model, edited ? whole.height : 0);
+    const layout = edited ? cache.whole(node) : cache.layout(node);
+    const model = this.caretModel(layout, () => layoutRequest(node));
+    return nodeTarget(this.document, node, model, edited ? layout.height : 0);
   }
 
   /**

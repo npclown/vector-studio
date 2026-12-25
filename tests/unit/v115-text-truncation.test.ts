@@ -269,6 +269,19 @@ describe('V115-A9 commands', () => {
       node('zz', autoHeight(20), 'u'),
     ]);
     ok(target, { type: 'refitText' });
+    const style = ok(target, {
+      type: 'createTextStyle',
+      name: 'Body',
+      style: { family: 'Other', size: 10, letterSpacing: 0, lineHeight: 1.2 },
+    } as unknown as Command)[0]!;
+    ok(target, { type: 'bindProperty', ids: ['t'], key: 'textStyle', ref: { style } });
+    expect(textNode(target).runs[0]!.family).toBe('Other');
+    expect(keys(target)).toEqual([true, 2]);
+    ok(target, {
+      type: 'setFrames',
+      frames: [{ id: 't', frame: { x: 0, y: 0, width: 40, height: 24 } }],
+    });
+    expect(keys(target)).toEqual([true, 2]);
     ok(target, { type: 'scaleNodes', ids: ['t'], factor: 2 });
     expect(keys(target)).toEqual([true, 2]);
     expect(textNode(target).runs[0]!.size).toBe(20);
@@ -449,6 +462,72 @@ describe('V115-A10 the cut layout', () => {
     expect(shown(numbered)).toBe('1.|aaa|a.|bbb|…');
   });
 
+  it('places a centred or right-aligned list line and its marker inside the indent', () => {
+    const paragraphs = [{ list: 'bullet' }, { list: 'bullet' }];
+    for (const [align, free] of [
+      ['left', 0],
+      ['center', 2.5],
+      ['right', 5],
+    ] as const) {
+      const text = node('aaa bbb\nccc', { ...autoHeight(40), ...cut(1), paragraphs, align });
+      const whole = new TextLayoutCache(createFakeTextLayout()).whole(text);
+      const layout = layoutOf(text);
+      // Indent 15, then 'aaa' and the ellipsis (20) in the 25 left.
+      expect(layout.lines[0], align).toMatchObject({ left: 15 + free, width: 20 });
+      const [bullet, dots] = layoutMarkers(layout);
+      expect(dots!.clusters[0]!.x).toBe(30 + free);
+      // The bullet keeps its distance to the line's start.
+      const before = layoutMarkers(whole)[0]!.clusters[0]!.x - whole.lines[0]!.left;
+      expect(bullet!.clusters[0]!.x - layout.lines[0]!.left).toBe(before);
+    }
+  });
+
+  it('starts at the indent when the ellipsis is wider than a centred or right-aligned box', () => {
+    for (const align of ['center', 'right'] as const) {
+      const layout = layoutOf(node('abc def', { ...fixed(3), ...cut(1), align }));
+      expect(layout.lines[0], align).toMatchObject({ left: 0, width: 5 });
+      expect(layoutMarkers(layout)[0]!.clusters[0]!.x).toBe(0);
+    }
+  });
+
+  it('cuts a spaced list by the box height, using the moved lines', () => {
+    const paragraphs = [{ list: 'bullet' }, { list: 'bullet' }, { list: 'bullet' }];
+    const at = (height: number, paragraphSpacing: number) =>
+      layoutOf(
+        node('aa\nbb\ncc', { ...fixed(60, height), ...cut(), paragraphs, paragraphSpacing }),
+      );
+    // Without spacing two lines end at 24; with 10 the second ends at 34.
+    expect([at(30, 0).lines.length, at(30, 10).lines.length, at(34, 10).lines.length]).toEqual([
+      2, 1, 2,
+    ]);
+    const spaced = at(34, 10);
+    expect(spaced.lines[1]).toMatchObject({ top: 22, left: 15, width: 15 });
+    expect(layoutMarkers(spaced).map((marker) => marker.y)).toEqual([
+      spaced.lines[0]!.baseline,
+      spaced.lines[1]!.baseline,
+      spaced.lines[1]!.baseline,
+    ]);
+    const plain = (height: number) =>
+      layoutOf(node('a\nb\nc', { ...fixed(50, height), ...cut(), paragraphSpacing: 10 })).lines
+        .length;
+    expect([plain(30), plain(34), plain(56)]).toEqual([1, 2, 3]);
+  });
+
+  it('drops a tab before the ellipsis as a space', () => {
+    expect(shown(node('ab\t\ncd', { ...fixed(50), ...cut(1) }))).toBe('ab|…');
+  });
+
+  it('measures the ellipsis with the letter spacing of the text', () => {
+    const text = node('aaa bbb', { ...fixed(40), ...cut(1), letterSpacing: 0.2 });
+    const layout = layoutOf(text);
+    const plain = layoutOf(node('…', { letterSpacing: 0.2 }));
+    const dots = layoutMarkers(layout)[0]!.clusters[0]!;
+    expect(dots.advance).toBe(plain.clusters[0]!.advance);
+    expect(dots.advance).not.toBe(5);
+    const last = layout.clusters[layout.clusters.length - 1]!;
+    expect(dots.x).toBeCloseTo(last.x + last.advance, 9);
+  });
+
   it('survives a negative letter spacing and keeps widths at zero or more', () => {
     for (const sizing of [{}, autoHeight(20), fixed(20, 12)]) {
       const text = node('ab\ncd', { ...sizing, ...cut(1), letterSpacing: -1 });
@@ -494,6 +573,20 @@ describe('V115-A10 the cut layout', () => {
       count({ verticalAlign: 'middle', ...cut(2) }),
       count({ verticalAlign: 'middle' }),
     ]).toEqual([4, 2, 1, 3, 1, 4, 2, 4]);
+    // The same for texts with a spacing, a vertical alignment or lists.
+    const tops = (props: Record<string, unknown>) =>
+      cache.layout(node('a\nb\nc\nd', { ...fixed(50, 100), ...props })).lines.map((l) => l.top);
+    expect(tops(cut(2))).toEqual([0, 12]);
+    expect(tops({ ...cut(2), paragraphSpacing: 6 })).toEqual([0, 18]);
+    expect(tops({ ...cut(2), verticalAlign: 'bottom' })).toEqual([76, 88]);
+    expect(tops({ ...cut(3), verticalAlign: 'bottom' })).toEqual([64, 76, 88]);
+    const paragraphs = [{ list: 'bullet' }, { list: 'bullet' }, { list: 'bullet' }, {}];
+    expect(tops({ ...cut(2), paragraphs })).toEqual([0, 12]);
+    expect(tops({ ...cut(3), paragraphs })).toEqual([0, 12, 24]);
+    expect(tops({ ...cut(), paragraphs, frame: { x: 0, y: 0, width: 50, height: 12 } })).toEqual([
+      0,
+    ]);
+    expect(tops({ ...cut(2), paragraphs, paragraphSpacing: 6 })).toEqual([0, 18]);
     const text = node(FOUR, { ...fixed(20), ...cut(2) });
     expect(cache.layout(text)).toBe(cache.layout({ ...text }));
     expect(cache.whole(text).lines).toHaveLength(4);
@@ -689,6 +782,88 @@ describe('V115-A11 scene, exports and text edit mode', () => {
     expect([copy.truncate, copy.maxLines, shown(copy)]).toEqual([true, 2, CUT]);
   });
 
+  it('keeps an instance with its own text cut while the source is edited', () => {
+    const { target, renderer } = attached([truncated()]);
+    const symbol = ok(target, { type: 'createSymbol', ids: ['t'] })[0]!;
+    const instance = ok(target, {
+      type: 'createInstance',
+      symbol,
+      parent: 'p1',
+      x: 200,
+      y: 200,
+    } as unknown as Command)[0]!;
+    ok(target, { type: 'setInstanceText', id: instance, node: 't', runs: [run('xxx yyy zzz')] });
+    const texts = () => {
+      const found = new Set<string>();
+      for (const call of renderer.calls) {
+        if (call.method === 'setCamera') continue;
+        const input = call.input as unknown as Record<string, readonly Drawn[] | undefined>;
+        for (const entry of [...(input.inserted ?? []), ...(input.updated ?? [])]) {
+          if (entry.kind !== 'text') continue;
+          found.add(entry.runs.map((r) => r.clusters.map((c) => c.text).join('')).join('|'));
+        }
+      }
+      return found;
+    };
+    expect(texts().has('xxx |yyy|…')).toBe(true);
+    ok(target, { type: 'setScope', id: symbol } as unknown as Command);
+    ok(target, { type: 'enterTextEdit', id: 't', anchor: 0 });
+    expect(drawnOn(renderer, 't')).toBe(WHOLE);
+    expect(texts().has('xxx |yyy |zzz')).toBe(false);
+  });
+
+  it('cuts after truncation is switched on inside the mode, and after an undone creation', () => {
+    const { target, renderer } = attached([node(FOUR, autoHeight(20))]);
+    ok(target, { type: 'enterTextEdit', id: 't', anchor: 0 });
+    ok(target, { type: 'setTextProps', id: 't', truncate: true, maxLines: 2 });
+    expect(target.getSnapshot().textEdit?.id).toBe('t');
+    expect(drawnOn(renderer, 't')).toBe(WHOLE);
+    expect(textNode(target).frame.height).toBe(24);
+    ok(target, { type: 'exitTextEdit' });
+    expect(drawnOn(renderer, 't')).toBe(CUT);
+
+    const made = attached([]);
+    const [id] = ok(made.target, {
+      type: 'createText',
+      frame: { x: 0, y: 0, width: 20, height: 10 },
+      runs: [run(FOUR)],
+      sizing: 'autoHeight',
+      truncate: true,
+      maxLines: 2,
+    });
+    ok(made.target, { type: 'enterTextEdit', id: id!, anchor: 0 });
+    expect(drawnOn(made.renderer, id!)).toBe(WHOLE);
+    ok(made.target, { type: 'undo' });
+    expect(made.target.getSnapshot().textEdit).toBeNull();
+    expect(drawnOn(made.renderer, id!)).toBeNull();
+    ok(made.target, { type: 'redo' });
+    expect(drawnOn(made.renderer, id!)).toBe(CUT);
+  });
+
+  it('composes in a hidden line of the whole text, the box staying at the kept lines', () => {
+    const { target, renderer } = attached([truncated()]);
+    ok(target, { type: 'enterTextEdit', id: 't', anchor: 15 });
+    const input = (event: unknown) => target.execute({ type: 'input', event } as Command);
+    input({ kind: 'compositionstart' });
+    input({ kind: 'compositionupdate', data: 'ee' });
+    expect(target.getSnapshot().textEdit).toMatchObject({
+      id: 't',
+      composition: { start: 15, end: 17 },
+    });
+    // Every line of the whole text, the composing letters at its end.
+    expect(drawnOn(renderer, 't')!.replaceAll('|', '')).toBe(`${FOUR}ee`);
+    expect(textNode(target).frame.height).toBe(24);
+    input({ kind: 'compositionend', data: 'ee' });
+    expect(target.getSnapshot().textEdit).toMatchObject({
+      anchor: 17,
+      focus: 17,
+      composition: null,
+    });
+    expect(textNode(target).runs[0]!.text).toBe(`${FOUR}ee`);
+    ok(target, { type: 'exitTextEdit' });
+    expect(drawnOn(renderer, 't')).toBe(CUT);
+  });
+
   it('counts a press on a line below the box as inside the edited text (T6)', () => {
     const { target } = attached([truncated()]);
     const modifiers = { shift: false, alt: false, meta: false, ctrl: false };
@@ -711,15 +886,29 @@ describe('V115-A11 scene, exports and text edit mode', () => {
     expect(target.getSnapshot().selection).toEqual([]);
   });
 
-  it('enters by a double-click with the caret from the whole layout', () => {
+  it('enters by a double-click on the word shown at the point', () => {
     const { target, renderer } = attached([truncated()]);
     const modifiers = { shift: false, alt: false, meta: false, ctrl: false };
     target.execute({
       type: 'input',
       event: { kind: 'doubleclick', point: { x: 6, y: 18 }, modifiers },
     });
-    expect(target.getSnapshot().textEdit?.id).toBe('t');
+    // The pressed word of the cut text ('bbb' on its second line) is selected.
+    expect(target.getSnapshot().textEdit).toMatchObject({ id: 't', anchor: 4, focus: 7 });
     expect(drawnOn(renderer, 't')).toBe(WHOLE);
+    // With a vertical alignment the cut text sits elsewhere than the whole one: the press still
+    // finds the visible word, not a hidden one.
+    for (const verticalAlign of ['middle', 'bottom'] as const) {
+      const aligned = attached([
+        node('aaa\nbbb\nccc\nddd', { ...fixed(50, 100), ...cut(1), verticalAlign }),
+      ]).target;
+      const y = verticalAlign === 'middle' ? 50 : 94;
+      aligned.execute({
+        type: 'input',
+        event: { kind: 'doubleclick', point: { x: 6, y }, modifiers },
+      });
+      expect(aligned.getSnapshot().textEdit, verticalAlign).toMatchObject({ anchor: 0, focus: 3 });
+    }
   });
 });
 
