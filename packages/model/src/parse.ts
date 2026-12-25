@@ -86,6 +86,8 @@ import type {
   SymbolSetNodeV6,
   NodeOverride,
   TextNode,
+  TextListKind,
+  TextListLevel,
   TextParagraph,
   TextOverride,
   TextRun,
@@ -1373,11 +1375,27 @@ function readTextLayoutStyles(
       invalid(at);
     }
     paragraphs = readArray(record.paragraphs, at, (entry, entryPath) => {
-      const listed = isPlainObject(entry) && Object.hasOwn(entry, 'list');
-      const { list } = readRecord(entry, listed ? ['list'] : [], entryPath);
-      if (!listed) return {};
-      if (list !== 'bullet') invalid([...entryPath, 'list']);
-      return { list: 'bullet' };
+      // V112-S1: `list` is judged first, then `level`, which only a list paragraph may hold.
+      const keys = ['list', 'level'].filter(
+        (key) => isPlainObject(entry) && Object.hasOwn(entry, key),
+      );
+      const { list, level } = readRecord(entry, keys, entryPath);
+      if (keys.includes('list') && list !== 'bullet' && list !== 'number') {
+        invalid([...entryPath, 'list']);
+      }
+      if (!keys.includes('level'))
+        return keys.includes('list') ? { list: list as TextListKind } : {};
+      if (
+        !keys.includes('list') ||
+        !Number.isInteger(level) ||
+        (level as number) < 1 ||
+        (level as number) > 5
+      ) {
+        invalid([...entryPath, 'level']);
+      }
+      return level === 1
+        ? { list: list as TextListKind }
+        : { list: list as TextListKind, level: level as TextListLevel };
     });
   }
   return { ...(align === 'top' ? {} : { verticalAlign: align }), ...paragraphsField(paragraphs) };

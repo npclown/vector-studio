@@ -595,6 +595,9 @@ export function replaceParagraphs(
   return [...paragraphs.slice(0, first), ...added, ...paragraphs.slice(last + 1)];
 }
 
+/** V112-S1: the deepest level of a list paragraph. */
+export const LIST_LEVELS = 5;
+
 /**
  * V70-E4: the first and last paragraph `[start, end)` touches: from the one holding `start` to the
  * one holding `end`, except the last when the range is not empty and `end` is its first offset.
