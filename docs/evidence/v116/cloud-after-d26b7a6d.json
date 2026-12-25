@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "scenario": "v116-command-cost/v1",
+  "configuration": {
+    "sizes": [500, 2000, 8000],
+    "commands": 300,
+    "repetitions": 5,
+    "warmUpCommands": 300,
+    "frame": {
+      "x": 10,
+      "y": 20,
+      "width": 30,
+      "height": 40
+    }
+  },
+  "metric": "mean wall time of one `execute` over a run, ms (performance.now)",
+  "commit": "d26b7a6d58bc2db36c6644b140457333f1f3ce9e",
+  "dirty": false,
+  "observedAt": "2026-12-25T00:54:49.850Z",
+  "timezone": "UTC",
+  "machine": {
+    "host": "vm",
+    "os": "Linux 6.18.44-fc-v5705",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "logicalCores": 4,
+    "memoryBytes": 16868503552
+  },
+  "node": "v22.24.0",
+  "build": "tsc output of packages/editor-core (dist)",
+  "rows": [
+    {
+      "scenario": "move-one-layer",
+      "layers": 500,
+      "msPerCommand": [
+        0.14831110333333328, 0.14668869333333334, 0.1475589633333332, 0.15849421000000008,
+        0.14318016333333333
+      ],
+      "median": 0.1475589633333332,
+      "min": 0.14318016333333333,
+      "max": 0.15849421000000008
+    },
+    {
+      "scenario": "style-one-layer",
+      "layers": 500,
+      "msPerCommand": [
+        0.15765438333333331, 0.13773490333333333, 0.13399153666666658, 0.13421155666666665,
+        0.1314917700000001
+      ],
+      "median": 0.13421155666666665,
+      "min": 0.1314917700000001,
+      "max": 0.15765438333333331
+    },
+    {
+      "scenario": "move-one-layer",
+      "layers": 2000,
+      "msPerCommand": [
+        0.5481464200000001, 0.536975396666667, 0.5234611900000005, 0.5074633900000003,
+        0.6492446099999999
+      ],
+      "median": 0.536975396666667,
+      "min": 0.5074633900000003,
+      "max": 0.6492446099999999
+    },
+    {
+      "scenario": "style-one-layer",
+      "layers": 2000,
+      "msPerCommand": [
+        0.5009502666666663, 0.5793375133333333, 0.6400449966666671, 0.55350161, 0.5340811900000002
+      ],
+      "median": 0.55350161,
+      "min": 0.5009502666666663,
+      "max": 0.6400449966666671
+    },
+    {
+      "scenario": "move-one-layer",
+      "layers": 8000,
+      "msPerCommand": [
+        2.2398827033333326, 2.2250752866666668, 2.0932191499999986, 2.1752892166666666,
+        2.1591706900000007
+      ],
+      "median": 2.1752892166666666,
+      "min": 2.0932191499999986,
+      "max": 2.2398827033333326
+    },
+    {
+      "scenario": "style-one-layer",
+      "layers": 8000,
+      "msPerCommand": [
+        2.2784334966666666, 2.1044221966666705, 2.255760316666668, 2.2977582366666685,
+        2.2301128266666637
+      ],
+      "median": 2.255760316666668,
+      "min": 2.1044221966666705,
+      "max": 2.2977582366666685
+    }
+  ]
+}
