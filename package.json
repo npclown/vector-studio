@@ -88,6 +88,7 @@
     "test:v115-text-case-spacing": "playwright test --config playwright.v115-text-case-spacing.config.ts",
     "test:v121-newer-documents": "playwright test --config playwright.v121-newer-documents.config.ts",
     "test:v122-nested-instances": "playwright test --config playwright.v122-nested-instances.config.ts",
+    "test:v122-component-properties": "playwright test --config playwright.v122-component-properties.config.ts",
     "test:v93-select-inner": "playwright test --config playwright.v93-select-inner.config.ts",
     "test:v94-shortcuts": "playwright test --config playwright.v94-shortcuts.config.ts",
     "test:v96-layer-search-menu": "playwright test --config playwright.v96-layer-search-menu.config.ts",

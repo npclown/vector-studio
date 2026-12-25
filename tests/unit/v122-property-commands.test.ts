@@ -282,6 +282,136 @@ describe('V122-A24 the definition commands (V122-P5)', () => {
     fails(drawing('x'.repeat(65)), add('star', 'A'), 'editor.invalid-property', '/id');
   });
 
+  describe('V122-A31 with a reference to the new property', () => {
+    const withRef = (id: unknown, name: unknown, kind: unknown, ref: unknown) =>
+      ({ type: 'addComponentProperty', id, name, kind, ref }) as Command;
+
+    it.each([
+      ['text', 'text', 'label', { text: 'n1' }],
+      ['visible', 'boolean', 'label', { text: 't', visible: 'n1' }],
+      ['symbol', 'instanceSwap', 'ico', { visible: 'b', symbol: 'n1' }],
+      ['visible', 'boolean', 'ico', { visible: 'n1', symbol: 's' }],
+    ])('%s: as the two commands in turn, in one step', (field, kind, node, refs) => {
+      const editor = editorOn(base({ one: { properties: { b: false } } }));
+      expect(oneStep(editor, withRef('button', 'New', kind, { node, field }))).toEqual(['n1']);
+      expect(refsOf(editor, node)).toEqual(refs);
+      const turns = editorOn(base({ one: { properties: { b: false } } }));
+      ok(turns, add('button', 'New', kind));
+      ok(turns, { type: 'setPropertyRef', node, field, property: 'n1' } as Command);
+      expect(textOf(editor)).toBe(textOf(turns));
+      expect(drawn(documentOf(editor), 'one')).toEqual(drawn(documentOf(turns), 'one'));
+      // The boolean value still hides the icon only while the icon follows its property.
+      expect(shown(documentOf(editor), 'one', 'ico').visible).toBe(
+        node === 'ico' && field === 'visible',
+      );
+    });
+
+    it.each(['chips', 'chipS', 'chipL'])('through %s for a layer of a variant', (id) => {
+      const editor = editorOn(base());
+      oneStep(editor, withRef(id, 'New', 'boolean', { node: 'dotS', field: 'visible' }));
+      expect(propertiesOf(editor, 'chips')).toEqual([property('v', 'Dot'), property('n1', 'New')]);
+      expect(refsOf(editor, 'dotS')).toEqual({ visible: 'n1' });
+      expect(refsOf(editor, 'dotL')).toEqual({ visible: 'v' });
+    });
+
+    it('a reference to no property is not taken for the new one', () => {
+      const orphan = { propertyRefs: { visible: 'pending-property-1' } };
+      const editor = editorOn(base({ label: orphan }));
+      ok(editor, withRef('button', 'New', 'text', { node: 'label', field: 'text' }));
+      expect(refsOf(editor, 'label')).toEqual({ text: 'n1', visible: 'pending-property-1' });
+    });
+
+    it('an undefined one is none', () => {
+      const editor = editorOn(base());
+      ok(editor, withRef('star', 'New', 'boolean', undefined));
+      expect(propertiesOf(editor, 'star')).toEqual([property('n1', 'New')]);
+    });
+
+    it('answers its codes in order and draws no ID', () => {
+      let draws = 0;
+      const drawing = (document: DocumentV8) =>
+        createEditor({ document, ids: () => `drawn-${(draws += 1)}` });
+      const paged = JSON.parse(JSON.stringify(base())) as {
+        pages: { id: string; children: string[] }[];
+        nodes: Record<string, object>;
+      };
+      paged.pages.push({ ...paged.pages[0]!, id: 'page-2', children: ['far'] });
+      const far = build({ far: symbol({ deep: {} }) });
+      for (const id of ['far', 'deep']) paged.nodes[id] = { ...far.nodes[id]! };
+      paged.nodes.far = { ...paged.nodes.far, parent: 'page-2' };
+      const editor = drawing(paged as unknown as DocumentV8);
+      const bad = 'editor.invalid-command';
+      const at = { node: 'label', field: 'text' };
+      fails(editor, withRef('zz', 'A', 'number', null), bad, '/kind');
+      fails(editor, withRef('zz', 'A', 'text', null), bad, '/ref');
+      fails(editor, withRef('zz', 'A', 'text', 'label'), bad, '/ref');
+      fails(editor, withRef('zz', 'A', 'text', { field: 1 }), bad, '/ref/node');
+      for (const field of [undefined, 'opacity', 'toString']) {
+        fails(editor, withRef('zz', 'A', 'text', { ...at, field }), bad, '/ref/field');
+      }
+      expect(editor.execute(withRef('zz', 'A', 'text', at))).toEqual({
+        ok: false,
+        code: 'editor.unknown-node',
+      });
+      const refused = 'editor.invalid-property';
+      fails(
+        editor,
+        withRef('button', 'Icon', 'text', { ...at, node: 'zz' }),
+        'document.invalid-field',
+        '/nodes/button/properties/3',
+      );
+      for (const node of ['zz', 'deep', key('btn', 'label')]) {
+        const command = withRef('button', 'A', 'text', { ...at, node });
+        fails(editor, command, 'editor.unknown-node', '/ref/node');
+      }
+      // A layer elsewhere, before a field that does not fit it either.
+      for (const node of ['btn', 'one', 'button', 'chips', 'dot']) {
+        fails(editor, withRef('button', 'A', 'text', { ...at, node }), refused, '/ref/node');
+      }
+      fails(editor, withRef('button', 'A', 'text', { ...at, node: 'ico' }), refused, '/ref/field');
+      fails(editor, withRef('button', 'A', 'boolean', at), refused, '/kind');
+      const full = Array.from({ length: 64 }, (_, i) => property(`p${i}`, `P${i}`));
+      fails(
+        drawing(base({ button: { properties: full } })),
+        withRef('button', '', 'text', { ...at, node: 'zz' }),
+        refused,
+        '/name',
+      );
+      expect(draws).toBe(0);
+    });
+
+    it('a refusal by the caps draws no ID', () => {
+      // Instances that show a small component through the property stay under the cap; without it
+      // each shows the large one.
+      const many = Object.fromEntries(Array.from({ length: 1000 }, (_, i) => [`r${i}`, {}]));
+      const users = Object.fromEntries(
+        Array.from({ length: 110 }, (_, i) => [
+          `i${i}`,
+          instance('holder', { properties: { p: { symbol: 'small' } } }),
+        ]),
+      );
+      const document = build({
+        large: symbol(many),
+        small: symbol({ only: {} }),
+        holder: symbol(
+          { slot: instance('large', { propertyRefs: { symbol: 'p' } }) },
+          { properties: [property('p', 'Swap', 'instanceSwap')] },
+        ),
+        ...users,
+      });
+      let draws = 0;
+      const editor = createEditor({ document, ids: () => `drawn-${(draws += 1)}` });
+      const before = documentOf(editor);
+      const ref = { node: 'slot', field: 'symbol' };
+      expect(editor.execute(withRef('holder', 'New', 'instanceSwap', ref))).toMatchObject({
+        ok: false,
+        code: 'editor.expansion-limit',
+      });
+      expect(documentOf(editor)).toBe(before);
+      expect(draws).toBe(0);
+    });
+  });
+
   it('renames a property, the same name records no step', () => {
     const editor = editorOn(base({ one: { properties: { b: false } } }));
     oneStep(editor, rename('button', 'b', 'Badge'));

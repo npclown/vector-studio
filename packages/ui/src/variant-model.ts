@@ -102,7 +102,8 @@ export function renamePropertyCommand(
   to: string,
 ): Command | null {
   const names = setProperties(document, set).map((property) => property.name);
-  if (to === '' || to === from || !names.includes(from) || names.includes(to)) return null;
+  const taken = [...names, ...(set.properties ?? []).map((property) => property.name)];
+  if (to === '' || to === from || !names.includes(from) || taken.includes(to)) return null;
   return {
     type: 'setVariantProperties',
     updates: symbolsOf(document, set).map((variant) => ({
@@ -144,6 +145,8 @@ export function removePropertyCommand(
 export function addPropertyCommand(document: DocumentV8, set: SymbolSetNode): Command {
   const names = new Set(setProperties(document, set).map((property) => property.name));
   let n = names.size + 1;
+  // V122-P1: nor may it be the name of a component property.
+  for (const property of set.properties ?? []) names.add(property.name);
   while (names.has(`Property ${n}`)) n += 1;
   return {
     type: 'setVariantProperties',

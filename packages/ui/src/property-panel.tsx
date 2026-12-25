@@ -114,9 +114,11 @@ import {
   NARROW_FIELD,
   Row,
   ROW_STYLE,
+  Section,
   TextField,
 } from './fields.js';
 import { NUMBERS } from './number-input.js';
+import { DefinitionsSection, ReferencesSection, ValuesSection } from './component-properties.js';
 import { FontField } from './font-field.js';
 import {
   ARROWS,
@@ -241,13 +243,6 @@ import {
 
 /** Runs one command; false when the editor refused it (the panel shows its code). */
 type Run = (command: Command) => boolean;
-
-const Section = ({ legend, children }: { legend: string; children: ReactNode }) => (
-  <fieldset>
-    <legend>{legend}</legend>
-    {children}
-  </fieldset>
-);
 
 /** A field's input fills its grid cell. */
 const GRID_INPUT = { width: '100%', minWidth: 0, boxSizing: 'border-box' } as const;
@@ -1873,7 +1868,8 @@ function LayerControlsSection({
 /**
  * V-37 sections 6.1 and 6.2: "Combine as variants", a set's properties, a variant's value
  * fields and, for the target instance (the one selected, or under the selected group's focus),
- * its Variant dropdowns, Layers list and focused layer controls.
+ * its Variant dropdowns, Layers list and focused layer controls; with the component properties of
+ * V-122 (V122-U3 to U5): a component's list, a layer's references and an instance's values.
  */
 function VariantSections({
   document,
@@ -1903,11 +1899,14 @@ function VariantSections({
       )}
       {set !== null && <SetSection document={document} set={set} run={run} runAction={runAction} />}
       <VariantFieldsSection document={document} selection={selection} run={run} />
+      <DefinitionsSection document={document} selection={selection} run={run} />
+      <ReferencesSection document={document} selection={selection} run={run} />
       {target !== null && !(selection.length === 1 && selection[0] === target) && (
         // A selected group: the focused instance inside it is shown as the target.
         <SymbolSection document={document} selection={[target]} runAction={runAction} />
       )}
       {target !== null && <InstanceVariantSection document={document} id={target} run={run} />}
+      {target !== null && <ValuesSection document={document} id={target} run={run} />}
       {target !== null && (
         <InstanceLayersSection key={target} document={document} id={target} focus={focus} />
       )}
@@ -1919,6 +1918,9 @@ function VariantSections({
           run={run}
           runAction={runAction}
         />
+      )}
+      {target !== null && layer !== null && (
+        <ValuesSection document={document} id={target} layer={layer} run={run} />
       )}
       {target !== null && layer !== null && (
         <LayerControlsSection

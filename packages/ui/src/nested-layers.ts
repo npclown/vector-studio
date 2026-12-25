@@ -1,17 +1,24 @@
 import {
   overridePath,
   splitOverridePath,
+  type ComponentProperty,
   type DocumentV8,
   type InstanceNodeV8,
   type NodeOverride,
   type NodeV8,
+  type PropertyRefs,
+  type PropertyValue,
+  type PropertyValues,
+  type SymbolNodeV8,
+  type SymbolSetNode,
   type TextRun,
 } from '@vector-studio/react';
 
 // V-122 contract, V122-U2: the layers of an instance at any level, as the property panel names and
 // reads them. A layer inside nested instances has the path key of the override commands (V122-K1).
 // Per field it shows the value of the outermost instance that stores one (V122-X2): the instance
-// itself, then each nested instance on the way down.
+// itself, then each nested instance on the way down. A field that none stores follows the
+// component property the layer refers to, when an instance gives it a value (V122-P4).
 
 const nodeAt = (document: DocumentV8, id: string): NodeV8 | undefined =>
   Object.hasOwn(document.nodes, id) ? document.nodes[id] : undefined;
@@ -29,6 +36,8 @@ export type NestedLayer = Readonly<{
   root: boolean;
   /** The component a nested instance shows; null for another layer. */
   shows: string | null;
+  /** The symbol that the instance above it shows, which holds the layer. */
+  source: string;
 }>;
 
 /** The instances that can store an override of the layer `ids`, outermost first, and their keys. */
@@ -51,15 +60,99 @@ function isIn(document: DocumentV8, source: string, id: string): boolean {
   return at?.id === source;
 }
 
-/** The property overrides that show on the layer `ids`, the outermost of each field. */
-function shownOverride(
+/** The component of symbol `source`: its set, or itself outside one; null for another node. */
+export function componentNode(
+  document: DocumentV8,
+  source: string,
+): SymbolNodeV8 | SymbolSetNode | null {
+  const node = nodeAt(document, source);
+  if (node?.type !== 'symbol') return node?.type === 'symbolSet' ? node : null;
+  const parent = nodeAt(document, node.parent);
+  return parent?.type === 'symbolSet' ? parent : node;
+}
+
+/** The type of property that each reference of a layer names (V122-P2). */
+export const REF_KINDS = { text: 'text', visible: 'boolean', symbol: 'instanceSwap' } as const;
+
+/** The type of property that `value` sets (V122-P3). */
+const kindOf = (value: PropertyValue): ComponentProperty['type'] =>
+  typeof value === 'string' ? 'text' : typeof value === 'boolean' ? 'boolean' : 'instanceSwap';
+
+/** The value of `property` in `values`, or null without one of its type (V122-P3). */
+export function valueOf(
+  values: PropertyValues | undefined,
+  property: ComponentProperty,
+): PropertyValue | null {
+  const value = stored(values, property.id);
+  return value !== undefined && kindOf(value) === property.type ? value : null;
+}
+
+/** Whether `field` of layer `node` follows `property` (V122-P2). */
+export const refersTo = (
+  node: NodeV8,
+  field: keyof PropertyRefs,
+  property: ComponentProperty,
+): boolean =>
+  'propertyRefs' in node &&
+  node.propertyRefs?.[field] === property.id &&
+  property.type === REF_KINDS[field] &&
+  (field === 'visible' || node.type === (field === 'text' ? 'text' : 'instance'));
+
+/**
+ * The property values the instance that `ids` names shows, itself for `[]`: the outermost of each
+ * property (V122-P4), without those of `instance` itself when `inner`.
+ */
+export function shownValues(
   document: DocumentV8,
   instance: InstanceNodeV8,
   ids: readonly string[],
+  inner = false,
+): PropertyValues {
+  if (ids.length === 0) return inner ? {} : (instance.properties ?? {});
+  const node = nodeAt(document, ids.at(-1)!);
+  return holders(document, instance, ids)
+    .slice(inner ? 1 : 0)
+    .reduceRight<PropertyValues>(
+      (shown, [holder, key]) => ({ ...shown, ...stored(holder.overrides, key)?.properties }),
+      { ...(node?.type === 'instance' ? node.properties : undefined) },
+    );
+}
+
+/** The value that `field` of the layer `ids` takes from the instance above it, or null. */
+function boundValue(
+  document: DocumentV8,
+  instance: InstanceNodeV8,
+  source: string,
+  ids: readonly string[],
+  field: keyof PropertyRefs,
+): PropertyValue | null {
+  const node = nodeAt(document, ids.at(-1)!)!;
+  const property = componentNode(document, source)?.properties?.find((entry) =>
+    refersTo(node, field, entry),
+  );
+  return property === undefined
+    ? null
+    : valueOf(shownValues(document, instance, ids.slice(0, -1)), property);
+}
+
+/**
+ * The property overrides that show on the layer `ids` of component `source`, the outermost of each
+ * field, over what the instance's property values set.
+ */
+function shownOverride(
+  document: DocumentV8,
+  instance: InstanceNodeV8,
+  source: string,
+  ids: readonly string[],
 ): NodeOverride {
+  const visible = boundValue(document, instance, source, ids, 'visible');
+  const symbol = boundValue(document, instance, source, ids, 'symbol');
   return holders(document, instance, ids).reduceRight<NodeOverride>(
     (shown, [holder, key]) => ({ ...shown, ...stored(holder.overrides, key) }),
-    {},
+    {
+      ...(typeof visible === 'boolean' ? { visible } : {}),
+      ...(typeof symbol === 'object' && symbol !== null ? { symbol: symbol.symbol } : {}),
+    },
   );
 }
 
@@ -73,11 +166,16 @@ export function nestedLayer(document: DocumentV8, id: string, key: string): Nest
   for (const [index, layer] of ids.entries()) {
     const node = nodeAt(document, layer);
     if (source === null || node === undefined || !isIn(document, source, layer)) return null;
-    const override = shownOverride(document, instance, ids.slice(0, index + 1));
+    const at = ids.slice(0, index + 1);
+    const override = shownOverride(document, instance, source, at);
     const shows: string | null = node.type === 'instance' ? (override.symbol ?? node.symbol) : null;
-    const { symbol: _symbol, ...props } = override;
+    const { symbol: _symbol, properties: _properties, ...props } = override;
     void _symbol;
-    found = { node: { ...node, ...props } as NodeV8, root: layer === source, shows };
+    void _properties;
+    const values = node.type === 'instance' ? shownValues(document, instance, at) : {};
+    const properties = Object.keys(values).length === 0 ? {} : { properties: values };
+    const seen = { ...node, ...props, ...properties } as NodeV8;
+    found = { node: seen, root: layer === source, shows, source };
     source = shows;
   }
   return found;
@@ -92,11 +190,13 @@ export function nestedRuns(
   const layer = nestedLayer(document, id, key);
   const instance = nodeAt(document, id);
   if (layer?.node.type !== 'text' || instance?.type !== 'instance') return null;
-  for (const [holder, name] of holders(document, instance, splitOverridePath(key))) {
+  const ids = splitOverridePath(key);
+  for (const [holder, name] of holders(document, instance, ids)) {
     const override = stored(holder.textOverrides, name);
     if (override !== undefined) return override.runs;
   }
-  return layer.node.runs;
+  const text = boundValue(document, instance, layer.source, ids, 'text');
+  return typeof text === 'string' ? [{ ...layer.node.runs[0]!, text }] : layer.node.runs;
 }
 
 /** The names of the layers a key goes through, for a row that stands apart from the list. */

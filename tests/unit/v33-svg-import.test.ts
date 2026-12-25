@@ -577,7 +577,8 @@ describe('V33-A03 mapping', () => {
     expect(calls).toBe(1);
     // The same path drawn a few times imports.
     expect(svgToFragment(svg(`<path d="${d}"/><use href="#x"/>`)).ok).toBe(true);
-  });
+    // Megabytes of input, 2 to 3 s on CI's runner alone; the limit is no claim on the time.
+  }, 30_000);
 
   it('detects SVG past a quoted ] in an entity value and reports inherited font weight', () => {
     expect(isSvgText('<!DOCTYPE svg [<!ENTITY a "x]y">]><svg>')).toBe(true);

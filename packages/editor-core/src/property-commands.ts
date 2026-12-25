@@ -9,12 +9,14 @@ import {
   type ComponentPropertyType,
   type DocumentV8,
   type InstanceNodeV8,
+  type NodeV8,
   type PropertyRefs,
   type PropertyValue,
   type SymbolNodeV8,
   type SymbolSetNode,
 } from '@vector-studio/model';
 import {
+  definedPropertyIds,
   definitionHolder,
   definitionsOf,
   filteredRefs,
@@ -26,13 +28,7 @@ import {
   withRefs,
 } from './component-properties.js';
 import { Draft, fail, type Failure } from './draft.js';
-import {
-  freshPropertyId,
-  nodeOf,
-  success,
-  type EditContext,
-  type EditResult,
-} from './edit-support.js';
+import { nodeOf, success, type EditContext, type EditResult } from './edit-support.js';
 import {
   carryShown,
   layerAt,
@@ -103,12 +99,14 @@ function nameFailure(
 }
 
 /**
- * `addComponentProperty { id, name, kind }` (V122-P5; `kind` is the definition's `type`, a key the
- * command itself uses): the checks in order are the shape (`editor.invalid-command` at `/id`,
- * `/name` or `/kind`), `editor.unknown-node`, `editor.not-a-symbol`, `editor.invalid-property` (a
- * full list, at `/name`), the model's codes for the name, then the drawn ID:
- * `editor.duplicate-id`, or `editor.invalid-property` at `/id` for one that V122-P1 refuses.
- * Returns the property's ID in `ids`.
+ * `addComponentProperty { id, name, kind, ref? }` (V122-P5; `kind` is the definition's `type`, a
+ * key the command itself uses): the checks in order are the shape (`editor.invalid-command` at `/id`,
+ * `/name`, `/kind`, `/ref`, `/ref/node` or `/ref/field`), `editor.unknown-node`,
+ * `editor.not-a-symbol`, `editor.invalid-property` (a full list, at `/name`), the model's codes for
+ * the name, those of `setPropertyRef` for `ref` (at `/ref/node`, `/ref/field`, and `/kind` for a type
+ * the field does not take), the depth and expansion checks, then the drawn ID (`withPropertyIds`):
+ * `editor.duplicate-id`, or `editor.invalid-property` at `/id` for one that V122-P1 refuses. Returns
+ * the property's ID in `ids`.
  */
 export function addComponentProperty(
   document: DocumentV8,
@@ -116,10 +114,15 @@ export function addComponentProperty(
   context: EditContext,
   finish: Finish,
 ): EditResult {
-  const { id: owner, name, kind } = command;
+  const { id: owner, name, kind, ref } = command;
   const shape = notString(command, ['id', 'name']);
   if (shape !== null) return shape;
   if (!KINDS.includes(kind)) return fail('editor.invalid-command', '/kind');
+  if (ref !== undefined) {
+    if (typeof ref !== 'object' || ref === null) return fail('editor.invalid-command', '/ref');
+    if (typeof ref.node !== 'string') return fail('editor.invalid-command', '/ref/node');
+    if (!isRefField(ref.field)) return fail('editor.invalid-command', '/ref/field');
+  }
   const component = componentOf(document, owner);
   if ('ok' in component) return component;
   const properties = ownDefinitions(component);
@@ -128,12 +131,64 @@ export function addComponentProperty(
   }
   const refused = nameFailure(document, component, properties.length, name);
   if (refused !== null) return refused;
-  const id = freshPropertyId(document, context.ids);
-  if (typeof id !== 'string') return id;
+  const id = standInId(document);
   const draft = new Draft(document);
   draft.set(withDefinitions(component, [...properties, { id, name, type: kind }]));
+  if (ref !== undefined) {
+    const layer = layerOf(document, ref.node, context);
+    if ('ok' in layer) return fail(layer.code, `/ref${layer.path ?? '/node'}`);
+    if (definitionHolder(nodesOf(document), layer.source)?.id !== component.id) {
+      return fail('editor.invalid-property', '/ref/node');
+    }
+    if (!propertyRefFits(ref.field, layer.node.type)) {
+      return fail('editor.invalid-property', '/ref/field');
+    }
+    if (REF_TYPES[ref.field] !== kind) return fail('editor.invalid-property', '/kind');
+    draft.set(withRefs(layer.node, { ...layer.node.propertyRefs, [ref.field]: id }));
+  }
   const result = success(finish(draft), draft, []);
-  return result.ok ? { ...result, ids: [id] } : result;
+  return result.ok ? { ...result, ids: [id], properties: [id] } : result;
+}
+
+/** An ID nothing in `document` has, for a property whose own is drawn after every check. */
+function standInId(document: DocumentV8): string {
+  const nodes = Object.values(document.nodes);
+  const taken = definedPropertyIds(nodes);
+  // References and values may name a property that no component has (V122-P2, P3).
+  for (const node of nodes) {
+    if ('propertyRefs' in node) {
+      for (const id of Object.values(node.propertyRefs ?? {})) taken.add(id);
+    }
+  }
+  let n = 1;
+  while (taken.has(`pending-property-${n}`)) n += 1;
+  return `pending-property-${n}`;
+}
+
+const isRefField = (field: unknown): field is keyof PropertyRefs =>
+  typeof field === 'string' && Object.hasOwn(REF_TYPES, field);
+
+type RefLayer = Exclude<NodeV8, SymbolNodeV8 | SymbolSetNode>;
+
+/**
+ * The layer `id` of the active page inside a component, with the symbol that holds it, or V122-P6's
+ * failure.
+ */
+function layerOf(
+  document: DocumentV8,
+  id: string,
+  context: EditContext,
+): Readonly<{ node: RefLayer; source: string }> | Failure {
+  const tree = documentTree(document);
+  const node = nodeOf(document, id);
+  if (node === undefined || pageOf(tree, id) !== context.activePage) {
+    return fail('editor.unknown-node');
+  }
+  const source = holdingSource(tree, id);
+  if (source === undefined || node.type === 'symbol' || node.type === 'symbolSet') {
+    return fail('editor.invalid-property', '/node');
+  }
+  return { node, source };
 }
 
 /** The definition `property` of the component `id`, with its component, or a failure. */
@@ -235,21 +290,13 @@ export function setPropertyRef(
 ): EditResult {
   const { node: id, field, property } = command;
   if (typeof id !== 'string') return fail('editor.invalid-command', '/node');
-  if (typeof field !== 'string' || !Object.hasOwn(REF_TYPES, field)) {
-    return fail('editor.invalid-command', '/field');
-  }
+  if (!isRefField(field)) return fail('editor.invalid-command', '/field');
   if (property !== null && typeof property !== 'string') {
     return fail('editor.invalid-command', '/property');
   }
-  const tree = documentTree(document);
-  const node = nodeOf(document, id);
-  if (node === undefined || pageOf(tree, id) !== context.activePage) {
-    return fail('editor.unknown-node');
-  }
-  const source = holdingSource(tree, id);
-  if (source === undefined || node.type === 'symbol' || node.type === 'symbolSet') {
-    return fail('editor.invalid-property', '/node');
-  }
+  const layer = layerOf(document, id, context);
+  if ('ok' in layer) return layer;
+  const { node, source } = layer;
   if (!propertyRefFits(field, node.type)) return fail('editor.invalid-property', '/field');
   const known = (entry: ComponentProperty) =>
     entry.id === property && entry.type === REF_TYPES[field];

@@ -41,6 +41,15 @@ export const MENU_STYLE = { width: '100%', minWidth: 0 } as const;
 /** A captioned control's own style: it fills the width its caption's box gets. */
 const FILL = { width: '100%', minWidth: 0, boxSizing: 'border-box' } as const;
 
+/** A caption stays on one line; one that the document names (V122-U5) is cut short. */
+const CAPTION_STYLE = {
+  fontSize: 11,
+  opacity: 0.7,
+  whiteSpace: 'nowrap',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+} as const;
+
 /**
  * V62-N1: a control with its short visible name above it. The control keeps its own `aria-label`,
  * which contains the name, so the name is hidden from assistive technology. A press on the name
@@ -74,11 +83,7 @@ export function Captioned({
         if ((event.target as Element).closest('input, select') === null) event.preventDefault();
       }}
     >
-      <span
-        aria-hidden="true"
-        data-caption=""
-        style={{ fontSize: 11, opacity: 0.7, whiteSpace: 'nowrap' }}
-      >
+      <span aria-hidden="true" data-caption="" style={CAPTION_STYLE}>
         {caption}
       </span>
       {suffix === undefined ? (
@@ -181,7 +186,10 @@ export function TextField({
     if (next !== null) sendNumber(next);
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'Enter') send();
+    // V122-U5: the Enter that ends an input method's composition commits nothing; Safari marks it by
+    // its key code alone.
+    const composing = event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
+    if (event.key === 'Enter' && !composing) send();
     const up = event.key === 'ArrowUp';
     if (number === undefined || (!up && event.key !== 'ArrowDown')) return;
     if (event.ctrlKey || event.altKey || event.metaKey || event.nativeEvent.isComposing) return;
@@ -236,6 +244,7 @@ function inTextEditFocus(node: EventTarget | null): boolean {
 export function Choice<T extends string>({
   label,
   value,
+  none,
   options,
   disabled = false,
   format,
@@ -247,6 +256,8 @@ export function Choice<T extends string>({
 }: {
   label: string;
   value: T | null;
+  /** What no value stands for, as a disabled option in place of "mixed". */
+  none?: string;
   options: readonly T[];
   disabled?: boolean;
   /** The text of an option; default the value itself. */
@@ -268,7 +279,7 @@ export function Choice<T extends string>({
     <Captioned caption={caption} {...(width === undefined ? {} : { width })}>
       <select
         aria-label={label}
-        data-mixed={value === null ? 'true' : undefined}
+        data-mixed={value === null && none === undefined ? 'true' : undefined}
         value={value ?? ''}
         disabled={disabled}
         style={caption === undefined || plain ? undefined : FILL}
@@ -282,7 +293,7 @@ export function Choice<T extends string>({
       >
         {value === null && (
           <option value="" disabled>
-            mixed
+            {none ?? 'mixed'}
           </option>
         )}
         {options.map((option) => (
@@ -294,6 +305,14 @@ export function Choice<T extends string>({
     </Captioned>
   );
 }
+
+/** A titled group of the property panel. */
+export const Section = ({ legend, children }: { legend: string; children: ReactNode }) => (
+  <fieldset>
+    <legend>{legend}</legend>
+    {children}
+  </fieldset>
+);
 
 /** A colour's text field and its picker, which stay on one line (V-62). */
 export const ColourPair = ({ children }: { children: ReactNode }) => (
