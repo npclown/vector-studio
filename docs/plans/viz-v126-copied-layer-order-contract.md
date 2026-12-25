@@ -26,7 +26,7 @@ Unchanged: a copy put into an F that existed before is a candidate; V125-D5; the
 
 ## 3. Out of scope
 
-In an F that existed before, the same reordering remains whenever no visible child of F is left outside the moved, grouped or wrapped ones, because V-34 then puts them at the end of `children`: a nudge or drag of the only visible child (`a h` becomes `h a`) or of all of them, and `groupNodes` or `addAutoLayout` on all of them inside F (`h i Group`). These are drops into an existing order, not copies; recorded as a possible next item.
+In an F that existed before, the same reordering remains whenever no visible child of F is left outside the moved, grouped or wrapped ones, because V-34 then puts them at the end of `children`: a nudge or drag of the only visible child (`a h` becomes `h a`) or of all of them, and `groupNodes` or `addAutoLayout` on all of them inside F (`h i Group`). These are drops into an existing order, not copies; taken up by [V-127](viz-v127-drop-keeps-hidden-contract.md).
 
 ## 4. Acceptance
 
