@@ -78,7 +78,7 @@ Headed run on the main PC, 2026-12-25 14:01 to 14:04 KST, at 668471f (the later 
 
 ## 2026-12-25, second round: A08 under load
 
-Item V-121, for V34-Q8 of the contract. After V-119 merged, one of four runs of `pnpm check` and the whole unit suite in the cloud failed A08: the nest at 1.0196 ms against 1 ms. The ways of timing below were computed from the same passes of one run of the test with temporary logging (not committed), `main` d4bdcb2, cloud container, Node 24.22.1, other sessions' load not controlled. Nest command in ms:
+Item V-123, for V34-Q8 of the contract. After V-119 merged, one of four runs of `pnpm check` and the whole unit suite in the cloud failed A08: the nest at 1.0196 ms against 1 ms. The ways of timing below were computed from the same passes of one run of the test with temporary logging (not committed), `main` d4bdcb2, cloud container, Node 24.22.1, other sessions' load not controlled. Nest command in ms:
 
 | Run | Q7: median of passes 31 to 35 | (b): median of passes 101 to 105 | (a): lowest of five medians, passes 31 to 55 |
 | --- | ---: | ---: | ---: |
@@ -104,3 +104,36 @@ The independent review of V34-Q8 measured the same three ways with its own copy 
 | Beside 16 of them, 4 runs | 0.457 to 12.759 | 0.405 to 0.792 | 0.336 to 0.597 |
 
 In the run of 12.759 ms the five group medians were 12.76, 0.79, 0.86, 0.89 and 16.39 ms. For the 1,000-participant pass, method (a) gave 0.931 to 1.077 ms with the read cache and 1.691 to 1.847 ms without it.
+
+### Acceptance of V-123 (2026-12-25)
+
+Same container and Node, test of commit a8ba64d; exploratory numbers, as above. "First group" is Q7's value in the same run.
+
+**(1) Ten consecutive runs of the whole unit suite** (`npx vitest run --reporter=verbose`, one after another): 10 of 10 passed, 402 files and 8,839 tests each. The highest nest value is 0.498 ms, against the margin of 0.8 ms. In run 5 Q7's method would have failed with 1.710 ms. ms:
+
+| Run | Nest | Nest, first group | 1,000 participants | 1,000 participants, first group |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 0.403 | 0.445 | 1.336 | 1.394 |
+| 2 | 0.392 | 0.510 | 1.393 | 1.654 |
+| 3 | 0.372 | 0.424 | 1.377 | 1.379 |
+| 4 | 0.423 | 0.750 | 1.357 | 1.357 |
+| 5 | 0.498 | 1.710 | 1.380 | 1.382 |
+| 6 | 0.422 | 0.912 | 1.432 | 2.314 |
+| 7 | 0.386 | 0.857 | 1.375 | 1.375 |
+| 8 | 0.389 | 0.483 | 1.378 | 1.428 |
+| 9 | 0.379 | 0.485 | 1.343 | 1.375 |
+| 10 | 0.387 | 0.439 | 1.342 | 1.342 |
+
+Three runs alone, before those: nest 0.389, 0.358, 0.537 ms (first group 0.526, 0.775, 0.677) and 1,000 participants 0.953, 0.960, 1.404 ms; all passed.
+
+**(2) V-119's read cache taken out** (`node-table.ts` of 15536d5, not committed), alone, interleaved: 1,000 participants 0.948, 0.984, 0.966 ms with the cache and 1.732, 1.779, 1.695 ms without it. The middle values differ by a factor of 1.79 (at least 1.4 asked). The test still passes without the cache, as V34-Q8 says: the value shows such a slowdown, the bound does not catch it.
+
+**(3) The nest's command made slower by a known factor** (a wait at the end of `Editor.execute` in proportion to the time the command took, not committed), alone, interleaved:
+
+| Factor | Nest, three runs | Middle | Against factor 1 | Test |
+| ---: | ---: | ---: | ---: | --- |
+| 1 | 0.435, 0.643, 0.392 ms | 0.435 ms | 1 | 3 of 3 pass |
+| 2 | 0.721, 0.788, 0.758 ms | 0.758 ms | 1.74 | 3 of 3 pass |
+| 3 | 1.381, 1.212, 1.110 ms | 1.212 ms | 2.79 | 3 of 3 fail |
+
+Both ratios are within 25% of the factor. The wait imitates a command that is slower throughout; it does not show how a slowdown of one part would read.
