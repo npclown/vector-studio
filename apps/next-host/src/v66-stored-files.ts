@@ -8,7 +8,10 @@ import {
 } from '@vector-studio/persistence-idb';
 import {
   attachPersistence,
+  isNewerCode,
   loadEnvelope,
+  NEWER_FILE_STATUS,
+  newerFileText,
   PERSIST_DATABASE_NAME,
   type OpenedStore,
   type PersistenceCode,
@@ -41,6 +44,8 @@ type Failure = Readonly<{
   ok: false;
   code: PersistenceCode | 'file.busy' | 'file.missing' | 'file.current' | 'file.name-not-saved';
   path: string;
+  /** V121-H2: the name of the stored file a newer-version code is about. */
+  name?: string;
 }>;
 /** Work would be lost; `document` is what "Leave" then covers (V66-H7). */
 export type Unsaved = Readonly<{ ok: false; code: 'file.unsaved'; document: DocumentV8 }>;
@@ -81,7 +86,41 @@ export type StoredFilesOptions = Pick<
   now?: () => number;
 };
 
-const fail = (code: Failure['code'], path = ''): Failure => ({ ok: false, code, path });
+const fail = (code: Failure['code'], path = '', name?: string): Failure => ({
+  ok: false,
+  code,
+  path,
+  ...(name === undefined ? {} : { name }),
+});
+
+type Failed = Readonly<{ code: string; path: string; name?: string }>;
+
+/** V121-H2, H5: the sentence for a newer version's file, stored (it has a name) or from disk. */
+const newerText = ({ name }: Failed): string =>
+  name === undefined ? NEWER_FILE_STATUS : newerFileText(name);
+
+/** The Files dialog's sentence for a failure. */
+export const failureText = (failure: Failed): string =>
+  isNewerCode(failure.code)
+    ? newerText(failure)
+    : failure.code === 'file.missing'
+      ? 'This file is no longer in this browser.'
+      : failure.code === 'file.name-not-saved'
+        ? 'The browser did not store the name.'
+        : failure.code === 'persistence.conflict'
+          ? 'Another tab has saved this file since. It was not deleted.'
+          : `That did not work: ${failure.code} ${failure.path}`.trimEnd();
+
+/** The file status after a change of file: empty or `opened`, the M5 `error code path`, or V-121's sentence. */
+export const fileStatusText = (
+  result: Readonly<{ ok: true }> | (Failed & Readonly<{ ok: false }>),
+  done = '',
+): string =>
+  result.ok
+    ? done
+    : isNewerCode(result.code)
+      ? newerText(result)
+      : `error ${result.code} ${result.path}`.trimEnd();
 
 /** Random, so that two tabs never pick the same key; `randomUUID` needs a secure context. */
 function randomKey(): string {
@@ -332,7 +371,7 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
     // A new store knows an absent entry, so an entry that is there again is a conflict.
     const written = await open.store.write(envelope);
     open.store.close();
-    if (!written.ok) return fail(written.code, written.path);
+    if (!written.ok) return fail(written.code, written.path, record.name ?? UNTITLED);
     // The same document was there again: a record beside it is the other tab's.
     if (!written.written && Object.keys(records.get(at)).length > 0) return { ok: true };
     return records.update(at, record) ? { ok: true } : fail('file.name-not-saved');
@@ -378,6 +417,11 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
           return read.ok ? fail('file.missing') : fail(read.code, read.path);
         }
         const record = records.get(at);
+        // V121-H2: a newer version's file is not opened, not even as a blank canvas.
+        if (!read.ok && isNewerCode(read.code)) {
+          closeStore(opened);
+          return fail(read.code, read.path, record.name ?? UNTITLED);
+        }
         return {
           key: at,
           name: record.name ?? UNTITLED,
@@ -421,12 +465,19 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
         store.close();
         return read.ok ? fail('file.missing') : fail(read.code, read.path);
       }
+      const named = (): string => records.get(at).name ?? UNTITLED;
+      // V121-H3: a newer version's file is not offered for deletion.
+      if (!read.ok && isNewerCode(read.code)) {
+        store.close();
+        return fail(read.code, read.path, named());
+      }
       const envelope = read.ok ? read.envelope : null;
       const confirm = async (): Promise<Removed> => {
         if (at === key) return fail('file.current');
         const cleared = await store.clear();
         store.close();
-        if (!cleared.ok) return fail(cleared.code, cleared.path);
+        // A newer tab saved the file since the question (V121-F5): it is kept.
+        if (!cleared.ok) return fail(cleared.code, cleared.path, named());
         const record = records.get(at);
         records.remove(at);
         return { ok: true, undo: envelope === null ? null : () => putBack(at, envelope, record) };

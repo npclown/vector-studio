@@ -51,11 +51,15 @@ describe('schema v8 scaffold', () => {
 
   it('rejects v7 and v9 where only the latest version is read', () => {
     const input = v7();
+    // V121-F3: 9 is a newer version's for a document; a fragment keeps its code.
+    const newer = { ...unsupported, code: 'document.newer-version' };
     for (const version of [7, 9]) {
-      expect(validateDocument({ ...input, schemaVersion: version })).toEqual(unsupported);
+      expect(validateDocument({ ...input, schemaVersion: version })).toEqual(
+        version === 9 ? newer : unsupported,
+      );
       expect(validateFragmentTree({ ...input, schemaVersion: version })).toEqual(unsupported);
     }
-    expect(parseDocument(JSON.stringify({ ...input, schemaVersion: 9 }))).toEqual(unsupported);
+    expect(parseDocument(JSON.stringify({ ...input, schemaVersion: 9 }))).toEqual(newer);
   });
 
   it('reads a v7 document inside a persistence envelope', () => {

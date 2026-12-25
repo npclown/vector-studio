@@ -255,6 +255,8 @@ describe('P5-A07 validation codes', () => {
       'document.invalid-mask-source',
       'document.invalid-symbol',
       'document.invalid-variant',
+      // V-121.
+      'document.newer-version',
     ]);
   });
 

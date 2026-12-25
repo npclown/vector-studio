@@ -122,7 +122,8 @@ function StudioStatus({
         </span>
         {scopeName === null ? null : <span>Inside {scopeName} (Esc to leave)</span>}
         {persistence}
-        {file === '' ? null : <span>File {file}</span>}
+        {/* V-121: a status that is a whole sentence (a newer version's file) stands alone. */}
+        {file === '' ? null : <span>{/^[A-Z“]/u.test(file) ? file : `File ${file}`}</span>}
         {[
           ...new Set([...errors, ...panelErrors.map((error) => `${error.code} ${error.panel}`)]),
         ].map((error) => (

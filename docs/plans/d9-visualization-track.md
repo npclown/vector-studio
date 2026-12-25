@@ -131,6 +131,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-116 | A document command costs less as a page grows: an edit no longer copies and re-freezes every node (coordinator's backlog pick, 2026-12-25; no behaviour or format change); acceptance: `tests/unit/v116-node-table.test.ts` and `pnpm check` | Light | Done | Done 2026-12-25 ([#686](https://github.com/npclown/vector-studio/pull/686)), headed Chrome and Edge 92/92; [record](../evidence/v116/record.md) |
 | V-117 | The layer row menu and the canvas menu group items in submenus (Copy/Paste as, Select same, Arrange, Path, Component), so that they fit a window 720 px high; the submenus work by keyboard | Full | Done | Done 2026-12-25 (#688), headed Chrome and Edge 100 passed, 0 failed; [contract and record](viz-v117-menu-submenus-contract.md#6-limits-and-record) |
 | V-118 | A submenu of the right click menus stays open while the pointer moves diagonally toward it across other items; acceptance check: unit V118-A01 and browser V118-A02 in `test:v96-layer-search-menu` | Light | Done | [V118-P1 and record](viz-v117-menu-submenus-contract.md#6-limits-and-record) |
+| V-121 | A document saved by a newer version is told apart (a format revision beside schema v8), kept, and never offered for discard, delete or overwrite; the rule for later format additions (coordinator's pick, 2026-12-25) | Full | Implemented, headed run and merge pending | [contract and record](viz-v121-newer-documents-contract.md#10-record) |
 
 ## V-1: path appearance editing
 

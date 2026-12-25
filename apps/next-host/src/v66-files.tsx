@@ -2,8 +2,11 @@ import { useEditor } from '@vector-studio/react';
 import { clearInstanceFocus } from '@vector-studio/ui';
 import type { DocumentV8 } from '@vector-studio/editor-core';
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { isNewerCode } from './m5-persistence';
 import { ignoreRepeat } from './v51-new-file-button';
 import {
+  failureText,
+  fileStatusText,
   MAX_NAME_LENGTH,
   UNTITLED,
   type FileResult,
@@ -29,15 +32,6 @@ const focusCanvas = () =>
   document
     .querySelector<HTMLElement>('.vs-studio .vs-canvas canvas')
     ?.focus({ preventScroll: true });
-
-const failureText = ({ code, path }: { code: string; path: string }) =>
-  code === 'file.missing'
-    ? 'This file is no longer in this browser.'
-    : code === 'file.name-not-saved'
-      ? 'The browser did not store the name.'
-      : code === 'persistence.conflict'
-        ? 'Another tab has saved this file since. It was not deleted.'
-        : `That did not work: ${code} ${path}`.trimEnd();
 
 /** V66-H7: runs changes of file and asks before unsaved work is lost. */
 export function useFileChanges({
@@ -72,7 +66,7 @@ export function useFileChanges({
     dialog.current?.close();
     const result = await run(asked.change, asked.document);
     if (result === null) return;
-    onFileStatus(result.ok ? '' : `error ${result.code} ${result.path}`.trimEnd());
+    onFileStatus(fileStatusText(result));
     if (result.ok) focusCanvas();
   };
   return {
@@ -306,18 +300,22 @@ export function FileSection({
     }));
     if (done === null) return;
     const { result, listed } = done;
-    const taken = !result.ok && result.code === 'persistence.conflict';
+    // V121-H3: a newer version's copy is there again; Undo ends as for a conflict.
+    const newer = !result.ok && isNewerCode(result.code);
+    const taken = !result.ok && (newer || result.code === 'persistence.conflict');
     const unnamed = !result.ok && result.code === 'file.name-not-saved';
     setMessage(
-      taken
-        ? 'Another tab has stored this file again. That version was kept.'
-        : unnamed
-          ? `The file is back as “${UNTITLED}”. The browser did not store its name.`
-          : !result.ok
-            ? failureText(result)
-            : listed.ok
-              ? ''
-              : failureText(listed),
+      newer
+        ? failureText(result)
+        : taken
+          ? 'Another tab has stored this file again. That version was kept.'
+          : unnamed
+            ? `The file is back as “${UNTITLED}”. The browser did not store its name.`
+            : !result.ok
+              ? failureText(result)
+              : listed.ok
+                ? ''
+                : failureText(listed),
     );
     if (listed.ok) setList(listed.files);
     if (!result.ok && !taken && !unnamed) return;

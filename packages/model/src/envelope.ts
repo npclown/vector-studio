@@ -1,5 +1,5 @@
 import { MAX_DEPTH, scanJson } from './json-scan.js';
-import { isValidId, validateAnyDocument, type ModelErrorCode } from './parse.js';
+import { isValidId, newerDocument, validateAnyDocument, type ModelErrorCode } from './parse.js';
 import { orderedDocument } from './serialize.js';
 import type { DocumentV8 } from './types.js';
 
@@ -16,6 +16,8 @@ export const ENVELOPE_ERROR_CODES = [
   'envelope.unsupported-version',
   'envelope.invalid-field',
   'envelope.unknown-page',
+  // V-121 contract, F3: an envelope version above this build's.
+  'envelope.newer-version',
 ] as const;
 
 export type EnvelopeErrorCode = (typeof ENVELOPE_ERROR_CODES)[number];
@@ -56,7 +58,10 @@ export function parseEnvelope(text: string): EnvelopeResult {
   }
   // (2) A plain object.
   if (!isPlainObject(value)) return { ok: false, code: 'envelope.invalid-field', path: '' };
-  // (3) The envelope version: missing or not exactly 1.
+  // (3) The envelope version: missing or not exactly 1. Then V121-F3: a newer document, before
+  // anything else of it or of the envelope is judged.
+  const later = newerEnvelope(value);
+  if (later !== null) return later;
   if (value.envelopeVersion !== ENVELOPE_VERSION) {
     return { ok: false, code: 'envelope.unsupported-version', path: '/envelopeVersion' };
   }
@@ -100,6 +105,40 @@ export function parseEnvelope(text: string): EnvelopeResult {
     return { ok: false, code: 'envelope.unknown-page', path: '/lastOpenPageId' };
   }
   return { ok: true, envelope: { document: result.document, lastOpenPageId } };
+}
+
+type Newer = Readonly<{
+  ok: false;
+  code: 'envelope.newer-version' | 'document.newer-version';
+  path: string;
+}>;
+
+/** The newer-version answer of an envelope value, or null; it judges nothing else. */
+function newerEnvelope(value: Record<string, unknown>): Newer | null {
+  const version = value.envelopeVersion;
+  if (Number.isInteger(version) && (version as number) > ENVELOPE_VERSION) {
+    return { ok: false, code: 'envelope.newer-version', path: '/envelopeVersion' };
+  }
+  if (version !== ENVELOPE_VERSION) return null;
+  const document = newerDocument(value.document);
+  return document === null
+    ? null
+    : { ok: false, code: 'document.newer-version', path: `/document${document.path}` };
+}
+
+/**
+ * V121-F3: whether an envelope text was saved by a newer version, as the code and path
+ * `parseEnvelope` answers for it, or null. Nothing else about the text is checked, so null says
+ * only that it is not newer (V121-F5 asks this about an entry it is about to refuse).
+ */
+export function newerFormat(text: string): Newer | null {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  return isPlainObject(value) ? newerEnvelope(value) : null;
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
