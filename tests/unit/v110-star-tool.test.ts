@@ -348,17 +348,20 @@ describe('V110-A04 the arrow keys of the star panel', () => {
     ['points', 'abc', 'ArrowUp', false, '6'],
     ['points', '', 'ArrowDown', false, '4'],
     ['points', '5', 'Enter', false, null],
-    ['innerRatio', '0.5', 'ArrowUp', false, '0.51'],
-    ['innerRatio', '0.5', 'ArrowDown', false, '0.49'],
-    ['innerRatio', '0.5', 'ArrowUp', true, '0.6'],
-    ['innerRatio', '0.95', 'ArrowUp', true, '0.99'],
-    ['innerRatio', '0.01', 'ArrowDown', false, '0.01'],
-    ['innerRatio', '0.382', 'ArrowUp', false, '0.39'],
-    ['innerRatio', '7', 'ArrowDown', false, '0.99'],
+    // V-114: the inner ratio is in percent.
+    ['innerRatio', '50', 'ArrowUp', false, '51'],
+    ['innerRatio', '50', 'ArrowDown', false, '49'],
+    ['innerRatio', '50', 'ArrowUp', true, '60'],
+    ['innerRatio', '95', 'ArrowUp', true, '99'],
+    ['innerRatio', '1', 'ArrowDown', false, '1'],
+    ['innerRatio', '38.2', 'ArrowUp', false, '39.2'],
+    ['innerRatio', '700', 'ArrowDown', false, '99'],
+    ['innerRatio', '25*2', 'ArrowUp', false, '51'],
+    ['innerRatio', 'abc', 'ArrowUp', false, '51'],
     // The range's end never moves a value against the arrow.
-    ['innerRatio', '0.995', 'ArrowUp', false, null],
-    ['innerRatio', '0.005', 'ArrowDown', false, null],
-    ['innerRatio', '0.995', 'ArrowDown', false, '0.99'],
+    ['innerRatio', '99.5', 'ArrowUp', false, null],
+    ['innerRatio', '0.5', 'ArrowDown', false, null],
+    ['innerRatio', '99.5', 'ArrowDown', false, '98.5'],
     ['points', '40', 'ArrowUp', false, null],
     ['points', '40', 'ArrowDown', false, '32'],
   ])('%s "%s" %s shift %s gives %s', (field, text, name, shift, expected) => {
@@ -368,7 +371,7 @@ describe('V110-A04 the arrow keys of the star panel', () => {
   it('gives text the star accepts', () => {
     for (const field of ['points', 'innerRatio'] as const) {
       for (const name of ['ArrowUp', 'ArrowDown']) {
-        let text = String(data[field]);
+        let text = String(panel.starFieldValue(data, field));
         for (let i = 0; i < 120; i += 1) {
           text = panel.starFieldStep(data, field, text, name, i % 7 === 0) ?? text;
           expect(panel.starFieldEdit('n1', data, field, text).invalid).toBe(false);

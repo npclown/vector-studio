@@ -218,7 +218,7 @@ describe('M8-N2: the ext.star sample panel', () => {
     ok(target, points.command!);
     const after = star.starData(target.query({ type: 'node', id: id! }))!;
     expect(after).toEqual({ points: 7, innerRatio: 0.5 });
-    const ratio = star.starFieldEdit(id!, after, 'innerRatio', '0.25');
+    const ratio = star.starFieldEdit(id!, after, 'innerRatio', '25');
     expect(ratio.command).toEqual({
       type: 'setNodeProps',
       id,
@@ -239,7 +239,8 @@ describe('M8-N2: the ext.star sample panel', () => {
         command: null,
       });
     }
-    for (const text of ['0', '1', '-0.1', 'NaN']) {
+    // V-114: the inner ratio is typed in percent.
+    for (const text of ['0', '100', '-10', 'NaN']) {
       expect(star.starFieldEdit(id!, after, 'innerRatio', text), text).toEqual({
         invalid: true,
         command: null,
@@ -271,7 +272,7 @@ describe('M8-N2: the ext.star sample panel', () => {
       /<input type="text" aria-label="Points" aria-invalid="false" size="6" value="5"\/>/u,
     );
     expect(one).toMatch(
-      /<input type="text" aria-label="Inner ratio" aria-invalid="false" size="6" value="0.5"\/>/u,
+      /<input type="text" aria-label="Inner ratio" aria-invalid="false" size="6" value="50"\/><span aria-hidden="true">%<\/span>/u,
     );
     ok(target, { type: 'setSelection', ids: [a!, b!] });
     expect(markup(target, createElement(Panel))).toContain('select one star');
