@@ -70,7 +70,8 @@ export function useCanvasFocusReturn(root: RefObject<HTMLElement | null>): void 
     let onButton = false;
     /**
      * V-120: what had focus when the handlers of the last press were done. Focus that something
-     * gives afterwards (a menu that closes, a host's own code) is not the press's to take.
+     * gives afterwards (a host's own code) is not the press's to take; focus that falls to
+     * nowhere afterwards (a control that went away) still goes to the canvas.
      */
     let ended: { focus: Element | null } | null = null;
     const settle = (picked: boolean) => {
@@ -159,12 +160,13 @@ export function useCanvasFocusReturn(root: RefObject<HTMLElement | null>): void 
       ended = press;
       settleLater(() => {
         if (ended === press) ended = null;
-        if (document.activeElement === press.focus) settle(false);
+        const active = document.activeElement;
+        if (active === press.focus || active === null || active === document.body) settle(false);
       });
     };
     // After the handlers of the release, which can move focus themselves.
-    const onPointerUpHandled = () => {
-      if (ended !== null) ended.focus = document.activeElement;
+    const onPointerUpHandled = (event: PointerEvent) => {
+      if (ended !== null && event.button === 0) ended.focus = document.activeElement;
     };
     const onChange = ({ target }: Event) => {
       if (!pointer) return;

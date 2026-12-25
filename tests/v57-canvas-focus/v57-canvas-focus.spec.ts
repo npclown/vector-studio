@@ -337,8 +337,8 @@ test('focus given after a press ended stays, however late the press settles', as
     window.setTimeout = ((handler: () => void, delay = 0) =>
       later(handler, delay === 0 ? 1000 : delay)) as typeof window.setTimeout;
   });
-  // V57-F1 (amended by V-120): the press on an empty part of the top bar is over, and then code,
-  // not a pointer or a key, gives the focus to a layer row, as a menu that closes does.
+  // V57-F1, corrected by V-120: the press on an empty part of the top bar is over, and then code,
+  // not a pointer or a key, gives the focus to a layer row, as a host's own code can.
   await page.locator('.vs-topbar').click({ position: { x: 4, y: 4 } });
   await page.getByTestId(`layer-name-${second!}`).focus();
   await page.waitForTimeout(1200);
@@ -347,4 +347,25 @@ test('focus given after a press ended stays, however late the press settles', as
   await page.keyboard.press('Shift+F10');
   await expect(page.getByTestId('layer-context-menu')).toBeVisible();
   expect((await state(page)).selected).toBe(1);
+});
+
+test('focus that falls to nowhere after a press still goes to the canvas', async ({ page }) => {
+  await open(page);
+  // A host's button that removes itself and keeps its click to itself, so only the timer of the
+  // release settles the press (V57-F1: focus that is nowhere goes to the canvas).
+  await page.evaluate(() => {
+    const button = document.createElement('button');
+    button.dataset.testid = 'v120-gone';
+    button.textContent = 'Go';
+    button.addEventListener('click', (event) => {
+      event.stopPropagation();
+      button.remove();
+    });
+    document.querySelector('.vs-topbar')!.append(button);
+  });
+  await page.getByTestId('v120-gone').click();
+  await expect(page.getByTestId('v120-gone')).toHaveCount(0);
+  await expect.poll(() => focused(page)).toBe('canvas');
+  await page.keyboard.press('Delete');
+  expect((await state(page)).count).toBe(0);
 });
