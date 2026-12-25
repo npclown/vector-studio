@@ -202,8 +202,8 @@ export function removeComponentProperty(
   const holds = (symbol: string) => definitionHolder(nodeAt, symbol)?.id === component.id;
   for (const node of Object.values(document.nodes)) {
     if (node.type !== 'instance') continue;
-    const next = mapValues(nodeAt, node, holds, (values) =>
-      Object.hasOwn(values, property)
+    const next = mapValues(nodeAt, node, (values, shown) =>
+      Object.hasOwn(values, property) && holds(shown)
         ? sortedValues(Object.entries(values).filter(([key]) => key !== property))
         : values,
     );

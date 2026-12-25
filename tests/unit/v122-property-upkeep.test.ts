@@ -251,6 +251,44 @@ describe('V122-A25 definitions when a symbol enters or leaves a set', () => {
     expectLoads(editor);
   });
 
+  it.each([[['c0', 'outer', 'inner']], [['c0', 'inner', 'outer']]])(
+    'renews the IDs of two components at once, one swapped into the other: %j',
+    (ids) => {
+      const parts: Record<string, Spec> = {
+        c0: symbol({}, { properties: [property('s', 'First'), property('m', 'Second')] }),
+        outer: symbol(
+          { slot: instance('icon', { propertyRefs: { symbol: 's' }, frame: box(0, 0, 20, 20) }) },
+          { properties: [property('s', 'Slot', 'instanceSwap')] },
+        ),
+        inner: symbol(
+          { mark: { propertyRefs: { visible: 'm' } } },
+          { properties: [property('m', 'Mark')] },
+        ),
+      };
+      const children = Object.fromEntries(ids.map((id) => [id, parts[id]!]));
+      for (const command of [
+        { type: 'combineAsVariants', ids } as Command,
+        move(ids.slice(1), 'chips'),
+      ]) {
+        const editor = editorOn(
+          plus(base({ chips: { properties: [property('s', 'First'), property('m', 'Second')] } }), {
+            ...children,
+            i: instance('outer', {
+              properties: { s: { symbol: 'inner' } },
+              overrides: { slot: { properties: { m: false } } },
+            }),
+          }),
+        );
+        const before = drawn(documentOf(editor), 'i');
+        expect(shown(documentOf(editor), 'i', key('slot', 'mark')).visible).toBe(false);
+        oneStep(editor, command);
+        expect(drawn(documentOf(editor), 'i')).toEqual(before);
+        expect(shown(documentOf(editor), 'i', key('slot', 'mark')).visible).toBe(false);
+        expectLoads(editor);
+      }
+    },
+  );
+
   it('a failed draw of the new ID changes nothing', () => {
     let count = 0;
     const editor = createEditor({

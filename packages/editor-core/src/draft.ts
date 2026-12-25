@@ -750,15 +750,10 @@ export class Draft implements WritableTree {
       const written: NodeV8[] = [];
       for (const node of this.nodes.values()) {
         if (node.type !== 'instance') continue;
-        let next = node;
-        for (const [symbol, renewed] of names) {
-          next = mapValues(
-            nodeAt,
-            next,
-            (shown) => shown === symbol,
-            (values) => renamedValues(values, renewed),
-          );
-        }
+        const next = mapValues(nodeAt, node, (values, shown) => {
+          const renewed = names.get(shown);
+          return renewed === undefined ? values : renamedValues(values, renewed);
+        });
         if (next !== node) written.push(next);
       }
       for (const node of written) this.rewrite(node);

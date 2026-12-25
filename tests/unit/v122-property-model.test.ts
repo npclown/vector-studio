@@ -1,5 +1,6 @@
 import {
   FORMAT_REVISION,
+  MAX_TEXT_LENGTH,
   parseDocument,
   parseEnvelope,
   serializeDocument,
@@ -36,6 +37,9 @@ describe('V122-A22 component properties in a document (V122-P1 to P3)', () => {
     ['property-list-shape', '/nodes/button/properties'],
     ['property-id-empty', '/nodes/button/properties/0/id'],
     ['property-id-long', '/nodes/button/properties/0/id'],
+    ['property-id-control', '/nodes/button/properties/0/id'],
+    ['property-name-empty', '/nodes/button/properties/0/name'],
+    ['property-name-long', '/nodes/button/properties/0/name'],
     ['property-name-control', '/nodes/button/properties/0/name'],
     ['property-name-surrogate', '/nodes/button/properties/0/name'],
     ['property-type', '/nodes/button/properties/0/type'],
@@ -52,6 +56,12 @@ describe('V122-A22 component properties in a document (V122-P1 to P3)', () => {
     ['ref-symbol-on-text', '/nodes/label/propertyRefs/symbol'],
     ['ref-unknown-field', '/nodes/label/propertyRefs/opacity'],
     ['ref-value', '/nodes/label/propertyRefs/text'],
+    ['ref-empty', '/nodes/label/propertyRefs/text'],
+    ['ref-long', '/nodes/label/propertyRefs/text'],
+    ['ref-shape', '/nodes/label/propertyRefs'],
+    ['value-key-empty', '/nodes/one/properties/'],
+    ['value-key-control', '/nodes/one/properties/a\u0007'],
+    ['value-shape', '/nodes/one/properties'],
     ['value-surrogate', '/nodes/one/properties/t'],
     ['value-number', '/nodes/one/properties/b'],
     ['value-symbol-shape', '/nodes/one/properties/s/more'],
@@ -87,6 +97,16 @@ describe('V122-A22 component properties in a document (V122-P1 to P3)', () => {
     expect(Object.keys(nodes.ico!).at(-1)).toBe('propertyRefs');
     const { overrides } = nodes.big as { overrides: Record<string, object> };
     expect(Object.keys(overrides.btn!)).toEqual(['opacity', 'symbol', 'properties']);
+  });
+
+  it('refuses a text past the length of a run', () => {
+    const long = (length: number) =>
+      failure(JSON.stringify(base({ one: { properties: { t: 'a'.repeat(length) } } })));
+    expect(long(MAX_TEXT_LENGTH)).toBeNull();
+    expect(long(MAX_TEXT_LENGTH + 1)).toEqual([
+      'document.invalid-field',
+      '/nodes/one/properties/t',
+    ]);
   });
 
   it('writes values in code unit order and no empty list, references or values', () => {

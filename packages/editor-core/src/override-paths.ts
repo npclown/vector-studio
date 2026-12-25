@@ -333,13 +333,14 @@ export function withValuesAt(
 
 /**
  * `instance` with `change` of the values it stores for itself and in each one-ID override (the
- * places V122-P5 and P7 write) where a component of `holds` shows; the same object without one.
+ * places V122-P5 and P7 write), given the source shown there; the same object without a change.
+ * Each place reads what `instance` shows, not the changes made so far, which can name properties
+ * that `nodeAt` does not have yet.
  */
 export function mapValues(
   nodeAt: NodeAt,
   instance: InstanceNodeV8,
-  holds: (symbol: string) => boolean,
-  change: (values: PropertyValues) => PropertyValues | undefined,
+  change: (values: PropertyValues, shown: string) => PropertyValues | undefined,
 ): InstanceNodeV8 {
   let next = instance;
   const keys = Object.keys(instance.overrides ?? {}).filter((key) => !isOverridePath(key));
@@ -347,8 +348,8 @@ export function mapValues(
     const values = valuesAt(instance, at);
     if (values === undefined) continue;
     const shown = shownSource(nodeAt, instance, at);
-    if (shown === null || !holds(shown)) continue;
-    const changed = change(values);
+    if (shown === null) continue;
+    const changed = change(values, shown);
     if (changed !== values) next = withValuesAt(next, at, changed);
   }
   return next;
