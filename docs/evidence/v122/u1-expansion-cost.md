@@ -47,6 +47,21 @@ The second run of this branch at 8,000 layers is the slowest here.
 
 The slower run at 8,000 layers in the cloud did not repeat.
 
-### Open: moving one layer among 2,000
+### Moving one layer among 2,000
 
-The branch was higher in both rounds on the PC (about 2 % and 10 %, with overlapping ranges). Ten more runs per build in the cloud, in the order main, branch, branch, main, gave medians of 0.55 to 0.75 ms on main (median 0.58) and 0.55 to 0.74 ms on this branch (median 0.62) for this step, and no such difference for `style-one-layer`. The ranges overlap, so whether this step became slightly slower is **not settled**; no cause was found by reading the changed code, which such an edit reaches only through early returns.
+The branch was higher in both rounds above. Four more alternating rounds on the PC gave 0.7615, 0.7354, 0.7438 and 0.7321 ms on main and 0.7539, 0.7422, 0.7548 and 0.7420 ms on this branch; over all 30 runs of each build the medians are 0.7460 and 0.7507 ms (+0.6 %), with single runs from 0.70 to 0.98 ms. The 0.8182 did not repeat. A cost of about 1 % is possible but not shown. (The raw file holds the first two rounds.) Ten runs per build in the cloud had overlapping ranges too, with medians of 0.58 and 0.62 ms.
+
+### Instances on the main PC
+
+`tooling/v122-nested-cost.mjs`, two rounds, median ms per edit. Raw runs of this branch: [`u1-expansion-cost-main-pc.json`](u1-expansion-cost-main-pc.json); of main only the medians were kept.
+
+| Page | Step | Main | This branch |
+| --- | --- | ---: | ---: |
+| flat | source-edit | 0.565, 0.585 | 0.607, 0.586 |
+| flat | gesture-update | 0.553, 0.548 | 0.582, 0.599 |
+| flat | instance-move | 0.137, 0.139 | 0.140, 0.136 |
+| nested | source-edit | not supported | 1.868, 2.089 |
+| nested | gesture-update | not supported | 1.923, 1.837 |
+| nested | instance-move | not supported | 0.131, 0.131 |
+
+Editing a component with 100 plain instances may cost about 4 to 7 % more than on main (0.02 to 0.04 ms per edit); two rounds do not settle it.
