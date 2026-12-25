@@ -30,4 +30,23 @@ The `flat` page and `tooling/v116-command-cost.mjs` (no instances, 100 commands 
 | 8,000 layers | move-one-layer | 2.42, 2.46 | 2.44, 3.01 |
 | 8,000 layers | style-one-layer | 2.40, 2.56 | 2.43, 2.71 |
 
-The second run of this branch at 8,000 layers is the slowest. An edit on a page without instances reaches only an early return of the changed code, and the first run shows no difference, so this is read as noise of the shared host; it was not repeated on the main PC.
+The second run of this branch at 8,000 layers is the slowest here.
+
+### Main PC
+
+`tooling/v116-command-cost.mjs` (300 commands, five repetitions) on the main PC (Ryzen 7 3700X, Node 24.22.1), main at 99461e95 and this branch at 90340bef in turn, two rounds. Medians in ms, main then branch in each round; raw: [`u1-command-cost-main-pc.json`](u1-command-cost-main-pc.json).
+
+| Layers | Step | Round 1 | Round 2 |
+| ---: | --- | ---: | ---: |
+| 500 | move-one-layer | 0.0380, 0.0387 | 0.0481, 0.0437 |
+| 500 | style-one-layer | 0.0364, 0.0380 | 0.0387, 0.0411 |
+| 2,000 | move-one-layer | 0.7625, 0.7799 | 0.7409, 0.8182 |
+| 2,000 | style-one-layer | 0.7540, 0.7425 | 0.7523, 0.7381 |
+| 8,000 | move-one-layer | 3.0161, 3.1036 | 3.1182, 3.1258 |
+| 8,000 | style-one-layer | 3.4954, 3.1605 | 3.0658, 3.1960 |
+
+The slower run at 8,000 layers in the cloud did not repeat.
+
+### Open: moving one layer among 2,000
+
+The branch was higher in both rounds on the PC (about 2 % and 10 %, with overlapping ranges). Ten more runs per build in the cloud, in the order main, branch, branch, main, gave medians of 0.55 to 0.75 ms on main (median 0.58) and 0.55 to 0.74 ms on this branch (median 0.62) for this step, and no such difference for `style-one-layer`. The ranges overlap, so whether this step became slightly slower is **not settled**; no cause was found by reading the changed code, which such an edit reaches only through early returns.
