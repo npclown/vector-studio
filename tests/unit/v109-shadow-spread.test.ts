@@ -346,9 +346,10 @@ describe('V109-A02 commands (C1, C4, S3)', () => {
 
   it("the panel model edits a list that is not a layer's own", () => {
     const list = [DROP, BLUR];
-    const set = { type: 'setEffect', ids: ['x'], index: 0, patch: { spread: 5 } } as Command;
+    // Without a cast: the public patch type takes `spread` (V109-C1).
+    const set: Command = { type: 'setEffect', ids: ['x'], index: 0, patch: { spread: 5 } };
     expect(editedEffects(list, set)).toEqual([spread(DROP, 5), BLUR]);
-    const clear = { type: 'setEffect', ids: ['x'], index: 0, patch: { spread: 0 } } as Command;
+    const clear: Command = { type: 'setEffect', ids: ['x'], index: 0, patch: { spread: 0 } };
     expect(editedEffects([spread(DROP, 5), BLUR], clear)).toEqual([DROP, BLUR]);
   });
 });
