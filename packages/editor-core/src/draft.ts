@@ -839,6 +839,8 @@ export class Draft implements WritableTree {
     };
     // Drop-order candidates per auto-layout frame (section 4.1), and the floating ones.
     const candidates = new Map<string, string[]>();
+    // The candidates that are new to their frame (V127-E1).
+    const fresh = new Set<string>();
     const floating = new Set<string>();
     for (const id of this.touched) {
       const old = before(id);
@@ -888,6 +890,7 @@ export class Draft implements WritableTree {
             const list = candidates.get(owner) ?? [];
             list.push(id);
             candidates.set(owner, list);
+            if (entered) fresh.add(id);
           }
           if (
             entered ||
@@ -903,7 +906,7 @@ export class Draft implements WritableTree {
       }
       if (old !== undefined && !wasFree && old.parent !== now?.parent) seed(old.parent);
     }
-    for (const [owner, ids] of candidates) this.dropOrder(owner, ids, before(owner), before);
+    for (const [owner, ids] of candidates) this.dropOrder(owner, ids, fresh, before);
     const laidOut = new Set<string>();
     const env = { tree: this, measure, floating, laidOut };
     while (pending.size > 0) {
@@ -1089,14 +1092,16 @@ export class Draft implements WritableTree {
 
   /**
    * Section 4.1: each candidate moves before the first participant whose centre is past its own;
-   * in a frame that wraps before and after the edit, within the line under it (V78-E2).
+   * in a frame that wraps before and after the edit, within the line under it (V78-E2). When this
+   * leaves the participants in their sequence, the other children stay too (V127-E1, E2).
    */
   private dropOrder(
     owner: string,
     ids: readonly string[],
-    old: NodeV8 | undefined,
+    fresh: ReadonlySet<string>,
     before: (id: string) => NodeV8 | undefined,
   ): void {
+    const old = before(owner);
     const frame = this.nodes.get(owner)!;
     const layout = autoLayoutOf(frame)!;
     const centre = (id: string) => {
@@ -1106,17 +1111,18 @@ export class Draft implements WritableTree {
     const visible = new Set(
       participantsOf({ tree: this, measure: undefined }, frame).map((n) => n.id),
     );
-    const moving = (frame as { children: readonly string[] }).children.filter(
-      (id) => ids.includes(id) && visible.has(id),
-    );
+    const children = [...childrenOf(this, owner)];
+    const moving = children.filter((id) => ids.includes(id) && visible.has(id));
     if (moving.length === 0) return;
-    const list = childrenOf(this, owner).filter((id) => !moving.includes(id));
+    const list = children.filter((id) => !moving.includes(id));
+    const settle = (dropped: readonly string[]) =>
+      this.setChildren(owner, this.keepOthers(children, dropped, moving, fresh, visible));
     const oldLayout = autoLayoutOf(old);
     if (old !== undefined && oldLayout !== null && wraps(oldLayout) && wraps(layout)) {
       const tree = { node: before, page: () => undefined, set: () => undefined };
       const parts = participantsOf({ tree, measure: undefined }, old);
       if (parts.length > 0) {
-        this.setChildren(owner, this.dropIntoLines(linesOf(old, parts), list, moving, visible));
+        settle(this.dropIntoLines(linesOf(old, parts), list, moving, visible));
         return;
       }
     }
@@ -1125,33 +1131,54 @@ export class Draft implements WritableTree {
       const index = list.findIndex(
         (other) => visible.has(other) && !moving.includes(other) && centre(other) > own,
       );
-      if (index < 0) this.insertLast(list, id, moving, visible);
+      if (index < 0) this.insertLast(list, id, visible);
       else list.splice(index, 0, id);
     }
-    this.setChildren(owner, list);
+    settle(list);
+  }
+
+  /**
+   * V127-E1 to E3: the children of a frame after a drop, from `children`, the list the command
+   * left, and `dropped`, the list the drop of the `moving` ones gives. `fresh` are the candidates
+   * new to their frame.
+   */
+  private keepOthers(
+    children: readonly string[],
+    dropped: readonly string[],
+    moving: readonly string[],
+    fresh: ReadonlySet<string>,
+    participants: ReadonlySet<string>,
+  ): readonly string[] {
+    const sequence = dropped.filter((id) => participants.has(id));
+    const left = children.filter((id) => participants.has(id));
+    if (!left.every((id, i) => id === sequence[i])) {
+      if (moving.length < left.length) return dropped;
+      let next = 0;
+      return children.map((id) => (participants.has(id) ? sequence[next++]! : id));
+    }
+    // A new layer does not cover an absolute child that was above the others (V78-E2a).
+    const last = lastIndex(children, (id) => participants.has(id) && !fresh.has(id));
+    const badge = children.findIndex((id, i) => i > last && isAbsolute(this.nodes.get(id)));
+    if (last < 0 || badge < 0) return children;
+    const above = children.slice(badge);
+    return [
+      ...children.slice(0, badge),
+      ...above.filter((id) => participants.has(id)),
+      ...above.filter((id) => !participants.has(id)),
+    ];
   }
 
   /**
    * Puts a candidate behind the others: at the end of `list`, or, among absolute children, after
    * the last participant, so that it does not cover them (V78-E2a).
    */
-  private insertLast(
-    list: string[],
-    id: string,
-    moving: readonly string[],
-    participants: ReadonlySet<string>,
-  ): void {
+  private insertLast(list: string[], id: string, participants: ReadonlySet<string>): void {
     if (!list.some((other) => isAbsolute(this.nodes.get(other)))) {
       list.push(id);
       return;
     }
-    let index = lastIndex(list, (other) => participants.has(other)) + 1;
-    if (index === 0) {
-      // Every participant moves: they take the place of the first one.
-      const old = childrenOf(this, this.nodes.get(id)!.parent);
-      index = old.findIndex((other) => moving.includes(other));
-    }
-    list.splice(index, 0, id);
+    // With no participant in it only their sequence counts (V127-E1, E2).
+    list.splice(lastIndex(list, (other) => participants.has(other)) + 1, 0, id);
   }
 
   /**
@@ -1190,7 +1217,7 @@ export class Draft implements WritableTree {
         index = out.findIndex((o) => (lineOf.get(o) ?? -1) > target && participants.has(o));
       }
       lineOf.set(id, target);
-      if (index < 0) this.insertLast(out, id, moving, participants);
+      if (index < 0) this.insertLast(out, id, participants);
       else out.splice(index, 0, id);
     }
     return out;
