@@ -8,6 +8,7 @@ import {
 import { describe, expect, it } from 'vitest';
 import { boundsOf } from '../../packages/editor-core/src/hit-test.js';
 import { createEditor, internalsOf } from '../../packages/editor-core/src/editor.js';
+import { starExtension } from '../../packages/editor-core/src/index.js';
 import { createFakeTextLayout } from '../support/fake-text-layout.js';
 import { makeAsset } from '../support/v32-images.js';
 
@@ -447,6 +448,23 @@ describe('V108-A03: values', () => {
     expect(fills(a)).toEqual(before.nodes[a]!['fills' as never]);
     expect((fills(b)[0]!.paint as { crop?: unknown }).crop).toEqual({ x: 0.2, y: 0.3, zoom: 2 });
     expect(doc(e).pages).toEqual(before.pages);
+  });
+
+  it('scales the box and effects of a custom node and leaves its data', () => {
+    const e = editor({ extensions: [starExtension] });
+    const id = ok(e, {
+      type: 'runCommand',
+      id: 'ext.star.create',
+      args: { frame: f(0, 0, 100, 100), points: 6 },
+    })[0]!;
+    patch(e, id, { effects: [shadow], stroke: stroke(2) });
+    const data = field(e, id, 'data');
+    scale(e, [id], 2, { x: 0, y: 0 });
+    expect(frameOf(e, id)).toEqual(f(0, 0, 200, 200));
+    expect(field(e, id, 'effects')).toMatchObject([{ offsetX: 4, offsetY: -6, radius: 8 }]);
+    expect(field(e, id, 'stroke')).toMatchObject({ width: 4 });
+    expect(field(e, id, 'data')).toEqual(data);
+    expect(data).toMatchObject({ points: 6 });
   });
 
   it('holds values at the bounds of their fields and merges runs made equal', () => {

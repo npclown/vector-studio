@@ -3143,6 +3143,18 @@ class EditorCore implements Editor {
       this.layout,
       gesture.starts,
     );
+    if (edit.kind === 'map' && result.ok) {
+      // A map starts from the pre-gesture document (V-111), so, as in `replace`, the nodes an
+      // earlier update changed return to that state and are part of this change too; the event
+      // lists the nodes that differ from the live document.
+      const previous = this.document;
+      const next = result.document;
+      result.touched.forEach((id) => gesture.touched.add(id));
+      const changed = [...gesture.touched].filter(
+        (id) => nodeIn(previous, id) !== nodeIn(next, id),
+      );
+      return this.applyGestureResult(gesture, { ...result, touched: changed });
+    }
     if (!result.ok || touched.length === 0) return this.applyGestureResult(gesture, result);
     return this.applyGestureResult(gesture, {
       ...result,
