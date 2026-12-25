@@ -1210,15 +1210,19 @@ describe('V34-A08 cost', () => {
       (nodes[0]!.children as string[]).push(`r${i}`);
     }
     const document = doc(nodes);
+    // The contract's method since 2026-12-25: WARM_UP untimed passes, then the median of five,
+    // so the bound is on the cost after warm-up, which is what a session pays after its first
+    // edits. The first pass is logged as it is.
+    const WARM_UP = 30;
     const times: number[] = [];
-    for (let k = 0; k < 5; k += 1) {
+    for (let k = 0; k < WARM_UP + 5; k += 1) {
       const draft = new Draft(document);
       const t0 = performance.now();
       layoutFrame({ tree: draft, measure: undefined }, 'f');
       times.push(performance.now() - t0);
     }
-    times.sort((a, b) => a - b);
-    const median = times[2]!;
+    const firstPass = times[0]!;
+    const median = times.slice(WARM_UP).sort((a, b) => a - b)[2]!;
     const nest: Loose[] = [];
     for (let i = 0; i < 10; i += 1) {
       nest.push(
@@ -1234,7 +1238,7 @@ describe('V34-A08 cost', () => {
     }
     nest.push(rect('leaf', 'n9', { x: 0, y: 0, width: 10, height: 10 }));
     const nestTimes: number[] = [];
-    for (let k = 0; k < 5; k += 1) {
+    for (let k = 0; k < WARM_UP + 5; k += 1) {
       const target = editorOf(nest, false);
       const t0 = performance.now();
       ok(target, {
@@ -1244,15 +1248,16 @@ describe('V34-A08 cost', () => {
       nestTimes.push(performance.now() - t0);
       expect(frameOf(target, 'n0').width).toBe(31);
     }
-    nestTimes.sort((a, b) => a - b);
+    const firstCommand = nestTimes[0]!;
+    const nestMedian = nestTimes.slice(WARM_UP).sort((a, b) => a - b)[2]!;
     console.log(
-      `V34-A08 1000 participants median ${median.toFixed(3)} ms; 10-deep nest command median ${nestTimes[2]!.toFixed(3)} ms`,
+      `V34-A08 1000 participants median ${median.toFixed(3)} ms (first pass ${firstPass.toFixed(3)} ms); 10-deep nest command median ${nestMedian.toFixed(3)} ms (first command ${firstCommand.toFixed(3)} ms)`,
     );
     // V34-A08's bounds hold in the cloud container where the record is taken; the Windows CI
     // runners only log, so a slow shared runner cannot fail an unrelated change.
     if (process.env.CI === undefined) {
       expect(median).toBeLessThanOrEqual(5);
-      expect(nestTimes[2]!).toBeLessThanOrEqual(1);
+      expect(nestMedian).toBeLessThanOrEqual(1);
     }
   });
 });

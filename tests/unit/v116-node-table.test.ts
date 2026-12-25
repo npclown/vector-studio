@@ -67,6 +67,53 @@ describe('V-116 NodeTable behaves as a Map of the record', () => {
     }
   });
 
+  it('reads as a Map does between writes, so a read never keeps an older node', () => {
+    for (let seed = 1; seed <= 300; seed += 1) {
+      const next = random(seed);
+      const pick = () => KEYS[Math.floor(next() * KEYS.length)]!;
+      const base = Object.freeze(record(KEYS.filter(() => next() < 0.7)));
+      const table = new NodeTable(base);
+      const map = new Map(Object.entries(base));
+      for (let step = 1; step <= 40; step += 1) {
+        const key = pick();
+        const roll = next();
+        if (roll < 0.2) {
+          table.delete(key);
+          map.delete(key);
+        } else if (roll < 0.5) {
+          const value = node(key, step);
+          table.set(key, value);
+          map.set(key, value);
+        }
+        // Reads of every key after each step: the ones before a write must not show after it.
+        for (const each of KEYS) {
+          expect(table.get(each), `seed ${seed} step ${step} get ${each}`).toBe(map.get(each));
+          expect(table.has(each), `seed ${seed} step ${step} has ${each}`).toBe(map.has(each));
+        }
+      }
+      expect([...table], `seed ${seed} entries`).toEqual([...map]);
+      expect(Object.keys(table.toRecord())).toEqual(Object.keys(Object.fromEntries(map)));
+    }
+  });
+
+  it('gives the written node after a read, nothing after a delete, and the new one set again', () => {
+    const base = Object.freeze(record(['a', 'b']));
+    const table = new NodeTable(base);
+    expect(table.get('a')).toBe(base.a);
+    const second = node('a', 1);
+    table.set('a', second);
+    expect(table.get('a')).toBe(second);
+    table.delete('a');
+    expect(table.get('a')).toBeUndefined();
+    expect(table.has('a')).toBe(false);
+    const third = node('a', 2);
+    table.set('a', third);
+    expect(table.get('a')).toBe(third);
+    expect([...table.keys()]).toEqual(['b', 'a']);
+    expect(table.get('toString')).toBeUndefined();
+    expect(table.get('toString')).toBeUndefined();
+  });
+
   it('shows a write made during a walk as a Map does', () => {
     const base = record(['a', 'b', 'c']);
     const table = new NodeTable(base);
@@ -118,6 +165,32 @@ describe('V-116 a finished document stays frozen and shares its unchanged nodes'
     const b = run({ type: 'createRectangle', frame, name: 'B' })[0]!;
     return { target, run, a, b };
   }
+
+  it('shows the node of each step after a command, an undo and a redo', () => {
+    const { target, run, a, b } = scene();
+    const xOf = (id: string) => target.getSnapshot().document.nodes[id]?.frame.x;
+    for (let step = 1; step <= 3; step += 1) {
+      // Each command reads the node it moves before it writes it.
+      run({ type: 'setFrames', frames: [{ id: a, frame: { ...frame, x: 100 * step } }] });
+      expect(xOf(a)).toBe(100 * step);
+      expect(xOf(b)).toBe(10);
+    }
+    run({ type: 'undo' });
+    expect(xOf(a)).toBe(200);
+    run({ type: 'setFrames', frames: [{ id: b, frame: { ...frame, x: 7 } }] });
+    expect(xOf(a)).toBe(200);
+    run({ type: 'undo' });
+    run({ type: 'undo' });
+    expect(xOf(a)).toBe(100);
+    run({ type: 'redo' });
+    run({ type: 'redo' });
+    expect(xOf(a)).toBe(200);
+    expect(xOf(b)).toBe(7);
+    run({ type: 'deleteNodes', ids: [a] });
+    expect(xOf(a)).toBeUndefined();
+    run({ type: 'undo' });
+    expect(xOf(a)).toBe(200);
+  });
 
   it('freezes every level after a create, a change and a delete', () => {
     const { target, run, a, b } = scene();
