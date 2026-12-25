@@ -41,7 +41,8 @@ import type { DocumentCommand, IdSource } from './types.js';
 // `Draft.finish` drops a folded key or field that fits nothing (V122-K5).
 //
 // An instance of a component with auto layout becomes a frame that has it too (V-125 contract,
-// section 7): the copies are the layout of that frame, so laying it out moves none of them.
+// section 7): where the instance showed its laid-out content, the copies are the layout of that
+// frame, so laying it out moves none of them.
 
 /** An instance to detach: a document or fragment node, or a mapped copy inside an expansion. */
 export type Detachment = Readonly<{

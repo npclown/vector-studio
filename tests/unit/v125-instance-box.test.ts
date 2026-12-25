@@ -264,6 +264,15 @@ describe('V125-A04 the content is laid out in the box of the instance', () => {
     expect(changed(withBox(SOURCES, 'holder'))).toEqual([]);
   });
 
+  it('closes a gap inside a nested instance where nothing else is pending', () => {
+    const base = edited(SOURCES, { cLine: { layoutSizing: undefined } });
+    const cache = newCache();
+    const shown = expansionOf(withBox(base, 'card', [hide('cButton', 'SIcon')]), cache);
+    expect(frameIn(shown, 'cButton', 'SLabel')).toEqual([8, 4, 20, 20]);
+    expect(frameIn(shown, 'cButton')).toEqual([16, 38, 60, 28]);
+    expect(cache.fallbacks).toBe(0);
+  });
+
   it('keeps the objects of the component where nothing is pending, also over stale frames', () => {
     const stale = edited(SOURCES, { SLabel: { frame: { x: 33, y: 1, width: 20, height: 20 } } });
     const cache = newCache();
@@ -277,8 +286,18 @@ describe('V125-A04 the content is laid out in the box of the instance', () => {
       probe: { overrides: { SIcon: { opacity: 0.5 }, SDot: { visible: false } } },
     });
     expect(frameIn(expansionOf(painted, cache), 'SLabel')).toEqual([33, 1, 20, 20]);
-    // Nor does an absolute child.
-    expect(changed(withBox(SOURCES, 'bS', [hide('SDot')]), cache)).toEqual(['SDot']);
+    // Nor does an absolute child that the instance shows.
+    const free = edited(stale, { SDot: { layoutPosition: 'absolute' } });
+    expect(changed(withBox(free, 'bS', [show('SDot')]), cache)).toEqual(['SDot']);
+    // Nor a hidden nested instance that takes the size of another component.
+    const tucked = edited(SOURCES, {
+      cTitle: { frame: box(22, 10, 50, 20) },
+      cButton: { visible: false },
+      cLine: { layoutSizing: undefined },
+    });
+    const swapped = expansionOf(withBox(tucked, 'card', [swap('bL', 'cButton')]), cache);
+    expect(frameIn(swapped, 'cButton').slice(2)).toEqual([108, 38]);
+    expect(frameIn(swapped, 'cTitle')).toEqual([22, 10, 50, 20]);
     expect([cache.roots, cache.layouts]).toEqual([0, 0]);
     expect(frameIn(expansionOf(withBox(stale, 'bS', [], { width: 61 })), 'SLabel')[0]).toBe(26);
   });
@@ -403,6 +422,55 @@ describe('V125-A05 validity and the fallback', () => {
     const narrower = withBox(base, 'row', [hide('beside')], { width: 20_000 });
     expect(frameIn(expansionOf(narrower, cache), 'last')).toEqual([5, 5, 19_990, 1]);
     expect(cache.fallbacks).toBe(1);
+
+    // The same with a plain frame there, which fills both axes and scales the text in it: the root
+    // layout itself makes a text invalid, and does not send it to the layouter.
+    const scale = { horizontal: 'scale', vertical: 'scale' };
+    const paned = withNodes(base, {
+      row: { ...base.nodes.row, frame: box(0, 0, 50_000, 5_010), children: ['beside', 'pane'] },
+      pane: {
+        ...SOURCES.nodes.aBack,
+        id: 'pane',
+        parent: 'row',
+        children: ['words'],
+        layoutPosition: undefined,
+        layoutSizing: { horizontal: 'fill', vertical: 'fill' },
+        frame: box(49_885, 5, 110, 1),
+      },
+      words: {
+        ...SOURCES.nodes.pText,
+        id: 'words',
+        parent: 'pane',
+        sizing: 'autoWidth',
+        constraints: scale,
+        frame: box(0, 0, 110, 1),
+      },
+      last: { ...base.nodes.last, parent: 'page-1' },
+    });
+    const free = loaded({
+      ...paned,
+      pages: [{ ...base.pages[0]!, children: [...base.pages[0]!.children, 'last'] }],
+    });
+    const other = newCache();
+    const kept = expansionOf(withBox(free, 'row', [hide('beside')]), other);
+    expect([other.roots, other.fallbacks, other.measures]).toEqual([1, 1, 0]);
+    expect(frameIn(kept, 'pane')).toEqual([49_885, 5, 110, 1]);
+    expect(frameIn(kept, 'words')).toEqual([0, 0, 110, 1]);
+  });
+
+  it('checks what the root layout changed', () => {
+    // The scaled label is larger than 20, so only the laid-out one is refused.
+    const cache = new ExpansionCache((node) => {
+      const label = node as TextNodeV8;
+      return node.id === 'fLabel' && node.frame.width > 250 && label.runs[0]!.size === 20
+        ? { code: 'editor.invalid-command', path: '/' }
+        : null;
+    });
+    const document = withBox(SOURCES, 'filled', [], { width: 300 });
+    const plain = cache.validity(document, 'probe')!;
+    if (!plain.ok) throw new Error('no plain expansion');
+    expect(expansionOf(document, cache)).toBe(plain.expansion);
+    expect([cache.roots, cache.fallbacks]).toEqual([1, 1]);
   });
 });
 
@@ -597,6 +665,20 @@ describe('V125-A07 detach', () => {
         }
       }
     }
+  });
+
+  it('keeps the place of a copy that is detached in turn', () => {
+    const document = withBox(SOURCES, 'card', [hide('cLine')], { width: 150 });
+    const wanted = content(document, expansionOf(document));
+    const after = run(open(document), { type: 'deleteNodes', ids: ['buttons', 'card'] });
+    const children = (after.nodes.probe as FrameNodeV8).children.map((id) => after.nodes[id]!);
+    expect(children.map(({ name, type }) => [name, type])).toEqual([
+      ['cTitle', 'text'],
+      ['cButton', 'frame'],
+      ['cLine', 'rectangle'],
+      ['cFoot', 'rectangle'],
+    ]);
+    expect(below(after, 'probe')).toEqual(wanted);
   });
 
   it('gives up the layout of a flipped instance and keeps its picture', () => {
