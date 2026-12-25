@@ -882,12 +882,9 @@ export class Draft implements WritableTree {
           floating.add(id);
         } else {
           // V48-E1: a node moved in with `order: 'index'` keeps its index.
-          // V78-E2a: a copied frame with absolute children keeps its copied order.
-          const copied =
-            old === undefined &&
-            (before(owner) === undefined || before(owner)!.type === 'instance') &&
-            childrenOf(this, owner).some((other) => isAbsolute(this.nodes.get(other)));
-          if (((entered && this.indexed.get(id) !== true) || translated) && !copied && !isFree) {
+          // V126-E1: a frame the edit created keeps the order the command gave it.
+          const created = before(owner) === undefined;
+          if (((entered && this.indexed.get(id) !== true) || translated) && !created && !isFree) {
             const list = candidates.get(owner) ?? [];
             list.push(id);
             candidates.set(owner, list);
