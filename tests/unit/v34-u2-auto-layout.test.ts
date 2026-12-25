@@ -1211,8 +1211,8 @@ describe('V34-A08 cost', () => {
     }
     const document = doc(nodes);
     // The contract's method since 2026-12-25: WARM_UP untimed passes, then the median of five,
-    // so the bound is on the cost of code the engine has compiled, which is what a session pays
-    // after its first edits. The first pass is logged as it is.
+    // so the bound is on the cost after warm-up, which is what a session pays after its first
+    // edits. The first pass is logged as it is.
     const WARM_UP = 30;
     const times: number[] = [];
     for (let k = 0; k < WARM_UP + 5; k += 1) {

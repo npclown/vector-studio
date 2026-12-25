@@ -18,7 +18,8 @@ export class NodeTable {
   /**
    * Nodes of `base` already read. A record of many nodes that the engine keeps in its compact
    * form answers a lookup by a varying key about ten times slower than a `Map` does
-   * (docs/evidence/v34/a08-layout-cost.md), and an edit reads the same nodes again and again.
+   * (docs/evidence/v34/a08-layout-cost.md), and an edit reads the same nodes again and again. `base` must not change while the table lives,
+   * as the `Map` copy this class replaced assumed too.
    */
   private readonly read = new Map<string, NodeV8>();
 
