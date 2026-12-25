@@ -20,9 +20,9 @@ In an auto-layout frame F that existed before the edit, with `h` and `i` hidden 
 
 ## 2. The rule
 
-Let L be F's `children` as the command left them, and S the sequence of F's participants after the drop of V-34 section 4.1 and V78-E2 as they are. A *remaining* participant is one that is no candidate.
+Let L be F's `children` as the command left them (at a gesture's commit, the live list), and S the sequence of F's participants after the drop of V-34 section 4.1 and V78-E2 as they are. A participant is *remaining* when it is no candidate, and *new* when it is new to F (V-34 section 4.1).
 
-**V127-E1.** When L already has the participants in the sequence S, `children` stays L: the candidates are where they belong, and hidden and absolute children do not change sides. One exception keeps V78-E2a's badge on top: when some participant remains, and an absolute child lies in L between the last remaining participant and a candidate that is new to F, the drop applies as it is.
+**V127-E1.** When L already has the participants in the sequence S, `children` stays L: the candidates are where they belong, and hidden and absolute children do not change sides. One exception keeps V78-E2a's badge on top: let `p` be the last participant in L that is not new. When an absolute child follows `p` in L, the new participants after the first such child move directly before it, in their order. Without a `p` nothing moves.
 
 **V127-E2.** When L has another sequence and no participant remains, the participants take the indices participants have in L, in the sequence S; hidden and absolute children keep their indices. In a row or column this cannot occur, since several candidates keep their old order there; it occurs in a frame that wraps.
 
@@ -32,30 +32,34 @@ E1 and E2 replace V78-E2a's "with none remaining, the candidates take the place 
 
 Consequences:
 
-- The rule is in the draft, so it holds for every command with candidates: also `setFrames`, `distributeNodes`, `booleanNodes`, `createSymbol`, `combineAsVariants`, `ungroupNodes` and a committed gesture. Where one of them wraps layers, the container stays at the index the command gives it, the place of its topmost member; so grouping and ungrouping `a`, `b` of `a h b i` gives `h a b i`.
-- `moveNodes` with `order: 'drop'` and `createNode`: the given index now counts among the hidden and absolute children when it fits S. `moveNodes` at index 0 into `h i` gives `x h i`; main ignores the index and gives `h i x`. The editor's own drop, create and paste give the end, where nothing changes. The comment on `moveNodes` says so.
+- The rule is in the draft, so it holds for every command with candidates: also `setFrames`, `distributeNodes`, `duplicateNodes`, `booleanNodes`, `createSymbol`, `combineAsVariants`, `ungroupNodes` and a committed gesture. Where one of them wraps layers, the container stays at the index the command gives it, the place of its topmost member, but for E1's exception; so grouping and ungrouping `a`, `b` of `a h b i` gives `h a b i`, and grouping `a`, `b` of `c h a z b` gives `c h G z`.
+- A duplicate, by command or by Alt+drag, that passes nothing stays directly after its original, where `duplicateNodes` puts it: `a` of `a h b` gives `a a' h b`, main `a h a' b`. V126-A04's test pins the old index and changes with this item.
+- `moveNodes` with `order: 'drop'` and `createNode`: the given index now counts among the hidden and absolute children when it fits S. `moveNodes` at index 0 into `h i` gives `x h i`; main ignores the index and gives `h i x`. The editor's own drop, create and paste give the end, where nothing changes. The comment on `moveNodes` in `types.ts` will say so.
 - As before, swapping the places of all children of a row in one `setFrames` does not change their order.
 
 Unchanged: which nodes are candidates, the sequence of the participants after every edit, seeds, sizes and the layout; V126-E1 and V125-D5.
 
 ## 3. Out of scope
 
-A candidate that does pass a visible layer goes where V-34 puts it, directly before the next participant or at the end, so it can pass hidden layers too: `a` dropped behind `b` in `a b h` gives `b h a`. The user reorders there. Repairing stored orders.
+- When a candidate passes a visible layer, every candidate of that edit goes where V-34 puts it, directly before the next participant or at the end, so it can pass hidden layers too: `a` dropped behind `b` in `a b h` gives `b h a`, and in `a h b c d`, with `a` moved by 1 px and `c` dropped behind `d` in one edit, the result is `h a b d c`. The user reorders there.
+- S itself. In a frame that wraps, a gesture's commit judges the lines of the gesture's beginning with the live centres, so a layer that entered can take another place among the visible layers at the commit than after the last update, as on main.
+- A host's gesture that takes a layer out and brings it back in separate updates: the layer entered at the index the host gave.
 
 ## 4. Acceptance
 
 | ID | Criterion | Evidence |
 | --- | --- | --- |
 | V127-A01 | Every row of section 1, by its command, on a frame, a component and a variant; hidden layers first, between and last; `a z b` with an absolute `z`; the same moves by a committed drag gesture; no undo step when nothing changed | unit |
-| V127-A02 | `booleanNodes`, `createSymbol`, `combineAsVariants` and `ungroupNodes` on all and on some of the visible layers of F: the result is at the index the command gives | unit |
+| V127-A02 | `booleanNodes`, `createSymbol`, `combineAsVariants` and `ungroupNodes` on all and on some of the visible layers of F: the result is at the index the command gives; `groupNodes` on `a`, `b` of `c h a z b` gives `c h G z` | unit |
 | V127-A03 | A wrapping F: a nudge that passes nothing keeps `children`; all visible layers moved so that two change lines take S, and hidden layers keep their indices | unit |
-| V127-A04 | `moveNodes` (`order: 'drop'`) and `createNode` at indices 0, 1 and the end, and a paste, into an F with hidden children only, and into one with a visible child that the index fits and does not fit; E1's exception for a layer moved in above an absolute child | unit |
-| V127-A05 | Several updates in one gesture, in a row and in a wrapping F: a layer enters and another moves, in both sequences, and a layer leaves and comes back; the commit keeps the order of the last update | unit |
-| V127-A06 | On random frames (hidden, absolute and rotated children, wrap) and random commands, the sequence of the participants equals main's drop, and where it equals L's, `children` is L but for E1's exception; the oracle is a copy of the old drop in the test | unit |
-| V127-A07 | The tests of V-34, V-48, V-78 and V-124 to V-126 pass unchanged | unit |
+| V127-A04 | `moveNodes` (`order: 'drop'`) and `createNode` at indices 0, 1 and the end, a paste and `duplicateNodes`, into an F with hidden children only, and into one with a visible child that the index fits and does not fit; E1's exception: one and two layers moved in above an absolute child, and none before it touched; a new layer below an absolute child stays | unit |
+| V127-A05 | Several updates in one gesture, in a row and in a wrapping F: a layer enters and another moves, in both sequences. Where the commit's S is the live sequence, `children` stays the live list but for E1's exception; otherwise the sequence is S. The cases of section 3 are pinned | unit |
+| V127-A06 | On random frames (hidden, absolute and rotated children, wrap) and random commands: the sequence of the participants equals main's drop; where it equals L's, `children` is L, or differs from it by E1's exception alone, computed in the test; where not, `children` is main's list (E3), or E2's. The oracle is a copy of the old drop in the test | unit |
+| V127-A07 | The tests of V-34, V-48, V-78 and V-124 to V-126 pass unchanged, except V126-A04, whose copy takes index 1 instead of 2 | unit |
 | V127-A08 | `pnpm check` | CI |
 | V127-A09 | Tier 1 of `docs/validation.md`: `test:v34-next-host`, `test:v78-auto-layout`, `test:v125-layout-components` and `test:m2-next-host` pass on the main PC in Chrome and Edge, or are NOT RUN with the reason | headed |
 
 ## 5. Record
 
 - 2026-12-26: contract review r1 (`reviewer`), before implementation: NOT READY. The first text covered only edits in which every participant is a candidate, and the same fault remained for a nudge of one layer of two, an align and a group beside another layer. The rule was widened to E1 to E3, and the other findings were applied (V78-E2 amended, commands named, `moveNodes` index, gesture and index cases).
+- 2026-12-26: contract review r2 (`reviewer`), with a prototype and about 6,000 random gestures: NOT READY, for the text: duplicates change (now in section 2 and A07), and A05 asked more of a wrapping frame than S gives (now section 3). Applied with the rest: E1's exception moves only the new layers behind an absolute child and passes no hidden ones otherwise, and section 3 names what a mixed edit does.
