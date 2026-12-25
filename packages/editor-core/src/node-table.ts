@@ -15,18 +15,37 @@ export class NodeTable {
   private readonly removed = new Set<string>();
   /** Nodes after those of `base`, in the order they were set. */
   private readonly added = new Map<string, NodeV8>();
+  /**
+   * Nodes of `base` already read. A record of many nodes that the engine keeps in its compact
+   * form answers a lookup by a varying key about ten times slower than a `Map` does
+   * (docs/evidence/v34/a08-layout-cost.md), and an edit reads the same nodes again and again. `base` must not change while the table lives,
+   * as the `Map` copy this class replaced assumed too.
+   */
+  private readonly read = new Map<string, NodeV8>();
 
   constructor(private readonly base: NodeRecord) {}
 
   /** Whether `id` still stands at its place in `base`. */
   private inBase(id: string): boolean {
-    return Object.hasOwn(this.base, id) && !this.removed.has(id);
+    if (this.removed.size > 0 && this.removed.has(id)) return false;
+    return this.read.has(id) || Object.hasOwn(this.base, id);
   }
 
   get(id: string): NodeV8 | undefined {
-    const added = this.added.get(id);
-    if (added !== undefined) return added;
-    return this.inBase(id) ? (this.changed.get(id) ?? this.base[id]) : undefined;
+    if (this.added.size > 0) {
+      const added = this.added.get(id);
+      if (added !== undefined) return added;
+    }
+    // `changed` holds only nodes that stand in `base`, so a hit needs no further check.
+    const changed = this.changed.get(id);
+    if (changed !== undefined) return changed;
+    if (this.removed.size > 0 && this.removed.has(id)) return undefined;
+    const seen = this.read.get(id);
+    if (seen !== undefined) return seen;
+    if (!Object.hasOwn(this.base, id)) return undefined;
+    const node = this.base[id];
+    if (node !== undefined) this.read.set(id, node);
+    return node;
   }
 
   has(id: string): boolean {
@@ -34,7 +53,8 @@ export class NodeTable {
   }
 
   set(id: string, node: NodeV8): void {
-    if (!this.added.has(id) && this.inBase(id)) this.changed.set(id, node);
+    if (!this.added.has(id) && (this.changed.has(id) || this.inBase(id)))
+      this.changed.set(id, node);
     else this.added.set(id, node);
   }
 

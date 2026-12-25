@@ -1,6 +1,6 @@
 # V-34 contract: auto layout for frames
 
-Status: ADOPTED 2026-11-12 (review round 4 READY WITH FOLLOW-UPS, follow-ups applied), Full tier. V34-Q1 to Q6 take option (a), 추천안 자동 채택 2026-11-12. Visualization-track item [V-34](d9-visualization-track.md#status-index). The user asked for it on 2026-11-12 (project chat, item 4 of the Figma gap list: "1~10번까지 다 진행해줘"). That request lifts the deferral of auto layout in [requirements](../requirements.md#containers), recorded there with the date. The open choices in section 9 take the recommended option under the user's standing instruction of 2026-10-24 unless the user picks otherwise. Identifiers use the prefix **V34-**.
+Status: ADOPTED 2026-11-12 (review round 4 READY WITH FOLLOW-UPS, follow-ups applied), Full tier. V34-Q1 to Q6 take option (a), 추천안 자동 채택 2026-11-12. V34-Q7 (how A08 is timed) takes option (a), 추천안 자동 채택 2026-12-25. Visualization-track item [V-34](d9-visualization-track.md#status-index). The user asked for it on 2026-11-12 (project chat, item 4 of the Figma gap list: "1~10번까지 다 진행해줘"). That request lifts the deferral of auto layout in [requirements](../requirements.md#containers), recorded there with the date. The open choices in section 9 take the recommended option under the user's standing instruction of 2026-10-24 unless the user picks otherwise. Identifiers use the prefix **V34-**.
 
 It changes shared surface:
 
@@ -145,7 +145,7 @@ Loading, `loadDocument`, undo and redo take stored frames as they are. A font lo
 | V34-A05 | Panel and menu models: sections per selection, Mixed values, Fill disabled for fixed-counting children, one `setLayout` per multi-selection edit | Unit (ui) |
 | V34-A06 | next-host flows: Shift+A on three rectangles, gap change reflows on the canvas, Fill on one child, drag reorder, undo; Chrome and Edge | Headed spec `test:v34-next-host` on the reference PC |
 | V34-A07 | Identity: every existing unit, geometry and SwiftShader suite passes unchanged apart from the schema version | CI |
-| V34-A08 | Cost: one pass on a frame of 1,000 participants (100 fill) ≤ 5 ms and a 10-deep nest of hug frames ≤ 1 ms, median of 5, CI container | Unit timing, record in `docs/evidence/v34/` |
+| V34-A08 | Cost: one pass on a frame of 1,000 participants (100 fill) ≤ 5 ms and a 10-deep nest of hug frames ≤ 1 ms, median of 5 after 30 untimed passes (method changed 2026-12-25, V34-Q7; the bounds are unchanged), CI container | Unit timing, record in `docs/evidence/v34/` |
 
 ## 8. Fixtures
 
@@ -159,6 +159,7 @@ The text fixtures use a fake `TextLayouter`: each character 10 units wide, lines
 - **V34-Q4 resizing a hug or fill axis.** (a) the axis becomes fixed (Figma). (b) refuse the resize.
 - **V34-Q5 Shift+A on other nodes.** (a) wrap them in a new auto-layout frame (Figma). (b) frames only.
 - **V34-Q6 hidden children.** (a) take no space (Figma). (b) take space.
+- **V34-Q7 how A08 is timed (2026-12-25, item V-119, recommended option adopted automatically under the user's standing rule).** (a) Each of the two measures runs 30 untimed passes and then takes the median of five; the bounds of 5 ms and 1 ms stay, and the first pass is logged. (b) Keep the median of the first five passes and raise the bounds. (c) Keep both and let the test fail under load. Adopted (a): the first five passes time code the engine has not compiled yet, so their median grew with every feature added to a command and failed under a loaded machine, while the command after warm-up had risen less (about 1.6 times since V-34) and stayed inside its bound; (a) bounds what an edit costs in a running session. What (a) gives up: the cost of the first edits of a session is no longer bounded by A08, only logged, and the check is less sensitive than it looks: from the values of 2026-12-25 the 1,000-participant pass must get about 3 to 5 times slower to fail and the nest about 1.2 to 2 times, so A08 would not have caught the slowdown of node reads that V-119 found. Tightening the bounds is a separate decision and is not taken here. The measurements and the real slowdown found on the way are in [the A08 record](../evidence/v34/a08-layout-cost.md#2026-12-25-why-the-test-failed-under-load).
 
 ## 10. Units
 
@@ -183,3 +184,4 @@ The text fixtures use a fake `TextLayouter`: each character 10 units wide, lines
 - Round 2 (2026-11-12): NOT READY, 4 blocking (cross fill order, resized set, inline group refit, collapse to 0) and 10 others. Round 3 reorders 3.2 (cross fill first), adds `markResized`, inline group refit, a fill floor of 1 with groups fixed, translation-only candidates that float on gesture updates, gesture set carry-over, and the remaining fixes.
 - Round 3 (2026-11-12): NOT READY, 1 blocking (no settle of the subtree under an inline resize) and 6 others. Round 4 adds the settle step (3.3) and L20, new-to-F candidates, floating candidates left out of an update's layout, Fill disabled where it counts as fixed, `fill` kept by `addAutoLayout`, the A02 range and the autoWidth-fill disclosure.
 - Round 4 (2026-11-12): READY WITH FOLLOW-UPS, no blocking. Follow-ups applied: settle as one deepest-first walk (L20's row hugs its height), the autoWidth-fill rule applied by the pass directly, the fill child's own layout is its settle step.
+- V34-Q7 and V-119 (2026-12-25, `reviewer` at 2aa11f42, the amendment, the code and the record in one review): READY WITH FOLLOW-UPS, no blocking. Its probe: 120,000 random sequences of the cached `NodeTable` against the earlier one and a `Map`, no mismatch. Follow-ups applied: Q7 no longer says the nest cost the same and states how insensitive A08 is, the record's sentence on the cost script is corrected with the review's repeat run, and "compiled" became "after warm-up". Not checked by the review: the full `pnpm check`, A08 inside a loaded full suite, Windows.
