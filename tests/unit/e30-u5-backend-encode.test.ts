@@ -177,7 +177,8 @@ describe('E30-U5 (L3b) kept clip state bytes', () => {
     // The reuse is exercised, over frames that carry a clip part.
     expect(clippedFrames).toBeGreaterThan(100);
     expect(reusedTotal).toBeGreaterThan(200);
-  });
+    // 6.5 s on a slow CI runner.
+  }, 30_000);
 
   it('packs a state afresh when its record, the origin or its mask offset changes', async () => {
     // One clipped packet with a masked state, then the same packet with one input changed at a
