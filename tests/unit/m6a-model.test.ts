@@ -262,9 +262,9 @@ describe('M6a-A02 migration v3 to v4 (section 2.1)', () => {
     'm1-model/malformed/unsupported-version.json',
     'm7-symbols/malformed/unsupported-version.json',
     'm6-text/malformed/unsupported-version.json',
-  ])('fails %s at schemaVersion 9', async (file) => {
+  ])('fails %s at schemaVersion 0 (9 until V-121, which made 9 a newer version)', async (file) => {
     const text = await read(file);
-    expect((JSON.parse(text) as { schemaVersion: number }).schemaVersion).toBe(9);
+    expect((JSON.parse(text) as { schemaVersion: number }).schemaVersion).toBe(0);
     expect(failure(parseDocument(text))).toEqual({
       code: 'document.unsupported-version',
       path: '/schemaVersion',
@@ -273,12 +273,12 @@ describe('M6a-A02 migration v3 to v4 (section 2.1)', () => {
 
   // `order-5-6` holds an unknown key as well, so its step 5 failure is checked in M5's tests.
   it.each(['document-unsupported-version', 'order-5-6'])(
-    'holds document schemaVersion 9 in the M5 envelope %s',
+    'holds document schemaVersion 0 in the M5 envelope %s',
     async (name) => {
       const text = await read(`m5-persistence/malformed/${name}.json`);
       expect(
         (JSON.parse(text) as { document: { schemaVersion: number } }).document.schemaVersion,
-      ).toBe(9);
+      ).toBe(0);
     },
   );
 
@@ -298,7 +298,8 @@ describe('M6a-A02 migration v3 to v4 (section 2.1)', () => {
     expect(validateAnyDocument({ ...v6Value(value), schemaVersion: 5 }).ok).toBe(true);
     for (const version of [1, 2, 3, 4, 5, 6, 7, 9]) {
       expect(failure(validateDocument({ ...value, schemaVersion: version }))).toEqual({
-        code: 'document.unsupported-version',
+        // V121-F3: a version above 8 is a newer version's.
+        code: version === 9 ? 'document.newer-version' : 'document.unsupported-version',
         path: '/schemaVersion',
       });
     }
@@ -466,9 +467,9 @@ describe('M6a-A01 malformed text documents (M6a-S1 to M6a-S4)', () => {
       );
     }
     expect(MAX_TEXT_LENGTH).toBe(16_384);
-    // V-37 adds `document.invalid-variant` after the M7 code.
-    expect(DOCUMENT_ERROR_CODES.at(-2)).toBe('document.invalid-symbol');
-    expect(DOCUMENT_ERROR_CODES).toHaveLength(11);
+    // V-37 adds `document.invalid-variant` after the M7 code, V-121 `document.newer-version`.
+    expect(DOCUMENT_ERROR_CODES.at(-3)).toBe('document.invalid-symbol');
+    expect(DOCUMENT_ERROR_CODES).toHaveLength(12);
   });
 });
 

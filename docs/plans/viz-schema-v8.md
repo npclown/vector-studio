@@ -9,6 +9,8 @@ Status: **ADOPTED 2026-11-12**. Visualization track, shared by items V-31 to V-4
 - An item that must replace a field rather than add one records that exception in its own contract (V-35 replaces `fill` by `fills`). It also keeps reading the old v8 form until release.
 - Documents, persistence envelopes and clipboard fragments are written at v8 from the scaffold on. A build from before the scaffold rejects them with `document.unsupported-version`. The project has no released build, so this is accepted.
 
+*V-121 amendment (2026-12-25, [V-121 contract](viz-v121-newer-documents-contract.md)):* from V-121 on, a change after which a document can be written that the main before it would refuse takes the next format revision (`FORMAT_REVISION` and one entry of the model's revision list, V121-F4), so that a build from before the change says the document was saved by a newer version.
+
 ## Where a field addition goes
 
 Every item that adds a v8 field touches all of these, so no path returns a v8 document without the field:

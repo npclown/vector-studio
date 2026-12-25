@@ -237,6 +237,8 @@ describe('M5-A02 envelope codes and their order', () => {
       'envelope.unsupported-version',
       'envelope.invalid-field',
       'envelope.unknown-page',
+      // V-121.
+      'envelope.newer-version',
     ]);
     expect(
       ENVELOPE_ERROR_CODES.filter((code) =>
@@ -273,7 +275,7 @@ describe('M5-A02 envelope codes and their order', () => {
     };
     const fix: Record<string, (text: string) => string> = {
       'order-2-3': (text) => JSON.stringify((JSON.parse(text) as unknown[])[0]),
-      'order-3-4': (text) => text.replace('"envelopeVersion": 2', '"envelopeVersion": 1'),
+      'order-3-4': (text) => text.replace('"envelopeVersion": 0', '"envelopeVersion": 1'),
       'order-5-6': (text) => {
         const value = JSON.parse(text) as Record<string, unknown>;
         delete value.viewport;
@@ -449,7 +451,8 @@ describe('M5-A03 model stays unchanged and import-free', () => {
       // Moved from schemaVersion 3 to 4 by M7-U1 (M7 contract, section 2.1), to 5 by M6a-U1 (M6a
       // contract, section 2.1), to 6 by M7-U7 (M6a contract, section 9), to 7 by M4-U1 (M4
       // contract, section 2.1), to 8 by E41-U4 (E41 contract, section 3), to 9 by the v8 scaffold.
-      '397677ce985305094f03dc74249cfa3def99ee7613fc2d18097cc2ebbcf673de',
+      // To 0 by V-121, which made a version above 8 a newer version's.
+      'f04d992342985e46f867ee2af3df63e479f288fbcc2a93a2800516b69067a96a',
     'm1-model/shapes.v2.json': '7d03fa27cb8ce892150eea79aba402a596a9dfd0f26a8115efc9c5fd90226948',
     'p5-model/empty.json': '5935aafb5604fd7847dfe5c1a6e843f021aaa523bfb26ff50fdf3c4d13b5dc7f',
     'p5-model/ext-star.json': '942ad8c439902aaf1c30bce6b0e8cf0690eeff2613c899372ab250a9f43b9246',
@@ -469,7 +472,8 @@ describe('M5-A03 model stays unchanged and import-free', () => {
       // Moved from schemaVersion 3 to 4 by M7-U1 (M7 contract, section 2.1), to 5 by M6a-U1 (M6a
       // contract, section 2.1), to 6 by M7-U7 (M6a contract, section 9), to 7 by M4-U1 (M4
       // contract, section 2.1), to 8 by E41-U4 (E41 contract, section 3), to 9 by the v8 scaffold.
-      '87770ce1e0aba65fca662843ab616c53e95e9d952eed9de164892884ebcc5b61',
+      // To 0 by V-121, which made a version above 8 a newer version's.
+      '8e19c3e3130de21e1be18cc243d09b9507ea98fda362a55a7b9b2588d538fa57',
     'p5-model/shapes.json': '82f2172b30188618e5e925cba612bc72ac439eeed189bdd0eae2eba63a9f0474',
   };
 
@@ -553,6 +557,8 @@ describe('M5-A03 model stays unchanged and import-free', () => {
       // V-87: the corner radii of a node, type imports only.
       'corners.ts',
       'envelope.ts',
+      // V-121: the format revision, a type import only.
+      'format-revision.ts',
       'index.ts',
       'json-scan.ts',
       // V-78: the keys of the size limits.

@@ -123,10 +123,45 @@ export function persistStatusLabel(status: PersistStatus): string {
   }
 }
 
+/** V-121: the code of a file saved by a newer version, which is kept and never replaced. */
+export function isNewerCode(code: string): boolean {
+  return code === 'document.newer-version' || code === 'envelope.newer-version';
+}
+
+/** V-121: the stored file is a newer version's (H1), or one a newer tab saved meanwhile (H4). */
+export function newerStatus(status: PersistStatus | null): 'stored' | 'other-tab' | null {
+  if (status?.state !== 'error' || !isNewerCode(status.code)) return null;
+  return status.stage === 'restore' ? 'stored' : 'other-tab';
+}
+
+const NEWER_STORED =
+  'Saved by a newer version of Vector Studio. Not opened; the stored copy is kept. Changes here are not saved: use New file.';
+const NEWER_OTHER_TAB =
+  'A newer version of Vector Studio saved this file in another tab. That copy is kept. Your changes here are not saved: use Save file to keep them.';
+
+/** V121-H1 and H4 in the M8 layout, after its `persist: error` line; null for any other status. */
+export function newerPersistNote(status: PersistStatus | null): string | null {
+  const newer = newerStatus(status);
+  if (newer === null) return null;
+  return newer === 'stored'
+    ? 'Saved by a newer version of Vector Studio. The stored copy is kept; changes here are not saved.'
+    : NEWER_OTHER_TAB;
+}
+
+/** V121-H5: the file status after "Open file" met a newer file. */
+export const NEWER_FILE_STATUS =
+  'That file was saved by a newer version of Vector Studio and cannot be opened here.';
+
+/** V121-H2: a stored file that this version cannot open, delete or put back. */
+export const newerFileText = (name: string): string =>
+  `“${name}” was saved by a newer version of Vector Studio. It cannot be opened here and is kept as it is.`;
+
 /** V43-H4: the studio's status bar text. */
 export function studioPersistLabel(status: PersistStatus): string {
   if (status.state === 'restoring') return 'Opening saved work';
   if (status.state !== 'error') return 'Autosave on (this browser)';
+  const newer = newerStatus(status);
+  if (newer !== null) return newer === 'stored' ? NEWER_STORED : NEWER_OTHER_TAB;
   if (offersOverwrite(status)) {
     return status.stage === 'restore'
       ? 'Not saved: earlier saved work exists'
@@ -140,11 +175,18 @@ export function offersOverwrite(status: PersistStatus | null): boolean {
   return status?.state === 'error' && status.code === 'persistence.conflict';
 }
 
+/** V66-H7, V121-H4: the browser holds another saved version of this file, which leaving keeps. */
+export function keepsOtherCopy(status: PersistStatus | null): boolean {
+  return offersOverwrite(status) || newerStatus(status) === 'other-tab';
+}
+
 /** "Discard stored document" is offered after a failed restore (M5-Q11 (a)) or a failed discard. */
 export function offersDiscard(status: PersistStatus | null): boolean {
   return (
     status?.state === 'error' &&
     !offersOverwrite(status) &&
+    // V121-H1, H4: a newer version's file is never offered for discard, whatever the stage.
+    !isNewerCode(status.code) &&
     (status.stage === 'restore' || status.stage === 'discard')
   );
 }
@@ -239,6 +281,8 @@ export function attachPersistence(
   let unsubscribe: (() => void) | null = null;
   let saved = 0;
   let choosing = false;
+  // V121-H4: set once a write, a clear or a read met a newer version's entry.
+  let detached = false;
   let current: PersistStatus = { state: 'restoring' };
 
   const report = (status: PersistStatus): void => {
@@ -249,7 +293,30 @@ export function attachPersistence(
   const failed = (stage: PersistStage, result: { code: PersistenceCode; path: string }): void =>
     report({ state: 'error', stage, code: result.code, path: result.path });
 
+  /** V121-H4: the entry is a newer version's, so this session stops saving for good. */
+  const detach = (): void => {
+    unsubscribe?.();
+    unsubscribe = null;
+    autosave?.dispose();
+    autosave = null;
+    detached = true;
+  };
+  const failedNewer = (
+    stage: PersistStage,
+    result: { code: PersistenceCode; path: string },
+  ): void => {
+    detach();
+    writing = null;
+    failed(stage, result);
+  };
+
   const onResult = (result: WriteResult): void => {
+    // A result that arrives after the session stopped saving changes nothing.
+    if (detached) return;
+    if (!result.ok && isNewerCode(result.code)) {
+      failedNewer('write', result);
+      return;
+    }
     if (result.ok && writing !== null) baseline = writing;
     writing = null;
     if (result.ok) {
@@ -375,7 +442,13 @@ export function attachPersistence(
         const read = await target.read();
         // The conflict stays, so the button can be pressed again.
         if (!read.ok && read.code.startsWith('persistence.')) return;
-        if (disposed) return;
+        // V121-H4: a session that stopped saving during the read stays stopped.
+        if (disposed || detached) return;
+        // V121-H4: the entry became a newer version's; it is kept and nothing is written.
+        if (!read.ok && isNewerCode(read.code)) {
+          failedNewer('write', read);
+          return;
+        }
         if (autosave === null) attach(target, false);
         autosave?.schedule();
         await autosave?.flush();
@@ -398,7 +471,9 @@ export function attachPersistence(
       }
       if (disposed) return;
       if (!cleared.ok) {
-        failed('discard', cleared);
+        // V121-H4: a newer tab saved over the damaged entry meanwhile.
+        if (isNewerCode(cleared.code)) failedNewer('write', cleared);
+        else failed('discard', cleared);
         return;
       }
       report({ state: 'empty' });

@@ -494,8 +494,13 @@ describe('P5-A05 failed commands and session state', () => {
     ['deleting nothing', () => ({ type: 'deleteNodes', ids: [] }), 'editor.invalid-command'],
     [
       'an invalid document',
-      () => ({ type: 'loadDocument', document: { schemaVersion: 9 } }),
+      () => ({ type: 'loadDocument', document: { schemaVersion: 0 } }),
       'document.unsupported-version',
+    ],
+    [
+      'a document of a newer version (V121-F3)',
+      () => ({ type: 'loadDocument', document: { schemaVersion: 9 } }),
+      'document.newer-version',
     ],
     ['an unknown command', () => ({ type: 'rotate' }) as never, 'editor.invalid-command'],
     ['an unknown tool', () => ({ type: 'setTool', tool: 'lasso' }) as never, 'editor.unknown-tool'],

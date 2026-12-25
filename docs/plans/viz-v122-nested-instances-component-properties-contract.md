@@ -15,13 +15,13 @@ Two features, as in Figma:
 
 Out of scope: a component (`symbol` or `symbolSet`) inside a component, which stays refused; re-running auto layout inside an instance when an override or property hides a layer or changes a text (backlog, section 11); overriding a layer's position, size, geometry or text style; exposing a nested instance's properties on the outer component's own list; preferred values of a swap property; reordering properties; number, colour or variant-type properties; libraries shared between documents.
 
-### 1.1 Starting point (main at a674eb4)
+### 1.1 Starting point (main at a674eb4; V-121 merged since as afe3ae5)
 
 - **Nesting is refused today by one rule, M7-S3.** The model refuses an `instance` or `symbol` with a `symbol` ancestor (`packages/model/src/parse.ts:2863-2867`, `document.invalid-symbol`), and every command that would create one fails with `editor.nested-symbol` (`nestedSymbolViolation`, `packages/editor-core/src/tree.ts:787`; `edits.ts:1203`). The reasons were scope, not a technical limit: the requirements deferred nesting, and with no instance inside a source no reference cycle can exist, so M7 needed no cycle check (M7-S3) and the projector's index from a source to its instances needs one pass only (M7 section 4.2). The TypeScript document types already allow the shape.
 - **Expansion** (`packages/editor-core/src/expansion.ts`): `ExpansionCache.expand` copies the source's descendants, applies text and property overrides keyed by source node ID, maps by the instance's scale and mirror, and returns the nodes keyed by source node ID. An `instance` node among them is impossible today. The caps count scene nodes per source (`SourceState.count`).
 - **Override keys** are single node IDs of the instance's source subtree, strict on load (M7-T3, V37-S3) and kept so by `Draft.pruneOverrides` (`draft.ts:463`). IDs are any non-empty string without U+0000 (`isValidId`, `parse.ts:225`).
 - **Consumers of an expansion:** the projector (`expandedId`, `instanceUnit`, `instancesOfSources` in `projector.ts`), hit testing (`visitHits`, `instanceLayerAt` in `hit-test.ts`), detach and the deletion rule (`symbols.ts`), paste (`clipboard.ts`), visual bounds and the SVG and PDF writers (`export.ts`, `visual-bounds.ts`), and the variant and swap commands (`variants.ts`, `retarget`, `layerPath`).
-- **Format revision.** V-121 (PR #693) adds `FORMAT_REVISION` and `REVISION_RULES` in `packages/model/src/format-revision.ts`; the revision is 1 when V-122 starts. U3 needs that file, so #693 merges before U3; U1 and U2 do not need it.
+- **Format revision.** V-121 (#693, merged 2026-12-25) adds `FORMAT_REVISION` and `REVISION_RULES` in `packages/model/src/format-revision.ts`; the revision is 1 when V-122 starts.
 
 ### 1.2 Changes to earlier rules
 
