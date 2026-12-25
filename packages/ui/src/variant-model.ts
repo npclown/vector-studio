@@ -385,11 +385,17 @@ export function layerControls(
   const painted = background === null ? node : nestedLayer(document, id, background)?.node;
   const keys = styleKeys((painted ?? node).type);
   // As an instance on the page would hold what it shows, for models that read the node alone.
-  const fills = painted !== undefined && 'fills' in painted ? painted.fills : [];
   const seen: NodeV8 =
     shows === null || node.type !== 'instance'
       ? node
-      : { ...node, symbol: shows, overrides: { [shows]: { fills } } };
+      : {
+          ...node,
+          symbol: shows,
+          overrides:
+            painted !== undefined && 'fills' in painted
+              ? { [shows]: { fills: painted.fills } }
+              : {},
+        };
   return {
     node: seen,
     isSource: root,

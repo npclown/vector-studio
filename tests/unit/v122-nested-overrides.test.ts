@@ -865,6 +865,23 @@ describe('V122-A20 folding, images, deletion and copies (V122-K5, K6, C4, C5)', 
       },
     );
 
+    it.each(copies)('%s follows a swap that is stored two levels above', (_name, copy) => {
+      // The card and the star are copied, the button between them is not; the card's `btn` swaps.
+      const document = base({
+        btn: { overrides: { ico: { symbol: 'star' } } },
+        one: { overrides: { [key('btn', 'ico', 'dot2')]: { fills: GREEN } } },
+      });
+      const editor = editorOn(document);
+      const own = heldBy(editor, copy(editor, ['star', 'card', 'one']).at(-1)!);
+      const all = Object.values(documentOf(editor).nodes);
+      const btn = all.find((node) => node.name === 'btn' && node.parent === own.symbol)!;
+      const star = (btn as InstanceNodeV8).overrides!.ico!.symbol!;
+      expect(star).not.toBe('star');
+      const dot = all.find((node) => node.parent === star)!;
+      expect(own.overrides).toEqual({ [key(btn.id, 'ico', dot.id)]: { fills: GREEN } });
+      expect(drawn(documentOf(editor), own.id)).toEqual(drawn(document, 'one'));
+    });
+
     it('duplicatePage keeps the look of a card whose component is on another page', () => {
       const all = base({ one: { overrides: OVER } });
       const [page] = all.pages;
