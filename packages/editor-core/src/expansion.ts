@@ -553,8 +553,9 @@ function checkedCopies(objects: readonly NodeV8[], tree: WritableTree, check: Cu
  * objects and the scale are unchanged. The same holds at every level of nested instances: a change
  * inside one source recomputes the levels of that source and renews those above (V122-X4).
  *
- * An instance's plain and laid-out results (V124-L7) are cached apart: neither run reuses what the
- * other made of a subtree, so what is shown depends on the document and the text layout generation
+ * An instance's plain and laid-out results (V124-L7) are cached apart. The laid-out run
+ * starts from the copies with the overrides alone, which the plain run made before the two part;
+ * neither reuses the mapped copies of the other, so what is shown depends on the document and the text layout generation
  * alone, never on the edits before.
  */
 export class ExpansionCache {

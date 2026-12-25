@@ -155,7 +155,10 @@ export function inSource(
     const node = draft.node(last(at))!;
     if (visible !== undefined) draft.set({ ...node, visible });
     if (symbol === undefined || node.type !== 'instance') continue;
-    const { width, height } = document.nodes[symbol]!.frame;
+    // A nested instance of its component's size takes the size of the new one (V122-X2).
+    const stored = document.nodes[node.symbol]!.frame;
+    const unsized = node.frame.width === stored.width && node.frame.height === stored.height;
+    const { width, height } = unsized ? document.nodes[symbol]!.frame : node.frame;
     draft.set({
       ...draft.node(node.id)!,
       symbol,

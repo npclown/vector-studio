@@ -77,6 +77,22 @@ describe('V124-A01 seeds and the pass', () => {
     expect(frameIn(shown, 'row')).toEqual([10, 28, 121, 38]);
     expect(frameIn(shown, 'col')).toEqual([5, 5, 141, 76]);
     expect(cache.layouts).toBe(2);
+    // The same by a property, on an icon that the component hides.
+    const hidden = inSource(SOURCES, 'stack', [hide('icon')]);
+    const change = { ...show('icon'), property: 'pIcon' };
+    const bound = newCache();
+    const drawn = geometry(expansionOf(withProbe(hidden, 'stack', [change]), bound));
+    expect(bound.layouts).toBe(2);
+    expect(drawn).toEqual(geometry(expansionOf(inSource(hidden, 'stack', [change]))));
+  });
+
+  it('lays out the deepest frame first, and each frame once', () => {
+    // Both the row and the column above it are seeded.
+    const cache = newCache();
+    const changes = [hide('icon'), hide('title')];
+    const shown = expansionOf(withProbe(SOURCES, 'stack', changes), cache);
+    expect(cache.layouts).toBe(2);
+    expect(frameIn(shown, 'col')).toEqual([5, 5, 103, 48]);
   });
 
   it('moves the neighbours of a swapped nested instance', () => {
@@ -138,10 +154,47 @@ describe('V124-A01 seeds and the pass', () => {
     expect(frameIn(shown, 'amark')).toEqual([35, -4, 10, 10]);
     expect(frameIn(shown, 'apane')).toEqual([5, 2, 15, 20]);
   });
+
+  it('neither measures an absolute text nor lays out the frame around an absolute child', () => {
+    const free = edited(SOURCES, { alabel: { layoutPosition: 'absolute' } });
+    const cache = newCache();
+    const text = expansionOf(withProbe(free, 'absolute', [write('A long mail', 'alabel')]), cache);
+    expect([cache.measures, cache.layouts]).toEqual([0, 0]);
+    expect(frameIn(text, 'alabel')).toEqual([31, 6, 40, 20]);
+    // The pane hugs its lower content; the row keeps a stored frame its layout would change.
+    const stale = edited(SOURCES, {
+      aicon: { frame: box(7, 9, 20, 20) },
+      apic: { frame: box(0, 0, 6, 26) },
+      apane: { frame: box(5, 2, 40, 26) },
+    });
+    const pane = newCache();
+    const shown = expansionOf(withProbe(stale, 'absolute', [hide('apic')]), pane);
+    expect(frameIn(shown, 'apane')).toEqual([5, 2, 40, 20]);
+    expect(frameIn(shown, 'aicon')).toEqual([7, 9, 20, 20]);
+    expect(pane.layouts).toBe(1);
+  });
+
+  it('places absolute children from the outer frames in', () => {
+    // The pane holds an absolute child of its own. Its text makes it 20 higher before the row,
+    // which gets narrower, resizes it.
+    const nested = edited(SOURCES, {
+      apic: {
+        frame: box(30, 0, 6, 6),
+        layoutPosition: 'absolute',
+        constraints: { horizontal: 'end', vertical: 'end' },
+      },
+      aword: { frame: box(0, 0, 10, 20) },
+    });
+    const changes = [hide('aicon'), write('x\ny', 'aword')];
+    const shown = expansionOf(withProbe(nested, 'absolute', changes));
+    expect(frameIn(shown, 'apane')).toEqual([5, 2, 15, 40]);
+    expect(frameIn(shown, 'apic')).toEqual([5, 20, 6, 6]);
+    expect(geometry(shown)).toEqual(geometry(expansionOf(inSource(nested, 'absolute', changes))));
+  });
 });
 
 /** The changes of an instance of `source` against the oracle. */
-function agrees(source: string, changes: readonly Change[], place: Place, read = true): void {
+function agrees(source: string, changes: readonly Change[], place: Place, read = true): number {
   const cache = newCache();
   // `read` checks the whole document, which the random runs leave out for its time.
   const document = read
@@ -151,6 +204,7 @@ function agrees(source: string, changes: readonly Change[], place: Place, read =
   expect(cache.fallbacks).toBe(0);
   const wanted = geometry(expansionOf(inSource(SOURCES, source, changes, place)));
   expect(shown).toEqual(wanted);
+  return cache.layouts;
 }
 
 const PLACES: readonly Place[] = [
@@ -265,7 +319,7 @@ describe('V124-A02 an instance lays out as its source would', () => {
       const property = bound(change.at, field);
       return property === undefined ? change : { ...change, property };
     };
-    let seeded = 0;
+    let laidOut = 0;
     for (let round = 0; round < 2000; round += 1) {
       const source = pick(sources);
       const changes: Change[] = [];
@@ -305,15 +359,14 @@ describe('V124-A02 an instance lays out as its source would', () => {
         ...(random() < 0.25 ? { flipY: true } : {}),
       };
       try {
-        agrees(source, changes, place, false);
+        if (agrees(source, changes, place, false) > 0) laidOut += 1;
       } catch (error) {
         throw new Error(`round ${round}: ${source} ${JSON.stringify({ changes, place })}`, {
           cause: error,
         });
       }
-      if (changes.length > 0) seeded += 1;
     }
-    expect(seeded).toBeGreaterThan(1500);
+    expect(laidOut).toBeGreaterThan(1000);
   }, 60_000);
 });
 
@@ -481,6 +534,23 @@ describe('V124-A04 validity and the fallback', () => {
     expect(frameIn(laid, 'arow')).toEqual([0, 0, 90, 10]);
     expect(frameIn(laid, 'alabel')).toEqual([0, 0, 90, 10]);
     expect(geometry(laid)).toEqual(geometry(expansionOf(small)));
+  });
+
+  it('shows the plain result where the step itself makes a text invalid', () => {
+    // Showing a layer makes the frame 5,000 by 5,000, which scales the text of size 20 in the frame past the bound.
+    for (const sizing of ['fixed', 'autoWidth']) {
+      const base = edited(scaling(), {
+        amark: { frame: box(10, 0, 4990, 5000) },
+        alabel: { sizing },
+      });
+      const document = withProbe(base, 'absolute', [show('amark')]);
+      expect(expansionFailure(document, newCache())).toBeNull();
+      const cache = newCache();
+      const shown = expansionOf(document, cache);
+      // The invalid text is not sent to the layouter.
+      expect([cache.fallbacks, cache.measures], sizing).toEqual([1, 0]);
+      expect(geometry(shown)).toEqual(plainOf(document));
+    }
   });
 
   it('refuses an instance that only the laid-out result would make valid', () => {
@@ -676,11 +746,16 @@ describe('V124 the scene', () => {
     const bare = document;
     run({ type: 'setInstanceOverride', id: 'probe', node: 'cpic', props: { visible: false } });
     expect(frameIn(expansionOf(document, expansions), 'btn')[0]).toBe(5);
+    // A command that touches no instance and no source expands nothing (A06).
+    run({ type: 'createRectangle', frame: box(0, 1200, 10, 10) });
+    const { computed, layouts } = expansions;
+    run({ type: 'setFrames', frames: [{ id: 'new', frame: box(5, 1200, 10, 10) }] });
+    expect([expansions.computed, expansions.layouts]).toEqual([computed, layouts]);
     run({ type: 'setInstanceOverride', id: 'probe', node: 'btn', props: { symbol: 'bL' } });
     run({ type: 'setLayout', ids: ['crow'], autoLayout: { gap: 11 } });
     run({ type: 'setFrames', frames: [{ id: 'probe', frame: box(0, 900, 520, 180) }] });
     run({ type: 'resetInstanceOverrides', id: 'probe' });
-    projector.change(bare, 'page-1', ['probe', 'crow', 'btn', 'cend', 'cfill', 'cpic']);
+    projector.change(bare, 'page-1', ['new', 'probe', 'crow', 'btn', 'cend', 'cfill', 'cpic']);
     document = bare;
     expectFresh();
   });
