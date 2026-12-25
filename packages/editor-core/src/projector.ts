@@ -1712,7 +1712,7 @@ type MemoEntry = Readonly<{
    * snapshots were built from, and the entries of its expanded nodes keyed by source node ID.
    */
   instance?: Readonly<{
-    /** Null after a layout generation change: the entry is rebuilt, its expanded entries kept. */
+    /** Null after a layout generation or image table change: rebuilt, its other entries kept. */
     expansion: Expansion | null;
     source: NodeV8;
     /** The scene IDs of its content's roots, and how many snapshots its own frame nodes are. */

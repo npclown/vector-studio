@@ -18,5 +18,5 @@ Median ms per edit in each round:
 | nested | gesture-update | 2.17, 2.01, 2.03 | 2.07, 2.08, 2.18 | 0.15, 0.14, 0.16 | 3.06, 3.11, 3.47 | 3, 205 |
 | nested | instance-move | 0.15, 0.14, 0.13 | 0.14, 0.14, 0.16 | 0.05, 0.05, 0.05 | 0.05, 0.05, 0.06 | 1, 1 |
 
-- **Plain instances.** An edit inside a component with 100 instances projects in about 0.94 ms instead of 1.6 ms here, since an instance now keeps its own frame nodes when only a layer inside it changed. The first gesture round of the branch is slower than the others in both columns. Moving one instance shows no clear difference.
+- **Plain instances.** An edit inside a component with 100 instances projects in about 0.94 ms instead of 1.6 ms here, since an instance now keeps its own frame nodes when only a layer inside it changed: the branch without that shortcut took 1.64 to 1.76 ms in three rounds before it was added (medians only, raw runs not kept), as main did. The first gesture round of the branch is slower than the others in both columns. Moving one instance projects in 0.06 to 0.07 ms instead of 0.05 ms in all three rounds, about 0.01 ms more; that may be noise.
 - **Nested instances.** An edit of the innermost icon projects in about 3 ms, for 205 changed scene nodes, on top of the 2 ms that the edit itself takes since U1.

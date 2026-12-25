@@ -26,7 +26,9 @@ import type { DocumentCommand, Editor, PagePoint } from '../../packages/editor-c
 import {
   SceneProjector,
   documentIdOf,
+  type CustomProjection,
   expandedId,
+  type ProjectionMemo,
   projectPage,
 } from '../../packages/editor-core/src/projector.js';
 import { TextLayoutCache } from '../../packages/editor-core/src/text.js';
@@ -95,16 +97,21 @@ const FEATURES = {
 /** A projector on `document`, as an editor holds one, with what the renderer was sent. */
 function projecting(
   start: DocumentV8,
-  options: { renderer?: Partial<RetainedSceneMirrorOptions>; images?: boolean } = {},
+  options: {
+    renderer?: Partial<RetainedSceneMirrorOptions>;
+    images?: boolean;
+    custom?: CustomProjection;
+  } = {},
 ) {
   const renderer = new RecordingRenderer('supported', { ...FEATURES, ...options.renderer });
   const reports: { nodeIds?: readonly string[] }[] = [];
   const expansions = new ExpansionCache();
   const port = createFakeTextLayout();
   const texts = new TextLayoutCache(port);
+  const custom = options.custom ?? noCustom;
   const projector = new SceneProjector(
     renderer,
-    noCustom,
+    custom,
     (event) => reports.push(event),
     expansions,
     (node) => texts.layout(node),
@@ -149,7 +156,7 @@ function projecting(
       const fresh = projectPage(
         document,
         PAGE,
-        noCustom,
+        custom,
         new Set(),
         undefined,
         new ExpansionCache(),
@@ -475,6 +482,39 @@ describe('V122-A07 projection of nested instances (V122-X6)', () => {
     expect(textless).toHaveLength(15);
     expect(textless).toContain(at('equal', 'card-button', 'button-badge', 'icon-text'));
     expect([...nodes.keys()].some((id) => id.endsWith('icon-text'))).toBe(false);
+  });
+
+  it('names it again from kept entries', () => {
+    const memo: ProjectionMemo = new Map();
+    const expansions = new ExpansionCache();
+    const textless = () =>
+      projectPage(WORDED, PAGE, noCustom, new Set(), memo, expansions).textless;
+    const first = textless();
+    expect(first).toHaveLength(15);
+    expect(textless()).toEqual(first);
+  });
+
+  it('a custom layer of the icon that gets its shape appears on every level', () => {
+    // The icon's own node does not change, only which of its layers draw.
+    const custom: CustomProjection = (node) =>
+      node.type === 'custom' && (node.data as { on: boolean }).on
+        ? {
+            verbs: ['move', 'line', 'line', 'close'],
+            points: [0, 0, 5, 0, 0, 5],
+            fillRule: 'nonzero',
+          }
+        : null;
+    const mark = (on: boolean) => ({
+      'icon-dot': { type: 'custom', cornerRadii: undefined, customType: 'test.mark', data: { on } },
+    });
+    const start = edited(LEVELS, mark(false));
+    const { change, reports, held, expectSynchronized } = projecting(start, { custom });
+    const drawn = at('equal', 'card-button', 'button-badge', 'icon-dot');
+    expect(held()).not.toContain(drawn);
+    change(edited(start, mark(true)), ['icon-dot']);
+    expect(reports).toEqual([]);
+    expect(held()).toContain(drawn);
+    expectSynchronized();
   });
 
   it('a layer that fails on the third level leaves the page instance out, reported once', () => {
