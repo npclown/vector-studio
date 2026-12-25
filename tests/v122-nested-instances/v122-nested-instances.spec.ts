@@ -1,11 +1,13 @@
 import type { Command, Editor } from '@vector-studio/editor-core';
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from '../support/clipboard-keeper.js';
 import { pixels } from '../v30-export/support.js';
 
 // V-122 contract (docs/plans/viz-v122-nested-instances-component-properties-contract.md),
 // V122-A16: a component inside a component on the next-host studio page, with the real mouse. Runs
 // in playwright.v122-nested-instances.config.ts (headed Chrome and Edge, or the headless smoke
-// project). V122_SHOTS names a folder for the screenshots.
+// project). The copy and paste keys
+// write the system clipboard, which `clipboard-keeper` puts back (V104-T1). V122_SHOTS names a folder for the screenshots.
 
 type Hook = Readonly<{ editor: Editor }>;
 type Point = Readonly<{ x: number; y: number }>;
@@ -123,9 +125,13 @@ test('V122-A16 a button component inside a card component', async ({ page }) => 
     type: 'setFrames',
     frames: [{ id: loose, frame: { x: 0, y: 50, width: 80, height: 30 } }],
   });
-  await ok(page, { type: 'copy', ids: [loose] });
-  await ok(page, { type: 'setSelection', ids: [card.id] });
-  const [nested] = await ok(page, { type: 'paste' });
+  await canvas(page).focus();
+  await page.keyboard.press('ControlOrMeta+c');
+  await page.getByTestId(`layer-name-${card.id}`).click();
+  expect((await read(page)).selection).toEqual([card.id]);
+  await page.keyboard.press('ControlOrMeta+v');
+  await expect.poll(async () => (await read(page)).selection).not.toEqual([card.id]);
+  const nested = (await read(page)).selection[0];
   expect((await read(page)).nodes[nested!]).toMatchObject({
     type: 'instance',
     parent: card.id,

@@ -426,6 +426,91 @@ describe('V122-A13 swap, variant and overrides inside a component (V122-C2)', ()
   });
 });
 
+describe('V122-A13 placing answers the limits through nesting (V122-S3, S4)', () => {
+  const half = { opacity: 0.5 };
+  /** `held` inside `levels` containers of `type`, named `<name>1` on. */
+  const nest = (
+    name: string,
+    type: string,
+    levels: number,
+    held: Parameters<typeof build>[0],
+    more: object = {},
+  ) => {
+    let inner = held;
+    for (let at = levels; at > 0; at -= 1) {
+      inner = { [`${name}${at}`]: { type, children: inner, ...more } };
+    }
+    return inner;
+  };
+  const place = (editor: Editor, parent: string) => ({
+    create: editor.execute({ type: 'createInstance', symbol: 'inner', parent }),
+    move: editor.execute({ type: 'moveNodes', ids: ['loose'], parent, index: 0 }),
+  });
+  /** `outer`, an instance `p` of it, `inner` and a loose instance of that. */
+  const pair = (type: string, inside: number, more: object = {}) =>
+    editorOn(
+      build({
+        inner: symbol(nest('b', type, inside, { leaf: {} }, more)),
+        outer: symbol(nest('a', type, 16, { r: {} }, more)),
+        p: instance('outer', more),
+        loose: instance('inner'),
+      }),
+    );
+
+  it.each([
+    // 1 for the outer instance, 16, 1 for the nested one and 14: 32 clips.
+    ['editor.clip-depth', 'frame', 14, {}],
+    // The nested instance is opaque: 1, 16 and 15 half-transparent levels.
+    ['editor.isolation-depth', 'group', 15, half],
+  ] as const)('%s one level past the limit, not at it', (code, type, inside, more) => {
+    const fits = place(pair(type, inside, more), 'a16');
+    expect([fits.create.ok, fits.move.ok]).toEqual([true, true]);
+    const editor = pair(type, inside + 1, more);
+    const before = documentOf(editor);
+    const over = place(editor, 'a16');
+    expect([over.create, over.move]).toMatchObject([
+      { ok: false, code },
+      { ok: false, code },
+    ]);
+    expect(documentOf(editor)).toBe(before);
+  });
+
+  it('editor.expansion-limit when the page would draw too many layers', () => {
+    // Each component holds two of the one before: `c12` draws over 12,000 scene nodes.
+    const parts: Record<string, ReturnType<typeof symbol>> = { c0: symbol({ r: {} }) };
+    for (let at = 1; at <= 12; at += 1) {
+      parts[`c${at}`] = symbol({
+        [`x${at}`]: instance(`c${at - 1}`),
+        [`y${at}`]: instance(`c${at - 1}`),
+      });
+    }
+    const boxes = Array.from({ length: 8 }, (_, at) => [`p${at}`, instance('box')] as const);
+    const other = build({ box: symbol({ s: {} }), ...Object.fromEntries(boxes) });
+    const { nodes, pages } = build(parts);
+    // The large components sit on a page of their own.
+    const editor = editorOn({
+      ...other,
+      pages: [other.pages[0], { ...pages[0], id: 'page-2' }],
+      nodes: {
+        ...other.nodes,
+        ...Object.fromEntries(
+          Object.entries(nodes).map(([id, node]) => [
+            id,
+            node.parent === 'page-1' ? { ...node, parent: 'page-2' } : node,
+          ]),
+        ),
+      },
+    });
+    const before = documentOf(editor);
+    expect(editor.execute({ type: 'createInstance', symbol: 'c12', parent: 'box' })).toMatchObject({
+      ok: false,
+      code: 'editor.expansion-limit',
+    });
+    expect(documentOf(editor)).toBe(before);
+    expect(editor.execute({ type: 'createInstance', symbol: 'c5', parent: 'box' }).ok).toBe(true);
+  });
+});
+
 describe('V122-A15 the other commands (V122-C6)', () => {
   it('scaleNodes on a component scales the box of a nested instance', () => {
     const editor = editorOn(LEVELS);

@@ -91,7 +91,7 @@ Each milestone is one visualization-track item with its own contract of 300 line
 
 ### M7: Symbols
 
-- Simplified symbol source and instances: source edits propagate to instances, instances have their own placement and size, instance text content may differ, instances can be detached. Nested instances, variants and general overrides stay deferred.
+- Simplified symbol source and instances: source edits propagate to instances, instances have their own placement and size, instance text content may differ, instances can be detached. Nested instances, variants and general overrides stay deferred (added after the MVP by V-37 and [V-122](viz-v122-nested-instances-component-properties-contract.md)).
 - Propagation, placement and detach may start after M1; the text-override criterion closes after M6, so M7 does not wait on all of text.
 - Exit gate: propagation, override and detach as single undo steps with byte-identical undo; round trip with instances; a source deletion rule written in the M7 contract.
 
