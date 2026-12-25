@@ -58,11 +58,11 @@ function holdsNestedOverride({ nodes }: DocumentV8): boolean {
   return false;
 }
 
-/** V122-P1 to P3: whether a node defines, refers to or sets a component property. */
 /** Whether a record of references has one the serializer writes. */
 const holds = (refs: object | undefined): boolean =>
   Object.values(refs ?? {}).some((id) => id !== undefined);
 
+/** V122-P1 to P3: whether a node defines, refers to or sets a component property. */
 function holdsProperties({ nodes }: DocumentV8): boolean {
   for (const id in nodes) {
     if (!Object.hasOwn(nodes, id)) continue;
