@@ -82,7 +82,9 @@ export {
 export { MAX_DEPTH, scanJson, type ScanFinding, type ScanOptions } from './json-scan.js';
 export { serializeDocument } from './serialize.js';
 export {
+  isTextCase,
   isTextWeight,
+  MAX_PARAGRAPH_SPACING,
   paragraphCount,
   paragraphsField,
   sameTextStyle,
@@ -91,6 +93,7 @@ export {
   sameRunTypography,
   typographyOf,
   withRunTypography,
+  TEXT_CASES,
   TEXT_FLAGS,
   TEXT_STYLE_KEYS,
   TEXT_WEIGHTS,

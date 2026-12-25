@@ -77,7 +77,10 @@ export type CopiedStyle = Readonly<{
   cornerRadii?: CornerRadii;
   arrows?: Pick<LineNodeV8, 'startArrow' | 'endArrow'>;
   text?: Readonly<{ run: TextRunStyle }> &
-    Pick<TextNodeV8, 'align' | 'letterSpacing' | 'lineHeight' | 'verticalAlign'>;
+    Pick<
+      TextNodeV8,
+      'align' | 'letterSpacing' | 'lineHeight' | 'verticalAlign' | 'paragraphSpacing'
+    >;
   bindings: Bindings;
   /** The image table entries the fills name (V54-S7). */
   images: Readonly<Record<string, ImageAsset>>;
@@ -150,6 +153,9 @@ export function copiedStyle(document: DocumentV8, node: NodeV8): CopiedStyle {
             letterSpacing: node.letterSpacing,
             lineHeight: node.lineHeight,
             ...(node.verticalAlign === undefined ? {} : { verticalAlign: node.verticalAlign }),
+            ...(node.paragraphSpacing === undefined
+              ? {}
+              : { paragraphSpacing: node.paragraphSpacing }),
           },
         }
       : {}),
@@ -238,7 +244,7 @@ function withValue(style: CopiedStyle, key: BindingKey, value: BindingValue): Co
     case 'textStyle': {
       if (style.text === undefined) return style;
       const { family, size, weight, italic, letterSpacing, lineHeight } = value as Typography;
-      const { color, underline, strikethrough } = style.text.run;
+      const { color, underline, strikethrough, case: letterCase } = style.text.run;
       const run = {
         family,
         size,
@@ -247,6 +253,7 @@ function withValue(style: CopiedStyle, key: BindingKey, value: BindingValue): Co
         ...(italic === undefined ? {} : { italic }),
         ...(underline === undefined ? {} : { underline }),
         ...(strikethrough === undefined ? {} : { strikethrough }),
+        ...(letterCase === undefined ? {} : { case: letterCase }),
       };
       return { ...style, text: { ...style.text, run, letterSpacing, lineHeight } };
     }
@@ -355,12 +362,15 @@ function styled(node: NodeV8, style: CopiedStyle): NodeV8 {
       void _drawn;
       // V70-E3: a copied top clears the target's alignment.
       delete next.verticalAlign;
+      // V115-E4: so does a copied spacing of 0.
+      delete next.paragraphSpacing;
       Object.assign(next, props, {
         runs: restyleText(node.runs, 0, textLength(node.runs), {
           weight: 400,
           italic: false,
           underline: false,
           strikethrough: false,
+          case: 'none',
           ...run,
           ...(color === null ? {} : { color: color.color }),
         }),
@@ -451,15 +461,24 @@ const rootFills = ({ overrides, symbol }: InstanceNodeV8): readonly Fill[] | und
     : undefined;
 
 /** What a text's layout depends on besides its characters: not its colours or bars. */
-function typography({ runs, align, letterSpacing, lineHeight }: TextNodeV8): string {
+function typography(node: TextNodeV8): string {
+  const { runs, align, letterSpacing, lineHeight } = node;
   const spans: { style: string; length: number }[] = [];
-  for (const { text, family, size, weight, italic } of runs) {
-    const style = JSON.stringify([family, size, weight ?? 400, italic === true]);
+  for (const run of runs) {
+    const { text, family, size, weight, italic } = run;
+    // V115-E4: the case changes the laid out characters.
+    const style = JSON.stringify([
+      family,
+      size,
+      weight ?? 400,
+      italic === true,
+      run.case ?? 'none',
+    ]);
     const last = spans.at(-1);
     if (last?.style === style) last.length += text.length;
     else spans.push({ style, length: text.length });
   }
-  return JSON.stringify([spans, align, letterSpacing, lineHeight]);
+  return JSON.stringify([spans, align, letterSpacing, lineHeight, node.paragraphSpacing ?? 0]);
 }
 
 /** Whether two nodes are equal field by field, whatever their key order. */

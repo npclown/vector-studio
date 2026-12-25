@@ -1,9 +1,10 @@
 // V-112 contract (docs/plans/viz-v112-list-levels-contract.md), V112-A8: draws one text with bullets
 // in the studio of a running next-host and prints the SHA-256 of the canvas's pixels, so that a build
 // of `main` and a build of the branch can be compared. With a third argument of `1` it also draws
-// numbered and nested lists, for a picture of the feature.
+// numbered and nested lists, for a picture of the feature, and with `2` the letter cases and the
+// paragraph spacing of V-115 (docs/plans/viz-v115-text-case-spacing-contract.md, V115-A8).
 //
-//   node tooling/v112-canvas-capture.mjs <origin> <output path without extension> [1]
+//   node tooling/v112-canvas-capture.mjs <origin> <output path without extension> [1 | 2]
 //
 // Needs the geometry kernel (`pnpm build:kernel`) and a `next start` of apps/next-host at <origin>.
 // Chromium draws with SwiftShader, so no GPU is needed; M8_NEXT_HOST_CHROMIUM may name its executable. Writes <output>.rgba and <output>.png (the
@@ -95,6 +96,36 @@ if (withNumbers === '1') {
       },
     ],
     paragraphs: Array.from({ length: 11 }, () => N()),
+  });
+}
+if (withNumbers === '2') {
+  // V-115: letter cases and a space between paragraphs, for a picture of the feature.
+  const cased = (text, mode) => ({ text, family: 'Arial', size: 22, color, case: mode });
+  await run({
+    type: 'createText',
+    frame: { x: 440, y: 120, width: 280, height: 200 },
+    sizing: 'fixed',
+    runs: [
+      cased('upper case text\n', 'upper'),
+      cased('LOWER Case Text\n', 'lower'),
+      cased("title case isn't hard\n", 'title'),
+      { text: 'As typed', family: 'Arial', size: 22, color },
+    ],
+  });
+  await run({
+    type: 'createText',
+    frame: { x: 110, y: 430, width: 360, height: 280 },
+    sizing: 'fixed',
+    paragraphSpacing: 24,
+    runs: [
+      {
+        text: 'First paragraph wraps onto a second line of its own\nSecond paragraph\nThird item\nFourth item',
+        family: 'Arial',
+        size: 22,
+        color,
+      },
+    ],
+    paragraphs: [{}, {}, { list: 'number' }, { list: 'number' }],
   });
 }
 await run({ type: 'setTool', tool: 'select' });

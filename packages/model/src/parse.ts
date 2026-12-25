@@ -14,7 +14,9 @@ import {
   MAX_TEXT_STYLES,
 } from './bindings.js';
 import {
+  isTextCase,
   isTextWeight,
+  MAX_PARAGRAPH_SPACING,
   paragraphCount,
   paragraphsField,
   sameTextStyle,
@@ -1332,7 +1334,7 @@ function readFamily(value: unknown, path: Path): string {
 function readRun(value: unknown, path: Path, styles: boolean): TextRun {
   const present =
     styles && isPlainObject(value)
-      ? ['weight', 'bold', ...TEXT_FLAGS].filter((key) => Object.hasOwn(value, key))
+      ? ['weight', 'bold', ...TEXT_FLAGS, 'case'].filter((key) => Object.hasOwn(value, key))
       : [];
   const record = readRecord(value, ['text', 'family', 'size', 'color', ...present], path);
   const text = readString(record.text, [...path, 'text']);
@@ -1350,6 +1352,10 @@ function readRun(value: unknown, path: Path, styles: boolean): TextRun {
       const bold = readBoolean(record.bold, [...path, 'bold']);
       if (present.includes('weight')) invalid([...path, 'bold']);
       if (bold) traits.weight = 700;
+    } else if (key === 'case') {
+      // V115-S1.
+      if (!isTextCase(record.case)) invalid([...path, 'case']);
+      traits.case = record.case;
     } else {
       traits[key] = readBoolean(record[key], [...path, key]);
     }
@@ -1364,7 +1370,7 @@ function readTextLayoutStyles(
   record: Record<string, unknown>,
   runs: readonly TextRun[],
   path: Path,
-): Pick<TextNode, 'verticalAlign' | 'paragraphs'> {
+): Pick<TextNode, 'verticalAlign' | 'paragraphs' | 'paragraphSpacing'> {
   const align = Object.hasOwn(record, 'verticalAlign')
     ? readEnum(record.verticalAlign, VERTICAL_ALIGNS, [...path, 'verticalAlign'])
     : 'top';
@@ -1398,7 +1404,15 @@ function readTextLayoutStyles(
         : { list: list as TextListKind, level: level as TextListLevel };
     });
   }
-  return { ...(align === 'top' ? {} : { verticalAlign: align }), ...paragraphsField(paragraphs) };
+  // V115-S2: an input 0 is dropped.
+  const spacing = Object.hasOwn(record, 'paragraphSpacing')
+    ? readNumber(record.paragraphSpacing, [...path, 'paragraphSpacing'], 0, MAX_PARAGRAPH_SPACING)
+    : 0;
+  return {
+    ...(align === 'top' ? {} : { verticalAlign: align }),
+    ...paragraphsField(paragraphs),
+    ...(spacing === 0 ? {} : { paragraphSpacing: spacing }),
+  };
 }
 
 /**
@@ -2257,7 +2271,11 @@ function readNodeFields(
   if (listed) keys.push('moreStrokes');
   // V70-S3 and S4: a text's optional keys, after `lineHeight`.
   if (schema.textStyles === 'read' && type === 'text') {
-    keys.push(...['verticalAlign', 'paragraphs'].filter((key) => Object.hasOwn(value, key)));
+    keys.push(
+      ...['verticalAlign', 'paragraphs', 'paragraphSpacing'].filter((key) =>
+        Object.hasOwn(value, key),
+      ),
+    );
   }
   if (schema.effects === 'read') keys.push('effects');
   // V31-S1: the optional `locked` key at v8, after every other field.

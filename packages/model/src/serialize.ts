@@ -401,6 +401,7 @@ function nodeV6(value: NodeV6 | SymbolSetNodeV6): Ordered {
             list === undefined ? {} : level === undefined ? { list } : { list, level },
           ),
         }),
+        ...(value.paragraphSpacing !== undefined && { paragraphSpacing: value.paragraphSpacing }),
       };
   }
 }
@@ -501,8 +502,9 @@ export function orderedDocument(document: DocumentV8): Ordered {
  * symbol's keys are in a frame's order, an instance's in the base order followed by `symbol` and
  * `textOverrides` (its keys in code unit order, each value `{ runs }`), a text
  * node's in the base order followed by `runs` (each `text`, `family`, `size`, `color`, then
- * `weight` unless 400 and `italic`, `underline` and `strikethrough` where on),
- * `sizing`, `align`, `letterSpacing`, `lineHeight`. Every node ends with `effects`, each effect in
+ * `weight` unless 400, `italic`, `underline` and `strikethrough` where on, and `case` unless as
+ * typed), `sizing`, `align`, `letterSpacing`, `lineHeight`, then `verticalAlign`, `paragraphs` and
+ * `paragraphSpacing` where held. Every node ends with `effects`, each effect in
  * the E41-S2 key order, then its V-39 `bindings` if any. A v8 node holds `fills` (each `paint`,
  * `visible`, `opacity`, `blendMode`) where v7 held `fill`, and `blendMode` before `effects`
  * (V35-S2). The V-39, V-81 and V-88 `colorStyles`, `textStyles`, `effectStyles` and `variables`

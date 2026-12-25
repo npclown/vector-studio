@@ -208,8 +208,17 @@ export type TextFlags = Readonly<{
   strikethrough?: boolean;
 }>;
 
-/** A run's weight and flags; a validated run holds no weight of 400. */
-export type TextTraits = Readonly<{ weight?: TextWeight }> & TextFlags;
+/**
+ * How a run's characters are shown (V-115 contract, V115-S1), read only at v8: all in upper or
+ * lower case, or each word's first letter in upper case. `none` and absent mean as typed; a
+ * validated run holds no `none`.
+ */
+export type TextCase = 'none' | 'upper' | 'lower' | 'title';
+
+/** A run's weight, flags and case; a validated run holds no weight of 400 and no case `none`. */
+export type TextTraits = Readonly<{ weight?: TextWeight }> &
+  TextFlags &
+  Readonly<{ case?: TextCase }>;
 
 /** V112-S1: the kinds of list a paragraph can be. */
 export type TextListKind = 'bullet' | 'number';
@@ -245,6 +254,8 @@ export type TextNode = NodeBaseV2 &
     verticalAlign?: 'middle' | 'bottom';
     /** V70-S4, read only at v8: one entry per paragraph; absent when none has a list. */
     paragraphs?: readonly TextParagraph[];
+    /** V115-S2, read only at v8: page units between paragraphs, in `(0, 4096]`; absent means 0. */
+    paragraphSpacing?: number;
   }>;
 
 export type LeafNodeV4 = LeafNodeV3 | TextNode;

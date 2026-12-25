@@ -13,6 +13,7 @@ import type {
   TextEditState,
   TextStyleKey,
   TextTraits,
+  TextCase,
   TextWeight,
   TextListKind,
   TextNodeV8,
@@ -433,6 +434,8 @@ export const TEXT_VERTICAL_ALIGN_NAMES: Readonly<Record<TextVerticalAlign, strin
 /** `letterSpacing` in em, `[-1, 10]`, and `lineHeight` as a multiple, `[0.1, 10]` (M6a-S1). */
 export const LETTER_SPACING_RANGE = Object.freeze([-1, 10] as const);
 export const LINE_HEIGHT_RANGE = Object.freeze([0.1, 10] as const);
+/** V115-U2: `paragraphSpacing` in page units, `[0, 4096]`. */
+export const PARAGRAPH_SPACING_RANGE = Object.freeze([0, 4096] as const);
 /** A run's size, in `(0, 4096]` (M6a-S1). */
 export const MAX_FONT_SIZE = 4096;
 
@@ -496,6 +499,8 @@ export type RunStyle = Readonly<{
   italic: Common<boolean>;
   underline: Common<boolean>;
   strikethrough: Common<boolean>;
+  /** V115-U1: the case of the covered runs, `none` for as typed. */
+  case: Common<TextCase>;
 }>;
 
 /**
@@ -533,6 +538,7 @@ export function textRunStyle(
     italic: flag('italic'),
     underline: flag('underline'),
     strikethrough: flag('strikethrough'),
+    case: commonOf(runs, (run) => run.case ?? 'none'),
   };
 }
 
@@ -585,6 +591,15 @@ export const TEXT_WEIGHT_NAMES: Readonly<Record<`${TextWeight}`, string>> = Obje
   900: 'Black 900',
 });
 
+/** V115-U1: the letter cases and their menu's words, as typed being the absent field. */
+export const TEXT_CASE_OPTIONS: readonly TextCase[] = ['none', 'upper', 'lower', 'title'];
+export const TEXT_CASE_NAMES: Readonly<Record<TextCase, string>> = Object.freeze({
+  none: 'As typed',
+  upper: 'UPPERCASE',
+  lower: 'lowercase',
+  title: 'Title Case',
+});
+
 /** The weights a menu offers, from 100 to 900. */
 export const TEXT_WEIGHTS = Object.keys(TEXT_WEIGHT_NAMES) as (keyof typeof TEXT_WEIGHT_NAMES)[];
 
@@ -600,7 +615,7 @@ export function textStyleCommand(
 /** The text props `setTextProps` sets. */
 export type TextProps = Readonly<
   Partial<
-    Pick<TextNodeV8, 'sizing' | 'align' | 'letterSpacing' | 'lineHeight'> & {
+    Pick<TextNodeV8, 'sizing' | 'align' | 'letterSpacing' | 'lineHeight' | 'paragraphSpacing'> & {
       verticalAlign: TextVerticalAlign;
     }
   >

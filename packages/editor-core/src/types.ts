@@ -270,8 +270,12 @@ export type TextAffinity = 'downstream' | 'upstream';
  */
 export type TextCaret = Readonly<{ anchor: number; focus: number; affinity: TextAffinity }>;
 
-/** The style a new text node takes (M6b-S2): one run's family, size, colour, weight and flags. */
-export type TextStyle = Readonly<{ family: string; size: number; color: Paint }> & TextTraits;
+/**
+ * The style a new text node takes (M6b-S2): one run's family, size, colour, weight and flags. It
+ * holds no `case` (V115-E1).
+ */
+export type TextStyle = Readonly<{ family: string; size: number; color: Paint }> &
+  Omit<TextTraits, 'case'>;
 
 /** A typography as a command takes it (V81-E1): `weight` 400 and `italic` `false` are dropped. */
 export type TypographyInput = Omit<Typography, 'italic'> & Readonly<{ italic?: boolean }>;
@@ -842,6 +846,8 @@ export type DocumentCommand =
       verticalAlign?: 'top' | NonNullable<TextNodeV8['verticalAlign']>;
       /** One entry per paragraph: the text split at LF (V70-S4). */
       paragraphs?: readonly TextParagraph[];
+      /** V115-E2: page units between paragraphs, 0 to 4096. */
+      paragraphSpacing?: number;
     }> &
       Placement)
   /**
@@ -856,7 +862,10 @@ export type DocumentCommand =
       text: string;
       style?: Readonly<Partial<TextRunStyle>>;
     }>
-  /** Sets `family`, `size`, `color`, `weight`, `italic`, `underline` or `strikethrough` over `[start, end)` (`0, 0` on an empty node only). */
+  /**
+   * Sets `family`, `size`, `color`, `weight`, `italic`, `underline`, `strikethrough` or `case`
+   * (V115-E1) over `[start, end)` (`0, 0` on an empty node only).
+   */
   | Readonly<{
       type: 'setTextStyle';
       id: string;
@@ -874,6 +883,8 @@ export type DocumentCommand =
       lineHeight?: number;
       /** Has an effect on a `fixed` text only (V70-L4). */
       verticalAlign?: 'top' | NonNullable<TextNodeV8['verticalAlign']>;
+      /** V115-E2: page units between paragraphs, 0 to 4096; 0 clears it. */
+      paragraphSpacing?: number;
     }>
   /**
    * V70-E4, V112-E1: makes the paragraphs `[start, end)` touches lists of a kind, each keeping

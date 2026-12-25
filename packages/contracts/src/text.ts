@@ -78,7 +78,10 @@ export type TextLayoutRun = Readonly<{
 export type TextLayoutAlign = 'left' | 'center' | 'right';
 
 export type TextLayoutRequest = Readonly<{
-  /** Canonical, as stored (M6a-S1 to S4); the node text is their concatenation, in UTF-16. */
+  /**
+   * Canonical runs (M6a-S1 to S4) of the text to lay out, in UTF-16: a node's display text, which
+   * has the node text's length and offsets (V-115, V115-L1).
+   */
   runs: readonly TextLayoutRun[];
   /** `null`: no wrapping (`autoWidth`); otherwise the wrapping width in page units. */
   width: number | null;
