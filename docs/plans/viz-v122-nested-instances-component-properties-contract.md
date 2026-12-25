@@ -184,7 +184,7 @@ U1 records, as an observation and not a claim, the time of one source edit and o
 
 ## 11. Disclosures and backlog
 
-- Auto layout is not run inside an instance: hiding a layer or changing a text through an override or property leaves the other layers where the component has them (as V-37's visibility override and M7's text override today). Backlog: lay out the auto-layout frames of an expansion again.
+- As V-122 left it, auto layout is not run inside an instance: hiding a layer or changing a text through an override or property leaves the other layers where the component has them (as V-37's visibility override and M7's text override today). Taken up by [V-124](viz-v124-instance-auto-layout-contract.md), as is the next entry for layers inside an auto-layout frame.
 - A nested instance swapped to a component of another size keeps its top left; nothing around it moves.
 - Path keys that no longer resolve stay in the document with no effect until the instance's overrides are reset or its first ID goes; they are not shown in the panel.
 - A stored `symbol` under a path key that no longer resolves still counts for the cycle rule, so a refusal can come from an override the panel does not show; "Reset all overrides" on that instance clears it.

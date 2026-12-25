@@ -17,6 +17,7 @@ import {
 import { fail, samePlacement, type CustomCheck, type Failure } from './draft.js';
 import { boundFields, definitionsOf } from './component-properties.js';
 import { deepFreeze } from './freeze.js';
+import { layoutStep } from './instance-layout.js';
 import {
   mapNode,
   mirrorFills,
@@ -38,6 +39,7 @@ import {
   type OverrideMaps,
 } from './override-paths.js';
 import { nodeStrokes, overriddenStrokes, type RootAppearance } from './strokes.js';
+import type { TextLayouter } from './text.js';
 import {
   clipDepth,
   instanceClipBreaks,
@@ -69,6 +71,11 @@ import {
 // folded into it first (`foldInto`), so that node holds its effective component and overrides
 // (V122-X2) for everything that reads the expansion. The property values of an instance set fields
 // of its source's layers in the same step as its overrides, which win over them (V122-P4).
+//
+// Where an instance changes a layer of an auto-layout frame, the frames around it lay out again
+// between the overrides and the map (V-124 contract, section 3; `instance-layout.ts`). Such an
+// instance has two results: the plain one, without that step, alone decides whether it is valid,
+// and the laid-out one is what readers are given when it is valid too (V124-L7).
 
 /** Scene nodes the instances of one page may add (section 4.1; provisional, M7-Q13). */
 export const MAX_EXPANDED_NODES = 100_000;
@@ -173,14 +180,28 @@ function sameMirror(a: Mirror | null, b: Mirror | null): boolean {
   return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
 }
 
-/** An expanded subtree, or the source node whose copy failed. */
+/** The copies of a subtree in pre-order, or the source node whose copy failed. */
+type Copies = readonly NodeV8[] | Readonly<{ failed: string }>;
+
+/** An expanded subtree. */
 type Subtree = Readonly<{
   child: ChildState;
   sx: number;
   sy: number;
   overrides: Overrides;
   mirror: Mirror | null;
-  nodes: readonly NodeV8[] | Readonly<{ failed: string }>;
+  /** The copies with the overrides alone, in the source's space: what the layout step starts from. */
+  applied: Copies;
+  nodes: Copies;
+  /** The text layout generation the copies hold for, or null when no text was measured (V124-L6). */
+  generation: number | null;
+}>;
+
+/** The layout step of one plain subtree (V124-L1), in the source's space. */
+type Step = Readonly<{
+  pending: boolean;
+  nodes: Copies;
+  generation: number | null;
 }>;
 
 /** The expansion of one instance, on a page or nested in another's content. */
@@ -195,9 +216,29 @@ type Level = Readonly<{
   expansion: Expansion | Readonly<{ failed: string }>;
   /** Whether it failed by the number of levels above it, which no other place shares. */
   deep: boolean;
+  /** As `Subtree.generation`, for all its subtrees and nested levels. */
+  generation: number | null;
 }>;
 
-type Entry = Readonly<{ level: Level; result: ExpansionResult }>;
+/** What readers of an instance are given (V124-L7), for the text layout generation it holds for. */
+type Shown = Readonly<{ result: ExpansionResult; generation: number | null }>;
+
+type Entry = Readonly<{
+  /** The plain expansion, which decides validity. */
+  level: Level;
+  result: ExpansionResult;
+  /** The choice between the two results, made for `level` when a reader first asks. */
+  shown: Shown | null;
+  /** The last laid-out expansion, reused by the next one. */
+  laid: Readonly<{ level: Level; result: ExpansionResult }> | null;
+}>;
+
+/** How an expansion measures texts (V124-L6). */
+export type ExpansionText = Readonly<{
+  layout: TextLayouter;
+  /** The current text layout generation. */
+  generation: () => number;
+}>;
 
 const NO_NESTED: ReadonlyMap<string, never> = new Map<string, never>();
 
@@ -409,61 +450,67 @@ function refitChanged(
 }
 
 /**
- * The expanded copies of one source child's subtree at scale `(sx, sy)` (M7-X1), each checked with
- * the model's field rules and, for a custom node, `check` (M7-X3). An overridden node takes the
- * override's fields, in the source's space, before the map (M7-T3, V37-X1). A flipped instance
- * mirrors the mapped copies last (V67-E4). `nodeAt` finds the sources of the document, whose sizes
- * a swapped nested instance takes (V122-X2); the groups around it then refit. At `(1, 1)` without a
- * mirror the source's own objects are the copies, an overridden node excepted.
+ * The nodes of one source child's subtree with the overrides of an instance applied, in the
+ * source's space (M7-T3, V37-X1), each overridden node checked as a mapped one is (V37-X3).
+ * `nodeAt` finds the sources of the document, whose sizes a swapped nested instance takes
+ * (V122-X2).
  */
-function expandSubtree(
+function applyOverrides(
   child: ChildState,
-  sx: number,
-  sy: number,
   overrides: Overrides,
-  mirror: Mirror | null,
   check: CustomCheck,
   nodeAt: NodeAt,
-): Subtree['nodes'] {
-  let objects = child.objects;
-  if (overrides.length > 0) {
-    // V37-X1: the override step, before the scale map; each overridden node is checked as a
-    // mapped one is (V37-X3).
-    const byId = new Map(overrides);
-    const applied: NodeV8[] = [];
-    let resized = false;
-    for (const node of child.objects) {
-      const override = byId.get(node.id);
-      if (override === undefined) {
-        applied.push(node);
-        continue;
-      }
-      const result = validateNode(applyOverride(node, override, nodeAt));
-      if (!result.ok) return { failed: node.id };
-      const copy = deepFreeze(result.node);
-      if (check(copy) !== null) return { failed: node.id };
-      applied.push(copy);
-      if (!samePlacement(node, copy)) resized = true;
+): Copies {
+  if (overrides.length === 0) return child.objects;
+  const byId = new Map(overrides);
+  const applied: NodeV8[] = [];
+  for (const node of child.objects) {
+    const override = byId.get(node.id);
+    if (override === undefined) {
+      applied.push(node);
+      continue;
     }
-    objects = applied;
-    if (resized) {
-      const local = localTree(objects);
-      refitChanged(local, child.id, new Map(child.objects.map((node) => [node.id, node])));
-      const fitted = checkedCopies(objects, local, check);
-      if ('failed' in fitted) return fitted;
-      objects = fitted;
-    }
+    const result = validateNode(applyOverride(node, override, nodeAt));
+    if (!result.ok) return { failed: node.id };
+    const copy = deepFreeze(result.node);
+    if (check(copy) !== null) return { failed: node.id };
+    applied.push(copy);
   }
+  return applied;
+}
+
+/** `applied` with the groups refit around nested instances that changed size (V122-X2). */
+function refitApplied(child: ChildState, applied: readonly NodeV8[], check: CustomCheck): Copies {
+  if (child.objects.every((node, i) => samePlacement(node, applied[i]!))) return applied;
+  const tree = localTree(applied);
+  refitChanged(tree, child.id, new Map(child.objects.map((node) => [node.id, node])));
+  return checkedCopies(applied, tree, check);
+}
+
+/**
+ * The expanded copies of `objects`, the subtree of one source child in the source's space, at
+ * scale `(sx, sy)` (M7-X1), each checked with the model's field rules and, for a custom node,
+ * `check` (M7-X3). A flipped instance mirrors the mapped copies last (V67-E4). At `(1, 1)` without
+ * a mirror `objects` are the copies.
+ */
+function mapCopies(
+  id: string,
+  objects: readonly NodeV8[],
+  sx: number,
+  sy: number,
+  mirror: Mirror | null,
+  check: CustomCheck,
+): Copies {
   if (sx === 1 && sy === 1 && mirror === null) return objects;
   const original = new Map(objects.map((node) => [node.id, node]));
   const tree = localTree(objects);
   // About the source's local origin, as a group resize maps its children (M7-X1).
   if (sx !== 1 || sy !== 1) {
-    mapNode(tree, child.id, scaleAbout(sx, sy));
-    refitChanged(tree, child.id, original);
+    mapNode(tree, id, scaleAbout(sx, sy));
+    refitChanged(tree, id, original);
   }
   if (mirror !== null) {
-    mirrorSymbolChild(tree, child.id, mirror.width, mirror.height, mirror.x, mirror.y);
+    mirrorSymbolChild(tree, id, mirror.width, mirror.height, mirror.x, mirror.y);
   }
   return checkedCopies(objects, tree, check);
 }
@@ -481,11 +528,7 @@ function localTree(objects: readonly NodeV8[]): WritableTree {
 }
 
 /** `objects` as `tree` holds them now, each changed one checked and frozen (M7-X3). */
-function checkedCopies(
-  objects: readonly NodeV8[],
-  tree: WritableTree,
-  check: CustomCheck,
-): Subtree['nodes'] {
+function checkedCopies(objects: readonly NodeV8[], tree: WritableTree, check: CustomCheck): Copies {
   const out: NodeV8[] = [];
   for (const source of objects) {
     const node = tree.node(source.id)!;
@@ -509,6 +552,11 @@ function checkedCopies(
  * recomputed expansion each subtree under a direct child of the source is reused while its node
  * objects and the scale are unchanged. The same holds at every level of nested instances: a change
  * inside one source recomputes the levels of that source and renews those above (V122-X4).
+ *
+ * An instance's plain and laid-out results (V124-L7) are cached apart. The laid-out run
+ * starts from the copies with the overrides alone, which the plain run made before the two part;
+ * neither reuses the mapped copies of the other, so what is shown depends on the document and the text layout generation
+ * alone, never on the edits before.
  */
 export class ExpansionCache {
   private readonly check: CustomCheck;
@@ -518,37 +566,120 @@ export class ExpansionCache {
   private readonly sources = new Map<string, SourceState>();
   private readonly entries = new Map<string, Entry>();
   private readonly measured = new WeakMap<Level, ContentLevels>();
-  /** Subtrees expanded rather than reused so far; for tests of the reuse rule. */
+  /** The layout step of plain subtrees, and what the steps of a plain level come to. */
+  private readonly steps = new WeakMap<Subtree, Step>();
+  private readonly probes = new WeakMap<Level, Omit<Step, 'nodes'>>();
+  private readonly text: ExpansionText | undefined;
+  /** The text layout generation read before the first measure of the current `expand`. */
+  private generation = 0;
+  /** Subtrees expanded rather than reused so far, in both runs; for tests of the reuse rule. */
   computed = 0;
+  /** Layouts of a frame, texts measured and fallbacks to the plain result (V-124 section 6). */
+  layouts = 0;
+  measures = 0;
+  fallbacks = 0;
 
-  /** `check` is the extension check of a custom node (M7-X3); by default every node passes. */
-  constructor(check: CustomCheck = PASS) {
+  /**
+   * `check` is the extension check of a custom node (M7-X3); by default every node passes.
+   * Without `text` no text of an expansion is measured (V124-L6).
+   */
+  constructor(check: CustomCheck = PASS, text?: ExpansionText) {
     this.check = check;
+    this.text = text;
   }
 
-  /** The expansion of instance `id` in `document`, or null when `id` is not an instance. */
+  /**
+   * The expansion of instance `id` in `document` as it is shown, or null when `id` is not an
+   * instance: the laid-out result where something in it lays out again and that result is valid,
+   * else the plain one (V124-L7).
+   */
   expand(document: DocumentV8, id: string): ExpansionResult | null {
+    const entry = this.plain(document, id);
+    if (entry === null) return null;
+    if (!entry.result.ok) return entry.result;
+    this.generation = this.text?.generation() ?? 0;
+    if (entry.shown !== null && this.holds(entry.shown)) return entry.shown.result;
+    const { pending, generation } = this.probe(entry.level);
+    let laid: Entry['laid'] = null;
+    let { result } = entry;
+    if (pending) {
+      const { instance, source } = entry.level;
+      const level = this.level(document, entry.laid?.level, instance, source, 0, entry.level);
+      laid = entry.laid?.level === level ? entry.laid : { level, result: resultOf(level, id) };
+      if (laid.result.ok) result = laid.result;
+      else this.fallbacks += 1;
+    }
+    this.entries.set(id, { ...entry, laid, shown: { result, generation } });
+    return result;
+  }
+
+  /**
+   * The plain expansion of instance `id` in `document`, without the layout step, or null when `id`
+   * is not an instance. It alone tells whether the instance is valid (V124-L7) and measures nothing.
+   */
+  validity(document: DocumentV8, id: string): ExpansionResult | null {
+    return this.plain(document, id)?.result ?? null;
+  }
+
+  private plain(document: DocumentV8, id: string): Entry | null {
     this.use(document);
     const instance = Object.hasOwn(document.nodes, id) ? document.nodes[id]! : undefined;
     if (instance?.type !== 'instance') return null;
     const source = this.source(document, instance.symbol);
     if (source === null) return null;
     const entry = this.entries.get(id);
-    const level = this.level(document, entry?.level, instance, source, 0);
-    if (entry?.level === level) return entry.result;
-    const { expansion } = level;
-    const result: ExpansionResult = deepFreeze(
-      'failed' in expansion
-        ? {
-            ok: false,
-            code: 'editor.invalid-expansion',
-            path: nodePath(id),
-            node: expansion.failed,
-          }
-        : { ok: true, expansion },
+    const level = this.level(document, entry?.level, instance, source, 0, null);
+    if (entry?.level === level) return entry;
+    const next = { level, result: resultOf(level, id), shown: null, laid: entry?.laid ?? null };
+    this.entries.set(id, next);
+    return next;
+  }
+
+  /** Whether a result holds in the current text layout generation (V124-L6). */
+  private holds({ generation }: Readonly<{ generation: number | null }>): boolean {
+    return generation === null || generation === this.generation;
+  }
+
+  /** The layout step of a plain subtree, which did not fail. */
+  private step(subtree: Subtree): Step {
+    const known = this.steps.get(subtree);
+    if (known !== undefined && this.holds(known)) return known;
+    const { child, overrides } = subtree;
+    const applied = subtree.applied as readonly NodeV8[];
+    const tree = localTree(applied);
+    const { pending, measured, failed } = layoutStep(
+      tree,
+      child.objects,
+      overrides.flatMap(([id, { text }]) => (text === undefined ? [] : [id])),
+      {
+        layout: this.text?.layout,
+        onLayout: () => (this.layouts += 1),
+        onMeasure: () => (this.measures += 1),
+      },
     );
-    this.entries.set(id, { level, result });
-    return result;
+    const step: Step = {
+      pending,
+      nodes: failed === null ? checkedCopies(applied, tree, this.check) : { failed },
+      generation: measured ? this.generation : null,
+    };
+    this.steps.set(subtree, step);
+    return step;
+  }
+
+  /** Whether something lays out again at some level of a valid plain expansion (V124-L7). */
+  private probe(level: Level): Omit<Step, 'nodes'> {
+    const known = this.probes.get(level);
+    if (known !== undefined && this.holds(known)) return known;
+    const parts = [
+      ...level.subtrees.filter(({ overrides }) => overrides.length > 0).map((s) => this.step(s)),
+      ...[...level.nested.values()].map((inner) => this.probe(inner)),
+    ];
+    const probe = {
+      pending: parts.some(({ pending }) => pending),
+      generation: generationOf(parts),
+    };
+    this.probes.set(level, probe);
+    return probe;
   }
 
   /**
@@ -556,6 +687,11 @@ export class ExpansionCache {
    * against `source` (V122-X1); `previous` is its last one, reused where it still holds. `above`
    * counts the instances it is nested in. Each adds a tree level at least, so more than
    * `MAX_TREE_DEPTH` of them fail here (V122-X3) and the recursion stays bounded.
+   *
+   * With `plain`, the valid plain expansion of the same instance or nested instance, it is the
+   * laid-out one (V124-L7): the subtrees start from the layout step instead of the overrides alone,
+   * and `previous` is laid out too. The step depends only on the child and its overrides, which
+   * both expansions share; the instance's own size can differ between them.
    */
   private level(
     document: DocumentV8,
@@ -563,12 +699,14 @@ export class ExpansionCache {
     instance: InstanceNodeV8,
     source: SourceState,
     above: number,
+    plain: Level | null,
   ): Level {
     const swapped = this.swapped(document, instance);
     if (
       previous?.instance === instance &&
       previous.source === source &&
       !previous.deep &&
+      this.holds(previous) &&
       swapped.size === previous.swapped.size &&
       [...swapped].every(([symbol, state]) => previous.swapped.get(symbol) === state)
     ) {
@@ -588,6 +726,7 @@ export class ExpansionCache {
         subtree.sx === sx &&
         subtree.sy === sy &&
         sameMirror(subtree.mirror, mirror) &&
+        this.holds(subtree) &&
         sameOverrides(subtree.overrides, overrides.get(subtree.child) ?? NO_OVERRIDES)
       ) {
         reusable.set(subtree.child, subtree);
@@ -596,18 +735,34 @@ export class ExpansionCache {
     const subtrees: Subtree[] = [];
     const nodes = new Map<string, NodeV8>();
     let failed: string | null = null;
-    for (const child of source.children) {
+    for (const [index, child] of source.children.entries()) {
       let subtree = reusable.get(child);
       if (subtree === undefined) {
         this.computed += 1;
-        const applied = overrides.get(child) ?? NO_OVERRIDES;
+        const own = overrides.get(child) ?? NO_OVERRIDES;
+        let applied: Copies;
+        let objects: Copies;
+        let generation: number | null = null;
+        if (plain === null) {
+          applied = applyOverrides(child, own, this.check, nodeAt);
+          objects = 'failed' in applied ? applied : refitApplied(child, applied, this.check);
+        } else {
+          ({ applied } = plain.subtrees[index]!);
+          if (own.length === 0) objects = applied;
+          else ({ nodes: objects, generation } = this.step(plain.subtrees[index]!));
+        }
         subtree = {
           child,
           sx,
           sy,
-          overrides: applied,
+          overrides: own,
           mirror,
-          nodes: expandSubtree(child, sx, sy, applied, mirror, this.check, nodeAt),
+          applied,
+          nodes:
+            'failed' in objects
+              ? objects
+              : mapCopies(child.id, objects, sx, sy, mirror, this.check),
+          generation,
         };
       }
       subtrees.push(subtree);
@@ -632,7 +787,9 @@ export class ExpansionCache {
           break;
         }
         const last = previous?.nested.get(node.id);
-        const level = this.level(document, last, node, inner, above + 1);
+        // A valid plain expansion holds a level of each instance.
+        const below = plain === null ? null : plain.nested.get(node.id)!;
+        const level = this.level(document, last, node, inner, above + 1, below);
         levels.set(node.id, level);
         deep = level.deep;
         if ('failed' in level.expansion) {
@@ -658,6 +815,7 @@ export class ExpansionCache {
           : { failed },
       ),
       deep,
+      generation: generationOf([...subtrees, ...levels.values()]),
     };
     // The same content keeps its levels, as when an instance only moves (V122-X3).
     const levelsBefore = previous === undefined ? undefined : this.measured.get(previous);
@@ -690,12 +848,12 @@ export class ExpansionCache {
   /**
    * What the content of instance `id` adds below it (V122-X3), with the components and overrides
    * its nested instances show, or null when `id` has no valid expansion. It does not depend on
-   * where the instance sits, and is kept while nothing it reaches changes.
+   * where the instance sits, and is kept while nothing it reaches changes. It is read from the
+   * plain expansion, as all validity is (V124-L7).
    */
   levels(document: DocumentV8, id: string): ContentLevels | null {
-    const result = this.expand(document, id);
-    if (result === null || !result.ok) return null;
-    return this.levelsOf(document, this.entries.get(id)!.level);
+    const entry = this.plain(document, id);
+    return entry?.result.ok === true ? this.levelsOf(document, entry.level) : null;
   }
 
   private levelsOf(document: DocumentV8, level: Level): ContentLevels {
@@ -973,6 +1131,20 @@ function overridesByChild(
   return out;
 }
 
+/** The result of instance `id` for `level`. */
+function resultOf({ expansion }: Level, id: string): ExpansionResult {
+  return deepFreeze(
+    'failed' in expansion
+      ? { ok: false, code: 'editor.invalid-expansion', path: nodePath(id), node: expansion.failed }
+      : { ok: true, expansion },
+  );
+}
+
+/** The generation that `parts` hold for together: every one in a run was made in the same one. */
+function generationOf(parts: readonly Readonly<{ generation: number | null }>[]): number | null {
+  return parts.find(({ generation }) => generation !== null)?.generation ?? null;
+}
+
 /** Documents found to hold no instance (V-116), so a document made from one needs no scan. */
 const WITHOUT_INSTANCES = new WeakSet<DocumentV8>();
 
@@ -1008,6 +1180,7 @@ export type DocumentChange = Readonly<{ base: DocumentV8; touched: Iterable<stri
 /**
  * The expansion of instance `id` (M7-X1, M7-X2): a pure function of the document, null when `id`
  * is not an instance of a source in it. `check` is the extension check of custom nodes (M7-X3).
+ * No text is measured (V124-L6).
  */
 export function expandInstance(
   document: DocumentV8,
@@ -1059,7 +1232,7 @@ export function expansionFailure(
     if (crossing !== null) break;
   }
   for (let i = 0; i < end; i += 1) {
-    const result = cache.expand(document, instances[i]!);
+    const result = cache.validity(document, instances[i]!);
     if (result !== null && !result.ok) return fail(result.code, result.path);
     // V122-X3: only a component or look shown through an override can pass the limits here.
     if (!cache.reaching(document, instances[i]!)) continue;

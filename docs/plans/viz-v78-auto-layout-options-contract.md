@@ -91,7 +91,7 @@ An edit that sets a child's `layoutPosition`, or puts the child into F, does not
 
 **V78-E7 `setLayout`.** The `autoLayout` patch also takes `wrap: boolean` and `counterGap: number | null` (`null` removes it). New members, each patching every listed node: `layoutPosition: 'auto' | 'absolute'`, where `'absolute'` also turns the node's fill axes fixed, and `layoutLimits`, an object with any of the four keys, each a number or `null` to remove it. `layoutPosition` applies after `layoutSizing`, so `'absolute'` wins over a `fill` in the same command; a later `fill` on an absolute node is stored and inert. An empty `layoutLimits` is `editor.invalid-command` at `/layoutLimits`, as for the two older members. A key outside these is `editor.invalid-command` at its path; a value the model refuses refuses the command with the model's code. It stays one transaction and one undo step. `AutoLayout`, `LayoutLimits` and the command's type are exported where V-34's are, and [host-api.md](../host-api.md) lists them.
 
-**V78-E8 instances.** Expansions copy the fields and lay nothing out, as V-34 4.4 says; an instance resized against its source does not wrap again (disclosed).
+**V78-E8 instances.** Expansions copy the fields and lay nothing out, as V-34 4.4 says; an instance resized against its source does not wrap again (disclosed). [V-124](viz-v124-instance-auto-layout-contract.md), section 3, replaces the first part for the frames around a layer that an instance changes.
 
 ## 5. Panel (`ui`)
 
