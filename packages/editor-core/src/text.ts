@@ -20,6 +20,9 @@ import {
   finishPlaced,
   listSegments,
   spacedParagraphs,
+  cutLines,
+  ELLIPSIS,
+  type Placed,
   verticalShift,
 } from './text-lists.js';
 import { probeNow, type RelayoutSplit } from './text-probe.js';
@@ -146,6 +149,8 @@ type LayoutPlan = Readonly<{
   parts: readonly Part[];
   segments: ReturnType<typeof listSegments> | null;
   key: string | null;
+  /** V115-T3a: the key of the whole layout of a truncated node (`key` names the cut one). */
+  wholeKey?: string | null;
 }>;
 
 const partOf = (request: TextLayoutRequest): Part => ({ key: JSON.stringify(request), request });
@@ -157,18 +162,39 @@ function layoutPlan(node: TextNodeV8): LayoutPlan {
   // V115-L3: a spaced text has a placed layout of its own; without spacing the keys are as before.
   const spacing = node.paragraphSpacing ?? 0;
   const spaced = spacing > 0 ? [spacing] : [];
+  // V115-T3a: a truncated text has a cut layout beside the whole one, which keeps stage 1's key.
+  const cut =
+    node.truncate === true
+      ? { cut: [node.maxLines ?? 0, node.sizing === 'fixed' ? node.frame.height : null] }
+      : null;
   if (node.paragraphs === undefined) {
     const key = at === null && spacing === 0 ? null : JSON.stringify([whole.key, at, ...spaced]);
-    return { parts: [whole], segments: null, key };
+    if (cut === null) return { parts: [whole], segments: null, key };
+    const cutKey = JSON.stringify([whole.key, at, ...spaced, cut]);
+    return { parts: [whole], segments: null, key: cutKey, wholeKey: key };
   }
   const segments = listSegments(node, whole.request);
+  const key = JSON.stringify([whole.key, at, node.paragraphs, ...spaced]);
   return {
     parts: segments.flatMap(({ request, marker }) =>
       marker === null ? [partOf(request)] : [partOf(request), partOf(marker.request)],
     ),
     segments,
-    key: JSON.stringify([whole.key, at, node.paragraphs, ...spaced]),
+    ...(cut === null
+      ? { key }
+      : { key: JSON.stringify([whole.key, at, node.paragraphs, ...spaced, cut]), wholeKey: key }),
   };
+}
+
+/** V115-T2: the request that measures the ellipsis of `node` in the style of its run `run`. */
+function ellipsisPart(node: TextNodeV8, run: number): Part {
+  return partOf({
+    runs: [requestRun(ELLIPSIS, node.runs[run]!)],
+    width: null,
+    align: 'left',
+    letterSpacing: node.letterSpacing,
+    lineHeight: node.lineHeight,
+  });
 }
 
 /**
@@ -186,7 +212,12 @@ export class TextLayoutCache {
   /** V70-L2: the placed layouts by plan key, each with the results it was made from. */
   private readonly placed = new Map<
     string,
-    Readonly<{ parts: readonly TextLayoutResult[]; layout: TextLayoutResult }>
+    Readonly<{
+      parts: readonly TextLayoutResult[];
+      layout: TextLayoutResult;
+      /** V115-T3a: the ellipsis measurements a cut layout was made from. */
+      extra: readonly Readonly<{ part: Part; result: TextLayoutResult }>[];
+    }>
   >();
   /** The generation the cache last synced to (kept results may be older). */
   private generation: number;
@@ -277,18 +308,44 @@ export class TextLayoutCache {
     return true;
   }
 
+  /** The node's layout: of a truncated node the cut one (V115-T5). */
   layout(node: TextNodeV8): TextLayoutResult {
-    const { parts, segments, key } = this.planOf(node);
+    const { key } = this.planOf(node);
+    return this.placedAt(node, key, node.truncate === true);
+  }
+
+  /** V115-T5: the layout of `node` without the cut, the one text edit mode works on. */
+  whole(node: TextNodeV8): TextLayoutResult {
+    const plan = this.planOf(node);
+    return this.placedAt(node, plan.wholeKey === undefined ? plan.key : plan.wholeKey, false);
+  }
+
+  private placedAt(node: TextNodeV8, key: string | null, cut: boolean): TextLayoutResult {
+    const { parts, segments } = this.planOf(node);
     const results = parts.map((part) => this.lookup(part));
     if (key === null) return results[0]!;
     const held = this.placed.get(key);
     let layout = held?.layout;
-    if (held === undefined || held.parts.some((part, k) => part !== results[k])) {
-      layout = placedLayout(node, segments, results);
+    let extra = held?.extra ?? [];
+    if (
+      held === undefined ||
+      held.parts.some((part, k) => part !== results[k]) ||
+      // V115-T3a: the ellipsis's measurement is a part as well, found while placing.
+      extra.some(({ part, result }) => this.lookup(part) !== result)
+    ) {
+      const measured: { part: Part; result: TextLayoutResult }[] = [];
+      const measure = (run: number) => {
+        const part = ellipsisPart(node, run);
+        const result = this.lookup(part);
+        measured.push({ part, result });
+        return result;
+      };
+      layout = placedLayout(node, segments, results, cut ? measure : null);
+      extra = measured;
     }
     // Most recently used last.
     this.placed.delete(key);
-    this.placed.set(key, { parts: results, layout: layout! });
+    this.placed.set(key, { parts: results, layout: layout!, extra });
     if (this.placed.size > TEXT_LAYOUT_CACHE_SIZE) {
       this.placed.delete(this.placed.keys().next().value!);
     }
@@ -355,13 +412,18 @@ function placedLayout(
   node: TextNodeV8,
   segments: LayoutPlan['segments'],
   results: readonly TextLayoutResult[],
+  measure: ((run: number) => TextLayoutResult) | null = null,
 ): TextLayoutResult {
   const text = nodeText(node.runs);
   const spacing = node.paragraphSpacing ?? 0;
+  // V115-T1: the cut comes after the paragraph spacing and before the vertical alignment.
+  const cut = (placed: Placed): Placed =>
+    measure === null ? placed : cutLines(placed, node, text, measure);
   if (segments === null) {
-    const placed = spacedParagraphs({ layout: results[0]!, markers: [] }, text, spacing);
+    const spaced = spacedParagraphs({ layout: results[0]!, markers: [] }, text, spacing);
+    const placed = cut(spaced);
     const dy = verticalShift(node, placed.layout.height);
-    return dy === 0 && spacing === 0 ? placed.layout : finishPlaced(placed, dy);
+    return dy === 0 && placed.layout === results[0] ? placed.layout : finishPlaced(placed, dy);
   }
   let next = 0;
   const composed = composeLists(
@@ -372,7 +434,7 @@ function placedLayout(
       marker: marker === null ? null : results[next++]!,
     })),
   );
-  const lists = spacedParagraphs(composed, text, spacing);
+  const lists = cut(spacedParagraphs(composed, text, spacing));
   return finishPlaced(lists, verticalShift(node, lists.layout.height));
 }
 

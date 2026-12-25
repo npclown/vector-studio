@@ -302,6 +302,7 @@ describe('V92-A3 the number fields', () => {
       'Letter spacing': 'factor 0.01 -1 10',
       'Line height': 'factor 0.1 0.1 10',
       'Paragraph spacing': 'value 1 0 4096',
+      'Max lines': 'value 1 1 1000',
       ...names(['Fill alpha', 'Fill 2 alpha', 'Stroke alpha'], ALPHA),
       ...names(['Fill stop 1 alpha', 'Fill stop 2 alpha'], ALPHA),
       ...names(['Stroke stop 1 alpha', 'Stroke stop 2 alpha'], ALPHA),

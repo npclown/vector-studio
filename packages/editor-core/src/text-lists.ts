@@ -117,6 +117,8 @@ export type TextMarker = Readonly<{
   y: number;
   fontList: string;
   clusters: readonly Readonly<{ text: string; x: number; advance: number }>[];
+  /** V115-T4: the ellipsis of a cut text, a run after its line's own. */
+  after?: true;
 }>;
 
 /** V70-L3 rule 1, V112-L0: one list paragraph, or a maximal sequence of plain ones. */
@@ -241,7 +243,12 @@ function widthFor(indent: number, width: number): number {
   return total;
 }
 
-export type Placed = { layout: TextLayoutResult; markers: readonly TextMarker[] };
+export type Placed = {
+  layout: TextLayoutResult;
+  markers: readonly TextMarker[];
+  /** V112-L1: each line's indent, from `composeLists`; absent when every one is 0. */
+  indents?: readonly number[];
+};
 
 /**
  * V115-L3: `placed` with `spacing` page units between the paragraphs of the node text `text`:
@@ -273,6 +280,114 @@ export function spacedParagraphs(placed: Placed, text: string, spacing: number):
       })),
     },
     markers: markers.map((marker) => ({ ...marker, y: marker.y + shifts[marker.line]! })),
+    ...(placed.indents === undefined ? {} : { indents: placed.indents }),
+  };
+}
+
+/** V115-T2: the character a cut text ends in. */
+export const ELLIPSIS = '\u2026';
+
+/** V115-T1: how many leading lines of `lines` a truncated `node` keeps. */
+export function keptLines(node: TextNodeV8, lines: TextLayoutResult['lines']): number {
+  let kept = Math.min(lines.length, node.maxLines ?? Infinity);
+  if (node.sizing === 'fixed') {
+    const limit = node.frame.height * (1 + 1e-6);
+    let fit = 0;
+    while (fit < kept && lines[fit]!.top + lines[fit]!.height <= limit) fit += 1;
+    kept = Math.min(kept, Math.max(1, fit));
+  }
+  return kept;
+}
+
+/**
+ * V115-T1 to T3: `placed` cut for the truncated `node`, whose display text is `text`: the lines
+ * after the last kept one go, and that line ends in an ellipsis, measured by `measure` in the
+ * style of node run `run`. `placed` itself when every line is kept.
+ */
+export function cutLines(
+  placed: Placed,
+  node: TextNodeV8,
+  text: string,
+  measure: (run: number) => TextLayoutResult,
+): Placed {
+  const { layout, markers, indents } = placed;
+  const kept = keptLines(node, layout.lines);
+  if (kept >= layout.lines.length) return placed;
+  const last = kept - 1;
+  const line = layout.lines[last]!;
+  const before = layout.clusters.filter((cluster) => cluster.line < last);
+  const own = layout.clusters.filter((cluster) => cluster.line === last);
+  const blank = (cluster: (typeof own)[number]) =>
+    /^\s+$/u.test(text.slice(cluster.start, cluster.end));
+  const trim = () => {
+    while (own.length > 0 && blank(own[own.length - 1]!)) own.pop();
+  };
+  const content = () =>
+    Math.max(0, ...own.map((cluster) => cluster.x + cluster.advance - line.left));
+  // The run of the last kept cluster, or of the line's start offset.
+  const runAt = (offset: number) => {
+    let end = 0;
+    const index = node.runs.findIndex((run) => (end += run.text.length) > offset);
+    return index === -1 ? node.runs.length - 1 : index;
+  };
+  const styleOf = () => (own.length > 0 ? own[own.length - 1]!.run : runAt(line.start));
+  const indent = indents?.[last] ?? 0;
+  const room = layout.width - indent;
+  trim();
+  let run = styleOf();
+  let ellipsis = measure(run);
+  const widthOf = (result: TextLayoutResult) =>
+    Math.max(
+      0,
+      result.clusters.reduce((sum, cluster) => sum + cluster.advance, 0),
+    );
+  while (own.length > 0 && content() + widthOf(ellipsis) > room) {
+    own.pop();
+    trim();
+    const next = styleOf();
+    if (next !== run) {
+      run = next;
+      ellipsis = measure(run);
+    }
+  }
+  const c = content();
+  const width = c + widthOf(ellipsis);
+  const left = indent + Math.max(0, (room - width) * ANCHOR[node.align]);
+  const dx = left - line.left;
+  const first = ellipsis.clusters[0];
+  const dots: TextMarker = {
+    run,
+    line: last,
+    y: line.baseline,
+    fontList: ellipsis.fontLists[0]!,
+    clusters: ellipsis.clusters.map((cluster) => ({
+      text: ELLIPSIS.slice(cluster.start, cluster.end),
+      x: left + c + cluster.x - (first?.x ?? 0),
+      advance: cluster.advance,
+    })),
+    after: true,
+  };
+  return {
+    layout: {
+      ...layout,
+      generation: Math.max(layout.generation, ellipsis.generation),
+      height: line.top + line.height,
+      lines: [...layout.lines.slice(0, last), { ...line, left, width }],
+      clusters: [...before, ...own.map((cluster) => ({ ...cluster, x: cluster.x + dx }))],
+    },
+    markers: [
+      ...markers
+        .filter((marker) => marker.line <= last)
+        .map((marker) =>
+          marker.line === last
+            ? {
+                ...marker,
+                clusters: marker.clusters.map((cluster) => ({ ...cluster, x: cluster.x + dx })),
+              }
+            : marker,
+        ),
+      dots,
+    ],
   };
 }
 
@@ -357,9 +472,11 @@ export function composeLists(
     y += height;
   });
   const { lang } = results[0]!.layout;
+  const indents = segments.flatMap(({ indent }, k) => keptOf[k]!.map(() => indent));
   return {
     layout: { generation, lang, width, height: y, fontLists, lines, clusters },
     markers,
+    indents,
   };
 }
 

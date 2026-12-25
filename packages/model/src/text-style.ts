@@ -33,6 +33,9 @@ export function isTextCase(value: unknown): value is TextCase {
 /** V115-S2: the greatest space between paragraphs, in page units. */
 export const MAX_PARAGRAPH_SPACING = 4096;
 
+/** V115-S5: the greatest `maxLines` of a truncated text. */
+export const MAX_TEXT_LINES = 1000;
+
 /** What the style toggles switch (V70-E2): bold is a weight of 600 or more. */
 export type TextStyleKey = 'bold' | TextFlag;
 export const TEXT_STYLE_KEYS: readonly TextStyleKey[] = ['bold', ...TEXT_FLAGS];

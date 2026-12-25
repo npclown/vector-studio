@@ -962,6 +962,8 @@ class EditorCore implements Editor {
   private reportTo: EditorEvent[] | null = null;
   /** The layout generation changes met during a projector action (M6c-P4), run at its end. */
   private relayoutPending = 0;
+  /** V115-T5: the truncated text the projector last drew whole, or null. */
+  private wholeText: string | null = null;
   private renderer: RendererSceneSynchronization | null = null;
   private holding = false;
   private overlay: ToolOverlay | null = null;
@@ -2258,13 +2260,20 @@ class EditorCore implements Editor {
   }
 
   attachRenderer(renderer: RendererSceneSynchronization): () => void {
+    const cache = this.textLayouts;
     const projector = new SceneProjector(
       renderer,
       (node) => this.extensions.geometry(node),
       (event) => (this.reportTo ?? this.pending).push(event),
       this.expansions,
       // The editor's layout cache (M6c-Q2 (a)); without a port text projects nothing (M6c-P3).
-      this.layout,
+      // V115-T5: the canvas draws the edited truncated text whole.
+      cache === null
+        ? undefined
+        : (node) =>
+            node.truncate === true && this.textEdit?.id === node.id
+              ? cache.whole(node)
+              : cache.layout(node),
       this.projectEffects,
       this.projectBlend,
       this.projectImages,
@@ -3375,6 +3384,28 @@ class EditorCore implements Editor {
     this.syncImageCrop(cause === 'load' || scopeChanged);
     this.syncGradientEdit(cause === 'load' || scopeChanged);
     this.syncTextEdit(cause === 'load' ? null : previous);
+    this.syncWholeText();
+  }
+
+  /**
+   * V115-T5: the canvas draws the truncated text in text edit mode whole. When that text
+   * changes, the projector's entries of the old and the new one are projected again.
+   */
+  private syncWholeText(): void {
+    const id = this.textEdit?.id ?? null;
+    const node =
+      id !== null && Object.hasOwn(this.document.nodes, id) ? this.document.nodes[id] : undefined;
+    const next = node?.type === 'text' && node.truncate === true ? node.id : null;
+    const previous = this.wholeText;
+    if (next === previous) return;
+    this.wholeText = next;
+    const events: EditorEvent[] = [];
+    this.withProjector(
+      (projector) =>
+        projector.relayout(this.document, (text) => text.id === previous || text.id === next),
+      events,
+    );
+    events.forEach((event) => this.emit(event));
   }
 
   /**
@@ -3760,8 +3791,11 @@ class EditorCore implements Editor {
   private nodeTextTarget(node: TextNodeV8): TextEditTarget | null {
     const cache = this.textLayouts;
     if (cache === null) return null;
-    const model = this.caretModel(cache.layout(node), () => layoutRequest(node));
-    return nodeTarget(this.document, node, model);
+    // V115-T5: carets work on the whole layout of a truncated text.
+    const whole = cache.whole(node);
+    const model = this.caretModel(whole, () => layoutRequest(node));
+    const edited = node.truncate === true && this.textEdit?.id === node.id;
+    return nodeTarget(this.document, node, model, edited ? whole.height : 0);
   }
 
   /**
@@ -4338,7 +4372,7 @@ class EditorCore implements Editor {
       next = { ...record.edit, composition: { start: 0, end: 0 } };
     } else {
       const node = document.nodes[id] as TextNodeV8;
-      const model = this.caretModel(this.textLayouts!.layout(node), () => layoutRequest(node));
+      const model = this.caretModel(this.textLayouts!.whole(node), () => layoutRequest(node));
       const end = record.start + text.length;
       next = {
         id,
@@ -4938,6 +4972,7 @@ class EditorCore implements Editor {
   }
 
   private refresh(event: EditorEvent): void {
+    if (event.type === 'session' && event.field === 'textEdit') this.syncWholeText();
     this.snapshot = this.buildSnapshot();
     this.emit(event);
   }

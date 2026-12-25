@@ -209,3 +209,91 @@ test('V115-U1 the menu changes the letters of gradient edit mode only', async ({
   expect((await nodeOf(page, id)).runs.some((part) => 'case' in part)).toBe(false);
   expect(errors).toEqual([]);
 });
+
+test('V115-A13 truncation by the panel cuts the canvas and the exports', async ({ page }) => {
+  const errors = await open(page);
+  const id = await fixedText(page, 'HH\nHH\nHH\nHH\nHH');
+  const whole = await layoutOf(page, id);
+  expect(whole.lines).toHaveLength(5);
+  const box = page.getByLabel('Truncate text');
+  const limit = page.getByLabel('Max lines');
+  await expect(box).not.toBeChecked();
+  await expect(limit).toBeDisabled();
+  await box.check();
+  expect((await nodeOf(page, id)).truncate).toBe(true);
+  // Every line fits the 400 high box, so nothing is cut yet.
+  expect((await layoutOf(page, id)).lines).toHaveLength(5);
+  await expect(limit).toBeEnabled();
+  await expect(limit).toHaveValue('');
+  await limit.fill('2.5');
+  await limit.press('Enter');
+  expect(await nodeOf(page, id)).not.toHaveProperty('maxLines');
+  await limit.fill('2');
+  await limit.press('Enter');
+  expect((await nodeOf(page, id)).maxLines).toBe(2);
+  const cut = await layoutOf(page, id);
+  expect(cut.lines).toHaveLength(2);
+  expect(cut.lines[1]!.width).toBeGreaterThan(whole.lines[1]!.width);
+  /** Ink below `top` and, on the last kept line, right of the letters (the ellipsis). */
+  const inks = async (top: number, kept: number) => {
+    const found = [];
+    for (const [source, pixels, origin] of await pictures(page, id)) {
+      const line = whole.lines[kept - 1]!;
+      found.push({
+        source,
+        below: inkBox(pixels, origin, { left: 0, right: BOX.width, top, bottom: BOX.height }),
+        dots: inkBox(pixels, origin, {
+          left: line.left + line.width + 1,
+          right: BOX.width,
+          top: line.top,
+          bottom: line.top + line.height,
+        }),
+      });
+    }
+    return found;
+  };
+  for (const { source, below, dots } of await inks(cut.height, 2)) {
+    expect(below, source).toBeNull();
+    expect(dots, source).not.toBeNull();
+  }
+  const text = (await svgOf(page, id)).replace(/<[^>]*>/gu, '');
+  expect(text.match(/H/gu)).toHaveLength(4);
+  expect(text).toContain('…');
+
+  // The arrow keys step the limit, and an empty field clears it.
+  await limit.press('ArrowUp');
+  expect((await nodeOf(page, id)).maxLines).toBe(3);
+  await limit.fill('');
+  await limit.press('Enter');
+  expect(await nodeOf(page, id)).not.toHaveProperty('maxLines');
+  expect((await layoutOf(page, id)).lines).toHaveLength(5);
+
+  // A lower box cuts by its height.
+  const line = whole.lines[0]!.height;
+  await run(page, {
+    type: 'setFrames',
+    frames: [{ id, frame: { x: LEFT, y: TOP, width: BOX.width, height: line * 3 + 2 } }],
+  });
+  expect((await layoutOf(page, id)).lines).toHaveLength(3);
+  for (const { source, below, dots } of await inks(line * 3 + 2, 3)) {
+    expect(below, source).toBeNull();
+    expect(dots, source).not.toBeNull();
+  }
+
+  // In text edit the canvas shows the whole text again (headed projects only).
+  await run(page, { type: 'setSelection', ids: [id] });
+  await run(page, { type: 'enterTextEdit', id, anchor: 0 });
+  const editing = await canvasPixels(page);
+  if (editing !== null) {
+    const below = { left: 0, right: BOX.width, top: line * 3 + 2, bottom: BOX.height };
+    expect(inkBox(editing, [LEFT, TOP], below)).not.toBeNull();
+  }
+  await run(page, { type: 'exitTextEdit' });
+  for (const { source, below } of await inks(line * 3 + 2, 3)) expect(below, source).toBeNull();
+
+  await run(page, { type: 'setSelection', ids: [id] });
+  await box.uncheck();
+  const plain = await nodeOf(page, id);
+  expect('truncate' in plain || 'maxLines' in plain).toBe(false);
+  expect(errors).toEqual([]);
+});

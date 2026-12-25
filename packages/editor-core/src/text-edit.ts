@@ -148,8 +148,11 @@ export function nodeTarget(
   document: DocumentV8,
   node: TextNodeV8,
   model: CaretModel,
+  extent = 0,
 ): TextEditTarget {
-  const { width, height } = node.frame;
+  const { width } = node.frame;
+  // V115-T6: the pressable box of an edited truncated text reaches down to its whole layout.
+  const height = Math.max(node.frame.height, extent);
   const placement = mirroredPlacement(nodePlacement(document, node), node);
   return { ...placement, model, width, height, pending: false };
 }

@@ -402,6 +402,8 @@ function nodeV6(value: NodeV6 | SymbolSetNodeV6): Ordered {
           ),
         }),
         ...(value.paragraphSpacing !== undefined && { paragraphSpacing: value.paragraphSpacing }),
+        ...(value.truncate === true && { truncate: true }),
+        ...(value.maxLines !== undefined && { maxLines: value.maxLines }),
       };
   }
 }
@@ -504,7 +506,7 @@ export function orderedDocument(document: DocumentV8): Ordered {
  * node's in the base order followed by `runs` (each `text`, `family`, `size`, `color`, then
  * `weight` unless 400, `italic`, `underline` and `strikethrough` where on, and `case` unless as
  * typed), `sizing`, `align`, `letterSpacing`, `lineHeight`, then `verticalAlign`, `paragraphs` and
- * `paragraphSpacing` where held. Every node ends with `effects`, each effect in
+ * `paragraphSpacing`, `truncate` and `maxLines` where held. Every node ends with `effects`, each effect in
  * the E41-S2 key order, then its V-39 `bindings` if any. A v8 node holds `fills` (each `paint`,
  * `visible`, `opacity`, `blendMode`) where v7 held `fill`, and `blendMode` before `effects`
  * (V35-S2). The V-39, V-81 and V-88 `colorStyles`, `textStyles`, `effectStyles` and `variables`

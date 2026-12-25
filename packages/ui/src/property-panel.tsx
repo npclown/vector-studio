@@ -124,6 +124,8 @@ import {
   CONSTRAINTS,
   LETTER_SPACING_RANGE,
   LINE_HEIGHT_RANGE,
+  MAX_LINES_RANGE,
+  maxLinesText,
   PARAGRAPH_SPACING_RANGE,
   TEXT_CASE_NAMES,
   TEXT_CASE_OPTIONS,
@@ -597,6 +599,7 @@ function TextSection({
   const paintType = choiceOf(commonOf(paints, paintKind));
   const lead = leadGradient(paints);
   const runsDisabled = only === null || range === null;
+  const truncate = commonOf(texts, (node) => node.truncate === true);
   // For a caret the toggle shows disabled, as the other gradient controls do.
   const gradientEdit =
     only === null
@@ -727,6 +730,42 @@ function TextSection({
             const paragraphSpacing = parseNumber(text, ...PARAGRAPH_SPACING_RANGE);
             if (paragraphSpacing === null || only === null) return false;
             return run(textPropsCommand(only, { paragraphSpacing }));
+          }}
+        />
+      </Row>
+      {/* V115-U3: the drawn text cut with an ellipsis, by the box or a number of lines. */}
+      <Row>
+        <label>
+          <input
+            type="checkbox"
+            aria-label="Truncate text"
+            data-testid="text-truncate"
+            data-mixed={truncate.state === 'one' ? undefined : 'true'}
+            ref={(input) => {
+              if (input !== null) input.indeterminate = truncate.state === 'mixed';
+            }}
+            checked={truncate.state === 'one' && truncate.value}
+            disabled={only === null}
+            onChange={(event) =>
+              only !== null &&
+              void run(textPropsCommand(only, { truncate: event.currentTarget.checked }))
+            }
+          />{' '}
+          Truncate
+        </label>
+        <TextField
+          identity={fieldIdentity(texts)}
+          label="Max lines"
+          number={NUMBERS.maxLines}
+          caption="Max lines"
+          value={maxLinesText(texts)}
+          disabled={only === null || only.truncate !== true}
+          commit={(text) => {
+            if (only === null) return false;
+            if (text.trim() === '') return run(textPropsCommand(only, { maxLines: null }));
+            const maxLines = parseNumber(text, ...MAX_LINES_RANGE);
+            if (maxLines === null || !Number.isInteger(maxLines)) return false;
+            return run(textPropsCommand(only, { maxLines }));
           }}
         />
       </Row>

@@ -256,6 +256,10 @@ export type TextNode = NodeBaseV2 &
     paragraphs?: readonly TextParagraph[];
     /** V115-S2, read only at v8: page units between paragraphs, in `(0, 4096]`; absent means 0. */
     paragraphSpacing?: number;
+    /** V115-S5, read only at v8: the drawn text is cut with an ellipsis; absent means off. */
+    truncate?: true;
+    /** V115-S5: the most lines a truncated text shows, an integer in `[1, 1000]`; absent: no limit. */
+    maxLines?: number;
   }>;
 
 export type LeafNodeV4 = LeafNodeV3 | TextNode;
