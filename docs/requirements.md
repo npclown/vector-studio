@@ -67,7 +67,7 @@ Non-destructive boolean groups, stroke outlining, and path simplification are de
 - Letter spacing, line height, and paragraph alignment
 - Vertical alignment of the text in a fixed-size box, and bullet lists ([V-70](plans/viz-v70-text-formatting-contract.md))
 - Numbered lists, and up to five levels for both kinds of list, moved with Tab and Shift+Tab while editing ([V-112](plans/viz-v112-list-levels-contract.md))
-- Letter case per run (as typed, upper case, lower case, title case), shown without changing the typed characters, and a space between the paragraphs of a text ([V-115](plans/viz-v115-text-case-spacing-contract.md)); truncation with an ellipsis is that item's second stage
+- Letter case per run (as typed, upper case, lower case, title case), shown without changing the typed characters, and a space between the paragraphs of a text ([V-115](plans/viz-v115-text-case-spacing-contract.md)), and truncation: a text cut with an ellipsis at the last line that fits its box or at a maximum number of lines, the typed text kept whole
 - Normal caret and selection behavior
 - Korean IME composition
 - System fonts and host-provided web fonts, chosen from a searchable list or typed by name ([V-69](plans/viz-v69-font-list-contract.md))

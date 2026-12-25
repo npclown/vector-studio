@@ -848,6 +848,10 @@ export type DocumentCommand =
       paragraphs?: readonly TextParagraph[];
       /** V115-E2: page units between paragraphs, 0 to 4096. */
       paragraphSpacing?: number;
+      /** V115-E6: cuts the drawn text with an ellipsis. */
+      truncate?: boolean;
+      /** V115-E6: the most lines a truncated text shows, 1 to 1000; needs `truncate`. */
+      maxLines?: number;
     }> &
       Placement)
   /**
@@ -885,6 +889,10 @@ export type DocumentCommand =
       verticalAlign?: 'top' | NonNullable<TextNodeV8['verticalAlign']>;
       /** V115-E2: page units between paragraphs, 0 to 4096; 0 clears it. */
       paragraphSpacing?: number;
+      /** V115-E6: cuts the drawn text with an ellipsis; `false` also removes `maxLines`. */
+      truncate?: boolean;
+      /** V115-E6: the most lines a truncated text shows, 1 to 1000; `null` removes the limit. */
+      maxLines?: number | null;
     }>
   /**
    * V70-E4, V112-E1: makes the paragraphs `[start, end)` touches lists of a kind, each keeping

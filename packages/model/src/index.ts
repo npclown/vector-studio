@@ -85,6 +85,7 @@ export {
   isTextCase,
   isTextWeight,
   MAX_PARAGRAPH_SPACING,
+  MAX_TEXT_LINES,
   paragraphCount,
   paragraphsField,
   sameTextStyle,

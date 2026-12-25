@@ -4,6 +4,8 @@ Amended 2026-12-23 by [V-49](viz-v49-text-styles-contract.md) (bold, italic and 
 
 Amended 2026-12-24 by [V-70](viz-v70-text-formatting-contract.md): the run fields, two optional node fields (`verticalAlign`, `paragraphs`), the layout request's `weight`, the text commands, and the placed layout that every reader uses for a node with lists or a vertical alignment (V70-L2 to L4).
 
+Amended 2026-12-25 by [V-115](viz-v115-text-case-spacing-contract.md) stage 2 (truncation): the node keys `truncate` and `maxLines`, and M6a-L1's line in a cut layout (V115-T3).
+
 Amended 2026-12-25 by [V-115](viz-v115-text-case-spacing-contract.md): the run key `case` and the node key `paragraphSpacing`, the layout request, which holds the display text (section 5), `case` in a command's style (section 6.1), and the spacing scaled with the run sizes (section 6.3).
 
 Amended 2026-12-24 by [V-85](viz-v85-text-gradient-contract.md): a run's `color` is a `Paint`, solid or gradient, which reverses M6a-Q9 (M6a-S3, the "With M4" note and the scene run).

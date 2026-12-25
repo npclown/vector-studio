@@ -2,6 +2,8 @@
 
 Amended 2026-12-23 by [V-49](viz-v49-text-styles-contract.md) (bold, italic and underline): the text edit state and commands (M6b-S1, S2), key routing (5.1, a style chord acts before rule 1) and the forced end (7.3). Since 2026-12-24 `enterGradientEdit` also takes the forced end ([V-91](viz-v91-gradient-handles-contract.md)).
 
+Amended 2026-12-25 by [V-115](viz-v115-text-case-spacing-contract.md) stage 2: the edited box of a truncated text reaches down to its whole layout (section 4.4, V115-T6), and text edit works on the whole layout (V115-T5).
+
 Amended 2026-12-24 by [V-70](viz-v70-text-formatting-contract.md): the typing style holds `weight`, `Mod+Shift+X` is a style chord, `Mod+Shift+*` and `Mod+Shift+8` are list chords, a pending node may be a list, and Enter and Backspace can end a list item (V70-E5, E7).
 
 Status: APPROVED 2026-10-30 (#392, 09d8a2a; review r1 NOT READY applied, r2 READY WITH FOLLOW-UPS applied). Review r1 NOT READY: B1 edit-mode pointer rules, B2 forced end on every cancel path, B3 host ordering; should-fix 1 to 12; minors. Full tier (input model and key routing, public commands, session state and codes, history semantics, a host-side input sink, product behavior, an architecture paragraph). Not a shared-surface change under D9: `contracts`, the scene projection and the renderer are untouched (M6b projects nothing new). Visualization-track item [V-16](d9-visualization-track.md#status-index), milestone M6b of the [M6 text plan](mvp-m6-text-plan.md#8-milestone-split-and-units-m6-q1) and of [MVP plan M6](mvp-editor-plan.md#m6-text). Open questions M6b-Q1 to M6b-Q16 are in section 13; appendix A lists the synthetic traces and the CDP limits.

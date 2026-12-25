@@ -17,6 +17,7 @@ import {
   isTextCase,
   isTextWeight,
   MAX_PARAGRAPH_SPACING,
+  MAX_TEXT_LINES,
   paragraphCount,
   paragraphsField,
   sameTextStyle,
@@ -1370,7 +1371,7 @@ function readTextLayoutStyles(
   record: Record<string, unknown>,
   runs: readonly TextRun[],
   path: Path,
-): Pick<TextNode, 'verticalAlign' | 'paragraphs' | 'paragraphSpacing'> {
+): Pick<TextNode, 'verticalAlign' | 'paragraphs' | 'paragraphSpacing' | 'truncate' | 'maxLines'> {
   const align = Object.hasOwn(record, 'verticalAlign')
     ? readEnum(record.verticalAlign, VERTICAL_ALIGNS, [...path, 'verticalAlign'])
     : 'top';
@@ -1408,10 +1409,21 @@ function readTextLayoutStyles(
   const spacing = Object.hasOwn(record, 'paragraphSpacing')
     ? readNumber(record.paragraphSpacing, [...path, 'paragraphSpacing'], 0, MAX_PARAGRAPH_SPACING)
     : 0;
+  // V115-S5: an input `false` is dropped; `maxLines` needs `truncate`.
+  const truncate =
+    Object.hasOwn(record, 'truncate') && readBoolean(record.truncate, [...path, 'truncate']);
+  let maxLines: number | undefined;
+  if (Object.hasOwn(record, 'maxLines')) {
+    const at = [...path, 'maxLines'];
+    maxLines = readNumber(record.maxLines, at, 1, MAX_TEXT_LINES);
+    if (!truncate || !Number.isInteger(maxLines)) invalid(at);
+  }
   return {
     ...(align === 'top' ? {} : { verticalAlign: align }),
     ...paragraphsField(paragraphs),
     ...(spacing === 0 ? {} : { paragraphSpacing: spacing }),
+    ...(truncate ? { truncate: true as const } : {}),
+    ...(maxLines === undefined ? {} : { maxLines }),
   };
 }
 
@@ -2272,7 +2284,7 @@ function readNodeFields(
   // V70-S3 and S4: a text's optional keys, after `lineHeight`.
   if (schema.textStyles === 'read' && type === 'text') {
     keys.push(
-      ...['verticalAlign', 'paragraphs', 'paragraphSpacing'].filter((key) =>
+      ...['verticalAlign', 'paragraphs', 'paragraphSpacing', 'truncate', 'maxLines'].filter((key) =>
         Object.hasOwn(value, key),
       ),
     );

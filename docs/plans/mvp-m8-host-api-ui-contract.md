@@ -1,6 +1,6 @@
 # MVP M8 contract: host API and minimal UI
 
-Amended 2026-12-25 by [V-115](viz-v115-text-case-spacing-contract.md) (letter case and paragraph spacing): the Text section's Letter case menu, a run field under M8-R4, and its Paragraph spacing field.
+Amended 2026-12-25 by [V-115](viz-v115-text-case-spacing-contract.md) (letter case and paragraph spacing): the Text section's Letter case menu, a run field under M8-R4, and its Paragraph spacing field; stage 2 adds the Truncate text checkbox and the Max lines field (V115-U3).
 
 Amended 2026-12-24 by [V-69](viz-v69-font-list-contract.md) (font list): the Font family field is a combobox, and its arrow button joins the M8-R4 text edit focus target.
 
