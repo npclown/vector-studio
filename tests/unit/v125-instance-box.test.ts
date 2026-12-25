@@ -8,19 +8,12 @@ import type {
 import { describe, expect, it } from 'vitest';
 import {
   createCounterIdSource,
-  createEditor,
-  type Command,
   type DocumentCommand,
-  type Editor,
 } from '../../packages/editor-core/src/index.js';
 import { autoLayoutOf, layoutFrame } from '../../packages/editor-core/src/auto-layout.js';
 import { Draft } from '../../packages/editor-core/src/draft.js';
 import { applyEdit } from '../../packages/editor-core/src/edits.js';
-import {
-  ExpansionCache,
-  expansionFailure,
-  type Expansion,
-} from '../../packages/editor-core/src/expansion.js';
+import { ExpansionCache, expansionFailure } from '../../packages/editor-core/src/expansion.js';
 import { SceneProjector, projectPage } from '../../packages/editor-core/src/projector.js';
 import { TextLayoutCache } from '../../packages/editor-core/src/text.js';
 import { createFakeTextLayout } from '../support/fake-text-layout.js';
@@ -37,25 +30,26 @@ import {
   withNodes,
   type Change,
 } from '../support/v124-layout.js';
-import { SOURCES, boxed, layersOf, oracle, withBox, type Box } from '../support/v125-layout.js';
+import { below, content, detaches, look, open, run } from '../support/v125-detach.js';
+import {
+  CASES,
+  SOURCES,
+  boxed,
+  edited,
+  generator,
+  hide,
+  layersOf,
+  oracle,
+  show,
+  swap,
+  withBox,
+  write,
+  type Box,
+} from '../support/v125-layout.js';
 
 // V-125 unit U2 (docs/plans/viz-v125-layout-components-contract.md): the content of an instance of
 // a component with auto layout is laid out in the instance's box, and its detach. V125-A04 to A07.
 
-const hide = (...at: string[]): Change => ({ at, visible: false });
-const show = (...at: string[]): Change => ({ at, visible: true });
-const write = (text: string, ...at: string[]): Change => ({ at, text });
-const swap = (symbol: string, ...at: string[]): Change => ({ at, symbol });
-
-const edited = (document: DocumentV8, changes: Record<string, object>): DocumentV8 =>
-  loaded(
-    withNodes(
-      document,
-      Object.fromEntries(
-        Object.entries(changes).map(([id, change]) => [id, { ...document.nodes[id], ...change }]),
-      ),
-    ),
-  );
 const sizeOf = (source: string) => SOURCES.nodes[source]!.frame;
 
 /** The layers that an instance shows as another object than the stored one. */
@@ -84,75 +78,6 @@ const PLACES: readonly Box[] = [
   { width: 150, height: 90, flipY: true },
   { width: 150, height: 90, flipX: true, flipY: true },
 ];
-const CASES: Record<string, readonly (readonly Change[])[]> = {
-  bS: [[], [write('A longer label', 'SLabel')], [show('SDot'), hide('SIcon')]],
-  bL: [[], [{ ...write('', 'LLabel'), property: 'pLabel' }]],
-  filled: [[], [write('one two three', 'fLabel')], [hide('fLabel')]],
-  card: [
-    [],
-    [show('cFoot'), { ...swap('bL', 'cButton'), property: 'pKind' }],
-    [write('Pay now', 'cButton', 'SLabel'), hide('cTitle')],
-    [swap('bL', 'cButton'), show('cButton', 'LDot'), { ...write('T', 'cTitle') }],
-  ],
-  chips: [[], [write('a very long chip', 'w2')], [hide('w3'), hide('w1')]],
-  badge: [[], [write('A long mail', 'aWord')], [hide('aIcon'), hide('aBar')], [hide('aPane')]],
-  framed: [[], [hide('pSide')], [write('ab cd ef gh', 'pText')]],
-  turned: [[], [write('Turned', 't2')], [hide('t1')]],
-  grouped: [[], [write('Tags', 'gLabel'), write('bbb', 'gB')], [hide('gDot'), hide('gA')]],
-  holder: [[], [write('Pay', 'hCard', 'cButton', 'SLabel')], [swap('bL', 'hButton')]],
-  full: [[], [write('Filled', 'uLabel')]],
-  tall: [[], [hide('l1')], [hide('l3')]],
-};
-
-/** Seeded random instances of the components. */
-function generator(seed: number) {
-  let state = seed;
-  const random = () => {
-    state = (state + 0x6d2b79f5) | 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)]!;
-  const words = ['', 'a', 'Go', 'Label text', 'aaaa bbbb', 'one two three four five', '한글 글자'];
-  /** By the property the layer follows for `field`, half of the times it follows one. */
-  const bound = (change: Change, field: string): Change => {
-    const refs = (SOURCES.nodes[change.at[0]!] as { propertyRefs?: Record<string, string> })
-      .propertyRefs;
-    const property = change.at.length === 1 && random() < 0.5 ? refs?.[field] : undefined;
-    return property === undefined ? change : { ...change, property };
-  };
-  const changesOf = (symbol: string, above: readonly string[] = []): Change[] =>
-    layersOf(SOURCES, symbol).flatMap((node) => {
-      const at = [...above, node.id];
-      const out: Change[] = [];
-      if (random() < 0.15) out.push(bound({ at, visible: !node.visible }, 'visible'));
-      if (node.type === 'text' && random() < 0.35) {
-        out.push(bound({ at, text: pick(words) }, 'text'));
-      }
-      if (node.type !== 'instance') return out;
-      let component = node.symbol;
-      if (component === 'bS' && random() < 0.4) {
-        component = pick(['bL', 'filled']);
-        out.push(bound({ at, symbol: component }, 'symbol'));
-      }
-      return random() < 0.6 ? [...out, ...changesOf(component, at)] : out;
-    });
-  const placeOf = (source: string): Box => {
-    const size = sizeOf(source);
-    const along = (own: number) =>
-      pick([own, own, own * 0.6, own * 1.5, own + 13, own * 2.25, own * 4]);
-    return {
-      width: along(size.width),
-      height: along(size.height),
-      ...(random() < 0.2 ? { rotation: pick([1, Math.PI / 2]) } : {}),
-      ...(random() < 0.25 ? { flipX: true } : {}),
-      ...(random() < 0.25 ? { flipY: true } : {}),
-    };
-  };
-  return { pick, changesOf, placeOf };
-}
-
 describe('V125-A04 the content is laid out in the box of the instance', () => {
   it('keeps the padding, the gap and the sizes of a stretched and of a narrow button', () => {
     const cache = newCache();
@@ -572,61 +497,6 @@ describe('V125-A06 the text layouter and reuse', () => {
 });
 
 describe('V125-A07 detach', () => {
-  type Layer = readonly [name: string, look: unknown];
-  // The first layout of the frame can change the last bit beside a rotated layer.
-  const look = ({ frame, visible, rotation }: NodeV8) => ({
-    frame: Object.values(frame).map((at) => Number(at.toFixed(9))),
-    visible,
-    rotation,
-  });
-  /** The layers an expansion shows, in paint order. */
-  const content = (document: DocumentV8, { nodes, nested }: Expansion): Layer[] =>
-    [...nodes.values()].flatMap((node): Layer[] => {
-      const inner = nested.get(node.id);
-      return [[node.name, look(node)], ...(inner === undefined ? [] : content(document, inner))];
-    });
-  /** The same of the layers below `id`, of which some instances may be frames now. */
-  const below = (document: DocumentV8, id: string): Layer[] => {
-    const node = document.nodes[id]!;
-    if (!('children' in node)) return [];
-    return node.children.flatMap((child): Layer[] => {
-      const layer = document.nodes[child]!;
-      const inside =
-        layer.type === 'instance'
-          ? content(document, expansionOf(document, undefined, child))
-          : below(document, child);
-      return [[layer.name, look(layer)], ...inside];
-    });
-  };
-  const open = (document: DocumentV8): Editor =>
-    createEditor({
-      document,
-      ids: createCounterIdSource('n'),
-      textLayout: createFakeTextLayout(),
-    });
-  const run = (editor: Editor, command: Command): DocumentV8 => {
-    const result = editor.execute(command);
-    if (!result.ok) throw new Error(`${command.type}: ${result.code} ${result.path ?? ''}`);
-    return editor.getSnapshot().document;
-  };
-  const EMPTY = loaded({
-    schemaVersion: 8,
-    id: 'other',
-    pages: [{ id: 'page-1', name: 'Page 1', children: [] }],
-    nodes: {},
-  });
-  /** `probe` detached by the command, by deleting its component and by a paste elsewhere. */
-  const detaches = (document: DocumentV8, source: string): (readonly [DocumentV8, string])[] => {
-    const from = open(document);
-    run(from, { type: 'copy', ids: ['probe'] });
-    const text = from.query({ type: 'clipboard' }) as string;
-    const pasted = run(open(EMPTY), { type: 'paste', text });
-    return [
-      [run(open(document), { type: 'detachInstances', ids: ['probe'] }), 'probe'],
-      [run(open(document), { type: 'deleteNodes', ids: [source] }), 'probe'],
-      [pasted, pasted.pages[0]!.children[0]!],
-    ];
-  };
   /** Whether laying out every auto-layout frame again changes nothing but a last bit. */
   const settled = (document: DocumentV8): void => {
     const draft = new Draft(document);

@@ -46,7 +46,7 @@ type AxisSizing = 'fixed' | 'hug' | 'fill';
 type LayoutSizing = Readonly<{ horizontal: AxisSizing; vertical: AxisSizing }>;
 ```
 
-- **V34-S3 limits.** `gap` finite in `[−10000, 10000]`; each padding finite in `[0, 10000]`; `−0` reads as `0`. `hug` is valid only on a frame (or, since V-125, a symbol) that has `autoLayout`; elsewhere, text included, it is `document.invalid-field` at `/layoutSizing/<axis>`. `fill` is valid on any node and takes effect only when the parent is an auto-layout frame, as `constraints` take effect only under a frame. A loaded text with `autoWidth` and horizontal `fill` is valid; when its parent lays out, the pass sets it to `autoHeight` (4.2's rule) whether or not its width changes.
+- **V34-S3 limits.** `gap` finite in `[−10000, 10000]`; each padding finite in `[0, 10000]`; `−0` reads as `0`. `hug` is valid only on a frame (or, since V-125, a symbol) that has `autoLayout`, and, since V-125 too, on any instance; elsewhere, text included, it is `document.invalid-field` at `/layoutSizing/<axis>`. `fill` is valid on any node and takes effect only when the parent is an auto-layout frame, as `constraints` take effect only under a frame. A loaded text with `autoWidth` and horizontal `fill` is valid; when its parent lays out, the pass sets it to `autoHeight` (4.2's rule) whether or not its width changes.
 - **V34-S4 round trip.** Serialize writes the keys only when present, so input holding `fixed/fixed` does not round-trip byte for byte. The v7 to v8 migration adds neither. A v8 document whose child frames disagree with its layout is valid: frames are stored data, and the next edit that seeds the frame (section 4.3) resolves them.
 
 ## 3. Layout of one frame

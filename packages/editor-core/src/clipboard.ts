@@ -1320,7 +1320,8 @@ export function paste(
           how.planned === null
             ? detachedFrame(node as InstanceNodeV8, how.source, own, parent, [])
             : detachInto(draft, how.planned, own, parent, () => ids[slot++]!, link);
-        draft.setDetached(root ? { ...frame, ...place(node) } : frame);
+        // The frame's own size: that of its content where the instance hugs (V125-D1).
+        draft.setDetached(root ? { ...frame, ...place(frame) } : frame);
         continue;
       }
       const copy: Record<string, unknown> = {

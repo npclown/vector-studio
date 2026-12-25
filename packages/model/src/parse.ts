@@ -2111,8 +2111,8 @@ export const MAX_LAYOUT_SPACING = 10000;
 
 /**
  * V34-S1 to S3, V78-S1 and V125-S1: `autoLayout` on a frame or symbol only, exact keys;
- * `layoutSizing` exact keys, `hug` only on a node with `autoLayout`, fixed on both axes normalized
- * away.
+ * `layoutSizing` exact keys, `hug` only on a node with `autoLayout` or, whatever its source, on an
+ * instance (V125-S2), fixed on both axes normalized away.
  */
 function readLayoutFields(
   node: NodeV8,
@@ -2172,8 +2172,9 @@ function readLayoutFields(
       horizontal: readEnum(record.horizontal, AXIS_SIZINGS, [...at, 'horizontal']),
       vertical: readEnum(record.vertical, AXIS_SIZINGS, [...at, 'vertical']),
     };
+    const hugs = node.type === 'instance' || out.autoLayout !== undefined;
     for (const axis of ['horizontal', 'vertical'] as const) {
-      if (sizing[axis] === 'hug' && out.autoLayout === undefined) invalid([...at, axis]);
+      if (sizing[axis] === 'hug' && !hugs) invalid([...at, axis]);
     }
     if (sizing.horizontal !== 'fixed' || sizing.vertical !== 'fixed') {
       out = { ...out, layoutSizing: sizing };

@@ -9,7 +9,15 @@ import {
   type NodeV8,
   type SymbolNodeV8,
 } from '@vector-studio/model';
-import { autoLayoutOf, isAbsolute, unhug } from './auto-layout.js';
+import {
+  anchoredResize,
+  autoLayoutOf,
+  hugsInEffect,
+  isAbsolute,
+  layoutSizingOf,
+  unhug,
+  type Hugs,
+} from './auto-layout.js';
 import { filteredRefs, withRefs } from './component-properties.js';
 import { Draft, fail, type Failure } from './draft.js';
 import {
@@ -24,6 +32,7 @@ import {
 } from './edit-support.js';
 import { sourceAppearance, type Expansion, type ExpansionCache } from './expansion.js';
 import { nodesOf, withoutReferences } from './override-paths.js';
+import type { Size } from './resize.js';
 import { documentTree, isContainer, isOpen, nodePath, pageInstances, pageOf } from './tree.js';
 import type { DocumentCommand, IdSource } from './types.js';
 
@@ -139,34 +148,47 @@ export function detachInto(
     id,
     parent,
     expansion.children.map((child) => copyOf.get(child)!),
+    expansion.size,
   );
 }
 
-/** The frame an instance of `source` becomes (section 5.2), holding `children`. */
+/**
+ * The frame an instance of `source` becomes (section 5.2), holding `children`; `size` is the size
+ * of the box they are laid out in, where the instance hugs and its own can be older (V125-D1).
+ */
 export function detachedFrame(
   instance: InstanceNodeV8,
   source: SymbolNodeV8,
   id: string,
   parent: string,
   children: readonly string[],
+  size?: Size,
 ): NodeV8 {
-  // V-34 section 4.2: detaching keeps the instance's `layoutSizing` (hug cannot apply),
-  // and V78-E4: its `layoutPosition` and `layoutLimits`.
-  const { layoutSizing: sizing, layoutLimits } = instance as NodeSizing;
+  // V-34 section 4.2: detaching keeps the instance's `layoutSizing`, and V78-E4: its
+  // `layoutPosition` and `layoutLimits`.
+  const { layoutLimits } = instance as NodeSizing;
   const autoLayout = autoLayoutOf(source);
-  // V125-D1, D2: an auto-layout frame's limits hold on its size, which is the instance's.
-  const limits = autoLayout === null ? layoutLimits : limitsMet(layoutLimits, instance.frame);
   // V125-D2: a mirrored row is not the layout of its own settings.
   const flipped = instance.flipX === true || instance.flipY === true;
+  const hugs = hugsInEffect(instance, flipped ? undefined : source);
+  const placed =
+    size === undefined || flipped
+      ? instance.frame
+      : anchoredResize(instance.frame, instance.rotation, size.width, size.height);
+  // V125-D1, D2: an auto-layout frame's limits hold on its size, on an axis that hugs the
+  // component's.
+  const limits =
+    autoLayout === null ? layoutLimits : limitsMet(layoutLimits, placed, source.layoutLimits, hugs);
+  const sizing = detachedSizing(instance, hugs);
   const frame: NodeV8 = {
     ...(autoLayout === null || flipped ? {} : { autoLayout }),
-    ...(sizing === undefined ? {} : { layoutSizing: unhug(sizing) }),
+    ...(sizing === undefined ? {} : { layoutSizing: sizing }),
     ...(isAbsolute(instance) ? { layoutPosition: 'absolute' as const } : {}),
     ...(limits === undefined ? {} : { layoutLimits: limits }),
     id,
     name: instance.name,
     parent,
-    frame: instance.frame,
+    frame: placed,
     rotation: instance.rotation,
     constraints: instance.constraints,
     // The effective opacity, instance × source, so detach keeps the pixels (MVP M4 contract,
@@ -198,18 +220,37 @@ export function detachedFrame(
   );
 }
 
-/** The bounds of `limits` that `frame` keeps, or undefined for none. */
+/** The sizing of a detached instance: `hug` stays where it is in effect, elsewhere it is fixed. */
+function detachedSizing(
+  instance: InstanceNodeV8,
+  hugs: Hugs,
+): NodeSizing['layoutSizing'] | undefined {
+  if (instance.layoutSizing === undefined) return undefined;
+  const sizing = layoutSizingOf(instance);
+  const { horizontal, vertical } = unhug(sizing);
+  return {
+    horizontal: hugs.horizontal ? 'hug' : horizontal,
+    vertical: hugs.vertical ? 'hug' : vertical,
+  };
+}
+
+/**
+ * The bounds of `limits` that `frame` keeps, on the axes of `hugs` those of `source` instead, or
+ * undefined for none.
+ */
 function limitsMet(
   limits: NodeSizing['layoutLimits'],
   { width, height }: Frame,
+  source: NodeSizing['layoutLimits'],
+  hugs: Hugs,
 ): NodeSizing['layoutLimits'] {
-  if (limits === undefined) return undefined;
-  const { minWidth, maxWidth, minHeight, maxHeight } = limits;
+  const { minWidth, maxWidth } = (hugs.horizontal ? source : limits) ?? {};
+  const { minHeight, maxHeight } = (hugs.vertical ? source : limits) ?? {};
   const met = {
-    ...(minWidth !== undefined && width >= minWidth ? { minWidth } : {}),
-    ...(maxWidth !== undefined && width <= maxWidth ? { maxWidth } : {}),
-    ...(minHeight !== undefined && height >= minHeight ? { minHeight } : {}),
-    ...(maxHeight !== undefined && height <= maxHeight ? { maxHeight } : {}),
+    ...(minWidth !== undefined && (hugs.horizontal || width >= minWidth) ? { minWidth } : {}),
+    ...(maxWidth !== undefined && (hugs.horizontal || width <= maxWidth) ? { maxWidth } : {}),
+    ...(minHeight !== undefined && (hugs.vertical || height >= minHeight) ? { minHeight } : {}),
+    ...(maxHeight !== undefined && (hugs.vertical || height <= maxHeight) ? { maxHeight } : {}),
   };
   return Object.keys(met).length === 0 ? undefined : met;
 }

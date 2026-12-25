@@ -29,6 +29,7 @@ import {
 } from '@vector-studio/model';
 import {
   autoLayoutOf,
+  hugsInEffect,
   constrainAbsolute,
   isAbsolute,
   layoutFrame,
@@ -908,7 +909,8 @@ export class Draft implements WritableTree {
     }
     for (const [owner, ids] of candidates) this.dropOrder(owner, ids, fresh, before);
     const laidOut = new Set<string>();
-    const env = { tree: this, measure, floating, laidOut };
+    const hugs = (node: InstanceNodeV8) => hugsInEffect(node, this.nodes.get(node.symbol));
+    const env = { tree: this, measure, floating, laidOut, hugs };
     while (pending.size > 0) {
       // Innermost first: the deepest pending node before any of its ancestors.
       let deepest = '';
