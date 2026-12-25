@@ -70,7 +70,7 @@ function targets(
 }
 
 /** `node` without `autoLayout`, its hug axes fixed (section 4.2). */
-export function withoutAutoLayout(node: NodeV8): NodeV8 {
+function withoutAutoLayout(node: NodeV8): NodeV8 {
   const copy = { ...node } as LayoutNode & { autoLayout?: unknown };
   delete copy.autoLayout;
   return withSizing(copy, unhug(layoutSizingOf(node)));

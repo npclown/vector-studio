@@ -556,12 +556,14 @@ describe.each(HOLDERS)('V78-E2a, E4 and detach, on a %s', (holder) => {
     },
   );
 
-  onFrame('passes the field to a symbol, a boolean result and a wrapping frame', () => {
+  onFrame('passes the field to a symbol', () => {
     const symbol = editorOf(card());
     const [made] = ok(symbol, { type: 'createSymbol', ids: ['z'] });
     expect(positionOf(symbol, made!)).toBe('absolute');
     expect(positionOf(symbol, 'z')).toBeUndefined();
+  });
 
+  it('passes the field to a wrapping frame', () => {
     const wrapped = editorOf(card());
     const [holder] = ok(wrapped, { type: 'addAutoLayout', ids: ['z'] });
     expect(positionOf(wrapped, holder!)).toBe('absolute');
@@ -569,16 +571,23 @@ describe.each(HOLDERS)('V78-E2a, E4 and detach, on a %s', (holder) => {
     expect(frameIn(wrapped, 'f').width).toBe(90);
   });
 
-  onFrame('passes the field to a boolean result and a component set', () => {
+  /** The card with a second absolute layer `y`. */
+  function twoBadges() {
     const nodes = card();
     nodes[0] = { ...nodes[0]!, children: ['a', 'b', 'z', 'y'] };
     nodes.push(rect('y', 'f', box(90, 0, 20, 10), ABSOLUTE));
-    const target = editorOf(nodes);
+    return nodes;
+  }
+
+  it('passes the field to a boolean result', () => {
+    const target = editorOf(twoBadges());
     const [result] = ok(target, { type: 'booleanNodes', ids: ['z', 'y'], op: 'union' });
     expect(positionOf(target, result!)).toBe('absolute');
     expect(frameIn(target, 'f').width).toBe(90);
+  });
 
-    const set = editorOf(nodes);
+  onFrame('passes the field to a component set', () => {
+    const set = editorOf(twoBadges());
     const symbols = ['z', 'y'].flatMap((id) => ok(set, { type: 'createSymbol', ids: [id] }));
     expect(symbols.map((id) => positionOf(set, id))).toEqual(['absolute', 'absolute']);
     const [holder] = ok(set, { type: 'combineAsVariants', ids: symbols });

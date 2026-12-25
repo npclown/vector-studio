@@ -46,7 +46,7 @@ type AxisSizing = 'fixed' | 'hug' | 'fill';
 type LayoutSizing = Readonly<{ horizontal: AxisSizing; vertical: AxisSizing }>;
 ```
 
-- **V34-S3 limits.** `gap` finite in `[−10000, 10000]`; each padding finite in `[0, 10000]`; `−0` reads as `0`. `hug` is valid only on a frame that has `autoLayout`; elsewhere, text included, it is `document.invalid-field` at `/layoutSizing/<axis>`. `fill` is valid on any node and takes effect only when the parent is an auto-layout frame, as `constraints` take effect only under a frame. A loaded text with `autoWidth` and horizontal `fill` is valid; when its parent lays out, the pass sets it to `autoHeight` (4.2's rule) whether or not its width changes.
+- **V34-S3 limits.** `gap` finite in `[−10000, 10000]`; each padding finite in `[0, 10000]`; `−0` reads as `0`. `hug` is valid only on a frame (or, since V-125, a symbol) that has `autoLayout`; elsewhere, text included, it is `document.invalid-field` at `/layoutSizing/<axis>`. `fill` is valid on any node and takes effect only when the parent is an auto-layout frame, as `constraints` take effect only under a frame. A loaded text with `autoWidth` and horizontal `fill` is valid; when its parent lays out, the pass sets it to `autoHeight` (4.2's rule) whether or not its width changes.
 - **V34-S4 round trip.** Serialize writes the keys only when present, so input holding `fixed/fixed` does not round-trip byte for byte. The v7 to v8 migration adds neither. A v8 document whose child frames disagree with its layout is valid: frames are stored data, and the next edit that seeds the frame (section 4.3) resolves them.
 
 ## 3. Layout of one frame
@@ -100,7 +100,7 @@ The child's frame takes the new size with its top-left corner kept, then:
 
 - **Resized set.** The draft records nodes the command itself resized (`markResized`): `setFrames` targets whose size changed, descendants that `resizeContainer` or `mapNode` resized outside the pass (a group scale, a parent's constraints, the multi-select map gesture). A hug axis of a resized F whose size changed becomes `fixed` in the same step, and F keeps the new size; a fill axis of a resized child likewise. Sizes changed by the pass never count, so a child resize gesture under a hug F leaves F hug and a fill sibling fill. In a gesture each update applies this rule itself, and the commit does not apply it again: it could not tell a size the layout gave during the gesture from the user's (corrected 2026-12-24 with V-78).
 - `fill` on the horizontal axis of an `autoWidth` text sets its sizing to `autoHeight`; `fill` on the vertical axis of a non-`fixed` text sets `fixed`. `setTextProps` changing the sizing to `autoWidth` turns a `fill` on either axis into `fixed` (it sizes both axes), and to `autoHeight` a vertical `fill`, so the pass does not undo the change.
-- Removing `autoLayout` by any command turns F's hug axes into `fixed`. `createSymbol` on a single auto-layout frame drops `autoLayout` and turns hug into fixed (V34-Q2). Detaching an instance keeps its `layoutSizing`.
+- Removing `autoLayout` by any command turns F's hug axes into `fixed`. `createSymbol` on a single auto-layout frame drops `autoLayout` and turns hug into fixed (V34-Q2); since [V-125](viz-v125-layout-components-contract.md) (C2) it keeps both. Detaching an instance keeps its `layoutSizing`.
 
 ### 4.3 The layout pass
 
