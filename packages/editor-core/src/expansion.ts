@@ -9,6 +9,7 @@ import {
   validateNode,
   type ComponentProperty,
   type DocumentV8,
+  type Frame,
   type InstanceNodeV8,
   type NodeOverride,
   type NodeV8,
@@ -19,7 +20,8 @@ import {
 import { fail, samePlacement, type CustomCheck, type Failure } from './draft.js';
 import { boundFields, definitionsOf } from './component-properties.js';
 import { deepFreeze } from './freeze.js';
-import { layoutStep } from './instance-layout.js';
+import { autoLayoutOf } from './auto-layout.js';
+import { layoutRoot, layoutStep, rootPending, type StepEnv } from './instance-layout.js';
 import {
   mapNode,
   mirrorFills,
@@ -77,7 +79,9 @@ import {
 // Where an instance changes a layer of an auto-layout frame, the frames around it lay out again
 // between the overrides and the map (V-124 contract, section 3; `instance-layout.ts`). Such an
 // instance has two results: the plain one, without that step, alone decides whether it is valid,
-// and the laid-out one is what readers are given when it is valid too (V124-L7).
+// and the laid-out one is what readers are given when it is valid too (V124-L7). The laid-out
+// content of an instance of a component with auto layout is not mapped by the scale: it lays out in
+// the instance's box (V-125 contract, section 5).
 
 /** Scene nodes the instances of one page may add (section 4.1; provisional, M7-Q13). */
 export const MAX_EXPANDED_NODES = 100_000;
@@ -201,10 +205,17 @@ type Subtree = Readonly<{
 
 /** The layout step of one plain subtree (V124-L1), in the source's space. */
 type Step = Readonly<{
+  /** Whether its source has auto layout (V125-X1); `nodes` are then not checked yet. */
+  inRoot: boolean;
   pending: boolean;
   nodes: Copies;
+  /** The frames laid out, whose absolute children are placed after the source's layout. */
+  laidOut: ReadonlySet<string>;
   generation: number | null;
 }>;
+
+/** What the steps and the root layouts below a plain level come to. */
+type Probe = Readonly<{ pending: boolean; generation: number | null }>;
 
 /** The expansion of one instance, on a page or nested in another's content. */
 type Level = Readonly<{
@@ -212,6 +223,7 @@ type Level = Readonly<{
   source: SourceState;
   /** The states of the sources its overrides and property values name, by ID (V122-X4). */
   swapped: ReadonlyMap<string, SourceState>;
+  /** Empty in the laid-out expansion of a component with auto layout, which is made as a whole. */
   subtrees: readonly Subtree[];
   /** The levels of the instances in its content, by ID. */
   nested: ReadonlyMap<string, Level>;
@@ -568,16 +580,22 @@ export class ExpansionCache {
   private readonly sources = new Map<string, SourceState>();
   private readonly entries = new Map<string, Entry>();
   private readonly measured = new WeakMap<Level, ContentLevels>();
-  /** The layout step of plain subtrees, and what the steps of a plain level come to. */
-  private readonly steps = new WeakMap<Subtree, Step>();
-  private readonly probes = new WeakMap<Level, Omit<Step, 'nodes'>>();
+  /**
+   * The layout step of plain subtrees by their `applied` copies, which an instance keeps when only
+   * its size changes (V125-X8), and what the steps of a plain level come to.
+   */
+  private readonly steps = new WeakMap<Copies, Step>();
+  private readonly probes = new WeakMap<Level, Probe>();
   private readonly text: ExpansionText | undefined;
+  private readonly stepEnv: StepEnv;
   /** The text layout generation read before the first measure of the current `expand`. */
   private generation = 0;
   /** Subtrees expanded rather than reused so far, in both runs; for tests of the reuse rule. */
   computed = 0;
   /** Layouts of a frame, texts measured and fallbacks to the plain result (V-124 section 6). */
   layouts = 0;
+  /** Those of them that laid out the content of a component in an instance's box (V125-X2). */
+  roots = 0;
   measures = 0;
   fallbacks = 0;
 
@@ -588,6 +606,11 @@ export class ExpansionCache {
   constructor(check: CustomCheck = PASS, text?: ExpansionText) {
     this.check = check;
     this.text = text;
+    this.stepEnv = {
+      layout: text === undefined ? undefined : (node) => this.measure(node),
+      onLayout: () => (this.layouts += 1),
+      onMeasure: () => (this.measures += 1),
+    };
   }
 
   /**
@@ -602,6 +625,7 @@ export class ExpansionCache {
     this.generation = this.text?.generation() ?? 0;
     if (entry.shown !== null && this.holds(entry.shown)) return entry.shown.result;
     const { pending, generation } = this.probe(entry.level);
+    let holdsFor = generation;
     let laid: Entry['laid'] = null;
     let { result } = entry;
     if (pending) {
@@ -610,8 +634,9 @@ export class ExpansionCache {
       laid = entry.laid?.level === level ? entry.laid : { level, result: resultOf(level, id) };
       if (laid.result.ok) result = laid.result;
       else this.fallbacks += 1;
+      holdsFor = generationOf([{ generation }, level]);
     }
-    this.entries.set(id, { ...entry, laid, shown: { result, generation } });
+    this.entries.set(id, { ...entry, laid, shown: { result, generation: holdsFor } });
     return result;
   }
 
@@ -658,46 +683,98 @@ export class ExpansionCache {
     return generation === null || generation === this.generation;
   }
 
-  /** The layout step of a plain subtree, which did not fail. */
-  private step(subtree: Subtree): Step {
-    const known = this.steps.get(subtree);
-    if (known !== undefined && this.holds(known)) return known;
+  /** The layout step of a plain subtree of `source`, which did not fail. */
+  private step(subtree: Subtree, { node: source }: SourceState): Step {
+    const inRoot = autoLayoutOf(source) !== null;
+    const known = this.steps.get(subtree.applied);
+    if (known?.inRoot === inRoot && this.holds(known)) return known;
     const { child, overrides } = subtree;
     const applied = subtree.applied as readonly NodeV8[];
-    const tree = localTree(applied);
-    const { pending, measured, failed } = layoutStep(
+    const tree = localTree(inRoot ? [source, ...applied] : applied);
+    const { pending, measured, failed, laidOut } = layoutStep(
       tree,
       child.objects,
       overrides.flatMap(([id, { text }]) => (text === undefined ? [] : [id])),
-      {
-        layout: this.text === undefined ? undefined : (node) => this.measure(node),
-        onLayout: () => (this.layouts += 1),
-        onMeasure: () => (this.measures += 1),
-      },
+      inRoot ? source : null,
+      this.stepEnv,
     );
-    const step: Step = {
-      pending,
-      nodes: failed === null ? checkedCopies(applied, tree, this.check) : { failed },
-      generation: measured ? this.generation : null,
-    };
-    this.steps.set(subtree, step);
+    let nodes: Copies;
+    if (failed !== null) nodes = { failed };
+    else if (inRoot) nodes = applied.map(({ id }) => tree.node(id)!);
+    else nodes = checkedCopies(applied, tree, this.check);
+    const generation = measured ? this.generation : null;
+    const step: Step = { inRoot, pending, nodes, laidOut, generation };
+    this.steps.set(subtree.applied, step);
     return step;
   }
 
-  /** Whether something lays out again at some level of a valid plain expansion (V124-L7). */
-  private probe(level: Level): Omit<Step, 'nodes'> {
+  /** Whether something lays out again at some level of a valid plain expansion (V124-L7, V125-X6). */
+  private probe(level: Level): Probe {
     const known = this.probes.get(level);
     if (known !== undefined && this.holds(known)) return known;
-    const parts = [
-      ...level.subtrees.filter(({ overrides }) => overrides.length > 0).map((s) => this.step(s)),
-      ...[...level.nested.values()].map((inner) => this.probe(inner)),
-    ];
-    const probe = {
-      pending: parts.some(({ pending }) => pending),
-      generation: generationOf(parts),
-    };
+    const { source, instance, subtrees } = level;
+    const parts: Probe[] = [];
+    const roots = new Map<string, NodeV8>();
+    for (const subtree of subtrees) {
+      let nodes = subtree.applied;
+      if (subtree.overrides.length > 0) {
+        const step = this.step(subtree, source);
+        parts.push(step);
+        nodes = step.nodes;
+      }
+      if (!('failed' in nodes)) roots.set(subtree.child.id, nodes[0]!);
+    }
+    for (const inner of level.nested.values()) parts.push(this.probe(inner));
+    let pending = parts.some((part) => part.pending);
+    if (!pending && autoLayoutOf(source.node) !== null) {
+      const stored = (id: string) => source.nodeChild.get(id)?.objects[0];
+      pending = rootPending(source.node, instance.frame, (id) => roots.get(id), stored);
+    }
+    const probe = { pending, generation: generationOf(parts) };
     this.probes.set(level, probe);
     return probe;
+  }
+
+  /**
+   * The laid-out content of an instance of a component with auto layout, with `frame` and `mirror`
+   * (V125-X2): `plain` is its valid plain expansion. Nothing in it is scaled. The steps of the
+   * direct children are kept; the rest is made again with the level (V125-X8).
+   */
+  private laidOutContent(
+    { source, subtrees }: Level,
+    frame: Frame,
+    mirror: Mirror | null,
+    storedAt: NodeAt,
+  ): Readonly<{ nodes: Copies; generation: number | null }> {
+    const symbol = source.node;
+    const applied: NodeV8[] = [];
+    const objects: NodeV8[] = [symbol];
+    const laidOut: string[] = [];
+    let generation: number | null = null;
+    for (const subtree of subtrees) {
+      const own = subtree.applied as readonly NodeV8[];
+      let nodes: Copies = own;
+      if (subtree.overrides.length > 0) {
+        const step = this.step(subtree, source);
+        generation ??= step.generation;
+        laidOut.push(...step.laidOut);
+        nodes = step.nodes;
+      }
+      if ('failed' in nodes) return { nodes, generation };
+      applied.push(...own);
+      objects.push(...nodes);
+    }
+    const tree = localTree(objects);
+    const root = layoutRoot(tree, symbol, frame, storedAt, laidOut, this.stepEnv);
+    if (root.pending) this.roots += 1;
+    if (root.measured) generation = this.generation;
+    if (root.failed !== null) return { nodes: { failed: root.failed }, generation };
+    if (mirror !== null) {
+      for (const id of symbol.children) {
+        mirrorSymbolChild(tree, id, mirror.width, mirror.height, mirror.x, mirror.y);
+      }
+    }
+    return { nodes: checkedCopies(applied, tree, this.check), generation };
   }
 
   /**
@@ -709,7 +786,8 @@ export class ExpansionCache {
    * With `plain`, the valid plain expansion of the same instance or nested instance, it is the
    * laid-out one (V124-L7): the subtrees start from the layout step instead of the overrides alone,
    * and `previous` is laid out too. The step depends only on the child and its overrides, which
-   * both expansions share; the instance's own size can differ between them.
+   * both expansions share; the instance's own size can differ between them. A component with auto
+   * layout has `laidOutContent` instead of subtrees there.
    */
   private level(
     document: DocumentV8,
@@ -738,23 +816,31 @@ export class ExpansionCache {
     // function of its nodes and those. If M7-Q4 ever switches to (a) (constraints), the key must
     // become the source and instance sizes, since `startEnd` and `end` margins depend on absolute
     // sizes.
-    const reusable = new Map<ChildState, Subtree>();
+    const before = new Map<ChildState, Subtree>();
     for (const subtree of previous?.subtrees ?? []) {
-      if (
-        subtree.sx === sx &&
-        subtree.sy === sy &&
-        sameMirror(subtree.mirror, mirror) &&
-        this.holds(subtree) &&
-        sameOverrides(subtree.overrides, overrides.get(subtree.child) ?? NO_OVERRIDES)
-      ) {
-        reusable.set(subtree.child, subtree);
+      if (sameOverrides(subtree.overrides, overrides.get(subtree.child) ?? NO_OVERRIDES)) {
+        before.set(subtree.child, subtree);
       }
     }
+    const reusable = (subtree: Subtree) =>
+      subtree.sx === sx &&
+      subtree.sy === sy &&
+      sameMirror(subtree.mirror, mirror) &&
+      this.holds(subtree);
     const subtrees: Subtree[] = [];
     const nodes = new Map<string, NodeV8>();
     let failed: string | null = null;
-    for (const [index, child] of source.children.entries()) {
-      let subtree = reusable.get(child);
+    let rootGeneration: number | null = null;
+    const isRoot = plain !== null && autoLayoutOf(source.node) !== null;
+    if (isRoot) {
+      const content = this.laidOutContent(plain, instance.frame, mirror, nodeAt);
+      rootGeneration = content.generation;
+      if ('failed' in content.nodes) failed = content.nodes.failed;
+      else for (const node of content.nodes) nodes.set(node.id, node);
+    }
+    for (const [index, child] of isRoot ? [] : source.children.entries()) {
+      const last = before.get(child);
+      let subtree = last !== undefined && reusable(last) ? last : undefined;
       if (subtree === undefined) {
         this.computed += 1;
         const own = overrides.get(child) ?? NO_OVERRIDES;
@@ -762,12 +848,12 @@ export class ExpansionCache {
         let objects: Copies;
         let generation: number | null = null;
         if (plain === null) {
-          applied = applyOverrides(child, own, this.check, nodeAt);
+          applied = last?.applied ?? applyOverrides(child, own, this.check, nodeAt);
           objects = 'failed' in applied ? applied : refitApplied(child, applied, this.check);
         } else {
           ({ applied } = plain.subtrees[index]!);
           if (own.length === 0) objects = applied;
-          else ({ nodes: objects, generation } = this.step(plain.subtrees[index]!));
+          else ({ nodes: objects, generation } = this.step(plain.subtrees[index]!, source));
         }
         subtree = {
           child,
@@ -833,7 +919,7 @@ export class ExpansionCache {
           : { failed },
       ),
       deep,
-      generation: generationOf([...subtrees, ...levels.values()]),
+      generation: generationOf([{ generation: rootGeneration }, ...subtrees, ...levels.values()]),
     };
     // The same content keeps its levels, as when an instance only moves (V122-X3).
     const levelsBefore = previous === undefined ? undefined : this.measured.get(previous);

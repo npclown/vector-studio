@@ -3,12 +3,13 @@ import {
   type BindingKey,
   type BindingRef,
   type DocumentV8,
+  type Frame,
   type InstanceNodeV8,
   type NodeSizing,
   type NodeV8,
   type SymbolNodeV8,
 } from '@vector-studio/model';
-import { isAbsolute } from './auto-layout.js';
+import { autoLayoutOf, isAbsolute, unhug } from './auto-layout.js';
 import { filteredRefs, withRefs } from './component-properties.js';
 import { Draft, fail, type Failure } from './draft.js';
 import {
@@ -38,6 +39,10 @@ import type { DocumentCommand, IdSource } from './types.js';
 // level, its copies directly after it in the ID order (V122-C4, C5). The expansion has folded the
 // outer instances' keys into it, so its copy holds its effective component and overrides, and
 // `Draft.finish` drops a folded key or field that fits nothing (V122-K5).
+//
+// An instance of a component with auto layout becomes a frame that has it too (V-125 contract,
+// section 7): where the instance showed its laid-out content, the copies are the layout of that
+// frame, so laying it out moves none of them.
 
 /** An instance to detach: a document or fragment node, or a mapped copy inside an expansion. */
 export type Detachment = Readonly<{
@@ -115,6 +120,7 @@ export function detachInto(
     const frame = frames.get(key);
     if (frame !== undefined) {
       draft.setDetached(frame);
+      draft.keepIndex(frame.id, true);
       continue;
     }
     const copy: Record<string, unknown> = {
@@ -124,6 +130,8 @@ export function detachInto(
     };
     if (isContainer(node)) copy.children = node.children.map((child) => copyOf.get(child)!);
     draft.setDetached(copy as NodeV8);
+    // V125-D5: a copy keeps its place among its siblings, also in an auto-layout frame.
+    draft.keepIndex(copy.id as string, true);
   }
   return detachedFrame(
     instance,
@@ -144,18 +152,15 @@ export function detachedFrame(
 ): NodeV8 {
   // V-34 section 4.2: detaching keeps the instance's `layoutSizing` (hug cannot apply),
   // and V78-E4: its `layoutPosition` and `layoutLimits`.
-  const { layoutSizing: sizing, layoutLimits: limits } = instance as NodeSizing;
-  const kept =
-    sizing === undefined
-      ? {}
-      : {
-          layoutSizing: {
-            horizontal: sizing.horizontal === 'hug' ? 'fixed' : sizing.horizontal,
-            vertical: sizing.vertical === 'hug' ? 'fixed' : sizing.vertical,
-          },
-        };
+  const { layoutSizing: sizing, layoutLimits } = instance as NodeSizing;
+  const autoLayout = autoLayoutOf(source);
+  // V125-D1, D2: an auto-layout frame's limits hold on its size, which is the instance's.
+  const limits = autoLayout === null ? layoutLimits : limitsMet(layoutLimits, instance.frame);
+  // V125-D2: a mirrored row is not the layout of its own settings.
+  const flipped = instance.flipX === true || instance.flipY === true;
   const frame: NodeV8 = {
-    ...kept,
+    ...(autoLayout === null || flipped ? {} : { autoLayout }),
+    ...(sizing === undefined ? {} : { layoutSizing: unhug(sizing) }),
     ...(isAbsolute(instance) ? { layoutPosition: 'absolute' as const } : {}),
     ...(limits === undefined ? {} : { layoutLimits: limits }),
     id,
@@ -191,6 +196,22 @@ export function detachedFrame(
     frame,
     filteredRefs(instance, (field) => field === 'visible'),
   );
+}
+
+/** The bounds of `limits` that `frame` keeps, or undefined for none. */
+function limitsMet(
+  limits: NodeSizing['layoutLimits'],
+  { width, height }: Frame,
+): NodeSizing['layoutLimits'] {
+  if (limits === undefined) return undefined;
+  const { minWidth, maxWidth, minHeight, maxHeight } = limits;
+  const met = {
+    ...(minWidth !== undefined && width >= minWidth ? { minWidth } : {}),
+    ...(maxWidth !== undefined && width <= maxWidth ? { maxWidth } : {}),
+    ...(minHeight !== undefined && height >= minHeight ? { minHeight } : {}),
+    ...(maxHeight !== undefined && height <= maxHeight ? { maxHeight } : {}),
+  };
+  return Object.keys(met).length === 0 ? undefined : met;
 }
 
 /** The detachments of `instances`, their nested instances of a `gone` source detached in turn. */
