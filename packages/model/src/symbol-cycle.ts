@@ -1,4 +1,4 @@
-import type { InstanceNodeV8 } from './types.js';
+import type { InstanceNodeV8, PropertyValues } from './types.js';
 
 // Reference cycles between components (V-122 contract, V122-S2): shared by the document reader,
 // the clipboard and the commands of `editor-core`.
@@ -9,20 +9,43 @@ export type SourceReference = Readonly<{ holder: string; target: string }>;
 /** One component an instance names, and the field that names it, relative to the node. */
 export type StoredReference = Readonly<{ target: string; field: readonly string[] }>;
 
-/** V122-S2: what an instance names: its `symbol`, then the overrides' in key order. */
+/** The components that instance swap values name, in key order (V122-P3). */
+function valueReferences(
+  values: PropertyValues | undefined,
+  at: readonly string[],
+): readonly StoredReference[] {
+  if (values === undefined) return [];
+  return Object.keys(values)
+    .sort()
+    .flatMap((key) => {
+      const value = values[key]!;
+      if (typeof value !== 'object') return [];
+      return [{ target: value.symbol, field: [...at, 'properties', key] }];
+    });
+}
+
+/**
+ * V122-S2: what an instance names: its `symbol`, then in key order each override's `symbol` and
+ * property values, then its own property values.
+ */
 export function storedReferences({
   symbol,
   overrides,
-}: Pick<InstanceNodeV8, 'symbol' | 'overrides'>): readonly StoredReference[] {
+  properties,
+}: Pick<InstanceNodeV8, 'symbol' | 'overrides' | 'properties'>): readonly StoredReference[] {
   const own = { target: symbol, field: ['symbol'] };
-  if (overrides === undefined) return [own];
-  const shown = Object.keys(overrides)
+  if (overrides === undefined && properties === undefined) return [own];
+  const shown = Object.keys(overrides ?? {})
     .sort()
     .flatMap((key) => {
-      const target = overrides[key]!.symbol;
-      return target === undefined ? [] : [{ target, field: ['overrides', key, 'symbol'] }];
+      const { symbol: target, properties: values } = overrides![key]!;
+      const at = ['overrides', key];
+      return [
+        ...(target === undefined ? [] : [{ target, field: [...at, 'symbol'] }]),
+        ...valueReferences(values, at),
+      ];
     });
-  return [own, ...shown];
+  return [own, ...shown, ...valueReferences(properties, [])];
 }
 
 /**

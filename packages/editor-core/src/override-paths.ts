@@ -7,16 +7,29 @@ import {
   type InstanceNodeV8,
   type NodeOverride,
   type NodeV8,
+  type PropertyValues,
   type TextOverride,
   type TextRun,
 } from '@vector-studio/model';
+import {
+  boundFields,
+  carriedValues,
+  definitionHolder,
+  definitionsOf,
+  mergedValues,
+  ownDefinitions,
+  sortedValues,
+  type BoundFields,
+} from './component-properties.js';
 import { overrideNeeds } from './strokes.js';
 
 // Overrides that reach into nested instances (V-122 contract, sections 3 and 5). An instance's
 // keys below a nested instance are folded into that nested instance: they lose their first ID and
 // replace, field by field, what it stores itself. Folding from the outside in gives every layer
 // the value of the outermost instance that stores one (V122-X2), so the expansion, a detach and
-// the commands all read a nested instance as if it held its effective values itself.
+// the commands all read a nested instance as if it held its effective values itself. A property
+// value of an instance (section 6) sets a field of a layer only where that folding leaves no
+// override of it (V122-P4), so it is read one level at a time, after the folding.
 
 /** The text and property overrides of one instance, or those it holds for a nested one. */
 export type OverrideMaps = Readonly<{
@@ -24,7 +37,10 @@ export type OverrideMaps = Readonly<{
   props: Readonly<Record<string, NodeOverride>>;
 }>;
 
-/** The fields of a property override, in the serializer's order (V37-S3, V86-S3, V122-K2). */
+/**
+ * The fields of an override that `setInstanceOverride` writes, in the serializer's order (V37-S3,
+ * V86-S3, V122-K2). A nested instance's property values follow them, by property ID.
+ */
 export const OVERRIDE_FIELDS = [
   'fills',
   'stroke',
@@ -85,20 +101,46 @@ export function mapsBelow(instance: InstanceNodeV8): ReadonlyMap<string, Overrid
   return (out as ReadonlyMap<string, OverrideMaps> | null) ?? NONE;
 }
 
-/** Whether `instance` stores a key below a nested instance or swaps a nested one (V122-K1, K2). */
-export function reachesNested({ textOverrides, overrides }: InstanceNodeV8): boolean {
-  if (Object.keys(textOverrides).some(isOverridePath)) return true;
+const swaps = (values: PropertyValues | undefined): boolean =>
+  values !== undefined && Object.values(values).some((value) => typeof value === 'object');
+
+/**
+ * Whether `instance` stores a key below a nested instance or swaps a nested one, by an override or
+ * by a property value (V122-K1, K2, P4).
+ */
+export function reachesNested({ textOverrides, overrides, properties }: InstanceNodeV8): boolean {
+  if (Object.keys(textOverrides).some(isOverridePath) || swaps(properties)) return true;
   return (
     overrides !== undefined &&
     Object.keys(overrides).some(
-      (key) => isOverridePath(key) || overrides[key]!.symbol !== undefined,
+      (key) =>
+        isOverridePath(key) ||
+        overrides[key]!.symbol !== undefined ||
+        swaps(overrides[key]!.properties),
     )
   );
 }
 
+/** `outer` over `inner` field by field, the property values by ID (V122-X2). */
+function mergedOverride(inner: NodeOverride | undefined, outer: NodeOverride): NodeOverride {
+  const properties = mergedValues(inner?.properties, outer.properties);
+  return { ...inner, ...outer, ...(properties === undefined ? {} : { properties }) };
+}
+
+/**
+ * What `holder` shows on layer `node` of its component besides the layer's own values: the
+ * override it stores, over the fields its property values set (V122-P4).
+ */
+export function shownProps(
+  bound: BoundFields | null,
+  stored: NodeOverride | undefined,
+): NodeOverride | undefined {
+  return bound === null ? stored : { ...bound.props, ...stored };
+}
+
 /**
  * The nested instance `node` as an outer instance shows it (V122-X2): `props` is what that
- * instance stores for `node` itself, `below` what it stores under it. A nested instance that
+ * instance shows on `node` itself (`shownProps`), `below` what it stores under it. A nested instance that
  * shows another component than it stores, and that has its stored component's size, takes the
  * size of the one it shows, at its top left (V122-Q9).
  */
@@ -121,13 +163,15 @@ export function foldInto(
       next.frame = { ...node.frame, width: shown.width, height: shown.height };
     }
   }
+  const values = mergedValues(node.properties, props?.properties);
+  if (values !== undefined) next.properties = values;
   const folded = next as unknown as InstanceNodeV8;
   if (below === undefined) return folded;
   const text = new Map(Object.entries(node.textOverrides));
   for (const key of Object.keys(below.text)) text.set(key, below.text[key]!);
   const merged = new Map(Object.entries(node.overrides ?? {}));
   for (const key of Object.keys(below.props)) {
-    merged.set(key, { ...merged.get(key), ...below.props[key]! });
+    merged.set(key, mergedOverride(merged.get(key), below.props[key]!));
   }
   return withMaps(folded, { text: sorted(text), props: sorted(merged) });
 }
@@ -139,6 +183,8 @@ export type Layer = Readonly<{
   root: boolean;
   /** The instance directly above the layer, with its effective maps. */
   holder: InstanceNodeV8;
+  /** What that instance's property values set on the layer (V122-P4). */
+  bound: BoundFields | null;
 }>;
 
 /** The component `instance` shows holds node `id`, itself included. */
@@ -159,9 +205,14 @@ export function layerAt(
   for (const [index, id] of ids.entries()) {
     const node = nodeAt(id, holder.symbol);
     if (node === undefined || !holds(nodeAt, holder.symbol, id)) return null;
-    if (index === ids.length - 1) return { node, root: id === holder.symbol, holder };
+    const bound: BoundFields | null =
+      holder.properties === undefined
+        ? null
+        : boundFields(definitionsOf(nodeAt, holder.symbol), holder.properties, node);
+    if (index === ids.length - 1) return { node, root: id === holder.symbol, holder, bound };
     if (node.type !== 'instance') return null;
-    holder = foldInto(node, own(holder.overrides, id), mapsBelow(holder).get(id), nodeAt);
+    const props = shownProps(bound, own(holder.overrides, id));
+    holder = foldInto(node, props, mapsBelow(holder).get(id), nodeAt);
   }
   return null;
 }
@@ -175,7 +226,7 @@ export function shownSource(
   if (ids.length === 0) return instance.symbol;
   const layer = layerAt(nodeAt, instance, ids);
   if (layer?.node.type !== 'instance') return null;
-  return own(layer.holder.overrides, layer.node.id)?.symbol ?? layer.node.symbol;
+  return layerValue(layer, 'symbol') as string;
 }
 
 /** Whether an override of `field` applies to a layer (V37-S3, V122-K2). */
@@ -185,16 +236,16 @@ export function applies(field: string, { node, root }: Pick<Layer, 'node' | 'roo
 }
 
 /** The value of override field `field` that a layer has; no `moreStrokes` is `[]` (V86-S3). */
-export function layerValue({ node, holder }: Layer, field: string): unknown {
-  const stored = own(holder.overrides, node.id) as Loose | undefined;
-  if (stored !== undefined && stored[field] !== undefined) return stored[field];
+export function layerValue({ node, holder, bound }: Layer, field: string): unknown {
+  const shown = shownProps(bound, own(holder.overrides, node.id)) as Loose | undefined;
+  if (shown !== undefined && shown[field] !== undefined) return shown[field];
   return (node as unknown as Loose)[field] ?? (field === 'moreStrokes' ? [] : undefined);
 }
 
 /** The runs a text layer shows, or null for another layer. */
-export function layerRuns({ node, holder }: Layer): TextOverride['runs'] | null {
+export function layerRuns({ node, holder, bound }: Layer): TextOverride['runs'] | null {
   if (node.type !== 'text') return null;
-  return own(holder.textOverrides, node.id)?.runs ?? node.runs;
+  return own(holder.textOverrides, node.id)?.runs ?? bound?.text?.runs ?? node.runs;
 }
 
 /** The path of `id` below `source`: each node's name and its index among same-named siblings. */
@@ -242,6 +293,83 @@ export function sameRuns(a: readonly TextRun[], b: readonly TextRun[]): boolean 
   );
 }
 
+/** `instance` with `values` as its own property values, or without the key. */
+export function withValues(
+  instance: InstanceNodeV8,
+  values: PropertyValues | undefined,
+): InstanceNodeV8 {
+  if (values === instance.properties) return instance;
+  const { properties: _old, ...rest } = instance;
+  void _old;
+  return values === undefined ? rest : { ...rest, properties: values };
+}
+
+/** The property values `instance` stores for the nested instance `at` names, itself for `[]`. */
+export function valuesAt(
+  instance: InstanceNodeV8,
+  at: readonly string[],
+): PropertyValues | undefined {
+  return at.length === 0
+    ? instance.properties
+    : own(instance.overrides, overridePath(at))?.properties;
+}
+
+/** `instance` with `values` in that place; an override left empty goes. */
+export function withValuesAt(
+  instance: InstanceNodeV8,
+  at: readonly string[],
+  values: PropertyValues | undefined,
+): InstanceNodeV8 {
+  if (at.length === 0) return withValues(instance, values);
+  const key = overridePath(at);
+  const props = new Map(Object.entries(instance.overrides ?? {}));
+  const { properties: _old, ...rest } = props.get(key) ?? {};
+  void _old;
+  const next = values === undefined ? rest : { ...rest, properties: values };
+  if (Object.keys(next).length === 0) props.delete(key);
+  else props.set(key, next);
+  return withMaps(instance, { text: instance.textOverrides, props: sorted(props) });
+}
+
+/**
+ * `instance` with `change` of the values it stores for itself and in each one-ID override (the
+ * places V122-P5 and P7 write), given the source shown there; the same object without a change.
+ * Each place reads what `instance` shows, not the changes made so far, which can name properties
+ * that `nodeAt` does not have yet.
+ */
+export function mapValues(
+  nodeAt: NodeAt,
+  instance: InstanceNodeV8,
+  change: (values: PropertyValues, shown: string) => PropertyValues | undefined,
+): InstanceNodeV8 {
+  let next = instance;
+  const keys = Object.keys(instance.overrides ?? {}).filter((key) => !isOverridePath(key));
+  for (const at of [[], ...keys.map((key) => [key])]) {
+    const values = valuesAt(instance, at);
+    if (values === undefined) continue;
+    const shown = shownSource(nodeAt, instance, at);
+    if (shown === null) continue;
+    const changed = change(values, shown);
+    if (changed !== values) next = withValuesAt(next, at, changed);
+  }
+  return next;
+}
+
+/** V122-P7: `values` of an instance of symbol `from` as one of symbol `to`. */
+function valuesFor(
+  nodeAt: NodeAt,
+  from: string | null,
+  to: string,
+  values: PropertyValues | undefined,
+): PropertyValues | undefined {
+  if (values === undefined) return undefined;
+  const before = from === null ? undefined : definitionHolder(nodeAt, from);
+  const after = definitionHolder(nodeAt, to);
+  // Within one component every value stays, one that names no property too.
+  if (before !== undefined && before.id === after?.id) return values;
+  return carriedValues(ownDefinitions(before), ownDefinitions(after), values);
+}
+
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
@@ -250,7 +378,9 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
  * before to the one shown now by layer path (V37-Q3, V122-K4): a key moves to the layer at the
  * same path and is dropped when there is none; a field that layer cannot take, or whose value it
  * has anyway, is dropped. A key further down moves when its first layer below `at` moves to an
- * instance that shows the same component, and is dropped otherwise.
+ * instance that shows the same component, and is dropped otherwise. The property values stored
+ * for the instance at `at`, and for each nested instance whose key moves, go to the properties of
+ * the component shown now (V122-P7).
  */
 export function carryKeys(
   nodeAt: NodeAt,
@@ -258,6 +388,11 @@ export function carryKeys(
   after: InstanceNodeV8,
   at: readonly string[],
 ): InstanceNodeV8 {
+  const from = shownSource(nodeAt, before, at);
+  // What `after` stores below `at` does not say which component `at` shows.
+  const to = shownSource(nodeAt, after, at);
+  if (to !== null)
+    after = withValuesAt(after, at, valuesFor(nodeAt, from, to, valuesAt(after, at)));
   const text = new Map<string, TextOverride>();
   const props = new Map<string, NodeOverride>();
   const moving = new Set<string>();
@@ -276,8 +411,6 @@ export function carryKeys(
   }
   const current = () => withMaps(after, { text: sorted(text), props: sorted(props) });
   if (moving.size === 0) return after;
-  const from = shownSource(nodeAt, before, at);
-  const to = shownSource(nodeAt, current(), at);
   if (from === null || to === null) return current();
   // Short keys first: one of them can say which component a longer key's first layer shows.
   const keys = [...moving].sort(
@@ -316,15 +449,72 @@ export function carryKeys(
       }
       kept[field] = override[field];
     }
+    const values = override.properties as PropertyValues | undefined;
+    if (values !== undefined && (layer === null || applies('properties', layer))) {
+      // A longer key's layer is in the component it was in.
+      const shown = (kept.symbol ?? (layer && layerValue(layer, 'symbol'))) as string | null;
+      const next =
+        tail.length > 0 || shown === null
+          ? values
+          : valuesFor(nodeAt, shownSource(nodeAt, before, [...at, first!]), shown, values);
+      if (next !== undefined) kept.properties = next;
+    }
     if (Object.keys(kept).length > 0) props.set(name, kept);
   }
   return current();
 }
 
 /**
- * `instance` without the overrides that show a component of `gone` (V122-C4, C5): the layer
- * returns to the component it stores, and the keys below it are carried there (V122-K4). The
- * same object when it names none of them.
+ * `after`, which is `before` with other overrides or property values, with the keys below each
+ * nested instance that now shows another component carried there (V122-K4): a property value can
+ * change several at once. Of nested instances inside each other the outermost carries for all.
+ */
+export function carryShown(
+  nodeAt: NodeAt,
+  before: InstanceNodeV8,
+  after: InstanceNodeV8,
+): InstanceNodeV8 {
+  const places = new Map<string, readonly string[]>();
+  const { textOverrides, overrides = {} } = after;
+  for (const key of [...Object.keys(textOverrides), ...Object.keys(overrides)]) {
+    const ids = splitOverridePath(key);
+    const depth = own(overrides, key)?.properties === undefined ? ids.length - 1 : ids.length;
+    for (let length = 1; length <= depth; length += 1) {
+      const at = ids.slice(0, length);
+      const from = shownSource(nodeAt, before, at);
+      const to = shownSource(nodeAt, after, at);
+      if (from === to) continue;
+      if (from !== null && to !== null) places.set(overridePath(at), at);
+      break;
+    }
+  }
+  let next = after;
+  for (const at of places.values()) next = carryKeys(nodeAt, before, next, at);
+  return next;
+}
+
+/** The first place of `instance`, short ones first, that names a component `gone` holds, or null. */
+function goneReference(
+  instance: InstanceNodeV8,
+  gone: (source: string) => boolean,
+): Readonly<{ at: readonly string[]; property?: string }> | null {
+  const overrides = instance.overrides ?? {};
+  const keys = Object.keys(overrides).map((key) => splitOverridePath(key));
+  keys.sort((a, b) => a.length - b.length || byUnits(overridePath(a), overridePath(b)));
+  for (const at of [[], ...keys]) {
+    const symbol = at.length === 0 ? undefined : overrides[overridePath(at)]!.symbol;
+    if (symbol !== undefined && gone(symbol)) return { at };
+    for (const [property, value] of Object.entries(valuesAt(instance, at) ?? {})) {
+      if (typeof value === 'object' && gone(value.symbol)) return { at, property };
+    }
+  }
+  return null;
+}
+
+/**
+ * `instance` without the overrides and the property values that show a component of `gone`
+ * (V122-C4, C5): the layer returns to the component it shows without them, and the keys below it
+ * are carried there (V122-K4). The same object when it names none of them.
  */
 export function withoutReferences(
   nodeAt: NodeAt,
@@ -332,24 +522,26 @@ export function withoutReferences(
   gone: (source: string) => boolean,
 ): InstanceNodeV8 {
   let next = instance;
-  const dropped = (at: InstanceNodeV8) =>
-    Object.keys(at.overrides ?? {})
-      .filter((key) => {
-        const symbol = at.overrides![key]!.symbol;
-        return symbol !== undefined && gone(symbol);
-      })
-      .sort((a, b) => splitOverridePath(a).length - splitOverridePath(b).length || byUnits(a, b));
   // Each turn removes one reference and carrying adds none.
-  for (let [key] = dropped(next); key !== undefined; [key] = dropped(next)) {
-    const { [key]: override, ...rest } = next.overrides!;
-    const { symbol: _symbol, ...fields } = override!;
-    void _symbol;
-    const props = Object.keys(fields).length === 0 ? rest : { ...rest, [key]: fields };
-    const without = withMaps(next, {
-      text: next.textOverrides,
-      props: sorted(Object.entries(props)),
-    });
-    next = carryKeys(nodeAt, next, without, splitOverridePath(key));
+  for (let found = goneReference(next, gone); found !== null; found = goneReference(next, gone)) {
+    const { at, property } = found;
+    let without: InstanceNodeV8;
+    if (property === undefined) {
+      const { [overridePath(at)]: override, ...props } = next.overrides!;
+      const { symbol: _symbol, ...fields } = override!;
+      void _symbol;
+      without = withMaps(next, {
+        text: next.textOverrides,
+        props: sorted([
+          ...Object.entries(props),
+          ...(Object.keys(fields).length === 0 ? [] : [[overridePath(at), fields] as const]),
+        ]),
+      });
+    } else {
+      const values = Object.entries(valuesAt(next, at)!).filter(([id]) => id !== property);
+      without = withValuesAt(next, at, sortedValues(values));
+    }
+    next = carryShown(nodeAt, next, without);
   }
   return next;
 }
@@ -360,6 +552,8 @@ export function withoutReferences(
  * `symbol`.
  */
 function referrer(nodeAt: NodeAt, instance: InstanceNodeV8, ids: readonly string[]): number {
+  if (ids.length === 0) return 0;
+  const holders: InstanceNodeV8[] = [];
   for (let above = 0; above < ids.length; above += 1) {
     const holder =
       above === 0
@@ -368,15 +562,26 @@ function referrer(nodeAt: NodeAt, instance: InstanceNodeV8, ids: readonly string
             ids[above - 1]!,
             shownSource(nodeAt, instance, ids.slice(0, above - 1)) ?? undefined,
           );
-    if (holder?.type !== 'instance') break;
-    if (own(holder.overrides, overridePath(ids.slice(above)))?.symbol !== undefined) return above;
+    if (holder?.type !== 'instance') return ids.length;
+    holders.push(holder);
   }
-  return ids.length;
+  const overriding = holders.findIndex(
+    (holder, above) => own(holder.overrides, overridePath(ids.slice(above)))?.symbol !== undefined,
+  );
+  if (overriding >= 0) return overriding;
+  // V122-P4: without an override, the property value of the instance directly above, which the
+  // outermost instance that stores one gives.
+  const layer = layerAt(nodeAt, instance, ids);
+  if (layer?.bound?.props.symbol === undefined || layer.node.type !== 'instance') return ids.length;
+  const property = layer.node.propertyRefs!.symbol!;
+  return holders.findIndex((holder, above) =>
+    Object.hasOwn(valuesAt(holder, ids.slice(above, -1)) ?? {}, property),
+  );
 }
 
 /**
  * A copied instance with every source and layer it names renamed to its copy (M7 section 6,
- * V122-C5): its `symbol` and each override's when that source was copied, and each ID of a key when
+ * V122-C5): its `symbol`, each override's and each property value's when that source was copied, and each ID of a key when
  * the copy shows the copied source at that level. Any other ID stays, but a one-ID key whose layer
  * has no copy is dropped (none in a valid document).
  */
@@ -407,13 +612,26 @@ export function renamedReferences(
         return name === null ? [] : [[name, record[key]!] as const];
       }),
     );
+  const valuesOf = (values: PropertyValues | undefined) =>
+    values &&
+    sortedValues(
+      Object.entries(values).map(([id, value]) => {
+        const symbol = typeof value === 'object' ? copyOf.get(value.symbol) : undefined;
+        return [id, symbol === undefined ? value : { symbol }];
+      }),
+    );
   const props = renamed(instance.overrides ?? {});
   for (const key of Object.keys(props)) {
     const symbol = copyOf.get(props[key]!.symbol ?? '');
     if (symbol !== undefined) props[key] = { ...props[key]!, symbol };
+    const properties = valuesOf(props[key]!.properties);
+    if (properties !== undefined) props[key] = { ...props[key]!, properties };
   }
   return withMaps(
-    { ...instance, symbol: copyOf.get(instance.symbol) ?? instance.symbol },
+    withValues(
+      { ...instance, symbol: copyOf.get(instance.symbol) ?? instance.symbol },
+      valuesOf(instance.properties),
+    ),
     { text: renamed(instance.textOverrides), props },
   );
 }

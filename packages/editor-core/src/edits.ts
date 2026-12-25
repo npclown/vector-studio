@@ -27,6 +27,13 @@ import {
   nudgeNodes,
   reorderNodes,
 } from './arrange.js';
+import {
+  addComponentProperty,
+  removeComponentProperty,
+  renameComponentProperty,
+  setInstanceProperty,
+  setPropertyRef,
+} from './property-commands.js';
 import { booleanNodes } from './boolean-command.js';
 import { paste } from './clipboard.js';
 import { pasteStyle } from './copy-style.js';
@@ -65,6 +72,7 @@ import {
   placeholderIds,
   success,
   uniqueIds,
+  withPropertyIds,
   type CustomRules,
   type EditContext,
   type EditResult,
@@ -324,6 +332,10 @@ export function applyEdit(
   command: DocumentCommand,
   context: EditContext,
 ): EditResult {
+  return withPropertyIds(runEdit(document, command, context), context.ids);
+}
+
+function runEdit(document: DocumentV8, command: DocumentCommand, context: EditContext): EditResult {
   const custom = context.custom ?? NO_CUSTOM;
   const refit = context.refit ?? true;
   const expansions = context.expansions ?? new ExpansionCache((node) => custom.check(node));
@@ -584,6 +596,16 @@ export function applyEdit(
       return setInstanceOverride(document, command, context, finish);
     case 'resetInstanceOverrides':
       return resetInstanceOverrides(document, command, context, finish);
+    case 'addComponentProperty':
+      return addComponentProperty(document, command, context, finish);
+    case 'renameComponentProperty':
+      return renameComponentProperty(document, command, finish);
+    case 'removeComponentProperty':
+      return removeComponentProperty(document, command, finish);
+    case 'setPropertyRef':
+      return setPropertyRef(document, command, context, finish);
+    case 'setInstanceProperty':
+      return setInstanceProperty(document, command, context, finish);
     case 'ungroupNodes': {
       if (typeof command.id !== 'string') return fail('editor.invalid-command', '/id');
       const node = nodeOf(document, command.id);

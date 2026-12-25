@@ -22,6 +22,7 @@ import {
   type EditContext,
   type EditResult,
 } from './edit-support.js';
+import { withRefs } from './component-properties.js';
 import { fillDraws, paintFill } from './fills.js';
 import type { Matrix } from './geometry.js';
 import { localOf, localPoint, renormalize } from './paths.js';
@@ -239,8 +240,10 @@ function grouped(
     layoutLimits: _limits,
     locked,
     bindings = {},
+    propertyRefs: _refs,
     ...shape
   } = node;
+  void _refs;
   void _sizing;
   void _position;
   void _limits;
@@ -398,6 +401,8 @@ export function outlineStrokes(
       } else {
         draft.set({ ...item.outlines[0]!.outline, id: whole });
       }
+      // V122-P7: the node in the layer's place takes its reference with its visibility.
+      draft.set(withRefs(draft.node(whole)!, node.propertyRefs));
       draft.setChildren(
         node.parent,
         childrenOf(draft, node.parent).map((child) => (child === node.id ? whole : child)),

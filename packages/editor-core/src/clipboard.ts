@@ -18,6 +18,7 @@ import {
   type ValidateNodeOptions,
 } from '@vector-studio/model';
 import { arranged, preorder, type Finish } from './arrange.js';
+import { outsideSet, withRefs } from './component-properties.js';
 import { Draft, fail, type Failure } from './draft.js';
 import {
   drawIds,
@@ -107,12 +108,13 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const isSymbolType = (type: unknown): boolean => type === 'symbol' || type === 'instance';
 
-/** A symbol without its `variant`: a copied root or carried source lands outside any set. */
-function withoutVariant(node: NodeV8): NodeV8 {
-  if (node.type !== 'symbol' || node.variant === undefined) return node;
-  const copy: Record<string, unknown> = { ...node };
-  delete copy.variant;
-  return copy as NodeV8;
+/**
+ * `node` of `nodes` as a copied root or carried source, which lands outside any set: a symbol
+ * without its `variant` and with the properties its set holds for it (V122-P7).
+ */
+function standalone(nodes: Readonly<Record<string, NodeV8>>, node: NodeV8): NodeV8 {
+  if (node.type !== 'symbol') return node;
+  return outsideSet(node, Object.hasOwn(nodes, node.parent) ? nodes[node.parent] : undefined);
 }
 
 /** A JSON Pointer (RFC 6901) to a path inside the fragment. */
@@ -171,18 +173,21 @@ export function copyFragment(
     for (const { target } of storedReferences(node)) symbols.add(target);
   };
   for (const root of roots) {
+    // V122-C5: a reference is written below a copied symbol only.
+    const inside = new Set<string>();
     for (const id of subtree(tree, root)) {
       const node = document.nodes[id]!;
       if (node.type === 'instance') refer(node);
-      nodes.set(id, node);
+      if (node.type === 'symbol' || (id !== root && inside.has(node.parent))) inside.add(id);
+      nodes.set(id, id !== root && inside.has(node.parent) ? node : withRefs(node, undefined));
     }
-    const node = document.nodes[root]!;
+    const node = nodes.get(root)!;
     let placement = { frame: node.frame, rotation: node.rotation };
     if (tree.page(node.parent) === undefined) {
       const space = spaceOf(tree, node.parent);
       placement = relocate(node.frame, node.rotation, space.matrix, space.rotation, IDENTITY, 0);
     }
-    nodes.set(root, { ...withoutVariant(node), ...placement, parent: '' });
+    nodes.set(root, { ...standalone(document.nodes, node), ...placement, parent: '' });
   }
   // A source added during the walk is visited by it; one that is copied brings its own instances.
   for (const symbol of symbols) {
@@ -197,7 +202,7 @@ export function copyFragment(
   const carried = new Map<string, NodeV8>();
   for (const source of sources) {
     for (const id of subtree(tree, source)) carried.set(id, document.nodes[id]!);
-    carried.set(source, { ...withoutVariant(document.nodes[source]!), parent: '' });
+    carried.set(source, { ...standalone(document.nodes, document.nodes[source]!), parent: '' });
   }
   // V32-E3: the table entries the copied and carried nodes name, in key order; absent without.
   const named = new Set<string>();
@@ -369,7 +374,7 @@ function readFields(
     // Below schema v8 a node has no `autoLayout` or `layoutSizing` (V-34 contract, section 2):
     // both are unknown keys there, and absent means no auto layout and fixed sizing. So are a
     // text's and an instance's flips (V67-S2), a frame's `clipContent` (V84-S1) and its
-    // `cornerRadii`, which a rectangle had before (V87-S1), and `moreStrokes` (V86-S2).
+    // `cornerRadii`, which a rectangle had before (V87-S1), `moreStrokes` (V86-S2), and the component property fields (V122-P1 to P3).
     const layoutWritten =
       schemaVersion < 8 && isRecord(raw)
         ? (
@@ -383,6 +388,8 @@ function readFields(
               'flipX',
               'flipY',
               'moreStrokes',
+              'propertyRefs',
+              'properties',
             ] as const
           ).find((field) => Object.hasOwn(raw, field))
         : undefined;
@@ -909,20 +916,20 @@ function subtreeOf(nodes: Readonly<Record<string, NodeV8>>, root: string): NodeV
  * The content of a source for the content match of section 6, rule (2), as canonical text: its
  * size, `fill`, `stroke`, `opacity` (M4-Q18 (a): it reaches every instance under M4-Q15 (a)),
  * children and every descendant; its placement, name, constraints and visibility do not count,
- * nor the lock of any node (V31-S2).
+ * nor the lock of any node (V31-S2). `all` holds the set of a variant, which is compared as the
+ * fragment writer writes it: without its `variant`, with its set's properties (V122-C5).
  */
-function contentText(nodes: readonly NodeV8[]): string {
+function contentText(nodes: readonly NodeV8[], all: Readonly<Record<string, NodeV8>>): string {
   const [root, ...rest] = nodes as [SymbolNodeV8, ...NodeV8[]];
-  // A carried subtree never has a `variant` (V-37 contract, section 5), so the local one is left out.
-  const normalized = withoutVariant({
-    ...root,
+  const normalized: NodeV8 = {
+    ...(standalone(all, root) as SymbolNodeV8),
     name: '',
     parent: '',
     frame: { x: 0, y: 0, width: root.frame.width, height: root.frame.height },
     rotation: 0,
     constraints: START,
     visible: true,
-  });
+  };
   // V31-S2: no node's lock counts in the match.
   const unlocked = [normalized, ...rest].map((n) => {
     if (n.locked === undefined) return n;
@@ -981,7 +988,10 @@ function sourceChoices(
     let same = equal.get(symbol);
     if (same === undefined) {
       const local = () => subtree(tree, symbol).map((id) => document.nodes[id]!);
-      same = tree.node(symbol)?.type === 'symbol' && contentText(local()) === contentText(nodes);
+      const read = Object.hasOwn(fragment.nodes, symbol) ? fragment.nodes : fragment.sourceNodes;
+      same =
+        tree.node(symbol)?.type === 'symbol' &&
+        contentText(local(), document.nodes) === contentText(nodes, read);
       equal.set(symbol, same);
     }
     return same;
@@ -1043,6 +1053,8 @@ function fragmentSources(fragment: Fragment): DocumentV8 {
     const members = subtreeOf(fragment.nodes, id);
     if (members.some((member) => Object.hasOwn(fragment.sourceNodes, member.id))) continue;
     for (const member of members) nodes[member.id] = member;
+    // The set of a copied variant is not here, so the variant holds its properties itself.
+    nodes[id] = standalone(fragment.nodes, node);
   }
   return { schemaVersion: 8, id: fragment.sourceHolder, pages: [], nodes };
 }

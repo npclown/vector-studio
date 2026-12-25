@@ -491,6 +491,11 @@ const DOCUMENT_COMMANDS = new Set([
   'swapInstance',
   'setInstanceOverride',
   'resetInstanceOverrides',
+  'addComponentProperty',
+  'renameComponentProperty',
+  'removeComponentProperty',
+  'setPropertyRef',
+  'setInstanceProperty',
   'addPage',
   'duplicatePage',
   'removePage',
@@ -677,6 +682,7 @@ const ERROR_CODES: ReadonlySet<string> = new Set<EditorErrorCode>([
   'editor.gradient-no-target',
   'editor.invalid-svg',
   'editor.empty-svg',
+  'editor.invalid-property',
 ]);
 
 /**

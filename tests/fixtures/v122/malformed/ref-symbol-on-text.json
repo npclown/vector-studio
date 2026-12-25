@@ -1,0 +1,656 @@
+{
+  "schemaVersion": 8,
+  "formatRevision": 4,
+  "id": "built",
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Page 1",
+      "children": [
+        "icon",
+        "star",
+        "button",
+        "card",
+        "chips",
+        "one",
+        "two",
+        "big",
+        "small"
+      ]
+    }
+  ],
+  "nodes": {
+    "icon": {
+      "id": "icon",
+      "name": "icon",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 20,
+        "height": 20
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "symbol",
+      "children": [
+        "dot"
+      ],
+      "fills": [
+        {
+          "paint": {
+            "r": 0,
+            "g": 0,
+            "b": 1,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "effects": [],
+      "blendMode": "passThrough"
+    },
+    "dot": {
+      "id": "dot",
+      "name": "dot",
+      "parent": "icon",
+      "frame": {
+        "x": 2,
+        "y": 2,
+        "width": 10,
+        "height": 10
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "effects": [],
+      "blendMode": "normal"
+    },
+    "star": {
+      "id": "star",
+      "name": "star",
+      "parent": "page-1",
+      "frame": {
+        "x": 40,
+        "y": 0,
+        "width": 30,
+        "height": 30
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "symbol",
+      "children": [
+        "dot2"
+      ],
+      "fills": [],
+      "stroke": null,
+      "effects": [],
+      "blendMode": "passThrough"
+    },
+    "dot2": {
+      "id": "dot2",
+      "name": "dot",
+      "parent": "star",
+      "frame": {
+        "x": 5,
+        "y": 5,
+        "width": 20,
+        "height": 20
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "fills": [
+        {
+          "paint": {
+            "r": 0,
+            "g": 0,
+            "b": 1,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "effects": [],
+      "blendMode": "normal"
+    },
+    "button": {
+      "id": "button",
+      "name": "button",
+      "parent": "page-1",
+      "frame": {
+        "x": 80,
+        "y": 0,
+        "width": 100,
+        "height": 40
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "symbol",
+      "children": [
+        "ico",
+        "label",
+        "hint"
+      ],
+      "fills": [],
+      "stroke": null,
+      "effects": [],
+      "blendMode": "passThrough",
+      "properties": [
+        {
+          "id": "t",
+          "name": "Label",
+          "type": "text"
+        },
+        {
+          "id": "b",
+          "name": "Icon",
+          "type": "boolean"
+        },
+        {
+          "id": "s",
+          "name": "Kind",
+          "type": "instanceSwap"
+        }
+      ]
+    },
+    "ico": {
+      "id": "ico",
+      "name": "ico",
+      "parent": "button",
+      "frame": {
+        "x": 5,
+        "y": 10,
+        "width": 20,
+        "height": 20
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "instance",
+      "symbol": "icon",
+      "textOverrides": {},
+      "effects": [],
+      "blendMode": "passThrough",
+      "propertyRefs": {
+        "visible": "b",
+        "symbol": "s"
+      }
+    },
+    "label": {
+      "id": "label",
+      "name": "label",
+      "parent": "button",
+      "frame": {
+        "x": 40,
+        "y": 10,
+        "width": 50,
+        "height": 20
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "text",
+      "effects": [],
+      "blendMode": "normal",
+      "runs": [
+        {
+          "text": "Go",
+          "family": "Inter",
+          "size": 12,
+          "color": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          }
+        },
+        {
+          "text": "!",
+          "family": "Inter",
+          "size": 10,
+          "color": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          }
+        }
+      ],
+      "align": "left",
+      "letterSpacing": 0,
+      "lineHeight": 1.2,
+      "sizing": "fixed",
+      "propertyRefs": {
+        "symbol": "s"
+      }
+    },
+    "hint": {
+      "id": "hint",
+      "name": "hint",
+      "parent": "button",
+      "frame": {
+        "x": 40,
+        "y": 10,
+        "width": 50,
+        "height": 20
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "text",
+      "effects": [],
+      "blendMode": "normal",
+      "runs": [
+        {
+          "text": "Hint",
+          "family": "Inter",
+          "size": 10,
+          "color": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          }
+        }
+      ],
+      "align": "left",
+      "letterSpacing": 0,
+      "lineHeight": 1.2,
+      "sizing": "fixed",
+      "propertyRefs": {
+        "text": "t"
+      }
+    },
+    "card": {
+      "id": "card",
+      "name": "card",
+      "parent": "page-1",
+      "frame": {
+        "x": 200,
+        "y": 0,
+        "width": 200,
+        "height": 100
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "symbol",
+      "children": [
+        "btn"
+      ],
+      "fills": [],
+      "stroke": null,
+      "effects": [],
+      "blendMode": "passThrough"
+    },
+    "btn": {
+      "id": "btn",
+      "name": "btn",
+      "parent": "card",
+      "frame": {
+        "x": 10,
+        "y": 50,
+        "width": 100,
+        "height": 40
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "instance",
+      "symbol": "button",
+      "textOverrides": {},
+      "effects": [],
+      "blendMode": "passThrough"
+    },
+    "chips": {
+      "id": "chips",
+      "name": "chips",
+      "parent": "page-1",
+      "frame": {
+        "x": 400,
+        "y": 0,
+        "width": 100,
+        "height": 50
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "symbolSet",
+      "children": [
+        "chipS",
+        "chipL"
+      ],
+      "fills": [],
+      "stroke": null,
+      "effects": [],
+      "blendMode": "passThrough",
+      "properties": [
+        {
+          "id": "v",
+          "name": "Dot",
+          "type": "boolean"
+        }
+      ]
+    },
+    "chipS": {
+      "id": "chipS",
+      "name": "chipS",
+      "parent": "chips",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 20,
+        "height": 20
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "symbol",
+      "children": [
+        "dotS"
+      ],
+      "fills": [],
+      "stroke": null,
+      "effects": [],
+      "blendMode": "passThrough",
+      "variant": {
+        "Size": "S"
+      }
+    },
+    "dotS": {
+      "id": "dotS",
+      "name": "dot",
+      "parent": "chipS",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 10,
+        "height": 10
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "fills": [
+        {
+          "paint": {
+            "r": 0,
+            "g": 1,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "effects": [],
+      "blendMode": "normal",
+      "propertyRefs": {
+        "visible": "v"
+      }
+    },
+    "chipL": {
+      "id": "chipL",
+      "name": "chipL",
+      "parent": "chips",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 20,
+        "height": 20
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "symbol",
+      "children": [
+        "dotL"
+      ],
+      "fills": [],
+      "stroke": null,
+      "effects": [],
+      "blendMode": "passThrough",
+      "variant": {
+        "Size": "L"
+      }
+    },
+    "dotL": {
+      "id": "dotL",
+      "name": "dot",
+      "parent": "chipL",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 10,
+        "height": 10
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "fills": [
+        {
+          "paint": {
+            "r": 0,
+            "g": 1,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "effects": [],
+      "blendMode": "normal",
+      "propertyRefs": {
+        "visible": "v"
+      }
+    },
+    "one": {
+      "id": "one",
+      "name": "one",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 120,
+        "width": 100,
+        "height": 40
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "instance",
+      "symbol": "button",
+      "textOverrides": {},
+      "effects": [],
+      "blendMode": "passThrough"
+    },
+    "two": {
+      "id": "two",
+      "name": "two",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 170,
+        "width": 100,
+        "height": 40
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "instance",
+      "symbol": "button",
+      "textOverrides": {},
+      "effects": [],
+      "blendMode": "passThrough"
+    },
+    "big": {
+      "id": "big",
+      "name": "big",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 240,
+        "width": 400,
+        "height": 200
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "instance",
+      "symbol": "card",
+      "textOverrides": {},
+      "effects": [],
+      "blendMode": "passThrough"
+    },
+    "small": {
+      "id": "small",
+      "name": "small",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 460,
+        "width": 20,
+        "height": 20
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "instance",
+      "symbol": "chipS",
+      "textOverrides": {},
+      "effects": [],
+      "blendMode": "passThrough"
+    }
+  }
+}

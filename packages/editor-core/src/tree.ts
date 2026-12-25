@@ -885,7 +885,7 @@ export function symbolChange(
     if (!Object.hasOwn(document.nodes, id)) continue;
     const node = document.nodes[id]!;
     const before = Object.hasOwn(base.nodes, id) ? base.nodes[id] : undefined;
-    // V122-K4: an override that shows another component is a new reference too. The content it
+    // V122-K4: an override or property value that shows another component is a reference too. The content it
     // brings is measured by `expansionDepthFailure`, not by the stored depth rules.
     if (before?.type === 'instance' && node.type === 'instance' && refersElsewhere(before, node)) {
       if (ancestors(tree, id).some((entry) => entry.type === 'symbol')) placed.add(id);
@@ -931,7 +931,12 @@ export function symbolChange(
 
 /** Whether `node` stores a reference to a source that `before` stored none to. */
 function refersElsewhere(before: InstanceNodeV8, node: InstanceNodeV8): boolean {
-  if (before === node || before.overrides === node.overrides) return false;
+  if (
+    before === node ||
+    (before.overrides === node.overrides && before.properties === node.properties)
+  ) {
+    return false;
+  }
   const known = new Set(storedReferences(before).map(({ target }) => target));
   return storedReferences(node).some(({ target }) => !known.has(target));
 }

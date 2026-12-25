@@ -9,6 +9,7 @@ import {
   type SymbolNodeV8,
 } from '@vector-studio/model';
 import { isAbsolute } from './auto-layout.js';
+import { filteredRefs, withRefs } from './component-properties.js';
 import { Draft, fail, type Failure } from './draft.js';
 import {
   drawIds,
@@ -61,7 +62,9 @@ export function detachment(
   const nested = new Map<string, Detachment>();
   for (const [id, inner] of expansion.nested) {
     const node = expansion.nodes.get(id) as InstanceNodeV8;
-    if (inTurn(node.symbol)) nested.set(id, detachment(node, inner, sourceOf, inTurn));
+    // V122-C3: a copy refers to no property.
+    if (!inTurn(node.symbol)) continue;
+    nested.set(id, detachment(withRefs(node, undefined), inner, sourceOf, inTurn));
   }
   return { instance, source: sourceOf(instance.symbol), expansion, nested };
 }
@@ -115,7 +118,7 @@ export function detachInto(
       continue;
     }
     const copy: Record<string, unknown> = {
-      ...(node.type === 'instance' ? link(node) : node),
+      ...withRefs(node.type === 'instance' ? link(node) : node, undefined),
       id: copyOf.get(key)!,
       parent: parentOf(node),
     };
@@ -151,7 +154,7 @@ export function detachedFrame(
             vertical: sizing.vertical === 'hug' ? 'fixed' : sizing.vertical,
           },
         };
-  return {
+  const frame: NodeV8 = {
     ...kept,
     ...(isAbsolute(instance) ? { layoutPosition: 'absolute' as const } : {}),
     ...(limits === undefined ? {} : { layoutLimits: limits }),
@@ -183,6 +186,11 @@ export function detachedFrame(
     // draft drops those that no longer hold (an opacity binding unless the product equals it).
     ...detachedBindings(source, instance),
   };
+  // V122-P7: the node keeps its own reference that fits a frame.
+  return withRefs(
+    frame,
+    filteredRefs(instance, (field) => field === 'visible'),
+  );
 }
 
 /** The detachments of `instances`, their nested instances of a `gone` source detached in turn. */
@@ -256,7 +264,8 @@ export function withDetach(
     // V122-C4: every other reference to a removed source goes too, on any instance.
     if (gone.size > 0) {
       for (const node of Object.values(document.nodes)) {
-        if (node.type !== 'instance' || node.overrides === undefined) continue;
+        if (node.type !== 'instance') continue;
+        if (node.overrides === undefined && node.properties === undefined) continue;
         if (draft.node(node.id) !== node) continue;
         const next = withoutReferences(nodeAt, node, (source) => gone.has(source));
         if (next !== node) draft.setChecked(next, true);

@@ -11,7 +11,7 @@ import type { DocumentV8 } from './types.js';
  * before it would refuse (a new key, a new value, a wider range, a new node type) raises this by
  * one and adds its entry to `REVISION_RULES`, in the same change (V121-F4).
  */
-export const FORMAT_REVISION = 3;
+export const FORMAT_REVISION = 4;
 
 /** One addition to the format: its revision, its plan item, and whether a document uses it. */
 export type RevisionRule = Readonly<{
@@ -58,10 +58,30 @@ function holdsNestedOverride({ nodes }: DocumentV8): boolean {
   return false;
 }
 
+/** Whether a record of references has one the serializer writes. */
+const holds = (refs: object | undefined): boolean =>
+  Object.values(refs ?? {}).some((id) => id !== undefined);
+
+/** V122-P1 to P3: whether a node defines, refers to or sets a component property. */
+function holdsProperties({ nodes }: DocumentV8): boolean {
+  for (const id in nodes) {
+    if (!Object.hasOwn(nodes, id)) continue;
+    const node = nodes[id]!;
+    if ('propertyRefs' in node && holds(node.propertyRefs)) return true;
+    if ('properties' in node && Object.keys(node.properties ?? {}).length > 0) return true;
+    if (node.type !== 'instance' || node.overrides === undefined) continue;
+    for (const { properties } of Object.values(node.overrides)) {
+      if (properties !== undefined && Object.keys(properties).length > 0) return true;
+    }
+  }
+  return false;
+}
+
 /** V121-F4: one entry per revision above 1, in order. */
 export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 2, item: 'V-122 nested instance', uses: holdsNestedInstance },
   { revision: 3, item: 'V-122 nested override', uses: holdsNestedOverride },
+  { revision: 4, item: 'V-122 component properties', uses: holdsProperties },
 ];
 
 /** V121-F2: the lowest revision a reader needs for `document`; 1 when it uses no addition. */
