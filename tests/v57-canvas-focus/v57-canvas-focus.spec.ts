@@ -328,3 +328,23 @@ test('a press settles before the next key, however late its timer runs', async (
   await page.waitForTimeout(1200);
   expect(await focused(page)).toBe('fill-bind');
 });
+
+test('focus given after a press ended stays, however late the press settles', async ({ page }) => {
+  const [first, second] = await open(page);
+  await run(page, { type: 'setSelection', ids: [first!] });
+  await page.evaluate(() => {
+    const later = window.setTimeout.bind(window);
+    window.setTimeout = ((handler: () => void, delay = 0) =>
+      later(handler, delay === 0 ? 1000 : delay)) as typeof window.setTimeout;
+  });
+  // V57-F1 (amended by V-120): the press on an empty part of the top bar is over, and then code,
+  // not a pointer or a key, gives the focus to a layer row, as a menu that closes does.
+  await page.locator('.vs-topbar').click({ position: { x: 4, y: 4 } });
+  await page.getByTestId(`layer-name-${second!}`).focus();
+  await page.waitForTimeout(1200);
+  expect(await focused(page)).toBe(`layer-name-${second!}`);
+  // The key goes to the row, not to the canvas: the row's menu opens.
+  await page.keyboard.press('Shift+F10');
+  await expect(page.getByTestId('layer-context-menu')).toBeVisible();
+  expect((await state(page)).selected).toBe(1);
+});

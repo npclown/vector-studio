@@ -68,6 +68,11 @@ export function useCanvasFocusReturn(root: RefObject<HTMLElement | null>): void 
     let closedBy: string | null = null;
     /** Whether the current series of mouse presses began on a button. */
     let onButton = false;
+    /**
+     * V-120: what had focus when the handlers of the last press were done. Focus that something
+     * gives afterwards (a menu that closes, a host's own code) is not the press's to take.
+     */
+    let ended: { focus: Element | null } | null = null;
     const settle = (picked: boolean) => {
       const active = document.activeElement;
       const nowhere = active === null || active === document.body;
@@ -145,10 +150,21 @@ export function useCanvasFocusReturn(root: RefObject<HTMLElement | null>): void 
     // menu that opens, a dialog that closes). A click made by a key has detail 0.
     const onClick = (event: MouseEvent) => {
       if (inside && event.detail > 0) settle(false);
+      if (ended !== null) ended.focus = document.activeElement;
     };
     // A press can end without a click: a layer row drag, a disabled button.
     const onPointerUp = (event: PointerEvent) => {
-      if (inside && event.button === 0) settleLater(() => settle(false));
+      if (!inside || event.button !== 0) return;
+      const press = { focus: document.activeElement };
+      ended = press;
+      settleLater(() => {
+        if (ended === press) ended = null;
+        if (document.activeElement === press.focus) settle(false);
+      });
+    };
+    // After the handlers of the release, which can move focus themselves.
+    const onPointerUpHandled = () => {
+      if (ended !== null) ended.focus = document.activeElement;
     };
     const onChange = ({ target }: Event) => {
       if (!pointer) return;
@@ -165,6 +181,7 @@ export function useCanvasFocusReturn(root: RefObject<HTMLElement | null>): void 
     window.addEventListener('keyup', onKeyUp, true);
     window.addEventListener('click', onClick);
     window.addEventListener('pointerup', onPointerUp, true);
+    window.addEventListener('pointerup', onPointerUpHandled);
     element.addEventListener('change', onChange, true);
     return () => {
       window.removeEventListener('pointerdown', onPointerDown, true);
@@ -174,6 +191,7 @@ export function useCanvasFocusReturn(root: RefObject<HTMLElement | null>): void 
       window.removeEventListener('keyup', onKeyUp, true);
       window.removeEventListener('click', onClick);
       window.removeEventListener('pointerup', onPointerUp, true);
+      window.removeEventListener('pointerup', onPointerUpHandled);
       element.removeEventListener('change', onChange, true);
     };
   }, [root]);
