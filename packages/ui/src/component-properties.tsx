@@ -21,6 +21,11 @@ import { Captioned, Choice, FIELDS_STYLE, MENU_STYLE, Row, Section, TextField } 
 // V-122 contract, V122-U3 to U5 (U6): the component property sections of the property panel.
 
 type Run = (command: Command) => boolean;
+/** One row of the list: the words and the button stand on the line of the name's text. */
+const DEFINITION_STYLE = { ...FIELDS_STYLE, alignItems: 'last baseline' } as const;
+/** The room of the longest type name, so that the name fields are equally wide. */
+const TYPE_STYLE = { flex: '0 0 8em', opacity: 0.7, whiteSpace: 'nowrap' } as const;
+
 type Props = Readonly<{ document: DocumentV8; selection: readonly string[]; run: Run }>;
 
 /** V122-U3: the properties of a selected component, set or variant. */
@@ -35,7 +40,7 @@ export function DefinitionsSection({ document, selection, run }: Props) {
           key={property.id}
           role="group"
           aria-label={`Component property ${property.name}`}
-          style={FIELDS_STYLE}
+          style={DEFINITION_STYLE}
         >
           <TextField
             identity={`${component.id} ${property.id}`}
@@ -47,7 +52,7 @@ export function DefinitionsSection({ document, selection, run }: Props) {
               return command !== null && run(command);
             }}
           />
-          <span data-testid={`component-property-type-${index}`} style={{ opacity: 0.7 }}>
+          <span data-testid={`component-property-type-${index}`} style={TYPE_STYLE}>
             {PROPERTY_TYPE_NAMES[property.type]}
           </span>
           <button
