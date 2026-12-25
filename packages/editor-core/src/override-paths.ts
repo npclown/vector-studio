@@ -5,12 +5,14 @@ import {
   splitOverridePath,
   type DocumentV8,
   type InstanceNodeV8,
+  type LayoutSizing,
   type NodeOverride,
   type NodeV8,
   type PropertyValues,
   type TextOverride,
   type TextRun,
 } from '@vector-studio/model';
+import { autoLayoutOf, hugsInEffect, layoutSizingOf } from './auto-layout.js';
 import {
   boundFields,
   carriedValues,
@@ -138,11 +140,25 @@ export function shownProps(
   return bound === null ? stored : { ...bound.props, ...stored };
 }
 
+/** The sizing of the unresized `node` as an instance of `shown` (V125-H9). */
+function sizingShown(node: InstanceNodeV8, shown: NodeV8): LayoutSizing | undefined {
+  if (autoLayoutOf(shown) === null) return node.layoutSizing;
+  const own = layoutSizingOf(node);
+  const given = layoutSizingOf(shown);
+  const on = (axis: 'horizontal' | 'vertical') =>
+    own[axis] === 'fixed' && given[axis] === 'hug' ? 'hug' : own[axis];
+  const sizing = { horizontal: on('horizontal'), vertical: on('vertical') };
+  return sizing.horizontal === own.horizontal && sizing.vertical === own.vertical
+    ? node.layoutSizing
+    : sizing;
+}
+
 /**
  * The nested instance `node` as an outer instance shows it (V122-X2): `props` is what that
  * instance shows on `node` itself (`shownProps`), `below` what it stores under it. A nested instance that
- * shows another component than it stores, and that has its stored component's size, takes the
- * size of the one it shows, at its top left (V122-Q9).
+ * shows another component than it stores, and that is unresized, takes the size of the one it
+ * shows, at its top left (V122-Q9), and hugs where that one does, a `fill` axis staying (V125-H9).
+ * It is unresized when on each axis it hugs in effect or has its stored component's size.
  */
 export function foldInto(
   node: InstanceNodeV8,
@@ -156,11 +172,19 @@ export function foldInto(
   if (props?.effects !== undefined) next.effects = props.effects;
   if (props?.symbol !== undefined && props.symbol !== node.symbol) {
     next.symbol = props.symbol;
-    const stored = nodeAt(node.symbol)?.frame;
-    const shown = nodeAt(props.symbol)?.frame;
+    const stored = nodeAt(node.symbol);
+    const shown = nodeAt(props.symbol);
     const { width, height } = node.frame;
-    if (stored?.width === width && stored.height === height && shown !== undefined) {
-      next.frame = { ...node.frame, width: shown.width, height: shown.height };
+    const hugs = hugsInEffect(node, stored);
+    if (
+      stored !== undefined &&
+      shown !== undefined &&
+      (hugs.horizontal || stored.frame.width === width) &&
+      (hugs.vertical || stored.frame.height === height)
+    ) {
+      next.frame = { ...node.frame, width: shown.frame.width, height: shown.frame.height };
+      const sizing = sizingShown(node, shown);
+      if (sizing !== undefined) next.layoutSizing = sizing;
     }
   }
   const values = mergedValues(node.properties, props?.properties);

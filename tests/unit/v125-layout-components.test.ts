@@ -35,7 +35,7 @@ import {
 } from '../support/v78-layout-documents.js';
 
 // V-125 U1 (docs/plans/viz-v125-layout-components-contract.md): auto layout on a component.
-// V125-A01 to A03. The layout pass and the commands of V-34 and V-78 also run on a component and on
+// V125-A01 to A03, and U3's A08. The layout pass and the commands of V-34 and V-78 also run on a component and on
 // a variant in their own tests (tests/support/v125-holders.ts).
 
 const HUG = sizing('hug', 'hug');
@@ -103,11 +103,18 @@ describe('V125-A01 the fields and the format revision', () => {
     ['hug on a set', variants(), 'set', { layoutSizing: HUG }, 'layoutSizing/horizontal'],
     ['hug without auto layout', button({}), 'c', { layoutSizing: HUG }, 'layoutSizing/horizontal'],
     [
-      'hug on an instance',
+      'hug on a layer',
+      button(),
+      'a',
+      { layoutSizing: sizing('fill', 'hug') },
+      'layoutSizing/vertical',
+    ],
+    [
+      'auto layout on an instance',
       [...button(), instance()],
       'i',
-      { layoutSizing: HUG },
-      'layoutSizing/horizontal',
+      { autoLayout: autoLayout() },
+      'autoLayout',
     ],
     [
       'a gap out of range',
@@ -164,7 +171,49 @@ describe('V125-A01 the fields and the format revision', () => {
         return read.ok ? [read.document] : [];
       });
     expect(documents.length).toBeGreaterThan(10);
-    for (const document of documents) expect(rule.uses(document)).toBe(false);
+    for (const document of documents) {
+      expect(requiredRevision(document)).toBeLessThan(rule.revision);
+    }
+  });
+});
+
+describe('V125-A08 hug on an instance and the format revision', () => {
+  const rule = REVISION_RULES.find((entry) => entry.item === 'V-125 instance hug')!;
+  const holding = (extra: Record<string, unknown>, own?: Record<string, unknown>) =>
+    documentOf([...button(own), instance(1, extra)]);
+
+  it.each([
+    ['where its component hugs', LAID, HUG],
+    ['on one axis, filling the other', LAID, sizing('fill', 'hug')],
+    ['inert, of a plain component', {}, HUG],
+    ['inert, where the component is fixed', { autoLayout: autoLayout({ gap: 10 }) }, HUG],
+  ])('round-trips hug %s, with revision 6', (_name, own, layoutSizing) => {
+    const document = holding({ layoutSizing }, own);
+    expect(document.nodes.i).toMatchObject({ layoutSizing });
+    const text = serializeDocument(document);
+    expect(text).toMatch(/^\{\n {2}"schemaVersion": 8,\n {2}"formatRevision": 6,/u);
+    const read = parseDocument(text);
+    if (!read.ok) throw new Error(read.code);
+    expect(read.document).toEqual(document);
+    expect(serializeDocument(read.document)).toBe(text);
+    // The clipboard's holder has no pages.
+    expect(rule.uses({ ...document, pages: [] })).toBe(true);
+  });
+
+  it('writes the revision only for hug on an instance', () => {
+    expect(rule.revision).toBe(6);
+    expect(FORMAT_REVISION).toBeGreaterThanOrEqual(rule.revision);
+    expect(requiredRevision(holding({}))).toBe(5);
+    expect(requiredRevision(holding({ layoutSizing: sizing('fill', 'fixed') }))).toBe(5);
+    expect(requiredRevision(holding({ layoutSizing: sizing('fill', 'fixed') }, {}))).toBe(1);
+  });
+
+  it('is newer to a build of the revision before, and the next one is newer to this build', () => {
+    const newer = { ok: false, code: 'document.newer-version', path: '/formatRevision' };
+    const document = holding({ layoutSizing: HUG });
+    expect(parseDocumentAt(serializeDocument(document), rule.revision - 1)).toMatchObject(newer);
+    const next = { ...document, formatRevision: FORMAT_REVISION + 1 };
+    expect(parseDocument(JSON.stringify(next))).toMatchObject(newer);
   });
 });
 

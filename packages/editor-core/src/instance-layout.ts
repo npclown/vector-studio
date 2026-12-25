@@ -1,16 +1,20 @@
 import {
   validateNode,
+  type InstanceNodeV8,
   type NodeV8,
   type SymbolNodeV8,
   type TextNodeV8,
 } from '@vector-studio/model';
 import {
+  anchoredResize,
   autoLayoutOf,
   constrainAbsolute,
   isAbsolute,
   layoutFrame,
   layoutSizingOf,
   takesFill,
+  withinLimits,
+  type Hugs,
   type LayoutEnv,
 } from './auto-layout.js';
 import { samePlacement } from './draft.js';
@@ -26,12 +30,29 @@ import { isContainer, isGroup } from './tree.js';
 //
 // The root layout of an instance of a component with auto layout (V-125 contract, section 5): its
 // content is laid out in the instance's box in place of the scale. One layout runs over all direct
-// children, after the step of each, and the absolute children are placed once, after it.
+// children, after the step of each, and the absolute children are placed once, after it. On an axis
+// on which the instance hugs in effect the layout gives the size instead of taking it.
+//
+// A nested instance that hugs in effect takes its content size when this level changes it, before
+// any layout, and again whenever a layout resizes it (V125-X4). The expansion of its own content
+// gives that size: `StepEnv.contentSize`.
+
+/** The content size of a nested instance (V125-X3). */
+export type ContentSize = Size &
+  Readonly<{
+    measured: boolean;
+    /** The text in it that failed the field rules, or null. */
+    failed: string | null;
+  }>;
 
 /** What the step needs besides the tree. */
 export type StepEnv = Readonly<{
   /** Measures a text; absent, every measure is skipped (V124-L6). */
   layout: TextLayouter | undefined;
+  /** The axes on which a nested instance hugs in effect. */
+  hugs: (instance: InstanceNodeV8) => Hugs;
+  /** Its content size, with its own size on the axes on which it does not hug in effect. */
+  contentSize: (instance: InstanceNodeV8) => ContentSize;
   /** Called for every layout of a frame, those inside a settle included (section 6). */
   onLayout: () => void;
   /** Called before every measure. */
@@ -39,7 +60,7 @@ export type StepEnv = Readonly<{
 }>;
 
 export type StepResult = Readonly<{
-  /** Whether a frame or group was pending (V124-L3). */
+  /** Whether a frame or group was pending (V124-L3) or a nested instance changed size (V125-X4). */
   pending: boolean;
   /** Whether a text was measured, which ties the result to a text layout generation (L6). */
   measured: boolean;
@@ -54,6 +75,11 @@ export type RootResult = Readonly<{
   pending: boolean;
   measured: boolean;
   failed: string | null;
+  /**
+   * The size of the laid-out box, without the least size of 1; the component's own when not
+   * pending (V125-X3).
+   */
+  size: Size;
 }>;
 
 /** A text a settle would measure does not pass the field rules. */
@@ -63,15 +89,33 @@ class InvalidTextError extends Error {
   }
 }
 
-/** The engine's view of an expansion. */
+/** The layouter of `stepEnv`, which has one, counted; `onMeasured` is called at every measure. */
+function measurer({ layout, onMeasure }: StepEnv, onMeasured: () => void): TextLayouter {
+  return (node) => {
+    onMeasured();
+    onMeasure();
+    return layout!(node);
+  };
+}
+
+/** The engine's view of an expansion; `onMeasured` is called when a text was measured. */
 function layoutEnv(
   tree: WritableTree,
-  { layout, onLayout }: StepEnv,
-  measure: TextLayouter,
+  stepEnv: StepEnv,
+  onMeasured: () => void,
   laidOut: Set<string>,
-): LayoutEnv {
+): LayoutEnv & Required<Pick<LayoutEnv, 'hugSize'>> {
+  const { layout, onLayout, hugs, contentSize } = stepEnv;
+  const measure = measurer(stepEnv, onMeasured);
   return {
     tree,
+    hugs,
+    hugSize: (node) => {
+      const { width, height, measured, failed } = contentSize(node);
+      if (measured) onMeasured();
+      if (failed !== null) throw new InvalidTextError(`${node.id}\u0000${failed}`);
+      return { width, height };
+    },
     measure:
       layout === undefined
         ? undefined
@@ -152,21 +196,35 @@ export function layoutStep(
   root: SymbolNodeV8 | null,
   stepEnv: StepEnv,
 ): StepResult {
-  const { layout, onMeasure } = stepEnv;
+  const { layout } = stepEnv;
   let measured = false;
-  const measure = (node: TextNodeV8) => {
-    measured = true;
-    onMeasure();
-    return layout!(node);
-  };
+  const laidOut = new Set<string>();
+  const onMeasured = () => (measured = true);
+  const env = layoutEnv(tree, stepEnv, onMeasured, laidOut);
   // L2. The override step has checked these texts.
   if (layout !== undefined) {
+    const measure = measurer(stepEnv, onMeasured);
     for (const id of texts) {
       const node = tree.node(id);
       if (node?.type !== 'text' || node.sizing === 'fixed' || !isRead(tree, id)) continue;
       const frame = refitFrame(node, measure(node));
       if (frame !== node.frame) tree.set({ ...node, frame });
     }
+  }
+  // V125-X4.
+  let resized = false;
+  try {
+    for (const old of stored) {
+      const now = tree.node(old.id)!;
+      if (now === old || now.type !== 'instance') continue;
+      const { width, height } = env.hugSize(now);
+      if (width === now.frame.width && height === now.frame.height) continue;
+      tree.set({ ...now, frame: anchoredResize(now.frame, now.rotation, width, height) });
+      resized = true;
+    }
+  } catch (error) {
+    if (!(error instanceof InvalidTextError)) throw error;
+    return { pending: true, measured, failed: error.id, laidOut };
   }
   // L3.
   const depths = new Map<string, number>();
@@ -182,10 +240,8 @@ export function layoutStep(
       if (old.parent !== root?.id) pending.add(old.parent);
     }
   }
-  const laidOut = new Set<string>();
-  if (pending.size === 0) return { pending: false, measured, failed: null, laidOut };
+  if (pending.size === 0) return { pending: resized, measured, failed: null, laidOut };
   // L4.
-  const env = layoutEnv(tree, stepEnv, measure, laidOut);
   try {
     while (pending.size > 0) {
       // The deepest, the first of several.
@@ -219,22 +275,26 @@ export function layoutStep(
 
 /**
  * Whether the content of an instance of `source`, a component with auto layout, lays out in the
- * instance's box of `size` (V125-X2): `now` gives the direct children after the overrides and the
+ * instance's box of `size` (V125-X2), `hugs` telling the axes on which the instance hugs in effect,
+ * where its size decides nothing: `now` gives the direct children after the overrides and the
  * step, `storedAt` as the document holds them.
  */
 export function rootPending(
   source: SymbolNodeV8,
   size: Size,
+  hugs: Hugs,
   now: NodeAt,
   storedAt: NodeAt,
 ): boolean {
-  if (size.width !== source.frame.width || size.height !== source.frame.height) return true;
+  if (!hugs.horizontal && size.width !== source.frame.width) return true;
+  if (!hugs.vertical && size.height !== source.frame.height) return true;
   if (source.children.some((id) => seeds(storedAt(id)!, now(id)!))) return true;
   // The box has room for a child that fills an axis on which the component hugs.
   const sizing = layoutSizingOf(source);
   return (['horizontal', 'vertical'] as const).some(
     (axis) =>
       sizing[axis] === 'hug' &&
+      !hugs[axis] &&
       source.children.some((id) => {
         const child = now(id)!;
         return child.visible && !isAbsolute(child) && takesFill(child, axis);
@@ -244,7 +304,8 @@ export function rootPending(
 
 /**
  * Lays out the content of an instance of `source`, a component with auto layout, in the instance's
- * box of `size` where `rootPending` holds (V125-X1, X2), and then places the absolute children of
+ * box of `size`, or on an axis of `hugs` in the box its content makes, where `rootPending` holds
+ * (V125-X1, X2), and then places the absolute children of
  * every frame laid out, by it or by the steps (`laidOut`), and the component's own. `tree` holds
  * the subtrees of all direct children after their steps, `storedAt` the document's nodes. The
  * caller validates what changed.
@@ -253,30 +314,52 @@ export function layoutRoot(
   tree: WritableTree,
   source: SymbolNodeV8,
   size: Size,
+  hugs: Hugs,
   storedAt: NodeAt,
   laidOut: Iterable<string>,
   stepEnv: StepEnv,
 ): RootResult {
   let measured = false;
   const waiting = new Set(laidOut);
-  const measure = (node: TextNodeV8) => {
-    measured = true;
-    stepEnv.onMeasure();
-    return stepEnv.layout!(node);
-  };
-  const env = layoutEnv(tree, stepEnv, measure, waiting);
-  // X1: the box is given, and the component's limits bound only a size its content decides.
-  const { layoutSizing: _sizing, layoutLimits: _limits, ...box } = source;
-  void [_sizing, _limits];
-  const { width, height } = size;
-  tree.set({ ...box, frame: { x: 0, y: 0, width, height }, rotation: 0 });
-  const pending = rootPending(source, size, (id) => tree.node(id), storedAt);
+  const env = layoutEnv(tree, stepEnv, () => (measured = true), waiting);
+  tree.set(effectiveFrame(source, size, hugs));
+  const pending = rootPending(source, size, hugs, (id) => tree.node(id), storedAt);
   try {
     if (pending) layoutFrame(env, source.id);
     placeAbsolutes(env, waiting, (id) => storedAt(id)!.frame);
   } catch (error) {
     if (!(error instanceof InvalidTextError)) throw error;
-    return { pending, measured, failed: error.id };
+    return { pending, measured, failed: error.id, size };
   }
-  return { pending, measured, failed: null };
+  const { frame } = pending ? tree.node(source.id)! : source;
+  return { pending, measured, failed: null, size: { width: frame.width, height: frame.height } };
+}
+
+/**
+ * The box of the content (V125-X1): given, except on the axes of `hugs`, where the content decides
+ * it within the component's limits, from the padding on.
+ */
+function effectiveFrame(source: SymbolNodeV8, size: Size, hugs: Hugs): SymbolNodeV8 {
+  const { layoutSizing: _sizing, layoutLimits, ...rest } = source;
+  void _sizing;
+  const { minWidth, maxWidth, minHeight, maxHeight } = layoutLimits ?? {};
+  const limits = {
+    ...(hugs.horizontal && minWidth !== undefined ? { minWidth } : {}),
+    ...(hugs.horizontal && maxWidth !== undefined ? { maxWidth } : {}),
+    ...(hugs.vertical && minHeight !== undefined ? { minHeight } : {}),
+    ...(hugs.vertical && maxHeight !== undefined ? { maxHeight } : {}),
+  };
+  const [top, right, bottom, left] = autoLayoutOf(source)!.padding;
+  const width = hugs.horizontal ? withinLimits(source, 'horizontal', left + right) : size.width;
+  const height = hugs.vertical ? withinLimits(source, 'vertical', top + bottom) : size.height;
+  return {
+    ...rest,
+    layoutSizing: {
+      horizontal: hugs.horizontal ? 'hug' : 'fixed',
+      vertical: hugs.vertical ? 'hug' : 'fixed',
+    },
+    layoutLimits: limits,
+    frame: { x: 0, y: 0, width, height },
+    rotation: 0,
+  };
 }

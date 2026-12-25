@@ -2,6 +2,7 @@ import {
   normalizeRotation,
   type AutoLayout,
   type Frame,
+  type InstanceNodeV8,
   type LayoutFields,
   type LayoutSizing,
   type NodeV8,
@@ -22,6 +23,8 @@ import { isContainer, isFrameLike, isGroup } from './tree.js';
 // inline fill resize (section 3.3). Every function works on a writable tree, such as the edit
 // draft, and leaves nodes for the draft's `finish` to validate.
 
+type Axis = 'horizontal' | 'vertical';
+
 /** A node as V-34 reads it: the optional fields of the unreleased v8. */
 type LayoutNode = NodeV8 & LayoutFields;
 
@@ -39,6 +42,25 @@ export function autoLayoutOf(node: NodeV8 | undefined): AutoLayout | null {
 export function layoutSizingOf(node: NodeV8): LayoutSizing {
   return (node as LayoutNode).layoutSizing ?? FIXED_SIZING;
 }
+
+/** Per axis, whether a node hugs its content. */
+export type Hugs = Readonly<Record<Axis, boolean>>;
+
+/**
+ * The axes on which `instance` of `source` hugs in effect (V-125 contract, H1): its own sizing and
+ * that of the source, a component with auto layout, are both `hug`. A `hug` anywhere else is inert.
+ */
+export function hugsInEffect(instance: NodeV8, source: NodeV8 | undefined): Hugs {
+  if (instance.type !== 'instance' || source === undefined || autoLayoutOf(source) === null) {
+    return NO_HUGS;
+  }
+  const own = layoutSizingOf(instance);
+  const given = layoutSizingOf(source);
+  const hugs = (axis: Axis) => own[axis] === 'hug' && given[axis] === 'hug';
+  return { horizontal: hugs('horizontal'), vertical: hugs('vertical') };
+}
+
+const NO_HUGS: Hugs = Object.freeze({ horizontal: false, vertical: false });
 
 /** Whether `node` is out of the flow of an auto-layout parent (V78-S2, P1). */
 export function isAbsolute(node: NodeV8 | undefined): boolean {
@@ -97,11 +119,17 @@ export type LayoutEnv = Readonly<{
    * not fail: an instance expansion (V124-L6).
    */
   skipsMissingLayouter?: boolean;
+  /** The axes on which an instance hugs in effect: its own size limits do not hold there (V125-H1). */
+  hugs?: (instance: InstanceNodeV8) => Hugs;
+  /**
+   * The size of an instance whose frame a layout resized: its content size on the axes on which it
+   * hugs in effect (V125-X4), the size it has on the others. Without it such an instance keeps
+   * the size the layout gave it.
+   */
+  hugSize?: (instance: InstanceNodeV8) => Size;
   /** Called at every `layoutFrame`, for the counters of an expansion (V-124 section 6). */
   onLayout?: () => void;
 }>;
-
-type Axis = 'horizontal' | 'vertical';
 
 function sizeOn(frame: Frame, axis: Axis): number {
   return axis === 'horizontal' ? frame.width : frame.height;
@@ -169,17 +197,31 @@ export function anchoredResize(
 }
 
 /**
- * A tree that records the text nodes a resize marks for a refit, so the settle step measures
- * them (section 3.3); every other call goes to `tree`.
+ * A tree that records the text nodes a resize marks for a refit and the instances it resizes, so
+ * the settle step measures them (section 3.3, V125-X4); every other call goes to `tree`.
  */
 function recordingTree(tree: WritableTree, marks: Set<string>): WritableTree {
   return {
     node: (id) => tree.node(id),
     page: (id) => tree.page(id),
-    set: (node) => tree.set(node),
+    set: (node) => {
+      const before = node.type === 'instance' ? tree.node(node.id)?.frame : undefined;
+      if (before !== undefined && !sameSize(before, node.frame)) marks.add(node.id);
+      tree.set(node);
+    },
     markTextRefit: (id) => marks.add(id),
     layoutAware: true,
   };
+}
+
+const sameSize = (a: Size, b: Size) => a.width === b.width && a.height === b.height;
+
+/** Gives instance `id` its content size on the axes on which it hugs in effect (V125-X4). */
+function measureInstance(env: LayoutEnv, id: string): void {
+  const node = env.tree.node(id);
+  if (node?.type !== 'instance' || env.hugSize === undefined) return;
+  const { width, height } = env.hugSize(node);
+  setSize(env, id, width, height);
 }
 
 /** Measures an auto text node again with the layouter (section 3.3). */
@@ -208,8 +250,9 @@ function resizeFill(env: LayoutEnv, id: string, axis: Axis, size: number): void 
   const frame: Frame =
     axis === 'horizontal' ? { ...before, width: size } : { ...before, height: size };
   if (child.type === 'rectangle' || child.type === 'ellipse' || child.type === 'instance') {
-    // Nothing in it to resize or settle.
+    // Nothing in it to resize; only an instance that hugs has a size to settle.
     env.tree.set({ ...child, frame });
+    measureInstance(env, id);
     return;
   }
   const marks = new Set<string>();
@@ -234,13 +277,16 @@ function resizeFill(env: LayoutEnv, id: string, axis: Axis, size: number): void 
 
 /**
  * Settles the subtree of `id` after an inline resize (section 3.3): one walk, deepest node
- * first; a marked auto text is measured again, an auto-layout frame lays out, a group refits.
+ * first; a marked auto text or hugging instance is measured again, an auto-layout frame lays out, a group refits.
  */
 function settle(env: LayoutEnv, id: string, marks: ReadonlySet<string>): void {
   const node = env.tree.node(id);
   if (node === undefined) return;
   if (isContainer(node)) for (const child of node.children) settle(env, child, marks);
-  if (marks.has(id)) measureText(env, id);
+  if (marks.has(id)) {
+    measureText(env, id);
+    measureInstance(env, id);
+  }
   const current = env.tree.node(id)!;
   if (autoLayoutOf(current) !== null) layoutFrame(env, id);
   else if (isGroup(current)) refitGroup(env.tree, id);
@@ -321,7 +367,10 @@ function clampParts(env: LayoutEnv, frame: NodeV8, inert: Readonly<Record<Axis, 
   for (const part of participantsOf(env, frame)) {
     if ((part as LayoutNode).layoutLimits === undefined) continue;
     let child = part;
+    // V125-H1: the component's limits hold in the content size.
+    const hugs = part.type === 'instance' ? env.hugs?.(part) : undefined;
     for (const axis of ['horizontal', 'vertical'] as const) {
+      if (hugs?.[axis] === true) continue;
       if (!inert[axis] && takesFill(child, axis)) continue;
       const size = sizeOn(child.frame, axis);
       // V-34 4.2: a text that fills its height is no longer automatic on either axis.
