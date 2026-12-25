@@ -135,6 +135,7 @@ One line per item since [D10](d10-roadmap-reset.md): state and a link. Dated det
 | V-120 | A finished pointer press no longer takes the focus that code gave to a control afterwards, so the menu key on a layer row reaches the row (V96-A05 failed now and then); acceptance check: the new case of `test:v57-canvas-focus` and V96-A05 repeated | Light | Done | [V-57 record](viz-v57-canvas-focus-contract.md#7-record) |
 | V-121 | A document saved by a newer version is told apart (a format revision beside schema v8), kept, and never offered for discard, delete or overwrite; the rule for later format additions (coordinator's pick, 2026-12-25) | Full | Done | Done 2026-12-25 (#693), headed Chrome and Edge 102/102; [contract and record](viz-v121-newer-documents-contract.md#10-record) |
 | V-122 | Nested instances (an instance inside a component, with overrides, swap and variant choice reaching into it) and component properties (text, boolean and instance swap), in six units; contract only so far (coordinator's pick from the ranked gap list, 2026-12-25) | Full | R5 | Contract APPROVED 2026-12-25, units U1 to U6 not started; [contract](viz-v122-nested-instances-component-properties-contract.md) |
+| V-123 | The timing check V34-A08 is much less likely to fail from load: the lowest of five medians (V34-Q8, bounds unchanged, a looser check); acceptance: the three checks of V34-Q8 | Full (acceptance method) | Done | [V34-Q8](viz-v34-auto-layout-contract.md#9-open-choices-recommended-option-first) |
 
 ## V-1: path appearance editing
 
