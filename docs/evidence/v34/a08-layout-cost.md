@@ -47,3 +47,29 @@ Under load with the new method (the review's runs, eight busy loops on the four 
 What the cache costs: one more `Map` per draft with references to the base nodes that draft read, dropped with the draft. Moving every layer of a page showed no cost in the review's runs (32 to 36 ms before and 32 ms after at 2,000 layers).
 
 What this gives up: A08 no longer bounds the first edits of a session, and it is not a sensitive check: `main` without the cache passes the new method (first row of the table), so A08 would not have caught this slowdown. From today's values the 1,000-participant pass must get about 3 to 5 times slower to fail and the nest about 1.2 to 2 times. The 2026-11-12 table above was taken with the old method and stays as the record of that day.
+
+### Main PC, 2026-12-25 (as reported by the PC thread through the coordinator)
+
+Windows 10.0.26300, AMD Ryzen 7 3700X, 16 logical cores, 32 GB, Node 24.22.1, nothing else running; head 668471f against `main` 15536d5. Exploratory, as above.
+
+The same method on both codes (the test of this change, three runs each, median after 30 untimed passes):
+
+| Code | 1,000 participants | 10-deep nest | First pass | First command |
+| --- | ---: | ---: | ---: | ---: |
+| `main` 15536d5 with this change's test | 1.317, 1.641, 1.333 ms | 0.374, 0.486, 0.375 ms | 6.124, 6.499, 5.173 ms | not reported |
+| 668471f, with the read cache | 0.764, 0.777, 0.779 ms | 0.426, 0.348, 0.358 ms | 5.750, 5.539, 5.057 ms | 5.144, 5.394, 5.458 ms |
+
+So the layout pass is about 1.7 times faster with the cache (1.33 to 0.78 ms by the middle runs), and the nest command shows no clear change. **The first pass is above 5 ms on this PC, on `main` and with the cache, and the first command of the nest is above 1 ms: since V34-Q7 the bounds of A08 do not cover them.** `main` with its own test of the old method printed 2.036, 1.975, 1.882 ms and 0.711, 0.707, 0.673 ms, which the old bounds allowed; those are not comparable with the rows above.
+
+`node tooling/v116-command-cost.mjs`, median ms per command in the order `main`, 668471f, `main`, 668471f ([the four records](v119-command-cost-main-pc.json), without the host name; their `dirty` flag is a Playwright port setting in the clone):
+
+| Scenario | Layers | `main` | 668471f |
+| --- | ---: | ---: | ---: |
+| move one layer | 500 | 0.0384, 0.0407 | 0.0386, 0.0434 |
+| move one layer | 2,000 | 0.7781, 0.7508 | 0.8664, 0.7469 |
+| move one layer | 8,000 | 3.0119, 3.1108 | 3.0823, 3.0903 |
+| style one layer | 500 | 0.0370, 0.0378 | 0.0367, 0.0388 |
+| style one layer | 2,000 | 0.7445, 0.7205 | 0.7542, 0.7208 |
+| style one layer | 8,000 | 3.1844, 3.1303 | 3.2502, 3.0887 |
+
+No change beyond the spread between rounds, so V-116's gain is kept.
