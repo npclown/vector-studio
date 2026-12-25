@@ -2,7 +2,11 @@
 // of its text and of the arrow keys. A text is a plain number or a calculation; the field's own
 // parser and command still check the result.
 
-/** F3: what `n%` means at the start of a field's text and after `+` or `-`. */
+/**
+ * F3: what `n%` means at the start of a field's text and after `+` or `-`. `value`: n percent of
+ * the shown value. `factor`: the number n / 100, for a field that shows a factor such as 0.5.
+ * `percent`: the number n, for a field that shows a percentage itself.
+ */
 export type PercentKind = 'value' | 'factor' | 'percent';
 
 /** How one field reads and steps its number (the table of F1). */
@@ -10,7 +14,9 @@ export type NumberRule = Readonly<{
   percent: PercentKind;
   /** What one arrow press adds or takes away; Shift makes it ten times as much. */
   step: number;
+  /** The lowest value an arrow press gives; `-Infinity` for none. */
   min: number;
+  /** The highest value an arrow press gives; `Infinity` for none. */
   max: number;
   /** `min` itself is not allowed, so a step that would reach it does nothing. */
   above?: true;
@@ -80,7 +86,8 @@ function tokensOf(text: string): readonly (number | string)[] | null {
 
 /**
  * The value of a field's text (F2, F3): a plain number, else a calculation, or null. `current` is
- * the shown value `n%` starts from, null when the field shows none.
+ * the shown value `n%` starts from, null when the field shows none. The result is rounded to 12
+ * significant digits and is not held to any limits: the caller checks the range.
  */
 export function readNumberText(
   text: string,
@@ -151,7 +158,10 @@ export function readNumberText(
 
 /**
  * F4: `value` after a press of `steps` steps (negative for ArrowDown), kept within the limits;
- * null when an exclusive limit stops it. */
+ * null when an exclusive limit stops it. A `value` outside the limits comes back at the nearer
+ * limit whatever the direction, so a caller that must not move against the arrow compares the
+ * result with `value`.
+ */
 export function stepNumber(value: number, steps: number, limits: NumberRule): number | null {
   const next = rounded(value + steps * limits.step);
   if (limits.above === true && next <= limits.min) return null;

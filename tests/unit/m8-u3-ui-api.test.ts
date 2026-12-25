@@ -58,9 +58,12 @@ const OWN_VALUES = [
   'focusInstanceAt',
   'getInstanceFocus',
   'importMessages',
+  // V-114 (a host's own number fields).
+  'readNumberText',
   'resolvePanels',
   'selectForContextMenu',
   'setInstanceFocus',
+  'stepNumber',
   'useInstanceFocus',
   'usePanelErrors',
 ];
@@ -76,6 +79,7 @@ const OWN_TYPES = [
   'HostCommand',
   'InstanceFocus',
   'LayerTreeProps',
+  'NumberRule',
   'PanelBoundaryProps',
   'PanelBoundaryState',
   'PanelContribution',
@@ -83,6 +87,7 @@ const OWN_TYPES = [
   'PanelErrorCode',
   'PanelProviderProps',
   'PanelResolution',
+  'PercentKind',
   'ResolvedPanel',
   // V-94 (the shortcut list).
   'ShortcutListProps',

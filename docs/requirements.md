@@ -36,7 +36,7 @@ The MVP requirements below describe the intended editor, not a claim that the gr
 - Ellipse
 - Line and arrow
 - Open and closed cubic Bezier path, drawn with the pen, the freehand pencil or the polygon tool (V-40)
-- Star, drawn with the star tool, with its number of points and inner ratio editable afterwards (V-110); it is stored as the `ext.star` custom node
+- Star, drawn with the star tool, with its number of points and inner ratio (in percent, V-114) editable afterwards (V-110); it is stored as the `ext.star` custom node
 - Rich text
 - Group
 - Frame
