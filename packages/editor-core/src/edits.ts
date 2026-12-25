@@ -1132,6 +1132,9 @@ function create(
         lineHeight: command.lineHeight ?? TEXT_LINE_HEIGHT,
         ...(command.verticalAlign === undefined ? {} : { verticalAlign: command.verticalAlign }),
         ...(command.paragraphs === undefined ? {} : { paragraphs: command.paragraphs }),
+        ...(command.paragraphSpacing === undefined
+          ? {}
+          : { paragraphSpacing: command.paragraphSpacing }),
       };
       break;
     case 'createInstance': {

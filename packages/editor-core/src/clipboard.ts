@@ -451,7 +451,9 @@ function textStyleKeyIn(node: Record<string, unknown>): string | null {
   const inRuns = (runs: unknown, path: string): string | null => {
     if (!Array.isArray(runs)) return null;
     for (const [index, run] of (runs as readonly object[]).entries()) {
-      const key = ['weight', 'bold', ...TEXT_FLAGS].find((field) => Object.hasOwn(run, field));
+      const key = ['weight', 'bold', ...TEXT_FLAGS, 'case'].find((field) =>
+        Object.hasOwn(run, field),
+      );
       if (key !== undefined) return `${path}/runs/${index}/${key}`;
       const at = `${path}/runs/${index}/color`;
       const color = keyFailure((run as { color: unknown }).color, COLOR_KEYS, at);
@@ -460,7 +462,9 @@ function textStyleKeyIn(node: Record<string, unknown>): string | null {
     return null;
   };
   if (node.type === 'text') {
-    const key = ['verticalAlign', 'paragraphs'].find((field) => Object.hasOwn(node, field));
+    const key = ['verticalAlign', 'paragraphs', 'paragraphSpacing'].find((field) =>
+      Object.hasOwn(node, field),
+    );
     return inRuns(node.runs, '') ?? (key === undefined ? null : `/${key}`);
   }
   if (node.type !== 'instance' || !isRecord(node.textOverrides)) return null;

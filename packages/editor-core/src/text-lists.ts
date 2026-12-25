@@ -241,7 +241,40 @@ function widthFor(indent: number, width: number): number {
   return total;
 }
 
-type Placed = { layout: TextLayoutResult; markers: TextMarker[] };
+export type Placed = { layout: TextLayoutResult; markers: readonly TextMarker[] };
+
+/**
+ * V115-L3: `placed` with `spacing` page units between the paragraphs of the node text `text`:
+ * each line after a paragraph's last (the one with an LF at its end offset) moves down, with its
+ * clusters and marker, and the height grows by the whole. `placed` itself for no spacing.
+ */
+export function spacedParagraphs(placed: Placed, text: string, spacing: number): Placed {
+  const { layout, markers } = placed;
+  if (!(spacing > 0)) return placed;
+  let shift = 0;
+  const shifts = layout.lines.map((line) => {
+    const own = shift;
+    if (text.charCodeAt(line.end) === 10) shift += spacing;
+    return own;
+  });
+  if (shift === 0) return placed;
+  return {
+    layout: {
+      ...layout,
+      height: layout.height + shift,
+      lines: layout.lines.map((line, index) => ({
+        ...line,
+        top: line.top + shifts[index]!,
+        baseline: line.baseline + shifts[index]!,
+      })),
+      clusters: layout.clusters.map((cluster) => ({
+        ...cluster,
+        y: cluster.y + shifts[cluster.line]!,
+      })),
+    },
+    markers: markers.map((marker) => ({ ...marker, y: marker.y + shifts[marker.line]! })),
+  };
+}
 
 /** V70-L3: the segments' layouts stacked into one of the node, and its markers. */
 export function composeLists(

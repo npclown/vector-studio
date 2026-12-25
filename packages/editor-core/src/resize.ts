@@ -22,7 +22,7 @@ import {
   rotatedBounds,
 } from './geometry.js';
 import type { StrokeFields } from './strokes.js';
-import { frameRule, scaledRuns } from './text.js';
+import { frameRule, scaledRuns, scaledSpacing } from './text.js';
 import { ancestors, isFrameLike, isGroup, type TreeView } from './tree.js';
 import type { PagePoint } from './types.js';
 
@@ -502,7 +502,7 @@ function mapText(
     s = Math.sqrt(kx * ky);
   }
   const sizing = uniform ? node.sizing : 'fixed';
-  tree.set({ ...node, frame, runs: scaledRuns(node.runs, s), sizing });
+  tree.set({ ...scaledSpacing(node, s), frame, runs: scaledRuns(node.runs, s), sizing });
   if (sizing !== 'fixed') tree.markTextRefit?.(node.id);
 }
 

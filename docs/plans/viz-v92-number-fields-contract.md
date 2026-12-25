@@ -22,6 +22,7 @@ Today a number field takes only a plain number: `100+20` in W is refused, and th
 | Font size, of a text or a text style | value | 1 | above 0, to 4096 |
 | Letter spacing (em), of a text or a text style | factor | 0.01 | -1 to 10 |
 | Line height, of a text or a text style | factor | 0.1 | 0.1 to 10 |
+| Paragraph spacing ([V-115](viz-v115-text-case-spacing-contract.md)) | value | 1 | 0 to 4096 |
 | Fill, stroke, text colour and stop alpha | factor | 0.01 | 0 to 1 |
 | Gradient stop offset | factor | 0.01 | the offsets of the stops before and after it in the first layer's gradient, else 0 and 1 |
 | Fill, effect, layer override, layout grid and canvas grid opacity | percent | 1 | 0 to 100 |

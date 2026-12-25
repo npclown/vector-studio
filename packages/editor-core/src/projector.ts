@@ -70,8 +70,9 @@ import {
 } from './shadow-spread.js';
 import { effectiveStrokeAlign } from './stroke-align.js';
 import { nodeStrokes } from './strokes.js';
+import { displayText } from './text-case.js';
 import { layoutMarkers } from './text-lists.js';
-import { nodeText, type TextLayouter } from './text.js';
+import type { TextLayouter } from './text.js';
 import { isOpen } from './tree.js';
 import type { DiagnosticEvent } from './types.js';
 
@@ -701,7 +702,8 @@ type TextContent = Pick<
  * that would pass the scene's cluster bound are left out whole.
  */
 export function textContent(node: TextNodeV8, layout: TextLayoutResult): TextContent {
-  const text = nodeText(node.runs);
+  // V115-L2: the clusters hold the display text's characters, at the node text's offsets.
+  const text = displayText(node.runs);
   const runs: SceneTextRun[] = [];
   // V85-P2: one composed gradient per run of the node, for each of its scene runs.
   const colors = node.runs.map(({ color }) =>

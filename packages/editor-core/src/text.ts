@@ -1,5 +1,6 @@
 import type { TextLayoutPort, TextLayoutRequest, TextLayoutResult } from '@vector-studio/contracts';
 import {
+  MAX_PARAGRAPH_SPACING,
   sameTextStyle,
   textStyleKeyOn,
   textStyleOf,
@@ -13,7 +14,14 @@ import {
 } from '@vector-studio/model';
 import { deepFreeze } from './freeze.js';
 import { rotate } from './geometry.js';
-import { composeLists, finishPlaced, listSegments, verticalShift } from './text-lists.js';
+import { displayRuns } from './text-case.js';
+import {
+  composeLists,
+  finishPlaced,
+  listSegments,
+  spacedParagraphs,
+  verticalShift,
+} from './text-lists.js';
 import { probeNow, type RelayoutSplit } from './text-probe.js';
 
 // Text layout in the editor (MVP M6a contract, sections 5 and 6.2): the request built from a
@@ -48,12 +56,13 @@ export function requestRun(
 }
 
 /**
- * The request of a node (section 5): its runs without colour, underline and strikethrough, `width` null for `autoWidth`, else
- * the stored frame width, and its alignment, letter spacing and line height.
+ * The request of a node (section 5): its runs, holding the display text (V115-L1), without colour,
+ * underline and strikethrough, `width` null for `autoWidth`, else the stored frame width, and its
+ * alignment, letter spacing and line height.
  */
 export function layoutRequest(node: TextNodeV8): TextLayoutRequest {
   return {
-    runs: node.runs.map((run) => requestRun(run.text, run)),
+    runs: displayRuns(node.runs).map((run) => requestRun(run.text, run)),
     width: node.sizing === 'autoWidth' ? null : node.frame.width,
     align: node.align,
     letterSpacing: node.letterSpacing,
@@ -145,8 +154,11 @@ function layoutPlan(node: TextNodeV8): LayoutPlan {
   const whole = partOf(layoutRequest(node));
   const align = node.sizing === 'fixed' ? node.verticalAlign : undefined;
   const at = align === undefined ? null : [align, node.frame.height];
+  // V115-L3: a spaced text has a placed layout of its own; without spacing the keys are as before.
+  const spacing = node.paragraphSpacing ?? 0;
+  const spaced = spacing > 0 ? [spacing] : [];
   if (node.paragraphs === undefined) {
-    const key = at === null ? null : JSON.stringify([whole.key, at]);
+    const key = at === null && spacing === 0 ? null : JSON.stringify([whole.key, at, ...spaced]);
     return { parts: [whole], segments: null, key };
   }
   const segments = listSegments(node, whole.request);
@@ -155,7 +167,7 @@ function layoutPlan(node: TextNodeV8): LayoutPlan {
       marker === null ? [partOf(request)] : [partOf(request), partOf(marker.request)],
     ),
     segments,
-    key: JSON.stringify([whole.key, at, node.paragraphs]),
+    key: JSON.stringify([whole.key, at, node.paragraphs, ...spaced]),
   };
 }
 
@@ -338,19 +350,21 @@ export class TextLayoutCache {
   }
 }
 
-/** V70-L3 and L4: a node's layout from the results of its plan's parts. */
+/** V70-L3 and L4, V115-L3: a node's layout from the results of its plan's parts. */
 function placedLayout(
   node: TextNodeV8,
   segments: LayoutPlan['segments'],
   results: readonly TextLayoutResult[],
 ): TextLayoutResult {
+  const text = nodeText(node.runs);
+  const spacing = node.paragraphSpacing ?? 0;
   if (segments === null) {
-    const [layout] = results;
-    const dy = verticalShift(node, layout!.height);
-    return dy === 0 ? layout! : finishPlaced({ layout: layout!, markers: [] }, dy);
+    const placed = spacedParagraphs({ layout: results[0]!, markers: [] }, text, spacing);
+    const dy = verticalShift(node, placed.layout.height);
+    return dy === 0 && spacing === 0 ? placed.layout : finishPlaced(placed, dy);
   }
   let next = 0;
-  const lists = composeLists(
+  const composed = composeLists(
     node,
     segments,
     segments.map(({ marker }) => ({
@@ -358,6 +372,7 @@ function placedLayout(
       marker: marker === null ? null : results[next++]!,
     })),
   );
+  const lists = spacedParagraphs(composed, text, spacing);
   return finishPlaced(lists, verticalShift(node, lists.layout.height));
 }
 
@@ -454,6 +469,17 @@ export function frameRule(
 /** Every run's size times `s` (group and constraint scale, section 6.3). */
 export function scaledRuns(runs: readonly TextRun[], s: number): TextRun[] {
   return runs.map((run) => ({ ...run, size: run.size * s }));
+}
+
+/** V115-E3: `node` with its paragraph spacing times `s`, held at the greatest, dropped at 0. */
+export function scaledSpacing<T extends Pick<TextNodeV8, 'paragraphSpacing'>>(
+  node: T,
+  s: number,
+): T {
+  if (node.paragraphSpacing === undefined) return node;
+  const { paragraphSpacing, ...rest } = node;
+  const scaled = Math.min(MAX_PARAGRAPH_SPACING, paragraphSpacing * s);
+  return (scaled > 0 ? { ...rest, paragraphSpacing: scaled } : rest) as T;
 }
 
 // Run helpers of the text commands (section 6.1). Offsets are UTF-16 units into the node text.

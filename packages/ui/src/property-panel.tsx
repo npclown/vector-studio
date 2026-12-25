@@ -124,6 +124,9 @@ import {
   CONSTRAINTS,
   LETTER_SPACING_RANGE,
   LINE_HEIGHT_RANGE,
+  PARAGRAPH_SPACING_RANGE,
+  TEXT_CASE_NAMES,
+  TEXT_CASE_OPTIONS,
   TEXT_ALIGNS,
   TEXT_ALIGN_NAMES,
   TEXT_FLAG_BUTTONS,
@@ -712,6 +715,20 @@ function TextSection({
             return run(textPropsCommand(only, { lineHeight }));
           }}
         />
+        {/* V115-U2: the space between paragraphs, in page units. */}
+        <TextField
+          identity={fieldIdentity(texts)}
+          label="Paragraph spacing"
+          number={NUMBERS.paragraphSpacing}
+          caption="Paragraph"
+          value={commonText(commonOf(texts, (node) => node.paragraphSpacing ?? 0))}
+          disabled={only === null}
+          commit={(text) => {
+            const paragraphSpacing = parseNumber(text, ...PARAGRAPH_SPACING_RANGE);
+            if (paragraphSpacing === null || only === null) return false;
+            return run(textPropsCommand(only, { paragraphSpacing }));
+          }}
+        />
       </Row>
       <Row>
         <TextStyleButtons
@@ -757,6 +774,17 @@ function TextSection({
           disabled={runsDisabled}
           onLeaveTextEdit={exitTextEdit}
           onChange={(value) => void setStyle({ weight: Number(value) as TextWeight })}
+        />
+        {/* V115-U1: how the covered runs' characters are shown. */}
+        <Choice
+          label="Letter case"
+          caption="Case"
+          value={choiceOf(runStyle.case)}
+          options={TEXT_CASE_OPTIONS}
+          names={TEXT_CASE_NAMES}
+          disabled={runsDisabled}
+          onLeaveTextEdit={exitTextEdit}
+          onChange={(value) => void setStyle({ case: value })}
         />
         <Choice
           label="Text type"

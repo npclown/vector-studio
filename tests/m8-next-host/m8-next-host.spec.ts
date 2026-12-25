@@ -562,8 +562,13 @@ test('M8-A14: a text style over a text edit selection', async ({ page }) => {
   const weight = panel.getByLabel('Font weight', { exact: true });
   await expect(weight).toBeFocused();
   expect(await textEditOf(), 'text edit state on the weight menu').not.toBe('null');
-  // V-85 put the colour's type and its style menu between the weight and the colour.
+  // V-115 put the letter case after the weight.
   await weight.press('Tab');
+  const letterCase = panel.getByLabel('Letter case', { exact: true });
+  await expect(letterCase).toBeFocused();
+  expect(await textEditOf(), 'text edit state on the case menu').not.toBe('null');
+  // V-85 put the colour's type and its style menu between the weight and the colour.
+  await letterCase.press('Tab');
   const type = panel.getByLabel('Text type', { exact: true });
   await expect(type).toBeFocused();
   expect(await textEditOf(), 'text edit state on the type menu').not.toBe('null');

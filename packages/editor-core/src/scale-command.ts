@@ -27,6 +27,7 @@ import { Draft, fail, withSizing } from './draft.js';
 import { isPoint, success, type EditContext, type EditResult } from './edit-support.js';
 import { apply, invertRigid } from './geometry.js';
 import { boundsOf } from './hit-test.js';
+import { scaledSpacing } from './text.js';
 import { spaceOf, subtree } from './tree.js';
 import type { DocumentCommand, PagePoint } from './types.js';
 
@@ -135,7 +136,13 @@ export function scaleFields(node: NodeV8, k: number): NodeV8 {
     next.cornerRadii = node.cornerRadii.map((radius) => radius * k);
   }
   if (node.effects.length > 0) next.effects = node.effects.map((effect) => scaledEffect(effect, k));
-  if (node.type === 'text') next.runs = scaledRuns(node.runs, k);
+  if (node.type === 'text') {
+    next.runs = scaledRuns(node.runs, k);
+    // V115-E3.
+    const { paragraphSpacing } = scaledSpacing(node, k);
+    if (paragraphSpacing === undefined) delete next.paragraphSpacing;
+    else next.paragraphSpacing = paragraphSpacing;
+  }
   if ('autoLayout' in node && node.autoLayout !== undefined) {
     next.autoLayout = scaledLayout(node.autoLayout, k);
   }
