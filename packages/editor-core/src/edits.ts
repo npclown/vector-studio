@@ -847,9 +847,10 @@ export type GestureEdit =
   | Readonly<{ kind: 'line'; id: string; start: PagePoint; end: PagePoint }>;
 
 /**
- * Applies a gesture edit to the live `document` of a gesture whose pre-gesture document is
- * `base`; a `map` applies to `base` instead, so it discards the gesture's earlier updates
- * (V-111). Groups do not refit (that happens at commit, section 4.2).
+ * Applies a gesture edit to `document`, of a gesture whose pre-gesture document is `base`. A
+ * `map` applies to `base` instead, so it discards the gesture's earlier updates (V-111); for a
+ * `mirror` the editor passes the pre-gesture document with the resize's frames set (V-113).
+ * Groups do not refit (that happens at commit, section 4.2).
  */
 export function applyGestureEdit(
   document: DocumentV8,
@@ -878,7 +879,8 @@ export function applyGestureEdit(
     if (ids.some((id) => nodeOf(document, id) === undefined)) return fail('editor.unknown-node');
     const baseTree = documentTree(base);
     for (const id of ids) {
-      // The content `setFrames` keeps from the live node comes back from the pre-gesture node; a
+      // The content `setFrames` keeps from its node comes back from the pre-gesture node (the
+      // same content since V-113, where `document` starts from `base`; kept as a safeguard); a
       // resized container's subtree was already restored by `setFrames`.
       const node = draft.node(id)!;
       const original = baseTree.node(id);
