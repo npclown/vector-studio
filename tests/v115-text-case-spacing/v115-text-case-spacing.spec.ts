@@ -164,3 +164,48 @@ test('V115-A7 the paragraph spacing field moves the paragraphs apart', async ({ 
   expect(await nodeOf(page, id)).not.toHaveProperty('paragraphSpacing');
   expect(errors).toEqual([]);
 });
+
+test('V115-U1 the menu changes the letters of gradient edit mode only', async ({ page }) => {
+  const errors = await open(page);
+  const id = await fixedText(page, 'abcd');
+  const color = {
+    kind: 'linear',
+    transform: [1, 0, 0, 1, 0, 0],
+    stops: [
+      { offset: 0, color: { r: 1, g: 0, b: 0, a: 1 } },
+      { offset: 1, color: { r: 0, g: 0, b: 1, a: 1 } },
+    ],
+    spread: 'pad',
+  } as const;
+  await run(page, { type: 'setTextStyle', id, start: 1, end: 3, style: { color } });
+  await run(page, { type: 'enterTextEdit', id, anchor: 1, focus: 3 });
+  const toggle = page.getByTestId('text-gradient-edit');
+  await toggle.click();
+  await expect(toggle).toHaveText('Done');
+  const mode = () =>
+    page.evaluate(() => {
+      const { gradientEdit, textEdit } = (
+        window as unknown as { __p5Host: Hook }
+      ).__p5Host.editor.getSnapshot();
+      return { paint: gradientEdit?.paint ?? null, textEdit };
+    });
+  // Text edit has ended (V91-U2), so the menu's range is the mode's, not a text selection.
+  expect(await mode()).toEqual({ paint: { kind: 'text', start: 1, end: 3 }, textEdit: null });
+  const menu = page.getByLabel('Letter case');
+  await expect(menu).toBeEnabled();
+  await expect(menu).toHaveValue('none');
+  await menu.selectOption('upper');
+  await expect(menu).toHaveValue('upper');
+  const runs = (await nodeOf(page, id)).runs;
+  expect(runs.map((part) => [part.text, part.case ?? null])).toEqual([
+    ['a', null],
+    ['bc', 'upper'],
+    ['d', null],
+  ]);
+  expect(runs[1]!.color).toMatchObject({ kind: 'linear' });
+  expect((await mode()).paint).toEqual({ kind: 'text', start: 1, end: 3 });
+  expect((await svgOf(page, id)).replace(/<[^>]*>/gu, '')).toContain('aBCd');
+  await run(page, { type: 'undo' });
+  expect((await nodeOf(page, id)).runs.some((part) => 'case' in part)).toBe(false);
+  expect(errors).toEqual([]);
+});
