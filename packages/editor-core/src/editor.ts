@@ -316,8 +316,9 @@ export interface GestureControl {
    */
   replace(commands: readonly DocumentCommand[]): CommandResult;
   /**
-   * Package-internal: an update no public command expresses (a multi-selection resize from the
-   * pre-gesture state, a line drag), applied like `update`.
+   * Package-internal: an update no public command expresses. A resize, a mirror and a
+   * multi-selection map start from the pre-gesture state, as `replace` does (V-111, V-113); a
+   * line drag applies like `update`.
    */
   edit(edit: GestureEdit): CommandResult;
   commit(): void;
@@ -3101,7 +3102,7 @@ class EditorCore implements Editor {
     let document = restarts ? gesture.base : this.document;
     let touched: readonly string[] = [];
     if (edit.kind === 'mirror' || edit.kind === 'resize') {
-      // The resize's frames first, as `update` applies them, so the flipped frame and its
+      // The resize's frames first, on the pre-gesture document, so the flipped frame and its
       // mirrored content land as one update (V-24).
       const frames = edit.frames;
       const on = document;

@@ -135,19 +135,71 @@ describe('V-113: a resize of one layer does not keep what an earlier update chan
     }
   });
 
-  it('lists in its change event the nodes that return to where they were', () => {
+  it('leaves a hug frame as it was after a flip past its opposite corner and back', () => {
+    const { target, outer } = hugging();
+    const before = target.getSnapshot();
+    pointer(target, 'pointerdown', [50, 50]);
+    pointer(target, 'pointermove', [-30, -20]);
+    expect(nodes(target)[outer]!.frame).toEqual(box(-30, -20, 30, 20));
+    pointer(target, 'pointermove', [50, 50]);
+    pointer(target, 'pointerup', [50, 50]);
+    const after = target.getSnapshot();
+    expect(after.document.nodes).toEqual(before.document.nodes);
+    expect(after.history.undoDepth).toBe(before.history.undoDepth);
+  });
+
+  it('ends a drag with a flip detour as one direct move does', () => {
+    const through = (moves: readonly XY[]) => {
+      const made = hugging();
+      pointer(made.target, 'pointerdown', [50, 50]);
+      for (const to of moves) pointer(made.target, 'pointermove', to);
+      pointer(made.target, 'pointerup', moves.at(-1)!);
+      return nodes(made.target);
+    };
+    expect(
+      through([
+        [-30, -20],
+        [100, 50],
+      ]),
+    ).toEqual(through([[100, 50]]));
+    // And a drag that ends flipped, after a detour on the near side.
+    expect(
+      through([
+        [100, 80],
+        [-30, 50],
+      ]),
+    ).toEqual(through([[-30, 50]]));
+  });
+
+  it('lists in its change event a neighbour that the layout moves back', () => {
     const { target, outer, child } = hugging();
+    const first = ok(target, {
+      type: 'createRectangle',
+      frame: box(0, 0, 40, 40),
+      fill: red,
+      stroke: null,
+      parent: outer,
+    })[0]!;
+    // The new rectangle comes first in the row, and the child follows it at x 45.
+    expect(nodes(target)[first]!.frame.x).toBe(5);
+    expect(nodes(target)[child]!.frame.x).toBe(45);
+    ok(target, { type: 'setSelection', ids: [first] });
     const touched: (readonly string[])[] = [];
     target.subscribe((event) => {
       if (event.type === 'document') touched.push(event.touched);
     });
-    pointer(target, 'pointerdown', [50, 50]);
-    pointer(target, 'pointermove', [100, 80]);
+    // Its bottom-right handle; growing it pushes the child along the row.
+    pointer(target, 'pointerdown', [45, 45]);
+    pointer(target, 'pointermove', [75, 45]);
+    expect(nodes(target)[child]!.frame.x).toBe(75);
     const moved = nodes(target);
-    pointer(target, 'pointermove', [50, 50]);
+    pointer(target, 'pointermove', [45, 45]);
     const back = nodes(target);
-    const differs = [outer, child].filter((id) => moved[id] !== back[id]).sort();
-    expect(differs).toContain(outer);
+    expect(back[child]!.frame.x).toBe(45);
+    const differs = Object.keys(back)
+      .filter((id) => moved[id] !== back[id])
+      .sort();
+    expect(differs).toEqual(expect.arrayContaining([first, child]));
     expect([...touched.at(-1)!].sort()).toEqual(differs);
   });
 });
