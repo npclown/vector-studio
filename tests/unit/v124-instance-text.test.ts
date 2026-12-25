@@ -308,8 +308,7 @@ describe('V124-A07 every reader sees the measured layout', () => {
         }),
       );
     /**
-     * The same of the layers below `id`, of which some instances may be frames now. By name, as a
-     * detach can put a hidden layer of an auto-layout frame elsewhere among its siblings.
+     * The same of the layers below `id`, of which some instances may be frames now.
      */
     const below = (document: DocumentV8, id: string, above = ''): Record<string, unknown> => {
       const node = document.nodes[id]!;

@@ -193,3 +193,103 @@ test('V125-A15 a component takes auto layout, its gap, and closes up round a hid
   await shows(page, alone);
   expect(errors).toEqual([]);
 });
+
+const AUTO = {
+  autoLayout: {
+    direction: 'horizontal',
+    gap: 20,
+    padding: [10, 10, 10, 10],
+    primaryAlign: 'start',
+    counterAlign: 'start',
+  },
+  layoutSizing: { horizontal: 'hug', vertical: 'hug' },
+};
+
+/** The example with auto layout on the component, whose label fills it, and a card that holds one. */
+function laidOut() {
+  const { nodes, ...rest } = example();
+  const { Button, Label, Copy, board } = nodes;
+  const card = { ...Button, id: 'Card', name: 'Card', frame: box(20, 220, 150, 70) };
+  const copies = { children: ['Button', 'Copy', 'Card', 'CardCopy'] };
+  return {
+    ...rest,
+    nodes: {
+      ...nodes,
+      board: { ...board, ...copies },
+      Button: { ...Button, ...AUTO },
+      Label: { ...Label, layoutSizing: { horizontal: 'fill', vertical: 'fixed' } },
+      Copy: { ...Copy, frame: box(20, 100, 130, 60) },
+      Card: { ...card, children: ['Inner'], fills: [] },
+      Inner: { ...Copy, id: 'Inner', name: 'Inner', parent: 'Card', frame: box(10, 5, 130, 60) },
+      CardCopy: {
+        ...Copy,
+        id: 'CardCopy',
+        name: 'CardCopy',
+        symbol: 'Card',
+        frame: box(200, 10, 150, 70),
+      },
+    },
+  };
+}
+
+test('V125-A15 a stretched instance lays its content out, also inside a card, and detaches so', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/?test=1&layout=studio&persist=1');
+  await ready(page);
+  await ok(page, { type: 'loadDocument', document: laidOut() });
+  const position = { x: -ORIGIN, y: -ORIGIN };
+  await ok(page, { type: 'setViewport', camera: { position, zoom: 1 } });
+  /** A button at `x`, `y`: its icon 30 wide, its label as wide as `width` leaves, both 40 high. */
+  const drawn = (x: number, y: number, width: number, height: number): readonly Spot[] => [
+    [x + 5, y + 5, GREY],
+    [x + 13, y + 30, BLUE],
+    [x + 37, y + 30, BLUE],
+    [x + 50, y + 30, GREY],
+    [x + 63, y + 30, ORANGE],
+    [x + width - 13, y + 47, ORANGE],
+    [x + width - 5, y + 30, GREY],
+    [x + width / 2, y + height - 5, GREY],
+    [x + width + 5, y + 5, WHITE],
+  ];
+
+  // A hand pulls the right edge 110 further.
+  await select(page, 'Copy');
+  const at = (await canvas(page).boundingBox())!;
+  const point = (x: number, y: number) => [at.x + ORIGIN + x, at.y + ORIGIN + y] as const;
+  const wide = drawn(20, 100, 240, 60);
+  await step(page, drawn(20, 100, 130, 60), wide, async () => {
+    await page.mouse.move(...point(150, 130));
+    await page.mouse.down();
+    await page.mouse.move(...point(200, 130), { steps: 4 });
+    await page.mouse.move(...point(260, 130), { steps: 4 });
+    await page.mouse.up();
+  });
+  expect((await read(page)).nodes.Copy!.frame).toEqual(box(20, 100, 240, 60));
+
+  // The card is twice as large, so the box of its button is, and the button's layers are not.
+  const frames = [{ id: 'CardCopy', frame: box(270, 100, 300, 140) }];
+  await ok(page, { type: 'setFrames', frames: [{ id: 'board', frame: box(0, 0, 640, 300) }] });
+  await step(page, drawn(210, 15, 130, 60), drawn(290, 110, 260, 120), () =>
+    ok(page, { type: 'setFrames', frames }),
+  );
+  if (SHOTS !== undefined) await page.screenshot({ path: `${SHOTS}/instance-box.png` });
+
+  // Detached, both keep their picture; the button is a frame with the component's auto layout.
+  const both = [...wide, ...drawn(290, 110, 260, 120)];
+  await step(page, both, both, () => ok(page, { type: 'detachInstances', ids: ['Copy'] }));
+  expect((await read(page)).nodes.Copy).toMatchObject({
+    type: 'frame',
+    frame: box(20, 100, 240, 60),
+    autoLayout: AUTO.autoLayout,
+  });
+
+  const { nodes } = await read(page);
+  await reload(page);
+  await expect.poll(async () => (await read(page)).nodes).toEqual(nodes);
+  await ok(page, { type: 'setSelection', ids: [] });
+  await shows(page, both);
+  expect(errors).toEqual([]);
+});

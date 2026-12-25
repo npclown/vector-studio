@@ -19,7 +19,6 @@ import {
   resizingSection,
   sizingCommand,
 } from '../../packages/ui/src/layout-model.js';
-import { expansionOf, geometry, newCache } from '../support/v124-layout.js';
 import {
   autoLayout,
   box,
@@ -159,7 +158,7 @@ describe('V125-A01 the fields and the format revision', () => {
   it('gives no earlier fixture the new revision', () => {
     const root = path.resolve(import.meta.dirname, '../fixtures');
     const documents = readdirSync(root, { recursive: true, encoding: 'utf8' })
-      .filter((file) => file.endsWith('.json'))
+      .filter((file) => file.endsWith('.json') && !file.startsWith('v125'))
       .flatMap((file) => {
         const read = parseDocument(readFileSync(path.join(root, file), 'utf8'));
         return read.ok ? [read.document] : [];
@@ -259,27 +258,20 @@ describe('V125-A02 commands on a component', () => {
     expect(x(target, 'ab')).toEqual([0, 100]);
   });
 
-  it.each([
-    ['unresized', instance()],
-    ['stretched', instance(2)],
-    ['with a hidden layer', instance(1.5, { overrides: { a: { visible: false } } })],
-    ['flipped', instance(2, { flipX: true, rotation: 1 })],
-  ])('maps the content of an instance as without auto layout, %s', (_name, own) => {
-    const shown = (extra: Record<string, unknown>) =>
-      geometry(expansionOf(documentOf([...button(extra), own]), newCache(), 'i'));
-    expect(shown(LAID)).toEqual(shown({}));
-  });
-
   it('leaves the size of an instance when its component grows, and gives a frame on detach', () => {
     const target = editorOf([...button(), instance()]);
     ok(target, { type: 'setLayout', ids: ['c'], autoLayout: { gap: 100 } });
     expect(frameIn(target, 'c').width).toBe(180);
     expect(frameIn(target, 'i')).toEqual(box(0, 200, 90, 20));
     ok(target, { type: 'detachInstances', ids: ['i'] });
-    // U2 gives the frame the component's auto layout (V125-D1).
-    expect(nodeIn(target, 'i')).toMatchObject({ type: 'frame', frame: box(0, 200, 90, 20) });
-    expect(nodeIn(target, 'i').autoLayout).toBeUndefined();
-    expect(nodeIn(target, 'i').children!.map((id) => frameIn(target, id).x)).toEqual([0, 70]);
+    // The content is laid out in the box of the instance (V125-X2), and the frame keeps the
+    // component's auto layout (V125-D1).
+    expect(nodeIn(target, 'i')).toMatchObject({
+      type: 'frame',
+      frame: box(0, 200, 90, 20),
+      autoLayout: { gap: 100 },
+    });
+    expect(nodeIn(target, 'i').children!.map((id) => frameIn(target, id).x)).toEqual([0, 140]);
   });
 });
 
