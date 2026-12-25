@@ -196,6 +196,14 @@ describe('V108-A05: the tool', () => {
     drag(target, [100, 0], [200, 80]);
     near(frameOf(target, line), box(0, 0, 200, 0));
     expect((node(target, line) as Extract<NodeV8, { type: 'line' }>).stroke!.width).toBe(4);
+    // A drag of the end handle along the flat axis alone scales nothing and records no step.
+    const flat = node(target, line);
+    const depth = undoDepth(target);
+    for (const y of [60, -60]) {
+      drag(target, [200, 0], [200, y]);
+      expect(node(target, line)).toBe(flat);
+      expect(undoDepth(target)).toBe(depth);
+    }
   });
 
   it('scales a rotated layer in its own axes about its opposite corner', () => {

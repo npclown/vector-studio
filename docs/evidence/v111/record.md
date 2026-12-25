@@ -1,0 +1,11 @@
+# V-111 record: a resize of several layers does not compound
+
+Item [V-111](../../plans/d9-visualization-track.md#status-index), light tier, PR #682. Found by the V-108 implementation review.
+
+- Defect, at `main` 8247ea63: the `map` gesture edit, which the select tool sends for a page-space resize of several layers, restored only the listed subtrees to the pre-gesture state. Where one layer's auto layout had moved the parent of another selected layer in an earlier update, the next update mapped from the moved state. In the test document a badge ended at local x 50 after a detour or a release, against 40 after one move.
+- Change: a `map` applies to the pre-gesture document, and its change event lists every node that differs from the live document, as `replace` does.
+- Unit, cloud container (Linux, Node 24.22.1), 2026-12-25: `tests/unit/v111-resize-no-compound.test.ts` fails before the change (path independence, and the event test without the `editor.ts` part) and passes after it, 3 of 3; `pnpm check` passes with 8622 tests at e8d74d12.
+- Independent review at 89752c83, 2026-12-25: READY WITH FOLLOW-UPS, no blocking finding. Its probe over 821 random documents found path dependence in 39 map gestures before the change and in none after; cancel, undo, redo, a modifier change mid-drag and a flip detour showed no failure. Follow-ups taken: a V-108 flat-axis test that pressed no handle was rewritten, and the V-108 record line corrected.
+- Headed on the main PC, 2026-12-25 08:36 to 08:40 KST, at e8d74d12, before the sync with `main` afdbe6e6 (V-110): 64 of 64 in one round in Chrome and Edge, each v47 2/2, v78 3/3, v108 2/2, v34 1/1, m8 18/18, m2 6/6. The test document was also dragged by script with the mouse in both browsers: at 8247ea63 the badge ended at x 50 after a drag to (110, 65); on this build at x 40 after one move, one detour and three detours, and one undo restored everything. All input was Playwright's to its own page.
+- Not covered by the review's probe: snapping on, rotated layers, groups, instances and custom nodes in a map resize.
+- Left for V-113: the `resize` and `mirror` edits of one layer keep a sizing that an earlier update made fixed, so a `hug` frame dragged away and back ends `fixed` with one undo step.

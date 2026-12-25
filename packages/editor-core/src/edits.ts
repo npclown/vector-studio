@@ -836,7 +836,8 @@ export type GestureEdit =
 
 /**
  * Applies a gesture edit to the live `document` of a gesture whose pre-gesture document is
- * `base`. Groups do not refit (that happens at commit, section 4.2).
+ * `base`; a `map` applies to `base` instead, so it discards the gesture's earlier updates
+ * (V-111). Groups do not refit (that happens at commit, section 4.2).
  */
 export function applyGestureEdit(
   document: DocumentV8,
@@ -847,21 +848,13 @@ export function applyGestureEdit(
   layout?: TextLayouter,
   starts: GestureOrigin['starts'] = new Map(),
 ): EditResult {
-  const draft = new Draft(document);
+  // A map starts from the pre-gesture document, so updates do not compound: neither in a mapped
+  // subtree nor in what an earlier update's layout pass moved around it, such as the parent of
+  // another mapped node (V-111).
+  const draft = new Draft(edit.kind === 'map' ? base : document);
   if (edit.kind === 'map') {
-    if (edit.ids.some((id) => nodeOf(document, id) === undefined)) {
+    if (edit.ids.some((id) => nodeOf(base, id) === undefined)) {
       return fail('editor.unknown-node');
-    }
-    // Every mapped subtree first returns to its pre-gesture state, so updates do not compound
-    // and a node the map leaves in place is back where it started.
-    const baseTree = documentTree(base);
-    for (const id of edit.ids) {
-      for (const member of subtree(draft, id)) {
-        const original = baseTree.node(member);
-        if (original !== undefined && draft.node(member) !== original) {
-          draft.setChecked(original, true);
-        }
-      }
     }
     for (const id of edit.ids) {
       draft.fromBase.add(id);
