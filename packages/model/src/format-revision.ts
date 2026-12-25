@@ -11,7 +11,7 @@ import type { DocumentV8 } from './types.js';
  * before it would refuse (a new key, a new value, a wider range, a new node type) raises this by
  * one and adds its entry to `REVISION_RULES`, in the same change (V121-F4).
  */
-export const FORMAT_REVISION = 4;
+export const FORMAT_REVISION = 5;
 
 /** One addition to the format: its revision, its plan item, and whether a document uses it. */
 export type RevisionRule = Readonly<{
@@ -77,11 +77,22 @@ function holdsProperties({ nodes }: DocumentV8): boolean {
   return false;
 }
 
+/** V125-S1: whether a component has auto layout. `hug` on it needs one, so it is not asked for. */
+function holdsLayoutComponent({ nodes }: DocumentV8): boolean {
+  for (const id in nodes) {
+    if (!Object.hasOwn(nodes, id)) continue;
+    const node = nodes[id]!;
+    if (node.type === 'symbol' && node.autoLayout !== undefined) return true;
+  }
+  return false;
+}
+
 /** V121-F4: one entry per revision above 1, in order. */
 export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 2, item: 'V-122 nested instance', uses: holdsNestedInstance },
   { revision: 3, item: 'V-122 nested override', uses: holdsNestedOverride },
   { revision: 4, item: 'V-122 component properties', uses: holdsProperties },
+  { revision: 5, item: 'V-125 component auto layout', uses: holdsLayoutComponent },
 ];
 
 /** V121-F2: the lowest revision a reader needs for `document`; 1 when it uses no addition. */

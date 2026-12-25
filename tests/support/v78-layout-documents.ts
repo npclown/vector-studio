@@ -13,6 +13,7 @@ import {
 } from '../../packages/editor-core/src/index.js';
 import { layoutFrame } from '../../packages/editor-core/src/auto-layout.js';
 import { Draft } from '../../packages/editor-core/src/draft.js';
+import { held } from './v125-holders.js';
 import { createFakeTextLayout } from './fake-text-layout.js';
 
 // Documents and helpers for the V-78 unit tests (docs/plans/viz-v78-auto-layout-options-contract.md).
@@ -129,7 +130,7 @@ export function rawDocument(nodes: readonly Loose[]) {
 }
 
 export function documentOf(nodes: readonly Loose[]): DocumentV8 {
-  const result = validateDocument(rawDocument(nodes));
+  const result = validateDocument(rawDocument(held(nodes)));
   if (!result.ok) throw new Error(`fixture: ${result.code} ${result.path}`);
   return result.document;
 }

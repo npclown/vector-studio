@@ -797,6 +797,7 @@ export type SymbolNodeV8 = Omit<SymbolNodeV6, 'fill'> &
   NodeLayoutGrids &
   NodeBindings &
   NodeSizing &
+  FrameLayout &
   NodeClip &
   FrameCorners &
   Readonly<{ variant?: Readonly<Record<string, string>> }>;
@@ -988,7 +989,7 @@ export type NodeSizing = Readonly<{
   layoutLimits?: LayoutLimits;
 }>;
 
-/** V-34's `autoLayout`, on v8 frames only (V34-S1). */
+/** V-34's `autoLayout`, on v8 frames (V34-S1) and symbols (V125-S1). */
 export type FrameLayout = Readonly<{ autoLayout?: AutoLayout }>;
 
 /**
@@ -1003,5 +1004,5 @@ export type NodeClip = Readonly<{ clipContent?: false }>;
  */
 export type FrameCorners = Readonly<{ cornerRadii?: CornerRadii }>;
 
-/** The auto layout fields: `autoLayout` on frames only, the others on every node. */
+/** The auto layout fields: `autoLayout` on frames and symbols only, the others on every node. */
 export type LayoutFields = Readonly<{ autoLayout?: AutoLayout }> & NodeSizing;

@@ -173,6 +173,13 @@ const CASES: Readonly<Record<string, () => Control[]>> = {
       });
       return [id];
     }),
+  // V-125, V125-A03.
+  'a component with auto layout': () =>
+    shown((target) => {
+      const id = frame(target);
+      ok(target, { type: 'createSymbol', ids: [id] });
+      return [id];
+    }),
   'a child of an auto layout frame': () => shown((target) => rect(target, frame(target))),
   'a child of a frame': () =>
     shown((target) => {
@@ -429,6 +436,14 @@ describe('V62-A2 option words', () => {
       [
         ['fixed', 'Fixed'],
         ['fill', 'Fill'],
+      ],
+    ],
+    [
+      'a component with auto layout',
+      'Width sizing',
+      [
+        ['fixed', 'Fixed'],
+        ['hug', 'Hug'],
       ],
     ],
     [

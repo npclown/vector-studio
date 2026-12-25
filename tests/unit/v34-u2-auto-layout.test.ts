@@ -23,6 +23,7 @@ import { Draft } from '../../packages/editor-core/src/draft.js';
 import { internalsOf } from '../../packages/editor-core/src/editor.js';
 import { rotatedBounds } from '../../packages/editor-core/src/geometry.js';
 import { createFakeTextLayout } from '../support/fake-text-layout.js';
+import { HOLDERS, useHolder, held } from '../support/v125-holders.js';
 
 // V-34 U2 (docs/plans/viz-v34-auto-layout-contract.md): the layout of one frame (section 3,
 // fixtures of section 8), the pass in the draft's `finish` (section 4), the commands (section 5)
@@ -106,7 +107,8 @@ const HUG: LayoutSizing = { horizontal: 'hug', vertical: 'hug' };
 const FILL_W: LayoutSizing = { horizontal: 'fill', vertical: 'fixed' };
 const FILL_H: LayoutSizing = { horizontal: 'fixed', vertical: 'fill' };
 
-function doc(nodes: Loose[]): DocumentV8 {
+function doc(fixture: readonly Loose[]): DocumentV8 {
+  const nodes = held(fixture);
   const roots = nodes.filter((n) => n.parent === 'p1').map((n) => n.id);
   const value = {
     schemaVersion: 8,
@@ -554,7 +556,8 @@ const row = (extra: Loose[] = []) => [
 ];
 const xs = (target: Editor, ids: string[]) => ids.map((id) => frameOf(target, id).x);
 
-describe('V34-A02 text fixtures through the editor', () => {
+describe.each(HOLDERS)('V34-A02 text fixtures through the editor, on a %s', (holder) => {
+  useHolder(holder);
   it('L14 an autoWidth text child; L15 a main-fill autoHeight text in a hug-cross row', () => {
     const target = editorOf([
       frame('f', 'p1', { x: 0, y: 0, width: 1, height: 1 }, ['t', 'u'], al({ gap: 0 }), {
@@ -649,165 +652,177 @@ describe('V34-A02 text fixtures through the editor', () => {
   });
 });
 
-describe('V34-A03 seeds, propagation and drop order (section 4)', () => {
-  it('reflows on child resize, add, delete, hide, reorder and reparent; one undo step each', () => {
-    const target = editorOf(row([rect('out', 'p1', { x: 500, y: 0, width: 5, height: 5 })]));
-    ok(target, { type: 'setLayout', ids: ['f'], autoLayout: { gap: 10 } }); // no change: no step
-    ok(target, {
-      type: 'setFrames',
-      frames: [{ id: 'a', frame: { x: 0, y: 0, width: 40, height: 20 } }],
+describe.each(HOLDERS)(
+  'V34-A03 seeds, propagation and drop order (section 4), on a %s',
+  (holder) => {
+    useHolder(holder);
+    it('reflows on child resize, add, delete, hide, reorder and reparent; one undo step each', () => {
+      const target = editorOf(row([rect('out', 'p1', { x: 500, y: 0, width: 5, height: 5 })]));
+      ok(target, { type: 'setLayout', ids: ['f'], autoLayout: { gap: 10 } }); // no change: no step
+      ok(target, {
+        type: 'setFrames',
+        frames: [{ id: 'a', frame: { x: 0, y: 0, width: 40, height: 20 } }],
+      });
+      expect(xs(target, ['a', 'b', 'c'])).toEqual([0, 50, 80]);
+      expect(frameOf(target, 'f').width).toBe(100);
+      ok(target, { type: 'undo' });
+      expect(xs(target, ['a', 'b', 'c'])).toEqual([0, 30, 60]);
+      ok(target, { type: 'deleteNodes', ids: ['b'] });
+      expect(xs(target, ['a', 'c'])).toEqual([0, 30]);
+      ok(target, { type: 'undo' });
+      ok(target, { type: 'setNodeProps', id: 'a', props: { visible: false } });
+      expect(xs(target, ['b', 'c'])).toEqual([0, 30]);
+      ok(target, { type: 'undo' });
+      ok(target, { type: 'reorderNodes', ids: ['a'], op: 'front' });
+      expect(nodeIn(target, 'f').children).toEqual(['b', 'c', 'a']);
+      expect(xs(target, ['b', 'c', 'a'])).toEqual([0, 30, 60]);
+      ok(target, { type: 'undo' });
+      ok(target, { type: 'moveNodes', ids: ['out'], parent: 'f', index: 1 });
+      // Moved in from another parent: a candidate, dropped by its centre (section 4.1).
+      expect(nodeIn(target, 'f').children).toEqual(['a', 'b', 'c', 'out']);
+      expect(xs(target, ['a', 'b', 'c', 'out'])).toEqual([0, 30, 60, 90]);
+      ok(target, { type: 'moveNodes', ids: ['out'], parent: 'p1', index: 0 });
+      expect(xs(target, ['a', 'b', 'c'])).toEqual([0, 30, 60]);
     });
-    expect(xs(target, ['a', 'b', 'c'])).toEqual([0, 50, 80]);
-    expect(frameOf(target, 'f').width).toBe(100);
-    ok(target, { type: 'undo' });
-    expect(xs(target, ['a', 'b', 'c'])).toEqual([0, 30, 60]);
-    ok(target, { type: 'deleteNodes', ids: ['b'] });
-    expect(xs(target, ['a', 'c'])).toEqual([0, 30]);
-    ok(target, { type: 'undo' });
-    ok(target, { type: 'setNodeProps', id: 'a', props: { visible: false } });
-    expect(xs(target, ['b', 'c'])).toEqual([0, 30]);
-    ok(target, { type: 'undo' });
-    ok(target, { type: 'reorderNodes', ids: ['a'], op: 'front' });
-    expect(nodeIn(target, 'f').children).toEqual(['b', 'c', 'a']);
-    expect(xs(target, ['b', 'c', 'a'])).toEqual([0, 30, 60]);
-    ok(target, { type: 'undo' });
-    ok(target, { type: 'moveNodes', ids: ['out'], parent: 'f', index: 1 });
-    // Moved in from another parent: a candidate, dropped by its centre (section 4.1).
-    expect(nodeIn(target, 'f').children).toEqual(['a', 'b', 'c', 'out']);
-    expect(xs(target, ['a', 'b', 'c', 'out'])).toEqual([0, 30, 60, 90]);
-    ok(target, { type: 'moveNodes', ids: ['out'], parent: 'p1', index: 0 });
-    expect(xs(target, ['a', 'b', 'c'])).toEqual([0, 30, 60]);
-  });
 
-  it('a moved child drops into the slot under its centre; a nudge snaps back', () => {
-    const target = editorOf(row());
-    ok(target, {
-      type: 'setFrames',
-      frames: [{ id: 'a', frame: { x: 65, y: 7, width: 20, height: 20 } }],
+    it('a moved child drops into the slot under its centre; a nudge snaps back', () => {
+      const target = editorOf(row());
+      ok(target, {
+        type: 'setFrames',
+        frames: [{ id: 'a', frame: { x: 65, y: 7, width: 20, height: 20 } }],
+      });
+      expect(nodeIn(target, 'f').children).toEqual(['b', 'c', 'a']);
+      expect(xs(target, ['b', 'c', 'a'])).toEqual([0, 30, 60]);
+      expect(frameOf(target, 'a').y).toBe(0);
+      ok(target, { type: 'nudgeNodes', ids: ['b'], dx: 1, dy: 0 });
+      expect(nodeIn(target, 'f').children).toEqual(['b', 'c', 'a']);
+      expect(frameOf(target, 'b').x).toBe(0);
+      // Two candidates, in their old order, each by its centre.
+      ok(target, {
+        type: 'setFrames',
+        frames: [
+          { id: 'b', frame: { x: 100, y: 0, width: 20, height: 20 } },
+          { id: 'c', frame: { x: -50, y: 0, width: 20, height: 20 } },
+        ],
+      });
+      expect(nodeIn(target, 'f').children).toEqual(['c', 'a', 'b']);
     });
-    expect(nodeIn(target, 'f').children).toEqual(['b', 'c', 'a']);
-    expect(xs(target, ['b', 'c', 'a'])).toEqual([0, 30, 60]);
-    expect(frameOf(target, 'a').y).toBe(0);
-    ok(target, { type: 'nudgeNodes', ids: ['b'], dx: 1, dy: 0 });
-    expect(nodeIn(target, 'f').children).toEqual(['b', 'c', 'a']);
-    expect(frameOf(target, 'b').x).toBe(0);
-    // Two candidates, in their old order, each by its centre.
-    ok(target, {
-      type: 'setFrames',
-      frames: [
-        { id: 'b', frame: { x: 100, y: 0, width: 20, height: 20 } },
-        { id: 'c', frame: { x: -50, y: 0, width: 20, height: 20 } },
-      ],
-    });
-    expect(nodeIn(target, 'f').children).toEqual(['c', 'a', 'b']);
-  });
 
-  it('a gesture: a moved child floats, then drops at commit; a resize lays out live', () => {
-    const target = editorOf(row());
-    const { gesture } = internalsOf(target);
-    gesture.begin();
-    gesture.update({
-      type: 'setFrames',
-      frames: [{ id: 'a', frame: { x: 40, y: 15, width: 20, height: 20 } }],
+    it('a gesture: a moved child floats, then drops at commit; a resize lays out live', () => {
+      const target = editorOf(row());
+      const { gesture } = internalsOf(target);
+      gesture.begin();
+      gesture.update({
+        type: 'setFrames',
+        frames: [{ id: 'a', frame: { x: 40, y: 15, width: 20, height: 20 } }],
+      });
+      // Floating: the pointer's position, siblings unchanged.
+      expect(frameOf(target, 'a')).toMatchObject({ x: 40, y: 15 });
+      expect(xs(target, ['b', 'c'])).toEqual([30, 60]);
+      gesture.update({
+        type: 'setFrames',
+        frames: [{ id: 'a', frame: { x: 45, y: 15, width: 20, height: 20 } }],
+      });
+      gesture.commit();
+      expect(nodeIn(target, 'f').children).toEqual(['b', 'a', 'c']);
+      expect(xs(target, ['b', 'a', 'c'])).toEqual([0, 30, 60]);
+      expect(frameOf(target, 'a').y).toBe(0);
+      ok(target, { type: 'undo' });
+      expect(nodeIn(target, 'f').children).toEqual(['a', 'b', 'c']);
+      // A resize gesture of a child lays out on every update, the hug frame stays hug.
+      gesture.begin();
+      gesture.update({
+        type: 'setFrames',
+        frames: [{ id: 'a', frame: { x: 0, y: 0, width: 30, height: 20 } }],
+      });
+      expect(xs(target, ['a', 'b', 'c'])).toEqual([0, 40, 70]);
+      gesture.update({
+        type: 'setFrames',
+        frames: [{ id: 'a', frame: { x: 0, y: 0, width: 40, height: 20 } }],
+      });
+      expect(xs(target, ['a', 'b', 'c'])).toEqual([0, 50, 80]);
+      gesture.commit();
+      expect(nodeIn(target, 'f').layoutSizing).toEqual(HUG);
+      expect(frameOf(target, 'f').width).toBe(100);
+      expect(nodeIn(target, 'f').children).toEqual(['a', 'b', 'c']);
     });
-    // Floating: the pointer's position, siblings unchanged.
-    expect(frameOf(target, 'a')).toMatchObject({ x: 40, y: 15 });
-    expect(xs(target, ['b', 'c'])).toEqual([30, 60]);
-    gesture.update({
-      type: 'setFrames',
-      frames: [{ id: 'a', frame: { x: 45, y: 15, width: 20, height: 20 } }],
-    });
-    gesture.commit();
-    expect(nodeIn(target, 'f').children).toEqual(['b', 'a', 'c']);
-    expect(xs(target, ['b', 'a', 'c'])).toEqual([0, 30, 60]);
-    expect(frameOf(target, 'a').y).toBe(0);
-    ok(target, { type: 'undo' });
-    expect(nodeIn(target, 'f').children).toEqual(['a', 'b', 'c']);
-    // A resize gesture of a child lays out on every update, the hug frame stays hug.
-    gesture.begin();
-    gesture.update({
-      type: 'setFrames',
-      frames: [{ id: 'a', frame: { x: 0, y: 0, width: 30, height: 20 } }],
-    });
-    expect(xs(target, ['a', 'b', 'c'])).toEqual([0, 40, 70]);
-    gesture.update({
-      type: 'setFrames',
-      frames: [{ id: 'a', frame: { x: 0, y: 0, width: 40, height: 20 } }],
-    });
-    expect(xs(target, ['a', 'b', 'c'])).toEqual([0, 50, 80]);
-    gesture.commit();
-    expect(nodeIn(target, 'f').layoutSizing).toEqual(HUG);
-    expect(frameOf(target, 'f').width).toBe(100);
-    expect(nodeIn(target, 'f').children).toEqual(['a', 'b', 'c']);
-  });
 
-  it('a resize gesture beside a fill sibling keeps the sibling fill', () => {
-    const target = editorOf([
-      frame('f', 'p1', { x: 0, y: 0, width: 200, height: 20 }, ['a', 'b'], al()),
-      rect('a', 'f', { x: 0, y: 0, width: 50, height: 20 }),
-      rect('b', 'f', { x: 50, y: 0, width: 150, height: 20 }, { layoutSizing: FILL_W }),
-    ]);
-    const { gesture } = internalsOf(target);
-    gesture.begin();
-    gesture.update({
-      type: 'setFrames',
-      frames: [{ id: 'a', frame: { x: 0, y: 0, width: 60, height: 20 } }],
+    it('a resize gesture beside a fill sibling keeps the sibling fill', () => {
+      const target = editorOf([
+        frame('f', 'p1', { x: 0, y: 0, width: 200, height: 20 }, ['a', 'b'], al()),
+        rect('a', 'f', { x: 0, y: 0, width: 50, height: 20 }),
+        rect('b', 'f', { x: 50, y: 0, width: 150, height: 20 }, { layoutSizing: FILL_W }),
+      ]);
+      const { gesture } = internalsOf(target);
+      gesture.begin();
+      gesture.update({
+        type: 'setFrames',
+        frames: [{ id: 'a', frame: { x: 0, y: 0, width: 60, height: 20 } }],
+      });
+      gesture.update({
+        type: 'setFrames',
+        frames: [{ id: 'a', frame: { x: 0, y: 0, width: 70, height: 20 } }],
+      });
+      gesture.commit();
+      expect(nodeIn(target, 'b').layoutSizing).toEqual(FILL_W);
+      expect(frameOf(target, 'b')).toEqual({ x: 70, y: 0, width: 130, height: 20 });
     });
-    gesture.update({
-      type: 'setFrames',
-      frames: [{ id: 'a', frame: { x: 0, y: 0, width: 70, height: 20 } }],
-    });
-    gesture.commit();
-    expect(nodeIn(target, 'b').layoutSizing).toEqual(FILL_W);
-    expect(frameOf(target, 'b')).toEqual({ x: 70, y: 0, width: 130, height: 20 });
-  });
 
-  it('resizing a hug frame makes that axis fixed; a group scale over a hug frame likewise', () => {
-    const target = editorOf(row());
-    ok(target, {
-      type: 'setFrames',
-      frames: [{ id: 'f', frame: { x: 0, y: 0, width: 200, height: 20 } }],
+    it('resizing a hug frame makes that axis fixed; a group scale over a hug frame likewise', () => {
+      const target = editorOf(row());
+      ok(target, {
+        type: 'setFrames',
+        frames: [{ id: 'f', frame: { x: 0, y: 0, width: 200, height: 20 } }],
+      });
+      expect(nodeIn(target, 'f').layoutSizing).toEqual({ horizontal: 'fixed', vertical: 'hug' });
+      expect(frameOf(target, 'f').width).toBe(200);
+      // A resize of a child keeps the hug axes that the pass changes.
+      const other = editorOf(row());
+      ok(other, {
+        type: 'setFrames',
+        frames: [{ id: 'c', frame: { x: 60, y: 0, width: 50, height: 20 } }],
+      });
+      expect(nodeIn(other, 'f').layoutSizing).toEqual(HUG);
+      expect(frameOf(other, 'f').width).toBe(110);
     });
-    expect(nodeIn(target, 'f').layoutSizing).toEqual({ horizontal: 'fixed', vertical: 'hug' });
-    expect(frameOf(target, 'f').width).toBe(200);
-    // A resize of a child keeps the hug axes that the pass changes.
-    const other = editorOf(row());
-    ok(other, {
-      type: 'setFrames',
-      frames: [{ id: 'c', frame: { x: 60, y: 0, width: 50, height: 20 } }],
-    });
-    expect(nodeIn(other, 'f').layoutSizing).toEqual(HUG);
-    expect(frameOf(other, 'f').width).toBe(110);
-  });
 
-  it('a resize that shifts siblings does not reorder them', () => {
-    const target = editorOf([
-      frame('f', 'p1', { x: 0, y: 0, width: 1, height: 1 }, ['a', 'b', 'c'], al({ gap: -80 }), HUG),
-      rect('a', 'f', { x: 0, y: 0, width: 100, height: 20 }),
-      rect('b', 'f', { x: 20, y: 0, width: 20, height: 20 }),
-      rect('c', 'f', { x: 0, y: 0, width: 100, height: 20 }),
-    ]);
-    ok(target, {
-      type: 'setFrames',
-      frames: [{ id: 'a', frame: { x: 0, y: 0, width: 110, height: 20 } }],
+    it('a resize that shifts siblings does not reorder them', () => {
+      const target = editorOf([
+        frame(
+          'f',
+          'p1',
+          { x: 0, y: 0, width: 1, height: 1 },
+          ['a', 'b', 'c'],
+          al({ gap: -80 }),
+          HUG,
+        ),
+        rect('a', 'f', { x: 0, y: 0, width: 100, height: 20 }),
+        rect('b', 'f', { x: 20, y: 0, width: 20, height: 20 }),
+        rect('c', 'f', { x: 0, y: 0, width: 100, height: 20 }),
+      ]);
+      ok(target, {
+        type: 'setFrames',
+        frames: [{ id: 'a', frame: { x: 0, y: 0, width: 110, height: 20 } }],
+      });
+      expect(nodeIn(target, 'f').children).toEqual(['a', 'b', 'c']);
     });
-    expect(nodeIn(target, 'f').children).toEqual(['a', 'b', 'c']);
-  });
 
-  it('documents without auto layout are untouched by the pass', () => {
-    const target = editorOf([
-      frame('f', 'p1', { x: 0, y: 0, width: 100, height: 100 }, ['a']),
-      rect('a', 'f', { x: 10, y: 10, width: 20, height: 20 }),
-    ]);
-    ok(target, {
-      type: 'setFrames',
-      frames: [{ id: 'a', frame: { x: 50, y: 50, width: 20, height: 20 } }],
+    it('documents without auto layout are untouched by the pass', () => {
+      const target = editorOf([
+        frame('f', 'p1', { x: 0, y: 0, width: 100, height: 100 }, ['a']),
+        rect('a', 'f', { x: 10, y: 10, width: 20, height: 20 }),
+      ]);
+      ok(target, {
+        type: 'setFrames',
+        frames: [{ id: 'a', frame: { x: 50, y: 50, width: 20, height: 20 } }],
+      });
+      expect(frameOf(target, 'a')).toEqual({ x: 50, y: 50, width: 20, height: 20 });
     });
-    expect(frameOf(target, 'a')).toEqual({ x: 50, y: 50, width: 20, height: 20 });
-  });
-});
+  },
+);
 
-describe('V34-A03 more seeds (section 4.3)', () => {
+describe.each(HOLDERS)('V34-A03 more seeds (section 4.3), on a %s', (holder) => {
+  useHolder(holder);
   const none = { shift: false, alt: false, meta: false, ctrl: false };
 
   it('a text edit of an autoWidth child reflows the row', () => {
@@ -946,7 +961,8 @@ describe('V34-A03 more seeds (section 4.3)', () => {
   });
 });
 
-describe('V34-A04 commands (section 5)', () => {
+describe.each(HOLDERS)('V34-A04 commands (section 5), on a %s', (holder) => {
+  useHolder(holder);
   it('addAutoLayout infers a row from a frame and lays it out, one undo step', () => {
     const target = editorOf([
       frame('f', 'p1', { x: 0, y: 0, width: 200, height: 100 }, ['b', 'a']),
@@ -1062,16 +1078,11 @@ describe('V34-A04 commands (section 5)', () => {
     expect(serialized(target)).toBe(before);
   });
 
-  it('setLayout null removes auto layout with hug fixed; createSymbol drops it', () => {
+  it('setLayout null removes auto layout with hug fixed', () => {
     const target = editorOf(row());
     ok(target, { type: 'setLayout', ids: ['f'], autoLayout: null });
+    expect(nodeIn(target, 'f').autoLayout).toBeUndefined();
     expect(nodeIn(target, 'f').layoutSizing).toBeUndefined();
-    ok(target, { type: 'undo' });
-    ok(target, { type: 'createSymbol', ids: ['f'] });
-    const symbol = nodeIn(target, 'f');
-    expect(symbol.type).toBe('symbol');
-    expect(symbol.autoLayout).toBeUndefined();
-    expect(symbol.layoutSizing).toBeUndefined();
   });
 
   it('detaching an instance keeps its layoutSizing', () => {

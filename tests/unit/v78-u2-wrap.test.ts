@@ -30,6 +30,7 @@ import {
   text,
   type Loose,
 } from '../support/v78-layout-documents.js';
+import { held, HOLDERS, useHolder } from '../support/v125-holders.js';
 
 // V-78 U2 (docs/plans/viz-v78-auto-layout-options-contract.md): wrapping rows. V78-A01 to A03,
 // A06, A07 and A09 for wrap.
@@ -425,7 +426,8 @@ const move = (id: string, x: number, y: number): DocumentCommand => ({
   frames: [{ id, frame: box(x, y, 40, 20) }],
 });
 
-describe('V78-A03 dropping into lines (V78-E2)', () => {
+describe.each(HOLDERS)('V78-A03 dropping into lines (V78-E2), on a %s', (holder) => {
+  useHolder(holder);
   it.each([
     ['later in its line', 'a', 60, 0, 'bacdeg'],
     ['to the end of an earlier line', 'e', 80, 5, 'abecdg'],
@@ -530,11 +532,14 @@ describe('V78-A03 dropping into lines (V78-E2)', () => {
   });
 });
 
-describe('V78-A01 and A06 fields and commands', () => {
+describe.each(HOLDERS)('V78-A01 and A06 fields and commands, on a %s', (holder) => {
+  useHolder(holder);
   const nodes = boxes(100, 100, autoLayout({ gap: 4 }), FIVE);
   const layoutWith = (patch: Record<string, unknown>) =>
     validateDocument(
-      rawDocument([{ ...nodes[0]!, autoLayout: { ...autoLayout(), ...patch } }, ...nodes.slice(1)]),
+      rawDocument(
+        held([{ ...nodes[0]!, autoLayout: { ...autoLayout(), ...patch } }, ...nodes.slice(1)]),
+      ),
     );
 
   it('round-trips wrap and counterGap after counterAlign, and drops a false wrap', () => {
