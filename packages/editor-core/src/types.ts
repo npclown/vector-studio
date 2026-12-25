@@ -1445,7 +1445,7 @@ export type Query =
   /**
 
    * The deepest visible source node of the instance `id` under `point` (page space), or null
-   * (V-37 section 6.3).
+   * (V-37 section 6.3); for a point in an instance that the source holds, that instance (V122-X7).
    */
   | Readonly<{ type: 'instanceLayerAt'; id: string; point: PagePoint }>
   /**

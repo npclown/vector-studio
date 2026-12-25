@@ -49,12 +49,7 @@ import {
   MAX_STROKES,
   isImagePaint,
 } from '@vector-studio/model';
-import {
-  ExpansionCache,
-  sourceAppearance,
-  type Expansion,
-  type ExpansionResult,
-} from './expansion.js';
+import { ExpansionCache, sourceAppearance, type Expansion } from './expansion.js';
 import { localTransform, multiply, type Matrix } from './geometry.js';
 import { cropPlacement } from './image-placement.js';
 import { lineDashes, type LineDash } from './line-dash.js';
@@ -73,7 +68,7 @@ import { nodeStrokes } from './strokes.js';
 import { displayText } from './text-case.js';
 import { layoutMarkers } from './text-lists.js';
 import type { TextLayouter } from './text.js';
-import { isOpen } from './tree.js';
+import { instancesReaching, isOpen } from './tree.js';
 import type { DiagnosticEvent } from './types.js';
 
 // The scene projector (P5 plan, section 4.5; MVP M1 contract, section 5): maps the active page of
@@ -89,7 +84,8 @@ import type { DiagnosticEvent } from './types.js';
 // a frame unit with the instance's own placement and the source's fill and stroke, holding its
 // expansion from the editor's expansion cache; an expanded node gets the scene ID of the
 // instance, U+0000, `@` and its source node ID, so `documentIdOf` maps it to the instance, and
-// the instance with its whole expansion is one unit for isolation.
+// the instance with its whole expansion is one unit for isolation. An instance inside an expansion
+// (V-122 contract, V122-X6) projects the same way under its own expanded scene ID.
 //
 // A text node (MVP M6c contract, section 4) projects one E28 `text` leaf from the editor's layout
 // of it, the layouter injected into the projector (M6c-Q2 (a)); expanded instance text projects
@@ -1712,13 +1708,16 @@ type MemoEntry = Readonly<{
   /** Whether the node was projected as a mask source, without effects (E41-S5). */
   masked?: true;
   /**
-   * For an instance: the expansion result and source node the snapshots were built from, and
-   * the entries of its expanded nodes keyed by source node ID.
+   * For an instance, on the page or in another's expansion: the expansion and source node the
+   * snapshots were built from, and the entries of its expanded nodes keyed by source node ID.
    */
   instance?: Readonly<{
-    /** Null after a layout generation change: the entry is rebuilt, its expanded entries kept. */
-    result: ExpansionResult | null;
+    /** Null after a layout generation or image table change: rebuilt, its other entries kept. */
+    expansion: Expansion | null;
     source: NodeV8;
+    /** The scene IDs of its content's roots, and how many snapshots its own frame nodes are. */
+    roots: readonly string[];
+    ownCount: number;
     expanded: ReadonlyMap<string, MemoEntry>;
     /** The expanded text left out for want of a layouter (M6c-P3), as scene IDs. */
     textless: readonly string[];
@@ -1726,6 +1725,31 @@ type MemoEntry = Readonly<{
 }>;
 
 export type ProjectionMemo = Map<string, MemoEntry>;
+
+/**
+ * The instance entry `entry` made to project again, keeping what it can: at every level (V122-X5)
+ * the expanded entries `drops` accepts go, and an instance that lost one, that `renews` accepts
+ * or whose content changed so forgets its expansion. `entry` itself when nothing did.
+ */
+function invalidated(
+  entry: MemoEntry,
+  renews: (instance: NodeV8) => boolean,
+  drops: (node: NodeV8, instance: NodeV8) => boolean,
+): MemoEntry {
+  if (entry.instance === undefined) return entry;
+  let changed = renews(entry.node);
+  const expanded = new Map<string, MemoEntry>();
+  for (const [id, inner] of entry.instance.expanded) {
+    if (inner.instance === undefined && drops(inner.node, entry.node)) {
+      changed = true;
+      continue;
+    }
+    const next = invalidated(inner, renews, drops);
+    if (next !== inner) changed = true;
+    expanded.set(id, next);
+  }
+  return changed ? { ...entry, instance: { ...entry.instance, expansion: null, expanded } } : entry;
+}
 
 /**
  * A change-scoped walk (E26 contract, section 4.3): the units on `path` are projected again;
@@ -1796,11 +1820,118 @@ function groupSnapshot(
   };
 }
 
+/** What the projection of every instance of one page shares. */
+type ExpansionContext = Readonly<{
+  document: DocumentV8;
+  custom: CustomProjection;
+  layout: TextLayouter | undefined;
+  effects: EffectProjection;
+  blend: boolean;
+  images: ImageProjection;
+}>;
+
+/** The source of `instance` in `document`, or undefined when there is none. */
+function sourceOf(
+  document: DocumentV8,
+  instance: Extract<NodeV8, { type: 'instance' }>,
+): Extract<NodeV8, { type: 'symbol' }> | undefined {
+  const source = Object.hasOwn(document.nodes, instance.symbol)
+    ? document.nodes[instance.symbol]
+    : undefined;
+  return source?.type === 'symbol' ? source : undefined;
+}
+
 /**
- * The scene nodes of the expansion of instance `instance` (M7 contract, section 4.1), appended
- * to `out` in the source's pre-order, a container's own nodes before its children; returns the
- * scene IDs of the projected roots. Every expanded node is projected as the document walk would
- * project it, under its expanded scene ID. A node whose source node object, scene parent and
+ * The entry of instance `node` under the scene ID `scene`, with `expansion` as its content: `old`
+ * when that was built from the same. `node` is a document node or, inside another expansion, its
+ * expanded copy (V122-X6). Expanded text left out is added to `textless`.
+ */
+function instanceEntry(
+  scene: string,
+  node: Extract<NodeV8, { type: 'instance' }>,
+  source: Extract<NodeV8, { type: 'symbol' }>,
+  expansion: Expansion,
+  parentId: string | null,
+  masked: boolean,
+  old: MemoEntry | undefined,
+  context: ExpansionContext,
+  textless: string[],
+): MemoEntry {
+  const held = old?.instance;
+  if (
+    held !== undefined &&
+    holds(old, node, parentId, masked) &&
+    held.expansion === expansion &&
+    held.source === source
+  ) {
+    for (const id of held.textless) textless.push(id);
+    return old;
+  }
+  const { effects, blend, images } = context;
+  const content: RenderNodeSnapshot[] = [];
+  const expanded = new Map<string, MemoEntry>();
+  const missing: string[] = [];
+  const roots = projectExpanded(
+    scene,
+    expansion,
+    held?.expanded,
+    expanded,
+    content,
+    context,
+    missing,
+  );
+  for (const id of missing) textless.push(id);
+  // The instance's own frame nodes: its placement, the source's fill and stroke. A change deeper
+  // in the content leaves them as they are.
+  const kept =
+    held !== undefined &&
+    held.expansion !== null &&
+    holds(old, node, parentId, masked) &&
+    held.source === source &&
+    sameStrings(held.roots, roots);
+  const own = kept
+    ? old.snapshots.slice(0, held.ownCount)
+    : keepEqual(
+        frameSnapshots(
+          {
+            id: scene,
+            frame: node.frame,
+            rotation: node.rotation,
+            visible: node.visible,
+            // The effective opacity, instance × source (MVP M4 contract, M4-P6, M4-Q15 (a)).
+            opacity: node.opacity * source.opacity,
+            ...sourceAppearance(node, source),
+            // E41-S10: the instance's own effects when it has any, else its source's.
+            effects: node.effects.length > 0 ? node.effects : source.effects,
+            // V35-S4: the instance's own mode.
+            blendMode: node.blendMode,
+            ...(isOpen(source) ? { clipContent: false as const } : {}),
+          },
+          parentId,
+          roots,
+          !masked && effects,
+          blend && !masked,
+          images,
+        ),
+        // V109-R5: a unit that shows spread adds a body and a node per shadow.
+        old?.snapshots.slice(0, 3 + MAX_FILLS + MAX_STROKES + MAX_EFFECTS),
+      );
+  return {
+    node,
+    parentId,
+    children: null,
+    snapshots: [...own, ...content],
+    ...(masked ? { masked: true as const } : {}),
+    instance: { expansion, source, roots, ownCount: own.length, expanded, textless: missing },
+  };
+}
+
+/**
+ * The scene nodes of `expansion`, the content of the instance with scene ID `instance` (M7
+ * contract, section 4.1), appended to `out` in the source's pre-order, a container's own nodes
+ * before its children; returns the scene IDs of the projected roots. Every expanded node is
+ * projected as the document walk would project it, under its expanded scene ID; an instance among
+ * them brings its own content (V122-X6). A node whose source node object, scene parent and
  * projected children are unchanged keeps its previous snapshots (`previous`), and a rebuilt one
  * equal by value to its previous one keeps the previous object; `next` receives the entries.
  * The expansion's node map is shared by the cache's callers and is only read here.
@@ -1808,16 +1939,13 @@ function groupSnapshot(
 function projectExpanded(
   instance: string,
   expansion: Expansion,
-  custom: CustomProjection,
   previous: ReadonlyMap<string, MemoEntry> | undefined,
   next: Map<string, MemoEntry>,
   out: RenderNodeSnapshot[],
-  layout: TextLayouter | undefined,
+  context: ExpansionContext,
   textless: string[],
-  effects: EffectProjection,
-  blend: boolean,
-  images: ImageProjection,
 ): string[] {
+  const { custom, layout, effects, blend, images } = context;
   const walk = (ids: readonly string[], parentId: string, maskSource?: string): string[] => {
     const projected: string[] = [];
     for (const id of ids) {
@@ -1858,6 +1986,28 @@ function projectExpanded(
               : [groupSnapshot(scene, node, parentId, sceneChildren, emit, emitBlend)],
             old?.snapshots,
           );
+      } else if (node.type === 'instance') {
+        const source = sourceOf(context.document, node);
+        const content = expansion.nested.get(id);
+        // Absent only for a source that is missing or in a reference cycle (V122-S2).
+        if (source === undefined || content === undefined) continue;
+        const masked = id === maskSource;
+        const entry = instanceEntry(
+          scene,
+          node,
+          source,
+          content,
+          parentId,
+          masked,
+          old,
+          context,
+          textless,
+        );
+        next.set(id, entry);
+        // Its content can hold up to the page cap of scene nodes, too many for a spread.
+        for (const snapshot of entry.snapshots) out.push(snapshot);
+        projected.push(id);
+        continue;
       } else {
         const reuse = reusedFrom(old, node, parentId, null, id === maskSource);
         if (reuse !== null) {
@@ -1927,78 +2077,28 @@ export function projectPage(
   const invalid: string[] = [];
   const textless: string[] = [];
 
-  /** The snapshots of instance `node` and its expansion, or null when it is invalid. */
+  const context: ExpansionContext = { document, custom, layout, effects, blend, images };
+
+  /** The entry of instance `node` with its expansion, or null when it is invalid. */
   const instanceUnit = (
     node: Extract<NodeV8, { type: 'instance' }>,
     parentId: string | null,
     masked: boolean,
   ): MemoEntry | null => {
     const result = expansions.expand(document, node.id);
-    const source = Object.hasOwn(document.nodes, node.symbol)
-      ? document.nodes[node.symbol]
-      : undefined;
-    if (result === null || !result.ok || source?.type !== 'symbol') return null;
-    const entry = memo?.get(node.id);
-    const held = entry?.instance;
-    if (
-      held !== undefined &&
-      holds(entry, node, parentId, masked) &&
-      held.result === result &&
-      held.source === source
-    ) {
-      textless.push(...held.textless);
-      return entry;
-    }
-    const content: RenderNodeSnapshot[] = [];
-    const expanded = new Map<string, MemoEntry>();
-    const missing: string[] = [];
-    const roots = projectExpanded(
+    const source = sourceOf(document, node);
+    if (result === null || !result.ok || source === undefined) return null;
+    return instanceEntry(
       node.id,
-      result.expansion,
-      custom,
-      held?.expanded,
-      expanded,
-      content,
-      layout,
-      missing,
-      effects,
-      blend,
-      images,
-    );
-    textless.push(...missing);
-    // The instance's own frame nodes: its placement, the source's fill and stroke.
-    const own = keepEqual(
-      frameSnapshots(
-        {
-          id: node.id,
-          frame: node.frame,
-          rotation: node.rotation,
-          visible: node.visible,
-          // The effective opacity, instance × source (MVP M4 contract, M4-P6, M4-Q15 (a)).
-          opacity: node.opacity * source.opacity,
-          ...sourceAppearance(node, source),
-          // E41-S10: the instance's own effects when it has any, else its source's.
-          effects: node.effects.length > 0 ? node.effects : source.effects,
-          // V35-S4: the instance's own mode.
-          blendMode: node.blendMode,
-          ...(isOpen(source) ? { clipContent: false as const } : {}),
-        },
-        parentId,
-        roots,
-        !masked && effects,
-        blend && !masked,
-        images,
-      ),
-      // V109-R5: a unit that shows spread adds a body and a node per shadow.
-      entry?.snapshots.slice(0, 3 + MAX_FILLS + MAX_STROKES + MAX_EFFECTS),
-    );
-    return {
       node,
+      source,
+      result.expansion,
       parentId,
-      children: null,
-      snapshots: [...own, ...content],
-      instance: { result, source, expanded, textless: missing },
-    };
+      masked,
+      memo?.get(node.id),
+      context,
+      textless,
+    );
   };
 
   /** Projects `ids` under the scene parent `parentId`; returns the projected document IDs. */
@@ -2291,8 +2391,9 @@ export class SceneProjector {
 
   /**
    * V68-C1: an instance override may name an image the table does not hold (V56-R2). When entries
-   * come or go, the instances whose overrides name one are projected again past the identity-keyed
-   * memo, which does not see the table; they keep their other expanded entries, as in `relayout`.
+   * come or go, the instances whose overrides name one, or whose content holds such an instance
+   * (V122-X5), are projected again past the identity-keyed memo, which does not see the table;
+   * they keep their other expanded entries, as in `relayout`.
    */
   private syncImageTable(document: DocumentV8): void {
     const before = this.table ?? {};
@@ -2306,11 +2407,9 @@ export class SceneProjector {
     if (changed.size === 0) return;
     const names = (node: NodeV8) => imageKeys(node).some((key) => changed.has(key));
     for (const [id, entry] of this.memo) {
-      if (entry.instance === undefined || !names(entry.node)) continue;
-      const expanded = new Map(
-        [...entry.instance.expanded].filter(([, held]) => !names(held.node)),
-      );
-      this.memo.set(id, { ...entry, instance: { ...entry.instance, result: null, expanded } });
+      const next = invalidated(entry, names, (node, instance) => names(instance) && names(node));
+      if (next === entry) continue;
+      this.memo.set(id, next);
       this.scoped = false;
     }
   }
@@ -2396,11 +2495,12 @@ export class SceneProjector {
         this.memo.delete(id);
         changed = true;
       } else if (entry.instance !== undefined && hasText(id)) {
-        const expanded = new Map(
-          [...entry.instance.expanded].filter(([, held]) => !affects(held.node)),
-        );
-        if (expanded.size === entry.instance.expanded.size && stale !== null) continue;
-        this.memo.set(id, { ...entry, instance: { ...entry.instance, result: null, expanded } });
+        // Without a filter also the instances whose text was left out, which has no entry.
+        const renews = (node: NodeV8) =>
+          stale === null && node.type === 'instance' && hasText(node.symbol);
+        const next = invalidated(entry, renews, affects);
+        if (next === entry) continue;
+        this.memo.set(id, next);
         changed = true;
       }
     }
@@ -2756,13 +2856,12 @@ export class SceneProjector {
 
   /**
    * The instances of every `symbol` that `touched` reaches (a touched symbol, or a touched node
-   * with a symbol ancestor), so that a source change releases its excluded instances (M7
-   * contract, section 4.2) and re-expands them in a scoped change (E26 contract, section 4.3; a
-   * source holds no instance, M7 section 5.3, so none follows further). The reverse index from
-   * symbol to instances is one O(n) scan of the node map, made only when a touched node is in a
-   * source.
+   * with a symbol ancestor), in one or several steps (V122-X5), so that a source change releases
+   * its excluded instances (M7 contract, section 4.2) and re-expands them in a scoped change (E26
+   * contract, section 4.3). The reverse index from symbol to instances is one O(n) scan of the
+   * node map, made only when a touched node is in a source.
    */
-  private instancesOfSources(document: DocumentV8, touched: readonly string[]): string[] {
+  private instancesOfSources(document: DocumentV8, touched: readonly string[]): Iterable<string> {
     const symbols = new Set<string>();
     for (const id of touched) {
       for (const entry of this.chain(document, id)) {
@@ -2770,14 +2869,7 @@ export class SceneProjector {
         if (node?.type === 'symbol') symbols.add(entry);
       }
     }
-    if (symbols.size === 0) return [];
-    const instances: string[] = [];
-    for (const id in document.nodes) {
-      if (!Object.hasOwn(document.nodes, id)) continue;
-      const node = document.nodes[id]!;
-      if (node.type === 'instance' && symbols.has(node.symbol)) instances.push(id);
-    }
-    return instances;
+    return instancesReaching(document, symbols);
   }
 
   /**
@@ -3142,17 +3234,27 @@ export class SceneProjector {
         if (draws(node, own)) named.push(id);
         continue;
       }
-      const source = own(node.symbol);
+      const instanceDraws = (
+        instance: Extract<NodeV8, { type: 'instance' }>,
+        content: Expansion | undefined,
+      ): boolean => {
+        const source = sourceOf(document, instance);
+        if (
+          source !== undefined &&
+          draws({ ...source, ...sourceAppearance(instance, source) }, own)
+        )
+          return true;
+        if (content === undefined) return false;
+        return [...content.nodes.values()].some((inner) =>
+          inner.type === 'instance'
+            ? instanceDraws(inner, content.nested.get(inner.id))
+            : draws(inner, (key) => content.nodes.get(key)),
+        );
+      };
       const expansion = this.expansions.expand(document, id);
-      const expanded =
-        expansion !== null && expansion.ok
-          ? [...expansion.expansion.nodes.values()].some((inner) =>
-              draws(inner, (key) => expansion.expansion.nodes.get(key)),
-            )
-          : false;
-      const root =
-        source?.type === 'symbol' ? { ...source, ...sourceAppearance(node, source) } : undefined;
-      if ((root !== undefined && draws(root, own)) || expanded) named.push(id);
+      if (instanceDraws(node, expansion?.ok === true ? expansion.expansion : undefined)) {
+        named.push(id);
+      }
     }
     if (named.length === 0) return;
     this.imagesReported = true;
