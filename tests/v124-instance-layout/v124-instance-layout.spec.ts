@@ -2,8 +2,8 @@ import type { Command, Editor } from '@vector-studio/editor-core';
 import { expect, test, type Page } from '@playwright/test';
 import { pixels } from '../v30-export/support.js';
 
-// V-124 contract (docs/plans/viz-v124-instance-auto-layout-contract.md), V124-A09: the layers of an
-// instance close up and make room, on the next-host studio page. Runs in
+// V-124 contract (docs/plans/viz-v124-instance-auto-layout-contract.md), V124-A09 and A10: the layers of
+// an instance close up and make room, on the next-host studio page. Runs in
 // playwright.v124-instance-layout.config.ts (headed Chrome and Edge, or the headless smoke
 // project). V124_SHOTS names a folder for the screenshots.
 
@@ -106,6 +106,25 @@ function example() {
   instance('one', 'page', 'One', box(0, 150, 100, 90), 'button');
   instance('two', 'page', 'Two', box(130, 150, 110, 70), 'chips');
   instance('three', 'page', 'Three', box(350, 150, 130, 50), 'card');
+  // A tag: a text that sizes itself, set by a property, before a block; and a sheet with a tag.
+  symbol('tag', 'Tag', box(0, 280, 300, 40), ['line'], {
+    properties: [{ id: 'words', name: 'Words', type: 'text' }],
+  });
+  row('line', 'tag', box(5, 0, 75, 34), ['word', 'end'], layout('horizontal', 5));
+  add('word', 'line', 'text', 'Word', {
+    frame: box(5, 5, 35, 24),
+    runs: [{ text: 'Go', family: 'Inter', size: 20, color: { r: 0, g: 0, b: 0, a: 1 } }],
+    align: 'left',
+    letterSpacing: 0,
+    lineHeight: 1.2,
+    sizing: 'autoWidth',
+    propertyRefs: { text: 'words' },
+  });
+  rect('end', 'line', 'End', box(50, 5, 20, 20), ORANGE);
+  symbol('sheet', 'Sheet', box(320, 280, 320, 60), ['inner']);
+  instance('inner', 'sheet', 'Inner', box(10, 10, 300, 40), 'tag');
+  instance('four', 'page', 'Four', box(0, 360, 300, 40), 'tag');
+  instance('five', 'page', 'Five', box(320, 360, 320, 60), 'sheet');
   const children = Object.values(nodes).flatMap(({ id, parent }) =>
     parent === 'page' ? [id as string] : [],
   );
@@ -170,14 +189,29 @@ async function step(
   await shows(page, after);
 }
 
-test('V124-A09 the layers of an instance close up and make room', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
+/** Opens the studio with the document at zoom 1. */
+async function start(page: Page) {
   await page.goto('/?test=1&layout=studio&persist=1');
   await ready(page);
   await ok(page, { type: 'loadDocument', document: example() });
   const position = { x: -ORIGIN, y: -ORIGIN };
   await ok(page, { type: 'setViewport', camera: { position, zoom: 1 } });
+}
+/** Reloads the page once the last edit is stored. */
+async function reload(page: Page) {
+  // "saved" also stands in the half second before the last edit is written, so ask what a closing
+  // tab asks: the studio then saves at once, and prevents the event while an edit is unsaved.
+  const written = () =>
+    page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
+  await expect.poll(written).toBe(true);
+  await page.reload();
+  await ready(page);
+}
+
+test('V124-A09 the layers of an instance close up and make room', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await start(page);
 
   // The button's icon goes by its property, and the label moves up.
   await select(page, 'one');
@@ -233,15 +267,95 @@ test('V124-A09 the layers of an instance close up and make room', async ({ page 
   for (const id of ['stack', 'label', 'third', 'beside']) {
     expect(nodes[id]).toMatchObject({ frame: example().nodes[id]!.frame });
   }
-  // "saved" also stands in the half second before the last edit is written, so ask what a closing
-  // tab asks: the studio then saves at once, and prevents the event while an edit is unsaved.
-  const written = () =>
-    page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
-  await expect.poll(written).toBe(true);
-  await page.reload();
-  await ready(page);
+  await reload(page);
   await expect.poll(async () => (await read(page)).nodes).toEqual(nodes);
   await ok(page, { type: 'setSelection', ids: [] });
   await shows(page, [...plain, ...pair, ...bar]);
+  expect(errors).toEqual([]);
+});
+
+test('V124-A10 a longer text moves the layer beside it', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await start(page);
+  /** The left and right edge of a layer of an instance, on the page. */
+  const edges = async (id: string, ...at: string[]) => {
+    const corners = await page.evaluate(
+      ([instance, node]) =>
+        (window as unknown as { __p5Host: Hook }).__p5Host.editor.query({
+          type: 'instanceLayerCorners',
+          id: instance!,
+          node: node!,
+        }),
+      [id, at.join('\u0000')],
+    );
+    const xs = corners!.map(({ x }) => x);
+    return [Math.min(...xs), Math.max(...xs)] as const;
+  };
+  /** The block of an instance: orange inside its box, the component's grey right of it. */
+  const block = async (y: number, id: string, ...at: string[]): Promise<Spot[]> => {
+    const [left, right] = await edges(id, ...at);
+    expect(right - left).toBeCloseTo(20, 6);
+    return [
+      [left + 4, y, ORANGE],
+      [right - 4, y, ORANGE],
+      [right + 6, y, GREY],
+    ];
+  };
+  /** Runs `action`, which lengthens the text before a block, and checks it, undone and redone. */
+  const longer = async (
+    y: number,
+    end: readonly [string, ...string[]],
+    word: readonly [string, ...string[]],
+    action: () => Promise<unknown>,
+  ) => {
+    const before = await block(y, ...end);
+    const [stored] = await edges(...end);
+    await shows(page, before);
+    const { undo } = await read(page);
+    await action();
+    await expect.poll(async () => (await read(page)).undo).toBe(undo + 1);
+    const after = await block(y, ...end);
+    const [left] = await edges(...end);
+    const [, right] = await edges(...word);
+    // The gap of the row stands after the text, which is far longer than "Go".
+    expect(left - right).toBeCloseTo(10, 6);
+    expect(left).toBeGreaterThan(stored + 60);
+    await shows(page, after);
+    await ok(page, { type: 'undo' });
+    expect(await block(y, ...end)).toEqual(before);
+    await shows(page, before);
+    await ok(page, { type: 'redo' });
+    expect(await block(y, ...end)).toEqual(after);
+    await shows(page, after);
+    return after;
+  };
+
+  // By the text property of the tag.
+  await select(page, 'four');
+  await field(page, 'Property Words').fill('A much longer word');
+  const tag = await longer(375, ['four', 'end'], ['four', 'word'], () =>
+    field(page, 'Property Words').press('Enter'),
+  );
+  // Through the Layers list, on the tag inside the sheet.
+  await select(page, 'five');
+  await page.getByTestId('instance-layer-toggle-inner').click();
+  await page.getByTestId('instance-layer-inner/word').click();
+  await field(page, 'Layer text').fill('Another long text');
+  const sheet = await longer(385, ['five', 'inner', 'end'], ['five', 'inner', 'word'], () =>
+    field(page, 'Layer text').press('Tab'),
+  );
+  if (SHOTS !== undefined) await page.screenshot({ path: `${SHOTS}/instance-text.png` });
+
+  // The components are as they were, and the page comes back from storage with the same picture.
+  await shows(page, [[60, 295, ORANGE]]);
+  const { nodes } = await read(page);
+  for (const id of ['line', 'word', 'end', 'inner']) {
+    expect(nodes[id]).toMatchObject({ frame: example().nodes[id]!.frame });
+  }
+  await reload(page);
+  await expect.poll(async () => (await read(page)).nodes).toEqual(nodes);
+  await ok(page, { type: 'setSelection', ids: [] });
+  await shows(page, [...tag, ...sheet]);
   expect(errors).toEqual([]);
 });

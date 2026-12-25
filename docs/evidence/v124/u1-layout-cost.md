@@ -15,4 +15,5 @@ The timings T1 and T2 of the [V-124 contract](../../plans/viz-v124-instance-auto
 - Method (V34-Q8): 30 untimed passes, then the lowest of five medians of five. The cache holds V-34's fake layouter behind the editor's text cache. T1 writes a new label in every pass; T2 starts every pass with an empty text cache, so each pass measures 1,000 texts.
 - Machine: the cloud container, Intel Xeon at 2.10 GHz, 4 cores, Node 24.22.1.
 - Both times include the plain run and the laid-out run (V124-L7). The fake layouter costs less than a browser's text layout, which unit U2 brings in.
+- **U2 (2026-12-25):** `expansion.ts` changed only in how it calls the layouter. Three more runs of the same command on the same kind of container: T1 0.263, 0.338 and 0.413 ms, T2 68.8, 67.6 and 66.5 ms, both within their bounds. The editor now gives its cache the browser's text layout, whose cost these timings do not hold.
 - **Rerun** it whenever `packages/editor-core/src/expansion.ts` or `auto-layout.ts` changes; no routine run checks it.

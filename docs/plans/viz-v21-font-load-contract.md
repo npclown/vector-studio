@@ -1,6 +1,6 @@
 # V-21 font-load re-projection contract (pre-alpha PA-U2)
 
-Amended 2026-12-24 by [V-70](viz-v70-text-formatting-contract.md): a text node with lists is laid out from several port requests, and the stale check of section 4.2 covers each of them (V70-L2).
+Amended 2026-12-24 by [V-70](viz-v70-text-formatting-contract.md): a text node with lists is laid out from several port requests, and the stale check of section 4.2 covers each of them (V70-L2). Amended 2026-12-25 by [V-124](viz-v124-instance-auto-layout-contract.md) (L6): a generation change also expands again the instances that measured a text, and moves the layers around it.
 
 Status: APPROVED 2026-11-02 (#472, `c96e1f8`), Full tier. This item changes product behavior in four packages: `packages/text-dom`, `packages/contracts` (an optional port member), `packages/editor-core` and `packages/renderer-core` (the atlas rule of section 4.4). It changes when the editor learns of a new text layout generation, which cached layouts it drops, and how much of the page it re-projects. It amends M6a-L2, M6a-L3, M6c-P4 and E28's generation-obsolescence rule (section 4.3). It is visualization-track item [V-21](d9-visualization-track.md#status-index) and unit PA-U2 of the [pre-alpha gate plan](pre-alpha-gate-plan.md#4-units-and-order). Once the contract is approved, questions V21-Q1 to V21-Q4 (section 8) are adopted as recommended under the user's standing instruction of 2026-10-24 (추천안 자동 채택, recommended option auto-adopted).
 

@@ -1148,7 +1148,6 @@ class EditorCore implements Editor {
     };
     this.hostIds = options.ids !== undefined;
     this.extensions = new ExtensionRegistry(options.extensions ?? []);
-    this.expansions = new ExpansionCache((node) => this.extensions.check(node));
     const platform: unknown = options.platform ?? 'other';
     if (platform !== 'mac' && platform !== 'other') {
       throw new Error(`createEditor: invalid platform ${String(platform)}`);
@@ -1172,7 +1171,15 @@ class EditorCore implements Editor {
       this.textLayouts = new TextLayoutCache(port as TextLayoutPort);
     }
     const cache = this.textLayouts;
-    this.layout = cache === null ? undefined : (node) => cache.layout(node);
+    const layout = cache === null ? undefined : (node: TextNodeV8) => cache.layout(node);
+    this.layout = layout;
+    // V124-L6: an instance measures its changed texts as the commands do.
+    this.expansions = new ExpansionCache(
+      (node) => this.extensions.check(node),
+      cache === null || layout === undefined
+        ? undefined
+        : { layout, generation: () => cache.port.generation },
+    );
     const style = checkTextStyle(options.textStyle ?? DEFAULT_TEXT_STYLE);
     if ('ok' in style)
       throw new Error(`createEditor: ${style.code} at /textStyle${style.path.slice(6)}`);

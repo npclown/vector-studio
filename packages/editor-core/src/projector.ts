@@ -2465,10 +2465,12 @@ export class SceneProjector {
    * (`stale`; null for every one) and the instances whose expansion holds such text, past the
    * identity-keyed memo (whose entries, and the instances' kept results, do not see the
    * generation), in one whole-page set. Unaffected units keep their entries and scene nodes. An
-   * instance keeps its other expanded entries, so the set updates the text leaves only. The
-   * editor's port listener calls it (M6c-P4); other pages' entries go too, so they project from
-   * the new generation on their page switch. Returns false when no entry was affected, and then
-   * sends nothing.
+   * instance keeps its other expanded entries, so the set updates the text leaves and what a new
+   * measure moved. The editor's port listener calls it (M6c-P4); other pages' entries go too, so
+   * they project from the new generation on their page switch. An instance that lays out around a text it measured
+   * (V124-L6) also draws that text, so it is among those `stale` finds whenever its measure can
+   * have changed, and the cache expands it again. Returns false when no entry was affected, and
+   * then sends nothing.
    */
   relayout(document: DocumentV8, stale: ((node: TextNodeV8) => boolean) | null = null): boolean {
     if (this.disposed) return false;
