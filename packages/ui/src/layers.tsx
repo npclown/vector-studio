@@ -20,6 +20,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from 'react';
+import { cycleNotice } from './component-model.js';
 import { ContextMenuView, refusalText, runItem } from './context-menu.js';
 import { layerMenuItems, type ContextMenuItem } from './context-menu-model.js';
 import {
@@ -99,7 +100,7 @@ const documentOf = (snapshot: EditorSnapshot) => snapshot.document;
 
 /**
  * Shows the code of the last refused command until the next command succeeds; `notice` gives a
- * refusal other words (V96-M4).
+ * refusal other words (V96-M4), as does a component put into itself (V122-U1).
  */
 function useRefusal(): [
   string | null,
@@ -108,7 +109,10 @@ function useRefusal(): [
   const [refusal, setRefusal] = useState<string | null>(null);
   return [
     refusal,
-    (result, notice) => setRefusal(result !== null && !result.ok ? (notice ?? result.code) : null),
+    (result, notice) =>
+      setRefusal(
+        result !== null && !result.ok ? (notice ?? cycleNotice(result) ?? result.code) : null,
+      ),
   ];
 }
 

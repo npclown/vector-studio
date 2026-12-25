@@ -567,6 +567,8 @@ describe('M5-A03 model stays unchanged and import-free', () => {
       'paint.ts',
       'parse.ts',
       'serialize.ts',
+      // V-122: the reference cycle search, no imports.
+      'symbol-cycle.ts',
       // V-49: the run style equality and flags.
       'text-style.ts',
       'types.ts',

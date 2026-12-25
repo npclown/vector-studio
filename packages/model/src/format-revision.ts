@@ -10,7 +10,7 @@ import type { DocumentV8 } from './types.js';
  * before it would refuse (a new key, a new value, a wider range, a new node type) raises this by
  * one and adds its entry to `REVISION_RULES`, in the same change (V121-F4).
  */
-export const FORMAT_REVISION = 1;
+export const FORMAT_REVISION = 2;
 
 /** One addition to the format: its revision, its plan item, and whether a document uses it. */
 export type RevisionRule = Readonly<{
@@ -24,8 +24,27 @@ export type RevisionRule = Readonly<{
   uses(document: DocumentV8): boolean;
 }>;
 
-/** V121-F4: one entry per revision above 1, in order. Empty while `FORMAT_REVISION` is 1. */
-export const REVISION_RULES: readonly RevisionRule[] = [];
+/**
+ * V122-S1: whether an instance sits inside a symbol. By `parent` fields, since the clipboard's
+ * holder has no pages. An instance's walk ends at the first node an earlier walk passed.
+ */
+function holdsNestedInstance({ nodes }: DocumentV8): boolean {
+  const outside = new Set<string>();
+  for (const id in nodes) {
+    if (!Object.hasOwn(nodes, id) || nodes[id]!.type !== 'instance') continue;
+    for (let up = nodes[id]!.parent; Object.hasOwn(nodes, up) && !outside.has(up);) {
+      if (nodes[up]!.type === 'symbol') return true;
+      outside.add(up);
+      up = nodes[up]!.parent;
+    }
+  }
+  return false;
+}
+
+/** V121-F4: one entry per revision above 1, in order. */
+export const REVISION_RULES: readonly RevisionRule[] = [
+  { revision: 2, item: 'V-122 nested instance', uses: holdsNestedInstance },
+];
 
 /** V121-F2: the lowest revision a reader needs for `document`; 1 when it uses no addition. */
 export function requiredRevision(

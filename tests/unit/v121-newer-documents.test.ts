@@ -278,8 +278,7 @@ describe('V121-A2 the writers say which revision a document needs', () => {
     return { ...document, pages: document.pages.map((page) => ({ ...page, name })) };
   };
 
-  it('writes no key at revision 1, with the committed list and with a test list', () => {
-    expect(FORMAT_REVISION).toBe(1);
+  it('writes no key for a document that uses no addition, with the committed list and with a test list', () => {
     const { document } = drawn();
     expect(requiredRevision(document)).toBe(1);
     expect(serializeDocument(document)).not.toContain('formatRevision');

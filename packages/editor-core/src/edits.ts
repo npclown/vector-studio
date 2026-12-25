@@ -116,7 +116,8 @@ import {
   swapInstance,
   setVariantProperties,
 } from './variants.js';
-import { detachInstances, orphanedInstances, withDetach } from './symbols.js';
+import { closesCycle, holdingSource } from './symbol-cycle.js';
+import { detachInstances, orphanedInstances, removedSources, withDetach } from './symbols.js';
 import { visualBounds } from './visual-bounds.js';
 import { handleBoxOf, handleCentre } from './handles.js';
 import {
@@ -464,6 +465,7 @@ export function applyEdit(
       return withDetach(
         document,
         orphanedInstances(document, removed),
+        removedSources(document, removed),
         context.ids,
         expansions,
         (draft) => {
@@ -675,6 +677,7 @@ export function applyEdit(
       return withDetach(
         document,
         orphanedInstances(document, removed),
+        removedSources(document, removed),
         context.ids,
         expansions,
         (draft) => {
@@ -953,8 +956,8 @@ type CreateCommand = Extract<
  * Creation (section 4.1): the command's frame or points are in page space and are mapped into
  * the parent's local space. A failed create draws no ID (P5-U2), so `editor.duplicate-id` is the
  * last check here. `createInstance` (M7 contract, section 5.1) checks its `symbol` after the
- * `unknown-*` codes (`editor.not-a-symbol`), the M7-S5 tree depth with the parent's, nesting
- * (`editor.nested-symbol`) before the clip depth, and the clip depth through its expansion; its
+ * `unknown-*` codes (`editor.not-a-symbol`), the M7-S5 tree depth with the parent's, a reference
+ * cycle (`editor.symbol-cycle` at `/symbol`, V122-S2) before the clip depth, and the clip depth through its expansion; its
  * other checks (validity, caps) run on a build with a placeholder ID, and a failure at the new
  * instance has a path relative to it, as every creation failure. `createText` (M6a contract,
  * section 6.1) checks after the model's rules the authored size floor and `editor.no-text-layout`
@@ -1181,8 +1184,6 @@ function create(
       ),
     );
   }
-  const inSymbol =
-    owner?.type === 'symbol' || ancestors(tree, parent).some((node) => node.type === 'symbol');
   if (result.node.type === 'text') {
     const text = textChecks(result.node, context.layout);
     if ('ok' in text) return text;
@@ -1190,7 +1191,11 @@ function create(
   }
   const depth = onPage ? 0 : treeDepth(tree, parent) + 1;
   // An instance's expanded nodes sit below it by its source's height (M7-S5).
-  const height = source === null ? 0 : sourceHeight(tree, source.id);
+  // Measured only when it closes no cycle, which is reported further down (V122-S2).
+  const holder = owner?.type === 'symbol' ? owner.id : holdingSource(tree, parent);
+  const cyclic =
+    source !== null && holder !== undefined && closesCycle(document, holder, source.id);
+  const height = source === null || cyclic ? 0 : sourceHeight(tree, source.id);
   if (depth + height > MAX_TREE_DEPTH) return fail('document.invalid-field', '/parent');
   const rejected = custom.check(deepFreeze(result.node));
   if (rejected !== null) return fail(rejected.code, rejected.path);
@@ -1200,7 +1205,7 @@ function create(
   if (owner?.type === 'maskGroup' && index === 0 && result.node.type !== 'path') {
     return fail('editor.invalid-mask-source', '/index');
   }
-  if (source !== null && inSymbol) return fail('editor.nested-symbol', '/parent');
+  if (cyclic) return fail('editor.symbol-cycle', '/symbol');
   const clips = childClipDepth(tree, parent);
   if (
     clips > MAX_CLIP_DEPTH ||
@@ -1257,7 +1262,7 @@ function create(
   // A node created inside a source changes every instance of it, and a new instance adds an
   // expansion, so the expansion checks run on a build with a placeholder ID first, and a failed
   // command draws no ID (M7 section 5.5).
-  if (inSymbol || source !== null) {
+  if (holder !== undefined || source !== null) {
     const placeholder = placeholderIds(document, 1)[0]!;
     const trial = build(placeholder);
     if (!trial.ok) return relativeToNew(trial, nodePath(placeholder));

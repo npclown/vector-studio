@@ -433,8 +433,10 @@ describe('fragment parse order (M7 contract, section 6)', () => {
       { code: 'editor.invalid-clipboard', path: '/nodes/I/parent' },
     ],
     [
-      'an instance inside a copied symbol',
+      // V122-S1: schema 8 reads it; the versions before it keep the M7-S3 answer.
+      'an instance inside a copied symbol before schema 8',
       change((body) => {
+        body.schemaVersion = 7;
         body.roots = ['T'];
         body.nodes = {
           T: container('symbol', 'T', '', ['I'], f(0, 0, 10, 10)),
@@ -815,7 +817,7 @@ describe('paste and duplicate of sources (M7-Q10 (a))', () => {
 });
 
 describe('nesting and depth through paste, duplicate and group (M7-A08)', () => {
-  it('fails a paste of a symbol or a linked instance into a source; a detached one is a frame', () => {
+  it('fails a paste of a symbol or a linked own instance into a source; a detached one is a frame', () => {
     const setup = counted();
     const { target } = setup;
     copied(target, ['F']);
@@ -824,7 +826,7 @@ describe('nesting and depth through paste, duplicate and group (M7-A08)', () => 
     ok(target, { type: 'setScope', id: null });
     copied(target, ['I']);
     ok(target, { type: 'setSelection', ids: ['S'] });
-    fails(setup, { type: 'paste' }, { code: 'editor.nested-symbol', path: '/nodes/I/parent' });
+    fails(setup, { type: 'paste' }, { code: 'editor.symbol-cycle', path: '/nodes/I/parent' });
     // Detached (the source's content differs), the instance is a frame and may go in.
     ok(target, { type: 'setNodeProps', id: 'S', props: { fill: BLUE } });
     ok(target, { type: 'setSelection', ids: ['S'] });

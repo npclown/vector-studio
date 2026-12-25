@@ -28,6 +28,7 @@ import {
 } from './context-menu-model.js';
 import { nextMenuIndex } from './editor-toolbar-model.js';
 import { booleanNotice } from './boolean-model.js';
+import { cycleNotice } from './component-model.js';
 import { outlineNotice } from './path-model.js';
 
 // V-25 slice 10 (editor UI usability): the canvas's right click menu (Figma). The host opens it
@@ -587,10 +588,10 @@ export function ContextMenuView({
   );
 }
 
-/** What a refused menu command shows: a boolean's or an outline's notice, else its code. */
+/** What a refused menu command shows: a boolean's, an outline's or a cycle's notice, else its code. */
 export function refusalText(result: CommandResult | null): string | null {
   return result !== null && !result.ok
-    ? (booleanNotice(result) ?? outlineNotice(result) ?? result.code)
+    ? (booleanNotice(result) ?? outlineNotice(result) ?? cycleNotice(result) ?? result.code)
     : null;
 }
 

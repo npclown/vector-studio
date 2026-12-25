@@ -347,11 +347,12 @@ export function setInstanceVariant(
   if (target === undefined) return fail('editor.no-such-variant', '/values');
   if (target.id === source.id) return unchanged(document);
 
-  return retarget(document, instance, source, target, finish);
+  return retarget(document, instance, source, target, finish, '/values');
 }
 
 /**
- * `instance` of `source` as an instance of `target` (V-37 section 4.1, V101-C3): an unresized
+ * `instance` of `source` as an instance of `target` (V-37 section 4.1, V101-C3), a reference
+ * cycle reported at `at`, the argument that names the target (V122-S2): an unresized
  * instance takes the target's size, the overrides carry by layer path, and with `rename` an
  * instance still named by its component takes the target's name.
  */
@@ -361,6 +362,7 @@ function retarget(
   source: SymbolNodeV8,
   target: SymbolNodeV8,
   finish: Finish,
+  at: '/values' | '/symbol',
   rename = false,
 ): EditResult {
   const unresized =
@@ -375,7 +377,8 @@ function retarget(
   else next.overrides = carried.props;
   const draft = new Draft(document);
   draft.setChecked(next as unknown as NodeV8, true);
-  return success(finish(draft), draft, []);
+  const result = success(finish(draft), draft, []);
+  return !result.ok && result.code === 'editor.symbol-cycle' ? fail(result.code, at) : result;
 }
 
 /**
@@ -420,7 +423,7 @@ export function swapInstance(
   const source = document.nodes[instance.symbol];
   if (source?.type !== 'symbol') return fail('editor.not-a-symbol');
   if (target.id === source.id) return unchanged(document);
-  return retarget(document, instance, source, target, finish, true);
+  return retarget(document, instance, source, target, finish, '/symbol', true);
 }
 
 const sortedCopy = (variant: Readonly<Record<string, string>>) =>

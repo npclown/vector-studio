@@ -1,4 +1,10 @@
-import type { Command, DocumentV8, NodeV8, SymbolNodeV8 } from '@vector-studio/react';
+import type {
+  Command,
+  CommandResult,
+  DocumentV8,
+  NodeV8,
+  SymbolNodeV8,
+} from '@vector-studio/react';
 
 // V-101 contract, sections 3 and 4: the pure side of the component list and of the Instance
 // section's Component menu. A component is a symbol outside a set, or a set.
@@ -54,6 +60,7 @@ function sourceOfComponent(document: DocumentV8, id: string): SymbolNodeV8 | nul
 
 /** The part of the editor's snapshot the placement reads. */
 export type ComponentView = Readonly<{
+  scope?: string | null;
   viewport: Readonly<{ position: Readonly<{ x: number; y: number }>; zoom: number }>;
   viewportSize: Readonly<{ width: number; height: number }> | null;
 }>;
@@ -61,7 +68,8 @@ export type ComponentView = Readonly<{
 /**
  * V101-L2: `createInstance` of component `id` with the source's size, centred on the viewport's
  * centre in whole units; without a viewport size, or for an ID that names no component, no
- * `frame` (the editor's default place, or its refusal).
+ * `frame` (the editor's default place, or its refusal). V122-U1: while a component is the scope, it
+ * is the instance's `parent`; the place stays the view's centre.
  */
 export function insertComponentCommand(
   document: DocumentV8,
@@ -70,7 +78,10 @@ export function insertComponentCommand(
 ): Command {
   const source = sourceOfComponent(document, id);
   const size = view.viewportSize;
-  if (source === null || size === null) return { type: 'createInstance', symbol: id };
+  const scope = view.scope ?? null;
+  const into =
+    scope !== null && nodeAt(document, scope)?.type === 'symbol' ? { parent: scope } : {};
+  if (source === null || size === null) return { type: 'createInstance', symbol: id, ...into };
   const { width, height } = source.frame;
   const { position, zoom } = view.viewport;
   return {
@@ -82,8 +93,15 @@ export function insertComponentCommand(
       width,
       height,
     },
+    ...into,
   };
 }
+
+/** V122-U1: the words of a command refused for a component inside itself, else null. */
+export const cycleNotice = (result: CommandResult | null): string | null =>
+  result !== null && !result.ok && result.code === 'editor.symbol-cycle'
+    ? 'A component cannot contain itself.'
+    : null;
 
 /** V101-S1: the component of instance `id`: its source's set, else its source; null for none. */
 export function componentOfInstance(document: DocumentV8, id: string): string | null {

@@ -1,5 +1,7 @@
 import { frameSceneCount, imageKeys } from './fills.js';
 import {
+  MAX_TREE_DEPTH,
+  cyclicReference,
   isValidId,
   scanJson,
   serializeDocument,
@@ -30,11 +32,15 @@ import {
   MAX_EXPANDED_NODES_TOTAL,
   overrideExtra,
   sceneCount,
-  sourceAppearance,
-  type Expansion,
 } from './expansion.js';
 import { deepFreeze } from './freeze.js';
-import { detachedBindings } from './symbols.js';
+import {
+  detachedFrame,
+  detachedOriginals,
+  detachInto,
+  detachment,
+  type Detachment,
+} from './symbols.js';
 import { remappedOverrides } from './instance-text.js';
 import { contentCorners } from './content-box.js';
 import { boundsOfPoints, IDENTITY, relocate } from './geometry.js';
@@ -43,11 +49,11 @@ import {
   childrenOf,
   documentTree,
   isContainer,
-  isOpen,
   isFrameLike,
   nodePath,
   pageInstances,
   pageOf,
+  sourceMemo,
   spaceOf,
   subtree,
   treeDepthViolation,
@@ -149,8 +155,8 @@ function inPageOrder(document: DocumentV8, tree: TreeView, wanted: ReadonlySet<s
  * `{ fragmentVersion: 2, schemaVersion: 8, roots, nodes, sources, sourceNodes }` with `roots` in
  * document paint order, each root's frame and rotation in page space and its parent `""`, and
  * the nodes and their keys in `serializeDocument` order. `sources` lists, once each and in
- * `pages` order then page-tree pre-order, the source of every copied instance whose source is
- * not among the copied nodes; `sourceNodes` holds their subtrees, each carried root with parent
+ * `pages` order then page-tree pre-order, every source that a copied node or a carried source
+ * reaches through its instances and that is not among the copied nodes (V122-C5); `sourceNodes` holds their subtrees, each carried root with parent
  * `""` and its own local placement (M7 contract, section 6).
  */
 export function copyFragment(
@@ -178,6 +184,14 @@ export function copyFragment(
       placement = relocate(node.frame, node.rotation, space.matrix, space.rotation, IDENTITY, 0);
     }
     nodes.set(root, { ...withoutVariant(node), ...placement, parent: '' });
+  }
+  // A source added during the walk is visited by it; one that is copied brings its own instances.
+  for (const symbol of symbols) {
+    if (nodes.has(symbol)) continue;
+    for (const id of subtree(tree, symbol)) {
+      const node = document.nodes[id]!;
+      if (node.type === 'instance') symbols.add(node.symbol);
+    }
   }
   for (const id of nodes.keys()) symbols.delete(id);
   const sources = inPageOrder(document, tree, symbols);
@@ -528,13 +542,13 @@ function checkReferences(
 }
 
 /**
- * M7-S3 in one map: the first `symbol` or `instance` node, in map order, with a `symbol` ancestor.
- * A text node may be inside one (M6a contract, section 9, M7-T1).
+ * M7-S3 in one map: the first `symbol` node, or below schema v8 `instance` node (V122-S1), in map
+ * order, with a `symbol` ancestor. A text node may be inside one (M6a contract, section 9, M7-T1).
  */
-function nestingFailure(name: string, { read }: ReadMap): Failure | null {
+function nestingFailure(name: string, { read }: ReadMap, schemaVersion: number): Failure | null {
   const byId = new Map(read);
   for (const [key, node] of read) {
-    if (!isSymbolType(node.type)) continue;
+    if (node.type !== 'symbol' && (node.type !== 'instance' || schemaVersion >= 8)) continue;
     // The reference rules hold, so every parent chain ends at a root, whose parent is the holder.
     for (let up = byId.get(node.parent); up !== undefined; up = byId.get(up.parent)) {
       if (up.type === 'symbol') {
@@ -543,6 +557,31 @@ function nestingFailure(name: string, { read }: ReadMap): Failure | null {
     }
   }
   return null;
+}
+
+/**
+ * V122-S2 over both maps of a fragment: `document.symbol-cycle` at the first reference that is part
+ * of a cycle, `nodes` before `sourceNodes`, each in map order. Every instance names a copied
+ * symbol or a carried source, and no ID is both.
+ */
+function joinedCycle(main: ReadMap, side: ReadMap): Failure | null {
+  const references = [
+    ['nodes', main],
+    ['sourceNodes', side],
+  ] as const;
+  const held = references.flatMap(([name, { read }]) => {
+    const byId = new Map(read);
+    return read.flatMap(([key, node]) => {
+      if (node.type !== 'instance') return [];
+      let up = byId.get(node.parent);
+      while (up !== undefined && up.type !== 'symbol') up = byId.get(up.parent);
+      return up === undefined ? [] : [{ name, key, holder: up.id, target: node.symbol }];
+    });
+  });
+  const found = cyclicReference(held);
+  return found === null
+    ? null
+    : fail('document.symbol-cycle', mapPath(found.name, found.key, '/symbol'));
 }
 
 /**
@@ -623,8 +662,9 @@ const byCodeUnits = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
  * v5 read with `textOverrides: {}` added, a written one failing at that key; a fill or stroke
  * below v6 read with the v5 rules and its stroke migrated, M4-M1), the reference
  * rules of each map (every carried root a `symbol`), M7-S3 nesting in both maps, every
- * instance in `nodes` naming a copied or carried `symbol`, the model's tree rules
- * (`validateFragmentTree`) on two holder documents, `nodes` then `sourceNodes`, then each custom
+ * instance naming a copied or carried `symbol`, its override keys, the model's tree rules
+ * (`validateFragmentTree`, V122-S2 in each map among them) on two holder documents, `nodes` then
+ * `sourceNodes`, V122-S2 over both maps, then each custom
  * node's extension check in ID order, `nodes` then `sourceNodes`. Paths are into the fragment
  * JSON.
  */
@@ -724,38 +764,47 @@ export function parseFragment(text: string, custom: CustomRules): Fragment | Fai
     checkReferences('nodes', nodes, main, rootSet, false) ??
     checkReferences('sourceNodes', sourceNodes, side, sourceSet, true);
   if (references !== null) return references;
-  const nested = nestingFailure('nodes', main) ?? nestingFailure('sourceNodes', side);
+  const nested =
+    nestingFailure('nodes', main, schemaVersion as number) ??
+    nestingFailure('sourceNodes', side, schemaVersion as number);
   if (nested !== null) return nested;
-  // Every instance names a copied symbol or a carried source.
+  // Every instance, a carried source's included (V122-C5), names a copied symbol or a carried
+  // source, and its override keys follow M7-T3 and V37-S3 against that source.
   const byId = new Map(main.read);
-  for (const [key, node] of main.read) {
-    if (node.type !== 'instance') continue;
-    if (byId.get(node.symbol)?.type !== 'symbol' && !sourceSet.has(node.symbol)) {
-      return fail('editor.invalid-clipboard', mapPath('nodes', key, '/symbol'));
+  const sideById = new Map(side.read);
+  const maps = [
+    ['nodes', main.read],
+    ['sourceNodes', side.read],
+  ] as const;
+  const holding = (symbol: string) => (byId.get(symbol)?.type === 'symbol' ? byId : sideById);
+  for (const [map, read] of maps) {
+    for (const [key, node] of read) {
+      if (node.type !== 'instance') continue;
+      if (byId.get(node.symbol)?.type !== 'symbol' && !sourceSet.has(node.symbol)) {
+        return fail('editor.invalid-clipboard', mapPath(map, key, '/symbol'));
+      }
     }
   }
   // M7-T3: every override key names a text node of the copied or carried source's subtree.
-  const sideById = new Map(side.read);
-  for (const [key, node] of main.read) {
-    if (node.type !== 'instance') continue;
-    const copied = byId.get(node.symbol)?.type === 'symbol';
-    const map = copied ? byId : sideById;
-    for (const name of Object.keys(node.textOverrides)) {
-      if (!inSource(map, name, node.symbol)) {
-        return fail(
-          'document.invalid-symbol',
-          mapPath('nodes', key, `/textOverrides/${pointer([name]).slice(1)}`),
-        );
+  for (const [map, read] of maps) {
+    for (const [key, node] of read) {
+      if (node.type !== 'instance') continue;
+      for (const name of Object.keys(node.textOverrides)) {
+        if (!inSource(holding(node.symbol), name, node.symbol)) {
+          const at = `/textOverrides/${pointer([name]).slice(1)}`;
+          return fail('document.invalid-symbol', mapPath(map, key, at));
+        }
       }
     }
   }
   // V37-S3: every key of `overrides` names a node of the copied or carried source's subtree
   // (the source itself included) and every field applies to it.
-  for (const [key, node] of main.read) {
-    if (node.type !== 'instance' || node.overrides === undefined) continue;
-    const map = byId.get(node.symbol)?.type === 'symbol' ? byId : sideById;
-    const failed = overrideFailure(map, node.symbol, node.overrides);
-    if (failed !== null) return fail('editor.invalid-clipboard', mapPath('nodes', key, failed));
+  for (const [map, read] of maps) {
+    for (const [key, node] of read) {
+      if (node.type !== 'instance' || node.overrides === undefined) continue;
+      const failed = overrideFailure(holding(node.symbol), node.symbol, node.overrides);
+      if (failed !== null) return fail('editor.invalid-clipboard', mapPath(map, key, failed));
+    }
   }
 
   // The model's tree rules, each map on its own holder page, never one merged node map.
@@ -776,6 +825,8 @@ export function parseFragment(text: string, custom: CustomRules): Fragment | Fai
   if ('ok' in validated) return validated;
   const validatedSources = treeRules('sourceNodes', side, [...sourceSet], images);
   if ('ok' in validatedSources) return validatedSources;
+  const cyclic = joinedCycle(main, side);
+  if (cyclic !== null) return cyclic;
   // V32-E3: the table holds only the entries the nodes and the carried sources name; one nothing
   // names is `document.invalid-field` at its entry, so a paste merges no unnamed entry.
   if (images !== undefined) {
@@ -877,7 +928,7 @@ function contentText(nodes: readonly NodeV8[]): string {
 type Resolution =
   | Readonly<{ kind: 'copied' }>
   | Readonly<{ kind: 'linked' }>
-  | Readonly<{ kind: 'detached'; source: SymbolNodeV8; expansion: Expansion | null }>;
+  | Readonly<{ kind: 'detached'; source: SymbolNodeV8; planned: Detachment | null }>;
 
 /** The scene nodes the instances of `page` and of the whole document add (section 4.1). */
 function expandedCounts(
@@ -898,60 +949,128 @@ function expandedCounts(
   return { page: onPage, total };
 }
 
+/** What a paste does with an instance of one source of the fragment (section 6). */
+type SourceChoice = Resolution['kind'];
+
 /**
- * Each instance of `fragment.nodes`, in fragment order (`order`), resolved against `document`:
- * to the copy of its copied source; else linked to the carried source's ID when `document` has a
- * `symbol` of that ID and either rule (1) holds for that ID (`links`: this editor's own
- * clipboard, same generation, default ID source, and no command has drawn the ID since the
- * copy) or the symbol's content serializes equal to the carried subtree (rule (2)); else
- * detached, with its expansion from the carried subtree (null when invalid, M7-X3). Before any
- * expansion, each detached instance counts the scene nodes it would add as an instance against
- * the caps of section 4.1, on top of the target page's and the document's instances: the first
- * that crosses one fails the paste with `editor.expansion-limit` at its fragment path, and the
- * instances after it are not resolved further.
+ * The choice for each source a fragment instance names, at any level (V122-C5): `copied` when the
+ * source is among the copied nodes; else `linked` when `document` has a `symbol` of the carried
+ * source's ID and either rule (1) holds for that ID (`links`: this editor's own clipboard, same
+ * generation, default ID source, and no command has drawn the ID since the copy) or rule (2)
+ * does: its content, and that of every source it reaches in the fragment, serializes equal to the
+ * document's symbol of the same ID; else `detached`.
+ */
+function sourceChoices(
+  document: DocumentV8,
+  fragment: Fragment,
+  links: ReadonlySet<string>,
+): (symbol: string) => SourceChoice {
+  const tree = documentTree(document);
+  const choices = new Map<string, SourceChoice>();
+  const equal = new Map<string, boolean>();
+  const isEqual = (symbol: string, nodes: readonly NodeV8[]) => {
+    let same = equal.get(symbol);
+    if (same === undefined) {
+      const local = () => subtree(tree, symbol).map((id) => document.nodes[id]!);
+      same = tree.node(symbol)?.type === 'symbol' && contentText(local()) === contentText(nodes);
+      equal.set(symbol, same);
+    }
+    return same;
+  };
+  const matches = (source: string) => {
+    // A source added during the walk is visited by it.
+    const reached = new Set([source]);
+    for (const symbol of reached) {
+      const nodes = sourceSubtree(fragment, symbol);
+      if (!isEqual(symbol, nodes)) return false;
+      for (const node of nodes) if (node.type === 'instance') reached.add(node.symbol);
+    }
+    return true;
+  };
+  return (symbol) => {
+    let choice = choices.get(symbol);
+    if (choice === undefined) {
+      if (Object.hasOwn(fragment.nodes, symbol)) choice = 'copied';
+      else if (tree.node(symbol)?.type !== 'symbol') choice = 'detached';
+      else choice = links.has(symbol) || matches(symbol) ? 'linked' : 'detached';
+      choices.set(symbol, choice);
+    }
+    return choice;
+  };
+}
+
+/** The nodes of source `symbol` of a fragment, copied or carried, in pre-order. */
+function sourceSubtree(fragment: Fragment, symbol: string): NodeV8[] {
+  return subtreeOf(
+    Object.hasOwn(fragment.nodes, symbol) ? fragment.nodes : fragment.sourceNodes,
+    symbol,
+  );
+}
+
+/**
+ * What an instance of each source of a fragment adds, through nested instances and without
+ * expanding any: its scene nodes (V122-S4, saturated above the caps) and its tree levels (V122-S3).
+ */
+function fragmentSizes(fragment: Fragment) {
+  const nodesOf = sourceMemo<readonly NodeV8[]>((symbol) => sourceSubtree(fragment, symbol), []);
+  const byId = sourceMemo<ReadonlyMap<string, NodeV8>>(
+    (symbol) => new Map(nodesOf(symbol).map((node) => [node.id, node])),
+    new Map(),
+  );
+  const added = (instance: InstanceNodeV8, content: number) =>
+    content + overrideExtra(instance, (id) => byId(instance.symbol).get(id));
+  const count = sourceMemo<number>((symbol, inner) => {
+    const [root, ...rest] = nodesOf(symbol) as [SymbolNodeV8, ...NodeV8[]];
+    let sum = frameSceneCount(root.fills, nodeStrokes(root), root.effects) + sceneCount(rest);
+    for (const node of rest) if (node.type === 'instance') sum += added(node, inner(node.symbol));
+    return Math.min(sum, MAX_EXPANDED_NODES_TOTAL + 1);
+  }, 0);
+  const height = sourceMemo<number>((symbol, inner) => {
+    const depth = new Map([[symbol, 0]]);
+    let most = 0;
+    for (const node of nodesOf(symbol)) {
+      const at = node.id === symbol ? 0 : depth.get(node.parent)! + 1;
+      depth.set(node.id, at);
+      most = Math.max(most, node.type === 'instance' ? at + inner(node.symbol) : at);
+    }
+    return most;
+  }, 0);
+  return { added: (node: InstanceNodeV8) => added(node, count(node.symbol)), height };
+}
+
+/**
+ * Each instance of `fragment.nodes`, in fragment order (`order`), resolved against `document` by
+ * `choose`; a detached one with its expansion from the carried subtree (null when invalid, M7-X3),
+ * its nested instances detached in turn by the same choice (V122-C5). Before any expansion, each
+ * detached instance counts the scene nodes it would add as an instance against the caps of section
+ * 4.1, on top of the target page's and the document's instances: the first that crosses one fails
+ * the paste with `editor.expansion-limit` at its fragment path, and the instances after it are not
+ * resolved further. One whose content alone passes the tree depth fails before it is expanded too,
+ * since the expansion recurses once per nested level (V122-S3).
  */
 function resolveInstances(
   document: DocumentV8,
   fragment: Fragment,
   order: readonly string[],
-  links: ReadonlySet<string>,
+  choose: (symbol: string) => SourceChoice,
   context: EditContext,
   custom: CustomRules,
 ): Map<string, Resolution> | Failure {
   const resolved = new Map<string, Resolution>();
-  const matches = new Map<string, boolean>();
-  const carriedOf = new Map<string, { nodes: NodeV8[]; count: number }>();
-  const tree = documentTree(document);
   const check = (n: NodeV8) => custom.check(n);
+  const sizes = fragmentSizes(fragment);
   let counts: { page: number; total: number } | null = null;
   const detached: string[] = [];
   for (const key of order) {
     const node = fragment.nodes[key]!;
     if (node.type !== 'instance') continue;
-    if (Object.hasOwn(fragment.nodes, node.symbol)) {
-      resolved.set(key, { kind: 'copied' });
+    const kind = choose(node.symbol);
+    if (kind !== 'detached') {
+      resolved.set(key, { kind });
       continue;
     }
-    let carried = carriedOf.get(node.symbol);
-    if (carried === undefined) {
-      const nodes = subtreeOf(fragment.sourceNodes, node.symbol);
-      const root = nodes[0] as SymbolNodeV8;
-      const count =
-        frameSceneCount(root.fills, nodeStrokes(root), root.effects) + sceneCount(nodes.slice(1));
-      carried = { nodes, count };
-      carriedOf.set(node.symbol, carried);
-    }
-    if (tree.node(node.symbol)?.type === 'symbol') {
-      let match = links.has(node.symbol) || matches.get(node.symbol);
-      if (match === undefined) {
-        const local = subtree(tree, node.symbol).map((id) => document.nodes[id]!);
-        match = contentText(local) === contentText(carried.nodes);
-        matches.set(node.symbol, match);
-      }
-      if (match) {
-        resolved.set(key, { kind: 'linked' });
-        continue;
-      }
+    if (sizes.height(node.symbol) > MAX_TREE_DEPTH) {
+      return fail('document.invalid-field', mapPath('nodes', key, '/parent'));
     }
     // The caps, before this instance is expanded.
     counts ??= expandedCounts(
@@ -959,8 +1078,7 @@ function resolveInstances(
       context.activePage,
       context.expansions ?? new ExpansionCache(check),
     );
-    const carriedById = new Map(carried.nodes.map((n) => [n.id, n]));
-    const added = carried.count + overrideExtra(node, (id) => carriedById.get(id));
+    const added = sizes.added(node);
     counts.page += added;
     counts.total += added;
     if (counts.page > MAX_EXPANDED_NODES || counts.total > MAX_EXPANDED_NODES_TOTAL) {
@@ -969,7 +1087,9 @@ function resolveInstances(
     detached.push(key);
   }
   if (detached.length === 0) return resolved;
-  // One holder for every detached instance, each under a key no valid ID has (U+0000).
+  // One holder for every detached instance, each under a key no valid ID has (U+0000). It holds
+  // the carried sources only: an instance of a copied one stays an instance, and its content is
+  // checked in the pasted document.
   const holderNodes: Record<string, NodeV8> = Object.fromEntries(
     Object.entries(fragment.sourceNodes),
   );
@@ -983,14 +1103,15 @@ function resolveInstances(
     nodes: holderNodes,
   };
   const cache = new ExpansionCache(check);
+  const sourceOf = (symbol: string) => fragment.sourceNodes[symbol] as SymbolNodeV8;
   detached.forEach((key, i) => {
     const node = fragment.nodes[key] as InstanceNodeV8;
     const result = cache.expand(holder, `\u0000${i}`);
-    resolved.set(key, {
-      kind: 'detached',
-      source: carriedOf.get(node.symbol)!.nodes[0] as SymbolNodeV8,
-      expansion: result?.ok === true ? result.expansion : null,
-    });
+    const planned =
+      result?.ok === true
+        ? detachment(node, result.expansion, sourceOf, (symbol) => choose(symbol) === 'detached')
+        : null;
+    resolved.set(key, { kind: 'detached', source: sourceOf(node.symbol), planned });
   });
   return resolved;
 }
@@ -1057,8 +1178,8 @@ export function pasteTargetOf(document: DocumentV8, context: EditContext): strin
  * the copy of its copied source, else is linked to its carried source or pasted detached
  * (M7-Q9 (a), M7 contract, section 6). Every check, the target's tree and clip depth included,
  * runs on a build with placeholder IDs first, so a failed paste draws no ID (S8); IDs are then
- * drawn root by root in paint order, each subtree in pre-order, a detached instance's expansion
- * right after the instance in the source's pre-order. Failures inside a pasted node are
+ * drawn root by root in paint order, each subtree in pre-order, a detached instance's copies
+ * right after the instance in the source's pre-order, nested detached ones likewise (V122-C5). Failures inside a pasted node are
  * reported at its fragment path (a detached copy's at its carried node in `sourceNodes`).
  */
 export function paste(
@@ -1085,7 +1206,8 @@ export function paste(
   // for the carried IDs no command has drawn since the copy.
   const own = typeof context.clipboard === 'string' && source === context.clipboard;
   const links = (own ? context.clipboardLinks : undefined) ?? new Set<string>();
-  const resolved = resolveInstances(document, fragment, originals, links, context, custom);
+  const choose = sourceChoices(document, fragment, links);
+  const resolved = resolveInstances(document, fragment, originals, choose, context, custom);
   if ('ok' in resolved) return resolved;
 
   // V32-E3: the fragment's image entries join the table; an entry under a key the document holds
@@ -1128,98 +1250,70 @@ export function paste(
       : relocate(frame, node.rotation, IDENTITY, 0, space.matrix, space.rotation);
   };
 
-  const expansionOf = (id: string): Expansion | null => {
+  const plannedOf = (id: string): Detachment | null => {
     const how = resolved.get(id);
-    return how?.kind === 'detached' ? how.expansion : null;
+    return how?.kind === 'detached' ? how.planned : null;
   };
   // The ID order, as the fragment path a failure inside each copy is reported at: each root in
-  // pre-order, a detached instance followed by its expansion in the source's pre-order.
+  // pre-order, a detached instance followed by its copies in the order of `detachedOriginals`.
   const slots: string[] = [];
   for (const id of originals) {
     slots.push(mapPath('nodes', id));
-    for (const key of expansionOf(id)?.nodes.keys() ?? []) {
-      slots.push(mapPath('sourceNodes', key));
-    }
+    const planned = plannedOf(id);
+    if (planned === null) continue;
+    for (const key of detachedOriginals(planned)) slots.push(mapPath('sourceNodes', key));
   }
   const siblings = childrenOf(tree, target);
   const build = (ids: readonly string[]): EditResult => {
     const copyOf = new Map<string, string>();
-    const expandedCopyOf = new Map<string, Map<string, string>>();
+    const firstSlot = new Map<string, number>();
     let next = 0;
     for (const id of originals) {
       copyOf.set(id, ids[next++]!);
-      const map = new Map<string, string>();
-      for (const key of expansionOf(id)?.nodes.keys() ?? []) map.set(key, ids[next++]!);
-      expandedCopyOf.set(id, map);
+      firstSlot.set(id, next);
+      const planned = plannedOf(id);
+      if (planned !== null) next += detachedOriginals(planned).length;
     }
+    // With its source copied, an instance refers to the copy, and its overrides name the copies of
+    // the source's nodes; a linked one keeps its source and keys (M6a contract, section 9, M7-T3).
+    const link = (node: InstanceNodeV8): InstanceNodeV8 =>
+      choose(node.symbol) === 'copied'
+        ? {
+            ...node,
+            symbol: copyOf.get(node.symbol)!,
+            textOverrides: remappedOverrides(node.textOverrides, copyOf),
+            ...(node.overrides === undefined
+              ? {}
+              : { overrides: remappedOverrides(node.overrides, copyOf) }),
+          }
+        : node;
     const draft = new Draft(document);
     draft.setImages(merged);
     for (const id of originals) {
       const node = fragment.nodes[id]!;
       const root = rootSet.has(id);
-      const copy: Record<string, unknown> = {
-        ...node,
-        id: copyOf.get(id)!,
-        parent: root ? target : copyOf.get(node.parent)!,
-      };
-      if (isContainer(node)) copy.children = node.children.map((child) => copyOf.get(child)!);
+      const own = copyOf.get(id)!;
+      const parent = root ? target : copyOf.get(node.parent)!;
       const how = resolved.get(id);
-      if (how?.kind === 'copied') {
-        // With its source, the copy's overrides name the copies of the source's text nodes; a
-        // linked copy keeps its keys, and a detached one takes the overrides in its expansion
-        // (M6a contract, section 9, M7-T3).
-        const instance = node as InstanceNodeV8;
-        copy.symbol = copyOf.get(instance.symbol)!;
-        copy.textOverrides = remappedOverrides(instance.textOverrides, copyOf);
-        if (instance.overrides !== undefined) {
-          copy.overrides = remappedOverrides(instance.overrides, copyOf);
-        }
-      }
       if (how?.kind === 'detached') {
         // A frame as `detachInstances` makes one (section 5.2), from the carried subtree; with
         // an invalid expansion the trial builds it empty, and the paste fails after it.
-        const map = expandedCopyOf.get(id)!;
-        for (const [key, expanded] of how.expansion?.nodes ?? []) {
-          const inner: Record<string, unknown> = {
-            ...expanded,
-            id: map.get(key)!,
-            // The source's direct children name the source; their copies name the frame.
-            parent: expanded.parent === how.source.id ? copy.id : map.get(expanded.parent)!,
-          };
-          if (isContainer(expanded)) {
-            inner.children = expanded.children.map((child) => map.get(child)!);
-          }
-          draft.setDetached(inner as NodeV8);
-        }
-        delete copy.symbol;
-        delete copy.textOverrides;
-        delete copy.overrides;
-        // V67-E4: the expansion and the appearance below are mirrored already.
-        delete copy.flipX;
-        delete copy.flipY;
-        Object.assign(copy, {
-          type: 'frame',
-          // The effective opacity, as `detachInstances` writes it (MVP M4 contract, section 5).
-          opacity: node.opacity * how.source.opacity,
-          children: (how.expansion?.children ?? []).map((child) => map.get(child)!),
-          // V35-S4: the instance keeps its own mode; the source's fills, border and radii, or the
-          // instance's override of them (V37-X1).
-          ...sourceAppearance(node as InstanceNodeV8, how.source),
-          // E41-S10: the effects the instance drew with, its own or else its source's.
-          effects: node.effects.length > 0 ? node.effects : how.source.effects,
-          // V-38 contract, V38-S2: the source's layout grids.
-          ...(how.source.layoutGrids === undefined ? {} : { layoutGrids: how.source.layoutGrids }),
-          // V84-E4: and whether its content shows outside.
-          ...(isOpen(how.source) ? { clipContent: false as const } : {}),
-          // V39-E4: as `detachInstances`, the source's paint bindings and the instance's own.
-          ...detachedBindings(how.source, node as InstanceNodeV8),
-        });
+        let slot = firstSlot.get(id)!;
+        const frame =
+          how.planned === null
+            ? detachedFrame(node as InstanceNodeV8, how.source, own, parent, [])
+            : detachInto(draft, how.planned, own, parent, () => ids[slot++]!, link);
+        draft.setDetached(root ? { ...frame, ...place(node) } : frame);
+        continue;
       }
-      // A root's mapped placement and a detached frame are validated again; the rest is as the
-      // fragment checks left it.
-      const placed = (root ? { ...copy, ...place(node) } : copy) as NodeV8;
-      if (how?.kind === 'detached') draft.setDetached(placed);
-      else if (root) draft.set(placed);
+      const copy: Record<string, unknown> = {
+        ...(node.type === 'instance' ? link(node) : node),
+        id: own,
+        parent,
+      };
+      if (isContainer(node)) copy.children = node.children.map((child) => copyOf.get(child)!);
+      // A root's mapped placement is validated again; the rest is as the fragment checks left it.
+      if (root) draft.set({ ...copy, ...place(node) } as NodeV8);
       else draft.setChecked(copy as NodeV8, true);
     }
     const copies = fragment.roots.map((id) => copyOf.get(id)!);
@@ -1235,7 +1329,7 @@ export function paste(
   // in the source deletion rule (section 5.4), at the instance's fragment path.
   for (const id of originals) {
     const how = resolved.get(id);
-    if (how?.kind === 'detached' && how.expansion === null) {
+    if (how?.kind === 'detached' && how.planned === null) {
       return fail('editor.invalid-expansion', mapPath('nodes', id));
     }
   }

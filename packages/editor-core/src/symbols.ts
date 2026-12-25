@@ -30,100 +30,185 @@ import type { DocumentCommand, IdSource } from './types.js';
 // IDs. Every check runs on a build with placeholder IDs first, so a failed command draws no ID;
 // IDs follow the instances in `pages` order, then page-tree pre-order, each expansion in the
 // source's pre-order.
+//
+// A nested instance among the copies stays an instance of its own source (V122-C3), unless the
+// same command removes that source or a paste cannot link it: then it is detached in turn, to any
+// level, its copies directly after it in the ID order (V122-C4, C5).
 
-type Plan = Readonly<{
-  instances: readonly string[];
-  expansions: readonly Expansion[];
-  /** The source node of each copy, in ID order. */
-  originals: readonly string[];
+/** An instance to detach: a document or fragment node, or a mapped copy inside an expansion. */
+export type Detachment = Readonly<{
+  instance: InstanceNodeV8;
+  source: SymbolNodeV8;
+  expansion: Expansion;
+  /** The instances of `expansion.nodes` detached in turn, by ID. */
+  nested: ReadonlyMap<string, Detachment>;
 }>;
 
+/**
+ * The detachment of `instance` with its `expansion`: `sourceOf` gives a source by its ID, and a
+ * nested instance is detached in turn when `inTurn` holds for its source. One level of recursion
+ * per nested level, which V122-S3 bounds.
+ */
+export function detachment(
+  instance: InstanceNodeV8,
+  expansion: Expansion,
+  sourceOf: (id: string) => SymbolNodeV8,
+  inTurn: (source: string) => boolean,
+): Detachment {
+  const nested = new Map<string, Detachment>();
+  for (const [id, inner] of expansion.nested) {
+    const node = expansion.nodes.get(id) as InstanceNodeV8;
+    if (inTurn(node.symbol)) nested.set(id, detachment(node, inner, sourceOf, inTurn));
+  }
+  return { instance, source: sourceOf(instance.symbol), expansion, nested };
+}
+
+/**
+ * The source node of each copy of `planned`, in ID order: the source's pre-order, the copies of an
+ * instance detached in turn directly after it (the pre-order of the finished tree).
+ */
+export function detachedOriginals(planned: Detachment): string[] {
+  const out: string[] = [];
+  for (const id of planned.expansion.nodes.keys()) {
+    out.push(id);
+    const inner = planned.nested.get(id);
+    if (inner !== undefined) for (const key of detachedOriginals(inner)) out.push(key);
+  }
+  return out;
+}
+
+/**
+ * Writes the copies of `planned` into `draft`, their IDs from `next` in the order of
+ * `detachedOriginals`, and returns the frame that takes the instance's place, with ID `id` in
+ * `parent`. `link` gives a nested instance that stays one its place in the target document.
+ */
+export function detachInto(
+  draft: Draft,
+  planned: Detachment,
+  id: string,
+  parent: string,
+  next: () => string,
+  link: (nested: InstanceNodeV8) => InstanceNodeV8 = (nested) => nested,
+): NodeV8 {
+  const { instance, source, expansion, nested } = planned;
+  const copyOf = new Map<string, string>();
+  const frames = new Map<string, NodeV8>();
+  // A container comes before its children, so every parent has its ID.
+  const parentOf = (node: NodeV8) =>
+    // The source's direct children name the source; their copies name the frame.
+    node.parent === source.id ? id : copyOf.get(node.parent)!;
+  for (const [key, node] of expansion.nodes) {
+    const own = next();
+    copyOf.set(key, own);
+    const inner = nested.get(key);
+    if (inner !== undefined) {
+      frames.set(key, detachInto(draft, inner, own, parentOf(node), next, link));
+    }
+  }
+  for (const [key, node] of expansion.nodes) {
+    const frame = frames.get(key);
+    if (frame !== undefined) {
+      draft.setDetached(frame);
+      continue;
+    }
+    const copy: Record<string, unknown> = {
+      ...(node.type === 'instance' ? link(node) : node),
+      id: copyOf.get(key)!,
+      parent: parentOf(node),
+    };
+    if (isContainer(node)) copy.children = node.children.map((child) => copyOf.get(child)!);
+    draft.setDetached(copy as NodeV8);
+  }
+  return detachedFrame(
+    instance,
+    source,
+    id,
+    parent,
+    expansion.children.map((child) => copyOf.get(child)!),
+  );
+}
+
+/** The frame an instance of `source` becomes (section 5.2), holding `children`. */
+export function detachedFrame(
+  instance: InstanceNodeV8,
+  source: SymbolNodeV8,
+  id: string,
+  parent: string,
+  children: readonly string[],
+): NodeV8 {
+  // V-34 section 4.2: detaching keeps the instance's `layoutSizing` (hug cannot apply),
+  // and V78-E4: its `layoutPosition` and `layoutLimits`.
+  const { layoutSizing: sizing, layoutLimits: limits } = instance as NodeSizing;
+  const kept =
+    sizing === undefined
+      ? {}
+      : {
+          layoutSizing: {
+            horizontal: sizing.horizontal === 'hug' ? 'fixed' : sizing.horizontal,
+            vertical: sizing.vertical === 'hug' ? 'fixed' : sizing.vertical,
+          },
+        };
+  return {
+    ...kept,
+    ...(isAbsolute(instance) ? { layoutPosition: 'absolute' as const } : {}),
+    ...(limits === undefined ? {} : { layoutLimits: limits }),
+    id,
+    name: instance.name,
+    parent,
+    frame: instance.frame,
+    rotation: instance.rotation,
+    constraints: instance.constraints,
+    // The effective opacity, instance × source, so detach keeps the pixels (MVP M4 contract,
+    // section 5, M4-Q15 (a)).
+    opacity: instance.opacity * source.opacity,
+    visible: instance.visible,
+    type: 'frame',
+    children,
+    // The source's fills, border and corner radii (V87-E3), or the instance's override of them
+    // (V37-X1), mirrored by its flips (V67-E4), and the instance's own mode (V35-S4).
+    ...sourceAppearance(instance, source),
+    // The effects the instance draws with (E41-S10): its own, or else its source's.
+    effects: instance.effects.length > 0 ? instance.effects : source.effects,
+    blendMode: instance.blendMode,
+    // V31-S3: detach keeps the instance's lock, as it keeps `visible`.
+    ...(instance.locked === true ? { locked: true } : {}),
+    // V-38 contract, V38-S2: the source's layout grids.
+    ...(source.layoutGrids === undefined ? {} : { layoutGrids: source.layoutGrids }),
+    // V84-E4: and whether its content shows outside.
+    ...(isOpen(source) ? { clipContent: false as const } : {}),
+    // V39-E4: the frame carries the source's paint bindings and the instance's own; the
+    // draft drops those that no longer hold (an opacity binding unless the product equals it).
+    ...detachedBindings(source, instance),
+  };
+}
+
+/** The detachments of `instances`, their nested instances of a `gone` source detached in turn. */
 function plan(
   document: DocumentV8,
   instances: readonly string[],
+  gone: ReadonlySet<string>,
   cache: ExpansionCache,
-): Plan | Failure {
-  const expansions: Expansion[] = [];
-  const originals: string[] = [];
+): readonly Detachment[] | Failure {
+  const planned: Detachment[] = [];
   for (const id of instances) {
     const result = cache.expand(document, id);
     // Every instance of a valid document names a source, so `result` is never null here.
     if (result === null) return fail('editor.invalid-expansion', nodePath(id));
     if (!result.ok) return fail(result.code, result.path);
-    expansions.push(result.expansion);
-    originals.push(...result.expansion.nodes.keys());
+    planned.push(
+      detachment(
+        document.nodes[id] as InstanceNodeV8,
+        result.expansion,
+        (source) => document.nodes[source] as SymbolNodeV8,
+        (source) => gone.has(source),
+      ),
+    );
   }
-  return { instances, expansions, originals };
-}
-
-/** Turns each planned instance into its detached frame in `draft`, the copies taking `ids`. */
-function detach(draft: Draft, document: DocumentV8, planned: Plan, ids: readonly string[]): void {
-  let next = 0;
-  planned.instances.forEach((id, i) => {
-    const instance = document.nodes[id] as InstanceNodeV8;
-    const source = document.nodes[instance.symbol] as SymbolNodeV8;
-    const { children, nodes } = planned.expansions[i]!;
-    const copyOf = new Map<string, string>();
-    for (const key of nodes.keys()) copyOf.set(key, ids[next++]!);
-    for (const [key, node] of nodes) {
-      const copy: Record<string, unknown> = {
-        ...node,
-        id: copyOf.get(key)!,
-        // The source's direct children name the source; their copies name the frame.
-        parent: node.parent === source.id ? id : copyOf.get(node.parent)!,
-      };
-      if (isContainer(node)) copy.children = node.children.map((child) => copyOf.get(child)!);
-      draft.setDetached(copy as NodeV8);
-    }
-    // V-34 section 4.2: detaching keeps the instance's `layoutSizing` (hug cannot apply),
-    // and V78-E4: its `layoutPosition` and `layoutLimits`.
-    const { layoutSizing: sizing, layoutLimits: limits } = instance as NodeSizing;
-    const kept =
-      sizing === undefined
-        ? {}
-        : {
-            layoutSizing: {
-              horizontal: sizing.horizontal === 'hug' ? 'fixed' : sizing.horizontal,
-              vertical: sizing.vertical === 'hug' ? 'fixed' : sizing.vertical,
-            },
-          };
-    draft.setDetached({
-      ...kept,
-      ...(isAbsolute(instance) ? { layoutPosition: 'absolute' as const } : {}),
-      ...(limits === undefined ? {} : { layoutLimits: limits }),
-      id,
-      name: instance.name,
-      parent: instance.parent,
-      frame: instance.frame,
-      rotation: instance.rotation,
-      constraints: instance.constraints,
-      // The effective opacity, instance × source, so detach keeps the pixels (MVP M4 contract,
-      // section 5, M4-Q15 (a)).
-      opacity: instance.opacity * source.opacity,
-      visible: instance.visible,
-      type: 'frame',
-      children: children.map((child) => copyOf.get(child)!),
-      // The source's fills, border and corner radii (V87-E3), or the instance's override of them (V37-X1), and the
-      // instance's own mode (V35-S4).
-      ...sourceAppearance(instance, source),
-      // The effects the instance draws with (E41-S10): its own, or else its source's.
-      effects: instance.effects.length > 0 ? instance.effects : source.effects,
-      blendMode: instance.blendMode,
-      // V31-S3: detach keeps the instance's lock, as it keeps `visible`.
-      ...(instance.locked === true ? { locked: true } : {}),
-      // V-38 contract, V38-S2: the source's layout grids.
-      ...(source.layoutGrids === undefined ? {} : { layoutGrids: source.layoutGrids }),
-      // V84-E4: and whether its content shows outside.
-      ...(isOpen(source) ? { clipContent: false as const } : {}),
-      // V39-E4: the frame carries the source's paint bindings and the instance's own; the
-      // draft drops those that no longer hold (an opacity binding unless the product equals it).
-      ...detachedBindings(source, instance),
-    });
-  });
+  return planned;
 }
 
 /** The bindings of a detached instance's frame, in V39-S7 order, or none. */
-export function detachedBindings(
+function detachedBindings(
   source: SymbolNodeV8,
   instance: InstanceNodeV8,
 ): { bindings?: Partial<Record<BindingKey, BindingRef>> } {
@@ -138,7 +223,8 @@ export function detachedBindings(
 }
 
 /**
- * Runs an edit that detaches `instances` (in ID order) in the same transaction: `edit` applies
+ * Runs an edit that detaches `instances` (in ID order) in the same transaction, with the nested
+ * instances of the sources `gone` that this would create (V122-C4): `edit` applies
  * the rest of the command to the draft and `complete` finishes and checks it. With instances to
  * detach, the expansions are read first (M7-X3: an invalid one fails the command, after any
  * failure of the edit without the detach, so the section 5.5 order holds), then the whole command
@@ -147,30 +233,44 @@ export function detachedBindings(
 export function withDetach(
   document: DocumentV8,
   instances: readonly string[],
+  gone: ReadonlySet<string>,
   ids: IdSource,
   cache: ExpansionCache,
   edit: (draft: Draft) => void,
   complete: (draft: Draft) => EditResult,
 ): EditResult {
-  const build = (planned: Plan | null, drawn: readonly string[]) => {
+  const build = (planned: readonly Detachment[], drawn: readonly string[]) => {
     const draft = new Draft(document);
-    if (planned !== null) detach(draft, document, planned, drawn);
+    let at = 0;
+    for (const each of planned) {
+      const { id, parent } = each.instance;
+      draft.setDetached(detachInto(draft, each, id, parent, () => drawn[at++]!));
+    }
     edit(draft);
     return complete(draft);
   };
-  if (instances.length === 0) return build(null, []);
-  const planned = plan(document, instances, cache);
+  if (instances.length === 0) return build([], []);
+  const planned = plan(document, instances, gone, cache);
   if ('ok' in planned) {
-    const alone = build(null, []);
+    const alone = build([], []);
     return alone.ok ? planned : alone;
   }
-  const placeholders = placeholderIds(document, planned.originals.length);
+  const originals = planned.flatMap(detachedOriginals);
+  const placeholders = placeholderIds(document, originals.length);
   const trial = build(planned, placeholders);
   // A failure in a copy is reported at its source node, as `duplicateNodes` reports originals.
-  if (!trial.ok) return remapFailure(trial, placeholders, planned.originals);
-  const drawn = drawIds(document, ids, planned.originals.length);
+  if (!trial.ok) return remapFailure(trial, placeholders, originals);
+  const drawn = drawIds(document, ids, originals.length);
   if (drawn === null) return fail('editor.duplicate-id');
   return build(planned, drawn);
+}
+
+/** The sources among the nodes of `removed`. */
+export function removedSources(
+  document: DocumentV8,
+  removed: ReadonlySet<string>,
+): ReadonlySet<string> {
+  return new Set([...removed].filter((id) => nodeOf(document, id)?.type === 'symbol'));
 }
 
 /**
@@ -179,10 +279,7 @@ export function withDetach(
  * in `pages` order then page-tree pre-order. An instance removed too is deleted, not detached.
  */
 export function orphanedInstances(document: DocumentV8, removed: ReadonlySet<string>): string[] {
-  const sources = new Set<string>();
-  for (const id of removed) {
-    if (nodeOf(document, id)?.type === 'symbol') sources.add(id);
-  }
+  const sources = removedSources(document, removed);
   if (sources.size === 0) return [];
   return pageInstances(document)
     .flat()
@@ -219,6 +316,7 @@ export function detachInstances(
   return withDetach(
     document,
     instances,
+    new Set(),
     context.ids,
     cache,
     () => {},

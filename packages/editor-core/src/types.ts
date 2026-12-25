@@ -1235,6 +1235,7 @@ export type EditorErrorCode =
   | 'editor.not-a-symbol'
   | 'editor.not-an-instance'
   | 'editor.nested-symbol'
+  | 'editor.symbol-cycle'
   | 'editor.invalid-expansion'
   | 'editor.expansion-limit'
   // MVP M6a contract, sections 5 and 6.1.

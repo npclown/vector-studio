@@ -9,6 +9,7 @@ import type { CopiedStyle } from './copy-style.js';
 import { fail, type AbsoluteStart, type Draft, type Failure, type GestureOrigin } from './draft.js';
 import { expansionFailure, type ExpansionCache } from './expansion.js';
 import type { CustomDefaults, CustomFailure } from './extensions.js';
+import { symbolCycle, type SymbolCycle } from './symbol-cycle.js';
 import type { ScaledAxes, TextLayouter } from './text.js';
 import {
   clipDepthViolation,
@@ -145,15 +146,17 @@ export function inserted<T>(list: readonly T[], index: number, items: readonly T
 
 /**
  * The structural rules checked after a command's document is built, in the section 4.3.1 table
- * order: every touched mask group keeps a path as its first child, then no `symbol` or
- * `instance` lands inside a `symbol` (M7 contract, section 5.3, `editor.nested-symbol` at the
- * first such node's `/parent`), then the clip depth of the subtrees whose ancestry changed.
+ * order: every touched mask group keeps a path as its first child, then no `symbol` lands inside a
+ * `symbol` (M7 contract, section 5.3, `editor.nested-symbol` at the first such node's `/parent`),
+ * then no source reaches itself (`cycle`, V122-S2, `editor.symbol-cycle` at the instance's
+ * `/parent`), then the clip depth of the subtrees whose ancestry changed.
  */
 export function structural(
   document: DocumentV8,
   touched: Iterable<string>,
   clipRoots: readonly string[],
   nestingRoots: readonly string[] = [],
+  cycle: SymbolCycle | null = null,
 ): Failure | null {
   for (const id of touched) {
     const node = nodeOf(document, id);
@@ -164,6 +167,7 @@ export function structural(
   }
   const nested = nestingRoots.length === 0 ? null : nestedSymbolViolation(document, nestingRoots);
   if (nested !== null) return fail('editor.nested-symbol', nodePath(nested, '/parent'));
+  if (cycle !== null) return fail('editor.symbol-cycle', nodePath(cycle.instance, '/parent'));
   // The M7-S5 clip depth of instances follows, in page order, in `success`.
   const deep = clipDepthViolation(documentTree(document), clipRoots, false);
   return deep === null ? null : fail('editor.clip-depth', nodePath(deep, '/parent'));
@@ -172,13 +176,15 @@ export function structural(
 /**
  * The rules every command's result passes after `Draft.finish`, in the M1 section 4.3.1 order
  * extended by the M7 contract, section 5.5: the M7-S5 tree depth of the instances the change can
- * deepen (`document.invalid-field`), the structural rules (mask source, nesting, the clip depth
- * of the changed subtrees), the M7-S5 clip depth of the instances the change can deepen
+ * deepen (`document.invalid-field`), the structural rules (mask source, nesting, reference
+ * cycles, the clip depth of the changed subtrees), the M7-S5 clip depth of the instances the change can deepen
  * (`editor.clip-depth`), the isolation count of the change (`editor.isolation-depth`, MVP M4
  * contract, section 4.3), then every expansion's validity and the caps. The depth checks visit
  * only the instances of `symbolChange` (section 5.3): those in a created, reparented or retyped
  * subtree and every instance that reaches a source that holds one, in one or several steps
- * (V122-S3), so a change that adds nothing to a source and moves no instance checks none.
+ * (V122-S3), so a change that adds nothing to a source and moves no instance checks none. A
+ * reference cycle (V122-S2) is looked for first, since the depths are finite only without one; when
+ * there is one the depth checks are skipped and it is reported at its place among the rules.
  */
 export function success(
   document: DocumentV8 | Failure,
@@ -189,7 +195,8 @@ export function success(
   if ('ok' in document) return document;
   const change = symbolChange(draft.base, document, draft.touched);
   const tree = documentTree(document);
-  const tall = instanceTreeViolation(tree, change.instances);
+  const cycle = symbolCycle(document, change.references);
+  const tall = cycle === null ? instanceTreeViolation(tree, change.instances) : null;
   if (tall !== null) return fail('document.invalid-field', nodePath(tall, '/parent'));
   // V109-R5b: a rectangle's or ellipse's first inner shadow with spread adds a clip level.
   const spread = spreadClipChange(draft.base, document, draft.touched);
@@ -198,6 +205,7 @@ export function success(
     draft.touched,
     spread.roots.length === 0 ? clipRoots : [...clipRoots, ...spread.roots],
     change.roots,
+    cycle,
   );
   if (rejected !== null) return rejected;
   const deep = instanceClipViolation(

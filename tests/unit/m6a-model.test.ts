@@ -467,9 +467,10 @@ describe('M6a-A01 malformed text documents (M6a-S1 to M6a-S4)', () => {
       );
     }
     expect(MAX_TEXT_LENGTH).toBe(16_384);
-    // V-37 adds `document.invalid-variant` after the M7 code, V-121 `document.newer-version`.
-    expect(DOCUMENT_ERROR_CODES.at(-3)).toBe('document.invalid-symbol');
-    expect(DOCUMENT_ERROR_CODES).toHaveLength(12);
+    // V-37 adds `document.invalid-variant` after the M7 code, V-121 `document.newer-version`,
+    // V-122 `document.symbol-cycle`.
+    expect(DOCUMENT_ERROR_CODES.at(-4)).toBe('document.invalid-symbol');
+    expect(DOCUMENT_ERROR_CODES).toHaveLength(13);
   });
 });
 
@@ -682,7 +683,8 @@ describe('M6a-A01 check order (section 2)', () => {
       i: { ...base('i', 's'), type: 'instance', symbol: 's', textOverrides: {} },
       t: textNode('t', 's'),
     };
-    fails(document(both, ['s']), '/nodes/i/parent', 'document.invalid-symbol');
+    // The instance of the symbol that holds it: V122-S2 since V122-S1.
+    fails(document(both, ['s']), '/nodes/i/symbol', 'document.symbol-cycle');
   });
 });
 

@@ -380,12 +380,8 @@ describe('createSymbol (M7-A07)', () => {
     fails(setup, command(['s1-f']), { code: 'editor.nested-symbol', path: '/nodes/s1-f/parent' });
     // A wrap inside a source: the failure inside the new symbol is relative to it.
     fails(setup, command(['s1-r', 's1-g']), { code: 'editor.nested-symbol', path: '/parent' });
-    // A wrap of instances or of a source.
-    fails(setup, command(['i3', 'i1']), { code: 'editor.nested-symbol', path: '/nodes/i1/parent' });
+    // A wrap of a source; one of instances is fine since V122-S1 (tests/unit/v122-nested-commands).
     fails(setup, command(['s1']), { code: 'editor.nested-symbol', path: '/nodes/s1/parent' });
-    // A frame holding an instance (in place).
-    ok(setup.target, { type: 'setActivePage', id: 'page-2' });
-    fails(setup, command(['f2']), { code: 'editor.nested-symbol', path: '/nodes/i4/parent' });
   });
 
   it('fails a wrap that puts a frame at clip depth 32, as a symbol clips (section 1.2)', () => {
@@ -542,12 +538,12 @@ describe('createInstance (M7-A07)', () => {
       path: '/frame/width',
     });
     fails(setup, command({ parent: 's1-r' }), { code: 'editor.invalid-parent', path: '/parent' });
-    // Section 5.3: no instance inside a source, at any depth.
-    fails(setup, command({ parent: 's1' }), { code: 'editor.nested-symbol', path: '/parent' });
-    fails(setup, command({ parent: 's1-g' }), { code: 'editor.nested-symbol', path: '/parent' });
+    // V122-S2: no instance of a source inside it, at any depth.
+    fails(setup, command({ parent: 's1' }), { code: 'editor.symbol-cycle', path: '/symbol' });
+    fails(setup, command({ parent: 's1-g' }), { code: 'editor.symbol-cycle', path: '/symbol' });
     fails(setup, command({ symbol: 's1', parent: 's1-f' }), {
-      code: 'editor.nested-symbol',
-      path: '/parent',
+      code: 'editor.symbol-cycle',
+      path: '/symbol',
     });
   });
 
@@ -624,7 +620,7 @@ describe('createInstance (M7-A07)', () => {
     const target = createEditor({ document: JSON.parse(SYMBOLS) as unknown, ids: () => 'i1' });
     const before = text(target);
     expect(run(target, { type: 'createInstance', symbol: 's1', parent: 's1' })).toMatchObject({
-      code: 'editor.nested-symbol',
+      code: 'editor.symbol-cycle',
     });
     expect(run(target, { type: 'createInstance', symbol: 's1' })).toEqual({
       ok: false,
@@ -727,19 +723,19 @@ describe('setNodeProps and setFrames on instances and symbols (M7-A07, section 5
 });
 
 describe('section 5.3 nesting and depth (M7-A08)', () => {
-  it('fails moveNodes of an instance, a source or a container holding one into a source', () => {
+  it('fails moveNodes of an own instance, a source or a container holding one into a source', () => {
     const setup = counted();
     const { target } = setup;
     const move = (ids: string[], parent: string) =>
       ({ type: 'moveNodes', ids, parent, index: 0 }) as Command;
-    fails(setup, move(['i1'], 's1'), { code: 'editor.nested-symbol', path: '/nodes/i1/parent' });
-    fails(setup, move(['i1'], 's1-g'), { code: 'editor.nested-symbol', path: '/nodes/i1/parent' });
+    fails(setup, move(['i1'], 's1'), { code: 'editor.symbol-cycle', path: '/nodes/i1/parent' });
+    fails(setup, move(['i1'], 's1-g'), { code: 'editor.symbol-cycle', path: '/nodes/i1/parent' });
     fails(setup, move(['i3', 'i1'], 's1-f'), {
-      code: 'editor.nested-symbol',
+      code: 'editor.symbol-cycle',
       path: '/nodes/i1/parent',
     });
     const [group] = ok(target, { type: 'groupNodes', ids: ['i1', 'i3'], kind: 'group' });
-    fails(setup, move([group!], 's1'), { code: 'editor.nested-symbol', path: '/nodes/i1/parent' });
+    fails(setup, move([group!], 's1'), { code: 'editor.symbol-cycle', path: '/nodes/i1/parent' });
     ok(target, { type: 'undo' });
     const [other] = ok(target, {
       type: 'createSymbol',
@@ -897,6 +893,7 @@ describe('section 5.3 nesting and depth (M7-A08)', () => {
     if (!resized.ok) throw new Error(resized.code);
     expect(symbolChange(before, resized.document, resized.touched)).toEqual({
       roots: [],
+      references: [],
       instances: [],
     });
     // A node created outside any source: a root, no instance.
@@ -908,6 +905,7 @@ describe('section 5.3 nesting and depth (M7-A08)', () => {
     if (!created.ok) throw new Error(created.code);
     expect(symbolChange(before, created.document, created.touched)).toEqual({
       roots: ['x'],
+      references: [],
       instances: [],
     });
     // A node created inside s1: every instance of s1, on every page, in pages order.
@@ -919,6 +917,7 @@ describe('section 5.3 nesting and depth (M7-A08)', () => {
     if (!inside.ok) throw new Error(inside.code);
     expect(symbolChange(before, inside.document, inside.touched)).toEqual({
       roots: ['x'],
+      references: [],
       instances: ['i1', 'i2', 'i4'],
     });
     expect(documentTree(inside.document).node('x')?.parent).toBe('s1-g');
