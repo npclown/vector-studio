@@ -10,6 +10,7 @@ import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { CanvasContextMenu } from '../../packages/ui/src/context-menu.js';
 import {
+  aimsAtSubmenu,
   contextMenuItems,
   layerMenuItems,
   withSubmenus,
@@ -184,5 +185,37 @@ describe('V117-A02 the markup of the menu', () => {
     expect(html.match(/role="menuitem"/gu)).toHaveLength(17);
     // A plain item carries no popup attributes.
     expect(html).toMatch(/data-testid="context-copy" tabindex="-1"><span>Copy</u);
+  });
+});
+
+describe('V118-A01 a pointer aims at a submenu', () => {
+  const right = { left: 300, right: 520, top: 200, bottom: 400 };
+  const anchor = { x: 200, y: 300 };
+
+  it('holds inside the triangle of the anchor and the near side, with progress toward it', () => {
+    expect(aimsAtSubmenu(anchor, { x: 250, y: 300 }, right)).toBe(true);
+    expect(aimsAtSubmenu(anchor, { x: 290, y: 380 }, right)).toBe(true);
+    expect(aimsAtSubmenu(anchor, { x: 290, y: 215 }, right)).toBe(true);
+    // The corner itself and a point on an edge count.
+    expect(aimsAtSubmenu(anchor, { x: 300, y: 400 }, right)).toBe(true);
+    expect(aimsAtSubmenu(anchor, { x: 250, y: 350 }, right)).toBe(true);
+  });
+
+  it('does not hold outside it, behind the anchor or without sideways progress', () => {
+    expect(aimsAtSubmenu(anchor, { x: 250, y: 360 }, right)).toBe(false);
+    expect(aimsAtSubmenu(anchor, { x: 210, y: 330 }, right)).toBe(false);
+    expect(aimsAtSubmenu(anchor, { x: 200, y: 300 }, right)).toBe(false);
+    expect(aimsAtSubmenu(anchor, { x: 200, y: 340 }, right)).toBe(false);
+    expect(aimsAtSubmenu(anchor, { x: 150, y: 300 }, right)).toBe(false);
+    expect(aimsAtSubmenu(anchor, { x: 320, y: 300 }, right)).toBe(false);
+  });
+
+  it('mirrors for a submenu on the left, and never holds for one the anchor is not beside', () => {
+    const left = { left: 0, right: 180, top: 200, bottom: 400 };
+    expect(aimsAtSubmenu(anchor, { x: 190, y: 310 }, left)).toBe(true);
+    expect(aimsAtSubmenu(anchor, { x: 190, y: 380 }, left)).toBe(false);
+    expect(aimsAtSubmenu(anchor, { x: 210, y: 300 }, left)).toBe(false);
+    const over = { left: 150, right: 370, top: 200, bottom: 400 };
+    expect(aimsAtSubmenu(anchor, { x: 250, y: 300 }, over)).toBe(false);
   });
 });

@@ -16,9 +16,11 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
   type FocusEvent as ReactFocusEvent,
+  type PointerEvent as ReactPointerEvent,
 } from 'react';
 import {
   contextClickSelects,
+  aimsAtSubmenu,
   contextMenuItems,
   withSubmenus,
   type ContextMenuItem,
@@ -134,6 +136,9 @@ type ContextMenuViewProps = Readonly<{
   onPick: (entry: ContextMenuItem) => void;
 }>;
 
+/** V118-P1: how long, in ms, an item entered on the way to a submenu waits for its turn. */
+const AIM_WAIT = 300;
+
 /** The placing of a menu: CSS px, and the height it may take before it scrolls. */
 type Placing = Readonly<{ left: number; top: number; maxHeight?: number }>;
 
@@ -155,13 +160,15 @@ function ItemButton({
   controls,
   onPick,
   onPointerEnter,
+  onPointerMove,
 }: Readonly<{
   entry: ContextMenuItem;
   /** For an item with a submenu: whether it is open, and then the submenu element's ID. */
   expanded?: boolean;
   controls?: string;
   onPick: () => void;
-  onPointerEnter?: () => void;
+  onPointerEnter?: (event: ReactPointerEvent) => void;
+  onPointerMove?: (event: ReactPointerEvent) => void;
 }>) {
   const submenu = entry.children !== undefined;
   return (
@@ -177,6 +184,7 @@ function ItemButton({
       aria-controls={expanded === true ? controls : undefined}
       onClick={onPick}
       onPointerEnter={onPointerEnter}
+      onPointerMove={onPointerMove}
     >
       <span>{entry.label}</span>
       <span className="vs-menu-shortcut" aria-hidden={submenu ? true : undefined}>
@@ -196,7 +204,9 @@ function ItemButton({
  * An item with a submenu opens it beside itself when the pointer comes over it or it is pressed,
  * and with ArrowRight, Enter or Space, which also move focus to its first enabled item. In the
  * submenu the same keys move between items; ArrowLeft or Escape closes it and returns focus to
- * its item, and Tab closes the whole menu. The pointer over another item of the menu closes it.
+ * its item, and Tab closes the whole menu. The pointer over another item of the menu closes it,
+ * unless the pointer is on its way to the submenu (V118-P1, `aimsAtSubmenu`): then that item
+ * waits until the pointer leaves that way or rests for `AIM_WAIT`.
  */
 export function ContextMenuView({
   at,
@@ -210,6 +220,7 @@ export function ContextMenuView({
   const menu = useRef<HTMLDivElement>(null);
   const submenu = useRef<HTMLDivElement>(null);
   const submenuId = useId();
+  const latestSettle = useRef<(apply: boolean) => void>(() => undefined);
   const [offset, setOffset] = useState<Placing | null>(null);
   const [bounds, setBounds] = useState({ width: Infinity, height: Infinity });
   // The open submenu: its item's test ID, and whether its first item takes focus once placed.
@@ -289,6 +300,9 @@ export function ContextMenuView({
     if (first !== null) menuButtons(submenu.current)[first]?.focus();
     // Only when the submenu is placed.
   }, [subOffset]);
+  // An item that waits has no turn once the submenu it waited on is gone, or the menu is.
+  const openId = open?.testId;
+  useEffect(() => () => latestSettle.current(false), [openId, at]);
   // The document changed under an open submenu so that nothing in it can be picked: it closes,
   // and a focus that went with its buttons returns to the menu.
   const emptied = open !== null && children.length === 0;
@@ -329,7 +343,7 @@ export function ContextMenuView({
     else onClose(true);
     return true;
   };
-  const move = (
+  const moveFocus = (
     event: ReactKeyboardEvent<HTMLDivElement>,
     element: HTMLElement | null,
     states: readonly boolean[],
@@ -359,6 +373,57 @@ export function ContextMenuView({
     }
     setOpen(next === null ? null : { testId: next.testId, focus: false });
   };
+  // V118-P1: where the pointer last was over the open submenu's item, and the item it has entered
+  // since on its way to the submenu, whose turn comes when the pointer stops aiming or waits.
+  const anchor = useRef<Readonly<{ testId: string; x: number; y: number }> | null>(null);
+  const waiting = useRef<Readonly<{ entry: ContextMenuItem; timer: number }> | null>(null);
+  const settle = (apply: boolean) => {
+    const held = waiting.current;
+    if (held === null) return;
+    waiting.current = null;
+    window.clearTimeout(held.timer);
+    if (!apply) return;
+    if (held.entry.children === undefined) leave(held.entry);
+    else leave(held.entry, held.entry.disabled ? null : held.entry);
+  };
+  latestSettle.current = settle;
+  const aiming = (event: ReactPointerEvent): boolean => {
+    const box = submenu.current?.getBoundingClientRect();
+    return (
+      anchor.current !== null &&
+      anchor.current.testId === open?.testId &&
+      box !== undefined &&
+      aimsAtSubmenu(anchor.current, { x: event.clientX, y: event.clientY }, box)
+    );
+  };
+  const setAnchor = (entry: ContextMenuItem, event: ReactPointerEvent) => {
+    anchor.current = { testId: entry.testId, x: event.clientX, y: event.clientY };
+  };
+  const wait = (entry: ContextMenuItem) => {
+    const timer = window.setTimeout(() => latestSettle.current(true), AIM_WAIT);
+    waiting.current = { entry, timer };
+  };
+  /** The pointer came over `entry`, another item than the open submenu's. */
+  const enter = (entry: ContextMenuItem, event: ReactPointerEvent) => {
+    settle(false);
+    if (event.pointerType === 'mouse' && aiming(event)) wait(entry);
+    else if (entry.children === undefined) leave(entry);
+    else leave(entry, entry.disabled ? null : entry);
+  };
+  /**
+   * The pointer moved over an item that waits: its turn comes at once when the pointer stops
+   * aiming, and `AIM_WAIT` after the pointer's last move while it aims.
+   */
+  const move = (event: ReactPointerEvent) => {
+    const held = waiting.current;
+    if (held === null) return;
+    if (!aiming(event)) {
+      settle(true);
+      return;
+    }
+    window.clearTimeout(held.timer);
+    wait(held.entry);
+  };
   /** A held Enter must not pick the first item of the submenu it has just opened. */
   const repeated = (event: ReactKeyboardEvent<HTMLDivElement>): boolean => {
     if (event.key !== 'Enter' || !event.repeat) return false;
@@ -387,7 +452,7 @@ export function ContextMenuView({
       setOpen({ testId: focused.testId, focus: true });
       return;
     }
-    move(event, menu.current, enabled);
+    moveFocus(event, menu.current, enabled);
   };
   const toParent = () => {
     const index = items.findIndex((entry) => entry.testId === open?.testId);
@@ -401,7 +466,7 @@ export function ContextMenuView({
       toParent();
       return;
     }
-    move(
+    moveFocus(
       event,
       submenu.current,
       children.map((entry) => !entry.disabled),
@@ -444,9 +509,10 @@ export function ContextMenuView({
                   key={entry.testId}
                   entry={entry}
                   onPick={() => onPick(entry)}
-                  onPointerEnter={() => {
-                    if (open !== null) leave(entry);
+                  onPointerEnter={(event) => {
+                    if (open !== null) enter(entry, event);
                   }}
+                  onPointerMove={move}
                 />
               ) : (
                 <ItemButton
@@ -455,8 +521,16 @@ export function ContextMenuView({
                   expanded={open?.testId === entry.testId}
                   onPick={() => setOpen({ testId: entry.testId, focus: true })}
                   controls={submenuId}
-                  onPointerEnter={() => {
-                    if (open?.testId !== entry.testId) leave(entry, entry.disabled ? null : entry);
+                  onPointerEnter={(event) => {
+                    if (open?.testId === entry.testId) settle(false);
+                    else if (open !== null) enter(entry, event);
+                    else leave(entry, entry.disabled ? null : entry);
+                    // Its own submenu is open or opening, unless the item waits for its turn.
+                    if (waiting.current === null) setAnchor(entry, event);
+                  }}
+                  onPointerMove={(event) => {
+                    if (waiting.current !== null) move(event);
+                    if (waiting.current === null) setAnchor(entry, event);
                   }}
                 />
               ),
@@ -473,6 +547,7 @@ export function ContextMenuView({
           className="vs-menu vs-context-menu vs-submenu"
           data-testid={`${parent.testId}-menu`}
           onKeyDown={onSubmenuKeyDown}
+          onPointerEnter={() => settle(false)}
           onBlur={keepFocus}
           onContextMenu={(event) => event.preventDefault()}
           style={{ ...placed(subOffset, offset ?? at), zIndex: 21 }}

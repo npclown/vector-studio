@@ -512,6 +512,35 @@ export function withSubmenus(model: ContextMenuModel): ContextMenuModel {
   return shown;
 }
 
+/** A point in CSS px. */
+type MenuPoint = Readonly<{ x: number; y: number }>;
+
+/**
+ * V118-P1: whether a pointer at `point`, which was last over a submenu's item at `anchor`, is on
+ * its way to that submenu: `point` lies in the triangle of `anchor` and the two corners of the
+ * submenu's side that faces the anchor, and not on the anchor's side of the anchor itself. A
+ * submenu that the anchor lies inside, above or below (no side faces it) is never aimed at.
+ */
+export function aimsAtSubmenu(
+  anchor: MenuPoint,
+  point: MenuPoint,
+  submenu: Readonly<{ left: number; right: number; top: number; bottom: number }>,
+): boolean {
+  const x =
+    anchor.x <= submenu.left ? submenu.left : anchor.x >= submenu.right ? submenu.right : null;
+  if (x === null) return false;
+  const corners = [
+    { x, y: submenu.top },
+    { x, y: submenu.bottom },
+  ] as const;
+  const side = (a: MenuPoint, b: MenuPoint) =>
+    (point.x - b.x) * (a.y - b.y) - (a.x - b.x) * (point.y - b.y);
+  const signs = [side(anchor, corners[0]), side(corners[0], corners[1]), side(corners[1], anchor)];
+  const inside = !(signs.some((value) => value < 0) && signs.some((value) => value > 0));
+  // Progress toward the submenu: a pointer that has not moved sideways is not aiming.
+  return inside && (x > anchor.x ? point.x > anchor.x : point.x < anchor.x);
+}
+
 /** Page units, at zoom 1, around the selection box that still count as inside it. */
 const BOX_MARGIN = 8;
 
