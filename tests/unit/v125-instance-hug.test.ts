@@ -17,6 +17,7 @@ import {
   frameIn,
   geometry,
   loaded,
+  runsOf,
   measure,
   newCache,
   withNodes,
@@ -174,6 +175,11 @@ describe('V125-A09 the content of an instance that hugs', () => {
       const flipped = withBox(SOURCES, 'bS', [], { width, flipX: true, layoutSizing: HUG });
       expect(frameIn(expansionOf(flipped, cache), 'SIcon')).toEqual([width - 20, 8, 12, 12]);
     }
+    // Also where those frames disagree with the layout of the component.
+    const label = SOURCES.nodes.SLabel!;
+    const moved = withNodes(SOURCES, { SLabel: { ...label, frame: { ...label.frame, x: 33 } } });
+    const kept = expansionOf(withBox(moved, 'bS', [], { width: 90, layoutSizing: HUG }), cache);
+    expect(frameIn(kept, 'SLabel')).toEqual([33, 4, 20, 20]);
     expect(cache.fallbacks).toBe(0);
     // A copy that nothing changes keeps its stored size, its content unscaled.
     const stale = edited(both, { hButton: { frame: box(20, 10, 90, 28) } });
@@ -236,6 +242,13 @@ describe('V125-A09 the content of an instance that hugs', () => {
     // A stored `hug` that turns inert stays; it is no size of its own that keeps it resized.
     expect(swapped(base, 'gone')).toEqual([50, 40, HUG]);
     expect(swapped(base, 'bL', { frame: box(20, 10, 95, 28) })).toEqual([108, 38, HUG]);
+    // Nor is a size that its label gives it, whatever the other one's sizing is.
+    const labelled = {
+      frame: box(20, 10, 99, 28),
+      textOverrides: { SLabel: { runs: runsOf('Pay now') } },
+    };
+    expect(swapped(base, 'framed', labelled).slice(0, 2)).toEqual([100, 40]);
+    expect(swapped(base, 'chips', labelled).slice(0, 2)).toEqual([130, 61]);
     // Resized, it keeps its size and sizing.
     const wide = { frame: box(20, 10, 95, 28), layoutSizing: sized('fixed', 'hug') };
     expect(swapped(base, 'filled', wide).slice(0, 1)).toEqual([95]);
@@ -376,12 +389,18 @@ describe('V125-A10 what is measured and kept', () => {
 
   it('measures again when only what a copy reaches changes', () => {
     const cache = newCache();
-    const at = (document: DocumentV8, source: string, changes: readonly Change[], place: Box) => {
+    const at = (
+      document: DocumentV8,
+      source: string,
+      changes: readonly Change[],
+      place: Box,
+      copy = 'cButton',
+    ) => {
       const probe = boxed(document, source, changes, place);
       const made = withNodes(document, { probe });
       const shown = expansionOf(made, cache);
       expect(geometry(shown)).toEqual(geometry(expansionOf(made)));
-      return frameIn(shown, 'cButton').slice(2);
+      return frameIn(shown, copy).slice(2);
     };
     // Every other node stays the same object, which is what the cache compares.
     const fixedIn = (document: DocumentV8, id: string) =>
@@ -399,6 +418,13 @@ describe('V125-A10 what is measured and kept', () => {
     const plainCopy = relaid(both, { cButton: { layoutSizing: undefined } });
     expect(at(fixedIn(plainCopy, 'bL'), 'card', large, {})).toEqual([108, 38]);
     expect(at(plainCopy, 'card', large, {})).toEqual([188, 38]);
+    // The target of a swap two levels down, which the card between them is measured by.
+    const deep = [
+      swap('bL', 'hCard', 'cButton'),
+      write('A longer label', 'hCard', 'cButton', 'LLabel'),
+    ];
+    expect(at(both, 'holder', deep, {}, 'hCard')[0]).toBe(216);
+    expect(at(fixedIn(both, 'bL'), 'holder', deep, {}, 'hCard')[0]).toBe(136);
     // A layer in it changes.
     const swapped = [swap('filled', 'cButton'), write('Pay', 'cButton', 'fLabel')];
     expect(at(both, 'card', swapped, {})).toEqual([98, 30]);
