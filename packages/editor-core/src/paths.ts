@@ -1,8 +1,8 @@
-import { plainPath } from './shape-recipe.js';
 import type { DocumentV8, Frame, PathData, PathNodeV8, PathVerb } from '@vector-studio/model';
 import { Draft, fail, type Failure } from './draft.js';
 import { isPoint, nodeOf, success, type EditContext, type EditResult } from './edit-support.js';
 import { apply, invertRigid, localTransform, multiply, rotate } from './geometry.js';
+import { plainPath } from './shape-recipe.js';
 import { documentTree, pageOf, spaceOf } from './tree.js';
 import type { DocumentCommand, PagePoint, PathAnchorRef } from './types.js';
 

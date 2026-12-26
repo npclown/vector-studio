@@ -26,7 +26,15 @@ import {
 import { parseDocumentAt } from '../../packages/model/src/parse.js';
 import { mulberry32 } from '../support/boolean-oracle.js';
 import { build, symbol } from '../support/v122-nested.js';
-import { bool, box, documentWith, PATH, STARS, valid } from '../support/v129-documents.js';
+import {
+  bool,
+  box,
+  documentWith,
+  PATH,
+  pathSpec,
+  STARS,
+  valid,
+} from '../support/v129-documents.js';
 import {
   arc,
   PAGE_TEXT,
@@ -41,6 +49,16 @@ import {
 // V-131 unit U1 (docs/plans/viz-v131-editable-polygons-arcs-contract.md), criteria V131-A01 to
 // A03: the field, its format revision and the generator.
 
+/** Documents committed by earlier items as their serializer writes them, white space aside. */
+const FILES = [
+  'v122/depth-256.json',
+  'v122/styled-levels.json',
+  'v122/three-levels.json',
+  'v124/sources.json',
+  'v125/sources.json',
+  'v129/page.json',
+  'v37-variants/variants.v8.json',
+];
 const values = (text: string) => JSON.stringify(JSON.parse(text));
 const refusal = (value: unknown) => {
   const result = validateDocument(value);
@@ -137,10 +155,24 @@ describe('V131-A01 the field `shape` (S1)', () => {
       boolean: bool({ inner3: {} }),
       symbol: symbol({ inner4: {} }),
       instance: { type: 'instance', symbol: 'symbol' },
+      maskGroup: { type: 'maskGroup', children: { source: pathSpec(), inner5: {} } },
+      symbolSet: {
+        type: 'symbolSet',
+        children: { variant: symbol({}, { variant: { Size: 'S' } }) },
+      },
+      custom: { type: 'custom', customType: 'ext.star', data: {} },
+      text: {
+        ...{ type: 'text', sizing: 'fixed', align: 'left', letterSpacing: 0, lineHeight: 1.2 },
+        runs: [{ text: 'A', family: 'Inter', size: 10, color: { r: 0, g: 0, b: 0, a: 1 } }],
+      },
     });
-    const { fills: _fills, ...line } = built.nodes.line as unknown as Record<string, unknown>;
-    void _fills;
-    const document = valid({ ...built, nodes: { ...built.nodes, line } } as unknown as DocumentV8);
+    const nodesOf = Object.entries(built.nodes).map(([id, value]) => {
+      const { fills: _fills, stroke, ...rest } = value as unknown as Record<string, unknown>;
+      void _fills;
+      if (id === 'text') return [id, rest];
+      return [id, id === 'line' ? { ...rest, stroke } : value];
+    });
+    const document = valid({ ...built, nodes: Object.fromEntries(nodesOf) as DocumentV8['nodes'] });
     for (const id of [
       'rectangle',
       'ellipse',
@@ -150,6 +182,10 @@ describe('V131-A01 the field `shape` (S1)', () => {
       'boolean',
       'symbol',
       'instance',
+      'maskGroup',
+      'symbolSet',
+      'custom',
+      'text',
     ]) {
       const nodes = { ...document.nodes, [id]: { ...document.nodes[id], shape: polygon(5) } };
       expect(refusal({ ...document, nodes })).toEqual([
@@ -247,7 +283,14 @@ describe('V131-A02 the format revision (S4)', () => {
     expect(parseDocument(JSON.stringify(next))).toMatchObject(newer);
   });
 
-  it('gives no earlier fixture the new revision, and writes each as before', () => {
+  it.each(FILES)('keeps the bytes of %s, committed before this revision', (file) => {
+    const text = readFileSync(path.resolve(import.meta.dirname, '../fixtures', file), 'utf8');
+    const read = parseDocument(text);
+    if (!read.ok) throw new Error(`${read.code} at ${read.path}`);
+    expect(values(serializeDocument(read.document))).toBe(values(text));
+  });
+
+  it('gives no earlier fixture the new revision', () => {
     const root = path.resolve(import.meta.dirname, '../fixtures');
     const read = readdirSync(root, { recursive: true, encoding: 'utf8' })
       .filter((file) => file.endsWith('.json') && !file.startsWith('v131'))
@@ -353,6 +396,24 @@ function check(shape: ShapeRecipe): void {
     for (const segment of segments) {
       if (segment.length === 3) {
         const radius = round < pieces ? 0.5 : 0.5 * ratio;
+        // The control points before any rounding or clamp, by the test's own arithmetic.
+        const turn = ([x, y]: Point) => Math.atan2(y - 0.5, x - 0.5);
+        if (radius > 1e-3) {
+          const [a, b] = [turn(from), turn(segment[2]!)];
+          const angle = Math.atan2(Math.sin(b - a), Math.cos(b - a));
+          const reach = (4 / 3) * Math.tan(angle / 4);
+          [
+            [Math.cos(a) - reach * Math.sin(a), Math.sin(a) + reach * Math.cos(a)],
+            [Math.cos(b) + reach * Math.sin(b), Math.sin(b) - reach * Math.cos(b)],
+          ].forEach((control, i) => {
+            control.forEach((offset, axis) => {
+              const value = 0.5 + radius * offset;
+              const inBox = value >= -(2 ** -29) && value <= 1 + 2 ** -29;
+              expect(inBox, `${at}: ${value} is outside the box`).toBe(true);
+              expect(Math.abs(segment[i]![axis]! - value), at).toBeLessThan(1e-8);
+            });
+          });
+        }
         let last: number | null = null;
         for (let i = 0; i <= 16; i += 1) {
           const [x, y] = cubicAt(from, segment, i / 16);

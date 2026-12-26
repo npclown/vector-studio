@@ -37,6 +37,7 @@ import {
   polygon,
   shaped,
   SHAPES,
+  STYLED,
   twinNode,
   twinOf,
 } from '../support/v131-shapes.js';
@@ -218,6 +219,7 @@ describe('V131-A05 an ellipse becomes an arc (E2)', () => {
           blendMode: 'multiply',
           constraints: { horizontal: 'end', vertical: 'center' },
           layoutSizing: { horizontal: 'fill', vertical: 'fixed' },
+          layoutPosition: 'absolute',
           layoutLimits: { minWidth: 10 },
         },
         other: {},
@@ -271,7 +273,14 @@ describe('V131-A05 an ellipse becomes an arc (E2)', () => {
     const editor = dressed();
     const before = nodeOf(editor, 'e');
     for (const key of [
-      ...['bindings', 'propertyRefs', 'moreStrokes', 'layoutSizing', 'layoutLimits'],
+      ...[
+        'bindings',
+        'propertyRefs',
+        'moreStrokes',
+        'layoutSizing',
+        'layoutPosition',
+        'layoutLimits',
+      ],
       ...['effects', 'constraints', 'rotation', 'opacity', 'blendMode'],
     ]) {
       expect(before).toHaveProperty(key);
@@ -305,6 +314,13 @@ describe('V131-A05 an ellipse becomes an arc (E2)', () => {
       const turned = after(base, { type: 'setNodeShape', id: 'm', shape });
       expect(turned.nodes.m).toMatchObject({ type: 'path', shape });
     }
+  });
+
+  it('has a recipe that no instance overrides (I1)', () => {
+    const props = { shape: slice } as object;
+    expect(failure(edit(base, { type: 'setInstanceOverride', id: 'i', node: 'e', props }))).toEqual(
+      ['editor.invalid-command', '/props/shape'],
+    );
   });
 
   it('stays the source of a boolean, whose result follows', () => {
@@ -368,10 +384,7 @@ function expectShown(node: NodeV8): void {
 describe('V131-A06 flips (E3)', () => {
   const AXES = ['horizontal', 'vertical'] as const;
   const names = Object.keys(SHAPES);
-  const styled = {
-    fills: [fill(1)],
-    stroke: stroke(4, { align: 'outside', dash: { pattern: [6, 3], phase: 1 } }),
-  };
+  const styled = STYLED;
   /** Whether the shape touches all four sides, so that its twin has the same content box. */
   const fills = (shape: ShapeRecipe) => pathUnitBounds(shapePath(shape))!.join() === '0,0,1,1';
   /**
@@ -436,15 +449,17 @@ describe('V131-A06 flips (E3)', () => {
   it.each(names)('mirrors %s in a resize through zero', (name) => {
     const shape = SHAPES[name]!;
     const document = documentWith({ p: shaped(shape, { ...place, ...styled }) });
-    for (const [from, to, axes] of [
-      [[160, 130], [40, 130], ['horizontal']],
-      [[130, 160], [130, 10], ['vertical']],
+    const cases: [readonly [number, number], readonly [number, number], (typeof AXES)[number][]][] =
       [
-        [160, 160],
-        [70, 20],
-        ['horizontal', 'vertical'],
-      ],
-    ] as const) {
+        [[160, 130], [40, 130], ['horizontal']],
+        [[130, 160], [130, 10], ['vertical']],
+        [
+          [160, 160],
+          [70, 20],
+          ['horizontal', 'vertical'],
+        ],
+      ];
+    for (const [from, to, axes] of cases) {
       const [editor, twin] = [newEditor(document), newEditor(twinOf(document))];
       for (const target of [editor, twin]) {
         ok(target, { type: 'setSelection', ids: ['p'] });
@@ -454,10 +469,18 @@ describe('V131-A06 flips (E3)', () => {
       const next = documentOf(editor);
       expect(next.nodes.p!.frame).not.toEqual(place.frame);
       expect(shapeOf(next)).toEqual(axes.reduce<ShapeRecipe>(toggled, shape));
-      // Another twin has its handles elsewhere; its points are those of the recipe (V131-A03).
-      if (fills(shape)) expectTwin(next, documentOf(twin), shape);
-      else expectInStep(next);
-      expectShown(next.nodes.p!);
+      // A twin with a smaller box has its handles elsewhere, so it is flipped by the command.
+      const flipped = axes.reduce(
+        (held, axis) => after(held, { type: 'flipNodes', ids: ['p'], axis }),
+        twinOf(document),
+      );
+      expectTwin(next, fills(shape) ? documentOf(twin) : flipped, shape);
+      // A second resize through zero, of the handle that was dragged, brings the first back.
+      pointer(editor, to, from);
+      expect(pathNode(documentOf(editor), 'p').path).toEqual(pathNode(document, 'p').path);
+      expect(shapeOf(documentOf(editor))).toEqual(shape);
+      ok(editor, { type: 'undo' });
+      expect(documentOf(editor)).toEqual(next);
       ok(editor, { type: 'undo' });
       expect(documentOf(editor)).toEqual(document);
     }

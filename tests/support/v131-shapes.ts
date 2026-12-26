@@ -85,7 +85,8 @@ const gradient = {
   ],
   spread: 'pad',
 };
-const styled = {
+/** A gradient, a dashed outside stroke, a second stroke and a shadow. */
+export const STYLED = {
   fills: [{ ...fill(1), paint: gradient }],
   stroke: stroke(4, { align: 'outside', dash: { pattern: [6, 3], phase: 1 } }),
   moreStrokes: [stroke(1)],
@@ -111,8 +112,8 @@ export function pageDocument(): DocumentV8 {
       { ...box(350, y, 90, 90), op: 'union', fills: [fill(1)] },
     );
   });
-  page['styled-polygon'] = shaped(polygon(5), { ...box(500, 0, 80, 60), ...styled });
-  page['styled-arc'] = shaped(arc(30, 200, 0.4), { ...box(500, 120, 80, 60), ...styled });
+  page['styled-polygon'] = shaped(polygon(5), { ...box(500, 0, 80, 60), ...STYLED });
+  page['styled-arc'] = shaped(arc(30, 200, 0.4), { ...box(500, 120, 80, 60), ...STYLED });
   page.card = symbol(
     {
       'card-polygon': shaped(polygon(6), {
