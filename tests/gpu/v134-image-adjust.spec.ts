@@ -171,11 +171,13 @@ async function open(page: Page, dpr: number): Promise<void> {
   const ready = await page.evaluate(() => window.__vectorStudioE23.ready);
   expect(ready, JSON.stringify(ready)).toMatchObject({ supported: true });
   await page.evaluate(
-    async ([css, ratio, side, data]) => {
-      await window.__vectorStudioE23.resize(css.width, css.height, ratio);
+    async ([css, ratio, side, data, snapshot]) => {
       window.__vectorStudioE23.setImage('squares', side, side, data);
+      // `resize` captures a frame, so the page needs a scene first.
+      await window.__vectorStudioE23.render(snapshot, { position: { x: 0, y: 0 }, zoom: 1 });
+      await window.__vectorStudioE23.resize(css.width, css.height, ratio);
     },
-    [CSS, dpr, SIDE, Buffer.from(squaresImage()).toString('base64')] as const,
+    [CSS, dpr, SIDE, Buffer.from(squaresImage()).toString('base64'), scene({})] as const,
   );
 }
 

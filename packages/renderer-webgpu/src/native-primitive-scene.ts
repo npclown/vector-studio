@@ -1650,21 +1650,7 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
     this.#capture = request;
   }
 
-  #frameAsked!: () => void;
-  /** Settles once a frame was asked for, submitted or held, or the scene was disposed. */
-  public readonly frameAsked = new Promise<void>((resolve) => {
-    this.#frameAsked = resolve;
-  });
-
   public submitPrimitivePacket(packet: PrimitivePacket): PrimitiveSubmitResult {
-    try {
-      return this.#submitPacket(packet);
-    } finally {
-      this.#frameAsked();
-    }
-  }
-
-  #submitPacket(packet: PrimitivePacket): PrimitiveSubmitResult {
     const request = this.#capture;
     this.#capture = undefined;
     if (request === undefined) return this.#submit(packet, null);
@@ -2260,7 +2246,6 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
   public dispose(): void {
     if (this.#disposed) return;
     this.#disposed = true;
-    this.#frameAsked();
     this.#packedClipStates.clear();
     this.#capture?.reject(new CaptureError('disposed', 'the scene was disposed'));
     this.#capture = undefined;
@@ -6223,12 +6208,6 @@ export function createNativePrimitiveSceneCreation(
       indexBuffer = undefined;
       staged = Object.freeze({ scene, fellBackFrom4x });
       resolveStaged(staged);
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const late = new Promise<void>((resolve) => {
-        timer = setTimeout(resolve, 500);
-      });
-      await Promise.race([scene.frameAsked, late]);
-      clearTimeout(timer);
     }
     const settleGroup = (
       group: RequestedPipelineGroup,
