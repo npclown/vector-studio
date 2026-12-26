@@ -136,6 +136,7 @@ export type {
   GradientKind,
   GradientOverlay,
   CornerHandles,
+  ArcHandles,
   GradientSlot,
   GradientSpread,
   GradientStop,

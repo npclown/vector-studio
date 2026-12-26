@@ -68,6 +68,7 @@ import {
   sameSlot,
   type GradientTarget,
 } from './gradient-edit.js';
+import { arcHandles, arcTarget } from './arc-handles.js';
 import { cornerHandles, cornerTarget } from './corner-handles.js';
 import { boundsOf, instanceLayerAt, instanceLayerCorners, isLocked } from './hit-test.js';
 import { stateBooleans } from './boolean-path.js';
@@ -2073,6 +2074,19 @@ class EditorCore implements Editor {
   }
 
   /**
+   * Whether the selection has handles: not in path and text edit mode (M3 section 4, M6b-S1), crop
+   * mode (V83-E5) and gradient edit mode (V91-E3).
+   */
+  private outsideEditModes(): boolean {
+    return (
+      this.pathEdit === null &&
+      this.textEdit === null &&
+      this.imageCrop === null &&
+      this.gradientEdit === null
+    );
+  }
+
+  /**
    * The model's rules (a v1 value is migrated), then each custom node against its extension
    * wherever it is nested (plan section 3.3), then the clip depth (M1 contract, section 4.3;
    * through each expansion, M7-S5), then the isolation count (MVP M4 contract, section 4.3),
@@ -2145,12 +2159,7 @@ class EditorCore implements Editor {
         case 'pages':
           return this.document.pages;
         case 'handles':
-          // Null in path and text edit mode (M3 section 4, M6b-S1), crop mode (V83-E5) and
-          // gradient edit mode (V91-E3).
-          return this.pathEdit === null &&
-            this.textEdit === null &&
-            this.imageCrop === null &&
-            this.gradientEdit === null
+          return this.outsideEditModes()
             ? selectionHandles(this.document, this.activePage, this.selection, this.booleans)
             : null;
         case 'viewportSize':
@@ -2184,17 +2193,20 @@ class EditorCore implements Editor {
           return target === null ? null : gradientOverlay(this.document, target);
         }
         case 'cornerHandles': {
-          // V107-H1: with the select tool, outside the modes in which `handles` is null.
           const { zoom } = this.viewport;
           const target =
-            this.tool === 'select' &&
-            this.pathEdit === null &&
-            this.textEdit === null &&
-            this.imageCrop === null &&
-            this.gradientEdit === null
+            this.tool === 'select' && this.outsideEditModes()
               ? cornerTarget(this.document, this.selection, zoom)
               : null;
           return target === null ? null : deepFreeze(cornerHandles(target, zoom));
+        }
+        case 'arcHandles': {
+          const { zoom } = this.viewport;
+          const target =
+            this.tool === 'select' && this.outsideEditModes()
+              ? arcTarget(this.document, this.selection, zoom)
+              : null;
+          return target === null ? null : deepFreeze(arcHandles(target, zoom));
         }
         case 'imageCrop':
           return this.imageCrop;

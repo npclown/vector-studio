@@ -66,6 +66,7 @@ import {
   type CornerIndex,
   type CornerTarget,
 } from './corner-handles.js';
+import { arcDrag, arcHit, arcTarget, type ArcHandle, type ArcTarget } from './arc-handles.js';
 import { isModifierKey } from './keymap.js';
 import { canonicalRefs, hasRef, pathTargetAt, segmentParameter } from './path-edit.js';
 import { inSegment, outSegment, readAnchorModel } from './paths.js';
@@ -1283,6 +1284,20 @@ type SelectState =
       /** The pointer of the last update; null before the first movement. */
       last: LastPointer | null;
     }
+  | {
+      /**
+       * A drag of an arc handle (V-131 contract, section 9), as a `corner` drag: `target` is the
+       * ellipse or arc at the press.
+       */
+      kind: 'arc';
+      start: PagePoint;
+      moved: boolean;
+      target: ArcTarget;
+      handle: ArcHandle;
+      press: Pointer;
+      /** The pointer of the last update; null before the first movement. */
+      last: LastPointer | null;
+    }
   /**
    * A press with the deep key that waits (V93-D2): a release selects the inner node, a drag runs
    * `event` as the press without that key's meaning. Tool state, not a gesture.
@@ -1895,6 +1910,18 @@ export function createSelectTool(
     context.gesture.replace(command === null ? [] : [command]);
   }
 
+  /** V131-H4: the shape of an arc handle's drag at `point`, from the layer at the press. */
+  function arcMove(
+    current: Extract<SelectState, { kind: 'arc' }>,
+    { point, modifiers }: LastPointer,
+    context: ToolContext,
+  ): void {
+    current.last = { point, modifiers };
+    const { target, handle, start } = current;
+    const command = arcDrag(target, handle, start, point, modifiers.shift);
+    context.gesture.replace(command === null ? [] : [command]);
+  }
+
   /** V93-D1: the platform's `Mod` without Alt. */
   const isDeep = ({ ctrl, meta, alt }: Modifiers) => (platform === 'mac' ? meta : ctrl) && !alt;
 
@@ -1940,8 +1967,8 @@ export function createSelectTool(
     edgesOff = false,
     /** Whether a deep-key press is one (V93-D2); false when its drag runs it as a plain press. */
     deep = true,
-    /** V107-T4: a click on a corner radius handle replays its press without those handles. */
-    cornersOff = false,
+    /** V107-T4, V131-H4: a click on a corner radius or arc handle replays its press without them. */
+    insideOff = false,
   ): void {
     if (state.kind !== 'idle') return;
     const document = context.query({ type: 'document' });
@@ -2014,7 +2041,7 @@ export function createSelectTool(
     // V107-T1: then a corner radius handle, inside the box, over any node under it.
     // V108-T4: the scale tool has no corner radius handles.
     const rounded =
-      handles === null || cornersOff || scales ? null : cornerTarget(document, selection, zoom);
+      handles === null || insideOff || scales ? null : cornerTarget(document, selection, zoom);
     const corner = rounded === null ? null : cornerHit(rounded, event.point, zoom);
     if (rounded !== null && corner !== null) {
       if (context.gesture.begin()) {
@@ -2024,6 +2051,24 @@ export function createSelectTool(
           moved: false,
           target: rounded,
           corner,
+          press: event,
+          last: null,
+        };
+      }
+      return;
+    }
+    // V131-H3: or an arc handle; no layer has both kinds.
+    const arc =
+      handles === null || insideOff || scales ? null : arcTarget(document, selection, zoom);
+    const arcHandle = arc === null ? null : arcHit(arc, event.point, zoom);
+    if (arc !== null && arcHandle !== null) {
+      if (context.gesture.begin()) {
+        state = {
+          kind: 'arc',
+          start: event.point,
+          moved: false,
+          target: arc,
+          handle: arcHandle,
           press: event,
           last: null,
         };
@@ -2435,9 +2480,10 @@ export function createSelectTool(
     if (!state.moved && dx === 0 && dy === 0) return;
     if (
       !state.moved &&
-      // V107-T4: nor does a corner radius handle round anything before it.
+      // V107-T4, V131-H4: nor does a corner radius or arc handle change anything before it.
       (((state.kind === 'move' || state.kind === 'duplicate') && state.slack) ||
-        state.kind === 'corner') &&
+        state.kind === 'corner' ||
+        state.kind === 'arc') &&
       distance(event.point, state.start) < DRAG_THRESHOLD / zoomOf(context)
     ) {
       return;
@@ -2453,6 +2499,10 @@ export function createSelectTool(
     }
     if (state.kind === 'corner') {
       cornerMove(state, event, context);
+      return;
+    }
+    if (state.kind === 'arc') {
+      arcMove(state, event, context);
       return;
     }
     if (state.kind === 'anchors') {
@@ -2639,9 +2689,9 @@ export function createSelectTool(
         return;
       }
     }
-    // V107-T4: so does a click on a corner radius handle, without those handles.
+    // V107-T4, V131-H4: so does a click on a corner radius or arc handle, without those handles.
     if (
-      state.kind === 'corner' &&
+      (state.kind === 'corner' || state.kind === 'arc') &&
       !state.moved &&
       distance(event.point, state.start) < DRAG_THRESHOLD / zoomOf(context)
     ) {
@@ -2664,7 +2714,8 @@ export function createSelectTool(
       kind === 'pull' ||
       kind === 'crop' ||
       kind === 'gradient' ||
-      kind === 'corner';
+      kind === 'corner' ||
+      kind === 'arc';
     if (gesture(state.kind)) pointerMove(event, context);
     const current = state;
     state = { kind: 'idle' };
@@ -2848,6 +2899,11 @@ export function createSelectTool(
         if (state.kind === 'corner') {
           // V107-T2: Alt acts at the last pointer position.
           if (state.last !== null) cornerMove(state, { ...state.last, modifiers }, context);
+          return true;
+        }
+        if (state.kind === 'arc') {
+          // V131-H4: Shift acts at the last pointer position.
+          if (state.last !== null) arcMove(state, { ...state.last, modifiers }, context);
           return true;
         }
         if (state.kind === 'deep') return true;

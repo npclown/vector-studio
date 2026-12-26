@@ -9,7 +9,12 @@ import {
   type PagePoint,
   type ShapeRecipe,
 } from '@vector-studio/editor-core';
-import { EditorProvider, PropertyPanel, setInstanceFocus } from '@vector-studio/ui';
+import {
+  EditorProvider,
+  PropertyPanel,
+  PropertySections,
+  setInstanceFocus,
+} from '@vector-studio/ui';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -396,6 +401,27 @@ describe('V131-A11 the fields of the panel (L1)', () => {
     expect(legends([five])).toEqual([]);
     ok(editor, { type: 'undo' });
     expect(legends([five])).toEqual(['Polygon']);
+  });
+
+  it('stands below Align and above the appearance, and not in PropertySections (V131-A15)', () => {
+    const editor = newEditor();
+    const legends = (component: typeof PropertyPanel | typeof PropertySections) =>
+      [
+        ...renderToString(
+          createElement(EditorProvider, { editor }, createElement(component)),
+        ).matchAll(/<legend[^>]*>([^<]*)<\/legend>/gu),
+      ].map((match) => match[1]);
+    for (const [name, id] of [
+      ['Arc', ellipse(editor)],
+      ['Arc', make(editor, { kind: 'arc', start: 0, sweep: 90, ratio: 0 })],
+      ['Polygon', make(editor, { kind: 'polygon', sides: 5 })],
+    ] as const) {
+      ok(editor, { type: 'setSelection', ids: [id] });
+      expect(legends(PropertyPanel).slice(0, 2)).toEqual(['Align', name]);
+      expect(legends(PropertyPanel).indexOf('Fill')).toBeGreaterThan(1);
+      expect(legends(PropertyPanel).filter((legend) => legend === name)).toHaveLength(1);
+      expect(legends(PropertySections)).not.toContain(name);
+    }
   });
 
   it('works while the points are edited, whose selection it clears', () => {
