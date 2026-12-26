@@ -40,7 +40,7 @@ const GOLD = { r: 1, g: 0.8, b: 0.1, a: 1 };
 test.beforeEach(({ page }) => openStudio(page));
 
 type Gradient = Readonly<{
-  kind: 'linear' | 'radial';
+  kind: 'linear' | 'radial' | 'angular' | 'diamond';
   transform: readonly [number, number, number, number, number, number];
   stops: readonly Readonly<{ offset: number; color: Rgb }>[];
   spread: 'pad' | 'reflect' | 'repeat';
@@ -306,10 +306,30 @@ async function dashedShortStart(page: Page, root: string): Promise<void> {
   }
 }
 
+/** V133-A09: one gradient as a fill, a stroke and the colour of a text. */
+const everyPaint = (kind: 'angular' | 'diamond') => async (page: Page, root: string) => {
+  const paint = gradient(
+    kind,
+    [0.4, 0.15, -0.2, 0.4, 0.5, 0.5],
+    [
+      [0.1, BLUE],
+      [0.5, GOLD],
+      [0.9, TEAL],
+    ],
+  );
+  const filled = await rectangle(page, root, { x: 10, y: 10, width: 80, height: 60 }, RED);
+  await style(page, filled, { fill: paint });
+  const line = await rectangle(page, root, { x: 115, y: 20, width: 65, height: 40 }, RED, 0.2);
+  await style(page, line, { fill: null, stroke: stroke(paint, 14) });
+  await text(page, root, { x: 10, y: 80, width: 180, height: 75 }, 'HEM', 60, { color: paint });
+};
+
 /** V72-A03's scenes, each drawn into a 200 × 160 board without a fill. */
 const SCENES: Readonly<Record<string, (page: Page, root: string) => Promise<unknown>>> = {
   'cropped-images': croppedImages,
   'flipped-content': flippedContent,
+  'gradients-angular': everyPaint('angular'),
+  'gradients-diamond': everyPaint('diamond'),
   'gradients-linear': async (page, root) => {
     const pad = await rectangle(page, root, { x: 10, y: 10, width: 180, height: 40 }, RED);
     await style(page, pad, {

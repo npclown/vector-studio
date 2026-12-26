@@ -104,7 +104,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 ## Initial appearance model
 
 - Solid fill
-- One linear or radial gradient; since 2026-12-24 its start, end and stops can be dragged on the canvas ([V-91 contract](plans/viz-v91-gradient-handles-contract.md)). Since 2026-12-27 a document can also hold, and the canvas draws, an angular gradient (its colours run once clockwise around a centre) and a diamond gradient; so far only a host's commands make them, and the exports and the panel follow ([V-133 contract](plans/viz-v133-angular-diamond-gradients-contract.md))
+- One linear or radial gradient; since 2026-12-24 its start, end and stops can be dragged on the canvas ([V-91 contract](plans/viz-v91-gradient-handles-contract.md)). Since 2026-12-27 a document can also hold, and the canvas draws, an angular gradient (its colours run once clockwise around a centre) and a diamond gradient; the exports draw them and an exported SVG brings them back when it is imported; so far only a host's commands make them, and the panel follows ([V-133 contract](plans/viz-v133-angular-diamond-gradients-contract.md))
 - Stroke color and width
 - Dash pattern
 - Stroke join and cap
