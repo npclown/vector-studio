@@ -43,6 +43,27 @@ The Windows rows are the jobs of [run 51982002361](https://github.com/npclown/ve
 
 The median was 0.72 to 0.85 for lines and 0.83 to 1.27 for the wide tolerance over all runs of this method, the review's included.
 
+## Acceptance of the change, 2026-12-27
+
+Test of commit 62ad2fd, cloud container (4 cores, Node 24.22.1). Median ratio of each shape, bound 6; for the curves also the range of the five rounds and the clock time of Simplify.
+
+| Check | Curves | Range | Clock time | Lines | Wide | Result |
+| --- | ---: | --- | --- | ---: | ---: | --- |
+| (1) whole unit suite 1 | 3.56 | 3.31 to 3.80 | 962 to 1,116 ms | 0.92 | 0.95 | pass |
+| (1) whole unit suite 2 | 2.99 | 2.30 to 3.54 | 858 to 958 ms | 0.74 | 0.84 | pass |
+| (1) whole unit suite 3 | 3.75 | 3.44 to 4.07 | 1,103 to 1,524 ms | 0.82 | 0.88 | pass |
+| (1) file alone 1 | 3.32 | 2.85 to 3.38 | 883 to 1,027 ms | 0.73 | 0.82 | pass |
+| (1) file alone 2 | 3.09 | 2.88 to 3.21 | 870 to 1,001 ms | 0.71 | 0.89 | pass |
+| (1) file alone 3 | 2.72 | 2.48 to 3.33 | 838 to 981 ms | 0.80 | 0.83 | pass |
+| (2) beside 8 busy processes 1 | 3.10 | 2.28 to 3.89 | 2,655 to 4,169 ms | 0.88 | 1.05 | pass |
+| (2) beside 8 busy processes 2 | 2.71 | 2.18 to 3.14 | 1,990 to 3,394 ms | 1.04 | 1.02 | pass |
+| (2) beside 8 busy processes 3 | 3.06 | 2.67 to 4.95 | 2,187 to 2,733 ms | 0.81 | 1.08 | pass |
+| (3) 3 times as long 1 | 9.54 | 9.02 to 10.75 | | 2.34 | 3.16 | curves fail |
+| (3) 3 times as long 2 | 9.39 | 8.66 to 11.74 | | 2.37 | 3.20 | curves fail |
+| (3) 3 times as long 3 | 9.19 | 8.39 to 9.95 | | 2.37 | 3.17 | curves fail |
+
+The whole suite passed each time: 439 files and 10,331 tests, 4 files and 20 tests skipped. (3): the middle median is 9.39 against 3 × 3.09 = 9.27, 1% apart (25% allowed); lines and the wide tolerance do not reach the bound at that factor, as V75-Q6 says. The middle median of the curves over (1) and (2) is 3.09 (at most 4.5 asked). The highest single round is now 4.95. (4): jobs 7 and 8 above; the pull request's own run is in the pull request.
+
 ## The P1 runner aggregate test
 
 `tests/unit/p1-runner-aggregate.test.ts` failed once in the same weeks (run 51889513555, 2026-12-26), at vitest's default limit of 5 s per test. The cause is a different one: it has no time bound of its own, each of its tests writes and reads about 40 folders of small files, and in that run all ten tests of the file took 19 s together, against 0.5 s in the cloud, while the V75-A06 test of the same run passed without a repeat (1.95 s). It was not changed here.
