@@ -122,12 +122,12 @@ const names = (calls: readonly Call[]) => calls.map((call) => call[0]);
 const drawn = (calls: readonly Call[]) => calls.filter((call) => call[0] === 'drawImage');
 
 describe('V32-E4 PNG export of image paints', () => {
-  it('decodes with the V32-H1 options and draws a stretched image once, under the shape clip', async () => {
+  it('decodes with the V32-H1 options, premultiplied, and draws a stretched image once, under the shape clip', async () => {
     const blob = await exportPng(scene('stretch'));
     expect(blob).toBeInstanceOf(Blob);
     expect(log.find((call) => call[0] === 'createImageBitmap')![1]).toEqual({
       colorSpaceConversion: 'none',
-      premultiplyAlpha: 'none',
+      premultiplyAlpha: 'premultiply',
       imageOrientation: 'from-image',
     });
     const calls = drawn(log);
@@ -207,7 +207,7 @@ describe('V32-E4 PNG export of image paints', () => {
     expect(closed).toBe(1);
   });
 
-  it('decodes a large image downscaled to 4096 per side with the H1 options', async () => {
+  it('decodes a large image downscaled to 4096 per side with the same options', async () => {
     decode = () => Promise.resolve({ width: 4096, height: 2048, close: () => (closed += 1) });
     const target = createEditor({ ids: createCounterIdSource('n') });
     ok(target, { type: 'setViewportSize', width: 800, height: 600 });
@@ -215,7 +215,7 @@ describe('V32-E4 PNG export of image paints', () => {
     await exportPng(target);
     expect(log.find((call) => call[0] === 'createImageBitmap')![1]).toEqual({
       colorSpaceConversion: 'none',
-      premultiplyAlpha: 'none',
+      premultiplyAlpha: 'premultiply',
       imageOrientation: 'from-image',
       resizeWidth: 4096,
       resizeHeight: 2048,
