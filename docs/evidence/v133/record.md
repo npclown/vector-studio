@@ -59,7 +59,7 @@ Linux container, no GPU: Chromium from Playwright (`M8_NEXT_HOST_CHROMIUM`), pyp
 
 | Check | Criterion | Result |
 | --- | --- | --- |
-| `vitest run tests/unit/v133-exports.test.ts` | A07, A09, A13 | 34 passed |
+| `vitest run tests/unit/v133-exports.test.ts` | A07, A09, A13 | 36 passed |
 | `pnpm test:v30-export v133-gradients` | A06, limit 2/255 | 40 passed with A08; PNG against `paintColorAt` at most 1.70/255 |
 | the same run | A08, limit 4/255 | SVG against PNG at most 3.98/255 for the angular scenes (a stop of alpha 0.5) and 4.00 for the diamond ones (rotated parent); no uncovered pixel; the slow diamonds change by at most 2.00/255 from pixel to pixel, limit 3 |
 | the same run, more than A08 asks | three cycles of `reflect` and `repeat`, limit 8/255 | SVG against PNG at most 4.00/255 |

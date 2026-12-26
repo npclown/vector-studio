@@ -249,8 +249,8 @@ describe('V133-A07 SVG', () => {
     const [fill, line, ...more] = patterns(svgOf(wide));
     expect(more).toEqual([]);
     expect(line!.matrix).toEqual(fill!.matrix);
-    // The stroke reaches 20 units past each side, in gradient units of 50 page units.
-    expect(line!.tile[2]!).toBeCloseTo((140 + 2 * (1 + 1.4)) / 50, 8);
+    // The stroke reaches 20 units around a side, 80 at a corner cut by the miter limit of 4.
+    expect(line!.tile[2]!).toBeCloseTo((260 + 2 * (1 + 2.6)) / 50, 8);
     const twice = editor();
     rectangle(twice, paint);
     rectangle(twice, paint);
@@ -320,32 +320,50 @@ describe('V133-X2 the tile of a stroke', () => {
   const close = (found: readonly number[], wanted: readonly number[]) =>
     found.forEach((value, at) => expect(value, String(found)).toBeCloseTo(wanted[at]!, 3));
 
-  it.each([4, 1000])(
-    'ends at the corners of a rectangle with a miter limit of %d',
-    (miterLimit) => {
-      const at = (extra: object) => reach(box, stroke(paint, 20, { miterLimit, ...extra }));
-      close(at({}), [-10, -10, 110, 70]);
-      close(at({ align: 'outside' }), [-20, -20, 120, 80]);
-      close(at({ align: 'inside' }), [0, 0, 100, 60]);
-    },
-  );
+  it.each([
+    [4, 40],
+    [10, 100],
+    [1000, 100],
+  ])('grows by a miter limit of %d as far as %d', (miterLimit, by) => {
+    const at = (extra: object) => reach(box, stroke(paint, 20, { miterLimit, ...extra }));
+    close(at({}), [-by, -by, 100 + by, 60 + by]);
+    close(at({ align: 'outside' }), [-2 * by, -2 * by, 100 + 2 * by, 60 + 2 * by]);
+    close(at({ align: 'inside' }), [0, 0, 100, 60]);
+    close(at({ join: 'round' }), [-10, -10, 110, 70]);
+  });
 
-  it('holds the tip of a sharp miter, unless the limit cuts it', () => {
-    // The corner at (100, 10) has a half angle of atan(1 / 10): the miter reaches 100.5 units.
-    const sharp = path([0, 0, 100, 10, 0, 20]);
-    const tip = 100 + 10 * Math.sqrt(101);
+  // The corner at (100, 5) has a half angle of atan(1 / 20): its miter is 20.02 half widths long.
+  const TIP = 100 + 10 * Math.sqrt(401);
+
+  it('holds the tip of a longer miter, unless the limit cuts it', () => {
+    const sharp = path([0, 0, 100, 5, 0, 10]);
     const most = (extra: object) => reach(sharp, stroke(paint, 20, extra))[2];
-    expect(most({ miterLimit: 11 })).toBeCloseTo(tip, 2);
-    expect(most({ miterLimit: 10 })).toBeCloseTo(110, 2);
-    expect(most({ miterLimit: 11, join: 'round' })).toBeCloseTo(110, 2);
+    expect(most({ miterLimit: 21 })).toBeCloseTo(TIP, 2);
+    expect(most({ miterLimit: 20 })).toBeCloseTo(200, 2);
+    // A cubic whose handles lie on its ends is that line.
+    const curved = {
+      ...sharp,
+      verbs: ['move', 'cubic', 'line'],
+      points: [0, 0, 0, 0, 100, 5, 100, 5, 0, 10],
+    };
+    expect(reach(curved, stroke(paint, 20, { miterLimit: 21 }))[2]).toBeCloseTo(TIP, 2);
   });
 
   it('holds the tip at the start of a closed path only', () => {
-    const points = [100, 10, 0, 20, 0, 0];
+    const points = [100, 5, 0, 10, 0, 0];
     const most = (closed: boolean) =>
-      reach(path(points, closed), stroke(paint, 20, { miterLimit: 11 }))[2];
-    expect(most(true)).toBeCloseTo(100 + 10 * Math.sqrt(101), 2);
-    expect(most(false)).toBeCloseTo(110, 2);
+      reach(path(points, closed), stroke(paint, 20, { miterLimit: 21 }))[2];
+    expect(most(true)).toBeCloseTo(TIP, 2);
+    expect(most(false)).toBeCloseTo(200, 2);
+  });
+
+  it('holds the miter that a browser draws when it skips a very short segment', () => {
+    const gap = {
+      ...path([200, 60, 0, 120, 0, 0, 200.0001, 60.0001]),
+      verbs: ['move', 'line', 'line', 'line', 'close'],
+    };
+    // The full miter at (200, 60) reaches 20 · √(1 + (200 / 60)²).
+    expect(reach(gap, stroke(paint, 40))[2]).toBeGreaterThan(200 + 20 * Math.hypot(1, 10 / 3));
   });
 });
 

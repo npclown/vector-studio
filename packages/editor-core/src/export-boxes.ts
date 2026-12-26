@@ -55,10 +55,16 @@ function towards(a: Point, points: readonly Point[]): Point | null {
   return null;
 }
 
+/** Up to this miter limit `strokeBox` takes every point of a path for a corner cut by the limit. */
+const PLAIN_MITER_LIMIT = 10;
+
 /**
- * A box that holds the centred `stroke` of a path, or null without a point. A miter counts where a
- * corner has one, not the miter limit everywhere, which can be far more than the stroke reaches
- * (V133-X2: the smaller a pattern's tile, the truer a browser draws it).
+ * A box for what the centred `stroke` of a path paints, or null without a point. The box grows by
+ * the miter limit up to `PLAIN_MITER_LIMIT`; a longer miter counts only where a corner has one,
+ * since a high limit can be far more than the stroke reaches (V133-X2: the smaller a pattern's
+ * tile, the truer a browser draws it). A browser may skip a very short segment or cut a dash beside
+ * a corner, and then draws a miter that the path does not show; the box holds those up to
+ * `PLAIN_MITER_LIMIT` only.
  */
 export function strokeBox(
   geometry: ScenePathGeometry,
@@ -72,8 +78,12 @@ export function strokeBox(
   const points = pointsBox(geometry);
   if (points === null) return null;
   const half = stroke.width / 2;
-  let box: Box = growBox(points, half * (stroke.cap === 'square' ? Math.SQRT2 : 1));
-  if (stroke.join !== 'miter') return box;
+  const plain = strokeGrowth(
+    { ...stroke, miterLimit: Math.min(stroke.miterLimit, PLAIN_MITER_LIMIT) },
+    undefined,
+  );
+  let box: Box = growBox(points, plain);
+  if (stroke.join !== 'miter' || stroke.miterLimit <= PLAIN_MITER_LIMIT) return box;
   /** The miter's tip where a stroke along unit vector `u` turns along `v`. */
   const corner = ([x, y]: Point, u: Point | null, v: Point | null) => {
     if (u === null || v === null) return;
