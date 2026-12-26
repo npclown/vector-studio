@@ -463,6 +463,7 @@ test('V131-A15 the section stands in view below Align and shows its own refusals
   );
   expect(align!.y).toBeLessThan(arc!.y);
   expect(arc!.y).toBeLessThan(fill!.y);
+  await bare(page, [[280, 80, GREEN]]);
   await shoot(page, 'v131-u3-panel');
 
   /** The next change of a shape is refused. */

@@ -309,6 +309,12 @@ describe('V131-A13 where the handles are (H2)', () => {
         expect(distance(points[name], centre)).toBeGreaterThan(9);
       }
       const values = shownArc(shape);
+      // At 64 pixels the inset is half the radius, whatever the ratio.
+      expect(unitOf(points.start, frame, rotation).fraction).toBeCloseTo(0.5, 9);
+      expect(unitOf(points.end, frame, rotation).fraction).toBeCloseTo(0.5, 9);
+      const hole = unitOf(points.ratio, frame, rotation);
+      expect(hole.fraction).toBeCloseTo(Math.min(Math.max(values.ratio, 0.3), 0.5), 9);
+      expect(apart(hole.angle, values.start + values.sweep / 2)).toBeLessThan(1e-9);
       expect(apart(unitOf(points.start, frame, rotation).angle, values.start)).toBeLessThan(1e-9);
       expect(
         apart(unitOf(points.end, frame, rotation).angle, values.start + values.sweep),
@@ -448,17 +454,46 @@ describe('V131-A13 the drag (H4)', () => {
   });
 
   it('follows the movement, so a press off the centre does not jump', () => {
+    for (const [handle, turned] of [
+      ['end', arc(0, 120)],
+      ['start', arc(30, 60)],
+    ] as const) {
+      const editor = newEditor();
+      const id = add(editor, arc(0, 90));
+      const place = handles(editor)![handle];
+      const press = at(place.x + 6, place.y + 3);
+      send(editor, 'pointerdown', press);
+      expect(recipe(editor, id)).toEqual(arc(0, 90));
+      const from = unitOf(press, FRAME);
+      send(editor, 'pointermove', onEllipse(from.angle + 30, from.fraction));
+      expect(recipe(editor, id)).toEqual(turned);
+      send(editor, 'pointerup', onEllipse(from.angle, from.fraction));
+      expect(recipe(editor, id)).toEqual(arc(0, 90));
+    }
     const editor = newEditor();
-    const id = add(editor, arc(0, 90));
-    const { end } = handles(editor)!;
-    const press = at(end.x + 7, end.y);
-    send(editor, 'pointerdown', press);
-    expect(recipe(editor, id)).toEqual(arc(0, 90));
+    const id = add(editor, arc(0, 90, 0.4));
+    const place = handles(editor)!.ratio;
+    const press = at(place.x + 6, place.y + 3);
     const from = unitOf(press, FRAME);
-    send(editor, 'pointermove', onEllipse(from.angle + 30, from.fraction));
-    expect(recipe(editor, id)).toEqual(arc(0, 120));
-    send(editor, 'pointerup', onEllipse(from.angle - 30, from.fraction));
-    expect(recipe(editor, id)).toEqual(arc(0, 60));
+    drag(editor, [press, onEllipse(from.angle, from.fraction + 0.2)]);
+    expect(recipe(editor, id)).toEqual(arc(0, 90, 0.6));
+  });
+
+  it('reads no angle at the exact centre', () => {
+    const editor = newEditor();
+    const id = add(editor, arc(0, 120));
+    for (const handle of ['end', 'start'] as const) {
+      send(editor, 'pointerdown', handles(editor)![handle]);
+      send(editor, 'pointermove', onEllipse(200, 0.5));
+      expect(recipe(editor, id)).not.toEqual(arc(0, 120));
+      send(editor, 'pointerup', at(200, 150));
+      expect(recipe(editor, id)).toEqual(arc(0, 120));
+    }
+    // The ratio does have a value there.
+    turn(editor, 'ratio', [[60, 0.5]]);
+    turn(editor, 'ratio', [[60, 0]]);
+    expect(recipe(editor, id).ratio).toBe(0);
+    expect(depth(editor)).toBe(3);
   });
 
   it('snaps to whole degrees, and with Shift to 15, also pressed during the drag', () => {
@@ -617,6 +652,13 @@ describe('V131-A13 the drag (H4)', () => {
     input.pointerMove(pointer(onEllipse(90, 0.5), 1));
     expect(recipe(editor, id)).toEqual(arc(0, 90));
     input.pointerUp(pointer(onEllipse(90, 0.5), 0));
+    expect(recipe(editor, id)).toEqual(arc(0, 90));
+    expect(depth(editor)).toBe(2);
+    // A pointer that the browser cancels takes the drag back.
+    input.pointerDown(pointer(handles(editor)!.end, 1));
+    input.pointerMove(pointer(onEllipse(150, 0.5), 1));
+    expect(recipe(editor, id)).toEqual(arc(0, 150));
+    input.pointerCancel(pointer(onEllipse(150, 0.5), 0));
     expect(recipe(editor, id)).toEqual(arc(0, 90));
     expect(depth(editor)).toBe(2);
   });

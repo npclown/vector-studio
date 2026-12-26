@@ -137,7 +137,7 @@ function dragged(sweep: number): number {
   return rest <= SAME || rest >= 360 - SAME ? 360 : Math.round(rest * 1e10) / 1e10;
 }
 
-/** The shown values after `handle` moves from `press` to `point`, or null within the dead zone. */
+/** The shown values after `handle` moves from `press` to `point`, or null within the dead zone and at the centre. */
 function draggedArc(
   target: ArcTarget,
   handle: ArcHandle,
@@ -155,6 +155,8 @@ function draggedArc(
     const limit = Math.max(0.99, shown.ratio);
     return { ...shown, ratio: Math.min(Math.max(percent, 0) / 100, limit) };
   }
+  // The centre has no angle.
+  if (to.fraction <= SAME) return null;
   const turn = turnOf(to.angle - from.angle);
   if (Math.abs(turn) < 0.5) return null;
   const step = shift ? 15 : 1;

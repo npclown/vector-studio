@@ -19,10 +19,10 @@ export function ShapeSection() {
   if (target === null) return null;
   const commit = (field: Parameters<typeof shapeEdit>[1], text: string) => {
     const edit = shapeEdit(target, field, text);
-    if (edit === null || edit === 'unchanged') return edit !== null;
-    const result = execute(edit);
-    setRefusal({ selection: key, text: refusalText(result) });
-    return result.ok;
+    if (edit === null) return false;
+    const result = edit === 'unchanged' ? null : execute(edit);
+    setRefusal({ selection: key, text: result === null ? '' : refusalText(result) });
+    return result === null || result.ok;
   };
   const identity = fieldIdentity(nodes);
   return (
