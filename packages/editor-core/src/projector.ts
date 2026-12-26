@@ -284,7 +284,7 @@ function composeGradient(paint: Gradient, width: number, height: number): SceneG
  * by `min` and centred; `tile` `iw·scale × ih·scale` from the top-left. Wraps: `stretch`, `fill` extend on both axes; `fit`
  * extends on the axis the image spans and decals the letterboxed one (both extend when the
  * aspects match); `tile` repeats on both. A flipped paint is then
- * mirrored (V67-E2). Null for a zero-size axis, no table or no entry.
+ * mirrored (V67-E2), and an adjusted one keeps its values (V134-K1). Null for a zero-size axis, no table or no entry.
  */
 function composeImagePaint(
   paint: Extract<FillPaint, { kind: 'image' }>,
@@ -292,8 +292,11 @@ function composeImagePaint(
   height: number,
   images: ImageProjection,
 ): SceneImagePaint | null {
-  const upright = uprightImagePaint(paint, width, height, images);
-  if (upright === null || (paint.flipX !== true && paint.flipY !== true)) return upright;
+  const placed = uprightImagePaint(paint, width, height, images);
+  if (placed === null) return null;
+  // V134-K1: the values as they are stored.
+  const upright = paint.adjust === undefined ? placed : { ...placed, adjust: paint.adjust };
+  if (paint.flipX !== true && paint.flipY !== true) return upright;
   // V67-E2: the placed image mirrored in the node's box.
   const transform = multiply(flipTransform(paint, width, height), upright.transform);
   return { ...upright, transform: transform.map((v) => v + 0) as unknown as SceneAffine };

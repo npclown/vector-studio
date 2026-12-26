@@ -30,6 +30,7 @@ import type {
   FillRule,
   Frame,
   Gradient,
+  ImageAdjust,
   JsonValue,
   ModelErrorCode,
   NodeOverride,
@@ -204,6 +205,9 @@ export type PathEditOverlay = Readonly<{
 
 /** Members of an image paint's crop to change (V83-E1). */
 export type ImageCropPatch = Readonly<{ x?: number; y?: number; zoom?: number }>;
+
+/** Values of an image paint's `adjust` to change; 0 removes one (V-134 contract, V134-C1). */
+export type ImageAdjustPatch = ImageAdjust;
 
 /** Crop mode (V-83 contract, V83-E3): the node whose image is moved. Session, never history. */
 export type ImageCropState = Readonly<{ id: string }>;
@@ -1039,8 +1043,10 @@ export type DocumentCommand =
       scaleMode?: ImageScaleMode;
     }>
   /**
-   * Changes the mode, scale or crop of each listed node whose topmost fill is an image paint.
-   * `crop` is merged into each paint's own crop; null removes it (V-83 contract, V83-E1).
+   * Changes the mode, scale, crop or colour adjustments of each listed node whose topmost fill is
+   * an image paint. `crop` is merged into each paint's own crop; null removes it (V-83 contract,
+   * V83-E1). `adjust` is merged into its values, each from -1 to 1, where 0 removes a value and
+   * null all of them (V-134 contract, V134-C1).
    */
   | Readonly<{
       type: 'setImagePaint';
@@ -1048,6 +1054,7 @@ export type DocumentCommand =
       scaleMode?: ImageScaleMode;
       scale?: number;
       crop?: ImageCropPatch | null;
+      adjust?: ImageAdjustPatch | null;
     }>
   // V-39 contract, section 3: colour styles, variables, modes and bindings. A change of a
   // style's paint, a variable's value or the active mode rewrites every bound node (E1).

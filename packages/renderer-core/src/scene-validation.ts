@@ -14,6 +14,7 @@ import type {
   SceneGradient,
   SceneGradientStop,
   SceneIdentity,
+  SceneImageAdjust,
   SceneImagePaint,
   SceneImageWrap,
   ScenePaint,
@@ -28,6 +29,7 @@ import type {
   SceneTextUnderline,
 } from '@vector-studio/contracts';
 import {
+  SCENE_IMAGE_ADJUST_KEYS,
   SCENE_MAX_CLIP_DEPTH,
   SCENE_MAX_DASH_ENTRIES,
   SCENE_MAX_EFFECTS,
@@ -43,6 +45,7 @@ import {
   SCENE_TEXT_MAX_LANG,
   SCENE_TEXT_MAX_SIZE,
 } from '@vector-studio/contracts';
+import { imageAdjustEquals } from './paint-records.js';
 import { hasFiniteSceneArithmetic, isAlignedStroke } from './scene-numeric.js';
 
 /** Port presence, fixed when a mirror is constructed (P3 V3 contract, section a). */
@@ -921,11 +924,14 @@ function copyStrokePaint(value: unknown): ScenePaint | null {
 }
 
 /**
- * V32-S1: exactly `kind`, `image`, `transform`, `wrapX`, `wrapY`; `image` 1 to SCENE_MAX_IMAGE_KEY printable
- * ASCII characters, `transform` finite with a finite binary64 inverse (as E23-S2).
+ * V32-S1: exactly `kind`, `image`, `transform`, `wrapX`, `wrapY`, and the optional `adjust`
+ * (V134-K1); `image` 1 to SCENE_MAX_IMAGE_KEY printable ASCII characters, `transform` finite with a
+ * finite binary64 inverse (as E23-S2).
  */
 function copyImagePaint(value: unknown): SceneImagePaint | null {
-  if (!hasExactFields(value, ['kind', 'image', 'transform', 'wrapX', 'wrapY'])) return null;
+  const adjusted = isRecord(value) && Object.hasOwn(value, 'adjust');
+  const fields = ['kind', 'image', 'transform', 'wrapX', 'wrapY'];
+  if (!hasExactFields(value, adjusted ? [...fields, 'adjust'] : fields)) return null;
   const record = value as Record<string, unknown>;
   const image =
     typeof record.image === 'string' &&
@@ -937,7 +943,9 @@ function copyImagePaint(value: unknown): SceneImagePaint | null {
   const wrapX = copyImageWrap(record.wrapX);
   const wrapY = copyImageWrap(record.wrapY);
   const transform = copyTuple(record.transform, 6, copyFiniteNumber) as SceneAffine | null;
+  const adjust = adjusted ? copyImageAdjust(record.adjust) : undefined;
   if (
+    adjust === null ||
     image === null ||
     wrapX === null ||
     wrapY === null ||
@@ -946,7 +954,28 @@ function copyImagePaint(value: unknown): SceneImagePaint | null {
   ) {
     return null;
   }
-  return Object.freeze({ kind: 'image' as const, image, transform, wrapX, wrapY });
+  return Object.freeze({
+    kind: 'image' as const,
+    image,
+    transform,
+    wrapX,
+    wrapY,
+    ...(adjust === undefined ? {} : { adjust }),
+  });
+}
+
+/** V134-K1: the values other than 0, undefined without one, or null when malformed. */
+function copyImageAdjust(value: unknown): SceneImageAdjust | undefined | null {
+  if (!isRecord(value)) return null;
+  const keys: readonly string[] = SCENE_IMAGE_ADJUST_KEYS;
+  const entries = Object.entries(value);
+  const valid = entries.every(
+    ([key, member]) =>
+      keys.includes(key) && typeof member === 'number' && member >= -1 && member <= 1,
+  );
+  if (!valid) return null;
+  const changed = entries.filter(([, member]) => member !== 0);
+  return changed.length === 0 ? undefined : Object.freeze(Object.fromEntries(changed));
 }
 
 function copyImageWrap(value: unknown): SceneImageWrap | null {
@@ -1423,6 +1452,7 @@ function paintEquals(left: ScenePaint, right: ScenePaint): boolean {
       left.image === right.image &&
       left.wrapX === right.wrapX &&
       left.wrapY === right.wrapY &&
+      imageAdjustEquals(left.adjust, right.adjust) &&
       arraysEqual(left.transform, right.transform)
     );
   }

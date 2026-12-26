@@ -106,6 +106,13 @@ export {
   /** The recipe of an arc that shows given values; the reverse of `shownArc`. */
   withShownArc,
 } from '@vector-studio/editor-core';
+export {
+  /**
+   * The seven numbers that say what an image paint's `adjust` does to a colour (V-134 contract,
+   * section 4), for a UI that shows the adjusted image itself.
+   */
+  imageAdjustCoefficients,
+} from '@vector-studio/contracts';
 
 // MVP M8 contract, M8-T2 and M8-T3: every type export of `editor-core`, type only and with its
 // name unchanged, so a consumer of this package alone can name every type of the public API.
@@ -201,8 +208,10 @@ export type {
   ImageAsset,
   ImageAssetInput,
   ContentFlip,
+  ImageAdjust,
   ImageCrop,
   ImageCropOverlay,
+  ImageAdjustPatch,
   ImageCropPatch,
   ImageCropState,
   ImagePaint,
@@ -296,6 +305,7 @@ export type {
   SceneGradientSpread,
   SceneGradientStop,
   SceneIdentity,
+  SceneImageAdjust,
   SceneImagePaint,
   SceneImageWrap,
   SceneNodeBase,

@@ -1,5 +1,6 @@
+import { storedAdjust } from './image-adjust.js';
 import { isOverridePath } from './override-path.js';
-import type { DocumentV8, FillPaint, NodeOverride, TextRun } from './types.js';
+import type { DocumentV8, Fill, FillPaint, NodeOverride, TextRun } from './types.js';
 
 // V-121 contract (docs/plans/viz-v121-newer-documents-contract.md), F1 to F4: the format revision
 // counts the additions to schema v8, so that a build which meets a document from a later build
@@ -11,7 +12,7 @@ import type { DocumentV8, FillPaint, NodeOverride, TextRun } from './types.js';
  * before it would refuse (a new key, a new value, a wider range, a new node type) raises this by
  * one and adds its entry to `REVISION_RULES`, in the same change (V121-F4).
  */
-export const FORMAT_REVISION = 9;
+export const FORMAT_REVISION = 10;
 
 /** One addition to the format: its revision, its plan item, and whether a document uses it. */
 export type RevisionRule = Readonly<{
@@ -149,6 +150,20 @@ function holdsGradientKind({ nodes, colorStyles }: DocumentV8): boolean {
   return false;
 }
 
+/** V134-S3: whether an image paint of the document is adjusted, in a node or in an override. */
+function holdsAdjust({ nodes }: DocumentV8): boolean {
+  const adjusted = (fills: readonly Fill[] | undefined): boolean =>
+    fills?.some(({ paint }) => storedAdjust(paint) !== undefined) === true;
+  for (const id in nodes) {
+    if (!Object.hasOwn(nodes, id)) continue;
+    const node = nodes[id]!;
+    if (node.type === 'instance') {
+      if (Object.values(node.overrides ?? {}).some(({ fills }) => adjusted(fills))) return true;
+    } else if ('fills' in node && adjusted(node.fills)) return true;
+  }
+  return false;
+}
+
 /** V121-F4: one entry per revision above 1, in order. */
 export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 2, item: 'V-122 nested instance', uses: holdsNestedInstance },
@@ -159,6 +174,7 @@ export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 7, item: 'V-129 boolean node', uses: holdsBoolean },
   { revision: 8, item: 'V-131 shape recipe', uses: holdsShape },
   { revision: 9, item: 'V-133 gradient kinds', uses: holdsGradientKind },
+  { revision: 10, item: 'V-134 image adjustments', uses: holdsAdjust },
 ];
 
 /** V121-F2: the lowest revision a reader needs for `document`; 1 when it uses no addition. */

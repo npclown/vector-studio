@@ -6479,7 +6479,7 @@ export function createNativePrimitiveSceneCreation(
                   sampleCount,
                   stencil,
                 ),
-                '+paint-v2',
+                '+paint-v3',
               ),
             ),
           );
@@ -6500,7 +6500,7 @@ export function createNativePrimitiveSceneCreation(
                   sampleCount,
                   stencil,
                 ),
-                '+paint-v2+clip-v0',
+                '+paint-v3+clip-v0',
               ),
             ),
           );
@@ -6518,7 +6518,7 @@ export function createNativePrimitiveSceneCreation(
                 device.createRenderPipelineAsync(
                   variantDescriptor(
                     createMeshPipelineDescriptor(shader, pipelineLayout, format, sampleCount, kind),
-                    clipped ? '+paint-v2+clip-v0' : '+paint-v2',
+                    clipped ? '+paint-v3+clip-v0' : '+paint-v3',
                   ),
                 ),
             );
@@ -6686,7 +6686,7 @@ export function createNativePrimitiveSceneCreation(
                   sampleCount,
                   stencil,
                 ),
-                `${kind === 'clip' ? '+clip-v0' : kind === 'paint' ? '+paint-v2' : '+paint-v2+clip-v0'}${LAYER_VARIANT_SUFFIX}`,
+                `${kind === 'clip' ? '+clip-v0' : kind === 'paint' ? '+paint-v3' : '+paint-v3+clip-v0'}${LAYER_VARIANT_SUFFIX}`,
               ),
             ),
           );
@@ -6698,7 +6698,7 @@ export function createNativePrimitiveSceneCreation(
         ) => {
           const shader = module(`mesh-layer-${kind}-shader`, code);
           const pipelineLayout = layout(`mesh-layer-${kind}-pipeline-layout`, groups);
-          const suffix = `${kind === 'plain' ? '' : kind === 'clip' ? '+clip-v0' : kind === 'paint' ? '+paint-v2' : '+paint-v2+clip-v0'}${LAYER_VARIANT_SUFFIX}`;
+          const suffix = `${kind === 'plain' ? '' : kind === 'clip' ? '+clip-v0' : kind === 'paint' ? '+paint-v3' : '+paint-v3+clip-v0'}${LAYER_VARIANT_SUFFIX}`;
           const variant = (meshKind: MeshPipelineKind) =>
             pipelineCache!.getOrCreate(
               layerVariantBaseKey(meshPipelineKey(format, sampleCount, meshKind), kind),
@@ -7362,7 +7362,7 @@ async function createShiftedLayerPipelines(
     return pipelineCache.getOrCreate(key, () => device.createRenderPipelineAsync(descriptor()));
   };
   const suffix = (kind: LayerVariantBase) =>
-    `${kind === 'plain' ? '' : kind === 'clip' ? '+clip-v0' : kind === 'paint' ? '+paint-v2' : '+paint-v2+clip-v0'}${LAYER_VARIANT_SUFFIX}${SHIFTED_LAYER_VARIANT_SUFFIX}`;
+    `${kind === 'plain' ? '' : kind === 'clip' ? '+clip-v0' : kind === 'paint' ? '+paint-v3' : '+paint-v3+clip-v0'}${LAYER_VARIANT_SUFFIX}${SHIFTED_LAYER_VARIANT_SUFFIX}`;
   const baseKey = (key: PipelineCacheKey, kind: LayerVariantBase) =>
     kind === 'plain'
       ? key

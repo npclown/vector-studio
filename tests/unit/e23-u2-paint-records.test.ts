@@ -3,6 +3,7 @@ import type {
   SceneAffine,
   SceneColor,
   SceneGradient,
+  SceneImagePaint,
   ScenePaint,
 } from '@vector-studio/contracts';
 import { describe, expect, it } from 'vitest';
@@ -18,6 +19,7 @@ import type {
 } from '../../packages/renderer-core/src/primitive-packet.js';
 import { PrimitiveSceneSource } from '../../packages/renderer-core/src/primitive-scene-source.js';
 import { RetainedSceneMirror } from '../../packages/renderer-core/src/scene-mirror.js';
+import { packGradientRecord } from '../../packages/renderer-webgpu/src/paint-pipeline.js';
 import {
   ScriptedStrokeMeshPort,
   pathStroke,
@@ -79,7 +81,7 @@ function setup(nodes: readonly RenderNodeSnapshot[], withPaths = false) {
     pathFills: 'supported',
     pathStrokes: 'supported',
     clips: 'supported',
-    paints: 'gradient',
+    paints: 'image',
   });
   const port = createCountingPort();
   const strokePort = new ScriptedStrokeMeshPort();
@@ -252,6 +254,45 @@ describe('E23 U2 paint part and runs', () => {
       const packet = source.prepare(target)!;
       expect(packet.paint!.records.map((record) => record.kind)).toEqual([kind, kind, kind]);
       expect(packet.paint!.builds).toBe(3);
+    }
+    expect([port.calls.length, strokePort.calls.length]).toEqual(calls);
+    expect(source.getPreparationStatistics().geometryBuilds).toBe(before.geometryBuilds);
+  });
+
+  it('V134-A03: a change of one value of an image rebuilds that record only', () => {
+    const image = (adjust?: SceneImagePaint['adjust']): SceneImagePaint => ({
+      kind: 'image',
+      image: 'k1',
+      transform: [10, 0, 0, 10, 0, 0],
+      wrapX: 'extend',
+      wrapY: 'extend',
+      ...(adjust === undefined ? {} : { adjust }),
+    });
+    const { mirror, source, port, strokePort } = setup(
+      [box('a', 10, image({ tint: 0.5 })), box('b', 30, image()), strokedNode('p', 100)],
+      true,
+    );
+    const first = source.prepare(target)!.paint!;
+    const calls = [port.calls.length, strokePort.calls.length];
+    const before = source.getPreparationStatistics();
+    let last = packGradientRecord(first.records[0]!)!;
+    for (const [index, adjust] of [{ tint: 0.6 }, { tint: 0.6, shadows: 1 }, undefined].entries()) {
+      const result = mirror.applyChanges({
+        identity,
+        baseRevision: index + 1,
+        revision: index + 2,
+        inserted: [],
+        updated: [box('a', 10, image(adjust))],
+        removed: [],
+        orders: [],
+      });
+      expect(result.status).toBe('applied');
+      const paint = source.prepare(target)!.paint!;
+      expect(paint.builds).toBe(1);
+      expect(paint.records[1]).toBe(first.records[1]);
+      const bytes = packGradientRecord(paint.records[0]!)!;
+      expect(bytes).not.toEqual(last);
+      last = bytes;
     }
     expect([port.calls.length, strokePort.calls.length]).toEqual(calls);
     expect(source.getPreparationStatistics().geometryBuilds).toBe(before.geometryBuilds);
