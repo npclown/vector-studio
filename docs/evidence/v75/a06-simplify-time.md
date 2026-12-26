@@ -14,17 +14,17 @@ Contract: [V75-Q6](../../plans/viz-v75-outline-simplify-contract.md#7-choices-re
 | 82 runs on 2026-12-25 and 26 (latest attempt of each) | 1.17 to 2.67 s in 73; 4.5 to 7.7 s in nine, with repeats, three of which failed (best of three 2.07, 2.08 and 2.15 s) |
 | Three first attempts that were run again (#726 and two others) | #726 failed (best of three 2.29 s); the other two passed A06 |
 
-Slow runs tend to be slow in the neighbouring test too, though not tightly. The test "stays within the tolerance on 300 random paths" runs beside it, and most of its time is the test's own distance check. It took 4.8 to 13.2 s in the 82 runs, and 9.0 to 11.8 s in the nine with repeats. In the 73 without repeats the ratio of the two tests stayed between 0.17 and 0.31 (middle 0.25), against 0.18 to 0.20 alone in the cloud and 0.24 in the whole suite there. The run with the slowest neighbour, 13.2 s, passed A06 without a repeat at 2.67 s. The logs hold clock times only, so they do not say how much of this is waiting and how much a slower processor. So the best of three runs in a row does not help, and a bound in clock time measures the machine.
+Slow runs tend to be slow in the neighbouring test too, though not tightly. The test "stays within the tolerance on 300 random paths" runs just before it in the same file, and most of its time is the test's own distance check. It took 4.8 to 13.2 s in the 82 runs, and 9.0 to 11.8 s in the nine with repeats. In the 73 without repeats the ratio of the two tests stayed between 0.17 and 0.31 (middle 0.25), against 0.18 to 0.20 alone in the cloud and 0.24 in the whole suite there. The run with the slowest neighbour, 13.2 s, passed A06 without a repeat at 2.67 s. The logs hold clock times only, so they do not say how much of this is waiting and how much a slower processor. So the best of three runs in a row does not help, and a bound in clock time measures the machine.
 
 ## The method of V75-Q6, tried before the change
 
 Temporary copies of the test, not committed to `main`. Windows CI means a temporary workflow on the item's branch that ran the whole unit suite on `windows-latest`, one job per machine.
 
-**First draft: the test's distance check `off` as the work.** Lowest of three or four rounds each. Curves: ratio 3.43 to 4.12 in the cloud (seven runs, two of them beside 4 and 8 busy processes), but 4.34, 4.41, 4.62, 6.14 and 6.48 in five of the six Windows jobs of [run 51980579084](https://github.com/npclown/vector-studio/actions/runs/51980579084). With a bound of 6.67 it would have failed sooner or later, as the independent review had expected from the logs. The same jobs also timed a work that evaluates curves into new arrays of points; paired by round, the median ratio of the curves to it was 2.77, 3.44, 3.35, 3.24, 2.61 and 3.23.
+**First draft: the test's distance check `off` as the work.** Lowest of three or four rounds each. Curves: ratio 3.43 to 4.12 in the cloud (seven runs, two of them beside 4 and 8 busy processes), but 4.34, 6.14, 4.41, 6.48, 4.62 and 5.23 in the six Windows jobs of [run 51980579084](https://github.com/npclown/vector-studio/actions/runs/51980579084). With a bound of 6.67 it would have failed sooner or later, as the independent review had expected from the logs. The same jobs also timed a work that evaluates curves into new arrays of points; paired by round, the median ratio of the curves to it was 2.77, 3.44, 3.35, 3.24, 2.61 and 3.23.
 
 **The method as proposed: that second work, median of five paired ratios.** Curves:
 
-| Where | 300-path test beside it | Median ratio | Range of the five | Clock time of Simplify |
+| Where | 300-path test in the unchanged file | Median ratio | Range of the five | Clock time of Simplify |
 | --- | ---: | ---: | --- | --- |
 | Windows CI job 1 | 8.7 s | 2.90 | 2.65 to 3.30 | 1,401 to 1,492 ms |
 | Windows CI job 2 | 9.8 s | 3.40 | 2.86 to 4.19 | 1,550 to 1,948 ms |
@@ -32,11 +32,16 @@ Temporary copies of the test, not committed to `main`. Windows CI means a tempor
 | Windows CI job 4 | 5.3 s | 3.79 | 2.89 to 4.56 | 864 to 1,227 ms |
 | Windows CI job 5 | 9.4 s | 2.87 | 2.61 to 3.45 | 1,414 to 1,784 ms |
 | Windows CI job 6 | 9.0 s | 3.06 | 2.76 to 4.22 | 1,441 to 1,631 ms |
+| Windows CI job 7, beside 4 busy, allocating processes | 17.8 s | 3.24 | 3.05 to 3.57 | 3,491 to 5,431 ms |
+| Windows CI job 8, the same | 22.6 s | 3.39 | 2.51 to 4.20 | 4,635 to 5,859 ms |
 | Cloud, whole file, two runs | | 2.81, 3.28 | 2.34 to 3.90 | |
+| Cloud, timing tests alone, three runs of the review | | 2.71, 3.95, 2.97 | up to 4.57 | |
 | Cloud, beside 8 busy, allocating processes | | 3.64 | 3.00 to 4.29 | up to 3.5 s |
 | Cloud, Simplify twice as slow (a wait) | | 6.32 | 4.40 to 6.86 | |
 
-The Windows rows are the jobs of [run 51982002361](https://github.com/npclown/vector-studio/actions/runs/51982002361). In all of them, and in the cloud, the median was 0.72 to 0.85 for lines and 0.85 to 1.13 for the wide tolerance.
+The Windows rows are the jobs of [run 51982002361](https://github.com/npclown/vector-studio/actions/runs/51982002361). The second column is the time of the 300-path test in the unchanged `v75-simplify.test.ts`, which ran in the same job some seconds after the copy that measured the ratio; it places the machine among the CI runs above. The unchanged A06 test passed in jobs 1 to 6 and **failed in jobs 7 and 8**, at 3.60 and 3.40 s, while the ratio there was as on a quiet machine. The added load is not what an ordinary CI run has: eleven other tests of each of these two jobs failed too, at time limits. The measuring test for lines and curves took up to 46 s there.
+
+The median was 0.72 to 0.85 for lines and 0.83 to 1.27 for the wide tolerance over all runs, the review's included.
 
 ## The P1 runner aggregate test
 
