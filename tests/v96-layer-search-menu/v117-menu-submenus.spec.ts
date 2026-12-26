@@ -326,7 +326,7 @@ test('V118-A02 a pointer on its way to a submenu keeps it open', async ({ page }
 
   // A pointer that leaves the menu while an item waits opens nothing: the submenu closes. In a
   // pass that takes 200 ms or more to leave, "Path" may have had its turn first, and a submenu
-  // that is open stays open when the pointer leaves the menu (V117-S2).
+  // that is open stays open when the pointer leaves the menu (it is not in V117-S2's list).
   const area = (await canvas(page).boundingBox())!;
   let left = false;
   for (let pass = 0; pass < 5 && !left; pass += 1) {
