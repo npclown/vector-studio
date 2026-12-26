@@ -57,7 +57,7 @@ export class InstanceSizes {
   readonly counts = { inline: 0, rounds: [0, 0] as [number, number] };
   /** Nodes written and not yet looked at by `flush`. */
   private log: string[] = [];
-  /** The draft's state that the measures read, made again once a component in it has changed. */
+  /** The draft's state that the measures read, made again once one reaches a changed component. */
   private view: Readonly<{ document: DocumentV8; at: number }> | null = null;
   /** Counts the views made. */
   private clock = 0;
@@ -101,11 +101,11 @@ export class InstanceSizes {
     this.log = [];
   }
 
-  /** The state to measure on, or null when nothing can be measured. */
-  private ready(): Readonly<{ document: DocumentV8; at: number }> | null {
+  /** The state to measure `ids` on, or null when nothing can be measured. */
+  private ready(ids: readonly string[]): Readonly<{ document: DocumentV8; at: number }> | null {
     if (this.allowed === false) return null;
     this.flush();
-    if (this.view === null || Math.max(-1, ...this.changed.values()) >= this.view.at) {
+    if (this.view === null || this.outdated(ids, this.view.at)) {
       const document = this.draft.state();
       if (document === null) return null;
       this.clock += 1;
@@ -113,6 +113,13 @@ export class InstanceSizes {
     }
     this.allowed ??= this.passes(this.view.document);
     return this.allowed ? this.view : null;
+  }
+
+  /** Whether one of `ids` reaches a component changed since the view `at`. */
+  private outdated(ids: readonly string[], at: number): boolean {
+    if (![...this.changed.values()].some((time) => time >= at)) return false;
+    const latest = this.latest(this.changed);
+    return ids.some((id) => latest(this.draft.node(id) as InstanceNodeV8) >= at);
   }
 
   /** H11: the rules without which a measure could be endless or without bound. */
@@ -136,7 +143,7 @@ export class InstanceSizes {
   /** The size of `node`, whose frame a layout changed (H5). */
   inline(node: InstanceNodeV8): InstanceNodeV8['frame'] {
     if (!this.hugs(node)) return node.frame;
-    const view = this.ready();
+    const view = this.ready([node.id]);
     if (view === null) return node.frame;
     this.counts.inline += 1;
     return this.sized(node, view.document).frame;
@@ -147,7 +154,7 @@ export class InstanceSizes {
    * changes.
    */
   measure(ids: readonly string[], round: 0 | 1): InstanceNodeV8[] {
-    const view = this.ready();
+    const view = this.ready(ids);
     if (view === null) return [];
     return ids.flatMap((id) => {
       const node = this.draft.node(id) as InstanceNodeV8;
@@ -238,7 +245,8 @@ export class InstanceSizes {
    * one that reaches it; each step in the order of the pages, then of their trees.
    */
   steps(ids: ReadonlySet<string>): readonly (readonly string[])[] {
-    const view = this.ready();
+    // It reads only the order of the nodes, which no layout changes.
+    const view = this.ready([]);
     if (view === null) return [];
     const wait = this.reached(
       0,

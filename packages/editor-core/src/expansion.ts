@@ -1316,7 +1316,11 @@ export class ExpansionCache {
     const holds = (id: string, type: NodeV8['type']) =>
       Object.hasOwn(document.nodes, id) && document.nodes[id]!.type === type;
     for (const id of this.entries.keys()) if (!holds(id, 'instance')) this.entries.delete(id);
-    for (const id of this.sizings.keys()) if (!holds(id, 'instance')) this.sizings.delete(id);
+    for (const id of this.sizings.keys()) {
+      const node = Object.hasOwn(document.nodes, id) ? document.nodes[id]! : undefined;
+      const hugs = node?.type === 'instance' && Object.values(layoutSizingOf(node)).includes('hug');
+      if (!hugs) this.sizings.delete(id);
+    }
     for (const id of this.sources.keys()) if (!holds(id, 'symbol')) this.sources.delete(id);
   }
 

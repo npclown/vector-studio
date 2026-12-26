@@ -1,4 +1,4 @@
-import type { DocumentV8, LayoutSizing, NodeV8 } from '@vector-studio/model';
+import type { DocumentV8, LayoutSizing, NodeV8, SymbolNodeV8 } from '@vector-studio/model';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyEdit } from '../../packages/editor-core/src/edits.js';
 import { Draft } from '../../packages/editor-core/src/draft.js';
@@ -526,5 +526,61 @@ describe('V125-A14 what an edit pays for', () => {
     expect(seen.scan).toHaveBeenCalledTimes(2);
     // One for each step and the result.
     expect(seen.documents.mock.calls.length).toBeLessThanOrEqual(3);
+  });
+  it('measures the instances of a changed layout in a component on one document', () => {
+    const ids = Array.from({ length: 12 }, (_, at) => `fill${at}`);
+    const place = { layoutSizing: sized('fill', 'hug') };
+    const column = {
+      ...base.nodes.bL,
+      id: 'column',
+      name: 'column',
+      parent: 'page-1',
+      variant: undefined,
+      children: ids,
+      autoLayout: { ...(base.nodes.bL as SymbolNodeV8).autoLayout, direction: 'vertical' },
+      layoutSizing: sized('fixed', 'hug'),
+    };
+    const copies = ids.map((id): [string, object] => [
+      id,
+      hugging(base, id, 'column', 'filled', [], place),
+    ]);
+    const editor = open(
+      loaded(withTop(base, ['column'], { column, ...Object.fromEntries(copies) })),
+    );
+    const documents = vi.spyOn(Draft.prototype, 'document');
+    const inline = vi.spyOn(InstanceSizes.prototype, 'inline');
+    ok(editor, resized(editor, 'column', 90, 400));
+    expect(inline.mock.calls.length).toBeGreaterThanOrEqual(12);
+    // The state measured on, the one the order is read from, and the result.
+    expect(documents.mock.calls.length).toBeLessThanOrEqual(3);
+    expectKept(documentOf(editor));
+  });
+
+  it('follows a label through five components that hug', () => {
+    const nodes: Record<string, object> = {};
+    for (let at = 0; at < 5; at += 1) {
+      const inner = at === 0 ? 'bS' : `level${at - 1}`;
+      nodes[`level${at}`] = {
+        ...base.nodes.bL,
+        id: `level${at}`,
+        parent: 'page-1',
+        variant: undefined,
+        children: [`in${at}`],
+      };
+      nodes[`in${at}`] = { ...hugging(base, `in${at}`, `level${at}`, 'bS'), symbol: inner };
+    }
+    nodes.outer = { ...hugging(base, 'outer', 'page-1', 'bS'), symbol: 'level4' };
+    const top = Object.keys(nodes).filter((id) => !id.startsWith('in'));
+    const editor = open(loaded(withTop(base, top, nodes)));
+    const label = (text: string, end: number): Command => ({
+      type: 'setText',
+      id: 'SLabel',
+      start: 0,
+      end,
+      text,
+    });
+    kept(editor, label('Pay now', 2));
+    // 99 of the button and the side paddings of 14 of five levels.
+    expect(sizeOf(editor, 'outer')[0]).toBe(99 + 5 * 28);
   });
 });
