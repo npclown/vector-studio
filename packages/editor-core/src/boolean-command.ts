@@ -206,7 +206,8 @@ export function booleanInputs(
   return { ok: true, owner, ids };
 }
 
-const NAMES: Readonly<Record<BooleanOp, string>> = {
+/** The name a boolean gets from its operation (V129-E1), which follows a change of it (E2). */
+export const BOOLEAN_NAMES: Readonly<Record<BooleanOp, string>> = {
   union: 'Union',
   subtract: 'Subtract',
   intersect: 'Intersect',
@@ -225,7 +226,7 @@ export function booleanContainer(
   const paint = repaint(base, { frame: place.frame, rotation: 0 });
   return {
     ...place,
-    name: NAMES[op],
+    name: BOOLEAN_NAMES[op],
     type: 'boolean',
     op,
     rotation: 0,

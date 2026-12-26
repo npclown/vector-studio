@@ -114,8 +114,12 @@ test('V129-A12 a boolean is made, edited, changed, flattened and released in the
   await page.getByTestId('boolean-exclude').click();
   await expect(operation).toHaveValue('exclude');
   await expect(page.getByTestId('boolean-exclude')).toHaveAttribute('aria-pressed', 'true');
+  // V129-A19: the default name in the layer list follows, from either control.
+  const row = page.getByTestId(`layer-name-${id}`);
+  await expect(row).toHaveText('Exclude');
   await operation.selectOption('subtract');
   await expect(icon).toHaveAttribute('data-icon', 'boolean-subtract');
+  await expect(row).toHaveText('Subtract');
   const cut = [
     [30, 30, BLUE],
     [100, 100, WHITE],
@@ -164,7 +168,7 @@ test('V129-A12 a boolean is made, edited, changed, flattened and released in the
   await expect(page.getByTestId('context-flatten')).toBeVisible();
   await shoot(page, 'v129-u4-menu');
   await page.getByTestId('context-flatten').click();
-  expect((await read(page)).nodes[id]).toMatchObject({ type: 'path', name: 'Union' });
+  expect((await read(page)).nodes[id]).toMatchObject({ type: 'path', name: 'Subtract' });
   await selected(page).toEqual([id]);
   await shows(page, cut);
   await undo(page);
