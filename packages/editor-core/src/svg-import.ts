@@ -55,6 +55,7 @@ import {
   StyleSheet,
   type Style,
 } from './svg-style.js';
+import { markedGradient } from './svg-gradient-pattern.js';
 import { isElement, parseXml, XmlError, type XmlElement, type XmlNode } from './svg-xml.js';
 
 // V-33 SVG import contract (docs/plans/viz-v33-svg-import-contract.md), sections 2 and 3: an SVG
@@ -263,6 +264,9 @@ class Converter {
   private hasText = false;
   private readonly useStack: string[] = [];
 
+  /** V133-X4: the gradient that a pattern is marked with, or null, read once for each. */
+  private readonly marks = new Map<XmlElement, Gradient | null>();
+
   /** V85-E5: the text gradients whose transform is still in page space. */
   private readonly pageGradients = new Set<Paint>();
 
@@ -370,7 +374,7 @@ class Converter {
     if (this.visits > MAX_VISITS) throw new TooLarge();
     const name = localName(element.name);
     if (name.includes(':')) return null; // another namespace's element, skipped with its content
-    if (SILENT.has(name)) return null;
+    if (SILENT.has(name) || (name === 'pattern' && this.marked(element) !== null)) return null;
     // V72-G5: the copy of the backdrop that `exportSvg` draws under a background blur.
     if (element.attributes.get('data-vector-studio') === 'background-blur') {
       this.skip('background-blur');
@@ -859,13 +863,52 @@ class Converter {
       if (kind === 'linearGradient' || kind === 'radialGradient') {
         return this.gradient(target!, alpha, ctm, bounds, unit);
       }
-      if (kind === 'pattern') this.skip('pattern');
+      if (kind === 'pattern') {
+        const marked = this.marked(target!);
+        if (marked !== null) return this.markedPaint(target!, marked, alpha, ctm, unit);
+        this.skip('pattern');
+      }
       return url.fallback === '' || url.fallback === 'none'
         ? null
         : this.paint(url.fallback, opacityValue, style, ctm, bounds, unit);
     }
     const color = parseColor(text);
     return color === null ? null : withAlpha(color, alpha);
+  }
+
+  /** V133-X4: the gradient that `element`, a marked pattern, stands for, or null for any other. */
+  private marked(element: XmlElement): Gradient | null {
+    let gradient = this.marks.get(element);
+    if (gradient === undefined) {
+      gradient = markedGradient(localName(element.name), element.attributes);
+      this.marks.set(element, gradient);
+    }
+    return gradient;
+  }
+
+  /** V133-X4: the paint of a marked pattern, whose `patternTransform` is the gradient's matrix. */
+  private markedPaint(
+    pattern: XmlElement,
+    gradient: Gradient,
+    alpha: number,
+    ctm: Matrix,
+    unit: Matrix | null,
+  ): Paint {
+    const stops = gradient.stops.map(({ offset, color }) => ({
+      offset,
+      color: withAlpha(color, alpha),
+    }));
+    const matrix = parseTransform(pattern.attributes.get('patternTransform'));
+    const transform = this.unitTransform(multiply(ctm, matrix), unit);
+    return transform === null ? stops[stops.length - 1]!.color : { ...gradient, transform, stops };
+  }
+
+  /** `space`, from a gradient's space to the page, into the unit box, or null when it is no use. */
+  private unitTransform(space: Matrix, unit: Matrix | null): Matrix | null {
+    const inverse = unit === null ? null : invert(unit);
+    if (inverse === null) return null;
+    const transform = multiply(inverse, space);
+    return transform.every(Number.isFinite) && invert(transform) !== null ? transform : null;
   }
 
   /** The value of a gradient attribute, following `href` (at most 16 links). */
@@ -968,10 +1011,8 @@ class Converter {
       if (bounds === null || !(bounds.width > 0) || !(bounds.height > 0)) return last;
       space = multiply([bounds.width, 0, 0, bounds.height, bounds.x, bounds.y], space);
     }
-    const inverse = unit === null ? null : invert(unit);
-    if (inverse === null) return last;
-    const transform = multiply(inverse, multiply(ctm, space));
-    if (!transform.every(Number.isFinite) || invert(transform) === null) return last;
+    const transform = this.unitTransform(multiply(ctm, space), unit);
+    if (transform === null) return last;
     const spreadValue = this.gradientAttribute(element, 'spreadMethod');
     const spread = spreadValue === 'reflect' || spreadValue === 'repeat' ? spreadValue : 'pad';
     const gradient: Gradient = {
@@ -1211,14 +1252,17 @@ class Converter {
   }
 
   /**
-   * V85-E5: the paint of a text's fill. A `userSpaceOnUse` gradient is still in page space, and is
-   * noted in `pageGradients`; an `objectBoundingBox` one is in the unit box of the frame.
+   * V85-E5: the paint of a text's fill. A `userSpaceOnUse` gradient, as a marked pattern's always
+   * is, is still in page space, and is noted in `pageGradients`; an `objectBoundingBox` one is in
+   * the unit box of the frame.
    */
   private textPaint(style: Style, ctm: Matrix): Paint | null {
     const url = parseUrl(style.fill);
     const target = url === null ? undefined : this.ids.get(url.id);
     const user =
-      target !== undefined && this.gradientAttribute(target, 'gradientUnits') === 'userSpaceOnUse';
+      target !== undefined &&
+      (this.gradientAttribute(target, 'gradientUnits') === 'userSpaceOnUse' ||
+        this.marked(target) !== null);
     const paint = this.paint(
       style.fill,
       style['fill-opacity'],
@@ -1485,7 +1529,10 @@ function emit(roots: readonly Converted[]): { roots: string[]; nodes: Record<str
 export function svgToFragment(text: string, options: SvgImportOptions = {}): SvgImport | Failure {
   let root: XmlElement;
   try {
-    root = parseXml(text);
+    root = parseXml(
+      text,
+      (name, attributes) => markedGradient(localName(name), attributes) !== null,
+    );
   } catch (error) {
     if (error instanceof XmlError) return fail('editor.invalid-svg');
     throw error;

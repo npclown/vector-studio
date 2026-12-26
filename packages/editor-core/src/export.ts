@@ -4,7 +4,9 @@ import type {
   SceneAffine,
   SceneBlendMode,
   SceneClip,
+  SceneColor,
   SceneEffect,
+  SceneGradient,
   SceneImagePaint,
   ScenePaint,
   ScenePathGeometry,
@@ -26,7 +28,7 @@ import {
   type Backdrop,
   type BackdropPlan,
 } from './export-backdrops.js';
-import { contentBox, effectReach, growBox, pointsBox, type Box } from './export-boxes.js';
+import { contentBox, effectReach, growBox, mapBox, pointsBox, type Box } from './export-boxes.js';
 import { apply, boundsOfPoints, invertRigid, multiply } from './geometry.js';
 import {
   clampedRadii,
@@ -35,6 +37,14 @@ import {
   rectangleOutline,
   type CustomProjection,
 } from './projector.js';
+import {
+  angularSectors,
+  drawsAsPattern,
+  patternMark,
+  pointAt,
+  sectorRadius,
+  tileQuarters,
+} from './svg-gradient-pattern.js';
 import type { TextLayouter } from './text.js';
 import { documentTree, isAncestor, pageOf, spaceOf } from './tree.js';
 import type { ExportNode, ExportOmission, ExportScene } from './types.js';
@@ -44,6 +54,8 @@ import { exportBounds, strokeGrowth } from './visual-bounds.js';
 // the active page or of some of its nodes, and its SVG text. Pure data and strings, no DOM.
 // V-45 contract (docs/plans/viz-v45-export-effects-contract.md): node effects in both.
 // V-72 contract (docs/plans/viz-v72-export-formats-contract.md): background blur in the SVG.
+// V-133 contract (docs/plans/viz-v133-angular-diamond-gradients-contract.md): angular and diamond
+// gradients in the SVG, as patterns.
 
 /** Primitive strokes take the SVG and Canvas default miter limit (V30-S3). */
 const PRIMITIVE_MITER_LIMIT = 4;
@@ -355,9 +367,14 @@ function writtenMatrix(m: SceneAffine): SceneAffine {
   return m.map((value) => Number(svgNumber(value))) as unknown as SceneAffine;
 }
 
+/** A number at 10 significant digits. */
+function preciseNumber(value: number): string {
+  return String(Number(value.toPrecision(10)) + 0);
+}
+
 /** V72-G1: a `transform` at 10 significant digits. */
 function preciseMatrixAttribute(m: SceneAffine): string {
-  return ` transform="matrix(${m.map((value) => String(Number(value.toPrecision(10)) + 0)).join(' ')})"`;
+  return ` transform="matrix(${m.map(preciseNumber).join(' ')})"`;
 }
 
 /** The `d` attribute of a path geometry. */
@@ -397,6 +414,23 @@ function hexColor(color: { r: number; g: number; b: number }): string {
   return `#${hexChannel(color.r)}${hexChannel(color.g)}${hexChannel(color.b)}`;
 }
 
+/** ` name="…"` and ` name-opacity="…"` of a flat colour. */
+function colorAttributes(name: 'fill' | 'stroke' | 'stop', color: SceneColor): string {
+  const alpha = Math.min(1, Math.max(0, color.a));
+  const attribute = name === 'stop' ? 'stop-color' : name;
+  const opacity = alpha >= 1 ? '' : ` ${name}-opacity="${svgNumber(alpha)}"`;
+  return ` ${attribute}="${hexColor(color)}"${opacity}`;
+}
+
+function stopElements(stops: SceneGradient['stops']): string {
+  return stops
+    .map(
+      ({ offset, color }) =>
+        `<stop offset="${svgNumber(offset)}"${colorAttributes('stop', color)}/>`,
+    )
+    .join('');
+}
+
 const IDENTITY: SceneAffine = [1, 0, 0, 1, 0, 0];
 
 /** The inverse of an invertible matrix. */
@@ -410,6 +444,8 @@ class SvgWriter {
   private next = 0;
   /** Image key to the id of its `<image>` in `<defs>`. */
   private readonly imageIds = new Map<string, string>();
+  /** V133-X2: the ids of the gradient patterns, by all they are written from but the id. */
+  private readonly patternIds = new Map<string, string>();
   /** Whether a `<use>` carries `xlink:href`, so the root declares the namespace. */
   private xlink = false;
   private readonly plan: BackdropPlan;
@@ -432,28 +468,24 @@ class SvgWriter {
     return `${prefix}${this.next}`;
   }
 
-  /** ` fill="…"` (and opacity) for `paint` on attribute `name` ('fill' or 'stroke'). */
-  private paint(name: 'fill' | 'stroke', paint: ScenePaint | null): string {
+  /**
+   * ` fill="…"` (and opacity) for `paint` on attribute `name` ('fill' or 'stroke'). `area` is the
+   * box in node space of what is painted with it, or null for nothing.
+   */
+  private paint(name: 'fill' | 'stroke', paint: ScenePaint | null, area: () => Box | null): string {
     if (paint === null) return ` ${name}="none"`;
     if (isSceneImagePaint(paint)) {
       // V32-E4: a repeating image is a pattern; the others are drawn as an image by `node` (a
       // fill) and are `none` here, as in a stroke, where an image paint is not valid.
       return name === 'fill' && repeats(paint) ? this.pattern(paint) : ` ${name}="none"`;
     }
-    if (!isSceneGradient(paint)) {
-      const alpha = Math.min(1, Math.max(0, paint.a));
-      return alpha >= 1
-        ? ` ${name}="${hexColor(paint)}"`
-        : ` ${name}="${hexColor(paint)}" ${name}-opacity="${svgNumber(alpha)}"`;
+    if (!isSceneGradient(paint)) return colorAttributes(name, paint);
+    if (drawsAsPattern(paint)) {
+      const box = area();
+      return ` ${name}="${box === null ? 'none' : `url(#${this.gradientPattern(paint, box)})`}"`;
     }
     const id = this.id('g');
-    const stops = paint.stops
-      .map((stop) => {
-        const alpha = Math.min(1, Math.max(0, stop.color.a));
-        const opacity = alpha >= 1 ? '' : ` stop-opacity="${svgNumber(alpha)}"`;
-        return `<stop offset="${svgNumber(stop.offset)}" stop-color="${hexColor(stop.color)}"${opacity}/>`;
-      })
-      .join('');
+    const stops = stopElements(paint.stops);
     const common = `id="${id}" gradientUnits="userSpaceOnUse" gradientTransform="matrix(${paint.transform
       .map(svgNumber)
       .join(' ')})" spreadMethod="${paint.spread}"`;
@@ -463,6 +495,58 @@ class SvgWriter {
         : `<radialGradient ${common} cx="0" cy="0" r="1" fx="0" fy="0">${stops}</radialGradient>`,
     );
     return ` ${name}="url(#${id})"`;
+  }
+
+  /**
+   * V133-X2: the id of the pattern of an angular or diamond gradient whose one tile covers `area`.
+   * The content lies in gradient space, moved by minus the tile's origin, where a browser places
+   * it.
+   */
+  private gradientPattern(paint: SceneGradient, area: Box): string {
+    // The pixels on the edge read a little outside the shape, where the next tile would begin.
+    const by = 1 + Math.max(area.maxX - area.minX, area.maxY - area.minY) / 100;
+    const tile = mapBox(growBox(area, by), invert(paint.transform));
+    const { minX, minY, maxX, maxY } = tile;
+    const mark = patternMark(paint)
+      .map(([name, value]) => ` ${name}="${escapeXml(value)}"`)
+      .join('');
+    const attributes = `patternUnits="userSpaceOnUse" x="${preciseNumber(minX)}" y="${preciseNumber(minY)}" width="${preciseNumber(maxX - minX)}" height="${preciseNumber(maxY - minY)}" patternTransform="matrix(${paint.transform.map(preciseNumber).join(' ')})"${mark}`;
+    const held = this.patternIds.get(attributes);
+    if (held !== undefined) return held;
+    const id = this.id('p');
+    this.patternIds.set(attributes, id);
+    const shapes =
+      paint.kind === 'angular' ? this.sectors(paint, tile) : this.quarters(paint, tile);
+    const content = `<g transform="translate(${preciseNumber(-minX)} ${preciseNumber(-minY)})" shape-rendering="crispEdges">${shapes}</g>`;
+    this.defs.push(`<pattern id="${id}" ${attributes}>${content}</pattern>`);
+    return id;
+  }
+
+  /** V133-X2: an angular gradient over `tile`, in flat sectors. */
+  private sectors({ stops }: SceneGradient, tile: Box): string {
+    const radius = sectorRadius(tile);
+    const at = (turns: number) => pointAt(turns, radius).map(preciseNumber).join(' ');
+    return angularSectors(stops)
+      .map(({ from, to, color }) => {
+        return `<path d="M0 0L${at(from)}L${at(to)}Z"${colorAttributes('fill', color)}/>`;
+      })
+      .join('');
+  }
+
+  /** V133-X2: a diamond gradient over `tile`, a linear gradient in each quarter. */
+  private quarters({ stops, spread }: SceneGradient, tile: Box): string {
+    const elements = stopElements(stops);
+    return tileQuarters(tile)
+      .map(({ x, y, box }) => {
+        const id = this.id('g');
+        const [x0, y0, x1, y1] = [box.minX, box.minY, box.maxX, box.maxY].map(preciseNumber);
+        // `|x| + |y|` is 0 at the centre and 1 at (±1/2, ±1/2).
+        return (
+          `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="${x / 2}" y2="${y / 2}" spreadMethod="${spread}">${elements}</linearGradient>` +
+          `<path d="M${x0} ${y0}H${x1}V${y1}H${x0}Z" fill="url(#${id})"/>`
+        );
+      })
+      .join('');
   }
 
   /**
@@ -664,9 +748,13 @@ class SvgWriter {
     return ` clip-path="url(#${id})"`;
   }
 
-  private stroke(stroke: PathStroke | null): string {
+  /** The stroke attributes of `geometry`'s path. */
+  private stroke(stroke: PathStroke | null, geometry: ScenePathGeometry): string {
     if (stroke === null || !(stroke.width > 0)) return ' stroke="none"';
-    let out = this.paint('stroke', stroke.color);
+    let out = this.paint('stroke', stroke.color, () => {
+      const box = pointsBox(geometry);
+      return box === null ? null : growBox(box, strokeGrowth(stroke, undefined));
+    });
     out += ` stroke-width="${svgNumber(stroke.width)}"`;
     out += ` stroke-linecap="${stroke.cap}" stroke-linejoin="${stroke.join}"`;
     out += ` stroke-miterlimit="${svgNumber(stroke.miterLimit)}"`;
@@ -703,17 +791,17 @@ class SvgWriter {
       );
       cut = ` mask="url(#${id})"`;
     }
-    const drawn = this.stroke({ ...stroke, width: 2 * stroke.width });
+    const drawn = this.stroke({ ...stroke, width: 2 * stroke.width }, geometry);
     return `<path d="${d}" fill="none"${drawn}${cut}/>`;
   }
 
-  private text(runs: readonly SceneTextRun[]): string {
+  private text({ id, runs }: Extract<ExportNode, { kind: 'text' }>): string {
     // V85-E4: the runs and bars of one composed gradient share its element.
     const fills = new Map<ScenePaint, string>();
     const fillOf = (paint: ScenePaint) => {
       let fill = fills.get(paint);
       if (fill === undefined) {
-        fill = this.paint('fill', paint);
+        fill = this.paint('fill', paint, () => contentBox(this.scene.nodes, id, new Map()));
         fills.set(paint, fill);
       }
       return fill;
@@ -839,7 +927,7 @@ class SvgWriter {
         const aligned = node.stroke?.align !== undefined && node.stroke.width > 0;
         const image = fill !== null && isSceneImagePaint(fill) && !repeats(fill);
         if (image) {
-          const stroke = aligned ? '' : this.stroke(node.stroke);
+          const stroke = aligned ? '' : this.stroke(node.stroke, geometry);
           const body =
             this.imageFill(fill, geometry) +
             (aligned
@@ -850,13 +938,13 @@ class SvgWriter {
           return body === '' ? '' : `<g${head}>${body}</g>`;
         }
         const rule = fill !== null && geometry.fillRule === 'evenodd' ? ' fill-rule="evenodd"' : '';
-        const shape = `d="${svgPathData(geometry)}"${this.paint('fill', fill)}${rule}`;
-        if (!aligned) return `<path${head} ${shape}${this.stroke(node.stroke)}/>`;
+        const shape = `d="${svgPathData(geometry)}"${this.paint('fill', fill, () => pointsBox(geometry))}${rule}`;
+        if (!aligned) return `<path${head} ${shape}${this.stroke(node.stroke, geometry)}/>`;
         const under = fill === null ? '' : `<path ${shape}/>`;
         return `<g${head}>${under}${this.alignedStroke(node.stroke, geometry)}</g>`;
       }
       case 'text': {
-        const body = this.text(node.runs);
+        const body = this.text(node);
         return body === ''
           ? ''
           : `<g${head} xml:space="preserve" xml:lang="${escapeXml(node.lang)}">${body}</g>`;

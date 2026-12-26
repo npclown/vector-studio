@@ -52,3 +52,19 @@ Windows, headed Chrome and Edge, head cbf83370 against base 79d5f53b.
 - A run on the laptop, where this test passed on 2026-11-10 with a 12 GB Node heap ([E41 exit record](../e41/exit-2026-11-10.md)), is NOT RUN yet.
 
 A05 stays open for this one test; the exception to merge before it is in the [contract's record](../../plans/viz-v133-angular-diamond-gradients-contract.md#13-record).
+
+## U2, cloud, 2026-12-27
+
+Linux container, no GPU: Chromium from Playwright (`M8_NEXT_HOST_CHROMIUM`), pypdfium2 for the PDF.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `vitest run tests/unit/v133-exports.test.ts` | A07, A09, A13 | 30 passed |
+| `pnpm test:v30-export v133-gradients` | A06, limit 2/255 | 36 passed with A08; PNG against `paintColorAt` at most 1.70/255 |
+| the same run | A08, limit 4/255 | SVG against PNG at most 3.98/255 for the angular scenes (a stop of alpha 0.5) and 4.00 for the diamond ones (rotated parent); no uncovered pixel; the slow diamonds change by at most 2.00/255 from pixel to pixel, limit 3 |
+| the same run, more than A08 asks | three cycles of `reflect` and `repeat`, limit 8/255 | SVG against PNG at most 4.00/255 |
+| `V72_OUTPUT_DIR` files with `tooling/compare-export-pdf.py` | A09, limit 16/255 | 26 of 26 scenes pass; `gradients-angular` 3.0/255, `gradients-diamond` 11.0/255 |
+
+- Between 4 and 8 px from an angular centre A08 allows 8/255 in this comparison (amended 2026-12-27); the worst there is 6.91/255 (a stop of alpha 0.5). The measurements behind the change are in the [contract's record](../../plans/viz-v133-angular-diamond-gradients-contract.md#13-record).
+- Six tests of `tests/v30-export/v45-effects.spec.ts` (shadows and blurs) fail in this container. On the base d8dc4cb7 the same spec also gives 6 failed and 10 passed, with the same readings above the limit (4.66, 6.26, 6.85, 10.77 and 6.04/255), so they do not come from this change; the software canvas there blurs differently (V-45). The headed run decides for them.
+- Not checked: programs other than Chromium and PDFium drawing the files (Firefox, Safari, Inkscape, Illustrator).
