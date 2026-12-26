@@ -29,7 +29,7 @@ declare global {
 // of angular and diamond gradients on the E23 check page, against the eyedropper's `paintColorAt`
 // (R1). Each scene is drawn twice, once with opaque white paint, whose pixels at 255 with every
 // pixel within 2 px at 255 too are the probes, and once with its gradient. Left out are the probes
-// within 2 px of a seam, a hard stop's line or a cycle's edge, and within 4 px of an angular
+// within 2 px of a seam, a hard stop's line or an edge between two cycles of `repeat`, and within 4 px of an angular
 // centre.
 //
 //   pnpm test:v133-swiftshader                                            (headless container)
@@ -209,10 +209,13 @@ function nearJump(paint: SceneGradient, map: SceneAffine, x: number, y: number):
   );
   const [low, high] = [Math.min(...t), Math.max(...t)];
   if (angular || paint.spread === 'pad') return low <= 0.4 && high >= 0.4;
-  if (Math.floor(low) !== Math.floor(high)) return true;
-  const cycle = Math.floor(low);
-  const at = paint.spread === 'reflect' && cycle % 2 === 1 ? cycle + 0.6 : cycle + 0.4;
-  return low <= at && high >= at;
+  if (paint.spread === 'repeat' && Math.floor(low) !== Math.floor(high)) return true;
+  // The hard stop's line of each cycle, which runs back in every second one of `reflect`.
+  for (let cycle = Math.floor(low); cycle <= high; cycle += 1) {
+    const at = paint.spread === 'reflect' && cycle % 2 === 1 ? cycle + 0.6 : cycle + 0.4;
+    if (low <= at && high >= at) return true;
+  }
+  return false;
 }
 
 type Seen = { probes: number; worst: number; zeroRow: number; zeroColumn: number };

@@ -29,6 +29,15 @@ const FIXTURES = path.resolve(import.meta.dirname, '../fixtures');
 const PAGE_TEXT = readFileSync(path.join(FIXTURES, 'v133/page.json'), 'utf8');
 const values = (text: string): unknown => JSON.parse(text);
 const NEWER = { ok: false, code: 'document.newer-version', path: '/formatRevision' };
+/** Documents of earlier items as the serializer wrote them, */
+const SERIALIZED = [
+  'v122/depth-256.json',
+  'v122/styled-levels.json',
+  'v122/three-levels.json',
+  'v37-variants/variants.v8.json',
+];
+/** and those whose white space the formatter changed. */
+const FORMATTED = ['v124/sources.json', 'v125/sources.json', 'v129/page.json', 'v131/page.json'];
 const NEW_KINDS = ['angular', 'diamond'] as const;
 
 describe('V133-A01 the kinds in a document (S1, S3)', () => {
@@ -74,23 +83,29 @@ describe('V133-A01 the kinds in a document (S1, S3)', () => {
     expect(read.ok && values(serializeDocument(read.document))).toEqual(values(PAGE_TEXT));
   });
 
-  it('writes the documents committed before this revision with their bytes', () => {
-    const files = readdirSync(FIXTURES, { recursive: true, encoding: 'utf8' }).filter(
-      (file) => file.endsWith('.json') && !file.startsWith('v133'),
+  it('gives no document committed before this revision the new one', () => {
+    const earlier = readdirSync(FIXTURES, { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.json') && !file.startsWith('v133'))
+      .flatMap((file) => {
+        const read = parseDocument(readFileSync(path.join(FIXTURES, file), 'utf8'));
+        return read.ok ? [read.document] : [];
+      });
+    expect(earlier.length).toBeGreaterThan(10);
+    for (const document of earlier) expect(requiredRevision(document)).toBeLessThan(9);
+  });
+
+  it.each(SERIALIZED)('keeps the bytes of %s', (file) => {
+    const text = readFileSync(path.join(FIXTURES, file), 'utf8');
+    const read = parseDocument(text);
+    expect(read.ok && serializeDocument(read.document)).toBe(text);
+  });
+
+  it.each(FORMATTED)('keeps the values and key order of %s', (file) => {
+    const text = readFileSync(path.join(FIXTURES, file), 'utf8');
+    const read = parseDocument(text);
+    expect(read.ok && JSON.stringify(values(serializeDocument(read.document)))).toBe(
+      JSON.stringify(values(text)),
     );
-    let same = 0;
-    for (const file of files) {
-      const text = readFileSync(path.join(FIXTURES, file), 'utf8');
-      const read = parseDocument(text);
-      if (!read.ok) continue;
-      expect(requiredRevision(read.document), file).toBeLessThan(9);
-      const input = values(text) as { schemaVersion?: number; formatRevision?: number };
-      if (input.schemaVersion !== 8) continue;
-      const written = values(serializeDocument(read.document)) as typeof input;
-      expect(written.formatRevision, file).toBe(input.formatRevision);
-      if (JSON.stringify(written) === JSON.stringify(input)) same += 1;
-    }
-    expect(same).toBeGreaterThanOrEqual(7);
   });
 
   it('comes from the commands that take a gradient', () => {
