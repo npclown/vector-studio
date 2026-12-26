@@ -930,11 +930,11 @@ export function createPencilTool(options: DrawOptions = {}): Tool {
 export type PolygonSides = Readonly<{ get(): number; set(sides: number): void }>;
 
 /**
- * V-40 (contract section 4): the polygon tool. A drag from a to b creates a closed regular
- * polygon path that fills the box between them, first vertex at the top, and keeps its number of
- * sides as its `shape` (`createShape`, V-131 contract, T1); Shift makes the box square and Alt centres it on a (V-47 contract, section 2). ArrowUp and ArrowDown
- * during the drag add or remove a side, and the count stays for the next polygon (the session's
- * `polygonSides`). Escape cancels the drag.
+ * V-40 (contract section 4): the polygon tool. A drag from a to b creates a closed regular polygon
+ * path that fills the box between them, first vertex at the top, and keeps its number of sides as
+ * its `shape` (`createShape`, V-131 contract, T1); Shift makes the box square and Alt centres it
+ * on a (V-47 contract, section 2). ArrowUp and ArrowDown during the drag add or remove a side, and
+ * the count stays for the next polygon (the session's `polygonSides`). Escape cancels the drag.
  */
 export function createPolygonTool(sides: PolygonSides, options: DrawOptions = {}): Tool {
   let drag: {

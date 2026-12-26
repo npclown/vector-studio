@@ -16,6 +16,7 @@ import { describe, expect, it } from 'vitest';
 import { polygonPath } from '../../packages/editor-core/src/freehand.js';
 import { inStep, withShownArc } from '../../packages/editor-core/src/shape-recipe.js';
 import { layerRows, layerTypeName } from '../../packages/ui/src/layer-model.js';
+import { makeAsset } from '../support/v32-images.js';
 import { NUMBERS, readNumberText, stepNumber } from '../../packages/ui/src/number-input.js';
 import {
   ARC_FIELDS,
@@ -252,6 +253,40 @@ describe('V131-A11 the fields of the panel (L1)', () => {
     const before = depth(editor);
     expect(type(editor, id, 'start', '325+360')).toBe('unchanged');
     expect(depth(editor)).toBe(before);
+  });
+
+  it('shows no noise of a flip, and compares starts around the circle', () => {
+    for (const axes of [['horizontal'], ['vertical'], ['horizontal', 'vertical']] as const) {
+      for (let tenths = 1; tenths < 3600; tenths += 7) {
+        const editor = newEditor();
+        const sweep = tenths / 10;
+        const id = make(editor, { kind: 'arc', start: 30, sweep, ratio: 0 });
+        for (const axis of axes) ok(editor, { type: 'flipNodes', ids: [id], axis });
+        for (const start of ['0', '12.3', '0.001', '359.9']) {
+          type(editor, id, 'start', start);
+          expect(texts(editor, id), `${axes.join()} ${sweep}`).toEqual([start, `${sweep}`, '0']);
+        }
+      }
+    }
+    // Reached by flips and sweeps: a shown start of 359.99999999999994.
+    const editor = newEditor();
+    const near = { kind: 'arc', start: 42.700000000000045, sweep: 317.3, ratio: 0 } as const;
+    const id = make(editor, { ...near, flipY: true });
+    expect(texts(editor, id)[0]).toBe('0');
+    expect(shapeEdit(shapeTarget([nodeOf(editor, id)])!, 'start', '0')).toBe('unchanged');
+  });
+
+  it('keeps crop mode when the ellipse becomes a path, and undo brings it back', () => {
+    const editor = newEditor();
+    const id = ellipse(editor);
+    ok(editor, { type: 'setImageFill', ids: [id], asset: makeAsset(5), scaleMode: 'fill' });
+    ok(editor, { type: 'setSelection', ids: [id] });
+    ok(editor, { type: 'enterImageCrop', id });
+    type(editor, id, 'ratio', '50');
+    expect(editor.query({ type: 'imageCrop' })).toEqual({ id });
+    expect(shapeOf(editor, id)).toMatchObject({ ratio: 0.5 });
+    ok(editor, { type: 'undo' });
+    expect(nodeOf(editor, id).type).toBe('ellipse');
   });
 
   it('keeps the other values exact, and shows at most 12 digits', () => {

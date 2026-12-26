@@ -46,8 +46,16 @@ export const ARC_FIELDS = [
 /** Without the noise of binary fractions: 12 significant digits. */
 const rounded = (value: number): number => Number(value.toPrecision(12)) + 0;
 
-const shownNumber = (shown: ArcValues, field: ArcField): number =>
-  rounded(field === 'ratio' ? shown.ratio * 100 : shown[field]);
+/**
+ * The number a field shows. A start that a flip computes can miss a round angle by the noise of its
+ * subtraction, also just below 360, so it is shown to 10 decimals and around the circle.
+ */
+function shownNumber(shown: ArcValues, field: ArcField): number {
+  if (field === 'ratio') return rounded(shown.ratio * 100);
+  if (field === 'sweep') return rounded(shown.sweep);
+  const start = rounded(Math.round(shown.start * 1e10) / 1e10);
+  return start === 360 ? 0 : start;
+}
 
 /** The text of an arc's field. */
 export const arcFieldText = (shown: ArcValues, field: ArcField): string =>
@@ -61,7 +69,8 @@ const ARC_RULES: Readonly<Record<ArcField, NumberRule>> = {
 
 /**
  * How an arc's field reads and steps its number. A value that lies past where the arrow keys stop
- * (a start of 359.5) is its own limit, so that no press moves it against the arrow.
+ * (a start of 359.5) is its own limit, so that no press on it moves it against the arrow; a typed
+ * text that is not committed yet still stops at the limits.
  */
 export function arcFieldRule(shown: ArcValues, field: ArcField): NumberRule {
   const rule = ARC_RULES[field];
@@ -94,8 +103,10 @@ export function shapeEdit(
   if (field === 'ratio' && !(typed >= 0 && typed < 1)) return null;
   const shape = withShownArc(target.shape, { ...target.shown, [field]: typed });
   const next = shownArc(shape);
-  const same = ARC_FIELDS.every((each) => {
-    return Math.abs(next[each.field] - target.shown[each.field]) <= SAME;
-  });
+  const turned = Math.abs(next.start - target.shown.start);
+  const same =
+    Math.min(turned, 360 - turned) <= SAME &&
+    Math.abs(next.sweep - target.shown.sweep) <= SAME &&
+    Math.abs(next.ratio - target.shown.ratio) <= SAME;
   return same ? 'unchanged' : { type: 'setNodeShape', id: target.id, shape };
 }
