@@ -1,6 +1,6 @@
 # V-135 contract: paint pipelines of layers and effects on demand
 
-Status: DRAFT 2026-12-27 (KST), for independent review; Full tier (user-visible behaviour: when a frame appears; it amends V-64). Visualization-track item [V-135](d9-visualization-track.md#status-index), taken before V-134's U1 ([#732](https://github.com/npclown/vector-studio/pull/732)), whose first drawing is over its limit without it.
+Status: DRAFT 2026-12-27 (KST), for independent review; Full tier (user-visible behaviour: when a frame appears; it amends V-64). Visualization-track item [V-135](d9-visualization-track.md#status-index), taken before V-134's U1 ([#732](https://github.com/npclown/vector-studio/pull/732)), which draws over its limit without it.
 
 Owners: this file owns when the paint variants of the layer and effect groups are created, the size of the shader cache an empty document may fill, and criteria V135-A01 to A08. [V-64](viz-v64-staged-first-draw-contract.md) keeps the staged creation, [V-71](viz-v71-stroke-position-contract.md) K3c the trims, [E25](d9-e25-isolated-opacity-contract.md) and E41 what the variants draw.
 
@@ -8,15 +8,16 @@ Owners: this file owns when the paint variants of the layer and effect groups ar
 
 The studio asks for its 156 pipelines, in one order, on every open. Chromium keeps compiled WebGPU shaders in one least-recently-used memory cache of 6 MiB (6,291,456 bytes) per site (`kDefaultMaxProgramCacheMemoryBytes` in `gpu/config/gpu_preferences.h`, `MemoryCache` in `gpu/command_buffer/service`). Once the 156 pipelines need more, the entries a reopened page asks for first are those thrown out last time, and storing them again throws out the next ones, so nearly everything compiles again.
 
-Main PC, Chrome, an empty document, 2026-12-27 (raw lines in `docs/evidence/v135/`):
+Main PC, an empty document in a used profile, 2026-12-27 ([record](../evidence/v135/record.md)):
 
-| Build | Bytes in the shader cache | Reopened: first drawing | The 14 pipelines before it |
+| Build | Bytes in the shader cache | First drawing, Chrome | Edge |
 | --- | --- | --- | --- |
-| 79d5f53b, before V-133 | 6,293,220 | 528 to 545 ms | 5 to 6 ms each |
-| d8dc4cb7, after V-133's U1 | 6,385,888 | 586 to 604 ms | about 46 ms |
-| d628d27f, V-134's U1 | 6,547,308 | 668 to 686 ms | 35 to 146 ms |
+| 79d5f53b, before V-133 | 6,293,220 | 534 ms | 573 ms |
+| d628d27f, V-134's U1 | 6,547,308 | 691 ms | 749 ms |
+| the same without the 40 pipelines of K1 | 4,385,664 | 428 ms | 480 ms |
+| the same without any paint pipeline | 3,316,412 | 427 ms | 454 ms |
 
-Before V-133 the studio was just at the limit; each longer shader since then costs. At V-134's U1 every pipeline comes back slow, also the clip ones, whose shaders did not change.
+With Chromium's own setting that doubles the limit, V-134's U1 is drawn after 445 ms in Chrome, so the limit is the cause. The studio was just over it before V-133, and each longer shader since then costs more. In a new profile the builds do not differ.
 
 The 40 paint variants of the layer and effect groups draw a gradient or an image inside a layer: a group with an opacity, a blend mode, a mask of several fills or an effect such as a shadow. An empty document, a page of plain shapes and a page of gradients and images without such a layer never use them. They are the largest pipelines, since each holds the paint shader together with the layer block.
 
@@ -34,14 +35,14 @@ Nothing changes in the document, the scene contract, the packet or any pixel.
 ## 3. What a document that uses such a paint pays
 
 - A gradient, an image or an effect alone costs nothing new: a gradient or an image on a shape uses the main paint variants, and a shadow on a solid shape the effect group, both created up front as today. Only the two together wait, or a gradient or an image inside a group that is drawn as a layer.
-- The first time such a layer shows in a page, the canvas holds its last picture while up to 40 pipelines compile. On the main PC this is to be measured (A07); the prediction from the present groups is a few tenths of a second in a new browser profile, and less when they are cached.
+- The first time such a layer shows in a page, the canvas holds its last picture while up to 40 pipelines compile. How long on the main PC is measured in A07. The 14 pipelines of the mesh group take 206 to 244 ms in a new profile and about 4 ms when they are cached, which is the only guide so far.
 - A document that opens with such a layer waits for the main, clip, paint and layer groups as today and then for the set. All its pipelines together are again about as many bytes as today, so it can still pass 6 MiB and reopen as slowly as today.
-- Every other document gains: it is back below the limit.
+- Every other document gains: it is below the limit, which the studio was not even before V-133.
 
 ## 4. Alternatives
 
-- Two versions of the paint shader, a short one for plain documents: gives back the bytes before V-133, which were already at the limit, and needs a second set of modules and a way to change from one to the other.
-- Every paint pipeline on demand: 60 fewer than today, but the first gradient or image on any page, which is common, then holds the canvas. Kept as the next step if the budget is passed again.
+- Two versions of the paint shader, a short one for plain documents: gives back the bytes before V-133, which were already over the limit, and needs a second set of modules and a way to change from one to the other.
+- Every paint pipeline on demand: 60 fewer than today, no clear gain in the first drawing, and the first gradient or image on any page, which is common, then holds the canvas. Kept as the next step if the budget is passed again.
 - Ask for the first group again at the end, so that it leaves the cache last: the browser returns the living pipeline without a look into the cache.
 - Leave it, and raise V-134's limit of 100 ms: every later shader change pays again.
 
@@ -54,7 +55,7 @@ Nothing changes in the document, the scene contract, the packet or any pixel.
 | V135-A03 | K4: one diagnostic, the other content drawn, no second request, nothing tracked; a set is not asked for without its group | Unit |
 | V135-A04 | K5: a disposal and a device loss while a set is pending; a recovered generation asks again; an unstaged scene has 156 at once | Unit |
 | V135-A05 | K6: the WGSL characters of the pipelines a staged creation requests, summed over the pipelines, stay under a number written in the test, set from A06's bytes; and in the browser, the studio opened in a new profile leaves at most 5,242,880 bytes in the profile's WebGPU shader cache | Unit in CI; `test:v64-first-draw`, headed Chrome and Edge |
-| V135-A06 | First drawing of an empty document on the main PC with `tooling/measure-first-draw.mjs`, five runs a side after a warm-up, order turned: reopened, the median is at most 20 ms above that of 79d5f53b in Chrome and in Edge; in a new profile at most 50 ms above; cache bytes recorded | Observation in `docs/evidence/v135/` |
+| V135-A06 | First drawing of an empty document on the main PC with `tooling/measure-first-draw.mjs`, five runs a side after a warm-up, order turned: reopened, the median is at most that of 79d5f53b in Chrome and in Edge; in a new profile at most 50 ms above; cache bytes recorded | Observation in `docs/evidence/v135/` |
 | V135-A07 | On the studio's normal page: a gradient and an image in a layer with a shadow and in a group at half opacity show the same pixels as on a page that has every pipeline; while the set is held back by the test no pixel changes; on the main PC, five runs each in Chrome and Edge, in a new profile and reopened: the time from the edit that adds the shadow to its drawing, and the first drawing of a stored document that already holds such layers, with 79d5f53b and d8dc4cb7 beside it; the stored document is drawn at most 100 ms later than at d8dc4cb7 by the medians | `test:v64-first-draw`, headed; observation in `docs/evidence/v135/` |
 | V135-A08 | `pnpm check`, `pnpm build`, and the headed tier 3 run | CI, headed |
 
@@ -73,4 +74,4 @@ Touched packages: `renderer-webgpu`. The shared surface does not change.
 ## 8. Questions (recommended option first)
 
 - **V135-Q1 which pipelines wait.** (a) The paint variants of layers and effects. (b) Every paint variant.
-- **V135-Q2 the budget.** (a) 5 MiB, which leaves a sixth of the cache for later changes. (b) 6 MiB.
+- **V135-Q2 the budget.** (a) 5 MiB, which leaves a sixth of the cache free and lets the present 4.2 MiB grow by a fifth. (b) 6 MiB.
