@@ -106,19 +106,19 @@ async function shot(page: Page) {
 }
 
 /** The colour the page shows at an offset of the canvas. */
-async function colourAt(page: Page, at: number) {
+async function colourAt(page: Page, at: number, down = at) {
   const png = (await shot(page)).toString('base64');
   return page.evaluate(
-    async ([data, offset]) => {
+    async ([data, right, below]) => {
       const image = new Image();
       image.src = `data:image/png;base64,${data}`;
       await image.decode();
       const target = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
       target.drawImage(image, 0, 0);
-      const pixel = offset * devicePixelRatio;
-      return [...target.getImageData(pixel, pixel, 1, 1).data.slice(0, 3)];
+      const pixel = (offset: number) => offset * devicePixelRatio;
+      return [...target.getImageData(pixel(right), pixel(below), 1, 1).data.slice(0, 3)];
     },
-    [png, at - INSET] as const,
+    [png, at - INSET, down - INSET] as const,
   );
 }
 
@@ -258,6 +258,13 @@ test('V135-A07: painted layers show what a page with every pipeline shows', asyn
   await drawnOnce(page);
   const shown = await steady(page);
   await pipelinesDone(page, UP_FRONT + 2 * SET);
+  // Red at the left of each gradient, and the image's colours: the painted layers are drawn.
+  const background = (await colourAt(page, 40)).join();
+  for (const y of [240, 380]) {
+    const [red, , blue] = await colourAt(page, 70, y);
+    expect(red! - blue!, `gradient at ${y}`).toBeGreaterThan(60);
+    expect((await colourAt(page, 230, y)).join(), `image at ${y}`).not.toBe(background);
+  }
 
   // The same on a page that has every pipeline before it gets the document.
   await open(page);

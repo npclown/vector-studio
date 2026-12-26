@@ -1,8 +1,9 @@
 import type { RenderNodeSnapshot, RenderChangeSet, ScenePaint } from '@vector-studio/contracts';
 import { DIAGNOSTIC_CODES } from '@vector-studio/contracts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { derivationCountsForTesting } from '../../packages/renderer-core/src/primitive-scene-source.js';
+import { PipelineCache } from '../../packages/renderer-webgpu/src/pipeline-cache.js';
 import { createStrokeHarness, pathStroke, strokedNode } from '../support/st-u6-stroke-harness.js';
 import {
   GROUPS,
@@ -76,6 +77,7 @@ const IMAGE: ScenePaint = {
 type Painted = (id: string, parentId: string | null) => RenderNodeSnapshot;
 /** Moves a path to where `clipRect` cuts it. */
 const transform = [1, 0, 0, 1, 0, 15] as const;
+/** A stroke takes no image (V-32). */
 const PAINTED: Readonly<Record<string, Painted>> = {
   'analytic gradient fill': (id, parentId) =>
     box(id, 2, { parentId, style: { fill: RAMP, stroke: null } }),
@@ -424,6 +426,42 @@ describe('V-135 a set that fails (A03)', () => {
     expect(livePipelines(h)).toBe(116);
   });
 
+  it('keeps no pipeline in the cache, and is reported again after a recovery', async () => {
+    const caches = vi.spyOn(PipelineCache.prototype, 'getOrCreate');
+    const h = await settled();
+    const cache = caches.mock.contexts[0] as PipelineCache<unknown>;
+    const entries = () => {
+      const { readyEntries, pendingEntries } = cache.snapshot();
+      return readyEntries + pendingEntries;
+    };
+    const before = entries();
+    h.show(LAYER_RAMP);
+    h.frame();
+    const batch = await h.take();
+    expect(entries()).toBe(before + SET);
+    await rejectOne(batch);
+    expect(entries()).toBe(before);
+    caches.mockRestore();
+
+    h.installed.loseDevice();
+    await settle();
+    const failures = () =>
+      h.codes().filter((code) => code === DIAGNOSTIC_CODES.PAINT_UNAVAILABLE).length;
+    expect(failures()).toBe(1);
+    for (let turn = 0; turn < 12 && failures() < 2; turn += 1) {
+      h.frame();
+      const next = await h.take();
+      if ('layer-paint' in sets(next)) {
+        await rejectOne(
+          next,
+          next.findIndex(({ label }) => setOf(label) !== null),
+        );
+      } else await resolveAll(next);
+    }
+    expect(h.backend.generation).toBe(2);
+    expect(failures()).toBe(2);
+  });
+
   /** Settles the groups in order and fails `failed`. */
   const withoutGroup = async (h: Harness, failed: string, nodes: readonly RenderNodeSnapshot[]) => {
     await h.base();
@@ -472,15 +510,22 @@ describe('V-135 a set that fails (A03)', () => {
 
 describe('V-135 disposal, device loss and test hooks (A04)', () => {
   it('a disposal while a set is pending keeps nothing', async () => {
-    for (const microtasks of [0, 2, 4, 6, 8, 12]) {
+    for (const [microtasks, fails] of [
+      ...[0, 2, 4, 6, 8, 12].map((turns) => [turns, false] as const),
+      [0, true] as const,
+    ]) {
       const h = await settled();
       h.show(BOTH_RAMPS);
       h.frame();
       const batch = await h.take();
       expect(batch).toHaveLength(2 * SET);
+      if (fails) {
+        h.backend.dispose();
+        batch[1]!.reject();
+      }
       for (const { resolve } of batch) resolve();
       for (let turn = 0; turn < microtasks; turn += 1) await Promise.resolve();
-      h.backend.dispose();
+      if (!fails) h.backend.dispose();
       await settle();
       expect(h.live()).toBe(0);
       expect(h.codes()).toEqual([DIAGNOSTIC_CODES.DISPOSAL_COMPLETED]);
@@ -593,28 +638,32 @@ describe('V-135 what the scene source says of the page (A09)', () => {
     const hidden = LAYER_RAMP.map((node) =>
       node.id === 'faded-painted' ? { ...node, visible: false } : node,
     );
-    const mask = [
+    const mask = (source: Painted) => [
       container('faded', ['group'], faded),
       {
         ...container('group', ['source', 'shown'], { clip: { kind: 'mask' } }),
         parentId: 'faded',
       },
-      ramp('source', 'group'),
+      source('source', 'group'),
       child('shown', 'group'),
     ];
-    const none = await parts(PLAIN, SCENES.paint, SCENES.layer, SCENES.effect, hidden, mask);
+    const none = await parts(PLAIN, SCENES.paint, SCENES.layer, SCENES.effect, hidden);
+    none.push(
+      ...(await parts(mask(ramp))),
+      // A path source is not hidden, as a rectangle is.
+      ...(await parts(mask(PAINTED['mesh gradient fill']!))),
+    );
     expect(none).toEqual(none.map(() => undefined));
   });
 
   it('follows changes: a patch looks at the written leaves, a deletion derives anew', () => {
     const many = Array.from({ length: 1_000 }, (_, index) => child(`n${index}`, 'faded'));
-    const root = container(
-      'faded',
-      many.map(({ id }) => id),
-      faded,
-    );
+    const path = (fill?: ScenePaint) =>
+      pathNode('path', 2, { parentId: 'faded', ...(fill === undefined ? {} : { fill }) });
+    const children = [...many.map(({ id }) => id), 'path'];
+    const root = container('faded', children, faded);
     const { mirror, source } = createStrokeHarness({
-      nodes: [root, ...many],
+      nodes: [root, ...many, path()],
       fillPort: createCountingPort(),
       paints: 'gradient',
       groupOpacity: 'supported',
@@ -643,14 +692,17 @@ describe('V-135 what the scene source says of the page (A09)', () => {
     expect([after.full - before.full, after.leaves - before.leaves]).toEqual([0, 1]);
     change({ updated: [child('n500', 'faded')] });
     expect(part()).toBeUndefined();
+    change({ updated: [path(RAMP)] });
+    expect(part()).toEqual({ layer: true, effect: false });
+    change({ updated: [path()] });
+    expect(part()).toBeUndefined();
+    expect(derivationCountsForTesting(source).full).toBe(before.full);
     change({ updated: [ramp('n500', 'faded')] });
     change({ updated: [{ ...root, opacity: 0.4 }] });
     expect(part()).toEqual({ layer: true, effect: false });
     change({
       removed: ['n500'],
-      orders: [
-        { parentId: 'faded', children: many.map(({ id }) => id).filter((id) => id !== 'n500') },
-      ],
+      orders: [{ parentId: 'faded', children: children.filter((id) => id !== 'n500') }],
     });
     expect(part()).toBeUndefined();
   });
@@ -801,8 +853,9 @@ describe('V-135 one set ahead (A09)', () => {
  * test cannot measure. This is a rough guard over the shader text of the pipelines created up
  * front.
  */
-// 1,536,804 characters when written; 5,200,000 / 4,385,664 of that, the bytes measured for these
-// pipelines on the main PC (docs/evidence/v135/record.md), rounded down.
+// 1,536,804 characters when written; 5,200,000 / 4,385,664 of that, rounded down. The bytes were
+// measured on the main PC for the prototype D (docs/evidence/v135/record.md), whose paint shader is
+// longer. A06 measures these pipelines.
 const MOST_CHARACTERS = 1_822_159;
 describe('V-135 shader text created up front (A05)', () => {
   it('stays below the text that would fill the budget; if not, run `pnpm test:v64-first-draw`', async () => {

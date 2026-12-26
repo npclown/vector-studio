@@ -122,6 +122,9 @@ async function addShadow(page) {
     log.clicked = performance.now();
     element.click();
     while (log.editDrawn === undefined) {
+      if (performance.now() - log.clicked > 30_000) {
+        throw new Error('No pipeline was created for the edit: --edit needs a build with V-135.');
+      }
       await new Promise((resolve) => globalThis.requestAnimationFrame(resolve));
     }
     return log.editDrawn - log.clicked;
