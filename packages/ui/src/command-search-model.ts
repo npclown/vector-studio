@@ -5,6 +5,7 @@ import type {
   EditorSnapshot,
   JsonValue,
 } from '@vector-studio/react';
+import { flattenAction } from './boolean-model.js';
 import { clipboardChord } from './context-menu-model.js';
 import { ACTION_NAMES, chordLabel, macKeymap, shortcutFor } from './editor-toolbar-model.js';
 import { SAME_LABELS, SAME_PROPERTIES, selectSameActions } from './select-same-model.js';
@@ -124,6 +125,9 @@ function disabled(input: CommandSearchInput, action: string): boolean {
       return input.pathEdit === null;
     case 'pasteStyle':
       return !input.hasCopiedStyle;
+    case 'flatten':
+      // V129-L4.
+      return flattenAction(input.document, input.selection, input.keymap) === null;
     default:
       return false;
   }

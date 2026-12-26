@@ -577,7 +577,7 @@ describe('V32-M6 an image paint through a flip and a boolean', () => {
       frame: { x: 90, y: 90, width: 40, height: 40 },
     });
     const [result] = ok(target, { type: 'booleanNodes', ids: [r1!, r2!], op: 'union' });
-    expect(node(target, result!).type).toBe('path');
+    expect(node(target, result!).type).toBe('boolean');
     expect(paintOf(target, result!)).toEqual({
       kind: 'image',
       image: a.key,

@@ -4,7 +4,8 @@ import { expect, test, type Page } from '@playwright/test';
 // E41 contract (docs/plans/d9-e41-boolean-effects-contract.md), E41-A12, the boolean half
 // (E41-U3b): on the next-host studio page (`?test=1&layout=studio`), the four booleans from the
 // canvas context menu, the keys (Ctrl+Alt+U, S, I, X), the top toolbar and the property panel's
-// Boolean section, undo, and a refusal's notice. Runs in playwright.e41-studio.config.ts
+// Boolean section, undo, and a refusal's notice. Since V-129 a boolean keeps its two shapes in it, and
+// Flatten makes the one path. Runs in playwright.e41-studio.config.ts
 // (headed Chrome and Edge, or the headless smoke project with M8_NEXT_HOST_CHROMIUM).
 
 type Hook = Readonly<{ editor: Editor }>;
@@ -99,10 +100,10 @@ async function contextMenu(page: Page, item: string) {
   await expect(page.getByTestId('context-menu')).toBeHidden();
 }
 
-/** One path, selected. */
-async function expectResult(page: Page) {
+/** One boolean, or the path that Flatten makes of it, selected. */
+async function expectResult(page: Page, type = 'boolean') {
   const after = await state(page);
-  expect(after.types).toEqual(['path']);
+  expect(after.types).toEqual([type]);
   expect(after.selection).toEqual(after.children);
 }
 
@@ -146,24 +147,30 @@ test('E41-A12 booleans: context menu, keys, panel, undo and a refusal notice', a
   // The property panel's Boolean section.
   await page.getByTestId('property-boolean-intersect').click();
   await expectResult(page);
+  await page.getByTestId('property-flatten').click();
+  await expectResult(page, 'path');
   // A single selected path does not qualify: no Boolean section (the menu's rule is unit-tested).
   await expect(page.getByTestId('property-boolean-union')).toHaveCount(0);
   await ok(page, { type: 'deleteNodes', ids: (await state(page)).children });
 
-  // A refusal: disjoint squares intersect to nothing; the notice shows and nothing changes.
+  // A refusal: disjoint squares intersect to nothing, which cannot be flattened; the notice shows
+  // and nothing changes.
   const [c, d] = await pair(page, true);
   const at = await client(page, { x: 50, y: 50 });
   await page.mouse.click(at.x, at.y, { button: 'right' });
   // V-117: the booleans stand in the Path submenu.
   await page.getByTestId('context-sub-path').click();
   await page.getByTestId('context-boolean-intersect').click();
+  await expectResult(page);
+  const before = await state(page);
+  await page.mouse.click(at.x, at.y, { button: 'right' });
+  await page.getByTestId('context-sub-path').click();
+  await page.getByTestId('context-flatten').click();
   await expect(page.getByTestId('context-refusal')).toHaveText(
     'The boolean result is empty, so nothing changed',
   );
-  expect(await state(page)).toEqual({
-    children: [c, d],
-    types: ['rectangle', 'rectangle'],
-    selection: [c, d],
-  });
+  expect(await state(page)).toEqual(before);
+  await page.keyboard.press('ControlOrMeta+Z');
+  expect((await state(page)).children).toEqual([c, d]);
   expect(errors).toEqual([]);
 });

@@ -121,6 +121,7 @@ const GROUPS: readonly (readonly [title: string, entries: readonly Entry[]])[] =
       ['Subtract', 'boolean', { op: 'subtract' }],
       ['Intersect', 'boolean', { op: 'intersect' }],
       ['Exclude', 'boolean', { op: 'exclude' }],
+      ['Flatten', 'flatten'],
       ['Outline stroke', 'outlineStroke'],
       ['Simplify path', 'simplify'],
       [ACTION_NAMES['toggle-closed']!, 'togglePathClosed'],

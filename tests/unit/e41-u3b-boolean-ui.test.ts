@@ -4,6 +4,7 @@ import {
   createEditor,
   starExtension,
   type Command,
+  type DocumentV8,
   type Editor,
 } from '@vector-studio/editor-core';
 import { EditorProvider, EditorToolbar, PropertySections } from '@vector-studio/ui';
@@ -12,7 +13,7 @@ import { renderToString } from 'react-dom/server';
 import {
   booleanActions,
   booleanNotice,
-  booleanQualifies,
+  booleanTarget,
 } from '../../packages/ui/src/boolean-model.js';
 import {
   contextMenuItems,
@@ -56,6 +57,9 @@ function panel(target: Editor): string {
     createElement(EditorProvider, { editor: target }, createElement(PropertySections)),
   );
 }
+
+const booleanQualifies = (document: DocumentV8, ids: readonly string[]) =>
+  booleanTarget(document, ids)?.type === 'create';
 
 describe('E41-U3b which selections qualify (section 2.1)', () => {
   it('two or more visible shapes with one parent', () => {
@@ -134,7 +138,7 @@ describe('E41-U3b context menu', () => {
     expect(result).toMatchObject({ ok: true });
     const snapshot = target.getSnapshot();
     const [only] = snapshot.document.pages[0]!.children;
-    expect(snapshot.document.nodes[only!]!.type).toBe('path');
+    expect(snapshot.document.nodes[only!]!.type).toBe('boolean');
     expect(snapshot.selection).toEqual([only]);
   });
 
@@ -204,10 +208,11 @@ describe('E41-U3b notices', () => {
     const target = editor();
     const a = rect(target, 0, 0);
     const b = rect(target, 100, 100);
-    const empty = target.execute({ type: 'booleanNodes', ids: [a, b], op: 'intersect' });
+    const unsupported = target.execute({ type: 'booleanNodes', ids: [a], op: 'union' });
+    const made = ok(target, { type: 'booleanNodes', ids: [a, b], op: 'intersect' });
+    const empty = target.execute({ type: 'flattenNodes', ids: made });
     expect(booleanNotice(empty)).toBe('The boolean result is empty, so nothing changed');
     expect(refusalText(empty)).toBe('The boolean result is empty, so nothing changed');
-    const unsupported = target.execute({ type: 'booleanNodes', ids: [a], op: 'union' });
     expect(refusalText(unsupported)).toContain('two or more visible shapes');
     const other = target.execute({ type: 'ungroupNodes', id: a });
     expect(booleanNotice(other)).toBeNull();

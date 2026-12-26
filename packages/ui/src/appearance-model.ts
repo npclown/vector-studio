@@ -83,6 +83,7 @@ const FILL_TYPES: ReadonlySet<NodeV8['type']> = new Set([
   'ellipse',
   'path',
   'custom',
+  'boolean',
   'frame',
   'symbol',
   'symbolSet',

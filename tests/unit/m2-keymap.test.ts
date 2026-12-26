@@ -285,6 +285,7 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'Ctrl+KeyA',
       'Ctrl+KeyB',
       'Ctrl+KeyD',
+      'Ctrl+KeyE',
       'Ctrl+KeyG',
       'Ctrl+KeyI',
       'Ctrl+KeyM',
@@ -794,7 +795,7 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
   const booleanResult = (s: Scene) => {
     // The result takes n6's slot, the topmost input's (E41-B2).
     expect(children(s.target)).toEqual([s.a, s.c, 'n7']);
-    expect(s.target.query({ type: 'node', id: 'n7' })?.type).toBe('path');
+    expect(s.target.query({ type: 'node', id: 'n7' })?.type).toBe('boolean');
     expect(s.target.query({ type: 'selection' })).toEqual(['n7']);
   };
   const tool = (name: ToolName) => (s: Scene) => {
@@ -890,7 +891,7 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
       }),
       check: order(['a', 'b', 'c']),
     },
-    // E41 contract, section 6: b and an overlapping n6 become one path, n7.
+    // E41 contract, section 6: b and an overlapping n6 become one boolean, n7.
     {
       chord: 'Mod+Alt+U',
       key: 'u',
@@ -899,7 +900,7 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
       result: () => ({ ok: true, ids: ['n7'], consumed: true }),
       check: booleanResult,
     },
-    // E41 contract, section 6: b and an overlapping n6 become one path, n7.
+    // E41 contract, section 6: b and an overlapping n6 become one boolean, n7.
     {
       chord: 'Mod+Alt+S',
       key: 's',
@@ -908,7 +909,7 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
       result: () => ({ ok: true, ids: ['n7'], consumed: true }),
       check: booleanResult,
     },
-    // E41 contract, section 6: b and an overlapping n6 become one path, n7.
+    // E41 contract, section 6: b and an overlapping n6 become one boolean, n7.
     {
       chord: 'Mod+Alt+I',
       key: 'i',
@@ -917,7 +918,7 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
       result: () => ({ ok: true, ids: ['n7'], consumed: true }),
       check: booleanResult,
     },
-    // E41 contract, section 6: b and an overlapping n6 become one path, n7.
+    // E41 contract, section 6: b and an overlapping n6 become one boolean, n7.
     {
       chord: 'Mod+Alt+X',
       key: 'x',
@@ -925,6 +926,22 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
       before: overlapped,
       result: () => ({ ok: true, ids: ['n7'], consumed: true }),
       check: booleanResult,
+    },
+    // V-129 contract, V129-L4: the union n7 of b and n6 becomes one path with its ID.
+    {
+      chord: 'Mod+E',
+      key: 'e',
+      modifiers: mods('ctrl'),
+      before: (s) => {
+        overlapped(s);
+        const { selection } = s.target.getSnapshot();
+        ok(s.target, { type: 'booleanNodes', ids: selection, op: 'union' });
+      },
+      result: () => ({ ok: true, ids: ['n7'], consumed: true }),
+      check: (s) => {
+        expect(s.target.query({ type: 'node', id: 'n7' })?.type).toBe('path');
+        expect(s.target.query({ type: 'selection' })).toEqual(['n7']);
+      },
     },
     // V-75 contract, V75-K1: `b` has no stroke (tests/unit/v75-path-controls.test.ts has the rest).
     {

@@ -20,6 +20,7 @@ import {
   type KeyboardEvent,
   type MouseEvent,
 } from 'react';
+import { booleanSign } from './boolean-model.js';
 import { cycleNotice } from './component-model.js';
 import { ContextMenuView, refusalText, runItem } from './context-menu.js';
 import { layerMenuItems, type ContextMenuItem } from './context-menu-model.js';
@@ -364,13 +365,15 @@ type RowProps = Readonly<{
   /** V48-D4: the row moves with the drag; a drop would land inside it. */
   dragging: boolean;
   dropInside: boolean;
+  /** V129-F2: why the row's boolean draws nothing, else null. */
+  sign: string | null;
   actions: RowActions;
 }>;
 
 /**
  * One row (V-20 contract, lever L2): memoized, so it renders only when its row object (reused by
  * the row cache while its node, depth, expansion and selection are unchanged), its position, the
- * row count, the measured height or its own rename draft change. Its handlers are stable.
+ * row count, the measured height, its boolean's sign or its own rename draft change. Its handlers are stable.
  */
 const LayerRowItem = memo(function LayerRowItem({
   row,
@@ -380,6 +383,7 @@ const LayerRowItem = memo(function LayerRowItem({
   draft,
   dragging,
   dropInside,
+  sign,
   actions,
 }: RowProps) {
   countRender('layer-row');
@@ -446,11 +450,16 @@ const LayerRowItem = memo(function LayerRowItem({
           <Icon name="image" />
         </span>
       ) : null}
-      {row.type === 'symbolSet' ? (
-        <span data-testid={`layer-icon-${row.id}`} data-icon="symbol-set">
-          <Icon name="symbol-set" />
+      {row.icon === null ? null : (
+        <span data-testid={`layer-icon-${row.id}`} data-icon={row.icon}>
+          <Icon name={row.icon} />
         </span>
-      ) : null}
+      )}
+      {sign === null ? null : (
+        <span data-testid={`layer-sign-${row.id}`} role="img" title={sign} aria-label={sign}>
+          <Icon name="warning" />
+        </span>
+      )}
       <span>{row.typeName}</span>
       <button
         type="button"
@@ -886,6 +895,7 @@ export function LayerTree({
                 height={rowHeight}
                 draft={draft !== null && draft.id === row.id ? draft : null}
                 dragging={drag !== null && insideAny(document, drag.moved, row.id)}
+                sign={booleanSign(editor.booleanState(row.id))}
                 dropInside={drop !== null && drop.kind === 'inside' && drop.parent === row.id}
                 actions={actions}
               />

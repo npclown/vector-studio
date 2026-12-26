@@ -54,11 +54,9 @@ Images are supported as an image fill paint since 2026-11-12 (requested by the u
 - Butt, round, and square caps
 - Miter, round, and bevel joins
 
-- Boolean operations (union, subtract, intersect, exclude) on filled shapes, replacing the inputs with one path ([E41](plans/d9-e41-boolean-effects-contract.md))
+- Boolean operations (union, subtract, intersect, exclude) on filled shapes, which keep the shapes as layers inside the result: the result follows every edit of a shape and its operation can be changed, it can be flattened into one path, and ungrouping gives the shapes back (since 2026-12-26; [V-129 contract](plans/viz-v129-editable-booleans-contract.md); before that they replaced the shapes with one path, [E41](plans/d9-e41-boolean-effects-contract.md))
 
-- Boolean layers that keep their shapes as layers inside them: a document that holds one opens, draws, exports and is edited by every existing command (since 2026-12-26; [V-129 contract](plans/viz-v129-editable-booleans-contract.md))
-
-The commands and controls that make a non-destructive boolean, stroke outlining, and path simplification are deferred.
+Booleans of text, lines, groups and component instances are deferred.
 
 ## Text
 

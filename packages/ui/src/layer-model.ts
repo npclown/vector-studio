@@ -1,4 +1,5 @@
 import type {
+  BooleanOp,
   Command,
   CommandResult,
   DocumentV8,
@@ -117,7 +118,7 @@ export type LayerRow = Readonly<{
   typeName: string;
   /** 0 for a child of the page, one more per container above it. */
   depth: number;
-  /** A group, mask group, frame or symbol: a node with children. */
+  /** A group, mask group, boolean, frame or symbol: a node with children. */
   expandable: boolean;
   /** Expanded (React state, never document or history); false for a node without children. */
   expanded: boolean;
@@ -127,6 +128,8 @@ export type LayerRow = Readonly<{
   locked: boolean;
   /** V31-U1: the row is inside a locked (first) or hidden ancestor, else null. */
   inherited: 'locked' | 'hidden' | null;
+  /** The icon of a component set (V-37), or of a boolean's operation (V129-L1); else null. */
+  icon: 'symbol-set' | `boolean-${BooleanOp}` | null;
   /** V32-H3: the node's topmost fill is an image paint (the row shows an image icon). */
   image: boolean;
 }>;
@@ -134,6 +137,11 @@ export type LayerRow = Readonly<{
 /** V-114: the word a layer row shows for the node's type. */
 export function layerTypeName(node: NodeV8): string {
   return node.type === 'custom' && node.customType === 'ext.star' ? 'star' : node.type;
+}
+
+function layerIcon(node: NodeV8): LayerRow['icon'] {
+  if (node.type === 'symbolSet') return 'symbol-set';
+  return node.type === 'boolean' ? `boolean-${node.op}` : null;
 }
 
 /** Whether the node's topmost fill (V-35 fills are bottom first) is an image paint. */
@@ -232,6 +240,7 @@ function walkRows(
                 visible: node.visible,
                 locked: node.locked === true,
                 inherited,
+                icon: layerIcon(node),
                 image: hasImageFill(node),
               };
         if (cache !== null) next.set(node.id, { node, row });

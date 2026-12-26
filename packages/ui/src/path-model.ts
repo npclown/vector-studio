@@ -42,7 +42,10 @@ function pointCount({
   return count;
 }
 
-/** What the two commands find in `selection`, at any depth (V75-O1, S1). */
+/**
+ * What the two commands find in `selection`, at any depth (V75-O1, S1). A boolean and what lies in
+ * it are left out, but for a path in one that is selected itself, which Simplify takes (V129-E6).
+ */
 export function pathActions(
   document: DocumentV8,
   selection: readonly string[],
@@ -61,9 +64,10 @@ export function pathActions(
     if (node.type === 'path') points = (points ?? 0) + pointCount(node.path);
     if (STROKED.has(node.type) && strokesOf(node).some((stroke) => stroke.width > 0)) {
       const parent = document.nodes[node.parent];
-      strokes ||= !(parent?.type === 'maskGroup' && parent.children[0] === id);
+      strokes ||=
+        parent?.type !== 'boolean' && !(parent?.type === 'maskGroup' && parent.children[0] === id);
     }
-    if ('children' in node) stack.push(...node.children);
+    if ('children' in node && node.type !== 'boolean') stack.push(...node.children);
   }
   return {
     points,

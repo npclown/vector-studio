@@ -11,6 +11,7 @@ import {
   useSelection,
   useTool,
   useViewport,
+  type BooleanOp,
   type CommandResult,
   type EditorSnapshot,
 } from '@vector-studio/react';
@@ -21,7 +22,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from 'react';
-import { booleanNotice, booleanQualifies, type BooleanOpName } from './boolean-model.js';
+import { booleanCommand, booleanNotice, booleanTarget } from './boolean-model.js';
 import { cycleNotice } from './component-model.js';
 import {
   actionName,
@@ -61,7 +62,7 @@ const KEYMAP = { type: 'keymap' } as const;
 
 const ROW = { display: 'flex', alignItems: 'center', gap: 2 } as const;
 
-const BOOLEAN_BUTTONS: readonly (readonly [BooleanOpName, string])[] = [
+const BOOLEAN_BUTTONS: readonly (readonly [BooleanOp, string])[] = [
   ['union', 'Union selection'],
   ['subtract', 'Subtract selection'],
   ['intersect', 'Intersect selection'],
@@ -247,10 +248,13 @@ export function EditorToolbar({ children }: EditorToolbarProps) {
   ];
   const tools = editorToolbarTools(extensions);
   const run = (button: ActionButton) => show(runAction(execute, button));
-  // E41-U3b: the four booleans, enabled when the selection qualifies (E41 section 2.1).
-  const qualifies = useEditorSelector((snapshot) =>
-    booleanQualifies(snapshot.document, snapshot.selection),
-  );
+  // E41-U3b, V129-L4: the four booleans, enabled when the selection qualifies or is one boolean.
+  // The one boolean's operation, `create` for shapes to combine, null for neither: a value that
+  // stays the same while a drag changes the document.
+  const booleans = useEditorSelector(({ document, selection: ids }) => {
+    const target = booleanTarget(document, ids);
+    return target?.type === 'change' ? target.op : (target?.type ?? null);
+  });
   return (
     <div role="toolbar" aria-label="tools" className="vs-toolbar" style={ROW}>
       <span role="group" aria-label="tool" style={ROW}>
@@ -293,8 +297,12 @@ export function EditorToolbar({ children }: EditorToolbarProps) {
             testId={`boolean-${op}`}
             name={withShortcut(label, shortcutFor(keymap, 'boolean', { op }))}
             icon={`boolean-${op}`}
-            disabled={!qualifies}
-            onClick={() => show(execute({ type: 'booleanNodes', ids: selection, op }))}
+            {...(booleans === null || booleans === 'create' ? {} : { pressed: booleans === op })}
+            disabled={booleans === null}
+            onClick={() => {
+              const target = booleanTarget(editor.getSnapshot().document, selection);
+              if (target !== null) show(execute(booleanCommand(target, selection, op)));
+            }}
           />
         ))}
       </span>

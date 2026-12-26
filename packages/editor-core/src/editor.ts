@@ -12,6 +12,7 @@ import {
   textStyleKeyPatch,
   textStyleOf,
   validateAnyDocument,
+  type BooleanOp,
   type Color,
   type DocumentV8,
   type Effect,
@@ -465,6 +466,7 @@ const DOCUMENT_COMMANDS = new Set([
   'deleteNodes',
   'groupNodes',
   'booleanNodes',
+  'flattenNodes',
   'outlineStrokes',
   'simplifyPaths',
   'addEffect',
@@ -577,7 +579,13 @@ const RELATIVE_COMMANDS: ReadonlySet<string> = new Set([
 ]);
 
 /** V94-K6: the actions that need a selection and do nothing in path, crop and gradient edit mode. */
-const LAYER_ACTIONS: ReadonlySet<string> = new Set(['rename', 'frameSelection', 'swapFillStroke']);
+const LAYER_ACTIONS: ReadonlySet<string> = new Set([
+  'rename',
+  'frameSelection',
+  'swapFillStroke',
+  // V129-L4.
+  'flatten',
+]);
 
 /** The actions a key repeat does not run again; it is consumed. */
 const ONCE_PER_PRESS: ReadonlySet<string> = new Set([
@@ -591,6 +599,8 @@ const ONCE_PER_PRESS: ReadonlySet<string> = new Set([
   'rename',
   'frameSelection',
   'swapFillStroke',
+  // V129-L4.
+  'flatten',
   'showShortcuts',
   // V98-E1.
   'showCommands',
@@ -1616,12 +1626,13 @@ class EditorCore implements Editor {
       // A command's draws all run on `base`.
       const drawn = this.unlink(EditorCore.taken(returned, base));
       this.interrupt();
-      // E41-B3: the boolean result becomes the selection, and undo restores the inputs'. A
-      // result on another page than the active one is not selectable (`normalizeSelection`).
+      // E41-B3: the boolean, or the path it was flattened to, becomes the selection, and undo
+      // restores the one before. A result on another page than the active one is not selectable (`normalizeSelection`).
       // V32-E2: the inserted rectangles become the selection, and undo restores the old one.
       // V75-O6: the listed layers stay selected, the replaced ones as their replacements.
       const selects =
         command.type === 'booleanNodes' ||
+        command.type === 'flattenNodes' ||
         command.type === 'insertImages' ||
         command.type === 'outlineStrokes';
       const selected = selects
@@ -2738,10 +2749,19 @@ class EditorCore implements Editor {
         return result;
       }
       case 'boolean': {
-        // E41 contract, section 6; the command selects its result (E41-B3).
+        // E41 contract, section 6; the command selects its result (E41-B3). V129-L4: it changes
+        // the operation of a boolean selected alone.
         if (selection.length === 0) return nothing;
-        const op = (binding.args as { op: 'union' | 'subtract' | 'intersect' | 'exclude' }).op;
-        return this.run({ type: 'booleanNodes', ids: selection, op });
+        const { op } = binding.args as { op: BooleanOp };
+        const [id] = selection;
+        return selection.length === 1 && this.document.nodes[id!]?.type === 'boolean'
+          ? this.run({ type: 'setNodeProps', id: id!, props: { op } })
+          : this.run({ type: 'booleanNodes', ids: selection, op });
+      }
+      case 'flatten': {
+        // V129-L4: the selected booleans; the other selected layers stay as they are.
+        const ids = selection.filter((id) => this.document.nodes[id]?.type === 'boolean');
+        return ids.length === 0 ? nothing : this.run({ type: 'flattenNodes', ids });
       }
       // V75-K1: one screen pixel at the current zoom is the strength of Simplify.
       case 'outlineStroke':
@@ -3389,11 +3409,15 @@ class EditorCore implements Editor {
           : (fallbackPage ?? document.pages[Math.min(index, document.pages.length - 1)]!.id);
     const pageChanged = page !== this.activePage;
     let selectionChanged: boolean;
-    // A load clears the scope; so does deleting or undoing away the scoped node (section 5).
+    // A load clears the scope; so does deleting or undoing away the scoped node (section 5), and
+    // flattening it (V129-E3).
     const scope = this.scope;
     const scopeChanged =
       scope !== null &&
-      (cause === 'load' || pageChanged || pageOf(documentTree(document), scope) !== page);
+      (cause === 'load' ||
+        pageChanged ||
+        pageOf(documentTree(document), scope) !== page ||
+        !isContainer(document.nodes[scope]));
     if (scopeChanged) {
       // A scope at or inside a removed set falls back to the set's parent scope (V-37 contract,
       // section 2.1); any other lost scope ends it.

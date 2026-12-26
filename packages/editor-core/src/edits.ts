@@ -7,6 +7,7 @@ import {
   validatePageBackground,
   validatePageGrid,
   validateNode,
+  type BooleanOp,
   type Color,
   type DocumentV8,
   type Fill,
@@ -36,7 +37,7 @@ import {
   setInstanceProperty,
   setPropertyRef,
 } from './property-commands.js';
-import { booleanNodes } from './boolean-command.js';
+import { booleanContainer, booleanInputs } from './boolean-command.js';
 import { paste } from './clipboard.js';
 import { pasteStyle } from './copy-style.js';
 import { addEffect, removeEffect, setEffect } from './effect-commands.js';
@@ -67,6 +68,7 @@ import {
   type Failure,
   type GestureOrigin,
 } from './draft.js';
+import { flattenNodes } from './flatten-command.js';
 import { outlineStrokes } from './outline-command.js';
 import { simplifyPaths } from './simplify-command.js';
 import type { BooleanResults } from './boolean-result.js';
@@ -273,8 +275,8 @@ const PROPS: Readonly<Record<NodeV8['type'], readonly string[]>> = {
   line: [...COMMON_PROPS, 'stroke', 'moreStrokes', 'startArrow', 'endArrow'],
   path: [...COMMON_PROPS, 'fill', 'fills', 'stroke', 'moreStrokes'],
   custom: [...COMMON_PROPS, 'fill', 'fills', 'stroke', 'moreStrokes', 'data'],
-  // V129-S1: a boolean has a path's props.
-  boolean: [...COMMON_PROPS, 'fill', 'fills', 'stroke', 'moreStrokes'],
+  // V129-S1, E2: a boolean has a path's props and its operation.
+  boolean: [...COMMON_PROPS, 'fill', 'fills', 'stroke', 'moreStrokes', 'op'],
   group: COMMON_PROPS,
   maskGroup: COMMON_PROPS,
   // V-38 contract, V38-C2: a frame's or symbol's `layoutGrids`.
@@ -470,6 +472,10 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
       for (const key of Object.keys(props)) {
         if (!PROPS[node.type].includes(key)) return fail('editor.invalid-command', `/props/${key}`);
       }
+      // V129-E2: the operation it has already changes nothing.
+      if (node.type === 'boolean' && props.op === node.op && Object.keys(props).length === 1) {
+        return { ok: true, document, touched: [], created: [] };
+      }
       const merged = withFills(props, '/props');
       if ('ok' in merged) return merged as Failure;
       // V86-E2: a null stroke removes every stroke.
@@ -523,7 +529,9 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
     case 'groupNodes':
       return group(document, command, context, expansions, finish);
     case 'booleanNodes':
-      return booleanNodes(document, command, context, custom, finish);
+      return createBoolean(document, command, context, custom, expansions, finish);
+    case 'flattenNodes':
+      return flattenNodes(document, command, context, custom, finish);
     case 'outlineStrokes':
       return outlineStrokes(document, command, context, custom, finish);
     case 'simplifyPaths':
@@ -1593,21 +1601,22 @@ function createSymbol(
     const result = success(finish(draft), draft, []);
     return result.ok ? { ...result, ids: [only.id] } : result;
   }
-  const placeholder = placeholderId(document);
-  const trial = buildGroup(
-    document,
-    'symbol',
-    ids,
-    owner,
-    placeholder,
-    expansions,
-    context.booleans,
-    finish,
-  );
-  if (!trial.ok) return relativeToNew(trial, nodePath(placeholder));
-  const id = freshId(document, context.ids);
-  if (id === null) return fail('editor.duplicate-id');
-  return buildGroup(document, 'symbol', ids, owner, id, expansions, context.booleans, finish);
+  return wrapSiblings(document, 'symbol', ids, owner, context, expansions, finish);
+}
+
+/** `booleanNodes` (V129-E1): a new boolean around the inputs, as `groupNodes` makes a group. */
+function createBoolean(
+  document: DocumentV8,
+  command: Extract<DocumentCommand, { type: 'booleanNodes' }>,
+  context: EditContext,
+  custom: CustomRules,
+  expansions: ExpansionCache,
+  finish: (draft: Draft) => DocumentV8 | Failure,
+): EditResult {
+  const inputs = booleanInputs(document, command, custom);
+  if (!inputs.ok) return inputs;
+  const { ids, owner } = inputs;
+  return wrapSiblings(document, command.op, ids, owner, context, expansions, finish);
 }
 
 /** `groupNodes` (section 4.3). */
@@ -1632,10 +1641,26 @@ function group(
   }
   // A group never sits directly in a set (V-37 contract, section 2.1).
   if (document.nodes[owner]?.type === 'symbolSet') return fail('editor.invalid-parent', '/parent');
+  const kind = wrap ? 'autoLayoutFrame' : command.kind;
+  return wrapSiblings(document, kind, ids, owner, context, expansions, finish);
+}
+
+/** What `buildGroup` puts around nodes: a container, or a boolean by its operation. */
+type WrapKind = 'group' | 'maskGroup' | 'frame' | 'symbol' | 'autoLayoutFrame' | BooleanOp;
+
+/** Wraps the children `ids` of `owner` in a new container of `kind`. */
+function wrapSiblings(
+  document: DocumentV8,
+  kind: WrapKind,
+  ids: readonly string[],
+  owner: string,
+  context: EditContext,
+  expansions: ExpansionCache,
+  finish: (draft: Draft) => DocumentV8 | Failure,
+): EditResult {
   // Every check runs with a placeholder ID first, so a failed command draws no ID; the result
   // does not depend on the ID, so the build with the drawn one passes too.
   const placeholder = placeholderId(document);
-  const kind = wrap ? 'autoLayoutFrame' : command.kind;
   const trial = buildGroup(
     document,
     kind,
@@ -1674,7 +1699,7 @@ function placeholderId(document: DocumentV8): string {
 
 function buildGroup(
   document: DocumentV8,
-  kind: 'group' | 'maskGroup' | 'frame' | 'symbol' | 'autoLayoutFrame',
+  kind: WrapKind,
   ids: readonly string[],
   owner: string,
   id: string,
@@ -1712,16 +1737,42 @@ function buildGroup(
     effects: [],
     blendMode: 'passThrough' as const,
   };
-  // A source wraps the nodes as a group does, with no fill or stroke (M7 contract, section 5.1).
-  let container: NodeV8 =
-    kind === 'symbol'
-      ? { ...shared, name: 'Symbol', type: 'symbol', fills: [], stroke: null }
-      : kind === 'autoLayoutFrame'
-        ? { ...shared, name: 'Frame', type: 'frame', fills: [], stroke: null }
-        : kind === 'frame'
-          ? // V94-E1: it does not clip, so the strokes and shadows of its members stay.
-            { ...shared, name: 'Frame', type: 'frame', fills: [], stroke: null, clipContent: false }
-          : { ...shared, name: kind === 'group' ? 'Group' : 'Mask group', type: kind };
+  let container: NodeV8;
+  switch (kind) {
+    case 'symbol':
+      // A source wraps the nodes as a group does, with no fill or stroke (M7 contract, 5.1).
+      container = { ...shared, name: 'Symbol', type: 'symbol', fills: [], stroke: null };
+      break;
+    case 'autoLayoutFrame':
+      container = { ...shared, name: 'Frame', type: 'frame', fills: [], stroke: null };
+      break;
+    case 'frame':
+      // V94-E1: it does not clip, so the strokes and shadows of its members stay.
+      container = {
+        ...shared,
+        name: 'Frame',
+        type: 'frame',
+        fills: [],
+        stroke: null,
+        clipContent: false,
+      };
+      break;
+    case 'group':
+      container = { ...shared, name: 'Group', type: 'group' };
+      break;
+    case 'maskGroup':
+      container = { ...shared, name: 'Mask group', type: 'maskGroup' };
+      break;
+    default: {
+      const { frame } = shared;
+      container = booleanContainer(kind, nodes[0]!, {
+        id,
+        parent: owner,
+        frame,
+        children: members,
+      });
+    }
+  }
   if (kind === 'autoLayoutFrame') {
     // V-34 section 5, rule 2: the inferred layout with padding 0, members re-sorted.
     const boxes = nodes.map((node) => {

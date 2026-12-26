@@ -225,6 +225,7 @@ describe('M8-A10 layer rows (M8-L3)', () => {
         visible: true,
         locked: false,
         inherited: null,
+        icon: null,
         image: false,
       },
       {
@@ -240,6 +241,7 @@ describe('M8-A10 layer rows (M8-L3)', () => {
         visible: true,
         locked: false,
         inherited: null,
+        icon: null,
         image: false,
       },
       {
@@ -255,6 +257,7 @@ describe('M8-A10 layer rows (M8-L3)', () => {
         visible: true,
         locked: false,
         inherited: null,
+        icon: null,
         image: false,
       },
     ]);

@@ -126,7 +126,8 @@ export function sameKey(node: NodeV8, property: SameProperty): string | null {
 /**
  * V102-S1: the layers of the active page that can be selected, at any depth, in the layer list's
  * order (front first, a container before its content). A hidden or locked layer is left out with
- * everything inside it. Instance content is no document node and is not listed.
+ * everything inside it, and so is what lies in a boolean, which is not drawn (V129-L5). Instance
+ * content is no document node and is not listed.
  */
 function candidates(document: DocumentV8, activePage: string): NodeV8[] {
   const page = document.pages.find((entry) => entry.id === activePage);
@@ -136,7 +137,7 @@ function candidates(document: DocumentV8, activePage: string): NodeV8[] {
       const node = document.nodes[ids[index]!];
       if (node === undefined || !node.visible || node.locked === true) continue;
       found.push(node);
-      if ('children' in node) visit(node.children);
+      if ('children' in node && node.type !== 'boolean') visit(node.children);
     }
   };
   visit(page?.children ?? []);
