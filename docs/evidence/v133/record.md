@@ -92,3 +92,17 @@ Windows, headed Chrome and Edge, head b5418999.
   - `images`: pixel 28.1 (limit 16), block 27.2 (limit 16). A PNG image with transparency loses its blue in the PDF; the PNG export of the scene is right. The cause is not known.
   - `text-list`: pixel 11.0. The script holds this scene to 8, though V72-A03 allows 16 for text.
   - Main d8dc4cb7 writes byte-identical files for both scenes in both browsers (`images.pdf` sha256 143ba07f9cfdfddd…, `text-list.pdf` d6930f92033e8439…), so neither comes from U2. Files written on this PC had not been compared before. V-136 takes both up.
+
+## U3, cloud, 2026-12-27
+
+Linux container, Node 24.22.1, no GPU: Chromium from Playwright, SwiftShader for WebGPU; branch from main 82d4eef8.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `pnpm test:unit` | A10 `tests/unit/v133-gradient-panel.test.ts`, V-62's name and aside tests; A11 `tests/unit/v133-gradient-handles.test.ts` | 10,451 passed, 20 skipped |
+| `git diff` of `tests/fixtures/v62-panel` | A10: the regenerated `aside` fixtures | the lines of the two options only, 8 of each |
+| `pnpm test:v133-gradients` | A12, limit 2/255 | 4 passed; canvas at most 0.50/255 (18 readings, 3,719 to 36,104 probes each), exported PNG at most 1.48/255 |
+| `pnpm test:v91-gradient-handles`, `test:v62-panel-names`, `test:v77-no-colour`, `test:v85-text-gradient` | nothing else moved | 4, 5, 3 and 3 passed |
+
+- The screenshots of `test:v133-gradients` were looked at: the ring, the line, the stems and the squares can be told apart on a green, a white and a black layer, for both kinds; so can the two swatches in the Local styles panel.
+- The spec reads the SVG's marks and the PDF's header alone: how those files draw is A08's and A09's.

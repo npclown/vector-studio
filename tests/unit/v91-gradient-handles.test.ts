@@ -106,18 +106,20 @@ describe('V91-A01 the line', () => {
     const target = make();
     const id = shape(target, linear({ stops: stopsAt(0, 0.25, 1) }));
     enter(target, id);
+    // Above a line that runs to the right.
+    const normal = { x: 0, y: -1 };
     expect(overlay(target)).toEqual({
       id,
       kind: 'linear',
       start: { x: 100, y: 200 },
       end: { x: 300, y: 200 },
+      second: { x: 100, y: 300 },
       stops: [
-        { offset: 0, color: stopsAt(0)[0]!.color, point: { x: 100, y: 200 } },
-        { offset: 0.25, color: { r: 0.1, g: 0, b: 0, a: 1 }, point: { x: 150, y: 200 } },
-        { offset: 1, color: { r: 0.2, g: 0, b: 0, a: 1 }, point: { x: 300, y: 200 } },
+        { offset: 0, color: stopsAt(0)[0]!.color, point: { x: 100, y: 200 }, normal },
+        { offset: 0.25, color: { r: 0.1, g: 0, b: 0, a: 1 }, point: { x: 150, y: 200 }, normal },
+        { offset: 1, color: { r: 0.2, g: 0, b: 0, a: 1 }, point: { x: 300, y: 200 }, normal },
       ],
-      // Above a line that runs to the right.
-      normal: { x: 0, y: -1 },
+      normal,
       stopDistance: 16,
       box: [
         { x: 100, y: 200 },
