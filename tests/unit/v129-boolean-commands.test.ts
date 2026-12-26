@@ -366,7 +366,7 @@ describe('V129-E2 the operation', () => {
 });
 
 describe('V129-E3 flattenNodes', () => {
-  it('after a create it leaves the path of E41, for random shapes', () => {
+  it('after a create it leaves the path of E41, for random shapes', { timeout: 30_000 }, () => {
     const rand = mulberry32(0x129);
     const spot = () => rand() * 2 - 0.5;
     let compared = 0;

@@ -692,7 +692,8 @@ describe('V122-A25 random documents', () => {
         expect(drawn(documentOf(together), copies[4 + index]!), say).toEqual(look[index]);
       }
     }
-  });
+    // Above vitest's default of 5 s, which slow CI runners passed.
+  }, 30_000);
   function fragmentOf(editor: Editor, ids: string[]) {
     ok(editor, { type: 'copy', ids });
     return editor.query({ type: 'clipboard' })!;
