@@ -4,7 +4,7 @@ Contract: [V-135](../../plans/viz-v135-paint-pipelines-on-demand-contract.md).
 
 ## Before the contract: cause and prototypes, main PC, 2026-12-27
 
-Windows, headed Chrome 159 and Edge, an empty document, `tooling/measure-first-draw.mjs`, five runs a build in turned order after one discarded warm-up, only while the PC was idle ([raw lines](prototypes.jsonl.txt), each pipeline's duration in creation order instead of the tool's list).
+Windows, headed Chrome 159 and Edge, an empty document, `tooling/measure-first-draw.mjs`, five runs a build in turned order after one discarded warm-up, only while the PC was idle; "reopened" is a second page in the same running browser ([raw lines](prototypes.jsonl.txt), each pipeline's duration in creation order instead of the tool's list).
 
 | Build | Pipelines | Bytes in the shader cache | Chrome, reopened, median (range) ms | Edge, reopened | Chrome, new profile | Edge, new profile |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -13,8 +13,10 @@ Windows, headed Chrome 159 and Edge, an empty document, `tooling/measure-first-d
 | D, cd2db7e2, A without paint variants in the layer and effect groups | 116 | 4,385,664 | 428 (424 to 461) | 480 (424 to 497) | 1240 | 1267 |
 | E, 285eeec0, A without any paint variant | 96 | 3,316,412 | 427 (426 to 440) | 454 (440 to 475) | 1306 | 1282 |
 
-In a new profile the ranges overlap. Reopened, the first pipeline takes 68 to 102 ms in P and A and 4 to 5 ms in D and E, and the 14 after it 15 (P), 152 to 165 (A) and 3 to 4 ms (D and E). So P did not fit either.
+The bytes are read from the header of the index of the profile's `DawnWebGPUCache` by the tool at 5fcd724b (branch `claude/project-thread-bzyt9i`), whose cache options V-135 takes over. They are what is on disk, so they can exceed the 6,291,456 bytes the memory cache holds.
 
-**The cause.** A in Chrome, three runs each: with the feature `AggressiveShaderCacheLimits`, which doubles Chromium's limit, it reopens in 445 ms (443 to 450), and with a limit of 64 MiB and the GPU work in the browser's own process in 486 (476 to 809; the 809 began its pipelines 330 ms late). An earlier test with `--gpu-disk-cache-size-kb` alone changed nothing ([raw lines](cache-switch.jsonl.txt), with d8dc4cb7 as build 0), because Chromium does not hand that switch to the process that holds the cache.
+In a new profile the ranges overlap; the pipelines there take, first to last, 2417 (A) and 1763 ms (D) in Chrome and 2806 and 2062 in Edge, medians. Reopened, by medians, the first pipeline takes 68 to 102 ms in P and A and 4 to 5 ms in D and E, and the 14 after it 15 (P), 152 to 165 (A) and 3 to 4 ms (D and E). So P did not fit either.
+
+**The cause.** A in Chrome, three runs each: with the feature `AggressiveShaderCacheLimits`, which doubles Chromium's limit, it reopens in 445 ms (443 to 450), and with a limit of 64 MiB and the GPU work in the browser's own process in 486 (476 to 809; the 809 began its pipelines 330 ms late). An earlier test with `--gpu-disk-cache-size-kb` alone changed nothing ([raw lines](cache-switch.jsonl.txt), with d8dc4cb7 as build 0: 6,385,888 bytes; the `bytes` of its lines without `entries` are sizes of files from an older version of the tool), because Chromium does not hand that switch to the process that holds the cache.
 
 The prototypes D and E are commits of the branch `claude/viz-v135-prototypes` and are not for merging: they draw no gradient or image where they leave out the pipelines.
