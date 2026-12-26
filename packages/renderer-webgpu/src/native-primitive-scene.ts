@@ -246,7 +246,7 @@ import {
  * @internal Tests only (E10 contract, section 3.2): a creation failure caused by a test hook,
  * reported by the backend with this context instead of the error's name and message.
  */
-// Timing prototype only: no paint variants for layers and effects.
+// Timing prototype only: no paint variants at all.
 const PROTOTYPE = true as boolean;
 
 export class TestHookCreationError extends Error {
@@ -6422,7 +6422,7 @@ export function createNativePrimitiveSceneCreation(
     // the frame path. A failure leaves them unavailable: solid draws are unaffected, and a
     // gradient draw is not drawn.
     let paint: PaintPipelineState | null = null;
-    if (options.paintPipeline === true && !disposed) {
+    if (!PROTOTYPE && options.paintPipeline === true && !disposed) {
       const paintTracked: string[] = [];
       const trackPaint = (id: string, descriptor: ResourceDescriptor) => {
         track(id, descriptor);
