@@ -13,6 +13,7 @@ import { describe, expect, it } from 'vitest';
 import { adoptionOwner, dropAdoption } from '../../packages/editor-core/src/adopt.js';
 import { parseFragment, pasteTargetOf } from '../../packages/editor-core/src/clipboard.js';
 import { copiedStyle } from '../../packages/editor-core/src/copy-style.js';
+import { cropTarget } from '../../packages/editor-core/src/image-crop.js';
 import { createEditor } from '../../packages/editor-core/src/index.js';
 import {
   documentClipViolation,
@@ -624,6 +625,19 @@ describe('V129-E6 commands with no target in a boolean', () => {
     },
   });
 
+  it('crops no image fill of a boolean, but one of a source', () => {
+    const image = { kind: 'image', image: 'k', scaleMode: 'fill', scale: 1 };
+    const fills = [fill(0, { paint: image })];
+    const document = {
+      ...build({
+        b1: bool({ a: { ...box(0, 0, 80, 60), fills } }, { ...box(0, 0, 80, 60), fills }),
+      }),
+      images: { k: { width: 4, height: 4, mime: 'image/png', data: 'AAAA' } },
+    } as unknown as DocumentV8;
+    expect(cropTarget(document, 'page-1', 'b1')).toBeNull();
+    expect(cropTarget(document, 'page-1', 'a')).not.toBeNull();
+  });
+
   it('outlines no stroke of a boolean or its sources', () => {
     const outlined = after(document, { type: 'outlineStrokes', ids: ['f'] });
     expect(outlined.nodes.r).toBeUndefined();
@@ -783,6 +797,29 @@ describe('V129-S5 the counts of a boolean are those of a path', () => {
       patch: { spread: 9 },
     } as never);
     after(frames, { type: 'createRectangle', parent: 'b1', ...box(0, 0, 5, 5) });
+  });
+
+  it('counts no clip level for a source that a command makes, moves or gives a spread', () => {
+    const inner = (effects: object[]) => ({
+      b1: bool({ a: { ...box(0, 0, 80, 60), effects, fills: [fill(1)] } }, box(0, 0, 80, 60)),
+    });
+    const flat = valid(around('frame', 32, {}, inner([shadow({ kind: 'innerShadow' })])));
+    after(flat, { type: 'setEffect', ids: ['a'], index: 0, patch: { spread: 9 } });
+    let held: Parameters<typeof build>[0] = inner(spread);
+    for (let at = 32; at > 0; at -= 1) held = { [`w${at}`]: { type: 'frame', children: held } };
+    const r = { ...box(0, 0, 9, 9), effects: spread, fills: [fill(1)] };
+    const deep = documentWith({ ...held, r });
+    const commands: DocumentCommand[] = [
+      { type: 'duplicateNodes', ids: ['a'] },
+      { type: 'duplicateNodes', ids: ['b1'] },
+      { type: 'duplicateNodes', ids: ['w2'] },
+      { type: 'duplicatePage', id: 'page-1' },
+      { type: 'moveNodes', ids: ['r'], parent: 'b1', index: 1 },
+    ];
+    for (const command of commands) after(deep, command);
+    // Beside the boolean the same layer sits too deep.
+    const beside: DocumentCommand = { type: 'moveNodes', ids: ['r'], parent: 'w32', index: 1 };
+    expect(failure(edit(deep, beside))).toEqual(['editor.clip-depth', '/nodes/r/parent']);
   });
 
   it('counts a level of the tree for a boolean', () => {

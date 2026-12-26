@@ -308,6 +308,8 @@ export function clipDepthViolation(
 ): string | null {
   const levelsOf = clipLevelsMemo(tree);
   for (const root of roots) {
+    // V129-S5: a source of a boolean counts nothing.
+    if (isSource(tree, root)) continue;
     const stack: [string, number][] = [[root, clipDepth(tree, root)]];
     while (stack.length > 0) {
       const [id, depth] = stack.pop()!;
