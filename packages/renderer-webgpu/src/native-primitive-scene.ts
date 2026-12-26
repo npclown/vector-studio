@@ -246,6 +246,9 @@ import {
  * @internal Tests only (E10 contract, section 3.2): a creation failure caused by a test hook,
  * reported by the backend with this context instead of the error's name and message.
  */
+// Timing prototype only: no paint variants for layers and effects.
+const PROTOTYPE = true as boolean;
+
 export class TestHookCreationError extends Error {
   public constructor(
     message: string,
@@ -6742,7 +6745,7 @@ export function createNativePrimitiveSceneCreation(
                   emptyLayout,
                 ]),
           analyticPaint:
-            paint === null
+            PROTOTYPE || paint === null
               ? null
               : analyticVariant('paint', PRIMITIVE_ANALYTIC_PAINT_LAYER_SHADER, [
                   bindGroupLayout,
@@ -6750,7 +6753,7 @@ export function createNativePrimitiveSceneCreation(
                   paint.bindGroupLayout,
                 ]),
           analyticPaintClip:
-            paint === null || clip === null || paint.analyticClip === null
+            PROTOTYPE || paint === null || clip === null || paint.analyticClip === null
               ? null
               : analyticVariant('paint-clip', PRIMITIVE_ANALYTIC_PAINT_CLIP_LAYER_SHADER, [
                   bindGroupLayout,
@@ -6774,7 +6777,7 @@ export function createNativePrimitiveSceneCreation(
                   emptyLayout,
                 ]),
           meshPaint:
-            mesh === null || paint?.mesh == null
+            PROTOTYPE || mesh === null || paint?.mesh == null
               ? null
               : meshVariants('paint', MESH_FILL_PAINT_LAYER_SHADER, [
                   mesh.bindGroupLayout,
@@ -6782,7 +6785,7 @@ export function createNativePrimitiveSceneCreation(
                   paint.bindGroupLayout,
                 ]),
           meshPaintClip:
-            mesh === null || paint?.meshClip == null || clip === null
+            PROTOTYPE || mesh === null || paint?.meshClip == null || clip === null
               ? null
               : meshVariants('paint-clip', MESH_FILL_PAINT_CLIP_LAYER_SHADER, [
                   mesh.bindGroupLayout,

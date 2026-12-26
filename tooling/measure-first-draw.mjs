@@ -11,7 +11,7 @@ import { setTimeout } from 'node:timers/promises';
 // calls of the page, then opens it again in the same profile. Prints one JSON line per open; all
 // times are ms since the navigation started. Usage:
 //   node tooling/measure-first-draw.mjs [--url http://127.0.0.1:4194/] [--channel chrome,msedge]
-//     [--runs 3] [--detail] [--cache-kb 65536]
+//     [--runs 3] [--detail] [--cache-kb 65536] [--browser-args '...']
 // Without --channel it runs Playwright's Chromium (or the executable FIRST_DRAW_CHROMIUM names)
 // headless on SwiftShader; times then only show the order of the work. `--detail` adds every pipeline's label, start and duration.
 // `--cache-kb` sets the size of the browser's shader caches (6 MiB a site by default) and prints, on a
@@ -25,7 +25,10 @@ const channels = option('channel', '').split(',');
 const runs = Number(option('runs', '1'));
 const detail = process.argv.includes('--detail');
 const cacheKb = option('cache-kb', '');
-const cacheArgs = cacheKb === '' ? [] : [`--gpu-disk-cache-size-kb=${cacheKb}`];
+const cacheArgs = [
+  ...(cacheKb === '' ? [] : [`--gpu-disk-cache-size-kb=${cacheKb}`]),
+  ...option('browser-args', '').split(' ').filter(Boolean),
+];
 
 /**
  * The entries of the profile's WebGPU shader cache and their bytes, from the header of its index
