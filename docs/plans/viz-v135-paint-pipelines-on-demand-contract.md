@@ -30,13 +30,19 @@ The 40 paint variants of the layer and effect groups draw a gradient or an image
 - **V135-K5 disposal, device loss, test hooks.** V64-K5 holds for a pending set, and an unexpected error that ends the staged creation leaves the sets to their own requests, as it does the trims. Without staging (V64-K6) the pipelines come with the scene, in their groups and with today's failure rules, so a page with a frame capture or a forced sample count has all 156, and V71-K3c's 8 trims, when it is ready.
 - **V135-K6 a budget.** An empty document fills at most 5 MiB (5,242,880 bytes) of the shader cache. The measure is the size in the header of the cache's index in the profile (`DawnWebGPUCache`), which `tooling/measure-first-draw.mjs` prints from this unit on. A change that would pass it moves pipelines out of the first creation or gives its reason in its own contract.
 
-Nothing changes in the document, the scene contract, the packet or any pixel.
+- **V135-K7 one set ahead** (amendment 2026-12-27, PROPOSED, see section 9). A page can hold a layer that needs a set out of view, and K2 alone would then hold the canvas in the middle of a pan. So the renderer creates a set ahead, without holding a frame:
+  - *The need.* The scene source tells in each packet, in the new optional part `paintedLayers`, whether the page has a painted draw (K2) in a visible layer with an effect or inside one (`effect`), and in any other visible layer (`layer`), wherever it lies. The part is absent when there is neither. Text does not count, as in K2. An answer stays true until the next whole scene, also when the layer is deleted, so that the source looks only at what a change wrote.
+  - *When.* Once a frame has been submitted, every group of V-64 has settled and no set has been asked for in this generation, the renderer asks for one set: `effect-paint` if the last submitted packet names `effect` and the effect group exists, else `layer-paint`. This moment can come with a frame or with the last group. K2's conditions on the main paint variants and the layer group hold.
+  - *Only one.* With one set the pipelines need about 5.5 MB of the cache, with both more than its limit, so a second one ahead would make every reopening of such a page slow, to avoid one hold. The second set, and a set for a layer an edit has just made in view, come by K2.
+  - A packet that needs the set before it is there is held as in K3, and a failure is reported as in K4 when it happens. A set that settles without a held frame causes no redraw.
+
+Nothing changes in the document, the scene contract or any pixel. The packet between `renderer-core` and `renderer-webgpu` gains K7's optional part.
 
 ## 3. What a person sees and pays
 
 - **An empty document or plain shapes, text, gradients, images, shadows, blurs and blend modes, each by itself:** drawn as today, and sooner on a reopened page (section 1). A gradient or an image on a shape uses the main paint variants, and a shadow on a solid shape the effect group, both created up front.
 - **The first gradient or image inside a layer** (a shadow or blur on it, a group with opacity or a blend mode around it): the canvas holds its last picture until the set is there. In a new browser profile the 40 pipelines together took 0.65 s in Chrome and 0.74 s in Edge on the main PC (the time from the first pipeline to the last, without them and with them), so one set should take about 0.3 to 0.4 s, once, though single pipelines took up to 0.66 s among the others; when the browser has them in its cache, a few milliseconds to a tenth of a second. A07 measures and limits it. The document and the selection follow the pointer meanwhile, as in V-64's holds.
-- **This can happen during a pan or a zoom**, when such a layer first comes into view, because a packet holds only what is in view. `graphics-engine-architecture.md` keeps pipeline creation out of the interaction path for this reason, and V-64 refused creation on demand in general. The exception is made once per set and page, for two sets, because creating them up front costs every open of every document on every visit.
+- **This can happen during a pan or a zoom**, when such a layer first comes into view, because a packet's draws are only what is in view. With K7 it happens there only for the second set of a page that needs both, or when the person gets there before the set made ahead is done, a few tenths of a second after the first drawing in a new profile. `graphics-engine-architecture.md` keeps pipeline creation out of the interaction path for this reason, and V-64 refused creation on demand in general. The exception is made once per set and page, for two sets, because creating them up front costs every open of every document on every visit.
 - **Opening a document that holds such layers:** its first drawing waits for the main, clip, paint and layer groups (and the effect group) as today, and then for its set. With one of the sets it stays below the cache's limit (about 5.5 MB) and gains on a reopened page; with both it needs as many bytes as today.
 - **Mixed visits:** after a document that filled the cache past its limit, the next open of any document may find its first pipelines thrown out and is then about as slow as today, once.
 
@@ -46,6 +52,9 @@ Nothing changes in the document, the scene contract, the packet or any pixel.
 - Every paint pipeline on demand: 60 fewer than today, no clear gain in the first drawing, and the first gradient or image on any page, which is common, then holds the canvas. Kept as the next step if the budget is passed again.
 - Ask for the first group again at the end, so that it leaves the cache last: the browser returns the living pipeline without a look into the cache.
 - Leave it, and raise V-134's limit of 100 ms: every later shader change pays again.
+
+- K7 for both sets: every reopening of a page with both kinds of layers would pay for a hold that happens at most once a visit and, reopened, lasts a tenth of a second at most.
+- K7 decided in the renderer from what it has drawn so far: it only ever sees the view.
 
 ## 5. Acceptance
 
@@ -58,6 +67,8 @@ Nothing changes in the document, the scene contract, the packet or any pixel.
 | V135-A05 | K6: in the browser, the studio opened on an empty document in a new profile leaves at most 5,242,880 bytes in the shader cache. In CI, the WGSL characters of the pipelines a staged creation requests, summed over them, are at most a number written in the test: the present sum times 5,242,880 over the bytes A06 measures, rounded down. It is a rough guard, and the test's text says to run the browser check when it fails | `test:v64-first-draw`, headed Chrome and Edge; unit |
 | V135-A06 | First drawing of an empty document on the main PC with `tooling/measure-first-draw.mjs` against 79d5f53b, and d8dc4cb7 for the record, five runs a side after a warm-up, order turned: reopened, the median is at least 50 ms below that of 79d5f53b in Chrome and in Edge; in a new profile at most 50 ms above it. Recorded besides: the cache's bytes, and an empty document opened after one that uses both sets | Observation in `docs/evidence/v135/` |
 | V135-A07 | On the studio's normal page: a gradient and an image, each with a shadow and each in a group at half opacity, show the same pixels as on a page that has every pipeline; while a set is held back by the test no pixel changes. On the main PC, five runs each in Chrome and Edge, medians: from the edit that adds the first shadow to a gradient shape to its drawing at most 600 ms in a new profile and 200 ms reopened; the first drawing of a stored document with such layers at most 100 ms later than at d8dc4cb7, in a new profile and reopened | `test:v64-first-draw`, headed; observation in `docs/evidence/v135/` |
+| V135-A09 | K7: the source's part for each painted draw of A02 in each kind of layer, in and out of view, hidden, as a mask source, after an insertion, a change and a deletion, and no part for a page without one; a frame with 1,000 leaves in which one changes looks at that leaf alone. The renderer asks after the first submitted frame and the last group, whichever is later, for one set, never for a second ahead, and not when a set was asked for by K2; bringing the layer into view then holds nothing; `layer-paint` when the effect group failed; disposal and recovery | Unit |
+| V135-A10 | K7 on the studio's normal page: a stored document with a gradient that has a shadow outside the view has asked for 136 pipelines a moment after its first drawing, and panning to the layer draws it without a further one; one without such a layer stays at 116 | `test:v64-first-draw`, headed |
 | V135-A08 | `pnpm check`, `pnpm build`, and the headed tier 3 run | CI, headed |
 
 ## 6. Amended documents
@@ -68,7 +79,7 @@ Nothing changes in the document, the scene contract, the packet or any pixel.
 - The pipeline rule in [graphics-engine-architecture.md](../graphics-engine-architecture.md#gpu-resource-strategy).
 - [The benchmark method](../benchmarks/README.md#run-protocol), step 5: `pipelinesCreated` has no fixed final value any more (116, plus 20 for each set and 4 for each set of trims the scene uses). A warm-up shows everything the measured part shows and lasts until no group is pending and the number stays the same. `docs/validation.md`: the same for "pipeline creation count is unchanged during steady-state frames", and how A05 is run after a change of a shader or a pipeline.
 
-Touched packages: `renderer-webgpu`; `tooling/measure-first-draw.mjs`. The shared surface does not change.
+Touched packages: `renderer-webgpu`; `renderer-core` (K7: the packet's optional part and the scene source); `tooling/measure-first-draw.mjs`. `packages/contracts` does not change.
 
 ## 7. Limits
 
@@ -79,8 +90,10 @@ Touched packages: `renderer-webgpu`; `tooling/measure-first-draw.mjs`. The share
 
 - **V135-Q1 which pipelines wait.** (a) The paint variants of layers and effects. (b) Every paint variant.
 - **V135-Q2 the budget.** (a) 5 MiB, which leaves a sixth of the cache free and lets the present 4.2 MiB grow by a fifth. (b) 6 MiB.
+- **V135-Q3 (K7) sets made ahead.** (a) One. (b) Both. (c) None, K2 alone.
 
 ## 9. Record
 
 - Contract review r1 (2026-12-27, independent reviewer): NOT READY, two blocking findings (a failed effect set changed E41's fallback without saying so; the first hold was understated though the prototypes' lines show it, and had no limit), seven should-fix and seven nits, all applied in r2. Changed with them: a layer asks only for the set it draws through, as soon as that set can be made. Asking when the document rather than the view first holds such a layer was considered and left: the renderer's packet holds only the view, and a large document would then create pipelines for layers nobody looks at.
 - Contract review r2 (2026-12-27, another independent reviewer): READY WITH FOLLOW-UPS, no blocking finding; five should-fix and six nits, all applied. Three of the five came from r2's rule that a failed effect set takes the whole effect group with it, which would have removed every shadow of a page late and without a word. K4 now has one rule for both sets, the first of the two that review r1 had offered.
+- Amendment K7, with A09 and A10 (2026-12-27): proposed after the approval, before the code of any of it, on the coordinator's question whether a page that holds such a layer could create its set in the background. It takes back what the entry of review r1 says about the document rather than the view, for one set: the reason given there, pipelines for layers nobody looks at, costs a page with one set nothing it can notice, since it stays below the cache's limit.

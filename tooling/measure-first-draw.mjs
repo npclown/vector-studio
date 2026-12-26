@@ -1,6 +1,6 @@
 /* global performance, navigator, GPU, GPUAdapter, GPUDevice, GPUCanvasContext, GPUQueue */
 import { chromium } from '@playwright/test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
@@ -11,9 +11,11 @@ import { setTimeout } from 'node:timers/promises';
 // calls of the page, then opens it again in the same profile. Prints one JSON line per open; all
 // times are ms since the navigation started. Usage:
 //   node tooling/measure-first-draw.mjs [--url http://127.0.0.1:4194/] [--channel chrome,msedge]
-//     [--runs 3] [--detail]
+//     [--runs 3] [--detail] [--cache-kb 65536] [--browser-args '...']
 // Without --channel it runs Playwright's Chromium (or the executable FIRST_DRAW_CHROMIUM names)
 // headless on SwiftShader; times then only show the order of the work. `--detail` adds every pipeline's label, start and duration.
+// `--cache-kb` sets the size of the browser's shader caches (6 MiB a site by default) and prints, on a
+// line of its own, how many entries and bytes the profile's WebGPU shader cache held on disk when the browser closed.
 const option = (name, fallback) => {
   const at = process.argv.indexOf(`--${name}`);
   return at < 0 ? fallback : process.argv[at + 1];
@@ -22,6 +24,23 @@ const url = option('url', 'http://127.0.0.1:4194/');
 const channels = option('channel', '').split(',');
 const runs = Number(option('runs', '1'));
 const detail = process.argv.includes('--detail');
+const cacheKb = option('cache-kb', '');
+const cacheArgs = [
+  ...(cacheKb === '' ? [] : [`--gpu-disk-cache-size-kb=${cacheKb}`]),
+  ...option('browser-args', '').split(' ').filter(Boolean),
+];
+
+/**
+ * The entries of the profile's WebGPU shader cache and their bytes, from the header of its index
+ * (Chromium's `IndexHeader`, net/disk_cache/blockfile/disk_format.h), or null without one.
+ */
+function shaderCache(profile) {
+  const file = path.join(profile, 'Default', 'DawnWebGPUCache', 'index');
+  if (!existsSync(file)) return null;
+  const header = readFileSync(file);
+  if (header.readUInt32LE(0) !== 0xc103cac3) return null;
+  return { entries: header.readInt32LE(8), bytes: Number(header.readBigInt64LE(48)) };
+}
 
 /** Runs in the page before its scripts. */
 function instrument() {
@@ -122,9 +141,10 @@ for (const channel of channels) {
               '--use-angle=swiftshader',
               '--enable-unsafe-swiftshader',
               '--enable-features=Vulkan',
+              ...cacheArgs,
             ],
           }
-        : { channel, headless: false }),
+        : { channel, headless: false, args: cacheArgs }),
       viewport: { width: 1280, height: 900 },
     });
     try {
@@ -137,6 +157,10 @@ for (const channel of channels) {
       }
     } finally {
       await context.close();
+      if (cacheKb !== '') {
+        const cache = shaderCache(profile);
+        console.log(JSON.stringify({ browser: channel || 'swiftshader', run, cacheKb, cache }));
+      }
       rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     }
   }
