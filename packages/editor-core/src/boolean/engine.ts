@@ -452,7 +452,9 @@ type Hit = { t: number; u: number };
 function intersect(a: BSegment, b: BSegment, eps: number, eta: number): Hit[] | null {
   if (a.kind === 'line' && b.kind === 'line') {
     const hit = chordHit(a, b);
-    return hit === null ? [] : [hit];
+    // On one line but for rounding, as the pieces of an earlier result can be, the two parameters
+    // are noise and name different points: no crossing. The vertex rule cuts such a pair.
+    return hit === null || distance(pointAt(a, hit.t), pointAt(b, hit.u)) > eta ? [] : [hit];
   }
   const leaves: Hit[] = [];
   const state = { budget: SUBDIVISION_BUDGET };

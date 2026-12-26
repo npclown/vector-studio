@@ -1,0 +1,2092 @@
+{
+  "union": {
+    "root": "root",
+    "nodes": {
+      "root": {
+        "id": "root",
+        "name": "root",
+        "parent": "page-1",
+        "type": "boolean",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 150,
+          "height": 110
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "op": "union",
+        "children": ["a", "b"],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "a": {
+        "id": "a",
+        "name": "a",
+        "parent": "root",
+        "type": "rectangle",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 100,
+          "height": 80
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "cornerRadii": [0, 0, 0, 0],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "b": {
+        "id": "b",
+        "name": "b",
+        "parent": "root",
+        "type": "ellipse",
+        "frame": {
+          "x": 60,
+          "y": 30,
+          "width": 90,
+          "height": 80
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      }
+    }
+  },
+  "subtract": {
+    "root": "root",
+    "nodes": {
+      "root": {
+        "id": "root",
+        "name": "root",
+        "parent": "page-1",
+        "type": "boolean",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 150,
+          "height": 110
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "op": "subtract",
+        "children": ["a", "b"],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "a": {
+        "id": "a",
+        "name": "a",
+        "parent": "root",
+        "type": "rectangle",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 100,
+          "height": 80
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "cornerRadii": [0, 0, 0, 0],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "b": {
+        "id": "b",
+        "name": "b",
+        "parent": "root",
+        "type": "ellipse",
+        "frame": {
+          "x": 60,
+          "y": 30,
+          "width": 90,
+          "height": 80
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      }
+    }
+  },
+  "intersect": {
+    "root": "root",
+    "nodes": {
+      "root": {
+        "id": "root",
+        "name": "root",
+        "parent": "page-1",
+        "type": "boolean",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 150,
+          "height": 110
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "op": "intersect",
+        "children": ["a", "b"],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "a": {
+        "id": "a",
+        "name": "a",
+        "parent": "root",
+        "type": "rectangle",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 100,
+          "height": 80
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "cornerRadii": [0, 0, 0, 0],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "b": {
+        "id": "b",
+        "name": "b",
+        "parent": "root",
+        "type": "ellipse",
+        "frame": {
+          "x": 60,
+          "y": 30,
+          "width": 90,
+          "height": 80
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      }
+    }
+  },
+  "exclude": {
+    "root": "root",
+    "nodes": {
+      "root": {
+        "id": "root",
+        "name": "root",
+        "parent": "page-1",
+        "type": "boolean",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 150,
+          "height": 110
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "op": "exclude",
+        "children": ["a", "b"],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "a": {
+        "id": "a",
+        "name": "a",
+        "parent": "root",
+        "type": "rectangle",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 100,
+          "height": 80
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "cornerRadii": [0, 0, 0, 0],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "b": {
+        "id": "b",
+        "name": "b",
+        "parent": "root",
+        "type": "ellipse",
+        "frame": {
+          "x": 60,
+          "y": 30,
+          "width": 90,
+          "height": 80
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      }
+    }
+  },
+  "mixed": {
+    "root": "root",
+    "nodes": {
+      "root": {
+        "id": "root",
+        "name": "root",
+        "parent": "page-1",
+        "type": "boolean",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 159.48606863374098,
+          "height": 121.73518641915649
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "op": "exclude",
+        "children": ["a", "b", "c"],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "a": {
+        "id": "a",
+        "name": "a",
+        "parent": "root",
+        "type": "rectangle",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 120,
+          "height": 90
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "cornerRadii": [20, 20, 60, 60],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "b": {
+        "id": "b",
+        "name": "b",
+        "parent": "root",
+        "type": "ellipse",
+        "frame": {
+          "x": 70,
+          "y": 20,
+          "width": 80,
+          "height": 60
+        },
+        "rotation": 0.5,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "c": {
+        "id": "c",
+        "name": "c",
+        "parent": "root",
+        "type": "path",
+        "frame": {
+          "x": 30,
+          "y": 40,
+          "width": 90,
+          "height": 70
+        },
+        "rotation": 0.3,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "path": {
+          "verbs": ["move", "line", "line", "line", "close"],
+          "points": [0, 0, 1, 1, 1, 0, 0, 1],
+          "fillRule": "evenodd"
+        },
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      }
+    }
+  },
+  "openPath": {
+    "root": "root",
+    "nodes": {
+      "root": {
+        "id": "root",
+        "name": "root",
+        "parent": "page-1",
+        "type": "boolean",
+        "frame": {
+          "x": -20,
+          "y": 0,
+          "width": 120,
+          "height": 80
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "op": "subtract",
+        "children": ["a", "b"],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "a": {
+        "id": "a",
+        "name": "a",
+        "parent": "root",
+        "type": "path",
+        "frame": {
+          "x": 20,
+          "y": 0,
+          "width": 100,
+          "height": 80
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "path": {
+          "verbs": ["move", "line", "cubic"],
+          "points": [0, 0, 1, 0, 1, 0.5, 0.5, 1, 0, 1],
+          "fillRule": "nonzero"
+        },
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "b": {
+        "id": "b",
+        "name": "b",
+        "parent": "root",
+        "type": "rectangle",
+        "frame": {
+          "x": 0,
+          "y": 20,
+          "width": 50,
+          "height": 30
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "cornerRadii": [0, 0, 0, 0],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      }
+    }
+  },
+  "star": {
+    "root": "root",
+    "nodes": {
+      "root": {
+        "id": "root",
+        "name": "root",
+        "parent": "page-1",
+        "type": "boolean",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 100,
+          "height": 100
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "op": "subtract",
+        "children": ["a", "b"],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "a": {
+        "id": "a",
+        "name": "a",
+        "parent": "root",
+        "type": "custom",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 100,
+          "height": 100
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "customType": "ext.star",
+        "data": {
+          "points": 5,
+          "innerRatio": 0.5
+        },
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "b": {
+        "id": "b",
+        "name": "b",
+        "parent": "root",
+        "type": "ellipse",
+        "frame": {
+          "x": 30,
+          "y": 30,
+          "width": 40,
+          "height": 40
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      }
+    }
+  },
+  "hiddenBottom": {
+    "root": "root",
+    "nodes": {
+      "root": {
+        "id": "root",
+        "name": "root",
+        "parent": "page-1",
+        "type": "boolean",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 200,
+          "height": 200
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "op": "subtract",
+        "children": ["a", "b", "c"],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "a": {
+        "id": "a",
+        "name": "a",
+        "parent": "root",
+        "type": "rectangle",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 200,
+          "height": 200
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": false,
+        "cornerRadii": [0, 0, 0, 0],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "b": {
+        "id": "b",
+        "name": "b",
+        "parent": "root",
+        "type": "rectangle",
+        "frame": {
+          "x": 20,
+          "y": 20,
+          "width": 100,
+          "height": 80
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "cornerRadii": [0, 0, 0, 0],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "c": {
+        "id": "c",
+        "name": "c",
+        "parent": "root",
+        "type": "ellipse",
+        "frame": {
+          "x": 80,
+          "y": 40,
+          "width": 90,
+          "height": 80
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      }
+    }
+  },
+  "single": {
+    "root": "root",
+    "nodes": {
+      "root": {
+        "id": "root",
+        "name": "root",
+        "parent": "page-1",
+        "type": "boolean",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 100,
+          "height": 80
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "op": "subtract",
+        "children": ["a"],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "a": {
+        "id": "a",
+        "name": "a",
+        "parent": "root",
+        "type": "path",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 100,
+          "height": 80
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "path": {
+          "verbs": ["move", "line", "line", "line", "close"],
+          "points": [0, 0, 1, 1, 1, 0, 0, 1],
+          "fillRule": "evenodd"
+        },
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      }
+    }
+  },
+  "allHidden": {
+    "root": "root",
+    "nodes": {
+      "root": {
+        "id": "root",
+        "name": "root",
+        "parent": "page-1",
+        "type": "boolean",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 100,
+          "height": 80
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "op": "union",
+        "children": ["a"],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "a": {
+        "id": "a",
+        "name": "a",
+        "parent": "root",
+        "type": "rectangle",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 100,
+          "height": 80
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": false,
+        "cornerRadii": [0, 0, 0, 0],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      }
+    }
+  },
+  "nested": {
+    "root": "root",
+    "nodes": {
+      "root": {
+        "id": "root",
+        "name": "root",
+        "parent": "page-1",
+        "type": "boolean",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 165.7885082578605,
+          "height": 100
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "op": "subtract",
+        "children": ["a", "inner"],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "a": {
+        "id": "a",
+        "name": "a",
+        "parent": "root",
+        "type": "rectangle",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 140,
+          "height": 100
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "cornerRadii": [0, 0, 0, 0],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "inner": {
+        "id": "inner",
+        "name": "inner",
+        "parent": "root",
+        "type": "boolean",
+        "frame": {
+          "x": 60,
+          "y": 30,
+          "width": 100,
+          "height": 50
+        },
+        "rotation": 0.4,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "op": "union",
+        "children": ["b", "c"],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "b": {
+        "id": "b",
+        "name": "b",
+        "parent": "inner",
+        "type": "ellipse",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 60,
+          "height": 50
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "c": {
+        "id": "c",
+        "name": "c",
+        "parent": "inner",
+        "type": "rectangle",
+        "frame": {
+          "x": 30,
+          "y": 20,
+          "width": 70,
+          "height": 30
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "cornerRadii": [0, 0, 0, 0],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      }
+    }
+  },
+  "hiddenNested": {
+    "root": "root",
+    "nodes": {
+      "root": {
+        "id": "root",
+        "name": "root",
+        "parent": "page-1",
+        "type": "boolean",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 100,
+          "height": 90
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "op": "union",
+        "children": ["a", "inner"],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "a": {
+        "id": "a",
+        "name": "a",
+        "parent": "root",
+        "type": "rectangle",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 60,
+          "height": 60
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "cornerRadii": [0, 0, 0, 0],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "inner": {
+        "id": "inner",
+        "name": "inner",
+        "parent": "root",
+        "type": "boolean",
+        "frame": {
+          "x": 40,
+          "y": 40,
+          "width": 60,
+          "height": 50
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": false,
+        "op": "union",
+        "children": ["b"],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "b": {
+        "id": "b",
+        "name": "b",
+        "parent": "inner",
+        "type": "ellipse",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 60,
+          "height": 50
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      }
+    }
+  },
+  "emptyNestedTop": {
+    "root": "root",
+    "nodes": {
+      "root": {
+        "id": "root",
+        "name": "root",
+        "parent": "page-1",
+        "type": "boolean",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 120,
+          "height": 60
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "op": "union",
+        "children": ["a", "inner"],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "a": {
+        "id": "a",
+        "name": "a",
+        "parent": "root",
+        "type": "rectangle",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 120,
+          "height": 60
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "cornerRadii": [0, 0, 0, 0],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "inner": {
+        "id": "inner",
+        "name": "inner",
+        "parent": "root",
+        "type": "boolean",
+        "frame": {
+          "x": 40,
+          "y": 20,
+          "width": 60,
+          "height": 20
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "op": "intersect",
+        "children": ["c", "d"],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "c": {
+        "id": "c",
+        "name": "c",
+        "parent": "inner",
+        "type": "ellipse",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 20,
+          "height": 20
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "d": {
+        "id": "d",
+        "name": "d",
+        "parent": "inner",
+        "type": "ellipse",
+        "frame": {
+          "x": 40,
+          "y": 0,
+          "width": 20,
+          "height": 20
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      }
+    }
+  },
+  "emptyNestedBottom": {
+    "root": "root",
+    "nodes": {
+      "root": {
+        "id": "root",
+        "name": "root",
+        "parent": "page-1",
+        "type": "boolean",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 120,
+          "height": 60
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "op": "union",
+        "children": ["inner", "a"],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "inner": {
+        "id": "inner",
+        "name": "inner",
+        "parent": "root",
+        "type": "boolean",
+        "frame": {
+          "x": 40,
+          "y": 20,
+          "width": 60,
+          "height": 20
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "op": "intersect",
+        "children": ["c", "d"],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "c": {
+        "id": "c",
+        "name": "c",
+        "parent": "inner",
+        "type": "ellipse",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 20,
+          "height": 20
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "d": {
+        "id": "d",
+        "name": "d",
+        "parent": "inner",
+        "type": "ellipse",
+        "frame": {
+          "x": 40,
+          "y": 0,
+          "width": 20,
+          "height": 20
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "a": {
+        "id": "a",
+        "name": "a",
+        "parent": "root",
+        "type": "rectangle",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 120,
+          "height": 60
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "cornerRadii": [0, 0, 0, 0],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      }
+    }
+  },
+  "failClosed": {
+    "root": "root",
+    "nodes": {
+      "root": {
+        "id": "root",
+        "name": "root",
+        "parent": "page-1",
+        "type": "boolean",
+        "frame": {
+          "x": 14.124785652495767,
+          "y": 35.9713907986455,
+          "width": 104.67911070233231,
+          "height": 73.06237577696923
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "op": "subtract",
+        "children": ["rootA", "rootB"],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "rootA": {
+        "id": "rootA",
+        "name": "rootA",
+        "parent": "root",
+        "type": "path",
+        "frame": {
+          "x": 0.0,
+          "y": 0.0,
+          "width": 104.6790949619132,
+          "height": 73.06235950378075
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "path": {
+          "verbs": ["move", "cubic", "cubic", "cubic", "cubic", "cubic", "close"],
+          "points": [
+            0.5097127319979067, 0.721823086039302, 0.608244458295613, 0.887432257104901, 0.0,
+            0.6605427225206091, 0.15611905983491875, 0.7127745617470008, 0.1191961397496448, 1.0,
+            0.1386056697681157, 0.011746353077198334, 0.26428326768825106, 0.21475202814793368,
+            0.37669932641091436, 0.40735636881220594, 0.5620715148560065, 0.0, 0.5575754140494392,
+            0.03532946597901274, 0.6179002964076, 0.10264044751514807, 1.0, 0.553035932437312,
+            0.8436514396752978, 0.4565139401189915, 0.655345695501103, 0.25651717824822645,
+            0.36291498678933465, 0.9545329787984672, 0.5097127319979067, 0.721823086039302
+          ],
+          "fillRule": "evenodd"
+        },
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "rootB": {
+        "id": "rootB",
+        "name": "rootB",
+        "parent": "root",
+        "type": "path",
+        "frame": {
+          "x": 1.5740419113896564e-5,
+          "y": 1.627318847852166e-5,
+          "width": 104.67909496191321,
+          "height": 73.06235950378075
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "path": {
+          "verbs": ["move", "cubic", "cubic", "cubic", "cubic", "cubic", "close"],
+          "points": [
+            0.5097127319979066, 0.721823086039302, 0.6082444582956129, 0.887432257104901, 0.0,
+            0.6605427225206091, 0.15611905983491872, 0.7127745617470008, 0.11919613974964477, 1.0,
+            0.13860566976811567, 0.011746353077198334, 0.26428326768825106, 0.21475202814793368,
+            0.3766993264109143, 0.40735636881220594, 0.5620715148560065, 0.0, 0.5575754140494391,
+            0.03532946597901274, 0.6179002964076001, 0.10264044751514807, 1.0, 0.553035932437312,
+            0.8436514396752978, 0.4565139401189915, 0.6553456955011031, 0.25651717824822645,
+            0.3629149867893346, 0.9545329787984672, 0.5097127319979066, 0.721823086039302
+          ],
+          "fillRule": "evenodd"
+        },
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      }
+    }
+  },
+  "failedNested": {
+    "root": "root",
+    "nodes": {
+      "root": {
+        "id": "root",
+        "name": "root",
+        "parent": "page-1",
+        "type": "boolean",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 118.80389635482808,
+          "height": 109.03376657561473
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "op": "union",
+        "children": ["a", "inner"],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "a": {
+        "id": "a",
+        "name": "a",
+        "parent": "root",
+        "type": "rectangle",
+        "frame": {
+          "x": 0,
+          "y": 0,
+          "width": 60,
+          "height": 60
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "cornerRadii": [0, 0, 0, 0],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "inner": {
+        "id": "inner",
+        "name": "inner",
+        "parent": "root",
+        "type": "boolean",
+        "frame": {
+          "x": 14.124785652495767,
+          "y": 35.9713907986455,
+          "width": 104.67911070233231,
+          "height": 73.06237577696923
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "op": "subtract",
+        "children": ["innerA", "innerB"],
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "innerA": {
+        "id": "innerA",
+        "name": "innerA",
+        "parent": "inner",
+        "type": "path",
+        "frame": {
+          "x": 0.0,
+          "y": 0.0,
+          "width": 104.6790949619132,
+          "height": 73.06235950378075
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "path": {
+          "verbs": ["move", "cubic", "cubic", "cubic", "cubic", "cubic", "close"],
+          "points": [
+            0.5097127319979067, 0.721823086039302, 0.608244458295613, 0.887432257104901, 0.0,
+            0.6605427225206091, 0.15611905983491875, 0.7127745617470008, 0.1191961397496448, 1.0,
+            0.1386056697681157, 0.011746353077198334, 0.26428326768825106, 0.21475202814793368,
+            0.37669932641091436, 0.40735636881220594, 0.5620715148560065, 0.0, 0.5575754140494392,
+            0.03532946597901274, 0.6179002964076, 0.10264044751514807, 1.0, 0.553035932437312,
+            0.8436514396752978, 0.4565139401189915, 0.655345695501103, 0.25651717824822645,
+            0.36291498678933465, 0.9545329787984672, 0.5097127319979067, 0.721823086039302
+          ],
+          "fillRule": "evenodd"
+        },
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      },
+      "innerB": {
+        "id": "innerB",
+        "name": "innerB",
+        "parent": "inner",
+        "type": "path",
+        "frame": {
+          "x": 1.5740419113896564e-5,
+          "y": 1.627318847852166e-5,
+          "width": 104.67909496191321,
+          "height": 73.06235950378075
+        },
+        "rotation": 0,
+        "constraints": {
+          "horizontal": "start",
+          "vertical": "start"
+        },
+        "opacity": 1,
+        "visible": true,
+        "path": {
+          "verbs": ["move", "cubic", "cubic", "cubic", "cubic", "cubic", "close"],
+          "points": [
+            0.5097127319979066, 0.721823086039302, 0.6082444582956129, 0.887432257104901, 0.0,
+            0.6605427225206091, 0.15611905983491872, 0.7127745617470008, 0.11919613974964477, 1.0,
+            0.13860566976811567, 0.011746353077198334, 0.26428326768825106, 0.21475202814793368,
+            0.3766993264109143, 0.40735636881220594, 0.5620715148560065, 0.0, 0.5575754140494391,
+            0.03532946597901274, 0.6179002964076001, 0.10264044751514807, 1.0, 0.553035932437312,
+            0.8436514396752978, 0.4565139401189915, 0.6553456955011031, 0.25651717824822645,
+            0.3629149867893346, 0.9545329787984672, 0.5097127319979066, 0.721823086039302
+          ],
+          "fillRule": "evenodd"
+        },
+        "fills": [
+          {
+            "paint": {
+              "r": 0,
+              "g": 0.5,
+              "b": 1,
+              "a": 1
+            },
+            "visible": true
+          }
+        ],
+        "stroke": null,
+        "blendMode": "normal",
+        "effects": []
+      }
+    }
+  }
+}

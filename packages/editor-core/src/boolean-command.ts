@@ -40,9 +40,9 @@ type Outline = Readonly<{ verbs: readonly string[]; points: readonly number[] }>
  * rectangle with clamped radii, an ellipse, a path scaled from its unit box, or a custom node
  * with a path projection. The fill rule is the node's own.
  */
-function inputOutline(
+export function inputOutline(
   node: NodeV8,
-  custom: CustomRules,
+  custom: Pick<CustomRules, 'geometry'>,
 ): (Outline & { fillRule: 'nonzero' | 'evenodd' }) | null {
   const { width, height } = node.frame;
   switch (node.type) {
