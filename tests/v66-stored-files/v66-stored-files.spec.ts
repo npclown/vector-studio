@@ -150,7 +150,7 @@ test('V-128: a reload right after a page change opens the same page, without a q
   // The entry holds page 1 and no save is waiting.
   await page.waitForTimeout(1500);
   const seen = prompts(page);
-  // From here on no timer runs, so the autosave never does.
+  // No timer runs from here on, so only the save on leaving the page could still write the entry.
   await page.evaluate(() => {
     window.setTimeout = (() => 0) as unknown as typeof window.setTimeout;
   });

@@ -385,8 +385,23 @@ describe('V-128 the last page', () => {
     await tab.files.open(second);
     expect(pageOf(tab.editor)).toBe(secondPage);
     expect(viewOf(tab.editor)).toEqual(AWAY);
-    // Opening the first file recorded none of its pages under the second one's key.
+  });
+
+  it('stays with its own file when the list opens another', async () => {
+    const { page, tab, first, second, secondPage } = await twoPages();
+    ok(tab.editor, { type: 'setActivePage', id: secondPage });
+    await tab.files.open(first);
     expect(JSON.parse(page.local.getItem(PREFIX + second)!)).toMatchObject({ page: secondPage });
+    await tab.files.open(second);
+    expect(pageOf(tab.editor)).toBe(secondPage);
+  });
+
+  it('follows the page shown after the active one is removed', async () => {
+    const { page, tab, firstPage, secondPage } = await twoPages();
+    ok(tab.editor, { type: 'setActivePage', id: secondPage });
+    ok(tab.editor, { type: 'removePage', id: secondPage });
+    await tab.files.flush();
+    expect(pageOf((await page.tab(tab.session)).editor)).toBe(firstPage);
   });
 
   it.each(['gone', 7, ''])('falls back to the saved page for the record %j', async (recorded) => {
@@ -413,6 +428,18 @@ describe('V-128 the last page', () => {
     await files.flush();
     expect(JSON.parse(page.local.getItem(`${PREFIX}default`)!)).toMatchObject({ page: added });
     expect(pageOf((await page.tab(session)).editor)).toBe(added);
+  });
+
+  it('is not recorded once a newer version has saved the file', async () => {
+    const { page, tab, second, secondPage } = await twoPages();
+    const newer = JSON.parse((await page.get(second)) as string) as { envelopeVersion: number };
+    await page.put(second, JSON.stringify({ ...newer, envelopeVersion: 99 }));
+    draw(tab.editor, 60);
+    await tab.files.flush();
+    expect(tab.files.attached()).toBe(false);
+    const record = page.local.getItem(PREFIX + second);
+    ok(tab.editor, { type: 'setActivePage', id: secondPage });
+    expect(page.local.getItem(PREFIX + second)).toBe(record);
   });
 
   it('is not recorded after a restore that failed', async () => {

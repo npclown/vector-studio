@@ -76,7 +76,7 @@ An entry that is there but cannot be parsed opens as a blank canvas with M5's er
 - A rename in another tab shows on this tab's button only once the list is read.
 - An earlier build of the page (a rollback) sees only `default`; the other entries stay.
 - An image still being read when the file changes may land in the newly opened one (V-51's disclosure).
-- With one file in two tabs, the page last shown in either is the one that opens (V-128). An earlier build of the page writes the entry's page but not the record's, so after a rollback and return the older recorded page opens once.
+- With one file in two tabs, the page last shown in either is the one that opens, maybe with the other tab's camera (V-128). An earlier build of the page and the M8 layout with `?persist=1` (on `default`) save the entry's page but not the record's, so back in the studio the older recorded page opens.
 - The M8 layout with `?persist=1` has no records, so there a page change still needs its save to survive a reload (V-128).
 
 ## 6. Questions (adopted as recommended, 2026-12-24)
@@ -91,6 +91,7 @@ An entry that is there but cannot be parsed opens as a blank canvas with M5's er
 
 This item updates `docs/requirements.md` (Persistence: several files, and position and zoom are restored, selection, hover and panel state are not; the V-51 line on asking before a replacement), dated notes in the V-43, V-51 and M5 (sections 3 and 5.1) contracts, and the V-66 track row.
 
+- V-128 (2026-12-26, [#715](https://github.com/npclown/vector-studio/pull/715)): headless Chromium `test:v66-stored-files` 14 of 14 PASS; its V-128 case failed before the fix. Diff review at `c345bcd`: READY WITH FOLLOW-UPS, no blocking finding; two should-fix (a test that a page stays with its own file, the M8 layout's disclosure) and the nits on tests and two tabs applied. Not applied: if the browser refuses `localStorage` writes, an older recorded page goes on opening.
 - Contract review r1 (2026-12-24): NOT READY, three blocking findings (the old document under the new key, edits during awaited steps, an opened document counted as saved), ten should-fix and five nits; all applied in r2.
 - Contract review r2 (2026-12-24): NOT READY with one blocking sentence (choosing the current file), seven should-fix and six nits; all applied in the reviewer's wording, for which the reviewer asked no third review.
 - Container run (2026-12-24, Node 24.24.0, headless Chromium), all PASS: `test:unit` 6,948 and `test:v66-stored-files` 8 after the review fixes; `test:v51-new-document` 6, `test:v43-autosave` 5, `test:v55-duplicate-page` 1, `test:v57-canvas-focus` 11, `test:m5-next-host` 5, `test:v46-topbar` 17. Screenshots at 1280 px, drawn with SwiftShader: [section](../evidence/v66/section-1280.png), [dialog](../evidence/v66/dialog-1280.png).
