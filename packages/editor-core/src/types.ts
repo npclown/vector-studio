@@ -266,6 +266,17 @@ export type CornerHandles = Readonly<{
   max: number;
 }>;
 
+/**
+ * The `arcHandles` query (V131-H2), in page space: the handles inside the one selected ellipse or
+ * arc that set where it starts and ends and the size of its hole.
+ */
+export type ArcHandles = Readonly<{
+  id: string;
+  start: PagePoint;
+  end: PagePoint;
+  ratio: PagePoint;
+}>;
+
 /** Which line a caret at a soft wrap is drawn on (MVP M6b contract, section 2). */
 export type TextAffinity = 'downstream' | 'upstream';
 
@@ -1479,6 +1490,13 @@ export type Query =
    */
   | Readonly<{ type: 'cornerHandles' }>
   /**
+   * The arc handles of the selection (V-131 contract, V131-H1), or null: with another tool than
+   * `select`, without exactly one ellipse or arc selected, for one that is locked or hidden, itself
+   * or by a layer around it, or under 64 screen pixels on a side, and in path edit, text edit, crop
+   * and gradient edit mode.
+   */
+  | Readonly<{ type: 'arcHandles' }>
+  /**
    * The layout of a text node through the editor's cache (M6a contract, section 5), or null
    * without a port or for an ID that names no text node.
    */
@@ -1693,40 +1711,47 @@ export type QueryResult<Q extends Query> = Q extends { type: 'document' | 'commi
                                           ? GradientOverlay | null
                                           : Q extends { type: 'cornerHandles' }
                                             ? CornerHandles | null
-                                            : Q extends { type: 'pathOverlay' }
-                                              ? PathEditOverlay | null
-                                              : Q extends { type: 'textLayout' }
-                                                ? TextLayoutResult | null
-                                                : Q extends { type: 'textEdit' }
-                                                  ? TextEditState | null
-                                                  : Q extends { type: 'textEditOverlay' }
-                                                    ? TextEditOverlay | null
-                                                    : Q extends { type: 'extensions' }
-                                                      ? readonly ExtensionSummary[]
-                                                      : Q extends { type: 'exportScene' }
-                                                        ? ExportScene | null
-                                                        : Q extends { type: 'exportSvg' }
-                                                          ? string | null
-                                                          : Q extends { type: 'exportSvgOmissions' }
-                                                            ? readonly ExportOmission[]
+                                            : Q extends { type: 'arcHandles' }
+                                              ? ArcHandles | null
+                                              : Q extends { type: 'pathOverlay' }
+                                                ? PathEditOverlay | null
+                                                : Q extends { type: 'textLayout' }
+                                                  ? TextLayoutResult | null
+                                                  : Q extends { type: 'textEdit' }
+                                                    ? TextEditState | null
+                                                    : Q extends { type: 'textEditOverlay' }
+                                                      ? TextEditOverlay | null
+                                                      : Q extends { type: 'extensions' }
+                                                        ? readonly ExtensionSummary[]
+                                                        : Q extends { type: 'exportScene' }
+                                                          ? ExportScene | null
+                                                          : Q extends { type: 'exportSvg' }
+                                                            ? string | null
                                                             : Q extends {
-                                                                  type:
-                                                                    'sampleColor' | 'pickedColor';
+                                                                  type: 'exportSvgOmissions';
                                                                 }
-                                                              ? Color | null
-                                                              : Q extends { type: 'distances' }
-                                                                ? DistanceOverlay | null
-                                                                : Q extends { type: 'effectKinds' }
-                                                                  ? readonly Effect['kind'][]
+                                                              ? readonly ExportOmission[]
+                                                              : Q extends {
+                                                                    type:
+                                                                      'sampleColor' | 'pickedColor';
+                                                                  }
+                                                                ? Color | null
+                                                                : Q extends { type: 'distances' }
+                                                                  ? DistanceOverlay | null
                                                                   : Q extends {
-                                                                        type: 'instanceLayerAt';
+                                                                        type: 'effectKinds';
                                                                       }
-                                                                    ? string | null
+                                                                    ? readonly Effect['kind'][]
                                                                     : Q extends {
-                                                                          type: 'instanceLayerCorners';
+                                                                          type: 'instanceLayerAt';
                                                                         }
-                                                                      ? readonly PagePoint[] | null
-                                                                      : number;
+                                                                      ? string | null
+                                                                      : Q extends {
+                                                                            type: 'instanceLayerCorners';
+                                                                          }
+                                                                        ? | readonly PagePoint[]
+                                                                          | null
+                                                                        : number;
 
 export type DocumentChangeCause =
   'command' | 'gesture-update' | 'gesture-commit' | 'gesture-cancel' | 'undo' | 'redo' | 'load';

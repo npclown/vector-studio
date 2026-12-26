@@ -100,6 +100,7 @@ import { SelectionOverlay } from '../src/overlay';
 import { GridsAndGuides, Rulers, useGuideDrag } from '../src/v38-rulers';
 import { placePagePoint, useDistancePointer } from '../src/v100-distances';
 import { cornerCursorAt } from '../src/v107-corner-handles';
+import { arcCursorAt } from '../src/v131-arc-handles';
 import { createWebGpuRenderer } from '../src/webgpu-renderer';
 import type { ClusterRead, ClusterRect, FrameCrop, TextScene } from '../src/m6c-text-probe';
 import type {
@@ -787,6 +788,8 @@ function Surface({
   const handles = editor.query({ type: 'handles' });
   // V-107: so do the corner radius handles, which also follow the zoom and the tool.
   const cornerHandles = editor.query({ type: 'cornerHandles' });
+  // V-131: and the arc handles.
+  const arcHandles = editor.query({ type: 'arcHandles' });
   const pathOverlay = usePathOverlay();
   const imageCrop = useImageCropOverlay();
   const gradient = useGradientOverlay();
@@ -840,11 +843,14 @@ function Surface({
       if (imageCrop !== null) zone = cropCursorAt(imageCrop, point, zoom);
       else if (gradient !== null) zone = gradientCursorAt(gradient, point, zoom);
       else if (box !== null) {
-        // V107-U2: a corner radius handle lies inside the box, where no resize handle reaches.
+        // V107-U2, V131-H2: a corner radius or arc handle lies inside the box, where no resize
+        // handle reaches.
         const corners = editor.query({ type: 'cornerHandles' });
+        const arc = editor.query({ type: 'arcHandles' });
         zone =
           handleCursorAt(box, point, zoom) ??
-          (corners === null ? null : cornerCursorAt(corners, point, zoom));
+          (corners === null ? null : cornerCursorAt(corners, point, zoom)) ??
+          (arc === null ? null : arcCursorAt(arc, point, zoom));
       }
     }
     // Set only when it changes, so a hover does not re-render the page on every move.
@@ -977,6 +983,7 @@ function Surface({
           imageCrop={imageCrop}
           gradient={gradient}
           cornerHandles={cornerHandles}
+          arcHandles={arcHandles}
           textEdit={textEdit}
           textBox={studio ? textEditBox(snapshot) : null}
           caretColour={(studio ? studioCaretColour() : undefined) ?? '#000'}
