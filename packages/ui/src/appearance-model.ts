@@ -33,7 +33,7 @@ export type Common<T> =
   Readonly<{ state: 'none' }> | Readonly<{ state: 'one'; value: T }> | Readonly<{ state: 'mixed' }>;
 
 /** V-32: an image fill is its own kind, not a gradient (V32-H3). */
-export type PaintKind = 'none' | 'solid' | 'linear' | 'radial' | 'image';
+export type PaintKind = 'none' | 'solid' | Gradient['kind'] | 'image';
 
 /** V62-N2: the paint type menu's words. */
 export const PAINT_KIND_NAMES: Readonly<Record<PaintKind, string>> = Object.freeze({
@@ -41,6 +41,8 @@ export const PAINT_KIND_NAMES: Readonly<Record<PaintKind, string>> = Object.free
   solid: 'Solid',
   linear: 'Linear gradient',
   radial: 'Radial gradient',
+  angular: 'Angular gradient',
+  diamond: 'Diamond gradient',
   image: 'Image',
 });
 /** V62-N2: the gradient spread menu's words. */

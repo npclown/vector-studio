@@ -19,7 +19,8 @@ import {
 // clip modules, keys and pipelines are untouched (E23-A08); a draw whose paints are all solid
 // always uses its base or clip pipeline.
 
-export const PAINT_VARIANT_SUFFIX = '+paint-v1';
+/** v1: V-32's image branch; v2: V-133's angular and diamond gradients. */
+export const PAINT_VARIANT_SUFFIX = '+paint-v2';
 export const PAINT_LAYOUT_KEY = 'e23-paint-v1';
 export const PAINT_BIND_GROUP_INDEX = 2;
 /**
@@ -46,6 +47,31 @@ export const PAINT_INDEX_MIN_SIZE = 16;
 const FRAGMENT_VISIBILITY = 0x2;
 
 /**
+ * E23-K1 and V133-S2: `t` at the gradient point `point` for the kind code `kind`, before the
+ * spread; also in the text module. The row y = 0 is decided apart from `atan2`, whose accuracy WGSL
+ * leaves open there and whose value at the origin is any number.
+ */
+export const GRADIENT_PARAMETER = /* wgsl */ `
+fn gradientParameter(kind: u32, point: vec2f) -> f32 {
+  if (kind == 1u) {
+    return length(point);
+  }
+  if (kind == 3u) {
+    if (point.y == 0.0) {
+      return select(0.0, 0.5, point.x < 0.0);
+    }
+    let turns = atan2(point.y, point.x) / 6.283185307179586;
+    let t = select(turns, turns + 1.0, turns < 0.0);
+    return select(t, 0.0, t >= 1.0);
+  }
+  if (kind == 4u) {
+    return abs(point.x) + abs(point.y);
+  }
+  return point.x;
+}
+`;
+
+/**
  * The paint block, over the module's `frame` uniform. `paintValue` is E23-K1 to K3 for record
  * `index` at pixel centre `pixel`, premultiplied, or the premultiplied solid colour for index 0:
  * the document point relative to the packet origin is `p / (zoom · DPR) − (origin − camera)`, and
@@ -70,7 +96,6 @@ struct GradientRecord {
 @group(${PAINT_BIND_GROUP_INDEX}) @binding(${PAINT_BINDINGS.clampSampler}) var paintClampSampler: sampler;
 @group(${PAINT_BIND_GROUP_INDEX}) @binding(${PAINT_BINDINGS.repeatSampler}) var paintRepeatSampler: sampler;
 
-const GRADIENT_RADIAL: u32 = 1u;
 const PAINT_IMAGE: u32 = 2u;
 const WRAP_DECAL: u32 = 1u;
 const WRAP_REPEAT: u32 = 2u;
@@ -81,6 +106,7 @@ fn gradientOffset(index: u32, stop: u32) -> f32 {
   return gradients[index].offsets[stop / 4u][stop % 4u];
 }
 
+${GRADIENT_PARAMETER}
 fn paintValue(index: u32, solid: vec4f, pixel: vec2f) -> vec4f {
   if (index == 0u) {
     return vec4f(solid.rgb * solid.a, solid.a);
@@ -93,7 +119,7 @@ fn paintValue(index: u32, solid: vec4f, pixel: vec2f) -> vec4f {
     let jacobian = map / (frame.zoom * frame.devicePixelRatio);
     return imageValue(header, gradients[index].offsets[0], jacobian, point);
   }
-  var t = select(point.x, length(point), header.x == GRADIENT_RADIAL);
+  var t = gradientParameter(header.x, point);
   if (header.y == SPREAD_REPEAT) {
     t = t - floor(t);
   } else if (header.y == SPREAD_REFLECT) {
@@ -306,7 +332,13 @@ export function paintClipVariantKey(base: PipelineCacheKey): PipelineCacheKey {
   return clipVariantKey(paintVariantKey(base));
 }
 
-const KIND_CODES: Readonly<Record<string, number>> = Object.freeze({ linear: 0, radial: 1 });
+const KIND_CODES: Readonly<Record<string, number>> = Object.freeze({
+  linear: 0,
+  radial: 1,
+  // 2 is an image's.
+  angular: 3,
+  diamond: 4,
+});
 const SPREAD_CODES: Readonly<Record<string, number>> = Object.freeze({
   pad: 0,
   reflect: 1,

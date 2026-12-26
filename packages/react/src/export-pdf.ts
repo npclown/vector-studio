@@ -187,7 +187,7 @@ export function stopFunction(
 }
 
 /** Whether `box` in paint space shows a gradient's first cycle only, or an image once. */
-function insideUnit(box: Box, kind: 'linear' | 'radial' | 'image'): boolean {
+function insideUnit(box: Box, kind: SceneGradient['kind'] | 'image'): boolean {
   const { minX, minY, maxX, maxY } = box;
   if (kind === 'radial') {
     const reach = Math.hypot(Math.max(-minX, maxX), Math.max(-minY, maxY));

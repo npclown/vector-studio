@@ -1,0 +1,1749 @@
+{
+  "schemaVersion": 8,
+  "formatRevision": 9,
+  "id": "built",
+  "colorStyles": [
+    {
+      "id": "angular-style",
+      "name": "Angular",
+      "paint": {
+        "kind": "angular",
+        "transform": [0.5, 0, 0, 0.5, 0.5, 0.5],
+        "stops": [
+          {
+            "offset": 0.1,
+            "color": {
+              "r": 1,
+              "g": 0.1,
+              "b": 0,
+              "a": 1
+            }
+          },
+          {
+            "offset": 0.4,
+            "color": {
+              "r": 0.2,
+              "g": 0.9,
+              "b": 0.4,
+              "a": 1
+            }
+          },
+          {
+            "offset": 0.4,
+            "color": {
+              "r": 1,
+              "g": 0.9,
+              "b": 0,
+              "a": 1
+            }
+          },
+          {
+            "offset": 0.9,
+            "color": {
+              "r": 0,
+              "g": 0.2,
+              "b": 1,
+              "a": 1
+            }
+          }
+        ],
+        "spread": "pad"
+      }
+    },
+    {
+      "id": "diamond-style",
+      "name": "Diamond",
+      "paint": {
+        "kind": "diamond",
+        "transform": [0.5, 0, 0, 0.5, 0.5, 0.5],
+        "stops": [
+          {
+            "offset": 0.1,
+            "color": {
+              "r": 1,
+              "g": 0.1,
+              "b": 0,
+              "a": 1
+            }
+          },
+          {
+            "offset": 0.4,
+            "color": {
+              "r": 0.2,
+              "g": 0.9,
+              "b": 0.4,
+              "a": 1
+            }
+          },
+          {
+            "offset": 0.4,
+            "color": {
+              "r": 1,
+              "g": 0.9,
+              "b": 0,
+              "a": 1
+            }
+          },
+          {
+            "offset": 0.9,
+            "color": {
+              "r": 0,
+              "g": 0.2,
+              "b": 1,
+              "a": 1
+            }
+          }
+        ],
+        "spread": "pad"
+      }
+    }
+  ],
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Page 1",
+      "children": [
+        "angular-fill",
+        "angular-turned",
+        "angular-path",
+        "angular-strokes",
+        "angular-text",
+        "angular-boolean",
+        "angular-card",
+        "angular-copy",
+        "diamond-fill",
+        "diamond-turned",
+        "diamond-path",
+        "diamond-strokes",
+        "diamond-text",
+        "diamond-boolean",
+        "diamond-card",
+        "diamond-copy"
+      ]
+    }
+  ],
+  "nodes": {
+    "angular-boolean": {
+      "id": "angular-boolean",
+      "name": "angular-boolean",
+      "parent": "page-1",
+      "frame": {
+        "x": 750,
+        "y": 0,
+        "width": 100,
+        "height": 80
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "boolean",
+      "op": "union",
+      "children": ["angular-one", "angular-two"],
+      "fills": [
+        {
+          "paint": {
+            "kind": "angular",
+            "transform": [0.5, 0, 0, 0.5, 0.5, 0.5],
+            "stops": [
+              {
+                "offset": 0.1,
+                "color": {
+                  "r": 1,
+                  "g": 0.1,
+                  "b": 0,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.4,
+                "color": {
+                  "r": 0.2,
+                  "g": 0.9,
+                  "b": 0.4,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.4,
+                "color": {
+                  "r": 1,
+                  "g": 0.9,
+                  "b": 0,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.9,
+                "color": {
+                  "r": 0,
+                  "g": 0.2,
+                  "b": 1,
+                  "a": 1
+                }
+              }
+            ],
+            "spread": "pad"
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "angular-card": {
+      "id": "angular-card",
+      "name": "angular-card",
+      "parent": "page-1",
+      "frame": {
+        "x": 900,
+        "y": 0,
+        "width": 100,
+        "height": 80
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "symbol",
+      "children": ["angular-inner", "angular-word"],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "passThrough",
+      "effects": []
+    },
+    "angular-copy": {
+      "id": "angular-copy",
+      "name": "angular-copy",
+      "parent": "page-1",
+      "frame": {
+        "x": 1050,
+        "y": 0,
+        "width": 100,
+        "height": 80
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "instance",
+      "symbol": "angular-card",
+      "textOverrides": {
+        "angular-word": {
+          "runs": [
+            {
+              "text": "word",
+              "family": "Arial",
+              "size": 20,
+              "color": {
+                "kind": "angular",
+                "transform": [0.5, 0, 0, 0.5, 0.5, 0.5],
+                "stops": [
+                  {
+                    "offset": 0.1,
+                    "color": {
+                      "r": 1,
+                      "g": 0.1,
+                      "b": 0,
+                      "a": 1
+                    }
+                  },
+                  {
+                    "offset": 0.4,
+                    "color": {
+                      "r": 0.2,
+                      "g": 0.9,
+                      "b": 0.4,
+                      "a": 1
+                    }
+                  },
+                  {
+                    "offset": 0.4,
+                    "color": {
+                      "r": 1,
+                      "g": 0.9,
+                      "b": 0,
+                      "a": 1
+                    }
+                  },
+                  {
+                    "offset": 0.9,
+                    "color": {
+                      "r": 0,
+                      "g": 0.2,
+                      "b": 1,
+                      "a": 1
+                    }
+                  }
+                ],
+                "spread": "pad"
+              }
+            }
+          ]
+        }
+      },
+      "blendMode": "passThrough",
+      "effects": [],
+      "overrides": {
+        "angular-inner": {
+          "fills": [
+            {
+              "paint": {
+                "kind": "angular",
+                "transform": [0.5, 0, 0, 0.5, 0.5, 0.5],
+                "stops": [
+                  {
+                    "offset": 0.1,
+                    "color": {
+                      "r": 1,
+                      "g": 0.1,
+                      "b": 0,
+                      "a": 1
+                    }
+                  },
+                  {
+                    "offset": 0.4,
+                    "color": {
+                      "r": 0.2,
+                      "g": 0.9,
+                      "b": 0.4,
+                      "a": 1
+                    }
+                  },
+                  {
+                    "offset": 0.4,
+                    "color": {
+                      "r": 1,
+                      "g": 0.9,
+                      "b": 0,
+                      "a": 1
+                    }
+                  },
+                  {
+                    "offset": 0.9,
+                    "color": {
+                      "r": 0,
+                      "g": 0.2,
+                      "b": 1,
+                      "a": 1
+                    }
+                  }
+                ],
+                "spread": "pad"
+              },
+              "visible": true,
+              "opacity": 1,
+              "blendMode": "normal"
+            }
+          ],
+          "stroke": {
+            "color": {
+              "kind": "angular",
+              "transform": [0.5, 0, 0, 0.5, 0.5, 0.5],
+              "stops": [
+                {
+                  "offset": 0.1,
+                  "color": {
+                    "r": 1,
+                    "g": 0.1,
+                    "b": 0,
+                    "a": 1
+                  }
+                },
+                {
+                  "offset": 0.4,
+                  "color": {
+                    "r": 0.2,
+                    "g": 0.9,
+                    "b": 0.4,
+                    "a": 1
+                  }
+                },
+                {
+                  "offset": 0.4,
+                  "color": {
+                    "r": 1,
+                    "g": 0.9,
+                    "b": 0,
+                    "a": 1
+                  }
+                },
+                {
+                  "offset": 0.9,
+                  "color": {
+                    "r": 0,
+                    "g": 0.2,
+                    "b": 1,
+                    "a": 1
+                  }
+                }
+              ],
+              "spread": "pad"
+            },
+            "width": 3,
+            "cap": "butt",
+            "join": "miter",
+            "miterLimit": 4,
+            "dash": null
+          }
+        }
+      }
+    },
+    "angular-fill": {
+      "id": "angular-fill",
+      "name": "angular-fill",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 80
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [
+        {
+          "paint": {
+            "kind": "angular",
+            "transform": [0.5, 0, 0, 0.5, 0.5, 0.5],
+            "stops": [
+              {
+                "offset": 0.1,
+                "color": {
+                  "r": 1,
+                  "g": 0.1,
+                  "b": 0,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.4,
+                "color": {
+                  "r": 0.2,
+                  "g": 0.9,
+                  "b": 0.4,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.4,
+                "color": {
+                  "r": 1,
+                  "g": 0.9,
+                  "b": 0,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.9,
+                "color": {
+                  "r": 0,
+                  "g": 0.2,
+                  "b": 1,
+                  "a": 1
+                }
+              }
+            ],
+            "spread": "pad"
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "angular-inner": {
+      "id": "angular-inner",
+      "name": "angular-inner",
+      "parent": "angular-card",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 40,
+        "height": 40
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "angular-one": {
+      "id": "angular-one",
+      "name": "angular-one",
+      "parent": "angular-boolean",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "angular-path": {
+      "id": "angular-path",
+      "name": "angular-path",
+      "parent": "page-1",
+      "frame": {
+        "x": 300,
+        "y": 0,
+        "width": 100,
+        "height": 80
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "close"],
+        "points": [0, 0, 1, 0, 1, 0.5, 0.5, 1, 0, 1],
+        "fillRule": "nonzero"
+      },
+      "fills": [
+        {
+          "paint": {
+            "kind": "angular",
+            "transform": [0.5, 0, 0, 0.5, 0.5, 0.5],
+            "stops": [
+              {
+                "offset": 0.1,
+                "color": {
+                  "r": 1,
+                  "g": 0.1,
+                  "b": 0,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.4,
+                "color": {
+                  "r": 0.2,
+                  "g": 0.9,
+                  "b": 0.4,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.4,
+                "color": {
+                  "r": 1,
+                  "g": 0.9,
+                  "b": 0,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.9,
+                "color": {
+                  "r": 0,
+                  "g": 0.2,
+                  "b": 1,
+                  "a": 1
+                }
+              }
+            ],
+            "spread": "pad"
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "angular-strokes": {
+      "id": "angular-strokes",
+      "name": "angular-strokes",
+      "parent": "page-1",
+      "frame": {
+        "x": 450,
+        "y": 0,
+        "width": 100,
+        "height": 80
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": {
+        "color": {
+          "kind": "angular",
+          "transform": [0.5, 0, 0, 0.5, 0.5, 0.5],
+          "stops": [
+            {
+              "offset": 0.1,
+              "color": {
+                "r": 1,
+                "g": 0.1,
+                "b": 0,
+                "a": 1
+              }
+            },
+            {
+              "offset": 0.4,
+              "color": {
+                "r": 0.2,
+                "g": 0.9,
+                "b": 0.4,
+                "a": 1
+              }
+            },
+            {
+              "offset": 0.4,
+              "color": {
+                "r": 1,
+                "g": 0.9,
+                "b": 0,
+                "a": 1
+              }
+            },
+            {
+              "offset": 0.9,
+              "color": {
+                "r": 0,
+                "g": 0.2,
+                "b": 1,
+                "a": 1
+              }
+            }
+          ],
+          "spread": "pad"
+        },
+        "width": 12,
+        "cap": "butt",
+        "join": "miter",
+        "miterLimit": 4,
+        "dash": null
+      },
+      "moreStrokes": [
+        {
+          "color": {
+            "kind": "angular",
+            "transform": [0.5, 0, 0, 0.5, 0.5, 0.5],
+            "stops": [
+              {
+                "offset": 0.1,
+                "color": {
+                  "r": 1,
+                  "g": 0.1,
+                  "b": 0,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.4,
+                "color": {
+                  "r": 0.2,
+                  "g": 0.9,
+                  "b": 0.4,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.4,
+                "color": {
+                  "r": 1,
+                  "g": 0.9,
+                  "b": 0,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.9,
+                "color": {
+                  "r": 0,
+                  "g": 0.2,
+                  "b": 1,
+                  "a": 1
+                }
+              }
+            ],
+            "spread": "reflect"
+          },
+          "width": 4,
+          "cap": "butt",
+          "join": "miter",
+          "miterLimit": 4,
+          "dash": null
+        }
+      ],
+      "blendMode": "normal",
+      "effects": []
+    },
+    "angular-text": {
+      "id": "angular-text",
+      "name": "angular-text",
+      "parent": "page-1",
+      "frame": {
+        "x": 600,
+        "y": 0,
+        "width": 100,
+        "height": 80
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "text",
+      "runs": [
+        {
+          "text": "word",
+          "family": "Arial",
+          "size": 20,
+          "color": {
+            "kind": "angular",
+            "transform": [0.5, 0, 0, 0.5, 0.5, 0.5],
+            "stops": [
+              {
+                "offset": 0.1,
+                "color": {
+                  "r": 1,
+                  "g": 0.1,
+                  "b": 0,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.4,
+                "color": {
+                  "r": 0.2,
+                  "g": 0.9,
+                  "b": 0.4,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.4,
+                "color": {
+                  "r": 1,
+                  "g": 0.9,
+                  "b": 0,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.9,
+                "color": {
+                  "r": 0,
+                  "g": 0.2,
+                  "b": 1,
+                  "a": 1
+                }
+              }
+            ],
+            "spread": "pad"
+          }
+        }
+      ],
+      "sizing": "fixed",
+      "align": "left",
+      "letterSpacing": 0,
+      "lineHeight": 1.2,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "angular-turned": {
+      "id": "angular-turned",
+      "name": "angular-turned",
+      "parent": "page-1",
+      "frame": {
+        "x": 150,
+        "y": 0,
+        "width": 100,
+        "height": 80
+      },
+      "rotation": 0.5,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [
+        {
+          "paint": {
+            "kind": "angular",
+            "transform": [0.5, 0, 0, 0.5, 0.5, 0.5],
+            "stops": [
+              {
+                "offset": 0.1,
+                "color": {
+                  "r": 1,
+                  "g": 0.1,
+                  "b": 0,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.4,
+                "color": {
+                  "r": 0.2,
+                  "g": 0.9,
+                  "b": 0.4,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.4,
+                "color": {
+                  "r": 1,
+                  "g": 0.9,
+                  "b": 0,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.9,
+                "color": {
+                  "r": 0,
+                  "g": 0.2,
+                  "b": 1,
+                  "a": 1
+                }
+              }
+            ],
+            "spread": "pad"
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "angular-two": {
+      "id": "angular-two",
+      "name": "angular-two",
+      "parent": "angular-boolean",
+      "frame": {
+        "x": 30,
+        "y": 30,
+        "width": 70,
+        "height": 50
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "angular-word": {
+      "id": "angular-word",
+      "name": "angular-word",
+      "parent": "angular-card",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 40
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "text",
+      "runs": [
+        {
+          "text": "word",
+          "family": "Arial",
+          "size": 20,
+          "color": {
+            "r": 0,
+            "g": 1,
+            "b": 0,
+            "a": 1
+          }
+        }
+      ],
+      "sizing": "fixed",
+      "align": "left",
+      "letterSpacing": 0,
+      "lineHeight": 1.2,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "diamond-boolean": {
+      "id": "diamond-boolean",
+      "name": "diamond-boolean",
+      "parent": "page-1",
+      "frame": {
+        "x": 750,
+        "y": 200,
+        "width": 100,
+        "height": 80
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "boolean",
+      "op": "union",
+      "children": ["diamond-one", "diamond-two"],
+      "fills": [
+        {
+          "paint": {
+            "kind": "diamond",
+            "transform": [0.5, 0, 0, 0.5, 0.5, 0.5],
+            "stops": [
+              {
+                "offset": 0.1,
+                "color": {
+                  "r": 1,
+                  "g": 0.1,
+                  "b": 0,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.4,
+                "color": {
+                  "r": 0.2,
+                  "g": 0.9,
+                  "b": 0.4,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.4,
+                "color": {
+                  "r": 1,
+                  "g": 0.9,
+                  "b": 0,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.9,
+                "color": {
+                  "r": 0,
+                  "g": 0.2,
+                  "b": 1,
+                  "a": 1
+                }
+              }
+            ],
+            "spread": "pad"
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "diamond-card": {
+      "id": "diamond-card",
+      "name": "diamond-card",
+      "parent": "page-1",
+      "frame": {
+        "x": 900,
+        "y": 200,
+        "width": 100,
+        "height": 80
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "symbol",
+      "children": ["diamond-inner", "diamond-word"],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "passThrough",
+      "effects": []
+    },
+    "diamond-copy": {
+      "id": "diamond-copy",
+      "name": "diamond-copy",
+      "parent": "page-1",
+      "frame": {
+        "x": 1050,
+        "y": 200,
+        "width": 100,
+        "height": 80
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "instance",
+      "symbol": "diamond-card",
+      "textOverrides": {
+        "diamond-word": {
+          "runs": [
+            {
+              "text": "word",
+              "family": "Arial",
+              "size": 20,
+              "color": {
+                "kind": "diamond",
+                "transform": [0.5, 0, 0, 0.5, 0.5, 0.5],
+                "stops": [
+                  {
+                    "offset": 0.1,
+                    "color": {
+                      "r": 1,
+                      "g": 0.1,
+                      "b": 0,
+                      "a": 1
+                    }
+                  },
+                  {
+                    "offset": 0.4,
+                    "color": {
+                      "r": 0.2,
+                      "g": 0.9,
+                      "b": 0.4,
+                      "a": 1
+                    }
+                  },
+                  {
+                    "offset": 0.4,
+                    "color": {
+                      "r": 1,
+                      "g": 0.9,
+                      "b": 0,
+                      "a": 1
+                    }
+                  },
+                  {
+                    "offset": 0.9,
+                    "color": {
+                      "r": 0,
+                      "g": 0.2,
+                      "b": 1,
+                      "a": 1
+                    }
+                  }
+                ],
+                "spread": "pad"
+              }
+            }
+          ]
+        }
+      },
+      "blendMode": "passThrough",
+      "effects": [],
+      "overrides": {
+        "diamond-inner": {
+          "fills": [
+            {
+              "paint": {
+                "kind": "diamond",
+                "transform": [0.5, 0, 0, 0.5, 0.5, 0.5],
+                "stops": [
+                  {
+                    "offset": 0.1,
+                    "color": {
+                      "r": 1,
+                      "g": 0.1,
+                      "b": 0,
+                      "a": 1
+                    }
+                  },
+                  {
+                    "offset": 0.4,
+                    "color": {
+                      "r": 0.2,
+                      "g": 0.9,
+                      "b": 0.4,
+                      "a": 1
+                    }
+                  },
+                  {
+                    "offset": 0.4,
+                    "color": {
+                      "r": 1,
+                      "g": 0.9,
+                      "b": 0,
+                      "a": 1
+                    }
+                  },
+                  {
+                    "offset": 0.9,
+                    "color": {
+                      "r": 0,
+                      "g": 0.2,
+                      "b": 1,
+                      "a": 1
+                    }
+                  }
+                ],
+                "spread": "pad"
+              },
+              "visible": true,
+              "opacity": 1,
+              "blendMode": "normal"
+            }
+          ],
+          "stroke": {
+            "color": {
+              "kind": "diamond",
+              "transform": [0.5, 0, 0, 0.5, 0.5, 0.5],
+              "stops": [
+                {
+                  "offset": 0.1,
+                  "color": {
+                    "r": 1,
+                    "g": 0.1,
+                    "b": 0,
+                    "a": 1
+                  }
+                },
+                {
+                  "offset": 0.4,
+                  "color": {
+                    "r": 0.2,
+                    "g": 0.9,
+                    "b": 0.4,
+                    "a": 1
+                  }
+                },
+                {
+                  "offset": 0.4,
+                  "color": {
+                    "r": 1,
+                    "g": 0.9,
+                    "b": 0,
+                    "a": 1
+                  }
+                },
+                {
+                  "offset": 0.9,
+                  "color": {
+                    "r": 0,
+                    "g": 0.2,
+                    "b": 1,
+                    "a": 1
+                  }
+                }
+              ],
+              "spread": "pad"
+            },
+            "width": 3,
+            "cap": "butt",
+            "join": "miter",
+            "miterLimit": 4,
+            "dash": null
+          }
+        }
+      }
+    },
+    "diamond-fill": {
+      "id": "diamond-fill",
+      "name": "diamond-fill",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 200,
+        "width": 100,
+        "height": 80
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [
+        {
+          "paint": {
+            "kind": "diamond",
+            "transform": [0.5, 0, 0, 0.5, 0.5, 0.5],
+            "stops": [
+              {
+                "offset": 0.1,
+                "color": {
+                  "r": 1,
+                  "g": 0.1,
+                  "b": 0,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.4,
+                "color": {
+                  "r": 0.2,
+                  "g": 0.9,
+                  "b": 0.4,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.4,
+                "color": {
+                  "r": 1,
+                  "g": 0.9,
+                  "b": 0,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.9,
+                "color": {
+                  "r": 0,
+                  "g": 0.2,
+                  "b": 1,
+                  "a": 1
+                }
+              }
+            ],
+            "spread": "pad"
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "diamond-inner": {
+      "id": "diamond-inner",
+      "name": "diamond-inner",
+      "parent": "diamond-card",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 40,
+        "height": 40
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "diamond-one": {
+      "id": "diamond-one",
+      "name": "diamond-one",
+      "parent": "diamond-boolean",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "diamond-path": {
+      "id": "diamond-path",
+      "name": "diamond-path",
+      "parent": "page-1",
+      "frame": {
+        "x": 300,
+        "y": 200,
+        "width": 100,
+        "height": 80
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "close"],
+        "points": [0, 0, 1, 0, 1, 0.5, 0.5, 1, 0, 1],
+        "fillRule": "nonzero"
+      },
+      "fills": [
+        {
+          "paint": {
+            "kind": "diamond",
+            "transform": [0.5, 0, 0, 0.5, 0.5, 0.5],
+            "stops": [
+              {
+                "offset": 0.1,
+                "color": {
+                  "r": 1,
+                  "g": 0.1,
+                  "b": 0,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.4,
+                "color": {
+                  "r": 0.2,
+                  "g": 0.9,
+                  "b": 0.4,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.4,
+                "color": {
+                  "r": 1,
+                  "g": 0.9,
+                  "b": 0,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.9,
+                "color": {
+                  "r": 0,
+                  "g": 0.2,
+                  "b": 1,
+                  "a": 1
+                }
+              }
+            ],
+            "spread": "pad"
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "diamond-strokes": {
+      "id": "diamond-strokes",
+      "name": "diamond-strokes",
+      "parent": "page-1",
+      "frame": {
+        "x": 450,
+        "y": 200,
+        "width": 100,
+        "height": 80
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": {
+        "color": {
+          "kind": "diamond",
+          "transform": [0.5, 0, 0, 0.5, 0.5, 0.5],
+          "stops": [
+            {
+              "offset": 0.1,
+              "color": {
+                "r": 1,
+                "g": 0.1,
+                "b": 0,
+                "a": 1
+              }
+            },
+            {
+              "offset": 0.4,
+              "color": {
+                "r": 0.2,
+                "g": 0.9,
+                "b": 0.4,
+                "a": 1
+              }
+            },
+            {
+              "offset": 0.4,
+              "color": {
+                "r": 1,
+                "g": 0.9,
+                "b": 0,
+                "a": 1
+              }
+            },
+            {
+              "offset": 0.9,
+              "color": {
+                "r": 0,
+                "g": 0.2,
+                "b": 1,
+                "a": 1
+              }
+            }
+          ],
+          "spread": "pad"
+        },
+        "width": 12,
+        "cap": "butt",
+        "join": "miter",
+        "miterLimit": 4,
+        "dash": null
+      },
+      "moreStrokes": [
+        {
+          "color": {
+            "kind": "diamond",
+            "transform": [0.5, 0, 0, 0.5, 0.5, 0.5],
+            "stops": [
+              {
+                "offset": 0.1,
+                "color": {
+                  "r": 1,
+                  "g": 0.1,
+                  "b": 0,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.4,
+                "color": {
+                  "r": 0.2,
+                  "g": 0.9,
+                  "b": 0.4,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.4,
+                "color": {
+                  "r": 1,
+                  "g": 0.9,
+                  "b": 0,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.9,
+                "color": {
+                  "r": 0,
+                  "g": 0.2,
+                  "b": 1,
+                  "a": 1
+                }
+              }
+            ],
+            "spread": "reflect"
+          },
+          "width": 4,
+          "cap": "butt",
+          "join": "miter",
+          "miterLimit": 4,
+          "dash": null
+        }
+      ],
+      "blendMode": "normal",
+      "effects": []
+    },
+    "diamond-text": {
+      "id": "diamond-text",
+      "name": "diamond-text",
+      "parent": "page-1",
+      "frame": {
+        "x": 600,
+        "y": 200,
+        "width": 100,
+        "height": 80
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "text",
+      "runs": [
+        {
+          "text": "word",
+          "family": "Arial",
+          "size": 20,
+          "color": {
+            "kind": "diamond",
+            "transform": [0.5, 0, 0, 0.5, 0.5, 0.5],
+            "stops": [
+              {
+                "offset": 0.1,
+                "color": {
+                  "r": 1,
+                  "g": 0.1,
+                  "b": 0,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.4,
+                "color": {
+                  "r": 0.2,
+                  "g": 0.9,
+                  "b": 0.4,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.4,
+                "color": {
+                  "r": 1,
+                  "g": 0.9,
+                  "b": 0,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.9,
+                "color": {
+                  "r": 0,
+                  "g": 0.2,
+                  "b": 1,
+                  "a": 1
+                }
+              }
+            ],
+            "spread": "pad"
+          }
+        }
+      ],
+      "sizing": "fixed",
+      "align": "left",
+      "letterSpacing": 0,
+      "lineHeight": 1.2,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "diamond-turned": {
+      "id": "diamond-turned",
+      "name": "diamond-turned",
+      "parent": "page-1",
+      "frame": {
+        "x": 150,
+        "y": 200,
+        "width": 100,
+        "height": 80
+      },
+      "rotation": 0.5,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [
+        {
+          "paint": {
+            "kind": "diamond",
+            "transform": [0.5, 0, 0, 0.5, 0.5, 0.5],
+            "stops": [
+              {
+                "offset": 0.1,
+                "color": {
+                  "r": 1,
+                  "g": 0.1,
+                  "b": 0,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.4,
+                "color": {
+                  "r": 0.2,
+                  "g": 0.9,
+                  "b": 0.4,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.4,
+                "color": {
+                  "r": 1,
+                  "g": 0.9,
+                  "b": 0,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 0.9,
+                "color": {
+                  "r": 0,
+                  "g": 0.2,
+                  "b": 1,
+                  "a": 1
+                }
+              }
+            ],
+            "spread": "pad"
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "diamond-two": {
+      "id": "diamond-two",
+      "name": "diamond-two",
+      "parent": "diamond-boolean",
+      "frame": {
+        "x": 30,
+        "y": 30,
+        "width": 70,
+        "height": 50
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "diamond-word": {
+      "id": "diamond-word",
+      "name": "diamond-word",
+      "parent": "diamond-card",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 40
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "text",
+      "runs": [
+        {
+          "text": "word",
+          "family": "Arial",
+          "size": 20,
+          "color": {
+            "r": 0,
+            "g": 1,
+            "b": 0,
+            "a": 1
+          }
+        }
+      ],
+      "sizing": "fixed",
+      "align": "left",
+      "letterSpacing": 0,
+      "lineHeight": 1.2,
+      "blendMode": "normal",
+      "effects": []
+    }
+  }
+}

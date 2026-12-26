@@ -52,7 +52,7 @@ import {
 } from '../support/st-u6-stroke-harness.js';
 import { createCountingPort } from '../support/v3a-path-harness.js';
 
-// E23 contract (docs/plans/d9-e23-gradient-paint-contract.md), unit U3: the `+paint-v1`
+// E23 contract (docs/plans/d9-e23-gradient-paint-contract.md), unit U3: the `+paint-v2`
 // pipeline variants (section 4), their modules and keys beside the unchanged base and clip
 // modules (E23-A08 hash part), the paint bind group and change-only record writes (E23-A05),
 // draw encoding and batching (E23-A06), fail-closed gradient draws and `render.paint-unavailable`
@@ -137,16 +137,16 @@ describe('E23 U3 paint shader variants (section 4, Pipelines; E23-A08 hash part)
     const analytic = primitivePipelineKey('bgra8unorm', 4, true);
     expect(paintVariantKey(analytic)).toEqual({
       ...analytic,
-      shaderKey: 'p1-analytic-v1+paint-v1',
+      shaderKey: 'p1-analytic-v1+paint-v2',
       layoutKey: 'p1-packet-v1+e23-paint-v1',
     });
     expect(paintClipVariantKey(analytic)).toEqual({
       ...analytic,
-      shaderKey: 'p1-analytic-v1+paint-v1+clip-v0',
+      shaderKey: 'p1-analytic-v1+paint-v2+clip-v0',
       layoutKey: 'p1-packet-v1+e23-paint-v1+p4-clip-v0',
     });
     expect(paintVariantKey(meshPipelineKey('bgra8unorm', 1, 'joint')).shaderKey).toBe(
-      'p3-mesh-joint-v0+paint-v1',
+      'p3-mesh-joint-v0+paint-v2',
     );
   });
 
@@ -235,6 +235,14 @@ describe('E23 U3 record and index packing', () => {
     expect(view.getFloat32(60, true)).toBe(0);
   });
 
+  it('V133-K2: writes the kind codes 0, 1, 3 and 4; 2 is an image', () => {
+    const kinds = ['linear', 'radial', 'angular', 'diamond'] as const;
+    const codes = kinds.map((kind) =>
+      new DataView(packGradientRecord({ ...record, kind })!.buffer).getUint32(0, true),
+    );
+    expect(codes).toEqual([0, 1, 3, 4]);
+  });
+
   it('refuses malformed records', () => {
     const bad: readonly Partial<Record<keyof GradientRecord, unknown>>[] = [
       { kind: 'conic' },
@@ -286,26 +294,26 @@ describe('E23 U3 pipeline creation', () => {
     });
     // E39-U2: each mesh paint variant also has its two cover pipelines.
     expect(fixture.pipelineLabels.slice(30, 50)).toEqual([
-      'vector-studio/p1-analytic-primitive-stencil-4x+paint-v1',
-      'vector-studio/p1-analytic-primitive-stencil-4x+paint-v1+clip-v0',
-      'vector-studio/p3-mesh-fill-4x+paint-v1',
-      'vector-studio/p3-mesh-joint-4x+paint-v1',
-      'vector-studio/p3-mesh-cover-nonzero-4x+paint-v1',
-      'vector-studio/p3-mesh-cover-evenodd-4x+paint-v1',
-      'vector-studio/p3-mesh-cover-joint-both-nonzero-4x+paint-v1',
-      'vector-studio/p3-mesh-cover-joint-both-evenodd-4x+paint-v1',
-      'vector-studio/p3-mesh-cover-joint-fill-nonzero-4x+paint-v1',
-      'vector-studio/p3-mesh-cover-joint-fill-evenodd-4x+paint-v1',
-      'vector-studio/p3-mesh-cover-joint-stroke-4x+paint-v1',
-      'vector-studio/p3-mesh-fill-4x+paint-v1+clip-v0',
-      'vector-studio/p3-mesh-joint-4x+paint-v1+clip-v0',
-      'vector-studio/p3-mesh-cover-nonzero-4x+paint-v1+clip-v0',
-      'vector-studio/p3-mesh-cover-evenodd-4x+paint-v1+clip-v0',
-      'vector-studio/p3-mesh-cover-joint-both-nonzero-4x+paint-v1+clip-v0',
-      'vector-studio/p3-mesh-cover-joint-both-evenodd-4x+paint-v1+clip-v0',
-      'vector-studio/p3-mesh-cover-joint-fill-nonzero-4x+paint-v1+clip-v0',
-      'vector-studio/p3-mesh-cover-joint-fill-evenodd-4x+paint-v1+clip-v0',
-      'vector-studio/p3-mesh-cover-joint-stroke-4x+paint-v1+clip-v0',
+      'vector-studio/p1-analytic-primitive-stencil-4x+paint-v2',
+      'vector-studio/p1-analytic-primitive-stencil-4x+paint-v2+clip-v0',
+      'vector-studio/p3-mesh-fill-4x+paint-v2',
+      'vector-studio/p3-mesh-joint-4x+paint-v2',
+      'vector-studio/p3-mesh-cover-nonzero-4x+paint-v2',
+      'vector-studio/p3-mesh-cover-evenodd-4x+paint-v2',
+      'vector-studio/p3-mesh-cover-joint-both-nonzero-4x+paint-v2',
+      'vector-studio/p3-mesh-cover-joint-both-evenodd-4x+paint-v2',
+      'vector-studio/p3-mesh-cover-joint-fill-nonzero-4x+paint-v2',
+      'vector-studio/p3-mesh-cover-joint-fill-evenodd-4x+paint-v2',
+      'vector-studio/p3-mesh-cover-joint-stroke-4x+paint-v2',
+      'vector-studio/p3-mesh-fill-4x+paint-v2+clip-v0',
+      'vector-studio/p3-mesh-joint-4x+paint-v2+clip-v0',
+      'vector-studio/p3-mesh-cover-nonzero-4x+paint-v2+clip-v0',
+      'vector-studio/p3-mesh-cover-evenodd-4x+paint-v2+clip-v0',
+      'vector-studio/p3-mesh-cover-joint-both-nonzero-4x+paint-v2+clip-v0',
+      'vector-studio/p3-mesh-cover-joint-both-evenodd-4x+paint-v2+clip-v0',
+      'vector-studio/p3-mesh-cover-joint-fill-nonzero-4x+paint-v2+clip-v0',
+      'vector-studio/p3-mesh-cover-joint-fill-evenodd-4x+paint-v2+clip-v0',
+      'vector-studio/p3-mesh-cover-joint-stroke-4x+paint-v2+clip-v0',
     ]);
     const groups = (label: string) =>
       (
@@ -313,12 +321,12 @@ describe('E23 U3 pipeline creation', () => {
           groups: { label: string }[];
         }
       ).groups.map((layout) => layout.label);
-    expect(groups('vector-studio/p1-analytic-primitive-stencil-4x+paint-v1')).toEqual([
+    expect(groups('vector-studio/p1-analytic-primitive-stencil-4x+paint-v2')).toEqual([
       'vector-studio/p1-primitive-packet-layout',
       'primitive/1/paint-empty-bind-group-layout',
       'vector-studio/e23-paint-layout',
     ]);
-    expect(groups('vector-studio/p3-mesh-joint-4x+paint-v1+clip-v0')).toEqual([
+    expect(groups('vector-studio/p3-mesh-joint-4x+paint-v2+clip-v0')).toEqual([
       'vector-studio/p3-mesh-packet-layout',
       'vector-studio/p4-clip-layout',
       'vector-studio/e23-paint-layout',
@@ -349,18 +357,18 @@ describe('E23 U3 pipeline creation', () => {
     });
     expect(analyticOnly.pipelineLabels).toEqual([
       'vector-studio/p1-analytic-primitive-4x',
-      'vector-studio/p1-analytic-primitive-4x+paint-v1',
+      'vector-studio/p1-analytic-primitive-4x+paint-v2',
     ]);
     only.creation.dispose();
   });
 
   const steps = [
-    ['analytic', 'primitive-stencil-4x+paint-v1'],
-    ['analytic clip', 'primitive-stencil-4x+paint-v1+clip'],
-    ['mesh', 'p3-mesh-fill-4x+paint-v1'],
-    ['mesh joint', 'p3-mesh-joint-4x+paint-v1'],
-    ['mesh clip', 'p3-mesh-fill-4x+paint-v1+clip'],
-    ['mesh joint clip', 'p3-mesh-joint-4x+paint-v1+clip'],
+    ['analytic', 'primitive-stencil-4x+paint-v2'],
+    ['analytic clip', 'primitive-stencil-4x+paint-v2+clip'],
+    ['mesh', 'p3-mesh-fill-4x+paint-v2'],
+    ['mesh joint', 'p3-mesh-joint-4x+paint-v2'],
+    ['mesh clip', 'p3-mesh-fill-4x+paint-v2+clip'],
+    ['mesh joint clip', 'p3-mesh-joint-4x+paint-v2+clip'],
   ] as const;
 
   it.each(steps)(
@@ -418,7 +426,7 @@ describe('E23 U3 draw encoding (E23-A06)', () => {
       ['setPipeline', p1],
       ['setBindGroup', 0],
       ['drawIndexed', 6, 1, 0, 0, 0],
-      ['setPipeline', `${p1}+paint-v1`],
+      ['setPipeline', `${p1}+paint-v2`],
       ['setBindGroup', 1, empty],
       ['setBindGroup', 2, primitiveGroup],
       ['drawIndexed', 6, 2, 0, 0, 1],
@@ -463,7 +471,7 @@ describe('E23 U3 draw encoding (E23-A06)', () => {
     submitted(scene.submitPrimitivePacket(packet));
     const calls = encoded(fixture.calls);
     const joint = calls.findIndex(
-      (call) => call[0] === 'setPipeline' && call[1] === 'vector-studio/p3-mesh-joint-4x+paint-v1',
+      (call) => call[0] === 'setPipeline' && call[1] === 'vector-studio/p3-mesh-joint-4x+paint-v2',
     );
     expect(joint).toBeGreaterThan(0);
     expect(calls.slice(joint + 1, joint + 4)).toEqual([
@@ -499,7 +507,7 @@ describe('E23 U3 draw encoding (E23-A06)', () => {
     expect(encoded(fixture.calls)).toEqual([
       ['setPipeline', p1],
       ['setBindGroup', 0],
-      ['setPipeline', `${p1}+paint-v1+clip-v0`],
+      ['setPipeline', `${p1}+paint-v2+clip-v0`],
       ['setBindGroup', 2, primitiveGroup],
       ['setBindGroup', 1, 'primitive/1/clip-states-1/bind-group', 1792],
       ['drawIndexed', 6, 1, 0, 0, 0],
@@ -508,7 +516,7 @@ describe('E23 U3 draw encoding (E23-A06)', () => {
   });
 
   it('E23-A07: without the paint variants gradient draws are not drawn and solid ones are', async () => {
-    const fixture = nativeFixture({ failPipeline: 'primitive-stencil-4x+paint-v1' });
+    const fixture = nativeFixture({ failPipeline: 'primitive-stencil-4x+paint-v2' });
     const { scene, creation, target } = await nativeScene(fixture, allOptions);
     const h = harness([
       box('u0', 0),
@@ -672,8 +680,8 @@ describe('E23 U3 index tables', () => {
       .map((call) => call[1]);
     expect(pipelines).toEqual([
       'vector-studio/p1-analytic-primitive-stencil-4x',
-      'vector-studio/p3-mesh-joint-4x+paint-v1',
-      'vector-studio/p3-mesh-fill-4x+paint-v1',
+      'vector-studio/p3-mesh-joint-4x+paint-v2',
+      'vector-studio/p3-mesh-fill-4x+paint-v2',
     ]);
     creation.dispose();
   });

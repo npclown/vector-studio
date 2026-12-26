@@ -1145,7 +1145,7 @@ const V8: Schema = {
 /** v8 nodes of an input below v6, already migrated: v8 fields, the older opacity rule. */
 const V8_OLDER_OPACITY: Schema = { ...V8, ...OLDER };
 
-const GRADIENT_KINDS: readonly Gradient['kind'][] = ['linear', 'radial'];
+const GRADIENT_KINDS: readonly Gradient['kind'][] = ['linear', 'radial', 'angular', 'diamond'];
 const SPREADS: readonly Gradient['spread'][] = ['pad', 'reflect', 'repeat'];
 const COLOR_KEYS = ['r', 'g', 'b', 'a'] as const;
 const GRADIENT_KEYS = ['kind', 'transform', 'stops', 'spread'] as const;

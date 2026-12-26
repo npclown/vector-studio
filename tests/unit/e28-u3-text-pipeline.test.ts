@@ -193,17 +193,17 @@ const pageBytes = (size: number) => size * size;
 
 describe('E28 U3 text modules (section 4, Text pipeline; E28-A07 hash part)', () => {
   it('pins the four text modules', () => {
-    // V-87 (V87-K2) re-baselined the clip modules (rounded rect levels).
+    // V-87 (V87-K2) re-baselined the clip modules (rounded rect levels), V-133 (V133-K3) all four.
     expect({
       plain: hash(TEXT_SHADER),
       clip: hash(TEXT_CLIP_SHADER),
       layer: hash(TEXT_LAYER_SHADER),
       clipLayer: hash(TEXT_CLIP_LAYER_SHADER),
     }).toEqual({
-      plain: '13ce09c0aa6b0bc77d466ece13fd982a0bbfe9ff1ab8cb8cf127f02fa96a2e38',
-      clip: '56ca65459f7716a026b5893b5dd01b6c4c20908ac58065e07056ebf3747fb32b',
-      layer: '42c1d52e72e39c9d421c20ce0c9c6c2d6bd223e7ad935d0a2f10174f28a4f40a',
-      clipLayer: '975125e8386143f48831e44ceb8cd16cbbeef0f7fef97372fc9587e6612771bb',
+      plain: '3a1474bbca7f0961fdefa83e4b0a54e6a39e723380c31e1c3f13b548b038578c',
+      clip: 'c0206e8a17ad9afb1a62d758efc08739b614ba80a39b083f6276b0fe0413a6e8',
+      layer: '33cf0ea4f66f79852ab5a54a0829bdc304bf7664d09b6f9fabb88734f8ee1245',
+      clipLayer: 'd9b1f0fafedda2cfddc8421d705320053c68ff0c5ac0424e09168c8cf8ca497d',
     });
   });
 
@@ -226,9 +226,9 @@ describe('E28 U3 text modules (section 4, Text pipeline; E28-A07 hash part)', ()
     expect(TEXT_SHADER).toContain('clamp(input.bitmap, vec2f(0.5)');
   });
 
-  it('keys the variants under e28-text-v2 (V-85) with the clip and layer suffixes', () => {
+  it('keys the variants under e28-text-v3 (V-133) with the clip and layer suffixes', () => {
     expect(textPipelineKey('bgra8unorm', 4, true)).toEqual({
-      shaderKey: 'e28-text-v2',
+      shaderKey: 'e28-text-v3',
       layoutKey: 'e28-text-v0',
       vertexLayoutKey: 'none-6-v0',
       targetFormat: 'bgra8unorm',
@@ -236,12 +236,12 @@ describe('E28 U3 text modules (section 4, Text pipeline; E28-A07 hash part)', ()
       sampleCount: 4,
     });
     expect(textPipelineKey('rgba8unorm', 1, false, 'clip-layer')).toMatchObject({
-      shaderKey: 'e28-text-v2+clip-v0+layer-v0',
+      shaderKey: 'e28-text-v3+clip-v0+layer-v0',
       layoutKey: 'e28-text-v0+p4-clip-v0+e25-layer-v0',
       renderStateKey: 'premultiplied-source-over/no-depth/no-cull/triangle-list-v1',
       sampleCount: 1,
     });
-    expect(textPipelineKey('bgra8unorm', 4, false, 'clip').shaderKey).toBe('e28-text-v2+clip-v0');
+    expect(textPipelineKey('bgra8unorm', 4, false, 'clip').shaderKey).toBe('e28-text-v3+clip-v0');
     expect(textPipelineKey('bgra8unorm', 4, false, 'layer').layoutKey).toBe(
       'e28-text-v0+e25-layer-v0',
     );

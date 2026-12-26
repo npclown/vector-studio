@@ -1,5 +1,6 @@
 import { CLIP_BLOCK, clipVariantKey, replaceOnce } from './clip-pipeline.js';
 import { layerVariantKey, layerVariantSource } from './layer-pipeline.js';
+import { GRADIENT_PARAMETER } from './paint-pipeline.js';
 import type { PipelineCacheKey } from './pipeline-cache.js';
 import type { PrimitiveTargetFormat } from './primitive-pipeline.js';
 import { stencilKeepState } from './primitive-pipeline.js';
@@ -9,8 +10,8 @@ import { stencilKeepState } from './primitive-pipeline.js';
 // text group; groups 1 to 3 keep their roles (clip or empty, empty, layer). Existing modules,
 // keys and pipelines are untouched (E28-A07).
 
-/** v1: V-49's solid mode; v2: V-85's gradient colours. */
-export const TEXT_SHADER_KEY = 'e28-text-v2';
+/** v1: V-49's solid mode; v2: V-85's gradient colours; v3: V-133's gradient kinds. */
+export const TEXT_SHADER_KEY = 'e28-text-v3';
 export const TEXT_LAYOUT_KEY = 'e28-text-v0';
 const TEXT_VERTEX_LAYOUT_KEY = 'none-6-v0';
 const TEXT_RENDER_STATE_KEY = 'premultiplied-source-over/no-depth/no-cull/triangle-list-v1';
@@ -110,11 +111,12 @@ fn textGradientOffset(record: u32, stop: u32) -> f32 {
   return textInstances[record + 3u + stop / 4u][stop % 4u];
 }
 
+${GRADIENT_PARAMETER}
 fn textGradient(record: u32, pixel: vec2f) -> vec4f {
   let header = textInstances[record];
   let map = textInstances[record + 1u];
   let point = map.xy * pixel.x + map.zw * pixel.y + textInstances[record + 2u].xy;
-  var t = select(point.x, length(point), header.x == 1.0);
+  var t = gradientParameter(u32(header.x), point);
   if (header.y == 2.0) {
     t = t - floor(t);
   } else if (header.y == 1.0) {

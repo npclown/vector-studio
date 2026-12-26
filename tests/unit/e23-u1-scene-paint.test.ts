@@ -119,6 +119,12 @@ describe('E23-A01 scene paint validation', () => {
     expect(replace([path('p', linear, linear)])).toBe('applied');
     const radial = withGradient({ kind: 'radial', transform: [100, 0, 0, 50, 100, 50] });
     expect(replace([rect('a', radial)])).toBe('applied');
+    // V133-K1.
+    for (const kind of ['angular', 'diamond']) {
+      const paint = withGradient({ kind });
+      expect(replace([rect('a', paint, { color: paint, width: 2 })]), kind).toBe('applied');
+      expect(replace([path('p', paint, paint)]), kind).toBe('applied');
+    }
     for (const spread of ['pad', 'reflect', 'repeat']) {
       expect(replace([rect('a', withGradient({ spread }))])).toBe('applied');
     }

@@ -4,6 +4,7 @@ import {
   type ContentFlip,
   type DocumentV8,
   type Gradient,
+  type GradientKind,
   type NodeV8,
   type Paint,
 } from '@vector-studio/model';
@@ -29,9 +30,21 @@ function spread(t: number, mode: Gradient['spread']): number {
   return 1 - Math.abs(u - 1);
 }
 
+/** E23-K1 and V133-S2: `t` at the gradient point `(x, y)`, before the spread. */
+function parameter(kind: GradientKind, x: number, y: number): number {
+  if (kind === 'linear') return x;
+  if (kind === 'radial') return Math.hypot(x, y);
+  if (kind === 'diamond') return Math.abs(x) + Math.abs(y);
+  // A zero y counts as positive: `atan2` tells -0 from 0, and gives π at (-0, 0).
+  if (y === 0) return x < 0 ? 0.5 : 0;
+  const turns = Math.atan2(y, x) / (2 * Math.PI);
+  const t = turns < 0 ? turns + 1 : turns;
+  return t >= 1 ? 0 : t;
+}
+
 /**
  * The colour of `paint` at `unit`, a point of the node's frame unit box (M4-S2): a solid colour
- * as is; a gradient by E23-K1 to K3 (gradient point through the inverse transform, spread, stop
+ * as is; a gradient by E23-K1 to K3 and V133-S2 (gradient point through the inverse transform, spread, stop
  * lookup interpolated premultiplied, the later stop winning at a shared offset), returned with
  * straight alpha (0 colour where the alpha is 0).
  */
@@ -45,7 +58,7 @@ export function paintColorAt(paint: Paint, unit: PagePoint): Color {
     const v = unit.y - f;
     const x = (d * u - c * v) / det;
     const y = (-b * u + a * v) / det;
-    t = paint.kind === 'linear' ? x : Math.hypot(x, y);
+    t = parameter(paint.kind, x, y);
   }
   const s = spread(t, paint.spread);
   const stops = paint.stops;

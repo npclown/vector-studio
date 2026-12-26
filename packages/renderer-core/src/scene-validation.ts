@@ -960,7 +960,13 @@ function copyImageWrap(value: unknown): SceneImageWrap | null {
 function copyGradient(value: unknown): SceneGradient | null {
   if (!hasExactFields(value, ['kind', 'transform', 'stops', 'spread'])) return null;
   const record = value as Record<string, unknown>;
-  const kind = record.kind === 'linear' || record.kind === 'radial' ? record.kind : null;
+  const kind =
+    record.kind === 'linear' ||
+    record.kind === 'radial' ||
+    record.kind === 'angular' ||
+    record.kind === 'diamond'
+      ? record.kind
+      : null;
   const spread =
     record.spread === 'pad' || record.spread === 'reflect' || record.spread === 'repeat'
       ? record.spread
