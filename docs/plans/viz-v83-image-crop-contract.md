@@ -33,7 +33,7 @@ A "Fill" image is scaled to cover its shape and centred, so the middle of the pi
 
 ## 4. Commands (`editor-core`)
 
-**V83-E1 `setImagePaint`** takes `crop?: { x?, y?, zoom? } | null` beside `scaleMode` and `scale`. An object is merged into each target's own crop, or into the default when it has none; `null` removes the crop. An empty object or an unknown key is `editor.invalid-command` at `/crop`; a value out of range fails the model's check at the paint, as `scale` does. A member that is `undefined` counts as absent. At least one of the three members of the command is needed.
+**V83-E1 `setImagePaint`** takes `crop?: { x?, y?, zoom? } | null` beside `scaleMode` and `scale`. An object is merged into each target's own crop, or into the default when it has none; `null` removes the crop. An empty object or an unknown key is `editor.invalid-command` at `/crop`; a value out of range fails the model's check at the paint, as `scale` does. A member that is `undefined` counts as absent. At least one of the three members of the command is needed. Since 2026-12-27 a fourth member, `adjust`, works alike ([V-134](viz-v134-image-adjustments-contract.md), C1).
 
 **V83-E2 what keeps a crop.** Changing the scale mode, flips, copy style, duplicate, clipboard, boolean results and detaching keep it. `setImageFill` and choosing an image for an instance layer drop it, also when the new image is the same, since a crop belongs to its picture.
 
