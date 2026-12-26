@@ -53,6 +53,8 @@ export type {
   BindingKey,
   BindingRef,
   Bindings,
+  BooleanNode,
+  BooleanOp,
   AutoLayout,
   AutoLayoutPatch,
   AxisSizing,

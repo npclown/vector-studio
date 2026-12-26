@@ -541,6 +541,8 @@ function visitHits(
     if (node === undefined || !node.visible || (!paint && owner === null && node.locked === true)) {
       return false;
     }
+    // V129-S4: until documents hold a boolean, it draws nothing and nothing in it is hit.
+    if (node.type === 'boolean') return false;
     const hit = (painted: NodeV8, { part, stroke }: LeafHit, unit: PagePoint) =>
       clip() &&
       (owner === null

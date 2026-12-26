@@ -51,6 +51,7 @@ import {
   childrenOf,
   documentTree,
   isContainer,
+  outsideBooleans,
   isFrameLike,
   nodePath,
   pageInstances,
@@ -350,7 +351,12 @@ function readFields(
       return fail('document.invalid-field', mapPath(name, key, '/type'));
     }
     // A `symbolSet` is a v8 type: below schema v8 it fails the same way (V-37 contract, section 2).
-    if (schemaVersion < 8 && isRecord(raw) && raw.type === 'symbolSet') {
+    // So is a `boolean` (V129-S4).
+    if (
+      schemaVersion < 8 &&
+      isRecord(raw) &&
+      (raw.type === 'symbolSet' || raw.type === 'boolean')
+    ) {
       return fail('document.invalid-field', mapPath(name, key, '/type'));
     }
     // Below schema v5 an instance has no `textOverrides`, which the v4 to v5 migration adds empty
@@ -889,8 +895,8 @@ function pasteTarget(tree: TreeView, context: EditContext, symbolsOnly = false):
   const scoped = typeof scope === 'string' ? tree.node(scope) : undefined;
   if (isContainer(scoped) && pageOf(tree, scoped.id) === activePage) {
     // A set holds symbols only and never takes a paste from its scope: its parent does (V-37
-    // contract, section 2.1).
-    return scoped.type === 'symbolSet' ? scoped.parent : scoped.id;
+    // contract, section 2.1). Neither does a boolean, at any depth (V129-E5).
+    return scoped.type === 'symbolSet' ? scoped.parent : outsideBooleans(tree, scoped.id);
   }
   const only = selection.length === 1 ? tree.node(selection[0]!) : undefined;
   if (only?.type === 'symbol' && symbolsOnly && tree.node(only.parent)?.type === 'symbolSet') {

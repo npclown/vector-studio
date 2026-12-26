@@ -8,6 +8,7 @@ export {
   isValidId,
   isPropertyText,
   isValidRunText,
+  isBooleanSource,
   propertyRefFits,
   MAX_COMPONENT_PROPERTIES,
   MAX_DASH_ENTRIES,

@@ -1,4 +1,5 @@
 import {
+  isBooleanSource,
   isPropertyText,
   isValidId,
   splitOverridePath,
@@ -220,7 +221,8 @@ export function inserted<T>(list: readonly T[], index: number, items: readonly T
 
 /**
  * The structural rules checked after a command's document is built, in the section 4.3.1 table
- * order: every touched mask group keeps a path as its first child, then no `symbol` lands inside a
+ * order: every touched mask group keeps a path as its first child and every touched boolean holds
+ * sources only (V129-E5, `editor.invalid-parent` at the other node's `/parent`), then no `symbol` lands inside a
  * `symbol` (M7 contract, section 5.3, `editor.nested-symbol` at the first such node's `/parent`),
  * then no source reaches itself (`cycle`, V122-S2, `editor.symbol-cycle` at the instance's
  * `/parent`), then the clip depth of the subtrees whose ancestry changed.
@@ -234,6 +236,10 @@ export function structural(
 ): Failure | null {
   for (const id of touched) {
     const node = nodeOf(document, id);
+    if (node?.type === 'boolean') {
+      const other = node.children.find((child) => !isBooleanSource(document.nodes[child]!.type));
+      if (other !== undefined) return fail('editor.invalid-parent', nodePath(other, '/parent'));
+    }
     if (node?.type !== 'maskGroup') continue;
     if (document.nodes[node.children[0]!]?.type !== 'path') {
       return fail('editor.invalid-mask-source', nodePath(id, '/children/0'));

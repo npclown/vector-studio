@@ -7,6 +7,7 @@ import {
   documentTree,
   isAncestor,
   isOpen,
+  outsideBooleans,
   spaceOf,
   type TreeView,
 } from './tree.js';
@@ -103,6 +104,8 @@ export function adoptionOwner(
   // section 2.1), and the point inside a set is not a frame there.
   const scoped = scope === null ? undefined : tree.node(scope);
   if (scoped?.type === 'symbolSet') scope = scoped.parent === page ? null : scoped.parent;
+  // V129-E5: neither does a boolean, at any depth.
+  if (scope !== null) scope = outsideBooleans(tree, scope);
   if (
     scope !== null &&
     tree.node(scope) !== undefined &&

@@ -1,4 +1,5 @@
 import {
+  isBooleanSource,
   MAX_STROKES,
   MAX_TREE_DEPTH,
   normalizeRotation,
@@ -197,7 +198,7 @@ export const DEFAULT_SHAPE_STROKE = deepFreeze({
 } as const);
 /** The stroke a node of `type` gets when one is added. */
 export function defaultStroke(type: NodeV8['type']): Stroke {
-  return type === 'line' || type === 'path' || type === 'custom'
+  return type === 'line' || type === 'path' || type === 'boolean' || type === 'custom'
     ? DEFAULT_PATH_STROKE
     : DEFAULT_SHAPE_STROKE;
 }
@@ -271,6 +272,8 @@ const PROPS: Readonly<Record<NodeV8['type'], readonly string[]>> = {
   line: [...COMMON_PROPS, 'stroke', 'moreStrokes', 'startArrow', 'endArrow'],
   path: [...COMMON_PROPS, 'fill', 'fills', 'stroke', 'moreStrokes'],
   custom: [...COMMON_PROPS, 'fill', 'fills', 'stroke', 'moreStrokes', 'data'],
+  // V129-S1: a boolean has a path's props.
+  boolean: [...COMMON_PROPS, 'fill', 'fills', 'stroke', 'moreStrokes'],
   group: COMMON_PROPS,
   maskGroup: COMMON_PROPS,
   // V-38 contract, V38-C2: a frame's or symbol's `layoutGrids`.
@@ -641,11 +644,13 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
       // Each child keeps its page placement: the container's transform is composed into it.
       // M4-Q17 (a) (MVP M4 contract, section 12): the group's opacity is multiplied into each
       // child's (binary64 product), so pixels stay the same where the children do not overlap.
+      // V129-E4: a boolean's opacity goes with its style.
+      const factor = node.type === 'boolean' ? 1 : node.opacity;
       const space = localTransform(node.frame, node.rotation);
       for (const id of node.children) {
         const child = document.nodes[id]!;
         const moved = relocate(child.frame, child.rotation, space, node.rotation, IDENTITY, 0);
-        const opacity = node.opacity === 1 ? child.opacity : child.opacity * node.opacity;
+        const opacity = factor === 1 ? child.opacity : child.opacity * factor;
         const freed = { ...child, parent: owner, ...moved, opacity };
         // V78-E4: the children of an absolute group stay absolute.
         draft.set(isAbsolute(node) ? withPosition(freed, true) : freed);
@@ -1250,6 +1255,10 @@ function create(
   if (!onPage && !isContainer(owner)) return fail('editor.invalid-parent', '/parent');
   // A set holds symbols only, and nothing a creating command makes is one (V-37, section 2.1).
   if (owner?.type === 'symbolSet') return fail('editor.invalid-parent', '/parent');
+  // Nor does a boolean take what cannot be its source (V129-E5).
+  if (owner?.type === 'boolean' && !isBooleanSource(result.node.type)) {
+    return fail('editor.invalid-parent', '/parent');
+  }
   if (owner?.type === 'maskGroup' && index === 0 && result.node.type !== 'path') {
     return fail('editor.invalid-mask-source', '/index');
   }
@@ -1760,6 +1769,8 @@ function move(
     (targetNode !== undefined && !isContainer(targetNode)) ||
     (targetNode?.type === 'symbolSet' &&
       roots.some((id) => document.nodes[id]!.type !== 'symbol')) ||
+    (targetNode?.type === 'boolean' &&
+      roots.some((id) => !isBooleanSource(document.nodes[id]!.type))) ||
     roots.some(
       (id) => id === target || isAncestor(tree, id, target) || pageOf(tree, id) !== targetPage,
     )

@@ -73,12 +73,16 @@ export function listedSubtrees(document: DocumentV8, ids: readonly string[]): re
   );
 }
 
-/** V75-O1: the layers whose stroke `outlineStrokes { ids }` takes, in paint order. */
+/**
+ * V75-O1: the layers whose stroke `outlineStrokes { ids }` takes, in paint order. A source of a
+ * boolean draws no stroke of its own (V129-E6).
+ */
 export function outlineTargets(document: DocumentV8, ids: readonly string[]): readonly string[] {
   return listedSubtrees(document, ids).filter((id) => {
     const node = nodeOf(document, id);
     if (!isStroked(node)) return false;
     const parent = nodeOf(document, node.parent);
+    if (parent?.type === 'boolean') return false;
     return parent?.type !== 'maskGroup' || parent.children[0] !== id;
   });
 }
