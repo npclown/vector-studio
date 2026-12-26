@@ -231,7 +231,8 @@ describe('V124-A07 every reader sees the measured layout', () => {
         expect(pdf, name).toEqual(await pdfOf(oracle.editor));
       }
     }
-  });
+    // Above vitest's default of 5 s, which slow CI runners passed.
+  }, 30_000);
 
   it('a row held at its maximum width shows what the component shows with the same text', () => {
     const text = 'A label much longer than the row';

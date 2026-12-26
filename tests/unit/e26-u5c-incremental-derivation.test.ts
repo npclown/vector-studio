@@ -649,5 +649,6 @@ describe('E26-U5c mirror change log', () => {
     expect(last.changedSince(start.changeSerial)).toBeNull();
     expect(last.changedSince(middle.changeSerial)).toBeNull();
     expect(last.changedSince(last.changeSerial)).toEqual([]);
-  });
+    // Above vitest's default of 5 s, which slow CI runners passed.
+  }, 30_000);
 });

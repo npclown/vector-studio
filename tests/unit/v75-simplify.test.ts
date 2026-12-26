@@ -112,6 +112,49 @@ function randomPath(next: () => number, count: number, closed: boolean): BSegmen
   return out;
 }
 
+/** The most a Simplify of 10,000 points may cost, in times of `work` (V75-Q6). */
+const MOST_WORK = 6;
+const WORK_PATH = randomPath(random(5), 40, false);
+
+/** V75-Q6: a fixed work that creates many small points, as Simplify does, without its code. */
+function work(): number {
+  let sum = 0;
+  for (let i = 0; i < 1500; i += 1) {
+    for (const s of WORK_PATH) {
+      const line = Array.from({ length: 17 }, (_, k) => evaluate(controls(s), k / 16));
+      for (let k = 1; k < 17; k += 1) {
+        const [a, b] = [line[k - 1]!, line[k]!];
+        sum += Math.hypot(b.x - a.x, b.y - a.y) + Math.abs(Math.atan2(b.y - a.y, b.x - a.x));
+      }
+    }
+  }
+  return sum;
+}
+
+/**
+ * V75-Q6: how many times as long as `work` a Simplify takes, the median of five rounds that time
+ * both in turn. A slow or loaded machine slows both, so the ratio stays where a clock time
+ * does not (docs/evidence/v75/a06-simplify-time.md).
+ */
+function costInWork(name: string, segments: readonly BSegment[], tolerance: number): number {
+  const rounds = Array.from({ length: 5 }, () => {
+    const start = performance.now();
+    const sum = work();
+    const between = performance.now();
+    simplifySegments(segments, false, tolerance);
+    const end = performance.now();
+    expect(Number.isFinite(sum)).toBe(true);
+    return { work: between - start, simplify: end - between };
+  });
+  const ratios = rounds.map((r) => r.simplify / r.work).sort((a, b) => a - b);
+  const [lowest, median, highest] = [ratios[0]!, ratios[2]!, ratios[4]!];
+  const times = rounds.map((r) => `${r.simplify.toFixed(0)}/${r.work.toFixed(0)}`).join(' ');
+  console.log(
+    `V75-A06 ${name} ${median.toFixed(2)} times the work (${lowest.toFixed(2)} to ${highest.toFixed(2)}; ms ${times})`,
+  );
+  return median;
+}
+
 describe('V75-A06: the search', () => {
   it('reduces the shapes the contract names', () => {
     const circle = lines(ring(64, 50), true);
@@ -162,16 +205,18 @@ describe('V75-A06: the search', () => {
     expect(left[2]!).toBeLessThan(40);
   });
 
-  it('takes 10,000 close points at a wide tolerance in under 2 s', () => {
-    const next = random(21);
-    const points = Array.from({ length: 10_001 }, (_, i) => ({
-      x: i / 10,
-      y: 100 * Math.sin(i / 600) + next() / 5,
-    }));
-    const start = performance.now();
-    simplifySegments(lines(points), false, 50);
-    expect(performance.now() - start).toBeLessThan(2000);
-  });
+  it(
+    'takes 10,000 close points at a wide tolerance in 6 times the work',
+    { timeout: 120_000 },
+    () => {
+      const next = random(21);
+      const points = Array.from({ length: 10_001 }, (_, i) => ({
+        x: i / 10,
+        y: 100 * Math.sin(i / 600) + next() / 5,
+      }));
+      expect(costInWork('wide tolerance', lines(points), 50)).toBeLessThanOrEqual(MOST_WORK);
+    },
+  );
 
   it('keeps corners and the points of a closed shape', () => {
     const square = [
@@ -262,7 +307,7 @@ describe('V75-A06: the search', () => {
     expect(fewer).toBeGreaterThan(200);
   });
 
-  it('handles 10,000 points in under 2 s', { timeout: 30_000 }, () => {
+  it('handles 10,000 points in 6 times the work', { timeout: 120_000 }, () => {
     const next = random(8);
     const points = Array.from({ length: 10_001 }, (_, i) => ({
       x: i * 0.5,
@@ -278,15 +323,12 @@ describe('V75-A06: the search', () => {
         p1,
       };
     });
-    for (const segments of [lines(points), curves]) {
-      // The best of three runs, so that other work on the machine does not count.
-      let best = Infinity;
-      for (let run = 0; run < 3 && best >= 2000; run += 1) {
-        const start = performance.now();
-        expect(simplifySegments(segments, false, 1)!.length).toBeLessThan(200);
-        best = Math.min(best, performance.now() - start);
-      }
-      expect(best).toBeLessThan(2000);
+    for (const [name, segments] of [
+      ['lines', lines(points)],
+      ['curves', curves],
+    ] as const) {
+      expect(costInWork(name, segments, 1)).toBeLessThanOrEqual(MOST_WORK);
+      expect(simplifySegments(segments, false, 1)!.length).toBeLessThan(200);
     }
   });
 });
