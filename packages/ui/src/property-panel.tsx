@@ -192,6 +192,7 @@ import {
 } from './instance-focus.js';
 import { gradientEditTarget } from './gradient-model.js';
 import { countRender } from './render-probe.js';
+import { ARC_FIELDS, arcFieldRule, arcFieldText, shapeEdit, shapeTarget } from './shape-model.js';
 import { strokesOf } from './stroke-model.js';
 import {
   addPropertyCommand,
@@ -437,6 +438,49 @@ function LineSection({ nodes, run }: { nodes: readonly NodeV8[]; run: Run }) {
                 void run(arrowCommand(only, key, arrow));
               }
             }}
+          />
+        ))}
+      </Row>
+    </Section>
+  );
+}
+
+/** V131-L1: the sides of a polygon, or the start, sweep and ratio of an ellipse or its arc. */
+function ShapeSection({ nodes, run }: { nodes: readonly NodeV8[]; run: Run }) {
+  const target = shapeTarget(nodes);
+  if (target === null) return null;
+  const commit = (edit: ReturnType<typeof shapeEdit>) =>
+    edit !== null && (edit === 'unchanged' || run(edit));
+  if (target.kind === 'polygon') {
+    return (
+      <Section legend="Polygon">
+        <Row end>
+          <TextField
+            identity={fieldIdentity(nodes)}
+            label="Sides"
+            caption="Sides"
+            number={NUMBERS.polygonSides}
+            value={String(target.shape.sides)}
+            commit={(text) => commit(shapeEdit(target, 'sides', text))}
+          />
+        </Row>
+      </Section>
+    );
+  }
+  return (
+    <Section legend="Arc">
+      <Row end>
+        {ARC_FIELDS.map(({ field, label, suffix }) => (
+          <TextField
+            key={field}
+            identity={fieldIdentity(nodes)}
+            label={label}
+            caption={label}
+            width={NARROW_FIELD}
+            suffix={suffix}
+            number={arcFieldRule(target.shown, field)}
+            value={arcFieldText(target.shown, field)}
+            commit={(text) => commit(shapeEdit(target, field, text))}
           />
         ))}
       </Row>
@@ -2279,6 +2323,7 @@ export function PropertySections() {
       />
       <LayerSection nodes={nodes} run={run} />
       {lineNodes(nodes).length > 0 && <LineSection nodes={nodes} run={run} />}
+      <ShapeSection nodes={nodes} run={run} />
       {constrained.length > 0 && (
         <ConstraintSection nodes={constrained} editable={nodes.length === 1} run={run} />
       )}

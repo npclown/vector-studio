@@ -174,6 +174,8 @@ describe('M8-A02 react re-exports the editor-core types and one value (M8-T2, T3
       'placeImagesFromPicker',
       'raiseImageNotice',
       'readImageHeader',
+      // V-131 (polygons and arcs, S5).
+      'shownArc',
       'splitOverridePath',
       'subscribeCopyAsNotices',
       'subscribeImageNotices',
@@ -190,12 +192,15 @@ describe('M8-A02 react re-exports the editor-core types and one value (M8-T2, T3
       'useSnapping',
       'useTool',
       'useViewport',
+      'withShownArc',
     ]);
     const values = reach.exports.filter((entry) => entry.isValue);
     expect(values.filter((entry) => entry.owner !== REACT).map((entry) => entry.name)).toEqual([
       'extensionCommand',
       'overridePath',
+      'shownArc',
       'splitOverridePath',
+      'withShownArc',
     ]);
     // The first value re-export is editor-core's builder itself.
     expect(extensionCommand).toBe(coreExtensionCommand);

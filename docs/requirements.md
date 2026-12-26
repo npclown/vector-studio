@@ -33,9 +33,10 @@ The MVP requirements below describe the intended editor, not a claim that the gr
 ## MVP node types
 
 - Rectangle and rounded rectangle
-- Ellipse
+- Ellipse, whole or as an arc, a pie slice or a ring: its start and sweep (in degrees) and its ratio (the hole, in percent) are fields of the property panel and stay editable (since 2026-12-26, picked from the comparison with Figma under the user's request for new work; [V-131 contract](plans/viz-v131-editable-polygons-arcs-contract.md)); editing its points makes it a plain path
 - Line and arrow
 - Open and closed cubic Bezier path, drawn with the pen, the freehand pencil or the polygon tool (V-40)
+- Polygon, drawn with the polygon tool: a path that keeps its number of sides (3 to 60), a field of the property panel, until its points are edited (since 2026-12-26; [V-131 contract](plans/viz-v131-editable-polygons-arcs-contract.md)); polygons drawn before are plain paths
 - Star, drawn with the star tool, with its number of points and inner ratio (in percent, V-114) editable afterwards (V-110); it is stored as the `ext.star` custom node
 - Rich text
 - Group
