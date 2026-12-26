@@ -29,6 +29,8 @@ import {
   TYPOGRAPHY_KEYS,
 } from './text-style.js';
 import type {
+  BooleanNodeV6,
+  BooleanOp,
   CornerRadii,
   AutoLayout,
   AxisSizing,
@@ -335,7 +337,7 @@ export function validateAnyDocumentAt(value: unknown, formatRevision: number): P
               ? V6_TO_V7
               : record.schemaVersion === 7
                 ? V7_TO_V8
-                : V8;
+                : V8_OUTSIDE;
   return guarded(() => readDocumentV8(record, schema));
 }
 
@@ -364,7 +366,7 @@ export function validateFragmentTree(
   if (!version.ok) return version;
   try {
     const holder = version.record;
-    const tree = readTree(holder, V8, false);
+    const tree = readTree(holder, V8_OUTSIDE, false);
     // V32-M4: image paints name entries of the fragment's own `images`.
     const images =
       checked !== undefined
@@ -935,7 +937,12 @@ const NODE_KEYS_V2 = {
 } as const;
 type NodeTypeKey = keyof typeof NODE_KEYS_V8;
 /** Schema v8 (V-37-S1): a set's keys are a frame's. */
-const NODE_KEYS_V8 = { ...NODE_KEYS_V2, symbolSet: NODE_KEYS_V2.frame } as const;
+const NODE_KEYS_V8 = {
+  ...NODE_KEYS_V2,
+  symbolSet: NODE_KEYS_V2.frame,
+  // V129-S1.
+  boolean: [...BASE_KEYS_V2, 'op', 'children', 'fill', 'stroke'],
+} as const;
 /** Schema v5 (M6a contract, section 9, M7-T3): `textOverrides` follows `symbol`. */
 const INSTANCE_KEYS_V5 = [...NODE_KEYS_V2.instance, 'textOverrides'] as const;
 
@@ -1022,7 +1029,7 @@ type Schema = Readonly<{
   nesting?: 'read';
 }>;
 
-const V4_TYPES = Object.keys(NODE_KEYS_V2) as Exclude<NodeTypeKey, 'symbolSet'>[];
+const V4_TYPES = Object.keys(NODE_KEYS_V2) as (keyof typeof NODE_KEYS_V2)[];
 const V3_TYPES = V4_TYPES.filter((type) => type !== 'text');
 const V2_TYPES = V3_TYPES.filter((type) => type !== 'symbol' && type !== 'instance');
 const OLDER = { containerOpacity: 'one' } as const;
@@ -1085,7 +1092,7 @@ const V7: Schema = { ...V6_TO_V7, effects: 'read' };
 const V7_TO_V8: Schema = { ...V7, fills: 'added', locked: 'added' };
 const V8: Schema = {
   ...V7,
-  types: [...V4_TYPES, 'symbolSet'],
+  types: [...V4_TYPES, 'symbolSet', 'boolean'],
   effectKinds: 'v8',
   fills: 'read',
   locked: 'read',
@@ -1099,6 +1106,11 @@ const V8: Schema = {
   strokeAlign: 'read',
   nesting: 'read',
 };
+/**
+ * V129-S4: a v8 document or fragment from outside. It has no `boolean` yet; the values the editor
+ * checks itself (`validateNode`, `validateDocument`) do.
+ */
+const V8_OUTSIDE: Schema = { ...V8, types: V8.types.filter((type) => type !== 'boolean') };
 /** v8 nodes of an input below v6, already migrated: v8 fields, the older opacity rule. */
 const V8_OLDER_OPACITY: Schema = { ...V8, ...OLDER };
 
@@ -1345,6 +1357,21 @@ function isContainerType(type: string): boolean {
 /** The ranges of a text's or a text style's letter spacing and line height, in em. */
 const LETTER_SPACING = [-1, 10] as const;
 const LINE_HEIGHT = [0.1, 10] as const;
+/** V129-S1. */
+const BOOLEAN_OPS: readonly BooleanOp[] = ['union', 'subtract', 'intersect', 'exclude'];
+const BOOLEAN_SOURCES: ReadonlySet<string> = new Set([
+  'rectangle',
+  'ellipse',
+  'path',
+  'custom',
+  'boolean',
+]);
+
+/** V129-S1: whether a boolean can hold a node of `type`. */
+export function isBooleanSource(type: string): boolean {
+  return BOOLEAN_SOURCES.has(type);
+}
+
 const SIZINGS: readonly TextNode['sizing'][] = ['autoWidth', 'autoHeight', 'fixed'];
 const ALIGNS: readonly TextNode['align'][] = ['left', 'center', 'right'];
 
@@ -2029,6 +2056,7 @@ const FILL_TYPES: ReadonlySet<string> = new Set([
   'rectangle',
   'ellipse',
   'path',
+  'boolean',
   'custom',
   'frame',
   'symbol',
@@ -2537,7 +2565,7 @@ function readNodeFields(
   value: unknown,
   path: Path,
   schema: Schema,
-): NodeV6 | SymbolSetNodeV6 {
+): NodeV6 | SymbolSetNodeV6 | BooleanNodeV6 {
   if (!isPlainObject(value)) invalid(path);
   const type = readEnum(value.type, schema.types, [...path, 'type']);
   const typeKeys =
@@ -2660,6 +2688,15 @@ function readNodeFields(
     case 'group':
     case 'maskGroup':
       return { ...base, type, children: children() };
+    case 'boolean':
+      return {
+        ...base,
+        type,
+        op: readEnum(record.op, BOOLEAN_OPS, [...path, 'op']),
+        children: children(),
+        fill: fill(),
+        ...pathStrokes(),
+      };
     case 'frame':
     case 'symbol':
     case 'symbolSet': {
@@ -3211,8 +3248,13 @@ function readTree(value: Record<string, unknown>, schema: Schema, references: bo
   }
 
   for (const [key, node] of entries) {
-    if (node.type !== 'group' && node.type !== 'maskGroup') continue;
+    if (node.type !== 'group' && node.type !== 'maskGroup' && node.type !== 'boolean') continue;
     if (node.children.length === 0) invalid(['nodes', key, 'children']);
+    if (node.type === 'boolean') {
+      // V129-S1.
+      const other = node.children.findIndex((child) => !isBooleanSource(nodes[child]!.type));
+      if (other >= 0) invalid(['nodes', key, 'children', other]);
+    }
     if (node.type === 'maskGroup' && nodes[node.children[0]!]!.type !== 'path') {
       throw new Failure('document.invalid-mask-source', ['nodes', key, 'children', 0]);
     }

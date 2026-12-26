@@ -3,6 +3,7 @@ import { REVISION_RULES, requiredRevision, type RevisionRule } from './format-re
 import { LIMIT_KEYS } from './layout-limits.js';
 import { textTraitsOf } from './text-style.js';
 import type {
+  BooleanNodeV6,
   Color,
   VariableSet,
   Dash,
@@ -365,7 +366,9 @@ function override(value: NodeOverride): Ordered {
   };
 }
 
-function nodeV6(value: NodeV6 | SymbolSetNodeV6): Ordered {
+function nodeV6(value: NodeV6 | SymbolSetNodeV6 | BooleanNodeV6): Ordered {
+  // V129-S4: no reader takes the type yet, so writing it would make a document none opens.
+  if (value.type === 'boolean') throw new Error('A boolean node cannot be written yet');
   const base = {
     id: value.id,
     name: value.name,

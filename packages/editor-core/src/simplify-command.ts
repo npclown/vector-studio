@@ -1,4 +1,5 @@
 import type { DocumentV8, PathData, PathNodeV8 } from '@vector-studio/model';
+import { documentTree, isSource } from './tree.js';
 import { derivativeAt, pointAt, tangentAt } from './boolean/index.js';
 import type { BCubic, BPoint, BSegment } from './boolean/index.js';
 import { Draft, fail, type Failure } from './draft.js';
@@ -458,9 +459,15 @@ function simplified(path: PathData, width: number, height: number, tolerance: nu
   return changed ? model : null;
 }
 
-/** V75-S1: the paths `simplifyPaths { ids }` takes, in paint order. */
+/**
+ * V75-S1: the paths `simplifyPaths { ids }` takes, in paint order. A boolean is not taken, so a
+ * source is only when it is listed itself (V129-E6).
+ */
 export function simplifyTargets(document: DocumentV8, ids: readonly string[]): readonly string[] {
-  return listedSubtrees(document, ids).filter((id) => nodeOf(document, id)?.type === 'path');
+  const tree = documentTree(document);
+  return listedSubtrees(document, ids).filter(
+    (id) => tree.node(id)?.type === 'path' && (ids.includes(id) || !isSource(tree, id)),
+  );
 }
 
 /** `simplifyPaths` (section 3). */

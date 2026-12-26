@@ -51,11 +51,11 @@ export type CropCorner = 0 | 1 | 2 | 3;
 /**
  * V83-E3: the crop target of node `id` of `page`, or null when crop mode does not take it: it must
  * be drawn and not locked, with a visible topmost fill that is an image of the table in mode
- * `fill`, in a box with no zero side.
+ * `fill`, in a box with no zero side. It does not take a boolean (V129-E6).
  */
 export function cropTarget(document: DocumentV8, page: string, id: string): CropTarget | null {
   const node = Object.hasOwn(document.nodes, id) ? document.nodes[id] : undefined;
-  if (node === undefined || !('fills' in node)) return null;
+  if (node === undefined || !('fills' in node) || node.type === 'boolean') return null;
   const tree = documentTree(document);
   if (pageOf(tree, id) !== page || isLocked(document, id)) return null;
   if (!node.visible || ancestors(tree, id).some((owner) => !owner.visible)) return null;

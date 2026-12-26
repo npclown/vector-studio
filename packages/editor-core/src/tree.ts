@@ -1,6 +1,7 @@
 import {
   MAX_TREE_DEPTH,
   storedReferences,
+  type BooleanNode,
   type ContainerNodeV8,
   type DocumentV8,
   type Fill,
@@ -35,14 +36,15 @@ export function documentTree(document: DocumentV8): TreeView {
 }
 
 /**
- * A node with children: a group, mask group, frame, symbol or symbol set. A symbol is a container
- * as a frame is (M7 contract, section 1.2), and so is a set (V-37 contract, section 2.1).
+ * A node with children: a group, mask group, boolean, frame, symbol or symbol set. A symbol is a
+ * container as a frame is (M7 contract, section 1.2), and so is a set (V-37 contract, section 2.1).
  */
 export function isContainer(node: NodeV8 | undefined): node is ContainerNodeV8 {
   return (
     node !== undefined &&
     (node.type === 'group' ||
       node.type === 'maskGroup' ||
+      node.type === 'boolean' ||
       node.type === 'frame' ||
       node.type === 'symbol' ||
       node.type === 'symbolSet')
@@ -60,9 +62,33 @@ export function isFrameLike(
   return node?.type === 'frame' || node?.type === 'symbol' || node?.type === 'symbolSet';
 }
 
-/** A `group` or `maskGroup`: the containers that refit to their children. */
-export function isGroup(node: NodeV8 | undefined): node is GroupNodeV8 {
-  return node !== undefined && (node.type === 'group' || node.type === 'maskGroup');
+/** A `group`, `maskGroup` or `boolean` (V129-S2): the containers that refit to their children. */
+export function isGroup(node: NodeV8 | undefined): node is GroupNodeV8 | BooleanNode {
+  return node?.type === 'group' || node?.type === 'maskGroup' || node?.type === 'boolean';
+}
+
+/** Whether `id` is a source of a boolean, which draws in its place. */
+export function isSource(tree: TreeView, id: string): boolean {
+  const parent = tree.node(id)?.parent;
+  return parent !== undefined && tree.node(parent)?.type === 'boolean';
+}
+
+/**
+ * V129-E5: `owner`, or its nearest ancestor that is no boolean: where a node goes when the editor
+ * chooses its parent.
+ */
+export function outsideBooleans(tree: TreeView, owner: string): string {
+  let id = owner;
+  for (let node = tree.node(id); node?.type === 'boolean'; node = tree.node(id)) id = node.parent;
+  return id;
+}
+
+/**
+ * V129-S5: a container whose content can sit on clip and isolation levels. A boolean draws as a
+ * path does, and its sources count nothing.
+ */
+function hasLevels(node: NodeV8): node is Exclude<ContainerNodeV8, BooleanNode> {
+  return isContainer(node) && node.type !== 'boolean';
 }
 
 /**
@@ -243,7 +269,7 @@ function measureClipLevels(
       if (levels.node >= 0) node = Math.max(node, level + 1 + levels.node);
       if (levels.container >= 0) container = Math.max(container, level + 1 + levels.container);
     }
-    if (isContainer(entry)) {
+    if (hasLevels(entry)) {
       for (const child of entry.children) stack.push([child, clips ? level + 1 : level]);
     }
   }
@@ -282,6 +308,8 @@ export function clipDepthViolation(
 ): string | null {
   const levelsOf = clipLevelsMemo(tree);
   for (const root of roots) {
+    // V129-S5: a source of a boolean counts nothing.
+    if (isSource(tree, root)) continue;
     const stack: [string, number][] = [[root, clipDepth(tree, root)]];
     while (stack.length > 0) {
       const [id, depth] = stack.pop()!;
@@ -298,7 +326,7 @@ export function clipDepthViolation(
       ) {
         return id;
       }
-      if (isContainer(node)) {
+      if (hasLevels(node)) {
         const next = clips ? depth + 1 : depth;
         for (let i = node.children.length - 1; i >= 0; i -= 1)
           stack.push([node.children[i]!, next]);
@@ -470,7 +498,7 @@ function blendedFillOffset(tree: TreeView, node: NodeV8): number | null {
   }
   if (!hasBlendedFill(node)) return null;
   // V109-R5b: in a layer that may show spread the fill leaves sit in its body.
-  if (isContainer(node) || spreadLevels((key) => tree.node(key), node).body) {
+  if (hasLevels(node) || spreadLevels((key) => tree.node(key), node).body) {
     return isolationLevels(tree, node);
   }
   const opacity = effectiveOpacity(tree, node);
@@ -489,7 +517,7 @@ export function isolates(tree: TreeView, node: NodeV8): boolean {
   const opacity = effectiveOpacity(tree, node);
   const effects = drawnEffects(tree, node).some((effect) => effect.visible);
   if (effects && opacity > 0) return true;
-  if (isContainer(node) || node.type === 'instance') {
+  if (hasLevels(node) || node.type === 'instance') {
     return opacity < 1 || node.blendMode !== 'passThrough';
   }
   if (node.blendMode !== 'normal' || hasBlendedFill(node)) return true;
@@ -535,8 +563,12 @@ function leafLayerOffset(tree: TreeView, node: NodeV8): number | null {
   return shadow === null ? fill : Math.max(fill, shadow);
 }
 
-/** The isolation count of `id`: the levels of its container ancestors that isolate (V35-P6). */
+/**
+ * The isolation count of `id`: the levels of its container ancestors that isolate (V35-P6); 0 for
+ * a source of a boolean (V129-S5).
+ */
 export function isolationCount(tree: TreeView, id: string): number {
+  if (isSource(tree, id)) return 0;
   let count = 0;
   for (const node of ancestors(tree, id)) count += isolationLevels(tree, node);
   return count;
@@ -545,7 +577,7 @@ export function isolationCount(tree: TreeView, id: string): number {
 /** The isolation count a new child of `owner` (a page or container) has. */
 export function childIsolationCount(tree: TreeView, owner: string): number {
   const node = tree.node(owner);
-  if (!isContainer(node)) return 0;
+  if (node === undefined || !hasLevels(node)) return 0;
   return isolationCount(tree, owner) + isolationLevels(tree, node);
 }
 
@@ -581,7 +613,7 @@ function measureIsolationLevels(
     // shadow shape (V109-R5b).
     const offset = leafLayerOffset(tree, entry);
     if (offset !== null && level + offset > unit) unit = level + offset;
-    if (isContainer(entry)) {
+    if (hasLevels(entry)) {
       const next = level + isolationLevels(tree, entry);
       for (const child of entry.children) stack.push([child, next]);
     } else if (entry.type === 'instance') {
@@ -648,7 +680,7 @@ function isolationViolators(
       const node = tree.node(id);
       if (node === undefined) continue;
       if (isolationBreaks(tree, node, count, levelsOf)) found.add(id);
-      if (isContainer(node)) {
+      if (hasLevels(node)) {
         const next = count + isolationLevels(tree, node);
         for (const child of node.children) stack.push([child, next]);
       }

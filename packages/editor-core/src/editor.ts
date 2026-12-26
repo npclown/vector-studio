@@ -155,6 +155,7 @@ import {
   isContainer,
   scopeAbove,
   isGroup,
+  outsideBooleans,
   nodePath,
   pageOf,
 } from './tree.js';
@@ -3695,8 +3696,9 @@ class EditorCore implements Editor {
     // cancelled.
     this.interrupt();
     if (this.tool !== 'select') this.run({ type: 'setTool', tool: 'select' });
-    const parent = this.scope ?? this.activePage;
-    const index = childrenOf(documentTree(this.document), parent).length;
+    const tree = documentTree(this.document);
+    const parent = outsideBooleans(tree, this.scope ?? this.activePage);
+    const index = childrenOf(tree, parent).length;
     const auto = box === null ? 'autoWidth' : 'autoHeight';
     const style = this.textStyle;
     const frame = { x: origin.x + 0, y: origin.y + 0, width: (box?.width ?? 0) + 0, height: 0 };

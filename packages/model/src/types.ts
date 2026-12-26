@@ -827,6 +827,39 @@ export type SymbolSetNode = NodeBaseV2 &
     stroke: Stroke | null;
   }>;
 
+/** V129-S1: the operation of a boolean. */
+export type BooleanOp = 'union' | 'subtract' | 'intersect' | 'exclude';
+
+/** A boolean (V129-S1) before V-35: a path's v6 fields (`fill`) without `path`. */
+export type BooleanNodeV6 = NodeBaseV2 &
+  Readonly<{
+    type: 'boolean';
+    op: BooleanOp;
+    children: readonly string[];
+    fill: Paint | null;
+    stroke: Stroke | null;
+  }>;
+
+/**
+ * A boolean (V129-S1): a path's fields without `path`, an operation and its sources, bottom first.
+ * Its shape is the result of the operation, never stored. Its frame fits the sources, as a group's.
+ */
+export type BooleanNode = NodeBaseV2 &
+  NodeFills &
+  NodeStrokes &
+  LeafBlend &
+  NodeEffects &
+  NodeLock &
+  NodePropertyRefs &
+  NodeBindings &
+  NodeSizing &
+  Readonly<{
+    type: 'boolean';
+    op: BooleanOp;
+    children: readonly string[];
+    stroke: Stroke | null;
+  }>;
+
 export type LeafNodeV8 =
   | RectangleNodeV8
   | EllipseNodeV8
@@ -835,7 +868,8 @@ export type LeafNodeV8 =
   | CustomNodeV8
   | TextNodeV8
   | InstanceNodeV8;
-export type ContainerNodeV8 = GroupNodeV8 | FrameNodeV8 | SymbolNodeV8 | SymbolSetNode;
+export type ContainerNodeV8 =
+  GroupNodeV8 | BooleanNode | FrameNodeV8 | SymbolNodeV8 | SymbolSetNode;
 export type NodeV8 = LeafNodeV8 | ContainerNodeV8;
 export type NodeTypeV8 = NodeV8['type'];
 

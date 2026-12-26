@@ -2,6 +2,7 @@
 // Deterministic and synchronous; curves stay curves (every result piece is a piece of an input
 // segment). Steps: segments, intersections with shared vertices, split, classify, chain.
 
+import type { BooleanOp } from '@vector-studio/model';
 import {
   type BBox,
   type BPoint,
@@ -20,7 +21,7 @@ import {
   tangentAt,
 } from './segment.js';
 
-export type BooleanOp = 'union' | 'subtract' | 'intersect' | 'exclude';
+export type { BooleanOp };
 export type BFillRule = 'nonzero' | 'evenodd';
 /** One input: closed contours (open ones are closed implicitly) under a fill rule. */
 export type BShape = Readonly<{ contours: readonly (readonly BSegment[])[]; fillRule: BFillRule }>;
