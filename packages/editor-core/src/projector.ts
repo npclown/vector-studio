@@ -50,6 +50,8 @@ import {
   isImagePaint,
   storedReferences,
 } from '@vector-studio/model';
+import { equalPath } from './boolean-path.js';
+import { BooleanResults, type BooleanOutcome, type SourceLookup } from './boolean-result.js';
 import { ExpansionCache, sourceAppearance, type Expansion } from './expansion.js';
 import { localTransform, multiply, type Matrix } from './geometry.js';
 import { cropPlacement } from './image-placement.js';
@@ -1708,6 +1710,8 @@ type MemoEntry = Readonly<{
   snapshots: readonly RenderNodeSnapshot[];
   /** Whether the node was projected as a mask source, without effects (E41-S5). */
   masked?: true;
+  /** For a boolean, the result the snapshots draw (V129-D1): its sources can change alone. */
+  outcome?: BooleanOutcome;
   /**
    * For an instance, on the page or in another's expansion: the expansion and source node the
    * snapshots were built from, and the entries of its expanded nodes keyed by source node ID.
@@ -1798,6 +1802,21 @@ function reusedFrom(
   return sameStrings(entry.children, children) ? entry.snapshots : null;
 }
 
+/**
+ * What projects as a leaf for `node`: the node itself, or for a boolean its equal path with the
+ * result it shows, null when that is not `ok` (V129-D1).
+ */
+function shownLeaf(
+  node: NodeV8,
+  results: BooleanResults,
+  lookup: SourceLookup,
+): Readonly<{ leaf: NodeV8; outcome: BooleanOutcome | undefined }> | null {
+  if (node.type !== 'boolean') return { leaf: node, outcome: undefined };
+  const outcome = results.result(node, lookup);
+  const leaf = equalPath(node, outcome);
+  return leaf === null ? null : { leaf, outcome };
+}
+
 /** The container snapshot of a group or mask group under the scene ID `id`. */
 function groupSnapshot(
   id: string,
@@ -1829,6 +1848,7 @@ type ExpansionContext = Readonly<{
   effects: EffectProjection;
   blend: boolean;
   images: ImageProjection;
+  results: BooleanResults;
 }>;
 
 /** The source of `instance` in `document`, or undefined when there is none. */
@@ -1946,7 +1966,7 @@ function projectExpanded(
   context: ExpansionContext,
   textless: string[],
 ): string[] {
-  const { custom, layout, effects, blend, images } = context;
+  const { custom, layout, effects, blend, images, results } = context;
   const walk = (ids: readonly string[], parentId: string, maskSource?: string): string[] => {
     const projected: string[] = [];
     for (const id of ids) {
@@ -1961,6 +1981,7 @@ function projectExpanded(
       const at = out.length;
       let children: string[] | null = null;
       let snapshots: readonly RenderNodeSnapshot[];
+      let outcome: BooleanOutcome | undefined;
       if (node.type === 'group' || node.type === 'maskGroup' || node.type === 'frame') {
         if (node.type === 'maskGroup') {
           const source = node.children[0];
@@ -2010,11 +2031,17 @@ function projectExpanded(
         projected.push(id);
         continue;
       } else {
-        const reuse = reusedFrom(old, node, parentId, null, id === maskSource);
+        const shown = shownLeaf(node, results, (key) => expansion.nodes.get(key));
+        if (shown === null) continue;
+        outcome = shown.outcome;
+        const reuse =
+          old?.outcome === outcome
+            ? reusedFrom(old, node, parentId, null, id === maskSource)
+            : null;
         if (reuse !== null) {
           snapshots = reuse;
         } else {
-          const leaf = projectLeaf(node, custom, parentId, layout, {
+          const leaf = projectLeaf(shown.leaf, custom, parentId, layout, {
             effects,
             blend,
             mask: id === maskSource,
@@ -2036,6 +2063,7 @@ function projectExpanded(
         children,
         snapshots,
         ...(id === maskSource ? { masked: true as const } : {}),
+        ...(outcome === undefined ? {} : { outcome }),
       });
       out.splice(at, 0, ...snapshots);
       projected.push(id);
@@ -2068,6 +2096,7 @@ export function projectPage(
   effects: EffectProjection = false,
   blend = false,
   projectImages = false,
+  results: BooleanResults = new BooleanResults({ geometry: custom }),
 ): PageProjection {
   // V32-S4: the document's table when images project, else none (image fills project as no fill).
   const images: ImageProjection = projectImages ? (document.images ?? {}) : null;
@@ -2078,7 +2107,15 @@ export function projectPage(
   const invalid: string[] = [];
   const textless: string[] = [];
 
-  const context: ExpansionContext = { document, custom, layout, effects, blend, images };
+  const context: ExpansionContext = {
+    document,
+    custom,
+    layout,
+    effects,
+    blend,
+    images,
+    results,
+  };
 
   /** The entry of instance `node` with its expansion, or null when it is invalid. */
   const instanceUnit = (
@@ -2160,10 +2197,18 @@ export function projectPage(
         entry = unit;
       } else {
         const old = memo?.get(id);
-        const reuse = reusedFrom(old, node, parentId, null, id === maskSource);
+        const shown = shownLeaf(node, results, (key) =>
+          Object.hasOwn(document.nodes, key) ? document.nodes[key] : undefined,
+        );
+        if (shown === null) continue;
+        const { outcome } = shown;
+        const reuse =
+          old?.outcome === outcome
+            ? reusedFrom(old, node, parentId, null, id === maskSource)
+            : null;
         const leaf =
           reuse ??
-          projectLeaf(node, custom, parentId, layout, {
+          projectLeaf(shown.leaf, custom, parentId, layout, {
             effects,
             blend,
             mask: id === maskSource,
@@ -2176,7 +2221,13 @@ export function projectPage(
         units.push(id);
         // A rebuilt expanded leaf's fill and stroke leaves equal by value keep their objects.
         const snapshots = reuse ?? (leaf.length === 1 ? leaf : keepEqual(leaf, old?.snapshots));
-        entry = { node, parentId, children: null, snapshots };
+        entry = {
+          node,
+          parentId,
+          children: null,
+          snapshots,
+          ...(outcome === undefined ? {} : { outcome }),
+        };
       }
       if (id === maskSource && entry.masked !== true) entry = { ...entry, masked: true };
       if (scope !== undefined && !scope.replaced.has(id)) scope.replaced.set(id, memo?.get(id));
@@ -2319,6 +2370,8 @@ export class SceneProjector {
   private readonly blend: boolean;
   /** V32-S4: whether snapshots carry image paints; fixed for the projector's life. */
   private readonly images: boolean;
+  /** The editor's boolean results (V129-R4). */
+  private readonly results: BooleanResults;
   /** Whether the off-option notice was raised for the current page (V32-S4). */
   private imagesReported = false;
 
@@ -2331,7 +2384,8 @@ export class SceneProjector {
    * modes (V-35 contract, V35-P4), for a renderer on `blend: 'v0'`. With `images`, image fills
    * project as scene image paints (V-32 contract, V32-S4), for a renderer on `paints: 'image'`;
    * without it they project as no fill and the first projection of the page raises
-   * `editor.renderer-unsupported` naming them.
+   * `editor.renderer-unsupported` naming them. `results` is the editor's cache of boolean results
+   * (V-129 contract, V129-R4); by default the projector has its own.
    */
   constructor(
     renderer: RendererSceneSynchronization,
@@ -2342,6 +2396,7 @@ export class SceneProjector {
     effects: EffectProjection = false,
     blend = false,
     images = false,
+    results: BooleanResults = new BooleanResults({ geometry: custom }),
   ) {
     this.renderer = renderer;
     this.custom = custom;
@@ -2351,6 +2406,7 @@ export class SceneProjector {
     this.effects = effects;
     this.blend = blend;
     this.images = images;
+    this.results = results;
   }
 
   get active(): boolean {
@@ -3007,6 +3063,7 @@ export class SceneProjector {
       this.effects,
       this.blend,
       this.images,
+      this.results,
     );
     this.noteTextless(projection.textless);
     this.noteImages(document, projection.units);
@@ -3102,6 +3159,7 @@ export class SceneProjector {
       this.effects,
       this.blend,
       this.images,
+      this.results,
     );
     const expected = this.differences(oracle, this.goneFrom(oracle));
     const expectedMet = [...oracle.invalid].sort();
@@ -3191,6 +3249,7 @@ export class SceneProjector {
       this.effects,
       this.blend,
       this.images,
+      this.results,
     );
     this.noteInvalid(new Set(projection.invalid), omit);
     this.noteTextless(projection.textless);
@@ -3233,6 +3292,8 @@ export class SceneProjector {
           return false;
         }
         const parent = nodes(candidate.parent);
+        // A source of a boolean is not drawn (V129-S3).
+        if (parent?.type === 'boolean') return false;
         return !(parent?.type === 'maskGroup' && parent.children[0] === candidate.id);
       };
       const own = (key: string) =>

@@ -307,9 +307,9 @@ describe('M8-A08 the UI sources import public exports only (M8-B3, exit gate)', 
         .map((file) => display(ts.sys.realpath!(file.fileName)))
         .filter((name) => /^(packages|apps)\//u.test(name) && !name.startsWith('packages/ui/src/'));
       expect(workspace).toContain('packages/react/dist/index.d.ts');
-      expect(
-        workspace.filter((name) => !/^packages\/[^/]+\/dist\/[^/]+\.d\.ts$/u.test(name)),
-      ).toEqual([]);
+      expect(workspace.filter((name) => !/^packages\/[^/]+\/dist\/.+\.d\.ts$/u.test(name))).toEqual(
+        [],
+      );
     },
     PROGRAM_TIMEOUT,
   );

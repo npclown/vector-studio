@@ -56,7 +56,9 @@ Images are supported as an image fill paint since 2026-11-12 (requested by the u
 
 - Boolean operations (union, subtract, intersect, exclude) on filled shapes, replacing the inputs with one path ([E41](plans/d9-e41-boolean-effects-contract.md))
 
-Non-destructive boolean groups, stroke outlining, and path simplification are deferred.
+- Boolean layers that keep their shapes as layers inside them: a document that holds one opens, draws, exports and is edited by every existing command (since 2026-12-26; [V-129 contract](plans/viz-v129-editable-booleans-contract.md))
+
+The commands and controls that make a non-destructive boolean, stroke outlining, and path simplification are deferred.
 
 ## Text
 

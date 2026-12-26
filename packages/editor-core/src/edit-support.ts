@@ -17,6 +17,7 @@ import {
 } from './component-properties.js';
 import type { CopiedStyle } from './copy-style.js';
 import { fail, type AbsoluteStart, type Draft, type Failure, type GestureOrigin } from './draft.js';
+import type { BooleanResults } from './boolean-result.js';
 import { expansionFailure, type ExpansionCache } from './expansion.js';
 import { deepFreeze } from './freeze.js';
 import { valuesAt, withValuesAt } from './override-paths.js';
@@ -111,6 +112,8 @@ export type EditContext = Readonly<{
    * command use; without it a command uses a fresh cache with `custom`'s check.
    */
   expansions?: ExpansionCache;
+  /** The editor's boolean results (V129-R4); without them a boolean's bounds are its frame. */
+  booleans?: BooleanResults;
   /**
    * The editor's text layout through its cache (M6a contract, section 5); absent without a port,
    * so an edit that needs a layout fails with `editor.no-text-layout`.

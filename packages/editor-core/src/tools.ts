@@ -8,6 +8,7 @@ import {
   type PathNodeV8,
 } from '@vector-studio/model';
 import type { Tool, ToolContext } from './editor.js';
+import { BooleanResults } from './boolean-result.js';
 import { ExpansionCache } from './expansion.js';
 import { DEFAULT_PATH_STROKE, DEFAULT_RECTANGLE_FILL } from './edits.js';
 import { deepFreeze } from './freeze.js';
@@ -37,6 +38,7 @@ import {
   deepestHit,
   hitsAt,
   marqueeHits,
+  openScopes,
   selectionTarget,
   targetChain,
   type CustomGeometry,
@@ -180,13 +182,14 @@ function thresholdOf(context: ToolContext): number {
 function lazySnapSet(
   context: ToolContext,
   moving: readonly string[],
+  results: BooleanResults | undefined,
   scope: string | null = context.query({ type: 'scope' }),
 ): () => SnapSet {
   const document = context.query({ type: 'document' });
   const page = context.query({ type: 'activePage' });
   let set: SnapSet | null = null;
   const layoutGrids = context.query({ type: 'layoutGridsVisible' });
-  return () => (set ??= snapSet(document, page, scope, moving, { layoutGrids }));
+  return () => (set ??= snapSet(document, page, scope, moving, { layoutGrids }, results));
 }
 
 /** A dragged point (box corner, line end) after snapping, and the overlay to show. */
@@ -264,6 +267,8 @@ export type DrawOptions = Readonly<{
   adoptIntoFrames?: boolean;
   /** V-25 slice 8: the stroke colour of a new line or path whose first point is `point`. */
   strokeColor?: (document: DocumentV8, page: string, point: PagePoint) => Color | null;
+  /** The editor's boolean results, for the boxes a drawing snaps to (V129-B2). */
+  results?: BooleanResults;
 }>;
 
 const unitChannel = (value: unknown) =>
@@ -430,7 +435,7 @@ export function createBoxTool(
         drag = {
           start: event.point,
           id: null,
-          candidates: lazySnapSet(context, []),
+          candidates: lazySnapSet(context, [], options.results),
           target: drawTarget(context, event.point, options),
           last: null,
         };
@@ -503,7 +508,7 @@ export function createLineTool(options: DrawOptions = {}): Tool {
         drag = {
           start: event.point,
           id: null,
-          candidates: lazySnapSet(context, []),
+          candidates: lazySnapSet(context, [], options.results),
           parent: drawTarget(context, event.point, options)?.parent ?? null,
           style: drawStroke(context, event.point, options),
         };
@@ -602,6 +607,7 @@ export function createTextTool(
   custom: CustomGeometry,
   expansions: ExpansionCache,
   text: TextToolSupport,
+  results: BooleanResults = new BooleanResults({ geometry: custom }),
 ): Tool {
   let drag: { start: PagePoint; dragging: boolean; candidates: () => SnapSet } | null = null;
 
@@ -615,6 +621,7 @@ export function createTextTool(
       zoomOf(context),
       custom,
       expansions,
+      results,
     );
     if (hit === null || document.nodes[hit]?.type !== 'text') return false;
     const target = text.of(hit);
@@ -656,7 +663,11 @@ export function createTextTool(
         if (drag !== null) return false;
         if (enter(event, context)) return true;
         if (!context.gesture.begin()) return false;
-        drag = { start: event.point, dragging: false, candidates: lazySnapSet(context, []) };
+        drag = {
+          start: event.point,
+          dragging: false,
+          candidates: lazySnapSet(context, [], results),
+        };
         return true;
       }
       if (!isMoveOrUp(event) || drag === null) return false;
@@ -1006,7 +1017,7 @@ export function createPolygonTool(sides: PolygonSides, options: DrawOptions = {}
           start: event.point,
           end: event.point,
           last: null,
-          candidates: lazySnapSet(context, []),
+          candidates: lazySnapSet(context, [], options.results),
           parent: drawTarget(context, event.point, options)?.parent ?? null,
           id: null,
         };
@@ -1062,8 +1073,9 @@ export function selectionHandles(
   document: DocumentV8,
   page: string,
   selection: readonly string[],
+  results?: BooleanResults,
 ): SelectionHandles | null {
-  const box = handleBoxOf(document, page, selection);
+  const box = handleBoxOf(document, page, selection, results);
   if (box === null) return null;
   // The corner handles: top-left, top-right, bottom-right and bottom-left.
   const [tl, , tr, , br, , bl] = HANDLES;
@@ -1081,7 +1093,7 @@ export function selectionHandles(
       : activeHandles(box.box).map((handle) => handlePoint(box, handle)),
     content:
       selection.length === 1
-        ? contentBox(document.nodes[selection[0]!]!, (id) => document.nodes[id])
+        ? contentBox(document.nodes[selection[0]!]!, (id) => document.nodes[id], results)
         : null,
   });
 }
@@ -1395,6 +1407,8 @@ export function createSelectTool(
    * `scaleNodes`' rules, and a double click starts no text, path or crop editing.
    */
   scales = false,
+  /** The editor's boolean results (V129-R4). */
+  results: BooleanResults = new BooleanResults({ geometry: custom }),
 ): Tool {
   let state: SelectState = { kind: 'idle' };
 
@@ -1408,6 +1422,7 @@ export function createSelectTool(
       context.query({ type: 'document' }),
       context.query({ type: 'activePage' }),
       selection,
+      results,
     );
   }
 
@@ -1508,6 +1523,8 @@ export function createSelectTool(
       zoomOf(context),
       custom,
       expansions,
+      results,
+      openScopes(document, session),
     );
     if (session === null) return { deepest, scope: null, leaves: false };
     if (deepest === session) return { deepest: null, scope: session, leaves: false };
@@ -1535,6 +1552,8 @@ export function createSelectTool(
       zoomOf(context),
       custom,
       expansions,
+      results,
+      openScopes(document, scope),
     ).filter((id) => scope === null || isAncestor(tree, scope, id));
     const stack = [
       ...new Set(
@@ -1550,10 +1569,32 @@ export function createSelectTool(
     context.execute({ type: 'setSelection', ids: [next] });
   }
 
+  /** V129-D2: the topmost source of `boolean` at `point`, or none. */
+  function sourceAt(
+    document: DocumentV8,
+    boolean: string,
+    point: PagePoint,
+    context: ToolContext,
+  ): string[] {
+    const tree = documentTree(document);
+    const hit = hitsAt(
+      document,
+      context.query({ type: 'activePage' }),
+      point,
+      zoomOf(context),
+      custom,
+      expansions,
+      results,
+      openScopes(document, boolean),
+    ).find((id) => tree.node(id)?.parent === boolean);
+    return hit === undefined ? [] : [hit];
+  }
+
   /**
    * Frame entry (section 5): a double-click enters the hit target when it is a group, mask
    * group or frame; the selection becomes the target's child on the hit chain, or empty for a
-   * hit on the frame's own background or border. A leaf target, the scope node itself and
+   * hit on the frame's own background or border. A boolean is entered the same way, and the
+   * selection becomes its topmost source there (V129-D2). A leaf target, the scope node itself and
    * empty canvas do nothing.
    */
   function doubleClick(point: PagePoint, context: ToolContext): boolean {
@@ -1583,8 +1624,11 @@ export function createSelectTool(
       return context.execute({ type: 'enterImageCrop', id: target }).ok;
     }
     if (!isContainer(node)) return false;
+    const next =
+      node.type === 'boolean' && chain.length === 1
+        ? sourceAt(document, target, point, context)
+        : chain.slice(-2, -1);
     context.execute({ type: 'setScope', id: target });
-    const next = chain.length >= 2 ? [chain[chain.length - 2]!] : [];
     context.execute({ type: 'setSelection', ids: next });
     return true;
   }
@@ -1786,7 +1830,7 @@ export function createSelectTool(
           : null,
       click: selected,
       // The edited path is the moving node (section 5).
-      candidates: lazySnapSet(context, [id]),
+      candidates: lazySnapSet(context, [id], results),
     };
   }
 
@@ -1865,6 +1909,8 @@ export function createSelectTool(
       zoomOf(context),
       custom,
       expansions,
+      results,
+      'all',
     );
 
   /** A click with the deep key (V93-D4 to D6). */
@@ -1950,7 +1996,7 @@ export function createSelectTool(
         // Resize snaps when the handle box is page-aligned (section 4.2): modes `p5` and `map`,
         // and a `single` box whose page rotation normalizes to 0.
         const aligned = handles.mode !== 'single' || normalizeRotation(handles.turn) === 0;
-        const bounds = aligned ? boundsOf(document, selection) : null;
+        const bounds = aligned ? boundsOf(document, selection, results) : null;
         state = {
           kind: 'resize',
           start: event.point,
@@ -1962,7 +2008,7 @@ export function createSelectTool(
           flipped: false,
           last: null,
           bounds: bounds === null ? null : boxOfFrame(bounds),
-          candidates: lazySnapSet(context, selection),
+          candidates: lazySnapSet(context, selection, results),
         };
       }
       return;
@@ -1996,12 +2042,12 @@ export function createSelectTool(
           // One path whose curve box is inside its frame turns about the frame centre (V-26).
           pivot:
             selection.length === 1 &&
-            hasInnerContentBox(document.nodes[selection[0]!]!, (id) => document.nodes[id])
+            hasInnerContentBox(document.nodes[selection[0]!]!, (id) => document.nodes[id], results)
               ? frameCentre(document, selection[0]!)
               : handleCentre(handles),
           single: selection.length === 1 ? singleOf(document, selection[0]!) : null,
           moved: false,
-          candidates: lazySnapSet(context, selection),
+          candidates: lazySnapSet(context, selection, results),
         };
       }
       return;
@@ -2032,7 +2078,7 @@ export function createSelectTool(
     if (empty && inBox) {
       if (event.modifiers.alt) {
         if (context.gesture.begin()) {
-          const bounds = boundsOf(document, selection);
+          const bounds = boundsOf(document, selection, results);
           state = {
             kind: 'duplicate',
             start: event.point,
@@ -2070,7 +2116,7 @@ export function createSelectTool(
       // (sections 4.3 and 5).
       if (context.gesture.begin()) {
         const moveSet = selection.includes(hit) || container || within ? selection : [hit];
-        const bounds = boundsOf(document, moveSet);
+        const bounds = boundsOf(document, moveSet, results);
         state = {
           kind: 'duplicate',
           start: event.point,
@@ -2118,7 +2164,7 @@ export function createSelectTool(
       const ids = context.query({ type: 'selection' });
       const current = context.query({ type: 'document' });
       const tree = documentTree(current);
-      const bounds = boundsOf(current, ids);
+      const bounds = boundsOf(current, ids, results);
       state = {
         kind: 'move',
         start: event.point,
@@ -2131,7 +2177,9 @@ export function createSelectTool(
         exits: inside === 'exits',
         bounds: bounds === null ? null : boxOfFrame(bounds),
         candidates:
-          inside === 'exits' ? lazySnapSet(context, ids, null) : lazySnapSet(context, ids),
+          inside === 'exits'
+            ? lazySnapSet(context, ids, results, null)
+            : lazySnapSet(context, ids, results),
       };
     }
   }
@@ -2498,6 +2546,7 @@ export function createSelectTool(
           candidates: lazySnapSet(
             context,
             ids,
+            results,
             state.exits ? null : state.container ? context.query({ type: 'scope' }) : state.scope,
           ),
         };
@@ -2637,6 +2686,7 @@ export function createSelectTool(
             [...moving.keys()],
             event.point,
             current.start,
+            results,
           );
           if (drop !== null) {
             const index = childrenOf(documentTree(document), drop.parent).filter(
@@ -2709,6 +2759,7 @@ export function createSelectTool(
         context.query({ type: 'activePage' }),
         boxOf(current.start, current.current),
         context.query({ type: 'scope' }),
+        results,
       );
       const ids = current.additive
         ? [...new Set([...context.query({ type: 'selection' }), ...hits])]

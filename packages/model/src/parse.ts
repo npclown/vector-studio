@@ -337,7 +337,7 @@ export function validateAnyDocumentAt(value: unknown, formatRevision: number): P
               ? V6_TO_V7
               : record.schemaVersion === 7
                 ? V7_TO_V8
-                : V8_OUTSIDE;
+                : V8;
   return guarded(() => readDocumentV8(record, schema));
 }
 
@@ -366,7 +366,7 @@ export function validateFragmentTree(
   if (!version.ok) return version;
   try {
     const holder = version.record;
-    const tree = readTree(holder, V8_OUTSIDE, false);
+    const tree = readTree(holder, V8, false);
     // V32-M4: image paints name entries of the fragment's own `images`.
     const images =
       checked !== undefined
@@ -1106,11 +1106,6 @@ const V8: Schema = {
   strokeAlign: 'read',
   nesting: 'read',
 };
-/**
- * V129-S4: a v8 document or fragment from outside. It has no `boolean` yet; the values the editor
- * checks itself (`validateNode`, `validateDocument`) do.
- */
-const V8_OUTSIDE: Schema = { ...V8, types: V8.types.filter((type) => type !== 'boolean') };
 /** v8 nodes of an input below v6, already migrated: v8 fields, the older opacity rule. */
 const V8_OLDER_OPACITY: Schema = { ...V8, ...OLDER };
 

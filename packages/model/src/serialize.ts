@@ -367,8 +367,6 @@ function override(value: NodeOverride): Ordered {
 }
 
 function nodeV6(value: NodeV6 | SymbolSetNodeV6 | BooleanNodeV6): Ordered {
-  // V129-S4: no reader takes the type yet, so writing it would make a document none opens.
-  if (value.type === 'boolean') throw new Error('A boolean node cannot be written yet');
   const base = {
     id: value.id,
     name: value.name,
@@ -411,6 +409,14 @@ function nodeV6(value: NodeV6 | SymbolSetNodeV6 | BooleanNodeV6): Ordered {
     case 'group':
     case 'maskGroup':
       return { ...base, children: [...value.children] };
+    case 'boolean':
+      return {
+        ...base,
+        op: value.op,
+        children: [...value.children],
+        fill: nullable(value.fill, paint),
+        stroke: nullable(value.stroke, stroke),
+      };
     case 'frame':
     case 'symbol':
     case 'symbolSet':

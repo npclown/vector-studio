@@ -227,7 +227,7 @@ export function scaleNodes(
   });
   if ('ok' in checked) return checked;
   if (factor === 1) return unchangedResult(document);
-  const box = boundsOf(document, checked.roots)!;
+  const box = boundsOf(document, checked.roots, context.booleans)!;
   const about = origin ?? { x: box.x + box.width / 2, y: box.y + box.height / 2 };
   const draft = new Draft(document);
   scaleRoots(draft, checked.roots, factor, about);

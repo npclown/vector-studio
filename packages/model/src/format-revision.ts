@@ -11,7 +11,7 @@ import type { DocumentV8 } from './types.js';
  * before it would refuse (a new key, a new value, a wider range, a new node type) raises this by
  * one and adds its entry to `REVISION_RULES`, in the same change (V121-F4).
  */
-export const FORMAT_REVISION = 6;
+export const FORMAT_REVISION = 7;
 
 /** One addition to the format: its revision, its plan item, and whether a document uses it. */
 export type RevisionRule = Readonly<{
@@ -99,6 +99,14 @@ function holdsInstanceHug({ nodes }: DocumentV8): boolean {
   return false;
 }
 
+/** V129-S4: whether a node is a boolean. */
+function holdsBoolean({ nodes }: DocumentV8): boolean {
+  for (const id in nodes) {
+    if (Object.hasOwn(nodes, id) && nodes[id]!.type === 'boolean') return true;
+  }
+  return false;
+}
+
 /** V121-F4: one entry per revision above 1, in order. */
 export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 2, item: 'V-122 nested instance', uses: holdsNestedInstance },
@@ -106,6 +114,7 @@ export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 4, item: 'V-122 component properties', uses: holdsProperties },
   { revision: 5, item: 'V-125 component auto layout', uses: holdsLayoutComponent },
   { revision: 6, item: 'V-125 instance hug', uses: holdsInstanceHug },
+  { revision: 7, item: 'V-129 boolean node', uses: holdsBoolean },
 ];
 
 /** V121-F2: the lowest revision a reader needs for `document`; 1 when it uses no addition. */

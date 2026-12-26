@@ -1794,7 +1794,19 @@ export interface Editor {
    * replaces any renderer attached before. The returned function detaches it.
    */
   attachRenderer(renderer: RendererSceneSynchronization): () => void;
+  /**
+   * Whether boolean `id` of the active page has a result to draw (V-129 contract, V129-R5);
+   * undefined for any other ID.
+   */
+  booleanState(id: string): BooleanState | undefined;
 }
+
+/**
+ * `ok`: the boolean draws its result. Otherwise it draws nothing: `empty`, its sources leave
+ * nothing; `failed`, they cannot be combined as they are; `too-large`, they have too many curves.
+ * One around a boolean that cannot be combined answers that one's code.
+ */
+export type BooleanState = 'ok' | 'empty' | 'failed' | 'too-large';
 
 /** Returns a fresh ID on each call; IDs it returns that already exist are skipped. */
 export type IdSource = () => string;

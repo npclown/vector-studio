@@ -69,6 +69,8 @@ import {
 } from './gradient-edit.js';
 import { cornerHandles, cornerTarget } from './corner-handles.js';
 import { boundsOf, instanceLayerAt, instanceLayerCorners, isLocked } from './hit-test.js';
+import { stateBooleans } from './boolean-path.js';
+import { BooleanResults } from './boolean-result.js';
 import { distanceOverlay, distanceTarget } from './distances.js';
 import { createEyedropperTool, sampleColor } from './eyedropper.js';
 import { createCounterIdSource } from './ids.js';
@@ -160,6 +162,7 @@ import {
   pageOf,
 } from './tree.js';
 import type {
+  BooleanState,
   AlignEdge,
   Command,
   CommandResult,
@@ -1082,6 +1085,13 @@ class EditorCore implements Editor {
    */
   readonly expansions: ExpansionCache;
   /**
+   * The editor's one cache of boolean results (V-129 contract, V129-R4), shared by the commands,
+   * the projector, hit testing, bounds and exports.
+   */
+  readonly booleans: BooleanResults;
+  /** Whether the document holds a boolean, so that one without pays no scan of its nodes. */
+  private holdsBoolean = false;
+  /**
    * The text layout cache in front of the port (M6a contract, section 5), or null without one;
    * `layout` lays a node out through it.
    */
@@ -1149,6 +1159,7 @@ class EditorCore implements Editor {
     };
     this.hostIds = options.ids !== undefined;
     this.extensions = new ExtensionRegistry(options.extensions ?? []);
+    this.booleans = new BooleanResults(this.extensions);
     const platform: unknown = options.platform ?? 'other';
     if (platform !== 'mac' && platform !== 'other') {
       throw new Error(`createEditor: invalid platform ${String(platform)}`);
@@ -1202,6 +1213,7 @@ class EditorCore implements Editor {
     );
     if (!result.ok) throw new Error(`createEditor: ${result.code} at ${result.path}`);
     this.document = deepFreeze(result.document);
+    this.keepBooleans(null);
     this.activePage = this.document.pages[0]!.id;
     this.projectEffects =
       options.projectEffects === true || options.projectEffects === 'v1'
@@ -1221,6 +1233,8 @@ class EditorCore implements Editor {
         this.cropSupport,
         this.gradientSupport,
         this.platform,
+        false,
+        this.booleans,
       ),
     );
     // V-108 contract, section 3: the select tool whose handle drag scales.
@@ -1235,11 +1249,13 @@ class EditorCore implements Editor {
         null,
         this.platform,
         true,
+        this.booleans,
       ),
     );
     const draw = {
       returnToSelect: options.returnToSelect === true,
       adoptIntoFrames: options.adoptIntoFrames === true,
+      results: this.booleans,
       ...(options.drawStrokeColor === undefined ? {} : { strokeColor: options.drawStrokeColor }),
     };
     this.tools.set('rectangle', createBoxTool('createRectangle', draw));
@@ -1280,7 +1296,12 @@ class EditorCore implements Editor {
     }
     this.tools.set(
       'text',
-      createTextTool((node) => this.extensions.geometry(node), this.expansions, this.textSupport),
+      createTextTool(
+        (node) => this.extensions.geometry(node),
+        this.expansions,
+        this.textSupport,
+        this.booleans,
+      ),
     );
     this.tools.set(
       'eyedropper',
@@ -2074,6 +2095,7 @@ class EditorCore implements Editor {
       scope: this.scope,
       selection: this.selection,
       expansions: this.expansions,
+      booleans: this.booleans,
       layout: this.layout,
       adoptIntoFrames: this.adoptIntoFrames,
     };
@@ -2114,7 +2136,7 @@ class EditorCore implements Editor {
             this.textEdit === null &&
             this.imageCrop === null &&
             this.gradientEdit === null
-            ? selectionHandles(this.document, this.activePage, this.selection)
+            ? selectionHandles(this.document, this.activePage, this.selection, this.booleans)
             : null;
         case 'viewportSize':
           return this.viewportSize;
@@ -2203,6 +2225,7 @@ class EditorCore implements Editor {
             this.viewport.zoom,
             (node) => this.extensions.geometry(node),
             this.expansions,
+            this.booleans,
           );
         }
         case 'instanceLayerCorners': {
@@ -2224,6 +2247,7 @@ class EditorCore implements Editor {
               custom: (node) => this.extensions.geometry(node),
               expansions: this.expansions,
               layout: this.layout,
+              results: this.booleans,
             },
             ids as readonly string[] | undefined,
           );
@@ -2256,9 +2280,10 @@ class EditorCore implements Editor {
             this.viewport.zoom,
             (node) => this.extensions.geometry(node),
             this.expansions,
+            this.booleans,
           );
           if (target === null) return null;
-          return distanceOverlay(this.document, this.selection, target);
+          return distanceOverlay(this.document, this.selection, target, this.booleans);
         }
       }
     })();
@@ -2295,6 +2320,7 @@ class EditorCore implements Editor {
       this.projectEffects,
       this.projectBlend,
       this.projectImages,
+      this.booleans,
     );
     this.projector = projector;
     this.renderer = renderer;
@@ -3014,7 +3040,7 @@ class EditorCore implements Editor {
       const page = this.document.pages.find((entry) => entry.id === this.activePage)!;
       ids = page.children.filter((id) => this.document.nodes[id]?.visible !== false);
     }
-    const b = boundsOf(this.document, ids);
+    const b = boundsOf(this.document, ids, this.booleans);
     if (b === null) return { ok: true, ids: [] };
     const scales: number[] = [];
     if (b.width > 0) scales.push((W > FIT_PADDING ? W - FIT_PADDING : W) / b.width);
@@ -3343,12 +3369,13 @@ class EditorCore implements Editor {
   ): void {
     const previous = this.document;
     this.document = document;
+    const ids = sorted(touched);
+    if (document !== previous) this.keepBooleans(cause === 'load' ? null : ids);
     this.revision += 1;
     this.opacityFirst = null;
     // Any document change breaks the merge (section 8.2); a text step records its own merge
     // after its change (`recordTextStep`).
     this.textMerge = null;
-    const ids = sorted(touched);
     const scene = projected === undefined ? ids : sorted(projected);
     // A load activates the first page; removing or undoing away the active page activates the
     // page now at its index, else the last one (M1 contract, section 3), unless the step names
@@ -3403,6 +3430,30 @@ class EditorCore implements Editor {
     this.syncGradientEdit(cause === 'load' || scopeChanged);
     this.syncTextEdit(cause === 'load' ? null : previous);
     this.syncWholeText();
+  }
+
+  /**
+   * V129-R4: keeps the results of the booleans of the new state and of the one before it; once
+   * for each state. `touched` holds every node that changed, null after a load.
+   */
+  private keepBooleans(touched: readonly string[] | null): void {
+    const isBoolean = (id: string) => nodeIn(this.document, id)?.type === 'boolean';
+    if (!this.holdsBoolean) {
+      this.holdsBoolean = (touched ?? Object.keys(this.document.nodes)).some(isBoolean);
+    }
+    if (!this.holdsBoolean && this.booleans.size === 0) return;
+    const state = [...stateBooleans(this.document, this.expansions)];
+    this.holdsBoolean = state.length > 0;
+    this.booleans.keep(state);
+  }
+
+  /** V129-R5. */
+  booleanState(id: string): BooleanState | undefined {
+    const node = typeof id === 'string' ? nodeIn(this.document, id) : undefined;
+    if (node?.type !== 'boolean') return undefined;
+    if (pageOf(documentTree(this.document), id) !== this.activePage) return undefined;
+    const outcome = this.booleans.result(node, (key) => nodeIn(this.document, key));
+    return outcome.state === 'unavailable' ? outcome.code : outcome.state;
   }
 
   /**
@@ -4941,6 +4992,7 @@ class EditorCore implements Editor {
       this.viewport.zoom,
       (node) => this.extensions.geometry(node),
       this.expansions,
+      this.booleans,
     );
     return color === null ? null : deepFreeze(color);
   }
@@ -5036,7 +5088,10 @@ export function createEditor(options: EditorOptions = {}): Editor {
 /** Package-internal access for tools (P5-U3) and tests; not exported from the package. */
 export function internalsOf(
   editor: Editor,
-): Pick<EditorCore, 'tools' | 'gesture' | 'expansions' | 'clipboardGeneration' | 'textLayouts'> {
+): Pick<
+  EditorCore,
+  'tools' | 'gesture' | 'expansions' | 'booleans' | 'clipboardGeneration' | 'textLayouts'
+> {
   if (!(editor instanceof EditorCore)) throw new Error('not an editor-core editor');
   return editor;
 }

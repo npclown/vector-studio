@@ -150,9 +150,9 @@ export function alignNodes(
   if (roots.length === 1) {
     // A symbol is an alignment target as a frame (MVP M7 contract, section 1.2).
     const frame = ancestors(tree, roots[0]!).find(isFrameLike);
-    target = frame === undefined ? null : boundsOf(document, [frame.id]);
+    target = frame === undefined ? null : boundsOf(document, [frame.id], context.booleans);
   } else {
-    target = boundsOf(document, roots);
+    target = boundsOf(document, roots, context.booleans);
   }
   if (target === null) return unchangedResult(document);
   const horizontal = edge === 'left' || edge === 'hcenter' || edge === 'right';
@@ -170,13 +170,16 @@ export function alignNodes(
     const node = document.nodes[id]!;
     // The exact path needs the box to be the frame: not for a path whose curve box is inside it.
     const exactPath = tree.page(node.parent) !== undefined && node.rotation === 0;
-    if (exactPath && !hasInnerContentBox(node, (child) => document.nodes[child])) {
+    if (
+      exactPath &&
+      !hasInnerContentBox(node, (child) => document.nodes[child], context.booleans)
+    ) {
       const own = horizontal ? node.frame.width : node.frame.height;
       const exact = at === 0 ? low : at === 0.5 ? low + size / 2 - own / 2 : low + size - own;
       place(draft, node, horizontal ? { ...node.frame, x: exact } : { ...node.frame, y: exact });
       continue;
     }
-    const box = boundsOf(document, [id])!;
+    const box = boundsOf(document, [id], context.booleans)!;
     const delta = horizontal ? goal - value(box.x, box.width) : goal - value(box.y, box.height);
     place(draft, node, translated(tree, node, horizontal ? delta : 0, horizontal ? 0 : delta));
   }
@@ -208,7 +211,7 @@ export function distributeNodes(
   const horizontal = axis === 'horizontal';
   const entries = roots
     .map((id) => {
-      const box = boundsOf(document, [id])!;
+      const box = boundsOf(document, [id], context.booleans)!;
       const [min, size] = horizontal ? [box.x, box.width] : [box.y, box.height];
       return { id, min, size, centre: min + size / 2, order: order.get(id)! };
     })
@@ -229,7 +232,7 @@ export function distributeNodes(
     if (
       tree.page(node.parent) !== undefined &&
       node.rotation === 0 &&
-      !hasInnerContentBox(node, (child) => document.nodes[child])
+      !hasInnerContentBox(node, (child) => document.nodes[child], context.booleans)
     ) {
       // A page-root node with rotation 0 sets its min exactly, as align does (its box's min is
       // its own `x` or `y`).
@@ -286,7 +289,7 @@ export function flipNodes(
   const horizontal = axis === 'horizontal';
   const draft = new Draft(document);
   for (const ids of units.values()) {
-    const box = boundsOf(document, ids)!;
+    const box = boundsOf(document, ids, context.booleans)!;
     const centre = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     const map = scaleAbout(horizontal ? -1 : 1, horizontal ? 1 : -1, centre);
     for (const id of ids) {
@@ -297,7 +300,10 @@ export function flipNodes(
         mirrorContent(draft, id, horizontal, !horizontal);
       }
       // Turned over about its own box, a node stays exactly where it is.
-      if (ids.length === 1 && !hasInnerContentBox(node, (child) => document.nodes[child])) {
+      if (
+        ids.length === 1 &&
+        !hasInnerContentBox(node, (child) => document.nodes[child], context.booleans)
+      ) {
         draft.set({ ...draft.node(id)!, frame: node.frame });
       }
     }

@@ -1,6 +1,13 @@
 import type { DocumentV8, Frame } from '@vector-studio/model';
 import type { ExpansionCache } from './expansion.js';
-import { boundsOf, deepestHit, selectionTarget, type CustomGeometry } from './hit-test.js';
+import type { BooleanResults } from './boolean-result.js';
+import {
+  boundsOf,
+  deepestHit,
+  openScopes,
+  selectionTarget,
+  type CustomGeometry,
+} from './hit-test.js';
 import { ancestors, documentTree, isAncestor, isFrameLike } from './tree.js';
 import type { DistanceLine, DistanceOverlay, PagePoint, Segment } from './types.js';
 
@@ -90,8 +97,18 @@ export function distanceTarget(
   zoom: number,
   custom: CustomGeometry,
   expansions: ExpansionCache,
+  results: BooleanResults,
 ): string | null {
-  const hit = deepestHit(document, page, point, zoom, custom, expansions);
+  const hit = deepestHit(
+    document,
+    page,
+    point,
+    zoom,
+    custom,
+    expansions,
+    results,
+    deep ? 'all' : openScopes(document, scope),
+  );
   if (hit === null) return null;
   const tree = documentTree(document);
   let target: string | null = hit;
@@ -114,9 +131,10 @@ export function distanceOverlay(
   document: DocumentV8,
   selection: readonly string[],
   target: string,
+  results?: BooleanResults,
 ): DistanceOverlay | null {
-  const from = boundsOf(document, selection);
-  const to = boundsOf(document, [target]);
+  const from = boundsOf(document, selection, results);
+  const to = boundsOf(document, [target], results);
   if (from === null || to === null) return null;
   return { target, from, to, ...distanceLines(from, to) };
 }
