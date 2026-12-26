@@ -7,7 +7,7 @@ import { pixels } from '../v30-export/support.js';
 // (headed Chrome and Edge, or the headless smoke project). V125_SHOTS names a folder for the
 // screenshots.
 
-type Hook = Readonly<{ editor: Editor }>;
+type Hook = Readonly<{ editor: Editor; persistence: { flush(): Promise<void> } }>;
 type Colour = Readonly<{ r: number; g: number; b: number; a: number }>;
 type Fields = Readonly<Record<string, unknown>>;
 const SHOTS = process.env.V125_SHOTS;
@@ -119,14 +119,22 @@ async function step(
   await shows(page, after);
 }
 
-/** Reloads the page once the last edit is stored. */
+/** Reloads the page once the last edit and the active page are stored. */
 async function reload(page: Page) {
+  const activePage = () =>
+    page.evaluate(
+      () => (window as unknown as { __p5Host: Hook }).__p5Host.editor.getSnapshot().activePage,
+    );
+  const active = await activePage();
   // A closing tab makes the studio save at once, and it prevents the event while an edit is unsaved.
   const written = () =>
     page.evaluate(() => window.dispatchEvent(new Event('beforeunload', { cancelable: true })));
   await expect.poll(written).toBe(true);
+  // A page switch alone does not prevent the event: its write, still waiting, is made now.
+  await page.evaluate(() => (window as unknown as { __p5Host: Hook }).__p5Host.persistence.flush());
   await page.reload();
   await ready(page);
+  await expect.poll(activePage).toBe(active);
 }
 
 test('V125-A15 a component takes auto layout, its gap, and closes up round a hidden layer', async ({
