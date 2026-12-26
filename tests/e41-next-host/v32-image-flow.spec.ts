@@ -295,6 +295,10 @@ async function transfer(
 // ---------------------------------------------------------------------------------------------
 
 test('V32-A08 paste, drop, Place image, image fill and mode, undo, reload', async ({ page }) => {
+  // Playwright catches a file chooser only while something listens for it, and starts to listen
+  // without waiting. A key opens the chooser at once, so it could come first: it was then missed,
+  // and the browser opened its own. This listener keeps the catching on for the whole test.
+  page.on('filechooser', () => undefined);
   const errors = await open(page, '&persist=1');
   await expect(page.locator('[data-persist]')).toHaveAttribute('data-persist', /empty|restored/u, {
     timeout: 30_000,

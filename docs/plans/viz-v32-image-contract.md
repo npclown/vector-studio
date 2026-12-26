@@ -187,3 +187,4 @@ type ImageSourceResult =
   - "Place image" is on the studio toolbar. Ctrl/Cmd+Shift+K is handled in the canvas keydown, inside the user activation.
   - PNG export decodes with the V32-H1 options and checks (header, caps, declared size, at most 4096 per side, a few decodes at a time); an image that fails them is left out. A mixed wrap pair uses `repeat-x` or `repeat-y`.
   - "Choose image…" keeps the fill's current scale mode.
+- V32-A08 made reliable (2026-12-26, with V-130, light tier; acceptance: V32-A08 passes 8 times in a row). It timed out now and then waiting for the file chooser of the fill's "Image". The studio opened the chooser each time. Playwright catches a chooser only while something listens for it, and starts to do so without waiting, so a key press could be faster: in 56 presses in the cloud 20 choosers were missed, and in 56 with a listener kept from the start none was. The test now keeps one.
