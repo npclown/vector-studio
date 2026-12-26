@@ -248,6 +248,18 @@ describe('V129-A02 the cache (R4, C2)', () => {
       ['visibility', mixed, patched(mixed, 'a', { visible: false })],
       ['removal', mixed, patched(mixed, 'root', { children: ['a', 'b'] })],
     ];
+    // The size of a turned nested boolean moves its result, which turns about the frame's centre.
+    const nested = fixture('nested');
+    const inner = nested.nodes.inner!.frame;
+    const sharp = patched(mixed, 'a', { cornerRadii: [0, 0, 0, 0] });
+    changes.push(
+      ['nested width', nested, patched(nested, 'inner', { frame: { ...inner, width: 99 } })],
+      ['nested height', nested, patched(nested, 'inner', { frame: { ...inner, height: 99 } })],
+      ['sharp rectangle to ellipse', sharp, patched(sharp, 'a', { type: 'ellipse' })],
+      ['rotation of an ellipse', mixed, patched(mixed, 'b', { rotation: 0.1 })],
+      ['rotation of a path', mixed, patched(mixed, 'c', { rotation: 0.1 })],
+      ['rotation of a custom node', star, patched(star, 'a', { rotation: 0.1 })],
+    );
     for (const [what, before, after] of changes) expect(runsAfter(before, after), what).toBe(1);
   });
 
