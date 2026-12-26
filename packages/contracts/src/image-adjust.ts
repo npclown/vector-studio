@@ -45,7 +45,7 @@ const clamp = (value: number): number => Math.min(1, Math.max(0, value));
 
 /**
  * R on a straight (not premultiplied) colour of encoded sRGB numbers in [0, 1], in binary64; the
- * alpha is not part of it. The shader (`adjustImage` of the paint block) does the same.
+ * alpha is not part of it. The shader (`imageValue` of the paint block) does the same.
  */
 export function adjustColor(
   [red, green, blue]: readonly [red: number, green: number, blue: number],

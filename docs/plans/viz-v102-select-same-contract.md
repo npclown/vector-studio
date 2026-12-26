@@ -21,7 +21,7 @@ No command, keymap action, schema or stored format changes. The items are built 
 | `context-select-same-text` | Select same text properties | P5 |
 | `context-select-same-component` | Select same component | P6 |
 
-**Properties.** Two layers share a property when both have it and the values below are equal. Values compare as stored: numbers exactly, colours per channel, gradients by kind, transform, stops and spread, images by image, scale mode, scale, flips and crop.
+**Properties.** Two layers share a property when both have it and the values below are equal. Values compare as stored: numbers exactly, colours per channel, gradients by kind, transform, stops and spread, images by image, scale mode, scale, flips, crop and, since 2026-12-27, `adjust` ([V-134](viz-v134-image-adjustments-contract.md), 2.2).
 
 - **V102-P1 fill.** The visible fills in order, each by paint, opacity and blend mode; hidden fills do not count. A layer has it with at least one visible fill. A text whose characters all have one colour has it as one plain fill of that colour (opacity 100%, normal), so it matches a shape filled with that colour alone.
 - **V102-P2 stroke.** Every stroke in order (V-86), each by paint, width, position (inside, centre, outside) and dashes (pattern and phase). Caps, joins and the miter limit do not count. A layer has it with at least one stroke.

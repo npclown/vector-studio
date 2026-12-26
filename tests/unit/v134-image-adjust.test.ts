@@ -1,6 +1,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
-import { adjustColor, imageAdjustCoefficients } from '@vector-studio/contracts';
+import {
+  adjustColor,
+  imageAdjustCoefficients,
+  SCENE_IMAGE_ADJUST_KEYS,
+} from '@vector-studio/contracts';
 import {
   createCounterIdSource,
   createEditor,
@@ -8,6 +12,7 @@ import {
   type Editor,
 } from '@vector-studio/editor-core';
 import {
+  IMAGE_ADJUST_KEYS,
   parseDocument,
   serializeDocument,
   validateDocument,
@@ -223,8 +228,15 @@ describe('V134-A02 the rule R (section 4)', () => {
     [{ shadows: 1 }, [0.3, 0.45, 0.6]],
     [{ shadows: -1 }, [0.1, 0.35, 0.6]],
     [MIXED.M1, [0.26543286, 0.45094917, 0.63646548]],
+    [MIXED.M2, [0.1725, 0.4375, 0.5125]],
+    // Saturation before the curve: the other way round blue would be 0.694.
+    [MIXED.M3, [0, 0.27230504, 0.66762207]],
   ] as const)('%o', (adjust, expected) => {
     close(run(adjust), expected);
+  });
+
+  it('has one list of keys in the document and in the scene', () => {
+    expect(SCENE_IMAGE_ADJUST_KEYS).toEqual(IMAGE_ADJUST_KEYS);
   });
 
   it('is the identity at 0', () => {

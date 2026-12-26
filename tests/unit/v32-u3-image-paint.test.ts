@@ -173,13 +173,21 @@ describe('V134-K1 the values of an image paint', () => {
     };
     // The same revision again is taken only with the same values (the replay rule).
     expect(put(1, adjusted({ tint: 0.5, shadows: 0 }))).toBe('applied');
+    const stored = () => {
+      const [node] = mirror.readRetainedScene()!.nodes.values() as Iterable<{
+        style: { fill: SceneImagePaint };
+      }>;
+      return node!.style.fill;
+    };
+    expect(stored().adjust).toEqual({ tint: 0.5 });
     const again = put(1, adjusted({ tint: 0.5 }));
     expect(put(1, adjusted({ shadows: -0, tint: 0.5 }))).toBe(again);
     for (const adjust of [{ tint: 0.25 }, { tint: 0.5, shadows: 0.5 }, { shadows: 0.5 }, {}]) {
       expect(put(1, adjusted(adjust)), JSON.stringify(adjust)).not.toBe(again);
     }
     expect(put(1, image('k1'))).not.toBe(again);
-    expect(put(2, adjusted({}))).toBe('applied');
+    expect(put(2, adjusted({ tint: -0 }))).toBe('applied');
+    expect(stored()).not.toHaveProperty('adjust');
     expect(put(2, image('k1'))).toBe(again);
   });
 });
