@@ -149,7 +149,7 @@ for (const [name, scene] of Object.entries(SCENES)) {
       if (scale >= 3) readings.push(await jpegOf(page, id, scale, png));
     }
     const images = masked(await exportFile(page, id, 'pdf'));
-    expect(images.length).toBeGreaterThan(0);
+    expect(images).toHaveLength(1);
     images.forEach(({ color, alpha }) => {
       let worst = 0;
       alpha.forEach((a, at) =>

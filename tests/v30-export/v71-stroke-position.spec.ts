@@ -201,7 +201,7 @@ for (const [name, fixturesOf] of [
   ['V86-A06 three strokes of a layer', strokeListFixtures],
 ] as const) {
   test(`${name} in an exported PNG and SVG`, async ({ page }) => {
-    // Up to 27 fixtures; one took more than 5 minutes in a run with 4 workers (V-133 U2).
+    // Up to 27 fixtures; the outside strokes took over 5 minutes in a run with 4 workers (V-133 U2).
     test.setTimeout(600_000);
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
