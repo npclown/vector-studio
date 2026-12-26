@@ -1,8 +1,13 @@
-import type { RenderNodeSnapshot, ScenePaint } from '@vector-studio/contracts';
+import type {
+  RenderNodeSnapshot,
+  RenderChangeSet,
+  ScenePaint,
+} from '@vector-studio/contracts';
 import { DIAGNOSTIC_CODES } from '@vector-studio/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { pathStroke, strokedNode } from '../support/st-u6-stroke-harness.js';
+import { derivationCountsForTesting } from '../../packages/renderer-core/src/primitive-scene-source.js';
+import { createStrokeHarness, pathStroke, strokedNode } from '../support/st-u6-stroke-harness.js';
 import {
   GROUPS,
   PLAIN,
@@ -16,7 +21,7 @@ import {
   start,
   type Batch,
 } from '../support/v64-staged-harness.js';
-import { pathNode } from '../support/v3a-path-harness.js';
+import { createCountingPort, identity, pathNode, target } from '../support/v3a-path-harness.js';
 
 // V-135 contract (docs/plans/viz-v135-paint-pipelines-on-demand-contract.md): the paint variants
 // of the layer and effect groups are created when a packet first needs them. The packet is held
@@ -548,16 +553,263 @@ describe('V-135 disposal, device loss and test hooks (A04)', () => {
   });
 });
 
+describe('V-135 what the scene source says of the page (A09)', () => {
+  /** The packets' part after each of `scenes`, on one renderer whose groups have settled. */
+  const parts = async (...scenes: (readonly RenderNodeSnapshot[])[]) => {
+    const h = await unstaged();
+    return scenes.map((nodes) => {
+      h.show(nodes);
+      expect(h.frame().submitted).toBe(1);
+      return h.packets.at(-1)!.paintedLayers;
+    });
+  };
+
+  it('names painted content in each kind of layer, in and out of view', async () => {
+    const h = await unstaged();
+    for (const [layer, [set, nodes]] of Object.entries(LAYERS)) {
+      for (const [content, node] of Object.entries(PAINTED)) {
+        for (const x of [0, 5_000]) {
+          h.service.setCamera({ position: { x, y: 0 }, zoom: 1 });
+          h.show(plainFirst(nodes(node, false)));
+          expect(h.frame().submitted).toBe(1);
+          expect(h.packets.at(-1)!.paintedLayers, `${content} in ${layer} at ${x}`).toEqual({
+            layer: set === 'layer-paint',
+            effect: set === 'effect-paint',
+          });
+        }
+      }
+    }
+    h.show(BOTH_RAMPS);
+    h.frame();
+    expect(h.packets.at(-1)!.paintedLayers).toEqual({ layer: true, effect: true });
+  });
+
+  it('names a leaf that is a layer itself', async () => {
+    const leaf = (extra: Extra) => [{ ...ramp('leaf', null), ...extra } as RenderNodeSnapshot];
+    expect(await parts(leaf(soft), leaf({ blendMode: 'multiply' }), leaf(faded))).toEqual([
+      { layer: false, effect: true },
+      { layer: true, effect: false },
+      undefined,
+    ]);
+  });
+
+  it('is absent without painted content in a layer', async () => {
+    const hidden = LAYER_RAMP.map((node) =>
+      node.id === 'faded-painted' ? { ...node, visible: false } : node,
+    );
+    const mask = [
+      container('faded', ['group'], faded),
+      {
+        ...container('group', ['source', 'shown'], { clip: { kind: 'mask' } }),
+        parentId: 'faded',
+      },
+      ramp('source', 'group'),
+      child('shown', 'group'),
+    ];
+    const none = await parts(PLAIN, SCENES.paint, SCENES.layer, SCENES.effect, hidden, mask);
+    expect(none).toEqual(none.map(() => undefined));
+  });
+
+  it('follows changes: a patch looks at the written leaves, a deletion derives anew', () => {
+    const many = Array.from({ length: 1_000 }, (_, index) => child(`n${index}`, 'faded'));
+    const root = container(
+      'faded',
+      many.map(({ id }) => id),
+      faded,
+    );
+    const { mirror, source } = createStrokeHarness({
+      nodes: [root, ...many],
+      fillPort: createCountingPort(),
+      paints: 'gradient',
+      groupOpacity: 'supported',
+    });
+    const part = () => source.prepare(target)!.paintedLayers;
+    let revision = 1;
+    const change = (fields: Partial<RenderChangeSet>) => {
+      const result = mirror.applyChanges({
+        identity,
+        baseRevision: revision,
+        revision: revision + 1,
+        inserted: [],
+        updated: [],
+        removed: [],
+        orders: [],
+        ...fields,
+      });
+      expect(result.status).toBe('applied');
+      revision += 1;
+    };
+    expect(part()).toBeUndefined();
+    const before = derivationCountsForTesting(source);
+    change({ updated: [ramp('n500', 'faded')] });
+    expect(part()).toEqual({ layer: true, effect: false });
+    const after = derivationCountsForTesting(source);
+    expect([after.full - before.full, after.leaves - before.leaves]).toEqual([0, 1]);
+    change({ updated: [child('n500', 'faded')] });
+    expect(part()).toBeUndefined();
+    change({ updated: [ramp('n500', 'faded')] });
+    change({ updated: [{ ...root, opacity: 0.4 }] });
+    expect(part()).toEqual({ layer: true, effect: false });
+    change({
+      removed: ['n500'],
+      orders: [
+        { parentId: 'faded', children: many.map(({ id }) => id).filter((id) => id !== 'n500') },
+      ],
+    });
+    expect(part()).toBeUndefined();
+  });
+});
+
+describe('V-135 one set ahead (A09)', () => {
+  /** Moves the view away from everything the scenes of this file hold, or back. */
+  const look = (h: Harness, away: boolean) =>
+    h.service.setCamera({ position: { x: away ? 5_000 : 0, y: 0 }, zoom: 1 });
+  const askedFor = async (h: Harness) => {
+    const batch = await h.take();
+    return { batch, sets: sets(batch) };
+  };
+
+  it.each([
+    ['layer-paint', LAYER_RAMP],
+    ['effect-paint', EFFECT_RAMP],
+    ['effect-paint', BOTH_RAMPS],
+  ] as const)('asks for %s after a frame, and holds nothing later', async (set, nodes) => {
+    const h = await settled();
+    look(h, true);
+    h.show(nodes);
+    expect(await h.take()).toEqual([]);
+    expect(h.frame().submitted).toBe(1);
+    const { batch, sets: asked } = await askedFor(h);
+    expect(asked).toEqual({ [set]: SET });
+    await resolveAll(batch);
+    // No frame was held, so none is asked for; and there is no second set ahead.
+    expect(h.clock.asked).toBe(false);
+    expect(pipelines(h)).toBe(136);
+    h.backend.invalidate({ reason: 'scene' });
+    expect(h.frame().submitted).toBe(1);
+    expect(await h.take()).toEqual([]);
+    look(h, false);
+    expect(h.frame().submitted).toBe(nodes === BOTH_RAMPS ? 0 : 1);
+    expect((await askedFor(h)).sets).toEqual(nodes === BOTH_RAMPS ? { 'layer-paint': SET } : {});
+    expect(h.codes()).toEqual([]);
+  });
+
+  it('waits for the last group, and holds a frame that comes before the set', async () => {
+    const h = start({ images: true });
+    await h.base();
+    look(h, true);
+    h.show(EFFECT_RAMP);
+    expect(h.frame().submitted).toBe(1);
+    for (const group of GROUPS) {
+      const { batch, sets: asked } = await askedFor(h);
+      expect(Object.keys(asked), group).toEqual(['other']);
+      await resolveAll(batch);
+    }
+    const { batch, sets: asked } = await askedFor(h);
+    expect(asked).toEqual({ 'effect-paint': SET });
+    look(h, false);
+    expect(h.frame().submitted).toBe(0);
+    expect(await h.take()).toEqual([]);
+    await resolveAll(batch);
+    expect(h.clock.asked).toBe(true);
+    expect(h.frame().submitted).toBe(1);
+  });
+
+  it('is not made ahead after a set was asked for, also on another page', async () => {
+    const h = await settled();
+    h.show(LAYER_RAMP);
+    h.frame();
+    await h.release();
+    expect(h.frame().submitted).toBe(1);
+    look(h, true);
+    h.show(EFFECT_RAMP);
+    expect(h.frame().submitted).toBe(1);
+    expect(await h.take()).toEqual([]);
+    look(h, false);
+    expect(h.frame().submitted).toBe(0);
+    expect((await askedFor(h)).sets).toEqual({ 'effect-paint': SET });
+  });
+
+  it('nothing is made for a page without one, or for a malformed part', async () => {
+    const h = await settled();
+    look(h, true);
+    h.show([...SCENES.paint, ...SCENES.layer.slice(1), ...SCENES.effect.slice(1)]);
+    expect(h.frame().submitted).toBe(1);
+    expect(await h.take()).toEqual([]);
+    const prepare = h.service.prepare.bind(h.service);
+    for (const paintedLayers of [null, 1, {}, { layer: 'yes', effect: 1 }]) {
+      h.service.prepare = (next) => ({ ...prepare(next)!, paintedLayers }) as never;
+      h.backend.invalidate({ reason: 'scene' });
+      expect(h.frame().submitted, JSON.stringify(paintedLayers)).toBe(1);
+      expect(await h.take()).toEqual([]);
+    }
+  });
+
+  it('is layer-paint for an effect layer when the effect group failed', async () => {
+    const h = start({ images: true });
+    await h.base();
+    look(h, true);
+    h.show(EFFECT_RAMP);
+    expect(h.frame().submitted).toBe(1);
+    for (const group of GROUPS) {
+      const batch = await h.take();
+      if (group === 'effect') await rejectOne(batch, 0);
+      else await resolveAll(batch);
+    }
+    const { batch, sets: asked } = await askedFor(h);
+    expect(asked).toEqual({ 'layer-paint': SET });
+    await resolveAll(batch);
+    look(h, false);
+    expect(h.frame().submitted).toBe(1);
+    expect(await h.take()).toEqual([]);
+  });
+
+  it('a failure is reported when it happens', async () => {
+    const h = await settled();
+    look(h, true);
+    h.show(LAYER_RAMP);
+    h.frame();
+    await rejectOne(await h.take());
+    expect(h.codes()).toEqual([DIAGNOSTIC_CODES.PAINT_UNAVAILABLE]);
+    expect(h.clock.asked).toBe(false);
+  });
+
+  it('a disposal while it is pending keeps nothing; a recovered device makes it again', async () => {
+    const gone = await settled();
+    look(gone, true);
+    gone.show(LAYER_RAMP);
+    gone.frame();
+    const batch = await gone.take();
+    gone.backend.dispose();
+    await resolveAll(batch);
+    expect(gone.live()).toBe(0);
+    expect(gone.codes()).toEqual([DIAGNOSTIC_CODES.DISPOSAL_COMPLETED]);
+
+    const h = await settled();
+    look(h, true);
+    h.show(LAYER_RAMP);
+    h.frame();
+    await h.release();
+    h.installed.loseDevice();
+    await settle();
+    await h.release();
+    await h.release();
+    expect(h.frame().submitted).toBe(1);
+    for (let index = 0; index < GROUPS.length; index += 1) await h.release();
+    expect((await askedFor(h)).sets).toEqual({ 'layer-paint': SET });
+  });
+});
+
 /**
- * V135-K6: the budget is 5 MiB of the browser's shader cache for an empty document, which a unit
+ * V135-K6: the budget is 5,200,000 bytes of the browser's shader cache for an empty document, which a unit
  * test cannot measure. This is a rough guard over the shader text of the pipelines created up
  * front.
  */
-// 1,536,804 characters when written; 5,242,880 / 4,385,664 of that, the bytes measured for these
+// 1,536,804 characters when written; 5,200,000 / 4,385,664 of that, the bytes measured for these
 // pipelines on the main PC (docs/evidence/v135/record.md), rounded down.
-const MOST_CHARACTERS = 1_837_185;
+const MOST_CHARACTERS = 1_822_159;
 describe('V-135 shader text created up front (A05)', () => {
-  it('stays below the text that would fill 5 MiB; if not, run `pnpm test:v64-first-draw`', async () => {
+  it('stays below the text that would fill the budget; if not, run `pnpm test:v64-first-draw`', async () => {
     const h = start({ images: true });
     const characters = new Map<unknown, number>();
     let sum = 0;

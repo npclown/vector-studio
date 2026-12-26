@@ -13,6 +13,7 @@ import type {
   MeshReceiptResource,
   MeshRecordRange,
   MeshResourceId,
+  PaintedLayers,
   PrimitiveDraw,
   PrimitivePacket,
   PrimitiveReceipt,
@@ -1192,6 +1193,8 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
   /** V135-K1: the paint sets of layers, and how a staged scene asks for the ones it needs. */
   readonly #layerPaint: LayerPaintSets;
   readonly #requestLayerPaint: ((group: LayerPaintGroup, base: LayerPaintBase) => void) | null;
+  /** V135-K7: what the last submitted packet says of the page; null for nothing. */
+  #paintedLayers: PaintedLayers | null = null;
   readonly meshPipelineAvailable: boolean;
   get clipPipelineAvailable(): boolean {
     return this.#clip !== null;
@@ -1510,6 +1513,7 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
     this.#effect = state.effect ?? this.#effect;
     this.#blend = state.blend ?? this.#blend;
     this.#pending.delete(group);
+    this.#requestLayerPaintAhead();
   }
 
   /** V71-K3c: requested trims are done; a set is null when its creation failed. */
@@ -1613,6 +1617,32 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
       waits = true;
     }
     return waits;
+  }
+
+  /**
+   * V135-K7: after a submitted frame and the last group, asks for one set the page may need when
+   * its view moves. Never for a second one: with both, a page is over the browser's cache limit.
+   */
+  #requestLayerPaintAhead(): void {
+    const sets = this.#layerPaint;
+    const pending = this.#pending;
+    const page = this.#paintedLayers;
+    if (
+      page === null ||
+      this.#requestLayerPaint === null ||
+      this.#paint === null ||
+      this.#layer === null ||
+      sets['layer-paint'] !== undefined ||
+      sets['effect-paint'] !== undefined ||
+      pending.has('layer-paint') ||
+      pending.has('effect-paint') ||
+      DEFERRED_PIPELINE_GROUPS.some((group) => pending.has(group))
+    ) {
+      return;
+    }
+    const group = page.effect && this.#effect !== null ? 'effect-paint' : 'layer-paint';
+    pending.add(group);
+    this.#requestLayerPaint(group, { clip: this.#clip, paint: this.#paint, layer: this.#layer });
   }
 
   /**
@@ -1759,6 +1789,18 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
   }
 
   public submitPrimitivePacket(packet: PrimitivePacket): PrimitiveSubmitResult {
+    const result = this.#submitCaptured(packet);
+    if (result.status === 'submitted') {
+      const page: Partial<PaintedLayers> | null | undefined = packet.paintedLayers;
+      const effect = page?.effect === true;
+      const layer = page?.layer === true;
+      this.#paintedLayers = effect || layer ? { effect, layer } : null;
+      this.#requestLayerPaintAhead();
+    }
+    return result;
+  }
+
+  #submitCaptured(packet: PrimitivePacket): PrimitiveSubmitResult {
     const request = this.#capture;
     this.#capture = undefined;
     if (request === undefined) return this.#submit(packet, null);

@@ -1,21 +1,29 @@
-/* global performance, navigator, GPU, GPUAdapter, GPUDevice, GPUCanvasContext, GPUQueue */
+/* global performance, navigator, URL, GPU, GPUAdapter, GPUDevice, GPUCanvasContext, GPUQueue */
 import { chromium } from '@playwright/test';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import process from 'node:process';
 import { setTimeout } from 'node:timers/promises';
+
+import { storeDocument } from './first-draw-documents.mjs';
+import { shaderCache } from './shader-cache.mjs';
 
 // V-59: when does the studio canvas first draw, and what does it wait for? Opens the studio of a
 // running next-host in a new, temporary browser profile (so no shader cache), records the WebGPU
 // calls of the page, then opens it again in the same profile. Prints one JSON line per open; all
 // times are ms since the navigation started. Usage:
 //   node tooling/measure-first-draw.mjs [--url http://127.0.0.1:4194/] [--channel chrome,msedge]
-//     [--runs 3] [--detail] [--cache-kb 65536] [--browser-args '...']
+//     [--runs 3] [--detail] [--document both] [--edit] [--then-empty] [--browser-args '...']
 // Without --channel it runs Playwright's Chromium (or the executable FIRST_DRAW_CHROMIUM names)
-// headless on SwiftShader; times then only show the order of the work. `--detail` adds every pipeline's label, start and duration.
-// `--cache-kb` sets the size of the browser's shader caches (6 MiB a site by default) and prints, on a
-// line of its own, how many entries and bytes the profile's WebGPU shader cache held on disk when the browser closed.
+// headless on SwiftShader; times then only show the order of the work. `--detail` adds every
+// pipeline's label, start and duration. When the browser has closed, one more line says how many
+// entries and bytes the profile's WebGPU shader cache holds on disk (V-135, K6).
+//   --document  opens a stored document of first-draw-documents.mjs instead of an empty one. It is
+//     stored first by a page without WebGPU, so the profile still has no shader.
+//   --edit  after the first drawing, adds a shadow to the gradient of the document `plain` and
+//     prints `editDrawn`: ms from the click to the drawing with it.
+//   --then-empty  opens an empty document last, in the same profile.
 const option = (name, fallback) => {
   const at = process.argv.indexOf(`--${name}`);
   return at < 0 ? fallback : process.argv[at + 1];
@@ -24,23 +32,11 @@ const url = option('url', 'http://127.0.0.1:4194/');
 const channels = option('channel', '').split(',');
 const runs = Number(option('runs', '1'));
 const detail = process.argv.includes('--detail');
-const cacheKb = option('cache-kb', '');
-const cacheArgs = [
-  ...(cacheKb === '' ? [] : [`--gpu-disk-cache-size-kb=${cacheKb}`]),
-  ...option('browser-args', '').split(' ').filter(Boolean),
-];
-
-/**
- * The entries of the profile's WebGPU shader cache and their bytes, from the header of its index
- * (Chromium's `IndexHeader`, net/disk_cache/blockfile/disk_format.h), or null without one.
- */
-function shaderCache(profile) {
-  const file = path.join(profile, 'Default', 'DawnWebGPUCache', 'index');
-  if (!existsSync(file)) return null;
-  const header = readFileSync(file);
-  if (header.readUInt32LE(0) !== 0xc103cac3) return null;
-  return { entries: header.readInt32LE(8), bytes: Number(header.readBigInt64LE(48)) };
-}
+const stored = option('document', '');
+const edit = process.argv.includes('--edit');
+const thenEmpty = process.argv.includes('--then-empty');
+const browserArgs = option('browser-args', '').split(' ').filter(Boolean);
+if (edit && stored !== 'plain') throw new Error('--edit needs --document plain.');
 
 /** Runs in the page before its scripts. */
 function instrument() {
@@ -91,19 +87,66 @@ function instrument() {
       log.submit = performance.now();
       queue.onSubmittedWorkDone().then(() => (log.drawn = performance.now()));
     }
+    // --edit: the first submission after the click whose pipelines are all there.
+    if (log.clicked && !log.edited && log.pipelines.every((p) => p.end !== null)) {
+      if (log.pipelines.length > log.beforeClick) {
+        log.edited = true;
+        queue.onSubmittedWorkDone().then(() => (log.editDrawn = performance.now()));
+      }
+    }
     return result;
   });
 }
 
-async function open(context) {
+/** Stores the document from a page that has no WebGPU, so that nothing is compiled. */
+async function store(context) {
+  const page = await context.newPage();
+  await page.addInitScript(() =>
+    Object.defineProperty(Object.getPrototypeOf(navigator), 'gpu', { value: undefined }),
+  );
+  await page.goto(url);
+  await storeDocument(page, stored);
+  await page.close();
+}
+
+/** Adds a shadow to the gradient shape: ms from the click to the end of its drawing. */
+async function addShadow(page) {
+  await page.waitForTimeout(500);
+  await page.getByText('gradient', { exact: true }).first().click();
+  const button = page.getByTestId('effects-add-shadow');
+  await button.waitFor();
+  await page.waitForTimeout(300);
+  const time = await button.evaluate(async (element) => {
+    const log = globalThis.__firstDraw;
+    log.beforeClick = log.pipelines.length;
+    log.clicked = performance.now();
+    element.click();
+    while (log.editDrawn === undefined) {
+      await new Promise((resolve) => globalThis.requestAnimationFrame(resolve));
+    }
+    return log.editDrawn - log.clicked;
+  });
+  // The next open must find the document without it.
+  await page.getByTestId('undo').click();
+  await page.waitForTimeout(1_500);
+  return time;
+}
+
+async function open(context, address = url) {
   const page = await context.newPage();
   await page.addInitScript(instrument);
-  await page.goto(url);
+  await page.goto(address);
   await page.waitForFunction(() => globalThis.__firstDraw.drawn !== undefined, undefined, {
     timeout: 120_000,
   });
   // Pipelines that finish after the first draw are counted too.
   await page.waitForFunction(() => globalThis.__firstDraw.pipelines.every((p) => p.end !== null));
+  if (stored !== '') {
+    // A set made ahead (V135-K7) is asked for after the others.
+    await page.waitForTimeout(500);
+    await page.waitForFunction(() => globalThis.__firstDraw.pipelines.every((p) => p.end !== null));
+  }
+  const editDrawn = edit && address === url ? await addShadow(page) : undefined;
   const log = await page.evaluate(() => globalThis.__firstDraw);
   await page.close();
   const { pipelines } = log;
@@ -119,6 +162,7 @@ async function open(context) {
     pipelineSum: round(pipelines.reduce((sum, p) => sum + p.end - p.start, 0)),
     firstSubmit: round(log.submit),
     firstDrawn: round(log.drawn),
+    ...(editDrawn === undefined ? {} : { editDrawn: round(editDrawn) }),
     ...(detail
       ? { list: pipelines.map((p) => [p.label, round(p.start), round(p.end - p.start)]) }
       : {}),
@@ -141,26 +185,34 @@ for (const channel of channels) {
               '--use-angle=swiftshader',
               '--enable-unsafe-swiftshader',
               '--enable-features=Vulkan',
-              ...cacheArgs,
+              ...browserArgs,
             ],
           }
-        : { channel, headless: false, args: cacheArgs }),
+        : { channel, headless: false, args: browserArgs }),
       viewport: { width: 1280, height: 900 },
     });
     try {
-      for (const profileState of ['new', 'reopened']) {
-        const result = await open(context);
+      if (stored !== '') await store(context);
+      // `persist=0` neither reads nor stores a file.
+      const empty = new URL(url);
+      empty.searchParams.set('persist', '0');
+      for (const profileState of ['new', 'reopened', ...(thenEmpty ? ['then empty'] : [])]) {
+        const result = await open(context, profileState === 'then empty' ? empty.href : url);
         console.log(
-          JSON.stringify({ browser: channel || 'swiftshader', run, profileState, ...result }),
+          JSON.stringify({
+            browser: channel || 'swiftshader',
+            run,
+            ...(stored === '' ? {} : { document: stored }),
+            profileState,
+            ...result,
+          }),
         );
         await setTimeout(500);
       }
     } finally {
       await context.close();
-      if (cacheKb !== '') {
-        const cache = shaderCache(profile);
-        console.log(JSON.stringify({ browser: channel || 'swiftshader', run, cacheKb, cache }));
-      }
+      const cache = shaderCache(profile);
+      console.log(JSON.stringify({ browser: channel || 'swiftshader', run, cache }));
       rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
     }
   }

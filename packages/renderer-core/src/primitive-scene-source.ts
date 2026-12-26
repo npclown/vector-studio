@@ -4,6 +4,7 @@ import type {
   RenderNodeSnapshot,
   SceneAffine,
   SceneBlendMode,
+  ScenePaint,
   SceneVersion,
 } from '@vector-studio/contracts';
 import type {
@@ -12,6 +13,7 @@ import type {
   MeshPacketPart,
   LayerEffectRecord,
   LayerPacketPart,
+  PaintedLayers,
   PrimitiveDraw,
   PrimitiveFrameSource,
   PrimitivePacket,
@@ -1052,6 +1054,14 @@ export class PrimitiveSceneSource implements PrimitiveFrameSource {
         ? {}
         : { clipNotices: Object.freeze(this.#maskNotices.slice(0, MASK_NOTICES_PER_PACKET)) }),
       ...(layersPart === null ? {} : { layers: layersPart }),
+      ...(derivation.paintedLeaves.layer + derivation.paintedLeaves.effect === 0
+        ? {}
+        : {
+            paintedLayers: Object.freeze({
+              layer: derivation.paintedLeaves.layer > 0,
+              effect: derivation.paintedLeaves.effect > 0,
+            }),
+          }),
       ...(textPart === null ? {} : { text: textPart }),
       ...(clip.records.length === 0
         ? {}
@@ -2598,7 +2608,24 @@ type Derivation = Readonly<{
   pathLayers: ReadonlyMap<string, LayerScope>;
   texts: Readonly<DerivedTexts>;
   leaves: ReadonlyMap<string, DerivedLeaf>;
+  /** V135-K7: how many leaves hold painted content in each kind of layer. */
+  paintedLeaves: Readonly<Record<keyof PaintedLayers, number>>;
 }>;
+
+/** V135-K7: the kind of layer a derived leaf's gradient or image lies in; null without one. */
+function paintedLayerOf(
+  leaf: DerivedPrimitive | DerivedPath,
+  layer: LayerScope | null | undefined,
+): keyof PaintedLayers | null {
+  if (layer == null || leaf.hidden || 'maskSource' in leaf) return null;
+  const { fill, stroke } = leaf.node.style;
+  const painted = (paint: ScenePaint | null | undefined) => paint != null && !isSceneColor(paint);
+  if (!painted(fill) && !painted(stroke?.color)) return null;
+  for (let scope: LayerScope | null = layer; scope !== null; scope = scope.parent) {
+    if (scope.effects !== undefined) return 'effect';
+  }
+  return 'layer';
+}
 
 function derivePrimitives(
   scene: RetainedSceneView,
@@ -2614,6 +2641,11 @@ function derivePrimitives(
   const pathLayers = new Map<string, LayerScope>();
   const texts: DerivedTexts = { leaves: [], held: false };
   const leaves = new Map<string, DerivedLeaf>();
+  const paintedLeaves = { layer: 0, effect: 0 };
+  const countPainted = (leaf: DerivedPrimitive | DerivedPath, layer: LayerScope | null) => {
+    const kind = paintedLayerOf(leaf, layer);
+    if (kind !== null) paintedLeaves[kind] += 1;
+  };
   const present = new Set<string>();
   let sequence = 0;
   const rootWorldVersion = Symbol.for('vector-studio.primitive-root-world');
@@ -2656,9 +2688,11 @@ function derivePrimitives(
       if (leaf.kind === 'primitive') {
         leaves.set(node.id, { kind: 'primitive', item, sequence, index: result.length });
         result.push(leaf.primitive);
+        countPainted(leaf.primitive, leafItem.layer);
       } else if (leaf.kind === 'path') {
         leaves.set(node.id, { kind: 'path', item, sequence, index: paths.length });
         paths.push(leaf.path);
+        countPainted(leaf.path, leafItem.layer);
         pathSequences.set(node.id, sequence);
         if (leafItem.layer !== null) pathLayers.set(node.id, leafItem.layer);
       } else {
@@ -2767,6 +2801,7 @@ function derivePrimitives(
     pathLayers,
     texts,
     leaves,
+    paintedLeaves,
   });
 }
 
@@ -3009,14 +3044,27 @@ function patchDerivation(
   let primitives: DerivedPrimitive[] | null = null;
   let paths: DerivedPath[] | null = null;
   let textLeaves: DerivedText[] | null = null;
+  const paintedLeaves = { ...previous.paintedLeaves };
+  const recount = <T extends DerivedPrimitive | DerivedPath>(
+    before: T,
+    after: T,
+    layer: LayerScope | null,
+  ) => {
+    const from = paintedLayerOf(before, layer);
+    const to = paintedLayerOf(after, layer);
+    if (from !== null) paintedLeaves[from] -= 1;
+    if (to !== null) paintedLeaves[to] += 1;
+  };
   for (const { leaf, node } of updates) {
     const output = deriveLeaf(node, leaf.item, leaf.sequence, cache, slots);
     if (output.kind === 'primitive') {
       primitives ??= [...previous.primitives];
       primitives[leaf.index] = output.primitive;
+      recount(previous.primitives[leaf.index]!, output.primitive, leaf.item.layer);
     } else if (output.kind === 'path') {
       paths ??= [...previous.paths];
       paths[leaf.index] = output.path;
+      recount(previous.paths[leaf.index]!, output.path, leaf.item.layer);
     } else {
       textLeaves ??= [...previous.texts.leaves];
       textLeaves[leaf.index] = output.text;
@@ -3027,6 +3075,7 @@ function patchDerivation(
     serial: scene.changeSerial,
     primitives: primitives ?? previous.primitives,
     paths: paths ?? previous.paths,
+    paintedLeaves,
     texts: textLeaves === null ? previous.texts : Object.freeze({ leaves: textLeaves, held: true }),
   });
 }
