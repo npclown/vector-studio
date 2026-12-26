@@ -129,9 +129,12 @@ describe('M8-A01 editor-core re-exports its model and contracts reach', () => {
       'layoutGridLines',
       // V-122 (nested instances, V122-U6): the keys the override commands take.
       'overridePath',
+      // V-131 (polygons and arcs, S5).
+      'shownArc',
       'splitOverridePath',
       'starExtension',
       'svgToFragment',
+      'withShownArc',
     ]);
     const others = new Set([...(await runtimeKeys(MODEL)), ...(await runtimeKeys(CONTRACTS))]);
     expect(own.filter((name) => others.has(name))).toEqual(keys);

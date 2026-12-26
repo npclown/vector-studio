@@ -104,7 +104,7 @@ const AT_17A2B0A: Readonly<Record<'editor-core' | 'react' | 'ui', readonly strin
 const REEXPORTS: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
   // V-122 (V122-U6): the keys of the override commands, from the model.
   'editor-core': ['overridePath', 'splitOverridePath'],
-  react: ['extensionCommand', 'overridePath', 'splitOverridePath'],
+  react: ['extensionCommand', 'overridePath', 'shownArc', 'splitOverridePath', 'withShownArc'],
   ui: [],
 };
 
@@ -113,6 +113,11 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
   'editor-core': [
     // V-78 adds the auto layout patch of `setLayout`.
     'AutoLayoutPatch',
+    // V-131 (polygons and arcs) adds the values that an arc shows.
+    'ArcRecipe',
+    'ArcValues',
+    'shownArc',
+    'withShownArc',
     'LayoutLimitsPatch',
     // V-129 adds the answer of `booleanState`.
     'BooleanState',
@@ -202,6 +207,8 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'isImageFile',
     'isSvgFile',
     'overridePath',
+    'shownArc',
+    'withShownArc',
     'pickImageFiles',
     'placeImageFiles',
     'placeImagesFromPicker',

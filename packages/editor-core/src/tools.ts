@@ -94,7 +94,7 @@ import {
   type ValueIndex,
 } from './snap.js';
 import { contentBox, hasInnerContentBox } from './content-box.js';
-import { freehandPath, freehandPreview, polygonPath, type PathData } from './freehand.js';
+import { freehandPath, freehandPreview, type PathData } from './freehand.js';
 import { childrenOf, documentTree, isAncestor, isContainer, scopeAbove, spaceOf } from './tree.js';
 import type {
   DocumentCommand,
@@ -930,11 +930,11 @@ export function createPencilTool(options: DrawOptions = {}): Tool {
 export type PolygonSides = Readonly<{ get(): number; set(sides: number): void }>;
 
 /**
- * V-40 (contract section 4): the polygon tool. A drag from a to b creates a closed regular
- * polygon path that fills the box between them (`polygonPath`), first vertex at the top; Shift
- * makes the box square and Alt centres it on a (V-47 contract, section 2). ArrowUp and ArrowDown
- * during the drag add or remove a side, and the count stays for the next polygon (the session's
- * `polygonSides`). Escape cancels the drag.
+ * V-40 (contract section 4): the polygon tool. A drag from a to b creates a closed regular polygon
+ * path that fills the box between them, first vertex at the top, and keeps its number of sides as
+ * its `shape` (`createShape`, V-131 contract, T1); Shift makes the box square and Alt centres it
+ * on a (V-47 contract, section 2). ArrowUp and ArrowDown during the drag add or remove a side, and
+ * the count stays for the next polygon (the session's `polygonSides`). Escape cancels the drag.
  */
 export function createPolygonTool(sides: PolygonSides, options: DrawOptions = {}): Tool {
   let drag: {
@@ -949,8 +949,7 @@ export function createPolygonTool(sides: PolygonSides, options: DrawOptions = {}
   function show(context: ToolContext): void {
     if (drag === null) return;
     const box = dragBox(drag.start, drag.end, drag.last?.modifiers ?? { shift: false, alt: false });
-    const data = polygonPath(box, sides.get());
-    if (data === null) {
+    if (!(box.width > 0) || !(box.height > 0)) {
       if (drag.id !== null) {
         context.gesture.replace([]);
         drag.id = null;
@@ -958,10 +957,9 @@ export function createPolygonTool(sides: PolygonSides, options: DrawOptions = {}
       return;
     }
     const command = (parent: string | null): DocumentCommand => ({
-      type: 'createPath',
-      name: 'Polygon',
-      verbs: data.verbs,
-      points: data.points,
+      type: 'createShape',
+      frame: box,
+      shape: { kind: 'polygon', sides: sides.get() },
       // A shape like the rectangle and ellipse: their default fill and no stroke.
       fill: DEFAULT_RECTANGLE_FILL,
       stroke: null,

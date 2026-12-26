@@ -15,6 +15,8 @@ export {
   type LayoutGridLine,
 } from './layout-grid.js';
 export { joinedDashes } from './joined-dashes.js';
+// V-131 contract, S5: the values of an arc as a person sees them, and back.
+export { shownArc, withShownArc, type ArcRecipe, type ArcValues } from './shape-recipe.js';
 export { starExtension, type StarCreateArgs } from './star.js';
 export { extensionCommand, type ExtensionCommandBuilder } from './extension-command.js';
 /**

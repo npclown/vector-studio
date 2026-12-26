@@ -3,7 +3,8 @@ import type { PathData, PathNodeV8, PathVerb, ShapeRecipe } from '@vector-studio
 // V-131 contract (docs/plans/viz-v131-editable-polygons-arcs-contract.md): the generator G of
 // section 4, which writes the path of a recipe, and the shown values of an arc (S5).
 
-type ArcRecipe = Extract<ShapeRecipe, { kind: 'arc' }>;
+/** The recipe of a part of an ellipse. */
+export type ArcRecipe = Extract<ShapeRecipe, { kind: 'arc' }>;
 /** The values of an arc as the panel and the handles show them. */
 export type ArcValues = Readonly<{ start: number; sweep: number; ratio: number }>;
 
@@ -193,7 +194,7 @@ function flippedStart(start: number, sweep: number, { flipX, flipY }: ShapeRecip
   if (flipX && flipY) return normalizeDegrees(start + 180);
   if (flipX) return normalizeDegrees(180 - start - sweep);
   if (flipY) return normalizeDegrees(360 - start - sweep);
-  return start;
+  return normalizeDegrees(start);
 }
 
 /** The values of the region an arc draws, after its flips (S5). */
@@ -202,7 +203,7 @@ export function shownArc(shape: ArcRecipe): ArcValues {
   return { start: flippedStart(start, sweep, shape), sweep, ratio };
 }
 
-/** The recipe with the flips of `shape` that shows `shown` (S5). */
+/** The recipe with the flips of `shape` that shows `shown`, whose start may be any angle (S5). */
 export function withShownArc(shape: ArcRecipe, shown: ArcValues): ArcRecipe {
   const { sweep, ratio } = shown;
   return { ...shape, start: flippedStart(shown.start, sweep, shape), sweep, ratio };
