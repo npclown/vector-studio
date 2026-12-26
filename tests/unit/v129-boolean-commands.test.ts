@@ -20,7 +20,15 @@ import { boundsOf } from '../../packages/editor-core/src/hit-test.js';
 import { mulberry32 } from '../support/boolean-oracle.js';
 import { destructiveBoolean } from '../support/e41-destructive-boolean.js';
 import { makeAsset } from '../support/v32-images.js';
-import { documentOf, instance, nodeOf, ok, oneStep, symbol } from '../support/v122-nested.js';
+import {
+  documentOf,
+  fails,
+  instance,
+  nodeOf,
+  ok,
+  oneStep,
+  symbol,
+} from '../support/v122-nested.js';
 import {
   after,
   box,
@@ -340,13 +348,20 @@ describe('V129-E2 the operation', () => {
     expect(nodeOf(editor, 'b1')).toMatchObject({ name: 'Subtract', opacity: 0.5 });
     set(editor, { op: 'subtract', opacity: 0.75 });
     expect(nodeOf(editor, 'b1')).toMatchObject({ name: 'Subtract', opacity: 0.75 });
-    // An unknown operation fails at `op`, not at a name.
+    // Nor does it when the name is another operation's, as after a change before V-130.
+    const stale = named('subtract', 'Union');
+    set(stale, { op: 'subtract', opacity: 0.5 });
+    expect(nodeOf(stale, 'b1')).toMatchObject({ name: 'Union', opacity: 0.5 });
+    ok(stale, { type: 'setNodeProps', id: 'b1', props: { op: 'subtract' } });
+    expect(nodeOf(stale, 'b1')).toMatchObject({ name: 'Union' });
+    // An unknown operation fails at `op`, not at a name, and changes nothing.
     const wrong = { type: 'setNodeProps', id: 'b1', props: { op: 'xor' } } as unknown;
-    const document = documentOf(named('union', 'Union'));
-    expect(failure(edit(document, wrong as DocumentCommand))).toEqual([
+    fails(
+      named('union', 'Union'),
+      wrong as DocumentCommand,
       'document.invalid-field',
       '/nodes/b1/op',
-    ]);
+    );
   });
 });
 
