@@ -1,8 +1,4 @@
-import type {
-  RenderNodeSnapshot,
-  RenderChangeSet,
-  ScenePaint,
-} from '@vector-studio/contracts';
+import type { RenderNodeSnapshot, RenderChangeSet, ScenePaint } from '@vector-studio/contracts';
 import { DIAGNOSTIC_CODES } from '@vector-studio/contracts';
 import { describe, expect, it } from 'vitest';
 
