@@ -134,6 +134,12 @@ const CASES: Readonly<Record<string, Case>> = {
     build: strokeOf(40, { dash: { pattern: [60, 30], phase: 10 } }),
     transform: WIDE,
   },
+  // Beyond A08's list: a tile much larger than what is painted is drawn at a lower resolution.
+  'large-inside-stroke': {
+    build: strokeOf(250, { align: 'inside' }, { x: 0, y: 0, width: 1000, height: 700 }),
+    transform: SHEARED,
+  },
+  'miter-limit': { build: strokeOf(40, { miterLimit: 1000 }), transform: WIDE },
   text: { build: words },
   'fill-and-stroke': {
     build: (page, paint) => rect(page, INNER, paint, stroke(paint, 40)),

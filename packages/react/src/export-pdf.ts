@@ -201,7 +201,8 @@ function insideUnit(box: Box, kind: 'linear' | 'radial' | 'image'): boolean {
 function drawsAsPath(node: PathNode): boolean {
   const box = leafBox(node);
   if (box === null) return true;
-  return [node.fill, node.stroke?.color ?? null].every((paint: ScenePaint | null) => {
+  const line = node.stroke !== null && node.stroke.width > 0 ? node.stroke.color : null;
+  return [node.fill, line].every((paint: ScenePaint | null) => {
     if (paint === null || !('kind' in paint)) return true;
     const inverse = invert(paint.transform);
     // Such a paint draws nothing.

@@ -59,10 +59,11 @@ Linux container, no GPU: Chromium from Playwright (`M8_NEXT_HOST_CHROMIUM`), pyp
 
 | Check | Criterion | Result |
 | --- | --- | --- |
-| `vitest run tests/unit/v133-exports.test.ts` | A07, A09, A13 | 30 passed |
-| `pnpm test:v30-export v133-gradients` | A06, limit 2/255 | 36 passed with A08; PNG against `paintColorAt` at most 1.70/255 |
+| `vitest run tests/unit/v133-exports.test.ts` | A07, A09, A13 | 34 passed |
+| `pnpm test:v30-export v133-gradients` | A06, limit 2/255 | 40 passed with A08; PNG against `paintColorAt` at most 1.70/255 |
 | the same run | A08, limit 4/255 | SVG against PNG at most 3.98/255 for the angular scenes (a stop of alpha 0.5) and 4.00 for the diamond ones (rotated parent); no uncovered pixel; the slow diamonds change by at most 2.00/255 from pixel to pixel, limit 3 |
 | the same run, more than A08 asks | three cycles of `reflect` and `repeat`, limit 8/255 | SVG against PNG at most 4.00/255 |
+| the same run, more than A08 asks | a 250 px inside stroke of 1000 × 700 px, and a miter limit of 1,000, limit 4/255 | SVG against PNG at most 2.00/255 |
 | `V72_OUTPUT_DIR` files with `tooling/compare-export-pdf.py` | A09, limit 16/255 | 26 of 26 scenes pass; `gradients-angular` 3.0/255, `gradients-diamond` 11.0/255 |
 
 - Between 4 and 8 px from an angular centre A08 allows 8/255 in this comparison (amended 2026-12-27); the worst there is 6.91/255 (a stop of alpha 0.5). The measurements behind the change are in the [contract's record](../../plans/viz-v133-angular-diamond-gradients-contract.md#13-record).

@@ -28,7 +28,15 @@ import {
   type Backdrop,
   type BackdropPlan,
 } from './export-backdrops.js';
-import { contentBox, effectReach, growBox, mapBox, pointsBox, type Box } from './export-boxes.js';
+import {
+  contentBox,
+  effectReach,
+  growBox,
+  mapBox,
+  pointsBox,
+  strokeBox,
+  type Box,
+} from './export-boxes.js';
 import { apply, boundsOfPoints, invertRigid, multiply } from './geometry.js';
 import {
   clampedRadii,
@@ -752,8 +760,10 @@ class SvgWriter {
   private stroke(stroke: PathStroke | null, geometry: ScenePathGeometry): string {
     if (stroke === null || !(stroke.width > 0)) return ' stroke="none"';
     let out = this.paint('stroke', stroke.color, () => {
-      const box = pointsBox(geometry);
-      return box === null ? null : growBox(box, strokeGrowth(stroke, undefined));
+      // An inside stroke is drawn under a clip path of the shape.
+      if (stroke.align === 'inside') return pointsBox(geometry);
+      const points = geometry.points.map((value) => Number(svgNumber(value)));
+      return strokeBox({ ...geometry, points }, stroke);
     });
     out += ` stroke-width="${svgNumber(stroke.width)}"`;
     out += ` stroke-linecap="${stroke.cap}" stroke-linejoin="${stroke.join}"`;

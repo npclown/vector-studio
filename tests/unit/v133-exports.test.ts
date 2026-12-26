@@ -249,8 +249,8 @@ describe('V133-A07 SVG', () => {
     const [fill, line, ...more] = patterns(svgOf(wide));
     expect(more).toEqual([]);
     expect(line!.matrix).toEqual(fill!.matrix);
-    // The stroke reaches 20 units around a side, 80 at a corner cut by the miter limit of 4.
-    expect(line!.tile[2]!).toBeGreaterThan(fill!.tile[2]! + (2 * 20) / 50);
+    // The stroke reaches 20 units past each side, in gradient units of 50 page units.
+    expect(line!.tile[2]!).toBeCloseTo((140 + 2 * (1 + 1.4)) / 50, 8);
     const twice = editor();
     rectangle(twice, paint);
     rectangle(twice, paint);
@@ -290,6 +290,62 @@ describe('V133-A07 SVG', () => {
       expect(svg.includes('stroke-dasharray="8 4" stroke-dashoffset="2"')).toBe('dash' in extra);
       expect(svg.includes('stroke-width="20"')).toBe('align' in extra);
     }
+  });
+});
+
+describe('V133-X2 the tile of a stroke', () => {
+  /** The box, in page units about the shape's corner, that the stroke's tile covers. */
+  const reach = (command: object, paint: object) => {
+    const target = editor();
+    ok(target, { ...command, stroke: paint } as Command);
+    const { tile, matrix } = patterns(svgOf(target))[0]!;
+    const [x, y, width, height] = tile as [number, number, number, number];
+    const [a, , , d, e, f] = matrix as [number, number, number, number, number, number];
+    const margin = 1 + Math.max(width * a - 2, height * d - 2) / 102;
+    return [
+      a * x + e + margin,
+      d * y + f + margin,
+      a * (x + width) + e - margin,
+      d * (y + height) + f - margin,
+    ];
+  };
+  const box = { type: 'createRectangle', frame: { x: 0, y: 0, width: 100, height: 60 } };
+  const path = (points: readonly number[], closed = false) => ({
+    type: 'createPath',
+    verbs: ['move', 'line', 'line', ...(closed ? ['close'] : [])],
+    points,
+    fill: null,
+  });
+  const paint = gradient('angular');
+  const close = (found: readonly number[], wanted: readonly number[]) =>
+    found.forEach((value, at) => expect(value, String(found)).toBeCloseTo(wanted[at]!, 3));
+
+  it.each([4, 1000])(
+    'ends at the corners of a rectangle with a miter limit of %d',
+    (miterLimit) => {
+      const at = (extra: object) => reach(box, stroke(paint, 20, { miterLimit, ...extra }));
+      close(at({}), [-10, -10, 110, 70]);
+      close(at({ align: 'outside' }), [-20, -20, 120, 80]);
+      close(at({ align: 'inside' }), [0, 0, 100, 60]);
+    },
+  );
+
+  it('holds the tip of a sharp miter, unless the limit cuts it', () => {
+    // The corner at (100, 10) has a half angle of atan(1 / 10): the miter reaches 100.5 units.
+    const sharp = path([0, 0, 100, 10, 0, 20]);
+    const tip = 100 + 10 * Math.sqrt(101);
+    const most = (extra: object) => reach(sharp, stroke(paint, 20, extra))[2];
+    expect(most({ miterLimit: 11 })).toBeCloseTo(tip, 2);
+    expect(most({ miterLimit: 10 })).toBeCloseTo(110, 2);
+    expect(most({ miterLimit: 11, join: 'round' })).toBeCloseTo(110, 2);
+  });
+
+  it('holds the tip at the start of a closed path only', () => {
+    const points = [100, 10, 0, 20, 0, 0];
+    const most = (closed: boolean) =>
+      reach(path(points, closed), stroke(paint, 20, { miterLimit: 11 }))[2];
+    expect(most(true)).toBeCloseTo(100 + 10 * Math.sqrt(101), 2);
+    expect(most(false)).toBeCloseTo(110, 2);
   });
 });
 
@@ -528,6 +584,10 @@ describe('V133-A09 PDF', () => {
       expect(pdf).toMatch(/\/R\d+ Do/);
       expect(pdf).not.toMatch(/\/Shading|\/Pattern/);
     }
+    // A stroke without a width draws nothing, so it changes nothing.
+    const bare = editor();
+    rectangle(bare, BLACK, { stroke: stroke(paint, 0) });
+    expect(await pdfText(bare)).not.toContain('/Subtype /Image');
     // The other kinds keep their shading.
     const target = editor();
     rectangle(target, gradient('radial'));
