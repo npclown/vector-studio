@@ -1,4 +1,4 @@
-import type { DocumentV8, NodeV8 } from '@vector-studio/model';
+import type { BooleanNode, DocumentV8, NodeV8 } from '@vector-studio/model';
 import { describe, expect, it } from 'vitest';
 import {
   ExpansionCache,
@@ -99,6 +99,16 @@ describe('V129-I1 the copies of a boolean are those of a group', () => {
     expect(nodes.a!.visible).toBe(false);
     // The frame still fits it (S2).
     expect(nodes.b1!.frame).toEqual(document.nodes.b1!.frame);
+  });
+
+  it('hold the name that follows a change of operation (V129-A19)', () => {
+    const base = COMPONENT();
+    const source = documentWith(base);
+    const b1 = source.nodes.b1 as BooleanNode;
+    const start = { ...source, nodes: { ...source.nodes, b1: { ...b1, name: 'Subtract' } } };
+    expect(b1.op).toBe('subtract');
+    const changed = after(start, { type: 'setNodeProps', id: 'b1', props: { op: 'intersect' } });
+    expect(copies(changed).b1).toMatchObject({ op: 'intersect', name: 'Intersect' });
   });
 
   it('take part in the auto layout of the component as one layer', () => {

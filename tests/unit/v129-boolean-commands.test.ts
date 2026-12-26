@@ -20,7 +20,15 @@ import { boundsOf } from '../../packages/editor-core/src/hit-test.js';
 import { mulberry32 } from '../support/boolean-oracle.js';
 import { destructiveBoolean } from '../support/e41-destructive-boolean.js';
 import { makeAsset } from '../support/v32-images.js';
-import { documentOf, instance, nodeOf, ok, oneStep, symbol } from '../support/v122-nested.js';
+import {
+  documentOf,
+  fails,
+  instance,
+  nodeOf,
+  ok,
+  oneStep,
+  symbol,
+} from '../support/v122-nested.js';
 import {
   after,
   box,
@@ -47,6 +55,12 @@ const ROW = {
   counterAlign: 'start',
 };
 const OPS: readonly BooleanOp[] = ['union', 'subtract', 'intersect', 'exclude'];
+const NAMES = {
+  union: 'Union',
+  subtract: 'Subtract',
+  intersect: 'Intersect',
+  exclude: 'Exclude',
+} as const;
 const gradient = (transform: Gradient['transform'], kind: 'linear' | 'radial' = 'linear') => ({
   kind,
   transform,
@@ -146,13 +160,12 @@ describe('V129-E1 booleanNodes', () => {
       expect(made.pages).toEqual(group.pages);
       expect(made.pages[0]!.children).toEqual(['under', 'between', 'n1', 'over']);
       for (const id of ['a', 'b']) expect(made.nodes[id]).toEqual(group.nodes[id]);
-      const names = { union: 'Union', subtract: 'Subtract', intersect: 'Intersect' };
       expect(boolNode(made, 'n1')).toEqual({
         ...group.nodes.n1,
         ...STYLE,
         type: 'boolean',
         op,
-        name: { ...names, exclude: 'Exclude' }[op],
+        name: NAMES[op],
       });
     }
   });
@@ -290,6 +303,65 @@ describe('V129-E2 the operation', () => {
     expect(
       failure(edit(document, { type: 'setNodeProps', id: 'a', props: { op: 'union' } })),
     ).toEqual(['editor.invalid-command', '/props/op']);
+  });
+
+  it('gives its default name to the boolean, whose typed name stays (V129-A19)', () => {
+    const named = (op: BooleanOp, name: string) => {
+      const document = documentWith({ b1: two() });
+      const node = { ...boolNode(document, 'b1'), op, name };
+      return editorOn({ ...document, nodes: { ...document.nodes, b1: node } });
+    };
+    const set = (editor: Editor, props: Record<string, unknown>) =>
+      oneStep(editor, { type: 'setNodeProps', id: 'b1', props });
+    for (const from of OPS) {
+      for (const op of OPS.filter((other) => other !== from)) {
+        const editor = named(from, NAMES[from]);
+        const before = nodeOf(editor, 'b1');
+        // `oneStep` undoes and redoes the step.
+        set(editor, { op });
+        expect(nodeOf(editor, 'b1'), `${from} to ${op}`).toEqual({
+          ...before,
+          op,
+          name: NAMES[op],
+        });
+        ok(editor, { type: 'undo' });
+        expect(nodeOf(editor, 'b1')).toEqual(before);
+
+        // Typed names, one in another case, and the default name of another operation.
+        const other = OPS.find((entry) => entry !== from && entry !== op)!;
+        for (const name of ['Ring', NAMES[from].toLowerCase(), `${NAMES[from]} `, NAMES[other]]) {
+          const typed = named(from, name);
+          set(typed, { op });
+          expect(nodeOf(typed, 'b1')).toMatchObject({ op, name });
+        }
+        // A name in the command is taken, also the one the boolean has.
+        for (const name of ['Ring', NAMES[from]]) {
+          const given = named(from, NAMES[from]);
+          set(given, { op, name });
+          expect(nodeOf(given, 'b1')).toMatchObject({ op, name });
+        }
+      }
+    }
+    // Beside another prop: a new operation renames, the same one does not.
+    const editor = named('union', 'Union');
+    set(editor, { op: 'subtract', opacity: 0.5 });
+    expect(nodeOf(editor, 'b1')).toMatchObject({ name: 'Subtract', opacity: 0.5 });
+    set(editor, { op: 'subtract', opacity: 0.75 });
+    expect(nodeOf(editor, 'b1')).toMatchObject({ name: 'Subtract', opacity: 0.75 });
+    // Nor does it when the name is another operation's, as after a change before V-130.
+    const stale = named('subtract', 'Union');
+    set(stale, { op: 'subtract', opacity: 0.5 });
+    expect(nodeOf(stale, 'b1')).toMatchObject({ name: 'Union', opacity: 0.5 });
+    ok(stale, { type: 'setNodeProps', id: 'b1', props: { op: 'subtract' } });
+    expect(nodeOf(stale, 'b1')).toMatchObject({ name: 'Union' });
+    // An unknown operation fails at `op`, not at a name, and changes nothing.
+    const wrong = { type: 'setNodeProps', id: 'b1', props: { op: 'xor' } } as unknown;
+    fails(
+      named('union', 'Union'),
+      wrong as DocumentCommand,
+      'document.invalid-field',
+      '/nodes/b1/op',
+    );
   });
 });
 
