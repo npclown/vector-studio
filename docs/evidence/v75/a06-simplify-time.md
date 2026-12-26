@@ -64,6 +64,15 @@ Test of commit 62ad2fd, cloud container (4 cores, Node 24.22.1). Median ratio of
 
 The whole suite passed each time: 439 files and 10,331 tests, 4 files and 20 tests skipped. (3): the middle median is 9.39 against 3 × 3.09 = 9.27, 1% apart (25% allowed); lines and the wide tolerance do not reach the bound at that factor, as V75-Q6 says. The middle median of the curves over (1) and (2) is 3.09 (at most 4.5 asked). The highest single round is now 4.95. (4): jobs 7 and 8 above, and the first Windows CI run of the pull request (2e9e589, [job](https://github.com/npclown/vector-studio/actions/jobs/160736820954)) passed with 2.99 for the curves (2.76 to 3.40, 1,534 to 1,861 ms), 0.79 for lines and 0.87 for the wide tolerance.
 
-## The P1 runner aggregate test
+## Other tests that slow CI machines stopped
 
-`tests/unit/p1-runner-aggregate.test.ts` failed once in the same weeks (run 51889513555, 2026-12-26), at vitest's default limit of 5 s per test. The cause is a different one: it has no time bound of its own, each of its tests writes and reads about 40 folders of small files, and in that run all ten tests of the file took 19 s together, against 0.5 s in the cloud, while the V75-A06 test of the same run passed without a repeat (1.95 s). It was not changed here.
+Six other unit tests failed in the same weeks at vitest's default limit of 5 s per test, on slow runs only. None of them has a time criterion; the limit only guards against a hang.
+
+| Run | Tests |
+| --- | --- |
+| 51850328439, first attempt | `e30-u5-backend-encode` "issues the calls and bytes of a scene that packs every state afresh" |
+| 51861685391 | `e26-u5c-incremental-derivation` "answers null for sets published by the full oracle and past the log cap"; `v122-property-upkeep` "detach, duplicate, paste, and entering and leaving a set keep the look"; `v124-instance-text` "canvas, hits, bounds, SVG and PDF are those of the changed component" |
+| 51889513555, first attempt | `p1-runner-aggregate` "rejects missing and duplicate top-level repetition identities"; the ten tests of the file, each of which writes and reads about 40 folders of small files, took 19 s together against 0.5 s in the cloud |
+| 51988818228 (this pull request; V75-A06 passed there with 3.23) | the `v122-property-upkeep` test again; `v129-boolean-commands` "after a create it leaves the path of E41, for random shapes" |
+
+`e30-u5-backend-encode` had got a limit of 30 s before this item. The other five have it now (for `p1-runner-aggregate` the whole file); no assertion changed. The default stays 5 s.
