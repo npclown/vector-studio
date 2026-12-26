@@ -37,7 +37,7 @@ import {
   setInstanceProperty,
   setPropertyRef,
 } from './property-commands.js';
-import { booleanContainer, booleanInputs } from './boolean-command.js';
+import { BOOLEAN_NAMES, booleanContainer, booleanInputs } from './boolean-command.js';
 import { paste } from './clipboard.js';
 import { pasteStyle } from './copy-style.js';
 import { addEffect, removeEffect, setEffect } from './effect-commands.js';
@@ -484,10 +484,20 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
       if (!result.ok) {
         return fail(result.code, nodePath(node.id, fillPath(result.path, 'fill' in props)));
       }
-      const rejected = custom.check(deepFreeze(result.node));
+      let next = result.node;
+      // V129-E2: a default name follows the operation; a typed one stays.
+      if (
+        node.type === 'boolean' &&
+        next.type === 'boolean' &&
+        !Object.hasOwn(props, 'name') &&
+        node.name === BOOLEAN_NAMES[node.op]
+      ) {
+        next = { ...next, name: BOOLEAN_NAMES[next.op] };
+      }
+      const rejected = custom.check(deepFreeze(next));
       if (rejected !== null) return fail(rejected.code, nodePath(node.id, rejected.path));
       const draft = new Draft(document);
-      draft.setChecked(result.node, true);
+      draft.setChecked(next, true);
       return success(finish(draft), draft, []);
     }
     case 'setLayerState':
