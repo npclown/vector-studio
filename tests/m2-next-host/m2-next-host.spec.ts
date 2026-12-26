@@ -490,8 +490,9 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
   });
   await press(page, 'Mod+Z');
 
-  // E41 booleans: each chord combines `a` with an overlapping rectangle into one result path,
-  // then undo. The rectangle is created through the API and undone afterwards.
+  // Booleans: each chord wraps `a` and an overlapping rectangle in one editable boolean (V-129
+  // contract, V129-E1), which Mod+E turns into a path (V129-E3), then undo both. The rectangle is
+  // created through the API and undone afterwards.
   const overlap = await page.evaluate(() => {
     const result = window.__p5Host!.editor.execute({
       type: 'createRectangle',
@@ -501,7 +502,12 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
     return result.ok ? result.ids[0]! : null;
   });
   expect(overlap).not.toBeNull();
-  for (const chord of ['Mod+Alt+U', 'Mod+Alt+S', 'Mod+Alt+I', 'Mod+Alt+X']) {
+  for (const [chord, op] of [
+    ['Mod+Alt+U', 'union'],
+    ['Mod+Alt+S', 'subtract'],
+    ['Mod+Alt+I', 'intersect'],
+    ['Mod+Alt+X', 'exclude'],
+  ] as const) {
     await page.evaluate(
       (selected) => window.__p5Host!.editor.execute({ type: 'setSelection', ids: selected }),
       [ids.a, overlap!],
@@ -510,8 +516,17 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
     const [result] = (await snapshotOf(page)).selection;
     expect(result, `${chord} selects its result`).toBeDefined();
     expect(result).not.toBe(ids.a);
+    expect((await readDocument(page)).nodes[result!]).toMatchObject({
+      type: 'boolean',
+      op,
+      children: [ids.a, overlap],
+    });
+    await step('Mod+E');
     expect((await readDocument(page)).nodes[result!]).toMatchObject({ type: 'path' });
     await press(page, 'Mod+Z');
+    expect((await readDocument(page)).nodes[result!]).toMatchObject({ type: 'boolean' });
+    await press(page, 'Mod+Z');
+    expect((await readDocument(page)).nodes[result!]).toBeUndefined();
     expect((await readDocument(page)).nodes[ids.a]).toBeDefined();
   }
   await press(page, 'Mod+Z');
