@@ -5,14 +5,7 @@ import type { BooleanOp, BPoint, BSegment } from '../../packages/editor-core/src
 import type { BooleanView, SourceLookup } from '../../packages/editor-core/src/boolean-result.js';
 import { ExtensionRegistry } from '../../packages/editor-core/src/extensions.js';
 import { starExtension } from '../../packages/editor-core/src/index.js';
-import {
-  closedSegments,
-  distanceTo,
-  expected,
-  inside,
-  rowCrossings,
-  rowWindings,
-} from './boolean-oracle.js';
+import { closedSegments, distanceTo, inside, rowCrossings, rowWindings } from './boolean-oracle.js';
 
 // V-129 (docs/plans/viz-v129-editable-booleans-contract.md, section 11): source sets as plain node
 // data, and oracle (1), which tells from the sources alone where their combination is.
@@ -208,15 +201,26 @@ function rowIn(region: Region, xs: readonly number[], y: number): boolean[] {
   if ('segs' in region) {
     return rowWindings(rowCrossings(region.segs, y), xs).map((w) => inside(w, region.rule));
   }
-  // No input is no region, also under `intersect`.
-  if (region.inputs.length === 0) return xs.map(() => false);
+  // How many inputs hold each point, and what E41 section 2.2 makes of it. Without an input there
+  // is no region, also under `intersect`.
   const members = region.inputs.map((input) => rowIn(input, xs, y));
-  return xs.map((_, i) =>
-    expected(
-      region.op,
-      members.map((row) => row[i]!),
-    ),
-  );
+  const [base] = members;
+  const row: boolean[] = [];
+  for (let i = 0; i < xs.length; i += 1) {
+    let holding = 0;
+    for (const member of members) if (member[i]!) holding += 1;
+    row.push(
+      base !== undefined &&
+        (region.op === 'union'
+          ? holding > 0
+          : region.op === 'intersect'
+            ? holding === members.length
+            : region.op === 'subtract'
+              ? base[i]! && holding === 1
+              : holding % 2 === 1),
+    );
+  }
+  return row;
 }
 
 /**
@@ -248,11 +252,22 @@ export function wrongPoints(
   let wrong = 0;
   for (let j = 0; j < grid && wrong < 10; j += 1) {
     const y = minY + ((j + 0.5 + 0.0071 * Math.cos(j)) / grid) * (maxY - minY);
-    const want = rowIn(region, xs, y);
-    const windings = rowWindings(rowCrossings(result, y), xs);
-    windings.forEach((w, i) => {
-      if (inside(w, 'nonzero') === want[i] && inside(w, 'evenodd') === want[i]) return;
-      if (wrong < 10 && curves.every((s) => distanceTo(s, { x: xs[i]!, y }) > near)) wrong += 1;
+    // Nothing changes between two crossings of the row, so the first point after each one answers
+    // for the points up to the next.
+    const cuts = rowCrossings([...curves, ...result], y).map((c) => c.x);
+    const starts = [0];
+    for (let i = 1; i < grid; i += 1) {
+      while (cuts.length > 0 && cuts.at(-1)! <= xs[i - 1]!) cuts.pop();
+      if (cuts.length > 0 && cuts.at(-1)! <= xs[i]!) starts.push(i);
+    }
+    const heads = starts.map((i) => xs[i]!);
+    const want = rowIn(region, heads, y);
+    const windings = rowWindings(rowCrossings(result, y), heads);
+    windings.forEach((w, k) => {
+      if (inside(w, 'nonzero') === want[k] && inside(w, 'evenodd') === want[k]) return;
+      for (let i = starts[k]!; i < (starts[k + 1] ?? grid) && wrong < 10; i += 1) {
+        if (curves.every((s) => distanceTo(s, { x: xs[i]!, y }) > near)) wrong += 1;
+      }
     });
   }
   return wrong;
