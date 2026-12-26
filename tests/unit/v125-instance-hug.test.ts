@@ -6,8 +6,6 @@ import type {
   SymbolNodeV8,
 } from '@vector-studio/model';
 import { describe, expect, it } from 'vitest';
-import { applyEdit } from '../../packages/editor-core/src/edits.js';
-import { createCounterIdSource } from '../../packages/editor-core/src/index.js';
 import { ExpansionCache, expansionFailure } from '../../packages/editor-core/src/expansion.js';
 import { detachedFrame } from '../../packages/editor-core/src/symbols.js';
 import {
@@ -46,8 +44,8 @@ import {
 } from '../support/v125-layout.js';
 
 // V-125 unit U3 (docs/plans/viz-v125-layout-components-contract.md): instances that hug, in every
-// expansion and in a detach. V125-A09 to A11. Nothing keeps the stored size yet (U4), so the tests
-// write `hug` and the sizes into the documents.
+// expansion and in a detach. V125-A09 to A11. The tests write `hug` and the sizes into the
+// documents, which no edit has given the size of their content (U4).
 
 const both = HUGGING.both!;
 const filling = HUGGING.filling!;
@@ -636,22 +634,5 @@ describe('V125-A11 detach', () => {
       expect(inTurn.autoLayout).toBeDefined();
       expect(below(both2, 'probe')).toEqual(shown);
     }
-  });
-});
-
-describe('V125 hug between units U3 and U4', () => {
-  it('is set by setLayout, drawn, and changes no stored size', () => {
-    const document = withBox(SOURCES, 'bS', [write('Go on', 'SLabel')]);
-    const result = applyEdit(
-      document,
-      { type: 'setLayout', ids: ['probe'], layoutSizing: HUG },
-      { ids: createCounterIdSource('n'), activePage: 'page-1', layout: measure },
-    );
-    if (!result.ok) throw new Error(result.code);
-    expect(result.document.nodes.probe).toMatchObject({
-      layoutSizing: HUG,
-      frame: { width: 60, height: 28 },
-    });
-    expect(expansionOf(result.document).size).toEqual({ width: 79, height: 28 });
   });
 });

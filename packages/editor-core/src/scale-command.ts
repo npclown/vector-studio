@@ -22,7 +22,7 @@ import {
   type TextRun,
 } from '@vector-studio/model';
 import { arranged, unchangedResult, type Finish } from './arrange.js';
-import { autoLayoutOf, isAbsolute, layoutSizingOf } from './auto-layout.js';
+import { autoLayoutOf, isAbsolute, layoutSizingOf, unhug } from './auto-layout.js';
 import { Draft, fail, withSizing } from './draft.js';
 import { isPoint, success, type EditContext, type EditResult } from './edit-support.js';
 import { apply, invertRigid } from './geometry.js';
@@ -193,7 +193,11 @@ function scaleRoots(draft: Draft, roots: readonly string[], k: number, origin: P
     for (const id of subtree(draft, root)) {
       const node = id === root ? placed : draft.node(id)!;
       const framed = id === root ? node : { ...node, frame: times(node.frame, k) };
-      const next = scaleFields(framed, k);
+      // V125-H7: an instance's content does not scale with its box (V108-E8).
+      const own = framed.layoutSizing;
+      const held =
+        framed.type === 'instance' && own !== undefined ? withSizing(framed, unhug(own)) : framed;
+      const next = scaleFields(held, k);
       draft.set(next);
       if (next.type === 'text' && next.sizing !== 'fixed') draft.markTextRefit(id);
       const owner = draft.node(next.parent);

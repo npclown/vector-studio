@@ -15,6 +15,7 @@ import {
   type PageV2,
   type PageV8,
   type Stroke,
+  type NodeSizing,
   type SymbolNodeV8,
   type TextNodeV8,
 } from '@vector-studio/model';
@@ -44,7 +45,13 @@ import { addStroke, moveStroke, removeStroke, setStroke } from './stroke-command
 import { insertImages, setImageFill, setImagePaint } from './image-commands.js';
 import { tableCommand } from './table-commands.js';
 import { defaultBlendMode, paintFill } from './fills.js';
-import { hugSizing, inferAutoLayout, isAbsolute } from './auto-layout.js';
+import {
+  autoLayoutOf,
+  hugSizing,
+  inferAutoLayout,
+  isAbsolute,
+  layoutSizingOf,
+} from './auto-layout.js';
 import {
   addAutoLayoutInPlace,
   allTakeAutoLayout,
@@ -282,6 +289,22 @@ const PROPS: Readonly<Record<NodeV8['type'], readonly string[]>> = {
 
 function isIndex(value: unknown, max: number): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= max;
+}
+
+/**
+ * The sizing of a new instance of `source` (V125-H8): it hugs on each axis on which its component
+ * does, unless the command gives it another size there.
+ */
+function hugOf(source: SymbolNodeV8, frame: Frame | undefined): NodeSizing {
+  if (autoLayoutOf(source) === null) return {};
+  const given = layoutSizingOf(source);
+  // A frame of any shape: the model checks it.
+  const { width, height } = (frame ?? source.frame) as Partial<Frame>;
+  const layoutSizing = {
+    horizontal: given.horizontal === 'hug' && width === source.frame.width ? 'hug' : 'fixed',
+    vertical: given.vertical === 'hug' && height === source.frame.height ? 'hug' : 'fixed',
+  } as const;
+  return { layoutSizing };
 }
 
 /** Clip levels a new child of `owner` sits at. */
@@ -828,10 +851,12 @@ export function refitGesture(
     layout?: TextLayouter | undefined;
   }> = {},
 ): EditResult {
+  const cache = expansions ?? commandExpansions((node) => custom.check(node), marks.layout);
   const draft = new Draft(current);
   draft.adopt(touched);
   const document = draft.finish((node) => custom.check(node), {
     refit: true,
+    expansions: cache,
     placementBase: base,
     placed: marks.placed,
     indexed: marks.indexed,
@@ -839,7 +864,6 @@ export function refitGesture(
   });
   if ('ok' in document) return document;
   // The refit can change a group inside a source, so the expansions are checked again.
-  const cache = expansions ?? commandExpansions((node) => custom.check(node), marks.layout);
   const expansion = expansionFailure(document, cache, {
     base: current,
     touched: draft.touched,
@@ -1184,6 +1208,7 @@ function create(
         type: 'instance',
         symbol: source!.id,
         textOverrides: {},
+        ...hugOf(source!, command.frame),
       };
       break;
     }

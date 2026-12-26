@@ -163,7 +163,32 @@ export function paddingCommand(
   return layoutPatchCommand(section, { padding: next });
 }
 
-/** The sizing choices a node offers on an axis: Hug for auto-layout frames, Fill for children. */
+type AxisKey = 'horizontal' | 'vertical';
+
+/**
+ * Whether `node` can hug on `axis`: a node with auto layout, or an instance whose component has it
+ * and hugs there (V125-H1).
+ */
+function canHug(document: DocumentV8, node: NodeV8, axis: AxisKey): boolean {
+  if (node.type !== 'instance') return autoLayoutOf(node) !== null;
+  const source = Object.hasOwn(document.nodes, node.symbol)
+    ? document.nodes[node.symbol]
+    : undefined;
+  return (
+    source !== undefined && autoLayoutOf(source) !== null && layoutSizingOf(source)[axis] === 'hug'
+  );
+}
+
+/** The sizing `node` acts by on `axis`: a `hug` that is not in effect acts as fixed (V125-S2). */
+function sizingOn(document: DocumentV8, node: NodeV8, axis: AxisKey): AxisSizing {
+  const own = layoutSizingOf(node)[axis];
+  return own === 'hug' && !canHug(document, node, axis) ? 'fixed' : own;
+}
+
+/**
+ * The sizing choices a node offers on an axis: Hug for auto-layout frames and for instances of
+ * components that hug, Fill for children.
+ */
 export type SizingChoice = Readonly<{ value: AxisSizing; enabled: boolean }>;
 
 /** Whether `node` counts as fixed under fill (section 3.3): group, rotated, zero-size path. */
@@ -185,16 +210,19 @@ export function resizingSection(
   document: DocumentV8,
   nodes: readonly NodeV8[],
 ): ResizingSection | null {
-  const hug = nodes.every((node) => autoLayoutOf(node) !== null);
+  const hug = {
+    horizontal: nodes.every((node) => canHug(document, node, 'horizontal')),
+    vertical: nodes.every((node) => canHug(document, node, 'vertical')),
+  };
   const fill = nodes.every((node) => inAutoLayout(document, node));
-  if (!hug && !fill) return null;
+  if (!hug.horizontal && !hug.vertical && !fill) return null;
   const axis = (key: 'horizontal' | 'vertical') => {
     const choices: SizingChoice[] = [{ value: 'fixed', enabled: true }];
-    if (hug) choices.push({ value: 'hug', enabled: true });
+    if (hug[key]) choices.push({ value: 'hug', enabled: true });
     if (fill) {
       choices.push({ value: 'fill', enabled: !nodes.some((node) => fillDisabled(node, key)) });
     }
-    return { value: commonOf(nodes, (node) => layoutSizingOf(node)[key]), choices };
+    return { value: commonOf(nodes, (node) => sizingOn(document, node, key)), choices };
   };
   return { nodes, horizontal: axis('horizontal'), vertical: axis('vertical') };
 }
@@ -254,6 +282,8 @@ export type LimitField = Readonly<{
 /** Whether the limits of `node`, a frame with auto layout or a child of one, hold on `axis`. */
 function limitsHold(document: DocumentV8, node: NodeV8, axis: 'horizontal' | 'vertical'): boolean {
   if (autoLayoutOf(node) !== null) return true;
+  // V125-H1: the component's limits hold in the content size.
+  if (node.type === 'instance' && sizingOn(document, node, axis) === 'hug') return false;
   if (fillDisabled(node, axis)) return false;
   if (node.type !== 'text' || node.sizing === 'fixed') return true;
   if (node.sizing === 'autoHeight' && axis === 'horizontal') return true;

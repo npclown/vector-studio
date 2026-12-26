@@ -218,7 +218,7 @@ export function removeAutoLayout(
 /**
  * `addAutoLayout` rule 1 (section 5, V125-C1): every listed node is a frame or component; each
  * without auto layout gets the inferred one, its participants re-sorted into their slots of
- * `children`.
+ * `children`. The unresized instances of such a component hug with it (V125-C4).
  */
 export function addAutoLayoutInPlace(
   document: DocumentV8,
@@ -249,7 +249,34 @@ export function addAutoLayoutInPlace(
     });
     changed.push(withSizing({ ...node, children, autoLayout: layout }, hugSizing(node)));
   }
-  return commit(document, changed, custom, finish);
+  return commit(document, changed, custom, finish, (draft) => hugWith(draft, document, changed));
+}
+
+/**
+ * V125-C4: each instance of a component of `changed`, which gained auto layout, hugs on the axes
+ * on which the component now does and on which it has the component's size.
+ */
+function hugWith(draft: Draft, document: DocumentV8, changed: readonly NodeV8[]): void {
+  const gained = new Map(
+    changed.flatMap((node) => (node.type === 'symbol' ? [[node.id, node]] : [])),
+  );
+  if (gained.size === 0) return;
+  for (const id in document.nodes) {
+    const node = nodeOf(document, id);
+    const component = node?.type === 'instance' ? gained.get(node.symbol) : undefined;
+    if (node === undefined || component === undefined) continue;
+    const own = layoutSizingOf(node);
+    const given = layoutSizingOf(component);
+    const { width, height } = document.nodes[component.id]!.frame;
+    const on = (axis: (typeof AXES)[number], unresized: boolean) =>
+      given[axis] === 'hug' && own[axis] === 'fixed' && unresized ? 'hug' : own[axis];
+    const next = {
+      horizontal: on('horizontal', node.frame.width === width),
+      vertical: on('vertical', node.frame.height === height),
+    };
+    if (next.horizontal === own.horizontal && next.vertical === own.vertical) continue;
+    draft.setChecked(withSizing(node, next), true);
+  }
 }
 
 const takesAutoLayout = (

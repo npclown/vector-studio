@@ -14,7 +14,7 @@ No schema or stored format changes. One `DocumentCommand` is added.
 
 **V101-C2 checks, in order.** The shape (`editor.invalid-command` at `/id` or `/symbol`: not a string), `editor.unknown-node` (the instance missing or off the active page, or `symbol` naming no node), `editor.not-an-instance`, `editor.not-a-symbol` (`symbol` is neither a symbol nor a set), then the checks every edited instance passes (the model's rules and the expansion's caps).
 
-**V101-C3 what carries.** The rules are those of a variant switch (V-37 contract, section 4.1, V37-Q3), through the same code:
+**V101-C3 what carries.** The rules are those of a variant switch (V-37 contract, section 4.1, V37-Q3; for one that hugs [V-125](viz-v125-layout-components-contract.md), H9), through the same code:
 
 - Place, rotation, flips, opacity, visibility, blend mode, effects, constraints and layout fields of the instance stay.
 - Size: an instance that has its old source's width and height takes the new source's; a resized instance keeps its frame.
@@ -61,7 +61,7 @@ No schema or stored format changes. One `DocumentCommand` is added.
 - Swapping the focused instance of a selected group closes its Instance section (V101-S1).
 - An instance the user named exactly as a variant of its set counts as not renamed.
 - No automated test: the refusal text under the list (a `createInstance` built from the live list is not refused; the diff review checks the call), and a swap inside an auto-layout frame (the independent review probed it: valid documents, reflow and exact undo).
-- An instance that was resized to exactly its old source's size counts as unresized.
+- An instance that was resized to exactly its old source's size counts as unresized. Since 2026-12-26 an axis that hugs counts as unresized too, and an unresized instance hugs where the new component does ([V-125](viz-v125-layout-components-contract.md), H9).
 - A document with a symbol and a set of the same name on one page shows two rows that read the same.
 
 ## 8. Documents and record

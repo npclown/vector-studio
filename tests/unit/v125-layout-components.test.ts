@@ -362,9 +362,9 @@ describe('V125-A03 the panel and the menu', () => {
     expect(['c', 'f'].map((id) => nodeIn(target, id).autoLayout!.gap)).toEqual([4, 4]);
   });
 
-  it('shows nothing of it for a set or an instance', () => {
+  it('shows nothing of it for a set, nor its fields for an instance', () => {
     const target = editorOf([...variants(), instance()]);
     expect(autoLayoutSection(nodesIn(target, ['set', 'i']))).toBeNull();
-    expect(resizingSection(documentIn(target), nodesIn(target, ['i']))).toBeNull();
+    expect(resizingSection(documentIn(target), nodesIn(target, ['set', 'i']))).toBeNull();
   });
 });
