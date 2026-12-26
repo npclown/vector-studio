@@ -21,6 +21,7 @@ import {
   rotate,
   rotatedBounds,
 } from './geometry.js';
+import { plainPath } from './shape-recipe.js';
 import type { StrokeFields } from './strokes.js';
 import { frameRule, scaledRuns, scaledSpacing } from './text.js';
 import { ancestors, isFrameLike, isGroup, type TreeView } from './tree.js';
@@ -252,10 +253,11 @@ export function mirrorSymbolChild(
 /**
  * Mirrors the content of node `id` inside its own box along its own x axis (`mx`) and/or y axis
  * (`my`), keeping its frame and rotation: path and line points, corner radii and gradient paints
- * flip, and a container's children are reflected about its box's centre (`reflectNode`), a frame
- * child's `start` and `end` constraints swapping on each mirrored axis. A text and an instance
- * toggle their `flipX` and `flipY` (V67-E1). Custom nodes (data and paints) are not mirrored:
- * they keep their own orientation; reflected as children they move and take the reflected angle.
+ * flip (a path's recipe with them, V131-E3), and a container's children are reflected about its
+ * box's centre (`reflectNode`), a frame child's `start` and `end` constraints swapping on each
+ * mirrored axis. A text and an instance toggle their `flipX` and `flipY` (V67-E1). Custom nodes
+ * (data and paints) are not mirrored: they keep their own orientation; reflected as children they
+ * move and take the reflected angle.
  */
 export function mirrorContent(tree: WritableTree, id: string, mx: boolean, my: boolean): void {
   const node = tree.node(id);
@@ -294,7 +296,12 @@ export function mirrorContent(tree: WritableTree, id: string, mx: boolean, my: b
     next = { ...next, ...mirrorStrokes(next, px, py) };
   }
   if (next.type === 'path') {
-    next = { ...next, path: { ...next.path, points: mirrorUnit(next.path.points, px, py) } };
+    next = {
+      ...next,
+      path: { ...next.path, points: mirrorUnit(next.path.points, px, py) },
+      // V131-E3: the mirrored points are those of the mirrored recipe.
+      ...(next.shape === undefined ? {} : { shape: toggleFlip(next.shape, px, py) }),
+    };
   } else if (next.type === 'line') {
     const [x0, y0, x1, y1] = mirrorUnit(next.points, px, py);
     next = { ...next, points: [x0!, y0!, x1!, y1!] };
@@ -365,10 +372,11 @@ function parentPoints(node: Extract<NodeV8, { type: 'path' | 'line' }>): number[
  * Maps one node (in its parent's space) by `map`, top-down through its descendants (section 4.4,
  * group resize): a leaf keeps its rotation, its centre maps exactly and its size follows the
  * approximation; a path or line under a skewing map maps its points exactly and refits its frame
- * in its own axes; a frame or symbol maps like a leaf and its children then follow its
- * constraints (M7 contract, section 1.2); a group keeps its frame and its children are mapped in
- * turn (the caller refits it afterwards); a text node maps like a leaf and its sizes and sizing
- * mode follow `mapText` (M6a contract, section 6.3), with `axes` the axes that scale sizes.
+ * in its own axes, which ends its recipe (V131-E4); a frame or symbol maps like a leaf and its
+ * children then follow its constraints (M7 contract, section 1.2); a group keeps its frame and its
+ * children are mapped in turn (the caller refits it afterwards); a text node maps like a leaf and
+ * its sizes and sizing mode follow `mapText` (M6a contract, section 6.3), with `axes` the axes that
+ * scale sizes.
  * A pure translation moves the node rigidly.
  */
 export function mapNode(
@@ -405,7 +413,13 @@ export function mapNode(
     return;
   }
   const theta = normalizeRotation(node.rotation - map.psi);
-  if ((node.type === 'path' || node.type === 'line') && !isAligned(theta) && map.sx !== map.sy) {
+  if (
+    (node.type === 'path' || node.type === 'line') &&
+    !isAligned(theta) &&
+    map.sx !== map.sy &&
+    // V131-E4: a path made from a recipe keeps its points in a proportional resize.
+    !(node.type === 'path' && node.shape !== undefined && nearlyEqual(map.sx, map.sy))
+  ) {
     const source = parentPoints(node);
     const mapped: number[] = [];
     for (let i = 0; i + 1 < source.length; i += 2) {
@@ -414,7 +428,7 @@ export function mapNode(
     }
     const { frame, unit } = fitPoints(mapped, node.rotation);
     if (node.type === 'path') {
-      tree.set({ ...node, frame, path: { ...node.path, points: unit } });
+      tree.set({ ...plainPath(node), frame, path: { ...node.path, points: unit } });
     } else {
       tree.set({ ...node, frame, points: [unit[0]!, unit[1]!, unit[2]!, unit[3]!] });
     }

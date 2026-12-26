@@ -1,0 +1,6604 @@
+{
+  "schemaVersion": 8,
+  "formatRevision": 8,
+  "id": "built",
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Page 1",
+      "children": [
+        "polygon-3-square",
+        "polygon-3-wide",
+        "polygon-3-turned",
+        "polygon-3-boolean",
+        "polygon-4-square",
+        "polygon-4-wide",
+        "polygon-4-turned",
+        "polygon-4-boolean",
+        "polygon-5-square",
+        "polygon-5-wide",
+        "polygon-5-turned",
+        "polygon-5-boolean",
+        "polygon-6-square",
+        "polygon-6-wide",
+        "polygon-6-turned",
+        "polygon-6-boolean",
+        "polygon-7-square",
+        "polygon-7-wide",
+        "polygon-7-turned",
+        "polygon-7-boolean",
+        "polygon-12-square",
+        "polygon-12-wide",
+        "polygon-12-turned",
+        "polygon-12-boolean",
+        "polygon-60-square",
+        "polygon-60-wide",
+        "polygon-60-turned",
+        "polygon-60-boolean",
+        "polygon-5-flip-y-square",
+        "polygon-5-flip-y-wide",
+        "polygon-5-flip-y-turned",
+        "polygon-5-flip-y-boolean",
+        "circle-square",
+        "circle-wide",
+        "circle-turned",
+        "circle-boolean",
+        "circle-from-45-square",
+        "circle-from-45-wide",
+        "circle-from-45-turned",
+        "circle-from-45-boolean",
+        "ring-square",
+        "ring-wide",
+        "ring-turned",
+        "ring-boolean",
+        "quarter-square",
+        "quarter-wide",
+        "quarter-turned",
+        "quarter-boolean",
+        "quarter-from-30-square",
+        "quarter-from-30-wide",
+        "quarter-from-30-turned",
+        "quarter-from-30-boolean",
+        "third-over-zero-square",
+        "third-over-zero-wide",
+        "third-over-zero-turned",
+        "third-over-zero-boolean",
+        "band-square",
+        "band-wide",
+        "band-turned",
+        "band-boolean",
+        "thin-slice-square",
+        "thin-slice-wide",
+        "thin-slice-turned",
+        "thin-slice-boolean",
+        "thin-band-square",
+        "thin-band-wide",
+        "thin-band-turned",
+        "thin-band-boolean",
+        "tiny-hole-square",
+        "tiny-hole-wide",
+        "tiny-hole-turned",
+        "tiny-hole-boolean",
+        "quarter-and-a-bit-square",
+        "quarter-and-a-bit-wide",
+        "quarter-and-a-bit-turned",
+        "quarter-and-a-bit-boolean",
+        "band-flip-x-square",
+        "band-flip-x-wide",
+        "band-flip-x-turned",
+        "band-flip-x-boolean",
+        "slice-flip-both-square",
+        "slice-flip-both-wide",
+        "slice-flip-both-turned",
+        "slice-flip-both-boolean",
+        "styled-polygon",
+        "styled-arc",
+        "card",
+        "same",
+        "resized",
+        "stretched",
+        "flipped",
+        "out-of-step"
+      ]
+    }
+  ],
+  "nodes": {
+    "band-boolean": {
+      "id": "band-boolean",
+      "name": "band-boolean",
+      "parent": "page-1",
+      "frame": {
+        "x": 350,
+        "y": 1680,
+        "width": 90,
+        "height": 90
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "boolean",
+      "op": "union",
+      "children": ["band-source", "band-other"],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "band-flip-x-boolean": {
+      "id": "band-flip-x-boolean",
+      "name": "band-flip-x-boolean",
+      "parent": "page-1",
+      "frame": {
+        "x": 350,
+        "y": 2280,
+        "width": 90,
+        "height": 90
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "boolean",
+      "op": "union",
+      "children": ["band-flip-x-source", "band-flip-x-other"],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "band-flip-x-other": {
+      "id": "band-flip-x-other",
+      "name": "band-flip-x-other",
+      "parent": "band-flip-x-boolean",
+      "frame": {
+        "x": 30,
+        "y": 30,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "band-flip-x-source": {
+      "id": "band-flip-x-source",
+      "name": "band-flip-x-source",
+      "parent": "band-flip-x-boolean",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "cubic", "cubic", "cubic", "line", "cubic", "cubic", "cubic", "close"],
+        "points": [
+          0.0669872984290123, 0.75, 0.15630369540303946, 0.9047005381435156, 0.3213672051206231, 1,
+          0.5, 1, 0.776142374612391, 1, 1, 0.776142374612391, 1, 0.5, 1, 0.35220355819910765,
+          0.9346124473959208, 0.2119795000180602, 0.8213938046246767, 0.11697777826339006,
+          0.6285575218498707, 0.346791110932827, 0.6738449791446328, 0.38479179982095957,
+          0.7000000001862645, 0.4408814236521721, 0.7000000001862645, 0.5, 0.7000000001862645,
+          0.6104569500312209, 0.6104569500312209, 0.7000000001862645, 0.5, 0.7000000001862645,
+          0.42854688223451376, 0.7000000001862645, 0.36252147797495127, 0.6618802156299353,
+          0.32679491955786943, 0.599999999627471
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 30,
+        "sweep": 200,
+        "ratio": 0.4,
+        "flipX": true
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "band-flip-x-square": {
+      "id": "band-flip-x-square",
+      "name": "band-flip-x-square",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 2280,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "cubic", "cubic", "cubic", "line", "cubic", "cubic", "cubic", "close"],
+        "points": [
+          0.0669872984290123, 0.75, 0.15630369540303946, 0.9047005381435156, 0.3213672051206231, 1,
+          0.5, 1, 0.776142374612391, 1, 1, 0.776142374612391, 1, 0.5, 1, 0.35220355819910765,
+          0.9346124473959208, 0.2119795000180602, 0.8213938046246767, 0.11697777826339006,
+          0.6285575218498707, 0.346791110932827, 0.6738449791446328, 0.38479179982095957,
+          0.7000000001862645, 0.4408814236521721, 0.7000000001862645, 0.5, 0.7000000001862645,
+          0.6104569500312209, 0.6104569500312209, 0.7000000001862645, 0.5, 0.7000000001862645,
+          0.42854688223451376, 0.7000000001862645, 0.36252147797495127, 0.6618802156299353,
+          0.32679491955786943, 0.599999999627471
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 30,
+        "sweep": 200,
+        "ratio": 0.4,
+        "flipX": true
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "band-flip-x-turned": {
+      "id": "band-flip-x-turned",
+      "name": "band-flip-x-turned",
+      "parent": "page-1",
+      "frame": {
+        "x": 230,
+        "y": 2280,
+        "width": 80,
+        "height": 50
+      },
+      "rotation": 0.5235987755982988,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "cubic", "cubic", "cubic", "line", "cubic", "cubic", "cubic", "close"],
+        "points": [
+          0.0669872984290123, 0.75, 0.15630369540303946, 0.9047005381435156, 0.3213672051206231, 1,
+          0.5, 1, 0.776142374612391, 1, 1, 0.776142374612391, 1, 0.5, 1, 0.35220355819910765,
+          0.9346124473959208, 0.2119795000180602, 0.8213938046246767, 0.11697777826339006,
+          0.6285575218498707, 0.346791110932827, 0.6738449791446328, 0.38479179982095957,
+          0.7000000001862645, 0.4408814236521721, 0.7000000001862645, 0.5, 0.7000000001862645,
+          0.6104569500312209, 0.6104569500312209, 0.7000000001862645, 0.5, 0.7000000001862645,
+          0.42854688223451376, 0.7000000001862645, 0.36252147797495127, 0.6618802156299353,
+          0.32679491955786943, 0.599999999627471
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 30,
+        "sweep": 200,
+        "ratio": 0.4,
+        "flipX": true
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "band-flip-x-wide": {
+      "id": "band-flip-x-wide",
+      "name": "band-flip-x-wide",
+      "parent": "page-1",
+      "frame": {
+        "x": 100,
+        "y": 2280,
+        "width": 90,
+        "height": 30
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "cubic", "cubic", "cubic", "line", "cubic", "cubic", "cubic", "close"],
+        "points": [
+          0.0669872984290123, 0.75, 0.15630369540303946, 0.9047005381435156, 0.3213672051206231, 1,
+          0.5, 1, 0.776142374612391, 1, 1, 0.776142374612391, 1, 0.5, 1, 0.35220355819910765,
+          0.9346124473959208, 0.2119795000180602, 0.8213938046246767, 0.11697777826339006,
+          0.6285575218498707, 0.346791110932827, 0.6738449791446328, 0.38479179982095957,
+          0.7000000001862645, 0.4408814236521721, 0.7000000001862645, 0.5, 0.7000000001862645,
+          0.6104569500312209, 0.6104569500312209, 0.7000000001862645, 0.5, 0.7000000001862645,
+          0.42854688223451376, 0.7000000001862645, 0.36252147797495127, 0.6618802156299353,
+          0.32679491955786943, 0.599999999627471
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 30,
+        "sweep": 200,
+        "ratio": 0.4,
+        "flipX": true
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "band-other": {
+      "id": "band-other",
+      "name": "band-other",
+      "parent": "band-boolean",
+      "frame": {
+        "x": 30,
+        "y": 30,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "band-source": {
+      "id": "band-source",
+      "name": "band-source",
+      "parent": "band-boolean",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "cubic", "cubic", "cubic", "line", "cubic", "cubic", "cubic", "close"],
+        "points": [
+          1, 0.5, 1, 0.776142374612391, 0.776142374612391, 1, 0.5, 1, 0.223857625387609, 1, 0,
+          0.776142374612391, 0, 0.5, 0, 0.223857625387609, 0.223857625387609, 0, 0.5, 0, 0.5,
+          0.20000000018626451, 0.3343145754188299, 0.20000000018626451, 0.20000000018626451,
+          0.3343145754188299, 0.20000000018626451, 0.5, 0.20000000018626451, 0.6656854245811701,
+          0.3343145754188299, 0.7999999998137355, 0.5, 0.7999999998137355, 0.6656854245811701,
+          0.7999999998137355, 0.7999999998137355, 0.6656854245811701, 0.7999999998137355, 0.5
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 0,
+        "sweep": 270,
+        "ratio": 0.6
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "band-square": {
+      "id": "band-square",
+      "name": "band-square",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 1680,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "cubic", "cubic", "cubic", "line", "cubic", "cubic", "cubic", "close"],
+        "points": [
+          1, 0.5, 1, 0.776142374612391, 0.776142374612391, 1, 0.5, 1, 0.223857625387609, 1, 0,
+          0.776142374612391, 0, 0.5, 0, 0.223857625387609, 0.223857625387609, 0, 0.5, 0, 0.5,
+          0.20000000018626451, 0.3343145754188299, 0.20000000018626451, 0.20000000018626451,
+          0.3343145754188299, 0.20000000018626451, 0.5, 0.20000000018626451, 0.6656854245811701,
+          0.3343145754188299, 0.7999999998137355, 0.5, 0.7999999998137355, 0.6656854245811701,
+          0.7999999998137355, 0.7999999998137355, 0.6656854245811701, 0.7999999998137355, 0.5
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 0,
+        "sweep": 270,
+        "ratio": 0.6
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "band-turned": {
+      "id": "band-turned",
+      "name": "band-turned",
+      "parent": "page-1",
+      "frame": {
+        "x": 230,
+        "y": 1680,
+        "width": 80,
+        "height": 50
+      },
+      "rotation": 0.5235987755982988,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "cubic", "cubic", "cubic", "line", "cubic", "cubic", "cubic", "close"],
+        "points": [
+          1, 0.5, 1, 0.776142374612391, 0.776142374612391, 1, 0.5, 1, 0.223857625387609, 1, 0,
+          0.776142374612391, 0, 0.5, 0, 0.223857625387609, 0.223857625387609, 0, 0.5, 0, 0.5,
+          0.20000000018626451, 0.3343145754188299, 0.20000000018626451, 0.20000000018626451,
+          0.3343145754188299, 0.20000000018626451, 0.5, 0.20000000018626451, 0.6656854245811701,
+          0.3343145754188299, 0.7999999998137355, 0.5, 0.7999999998137355, 0.6656854245811701,
+          0.7999999998137355, 0.7999999998137355, 0.6656854245811701, 0.7999999998137355, 0.5
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 0,
+        "sweep": 270,
+        "ratio": 0.6
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "band-wide": {
+      "id": "band-wide",
+      "name": "band-wide",
+      "parent": "page-1",
+      "frame": {
+        "x": 100,
+        "y": 1680,
+        "width": 90,
+        "height": 30
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "cubic", "cubic", "cubic", "line", "cubic", "cubic", "cubic", "close"],
+        "points": [
+          1, 0.5, 1, 0.776142374612391, 0.776142374612391, 1, 0.5, 1, 0.223857625387609, 1, 0,
+          0.776142374612391, 0, 0.5, 0, 0.223857625387609, 0.223857625387609, 0, 0.5, 0, 0.5,
+          0.20000000018626451, 0.3343145754188299, 0.20000000018626451, 0.20000000018626451,
+          0.3343145754188299, 0.20000000018626451, 0.5, 0.20000000018626451, 0.6656854245811701,
+          0.3343145754188299, 0.7999999998137355, 0.5, 0.7999999998137355, 0.6656854245811701,
+          0.7999999998137355, 0.7999999998137355, 0.6656854245811701, 0.7999999998137355, 0.5
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 0,
+        "sweep": 270,
+        "ratio": 0.6
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "card": {
+      "id": "card",
+      "name": "card",
+      "parent": "page-1",
+      "frame": {
+        "x": 500,
+        "y": 240,
+        "width": 100,
+        "height": 50
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "symbol",
+      "children": ["card-polygon", "card-arc"],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "passThrough",
+      "effects": []
+    },
+    "card-arc": {
+      "id": "card-arc",
+      "name": "card-arc",
+      "parent": "card",
+      "frame": {
+        "x": 60,
+        "y": 10,
+        "width": 30,
+        "height": 20
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "scale",
+        "vertical": "scale"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "cubic", "cubic", "line", "cubic", "cubic", "close"],
+        "points": [
+          0.75, 0.0669872984290123, 0.9047005381435156, 0.15630369540303946, 1, 0.3213672051206231,
+          1, 0.5, 1, 0.6786327948793769, 0.9047005381435156, 0.8436963045969605, 0.75,
+          0.9330127015709877, 0.5750000001862645, 0.6299038110300899, 0.6214101612567902,
+          0.6031088912859559, 0.650000000372529, 0.5535898385569453, 0.650000000372529, 0.5,
+          0.650000000372529, 0.4464101614430547, 0.6214101612567902, 0.3968911087140441,
+          0.5750000001862645, 0.37009618896991014
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 300,
+        "sweep": 120,
+        "ratio": 0.3
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "card-polygon": {
+      "id": "card-polygon",
+      "name": "card-polygon",
+      "parent": "card",
+      "frame": {
+        "x": 0.6699872981077812,
+        "y": 8.392304845413264,
+        "width": 40,
+        "height": 24
+      },
+      "rotation": 0.5235987755982988,
+      "constraints": {
+        "horizontal": "scale",
+        "vertical": "scale"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "line", "line", "line", "line", "close"],
+        "points": [0.5, 0, 1, 0.25, 1, 0.75, 0.5, 1, 0, 0.75, 0, 0.25],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 6
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "circle-boolean": {
+      "id": "circle-boolean",
+      "name": "circle-boolean",
+      "parent": "page-1",
+      "frame": {
+        "x": 350,
+        "y": 960,
+        "width": 90,
+        "height": 90
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "boolean",
+      "op": "union",
+      "children": ["circle-source", "circle-other"],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "circle-from-45-boolean": {
+      "id": "circle-from-45-boolean",
+      "name": "circle-from-45-boolean",
+      "parent": "page-1",
+      "frame": {
+        "x": 350,
+        "y": 1080,
+        "width": 90,
+        "height": 90
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "boolean",
+      "op": "union",
+      "children": ["circle-from-45-source", "circle-from-45-other"],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "circle-from-45-other": {
+      "id": "circle-from-45-other",
+      "name": "circle-from-45-other",
+      "parent": "circle-from-45-boolean",
+      "frame": {
+        "x": 30,
+        "y": 30,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "circle-from-45-source": {
+      "id": "circle-from-45-source",
+      "name": "circle-from-45-source",
+      "parent": "circle-from-45-boolean",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "cubic", "cubic", "cubic", "cubic", "cubic", "close"],
+        "points": [
+          0.8535533901304007, 0.8535533901304007, 0.7597852014005184, 0.9473215797916055,
+          0.6326082451269031, 1, 0.5, 1, 0.223857625387609, 1, 0, 0.776142374612391, 0, 0.5, 0,
+          0.223857625387609, 0.223857625387609, 0, 0.5, 0, 0.776142374612391, 0, 1,
+          0.223857625387609, 1, 0.5, 1, 0.6326082451269031, 0.9473215797916055, 0.7597852014005184,
+          0.8535533901304007, 0.8535533901304007
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 45,
+        "sweep": 360,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "circle-from-45-square": {
+      "id": "circle-from-45-square",
+      "name": "circle-from-45-square",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 1080,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "cubic", "cubic", "cubic", "cubic", "cubic", "close"],
+        "points": [
+          0.8535533901304007, 0.8535533901304007, 0.7597852014005184, 0.9473215797916055,
+          0.6326082451269031, 1, 0.5, 1, 0.223857625387609, 1, 0, 0.776142374612391, 0, 0.5, 0,
+          0.223857625387609, 0.223857625387609, 0, 0.5, 0, 0.776142374612391, 0, 1,
+          0.223857625387609, 1, 0.5, 1, 0.6326082451269031, 0.9473215797916055, 0.7597852014005184,
+          0.8535533901304007, 0.8535533901304007
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 45,
+        "sweep": 360,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "circle-from-45-turned": {
+      "id": "circle-from-45-turned",
+      "name": "circle-from-45-turned",
+      "parent": "page-1",
+      "frame": {
+        "x": 230,
+        "y": 1080,
+        "width": 80,
+        "height": 50
+      },
+      "rotation": 0.5235987755982988,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "cubic", "cubic", "cubic", "cubic", "cubic", "close"],
+        "points": [
+          0.8535533901304007, 0.8535533901304007, 0.7597852014005184, 0.9473215797916055,
+          0.6326082451269031, 1, 0.5, 1, 0.223857625387609, 1, 0, 0.776142374612391, 0, 0.5, 0,
+          0.223857625387609, 0.223857625387609, 0, 0.5, 0, 0.776142374612391, 0, 1,
+          0.223857625387609, 1, 0.5, 1, 0.6326082451269031, 0.9473215797916055, 0.7597852014005184,
+          0.8535533901304007, 0.8535533901304007
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 45,
+        "sweep": 360,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "circle-from-45-wide": {
+      "id": "circle-from-45-wide",
+      "name": "circle-from-45-wide",
+      "parent": "page-1",
+      "frame": {
+        "x": 100,
+        "y": 1080,
+        "width": 90,
+        "height": 30
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "cubic", "cubic", "cubic", "cubic", "cubic", "close"],
+        "points": [
+          0.8535533901304007, 0.8535533901304007, 0.7597852014005184, 0.9473215797916055,
+          0.6326082451269031, 1, 0.5, 1, 0.223857625387609, 1, 0, 0.776142374612391, 0, 0.5, 0,
+          0.223857625387609, 0.223857625387609, 0, 0.5, 0, 0.776142374612391, 0, 1,
+          0.223857625387609, 1, 0.5, 1, 0.6326082451269031, 0.9473215797916055, 0.7597852014005184,
+          0.8535533901304007, 0.8535533901304007
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 45,
+        "sweep": 360,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "circle-other": {
+      "id": "circle-other",
+      "name": "circle-other",
+      "parent": "circle-boolean",
+      "frame": {
+        "x": 30,
+        "y": 30,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "circle-source": {
+      "id": "circle-source",
+      "name": "circle-source",
+      "parent": "circle-boolean",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "cubic", "cubic", "cubic", "cubic", "close"],
+        "points": [
+          1, 0.5, 1, 0.776142374612391, 0.776142374612391, 1, 0.5, 1, 0.223857625387609, 1, 0,
+          0.776142374612391, 0, 0.5, 0, 0.223857625387609, 0.223857625387609, 0, 0.5, 0,
+          0.776142374612391, 0, 1, 0.223857625387609, 1, 0.5
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 0,
+        "sweep": 360,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "circle-square": {
+      "id": "circle-square",
+      "name": "circle-square",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 960,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "cubic", "cubic", "cubic", "cubic", "close"],
+        "points": [
+          1, 0.5, 1, 0.776142374612391, 0.776142374612391, 1, 0.5, 1, 0.223857625387609, 1, 0,
+          0.776142374612391, 0, 0.5, 0, 0.223857625387609, 0.223857625387609, 0, 0.5, 0,
+          0.776142374612391, 0, 1, 0.223857625387609, 1, 0.5
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 0,
+        "sweep": 360,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "circle-turned": {
+      "id": "circle-turned",
+      "name": "circle-turned",
+      "parent": "page-1",
+      "frame": {
+        "x": 230,
+        "y": 960,
+        "width": 80,
+        "height": 50
+      },
+      "rotation": 0.5235987755982988,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "cubic", "cubic", "cubic", "cubic", "close"],
+        "points": [
+          1, 0.5, 1, 0.776142374612391, 0.776142374612391, 1, 0.5, 1, 0.223857625387609, 1, 0,
+          0.776142374612391, 0, 0.5, 0, 0.223857625387609, 0.223857625387609, 0, 0.5, 0,
+          0.776142374612391, 0, 1, 0.223857625387609, 1, 0.5
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 0,
+        "sweep": 360,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "circle-wide": {
+      "id": "circle-wide",
+      "name": "circle-wide",
+      "parent": "page-1",
+      "frame": {
+        "x": 100,
+        "y": 960,
+        "width": 90,
+        "height": 30
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "cubic", "cubic", "cubic", "cubic", "close"],
+        "points": [
+          1, 0.5, 1, 0.776142374612391, 0.776142374612391, 1, 0.5, 1, 0.223857625387609, 1, 0,
+          0.776142374612391, 0, 0.5, 0, 0.223857625387609, 0.223857625387609, 0, 0.5, 0,
+          0.776142374612391, 0, 1, 0.223857625387609, 1, 0.5
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 0,
+        "sweep": 360,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "flipped": {
+      "id": "flipped",
+      "name": "flipped",
+      "parent": "page-1",
+      "frame": {
+        "x": 650,
+        "y": 520,
+        "width": 100,
+        "height": 50
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "instance",
+      "symbol": "card",
+      "textOverrides": {},
+      "blendMode": "passThrough",
+      "effects": [],
+      "flipX": true
+    },
+    "out-of-step": {
+      "id": "out-of-step",
+      "name": "out-of-step",
+      "parent": "page-1",
+      "frame": {
+        "x": 500,
+        "y": 600,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "line", "close"],
+        "points": [0.5, 0, 1, 1, 0, 1],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 4
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-12-boolean": {
+      "id": "polygon-12-boolean",
+      "name": "polygon-12-boolean",
+      "parent": "page-1",
+      "frame": {
+        "x": 350,
+        "y": 600,
+        "width": 90,
+        "height": 90
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "boolean",
+      "op": "union",
+      "children": ["polygon-12-source", "polygon-12-other"],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-12-other": {
+      "id": "polygon-12-other",
+      "name": "polygon-12-other",
+      "parent": "polygon-12-boolean",
+      "frame": {
+        "x": 30,
+        "y": 30,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-12-source": {
+      "id": "polygon-12-source",
+      "name": "polygon-12-source",
+      "parent": "polygon-12-boolean",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": [
+          "move",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "close"
+        ],
+        "points": [
+          0.5, 0, 0.75, 0.0669872984290123, 0.9330127015709877, 0.25, 1, 0.5, 0.9330127015709877,
+          0.75, 0.75, 0.9330127015709877, 0.5, 1, 0.25, 0.9330127015709877, 0.0669872984290123,
+          0.75, 0, 0.5, 0.0669872984290123, 0.25, 0.25, 0.0669872984290123
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 12
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-12-square": {
+      "id": "polygon-12-square",
+      "name": "polygon-12-square",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 600,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": [
+          "move",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "close"
+        ],
+        "points": [
+          0.5, 0, 0.75, 0.0669872984290123, 0.9330127015709877, 0.25, 1, 0.5, 0.9330127015709877,
+          0.75, 0.75, 0.9330127015709877, 0.5, 1, 0.25, 0.9330127015709877, 0.0669872984290123,
+          0.75, 0, 0.5, 0.0669872984290123, 0.25, 0.25, 0.0669872984290123
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 12
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-12-turned": {
+      "id": "polygon-12-turned",
+      "name": "polygon-12-turned",
+      "parent": "page-1",
+      "frame": {
+        "x": 230,
+        "y": 600,
+        "width": 80,
+        "height": 50
+      },
+      "rotation": 0.5235987755982988,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": [
+          "move",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "close"
+        ],
+        "points": [
+          0.5, 0, 0.75, 0.0669872984290123, 0.9330127015709877, 0.25, 1, 0.5, 0.9330127015709877,
+          0.75, 0.75, 0.9330127015709877, 0.5, 1, 0.25, 0.9330127015709877, 0.0669872984290123,
+          0.75, 0, 0.5, 0.0669872984290123, 0.25, 0.25, 0.0669872984290123
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 12
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-12-wide": {
+      "id": "polygon-12-wide",
+      "name": "polygon-12-wide",
+      "parent": "page-1",
+      "frame": {
+        "x": 100,
+        "y": 600,
+        "width": 90,
+        "height": 30
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": [
+          "move",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "close"
+        ],
+        "points": [
+          0.5, 0, 0.75, 0.0669872984290123, 0.9330127015709877, 0.25, 1, 0.5, 0.9330127015709877,
+          0.75, 0.75, 0.9330127015709877, 0.5, 1, 0.25, 0.9330127015709877, 0.0669872984290123,
+          0.75, 0, 0.5, 0.0669872984290123, 0.25, 0.25, 0.0669872984290123
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 12
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-3-boolean": {
+      "id": "polygon-3-boolean",
+      "name": "polygon-3-boolean",
+      "parent": "page-1",
+      "frame": {
+        "x": 350,
+        "y": 0,
+        "width": 90,
+        "height": 90
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "boolean",
+      "op": "union",
+      "children": ["polygon-3-source", "polygon-3-other"],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-3-other": {
+      "id": "polygon-3-other",
+      "name": "polygon-3-other",
+      "parent": "polygon-3-boolean",
+      "frame": {
+        "x": 30,
+        "y": 30,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-3-source": {
+      "id": "polygon-3-source",
+      "name": "polygon-3-source",
+      "parent": "polygon-3-boolean",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "line", "close"],
+        "points": [0.5, 0, 1, 1, 0, 1],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 3
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-3-square": {
+      "id": "polygon-3-square",
+      "name": "polygon-3-square",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "line", "close"],
+        "points": [0.5, 0, 1, 1, 0, 1],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 3
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-3-turned": {
+      "id": "polygon-3-turned",
+      "name": "polygon-3-turned",
+      "parent": "page-1",
+      "frame": {
+        "x": 230,
+        "y": 0,
+        "width": 80,
+        "height": 50
+      },
+      "rotation": 0.5235987755982988,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "line", "close"],
+        "points": [0.5, 0, 1, 1, 0, 1],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 3
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-3-wide": {
+      "id": "polygon-3-wide",
+      "name": "polygon-3-wide",
+      "parent": "page-1",
+      "frame": {
+        "x": 100,
+        "y": 0,
+        "width": 90,
+        "height": 30
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "line", "close"],
+        "points": [0.5, 0, 1, 1, 0, 1],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 3
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-4-boolean": {
+      "id": "polygon-4-boolean",
+      "name": "polygon-4-boolean",
+      "parent": "page-1",
+      "frame": {
+        "x": 350,
+        "y": 120,
+        "width": 90,
+        "height": 90
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "boolean",
+      "op": "union",
+      "children": ["polygon-4-source", "polygon-4-other"],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-4-other": {
+      "id": "polygon-4-other",
+      "name": "polygon-4-other",
+      "parent": "polygon-4-boolean",
+      "frame": {
+        "x": 30,
+        "y": 30,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-4-source": {
+      "id": "polygon-4-source",
+      "name": "polygon-4-source",
+      "parent": "polygon-4-boolean",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "line", "line", "close"],
+        "points": [0.5, 0, 1, 0.5, 0.5, 1, 0, 0.5],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 4
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-4-square": {
+      "id": "polygon-4-square",
+      "name": "polygon-4-square",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 120,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "line", "line", "close"],
+        "points": [0.5, 0, 1, 0.5, 0.5, 1, 0, 0.5],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 4
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-4-turned": {
+      "id": "polygon-4-turned",
+      "name": "polygon-4-turned",
+      "parent": "page-1",
+      "frame": {
+        "x": 230,
+        "y": 120,
+        "width": 80,
+        "height": 50
+      },
+      "rotation": 0.5235987755982988,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "line", "line", "close"],
+        "points": [0.5, 0, 1, 0.5, 0.5, 1, 0, 0.5],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 4
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-4-wide": {
+      "id": "polygon-4-wide",
+      "name": "polygon-4-wide",
+      "parent": "page-1",
+      "frame": {
+        "x": 100,
+        "y": 120,
+        "width": 90,
+        "height": 30
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "line", "line", "close"],
+        "points": [0.5, 0, 1, 0.5, 0.5, 1, 0, 0.5],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 4
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-5-boolean": {
+      "id": "polygon-5-boolean",
+      "name": "polygon-5-boolean",
+      "parent": "page-1",
+      "frame": {
+        "x": 350,
+        "y": 240,
+        "width": 90,
+        "height": 90
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "boolean",
+      "op": "union",
+      "children": ["polygon-5-source", "polygon-5-other"],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-5-flip-y-boolean": {
+      "id": "polygon-5-flip-y-boolean",
+      "name": "polygon-5-flip-y-boolean",
+      "parent": "page-1",
+      "frame": {
+        "x": 350,
+        "y": 840,
+        "width": 90,
+        "height": 90
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "boolean",
+      "op": "union",
+      "children": ["polygon-5-flip-y-source", "polygon-5-flip-y-other"],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-5-flip-y-other": {
+      "id": "polygon-5-flip-y-other",
+      "name": "polygon-5-flip-y-other",
+      "parent": "polygon-5-flip-y-boolean",
+      "frame": {
+        "x": 30,
+        "y": 30,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-5-flip-y-source": {
+      "id": "polygon-5-flip-y-source",
+      "name": "polygon-5-flip-y-source",
+      "parent": "polygon-5-flip-y-boolean",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "line", "line", "line", "close"],
+        "points": [
+          0.5, 1, 1, 0.6180339884012938, 0.8090169942006469, 0, 0.19098300579935312, 0, 0,
+          0.6180339884012938
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 5,
+        "flipY": true
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-5-flip-y-square": {
+      "id": "polygon-5-flip-y-square",
+      "name": "polygon-5-flip-y-square",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 840,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "line", "line", "line", "close"],
+        "points": [
+          0.5, 1, 1, 0.6180339884012938, 0.8090169942006469, 0, 0.19098300579935312, 0, 0,
+          0.6180339884012938
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 5,
+        "flipY": true
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-5-flip-y-turned": {
+      "id": "polygon-5-flip-y-turned",
+      "name": "polygon-5-flip-y-turned",
+      "parent": "page-1",
+      "frame": {
+        "x": 230,
+        "y": 840,
+        "width": 80,
+        "height": 50
+      },
+      "rotation": 0.5235987755982988,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "line", "line", "line", "close"],
+        "points": [
+          0.5, 1, 1, 0.6180339884012938, 0.8090169942006469, 0, 0.19098300579935312, 0, 0,
+          0.6180339884012938
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 5,
+        "flipY": true
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-5-flip-y-wide": {
+      "id": "polygon-5-flip-y-wide",
+      "name": "polygon-5-flip-y-wide",
+      "parent": "page-1",
+      "frame": {
+        "x": 100,
+        "y": 840,
+        "width": 90,
+        "height": 30
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "line", "line", "line", "close"],
+        "points": [
+          0.5, 1, 1, 0.6180339884012938, 0.8090169942006469, 0, 0.19098300579935312, 0, 0,
+          0.6180339884012938
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 5,
+        "flipY": true
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-5-other": {
+      "id": "polygon-5-other",
+      "name": "polygon-5-other",
+      "parent": "polygon-5-boolean",
+      "frame": {
+        "x": 30,
+        "y": 30,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-5-source": {
+      "id": "polygon-5-source",
+      "name": "polygon-5-source",
+      "parent": "polygon-5-boolean",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "line", "line", "line", "close"],
+        "points": [
+          0.5, 0, 1, 0.38196601159870625, 0.8090169942006469, 1, 0.19098300579935312, 1, 0,
+          0.38196601159870625
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 5
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-5-square": {
+      "id": "polygon-5-square",
+      "name": "polygon-5-square",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 240,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "line", "line", "line", "close"],
+        "points": [
+          0.5, 0, 1, 0.38196601159870625, 0.8090169942006469, 1, 0.19098300579935312, 1, 0,
+          0.38196601159870625
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 5
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-5-turned": {
+      "id": "polygon-5-turned",
+      "name": "polygon-5-turned",
+      "parent": "page-1",
+      "frame": {
+        "x": 230,
+        "y": 240,
+        "width": 80,
+        "height": 50
+      },
+      "rotation": 0.5235987755982988,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "line", "line", "line", "close"],
+        "points": [
+          0.5, 0, 1, 0.38196601159870625, 0.8090169942006469, 1, 0.19098300579935312, 1, 0,
+          0.38196601159870625
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 5
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-5-wide": {
+      "id": "polygon-5-wide",
+      "name": "polygon-5-wide",
+      "parent": "page-1",
+      "frame": {
+        "x": 100,
+        "y": 240,
+        "width": 90,
+        "height": 30
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "line", "line", "line", "close"],
+        "points": [
+          0.5, 0, 1, 0.38196601159870625, 0.8090169942006469, 1, 0.19098300579935312, 1, 0,
+          0.38196601159870625
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 5
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-6-boolean": {
+      "id": "polygon-6-boolean",
+      "name": "polygon-6-boolean",
+      "parent": "page-1",
+      "frame": {
+        "x": 350,
+        "y": 360,
+        "width": 90,
+        "height": 90
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "boolean",
+      "op": "union",
+      "children": ["polygon-6-source", "polygon-6-other"],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-6-other": {
+      "id": "polygon-6-other",
+      "name": "polygon-6-other",
+      "parent": "polygon-6-boolean",
+      "frame": {
+        "x": 30,
+        "y": 30,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-6-source": {
+      "id": "polygon-6-source",
+      "name": "polygon-6-source",
+      "parent": "polygon-6-boolean",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "line", "line", "line", "line", "close"],
+        "points": [0.5, 0, 1, 0.25, 1, 0.75, 0.5, 1, 0, 0.75, 0, 0.25],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 6
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-6-square": {
+      "id": "polygon-6-square",
+      "name": "polygon-6-square",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 360,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "line", "line", "line", "line", "close"],
+        "points": [0.5, 0, 1, 0.25, 1, 0.75, 0.5, 1, 0, 0.75, 0, 0.25],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 6
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-6-turned": {
+      "id": "polygon-6-turned",
+      "name": "polygon-6-turned",
+      "parent": "page-1",
+      "frame": {
+        "x": 230,
+        "y": 360,
+        "width": 80,
+        "height": 50
+      },
+      "rotation": 0.5235987755982988,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "line", "line", "line", "line", "close"],
+        "points": [0.5, 0, 1, 0.25, 1, 0.75, 0.5, 1, 0, 0.75, 0, 0.25],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 6
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-6-wide": {
+      "id": "polygon-6-wide",
+      "name": "polygon-6-wide",
+      "parent": "page-1",
+      "frame": {
+        "x": 100,
+        "y": 360,
+        "width": 90,
+        "height": 30
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "line", "line", "line", "line", "close"],
+        "points": [0.5, 0, 1, 0.25, 1, 0.75, 0.5, 1, 0, 0.75, 0, 0.25],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 6
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-60-boolean": {
+      "id": "polygon-60-boolean",
+      "name": "polygon-60-boolean",
+      "parent": "page-1",
+      "frame": {
+        "x": 350,
+        "y": 720,
+        "width": 90,
+        "height": 90
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "boolean",
+      "op": "union",
+      "children": ["polygon-60-source", "polygon-60-other"],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-60-other": {
+      "id": "polygon-60-other",
+      "name": "polygon-60-other",
+      "parent": "polygon-60-boolean",
+      "frame": {
+        "x": 30,
+        "y": 30,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-60-source": {
+      "id": "polygon-60-source",
+      "name": "polygon-60-source",
+      "parent": "polygon-60-boolean",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": [
+          "move",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "close"
+        ],
+        "points": [
+          0.5, 0, 0.5522642312571406, 0.002739052288234234, 0.603955845348537, 0.010926200076937675,
+          0.6545084975659847, 0.02447174210101366, 0.7033683219924569, 0.04322727117687464, 0.75,
+          0.0669872984290123, 0.7938926257193089, 0.09549150243401527, 0.8345653032884002,
+          0.12842758744955063, 0.8715724125504494, 0.16543469671159983, 0.9045084975659847,
+          0.20610737428069115, 0.9330127015709877, 0.25, 0.9567727288231254, 0.2966316780075431,
+          0.9755282578989863, 0.3454915024340153, 0.9890737999230623, 0.39604415465146303,
+          0.9972609477117658, 0.44773576874285936, 1, 0.5, 0.9972609477117658, 0.5522642312571406,
+          0.9890737999230623, 0.603955845348537, 0.9755282578989863, 0.6545084975659847,
+          0.9567727288231254, 0.7033683219924569, 0.9330127015709877, 0.75, 0.9045084975659847,
+          0.7938926257193089, 0.8715724125504494, 0.8345653032884002, 0.8345653032884002,
+          0.8715724125504494, 0.7938926257193089, 0.9045084975659847, 0.75, 0.9330127015709877,
+          0.7033683219924569, 0.9567727288231254, 0.6545084975659847, 0.9755282578989863,
+          0.603955845348537, 0.9890737999230623, 0.5522642312571406, 0.9972609477117658, 0.5, 1,
+          0.44773576874285936, 0.9972609477117658, 0.39604415465146303, 0.9890737999230623,
+          0.3454915024340153, 0.9755282578989863, 0.2966316780075431, 0.9567727288231254, 0.25,
+          0.9330127015709877, 0.20610737428069115, 0.9045084975659847, 0.16543469671159983,
+          0.8715724125504494, 0.12842758744955063, 0.8345653032884002, 0.09549150243401527,
+          0.7938926257193089, 0.0669872984290123, 0.75, 0.04322727117687464, 0.7033683219924569,
+          0.02447174210101366, 0.6545084975659847, 0.010926200076937675, 0.603955845348537,
+          0.002739052288234234, 0.5522642312571406, 0, 0.5, 0.002739052288234234,
+          0.44773576874285936, 0.010926200076937675, 0.39604415465146303, 0.02447174210101366,
+          0.3454915024340153, 0.04322727117687464, 0.2966316780075431, 0.0669872984290123, 0.25,
+          0.09549150243401527, 0.20610737428069115, 0.12842758744955063, 0.16543469671159983,
+          0.16543469671159983, 0.12842758744955063, 0.20610737428069115, 0.09549150243401527, 0.25,
+          0.0669872984290123, 0.2966316780075431, 0.04322727117687464, 0.3454915024340153,
+          0.02447174210101366, 0.39604415465146303, 0.010926200076937675, 0.44773576874285936,
+          0.002739052288234234
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 60
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-60-square": {
+      "id": "polygon-60-square",
+      "name": "polygon-60-square",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 720,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": [
+          "move",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "close"
+        ],
+        "points": [
+          0.5, 0, 0.5522642312571406, 0.002739052288234234, 0.603955845348537, 0.010926200076937675,
+          0.6545084975659847, 0.02447174210101366, 0.7033683219924569, 0.04322727117687464, 0.75,
+          0.0669872984290123, 0.7938926257193089, 0.09549150243401527, 0.8345653032884002,
+          0.12842758744955063, 0.8715724125504494, 0.16543469671159983, 0.9045084975659847,
+          0.20610737428069115, 0.9330127015709877, 0.25, 0.9567727288231254, 0.2966316780075431,
+          0.9755282578989863, 0.3454915024340153, 0.9890737999230623, 0.39604415465146303,
+          0.9972609477117658, 0.44773576874285936, 1, 0.5, 0.9972609477117658, 0.5522642312571406,
+          0.9890737999230623, 0.603955845348537, 0.9755282578989863, 0.6545084975659847,
+          0.9567727288231254, 0.7033683219924569, 0.9330127015709877, 0.75, 0.9045084975659847,
+          0.7938926257193089, 0.8715724125504494, 0.8345653032884002, 0.8345653032884002,
+          0.8715724125504494, 0.7938926257193089, 0.9045084975659847, 0.75, 0.9330127015709877,
+          0.7033683219924569, 0.9567727288231254, 0.6545084975659847, 0.9755282578989863,
+          0.603955845348537, 0.9890737999230623, 0.5522642312571406, 0.9972609477117658, 0.5, 1,
+          0.44773576874285936, 0.9972609477117658, 0.39604415465146303, 0.9890737999230623,
+          0.3454915024340153, 0.9755282578989863, 0.2966316780075431, 0.9567727288231254, 0.25,
+          0.9330127015709877, 0.20610737428069115, 0.9045084975659847, 0.16543469671159983,
+          0.8715724125504494, 0.12842758744955063, 0.8345653032884002, 0.09549150243401527,
+          0.7938926257193089, 0.0669872984290123, 0.75, 0.04322727117687464, 0.7033683219924569,
+          0.02447174210101366, 0.6545084975659847, 0.010926200076937675, 0.603955845348537,
+          0.002739052288234234, 0.5522642312571406, 0, 0.5, 0.002739052288234234,
+          0.44773576874285936, 0.010926200076937675, 0.39604415465146303, 0.02447174210101366,
+          0.3454915024340153, 0.04322727117687464, 0.2966316780075431, 0.0669872984290123, 0.25,
+          0.09549150243401527, 0.20610737428069115, 0.12842758744955063, 0.16543469671159983,
+          0.16543469671159983, 0.12842758744955063, 0.20610737428069115, 0.09549150243401527, 0.25,
+          0.0669872984290123, 0.2966316780075431, 0.04322727117687464, 0.3454915024340153,
+          0.02447174210101366, 0.39604415465146303, 0.010926200076937675, 0.44773576874285936,
+          0.002739052288234234
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 60
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-60-turned": {
+      "id": "polygon-60-turned",
+      "name": "polygon-60-turned",
+      "parent": "page-1",
+      "frame": {
+        "x": 230,
+        "y": 720,
+        "width": 80,
+        "height": 50
+      },
+      "rotation": 0.5235987755982988,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": [
+          "move",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "close"
+        ],
+        "points": [
+          0.5, 0, 0.5522642312571406, 0.002739052288234234, 0.603955845348537, 0.010926200076937675,
+          0.6545084975659847, 0.02447174210101366, 0.7033683219924569, 0.04322727117687464, 0.75,
+          0.0669872984290123, 0.7938926257193089, 0.09549150243401527, 0.8345653032884002,
+          0.12842758744955063, 0.8715724125504494, 0.16543469671159983, 0.9045084975659847,
+          0.20610737428069115, 0.9330127015709877, 0.25, 0.9567727288231254, 0.2966316780075431,
+          0.9755282578989863, 0.3454915024340153, 0.9890737999230623, 0.39604415465146303,
+          0.9972609477117658, 0.44773576874285936, 1, 0.5, 0.9972609477117658, 0.5522642312571406,
+          0.9890737999230623, 0.603955845348537, 0.9755282578989863, 0.6545084975659847,
+          0.9567727288231254, 0.7033683219924569, 0.9330127015709877, 0.75, 0.9045084975659847,
+          0.7938926257193089, 0.8715724125504494, 0.8345653032884002, 0.8345653032884002,
+          0.8715724125504494, 0.7938926257193089, 0.9045084975659847, 0.75, 0.9330127015709877,
+          0.7033683219924569, 0.9567727288231254, 0.6545084975659847, 0.9755282578989863,
+          0.603955845348537, 0.9890737999230623, 0.5522642312571406, 0.9972609477117658, 0.5, 1,
+          0.44773576874285936, 0.9972609477117658, 0.39604415465146303, 0.9890737999230623,
+          0.3454915024340153, 0.9755282578989863, 0.2966316780075431, 0.9567727288231254, 0.25,
+          0.9330127015709877, 0.20610737428069115, 0.9045084975659847, 0.16543469671159983,
+          0.8715724125504494, 0.12842758744955063, 0.8345653032884002, 0.09549150243401527,
+          0.7938926257193089, 0.0669872984290123, 0.75, 0.04322727117687464, 0.7033683219924569,
+          0.02447174210101366, 0.6545084975659847, 0.010926200076937675, 0.603955845348537,
+          0.002739052288234234, 0.5522642312571406, 0, 0.5, 0.002739052288234234,
+          0.44773576874285936, 0.010926200076937675, 0.39604415465146303, 0.02447174210101366,
+          0.3454915024340153, 0.04322727117687464, 0.2966316780075431, 0.0669872984290123, 0.25,
+          0.09549150243401527, 0.20610737428069115, 0.12842758744955063, 0.16543469671159983,
+          0.16543469671159983, 0.12842758744955063, 0.20610737428069115, 0.09549150243401527, 0.25,
+          0.0669872984290123, 0.2966316780075431, 0.04322727117687464, 0.3454915024340153,
+          0.02447174210101366, 0.39604415465146303, 0.010926200076937675, 0.44773576874285936,
+          0.002739052288234234
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 60
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-60-wide": {
+      "id": "polygon-60-wide",
+      "name": "polygon-60-wide",
+      "parent": "page-1",
+      "frame": {
+        "x": 100,
+        "y": 720,
+        "width": 90,
+        "height": 30
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": [
+          "move",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "line",
+          "close"
+        ],
+        "points": [
+          0.5, 0, 0.5522642312571406, 0.002739052288234234, 0.603955845348537, 0.010926200076937675,
+          0.6545084975659847, 0.02447174210101366, 0.7033683219924569, 0.04322727117687464, 0.75,
+          0.0669872984290123, 0.7938926257193089, 0.09549150243401527, 0.8345653032884002,
+          0.12842758744955063, 0.8715724125504494, 0.16543469671159983, 0.9045084975659847,
+          0.20610737428069115, 0.9330127015709877, 0.25, 0.9567727288231254, 0.2966316780075431,
+          0.9755282578989863, 0.3454915024340153, 0.9890737999230623, 0.39604415465146303,
+          0.9972609477117658, 0.44773576874285936, 1, 0.5, 0.9972609477117658, 0.5522642312571406,
+          0.9890737999230623, 0.603955845348537, 0.9755282578989863, 0.6545084975659847,
+          0.9567727288231254, 0.7033683219924569, 0.9330127015709877, 0.75, 0.9045084975659847,
+          0.7938926257193089, 0.8715724125504494, 0.8345653032884002, 0.8345653032884002,
+          0.8715724125504494, 0.7938926257193089, 0.9045084975659847, 0.75, 0.9330127015709877,
+          0.7033683219924569, 0.9567727288231254, 0.6545084975659847, 0.9755282578989863,
+          0.603955845348537, 0.9890737999230623, 0.5522642312571406, 0.9972609477117658, 0.5, 1,
+          0.44773576874285936, 0.9972609477117658, 0.39604415465146303, 0.9890737999230623,
+          0.3454915024340153, 0.9755282578989863, 0.2966316780075431, 0.9567727288231254, 0.25,
+          0.9330127015709877, 0.20610737428069115, 0.9045084975659847, 0.16543469671159983,
+          0.8715724125504494, 0.12842758744955063, 0.8345653032884002, 0.09549150243401527,
+          0.7938926257193089, 0.0669872984290123, 0.75, 0.04322727117687464, 0.7033683219924569,
+          0.02447174210101366, 0.6545084975659847, 0.010926200076937675, 0.603955845348537,
+          0.002739052288234234, 0.5522642312571406, 0, 0.5, 0.002739052288234234,
+          0.44773576874285936, 0.010926200076937675, 0.39604415465146303, 0.02447174210101366,
+          0.3454915024340153, 0.04322727117687464, 0.2966316780075431, 0.0669872984290123, 0.25,
+          0.09549150243401527, 0.20610737428069115, 0.12842758744955063, 0.16543469671159983,
+          0.16543469671159983, 0.12842758744955063, 0.20610737428069115, 0.09549150243401527, 0.25,
+          0.0669872984290123, 0.2966316780075431, 0.04322727117687464, 0.3454915024340153,
+          0.02447174210101366, 0.39604415465146303, 0.010926200076937675, 0.44773576874285936,
+          0.002739052288234234
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 60
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-7-boolean": {
+      "id": "polygon-7-boolean",
+      "name": "polygon-7-boolean",
+      "parent": "page-1",
+      "frame": {
+        "x": 350,
+        "y": 480,
+        "width": 90,
+        "height": 90
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "boolean",
+      "op": "union",
+      "children": ["polygon-7-source", "polygon-7-other"],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-7-other": {
+      "id": "polygon-7-other",
+      "name": "polygon-7-other",
+      "parent": "polygon-7-boolean",
+      "frame": {
+        "x": 30,
+        "y": 30,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-7-source": {
+      "id": "polygon-7-source",
+      "name": "polygon-7-source",
+      "parent": "polygon-7-boolean",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "line", "line", "line", "line", "line", "close"],
+        "points": [
+          0.5, 0, 0.9009688682854176, 0.19806226436048746, 1, 0.6431041322648525,
+          0.7225209344178438, 1, 0.2774790655821562, 1, 0, 0.6431041322648525, 0.09903113171458244,
+          0.19806226436048746
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 7
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-7-square": {
+      "id": "polygon-7-square",
+      "name": "polygon-7-square",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 480,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "line", "line", "line", "line", "line", "close"],
+        "points": [
+          0.5, 0, 0.9009688682854176, 0.19806226436048746, 1, 0.6431041322648525,
+          0.7225209344178438, 1, 0.2774790655821562, 1, 0, 0.6431041322648525, 0.09903113171458244,
+          0.19806226436048746
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 7
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-7-turned": {
+      "id": "polygon-7-turned",
+      "name": "polygon-7-turned",
+      "parent": "page-1",
+      "frame": {
+        "x": 230,
+        "y": 480,
+        "width": 80,
+        "height": 50
+      },
+      "rotation": 0.5235987755982988,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "line", "line", "line", "line", "line", "close"],
+        "points": [
+          0.5, 0, 0.9009688682854176, 0.19806226436048746, 1, 0.6431041322648525,
+          0.7225209344178438, 1, 0.2774790655821562, 1, 0, 0.6431041322648525, 0.09903113171458244,
+          0.19806226436048746
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 7
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "polygon-7-wide": {
+      "id": "polygon-7-wide",
+      "name": "polygon-7-wide",
+      "parent": "page-1",
+      "frame": {
+        "x": 100,
+        "y": 480,
+        "width": 90,
+        "height": 30
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "line", "line", "line", "line", "line", "close"],
+        "points": [
+          0.5, 0, 0.9009688682854176, 0.19806226436048746, 1, 0.6431041322648525,
+          0.7225209344178438, 1, 0.2774790655821562, 1, 0, 0.6431041322648525, 0.09903113171458244,
+          0.19806226436048746
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 7
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "quarter-and-a-bit-boolean": {
+      "id": "quarter-and-a-bit-boolean",
+      "name": "quarter-and-a-bit-boolean",
+      "parent": "page-1",
+      "frame": {
+        "x": 350,
+        "y": 2160,
+        "width": 90,
+        "height": 90
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "boolean",
+      "op": "union",
+      "children": ["quarter-and-a-bit-source", "quarter-and-a-bit-other"],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "quarter-and-a-bit-other": {
+      "id": "quarter-and-a-bit-other",
+      "name": "quarter-and-a-bit-other",
+      "parent": "quarter-and-a-bit-boolean",
+      "frame": {
+        "x": 30,
+        "y": 30,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "quarter-and-a-bit-source": {
+      "id": "quarter-and-a-bit-source",
+      "name": "quarter-and-a-bit-source",
+      "parent": "quarter-and-a-bit-boolean",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "cubic", "close"],
+        "points": [
+          0.5, 0.5, 1, 0.5, 1, 0.776142374612391, 0.776142374612391, 1, 0.5, 1, 0.5, 1, 0.5, 1, 0.5,
+          1
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 0,
+        "sweep": 90.0000000000001,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "quarter-and-a-bit-square": {
+      "id": "quarter-and-a-bit-square",
+      "name": "quarter-and-a-bit-square",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 2160,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "cubic", "close"],
+        "points": [
+          0.5, 0.5, 1, 0.5, 1, 0.776142374612391, 0.776142374612391, 1, 0.5, 1, 0.5, 1, 0.5, 1, 0.5,
+          1
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 0,
+        "sweep": 90.0000000000001,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "quarter-and-a-bit-turned": {
+      "id": "quarter-and-a-bit-turned",
+      "name": "quarter-and-a-bit-turned",
+      "parent": "page-1",
+      "frame": {
+        "x": 230,
+        "y": 2160,
+        "width": 80,
+        "height": 50
+      },
+      "rotation": 0.5235987755982988,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "cubic", "close"],
+        "points": [
+          0.5, 0.5, 1, 0.5, 1, 0.776142374612391, 0.776142374612391, 1, 0.5, 1, 0.5, 1, 0.5, 1, 0.5,
+          1
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 0,
+        "sweep": 90.0000000000001,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "quarter-and-a-bit-wide": {
+      "id": "quarter-and-a-bit-wide",
+      "name": "quarter-and-a-bit-wide",
+      "parent": "page-1",
+      "frame": {
+        "x": 100,
+        "y": 2160,
+        "width": 90,
+        "height": 30
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "cubic", "close"],
+        "points": [
+          0.5, 0.5, 1, 0.5, 1, 0.776142374612391, 0.776142374612391, 1, 0.5, 1, 0.5, 1, 0.5, 1, 0.5,
+          1
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 0,
+        "sweep": 90.0000000000001,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "quarter-boolean": {
+      "id": "quarter-boolean",
+      "name": "quarter-boolean",
+      "parent": "page-1",
+      "frame": {
+        "x": 350,
+        "y": 1320,
+        "width": 90,
+        "height": 90
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "boolean",
+      "op": "union",
+      "children": ["quarter-source", "quarter-other"],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "quarter-from-30-boolean": {
+      "id": "quarter-from-30-boolean",
+      "name": "quarter-from-30-boolean",
+      "parent": "page-1",
+      "frame": {
+        "x": 350,
+        "y": 1440,
+        "width": 90,
+        "height": 90
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "boolean",
+      "op": "union",
+      "children": ["quarter-from-30-source", "quarter-from-30-other"],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "quarter-from-30-other": {
+      "id": "quarter-from-30-other",
+      "name": "quarter-from-30-other",
+      "parent": "quarter-from-30-boolean",
+      "frame": {
+        "x": 30,
+        "y": 30,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "quarter-from-30-source": {
+      "id": "quarter-from-30-source",
+      "name": "quarter-from-30-source",
+      "parent": "quarter-from-30-boolean",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "cubic", "close"],
+        "points": [
+          0.5, 0.5, 0.9330127015709877, 0.75, 0.8436963045969605, 0.9047005381435156,
+          0.6786327948793769, 1, 0.5, 1, 0.41223166789859533, 1, 0.3260096050798893,
+          0.9768968680873513, 0.25, 0.9330127015709877
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 30,
+        "sweep": 90,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "quarter-from-30-square": {
+      "id": "quarter-from-30-square",
+      "name": "quarter-from-30-square",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 1440,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "cubic", "close"],
+        "points": [
+          0.5, 0.5, 0.9330127015709877, 0.75, 0.8436963045969605, 0.9047005381435156,
+          0.6786327948793769, 1, 0.5, 1, 0.41223166789859533, 1, 0.3260096050798893,
+          0.9768968680873513, 0.25, 0.9330127015709877
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 30,
+        "sweep": 90,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "quarter-from-30-turned": {
+      "id": "quarter-from-30-turned",
+      "name": "quarter-from-30-turned",
+      "parent": "page-1",
+      "frame": {
+        "x": 230,
+        "y": 1440,
+        "width": 80,
+        "height": 50
+      },
+      "rotation": 0.5235987755982988,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "cubic", "close"],
+        "points": [
+          0.5, 0.5, 0.9330127015709877, 0.75, 0.8436963045969605, 0.9047005381435156,
+          0.6786327948793769, 1, 0.5, 1, 0.41223166789859533, 1, 0.3260096050798893,
+          0.9768968680873513, 0.25, 0.9330127015709877
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 30,
+        "sweep": 90,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "quarter-from-30-wide": {
+      "id": "quarter-from-30-wide",
+      "name": "quarter-from-30-wide",
+      "parent": "page-1",
+      "frame": {
+        "x": 100,
+        "y": 1440,
+        "width": 90,
+        "height": 30
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "cubic", "close"],
+        "points": [
+          0.5, 0.5, 0.9330127015709877, 0.75, 0.8436963045969605, 0.9047005381435156,
+          0.6786327948793769, 1, 0.5, 1, 0.41223166789859533, 1, 0.3260096050798893,
+          0.9768968680873513, 0.25, 0.9330127015709877
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 30,
+        "sweep": 90,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "quarter-other": {
+      "id": "quarter-other",
+      "name": "quarter-other",
+      "parent": "quarter-boolean",
+      "frame": {
+        "x": 30,
+        "y": 30,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "quarter-source": {
+      "id": "quarter-source",
+      "name": "quarter-source",
+      "parent": "quarter-boolean",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "close"],
+        "points": [0.5, 0.5, 1, 0.5, 1, 0.776142374612391, 0.776142374612391, 1, 0.5, 1],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 0,
+        "sweep": 90,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "quarter-square": {
+      "id": "quarter-square",
+      "name": "quarter-square",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 1320,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "close"],
+        "points": [0.5, 0.5, 1, 0.5, 1, 0.776142374612391, 0.776142374612391, 1, 0.5, 1],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 0,
+        "sweep": 90,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "quarter-turned": {
+      "id": "quarter-turned",
+      "name": "quarter-turned",
+      "parent": "page-1",
+      "frame": {
+        "x": 230,
+        "y": 1320,
+        "width": 80,
+        "height": 50
+      },
+      "rotation": 0.5235987755982988,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "close"],
+        "points": [0.5, 0.5, 1, 0.5, 1, 0.776142374612391, 0.776142374612391, 1, 0.5, 1],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 0,
+        "sweep": 90,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "quarter-wide": {
+      "id": "quarter-wide",
+      "name": "quarter-wide",
+      "parent": "page-1",
+      "frame": {
+        "x": 100,
+        "y": 1320,
+        "width": 90,
+        "height": 30
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "close"],
+        "points": [0.5, 0.5, 1, 0.5, 1, 0.776142374612391, 0.776142374612391, 1, 0.5, 1],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 0,
+        "sweep": 90,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "resized": {
+      "id": "resized",
+      "name": "resized",
+      "parent": "page-1",
+      "frame": {
+        "x": 650,
+        "y": 320,
+        "width": 150,
+        "height": 75
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "instance",
+      "symbol": "card",
+      "textOverrides": {},
+      "blendMode": "passThrough",
+      "effects": []
+    },
+    "ring-boolean": {
+      "id": "ring-boolean",
+      "name": "ring-boolean",
+      "parent": "page-1",
+      "frame": {
+        "x": 350,
+        "y": 1200,
+        "width": 90,
+        "height": 90
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "boolean",
+      "op": "union",
+      "children": ["ring-source", "ring-other"],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "ring-other": {
+      "id": "ring-other",
+      "name": "ring-other",
+      "parent": "ring-boolean",
+      "frame": {
+        "x": 30,
+        "y": 30,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "ring-source": {
+      "id": "ring-source",
+      "name": "ring-source",
+      "parent": "ring-boolean",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": [
+          "move",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "close",
+          "move",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "close"
+        ],
+        "points": [
+          1, 0.5, 1, 0.776142374612391, 0.776142374612391, 1, 0.5, 1, 0.223857625387609, 1, 0,
+          0.776142374612391, 0, 0.5, 0, 0.223857625387609, 0.223857625387609, 0, 0.5, 0,
+          0.776142374612391, 0, 1, 0.223857625387609, 1, 0.5, 0.75, 0.5, 0.75, 0.3619288122281432,
+          0.6380711877718568, 0.25, 0.5, 0.25, 0.3619288122281432, 0.25, 0.25, 0.3619288122281432,
+          0.25, 0.5, 0.25, 0.6380711877718568, 0.3619288122281432, 0.75, 0.5, 0.75,
+          0.6380711877718568, 0.75, 0.75, 0.6380711877718568, 0.75, 0.5
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 0,
+        "sweep": 360,
+        "ratio": 0.5
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "ring-square": {
+      "id": "ring-square",
+      "name": "ring-square",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 1200,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": [
+          "move",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "close",
+          "move",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "close"
+        ],
+        "points": [
+          1, 0.5, 1, 0.776142374612391, 0.776142374612391, 1, 0.5, 1, 0.223857625387609, 1, 0,
+          0.776142374612391, 0, 0.5, 0, 0.223857625387609, 0.223857625387609, 0, 0.5, 0,
+          0.776142374612391, 0, 1, 0.223857625387609, 1, 0.5, 0.75, 0.5, 0.75, 0.3619288122281432,
+          0.6380711877718568, 0.25, 0.5, 0.25, 0.3619288122281432, 0.25, 0.25, 0.3619288122281432,
+          0.25, 0.5, 0.25, 0.6380711877718568, 0.3619288122281432, 0.75, 0.5, 0.75,
+          0.6380711877718568, 0.75, 0.75, 0.6380711877718568, 0.75, 0.5
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 0,
+        "sweep": 360,
+        "ratio": 0.5
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "ring-turned": {
+      "id": "ring-turned",
+      "name": "ring-turned",
+      "parent": "page-1",
+      "frame": {
+        "x": 230,
+        "y": 1200,
+        "width": 80,
+        "height": 50
+      },
+      "rotation": 0.5235987755982988,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": [
+          "move",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "close",
+          "move",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "close"
+        ],
+        "points": [
+          1, 0.5, 1, 0.776142374612391, 0.776142374612391, 1, 0.5, 1, 0.223857625387609, 1, 0,
+          0.776142374612391, 0, 0.5, 0, 0.223857625387609, 0.223857625387609, 0, 0.5, 0,
+          0.776142374612391, 0, 1, 0.223857625387609, 1, 0.5, 0.75, 0.5, 0.75, 0.3619288122281432,
+          0.6380711877718568, 0.25, 0.5, 0.25, 0.3619288122281432, 0.25, 0.25, 0.3619288122281432,
+          0.25, 0.5, 0.25, 0.6380711877718568, 0.3619288122281432, 0.75, 0.5, 0.75,
+          0.6380711877718568, 0.75, 0.75, 0.6380711877718568, 0.75, 0.5
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 0,
+        "sweep": 360,
+        "ratio": 0.5
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "ring-wide": {
+      "id": "ring-wide",
+      "name": "ring-wide",
+      "parent": "page-1",
+      "frame": {
+        "x": 100,
+        "y": 1200,
+        "width": 90,
+        "height": 30
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": [
+          "move",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "close",
+          "move",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "close"
+        ],
+        "points": [
+          1, 0.5, 1, 0.776142374612391, 0.776142374612391, 1, 0.5, 1, 0.223857625387609, 1, 0,
+          0.776142374612391, 0, 0.5, 0, 0.223857625387609, 0.223857625387609, 0, 0.5, 0,
+          0.776142374612391, 0, 1, 0.223857625387609, 1, 0.5, 0.75, 0.5, 0.75, 0.3619288122281432,
+          0.6380711877718568, 0.25, 0.5, 0.25, 0.3619288122281432, 0.25, 0.25, 0.3619288122281432,
+          0.25, 0.5, 0.25, 0.6380711877718568, 0.3619288122281432, 0.75, 0.5, 0.75,
+          0.6380711877718568, 0.75, 0.75, 0.6380711877718568, 0.75, 0.5
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 0,
+        "sweep": 360,
+        "ratio": 0.5
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "same": {
+      "id": "same",
+      "name": "same",
+      "parent": "page-1",
+      "frame": {
+        "x": 650,
+        "y": 240,
+        "width": 100,
+        "height": 50
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "instance",
+      "symbol": "card",
+      "textOverrides": {},
+      "blendMode": "passThrough",
+      "effects": []
+    },
+    "slice-flip-both-boolean": {
+      "id": "slice-flip-both-boolean",
+      "name": "slice-flip-both-boolean",
+      "parent": "page-1",
+      "frame": {
+        "x": 350,
+        "y": 2400,
+        "width": 90,
+        "height": 90
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "boolean",
+      "op": "union",
+      "children": ["slice-flip-both-source", "slice-flip-both-other"],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "slice-flip-both-other": {
+      "id": "slice-flip-both-other",
+      "name": "slice-flip-both-other",
+      "parent": "slice-flip-both-boolean",
+      "frame": {
+        "x": 30,
+        "y": 30,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "slice-flip-both-source": {
+      "id": "slice-flip-both-source",
+      "name": "slice-flip-both-source",
+      "parent": "slice-flip-both-boolean",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "cubic", "close"],
+        "points": [
+          0.5, 0.5, 0.0669872984290123, 0.25, 0.15630369540303946, 0.09529946185648441,
+          0.3213672051206231, 0, 0.5, 0, 0.617551320232451, 0, 0.7313442686572671,
+          0.041417245753109455, 0.8213938046246767, 0.11697777826339006
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 30,
+        "sweep": 100,
+        "ratio": 0,
+        "flipX": true,
+        "flipY": true
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "slice-flip-both-square": {
+      "id": "slice-flip-both-square",
+      "name": "slice-flip-both-square",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 2400,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "cubic", "close"],
+        "points": [
+          0.5, 0.5, 0.0669872984290123, 0.25, 0.15630369540303946, 0.09529946185648441,
+          0.3213672051206231, 0, 0.5, 0, 0.617551320232451, 0, 0.7313442686572671,
+          0.041417245753109455, 0.8213938046246767, 0.11697777826339006
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 30,
+        "sweep": 100,
+        "ratio": 0,
+        "flipX": true,
+        "flipY": true
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "slice-flip-both-turned": {
+      "id": "slice-flip-both-turned",
+      "name": "slice-flip-both-turned",
+      "parent": "page-1",
+      "frame": {
+        "x": 230,
+        "y": 2400,
+        "width": 80,
+        "height": 50
+      },
+      "rotation": 0.5235987755982988,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "cubic", "close"],
+        "points": [
+          0.5, 0.5, 0.0669872984290123, 0.25, 0.15630369540303946, 0.09529946185648441,
+          0.3213672051206231, 0, 0.5, 0, 0.617551320232451, 0, 0.7313442686572671,
+          0.041417245753109455, 0.8213938046246767, 0.11697777826339006
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 30,
+        "sweep": 100,
+        "ratio": 0,
+        "flipX": true,
+        "flipY": true
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "slice-flip-both-wide": {
+      "id": "slice-flip-both-wide",
+      "name": "slice-flip-both-wide",
+      "parent": "page-1",
+      "frame": {
+        "x": 100,
+        "y": 2400,
+        "width": 90,
+        "height": 30
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "cubic", "close"],
+        "points": [
+          0.5, 0.5, 0.0669872984290123, 0.25, 0.15630369540303946, 0.09529946185648441,
+          0.3213672051206231, 0, 0.5, 0, 0.617551320232451, 0, 0.7313442686572671,
+          0.041417245753109455, 0.8213938046246767, 0.11697777826339006
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 30,
+        "sweep": 100,
+        "ratio": 0,
+        "flipX": true,
+        "flipY": true
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "stretched": {
+      "id": "stretched",
+      "name": "stretched",
+      "parent": "page-1",
+      "frame": {
+        "x": 650,
+        "y": 440,
+        "width": 150,
+        "height": 50
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "instance",
+      "symbol": "card",
+      "textOverrides": {},
+      "blendMode": "passThrough",
+      "effects": []
+    },
+    "styled-arc": {
+      "id": "styled-arc",
+      "name": "styled-arc",
+      "parent": "page-1",
+      "frame": {
+        "x": 500,
+        "y": 120,
+        "width": 80,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "cubic", "cubic", "cubic", "line", "cubic", "cubic", "cubic", "close"],
+        "points": [
+          0.9330127015709877, 0.75, 0.8436963045969605, 0.9047005381435156, 0.6786327948793769, 1,
+          0.5, 1, 0.223857625387609, 1, 0, 0.776142374612391, 0, 0.5, 0, 0.35220355819910765,
+          0.06538755260407925, 0.2119795000180602, 0.1786061953753233, 0.11697777826339006,
+          0.3714424781501293, 0.346791110932827, 0.3261550208553672, 0.38479179982095957,
+          0.2999999998137355, 0.4408814236521721, 0.2999999998137355, 0.5, 0.2999999998137355,
+          0.6104569500312209, 0.3895430499687791, 0.7000000001862645, 0.5, 0.7000000001862645,
+          0.5714531177654862, 0.7000000001862645, 0.6374785220250487, 0.6618802156299353,
+          0.6732050804421306, 0.599999999627471
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 30,
+        "sweep": 200,
+        "ratio": 0.4
+      },
+      "fills": [
+        {
+          "paint": {
+            "kind": "linear",
+            "transform": [0.8, 0.1, 0, 1, 0.1, 0.3],
+            "stops": [
+              {
+                "offset": 0,
+                "color": {
+                  "r": 1,
+                  "g": 0,
+                  "b": 0,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 1,
+                "color": {
+                  "r": 0,
+                  "g": 0,
+                  "b": 1,
+                  "a": 1
+                }
+              }
+            ],
+            "spread": "pad"
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": {
+        "color": {
+          "r": 0,
+          "g": 0,
+          "b": 1,
+          "a": 1
+        },
+        "width": 4,
+        "cap": "butt",
+        "join": "miter",
+        "miterLimit": 4,
+        "dash": {
+          "pattern": [6, 3],
+          "phase": 1
+        },
+        "align": "outside"
+      },
+      "moreStrokes": [
+        {
+          "color": {
+            "r": 0,
+            "g": 0,
+            "b": 1,
+            "a": 1
+          },
+          "width": 1,
+          "cap": "butt",
+          "join": "miter",
+          "miterLimit": 4,
+          "dash": null
+        }
+      ],
+      "blendMode": "normal",
+      "effects": [
+        {
+          "kind": "dropShadow",
+          "visible": true,
+          "color": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "offsetX": 2,
+          "offsetY": 3,
+          "radius": 4
+        }
+      ]
+    },
+    "styled-polygon": {
+      "id": "styled-polygon",
+      "name": "styled-polygon",
+      "parent": "page-1",
+      "frame": {
+        "x": 500,
+        "y": 0,
+        "width": 80,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "line", "line", "line", "close"],
+        "points": [
+          0.5, 0, 1, 0.38196601159870625, 0.8090169942006469, 1, 0.19098300579935312, 1, 0,
+          0.38196601159870625
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "polygon",
+        "sides": 5
+      },
+      "fills": [
+        {
+          "paint": {
+            "kind": "linear",
+            "transform": [0.8, 0.1, 0, 1, 0.1, 0.3],
+            "stops": [
+              {
+                "offset": 0,
+                "color": {
+                  "r": 1,
+                  "g": 0,
+                  "b": 0,
+                  "a": 1
+                }
+              },
+              {
+                "offset": 1,
+                "color": {
+                  "r": 0,
+                  "g": 0,
+                  "b": 1,
+                  "a": 1
+                }
+              }
+            ],
+            "spread": "pad"
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": {
+        "color": {
+          "r": 0,
+          "g": 0,
+          "b": 1,
+          "a": 1
+        },
+        "width": 4,
+        "cap": "butt",
+        "join": "miter",
+        "miterLimit": 4,
+        "dash": {
+          "pattern": [6, 3],
+          "phase": 1
+        },
+        "align": "outside"
+      },
+      "moreStrokes": [
+        {
+          "color": {
+            "r": 0,
+            "g": 0,
+            "b": 1,
+            "a": 1
+          },
+          "width": 1,
+          "cap": "butt",
+          "join": "miter",
+          "miterLimit": 4,
+          "dash": null
+        }
+      ],
+      "blendMode": "normal",
+      "effects": [
+        {
+          "kind": "dropShadow",
+          "visible": true,
+          "color": {
+            "r": 0,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "offsetX": 2,
+          "offsetY": 3,
+          "radius": 4
+        }
+      ]
+    },
+    "thin-band-boolean": {
+      "id": "thin-band-boolean",
+      "name": "thin-band-boolean",
+      "parent": "page-1",
+      "frame": {
+        "x": 350,
+        "y": 1920,
+        "width": 90,
+        "height": 90
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "boolean",
+      "op": "union",
+      "children": ["thin-band-source", "thin-band-other"],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "thin-band-other": {
+      "id": "thin-band-other",
+      "name": "thin-band-other",
+      "parent": "thin-band-boolean",
+      "frame": {
+        "x": 30,
+        "y": 30,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "thin-band-source": {
+      "id": "thin-band-source",
+      "name": "thin-band-source",
+      "parent": "thin-band-boolean",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": [
+          "move",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "line",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "close"
+        ],
+        "points": [
+          0.9924038769677281, 0.5868240892887115, 0.950268697924912, 0.8257845612242818,
+          0.7426468227058649, 1, 0.5, 1, 0.223857625387609, 1, 0, 0.776142374612391, 0, 0.5, 0,
+          0.223857625387609, 0.223857625387609, 0, 0.5, 0, 0.776142374612391, 0, 1,
+          0.223857625387609, 1, 0.5, 1, 0.5261934045702219, 0.9979417212307453, 0.5523463124409318,
+          0.9938441701233387, 0.5782172325998545, 0.9889057287946343, 0.5774350604042411,
+          0.9929623045027256, 0.5518228486180305, 0.9950000001117587, 0.5259314710274339,
+          0.9950000001117587, 0.5, 0.9950000001117587, 0.22661904897540808, 0.7733809510245919,
+          0.004999999888241291, 0.5, 0.004999999888241291, 0.22661904897540808,
+          0.004999999888241291, 0.004999999888241291, 0.22661904897540808, 0.004999999888241291,
+          0.5, 0.004999999888241291, 0.7733809510245919, 0.22661904897540808, 0.9950000001117587,
+          0.5, 0.9950000001117587, 0.7402203548699617, 0.9950000001117587, 0.9457660112529993,
+          0.822526715695858, 0.9874798376113176, 0.5859558479860425
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 10,
+        "sweep": 359,
+        "ratio": 0.99
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "thin-band-square": {
+      "id": "thin-band-square",
+      "name": "thin-band-square",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 1920,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": [
+          "move",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "line",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "close"
+        ],
+        "points": [
+          0.9924038769677281, 0.5868240892887115, 0.950268697924912, 0.8257845612242818,
+          0.7426468227058649, 1, 0.5, 1, 0.223857625387609, 1, 0, 0.776142374612391, 0, 0.5, 0,
+          0.223857625387609, 0.223857625387609, 0, 0.5, 0, 0.776142374612391, 0, 1,
+          0.223857625387609, 1, 0.5, 1, 0.5261934045702219, 0.9979417212307453, 0.5523463124409318,
+          0.9938441701233387, 0.5782172325998545, 0.9889057287946343, 0.5774350604042411,
+          0.9929623045027256, 0.5518228486180305, 0.9950000001117587, 0.5259314710274339,
+          0.9950000001117587, 0.5, 0.9950000001117587, 0.22661904897540808, 0.7733809510245919,
+          0.004999999888241291, 0.5, 0.004999999888241291, 0.22661904897540808,
+          0.004999999888241291, 0.004999999888241291, 0.22661904897540808, 0.004999999888241291,
+          0.5, 0.004999999888241291, 0.7733809510245919, 0.22661904897540808, 0.9950000001117587,
+          0.5, 0.9950000001117587, 0.7402203548699617, 0.9950000001117587, 0.9457660112529993,
+          0.822526715695858, 0.9874798376113176, 0.5859558479860425
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 10,
+        "sweep": 359,
+        "ratio": 0.99
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "thin-band-turned": {
+      "id": "thin-band-turned",
+      "name": "thin-band-turned",
+      "parent": "page-1",
+      "frame": {
+        "x": 230,
+        "y": 1920,
+        "width": 80,
+        "height": 50
+      },
+      "rotation": 0.5235987755982988,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": [
+          "move",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "line",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "close"
+        ],
+        "points": [
+          0.9924038769677281, 0.5868240892887115, 0.950268697924912, 0.8257845612242818,
+          0.7426468227058649, 1, 0.5, 1, 0.223857625387609, 1, 0, 0.776142374612391, 0, 0.5, 0,
+          0.223857625387609, 0.223857625387609, 0, 0.5, 0, 0.776142374612391, 0, 1,
+          0.223857625387609, 1, 0.5, 1, 0.5261934045702219, 0.9979417212307453, 0.5523463124409318,
+          0.9938441701233387, 0.5782172325998545, 0.9889057287946343, 0.5774350604042411,
+          0.9929623045027256, 0.5518228486180305, 0.9950000001117587, 0.5259314710274339,
+          0.9950000001117587, 0.5, 0.9950000001117587, 0.22661904897540808, 0.7733809510245919,
+          0.004999999888241291, 0.5, 0.004999999888241291, 0.22661904897540808,
+          0.004999999888241291, 0.004999999888241291, 0.22661904897540808, 0.004999999888241291,
+          0.5, 0.004999999888241291, 0.7733809510245919, 0.22661904897540808, 0.9950000001117587,
+          0.5, 0.9950000001117587, 0.7402203548699617, 0.9950000001117587, 0.9457660112529993,
+          0.822526715695858, 0.9874798376113176, 0.5859558479860425
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 10,
+        "sweep": 359,
+        "ratio": 0.99
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "thin-band-wide": {
+      "id": "thin-band-wide",
+      "name": "thin-band-wide",
+      "parent": "page-1",
+      "frame": {
+        "x": 100,
+        "y": 1920,
+        "width": 90,
+        "height": 30
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": [
+          "move",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "line",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "close"
+        ],
+        "points": [
+          0.9924038769677281, 0.5868240892887115, 0.950268697924912, 0.8257845612242818,
+          0.7426468227058649, 1, 0.5, 1, 0.223857625387609, 1, 0, 0.776142374612391, 0, 0.5, 0,
+          0.223857625387609, 0.223857625387609, 0, 0.5, 0, 0.776142374612391, 0, 1,
+          0.223857625387609, 1, 0.5, 1, 0.5261934045702219, 0.9979417212307453, 0.5523463124409318,
+          0.9938441701233387, 0.5782172325998545, 0.9889057287946343, 0.5774350604042411,
+          0.9929623045027256, 0.5518228486180305, 0.9950000001117587, 0.5259314710274339,
+          0.9950000001117587, 0.5, 0.9950000001117587, 0.22661904897540808, 0.7733809510245919,
+          0.004999999888241291, 0.5, 0.004999999888241291, 0.22661904897540808,
+          0.004999999888241291, 0.004999999888241291, 0.22661904897540808, 0.004999999888241291,
+          0.5, 0.004999999888241291, 0.7733809510245919, 0.22661904897540808, 0.9950000001117587,
+          0.5, 0.9950000001117587, 0.7402203548699617, 0.9950000001117587, 0.9457660112529993,
+          0.822526715695858, 0.9874798376113176, 0.5859558479860425
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 10,
+        "sweep": 359,
+        "ratio": 0.99
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "thin-slice-boolean": {
+      "id": "thin-slice-boolean",
+      "name": "thin-slice-boolean",
+      "parent": "page-1",
+      "frame": {
+        "x": 350,
+        "y": 1800,
+        "width": 90,
+        "height": 90
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "boolean",
+      "op": "union",
+      "children": ["thin-slice-source", "thin-slice-other"],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "thin-slice-other": {
+      "id": "thin-slice-other",
+      "name": "thin-slice-other",
+      "parent": "thin-slice-boolean",
+      "frame": {
+        "x": 30,
+        "y": 30,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "thin-slice-source": {
+      "id": "thin-slice-source",
+      "name": "thin-slice-source",
+      "parent": "thin-slice-boolean",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "close"],
+        "points": [
+          0.5, 0.5, 0.8535533901304007, 0.8535533901304007, 0.8514964869245887, 0.8556102942675352,
+          0.8494216734543443, 0.8576492080464959, 0.8473291853442788, 0.8596699004992843
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 45,
+        "sweep": 1,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "thin-slice-square": {
+      "id": "thin-slice-square",
+      "name": "thin-slice-square",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 1800,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "close"],
+        "points": [
+          0.5, 0.5, 0.8535533901304007, 0.8535533901304007, 0.8514964869245887, 0.8556102942675352,
+          0.8494216734543443, 0.8576492080464959, 0.8473291853442788, 0.8596699004992843
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 45,
+        "sweep": 1,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "thin-slice-turned": {
+      "id": "thin-slice-turned",
+      "name": "thin-slice-turned",
+      "parent": "page-1",
+      "frame": {
+        "x": 230,
+        "y": 1800,
+        "width": 80,
+        "height": 50
+      },
+      "rotation": 0.5235987755982988,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "close"],
+        "points": [
+          0.5, 0.5, 0.8535533901304007, 0.8535533901304007, 0.8514964869245887, 0.8556102942675352,
+          0.8494216734543443, 0.8576492080464959, 0.8473291853442788, 0.8596699004992843
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 45,
+        "sweep": 1,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "thin-slice-wide": {
+      "id": "thin-slice-wide",
+      "name": "thin-slice-wide",
+      "parent": "page-1",
+      "frame": {
+        "x": 100,
+        "y": 1800,
+        "width": 90,
+        "height": 30
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "close"],
+        "points": [
+          0.5, 0.5, 0.8535533901304007, 0.8535533901304007, 0.8514964869245887, 0.8556102942675352,
+          0.8494216734543443, 0.8576492080464959, 0.8473291853442788, 0.8596699004992843
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 45,
+        "sweep": 1,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "third-over-zero-boolean": {
+      "id": "third-over-zero-boolean",
+      "name": "third-over-zero-boolean",
+      "parent": "page-1",
+      "frame": {
+        "x": 350,
+        "y": 1560,
+        "width": 90,
+        "height": 90
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "boolean",
+      "op": "union",
+      "children": ["third-over-zero-source", "third-over-zero-other"],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "third-over-zero-other": {
+      "id": "third-over-zero-other",
+      "name": "third-over-zero-other",
+      "parent": "third-over-zero-boolean",
+      "frame": {
+        "x": 30,
+        "y": 30,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "third-over-zero-source": {
+      "id": "third-over-zero-source",
+      "name": "third-over-zero-source",
+      "parent": "third-over-zero-boolean",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "cubic", "close"],
+        "points": [
+          0.5, 0.5, 0.75, 0.0669872984290123, 0.9047005381435156, 0.15630369540303946, 1,
+          0.3213672051206231, 1, 0.5, 1, 0.6786327948793769, 0.9047005381435156, 0.8436963045969605,
+          0.75, 0.9330127015709877
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 300,
+        "sweep": 120,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "third-over-zero-square": {
+      "id": "third-over-zero-square",
+      "name": "third-over-zero-square",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 1560,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "cubic", "close"],
+        "points": [
+          0.5, 0.5, 0.75, 0.0669872984290123, 0.9047005381435156, 0.15630369540303946, 1,
+          0.3213672051206231, 1, 0.5, 1, 0.6786327948793769, 0.9047005381435156, 0.8436963045969605,
+          0.75, 0.9330127015709877
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 300,
+        "sweep": 120,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "third-over-zero-turned": {
+      "id": "third-over-zero-turned",
+      "name": "third-over-zero-turned",
+      "parent": "page-1",
+      "frame": {
+        "x": 230,
+        "y": 1560,
+        "width": 80,
+        "height": 50
+      },
+      "rotation": 0.5235987755982988,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "cubic", "close"],
+        "points": [
+          0.5, 0.5, 0.75, 0.0669872984290123, 0.9047005381435156, 0.15630369540303946, 1,
+          0.3213672051206231, 1, 0.5, 1, 0.6786327948793769, 0.9047005381435156, 0.8436963045969605,
+          0.75, 0.9330127015709877
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 300,
+        "sweep": 120,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "third-over-zero-wide": {
+      "id": "third-over-zero-wide",
+      "name": "third-over-zero-wide",
+      "parent": "page-1",
+      "frame": {
+        "x": 100,
+        "y": 1560,
+        "width": 90,
+        "height": 30
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "cubic", "close"],
+        "points": [
+          0.5, 0.5, 0.75, 0.0669872984290123, 0.9047005381435156, 0.15630369540303946, 1,
+          0.3213672051206231, 1, 0.5, 1, 0.6786327948793769, 0.9047005381435156, 0.8436963045969605,
+          0.75, 0.9330127015709877
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 300,
+        "sweep": 120,
+        "ratio": 0
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "tiny-hole-boolean": {
+      "id": "tiny-hole-boolean",
+      "name": "tiny-hole-boolean",
+      "parent": "page-1",
+      "frame": {
+        "x": 350,
+        "y": 2040,
+        "width": 90,
+        "height": 90
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "boolean",
+      "op": "union",
+      "children": ["tiny-hole-source", "tiny-hole-other"],
+      "fills": [
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "tiny-hole-other": {
+      "id": "tiny-hole-other",
+      "name": "tiny-hole-other",
+      "parent": "tiny-hole-boolean",
+      "frame": {
+        "x": 30,
+        "y": 30,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "tiny-hole-source": {
+      "id": "tiny-hole-source",
+      "name": "tiny-hole-source",
+      "parent": "tiny-hole-boolean",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": [
+          "move",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "close",
+          "move",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "close"
+        ],
+        "points": [
+          1, 0.5, 1, 0.776142374612391, 0.776142374612391, 1, 0.5, 1, 0.223857625387609, 1, 0,
+          0.776142374612391, 0, 0.5, 0, 0.223857625387609, 0.223857625387609, 0, 0.5, 0,
+          0.776142374612391, 0, 1, 0.223857625387609, 1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5,
+          0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5,
+          0.5
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 0,
+        "sweep": 360,
+        "ratio": 1e-12
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "tiny-hole-square": {
+      "id": "tiny-hole-square",
+      "name": "tiny-hole-square",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 2040,
+        "width": 60,
+        "height": 60
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": [
+          "move",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "close",
+          "move",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "close"
+        ],
+        "points": [
+          1, 0.5, 1, 0.776142374612391, 0.776142374612391, 1, 0.5, 1, 0.223857625387609, 1, 0,
+          0.776142374612391, 0, 0.5, 0, 0.223857625387609, 0.223857625387609, 0, 0.5, 0,
+          0.776142374612391, 0, 1, 0.223857625387609, 1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5,
+          0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5,
+          0.5
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 0,
+        "sweep": 360,
+        "ratio": 1e-12
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "tiny-hole-turned": {
+      "id": "tiny-hole-turned",
+      "name": "tiny-hole-turned",
+      "parent": "page-1",
+      "frame": {
+        "x": 230,
+        "y": 2040,
+        "width": 80,
+        "height": 50
+      },
+      "rotation": 0.5235987755982988,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": [
+          "move",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "close",
+          "move",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "close"
+        ],
+        "points": [
+          1, 0.5, 1, 0.776142374612391, 0.776142374612391, 1, 0.5, 1, 0.223857625387609, 1, 0,
+          0.776142374612391, 0, 0.5, 0, 0.223857625387609, 0.223857625387609, 0, 0.5, 0,
+          0.776142374612391, 0, 1, 0.223857625387609, 1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5,
+          0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5,
+          0.5
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 0,
+        "sweep": 360,
+        "ratio": 1e-12
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "tiny-hole-wide": {
+      "id": "tiny-hole-wide",
+      "name": "tiny-hole-wide",
+      "parent": "page-1",
+      "frame": {
+        "x": 100,
+        "y": 2040,
+        "width": 90,
+        "height": 30
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": [
+          "move",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "close",
+          "move",
+          "cubic",
+          "cubic",
+          "cubic",
+          "cubic",
+          "close"
+        ],
+        "points": [
+          1, 0.5, 1, 0.776142374612391, 0.776142374612391, 1, 0.5, 1, 0.223857625387609, 1, 0,
+          0.776142374612391, 0, 0.5, 0, 0.223857625387609, 0.223857625387609, 0, 0.5, 0,
+          0.776142374612391, 0, 1, 0.223857625387609, 1, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5,
+          0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5,
+          0.5
+        ],
+        "fillRule": "nonzero"
+      },
+      "shape": {
+        "kind": "arc",
+        "start": 0,
+        "sweep": 360,
+        "ratio": 1e-12
+      },
+      "fills": [
+        {
+          "paint": {
+            "r": 0.5,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    }
+  }
+}

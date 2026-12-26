@@ -7,6 +7,7 @@ import {
   validatePageBackground,
   validatePageGrid,
   validateNode,
+  validateShapeRecipe,
   type BooleanOp,
   type Color,
   type DocumentV8,
@@ -16,6 +17,7 @@ import {
   type NodeV8,
   type PageV2,
   type PageV8,
+  type ShapeRecipe,
   type Stroke,
   type NodeSizing,
   type SymbolNodeV8,
@@ -70,6 +72,8 @@ import {
 } from './draft.js';
 import { flattenNodes } from './flatten-command.js';
 import { outlineStrokes } from './outline-command.js';
+import { setNodeShape } from './shape-command.js';
+import { shapePath } from './shape-recipe.js';
 import { simplifyPaths } from './simplify-command.js';
 import type { BooleanResults } from './boolean-result.js';
 import { commandExpansions, expansionFailure, type ExpansionCache } from './expansion.js';
@@ -378,6 +382,7 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
   switch (command.type) {
     case 'createRectangle':
     case 'createEllipse':
+    case 'createShape':
     case 'createFrame':
     case 'createLine':
     case 'createPath':
@@ -500,6 +505,8 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
       draft.setChecked(next, true);
       return success(finish(draft), draft, []);
     }
+    case 'setNodeShape':
+      return setNodeShape(document, command, finish);
     case 'setLayerState':
       return setLayerState(document, command, context, custom, finish);
     case 'setStyle':
@@ -999,6 +1006,7 @@ export function applyGestureEdit(
 /** The fields of a node that hold content in its unit box, which a flip mirrors. */
 const CONTENT_KEYS = [
   'path',
+  'shape',
   'points',
   'cornerRadii',
   'fills',
@@ -1014,6 +1022,7 @@ type CreateCommand = Extract<
     type:
       | 'createRectangle'
       | 'createEllipse'
+      | 'createShape'
       | 'createFrame'
       | 'createLine'
       | 'createPath'
@@ -1061,6 +1070,12 @@ function create(
     if (!isPoint(command.start)) return fail('editor.invalid-command', '/start');
     if (!isPoint(command.end)) return fail('editor.invalid-command', '/end');
     points = [command.start.x, command.start.y, command.end.x, command.end.y];
+  }
+  let shape: ShapeRecipe | null = null;
+  if (command.type === 'createShape') {
+    const read = validateShapeRecipe(command.shape);
+    if (!read.ok) return fail('editor.invalid-command', '/shape');
+    shape = read.value;
   }
   if (command.type === 'createInstance' && typeof command.symbol !== 'string') {
     return fail('editor.invalid-command', '/symbol');
@@ -1132,6 +1147,18 @@ function create(
         name: command.name ?? 'Ellipse',
         frame: command.frame,
         type: 'ellipse',
+        fills: createdFills(command, DEFAULT_RECTANGLE_FILL),
+        stroke: command.stroke ?? null,
+      };
+      break;
+    case 'createShape':
+      candidate = {
+        ...base,
+        name: command.name ?? (shape!.kind === 'polygon' ? 'Polygon' : 'Ellipse'),
+        frame: command.frame,
+        type: 'path',
+        path: shapePath(shape!),
+        shape,
         fills: createdFills(command, DEFAULT_RECTANGLE_FILL),
         stroke: command.stroke ?? null,
       };

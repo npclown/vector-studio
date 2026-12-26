@@ -70,6 +70,7 @@ import type {
   NodeV8,
   PageGrid,
   PageV8,
+  ShapeRecipe,
   Dash,
   FillRule,
   Frame,
@@ -635,6 +636,38 @@ function readPathData(value: unknown, path: Path): PathData {
   return { verbs, points, fillRule: readEnum(record.fillRule, FILL_RULES, [...path, 'fillRule']) };
 }
 
+const SHAPE_KINDS: readonly ShapeRecipe['kind'][] = ['polygon', 'arc'];
+/** The fewest and the most sides of a polygon (V131-S1). */
+const MIN_SIDES = 3;
+const MAX_SIDES = 60;
+
+/** V131-S1: `kind`, then `sides` or `start, sweep, ratio`, then the flips, which are only `true`. */
+function readShapeRecipe(value: unknown, path: Path): ShapeRecipe {
+  if (!isPlainObject(value)) invalid(path);
+  const kind = readEnum(value.kind, SHAPE_KINDS, [...path, 'kind']);
+  const own = kind === 'polygon' ? ['sides'] : ['start', 'sweep', 'ratio'];
+  const flips = FLIP_KEYS.filter((key) => Object.hasOwn(value, key));
+  const record = readRecord(value, ['kind', ...own, ...flips], path);
+  const number = (key: string, min: number, max: number) =>
+    readNumber(record[key], [...path, key], min, max) + 0;
+  let shape: ShapeRecipe;
+  if (kind === 'polygon') {
+    const sides = number('sides', MIN_SIDES, MAX_SIDES);
+    if (!Number.isInteger(sides)) invalid([...path, 'sides']);
+    shape = { kind, sides };
+  } else {
+    const start = number('start', 0, 360);
+    if (start === 360) invalid([...path, 'start']);
+    const sweep = number('sweep', 0, 360);
+    if (sweep === 0) invalid([...path, 'sweep']);
+    const ratio = number('ratio', 0, 1);
+    if (ratio === 1) invalid([...path, 'ratio']);
+    shape = { kind, start, sweep, ratio };
+  }
+  for (const key of flips) if (record[key] !== true) invalid([...path, key]);
+  return { ...shape, ...Object.fromEntries(flips.map((key) => [key, true])) };
+}
+
 // Custom data sits below the document, nodes and node containers, so in-memory values get the
 // same nesting bound as text (MAX_DEPTH); this also stops a cyclic value.
 const MAX_DATA_DEPTH = MAX_DEPTH - 3;
@@ -1027,6 +1060,8 @@ type Schema = Readonly<{
   strokeAlign?: 'read';
   /** V-122 (V122-S1): an instance inside a symbol, accepted only at v8. */
   nesting?: 'read';
+  /** V-131 (V131-S1): a path's optional `shape`, read only at v8. */
+  shapes?: 'read';
 }>;
 
 const V4_TYPES = Object.keys(NODE_KEYS_V2) as (keyof typeof NODE_KEYS_V2)[];
@@ -1105,6 +1140,7 @@ const V8: Schema = {
   flips: 'read',
   strokeAlign: 'read',
   nesting: 'read',
+  shapes: 'read',
 };
 /** v8 nodes of an input below v6, already migrated: v8 fields, the older opacity rule. */
 const V8_OLDER_OPACITY: Schema = { ...V8, ...OLDER };
@@ -2574,6 +2610,9 @@ function readNodeFields(
   ) {
     keys.push('layoutGrids');
   }
+  // V131-S1: a path's optional `shape`, after `path`.
+  const shaped = schema.shapes === 'read' && type === 'path' && Object.hasOwn(value, 'shape');
+  if (shaped) keys.push('shape');
   // V86-S1: `moreStrokes` is optional, after `stroke`.
   const listed =
     schema.strokeAlign === 'read' && keys.includes('stroke') && Object.hasOwn(value, 'moreStrokes');
@@ -2668,6 +2707,7 @@ function readNodeFields(
         ...base,
         type,
         path: readPathData(record.path, [...path, 'path']),
+        ...(shaped ? { shape: readShapeRecipe(record.shape, [...path, 'shape']) } : {}),
         fill: fill(),
         ...pathStrokes(),
       };
@@ -2809,6 +2849,11 @@ export function validatePageBackground(value: unknown): PageCanvasResult<Color> 
 /** V41-S3: a page grid with the rules of `validateDocument`; `path` is relative to it. */
 export function validatePageGrid(value: unknown): PageCanvasResult<PageGrid> {
   return validateWith(readPageGrid, value);
+}
+
+/** V131-S1: a path's `shape` with the rules of `validateDocument`; `path` is relative to it. */
+export function validateShapeRecipe(value: unknown): PageCanvasResult<ShapeRecipe> {
+  return validateWith(readShapeRecipe, value);
 }
 
 const GUIDE_AXES: readonly Guide['axis'][] = ['x', 'y'];
