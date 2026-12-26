@@ -1,4 +1,5 @@
 import type { Command, DocumentV8, NodeV8 } from '@vector-studio/react';
+import { isBooleanSource } from './boolean-model.js';
 import type { LayerRow } from './layer-model.js';
 
 // V-48 contract (docs/plans/viz-v48-layer-drag-contract.md), section 2: the pure parts of
@@ -109,19 +110,19 @@ export function layerDropAt(
 const remaining = (document: DocumentV8, moved: ReadonlySet<string>, parent: string) =>
   childrenOf(document, parent).filter((id) => !moved.has(id));
 
-/** `drop`, or null when a component set would take a non-symbol or nothing would change. */
+/**
+ * `drop`, or null when a component set would take a non-symbol, a boolean a layer that cannot be
+ * combined (V129-L1), or nothing would change.
+ */
 function checked(
   document: DocumentV8,
   moved: ReadonlySet<string>,
   drop: LayerDrop,
 ): LayerDrop | null {
   const nodes = [...moved].map((id) => nodeOf(document, id));
-  if (
-    nodeOf(document, drop.parent)?.type === 'symbolSet' &&
-    nodes.some((node) => node?.type !== 'symbol')
-  ) {
-    return null;
-  }
+  const parent = nodeOf(document, drop.parent)?.type;
+  if (parent === 'symbolSet' && nodes.some((node) => node?.type !== 'symbol')) return null;
+  if (parent === 'boolean' && !nodes.every(isBooleanSource)) return null;
   if (nodes.every((node) => node?.parent === drop.parent)) {
     // Within one parent the moved nodes keep their order, so only their block's place counts.
     const children = childrenOf(document, drop.parent);

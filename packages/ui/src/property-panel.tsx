@@ -7,6 +7,7 @@ import {
   useEditorSelector,
   useSelection,
   type AutoLayout,
+  type BooleanOp,
   type Command,
   type CommandResult,
   type Constraints,
@@ -40,7 +41,14 @@ import {
   type PaintKind,
 } from './appearance-model.js';
 import { GradientControls, gradientToggle } from './appearance-panel.js';
-import { booleanActions } from './boolean-model.js';
+import {
+  BOOLEAN_OPS,
+  booleanActions,
+  booleanCommand,
+  booleanSign,
+  booleanTarget,
+  flattenAction,
+} from './boolean-model.js';
 import { EffectAddButtons, EffectRowFields } from './effect-fields.js';
 import {
   BACKGROUND_BLUR_NESTED_NOTE,
@@ -2055,7 +2063,8 @@ function LayoutGridSection({ node, run }: { node: GridHolder; run: Run }) {
 
 /**
  * E41-U3b (E41 contract, section 6): union, subtract, intersect and exclude for a qualifying
- * selection (section 2.1), each `property-boolean-<op>`; the command selects its result.
+ * selection (section 2.1), each `property-boolean-<op>`; the command selects its result. V129-L3:
+ * for one boolean its operation, and why it draws nothing (F2); Flatten with any selected.
  */
 function BooleanSection({
   document,
@@ -2068,23 +2077,62 @@ function BooleanSection({
   keymap: readonly KeyBinding[];
   run: Run;
 }) {
-  const actions = booleanActions(document, selection, keymap);
-  if (actions.length === 0) return null;
+  const editor = useEditor();
+  const target = booleanTarget(document, selection);
+  const flatten = flattenAction(document, selection, keymap);
+  if (target === null && flatten === null) return null;
+  const sign = target?.type === 'change' ? booleanSign(editor.booleanState(target.id)) : null;
   return (
     <Section legend="Boolean">
       <Row>
-        {actions.map((action) => (
+        {target?.type === 'create' &&
+          booleanActions(document, selection, keymap).map((action) => (
+            <button
+              key={action.op}
+              type="button"
+              data-testid={`property-boolean-${action.op}`}
+              title={withShortcut(action.label, action.shortcut)}
+              onClick={() => run(action.command)}
+            >
+              {action.label}
+            </button>
+          ))}
+        {target?.type === 'change' && (
+          <Captioned caption="Operation">
+            <select
+              style={MENU_STYLE}
+              aria-label="Operation"
+              data-testid="property-boolean-operation"
+              value={target.op}
+              onChange={(event) =>
+                void run(booleanCommand(target, selection, event.currentTarget.value as BooleanOp))
+              }
+            >
+              {BOOLEAN_OPS.map(([op, label]) => (
+                <option key={op} value={op}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </Captioned>
+        )}
+        {flatten !== null && (
           <button
-            key={action.op}
             type="button"
-            data-testid={`property-boolean-${action.op}`}
-            title={withShortcut(action.label, action.shortcut)}
-            onClick={() => run(action.command)}
+            data-testid="property-flatten"
+            style={{ alignSelf: 'flex-end' }}
+            title={withShortcut('Flatten', flatten.shortcut)}
+            onClick={() => run(flatten.command)}
           >
-            {action.label}
+            Flatten
           </button>
-        ))}
+        )}
       </Row>
+      {sign !== null && (
+        <p data-testid="property-boolean-sign" role="status" style={{ margin: '6px 0 0' }}>
+          {sign}
+        </p>
+      )}
     </Section>
   );
 }

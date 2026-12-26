@@ -1,71 +1,135 @@
-import type { Command, CommandResult, DocumentV8, KeyBinding } from '@vector-studio/react';
+import type {
+  BooleanOp,
+  BooleanState,
+  Command,
+  CommandResult,
+  DocumentV8,
+  KeyBinding,
+  NodeV8,
+} from '@vector-studio/react';
 import { shortcutFor } from './editor-toolbar-model.js';
 
-// E41-U3b (E41 contract, section 6): the boolean actions the context menu and the property
-// panel show when the selection qualifies (section 2.1), and the notice copy for the four
-// boolean refusals. Each action runs `booleanNodes`, which selects its result (E41-B3).
-
-export type BooleanOpName = 'union' | 'subtract' | 'intersect' | 'exclude';
+// The boolean actions of the toolbar, the menus and the property panel (E41 contract, section 6,
+// and V-129 contract, section 10): make a boolean of the selected shapes, change the operation of
+// one, flatten it, and the words for its refusals and for a boolean that draws nothing.
 
 /** One boolean action: `op`, its label, test ID suffix and shortcut as a person reads it. */
 export type BooleanAction = Readonly<{
-  op: BooleanOpName;
+  op: BooleanOp;
   label: string;
   shortcut: string | null;
   command: Command;
+  /** The one selected boolean has this operation already. */
+  current: boolean;
 }>;
 
-const OPS: readonly (readonly [BooleanOpName, string])[] = [
+export const BOOLEAN_OPS: readonly (readonly [BooleanOp, string])[] = [
   ['union', 'Union'],
   ['subtract', 'Subtract'],
   ['intersect', 'Intersect'],
   ['exclude', 'Exclude'],
 ];
 
-const INPUT_TYPES: ReadonlySet<string> = new Set(['rectangle', 'ellipse', 'path', 'custom']);
+const SOURCE_TYPES: ReadonlySet<NodeV8['type']> = new Set([
+  'rectangle',
+  'ellipse',
+  'path',
+  'custom',
+  'boolean',
+]);
+
+/** Whether a node can be combined, and so lie in a boolean (V129-S1). */
+export const isBooleanSource = (node: NodeV8 | undefined): boolean =>
+  node !== undefined && SOURCE_TYPES.has(node.type);
+
+/** What the boolean buttons do for a selection (V129-L4). */
+export type BooleanTarget = Readonly<
+  { type: 'create' } | { type: 'change'; id: string; op: BooleanOp }
+>;
 
 /**
- * Whether `selection` qualifies for a boolean (section 2.1): two or more visible rectangles,
- * ellipses, paths or custom nodes with one parent, none a mask group's source. A custom node
- * without a path still reaches the command, which refuses it with `editor.boolean-unsupported`.
+ * V129-L4: `change` for exactly one boolean, `create` for a selection that qualifies (E41 section
+ * 2.1): two or more visible rectangles, ellipses, paths, custom nodes or booleans with one parent,
+ * none a mask group's source. Null for any other. A custom node without a path still reaches the
+ * command, which refuses it with `editor.boolean-unsupported`.
  */
-export function booleanQualifies(document: DocumentV8, selection: readonly string[]): boolean {
-  if (selection.length < 2) return false;
+export function booleanTarget(
+  document: DocumentV8,
+  selection: readonly string[],
+): BooleanTarget | null {
   const nodes = selection.map((id) => document.nodes[id]);
-  const parent = nodes[0]?.parent;
-  if (parent === undefined) return false;
-  if (
-    !nodes.every(
-      (node) =>
-        node !== undefined && node.parent === parent && node.visible && INPUT_TYPES.has(node.type),
-    )
-  ) {
-    return false;
+  const [first] = nodes;
+  if (first === undefined) return null;
+  if (nodes.length === 1) {
+    return first.type === 'boolean' ? { type: 'change', id: first.id, op: first.op } : null;
+  }
+  const { parent } = first;
+  if (!nodes.every((node) => isBooleanSource(node) && node!.parent === parent && node!.visible)) {
+    return null;
   }
   const owner = document.nodes[parent];
-  return !(owner?.type === 'maskGroup' && selection.includes(owner.children[0]!));
+  return owner?.type === 'maskGroup' && selection.includes(owner.children[0]!)
+    ? null
+    : { type: 'create' };
 }
 
-/** The four boolean actions for `selection`, or none when it does not qualify. */
+/** The command of the button for `op`. */
+export function booleanCommand(
+  target: BooleanTarget,
+  selection: readonly string[],
+  op: BooleanOp,
+): Command {
+  return target.type === 'create'
+    ? { type: 'booleanNodes', ids: selection, op }
+    : { type: 'setNodeProps', id: target.id, props: { op } };
+}
+
+/** The four boolean actions for `selection`, or none when they do nothing for it. */
 export function booleanActions(
   document: DocumentV8,
   selection: readonly string[],
   keymap: readonly KeyBinding[],
 ): readonly BooleanAction[] {
-  if (!booleanQualifies(document, selection)) return [];
-  return OPS.map(([op, label]) => ({
+  const target = booleanTarget(document, selection);
+  if (target === null) return [];
+  return BOOLEAN_OPS.map(([op, label]) => ({
     op,
     label,
     shortcut: shortcutFor(keymap, 'boolean', { op }),
-    command: { type: 'booleanNodes', ids: selection, op },
+    command: booleanCommand(target, selection, op),
+    current: target.type === 'change' && target.op === op,
   }));
+}
+
+/** V129-L4: Flatten for the selected booleans, the other layers left alone; null without one. */
+export function flattenAction(
+  document: DocumentV8,
+  selection: readonly string[],
+  keymap: readonly KeyBinding[],
+): Readonly<{ shortcut: string | null; command: Command }> | null {
+  const ids = selection.filter((id) => document.nodes[id]?.type === 'boolean');
+  return ids.length === 0
+    ? null
+    : { shortcut: shortcutFor(keymap, 'flatten'), command: { type: 'flattenNodes', ids } };
+}
+
+const SIGNS: Readonly<Record<Exclude<BooleanState, 'ok'>, string>> = {
+  empty: 'The shapes leave nothing to draw',
+  failed: 'These shapes cannot be combined as they are; move or reshape one',
+  'too-large': 'Too many curves to combine',
+};
+
+/** V129-F2: why a boolean draws nothing, from the editor's `booleanState`; null when it draws. */
+export function booleanSign(state: BooleanState | undefined): string | null {
+  return state === undefined || state === 'ok' ? null : SIGNS[state];
 }
 
 const NOTICES: Readonly<Record<string, string>> = {
   'editor.boolean-unsupported':
-    'Boolean needs two or more visible shapes (rectangle, ellipse, path, star) with the same parent, none of them a mask',
+    'Boolean needs two or more visible shapes (rectangle, ellipse, path, star, boolean) with the same parent, none of them a mask',
   'editor.boolean-empty': 'The boolean result is empty, so nothing changed',
-  'editor.boolean-too-large': 'Too complex for a boolean (over 4,096 segments)',
+  'editor.boolean-too-large':
+    'Too complex for a boolean (over 4,096 segments or 16,384 intersections)',
   'editor.boolean-failed': 'The boolean operation failed, so nothing changed',
 };
 

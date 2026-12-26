@@ -19,7 +19,8 @@ import { localTransform, multiply } from '../../packages/editor-core/src/geometr
 // E41-U3a (E41 contract, sections 2.1 to 2.3 and 6): the `booleanNodes` command and the
 // `boolean` key action. E41-A03: B1 to B5, the gradient re-map on a sampled page grid, group
 // refit, each rejection with no change and its notice, and one undo step restoring inputs,
-// order and selection.
+// order and selection. Since V-129 (viz-v129-editable-booleans-contract.md, section 2.2) the
+// command makes a `boolean` node, and B1, B2, B4 and B5 describe the path `flattenNodes` makes.
 
 type Op = 'union' | 'subtract' | 'intersect' | 'exclude';
 const none: Modifiers = { shift: false, alt: false, meta: false, ctrl: false };
@@ -82,6 +83,13 @@ function run(target: Editor, ids: readonly string[], op: Op) {
   return target.execute({ type: 'booleanNodes', ids, op });
 }
 
+/** The path that a boolean of `ids` draws: `booleanNodes`, then `flattenNodes` (V129-E3). */
+function combine(target: Editor, ids: readonly string[], op: Op): string {
+  const made = ok(target, { type: 'booleanNodes', ids, op });
+  expect(ok(target, { type: 'flattenNodes', ids: made })).toEqual(made);
+  return made[0]!;
+}
+
 /** Page-space polygon of a path node, its cubics sampled at 64 steps (rotation 0 results). */
 function polygons(path: NodeV8): { x: number; y: number }[][] {
   if (path.type !== 'path') throw new Error('not a path');
@@ -139,12 +147,11 @@ describe('E41-A03 booleanNodes: result node (B1, B2)', () => {
     const middle = rect(target, 300, 0, 10, 10);
     const b = rect(target, 50, 25, 100, 50);
     const above = rect(target, 400, 0, 10, 10);
-    const ids = ok(target, { type: 'booleanNodes', ids: [b, a], op: 'union' });
-    expect(ids).toHaveLength(1);
+    const ids = [combine(target, [b, a], 'union')];
     const result = node(target, ids[0]!);
     expect(result).toMatchObject({
       type: 'path',
-      name: 'Base',
+      name: 'Union',
       rotation: 0,
       fills: [{ paint: red }],
       frame: { x: 0, y: 0, width: 150, height: 75 },
@@ -169,9 +176,9 @@ describe('E41-A03 booleanNodes: result node (B1, B2)', () => {
     const target = editor();
     const a = rect(target, 0, 0, 100, 100);
     const b = ellipse(target, 50, 50, 100, 100);
-    const [id] = ok(target, { type: 'booleanNodes', ids: [a, b], op });
+    const id = combine(target, [a, b], op);
     // The quarter-arc cubic is within 3e-4 of the circle's radius.
-    expect(area(node(target, id!)) / expected).toBeCloseTo(1, 3);
+    expect(area(node(target, id)) / expected).toBeCloseTo(1, 3);
   });
 
   it('subtract takes the bottom input in paint order, whatever the ID order', () => {
@@ -179,15 +186,13 @@ describe('E41-A03 booleanNodes: result node (B1, B2)', () => {
     const small = rect(target, 25, 25, 50, 50, { fill: blue });
     const big = rect(target, 0, 0, 100, 100);
     // `small` paints below `big`, so it is A₀: small minus big is empty.
-    expect(run(target, [big, small], 'subtract')).toEqual({
-      ok: false,
-      code: 'editor.boolean-empty',
-    });
+    const [empty] = ok(target, { type: 'booleanNodes', ids: [big, small], op: 'subtract' });
+    expect(target.booleanState(empty!)).toBe('empty');
     const target2 = editor();
     const big2 = rect(target2, 0, 0, 100, 100);
     const small2 = rect(target2, 25, 25, 50, 50, { fill: blue });
-    const [id] = ok(target2, { type: 'booleanNodes', ids: [small2, big2], op: 'subtract' });
-    const result = node(target2, id!);
+    const id = combine(target2, [small2, big2], 'subtract');
+    const result = node(target2, id);
     expect(area(result)).toBeCloseTo(100 * 100 - 50 * 50, 6);
     // Style from A₀ (the big red square), its hole a second contour.
     expect(result).toMatchObject({ fills: [{ paint: red }] });
@@ -199,8 +204,8 @@ describe('E41-A03 booleanNodes: result node (B1, B2)', () => {
     const a = rect(target, 0, 0, 100, 100);
     const b = rect(target, 0, 0, 100, 100);
     ok(target, { type: 'rotateNodes', ids: [b], angle: Math.PI / 4 });
-    const [id] = ok(target, { type: 'booleanNodes', ids: [a, b], op: 'intersect' });
-    const result = node(target, id!);
+    const id = combine(target, [a, b], 'intersect');
+    const result = node(target, id);
     expect(result.rotation).toBe(0);
     // A square and the same square turned 45° about its centre share a regular octagon.
     const octagon = 8 * 50 ** 2 * Math.tan(Math.PI / 8);
@@ -216,8 +221,8 @@ describe('E41-A03 booleanNodes: result node (B1, B2)', () => {
       fill: red,
     })[0]!;
     const square = rect(target, 0, 0, 100, 100);
-    const [id] = ok(target, { type: 'booleanNodes', ids: [star, square], op: 'intersect' });
-    const result = node(target, id!);
+    const id = combine(target, [star, square], 'intersect');
+    const result = node(target, id);
     // The square is the star's frame, which covers it: the star's own area comes back, as
     // against a larger square.
     const area2 = (() => {
@@ -229,8 +234,8 @@ describe('E41-A03 booleanNodes: result node (B1, B2)', () => {
         fill: red,
       })[0]!;
       const big = rect(t, -10, -10, 200, 200);
-      const [u] = ok(t, { type: 'booleanNodes', ids: [s, big], op: 'intersect' });
-      return area(node(t, u!));
+      const u = combine(t, [s, big], 'intersect');
+      return area(node(t, u));
     })();
     expect(area(result)).toBeCloseTo(area2, 6);
     expect(area(result)).toBeGreaterThan(0);
@@ -250,8 +255,8 @@ describe('E41-A03 booleanNodes: result node (B1, B2)', () => {
     const b = rect(target, 50, 0, 100, 100);
     ok(target, { type: 'setNodeProps', id: a, props: { opacity: 0.5 } });
     const before = node(target, a);
-    const [id] = ok(target, { type: 'booleanNodes', ids: [a, b], op: 'union' });
-    const result = node(target, id!);
+    const id = combine(target, [a, b], 'union');
+    const result = node(target, id);
     expect(result).toMatchObject({
       opacity: 0.5,
       stroke,
@@ -306,13 +311,13 @@ describe('E41-A03 gradient re-map (B2)', () => {
         for (let j = 0; j <= 8; j += 1) samples.push({ x: -20 + i * 25, y: -20 + j * 16 });
       }
       const before = samples.map((p) => gradientPoint(target, a, p));
-      const [id] = ok(target, { type: 'booleanNodes', ids: [a, b], op: 'union' });
-      const after = samples.map((p) => gradientPoint(target, id!, p));
+      const id = combine(target, [a, b], 'union');
+      const after = samples.map((p) => gradientPoint(target, id, p));
       after.forEach((q, i) => {
         expect(q.x).toBeCloseTo(before[i]!.x, 9);
         expect(q.y).toBeCloseTo(before[i]!.y, 9);
       });
-      const result = node(target, id!);
+      const result = node(target, id);
       expect(result).toMatchObject({
         fills: [{ paint: { kind: 'linear', stops: gradient.stops, spread: 'reflect' } }],
       });
@@ -346,15 +351,15 @@ describe('E41-A03 transaction (B3)', () => {
     const c = rect(target, 300, 300, 50, 50);
     const [group] = ok(target, { type: 'groupNodes', ids: [a, b, c], kind: 'group' });
     expect(node(target, group!).frame).toEqual({ x: 0, y: 0, width: 350, height: 350 });
-    const [id] = ok(target, { type: 'booleanNodes', ids: [a, b], op: 'intersect' });
-    expect(node(target, id!).parent).toBe(group);
+    const id = combine(target, [a, b], 'intersect');
+    expect(node(target, id).parent).toBe(group);
     expect(children(target, group)).toEqual([id, c]);
     // The intersection is 50..100 in the group; the group refits to it and `c`.
     expect(node(target, group!).frame).toEqual({ x: 50, y: 50, width: 300, height: 300 });
   });
 });
 
-describe('E41-A03 rejections (2.1, B4, B5): no change, one notice code', () => {
+describe('E41-A03 rejections (2.1, and B4 and B5 of a flatten): no change, one code', () => {
   function unchanged(target: Editor, command: Command, code: string) {
     const text = serializeDocument(doc(target));
     const sel = selection(target);
@@ -461,19 +466,16 @@ describe('E41-A03 rejections (2.1, B4, B5): no change, one notice code', () => {
       'editor.boolean-unsupported',
     );
     // Two non-source children of the mask group are fine.
-    const [id] = ok(target, { type: 'booleanNodes', ids: [b, c], op: 'union' });
-    expect(node(target, id!).type).toBe('path');
+    const id = combine(target, [b, c], 'union');
+    expect(node(target, id).type).toBe('path');
   });
 
   it('B4: an empty region', () => {
     const target = editor();
     const a = rect(target, 0, 0, 10, 10);
     const b = rect(target, 50, 50, 10, 10);
-    unchanged(
-      target,
-      { type: 'booleanNodes', ids: [a, b], op: 'intersect' },
-      'editor.boolean-empty',
-    );
+    const ids = ok(target, { type: 'booleanNodes', ids: [a, b], op: 'intersect' });
+    unchanged(target, { type: 'flattenNodes', ids }, 'editor.boolean-empty');
   });
 
   it('B5: more than 4,096 input segments', () => {
@@ -488,18 +490,15 @@ describe('E41-A03 rejections (2.1, B4, B5): no change, one notice code', () => {
     verbs.push('close');
     const path = ok(target, { type: 'createPath', verbs, points, fill: red })[0]!;
     const b = rect(target, 0, 0, 50, 50);
-    unchanged(
-      target,
-      { type: 'booleanNodes', ids: [path, b], op: 'union' },
-      'editor.boolean-too-large',
-    );
+    const ids = ok(target, { type: 'booleanNodes', ids: [path, b], op: 'union' });
+    unchanged(target, { type: 'flattenNodes', ids }, 'editor.boolean-too-large');
   });
 
   it('a failed command draws no ID', () => {
     const target = editor();
     const a = rect(target, 0, 0, 10, 10);
     const b = rect(target, 50, 50, 10, 10);
-    expect(run(target, [a, b], 'intersect').ok).toBe(false);
+    expect(run(target, [a], 'intersect').ok).toBe(false);
     const next = rect(target, 0, 0, 10, 10);
     // The counter source draws `next` right after `b`: none for the failed command.
     expect(next).toBe(`n${Number(b.slice(1)) + 1}`);
@@ -539,15 +538,14 @@ describe('E41 section 6: the boolean key action', () => {
     ok(target, { type: 'setSelection', ids: [a, b] });
     expect(press()).toMatchObject({ ok: true });
     const [only] = children(target);
-    expect(node(target, only!).type).toBe('path');
+    expect(node(target, only!).type).toBe('boolean');
     expect(selection(target)).toEqual([only]);
   });
 
   it('a rejected key action reports its notice and changes nothing', () => {
     const target = editor();
     const a = rect(target, 0, 0, 10, 10);
-    const b = rect(target, 50, 50, 10, 10);
-    ok(target, { type: 'setSelection', ids: [a, b] });
+    ok(target, { type: 'setSelection', ids: [a] });
     const result = target.execute({
       type: 'input',
       event: {
@@ -557,8 +555,8 @@ describe('E41 section 6: the boolean key action', () => {
         modifiers: { ...none, ctrl: true, alt: true },
       },
     });
-    expect(result).toMatchObject({ ok: false, code: 'editor.boolean-empty' });
-    expect(children(target)).toEqual([a, b]);
+    expect(result).toMatchObject({ ok: false, code: 'editor.boolean-unsupported' });
+    expect(children(target)).toEqual([a]);
   });
 
   it('keymap layers validate `boolean { op }`', () => {
@@ -588,9 +586,9 @@ describe('E41-A03 review follow-ups', () => {
       fill: red,
     })[0]!;
     const b = rect(target, 200, 150, 400, 400);
-    const [id] = ok(target, { type: 'booleanNodes', ids: [path, b], op: 'intersect' });
-    expect(node(target, id!).frame).toEqual({ x: 200, y: 150, width: 100, height: 50 });
-    expect(area(node(target, id!))).toBeCloseTo(100 * 50, 9);
+    const id = combine(target, [path, b], 'intersect');
+    expect(node(target, id).frame).toEqual({ x: 200, y: 150, width: 100, height: 50 });
+    expect(area(node(target, id))).toBeCloseTo(100 * 50, 9);
   });
 
   it('a self-crossing path counts under its own fill rule', () => {
@@ -610,8 +608,8 @@ describe('E41-A03 review follow-ups', () => {
         fill: red,
       })[0]!;
       const cover = rect(target, -50, -50, 300, 300);
-      const [id] = ok(target, { type: 'booleanNodes', ids: [path, cover], op: 'intersect' });
-      return area(node(target, id!));
+      const id = combine(target, [path, cover], 'intersect');
+      return area(node(target, id));
     });
     expect(areas[0]!).toBeLessThan(areas[1]!);
     expect(areas[0]!).toBeGreaterThan(0);
@@ -638,8 +636,8 @@ describe('E41-A03 review follow-ups', () => {
     const target = editor();
     const a = rect(target, 0, 0, 100, 100, { stroke });
     const b = rect(target, 50, 0, 100, 100);
-    const [id] = ok(target, { type: 'booleanNodes', ids: [a, b], op: 'union' });
-    const result = node(target, id!);
+    const id = combine(target, [a, b], 'union');
+    const result = node(target, id);
     if (!('stroke' in result) || result.stroke === null || !('kind' in result.stroke.color)) {
       throw new Error('no gradient stroke');
     }
@@ -652,8 +650,8 @@ describe('E41-A03 review follow-ups', () => {
     const flat = editor();
     const zero = rect(flat, 0, 0, 0, 100, { fill: gradient });
     const c = rect(flat, 0, 0, 100, 100);
-    const [id2] = ok(flat, { type: 'booleanNodes', ids: [zero, c], op: 'union' });
-    expect(node(flat, id2!)).toMatchObject({
+    const id2 = combine(flat, [zero, c], 'union');
+    expect(node(flat, id2)).toMatchObject({
       fills: [{ paint: { transform: gradient.transform } }],
     });
   });
@@ -680,7 +678,7 @@ describe('E41-A03 review follow-ups', () => {
     const [page] = ok(target, { type: 'addPage' });
     ok(target, { type: 'setActivePage', id: page! });
     const [id] = ok(target, { type: 'booleanNodes', ids: [a, b], op: 'union' });
-    expect(node(target, id!).type).toBe('path');
+    expect(node(target, id!).type).toBe('boolean');
     expect(selection(target)).toEqual([]);
     ok(target, { type: 'undo' });
     expect(selection(target)).toEqual([]);

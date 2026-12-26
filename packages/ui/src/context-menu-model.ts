@@ -7,7 +7,7 @@ import type {
   PagePoint,
   SelectionHandles,
 } from '@vector-studio/react';
-import { booleanActions } from './boolean-model.js';
+import { booleanActions, flattenAction } from './boolean-model.js';
 import { chordLabel, macKeymap, shortcutFor } from './editor-toolbar-model.js';
 import { flipActions } from './flip-model.js';
 import { pathActions } from './path-model.js';
@@ -164,9 +164,10 @@ function pasteItem(keymap: readonly KeyBinding[], point: PagePoint): ContextMenu
  * for one selected layer), arrange (bring to
  * front, forward, send backward, to back), flip horizontal and vertical (V-53), outline
  * stroke and simplify path (V-75, only for a stroke or a path), grouping (group,
- * frame, ungroup for one selected group or mask group, mask for two or
- * more), booleans (union, subtract, intersect, exclude, only when the selection qualifies,
- * E41), show or hide (hide when any selected node is visible) and lock or unlock (lock when any
+ * frame, ungroup for one selected group, mask group or boolean, mask for two or
+ * more), booleans (union, subtract, intersect, exclude, only when the selection qualifies or is
+ * one boolean, E41, V-129) and flatten (only with a selected boolean), show or hide (hide when any
+ * selected node is visible) and lock or unlock (lock when any
  * selected node is unlocked, V31-U2), symbols (the toolbar's symbol,
  * instance and detach rules, and V-37's "Combine as variants") and zoom to selection. Without one (empty canvas): paste here,
  * select all (the scope's visible unlocked children, else the page's), zoom to fit and zoom to 100%.
@@ -217,11 +218,14 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
   const types = nodes.map((node) => node?.type ?? '');
   const reorder = (id: string, label: string, op: 'front' | 'forward' | 'backward' | 'back') =>
     item(id, label, shortcut('reorder', { op }), single({ type: 'reorderNodes', ids, op }));
-  const group = first !== undefined && (first.type === 'group' || first.type === 'maskGroup');
+  const group =
+    first !== undefined &&
+    (first.type === 'group' || first.type === 'maskGroup' || first.type === 'boolean');
   const anyVisible = nodes.some((node) => node?.visible !== false);
   const anyUnlocked = nodes.some((node) => node?.locked !== true);
   const symbols = new Map(symbolActions(ids, types).map((button) => [button.testId, button]));
   const booleans = booleanActions(document, ids, keymap);
+  const flatten = flattenAction(document, ids, keymap);
   const combine = combineAction(document, ids);
   const { outline, simplify } = pathActions(document, ids, keymap, snapshot.viewport.zoom);
   const layoutAction = autoLayoutMenuAction(nodes);
@@ -350,13 +354,19 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
         ids.length >= 2 ? thenSelect({ type: 'groupNodes', ids, kind: 'maskGroup' }) : null,
       ),
     ],
-    // E41 contract, section 6: the four booleans, shown only when the selection qualifies.
-    ...(booleans.length === 0
+    // E41 contract, section 6, V129-L4: the four booleans, shown for a selection that qualifies
+    // and for one boolean, and Flatten, shown when the selection holds a boolean.
+    ...(booleans.length === 0 && flatten === null
       ? []
       : [
-          booleans.map((action) =>
-            item(`boolean-${action.op}`, action.label, action.shortcut, single(action.command)),
-          ),
+          [
+            ...booleans.map(({ op, label, shortcut: chord, command, current }) =>
+              item(`boolean-${op}`, label, chord, current ? null : single(command)),
+            ),
+            ...(flatten === null
+              ? []
+              : [item('flatten', 'Flatten', flatten.shortcut, single(flatten.command))]),
+          ],
         ]),
     // V-34 contract, section 6: add auto layout (a wrapping frame becomes the selection), or
     // remove it when a selected frame has it.
@@ -455,7 +465,7 @@ const SUBMENUS: readonly Readonly<{ id: string; label: string; match: RegExp }>[
     label: 'Arrange',
     match: /^context-(?:front|forward|backward|back|flip-horizontal|flip-vertical)$/u,
   },
-  { id: 'path', label: 'Path', match: /^context-(?:outline-stroke|simplify|boolean-.+)$/u },
+  { id: 'path', label: 'Path', match: /^context-(?:outline-stroke|simplify|flatten|boolean-.+)$/u },
   {
     id: 'component',
     label: 'Component',

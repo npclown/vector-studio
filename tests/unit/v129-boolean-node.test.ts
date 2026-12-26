@@ -537,8 +537,8 @@ describe('V129-E6 a boolean is styled as a path', () => {
     );
   });
 
-  it('has no corner radii, path or operation to set', () => {
-    for (const props of [{ cornerRadii: [1, 1, 1, 1] }, { op: 'union' }, { clipContent: false }]) {
+  it('has no corner radii or path to set', () => {
+    for (const props of [{ cornerRadii: [1, 1, 1, 1] }, { path: PATH }, { clipContent: false }]) {
       const command = { type: 'setNodeProps', id: 'b1', props } as unknown as DocumentCommand;
       expect(failure(edit(document, command))).toEqual([
         'editor.invalid-command',

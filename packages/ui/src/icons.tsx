@@ -102,6 +102,13 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
       fillRule="evenodd"
     />
   ),
+  // V129-F2: a boolean that draws nothing.
+  warning: (
+    <>
+      <path d="M8 2 L14.5 13.5 H1.5 Z" />
+      <path d="M8 6.5 V10 M8 11.6 V12" />
+    </>
+  ),
   // V-32: an image fill's layer row mark, and the Place image button.
   image: (
     <>

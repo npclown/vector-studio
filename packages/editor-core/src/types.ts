@@ -19,6 +19,7 @@ import type {
   Arrow,
   BindingKey,
   BindingRef,
+  BooleanOp,
   Color,
   ComponentPropertyType,
   Constraints,
@@ -400,6 +401,8 @@ export type NodeProps = Readonly<{
   layoutGrids?: readonly LayoutGrid[];
   /** Frames and symbols only (V84-C1): `true` removes the key. */
   clipContent?: boolean;
+  /** Booleans only (V129-E2). */
+  op?: BooleanOp;
 }>;
 
 /**
@@ -647,12 +650,21 @@ export type DocumentCommand =
   | Readonly<{ type: 'addAutoLayout'; ids: readonly string[] }>
   /** V-34 section 5: removes the auto layout of each listed frame or component that has it. */
   | Readonly<{ type: 'removeAutoLayout'; ids: readonly string[] }>
-  /** E41 contract, section 2: replaces sibling shapes by one path, the `op` of their areas. */
+  /**
+   * V-129 contract, V129-E1: wraps sibling shapes in a new `boolean`, which draws the `op` of their
+   * areas in the style of the bottom one and is selected.
+   */
   | Readonly<{
       type: 'booleanNodes';
       ids: readonly string[];
       op: 'union' | 'subtract' | 'intersect' | 'exclude';
     }>
+  /**
+   * V-129 contract, V129-E3: each listed `boolean` becomes the path it draws, with its ID; its
+   * shapes are removed. Returns the paths, which are selected; changes nothing when one of the
+   * booleans has nothing to draw.
+   */
+  | Readonly<{ type: 'flattenNodes'; ids: readonly string[] }>
   /**
    * V-75 contract, section 2: the strokes of the listed layers and of those below them become
    * filled paths. Returns the listed IDs, a replaced layer's exchanged for its replacement's.

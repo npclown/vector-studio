@@ -1,38 +1,27 @@
+import type {
+  BooleanNode,
+  DocumentV8,
+  Fill,
+  FillPaint,
+  NodeV8,
+  PathVerb,
+  Stroke,
+} from '@vector-studio/model';
+import type { BooleanOp, BPoint, BSegment } from './boolean/index.js';
+import { fail, type Failure } from './draft.js';
+import { nodeOf, uniqueIds, type CustomRules } from './edit-support.js';
 import { nodeFills } from './fills.js';
-import type { DocumentV8, FillPaint, NodeV8, PathNodeV8, PathVerb } from '@vector-studio/model';
-import {
-  booleanOp,
-  type BooleanOp,
-  type BPoint,
-  type BSegment,
-  type BShape,
-} from './boolean/index.js';
-import { isAbsolute } from './auto-layout.js';
-import { Draft, fail, withPosition, type Failure } from './draft.js';
-import {
-  freshId,
-  inserted,
-  nodeOf,
-  PENDING_ID,
-  success,
-  uniqueIds,
-  type CustomRules,
-  type EditContext,
-  type EditResult,
-} from './edit-support.js';
-import { apply, fitPoints, localTransform, multiply, type Matrix } from './geometry.js';
+import { apply, localTransform, multiply, type Matrix } from './geometry.js';
 import { clampedRadii, ellipseOutline, rectangleOutline } from './projector.js';
 import { nodeStrokes, strokeFields } from './strokes.js';
-import { childrenOf, documentTree } from './tree.js';
 import type { DocumentCommand } from './types.js';
 
-// E41 contract (docs/plans/d9-e41-boolean-effects-contract.md), section 2: the boolean command.
-// Inputs (2.1) become closed contours in their shared parent's space, the engine (2.4) combines
-// them, and one path node (2.3, B1 to B5) replaces them in one transaction.
+// E41 contract (docs/plans/d9-e41-boolean-effects-contract.md), section 2, as V-129
+// (docs/plans/viz-v129-editable-booleans-contract.md, V129-E1) changes it: `booleanNodes` checks
+// its inputs here and wraps them in a `boolean` node; the outlines feed the results (V129-R1).
 
 export const BOOLEAN_OPS: readonly BooleanOp[] = ['union', 'subtract', 'intersect', 'exclude'];
 
-type Finish = (draft: Draft) => DocumentV8 | Failure;
 type Outline = Readonly<{ verbs: readonly string[]; points: readonly number[] }>;
 
 /**
@@ -185,14 +174,15 @@ export function remapPaint<P extends FillPaint>(paint: P, from: Matrix, to: Matr
   };
 }
 
-/** `booleanNodes` (E41 contract, sections 2.1 to 2.3). */
-export function booleanNodes(
+/**
+ * The inputs of `booleanNodes` in paint order, bottom first, or the failure that refuses the
+ * command (E41 contract, section 2.1, with V129-E1's `boolean` inputs).
+ */
+export function booleanInputs(
   document: DocumentV8,
   command: Extract<DocumentCommand, { type: 'booleanNodes' }>,
-  context: EditContext,
-  custom: CustomRules,
-  finish: Finish,
-): EditResult {
+  custom: Pick<CustomRules, 'geometry'>,
+): Failure | Readonly<{ ok: true; owner: string; ids: readonly string[] }> {
   const ids = uniqueIds(command.ids);
   if (ids === null) return fail('editor.invalid-command', '/ids');
   if (!BOOLEAN_OPS.includes(command.op)) return fail('editor.invalid-command', '/op');
@@ -203,96 +193,65 @@ export function booleanNodes(
     return fail('editor.boolean-unsupported');
   }
   const parent = nodeOf(document, owner);
-  // A path never sits directly in a set (V-37 contract, section 2.1).
+  // A boolean never sits directly in a set (V-37 contract, section 2.1).
   if (parent?.type === 'symbolSet') return fail('editor.invalid-parent', '/parent');
-  const siblings = childrenOf(documentTree(document), owner);
-  if (parent?.type === 'maskGroup' && ids.includes(siblings[0]!)) {
+  if (parent?.type === 'maskGroup' && ids.includes(parent.children[0]!)) {
     return fail('editor.boolean-unsupported');
   }
-  // Paint order, bottom first (section 2.2).
-  const inputs = siblings.filter((child) => ids.includes(child)).map((id) => document.nodes[id]!);
-  const shapes: BShape[] = [];
-  for (const node of inputs) {
-    const outline = node.visible ? inputOutline(node, custom) : null;
-    if (outline === null) return fail('editor.boolean-unsupported');
-    shapes.push({
-      contours: outlineContours(outline, localTransform(node.frame, node.rotation)),
-      fillRule: outline.fillRule,
-    });
+  const qualifies = (node: NodeV8) =>
+    node.visible && (node.type === 'boolean' || inputOutline(node, custom) !== null);
+  if (!ids.every((id) => qualifies(document.nodes[id]!))) {
+    return fail('editor.boolean-unsupported');
   }
-  const result = booleanOp(command.op, shapes);
-  if (!result.ok) {
-    return fail(
-      result.code === 'empty'
-        ? 'editor.boolean-empty'
-        : result.code === 'too-large'
-          ? 'editor.boolean-too-large'
-          : 'editor.boolean-failed',
-    );
-  }
-  const { verbs, points } = contoursPath(result.contours);
-  const { frame, unit } = fitPoints(points, 0);
-  const base = inputs[0]!;
-  const from = unitBox(base);
-  const to = unitBox({ frame, rotation: 0 });
-  // V35-C4: the result takes A₀'s fills and blend mode (E41-B2's rule over the list).
-  const fills = nodeFills(base).map((entry) => ({
-    ...entry,
-    paint: remapPaint(entry.paint, from, to),
-  }));
-  const strokes = nodeStrokes(base).map((stroke) => ({
-    ...stroke,
-    color: remapPaint(stroke.color, from, to),
-  }));
-  const build = (id: string): EditResult => {
-    const node: PathNodeV8 = {
-      id,
-      parent: owner,
-      name: base.name,
-      type: 'path',
-      frame,
-      rotation: 0,
-      constraints: base.constraints,
-      opacity: base.opacity,
-      visible: true,
-      effects: base.effects,
-      path: { verbs, points: unit, fillRule: 'nonzero' },
-      fills,
-      ...strokeFields(strokes),
-      blendMode: base.blendMode === 'passThrough' ? 'normal' : base.blendMode,
-      // V39-E4: the result carries the base's bindings; the draft drops those that fail.
-      ...(base.bindings === undefined ? {} : { bindings: base.bindings }),
-    };
-    const draft = new Draft(document);
-    for (const input of inputs) draft.remove(input.id);
-    // V78-E4: the result takes the inputs' place.
-    draft.set(withPosition(node, inputs.every(isAbsolute)));
-    // The result takes the topmost input's slot (E41-B2).
-    const top = siblings.indexOf(inputs[inputs.length - 1]!.id) - (inputs.length - 1);
-    draft.setChildren(
-      owner,
-      inserted(
-        siblings.filter((child) => !ids.includes(child)),
-        top,
-        [id],
-      ),
-    );
-    return success(finish(draft), draft, [id]);
+  return { ok: true, owner, ids };
+}
+
+const NAMES: Readonly<Record<BooleanOp, string>> = {
+  union: 'Union',
+  subtract: 'Subtract',
+  intersect: 'Intersect',
+  exclude: 'Exclude',
+};
+
+/**
+ * V129-E1: the new boolean around `children`, with the style, constraints and bindings of `base`,
+ * the bottom input, whose paints keep the pixels they cover (E41-B2).
+ */
+export function booleanContainer(
+  op: BooleanOp,
+  base: NodeV8,
+  place: Pick<BooleanNode, 'id' | 'parent' | 'frame' | 'children'>,
+): BooleanNode {
+  const paint = repaint(base, { frame: place.frame, rotation: 0 });
+  return {
+    ...place,
+    name: NAMES[op],
+    type: 'boolean',
+    op,
+    rotation: 0,
+    constraints: base.constraints,
+    opacity: base.opacity,
+    visible: true,
+    effects: base.effects,
+    // V35-C4: the fills and blend mode of the bottom input.
+    fills: nodeFills(base).map(paint.fill),
+    ...strokeFields(nodeStrokes(base).map(paint.stroke)),
+    blendMode: base.blendMode === 'passThrough' ? 'normal' : base.blendMode,
+    // V39-E4: the bindings too; the draft drops those that no longer hold.
+    ...(base.bindings === undefined ? {} : { bindings: base.bindings }),
   };
-  // As `groupNodes` does: every check runs with a placeholder ID first, so a failed command
-  // draws no ID.
-  let placeholder = PENDING_ID;
-  for (
-    let n = 1;
-    document.pages.some((page) => page.id === placeholder) ||
-    Object.hasOwn(document.nodes, placeholder);
-    n += 1
-  ) {
-    placeholder = `${PENDING_ID}-${n}`;
-  }
-  const trial = build(placeholder);
-  if (!trial.ok) return trial;
-  const id = freshId(document, context.ids);
-  if (id === null) return fail('editor.duplicate-id');
-  return build(id);
+}
+
+type Box = Readonly<{ frame: NodeV8['frame']; rotation: number }>;
+
+/** E41-B2: fills and strokes of a node placed as `from`, painting the same pixels on `to`. */
+export function repaint(
+  from: Box,
+  to: Box,
+): Readonly<{ fill(fill: Fill): Fill; stroke(stroke: Stroke): Stroke }> {
+  const [source, target] = [unitBox(from), unitBox(to)];
+  return {
+    fill: (fill) => ({ ...fill, paint: remapPaint(fill.paint, source, target) }),
+    stroke: (stroke) => ({ ...stroke, color: remapPaint(stroke.color, source, target) }),
+  };
 }

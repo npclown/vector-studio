@@ -191,9 +191,15 @@ function sizingOn(document: DocumentV8, node: NodeV8, axis: AxisKey): AxisSizing
  */
 export type SizingChoice = Readonly<{ value: AxisSizing; enabled: boolean }>;
 
+/** Whether auto layout takes `node` as a group: its frame fits its children (V129-S1). */
+export const isGroupLike = (
+  node: NodeV8 | undefined,
+): node is Extract<NodeV8, { type: 'group' | 'maskGroup' | 'boolean' }> =>
+  node?.type === 'group' || node?.type === 'maskGroup' || node?.type === 'boolean';
+
 /** Whether `node` counts as fixed under fill (section 3.3): group, rotated, zero-size path. */
 function fillDisabled(node: NodeV8, axis: 'horizontal' | 'vertical'): boolean {
-  if (node.type === 'group' || node.type === 'maskGroup') return true;
+  if (isGroupLike(node)) return true;
   if (node.rotation !== 0 && node.rotation !== Math.PI) return true;
   const size = axis === 'horizontal' ? node.frame.width : node.frame.height;
   return (node.type === 'path' || node.type === 'line' || node.type === 'custom') && size === 0;
@@ -301,8 +307,7 @@ export function limitFields(
   nodes: readonly NodeV8[],
 ): readonly LimitField[] | null {
   const offered = (node: NodeV8) =>
-    autoLayoutOf(node) !== null ||
-    (inAutoLayout(document, node) && node.type !== 'group' && node.type !== 'maskGroup');
+    autoLayoutOf(node) !== null || (inAutoLayout(document, node) && !isGroupLike(node));
   if (nodes.length === 0 || !nodes.every(offered)) return null;
   return LIMITS.map(({ key, axis, label }) => ({
     key,
