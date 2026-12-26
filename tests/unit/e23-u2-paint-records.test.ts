@@ -226,6 +226,37 @@ describe('E23 U2 paint part and runs', () => {
     expect(after.geometryBuilds).toBe(before.geometryBuilds);
   });
 
+  it('V133-A03: a change of kind rebuilds records only', () => {
+    const paints = (kind: SceneGradient['kind']): readonly RenderNodeSnapshot[] => [
+      box('a', 10, { ...G1, kind }),
+      strokedNode('p', 100, {
+        fill: { ...G1, kind },
+        stroke: pathStroke({ color: { ...G1, kind }, width: 4 }),
+      }),
+    ];
+    const { mirror, source, port, strokePort } = setup(paints('radial'), true);
+    source.prepare(target);
+    const calls = [port.calls.length, strokePort.calls.length];
+    const before = source.getPreparationStatistics();
+    for (const [index, kind] of (['angular', 'diamond', 'linear'] as const).entries()) {
+      const result = mirror.applyChanges({
+        identity,
+        baseRevision: index + 1,
+        revision: index + 2,
+        inserted: [],
+        updated: paints(kind),
+        removed: [],
+        orders: [],
+      });
+      expect(result.status).toBe('applied');
+      const packet = source.prepare(target)!;
+      expect(packet.paint!.records.map((record) => record.kind)).toEqual([kind, kind, kind]);
+      expect(packet.paint!.builds).toBe(3);
+    }
+    expect([port.calls.length, strokePort.calls.length]).toEqual(calls);
+    expect(source.getPreparationStatistics().geometryBuilds).toBe(before.geometryBuilds);
+  });
+
   it('E23-K8: an out-of-range primitive paint is index 0; its other paint still draws', () => {
     const scaled: SceneAffine = [1e-10, 0, 0, 1e-10, 10, 20];
     const { source } = setup([box('a', 10, TINY, G1, scaled)]);

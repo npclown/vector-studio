@@ -1,5 +1,5 @@
 import { isOverridePath } from './override-path.js';
-import type { DocumentV8 } from './types.js';
+import type { DocumentV8, FillPaint, NodeOverride, TextRun } from './types.js';
 
 // V-121 contract (docs/plans/viz-v121-newer-documents-contract.md), F1 to F4: the format revision
 // counts the additions to schema v8, so that a build which meets a document from a later build
@@ -11,7 +11,7 @@ import type { DocumentV8 } from './types.js';
  * before it would refuse (a new key, a new value, a wider range, a new node type) raises this by
  * one and adds its entry to `REVISION_RULES`, in the same change (V121-F4).
  */
-export const FORMAT_REVISION = 8;
+export const FORMAT_REVISION = 9;
 
 /** One addition to the format: its revision, its plan item, and whether a document uses it. */
 export type RevisionRule = Readonly<{
@@ -117,6 +117,38 @@ function holdsShape({ nodes }: DocumentV8): boolean {
   return false;
 }
 
+/** V133-S3: whether a paint is a gradient of a kind V-133 added. */
+const isNewKind = (paint: FillPaint): boolean =>
+  'kind' in paint && (paint.kind === 'angular' || paint.kind === 'diamond');
+
+const inRuns = (runs: readonly TextRun[]): boolean => runs.some(({ color }) => isNewKind(color));
+
+/** The paint fields a node and an instance's override share. */
+const inPaints = ({
+  fills,
+  stroke,
+  moreStrokes,
+}: Pick<NodeOverride, 'fills' | 'stroke' | 'moreStrokes'>): boolean =>
+  fills?.some(({ paint }) => isNewKind(paint)) === true ||
+  (stroke !== undefined && stroke !== null && isNewKind(stroke.color)) ||
+  moreStrokes?.some(({ color }) => isNewKind(color)) === true;
+
+/** V133-S3: whether a paint of the document is an angular or diamond gradient. */
+function holdsGradientKind({ nodes, colorStyles }: DocumentV8): boolean {
+  if (colorStyles?.some(({ paint }) => isNewKind(paint)) === true) return true;
+  for (const id in nodes) {
+    if (!Object.hasOwn(nodes, id)) continue;
+    const node = nodes[id]!;
+    if (node.type === 'text') {
+      if (inRuns(node.runs)) return true;
+    } else if (node.type === 'instance') {
+      if (Object.values(node.textOverrides).some(({ runs }) => inRuns(runs))) return true;
+      if (Object.values(node.overrides ?? {}).some(inPaints)) return true;
+    } else if (('fills' in node || 'stroke' in node) && inPaints(node)) return true;
+  }
+  return false;
+}
+
 /** V121-F4: one entry per revision above 1, in order. */
 export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 2, item: 'V-122 nested instance', uses: holdsNestedInstance },
@@ -126,6 +158,7 @@ export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 6, item: 'V-125 instance hug', uses: holdsInstanceHug },
   { revision: 7, item: 'V-129 boolean node', uses: holdsBoolean },
   { revision: 8, item: 'V-131 shape recipe', uses: holdsShape },
+  { revision: 9, item: 'V-133 gradient kinds', uses: holdsGradientKind },
 ];
 
 /** V121-F2: the lowest revision a reader needs for `document`; 1 when it uses no addition. */

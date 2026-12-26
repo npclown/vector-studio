@@ -1099,7 +1099,8 @@ type Placed = Readonly<{
 /** V49-R4, V70-R2: a bar's record, drawn before the cluster whose request index is `before`. */
 type Solid = Readonly<{ leaf: number; before: number; quad: readonly number[]; ink: Ink }>;
 
-const KIND_CODES = { linear: 0, radial: 1 } as const;
+/** V133-K2: the codes of a paint record, where 2 is an image. */
+const KIND_CODES = { linear: 0, radial: 1, angular: 3, diamond: 4 } as const;
 const SPREAD_CODES = { pad: 0, reflect: 1, repeat: 2 } as const;
 const MAX_STOPS = 16;
 

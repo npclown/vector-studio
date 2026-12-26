@@ -8,10 +8,12 @@ export type SceneGradientSpread = 'pad' | 'reflect' | 'repeat';
 export type SceneGradientStop = Readonly<{ offset: number; color: SceneColor }>;
 /**
  * `transform` maps gradient space to the node's local space. Linear: t = x in gradient space.
- * Radial: t = |g|, so the unit circle is t = 1. Stops are interpolated premultiplied.
+ * Radial: t = |g|, so the unit circle is t = 1. Angular (V-133): t is the angle of g from the x axis
+ * towards the y axis in turns, 0 up to 1, so the spread has no effect and the colours do not blend
+ * across the axis. Diamond (V-133): t = |x| + |y|. Stops are interpolated premultiplied.
  */
 export type SceneGradient = Readonly<{
-  kind: 'linear' | 'radial';
+  kind: 'linear' | 'radial' | 'angular' | 'diamond';
   transform: SceneAffine;
   stops: readonly SceneGradientStop[];
   spread: SceneGradientSpread;
@@ -41,7 +43,7 @@ export const SCENE_IMAGE_MAX_SIDE = 4096;
 export type ScenePaint = SceneColor | SceneGradient | SceneImagePaint;
 /** E23-S2: more stops is `unsupported-feature`. */
 export const SCENE_MAX_GRADIENT_STOPS = 16;
-/** E23-S1: a gradient paint carries `kind` 'linear' or 'radial'; a solid colour no `kind`. */
+/** E23-S1: a gradient paint carries a `SceneGradient['kind']`; a solid colour no `kind`. */
 export function isSceneGradient(paint: ScenePaint): paint is SceneGradient {
   return 'kind' in paint && paint.kind !== 'image';
 }

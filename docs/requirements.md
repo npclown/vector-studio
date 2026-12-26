@@ -62,7 +62,7 @@ Booleans of text, lines, groups and component instances are deferred.
 ## Text
 
 - Multiple styled runs in a text node
-- Font family, size, and color per run; the color is solid or, since 2026-12-24, a linear or radial gradient over the text's box ([V-85](plans/viz-v85-text-gradient-contract.md))
+- Font family, size, and color per run; the color is solid or, since 2026-12-24, a linear or radial gradient over the text's box ([V-85](plans/viz-v85-text-gradient-contract.md)), since 2026-12-27 also an angular or diamond one through the commands ([V-133](plans/viz-v133-angular-diamond-gradients-contract.md))
 - Nine font weights, italic, underline, and strikethrough per run ([V-49](plans/viz-v49-text-styles-contract.md), [V-70](plans/viz-v70-text-formatting-contract.md))
 - Wrapping and auto width/height
 - Letter spacing, line height, and paragraph alignment
@@ -104,7 +104,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 ## Initial appearance model
 
 - Solid fill
-- One linear or radial gradient; since 2026-12-24 its start, end and stops can be dragged on the canvas ([V-91 contract](plans/viz-v91-gradient-handles-contract.md))
+- One linear or radial gradient; since 2026-12-24 its start, end and stops can be dragged on the canvas ([V-91 contract](plans/viz-v91-gradient-handles-contract.md)). Since 2026-12-27 a document can also hold, and the canvas draws, an angular gradient (its colours run once clockwise around a centre) and a diamond gradient; so far only a host's commands make them, and the exports and the panel follow ([V-133 contract](plans/viz-v133-angular-diamond-gradients-contract.md))
 - Stroke color and width
 - Dash pattern
 - Stroke join and cap
@@ -194,7 +194,7 @@ Untrusted plugins, sandbox execution, a marketplace, import of formats other tha
 
 Future considerations (recorded 2026-11-04 at the user's request; no work is scheduled). Today's extension surface ([host API guide](host-api.md#extensions)) covers path-shaped custom node types that use the node's own fill and stroke, commands, tools, key bindings and UI panels; import or export (deferred above) could later be built as extension commands on the public commands and queries. These need engine or core changes first, because the scene contract or the extension boundary has no place for them:
 
-- New paint types beyond solid, linear, radial and image (for example patterns, conic or mesh gradients).
+- New paint types beyond solid colours, the linear, radial, angular and diamond gradients and images (for example patterns or mesh gradients).
 - Effects and filters beyond E41's drop shadow and layer blur and V-35's blend modes.
 - Non-path content other than image fills, and any renderer-side extension (custom shaders, direct renderer access).
 

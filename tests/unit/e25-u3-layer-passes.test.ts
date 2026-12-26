@@ -161,6 +161,7 @@ describe('E25 U3 layer variant sources (section 4; E25-A08 hash part)', () => {
     // E39-U2 re-baselined the mesh modules (cover quad, stencil fragment, no-discard flag). V-32
     // (V32-K6) re-baselined the paint modules (+paint-v1: the image branch and group 2 bindings).
     // V-87 (V87-K2) re-baselined the clip modules (rounded rect levels).
+    // V-133 (V133-K3) re-baselined the paint modules (+paint-v2: angular and diamond gradients).
     expect({
       analytic: hash(PRIMITIVE_ANALYTIC_SHADER),
       mesh: hash(MESH_FILL_SHADER),
@@ -175,10 +176,10 @@ describe('E25 U3 layer variant sources (section 4; E25-A08 hash part)', () => {
       mesh: '1986fd23ccd14b745c039d11afc938fdeec009768c7d2f266f38ce5010df59ee',
       analyticClip: '07b78efc4cd7143402b8ad61bb1b825b30cc64e07144324f4dd0a417cf920657',
       meshClip: '476d3c7fd4190dfefa252090d1ae87cdd5e6d331ad0b7eab6c022aa96e571787',
-      analyticPaint: '6db0473154c502aad249a997fb26768b704542ef45ea56e83081c0fc17086787',
-      analyticPaintClip: '07480606eae2273abc63f8c2ecea2938a3839b75b23016b5baa46cf67ae494f8',
-      meshPaint: 'b5eb6d5f914fc97003f781d3eaf7043f13c5b8df3babd84936cc7c96cd346cf0',
-      meshPaintClip: 'ce5da04badc8d7f8c3ed5f6f8d4e0fdd18be7d9239910ee0a7e94b1e4c774724',
+      analyticPaint: '767cfb610757721725a570a4bc763e1a6e38a54a853088e90c1b8c26022e5541',
+      analyticPaintClip: 'bb2a8e4cf411072bfda7bd6fc24bc92677b199334d89f091d4f9fab25a5a68da',
+      meshPaint: 'd217a23df4714d96f68a039138854525338cbadce033a4601a19668b6ae24baf',
+      meshPaintClip: '8ec00c1d0f720aec6e8296e992ac6dd697ae0f17f83935f99345dbcbb7721242',
     });
   });
 
@@ -208,7 +209,7 @@ describe('E25 U3 layer variant sources (section 4; E25-A08 hash part)', () => {
   it('suffixes the variant keys and keys the composite by format, samples and stencil', () => {
     const analytic = primitivePipelineKey('bgra8unorm', 4, true);
     expect(layerVariantBaseKey(analytic, 'paint-clip')).toMatchObject({
-      shaderKey: 'p1-analytic-v1+paint-v1+clip-v0+layer-v0',
+      shaderKey: 'p1-analytic-v1+paint-v2+clip-v0+layer-v0',
     });
     expect(layerVariantBaseKey(analytic, 'clip').layoutKey).toContain('e25-layer-v0');
     expect(layerCompositePipelineKey('bgra8unorm', 4, true)).not.toEqual(
@@ -248,8 +249,8 @@ describe('E25 U3 pipeline creation', () => {
     expect(fixture.pipelineLabels.slice(50, 90)).toEqual([
       composite,
       `${stencilP1}+clip-v0+layer-v0`,
-      `${stencilP1}+paint-v1+layer-v0`,
-      `${stencilP1}+paint-v1+clip-v0+layer-v0`,
+      `${stencilP1}+paint-v2+layer-v0`,
+      `${stencilP1}+paint-v2+clip-v0+layer-v0`,
       'vector-studio/p3-mesh-fill-4x+layer-v0',
       'vector-studio/p3-mesh-joint-4x+layer-v0',
       'vector-studio/p3-mesh-cover-nonzero-4x+layer-v0',
@@ -268,24 +269,24 @@ describe('E25 U3 pipeline creation', () => {
       'vector-studio/p3-mesh-cover-joint-fill-nonzero-4x+clip-v0+layer-v0',
       'vector-studio/p3-mesh-cover-joint-fill-evenodd-4x+clip-v0+layer-v0',
       'vector-studio/p3-mesh-cover-joint-stroke-4x+clip-v0+layer-v0',
-      'vector-studio/p3-mesh-fill-4x+paint-v1+layer-v0',
-      'vector-studio/p3-mesh-joint-4x+paint-v1+layer-v0',
-      'vector-studio/p3-mesh-cover-nonzero-4x+paint-v1+layer-v0',
-      'vector-studio/p3-mesh-cover-evenodd-4x+paint-v1+layer-v0',
-      'vector-studio/p3-mesh-cover-joint-both-nonzero-4x+paint-v1+layer-v0',
-      'vector-studio/p3-mesh-cover-joint-both-evenodd-4x+paint-v1+layer-v0',
-      'vector-studio/p3-mesh-cover-joint-fill-nonzero-4x+paint-v1+layer-v0',
-      'vector-studio/p3-mesh-cover-joint-fill-evenodd-4x+paint-v1+layer-v0',
-      'vector-studio/p3-mesh-cover-joint-stroke-4x+paint-v1+layer-v0',
-      'vector-studio/p3-mesh-fill-4x+paint-v1+clip-v0+layer-v0',
-      'vector-studio/p3-mesh-joint-4x+paint-v1+clip-v0+layer-v0',
-      'vector-studio/p3-mesh-cover-nonzero-4x+paint-v1+clip-v0+layer-v0',
-      'vector-studio/p3-mesh-cover-evenodd-4x+paint-v1+clip-v0+layer-v0',
-      'vector-studio/p3-mesh-cover-joint-both-nonzero-4x+paint-v1+clip-v0+layer-v0',
-      'vector-studio/p3-mesh-cover-joint-both-evenodd-4x+paint-v1+clip-v0+layer-v0',
-      'vector-studio/p3-mesh-cover-joint-fill-nonzero-4x+paint-v1+clip-v0+layer-v0',
-      'vector-studio/p3-mesh-cover-joint-fill-evenodd-4x+paint-v1+clip-v0+layer-v0',
-      'vector-studio/p3-mesh-cover-joint-stroke-4x+paint-v1+clip-v0+layer-v0',
+      'vector-studio/p3-mesh-fill-4x+paint-v2+layer-v0',
+      'vector-studio/p3-mesh-joint-4x+paint-v2+layer-v0',
+      'vector-studio/p3-mesh-cover-nonzero-4x+paint-v2+layer-v0',
+      'vector-studio/p3-mesh-cover-evenodd-4x+paint-v2+layer-v0',
+      'vector-studio/p3-mesh-cover-joint-both-nonzero-4x+paint-v2+layer-v0',
+      'vector-studio/p3-mesh-cover-joint-both-evenodd-4x+paint-v2+layer-v0',
+      'vector-studio/p3-mesh-cover-joint-fill-nonzero-4x+paint-v2+layer-v0',
+      'vector-studio/p3-mesh-cover-joint-fill-evenodd-4x+paint-v2+layer-v0',
+      'vector-studio/p3-mesh-cover-joint-stroke-4x+paint-v2+layer-v0',
+      'vector-studio/p3-mesh-fill-4x+paint-v2+clip-v0+layer-v0',
+      'vector-studio/p3-mesh-joint-4x+paint-v2+clip-v0+layer-v0',
+      'vector-studio/p3-mesh-cover-nonzero-4x+paint-v2+clip-v0+layer-v0',
+      'vector-studio/p3-mesh-cover-evenodd-4x+paint-v2+clip-v0+layer-v0',
+      'vector-studio/p3-mesh-cover-joint-both-nonzero-4x+paint-v2+clip-v0+layer-v0',
+      'vector-studio/p3-mesh-cover-joint-both-evenodd-4x+paint-v2+clip-v0+layer-v0',
+      'vector-studio/p3-mesh-cover-joint-fill-nonzero-4x+paint-v2+clip-v0+layer-v0',
+      'vector-studio/p3-mesh-cover-joint-fill-evenodd-4x+paint-v2+clip-v0+layer-v0',
+      'vector-studio/p3-mesh-cover-joint-stroke-4x+paint-v2+clip-v0+layer-v0',
     ]);
     const groups = (label: string) =>
       (
@@ -305,7 +306,7 @@ describe('E25 U3 pipeline creation', () => {
       'primitive/1/layer-empty-bind-group-layout',
       'vector-studio/e25-layer-layout',
     ]);
-    expect(groups(`${stencilP1}+paint-v1+clip-v0+layer-v0`)).toEqual([
+    expect(groups(`${stencilP1}+paint-v2+clip-v0+layer-v0`)).toEqual([
       'vector-studio/p1-primitive-packet-layout',
       'vector-studio/p4-clip-layout',
       'vector-studio/e23-paint-layout',
@@ -342,9 +343,9 @@ describe('E25 U3 pipeline creation', () => {
   const steps = [
     ['composite', 'e25-layer-composite'],
     ['analytic clip', 'primitive-stencil-4x+clip-v0+layer'],
-    ['analytic paint clip', 'primitive-stencil-4x+paint-v1+clip-v0+layer'],
+    ['analytic paint clip', 'primitive-stencil-4x+paint-v2+clip-v0+layer'],
     ['mesh', 'p3-mesh-fill-4x+layer'],
-    ['mesh joint paint clip', 'p3-mesh-joint-4x+paint-v1+clip-v0+layer'],
+    ['mesh joint paint clip', 'p3-mesh-joint-4x+paint-v2+clip-v0+layer'],
   ] as const;
 
   it.each(steps)(
@@ -665,7 +666,7 @@ describe('E25 U3 nesting, tiles, ties and variants', () => {
     submitted(scene.submitPrimitivePacket(prepared(h, target)));
     const end = fixture.calls.findIndex((call) => call[0] === 'end');
     expect(fixture.calls.slice(3, end).filter((call) => call[0] !== 'setVertexBuffer')).toEqual([
-      ['setPipeline', `${stencilP1}+paint-v1+layer-v0`],
+      ['setPipeline', `${stencilP1}+paint-v2+layer-v0`],
       ['setBindGroup', 0, 'primitive/1/arena-1/bind-group'],
       ['setIndexBuffer'],
       ['setBindGroup', 1, layerEmpty],
@@ -711,7 +712,7 @@ describe('E25 U3 fail-closed layers, identity and lifetime', () => {
       ['beginRenderPass', 'vector-studio/primitive-pass'],
       ['setPipeline', stencilP1],
       ['drawIndexed', 6, 1, 0, 0, 0],
-      ['setPipeline', `${stencilP1}+paint-v1`],
+      ['setPipeline', `${stencilP1}+paint-v2`],
       ['drawIndexed', 6, 1, 0, 0, 2],
     ]);
     expect(fixture.textures.some((texture) => texture.label.includes('layer'))).toBe(false);
@@ -1044,7 +1045,7 @@ describe('E25 U3 sample counts, stencil and state after composites', () => {
       ['setPipeline', stencilP1],
       ['setBindGroup', 0, 'primitive/1/arena-1/bind-group'],
       ['drawIndexed', 6, 1, 0, 0, 1],
-      ['setPipeline', `${stencilP1}+paint-v1+layer-v0`],
+      ['setPipeline', `${stencilP1}+paint-v2+layer-v0`],
       ['setBindGroup', 2, 'primitive/1/paint-primitives-2/bind-group'],
       ['drawIndexed', 6, 1, 0, 0, 2],
       ['setPipeline', `${stencilP1}+clip-v0+layer-v0`],

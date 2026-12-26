@@ -30,11 +30,11 @@ A shape can be filled with a linear or radial gradient (E23, M4). A text takes o
 
 ## 4. Drawing (`renderer-core`, `renderer-webgpu`)
 
-**V85-R1 records.** Under `planTextFrame`, each distinct gradient of a drawn leaf becomes one record of 6 instance slots (24 `vec4f`, 384 bytes) in the text instance buffer, before the instances: header (kind, spread, stop count), the affine from target pixels to gradient space, 16 offsets, 16 premultiplied colours. Offsets, colours and the affine are built by E23-U2's `buildGradientRecord`, with the leaf's device map as the world. Distinct is by value within a leaf. A gradient of a run that draws nothing adds no record.
+**V85-R1 records.** Under `planTextFrame`, each distinct gradient of a drawn leaf becomes one record of 6 instance slots (24 `vec4f`, 384 bytes) in the text instance buffer, before the instances: header (kind, with the codes of [V133-K2](viz-v133-angular-diamond-gradients-contract.md), spread, stop count), the affine from target pixels to gradient space, 16 offsets, 16 premultiplied colours. Offsets, colours and the affine are built by E23-U2's `buildGradientRecord`, with the leaf's device map as the world. Distinct is by value within a leaf. A gradient of a run that draws nothing adds no record.
 
 **V85-R2 instances.** An instance (glyph or bar) of a gradient run has 4 added to its mode, and its colour lanes are `(slot, opacity, 0, 0)`: the record's first instance slot and the node's opacity. Draw ranges never cover a record. A gradient whose affine is not finite in binary32 draws nothing, as E23-K8. Solid runs keep their bytes, and a frame without a gradient text has the same instance buffer as today.
 
-**V85-R3 shader.** The text module (`e28-text-v2`) takes, for such an instance, E23-K1 to K3's value at the pixel centre, times the opacity and the coverage. The pixel position is the module's `input.position.xy`, so the clip, layer and shifted variants need no change. The solid branch computes what it does today.
+**V85-R3 shader.** The text module (`e28-text-v2`; `e28-text-v3` since [V-133](viz-v133-angular-diamond-gradients-contract.md), which adds two kinds) takes, for such an instance, E23-K1 to K3's value at the pixel centre, times the opacity and the coverage. The pixel position is the module's `input.position.xy`, so the clip, layer and shifted variants need no change. The solid branch computes what it does today.
 
 **V85-R4 no new pipeline.** No pipeline, bind group layout or binding is added, so V-71's slower reopening (its K3c) cannot return through the pipeline count. The four text modules grow by the gradient function.
 

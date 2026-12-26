@@ -15,7 +15,7 @@ import {
  * Plain values; unit U3 owns the GPU layout.
  */
 export type GradientRecord = Readonly<{
-  kind: 'linear' | 'radial';
+  kind: SceneGradient['kind'];
   spread: SceneGradient['spread'];
   map: readonly number[];
   offsets: readonly number[];

@@ -315,7 +315,8 @@ export type DocumentV5 = Readonly<{
 
 /** One gradient stop: `offset` in `[0, 1]`, `color` straight alpha. */
 export type GradientStop = Readonly<{ offset: number; color: Color }>;
-export type GradientKind = 'linear' | 'radial';
+/** `angular` and `diamond` since V-133 (V133-S1). */
+export type GradientKind = 'linear' | 'radial' | 'angular' | 'diamond';
 export type GradientSpread = 'pad' | 'reflect' | 'repeat';
 
 /**

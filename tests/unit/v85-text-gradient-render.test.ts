@@ -140,6 +140,14 @@ describe('V85-A3 the atlas plan', () => {
     ]);
   });
 
+  it('V133-K2: writes the kind codes of a paint record', () => {
+    const kinds = ['linear', 'radial', 'angular', 'diamond'] as const;
+    const { slot } = plan([leaf(kinds.map((kind) => ({ color: { ...LINEAR, kind } })))]);
+    expect(kinds.map((_, at) => record(slot, at * TEXT_GRADIENT_SLOTS).header[0])).toEqual([
+      0, 1, 3, 4,
+    ]);
+  });
+
   it('places gradient glyphs and bars as solid ones, snapped and general', () => {
     for (const world of [IDENTITY, [0.6, 0.8, -0.8, 0.6, 200, 50]] as SceneAffine[]) {
       const runs = [{ underline: bar }, { strikethrough: bar, size: 30 }];
