@@ -78,7 +78,12 @@ class Reader {
   elements = 0;
   readonly entities = new Map<string, string>();
   readonly budget = { left: MAX_EXPANSION };
-  constructor(readonly text: string) {}
+  constructor(
+    readonly text: string,
+    /** Whether an element's content is read and not kept, by its name and attributes. */
+    readonly drops: (name: string, attributes: ReadonlyMap<string, string>) => boolean = () =>
+      false,
+  ) {}
 
   fail(message: string): never {
     throw new XmlError(`${message} at ${this.at}`);
@@ -200,9 +205,10 @@ class Reader {
     }
   }
 
-  element(depth: number): XmlElement {
+  /** One element. Inside a `dropped` one, elements are not counted and nothing is kept. */
+  element(depth: number, dropped = false): XmlElement {
     if (depth > MAX_SVG_DEPTH) this.fail('too deep');
-    this.elements += 1;
+    if (!dropped) this.elements += 1;
     if (this.elements > MAX_SVG_ELEMENTS) this.fail('too many elements');
     this.at += 1; // '<'
     const name = this.name();
@@ -234,6 +240,10 @@ class Reader {
       attributes.set(key, decode(raw, this.entities, this.budget).replace(/[\t\r\n]/g, ' '));
     }
     const children: XmlNode[] = [];
+    const drop = dropped || this.drops(name, attributes);
+    const keep = (node: XmlNode) => {
+      if (!drop) children.push(node);
+    };
     for (;;) {
       if (this.at >= this.text.length) this.fail(`unclosed <${name}>`);
       if (this.startsWith('</')) {
@@ -250,18 +260,18 @@ class Reader {
         this.skipPast('-->');
       } else if (this.startsWith('<![CDATA[')) {
         this.at += 9;
-        children.push({ text: this.skipPast(']]>') });
+        keep({ text: this.skipPast(']]>') });
       } else if (this.startsWith('<?')) {
         this.at += 2;
         this.skipPast('?>');
       } else if (this.startsWith('<!')) {
         this.fail('unexpected declaration');
       } else if (this.startsWith('<')) {
-        children.push(this.element(depth + 1));
+        keep(this.element(depth + 1, drop));
       } else {
         const next = this.text.indexOf('<', this.at);
         const end = next < 0 ? this.text.length : next;
-        children.push({ text: decode(this.text.slice(this.at, end), this.entities, this.budget) });
+        keep({ text: decode(this.text.slice(this.at, end), this.entities, this.budget) });
         this.at = end;
       }
     }
@@ -271,10 +281,15 @@ class Reader {
 /**
  * Parses `text` as one XML document and returns its document element. Throws `XmlError` for text
  * that is not well-formed within the subset, a DOCTYPE internal subset, or the V33-C2 limits.
+ * The content of an element that `drops` names is checked and left out, and its elements do not
+ * count towards the limit (V133-X4).
  */
-export function parseXml(text: string): XmlElement {
+export function parseXml(
+  text: string,
+  drops?: (name: string, attributes: ReadonlyMap<string, string>) => boolean,
+): XmlElement {
   if (text.length > MAX_SVG_LENGTH) throw new XmlError('too long');
-  const reader = new Reader(text.startsWith('﻿') ? text.slice(1) : text);
+  const reader = new Reader(text.startsWith('﻿') ? text.slice(1) : text, drops);
   reader.misc(true);
   if (reader.text[reader.at] !== '<') reader.fail('expected the root element');
   const root = reader.element(0);
