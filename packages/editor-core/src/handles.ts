@@ -1,3 +1,4 @@
+import type { BooleanResults } from './boolean-result.js';
 import type { DocumentV8, Frame } from '@vector-studio/model';
 import { apply, localTransform, multiply, type Matrix } from './geometry.js';
 import { contentBox } from './content-box.js';
@@ -44,8 +45,9 @@ export function handleBoxOf(
   document: DocumentV8,
   page: string,
   selection: readonly string[],
+  results?: BooleanResults,
 ): HandleBox | null {
-  const box = boundsOf(document, selection);
+  const box = boundsOf(document, selection, results);
   if (box === null) return null;
   const p5 = selection.every((id) => {
     const node = document.nodes[id];
@@ -60,7 +62,7 @@ export function handleBoxOf(
   return {
     mode: 'single',
     // In the node's own axes: its frame, or for a path the box of its curve (V-26).
-    box: contentBox(node, (child) => document.nodes[child]),
+    box: contentBox(node, (child) => document.nodes[child], results),
     id,
     matrix: multiply(space.matrix, localTransform(node.frame, node.rotation)),
     turn: space.rotation + node.rotation,

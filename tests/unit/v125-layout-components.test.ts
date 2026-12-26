@@ -165,7 +165,7 @@ describe('V125-A01 the fields and the format revision', () => {
   it('gives no earlier fixture the new revision', () => {
     const root = path.resolve(import.meta.dirname, '../fixtures');
     const documents = readdirSync(root, { recursive: true, encoding: 'utf8' })
-      .filter((file) => file.endsWith('.json') && !file.startsWith('v125'))
+      .filter((file) => file.endsWith('.json') && !/^v12[59]/u.test(file))
       .flatMap((file) => {
         const read = parseDocument(readFileSync(path.join(root, file), 'utf8'));
         return read.ok ? [read.document] : [];

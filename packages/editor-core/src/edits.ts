@@ -69,6 +69,7 @@ import {
 } from './draft.js';
 import { outlineStrokes } from './outline-command.js';
 import { simplifyPaths } from './simplify-command.js';
+import type { BooleanResults } from './boolean-result.js';
 import { commandExpansions, expansionFailure, type ExpansionCache } from './expansion.js';
 import {
   freshId,
@@ -1593,11 +1594,20 @@ function createSymbol(
     return result.ok ? { ...result, ids: [only.id] } : result;
   }
   const placeholder = placeholderId(document);
-  const trial = buildGroup(document, 'symbol', ids, owner, placeholder, expansions, finish);
+  const trial = buildGroup(
+    document,
+    'symbol',
+    ids,
+    owner,
+    placeholder,
+    expansions,
+    context.booleans,
+    finish,
+  );
   if (!trial.ok) return relativeToNew(trial, nodePath(placeholder));
   const id = freshId(document, context.ids);
   if (id === null) return fail('editor.duplicate-id');
-  return buildGroup(document, 'symbol', ids, owner, id, expansions, finish);
+  return buildGroup(document, 'symbol', ids, owner, id, expansions, context.booleans, finish);
 }
 
 /** `groupNodes` (section 4.3). */
@@ -1626,11 +1636,20 @@ function group(
   // does not depend on the ID, so the build with the drawn one passes too.
   const placeholder = placeholderId(document);
   const kind = wrap ? 'autoLayoutFrame' : command.kind;
-  const trial = buildGroup(document, kind, ids, owner, placeholder, expansions, finish);
+  const trial = buildGroup(
+    document,
+    kind,
+    ids,
+    owner,
+    placeholder,
+    expansions,
+    context.booleans,
+    finish,
+  );
   if (!trial.ok) return relativeToNew(trial, nodePath(placeholder));
   const id = freshId(document, context.ids);
   if (id === null) return fail('editor.duplicate-id');
-  return buildGroup(document, kind, ids, owner, id, expansions, finish);
+  return buildGroup(document, kind, ids, owner, id, expansions, context.booleans, finish);
 }
 
 /** A failure inside the new container is reported relative to it, as for creation commands. */
@@ -1660,6 +1679,7 @@ function buildGroup(
   owner: string,
   id: string,
   expansions: ExpansionCache,
+  booleans: BooleanResults | undefined,
   finish: (draft: Draft) => DocumentV8 | Failure,
 ): EditResult {
   const siblings = childrenOf(documentTree(document), owner);
@@ -1673,7 +1693,8 @@ function buildGroup(
   let maxX = -Infinity;
   let maxY = -Infinity;
   for (const node of nodes) {
-    const b = kind === 'symbol' ? visualBounds(document, node, expansions) : rotatedBounds(node);
+    const b =
+      kind === 'symbol' ? visualBounds(document, node, expansions, booleans) : rotatedBounds(node);
     minX = Math.min(minX, b.x);
     minY = Math.min(minY, b.y);
     maxX = Math.max(maxX, b.x + b.width);
@@ -1856,7 +1877,9 @@ function rotateNodes(
   // A whole number of turns changes nothing.
   if (normalizeRotation(angle) === 0) return unchanged;
   const keepPosition = roots.length === 1 && command.pivot === undefined;
-  const pivot = command.pivot ?? handleCentre(handleBoxOf(document, context.activePage, roots)!);
+  const pivot =
+    command.pivot ??
+    handleCentre(handleBoxOf(document, context.activePage, roots, context.booleans)!);
   const draft = new Draft(document);
   for (const id of roots) {
     const node = document.nodes[id]!;

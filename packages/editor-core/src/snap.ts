@@ -1,3 +1,4 @@
+import type { BooleanResults } from './boolean-result.js';
 import { normalizeRotation, type DocumentV8, type Frame } from '@vector-studio/model';
 import { isTranslation } from './geometry.js';
 import { boundsOf } from './hit-test.js';
@@ -116,6 +117,7 @@ export function snapSet(
   scope: string | null,
   moving: readonly string[],
   options: SnapSetOptions = {},
+  results?: BooleanResults,
 ): SnapSet {
   const tree = documentTree(document);
   const included = new Set<string>(childrenOf(tree, scope ?? page));
@@ -145,7 +147,7 @@ export function snapSet(
     const parent = tree.node(node.parent);
     const source = parent?.type === 'maskGroup' && parent.children[0] === id;
     if (included.has(id) && !excluded.has(id) && !source) {
-      const bounds = boundsOf(document, [id])!;
+      const bounds = boundsOf(document, [id], results)!;
       const chain = spaceOf(tree, node.parent).rotation;
       candidates.push({
         id,

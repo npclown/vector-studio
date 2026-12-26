@@ -1,3 +1,4 @@
+import type { BooleanResults } from './boolean-result.js';
 import type { DocumentV8 } from '@vector-studio/model';
 import { apply, invertRigid } from './geometry.js';
 import { boundsOf } from './hit-test.js';
@@ -136,9 +137,9 @@ function containedIn(tree: TreeView, id: string, owner: string): boolean {
 }
 
 /** Whether the page bounds of two nodes meet, edges included. */
-function meet(document: DocumentV8, a: string, b: string): boolean {
-  const first = boundsOf(document, [a]);
-  const second = boundsOf(document, [b]);
+function meet(document: DocumentV8, a: string, b: string, results?: BooleanResults): boolean {
+  const first = boundsOf(document, [a], results);
+  const second = boundsOf(document, [b], results);
   return (
     first !== null &&
     second !== null &&
@@ -166,6 +167,7 @@ export function dropAdoption(
   ids: readonly string[],
   point: PagePoint,
   press: PagePoint = point,
+  results?: BooleanResults,
 ): Readonly<{ ids: readonly string[]; parent: string }> | null {
   const tree = documentTree(document);
   const moved = new Set(ids);
@@ -189,7 +191,7 @@ export function dropAdoption(
     isOpen(tree.node(owner)) &&
     !insideFrame(tree, owner, press) &&
     (outer === pressed || outer === page || isAncestor(tree, outer, owner)) &&
-    meet(document, id, owner);
+    meet(document, id, owner, results);
   const adopted = ids.filter((id) => {
     const node = tree.node(id);
     if (node === undefined || node.parent === parent) return false;

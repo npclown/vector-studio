@@ -8,6 +8,7 @@ import {
   type Paint,
 } from '@vector-studio/model';
 import type { Tool, ToolContext } from './editor.js';
+import type { BooleanResults } from './boolean-result.js';
 import type { ExpansionCache } from './expansion.js';
 import { paintHitAt, type CustomGeometry, type PaintHit } from './hit-test.js';
 import { nodeStrokes } from './strokes.js';
@@ -90,10 +91,10 @@ export function sampleColor(
   zoom: number,
   custom: CustomGeometry,
   expansions?: ExpansionCache,
+  results?: BooleanResults,
 ): Color | null {
-  const hit = paintHitAt(document, page, point, zoom, custom, expansions, (found) => {
-    return hitPaint(found) !== null;
-  });
+  const accept = (found: PaintHit) => hitPaint(found) !== null;
+  const hit = paintHitAt(document, page, point, zoom, custom, expansions, accept, results);
   if (hit === null) return null;
   const { node, unit } = hit;
   // V85-E3: a flipped text draws its gradient mirrored.

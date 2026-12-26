@@ -113,6 +113,7 @@ export type {
   Bindings,
   BooleanNode,
   BooleanOp,
+  BooleanState,
   AutoLayout,
   AutoLayoutPatch,
   AxisSizing,

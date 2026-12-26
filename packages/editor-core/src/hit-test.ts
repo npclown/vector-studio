@@ -15,6 +15,8 @@ import {
   rotate,
   rotatedBounds,
 } from './geometry.js';
+import { equalPath } from './boolean-path.js';
+import { BooleanResults } from './boolean-result.js';
 import { contentBounds, contentCorners, hasInnerContentBox } from './content-box.js';
 import { ExpansionCache, sourceAppearance, type Expansion } from './expansion.js';
 import { clampedRadii } from './projector.js';
@@ -496,9 +498,31 @@ function unitOf(x: number, y: number, frame: Frame): PagePoint {
 }
 
 /**
+ * The booleans a hit looks inside (V129-D2), where each visible source is hit as if filled before
+ * the boolean itself: those whose scope, or one below it, is open (`openScopes`), or all of them
+ * for a deep pick.
+ */
+export type BooleansInside = ReadonlySet<string> | 'all';
+const NONE_INSIDE: BooleansInside = new Set();
+
+/** The scope `scope` and every container above it, for `BooleansInside`. */
+export function openScopes(document: DocumentV8, scope: string | null): ReadonlySet<string> {
+  if (scope === null) return new Set();
+  return new Set([scope, ...ancestors(documentTree(document), scope).map((node) => node.id)]);
+}
+
+/** A source of a boolean with an opaque fill and no stroke: its style is not drawn (V129-S3). */
+function filled(node: NodeV8): NodeV8 {
+  const paint = { r: 0, g: 0, b: 0, a: 1 };
+  const fill = { paint, visible: true, opacity: 1, blendMode: 'normal' as const };
+  return { ...withStrokes(node, []), fills: [fill] } as NodeV8;
+}
+
+/**
  * Visits the nodes of `page` hit at `point` in reverse paint order, at any depth (M1 contract,
  * section 6): leaves, and frames and symbols on their background or border; never a group, a
- * mask group or a mask source. An instance is visited as a frame with its source's fill and
+ * mask group or a mask source. A boolean is hit as the path it draws, and its sources only where
+ * `into` names it (V129-D2). An instance is visited as a frame with its source's fill and
  * stroke, and once for each hit of a node of its expansion (M7 contract, section 4.3); with an
  * invalid expansion (M7-X3) only its background and border are hit. `take` returns true to stop;
  * it gets the instance ID and, for a hit of its expansion, the IDs that name the layer from the
@@ -513,6 +537,8 @@ function visitHits(
   custom: CustomGeometry,
   take: (id: string, hit: PaintHit, layer?: readonly string[]) => boolean,
   expansions: ExpansionCache,
+  results: BooleanResults,
+  into: BooleansInside = NONE_INSIDE,
   paint = false,
 ): void {
   const tree: HitView = {
@@ -533,6 +559,8 @@ function visitHits(
     id: string,
     parentPoint: PagePoint,
     clip: Clip,
+    /** V129-D2: a source of a boolean that the hit looks inside, hit as if filled. */
+    asSource = false,
   ): boolean => {
     const node = view.node(id);
     // V31-E1: a locked node is skipped with its subtree, as a hidden one; inside an expansion
@@ -541,15 +569,31 @@ function visitHits(
     if (node === undefined || !node.visible || (!paint && owner === null && node.locked === true)) {
       return false;
     }
-    // V129-S4: until documents hold a boolean, it draws nothing and nothing in it is hit.
-    if (node.type === 'boolean') return false;
     const hit = (painted: NodeV8, { part, stroke }: LeafHit, unit: PagePoint) =>
       clip() &&
       (owner === null
         ? take(id, { node: painted, part, stroke, unit })
         : take(owner, { node: painted, part, stroke, unit }, [...above, id]));
-    if (!isContainer(node) && node.type !== 'instance') {
-      const found = hitLeaf(node, parentPoint, zoom, custom, paint);
+    if (node.type === 'boolean' || (!isContainer(node) && node.type !== 'instance')) {
+      let leaf: NodeV8 | null = node;
+      if (node.type === 'boolean') {
+        if (owner === null && (into === 'all' || into.has(id))) {
+          const within = apply(
+            invertRigid(localTransform(node.frame, node.rotation)),
+            parentPoint.x,
+            parentPoint.y,
+          );
+          for (const child of [...node.children].reverse()) {
+            if (visit(view, owner, above, child, within, clip, true)) return true;
+          }
+        }
+        leaf = equalPath(
+          node,
+          results.result(node, (key) => view.node(key)),
+        );
+      }
+      if (leaf === null) return false;
+      const found = hitLeaf(asSource ? filled(leaf) : leaf, parentPoint, zoom, custom, paint);
       if (found === null) return false;
       const p = intoFrame(node, parentPoint);
       return hit(node, found, unitOf(p.x - node.frame.x, p.y - node.frame.y, node.frame));
@@ -678,6 +722,8 @@ export function deepestHit(
   zoom: number,
   custom: CustomGeometry,
   expansions: ExpansionCache = new ExpansionCache(),
+  results: BooleanResults = new BooleanResults({ geometry: custom }),
+  into?: BooleansInside,
 ): string | null {
   let found: string | null = null;
   visitHits(
@@ -691,6 +737,8 @@ export function deepestHit(
       return true;
     },
     expansions,
+    results,
+    into,
   );
   return found;
 }
@@ -706,6 +754,8 @@ export function hitsAt(
   zoom: number,
   custom: CustomGeometry,
   expansions: ExpansionCache = new ExpansionCache(),
+  results: BooleanResults = new BooleanResults({ geometry: custom }),
+  into?: BooleansInside,
 ): string[] {
   const found = new Set<string>();
   visitHits(
@@ -719,6 +769,8 @@ export function hitsAt(
       return false;
     },
     expansions,
+    results,
+    into,
   );
   return [...found];
 }
@@ -737,6 +789,7 @@ export function paintHitAt(
   custom: CustomGeometry,
   expansions: ExpansionCache = new ExpansionCache(),
   accept: (hit: PaintHit) => boolean = () => true,
+  results: BooleanResults = new BooleanResults({ geometry: custom }),
 ): PaintHit | null {
   let found: PaintHit | null = null;
   visitHits(
@@ -752,6 +805,8 @@ export function paintHitAt(
       return true;
     },
     expansions,
+    results,
+    undefined,
     true,
   );
   return found;
@@ -827,6 +882,7 @@ export function marqueeHits(
   page: string,
   box: Frame,
   scope: string | null = null,
+  results?: BooleanResults,
 ): string[] {
   const tree = documentTree(document);
   const lookup = (id: string) => tree.node(id);
@@ -840,12 +896,12 @@ export function marqueeHits(
     // A path uses the box of its curve (V-26), which is inside its frame.
     const frame =
       scope === null
-        ? hasInnerContentBox(node, lookup)
-          ? contentBounds(node, lookup)
+        ? hasInnerContentBox(node, lookup, results)
+          ? contentBounds(node, lookup, results)
           : node.rotation === 0
             ? node.frame
             : rotatedBounds(node)
-        : boundsOf(document, [id])!;
+        : boundsOf(document, [id], results)!;
     return isFrameLike(node) ? contains(box, frame) : intersects(frame, box);
   });
 }
@@ -853,9 +909,14 @@ export function marqueeHits(
 /**
  * The page-aligned bounds of the rotated frames of `ids` in page space, at any depth (M1
  * contract, section 6), or null when there are none. A path counts its curve's box, not the
- * handles in its frame, and a group the bounds of its children's (V-26, `contentCorners`).
+ * handles in its frame, and a group the bounds of its children's (V-26, `contentCorners`). A boolean counts its
+ * result's box through the editor's `results`, and its frame without them (V129-R4).
  */
-export function boundsOf(document: DocumentV8, ids: readonly string[]): Frame | null {
+export function boundsOf(
+  document: DocumentV8,
+  ids: readonly string[],
+  results?: BooleanResults,
+): Frame | null {
   const tree = documentTree(document);
   const lookup = (id: string) => tree.node(id);
   const points: PagePoint[] = [];
@@ -863,7 +924,7 @@ export function boundsOf(document: DocumentV8, ids: readonly string[]): Frame | 
     const node = tree.node(id);
     if (node === undefined) continue;
     const { matrix } = spaceOf(tree, node.parent);
-    for (const corner of contentCorners(node, lookup)) {
+    for (const corner of contentCorners(node, lookup, results)) {
       points.push(apply(matrix, corner.x, corner.y));
     }
   }
@@ -888,6 +949,7 @@ export function instanceLayerAt(
   zoom: number,
   custom: CustomGeometry,
   expansions: ExpansionCache = new ExpansionCache(),
+  results: BooleanResults = new BooleanResults({ geometry: custom }),
 ): string | null {
   const instance = Object.hasOwn(document.nodes, id) ? document.nodes[id] : undefined;
   if (instance?.type !== 'instance') return null;
@@ -905,6 +967,7 @@ export function instanceLayerAt(
       return true;
     },
     expansions,
+    results,
   );
   return found;
 }

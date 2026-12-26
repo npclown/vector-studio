@@ -23,6 +23,7 @@ import {
   type EditContext,
   type EditResult,
 } from './edit-support.js';
+import type { BooleanResults } from './boolean-result.js';
 import type { ExpansionCache } from './expansion.js';
 import { readAsset, withAssets } from './image-commands.js';
 import {
@@ -114,7 +115,15 @@ export function combineAsVariants(
   ) {
     placeholder = `${PENDING_ID}-${n}`;
   }
-  const trial = buildSet(document, listed, owner, placeholder, expansions, finish);
+  const trial = buildSet(
+    document,
+    listed,
+    owner,
+    placeholder,
+    expansions,
+    context.booleans,
+    finish,
+  );
   if (!trial.ok) {
     const prefix = nodePath(placeholder);
     const path = trial.path;
@@ -124,7 +133,7 @@ export function combineAsVariants(
   }
   const id = freshId(document, context.ids);
   if (id === null) return fail('editor.duplicate-id');
-  return buildSet(document, listed, owner, id, expansions, finish);
+  return buildSet(document, listed, owner, id, expansions, context.booleans, finish);
 }
 
 function buildSet(
@@ -133,6 +142,7 @@ function buildSet(
   owner: string,
   id: string,
   expansions: ExpansionCache,
+  booleans: BooleanResults | undefined,
   finish: Finish,
 ): EditResult {
   const siblings = childrenOf(documentTree(document), owner);
@@ -143,7 +153,7 @@ function buildSet(
   let maxX = -Infinity;
   let maxY = -Infinity;
   for (const symbol of symbols) {
-    const b = visualBounds(document, symbol, expansions);
+    const b = visualBounds(document, symbol, expansions, booleans);
     minX = Math.min(minX, b.x);
     minY = Math.min(minY, b.y);
     maxX = Math.max(maxX, b.x + b.width);

@@ -1,5 +1,7 @@
 import { nodeShowsSpread, spreadOf } from './shadow-spread.js';
 import type { DocumentV8, Frame, NodeV8, Stroke, StrokeAlign } from '@vector-studio/model';
+import { equalPath, fittedPath } from './boolean-path.js';
+import type { BooleanResults } from './boolean-result.js';
 import { ExpansionCache, sourceAppearance, type Expansion } from './expansion.js';
 import { apply, boundsOfPoints, localTransform } from './geometry.js';
 import { effectiveStrokeAlign, outerWidth } from './stroke-align.js';
@@ -147,6 +149,8 @@ type Scope = Readonly<{
   nodeAt(id: string): NodeV8 | undefined;
   /** The content of an instance there (V122-X1), or undefined when it is invalid. */
   contentAt(id: string): Expansion | undefined;
+  /** The editor's boolean results; without them a boolean counts its frame (V129-R4). */
+  results: BooleanResults | undefined;
 }>;
 
 /**
@@ -218,6 +222,7 @@ function ownBox(scope: Scope, node: NodeV8): Box {
         document,
         nodeAt: (id) => nodes.get(id),
         contentAt: (id) => nested.get(id),
+        results: scope.results,
       };
       return withChildren(inside, box, node.frame, children, false);
     }
@@ -274,21 +279,53 @@ function effectMargin(document: DocumentV8, node: NodeV8): number {
 /**
  * The visual bounds of `node` in its parent's space: its own visual box, grown by its effects'
  * reach (E41 section 5.5), turned by its rotation about its frame's centre. Contains
- * `rotatedBounds(node)`. The content of an open instance is read through `expansions` (V84-R3).
+ * `rotatedBounds(node)`. The content of an open instance is read through `expansions` (V84-R3),
+ * and a boolean's result through `results` (V129-B2; without them its frame counts).
  */
 export function visualBounds(
   document: DocumentV8,
   node: NodeV8,
   expansions: ExpansionCache = new ExpansionCache(),
+  results?: BooleanResults,
 ): Frame {
+  return boundsIn(documentScope(document, expansions, results), node);
+}
+
+/**
+ * V129-B2: `visualBounds` for the bounds of an export, where a boolean that is itself exported
+ * counts its fitted path's.
+ */
+export function exportBounds(
+  document: DocumentV8,
+  node: NodeV8,
+  expansions: ExpansionCache,
+  results: BooleanResults,
+): Frame {
+  const scope = documentScope(document, expansions, results);
+  if (node.type !== 'boolean') return boundsIn(scope, node);
+  const outcome = results.result(node, scope.nodeAt);
+  return boundsIn(scope, outcome.state === 'ok' ? fittedPath(node, outcome) : node);
+}
+
+function documentScope(
+  document: DocumentV8,
+  expansions: ExpansionCache,
+  results: BooleanResults | undefined,
+): Scope {
   const contentAt = (id: string) => {
     const result = expansions.expand(document, id);
     return result?.ok === true ? result.expansion : undefined;
   };
-  return boundsIn({ document, nodeAt: (id) => document.nodes[id], contentAt }, node);
+  return { document, nodeAt: (id) => document.nodes[id], contentAt, results };
 }
 
 function boundsIn(scope: Scope, node: NodeV8): Frame {
+  if (node.type === 'boolean') {
+    // V129-B2: its equal path's, or without an `ok` result its frame's with its effects.
+    const outcome = scope.results?.result(node, scope.nodeAt);
+    const path = outcome === undefined ? null : equalPath(node, outcome);
+    if (path !== null) return boundsIn(scope, path);
+  }
   const box = grow(ownBox(scope, node), effectMargin(scope.document, node));
   if (node.rotation === 0) {
     return { x: box.minX, y: box.minY, width: box.maxX - box.minX, height: box.maxY - box.minY };

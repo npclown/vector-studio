@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { validateDocument, type DocumentV8, type NodeV8 } from '@vector-studio/model';
 import { expect } from 'vitest';
 import type { EditContext, EditResult } from '../../packages/editor-core/src/edit-support.js';
@@ -10,7 +12,13 @@ import type { DocumentCommand } from '../../packages/editor-core/src/types.js';
 import { build } from './v122-nested.js';
 
 // V-129 (docs/plans/viz-v129-editable-booleans-contract.md): documents that hold a boolean, built
-// in memory, and commands on them. In U2 no reader takes such a document, so no editor holds one.
+// in memory, and commands on them.
+
+/** A document with every fixture of the contract's section 11, as this version writes it. */
+export const PAGE_TEXT = readFileSync(
+  path.resolve(import.meta.dirname, '../fixtures/v129/page.json'),
+  'utf8',
+);
 
 type Spec = Parameters<typeof build>[0][string];
 

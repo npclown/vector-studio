@@ -18,6 +18,7 @@ import {
   SCENE_TEXT_UNDERLINE_THICKNESS,
 } from '@vector-studio/contracts';
 import type { DocumentV8, Frame, ImageAsset } from '@vector-studio/model';
+import { BooleanResults } from './boolean-result.js';
 import type { ExpansionCache } from './expansion.js';
 import {
   paintedChildren,
@@ -37,7 +38,7 @@ import {
 import type { TextLayouter } from './text.js';
 import { documentTree, isAncestor, pageOf, spaceOf } from './tree.js';
 import type { ExportNode, ExportOmission, ExportScene } from './types.js';
-import { strokeGrowth, visualBounds } from './visual-bounds.js';
+import { exportBounds, strokeGrowth } from './visual-bounds.js';
 
 // V-30 export contract (docs/plans/viz-v30-export-contract.md), section 2: the export scene of
 // the active page or of some of its nodes, and its SVG text. Pure data and strings, no DOM.
@@ -54,6 +55,8 @@ export type ExportSource = Readonly<{
   custom: CustomProjection;
   expansions: ExpansionCache;
   layout: TextLayouter | undefined;
+  /** The editor's boolean results (V129-R4); one of its own without them. */
+  results?: BooleanResults;
 }>;
 
 type ExportContainer = Extract<ExportNode, { kind: 'container' }>;
@@ -164,7 +167,7 @@ export function buildExportScene(
   source: ExportSource,
   ids: readonly string[] | undefined,
 ): ExportScene | null {
-  const { document, pageId } = source;
+  const { document, pageId, results = new BooleanResults({ geometry: source.custom }) } = source;
   const tree = documentTree(document);
   const page = tree.page(pageId);
   if (page === undefined) return null;
@@ -183,6 +186,7 @@ export function buildExportScene(
     true,
     // V32-S4: and always the images.
     true,
+    results,
   );
   // Paint order is document pre-order over the projected units (V30-S2).
   const order = new Map(projection.units.map((id, index) => [id, index]));
@@ -237,7 +241,7 @@ export function buildExportScene(
     add(id, multiply(parent, snapshot.transform));
     if (!nodes.has(id)) continue;
     rootOrder.push(id);
-    const local = visualBounds(document, node, source.expansions);
+    const local = exportBounds(document, node, source.expansions, results);
     const mapped = boundsOfPoints([
       apply(parent, local.x, local.y),
       apply(parent, local.x + local.width, local.y),

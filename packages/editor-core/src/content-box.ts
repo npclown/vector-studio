@@ -1,4 +1,5 @@
 import type { Frame, NodeV8, PathData } from '@vector-studio/model';
+import type { BooleanOutcome, BooleanResults } from './boolean-result.js';
 import { apply, boundsOfPoints, corners, localTransform } from './geometry.js';
 import type { PagePoint } from './types.js';
 
@@ -6,7 +7,7 @@ import type { PagePoint } from './types.js';
 // box of its points, Bézier handles included, so a curve whose handles reach past it got a box
 // larger than the drawn curve. The content box of a path is the box of the curve itself (its
 // anchors and the extrema of each cubic) in the node's own axes; a group's is the bounds of
-// its children's; every other node's content box is its whole frame. The document model is
+// its children's; a boolean's is the box of its result's curves (V129-B2); every other node's content box is its whole frame. The document model is
 // unchanged: the frame still holds the handles, and the content box sits inside it.
 
 /** The tight unit-box bounds `[minX, minY, maxX, maxY]` of each path's curve, by data object. */
@@ -96,6 +97,34 @@ export function pathUnitBounds(path: PathData): readonly [number, number, number
   return bounds;
 }
 
+type Ok = Extract<BooleanOutcome, { state: 'ok' }>;
+
+/** The box of a boolean result's curves in the boolean's space, by result. */
+const resultBoxes = new WeakMap<Ok, Frame>();
+
+function resultBox(outcome: Ok): Frame {
+  const cached = resultBoxes.get(outcome);
+  if (cached !== undefined) return cached;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const segment of outcome.contours.flat()) {
+    const { p0, p1 } = segment;
+    // A line's box is that of a cubic whose handles are its ends.
+    const { c1, c2 } = segment.kind === 'cubic' ? segment : { c1: p0, c2: p1 };
+    const [x0, x1] = cubicRange(p0.x, c1.x, c2.x, p1.x);
+    const [y0, y1] = cubicRange(p0.y, c1.y, c2.y, p1.y);
+    minX = Math.min(minX, x0);
+    minY = Math.min(minY, y0);
+    maxX = Math.max(maxX, x1);
+    maxY = Math.max(maxY, y1);
+  }
+  const box = { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+  resultBoxes.set(outcome, box);
+  return box;
+}
+
 /** Reads a node of the same document by ID (a group's children). */
 export type NodeLookup = (id: string) => NodeV8 | undefined;
 
@@ -160,14 +189,25 @@ function cornersOf(node: NodeV8, box: Frame | null): PagePoint[] {
 
 /**
  * A node's content box when it differs from its frame, else null: a path whose curve is inside
- * its frame; a group or mask group whose children's content boxes (through groups only; a frame,
+ * its frame; a boolean with a result, read through `results` (without them its frame counts,
+ * V129-R4); a group or mask group whose children's content boxes (through groups only; a frame,
  * symbol or instance clips or owns its box) bound a box other than its frame.
  */
-function innerBox(node: NodeV8, lookup: NodeLookup): Frame | null {
+function innerBox(node: NodeV8, lookup: NodeLookup, results?: BooleanResults): Frame | null {
   if (node.type === 'path') return pathBox(node);
+  if (node.type === 'boolean') {
+    const outcome = results?.result(node, lookup);
+    if (outcome?.state !== 'ok') return null;
+    const box = resultBox(outcome);
+    const { width, height } = node.frame;
+    const whole = box.x === 0 && box.y === 0 && box.width === width && box.height === height;
+    return whole ? null : box;
+  }
   if (node.type !== 'group' && node.type !== 'maskGroup') return null;
   const children = node.children.map(lookup);
-  const boxes = children.map((child) => (child === undefined ? null : innerBox(child, lookup)));
+  const boxes = children.map((child) =>
+    child === undefined ? null : innerBox(child, lookup, results),
+  );
   const cached = groupBoxes.get(node);
   if (
     cached !== undefined &&
@@ -196,8 +236,12 @@ function innerBox(node: NodeV8, lookup: NodeLookup): Frame | null {
  * Whether a node's content box differs from its frame (`innerBox`). Every other node keeps its
  * frame, bit for bit.
  */
-export function hasInnerContentBox(node: NodeV8, lookup: NodeLookup): boolean {
-  return innerBox(node, lookup) !== null;
+export function hasInnerContentBox(
+  node: NodeV8,
+  lookup: NodeLookup,
+  results?: BooleanResults,
+): boolean {
+  return innerBox(node, lookup, results) !== null;
 }
 
 /**
@@ -206,18 +250,27 @@ export function hasInnerContentBox(node: NodeV8, lookup: NodeLookup): boolean {
  * boxes in its own space (V-26; the group's frame is still fitted to its children's frames); for
  * any other node `{ 0, 0, width, height }`.
  */
-export function contentBox(node: NodeV8, lookup: NodeLookup): Frame {
+export function contentBox(node: NodeV8, lookup: NodeLookup, results?: BooleanResults): Frame {
   return (
-    innerBox(node, lookup) ?? { x: 0, y: 0, width: node.frame.width, height: node.frame.height }
+    innerBox(node, lookup, results) ?? {
+      x: 0,
+      y: 0,
+      width: node.frame.width,
+      height: node.frame.height,
+    }
   );
 }
 
 /** The four corners of a node's rotated content box in its parent's space. */
-export function contentCorners(node: NodeV8, lookup: NodeLookup): PagePoint[] {
-  return cornersOf(node, innerBox(node, lookup));
+export function contentCorners(
+  node: NodeV8,
+  lookup: NodeLookup,
+  results?: BooleanResults,
+): PagePoint[] {
+  return cornersOf(node, innerBox(node, lookup, results));
 }
 
 /** The page-aligned bounds of a node's rotated content box in its parent's space. */
-export function contentBounds(node: NodeV8, lookup: NodeLookup): Frame {
-  return boundsOfPoints(contentCorners(node, lookup))!;
+export function contentBounds(node: NodeV8, lookup: NodeLookup, results?: BooleanResults): Frame {
+  return boundsOfPoints(contentCorners(node, lookup, results))!;
 }

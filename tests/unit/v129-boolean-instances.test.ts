@@ -6,8 +6,6 @@ import {
   MAX_EXPANDED_NODES,
   type Expansion,
 } from '../../packages/editor-core/src/expansion.js';
-import { deepestHit } from '../../packages/editor-core/src/hit-test.js';
-import { projectPage } from '../../packages/editor-core/src/projector.js';
 import { childrenOf, documentTree } from '../../packages/editor-core/src/tree.js';
 import type { DocumentCommand } from '../../packages/editor-core/src/types.js';
 import { build, chain, instance, symbol } from '../support/v122-nested.js';
@@ -22,7 +20,6 @@ import {
   flattened,
   grouped,
   node,
-  pathSpec,
   shadow,
   stroke,
   two,
@@ -303,34 +300,5 @@ describe('V129-S5 the counts through an instance', () => {
       edit(at(levels), { type: 'createInstance', symbol: 's', parent: `g${levels}` });
     expect(place(254).ok).toBe(true);
     expect(failure(place(255))).toEqual(['document.invalid-field', '/parent']);
-  });
-});
-
-describe('until U3 a boolean draws nothing and is not hit', () => {
-  const document = documentWith({
-    ...COMPONENT(),
-    k: bool(
-      {
-        x: pathSpec({ ...box(0, 0, 50, 50), fills: [fill(1)] }),
-        y: { ...box(0, 0, 50, 50), fills: [fill(1)] },
-      },
-      box(0, 200, 50, 50),
-    ),
-  });
-  const custom = () => null;
-
-  it('on a page and in an instance', () => {
-    const { units } = projectPage(document, 'page-1', custom) as unknown as {
-      units: readonly string[];
-    };
-    const drawn = JSON.stringify(projectPage(document, 'page-1', custom));
-    expect(units).toContain('i');
-    for (const id of ['k', 'x', 'y', 'b1', 'a', 'b']) expect(units).not.toContain(id);
-    expect(drawn).not.toMatch(/"id":"[^"]*(?:b1|\ba)"/u);
-    const hit = (x: number, y: number) => deepestHit(document, 'page-1', { x, y }, 1, custom);
-    expect(hit(25, 225)).toBeNull();
-    // The same group is hit there.
-    const groups = grouped(document);
-    expect(deepestHit(groups, 'page-1', { x: 25, y: 225 }, 1, custom as never)).toBe('y');
   });
 });

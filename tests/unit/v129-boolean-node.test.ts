@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import {
   bindingKeyAllowed,
   parseDocument,
@@ -20,6 +22,12 @@ import {
   documentIsolationViolation,
 } from '../../packages/editor-core/src/tree.js';
 import type { DocumentCommand } from '../../packages/editor-core/src/types.js';
+import {
+  FORMAT_REVISION,
+  REVISION_RULES,
+  requiredRevision,
+} from '../../packages/model/src/format-revision.js';
+import { parseDocumentAt } from '../../packages/model/src/parse.js';
 import { build, chain, symbol } from '../support/v122-nested.js';
 import {
   after,
@@ -34,6 +42,7 @@ import {
   flattened,
   grouped,
   node,
+  PAGE_TEXT,
   PATH,
   pathSpec,
   shadow,
@@ -43,11 +52,13 @@ import {
   valid,
 } from '../support/v129-documents.js';
 
-// V-129 unit U2 (docs/plans/viz-v129-editable-booleans-contract.md), criterion V129-A04: the
-// boolean as a structure of the document, on documents built in memory.
+// V-129 units U2 and U3 (docs/plans/viz-v129-editable-booleans-contract.md), criteria V129-A04 and
+// A06: the boolean as a structure of the document, and its reader and writer.
 
 const refused = (document: DocumentV8) => {
   const result = validateDocument(document);
+  // The reader of files answers the same.
+  expect(validateAnyDocument(document)).toEqual(result);
   return result.ok ? 'ok' : [result.code, result.path];
 };
 const text = (more: object = {}) => ({
@@ -163,26 +174,63 @@ describe('V129-S1 the type', () => {
   });
 });
 
-describe('V129-S4 every entry from outside refuses the type', () => {
+describe('V129-S4 every entry from outside takes the type', () => {
   const document = documentWith({ f: { type: 'frame', children: { b1: two() } } });
-  const TYPE = { ok: false, code: 'document.invalid-field', path: '/nodes/b1/type' };
-  // The nodes are plain data, so this is the text a writer would give.
-  const written = JSON.stringify(document);
+  const written = serializeDocument(document);
+  const rule = REVISION_RULES.find((entry) => entry.item === 'V-129 boolean node')!;
 
   it('as a document, an envelope and an editor', () => {
-    expect(validateDocument(document).ok).toBe(true);
-    expect(validateAnyDocument(document)).toMatchObject(TYPE);
-    expect(parseDocument(written)).toMatchObject(TYPE);
+    expect(validateAnyDocument(document)).toEqual({ ok: true, document });
+    expect(parseDocument(written)).toEqual({ ok: true, document });
     const envelope = `{"envelopeVersion":1,"lastOpenPageId":"page-1","document":${written}}`;
-    const read = parseEnvelope(envelope);
-    expect(read).toMatchObject({ ok: false, code: 'document.invalid-field' });
-    expect((read as { path: string }).path).toMatch(/\/nodes\/b1\/type$/u);
-    expect(() => createEditor({ document })).toThrow('/nodes/b1/type');
+    expect(parseEnvelope(envelope)).toMatchObject({ ok: true });
+    expect(createEditor({ document }).getSnapshot().document).toEqual(document);
     const editor = createEditor({ document: build({}) });
-    expect(editor.execute({ type: 'loadDocument', document })).toMatchObject(TYPE);
+    expect(editor.execute({ type: 'loadDocument', document }).ok).toBe(true);
+    expect(editor.getSnapshot().document).toEqual(document);
   });
 
-  it('as a clipboard fragment of any version, among its nodes and its sources', () => {
+  it('and writes every field of a boolean', () => {
+    const full = documentWith({
+      s: symbol(
+        {
+          f: {
+            type: 'frame',
+            children: {
+              b1: two({
+                op: 'exclude',
+                fills: [fill(1), fill(0.5, { opacity: 0.5, blendMode: 'multiply' })],
+                stroke: stroke(2, { align: 'inside', dash: { pattern: [3, 1], phase: 1 } }),
+                moreStrokes: [stroke(5)],
+                effects: [shadow()],
+                blendMode: 'screen',
+                opacity: 0.75,
+                locked: true,
+                constraints: { horizontal: 'end', vertical: 'scale' },
+                propertyRefs: { visible: 'v' },
+                layoutPosition: 'absolute',
+              }),
+            },
+          },
+        },
+        { properties: [{ id: 'v', name: 'Shown', type: 'boolean' }] },
+      ),
+    });
+    const text = serializeDocument(full);
+    const read = parseDocument(text);
+    expect(read).toEqual({ ok: true, document: full });
+    if (read.ok) expect(serializeDocument(read.document)).toBe(text);
+  });
+
+  it('reads and writes the committed document with every value in its place', () => {
+    // The file is formatted as the repository's others are, so white space does not count.
+    const values = (text: string) => JSON.stringify(JSON.parse(text));
+    const read = parseDocument(PAGE_TEXT);
+    if (!read.ok) throw new Error(`${read.code} at ${read.path}`);
+    expect(values(serializeDocument(read.document))).toBe(values(PAGE_TEXT));
+  });
+
+  it('in a clipboard fragment, among its nodes and its sources, from schema 8 on', () => {
     const MARKER = 'vector-studio/fragment\n';
     const source = documentWith({ s: symbol({ b1: two() }) });
     const strip = (held: DocumentV8, root: string) =>
@@ -206,24 +254,67 @@ describe('V129-S4 every entry from outside refuses the type', () => {
       const result = parseFragment(body, STARS);
       return 'ok' in result ? [result.code, result.path] : 'read';
     };
-    // The same fragment with a path in its place is read, so the type alone is refused.
-    expect(at(fragment({ nodes: strip(flattened(document), 'b1') }))).toBe('read');
-    expect(at(fragment({}))).toEqual(['document.invalid-field', '/nodes/b1/type']);
-    expect(at(fragment({ schemaVersion: 7 }))).toEqual([
+    expect(at(fragment({}))).toBe('read');
+    const instance = { ...build({ i: { type: 'instance', symbol: 's' } }).nodes.i, parent: '' };
+    const carried = { roots: ['i'], nodes: { i: instance }, sources: ['s'] };
+    expect(at(fragment({ ...carried, sourceNodes: strip(source, 's') }))).toBe('read');
+
+    // An earlier schema has no such type, though its fields are those of schema 6 and 7.
+    const older = (type: string) => {
+      const node = (id: string, parent: string, more: object) => ({
+        ...{ id, name: id, parent, ...box(0, 0, 10, 10), rotation: 0, opacity: 1, visible: true },
+        ...{ constraints: { horizontal: 'start', vertical: 'start' }, effects: [], ...more },
+      });
+      const own = type === 'group' ? {} : { op: 'union', fill: null, stroke: null };
+      return {
+        b1: node('b1', '', { type, children: ['a'], ...own }),
+        a: node('a', 'b1', { type: 'ellipse', fill: null, stroke: null }),
+      };
+    };
+    expect(at(fragment({ schemaVersion: 7, nodes: older('group') }))).toBe('read');
+    expect(at(fragment({ schemaVersion: 7, nodes: older('boolean') }))).toEqual([
       'document.invalid-field',
       '/nodes/b1/type',
     ]);
-    const instance = { ...build({ i: { type: 'instance', symbol: 's' } }).nodes.i, parent: '' };
-    const carried = { roots: ['i'], nodes: { i: instance }, sources: ['s'] };
-    expect(at(fragment({ ...carried, sourceNodes: strip(flattened(source), 's') }))).toBe('read');
-    expect(at(fragment({ ...carried, sourceNodes: strip(source, 's') }))).toEqual([
-      'document.invalid-field',
-      '/sourceNodes/b1/type',
-    ]);
   });
 
-  it('and nothing writes a document that no reader takes', () => {
-    expect(() => serializeDocument(document)).toThrow('boolean');
+  it('writes revision 7 with a boolean, on a page or in a component, and not without one', () => {
+    expect(rule.revision).toBe(7);
+    expect(FORMAT_REVISION).toBeGreaterThanOrEqual(rule.revision);
+    for (const held of [document, documentWith({}, { s: symbol({ b1: two() }) })]) {
+      expect(requiredRevision(held)).toBe(7);
+      expect(serializeDocument(held)).toMatch(
+        /^\{\n {2}"schemaVersion": 8,\n {2}"formatRevision": 7,/u,
+      );
+      // The clipboard's holder has no pages.
+      expect(rule.uses({ ...held, pages: [] })).toBe(true);
+      expect(requiredRevision(grouped(held))).toBe(1);
+      expect(serializeDocument(flattened(held))).not.toContain('formatRevision');
+    }
+  });
+
+  it('is newer to a build of the revision before, and the next one is newer to this build', () => {
+    const newer = { ok: false, code: 'document.newer-version', path: '/formatRevision' };
+    expect(parseDocumentAt(written, rule.revision - 1)).toMatchObject(newer);
+    const next = { ...document, formatRevision: FORMAT_REVISION + 1 };
+    expect(parseDocument(JSON.stringify(next))).toMatchObject(newer);
+  });
+
+  it('gives no earlier fixture the new revision, and writes each as before', () => {
+    const root = path.resolve(import.meta.dirname, '../fixtures');
+    const read = readdirSync(root, { recursive: true, encoding: 'utf8' })
+      .filter((file) => file.endsWith('.json') && !file.startsWith('v129'))
+      .flatMap((file) => {
+        const text = readFileSync(path.join(root, file), 'utf8');
+        const result = parseDocument(text);
+        return result.ok ? [result.document] : [];
+      });
+    expect(read.length).toBeGreaterThan(10);
+    for (const earlier of read) {
+      expect(requiredRevision(earlier)).toBeLessThan(rule.revision);
+      const text = serializeDocument(earlier);
+      expect(text).not.toContain('"formatRevision": 7');
+    }
   });
 });
 
@@ -361,7 +452,6 @@ describe('V129-S2, E6 a boolean and its sources are edited as a group and its ch
   });
 
   it('scales its own strokes and effects with its sources', () => {
-    // The default origin reads `boundsOf`, which answers the frame until U3, so it is given.
     const scaled = documentWith({ b1: two({ stroke: stroke(2), effects: [shadow()] }) });
     const command: DocumentCommand = {
       type: 'scaleNodes',
