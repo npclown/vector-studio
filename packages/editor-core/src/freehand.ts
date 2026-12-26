@@ -489,7 +489,8 @@ export function isPolygonSides(value: unknown): value is number {
 /**
  * A regular polygon of `sides` sides with its first vertex at the top, stretched so that its
  * vertices touch all four sides of `frame` (Figma: the polygon fills its box), as a closed path
- * of lines. Coordinates are on the 2^-16 grid. Null for an empty frame.
+ * of lines. Coordinates are on the 2^-16 grid. Null for an empty frame. V-40's shape: since V-131
+ * the tool draws `shapePath`, and the tests hold it to this one (V131-T1).
  */
 export function polygonPath(frame: Frame, sides: number): PathData | null {
   if (!isPolygonSides(sides) || !(frame.width > 0) || !(frame.height > 0)) return null;

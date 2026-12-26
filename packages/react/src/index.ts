@@ -98,6 +98,13 @@ export {
    */
   overridePath,
   splitOverridePath,
+  /**
+   * `shownArc` gives the start, sweep and ratio that an arc recipe shows after its flips, and
+   * `withShownArc` the recipe that shows given values (V-131 contract, S5), for `setNodeShape`.
+   */
+  shownArc,
+  /** The recipe of an arc that shows given values; the reverse of `shownArc`. */
+  withShownArc,
 } from '@vector-studio/editor-core';
 
 // MVP M8 contract, M8-T2 and M8-T3: every type export of `editor-core`, type only and with its
@@ -107,6 +114,8 @@ export {
 // built entry and compiles a consumer of this entry that names every type in its reach.
 export type {
   AlignEdge,
+  ArcRecipe,
+  ArcValues,
   Arrow,
   BindingKey,
   BindingRef,

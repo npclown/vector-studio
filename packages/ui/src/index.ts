@@ -33,6 +33,7 @@ export {
   subscribeCopyAsNotices,
   subscribeImageNotices,
   SVG_FILE_OFFSET,
+  shownArc,
   useActivePage,
   useEditor,
   useEditorCommands,
@@ -46,9 +47,12 @@ export {
   useSnapping,
   useTool,
   useViewport,
+  withShownArc,
 } from '@vector-studio/react';
 export type {
   AlignEdge,
+  ArcRecipe,
+  ArcValues,
   Arrow,
   BindingKey,
   BindingRef,

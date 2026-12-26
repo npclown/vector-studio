@@ -277,6 +277,12 @@ describe('V92-A3 the number fields', () => {
         return [id!];
       }),
     );
+    add(fields((target) => ok(target, { type: 'createEllipse', frame: BOX })));
+    add(
+      fields((target) =>
+        ok(target, { type: 'createShape', frame: BOX, shape: { kind: 'polygon', sides: 5 } }),
+      ),
+    );
     const target = createEditor({
       ids: createCounterIdSource('n'),
       textLayout: createFakeTextLayout(),
@@ -297,6 +303,11 @@ describe('V92-A3 the number fields', () => {
       ...names(['Fill angle', 'Stroke angle', 'Dash phase'], ANY),
       ...names(['W', 'H'], SIZE),
       ...names(['Stroke width', ...corners.map((corner) => `Corner radius ${corner}`)], LENGTH),
+      // V-131 (L1).
+      Sides: 'value 1 3 60',
+      Start: 'value 1 0 359 shift 15',
+      Sweep: 'value 1 1 360 shift 15',
+      Ratio: 'percent 1 0 99',
       'Miter limit': 'value 1 1 Infinity',
       'Font size': 'value 1 >0 4096',
       'Letter spacing': 'factor 0.01 -1 10',

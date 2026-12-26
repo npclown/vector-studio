@@ -92,6 +92,7 @@
     "test:v124-instance-layout": "playwright test --config playwright.v124-instance-layout.config.ts",
     "test:v125-layout-components": "playwright test --config playwright.v125-layout-components.config.ts",
     "test:v129-editable-booleans": "playwright test --config playwright.v129-editable-booleans.config.ts",
+    "test:v131-shapes": "playwright test --config playwright.v131-shapes.config.ts",
     "test:v93-select-inner": "playwright test --config playwright.v93-select-inner.config.ts",
     "test:v94-shortcuts": "playwright test --config playwright.v94-shortcuts.config.ts",
     "test:v96-layer-search-menu": "playwright test --config playwright.v96-layer-search-menu.config.ts",

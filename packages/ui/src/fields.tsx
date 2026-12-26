@@ -194,7 +194,7 @@ export function TextField({
     if (number === undefined || (!up && event.key !== 'ArrowDown')) return;
     if (event.ctrlKey || event.altKey || event.metaKey || event.nativeEvent.isComposing) return;
     event.preventDefault();
-    step(number, (up ? 1 : -1) * (event.shiftKey ? 10 : 1));
+    step(number, (up ? 1 : -1) * (event.shiftKey ? (number.shiftSteps ?? 10) : 1));
   };
   const onBlur = (event: FocusEvent<HTMLInputElement>) => {
     send();

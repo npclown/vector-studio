@@ -114,7 +114,7 @@ export type LayerRow = Readonly<{
   testId: string;
   name: string;
   type: NodeV8['type'];
-  /** V-114: the word the row shows for its type: `type`, and `star` for an `ext.star` node. */
+  /** V-114: the word the row shows for its type (`layerTypeName`). */
   typeName: string;
   /** 0 for a child of the page, one more per container above it. */
   depth: number;
@@ -134,8 +134,11 @@ export type LayerRow = Readonly<{
   image: boolean;
 }>;
 
-/** V-114: the word a layer row shows for the node's type. */
+/** V-114, V131-L2: the word a layer row shows for the node's type, or for its shape. */
 export function layerTypeName(node: NodeV8): string {
+  if (node.type === 'path' && node.shape !== undefined) {
+    return node.shape.kind === 'polygon' ? 'polygon' : 'ellipse';
+  }
   return node.type === 'custom' && node.customType === 'ext.star' ? 'star' : node.type;
 }
 

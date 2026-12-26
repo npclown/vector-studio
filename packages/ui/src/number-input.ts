@@ -12,8 +12,10 @@ export type PercentKind = 'value' | 'factor' | 'percent';
 /** How one field reads and steps its number (the table of F1). */
 export type NumberRule = Readonly<{
   percent: PercentKind;
-  /** What one arrow press adds or takes away; Shift makes it ten times as much. */
+  /** What one arrow press adds or takes away; Shift makes it `shiftSteps` times as much. */
   step: number;
+  /** How many steps one press with Shift makes; 10 without it. */
+  shiftSteps?: number;
   /** The lowest value an arrow press gives; `-Infinity` for none. */
   min: number;
   /** The highest value an arrow press gives; `Infinity` for none. */
@@ -56,6 +58,7 @@ export const NUMBERS = Object.freeze({
   bandSize: rule('value', 1, 0, 10_000_000, true),
   gridCount: rule('value', 1, 1, 1000),
   gridSpacing: rule('value', 1, 0, 10_000_000),
+  polygonSides: rule('value', 1, 3, 60),
 });
 
 /** The rule of the offset of stop `index`, which stays between its neighbours. */
@@ -65,8 +68,9 @@ export const stopOffsetRule = (
 ): NumberRule => rule('factor', 0.01, stops[index - 1]?.offset ?? 0, stops[index + 1]?.offset ?? 1);
 
 /** The rule as the input's `data-number`. */
-export const ruleText = ({ percent, step, min, max, above }: NumberRule): string =>
-  `${percent} ${step} ${above === true ? '>' : ''}${min} ${max}`;
+export const ruleText = ({ percent, step, shiftSteps, min, max, above }: NumberRule): string =>
+  `${percent} ${step} ${above === true ? '>' : ''}${min} ${max}` +
+  (shiftSteps === undefined ? '' : ` shift ${shiftSteps}`);
 
 const MAX_CALCULATION = 256;
 const TOKEN = /\s*(?:((?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)|([-+*/()%]))/iuy;
