@@ -7,8 +7,9 @@ import type { PagePoint } from './types.js';
 // box of its points, Bézier handles included, so a curve whose handles reach past it got a box
 // larger than the drawn curve. The content box of a path is the box of the curve itself (its
 // anchors and the extrema of each cubic) in the node's own axes; a group's is the bounds of
-// its children's; a boolean's is the box of its result's curves (V129-B2); every other node's content box is its whole frame. The document model is
-// unchanged: the frame still holds the handles, and the content box sits inside it.
+// its children's; a boolean's is the box of its result's curves (V129-B2); every other node's
+// content box is its whole frame. The document model is unchanged: the frame still holds the
+// handles, and the content box sits inside it.
 
 /** The tight unit-box bounds `[minX, minY, maxX, maxY]` of each path's curve, by data object. */
 const unitBounds = new WeakMap<PathData, readonly [number, number, number, number]>();

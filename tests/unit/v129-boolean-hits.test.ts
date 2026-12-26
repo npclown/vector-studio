@@ -252,6 +252,34 @@ describe('V129-A08 the boxes of a boolean (B1, B2)', () => {
     }
   });
 
+  it('counts what it draws in open content, as its equal path', () => {
+    const union = (a: string, b: string) =>
+      bool(
+        { [a]: box(0, 0, 60, 40), [b]: box(30, 0, 60, 40) },
+        { ...box(50, 20, 90, 40), op: 'union', fills: [fill(1)], stroke: stroke(20) },
+      );
+    const open = (y: number) => ({ ...box(0, y, 100, 80), clipContent: false });
+    const document = documentWith({
+      s: symbol({ b1: union('a', 'b') }, open(0)),
+      t: symbol({ b2: union('c', 'd') }, open(200)),
+      i: instance('s', box(400, 0, 150, 80)),
+    });
+    const equal = equalOf(document);
+    const [bounds, equalBounds] = [
+      visualBounds(document, document.nodes.i!, new ExpansionCache(), newResults()),
+      visualBounds(equal, equal.nodes.i!, new ExpansionCache()),
+    ];
+    near(bounds, equalBounds, 1e-9);
+    expect(bounds).not.toEqual(visualBounds(document, document.nodes.i!, new ExpansionCache()));
+    // The frame of a set is around what its variants draw.
+    const setOf = (from: DocumentV8) => {
+      const editor = editorOn(from);
+      ok(editor, { type: 'combineAsVariants', ids: ['s', 't'] });
+      return Object.values(documentOf(editor).nodes).find((n) => n.type === 'symbolSet')!.frame;
+    };
+    near(setOf(document), setOf(equal), 1e-9);
+  });
+
   it('answers the frame to a reader without the results', () => {
     for (const id of ['intersect', 'shadowed', 'nested']) {
       const { nodes } = PAGE;
@@ -430,6 +458,31 @@ describe('V129-A08 commands and tools read the box that shows (B2)', () => {
     const [copy] = pulls.query({ type: 'selection' });
     expect(copy).not.toBe('b1');
     near(boundsOf(documentOf(pulls), [copy!], internalsOf(pulls).booleans)!.x, 400, 1e-9);
+    // An anchor of a path that is edited.
+    const edits = editorOn(
+      documentWith({
+        b1: bool(
+          { a: box(0, 0, 100, 100), b: box(90, 90, 100, 100) },
+          { ...box(100, 100, 190, 190), op: 'intersect', fills: [fill(1)] },
+        ),
+        p: {
+          type: 'path',
+          ...box(100, 600, 20, 20),
+          fills: [fill(1)],
+          path: {
+            verbs: ['move', 'line', 'line', 'close'],
+            points: [0, 0, 1, 0, 1, 1],
+            fillRule: 'nonzero',
+          },
+        },
+      }),
+    );
+    ok(edits, { type: 'enterPathEdit', id: 'p' });
+    send(edits, 'pointerdown', { x: 120, y: 600 });
+    send(edits, 'pointermove', { x: 150, y: 550 });
+    send(edits, 'pointermove', { x: 187, y: 500 });
+    send(edits, 'pointerup', { x: 187, y: 500 });
+    expect(nodeOf(edits, 'p').frame.width).toBeCloseTo(90, 9);
     // And a box drawn beside it.
     const draws = editorOn(TEN());
     ok(draws, { type: 'setTool', tool: 'rectangle' });

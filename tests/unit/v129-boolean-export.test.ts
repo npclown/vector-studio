@@ -102,6 +102,32 @@ describe('V129-A10 exports (X1)', () => {
     expect(sceneOf(grouped, ['b1'])!.bounds).toEqual(box(190, 190, 10, 10).frame);
   });
 
+  it('leave out one with nothing to draw in open content', () => {
+    const at = (more: object = {}) => ({ ...none(), ...box(300, 20, 60, 10), ...more });
+    const editor = editorOn(
+      documentWith({
+        f: {
+          type: 'frame',
+          ...box(0, 0, 100, 100),
+          clipContent: false,
+          fills: [fill(1)],
+          children: { none: at() },
+        },
+        s: symbol(
+          { inside: at({ children: { e: box(0, 0, 10, 10), g: box(50, 0, 10, 10) } }) },
+          {
+            ...box(0, 200, 100, 100),
+            clipContent: false,
+          },
+        ),
+        i: instance('s', box(0, 400, 100, 100)),
+      }),
+    );
+    for (const id of ['f', 's', 'i']) {
+      expect(editor.query({ type: 'exportScene', ids: [id] })!.bounds.width, id).toBe(100);
+    }
+  });
+
   it('leave out one with nothing to draw, and are nothing for it or a source alone', () => {
     const document = documentWith({ r: { ...box(0, 0, 20, 20), fills: [fill(1)] }, b1: none() });
     expect(sceneOf(document)!.bounds).toEqual(box(0, 0, 20, 20).frame);

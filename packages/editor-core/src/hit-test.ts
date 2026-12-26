@@ -909,8 +909,9 @@ export function marqueeHits(
 /**
  * The page-aligned bounds of the rotated frames of `ids` in page space, at any depth (M1
  * contract, section 6), or null when there are none. A path counts its curve's box, not the
- * handles in its frame, and a group the bounds of its children's (V-26, `contentCorners`). A boolean counts its
- * result's box through the editor's `results`, and its frame without them (V129-R4).
+ * handles in its frame, and a group the bounds of its children's (V-26, `contentCorners`). A
+ * boolean counts its result's box through the editor's `results`, and its frame without them
+ * (V129-R4).
  */
 export function boundsOf(
   document: DocumentV8,

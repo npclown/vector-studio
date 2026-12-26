@@ -14,4 +14,5 @@ Each figure is the median of five differences between a page with booleans and t
 - Command: `V129_COST=1 pnpm exec vitest run tests/unit/v129-draw-cost.test.ts --no-file-parallelism --reporter=verbose`, three runs in a row, nothing else running. Without `V129_COST=1` the tests are skipped.
 - Method: T5 goes from a document to an attached renderer (`createEditor` and `attachRenderer`) with empty caches, the two pages in turn, after one untimed pass. T6 is one `gesture.replace` on each page in turn, after 30 untimed passes. The test-only check that compares a scoped projection with a full one is off while timing.
 - Machine: the cloud container, 4 cores, Node 24.22.1. Code: the first commit of unit U3 that holds this file.
+- The review of the unit timed two cases that no bound covers, with 1,000 resized instances: moving an unrelated layer took 5.7 ms a step against 2.9 ms on the page with paths, and 4.7 against 2.3 ms with the instances on another page. No engine runs then; the time is the walk over the booleans.
 - **Rerun** it whenever the projector, the leaf memo or `packages/editor-core/src/boolean-result.ts` changes; no routine run checks it.

@@ -151,6 +151,8 @@ type Scope = Readonly<{
   contentAt(id: string): Expansion | undefined;
   /** The editor's boolean results; without them a boolean counts its frame (V129-R4). */
   results: BooleanResults | undefined;
+  /** An export (V129-B2): a child boolean without an `ok` result, which draws nothing, is left out. */
+  drawnOnly: boolean;
 }>;
 
 /**
@@ -167,6 +169,13 @@ function withChildren(
   for (const id of children) {
     const child = scope.nodeAt(id);
     if (child === undefined || (!hidden && !child.visible)) continue;
+    if (
+      scope.drawnOnly &&
+      child.type === 'boolean' &&
+      scope.results?.result(child, scope.nodeAt).state !== 'ok'
+    ) {
+      continue;
+    }
     const b = boundsIn(scope, child);
     box = union(box, {
       minX: frame.x + b.x,
@@ -219,10 +228,9 @@ function ownBox(scope: Scope, node: NodeV8): Box {
       if (expansion === undefined) return box;
       const { nodes, nested, children } = expansion;
       const inside: Scope = {
-        document,
+        ...scope,
         nodeAt: (id) => nodes.get(id),
         contentAt: (id) => nested.get(id),
-        results: scope.results,
       };
       return withChildren(inside, box, node.frame, children, false);
     }
@@ -293,7 +301,7 @@ export function visualBounds(
 
 /**
  * V129-B2: `visualBounds` for the bounds of an export, where a boolean that is itself exported
- * counts its fitted path's.
+ * counts its fitted path's, and one without an `ok` result in open content counts nothing.
  */
 export function exportBounds(
   document: DocumentV8,
@@ -301,7 +309,7 @@ export function exportBounds(
   expansions: ExpansionCache,
   results: BooleanResults,
 ): Frame {
-  const scope = documentScope(document, expansions, results);
+  const scope = { ...documentScope(document, expansions, results), drawnOnly: true };
   if (node.type !== 'boolean') return boundsIn(scope, node);
   const outcome = results.result(node, scope.nodeAt);
   return boundsIn(scope, outcome.state === 'ok' ? fittedPath(node, outcome) : node);
@@ -316,7 +324,13 @@ function documentScope(
     const result = expansions.expand(document, id);
     return result?.ok === true ? result.expansion : undefined;
   };
-  return { document, nodeAt: (id) => document.nodes[id], contentAt, results };
+  return {
+    document,
+    nodeAt: (id) => document.nodes[id],
+    contentAt,
+    results,
+    drawnOnly: false,
+  };
 }
 
 function boundsIn(scope: Scope, node: NodeV8): Frame {
