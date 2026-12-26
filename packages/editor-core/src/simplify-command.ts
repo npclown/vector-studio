@@ -1,4 +1,5 @@
 import type { DocumentV8, PathData, PathNodeV8 } from '@vector-studio/model';
+import { plainPath } from './shape-recipe.js';
 import { documentTree, isSource } from './tree.js';
 import { derivativeAt, pointAt, tangentAt } from './boolean/index.js';
 import type { BCubic, BPoint, BSegment } from './boolean/index.js';
@@ -493,7 +494,7 @@ export function simplifyPaths(
     if (model === null) continue;
     const { verbs, points } = writeAnchorModel(model);
     const { frame, unit } = renormalize(points, node.frame, node.rotation);
-    draft.set({ ...node, frame, path: { ...node.path, verbs, points: unit } });
+    draft.set({ ...plainPath(node), frame, path: { ...node.path, verbs, points: unit } });
     changed.push(id);
   }
   // S5: nothing to remove records no step and no event.

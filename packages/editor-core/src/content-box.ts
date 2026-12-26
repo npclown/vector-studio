@@ -6,10 +6,10 @@ import type { PagePoint } from './types.js';
 // V-26: the box the select tool shows and works with for a node. A path's frame is the bounding
 // box of its points, Bézier handles included, so a curve whose handles reach past it got a box
 // larger than the drawn curve. The content box of a path is the box of the curve itself (its
-// anchors and the extrema of each cubic) in the node's own axes; a group's is the bounds of
-// its children's; a boolean's is the box of its result's curves (V129-B2); every other node's
-// content box is its whole frame. The document model is unchanged: the frame still holds the
-// handles, and the content box sits inside it.
+// anchors and the extrema of each cubic) in the node's own axes, or its frame when it was made as
+// an arc (V131-R2); a group's is the bounds of its children's; a boolean's is the box of its
+// result's curves (V129-B2); every other node's content box is its whole frame. The document model
+// is unchanged: the frame still holds the handles, and the content box sits inside it.
 
 /** The tight unit-box bounds `[minX, minY, maxX, maxY]` of each path's curve, by data object. */
 const unitBounds = new WeakMap<PathData, readonly [number, number, number, number]>();
@@ -129,13 +129,16 @@ function resultBox(outcome: Ok): Frame {
 /** Reads a node of the same document by ID (a group's children). */
 export type NodeLookup = (id: string) => NodeV8 | undefined;
 
-/** A path's curve box in its own axes, or null when the curve fills its frame. */
+/**
+ * A path's curve box in its own axes, or null when the curve fills its frame. An arc has the box
+ * of its whole ellipse, which is its frame (V131-R2).
+ */
 function pathBox(node: Extract<NodeV8, { type: 'path' }>): Frame | null {
   // Cached by node object, so a group's cache sees the same box object while the path is unchanged.
   const cached = pathBoxes.get(node);
   if (cached !== undefined) return cached;
   let box: Frame | null = null;
-  const b = pathUnitBounds(node.path);
+  const b = node.shape?.kind === 'arc' ? null : pathUnitBounds(node.path);
   if (b !== null && !(b[0] === 0 && b[1] === 0 && b[2] === 1 && b[3] === 1)) {
     const [x0, y0, x1, y1] = b;
     const { width, height } = node.frame;

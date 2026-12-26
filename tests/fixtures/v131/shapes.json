@@ -1,0 +1,30 @@
+{
+  "polygon-3": { "kind": "polygon", "sides": 3 },
+  "polygon-4": { "kind": "polygon", "sides": 4 },
+  "polygon-5": { "kind": "polygon", "sides": 5 },
+  "polygon-6": { "kind": "polygon", "sides": 6 },
+  "polygon-7": { "kind": "polygon", "sides": 7 },
+  "polygon-12": { "kind": "polygon", "sides": 12 },
+  "polygon-60": { "kind": "polygon", "sides": 60 },
+  "polygon-5-flip-y": { "kind": "polygon", "sides": 5, "flipY": true },
+  "circle": { "kind": "arc", "start": 0, "sweep": 360, "ratio": 0 },
+  "circle-from-45": { "kind": "arc", "start": 45, "sweep": 360, "ratio": 0 },
+  "ring": { "kind": "arc", "start": 0, "sweep": 360, "ratio": 0.5 },
+  "quarter": { "kind": "arc", "start": 0, "sweep": 90, "ratio": 0 },
+  "quarter-from-30": { "kind": "arc", "start": 30, "sweep": 90, "ratio": 0 },
+  "third-over-zero": { "kind": "arc", "start": 300, "sweep": 120, "ratio": 0 },
+  "band": { "kind": "arc", "start": 0, "sweep": 270, "ratio": 0.6 },
+  "thin-slice": { "kind": "arc", "start": 45, "sweep": 1, "ratio": 0 },
+  "thin-band": { "kind": "arc", "start": 10, "sweep": 359, "ratio": 0.99 },
+  "tiny-hole": { "kind": "arc", "start": 0, "sweep": 360, "ratio": 1e-12 },
+  "quarter-and-a-bit": { "kind": "arc", "start": 0, "sweep": 90.0000000000001, "ratio": 0 },
+  "band-flip-x": { "kind": "arc", "start": 30, "sweep": 200, "ratio": 0.4, "flipX": true },
+  "slice-flip-both": {
+    "kind": "arc",
+    "start": 30,
+    "sweep": 100,
+    "ratio": 0,
+    "flipX": true,
+    "flipY": true
+  }
+}

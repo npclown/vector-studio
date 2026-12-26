@@ -56,6 +56,7 @@ export {
   validateImageAsset,
   validateNode,
   validatePaint,
+  validateShapeRecipe,
   validateStyleEffects,
   validateTypography,
   type DocumentErrorCode,

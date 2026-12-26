@@ -1,3 +1,4 @@
+import { plainPath } from './shape-recipe.js';
 import type { DocumentV8, Frame, PathData, PathNodeV8, PathVerb } from '@vector-studio/model';
 import { Draft, fail, type Failure } from './draft.js';
 import { isPoint, nodeOf, success, type EditContext, type EditResult } from './edit-support.js';
@@ -326,6 +327,28 @@ function unchanged(document: DocumentV8): EditResult {
 }
 
 /**
+ * Whether every edited point lies where the node's own does, also in a path whose points do not
+ * fill its frame, which a refit would change (V131-E4).
+ */
+function unmoved(
+  node: PathNodeV8,
+  verbs: readonly PathVerb[],
+  points: readonly EditPoint[],
+): boolean {
+  const { path, frame } = node;
+  const at = (coordinate: EditCoordinate, i: number, size: number) =>
+    'stored' in coordinate
+      ? coordinate.stored === path.points[i]
+      : coordinate.local === path.points[i]! * size;
+  return (
+    verbs.length === path.verbs.length &&
+    verbs.every((verb, i) => verb === path.verbs[i]) &&
+    points.length * 2 === path.points.length &&
+    points.every(({ x, y }, i) => at(x, 2 * i, frame.width) && at(y, 2 * i + 1, frame.height))
+  );
+}
+
+/**
  * Writes the edited model back into the node (M3-P2, section 3.1); a success returns `[id]`
  * (section 3). A result equal to the stored node returns the document itself with nothing
  * touched (no step, no event, no IDs).
@@ -337,6 +360,7 @@ function written(
   finish: Finish,
 ): EditResult {
   const { verbs, points } = writeAnchorModel(model);
+  if (unmoved(node, verbs, points)) return unchanged(document);
   const { frame, unit } = renormalize(points, node.frame, node.rotation);
   const same =
     frame.x === node.frame.x &&
@@ -349,7 +373,7 @@ function written(
     unit.every((value, i) => value === node.path.points[i]);
   if (same) return unchanged(document);
   const draft = new Draft(document);
-  draft.set({ ...node, frame, path: { ...node.path, verbs, points: unit } });
+  draft.set({ ...plainPath(node), frame, path: { ...node.path, verbs, points: unit } });
   const result = success(finish(draft), draft, []);
   return result.ok ? { ...result, ids: [node.id] } : result;
 }

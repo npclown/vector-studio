@@ -46,6 +46,7 @@ import type {
   ImageMimeType,
   ImageScaleMode,
   PathVerb,
+  ShapeRecipe,
   Stroke,
   StrokeAlign,
   TextStyleKey,
@@ -498,6 +499,20 @@ export type DocumentCommand =
     }> &
       Placement)
   | (Readonly<{
+      type: 'createShape';
+      /**
+       * V-131 contract, V131-C1: a path in `frame` made from a polygon or an arc of the ellipse,
+       * which `setNodeShape` can change; fill, stroke and place as `createEllipse` takes them.
+       */
+      frame: Frame;
+      shape: ShapeRecipe;
+      name?: string;
+      fill?: FillPaint | null;
+      fills?: readonly Fill[];
+      stroke?: Stroke | null;
+    }> &
+      Placement)
+  | (Readonly<{
       type: 'createLine';
       /** Page-space endpoints. */
       start: PagePoint;
@@ -547,6 +562,11 @@ export type DocumentCommand =
       frames: readonly Readonly<{ id: string; frame: Frame; rotation?: number }>[];
     }>
   | Readonly<{ type: 'setNodeProps'; id: string; props: NodeProps }>
+  /**
+   * V-131 contract, V131-E1 and E2: writes the `shape` of a path that has one of the same kind,
+   * and its points with it. An arc on an `ellipse` makes it such a path, with its ID and style.
+   */
+  | Readonly<{ type: 'setNodeShape'; id: string; shape: ShapeRecipe }>
   /**
    * V-31 contract, V31-E4: sets `locked` and/or `visible` on nodes of the active page in one
    * transaction (one undo step); `locked: false` removes the key; returns empty `ids`.
@@ -1305,6 +1325,8 @@ export type EditorErrorCode =
   // MVP M6b contract, sections 3.1 and 7.1.
   | 'editor.no-text-edit'
   | 'editor.gesture-active'
+  // V-131 contract, V131-E1.
+  | 'editor.shape-unsupported'
   // E41 contract, section 2.
   | 'editor.boolean-unsupported'
   | 'editor.boolean-empty'

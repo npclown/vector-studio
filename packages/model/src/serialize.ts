@@ -21,6 +21,7 @@ import type {
   PropertyValues,
   NodeV8,
   Paint,
+  ShapeRecipe,
   Stroke,
   SymbolSetNodeV6,
   TextRun,
@@ -75,6 +76,15 @@ function imagePaint(value: ImagePaint): Ordered {
 
 function fillPaint(value: FillPaint): Ordered {
   return 'kind' in value && value.kind === 'image' ? imagePaint(value) : paint(value);
+}
+
+/** V131-S1 key order: `kind`, `sides` or `start, sweep, ratio`, then the flips. */
+function shapeRecipe(value: ShapeRecipe): Ordered {
+  const own =
+    value.kind === 'polygon'
+      ? { sides: value.sides }
+      : { start: value.start, sweep: value.sweep, ratio: value.ratio };
+  return { kind: value.kind, ...own, ...flips(value) };
 }
 
 function dash(value: Dash): Ordered {
@@ -188,6 +198,10 @@ function nodeV8(value: NodeV8): Ordered {
   for (const [key, field] of Object.entries(v6)) {
     if (key === 'fill') ordered.fills = (fills ?? []).map(fill);
     else ordered[key] = field;
+    // V131-S1: `shape` after `path`.
+    if (key === 'path' && value.type === 'path' && value.shape !== undefined) {
+      ordered.shape = shapeRecipe(value.shape);
+    }
     // V86-S1: `moreStrokes` after `stroke`; an empty list is not written.
     if (key === 'stroke' && 'moreStrokes' in value && (value.moreStrokes?.length ?? 0) > 0) {
       ordered.moreStrokes = value.moreStrokes.map(stroke);

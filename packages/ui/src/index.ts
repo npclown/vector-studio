@@ -274,6 +274,7 @@ export type {
   SessionCommand,
   SnapOverlay,
   StarCreateArgs,
+  ShapeRecipe,
   Stroke,
   StrokeAlign,
   StrokeCap,
