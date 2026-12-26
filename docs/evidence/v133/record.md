@@ -67,5 +67,28 @@ Linux container, no GPU: Chromium from Playwright (`M8_NEXT_HOST_CHROMIUM`), pyp
 | `V72_OUTPUT_DIR` files with `tooling/compare-export-pdf.py` | A09, limit 16/255 | 26 of 26 scenes pass; `gradients-angular` 3.0/255, `gradients-diamond` 11.0/255 |
 
 - Between 4 and 8 px from an angular centre A08 allows 8/255 in this comparison (amended 2026-12-27); the worst there is 6.91/255 (a stop of alpha 0.5). The measurements behind the change are in the [contract's record](../../plans/viz-v133-angular-diamond-gradients-contract.md#13-record).
-- Six tests of `tests/v30-export/v45-effects.spec.ts` (shadows and blurs) fail in this container. On the base d8dc4cb7 the same spec also gives 6 failed and 10 passed, with the same readings above the limit (4.66, 6.26, 6.85, 10.77 and 6.04/255), so they do not come from this change; the software canvas there blurs differently (V-45). The headed run decides for them.
+- Six tests of `tests/v30-export/v45-effects.spec.ts` (shadows and blurs) fail in this container. On the base d8dc4cb7 the same spec also gives 6 failed and 10 passed, with the same readings above the limit (4.66, 6.26, 6.85, 10.77 and 6.04/255), so they do not come from this change; the software canvas there blurs differently (V-45). The headed run below passes them.
 - Not checked: programs other than Chromium and PDFium drawing the files (Firefox, Safari, Inkscape, Illustrator).
+
+## U2, main PC, 2026-12-27
+
+Windows, headed Chrome and Edge, head b5418999.
+
+- `pnpm test:v30-export` with 4 workers: **211 passed, 1 failed** of 212.
+  - The failure, in Chrome: `v71-stroke-position.spec.ts` "V71-A09 outside strokes in an exported PNG and SVG" reached its 300 s limit while it waited for the export panel. It takes 27 fixtures through that one limit. Alone with 1 worker it passes in 2.4 minutes, on this head and on main d8dc4cb7. That the limit is short with 4 workers is inferred. The whole suite was not repeated.
+- `v133-gradients.spec.ts` passed, with the same readings in both browsers:
+
+| Reading | Worst | Limit |
+| --- | --- | --- |
+| A06, PNG against `paintColorAt` | 1.71/255 | 2 |
+| A08, SVG against PNG | 4.00/255 (diamond, rotated parent); next 3.98 (angular, a stop of alpha 0.5) | 4 |
+| A08, 4 to 8 px from an angular centre | 6.89/255 | 8 |
+| A08, slow diamonds, step between pixels | 3.00/255 (turned, SVG), else 2.00 | 3 |
+| Three cycles of `reflect` and `repeat` | 4.00/255 | 8 |
+| Uncovered pixels | 0 | 0 |
+
+- Two of A08's readings lie at their limits. The colours there are whole numbers of 1/255, so the next worse reading would be a failure. The PC's browsers and the container's software drawing give the same worst value for the first, so it does not seem to depend on the GPU; another version of the browser may still draw a pattern otherwise and fail the test. A person would not see such a difference.
+- PDF comparison: the PC has no Python, so its files were compared in the container (`tooling/compare-export-pdf.py`; one set, each file from the browser that wrote it last). **24 of 26 scenes pass**, among them `gradients-angular` 10.0 and `gradients-diamond` 10.0 (A09, limit 16). Two miss:
+  - `images`: pixel 28.1 (limit 16), block 27.2 (limit 16). A PNG image with transparency loses its blue in the PDF; the PNG export of the scene is right. The cause is not known.
+  - `text-list`: pixel 11.0. The script holds this scene to 8, though V72-A03 allows 16 for text.
+  - Main d8dc4cb7 writes byte-identical files for both scenes in both browsers (`images.pdf` sha256 143ba07f9cfdfddd…, `text-list.pdf` d6930f92033e8439…), so neither comes from U2. Files written on this PC had not been compared before. V-136 takes both up.
