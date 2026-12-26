@@ -166,7 +166,8 @@ function pasteItem(keymap: readonly KeyBinding[], point: PagePoint): ContextMenu
  * stroke and simplify path (V-75, only for a stroke or a path), grouping (group,
  * frame, ungroup for one selected group, mask group or boolean, mask for two or
  * more), booleans (union, subtract, intersect, exclude, only when the selection qualifies or is
- * one boolean, E41, V-129) and flatten (only with a selected boolean), show or hide (hide when any selected node is visible) and lock or unlock (lock when any
+ * one boolean, E41, V-129) and flatten (only with a selected boolean), show or hide (hide when any
+ * selected node is visible) and lock or unlock (lock when any
  * selected node is unlocked, V31-U2), symbols (the toolbar's symbol,
  * instance and detach rules, and V-37's "Combine as variants") and zoom to selection. Without one (empty canvas): paste here,
  * select all (the scope's visible unlocked children, else the page's), zoom to fit and zoom to 100%.

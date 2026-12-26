@@ -48,7 +48,7 @@ Inputs in paint order, bottom first: `A₀`, `A₁`, …, `Aₙ`.
 
 ### 2.3 Result node
 
-Since 2026-12-26 (V-129 U4) the commands keep the inputs as layers of an editable `boolean` node, and B1, B2, B4 and B5 describe the path that `flattenNodes` writes ([V-129 contract](viz-v129-editable-booleans-contract.md), E1 and E3).
+Since 2026-12-26 (V-129 U4) the commands keep the inputs as layers of an editable `boolean` node, and B1, B2, B4 and B5 describe the path that `flattenNodes` writes, which keeps the boolean's name ([V-129 contract](viz-v129-editable-booleans-contract.md), E1 and E3).
 
 - **E41-B1 geometry.** One `path` node in the shared parent, `fillRule: 'nonzero'`, `rotation: 0`, its frame and stored points set by the existing control-point renormalization ([`paths.ts` `renormalize`](../../packages/editor-core/src/paths.ts)). Every kept piece has the result on its left, so winding is 0 or 1 and `nonzero` equals `evenodd`.
 - **E41-B2 style.** Fill, stroke, opacity, effects, constraints and name come from `A₀` (E41-Q4 (a)). A gradient fill of `A₀`, stored in its unit box, is re-mapped (rotation absorbed) so that it paints the same page pixels in the result's unit box. The result takes the topmost input's paint slot.

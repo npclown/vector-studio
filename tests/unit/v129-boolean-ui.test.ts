@@ -4,6 +4,7 @@ import { EditorProvider, EditorToolbar, LayerTree, PropertySections } from '@vec
 import { describe, expect, it } from 'vitest';
 import type { Command, Editor } from '../../packages/editor-core/src/index.js';
 import { alignEnabled } from '../../packages/ui/src/align-model.js';
+import { offersCrop } from '../../packages/ui/src/appearance-model.js';
 import { booleanSign } from '../../packages/ui/src/boolean-model.js';
 import { commandEntries } from '../../packages/ui/src/command-search-model.js';
 import {
@@ -18,7 +19,15 @@ import { refusalText } from '../../packages/ui/src/property-model.js';
 import { selectSameActions } from '../../packages/ui/src/select-same-model.js';
 import { shortcutGroups } from '../../packages/ui/src/shortcut-model.js';
 import { documentOf, nodeOf, ok } from '../support/v122-nested.js';
-import { box, documentWith, fill, pathSpec, stroke, two } from '../support/v129-documents.js';
+import {
+  after,
+  box,
+  documentWith,
+  fill,
+  pathSpec,
+  stroke,
+  two,
+} from '../support/v129-documents.js';
 import { editorOn, PAGE } from '../support/v129-oracle.js';
 
 // V-129 unit U4 (docs/plans/viz-v129-editable-booleans-contract.md), V129-A13: a boolean in the
@@ -168,6 +177,15 @@ describe('V129-L3 the panel', () => {
       Number(new RegExp(`aria-label="${label}"[^>]*value="([^"]*)"`, 'u').exec(html)?.[1]);
     expect(value('W')).toBeCloseTo(width, 2);
     expect(value('H')).toBeCloseTo(height, 2);
+  });
+
+  it('has no "Crop image" for its image fill, which the command refuses too (E6)', () => {
+    const document = after(PAGE, { type: 'setImagePaint', ids: ['pictured'], scaleMode: 'fill' });
+    const editor = editorOn(document);
+    expect(offersCrop(document, nodeOf(editor, 'pictured'))).toBe(false);
+    expect(editor.execute({ type: 'enterImageCrop', id: 'pictured' }).ok).toBe(false);
+    const path = after(document, { type: 'flattenNodes', ids: ['pictured'] });
+    expect(offersCrop(path, path.nodes.pictured!)).toBe(true);
   });
 
   it('offers Flatten alone for a selection that only holds a boolean', () => {

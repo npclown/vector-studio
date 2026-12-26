@@ -488,8 +488,10 @@ export function cropZoomCommand(ids: readonly string[], text: string): Command |
 /**
  * V83-U2: whether "Crop image" is offered for `node`, whose topmost fill is an image in mode
  * Fill: the conditions of the `enterImageCrop` command (V83-E3) that the panel does not know yet.
+ * A boolean is not cropped (V129-E6).
  */
 export function offersCrop(document: DocumentV8, node: NodeV8): boolean {
+  if (node.type === 'boolean') return false;
   const fill = 'fills' in node ? node.fills.at(-1) : undefined;
   if (fill === undefined || !fill.visible || !isImagePaint(fill.paint)) return false;
   if (!Object.hasOwn(document.images ?? {}, fill.paint.image)) return false;

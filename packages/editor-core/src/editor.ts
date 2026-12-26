@@ -1627,7 +1627,8 @@ class EditorCore implements Editor {
       const drawn = this.unlink(EditorCore.taken(returned, base));
       this.interrupt();
       // E41-B3: the boolean, or the path it was flattened to, becomes the selection, and undo
-      // restores the one before. A result on another page than the active one is not selectable (`normalizeSelection`).
+      // restores the one before. A result on another page than the active one is not selectable
+      // (`normalizeSelection`).
       // V32-E2: the inserted rectangles become the selection, and undo restores the old one.
       // V75-O6: the listed layers stay selected, the replaced ones as their replacements.
       const selects =

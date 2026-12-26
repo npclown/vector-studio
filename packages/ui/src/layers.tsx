@@ -373,7 +373,8 @@ type RowProps = Readonly<{
 /**
  * One row (V-20 contract, lever L2): memoized, so it renders only when its row object (reused by
  * the row cache while its node, depth, expansion and selection are unchanged), its position, the
- * row count, the measured height, its boolean's sign or its own rename draft change. Its handlers are stable.
+ * row count, the measured height, its boolean's sign or its own rename draft change. Its handlers
+ * are stable.
  */
 const LayerRowItem = memo(function LayerRowItem({
   row,
