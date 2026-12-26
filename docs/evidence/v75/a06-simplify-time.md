@@ -62,7 +62,7 @@ Test of commit 62ad2fd, cloud container (4 cores, Node 24.22.1). Median ratio of
 | (3) 3 times as long 2 | 9.39 | 8.66 to 11.74 | | 2.37 | 3.20 | curves fail |
 | (3) 3 times as long 3 | 9.19 | 8.39 to 9.95 | | 2.37 | 3.17 | curves fail |
 
-The whole suite passed each time: 439 files and 10,331 tests, 4 files and 20 tests skipped. (3): the middle median is 9.39 against 3 × 3.09 = 9.27, 1% apart (25% allowed); lines and the wide tolerance do not reach the bound at that factor, as V75-Q6 says. The middle median of the curves over (1) and (2) is 3.09 (at most 4.5 asked). The highest single round is now 4.95. (4): jobs 7 and 8 above; the pull request's own run is in the pull request.
+The whole suite passed each time: 439 files and 10,331 tests, 4 files and 20 tests skipped. (3): the middle median is 9.39 against 3 × 3.09 = 9.27, 1% apart (25% allowed); lines and the wide tolerance do not reach the bound at that factor, as V75-Q6 says. The middle median of the curves over (1) and (2) is 3.09 (at most 4.5 asked). The highest single round is now 4.95. (4): jobs 7 and 8 above, and the first Windows CI run of the pull request (2e9e589, [job](https://github.com/npclown/vector-studio/actions/jobs/160736820954)) passed with 2.99 for the curves (2.76 to 3.40, 1,534 to 1,861 ms), 0.79 for lines and 0.87 for the wide tolerance.
 
 ## The P1 runner aggregate test
 
