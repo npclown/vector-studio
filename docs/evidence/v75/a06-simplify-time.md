@@ -39,9 +39,9 @@ Temporary copies of the test, not committed to `main`. Windows CI means a tempor
 | Cloud, beside 8 busy, allocating processes | | 3.64 | 3.00 to 4.29 | up to 3.5 s |
 | Cloud, Simplify twice as slow (a wait) | | 6.32 | 4.40 to 6.86 | |
 
-The Windows rows are the jobs of [run 51982002361](https://github.com/npclown/vector-studio/actions/runs/51982002361). The second column is the time of the 300-path test in the unchanged `v75-simplify.test.ts`, which ran in the same job some seconds after the copy that measured the ratio; it places the machine among the CI runs above. The unchanged A06 test passed in jobs 1 to 6 and **failed in jobs 7 and 8**, at 3.60 and 3.40 s, while the ratio there was as on a quiet machine. The added load is not what an ordinary CI run has: eleven other tests of each of these two jobs failed too, at time limits. The measuring test for lines and curves took up to 46 s there.
+The Windows rows are the jobs of [run 51982002361](https://github.com/npclown/vector-studio/actions/runs/51982002361). The second column is the time of the 300-path test in the unchanged `v75-simplify.test.ts`, which ran in the same job some seconds after the copy that measured the ratio; it places the machine among the CI runs above. The unchanged A06 test passed in jobs 1 to 6 and **failed in jobs 7 and 8**, at 3.60 and 3.40 s, while the ratio there was as on a quiet machine. The added load is not what an ordinary CI run has: eleven other tests of each of these two jobs failed too, nearly all at time limits. It also shows waiting rather than a slower processor: of those 3.5 to 5.9 s, 1.5 to 1.7 s were processor time. The measuring test for lines and curves took up to 46 s there.
 
-The median was 0.72 to 0.85 for lines and 0.83 to 1.27 for the wide tolerance over all runs, the review's included.
+The median was 0.72 to 0.85 for lines and 0.83 to 1.27 for the wide tolerance over all runs of this method, the review's included.
 
 ## The P1 runner aggregate test
 
