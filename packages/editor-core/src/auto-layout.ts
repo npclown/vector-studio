@@ -115,10 +115,10 @@ export type LayoutEnv = Readonly<{
   /** Collects the frames laid out, whose absolute children the draft then places (V78-P2). */
   laidOut?: Set<string>;
   /**
-   * Without `measure`, a text keeps the frame and sizing its resize gave it and the layout does
-   * not fail: an instance expansion (V124-L6).
+   * Called for a text that has no `measure`, which then keeps the frame and sizing its resize gave
+   * it: an instance expansion (V124-L6). Without it the layout fails.
    */
-  skipsMissingLayouter?: boolean;
+  onUnmeasured?: () => void;
   /** The axes on which an instance hugs in effect: its own size limits do not hold there (V125-H1). */
   hugs?: (instance: InstanceNodeV8) => Hugs;
   /**
@@ -229,8 +229,9 @@ function measureText(env: LayoutEnv, id: string): void {
   const node = env.tree.node(id);
   if (node?.type !== 'text' || node.sizing === 'fixed') return;
   if (env.measure === undefined) {
-    if (env.skipsMissingLayouter === true) return;
-    throw new NoTextLayoutError();
+    if (env.onUnmeasured === undefined) throw new NoTextLayoutError();
+    env.onUnmeasured();
+    return;
   }
   const frame = refitFrame(node, env.measure(node));
   if (frame !== node.frame) env.tree.set({ ...node, frame });

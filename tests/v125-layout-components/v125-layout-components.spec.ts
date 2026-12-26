@@ -181,9 +181,16 @@ test('V125-A15 a component takes auto layout, its gap, and closes up round a hid
     [85, 50, ORANGE],
     [95, 50, GREY],
     [105, 50, WHITE],
+    [25, 180, GREY],
+    [85, 180, ORANGE],
+    [105, 180, WHITE],
   ];
   await step(page, wide, alone, () => press(page, 'ControlOrMeta+Shift+H'));
-  expect((await read(page)).nodes.Copy).toMatchObject({ frame: box(20, 150, 130, 60) });
+  // Its instance, which had the component's size, hugs since the first step (C4).
+  expect((await read(page)).nodes.Copy).toMatchObject({
+    frame: box(20, 150, 80, 60),
+    layoutSizing: { horizontal: 'hug', vertical: 'hug' },
+  });
 
   // The page comes back from storage with the same document and picture.
   const { nodes } = await read(page);
@@ -291,5 +298,266 @@ test('V125-A15 a stretched instance lays its content out, also inside a card, an
   await expect.poll(async () => (await read(page)).nodes).toEqual(nodes);
   await ok(page, { type: 'setSelection', ids: [] });
   await shows(page, both);
+  expect(errors).toEqual([]);
+});
+
+const HUG = { horizontal: 'hug', vertical: 'hug' };
+const LIME = { r: 0.7, g: 1, b: 0.3, a: 1 };
+const PINK = { r: 1, g: 0.4, b: 0.7, a: 1 };
+const STYLE = { family: 'Inter', size: 20, color: { r: 0, g: 0, b: 0, a: 1 } };
+const runsOf = (text: string) => [{ text, ...STYLE }];
+
+/**
+ * A button, grey round a label with a text property, blue left of it; a lime card round a button.
+ * On the board a row of a button, a pink square, a card and a pink square; on a second page a
+ * button and a card. Every instance hugs.
+ */
+function growing() {
+  const { nodes, ...rest } = example();
+  const { Button, Copy, Icon, board } = nodes;
+  const text = {
+    ...Icon,
+    id: 'Label',
+    name: 'Label',
+    type: 'text',
+    frame: box(60, 18, 60, 24),
+    runs: runsOf('Save'),
+    align: 'left',
+    letterSpacing: 0,
+    lineHeight: 1.2,
+    sizing: 'autoWidth',
+  } as Record<string, unknown>;
+  for (const key of ['cornerRadii', 'fills', 'stroke']) delete text[key];
+  const lay = (gap: number, padding: number) => ({
+    autoLayout: { ...AUTO.autoLayout, gap, padding: Array.from({ length: 4 }, () => padding) },
+    layoutSizing: HUG,
+  });
+  const fillOf = (paint: Colour) => ({
+    fills: [{ paint, visible: true, opacity: 1, blendMode: 'normal' }],
+  });
+  const instance = (id: string, parent: string, symbol: string) => ({
+    ...Copy,
+    id,
+    name: id,
+    parent,
+    symbol,
+    layoutSizing: HUG,
+  });
+  const square = (id: string) => ({
+    ...Icon,
+    id,
+    name: id,
+    parent: 'Row',
+    frame: box(0, 0, 20, 60),
+    ...fillOf(PINK),
+  });
+  const pages = [...rest.pages, { id: 'second', name: 'Page 2', children: ['Back'] }];
+  return {
+    ...rest,
+    pages,
+    nodes: {
+      board: {
+        ...board,
+        frame: box(0, 0, 760, 420),
+        children: ['Button', 'Card', 'Row'],
+      },
+      Button: {
+        ...Button,
+        ...lay(20, 10),
+        properties: [{ id: 'label', name: 'Label', type: 'text' }],
+      },
+      Icon,
+      Label: { ...text, parent: 'Button', propertyRefs: { text: 'label' } },
+      Card: {
+        ...Button,
+        id: 'Card',
+        name: 'Card',
+        frame: box(300, 10, 150, 80),
+        children: ['Inner'],
+        ...lay(0, 10),
+        ...fillOf(LIME),
+      },
+      Inner: instance('Inner', 'Card', 'Button'),
+      Row: {
+        ...board,
+        id: 'Row',
+        name: 'Row',
+        parent: 'board',
+        frame: box(20, 150, 400, 80),
+        children: ['First', 'Mark', 'Second', 'End'],
+        ...lay(10, 0),
+        fills: [],
+      },
+      First: instance('First', 'Row', 'Button'),
+      Mark: square('Mark'),
+      Second: instance('Second', 'Row', 'Card'),
+      End: square('End'),
+      Back: {
+        ...board,
+        id: 'Back',
+        name: 'Back',
+        parent: 'second',
+        frame: box(0, 0, 760, 420),
+        children: ['Far', 'FarCard'],
+      },
+      Far: { ...instance('Far', 'Back', 'Button'), frame: box(20, 20, 130, 60) },
+      FarCard: { ...instance('FarCard', 'Back', 'Card'), frame: box(20, 150, 150, 80) },
+    },
+  };
+}
+
+test('V125-A15 buttons grow with their labels, the row makes room, and all is kept', async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/?test=1&layout=studio&persist=1');
+  await ready(page);
+  await ok(page, { type: 'loadDocument', document: growing() });
+  const position = { x: -ORIGIN, y: -ORIGIN };
+  await ok(page, { type: 'setViewport', camera: { position, zoom: 1 } });
+  // One edit in the button lays everything out with the page's own font.
+  await ok(page, {
+    type: 'setText',
+    id: 'Label',
+    start: 0,
+    end: 4,
+    text: 'Open',
+  });
+  const frameOf = async (id: string) =>
+    (await read(page)).nodes[id]!.frame as ReturnType<typeof box>;
+
+  /**
+   * The row of the board as its stored boxes say: each edge of the first button, of the button in
+   * the card and of the squares. A picture cut at an older size, or not yet moved, shows another
+   * colour there. None lies on a handle of the selection.
+   */
+  const row = async (): Promise<Spot[]> => {
+    const { nodes } = await read(page);
+    const at = (id: string) => nodes[id]!.frame as ReturnType<typeof box>;
+    const { x, y } = at('Row');
+    const [first, mark, second, end] = [at('First'), at('Mark'), at('Second'), at('End')];
+    const right = x + first.x + first.width;
+    const card = x + second.x;
+    return [
+      [x + 5, y + 5, GREY],
+      [x + 25, y + 30, BLUE],
+      [right - 4, y + 17, GREY],
+      [right + 5, y + 17, WHITE],
+      [x + mark.x + 10, y + 30, PINK],
+      [card + 5, y + 40, LIME],
+      [card + 35, y + 40, BLUE],
+      [card + second.width - 14, y + 40, GREY],
+      [card + second.width - 5, y + 40, LIME],
+      [card + second.width + 5, y + 40, WHITE],
+      [x + end.x + 10, y + 30, PINK],
+    ];
+  };
+  /** Runs `action` as `step` does, with the pictures that the stored boxes say. */
+  const change = async (action: () => Promise<unknown>) => {
+    const before = await row();
+    const { undo, nodes } = await read(page);
+    await shows(page, before);
+    await action();
+    await expect.poll(async () => (await read(page)).undo).toBe(undo + 1);
+    const after = await row();
+    await shows(page, after);
+    await press(page, 'ControlOrMeta+Z');
+    await expect.poll(async () => (await read(page)).nodes).toEqual(nodes);
+    await shows(page, before);
+    await press(page, 'ControlOrMeta+Shift+Z');
+    await expect.poll(async () => (await read(page)).undo).toBe(undo + 1);
+    await shows(page, after);
+  };
+
+  // The text property of the first button: it grows, and the rest of the row moves as far.
+  await select(page, 'First');
+  await expect(page.getByTestId('resizing-horizontal')).toHaveValue('hug');
+  const first = await frameOf('First');
+  const mark = await frameOf('Mark');
+  const panel = page.getByTestId('property-panel');
+  await change(async () => {
+    const field = panel.getByLabel('Property Label', { exact: true });
+    await field.fill('Open the next page');
+    await field.press('Enter');
+  });
+  const grown = await frameOf('First');
+  expect(grown.width).toBeGreaterThan(first.width + 60);
+  expect((await frameOf('Mark')).x - mark.x).toBeCloseTo(grown.width - first.width, 6);
+  if (SHOTS !== undefined) await page.screenshot({ path: `${SHOTS}/instance-hug.png` });
+
+  // The label of the button in the card: the button, the card and the row grow.
+  const second = await frameOf('Second');
+  await change(() =>
+    ok(page, {
+      type: 'setInstanceText',
+      id: 'Second',
+      node: 'Inner\u0000Label',
+      runs: runsOf('In a card'),
+    }),
+  );
+  expect((await frameOf('Second')).width).toBeGreaterThan(second.width);
+
+  // A hand makes the button wider: its width is fixed, until the panel sets Hug again.
+  const at = (await canvas(page).boundingBox())!;
+  const point = (x: number, y: number) => [at.x + ORIGIN + x, at.y + ORIGIN + y] as const;
+  const edge = 20 + grown.x + grown.width;
+  await select(page, 'First');
+  await change(async () => {
+    await page.mouse.move(...point(edge, 180));
+    await page.mouse.down();
+    await page.mouse.move(...point(edge + 20, 180), { steps: 4 });
+    await page.mouse.move(...point(edge + 40, 180), { steps: 4 });
+    await page.mouse.up();
+  });
+  expect((await frameOf('First')).width).toBeCloseTo(grown.width + 40, 6);
+  await select(page, 'First');
+  await expect(page.getByTestId('resizing-horizontal')).toHaveValue('fixed');
+  await change(() => page.getByTestId('resizing-horizontal').selectOption('hug'));
+  expect(await frameOf('First')).toEqual(grown);
+
+  // Detached, it keeps its size and the row its places.
+  await change(() => ok(page, { type: 'detachInstances', ids: ['First'] }));
+  expect((await read(page)).nodes.First).toMatchObject({
+    type: 'frame',
+    frame: grown,
+    layoutSizing: HUG,
+  });
+
+  // The label of the component itself: the instances of both pages follow it.
+  const far = await frameOf('Far');
+  const farCard = await frameOf('FarCard');
+  await change(() =>
+    ok(page, { type: 'setText', id: 'Label', start: 0, end: 4, text: 'Open it now' }),
+  );
+  const more = (await frameOf('Far')).width - far.width;
+  expect(more).toBeGreaterThan(20);
+  expect((await frameOf('FarCard')).width - farCard.width).toBeCloseTo(more, 6);
+  const board = await row();
+
+  const other = async (): Promise<Spot[]> => {
+    const [button, card] = [await frameOf('Far'), await frameOf('FarCard')];
+    return [
+      [45, 50, BLUE],
+      [button.x + button.width - 4, 50, GREY],
+      [button.x + button.width + 5, 50, WHITE],
+      [card.x + card.width - 14, 190, GREY],
+      [card.x + card.width - 5, 190, LIME],
+      [card.x + card.width + 5, 190, WHITE],
+    ];
+  };
+  await ok(page, { type: 'setActivePage', id: 'second' });
+  await ok(page, { type: 'setViewport', camera: { position, zoom: 1 } });
+  await shows(page, await other());
+  await ok(page, { type: 'setActivePage', id: 'page' });
+  await ok(page, { type: 'setViewport', camera: { position, zoom: 1 } });
+
+  // The page comes back from storage with the same document and picture.
+  const { nodes } = await read(page);
+  await reload(page);
+  await expect.poll(async () => (await read(page)).nodes).toEqual(nodes);
+  await ok(page, { type: 'setSelection', ids: [] });
+  await ok(page, { type: 'setViewport', camera: { position, zoom: 1 } });
+  await shows(page, board);
   expect(errors).toEqual([]);
 });

@@ -41,6 +41,8 @@ import { isContainer, isGroup } from './tree.js';
 export type ContentSize = Size &
   Readonly<{
     measured: boolean;
+    /** Whether a text in it was not measured for want of a layouter. */
+    unmeasured: boolean;
     /** The text in it that failed the field rules, or null. */
     failed: string | null;
   }>;
@@ -64,6 +66,8 @@ export type StepResult = Readonly<{
   pending: boolean;
   /** Whether a text was measured, which ties the result to a text layout generation (L6). */
   measured: boolean;
+  /** Whether a text was not measured for want of a layouter, which fails an edit (V125-H10). */
+  unmeasured: boolean;
   /** The text that failed the field rules before a measure (L6), or null. */
   failed: string | null;
   /** The frames laid out, whose absolute children a layout component places after its own. */
@@ -74,6 +78,7 @@ export type RootResult = Readonly<{
   /** Whether the component's own layout ran (V125-X2). */
   pending: boolean;
   measured: boolean;
+  unmeasured: boolean;
   failed: string | null;
   /**
    * The size of the laid-out box, without the least size of 1; the component's own when not
@@ -98,11 +103,15 @@ function measurer({ layout, onMeasure }: StepEnv, onMeasured: () => void): TextL
   };
 }
 
-/** The engine's view of an expansion; `onMeasured` is called when a text was measured. */
+/**
+ * The engine's view of an expansion; `onMeasured` is called when a text was measured, and
+ * `onUnmeasured` when one was not for want of a layouter.
+ */
 function layoutEnv(
   tree: WritableTree,
   stepEnv: StepEnv,
   onMeasured: () => void,
+  onUnmeasured: () => void,
   laidOut: Set<string>,
 ): LayoutEnv & Required<Pick<LayoutEnv, 'hugSize'>> {
   const { layout, onLayout, hugs, contentSize } = stepEnv;
@@ -111,8 +120,9 @@ function layoutEnv(
     tree,
     hugs,
     hugSize: (node) => {
-      const { width, height, measured, failed } = contentSize(node);
+      const { width, height, measured, unmeasured, failed } = contentSize(node);
       if (measured) onMeasured();
+      if (unmeasured) onUnmeasured();
       if (failed !== null) throw new InvalidTextError(`${node.id}\u0000${failed}`);
       return { width, height };
     },
@@ -124,7 +134,7 @@ function layoutEnv(
             if (!result.ok) throw new InvalidTextError(node.id);
             return measure(result.node as TextNodeV8);
           },
-    skipsMissingLayouter: true,
+    onUnmeasured,
     laidOut,
     onLayout,
   };
@@ -198,18 +208,21 @@ export function layoutStep(
 ): StepResult {
   const { layout } = stepEnv;
   let measured = false;
+  let unmeasured = false;
   const laidOut = new Set<string>();
   const onMeasured = () => (measured = true);
-  const env = layoutEnv(tree, stepEnv, onMeasured, laidOut);
+  const env = layoutEnv(tree, stepEnv, onMeasured, () => (unmeasured = true), laidOut);
   // L2. The override step has checked these texts.
-  if (layout !== undefined) {
-    const measure = measurer(stepEnv, onMeasured);
-    for (const id of texts) {
-      const node = tree.node(id);
-      if (node?.type !== 'text' || node.sizing === 'fixed' || !isRead(tree, id)) continue;
-      const frame = refitFrame(node, measure(node));
-      if (frame !== node.frame) tree.set({ ...node, frame });
+  const measure = measurer(stepEnv, onMeasured);
+  for (const id of texts) {
+    const node = tree.node(id);
+    if (node?.type !== 'text' || node.sizing === 'fixed' || !isRead(tree, id)) continue;
+    if (layout === undefined) {
+      unmeasured = true;
+      break;
     }
+    const frame = refitFrame(node, measure(node));
+    if (frame !== node.frame) tree.set({ ...node, frame });
   }
   // V125-X4.
   let resized = false;
@@ -224,7 +237,7 @@ export function layoutStep(
     }
   } catch (error) {
     if (!(error instanceof InvalidTextError)) throw error;
-    return { pending: true, measured, failed: error.id, laidOut };
+    return { pending: true, measured, unmeasured, failed: error.id, laidOut };
   }
   // L3.
   const depths = new Map<string, number>();
@@ -240,7 +253,7 @@ export function layoutStep(
       if (old.parent !== root?.id) pending.add(old.parent);
     }
   }
-  if (pending.size === 0) return { pending: resized, measured, failed: null, laidOut };
+  if (pending.size === 0) return { pending: resized, measured, unmeasured, failed: null, laidOut };
   // L4.
   try {
     while (pending.size > 0) {
@@ -268,9 +281,9 @@ export function layoutStep(
     }
   } catch (error) {
     if (!(error instanceof InvalidTextError)) throw error;
-    return { pending: true, measured, failed: error.id, laidOut };
+    return { pending: true, measured, unmeasured, failed: error.id, laidOut };
   }
-  return { pending: true, measured, failed: null, laidOut };
+  return { pending: true, measured, unmeasured, failed: null, laidOut };
 }
 
 /**
@@ -320,8 +333,15 @@ export function layoutRoot(
   stepEnv: StepEnv,
 ): RootResult {
   let measured = false;
+  let unmeasured = false;
   const waiting = new Set(laidOut);
-  const env = layoutEnv(tree, stepEnv, () => (measured = true), waiting);
+  const env = layoutEnv(
+    tree,
+    stepEnv,
+    () => (measured = true),
+    () => (unmeasured = true),
+    waiting,
+  );
   tree.set(effectiveFrame(source, size, hugs));
   const pending = rootPending(source, size, hugs, (id) => tree.node(id), storedAt);
   try {
@@ -329,10 +349,11 @@ export function layoutRoot(
     placeAbsolutes(env, waiting, (id) => storedAt(id)!.frame);
   } catch (error) {
     if (!(error instanceof InvalidTextError)) throw error;
-    return { pending, measured, failed: error.id, size };
+    return { pending, measured, unmeasured, failed: error.id, size };
   }
   const { frame } = pending ? tree.node(source.id)! : source;
-  return { pending, measured, failed: null, size: { width: frame.width, height: frame.height } };
+  const { width, height } = frame;
+  return { pending, measured, unmeasured, failed: null, size: { width, height } };
 }
 
 /**

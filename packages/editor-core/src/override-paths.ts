@@ -140,6 +140,25 @@ export function shownProps(
   return bound === null ? stored : { ...bound.props, ...stored };
 }
 
+/**
+ * `node`, an instance of `stored`, with the size and sizing it has as an instance of `shown`
+ * (V122-X2, V125-H9), or null when it is resized, so that it keeps both. It is unresized when on
+ * each axis it hugs in effect or has the size of `stored`.
+ */
+export function unresizedAs(
+  node: InstanceNodeV8,
+  stored: NodeV8,
+  shown: NodeV8,
+): InstanceNodeV8 | null {
+  const { width, height } = node.frame;
+  const hugs = hugsInEffect(node, stored);
+  if (!hugs.horizontal && stored.frame.width !== width) return null;
+  if (!hugs.vertical && stored.frame.height !== height) return null;
+  const frame = { ...node.frame, width: shown.frame.width, height: shown.frame.height };
+  const layoutSizing = sizingShown(node, shown);
+  return { ...node, frame, ...(layoutSizing === undefined ? {} : { layoutSizing }) };
+}
+
 /** The sizing of the unresized `node` as an instance of `shown` (V125-H9). */
 function sizingShown(node: InstanceNodeV8, shown: NodeV8): LayoutSizing | undefined {
   if (autoLayoutOf(shown) === null) return node.layoutSizing;
@@ -174,17 +193,11 @@ export function foldInto(
     next.symbol = props.symbol;
     const stored = nodeAt(node.symbol);
     const shown = nodeAt(props.symbol);
-    const { width, height } = node.frame;
-    const hugs = hugsInEffect(node, stored);
-    if (
-      stored !== undefined &&
-      shown !== undefined &&
-      (hugs.horizontal || stored.frame.width === width) &&
-      (hugs.vertical || stored.frame.height === height)
-    ) {
-      next.frame = { ...node.frame, width: shown.frame.width, height: shown.frame.height };
-      const sizing = sizingShown(node, shown);
-      if (sizing !== undefined) next.layoutSizing = sizing;
+    const unresized =
+      stored === undefined || shown === undefined ? null : unresizedAs(node, stored, shown);
+    if (unresized !== null) {
+      next.frame = unresized.frame;
+      if (unresized.layoutSizing !== undefined) next.layoutSizing = unresized.layoutSizing;
     }
   }
   const values = mergedValues(node.properties, props?.properties);

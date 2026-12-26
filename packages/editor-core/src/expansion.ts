@@ -19,7 +19,14 @@ import {
 import { fail, samePlacement, withSizing, type CustomCheck, type Failure } from './draft.js';
 import { boundFields, definitionsOf } from './component-properties.js';
 import { deepFreeze } from './freeze.js';
-import { autoLayoutOf, hugsInEffect, layoutSizingOf, unhug, type Hugs } from './auto-layout.js';
+import {
+  anchoredResize,
+  autoLayoutOf,
+  hugsInEffect,
+  layoutSizingOf,
+  unhug,
+  type Hugs,
+} from './auto-layout.js';
 import {
   layoutRoot,
   layoutStep,
@@ -233,6 +240,8 @@ type Step = Readonly<{
   /** The nested instances whose sources it read, by their plain levels (V125-X8). */
   read: ReadonlyMap<string, Level>;
   generation: number | null;
+  /** Whether a text was not measured for want of a layouter (V125-H10). */
+  unmeasured: boolean;
 }>;
 
 /** The layout of the content of an instance of a component with auto layout, before the mirror. */
@@ -242,10 +251,12 @@ type RootLayout = Readonly<{
   nodes: Copies;
   size: Size;
   generation: number | null;
+  /** As `Step.unmeasured`, with the steps. */
+  unmeasured: boolean;
 }>;
 
 /** What the steps and the root layouts below a plain level come to. */
-type Probe = Readonly<{ pending: boolean; generation: number | null }>;
+type Probe = Readonly<{ pending: boolean; generation: number | null; unmeasured: boolean }>;
 
 /** The expansion of one instance, on a page or nested in another's content. */
 type Level = Readonly<{
@@ -641,6 +652,11 @@ export class ExpansionCache {
    * measured by the level above is not laid out again in its final box (V125-X4).
    */
   private readonly rootLayouts = new WeakMap<Level, Map<string, RootLayout>>();
+  /**
+   * What `sized` made last for an instance: its unscaled level, and its laid-out expansion at the
+   * content size, which `expand` then shows.
+   */
+  private readonly sizings = new Map<string, Readonly<{ level: Level; laid?: Level }>>();
   /** Nested instances shown fixed (V125-X5), kept so that their levels are reused. */
   private readonly unhugged = new WeakMap<InstanceNodeV8, InstanceNodeV8>();
   private readonly text: ExpansionText | undefined;
@@ -694,7 +710,7 @@ export class ExpansionCache {
     const { width, height } = node.frame;
     const hugs = hugsInEffect(node, level?.source.node);
     if (level === undefined || (!hugs.horizontal && !hugs.vertical)) {
-      return { width, height, measured: false, failed: null };
+      return { width, height, measured: false, unmeasured: false, failed: null };
     }
     const { layout, reused } = this.rootLayout(level, node.frame, hugs);
     if (reused) this.sizesReused += 1;
@@ -703,6 +719,7 @@ export class ExpansionCache {
       width: hugs.horizontal ? Math.max(1, layout.size.width) : width,
       height: hugs.vertical ? Math.max(1, layout.size.height) : height,
       measured: layout.generation !== null,
+      unmeasured: layout.unmeasured,
       failed: 'failed' in layout.nodes ? layout.nodes.failed : null,
     };
   }
@@ -724,7 +741,8 @@ export class ExpansionCache {
     let { result } = entry;
     if (pending) {
       const { instance, source } = entry.level;
-      const level = this.level(document, entry.laid?.level, instance, source, 0, entry.level);
+      const last = this.sizings.get(id)?.laid ?? entry.laid?.level;
+      const level = this.level(document, last, instance, source, 0, entry.level);
       laid = entry.laid?.level === level ? entry.laid : { level, result: resultOf(level, id) };
       if (laid.result.ok) result = laid.result;
       else this.fallbacks += 1;
@@ -740,6 +758,71 @@ export class ExpansionCache {
    */
   validity(document: DocumentV8, id: string): ExpansionResult | null {
     return this.plain(document, id)?.result ?? null;
+  }
+
+  /**
+   * `instance` of `document`, which can hold an older version of it, with its content size on each
+   * axis on which it hugs in effect, its top left corner kept (V125-H2); the same object where that
+   * is the size it has. The size it has there does not matter, nor whether the plain result at that
+   * size is valid. `unmeasured` tells that a text in it was not measured for want of a layouter.
+   * Null when its laid-out content is invalid (V125-H6).
+   */
+  sized(
+    document: DocumentV8,
+    instance: InstanceNodeV8,
+  ): Readonly<{ node: InstanceNodeV8; unmeasured: boolean }> | null {
+    this.use(document);
+    const source = this.source(document, instance.symbol);
+    if (source === null) return null;
+    const { id } = instance;
+    const own = source.node.frame;
+    const hugs = hugsInEffect(instance, source.node);
+    this.generation = this.text?.generation() ?? 0;
+    const start = withSize(instance, hugs, own);
+    if (start === null) return null;
+    const level = this.level(document, this.sizings.get(id)?.level, start, source, 0, null, true);
+    this.sizings.set(id, { level });
+    if ('failed' in level.expansion) return null;
+    const { pending, unmeasured } = this.probe(level);
+    if (!pending) return { node: start, unmeasured };
+    const { layout } = this.rootLayout(level, start.frame, hugs);
+    if ('failed' in layout.nodes) return null;
+    const node = withSize(instance, hugs, layout.size);
+    if (node === null) return null;
+    const last = this.entries.get(id)?.laid?.level;
+    const laid = this.level(document, last, node, source, 0, level);
+    if ('failed' in laid.expansion) return null;
+    this.sizings.set(id, { level, laid });
+    return { node, unmeasured: unmeasured || layout.unmeasured };
+  }
+
+  /** Whether the instances of `document` pass a cap of section 4.1; it expands none (V122-S4). */
+  crossesCap(document: DocumentV8): boolean {
+    return this.capCrossing(document, pageInstances(document)) !== null;
+  }
+
+  /**
+   * The first of the instances `pages`, listed by page, that crosses a cap of section 4.1, and how
+   * many come before it, or null.
+   */
+  capCrossing(
+    document: DocumentV8,
+    pages: readonly (readonly string[])[],
+  ): Readonly<{ id: string; index: number }> | null {
+    let total = 0;
+    let index = 0;
+    for (const page of pages) {
+      let onPage = 0;
+      for (const id of page) {
+        const node = document.nodes[id]!;
+        const count = node.type === 'instance' ? this.count(document, node.symbol, node) : 0;
+        onPage += count;
+        total += count;
+        if (onPage > MAX_EXPANDED_NODES || total > MAX_EXPANDED_NODES_TOTAL) return { id, index };
+        index += 1;
+      }
+    }
+    return null;
   }
 
   private plain(document: DocumentV8, id: string): Entry | null {
@@ -789,7 +872,7 @@ export class ExpansionCache {
     const applied = subtree.applied as readonly NodeV8[];
     const read = new Map<string, Level>();
     const tree = localTree(inRoot ? [source, ...applied] : applied);
-    const { pending, measured, failed, laidOut } = layoutStep(
+    const { pending, measured, unmeasured, failed, laidOut } = layoutStep(
       tree,
       child.objects,
       overrides.flatMap(([id, { text }]) => (text === undefined ? [] : [id])),
@@ -801,7 +884,7 @@ export class ExpansionCache {
     else if (inRoot) nodes = applied.map(({ id }) => tree.node(id)!);
     else nodes = checkedCopies(applied, tree, this.check);
     const generation = measured ? this.generation : null;
-    const step: Step = { inRoot, pending, nodes, laidOut, read, generation };
+    const step: Step = { inRoot, pending, nodes, laidOut, read, generation, unmeasured };
     this.steps.set(subtree.applied, step);
     return step;
   }
@@ -835,7 +918,8 @@ export class ExpansionCache {
         (hugs.horizontal && frame.width !== own.width) ||
         (hugs.vertical && frame.height !== own.height);
     }
-    const probe = { pending, generation: generationOf(parts) };
+    const unmeasured = parts.some((part) => part.unmeasured);
+    const probe = { pending, generation: generationOf(parts), unmeasured };
     this.probes.set(level, probe);
     return probe;
   }
@@ -867,16 +951,18 @@ export class ExpansionCache {
     const objects: NodeV8[] = [symbol];
     const laidOut: string[] = [];
     let generation: number | null = null;
+    let unmeasured = false;
     for (const subtree of level.subtrees) {
       const own = subtree.applied as readonly NodeV8[];
       let nodes: Copies = own;
       if (subtree.overrides.length > 0) {
         const step = this.step(subtree, level);
         generation ??= step.generation;
+        unmeasured ||= step.unmeasured;
         laidOut.push(...step.laidOut);
         nodes = step.nodes;
       }
-      if ('failed' in nodes) return { applied, nodes, size, generation };
+      if ('failed' in nodes) return { applied, nodes, size, generation, unmeasured };
       applied.push(...own);
       objects.push(...nodes);
     }
@@ -888,7 +974,8 @@ export class ExpansionCache {
     if (root.measured) generation = this.generation;
     const nodes =
       root.failed === null ? applied.map(({ id }) => tree.node(id)!) : { failed: root.failed };
-    return { applied, nodes, size: root.size, generation };
+    unmeasured ||= root.unmeasured;
+    return { applied, nodes, size: root.size, generation, unmeasured };
   }
 
   /** The checked copies of a root layout in the instance's space, `mirror` applied last (V125-X3). */
@@ -937,6 +1024,9 @@ export class ExpansionCache {
    * and `previous` is laid out too. The step depends only on the child and its overrides, which
    * both expansions share; the instance's own size can differ between them. A component with auto
    * layout has a `rootLayout` instead of subtrees there.
+   *
+   * With `unscaled` it is what `sized` starts from: every level at its source's size, whatever the
+   * instances' own sizes are, so that no map of the plain result can fail.
    */
   private level(
     document: DocumentV8,
@@ -945,6 +1035,7 @@ export class ExpansionCache {
     source: SourceState,
     above: number,
     plain: Level | null,
+    unscaled = false,
   ): Level {
     const swapped = this.swapped(document, instance);
     if (
@@ -957,9 +1048,9 @@ export class ExpansionCache {
       return previous;
     }
     const nodeAt = nodesOf(document);
-    const { sx, sy } = scaleOf(instance, source.node);
+    const { sx, sy } = unscaled ? { sx: 1, sy: 1 } : scaleOf(instance, source.node);
     const overrides = overridesByChild(instance, source, nodeAt);
-    const mirror = mirrorOf(instance);
+    const mirror = unscaled ? null : mirrorOf(instance);
     // The reuse key is the scale and the mirror: under M7-Q4 (c) a subtree's copies are a pure
     // function of its nodes and those. If M7-Q4 ever switches to (a) (constraints), the key must
     // become the source and instance sizes, since `startEnd` and `end` margins depend on absolute
@@ -1060,7 +1151,7 @@ export class ExpansionCache {
         const last = previous?.nested.get(node.id);
         // A valid plain expansion holds a level of each instance.
         const below = plain === null ? null : plain.nested.get(node.id)!;
-        const level = this.level(document, last, node, inner, above + 1, below);
+        const level = this.level(document, last, node, inner, above + 1, below, unscaled);
         levels.set(node.id, level);
         deep = level.deep;
         if ('failed' in level.expansion) {
@@ -1225,6 +1316,7 @@ export class ExpansionCache {
     const holds = (id: string, type: NodeV8['type']) =>
       Object.hasOwn(document.nodes, id) && document.nodes[id]!.type === type;
     for (const id of this.entries.keys()) if (!holds(id, 'instance')) this.entries.delete(id);
+    for (const id of this.sizings.keys()) if (!holds(id, 'instance')) this.sizings.delete(id);
     for (const id of this.sources.keys()) if (!holds(id, 'symbol')) this.sources.delete(id);
   }
 
@@ -1406,6 +1498,22 @@ function overridesByChild(
   return out;
 }
 
+/**
+ * `instance` with `size`, at least 1 (V125-X3), on the axes of `hugs`, its top left corner kept;
+ * the same object where it has that size, and null where the model refuses it.
+ */
+function withSize(instance: InstanceNodeV8, hugs: Hugs, size: Size): InstanceNodeV8 | null {
+  const { frame, rotation } = instance;
+  const width = hugs.horizontal ? Math.max(1, size.width) : frame.width;
+  const height = hugs.vertical ? Math.max(1, size.height) : frame.height;
+  if (width === frame.width && height === frame.height) return instance;
+  const result = validateNode({
+    ...instance,
+    frame: anchoredResize(frame, rotation, width, height),
+  });
+  return result.ok ? (deepFreeze(result.node) as InstanceNodeV8) : null;
+}
+
 /** The result of instance `id` for `level`. */
 function resultOf({ expansion }: Level, id: string): ExpansionResult {
   return deepFreeze(
@@ -1502,26 +1610,8 @@ export function expansionFailure(
   const pages = pageInstances(document);
   const instances = pages.flat();
   if (instances.length === 0) return null;
-  let crossing: string | null = null;
-  let total = 0;
-  let end = instances.length;
-  let index = 0;
-  for (const page of pages) {
-    let onPage = 0;
-    for (const id of page) {
-      const node = document.nodes[id]!;
-      const count = node.type === 'instance' ? cache.count(document, node.symbol, node) : 0;
-      onPage += count;
-      total += count;
-      if (onPage > MAX_EXPANDED_NODES || total > MAX_EXPANDED_NODES_TOTAL) {
-        crossing = id;
-        end = index;
-        break;
-      }
-      index += 1;
-    }
-    if (crossing !== null) break;
-  }
+  const crossing = cache.capCrossing(document, pages);
+  const end = crossing?.index ?? instances.length;
   for (let i = 0; i < end; i += 1) {
     const result = cache.validity(document, instances[i]!);
     if (result !== null && !result.ok) return fail(result.code, result.path);
@@ -1530,7 +1620,7 @@ export function expansionFailure(
     const deep = expansionDepthFailure(document, cache, [instances[i]!]);
     if (deep !== null) return deep;
   }
-  return crossing === null ? null : fail('editor.expansion-limit', nodePath(crossing));
+  return crossing === null ? null : fail('editor.expansion-limit', nodePath(crossing.id));
 }
 
 /**

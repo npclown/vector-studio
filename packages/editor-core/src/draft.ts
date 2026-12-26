@@ -55,6 +55,7 @@ import type { ExpansionCache } from './expansion.js';
 import { imageKeys } from './fills.js';
 import { rotatedBounds } from './geometry.js';
 import { deepFreeze } from './freeze.js';
+import { InstanceSizes } from './instance-sizes.js';
 import { NodeTable } from './node-table.js';
 import { distinctVariant, namesOf, tupleKey, valueFromName } from './variant-names.js';
 import { refitGroup, type Size, type WritableTree } from './resize.js';
@@ -163,6 +164,9 @@ export class Draft implements WritableTree {
    */
   expansions: ExpansionCache | undefined;
 
+  /** The sizes of the instances that hug, once `finish` has a cache to measure with (V125-H2). */
+  sizes: InstanceSizes | undefined;
+
   /** V-39: the colour styles, text styles (V-81) and variables, carried over and replaceable. */
   private tableState: BindingTables;
 
@@ -221,6 +225,7 @@ export class Draft implements WritableTree {
 
   /** Replaces or adds a node; `finish` validates it with the model's field rules. */
   set(node: NodeV8): void {
+    this.sizes?.wrote(node.id);
     this.nodes.set(node.id, node);
     this.touched.add(node.id);
     this.unchecked.add(node.id);
@@ -248,6 +253,7 @@ export class Draft implements WritableTree {
    * its extension when `custom` is true.
    */
   setChecked(node: NodeV8, custom = false): void {
+    this.sizes?.wrote(node.id);
     this.nodes.set(node.id, node);
     this.touched.add(node.id);
     this.unchecked.delete(node.id);
@@ -327,6 +333,8 @@ export class Draft implements WritableTree {
    * The text refit runs whether or not groups refit, so a gesture update refits text too. Then
    * every instance text override whose key no longer names a text node of the instance's source
    * is dropped (M6a contract, section 9, M7-T3, keeping keys valid), in the same transaction.
+   * With `expansions`, the instances that hug keep the size of their content (V-125 contract,
+   * section 6); without, no instance is measured.
    */
   finish(
     check: CustomCheck,
@@ -353,14 +361,41 @@ export class Draft implements WritableTree {
     const text = this.refitText(options.layout);
     if (text !== null) return text;
     this.dropPositions();
+    // Before the layout, which measures instances with the keys that stay (V125-H2).
+    this.pruneOverrides();
+    if (options.expansions !== undefined) {
+      this.sizes = new InstanceSizes(
+        {
+          node: (id) => this.nodes.get(id),
+          page: (id) => this.page(id),
+          base: this.base,
+          touched: this.touched,
+          all: () => this.nodes.values(),
+          state: () => (this.checkFields() === null ? this.document() : null),
+        },
+        options.expansions,
+      );
+    }
     try {
       this.refit(options.placementBase ?? this.base, options.refit, options.layout, options.origin);
     } catch (error) {
       if (error instanceof NoTextLayoutError) return fail('editor.no-text-layout');
       throw error;
     }
-    this.pruneOverrides();
     this.detachBindings();
+    const invalid = this.checkFields();
+    if (invalid !== null) return invalid;
+    for (const id of this.touched) {
+      const node = this.nodes.get(id);
+      if (node?.type !== 'custom' || this.customChecked.has(id)) continue;
+      const rejected = check(deepFreeze(node));
+      if (rejected !== null) return fail(rejected.code, nodePath(id, rejected.path));
+    }
+    return this.finishImages();
+  }
+
+  /** Holds the nodes set from derived values to the model's field rules. */
+  private checkFields(): Failure | null {
     for (const id of this.unchecked) {
       const node = this.nodes.get(id);
       if (node === undefined) continue;
@@ -368,14 +403,8 @@ export class Draft implements WritableTree {
       if (!result.ok) return fail(result.code, nodePath(id, result.path));
       this.nodes.set(id, result.node);
     }
-    for (const id of this.touched) {
-      const node = this.nodes.get(id);
-      if (node?.type !== 'custom' || this.customChecked.has(id)) continue;
-      const rejected = check(deepFreeze(node));
-      if (rejected !== null) return fail(rejected.code, nodePath(id, rejected.path));
-    }
     this.unchecked.clear();
-    return this.finishImages();
+    return null;
   }
 
   /**
@@ -910,28 +939,57 @@ export class Draft implements WritableTree {
     for (const [owner, ids] of candidates) this.dropOrder(owner, ids, fresh, before);
     const laidOut = new Set<string>();
     const hugs = (node: InstanceNodeV8) => hugsInEffect(node, this.nodes.get(node.symbol));
-    const env = { tree: this, measure, floating, laidOut, hugs };
-    while (pending.size > 0) {
-      // Innermost first: the deepest pending node before any of its ancestors.
-      let deepest = '';
-      let depth = -1;
-      for (const id of pending) {
-        const d = treeDepth(this, id);
-        if (d > depth) {
-          deepest = id;
-          depth = d;
+    const { sizes } = this;
+    const env = {
+      tree: this,
+      measure,
+      floating,
+      laidOut,
+      hugs,
+      ...(sizes === undefined ? {} : { hugSize: (node: InstanceNodeV8) => sizes.inline(node) }),
+    };
+    const pass = () => {
+      while (pending.size > 0) {
+        // Innermost first: the deepest pending node before any of its ancestors.
+        let deepest = '';
+        let depth = -1;
+        for (const id of pending) {
+          const d = treeDepth(this, id);
+          if (d > depth) {
+            deepest = id;
+            depth = d;
+          }
+        }
+        pending.delete(deepest);
+        done.add(deepest);
+        const node = this.nodes.get(deepest);
+        const changed =
+          autoLayoutOf(node) !== null
+            ? layoutFrame(env, deepest)
+            : groups && refitGroup(this, deepest);
+        const parent = this.nodes.get(deepest)?.parent;
+        if (changed && parent !== undefined) {
+          if (!outOfFlow(this.nodes.get(deepest)!, this.nodes.get(parent))) consider(parent);
         }
       }
-      pending.delete(deepest);
-      done.add(deepest);
-      const node = this.nodes.get(deepest);
-      const changed =
-        autoLayoutOf(node) !== null
-          ? layoutFrame(env, deepest)
-          : groups && refitGroup(this, deepest);
-      const parent = this.nodes.get(deepest)?.parent;
-      if (changed && parent !== undefined) {
-        if (!outOfFlow(this.nodes.get(deepest)!, this.nodes.get(parent))) consider(parent);
+    };
+    pass();
+    if (sizes !== undefined) {
+      const measureStep = (ids: readonly string[], round: 0 | 1) => {
+        done.clear();
+        for (const node of sizes.measure(ids, round)) {
+          this.setChecked(node, true);
+          if (!outOfFlow(node, this.nodes.get(node.parent))) consider(node.parent);
+        }
+        pass();
+      };
+      const marked = sizes.marked(before, groups);
+      if (marked.size > 0) {
+        for (const step of sizes.steps(marked)) measureStep(step, 0);
+        // The instances of a component that the first round changed; a gesture leaves them, as
+        // the others of that component, to its commit (V125-Q6).
+        const again = groups ? sizes.secondSteps() : [];
+        for (const step of again) measureStep(sizes.stale(step), 1);
       }
     }
     this.placeAbsolutes(env, commanded, origin);
@@ -1068,15 +1126,15 @@ export class Draft implements WritableTree {
   }
 
   /**
-   * Section 4.2: a hug axis of a resized auto-layout frame, and a fill axis of a resized child
-   * of one, whose size changed become fixed.
+   * Section 4.2: a hug axis of a resized auto-layout frame or instance (V125-H7), and a fill axis
+   * of a resized child of such a frame, whose size changed become fixed.
    */
   private applySizingRules(): void {
     for (const [id, before] of this.resized) {
       const node = this.nodes.get(id);
       if (node === undefined) continue;
       const sizing = layoutSizingOf(node);
-      const own = autoLayoutOf(node) !== null;
+      const own = autoLayoutOf(node) !== null || node.type === 'instance';
       const inLayout = !isAbsolute(node) && autoLayoutOf(this.nodes.get(node.parent)) !== null;
       const next = { ...sizing };
       for (const axis of ['horizontal', 'vertical'] as const) {

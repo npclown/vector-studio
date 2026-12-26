@@ -7,7 +7,6 @@ import {
   validateNode,
   type DocumentV8,
   type Fill,
-  type Frame,
   type InstanceNodeV8,
   type NodeV8,
   type SymbolNodeV8,
@@ -33,6 +32,7 @@ import {
   layerValue,
   nodesOf,
   OVERRIDE_FIELDS,
+  unresizedAs,
   withMaps,
   type Layer,
 } from './override-paths.js';
@@ -302,9 +302,9 @@ export function setInstanceVariant(
 
 /**
  * `instance` of `source` as an instance of `target` (V-37 section 4.1, V101-C3), a reference
- * cycle reported at `at`, the argument that names the target (V122-S2): an unresized
- * instance takes the target's size, the overrides carry by layer path, and with `rename` an
- * instance still named by its component takes the target's name.
+ * cycle reported at `at`, the argument that names the target (V122-S2): an unresized instance
+ * takes the target's size and hugs where it does (V125-H9), the overrides carry by layer path, and
+ * with `rename` an instance still named by its component takes the target's name.
  */
 function retarget(
   document: DocumentV8,
@@ -315,13 +315,9 @@ function retarget(
   at: '/values' | '/symbol',
   rename = false,
 ): EditResult {
-  const unresized =
-    instance.frame.width === source.frame.width && instance.frame.height === source.frame.height;
-  const frame: Frame = unresized
-    ? { ...instance.frame, width: target.frame.width, height: target.frame.height }
-    : instance.frame;
   const name = rename && namedAsComponent(document, instance, source) ? target.name : instance.name;
-  const swapped = { ...instance, name, symbol: target.id, frame };
+  const sized = unresizedAs(instance, source, target) ?? instance;
+  const swapped = { ...sized, name, symbol: target.id };
   const draft = new Draft(document);
   draft.setChecked(carryKeys(nodesOf(document), instance, swapped, []), true);
   const result = success(finish(draft), draft, []);

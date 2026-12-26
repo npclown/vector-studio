@@ -61,7 +61,7 @@ No schema or stored format changes. One `DocumentCommand` is added.
 - Swapping the focused instance of a selected group closes its Instance section (V101-S1).
 - An instance the user named exactly as a variant of its set counts as not renamed.
 - No automated test: the refusal text under the list (a `createInstance` built from the live list is not refused; the diff review checks the call), and a swap inside an auto-layout frame (the independent review probed it: valid documents, reflow and exact undo).
-- An instance that was resized to exactly its old source's size counts as unresized.
+- An instance that was resized to exactly its old source's size counts as unresized. Since 2026-12-26 an axis that hugs counts as unresized too, and an unresized instance hugs where the new component does ([V-125](viz-v125-layout-components-contract.md), H9).
 - A document with a symbol and a set of the same name on one page shows two rows that read the same.
 
 ## 8. Documents and record
