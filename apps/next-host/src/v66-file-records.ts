@@ -11,6 +11,8 @@ export type FileRecord = Readonly<{
   /** When the file was last opened or saved, in ms since the epoch. */
   used?: number;
   camera?: Camera;
+  /** V-128: the page last shown, which may be newer than the entry's `lastOpenPageId`. */
+  page?: string;
 }>;
 
 export type RecordStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -39,7 +41,7 @@ function readRecord(text: string | null): FileRecord {
     return {};
   }
   if (typeof value !== 'object' || value === null) return {};
-  const { name, used, camera } = value as Record<string, unknown>;
+  const { name, used, camera, page } = value as Record<string, unknown>;
   const { position, zoom } = (camera ?? {}) as {
     position?: Partial<Camera['position']>;
     zoom?: unknown;
@@ -50,6 +52,7 @@ function readRecord(text: string | null): FileRecord {
     ...(isNumber(position?.x) && isNumber(position.y) && isNumber(zoom) && zoom > 0
       ? { camera: { position: { x: position.x, y: position.y }, zoom } }
       : {}),
+    ...(typeof page === 'string' ? { page } : {}),
   };
 }
 

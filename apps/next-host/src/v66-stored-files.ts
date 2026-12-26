@@ -159,6 +159,12 @@ function firstFile(keys: readonly string[], records: FileRecords): string {
   return last ?? (keys.includes(DEFAULT_KEY) ? DEFAULT_KEY : (keys[0] ?? DEFAULT_KEY));
 }
 
+/** V-128: `envelope` opening on the recorded page, if its document has that page. */
+const onPage = (envelope: PersistenceEnvelope, page: string | undefined): PersistenceEnvelope =>
+  page !== undefined && envelope.document.pages.some(({ id }) => id === page)
+    ? { ...envelope, lastOpenPageId: page }
+    : envelope;
+
 /** A file ready to be shown: its store is open and read. */
 type Target = Readonly<{
   key: string;
@@ -211,6 +217,11 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
     }
   };
 
+  /** All a record says about the view: where on which page. */
+  const view = (): FileRecord => {
+    const { viewport, activePage } = editor.getSnapshot();
+    return { camera: viewport, page: activePage };
+  };
   // V66-H3: the view of the file on screen.
   const recordView = (): void => {
     if (viewTimer === null) return;
@@ -221,8 +232,14 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
     records.update(key, { camera: editor.getSnapshot().viewport });
   };
   const unsubscribe = editor.subscribe((event) => {
-    if (event.type !== 'session' || event.field !== 'viewport') return;
+    if (event.type !== 'session') return;
+    if (event.field !== 'viewport' && event.field !== 'activePage') return;
     if (loading || !stored || session?.attached() !== true) return;
+    if (event.field === 'activePage') {
+      // V-128: at once, because a reload may come before the entry is saved with it.
+      records.update(key, { page: editor.getSnapshot().activePage });
+      return;
+    }
     if (viewTimer !== null) timers.clear(viewTimer.handle);
     viewTimer = { handle: timers.set(recordView, VIEW_DELAY_MS) };
   });
@@ -238,7 +255,7 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
       records.update(key, {
         used: now(),
         ...(nameless ? { name } : {}),
-        ...(stored ? {} : { camera: editor.getSnapshot().viewport }),
+        ...(stored ? {} : view()),
       });
       exists = stored = true;
     } else if (status.state === 'empty') exists = stored = false;
@@ -259,13 +276,17 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
     if (disposed) return;
     key = firstFile(listed.ok ? listed.keys : [], records);
     records.setTabFile(key);
-    const { name: recorded, camera } = records.get(key);
+    const { name: recorded, camera, page } = records.get(key);
     setName(recorded ?? UNTITLED);
     const load: PersistenceOptions = {
       ...sessionOptions(),
       baseDocument,
       onStatus: (status) => {
-        if (status.state === 'restored' && !settled && camera !== undefined) setCamera(camera);
+        if (status.state === 'restored' && !settled) {
+          // Refused, and the entry's page stays, when the document has no such page.
+          if (page !== undefined) editor.execute({ type: 'setActivePage', id: page });
+          if (camera !== undefined) setCamera(camera);
+        }
         onStatus(status);
       },
     };
@@ -428,7 +449,7 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
           key: at,
           name: record.name ?? UNTITLED,
           // An entry that cannot be parsed opens over a blank canvas, with M5's choices.
-          envelope: (read.ok ? read.envelope : null) ?? BLANK_ENVELOPE,
+          envelope: onPage((read.ok ? read.envelope : null) ?? BLANK_ENVELOPE, record.page),
           camera: (read.ok ? record.camera : undefined) ?? ORIGIN_CAMERA,
           opened,
           fresh: false,

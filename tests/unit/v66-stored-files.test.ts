@@ -345,6 +345,115 @@ describe('V66-A4 the last view', () => {
   });
 });
 
+describe('V-128 the last page', () => {
+  /** `twoFiles` with a second, saved page in the second file; the first page is on screen. */
+  async function twoPages() {
+    const files = await twoFiles();
+    const { editor } = files.tab;
+    const firstPage = editor.getSnapshot().activePage;
+    const [secondPage] = ok(editor, { type: 'addPage' });
+    ok(editor, { type: 'setActivePage', id: firstPage });
+    await files.tab.files.flush();
+    return { ...files, firstPage, secondPage: secondPage! };
+  }
+  const pageOf = (editor: Editor) => editor.getSnapshot().activePage;
+
+  it('comes back after a reload before the save, and is not unsaved work', async () => {
+    const { page, tab, second, firstPage, secondPage } = await twoPages();
+    const entry = await page.get(second);
+    ok(tab.editor, { type: 'setActivePage', id: secondPage });
+    expect(tab.files.unsaved()).toBe(false);
+    // The save has not run: the entry still names the page before.
+    expect(await page.get(second)).toBe(entry);
+    expect(JSON.parse(entry as string)).toMatchObject({ lastOpenPageId: firstPage });
+    const reloaded = await page.tab(tab.session);
+    expect(pageOf(reloaded.editor)).toBe(secondPage);
+    expect(reloaded.files.status()).toEqual({ state: 'restored' });
+    expect(reloaded.files.unsaved()).toBe(false);
+    expect(reloaded.editor.query({ type: 'history' })).toEqual({ undoDepth: 0, redoDepth: 0 });
+  });
+
+  it('comes back with its view, for each file opened from the list', async () => {
+    const { page, tab, first, second, secondPage } = await twoPages();
+    await tab.files.open(first);
+    // As after a reload that kept the page out of the entry.
+    const record = JSON.parse(page.local.getItem(PREFIX + second)!) as object;
+    page.local.setItem(
+      PREFIX + second,
+      JSON.stringify({ ...record, page: secondPage, camera: AWAY }),
+    );
+    await tab.files.open(second);
+    expect(pageOf(tab.editor)).toBe(secondPage);
+    expect(viewOf(tab.editor)).toEqual(AWAY);
+  });
+
+  it('stays with its own file when the list opens another', async () => {
+    const { page, tab, first, second, secondPage } = await twoPages();
+    ok(tab.editor, { type: 'setActivePage', id: secondPage });
+    await tab.files.open(first);
+    expect(JSON.parse(page.local.getItem(PREFIX + second)!)).toMatchObject({ page: secondPage });
+    await tab.files.open(second);
+    expect(pageOf(tab.editor)).toBe(secondPage);
+  });
+
+  it('follows the page shown after the active one is removed', async () => {
+    const { page, tab, firstPage, secondPage } = await twoPages();
+    ok(tab.editor, { type: 'setActivePage', id: secondPage });
+    ok(tab.editor, { type: 'removePage', id: secondPage });
+    await tab.files.flush();
+    expect(pageOf((await page.tab(tab.session)).editor)).toBe(firstPage);
+  });
+
+  it.each(['gone', 7, ''])('falls back to the saved page for the record %j', async (recorded) => {
+    const { page, tab, first, second, firstPage } = await twoPages();
+    const text = JSON.stringify({ page: recorded, camera: AWAY });
+    page.local.setItem(PREFIX + second, text);
+    const reloaded = await page.tab(tab.session);
+    expect(pageOf(reloaded.editor)).toBe(firstPage);
+    expect(viewOf(reloaded.editor)).toEqual(AWAY);
+    await reloaded.files.open(first);
+    page.local.setItem(PREFIX + second, text);
+    expect(await reloaded.files.open(second)).toEqual({ ok: true });
+    expect(pageOf(reloaded.editor)).toBe(firstPage);
+  });
+
+  it('is written with the first save, over what the record said before', async () => {
+    const page = browser();
+    page.local.setItem(`${PREFIX}default`, '{"page":"old"}');
+    const { editor, files, session } = await page.tab();
+    draw(editor);
+    const [added] = ok(editor, { type: 'addPage' });
+    ok(editor, { type: 'setActivePage', id: added! });
+    expect(JSON.parse(page.local.getItem(`${PREFIX}default`)!)).toEqual({ page: 'old' });
+    await files.flush();
+    expect(JSON.parse(page.local.getItem(`${PREFIX}default`)!)).toMatchObject({ page: added });
+    expect(pageOf((await page.tab(session)).editor)).toBe(added);
+  });
+
+  it('is not recorded once a newer version has saved the file', async () => {
+    const { page, tab, second, secondPage } = await twoPages();
+    const newer = JSON.parse((await page.get(second)) as string) as { envelopeVersion: number };
+    await page.put(second, JSON.stringify({ ...newer, envelopeVersion: 99 }));
+    draw(tab.editor, 60);
+    await tab.files.flush();
+    expect(tab.files.attached()).toBe(false);
+    const record = page.local.getItem(PREFIX + second);
+    ok(tab.editor, { type: 'setActivePage', id: secondPage });
+    expect(page.local.getItem(PREFIX + second)).toBe(record);
+  });
+
+  it('is not recorded after a restore that failed', async () => {
+    const page = browser();
+    await page.put('default', 'not json');
+    const record = JSON.stringify({ name: 'Logo', page: 'theirs' });
+    page.local.setItem(`${PREFIX}default`, record);
+    const { editor } = await page.tab();
+    const [added] = ok(editor, { type: 'addPage' });
+    ok(editor, { type: 'setActivePage', id: added! });
+    expect(page.local.getItem(`${PREFIX}default`)).toBe(record);
+  });
+});
+
 describe('V66-A5 changing files', () => {
   it('keeps the file left, with an edit still pending, and clears undo', async () => {
     const { page, tab, first, second } = await twoFiles();

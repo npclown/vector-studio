@@ -134,6 +134,40 @@ test('V66-A7: a reload right after a move comes back to the same place', async (
   expect(await viewport(page)).toEqual(shown);
 });
 
+test('V-128: a reload right after a page change opens the same page, without a question', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await expectPersist(page, 'empty');
+  const pages = page.getByTestId('pages');
+  const button = (name: string) => pages.getByRole('button', { name, exact: true });
+  await draw(page);
+  await page.getByTestId('add-page').click();
+  await expect(button('Page 2')).toHaveAttribute('aria-pressed', 'true');
+  await button('Page 1').click();
+  await expect(button('Page 1')).toHaveAttribute('aria-pressed', 'true');
+  await expectPersist(page, 'saved');
+  // The entry holds page 1 and no save is waiting.
+  await page.waitForTimeout(1500);
+  const seen = prompts(page);
+  // No timer runs from here on, so only the save on leaving the page could still write the entry.
+  await page.evaluate(() => {
+    window.setTimeout = (() => 0) as unknown as typeof window.setTimeout;
+  });
+  await button('Page 2').click();
+  await page.reload();
+  await expectPersist(page, 'restored');
+  await expect(button('Page 2')).toHaveAttribute('aria-pressed', 'true');
+  expect(seen).toEqual([]);
+  // Both ways, and with nothing but the reload after the press.
+  await button('Page 1').click();
+  await page.reload();
+  await expectPersist(page, 'restored');
+  await expect(button('Page 1')).toHaveAttribute('aria-pressed', 'true');
+  await expectLayers(page, 1);
+  expect(seen).toEqual([]);
+});
+
 test('V66-A7: a name lasts, and Escape in the field keeps the dialog open', async ({ page }) => {
   await twoFiles(page);
   await openList(page);
