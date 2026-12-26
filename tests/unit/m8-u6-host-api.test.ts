@@ -121,6 +121,8 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'LayoutLimitsPatch',
     // V-129 adds the answer of `booleanState`.
     'BooleanState',
+    // V-131 (arc handles) adds the result of the `arcHandles` query.
+    'ArcHandles',
     // V-107 (corner radius handles) adds the result of the `cornerHandles` query.
     'CornerHandles',
     // V-30 (export) adds the export scene types of the `exportScene` query.

@@ -37,8 +37,8 @@ export function standardResizeCursor(angle: number): string {
 export function handleCursorCss(cursor: HandleCursor | null): string | undefined {
   if (cursor === null) return undefined;
   if (cursor.kind === 'move') return 'move';
-  // V107-U2: a corner radius handle.
-  if (cursor.kind === 'corner') return 'pointer';
+  // V107-U2, V131-H2: a corner radius or arc handle.
+  if (cursor.kind === 'corner' || cursor.kind === 'arc') return 'pointer';
   const angle = (((Math.round(cursor.angle / STEP) * STEP) % 360) + 360) % 360;
   const key = `${cursor.kind}:${angle}`;
   const hit = cache.get(key);

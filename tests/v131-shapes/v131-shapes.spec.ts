@@ -19,8 +19,8 @@ import {
   type Spot,
 } from '../v129-editable-booleans/support.js';
 
-// V-131 contract (docs/plans/viz-v131-editable-polygons-arcs-contract.md), unit U2, V131-A11 and A12:
-// polygons and arcs made and changed with the studio's own controls. Runs in
+// V-131 contract (docs/plans/viz-v131-editable-polygons-arcs-contract.md), units U2 and U3, V131-A11, A12,
+// A14 and A15: polygons and arcs made and changed with the studio's own controls. Runs in
 // playwright.v131-shapes.config.ts (headed Chrome and Edge, or the headless smoke project).
 // V131_SHOTS names a folder for the screenshots and the exported files.
 
@@ -73,6 +73,14 @@ async function draw(
 }
 const shapeOf = async (page: Page, id: string) => (await read(page)).nodes[id];
 
+/** `shows` without a selection, whose arc handles lie on the shape. */
+async function bare(page: Page, spots: readonly Spot[]) {
+  const { selection } = await read(page);
+  await ok(page, { type: 'setSelection', ids: [] });
+  await shows(page, spots);
+  await ok(page, { type: 'setSelection', ids: selection });
+}
+
 test('V131-A12 a polygon and an ellipse are drawn, shaped, flipped, stored and exported', async ({
   page,
 }) => {
@@ -82,7 +90,7 @@ test('V131-A12 a polygon and an ellipse are drawn, shaped, flipped, stored and e
   // A triangle that becomes a hexagon.
   const polygon = await draw(page, 'polygon', [20, 20], [140, 140]);
   await expect(field(page, 'Sides')).toHaveValue('3');
-  await shows(page, [
+  await bare(page, [
     [80, 90, GREEN],
     [36, 65, WHITE],
   ]);
@@ -97,14 +105,14 @@ test('V131-A12 a polygon and an ellipse are drawn, shaped, flipped, stored and e
     [36, 65, GREEN],
     [30, 32, WHITE],
   ];
-  await shows(page, hexagon);
+  await bare(page, hexagon);
   await shoot(page, 'v131-u2-hexagon');
 
   // An ellipse that becomes a slice, and then a part of a ring.
   const round = await draw(page, 'ellipse', [200, 20], [360, 140]);
   expect((await shapeOf(page, round))!.type).toBe('ellipse');
   await values(page, '0', '360', '0');
-  await shows(page, [
+  await bare(page, [
     [280, 80, GREEN],
     [240, 60, GREEN],
   ]);
@@ -114,7 +122,7 @@ test('V131-A12 a polygon and an ellipse are drawn, shaped, flipped, stored and e
     name: 'Ellipse',
     shape: { kind: 'arc', start: 0, sweep: 90, ratio: 0 },
   });
-  await shows(page, [
+  await bare(page, [
     [295, 88, GREEN],
     [335, 102, GREEN],
     [240, 60, WHITE],
@@ -122,13 +130,13 @@ test('V131-A12 a polygon and an ellipse are drawn, shaped, flipped, stored and e
   ]);
   await shoot(page, 'v131-u2-slice');
   await type(page, 'Ratio', '50');
-  await shows(page, [
+  await bare(page, [
     [295, 88, WHITE],
     [335, 102, GREEN],
     [240, 60, WHITE],
   ]);
   await type(page, 'Sweep', '360');
-  await shows(page, [
+  await bare(page, [
     [280, 80, WHITE],
     [225, 102, GREEN],
     [335, 102, GREEN],
@@ -145,7 +153,7 @@ test('V131-A12 a polygon and an ellipse are drawn, shaped, flipped, stored and e
     [335, 102, WHITE],
     [265, 88, WHITE],
   ];
-  await shows(page, band);
+  await bare(page, band);
   await shoot(page, 'v131-u2-flipped');
 
   // Stored and read back, with the fields.
@@ -158,7 +166,7 @@ test('V131-A12 a polygon and an ellipse are drawn, shaped, flipped, stored and e
   const after = await read(page);
   expect([after.id, after.nodes]).toEqual([before.id, before.nodes]);
   await home(page);
-  await shows(page, [...hexagon, ...band]);
+  await bare(page, [...hexagon, ...band]);
   await ok(page, { type: 'setSelection', ids: [round] });
   await values(page, '90', '90', '50');
   await ok(page, { type: 'setSelection', ids: [polygon] });
@@ -330,4 +338,162 @@ test('V131-A12 the document of every fixture opens, draws and shows its fields',
     await page.waitForTimeout(1500);
     await shoot(page, 'v131-u2-every');
   }
+});
+
+test('V131-A14 the arc handles are dragged on an ellipse and on a turned, stretched arc', async ({
+  page,
+}) => {
+  await open(page, board());
+  await ok(page, { type: 'setSnapping', enabled: false });
+  const dots = page.getByTestId('arc-handle');
+  /** Drags a handle's disc by a movement on the screen. */
+  const drag = async (name: string, dx: number, dy: number, modifier?: 'Shift') => {
+    const at = (await page
+      .locator(`[data-testid="arc-handle"][data-handle="${name}"]`)
+      .boundingBox())!;
+    const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+    await page.mouse.move(x, y);
+    await expect(page.locator('[data-cursor="arc"]')).toHaveCount(1);
+    if (modifier !== undefined) await page.keyboard.down(modifier);
+    await page.mouse.down();
+    await page.mouse.move(x + dx, y + dy, { steps: 8 });
+    await page.mouse.up();
+    if (modifier !== undefined) await page.keyboard.up(modifier);
+  };
+
+  // A circle of radius 60 about (280, 80): the handles are at half the radius.
+  const round = await draw(page, 'ellipse', [220, 20], [340, 140]);
+  await expect(dots).toHaveCount(3);
+  // The first drawing is there before the screenshots.
+  await bare(page, [[280, 80, GREEN]]);
+  await shoot(page, 'v131-u3-ellipse');
+  const before = await depth(page);
+  // From three o'clock to six o'clock.
+  await drag('end', -30, 30);
+  await values(page, '0', '90', '0');
+  expect(await depth(page)).toBe(before + 1);
+  expect(await shapeOf(page, round)).toMatchObject({
+    type: 'path',
+    shape: { kind: 'arc', start: 0, sweep: 90, ratio: 0 },
+  });
+  await bare(page, [
+    [305, 105, GREEN],
+    [255, 105, WHITE],
+    [255, 55, WHITE],
+  ]);
+  await shoot(page, 'v131-u3-slice');
+  // The start from three o'clock to twelve o'clock.
+  await drag('start', -30, -30);
+  await values(page, '270', '180', '0');
+  // The hole, along the middle of the arc.
+  await drag('ratio', 24, 0);
+  await values(page, '270', '180', '40');
+  await shoot(page, 'v131-u3-band');
+  await bare(page, [
+    [320, 80, GREEN],
+    [295, 80, WHITE],
+    [240, 80, WHITE],
+  ]);
+  // With Shift the end stops at steps of 15 degrees; it stands at six o'clock, 42 below the centre.
+  await drag('end', -20, -4, 'Shift');
+  await values(page, '270', '210', '40');
+  await canvas(page).focus();
+  await page.keyboard.press('ControlOrMeta+Z');
+  await values(page, '270', '180', '40');
+  // Escape takes a drag back.
+  const [x, y] = await pointAt(page, 280, 80);
+  await page.mouse.move(x, y + 42);
+  await page.mouse.down();
+  await page.mouse.move(x - 40, y, { steps: 4 });
+  await expect(field(page, 'Sweep')).toHaveValue('270');
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await values(page, '270', '180', '40');
+
+  // Turned by 30 degrees and stretched to 200 x 100.
+  const [turned] = await page.evaluate(() => {
+    const { editor } = (window as unknown as { __p5Host: Hook }).__p5Host;
+    const result = editor.execute({
+      type: 'createShape',
+      frame: { x: 60, y: 190, width: 200, height: 100 },
+      rotation: Math.PI / 6,
+      shape: { kind: 'arc', start: 0, sweep: 120, ratio: 0.5 },
+    });
+    return result.ok ? result.ids : [];
+  });
+  await ok(page, { type: 'setSelection', ids: [turned!] });
+  await expect(dots).toHaveCount(3);
+  await values(page, '0', '120', '50');
+  // The page point at an angle and a radius fraction of the stretched, turned circle.
+  const spot = (degrees: number, fraction: number) => {
+    const angle = (degrees * Math.PI) / 180;
+    const [u, v] = [100 * fraction * Math.cos(angle), 50 * fraction * Math.sin(angle)];
+    const [cos, sin] = [Math.cos(Math.PI / 6), Math.sin(Math.PI / 6)];
+    return [160 + u * cos - v * sin, 240 + u * sin + v * cos] as const;
+  };
+  const between = (from: readonly [number, number], to: readonly [number, number]) =>
+    [to[0] - from[0], to[1] - from[1]] as const;
+  // The inset of 16 pixels keeps them at 0.68 of the radius.
+  await drag('end', ...between(spot(120, 0.68), spot(210, 0.68)));
+  await values(page, '0', '210', '50');
+  await drag('start', ...between(spot(0, 0.68), spot(30, 0.68)));
+  await values(page, '30', '180', '50');
+  await drag('ratio', ...between(spot(120, 0.5), spot(120, 0.3)));
+  await values(page, '30', '180', '30');
+  await shoot(page, 'v131-u3-turned');
+  await bare(page, [
+    [...spot(120, 0.65), GREEN],
+    [...spot(60, 0.8), GREEN],
+    [...spot(120, 0.15), WHITE],
+    [...spot(300, 0.6), WHITE],
+  ]);
+});
+
+test('V131-A15 the section stands in view below Align and shows its own refusals', async ({
+  page,
+}) => {
+  await open(page, board());
+  const round = await draw(page, 'ellipse', [200, 20], [360, 140]);
+  const section = page.getByRole('group', { name: 'Arc', exact: true });
+  await expect(section).toBeInViewport({ ratio: 1 });
+  const [align, arc, fill] = await Promise.all(
+    ['Align', 'Arc', 'Fill'].map(
+      async (name) => (await page.getByRole('group', { name, exact: true }).first().boundingBox())!,
+    ),
+  );
+  expect(align!.y).toBeLessThan(arc!.y);
+  expect(arc!.y).toBeLessThan(fill!.y);
+  await shoot(page, 'v131-u3-panel');
+
+  /** The next change of a shape is refused. */
+  const refuseNext = () =>
+    page.evaluate(() => {
+      const { editor } = (window as unknown as { __p5Host: Hook }).__p5Host;
+      const execute = editor.execute.bind(editor);
+      const set = (value: typeof execute) =>
+        Object.defineProperty(editor, 'execute', { configurable: true, writable: true, value });
+      set((command) => {
+        if (command.type !== 'setNodeShape') return execute(command);
+        set(execute);
+        return { ok: false, code: 'editor.gesture-active' };
+      });
+    });
+  const refusal = section.getByTestId('shape-refusal');
+  const enter = async (text: string) => {
+    await field(page, 'Sweep').fill(text);
+    await page.keyboard.press('Enter');
+  };
+  await refuseNext();
+  await enter('90');
+  await expect(refusal).toHaveText('editor.gesture-active');
+  await expect(page.getByTestId('property-refusal')).toHaveCount(0);
+  await enter('120');
+  await expect(refusal).toHaveCount(0);
+  await refuseNext();
+  await enter('90');
+  await expect(refusal).toBeVisible();
+  await ok(page, { type: 'setSelection', ids: [] });
+  await ok(page, { type: 'setSelection', ids: [round] });
+  await expect(section).toBeVisible();
+  await expect(refusal).toHaveCount(0);
 });

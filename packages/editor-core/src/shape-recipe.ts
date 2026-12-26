@@ -8,6 +8,9 @@ export type ArcRecipe = Extract<ShapeRecipe, { kind: 'arc' }>;
 /** The values of an arc as the panel and the handles show them. */
 export type ArcValues = Readonly<{ start: number; sweep: number; ratio: number }>;
 
+/** The whole ellipse, as an `ellipse` node draws it (E2). */
+export const WHOLE_ELLIPSE: ArcRecipe = { kind: 'arc', start: 0, sweep: 360, ratio: 0 };
+
 const GRID = 2 ** 30;
 
 /** `value` on the 2^-30 grid, a value and its negative alike (G3). */
