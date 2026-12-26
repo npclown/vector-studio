@@ -287,7 +287,7 @@ function replaceRecord(directory: string, mutate: (record: Record<string, unknow
   writeJson(file, record);
 }
 
-// Each test writes and reads about 40 folders, which a busy Windows runner can stretch past 5 s.
+// Most tests write and read 40 folders, which a busy Windows runner can stretch past 5 s.
 describe('P1 runner aggregate', { timeout: 30_000 }, () => {
   it('recomputes five reference repetitions and takes the maximum raw per-run p95', () => {
     const root = temporaryRoot();

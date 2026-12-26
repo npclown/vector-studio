@@ -66,13 +66,14 @@ The whole suite passed each time: 439 files and 10,331 tests, 4 files and 20 tes
 
 ## Other tests that slow CI machines stopped
 
-Six other unit tests failed in the same weeks at vitest's default limit of 5 s per test, on slow runs only. None of them has a time criterion; the limit only guards against a hang.
+Seven other unit tests are known to have failed in the same weeks at vitest's default limit of 5 s per test, in the runs below. None of them has a time criterion; the limit only guards against a hang.
 
 | Run | Tests |
 | --- | --- |
+| 51812797879 | `v33-svg-import` "fails references that multiply the output past the point budget (V33-C2)" |
 | 51850328439, first attempt | `e30-u5-backend-encode` "issues the calls and bytes of a scene that packs every state afresh" |
 | 51861685391 | `e26-u5c-incremental-derivation` "answers null for sets published by the full oracle and past the log cap"; `v122-property-upkeep` "detach, duplicate, paste, and entering and leaving a set keep the look"; `v124-instance-text` "canvas, hits, bounds, SVG and PDF are those of the changed component" |
-| 51889513555, first attempt | `p1-runner-aggregate` "rejects missing and duplicate top-level repetition identities"; the ten tests of the file, each of which writes and reads about 40 folders of small files, took 19 s together against 0.5 s in the cloud |
+| 51889513555, first attempt | `p1-runner-aggregate` "rejects missing and duplicate top-level repetition identities"; the ten tests of the file, most of which write and read 40 folders of small files, took 19 s together against 0.5 s in the cloud |
 | 51988818228 (this pull request; V75-A06 passed there with 3.23) | the `v122-property-upkeep` test again; `v129-boolean-commands` "after a create it leaves the path of E41, for random shapes" |
 
-`e30-u5-backend-encode` had got a limit of 30 s before this item. The other five have it now (for `p1-runner-aggregate` the whole file); no assertion changed. The default stays 5 s.
+`v33-svg-import` (#702) and `e30-u5-backend-encode` (#710) had got a limit of 30 s before this item. The other five have it now (for `p1-runner-aggregate` the whole file); no assertion changed. The default stays 5 s. In the two loaded jobs above further tests passed it (in `v131-shape-model`, `v131-shape-ui`, `v64-staged-pipelines`, `v32-u2a-image-table`, `m6a-model` and `v129-boolean-hits`); none of them did in an ordinary run seen here, so they are unchanged.
