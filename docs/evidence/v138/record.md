@@ -16,4 +16,11 @@ Linux container, no GPU, Node 24.22.1, on main f8996715.
 
 After the review's changes: `typecheck`, lint of the changed files, `pnpm build`, the V-39, V-88, V-138 and m8 unit files (299 passed) and `pnpm test:v39-styles` (9 passed) again; the whole unit suite runs in CI.
 
-NOT RUN in the cloud: headed Chrome and Edge, where A04 also reads the canvas, and the m8 suite of A15. Both belong to the main PC.
+## U1 (aliases), main PC, headed Chrome and Edge, 2026-12-28 KST
+
+At 81f4bc49, 06:27:38 to 06:30:14 KST, as reported by the main PC's session: 54 passed, 0 failed, no repeats. The only difference from the commit was port 4196 instead of 4194 in the Playwright configs, since the user's editor holds 4194. Nothing was run on the base commit.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `pnpm test:v39-styles` | A04 (the canvas is read too), A15 | 18 passed over 4 spec files, `v138-aliases.spec.ts` included |
+| `pnpm test:m8-next-host`, with the usual `M8_N3_BASELINE` | A15 | 36 passed |
