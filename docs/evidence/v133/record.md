@@ -44,14 +44,14 @@ Windows, headed Chrome and Edge, head cbf83370 against base 79d5f53b.
 | m6a, m6b, m6c rest, m6c typing | 26, 38, 100, 8 | 0 |
 | m7, m8 | 4, 36 | 0 |
 
-### The two failures: `tests/gpu/e3-a04-readback.spec.ts`, INCONCLUSIVE
+### The two failures: `tests/gpu/e3-a04-readback.spec.ts`, INCONCLUSIVE on the main PC, passed on the laptop
 
 - It is one test, "E3-U4 GPU model check and E3-PC12", in both browsers. It gave no result: `page.evaluate` stopped with "Execution context was destroyed, most likely because of a navigation" at line 127, after 34.5 minutes in Chrome and 29.3 in Edge.
 - Alone on the base 79d5f53b it stops the same way in both browsers, after about 25.5 minutes with at least 9 GB of memory free. So the stop does not come from this change. Its cause was not found then, and there is no complete result of this test on the main PC for the head or the base.
 - What the change could affect there, by reading: the test's shader is `MESH_FILL_SHADER`, and neither it, `packages/geometry-*`, the playground page nor the test's own files changed. Of the modules the test loads, `contracts/src/scene.ts`, `paint-records.ts`, `scene-validation.ts` and `text-atlas.ts` in `renderer-core` changed, only in the gradient kinds they name; the test's cases hold no gradient.
 - On the laptop, where this test passed on 2026-11-10 with a 12 GB Node heap ([E41 exit record](../e41/exit-2026-11-10.md)), it stopped the same way at b3c8b6f6 on 2026-12-27. Chrome there refuses an answer that is too large. On the main PC that cause is inferred from the same message. The repair is in the [V-139 record](../v139/record.md).
 
-A05 stays open for this one test; the exception to merge before it is in the [contract's record](../../plans/viz-v133-angular-diamond-gradients-contract.md#13-record).
+The full set then passed on the laptop in Chrome and Edge on 2026-12-27, at main b3c8b6f6, which holds U1, with the repaired test as an untracked copy ([V-139 record](../v139/record.md#full-set-on-the-laptop)). A05 is closed on that, with the departure that this one test ran on the laptop and not on the main PC; the decision is in the [contract's record](../../plans/viz-v133-angular-diamond-gradients-contract.md#13-record).
 
 ## U2, cloud, 2026-12-27
 
