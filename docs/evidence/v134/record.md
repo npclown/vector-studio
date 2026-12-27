@@ -104,3 +104,50 @@ Windows, headed Chrome and Edge, head 32e9d85e, 01:25:22 to 01:47:34 KST: `pnpm 
 | A06, JPEG by V72-A01's rule | flat blocks 4.00/255, means 2.04/255 | 6 and 16 |
 
 The PDF files, one set from each browser, were compared in the container (`tooling/compare-export-pdf.py`, pypdfium2 5.16.0), since the PC has no Python: **28 of 28 scenes pass in both sets**; `adjusted-images` 10.0/255, the two pages of `adjusted-pages` 1.0 and 2.0/255 (A06, limit 16).
+
+## U3, cloud, 2026-12-28
+
+Linux container, no GPU: Chromium from Playwright on SwiftShader, headless. Branch on U2's head 4f6653fd; it was brought onto `main` with U2 (6ba3f84a) after these runs.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `vitest run tests/unit/v134-adjust-ui.test.ts` | A09, but the filter on the crop picture, which A10 reads | 11 passed |
+| `pnpm test:v134-image-adjust` | A10 | 3 passed: the canvas against `adjustColor` at most 0.50/255 (limit 2) for each field at 60 and -60, M1 to M3 and after a reload; the PNG from the panel 1.09, its SVG as Chromium draws it 1.76 (limit 6); the crop picture 1.38 and the thumbnail 1.76 (limit 6) |
+| `pnpm run test:unit` | A11, nothing else moved | 10,641 passed, 20 skipped, before the review's corrections; after them the 19 files on the panel, the crop, images on instances and the public exports, 408 passed |
+| `pnpm test:v83-image-crop`, `test:v68-instance-image`, `test:v62-panel-names`, `test:v92-number-fields` | nothing else moved | 1, 1, 5 and 5 passed |
+
+![The panel with the seven adjustment fields under an image fill, and the first of three images adjusted](panel.png)
+
+![Crop mode on the adjusted image: the faint part outside the shape has the colours of the part inside](crop-mode.png)
+
+A10 in headed Chrome and Edge is in the next section.
+
+## U3, main PC, 2026-12-28
+
+Windows, headed Chrome and Edge, head ddae1bac, 06:13:00 to 06:16:31 KST: **66 passed, 0 failed**, no repeats. The only difference from the commit was the port in the Playwright configurations (4196 instead of 4194, where the user's editor runs). Nothing was run on the base.
+
+| Suite | Passed, both browsers together |
+| --- | --- |
+| `pnpm test:v134-image-adjust` (A10) | 6 |
+| `test:v83-image-crop` | 2 |
+| `test:v68-instance-image` | 2 |
+| `test:v62-panel-names` | 10 |
+| `test:v92-number-fields` | 10 |
+| m8-next-host, against the M8-A14 baseline | 36 |
+
+The readings of A10 are the same in both browsers ([all lines](u3-main-pc-lines.txt)). The passed counts are as the PC session reported them; no test log is kept.
+
+| Reading | Worst | Limit |
+| --- | --- | --- |
+| Canvas against `adjustColor`: each field at 60 and -60 | 0.90/255 (temperature and tint) | 2 |
+| Canvas after each undo and after "Reset adjustments" | 0.40/255 | 2 |
+| Canvas, M3; three sets of values, the file chosen again, read back | 0.84/255; 0.88/255 each | 2 |
+| Crop mode, inside the shape | 0.84/255 (M3) | 6 (the test holds both parts to one limit) |
+| Crop mode, the faint picture outside it | 1.38/255 (a value typed in the mode) | 6 |
+| Thumbnail | 1.76/255 | 6 |
+| PNG from the panel | 1.09/255 | 2 |
+| SVG from the panel, as each browser draws it | 1.81/255 (the instance's override) | 6 |
+
+The test looks only at the header of the panel's PDF and at its three images, not at its colours; those are A06's. The screenshots of the panel, crop mode and the instance's override were looked at; the last one is below. Shadows, the seventh field, stands alone in its row and is as wide as the panel; it was left so.
+
+![An instance with its own image values under "Layer overrides", in Edge](override-edge.png)

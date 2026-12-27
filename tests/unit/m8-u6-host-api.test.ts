@@ -261,6 +261,8 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'EditorToolbarProps',
     // V-30 (export).
     'ExportPanel',
+    // V-134 (image adjustments).
+    'ImageAdjustFilter',
     // V-106 (the host's commands in the command search).
     'HostCommand',
     // V-33 (SVG import).

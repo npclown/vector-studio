@@ -38,6 +38,8 @@ const OWN_VALUES = [
   'EditorToolbar',
   // V-30 (export).
   'ExportPanel',
+  // V-134 (image adjustments).
+  'ImageAdjustFilter',
   // V-33 (SVG import).
   'ImportPanel',
   'LayerTree',

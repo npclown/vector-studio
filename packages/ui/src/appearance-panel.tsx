@@ -3,6 +3,7 @@ import {
   useEditorCommands,
   useEditorSelector,
   type FillPaint,
+  type ImageAdjust,
   type ImageAsset,
   type BlendMode,
   type Command,
@@ -19,6 +20,7 @@ import {
 import {
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -27,6 +29,8 @@ import {
 } from 'react';
 import {
   addStop,
+  adjustCommand,
+  adjustText,
   colorHex,
   common,
   cropZoomCommand,
@@ -34,6 +38,7 @@ import {
   dashText,
   fillPaintOf,
   idsTaking,
+  IMAGE_ADJUST_VALUES,
   IMAGE_SCALE_MODE_LABELS,
   IMAGE_SCALE_MODES,
   imageModeCommand,
@@ -86,6 +91,7 @@ import {
   TextField,
 } from './fields.js';
 import { NUMBERS, stopOffsetRule } from './number-input.js';
+import { ImageAdjustFilter } from './image-adjust.js';
 import { chooseImageAsset } from './image-choice.js';
 import {
   addFillCommand,
@@ -316,6 +322,8 @@ type GradientToggles = (kind: 'fill' | 'stroke', index: number) => GradientToggl
 export type ImageSupport = Readonly<{
   /** The nodes the image fill commands address. */
   ids: readonly string[];
+  /** What the fields edit, as `TextField`'s `identity`; default the `ids`. */
+  identity?: string;
   /** The document's image table, for the thumbnail. */
   images: Readonly<Record<string, ImageAsset>> | undefined;
   /** Opens the file chooser and sets the chosen image as the fill; call it from a click. */
@@ -351,10 +359,51 @@ function useThumbnailUrl(
   return url;
 }
 
+/** The small picture of an image fill, in the panel with the fill's adjustments (V134-P3). */
+function Thumbnail({
+  testId,
+  alt,
+  src,
+  adjust,
+}: {
+  testId: string;
+  alt: string;
+  src: string | null;
+  adjust: ImageAdjust | undefined;
+}) {
+  const plain = useContext(PlainFields);
+  const id = useId();
+  const background = '#8883';
+  const filter = adjust === undefined ? {} : { filter: `url("#${id}")` };
+  const picture = (
+    <img
+      data-testid={testId}
+      alt={alt}
+      src={src ?? undefined}
+      width={32}
+      height={32}
+      style={{ objectFit: 'contain', ...(plain ? { background } : filter) }}
+    />
+  );
+  if (plain) return picture;
+  // The backdrop is not the image's own element, whose filter would change it too.
+  return (
+    <span style={{ display: 'flex', background }}>
+      {adjust !== undefined && (
+        <svg aria-hidden="true" width={0} height={0} style={{ position: 'absolute' }}>
+          <ImageAdjustFilter id={id} adjust={adjust} />
+        </svg>
+      )}
+      {picture}
+    </span>
+  );
+}
+
 /**
  * The image fill's controls (V32-H3): a thumbnail of the first selected image, "Choose image…",
  * the scale mode and, for Tile, the scale in percent (100 is the image's own size). For Fill
- * (V83-U2) the zoom in percent, "Crop image" and, with a crop, "Reset crop".
+ * (V83-U2) the zoom in percent, "Crop image" and, with a crop, "Reset crop". Then the adjustments
+ * (V134-P1), except in the aside.
  */
 export function ImageControls({
   paints,
@@ -379,13 +428,11 @@ export function ImageControls({
     <>
       <Row>
         {lead !== null && Object.hasOwn(image.images ?? {}, lead.image) && (
-          <img
-            data-testid={`${slug}-image-thumbnail`}
+          <Thumbnail
+            testId={`${slug}-image-thumbnail`}
             alt={`${prefix} image`}
-            src={src ?? undefined}
-            width={32}
-            height={32}
-            style={{ objectFit: 'contain', background: '#8883' }}
+            src={src}
+            adjust={lead.adjust}
           />
         )}
         <button type="button" data-testid={`${slug}-image-choose`} onClick={() => image.choose()}>
@@ -455,7 +502,62 @@ export function ImageControls({
             )}
           </Row>
         )}
+      {!plain && <AdjustControls paints={paints} image={image} prefix={prefix} />}
     </>
+  );
+}
+
+/**
+ * V134-P1: the adjustments of the selected images, in percent (0 leaves the image as it is), and
+ * "Reset adjustments".
+ */
+function AdjustControls({
+  paints,
+  image,
+  prefix,
+}: {
+  paints: readonly (FillPaint | null)[];
+  image: ImageSupport;
+  prefix: string;
+}) {
+  const start = prefix === 'Fill' ? 'Image' : `${prefix} image`;
+  const adjusts = paints.map((paint) => (isImagePaint(paint) ? paint.adjust : undefined));
+  return (
+    <div role="group" aria-label={`${start} adjustments`} style={{ marginTop: 8 }}>
+      <span aria-hidden="true">Adjust</span>
+      <Row end>
+        {IMAGE_ADJUST_VALUES.map((key) => {
+          const values = new Set(adjusts.map((adjust) => adjust?.[key] ?? 0));
+          return (
+            <TextField
+              key={key}
+              identity={image.identity ?? image.ids.join(' ')}
+              label={`${start} ${key}`}
+              number={NUMBERS.imageAdjust}
+              caption={key[0]!.toUpperCase() + key.slice(1)}
+              suffix="%"
+              value={values.size === 1 ? adjustText([...values][0]!) : null}
+              commit={(text) => {
+                const command = adjustCommand(image.ids, key, text);
+                return command !== null && image.run(command);
+              }}
+            />
+          );
+        })}
+      </Row>
+      <Row>
+        <button
+          type="button"
+          data-testid={`${prefix.toLowerCase().replaceAll(' ', '-')}-image-adjust-reset`}
+          disabled={adjusts.every((adjust) => adjust === undefined)}
+          onClick={() =>
+            void image.run({ type: 'setImagePaint', ids: [...image.ids], adjust: null })
+          }
+        >
+          Reset adjustments
+        </button>
+      </Row>
+    </div>
   );
 }
 

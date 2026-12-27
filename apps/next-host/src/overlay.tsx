@@ -14,7 +14,7 @@ import type {
 import { degreesLabel, nodePageCorners } from './m2-geometry';
 import { pathMarkers, pathOutline } from './m3-path-overlay';
 import { penPreview } from './v25-pen-preview';
-import { ImageCropShapes } from './v83-image-crop';
+import { croppedAdjust, ImageCropShapes } from './v83-image-crop';
 import { GradientShapes } from './v91-gradient-handles';
 import { DistanceShapes } from './v100-distances';
 import { CornerHandleShapes } from './v107-corner-handles';
@@ -504,6 +504,7 @@ export function SelectionOverlay({
         <ImageCropShapes
           overlay={imageCrop}
           asset={snapshot.document.images?.[imageCrop.image]}
+          adjust={croppedAdjust(snapshot.document.nodes[imageCrop.id])}
           camera={snapshot.viewport}
           width={width}
           height={height}

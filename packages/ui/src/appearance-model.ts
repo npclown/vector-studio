@@ -6,6 +6,7 @@ import type {
   FillPaint,
   Gradient,
   GradientSpread,
+  ImageAdjust,
   ImageAsset,
   ImagePaint,
   ImageScaleMode,
@@ -496,6 +497,31 @@ export function cropZoomCommand(ids: readonly string[], text: string): Command |
   const percent = parseNumber(text, CROP_PERCENT_MIN, CROP_PERCENT_MAX);
   if (percent === null) return null;
   return { type: 'setImagePaint', ids: [...ids], crop: { zoom: percent / 100 } };
+}
+
+/** V134-P1: the values of an image's adjustment, in the panel's order. */
+export const IMAGE_ADJUST_VALUES = [
+  'exposure',
+  'contrast',
+  'saturation',
+  'temperature',
+  'tint',
+  'highlights',
+  'shadows',
+] as const satisfies readonly (keyof ImageAdjust)[];
+
+/** A value of an adjustment (-1 to 1) as its field shows it: in percent, with one decimal. */
+export const adjustText = (value: number): string => numberText(Math.round(value * 1000) / 10);
+
+/** V134-P1: the `setImagePaint` of an adjustment field's edit over `ids`; null for other text. */
+export function adjustCommand(
+  ids: readonly string[],
+  key: keyof ImageAdjust,
+  text: string,
+): Command | null {
+  const percent = parseNumber(text, -100, 100);
+  if (percent === null) return null;
+  return { type: 'setImagePaint', ids: [...ids], adjust: { [key]: percent / 100 } };
 }
 
 /**

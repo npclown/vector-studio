@@ -298,6 +298,8 @@ describe('V62-A1 visible names', () => {
       'Layer opacity',
       'Layer fill scale mode',
       'Layer fill tile scale',
+      'Image exposure',
+      'Layer fill image shadows',
       'Canvas grid opacity',
     ]) {
       expect(labels, label).toContain(label);
