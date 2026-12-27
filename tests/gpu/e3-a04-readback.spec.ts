@@ -17,6 +17,7 @@ import {
   readbackPayload,
   type ModelCheck,
   type ReadbackPayload,
+  type ReadbackResult,
 } from '../geometry/e3-a04/readback.js';
 
 declare global {
@@ -52,8 +53,33 @@ const wasmPath = path.resolve(
     '.tools/geometry-build/wasm32-unknown-unknown/release/vector_studio_geometry_kernel.wasm',
 );
 
-/** Draws per page call: bounds the payload and the page's buffers. */
+/** Cases per payload and check; CALL_POINTS bounds the page calls. */
 const CHUNK = 64;
+
+/**
+ * Points per page call. Chrome refuses a result that is too large ("Object is too large to be
+ * returned by value"), which Playwright reports as a destroyed execution context. Chrome 159
+ * returned 750,000 points and refused 1,000,000, so this leaves room; the largest single draw has
+ * 125,312 (docs/evidence/v139/record.md).
+ */
+const CALL_POINTS = 250_000;
+
+/** Consecutive draws of at most CALL_POINTS points together; a larger draw goes alone. */
+function* calls<T extends { offsets: readonly number[] }>(draws: readonly T[]): Generator<T[]> {
+  let call: T[] = [];
+  let points = 0;
+  for (const draw of draws) {
+    const n = draw.offsets.length / 2;
+    if (call.length > 0 && points + n > CALL_POINTS) {
+      yield call;
+      call = [];
+      points = 0;
+    }
+    call.push(draw);
+    points += n;
+  }
+  if (call.length > 0) yield call;
+}
 
 function* chunks(cases: Iterable<A04Case>): Generator<A04Case[]> {
   let chunk: A04Case[] = [];
@@ -124,11 +150,18 @@ test('E3-U4 GPU model check and E3-PC12', async ({ browser, page }, info) => {
       offsets: d.offsets,
       ...(d.clip ? { indices: d.indices } : {}),
     }));
-    const readback = await page.evaluate(
-      ({ shader, draws }) => window.__vectorStudioE3A04Readback.run(shader, draws),
-      { shader: payload.shader, draws },
-    );
-    const result = { ...readback, adapter: status.adapter };
+    const results: ReadbackResult[] = [];
+    let pageShaderSha256 = payload.shaderSha256;
+    for (const call of calls(draws)) {
+      const readback = await page.evaluate(
+        ({ shader, draws }) => window.__vectorStudioE3A04Readback.run(shader, draws),
+        { shader: payload.shader, draws: call },
+      );
+      // A call whose shader differs is kept, so modelCheck reports it whichever call it was.
+      if (readback.shaderSha256 !== payload.shaderSha256) pageShaderSha256 = readback.shaderSha256;
+      results.push(...readback.results);
+    }
+    const result = { shaderSha256: pageShaderSha256, results, adapter: status.adapter };
     const check = modelCheck(payload, result);
     // E3-PC12 on the real readback: the middle point of the first draw moved to p* + 2β.
     pc12 ??= modelCheck(

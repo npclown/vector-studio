@@ -47,9 +47,9 @@ Windows, headed Chrome and Edge, head cbf83370 against base 79d5f53b.
 ### The two failures: `tests/gpu/e3-a04-readback.spec.ts`, INCONCLUSIVE
 
 - It is one test, "E3-U4 GPU model check and E3-PC12", in both browsers. It gave no result: `page.evaluate` stopped with "Execution context was destroyed, most likely because of a navigation" at line 127, after 34.5 minutes in Chrome and 29.3 in Edge.
-- Alone on the base 79d5f53b it stops the same way in both browsers, after about 25.5 minutes with at least 9 GB of memory free. So the stop does not come from this change. Its cause was not found, and there is no complete result of this test on the main PC for the head or the base.
+- Alone on the base 79d5f53b it stops the same way in both browsers, after about 25.5 minutes with at least 9 GB of memory free. So the stop does not come from this change. Its cause was not found then, and there is no complete result of this test on the main PC for the head or the base.
 - What the change could affect there, by reading: the test's shader is `MESH_FILL_SHADER`, and neither it, `packages/geometry-*`, the playground page nor the test's own files changed. Of the modules the test loads, `contracts/src/scene.ts`, `paint-records.ts`, `scene-validation.ts` and `text-atlas.ts` in `renderer-core` changed, only in the gradient kinds they name; the test's cases hold no gradient.
-- A run on the laptop, where this test passed on 2026-11-10 with a 12 GB Node heap ([E41 exit record](../e41/exit-2026-11-10.md)), is NOT RUN yet.
+- On the laptop, where this test passed on 2026-11-10 with a 12 GB Node heap ([E41 exit record](../e41/exit-2026-11-10.md)), it stopped the same way at b3c8b6f6 on 2026-12-27. Chrome there refuses an answer that is too large. On the main PC that cause is inferred from the same message. The repair is in the [V-139 record](../v139/record.md).
 
 A05 stays open for this one test; the exception to merge before it is in the [contract's record](../../plans/viz-v133-angular-diamond-gradients-contract.md#13-record).
 
