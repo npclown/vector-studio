@@ -68,7 +68,7 @@ async function runtimeKeys(dir: string): Promise<string[]> {
   return Object.keys(module).sort();
 }
 
-describe('M8-A02 react re-exports the editor-core types and one value (M8-T2, T3)', () => {
+describe('M8-A02 react re-exports the editor-core types and few values (M8-T2, T3)', () => {
   const reach = computeReach(REACT);
   const reachedTypes = reach.names.filter((name) => name.viaType || (name.root && name.isType));
   const exported = new Map(reach.exports.map((entry) => [entry.name, entry]));
@@ -127,7 +127,7 @@ describe('M8-A02 react re-exports the editor-core types and one value (M8-T2, T3
     expect(compileConsumer(source)).toEqual([]);
   });
 
-  it('re-exports no editor-core value other than extensionCommand, not even as a type', () => {
+  it('re-exports no editor-core value but extensionCommand and the pure helpers, resolvedVariableValue among them, not even as a type', () => {
     for (const value of [
       'createEditor',
       'starExtension',
@@ -148,7 +148,7 @@ describe('M8-A02 react re-exports the editor-core types and one value (M8-T2, T3
     }
   });
 
-  it('has the P5 runtime exports plus the section 3 hooks and extensionCommand', async () => {
+  it('has the P5 runtime exports, the section 3 hooks, extensionCommand and the pure helpers', async () => {
     expect(await runtimeKeys(REACT)).toEqual([
       'EditorCanvas',
       'EditorProvider',
@@ -176,6 +176,8 @@ describe('M8-A02 react re-exports the editor-core types and one value (M8-T2, T3
       'placeImagesFromPicker',
       'raiseImageNotice',
       'readImageHeader',
+      // V-138 (variable aliases, A-S2).
+      'resolvedVariableValue',
       // V-131 (polygons and arcs, S5).
       'shownArc',
       'splitOverridePath',
@@ -201,6 +203,7 @@ describe('M8-A02 react re-exports the editor-core types and one value (M8-T2, T3
       'extensionCommand',
       'imageAdjustCoefficients',
       'overridePath',
+      'resolvedVariableValue',
       'shownArc',
       'splitOverridePath',
       'withShownArc',

@@ -1,11 +1,10 @@
-import { BINDING_KEYS } from './bindings.js';
+import { BINDING_KEYS, isVariableAlias } from './bindings.js';
 import { REVISION_RULES, requiredRevision, type RevisionRule } from './format-revision.js';
 import { storedAdjust } from './image-adjust.js';
 import { LIMIT_KEYS } from './layout-limits.js';
 import { textTraitsOf } from './text-style.js';
 import type {
   BooleanNodeV6,
-  Color,
   VariableSet,
   Dash,
   DocumentV8,
@@ -285,8 +284,14 @@ function variableSet(value: VariableSet): Ordered {
         Object.keys(item.values)
           .sort(compareCodeUnits)
           .map((key) => {
-            const entry = (item.values as Readonly<Record<string, Color | number>>)[key]!;
-            return [key, typeof entry === 'number' ? entry : color(entry)];
+            const entry = item.values[key]!;
+            const written =
+              typeof entry === 'number'
+                ? entry
+                : isVariableAlias(entry)
+                  ? { alias: entry.alias }
+                  : color(entry);
+            return [key, written] as const;
           }),
       ),
     })),

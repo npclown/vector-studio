@@ -112,15 +112,17 @@ export function BindingChip({ testId, state }: { testId: string; state: BindingS
  * button), `<testId>-menu`, `<testId>-option-<n>` (from 1), `<testId>-create`, `<testId>-detach`.
  * V88-U3: with `update` and an option, `Update a style` replaces the items with its heading, the
  * same options and `Back`; a choice there updates that style. Test IDs `<testId>-update`,
- * `<testId>-update-<n>`, `<testId>-update-back`.
+ * `<testId>-update-<n>`, `<testId>-update-back`. V138-A-U1: a `heading` of its own names the menu.
  */
 export function BindMenu({
   label,
   testId,
-  options,
+  buttonTestId = `${testId}-bind`,
+  options: offered,
   bound,
   disabled = false,
   onLeaveTextEdit,
+  heading,
   empty = 'No variables',
   bind,
   create,
@@ -129,7 +131,9 @@ export function BindMenu({
   /** The button's name: `Fill style`, `Opacity variable`, … */
   label: string;
   testId: string;
-  options: readonly BindOption[];
+  buttonTestId?: string;
+  /** The choices, or how to find them once the menu opens. */
+  options: readonly BindOption[] | (() => readonly BindOption[]);
   /** Whether some written node is bound, so `Detach` is offered. */
   bound: boolean;
   disabled?: boolean;
@@ -138,6 +142,8 @@ export function BindMenu({
    * selection kept. Its menu is not part of it: opening the menu, which binds whole nodes, runs this.
    */
   onLeaveTextEdit?: () => void;
+  /** What the menu's items do, shown above them. */
+  heading?: string;
   /** What a menu without any item says. */
   empty?: string;
   /** Binds the row to a choice, or with null detaches it. */
@@ -149,6 +155,7 @@ export function BindMenu({
 }) {
   const [open, setOpen] = useState(false);
   const [picking, setPicking] = useState(false);
+  const options = typeof offered !== 'function' ? offered : open ? offered() : [];
   /** The list of styles to update shows in place of the menu's items. */
   const updating = picking && update !== undefined && options.length > 0;
   /** `Back` was used, so focus returns to `Update a style`. */
@@ -227,6 +234,7 @@ export function BindMenu({
     if (next === null || !box.current?.contains(next)) setOpen(false);
   };
   const headingId = useId();
+  const title = updating ? update.heading : heading;
   const nothing = options.length === 0 && create === undefined && !bound;
   return (
     <span
@@ -252,7 +260,7 @@ export function BindMenu({
         title={label}
         aria-haspopup="menu"
         aria-expanded={open}
-        data-testid={`${testId}-bind`}
+        data-testid={buttonTestId}
         disabled={disabled}
         {...(onLeaveTextEdit === undefined ? {} : textEditButton(onLeaveTextEdit))}
         onClick={(event) => {
@@ -278,7 +286,7 @@ export function BindMenu({
       {open && (
         <div
           role="menu"
-          aria-labelledby={updating ? headingId : buttonId}
+          aria-labelledby={title === undefined ? buttonId : headingId}
           data-testid={`${testId}-menu`}
           style={{
             // Before the first measurement (and in server markup) it sits under the button.
@@ -296,9 +304,9 @@ export function BindMenu({
             boxShadow: '0 4px 12px rgba(0, 0, 0, 0.2)',
           }}
         >
-          {updating && (
+          {title !== undefined && (
             <span id={headingId} style={{ padding: 4, opacity: 0.7 }}>
-              {update.heading}
+              {title}
             </span>
           )}
           {nothing && <span style={{ padding: 4, opacity: 0.7 }}>{empty}</span>}

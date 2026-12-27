@@ -28,10 +28,14 @@ import {
   TEXT_WEIGHT_NAMES,
   TEXT_WEIGHTS,
 } from './property-model.js';
+import { BindingChip, BindMenu } from './style-controls.js';
 import {
   addEffectStyleCommand,
   addTextStyleCommand,
   effectsText,
+  linkCommand,
+  linkOptions,
+  linkState,
   NEW_STYLE_PAINT,
   nextModeName,
   nextStyleName,
@@ -39,6 +43,7 @@ import {
   paintCss,
   tablesOfDocument,
   typographyText,
+  type StyleTables,
 } from './styles-model.js';
 
 // V-39 contract (docs/plans/viz-v39-styles-variables-contract.md), U4: the Local styles panel.
@@ -54,6 +59,41 @@ const SWATCH = {
   border: '1px solid rgba(128, 128, 128, 0.6)',
   flex: 'none',
 } as const;
+
+/**
+ * One variable's value in one mode (U4): a colour well or a number field, or the chip of the
+ * variable it uses, then the button that links it to another variable (V138-A-U1).
+ */
+function ValueCell({
+  tables,
+  ...cell
+}: Parameters<typeof ValueField>[0] & { tables: StyleTables }) {
+  const { variable, mode, modeIndex, index, run } = cell;
+  const state = linkState(tables, variable, mode);
+  const testId = `variable-${index}-link-${mode}`;
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+      {state.state === 'none' ? (
+        <ValueField {...cell} />
+      ) : (
+        <BindingChip testId={testId} state={state} />
+      )}
+      <BindMenu
+        label={`Variable ${index} mode ${modeIndex} link`}
+        testId={testId}
+        buttonTestId={testId}
+        heading="Use a variable"
+        empty="No other variables"
+        options={() => linkOptions(tables, variable, mode)}
+        bound={state.state !== 'none'}
+        bind={(ref) => {
+          const command = linkCommand(tables, variable, mode, ref);
+          if (command !== null) run(command);
+        }}
+      />
+    </span>
+  );
+}
 
 /** The value control of one variable in one mode: a colour well or a number field. */
 function ValueField({
@@ -498,8 +538,9 @@ export function StylesPanel() {
                 {variable.type}
               </span>
               {modes.map((mode, m) => (
-                <ValueField
+                <ValueCell
                   key={mode.id}
+                  tables={tables}
                   variable={variable}
                   mode={mode.id}
                   modeIndex={m + 1}

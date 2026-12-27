@@ -1,3 +1,4 @@
+import { isVariableAlias } from './bindings.js';
 import { storedAdjust } from './image-adjust.js';
 import { isOverridePath } from './override-path.js';
 import type { DocumentV8, Fill, FillPaint, NodeOverride, TextRun } from './types.js';
@@ -12,7 +13,7 @@ import type { DocumentV8, Fill, FillPaint, NodeOverride, TextRun } from './types
  * before it would refuse (a new key, a new value, a wider range, a new node type) raises this by
  * one and adds its entry to `REVISION_RULES`, in the same change (V121-F4).
  */
-export const FORMAT_REVISION = 10;
+export const FORMAT_REVISION = 11;
 
 /** One addition to the format: its revision, its plan item, and whether a document uses it. */
 export type RevisionRule = Readonly<{
@@ -164,6 +165,13 @@ function holdsAdjust({ nodes }: DocumentV8): boolean {
   return false;
 }
 
+/** V138-A-S3: whether a variable's value refers to another variable. */
+function holdsAlias({ variables }: DocumentV8): boolean {
+  return (
+    variables?.items.some(({ values }) => Object.values(values).some(isVariableAlias)) === true
+  );
+}
+
 /** V121-F4: one entry per revision above 1, in order. */
 export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 2, item: 'V-122 nested instance', uses: holdsNestedInstance },
@@ -175,6 +183,7 @@ export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 8, item: 'V-131 shape recipe', uses: holdsShape },
   { revision: 9, item: 'V-133 gradient kinds', uses: holdsGradientKind },
   { revision: 10, item: 'V-134 image adjustments', uses: holdsAdjust },
+  { revision: 11, item: 'V-138 variable aliases', uses: holdsAlias },
 ];
 
 /** V121-F2: the lowest revision a reader needs for `document`; 1 when it uses no addition. */
