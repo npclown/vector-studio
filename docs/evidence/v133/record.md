@@ -107,3 +107,22 @@ Linux container, Node 24.22.1, no GPU: Chromium from Playwright, SwiftShader for
 - The screenshots of `test:v133-gradients` were looked at: the ring, the line, the stems and the squares can be told apart on a green, a white and a black layer, for both kinds; so can the two swatches in the Local styles panel.
 - The spec reads the SVG's marks and the PDF's header alone: how those files draw is A08's and A09's.
 - After the reviews, with the diamond swatch's lower layer (R2 amended) and three more tests of the handles: the V-133, V-91, V-62 and V-39 unit files, `pnpm build` and `pnpm test:v133-gradients` were run again and pass; the numbers above are those of 2791828f.
+
+## U3, main PC, 2026-12-27
+
+Headed Chrome and Edge at fad8f43d, `--trace off`, 09:23:09 to 09:29:37 KST: 100 passed, 2 failed.
+
+| Suite | Passed, both browsers |
+| --- | --- |
+| `test:v133-gradients` (A12) | 8 of 8 |
+| `test:v91-gradient-handles` | 8 of 8 |
+| `test:v85-text-gradient` | 6 of 6 |
+| `test:v62-panel-names` | 10 of 10 |
+| `test:v77-no-colour` | 4 of 6 |
+| `test:v39-styles` | 16 of 16 |
+| `test:m4-next-host` | 10 of 10 |
+| `test:m8-next-host` | 36 of 36 |
+
+- The two failures are one test in both browsers, V77-A5 (`tests/v77-no-colour/v77-no-colour.spec.ts`): the darkest pixel of the covered colour picker is 117, expected at least 118. A repeat reads 117 again, and so does a build of d762b948, which is main 82d4eef8 with #735 and without U3. So it does not come from U3; the cause is not known, and V-137 looks for it.
+- Six of the Chrome screenshots were looked at on the PC: the ring, the line and the squares are visible on the white layer for both kinds, "Spread" shows for the diamond only, and two stops at one position show the upper marker alone.
+- The branch was then synced with main b3c8b6f6 (#735). Its two changes in product code are the alpha option of the image decode in `export-painter.ts` and a comment in `image-source.ts`; none of these suites exports an image, so the run stands for the synced branch.
