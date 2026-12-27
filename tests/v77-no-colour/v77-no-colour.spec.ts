@@ -19,6 +19,10 @@ const IMAGE = {
 } as const;
 /** The cover's line, #767676. */
 const LINE = 0x76;
+/** The same line where the picker is disabled: at 40 % over the panel's white, 200.2. */
+const PALE_LINE = 200;
+/** What a CSS gradient, which draws the line, may lose where the browser draws on a GPU (V-137). */
+const GRADIENT_LOSS = 1;
 const SHOTS = process.env.V77_SHOTS;
 
 async function ok(page: Page, command: Command): Promise<readonly string[]> {
@@ -80,7 +84,9 @@ test('V77-A5 the picker over an image layer is covered until a colour is picked'
   await expect(field).toHaveAttribute('placeholder', 'Image');
   await expect(cover).toBeVisible();
   await page.mouse.move(0, 0);
-  expect(await darkest(page, await picker.screenshot())).toBeGreaterThanOrEqual(LINE);
+  expect(await darkest(page, await picker.screenshot())).toBeGreaterThanOrEqual(
+    LINE - GRADIENT_LOSS,
+  );
   if (SHOTS !== undefined) {
     await page
       .getByTestId('layer-controls')
@@ -160,7 +166,9 @@ test('V77-A5 the disabled picker for texts of two colours is covered', async ({ 
   await expect(picker).toBeDisabled();
   await expect(page.getByTestId('text-colour-picker-none')).toBeVisible();
   await page.mouse.move(0, 0);
-  expect(await darkest(page, await picker.screenshot())).toBeGreaterThanOrEqual(LINE);
+  expect(await darkest(page, await picker.screenshot())).toBeGreaterThanOrEqual(
+    PALE_LINE - GRADIENT_LOSS,
+  );
 });
 
 test('V77-A3 a colour written over runs of one colour and two alphas is opaque', async ({

@@ -123,6 +123,6 @@ Headed Chrome and Edge at fad8f43d, `--trace off`, 09:23:09 to 09:29:37 KST: 100
 | `test:m4-next-host` | 10 of 10 |
 | `test:m8-next-host` | 36 of 36 |
 
-- The two failures are one test in both browsers, V77-A5 (`tests/v77-no-colour/v77-no-colour.spec.ts`): the darkest pixel of the covered colour picker is 117, expected at least 118. A repeat reads 117 again, and so does a build of d762b948, which is main 82d4eef8 with #735 and without U3. So it does not come from U3; the cause is not known, and V-137 looks for it.
+- The two failures are one test in both browsers, V77-A5 (`tests/v77-no-colour/v77-no-colour.spec.ts`): the darkest pixel of the covered colour picker is 117, expected at least 118. A repeat reads 117 again, and so does a build of d762b948, which is main 82d4eef8 with #735 and without U3. So it does not come from U3; the cause is the browser's drawing of CSS gradients on the GPU ([V-137's record](../v77/gradient-rounding.md)).
 - Six of the Chrome screenshots were looked at on the PC: the ring, the line and the squares are visible on the white layer for both kinds, "Spread" shows for the diamond only, and two stops at one position show the upper marker alone.
 - The branch was then synced with main b3c8b6f6 (#735). Its two changes in product code are the alpha option of the image decode in `export-painter.ts` and a comment in `image-source.ts`; none of these suites exports an image, so the run stands for the synced branch.
