@@ -93,3 +93,4 @@ The rule in section 5 of the contract, written and reviewed before the run: fort
 - Two attempts of `test:gpu:viz-v4` are not counted: at 10:12 all 24 stopped before any comparison, because `pnpm viz-v4:expected` had not been run, and the one from 12:44 to 13:15 was cut off by a movement of the mouse, with no failure printed.
 - In the clone alone: `a08-expected-status.json` made again for the WASM 1d7cd698 (byte-identical to #730's), and port 4196 instead of 4194 in the Playwright configs. Lowest free memory 3.7 GB.
 - `main` was merged in after the run. Its changes touch no file of `renderer-core` or `renderer-webgpu`, and in the canvas's image port only a comment, so the run was not repeated.
+- Closed on 2026-12-28: the repaired test passed on the main PC in V-134 U1's tier 3 ([V-134 record](../v134/record.md#headed-main-pc-d8083115-2026-12-27-and-28)).

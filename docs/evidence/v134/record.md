@@ -38,4 +38,40 @@ First drawing, d628d27f (A) against d8dc4cb7 (0), 2026-12-27, before V-135, five
 
 The cause of the reopened misses is in the [V-135 record](../v135/record.md). It does not explain Edge's new profile, for which no cause was looked for; the second measurement makes that comparison again.
 
-NOT RUN yet at the present head: the first drawing (A05), the headed tier 3 run, with the repaired `e3-a04-readback` that V135-A08 waits for, the three suites run separately and the old build (A01).
+### Second measurement, d8083115, 2026-12-27: A05's first drawing MET
+
+By the rule in A05: forty opens a build after a discarded warm-up, new and reopened, production builds, limit +100 ms. Against faa652e1 16:04:51 to 16:20:16 KST, against d8dc4cb7 16:20:25 to 16:37:44. One attempt each, exit 0, no repeat. The medians below were computed again from the raw lines and equal the tool's ([faa652e1](first-draw-2-vs-faa652e1.jsonl.txt), [d8dc4cb7](first-draw-2-vs-d8dc4cb7.jsonl.txt)). The last column is the approximate standard error of the difference.
+
+| Base | Case | d8083115: median (range) | Base: median (range) | Difference | Error |
+| --- | --- | --- | --- | --- | --- |
+| faa652e1 | Chrome, new profile | 1150.5 (1022 to 1336) | 1190 (1006 to 1381) | -39.5 | 25 |
+| faa652e1 | Chrome, reopened | 436 (375 to 472) | 437 (387 to 469) | -1 | 6 |
+| faa652e1 | Edge, new profile | 1246 (1138 to 1388) | 1265 (1137 to 1358) | -19 | 16 |
+| faa652e1 | Edge, reopened | 450 (405 to 507) | 446 (425 to 505) | +4 | 5 |
+| d8dc4cb7 | Chrome, new profile | 1167.5 (982 to 1333) | 1141.5 (1026 to 1330) | +26 | 24 |
+| d8dc4cb7 | Chrome, reopened | 438.5 (387 to 506) | 589 (520 to 631) | -150.5 | 6 |
+| d8dc4cb7 | Edge, new profile | 1275.5 (1141 to 1407) | 1256.5 (1165 to 1348) | +19 | 14 |
+| d8dc4cb7 | Edge, reopened | 445 (413 to 497) | 612.5 (549 to 678) | -167.5 | 6 |
+
+- Builds: d8083115 on port 4196, faa652e1 on 4197, d8dc4cb7 on 4198. Pipelines 116, 116 and 156. Cache bytes: 4196 4,385,664, 4197 4,331,684, 4198 6,385,888.
+- Edge's new profile, +124 ms with five opens a side, is +19 ms with forty. No cause was found or removed for it, and the build measured is a later one.
+- At 16:05:25, in the first minute, the watcher logged a change of the front window that cleared within the same second, with no key or mouse input for over 5 minutes. The window is unknown; the run was not stopped and every open counts. The first file was read while the second measurement ran, after its own tool had ended.
+
+Old build (A01), headless Chrome and Edge, d8dc4cb7: `page.json` as a file is refused with "That file was saved by a newer version of Vector Studio and cannot be opened here."; as a stored document the page says "Saved by a newer version of Vector Studio. Not opened; the stored copy is kept." Neither offers Discard; the open document, the store and the file are unchanged, the stored text also after a reload and after drawing. d8083115 then opens the same store with the same picture and bytes.
+
+### Headed, main PC, d8083115, 2026-12-27 and 28
+
+**Tier 3: 578 passed, 0 failed**, in headed Chrome and Edge. The counts are as the session on the PC reported them.
+
+| Check | Result |
+| --- | --- |
+| Tier 3, `gpu-corpus` | 24 passed, in six runs of 4 (19:13 to 00:35 KST) |
+| Tier 3, `test:gpu` without `e3-a04-readback` | 300 passed, in six shards of 50 (00:35 to 01:25) |
+| Tier 3, the 12 next-host stages | 252 passed |
+| Tier 3, `e3-a04-readback`, on its own at the end | 2 passed, Chrome 01:52 to 03:45, Edge 03:45 to 05:38 |
+| Run separately: `pnpm test:v64-first-draw`, `test:v83-image-crop`, `test:v68-instance-image` | 12, 2 and 2 passed |
+
+- `e3-a04-readback` finished on the main PC for the first time since it was repaired; its figures are in the [V-139 record](../v139/record.md#full-set-on-the-main-pc). With it V135-A08 is met.
+- Not counted: runs cut off by a movement of the cursor (five of `fringe-4x` in Chrome; no cut run printed a failure), and a first tier 3 attempt, 15 passed and 9 failed on a missing Playwright file, because Windows Storage Sense deleted `node_modules` from the clone in Temp at 16:53 while it ran.
+- The counted tier 3 ran from 17:09 in a new clone on drive D. The first drawing, A01 and the three separate suites used the clone in Temp, at the same commit, and had ended before the deletion.
+- In the clones alone: `a08-expected-status.json` made again for that PC's WASM, and port 4196 instead of 4194 in the Playwright configs. Lowest free disk 65.2 GB, lowest free memory 9.8 GB.
