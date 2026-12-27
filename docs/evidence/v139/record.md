@@ -29,7 +29,7 @@ The test still works on 64 cases at a time, but asks the page for at most 250,00
 
 ### Full set on the laptop
 
-A secondary record, as on 2026-11-10 ([E41 exit record](../e41/exit-2026-11-10.md)): the main PC is the reference machine for GPU evidence, and the repaired test has not run there. The figures were reported by the session that ran it.
+A secondary record, as on 2026-11-10 ([E41 exit record](../e41/exit-2026-11-10.md)): the main PC is the reference machine for GPU evidence, and the repaired test had not run there then (next section). The figures were reported by the session that ran it.
 
 - Machine DESKTOP-O0IIPP6, main b3c8b6f6, Node heap limit 12,288 MB, one browser after the other. WebGPU took the Intel gen-12lp iGPU in both, not the RTX 4050.
 
@@ -48,3 +48,9 @@ A secondary record, as on 2026-11-10 ([E41 exit record](../e41/exit-2026-11-10.m
 **The file that ran** was an untracked copy, git blob 9cfa2af9, not the committed test. That blob was rebuilt here and compared: the committed test differs only in three comments and in the shader hash it checks. The copy checks the last call of a chunk, the committed test every call. The split, the points, the bounds and the joining are the same.
 
 Since the mesh shader is the one of November, this run shows that the readback and its results did not change. It does not draw the new gradients; `v133-gradient-kinds.spec.ts` does. A04's precision stays UNVERIFIED as disclosed at the P3 exit.
+
+## Full set on the main PC
+
+2026-12-28 (KST), in the headed tier 3 run of V-134's U1 at d8083115 ([record](../v134/record.md)), one browser at a time, one worker, a 12 GB Node heap: **passed in both browsers**, about 113 minutes each, Node at most 5.1 GB as the session that ran it reported. NVIDIA adapter (`turing`), the shader and WASM hashes of the laptop's run.
+
+The files are the ones the session on the PC handed over, unchanged. The two browsers gave the same figures ([Chrome 159.0.8154.113](main-pc-chrome.json.txt), [Edge 159.0.4402.78](main-pc-edge.json.txt)): 13,364 cases, 14,525,631 points, 0 failures, largest vertex ratio 0.2667 and feature ratio 0.3747, widest crack 0.002891, 0 clip mismatches of 53,375,187 compared, PC12 rejected as it must be, no page errors.
