@@ -54,4 +54,17 @@ Linux container, no GPU: Chromium from Playwright (`M8_NEXT_HOST_CHROMIUM`), pyp
 | `pnpm test:v30-export`, the other files | nothing else moved | all pass but six tests of `v45-effects.spec.ts`, which fail in this container without the change too ([V-133's record](../v133/record.md)) |
 
 - The rule over 4,096 × 4,096 px takes 1.0 to 1.5 s in Node here, a feasibility reading and not a performance record.
-- Not checked: programs other than Chromium and PDFium drawing the files. A canvas on a real GPU, where V-136 was found, is NOT RUN until the headed run on the main PC.
+- Not checked: programs other than Chromium and PDFium drawing the files.
+
+## U2, main PC, 2026-12-28
+
+Windows, headed Chrome and Edge, head 32e9d85e, 01:25:22 to 01:47:34 KST: `pnpm test:v30-export`, 4 workers, **250 passed, 0 failed**, no repeats. The readings are the same in both browsers.
+
+| Reading | Worst | Limit |
+| --- | --- | --- |
+| A06, PNG against `adjustColor` | 1.09/255 (M1 at 1x and 2x, and several sets at once at 1x) | 2 |
+| A06, under a layer blur and under a drop shadow | 0.84/255 each | 2 |
+| A08, SVG against PNG | 2.00/255 (M3, and several sets at once) | 6 |
+| A06, JPEG by V72-A01's rule | flat blocks 4.00/255, means 2.04/255 | 6 and 16 |
+
+The PDF files, one set from each browser, were compared in the container (`tooling/compare-export-pdf.py`, pypdfium2 5.16.0), since the PC has no Python: **28 of 28 scenes pass in both sets**; `adjusted-images` 10.0/255, the two pages of `adjusted-pages` 1.0 and 2.0/255 (A06, limit 16).
