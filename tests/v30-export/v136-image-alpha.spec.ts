@@ -136,8 +136,8 @@ for (const [name, scene] of Object.entries(SCENES)) {
 
     const limit = scene.limit ?? 2;
     /**
-     * The scales or pictures with their worst difference and the limit it is held to; where that is
-     * over 2, `over` is the share of painted pixels over 2, at most one in 10,000.
+     * The scales or pictures with their worst difference and the limit it is held to. For PNG and
+     * PDF, `over` is the share of painted pixels over 2, at most one in 10,000.
      */
     const readings: { what: string; worst: number; limit: number; over?: number }[] = [];
     for (const scale of [1, 2, 3, 4]) {
@@ -176,7 +176,7 @@ for (const [name, scene] of Object.entries(SCENES)) {
       });
     });
     console.log(
-      `V136 ${name}: ${readings.map(({ what, worst }) => `${what} ${worst.toFixed(2)}`).join('; ')}`,
+      `V136 ${name}: ${readings.map(({ what, worst, over }) => `${what} ${worst.toFixed(2)}${over ? ` (${(over * 1e4).toFixed(2)} in 10,000 over 2)` : ''}`).join('; ')}`,
     );
     for (const { what, worst, limit, over = 0 } of readings) {
       expect.soft(worst, what).toBeLessThanOrEqual(limit);

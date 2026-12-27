@@ -6,8 +6,8 @@ Criteria V136-A01 and A02 of the [V-32 contract](../../plans/viz-v32-image-contr
 
 Worst difference in 1/255; the limits then were 2 for PNG and PDF and 6 for JPEG.
 
-- **Without the change** (`export-painter.ts` of main): 10 failed, 2 passed, exactly as the contract expects. PNG 47.60 to 48.28 at every scale, JPEG 48.90 to 50.80, PDF 47.60 to 47.88 in the two `fit` tests; `tile` at most 1.62 (JPEG 5.00).
-- **With the change**: 10 passed, 2 failed.
+- **Without the change** (`export-painter.ts` of main): 10 failed, 2 passed, exactly as the contract expects. PNG 47.60 (the probe's reading below) to 48.28 at every scale, JPEG 48.90 to 50.80, PDF 47.60 to 47.88 in the two `fit` tests; `tile` at most 1.62 (JPEG 5.00).
+- **With the change**: 10 passed, 2 failed under these limits. The repeat at the amended limits is outstanding.
 
 | Scene | PNG 1x / 2x / 3x / 4x | JPEG 3x / 4x | PDF |
 | --- | --- | --- | --- |
@@ -20,7 +20,7 @@ Worst difference in 1/255; the limits then were 2 for PNG and PDF and 6 for JPEG
 
 ## Why the blurred scene read over 2
 
-A probe on the same PC ([script](blur-probe.mjs.txt), [readings](blur-probe-1c83e8e1.jsonl.txt)) exported the scene's PNG with other fills, blurs and decodes. Worst difference in 1/255 at any scale from 1x to 4x, with the most pixels over 2 in one file:
+A probe on the same PC ([script](blur-probe.mjs.txt), [readings](blur-probe-1c83e8e1.jsonl.txt), a line per file, once for both browsers since their rows were equal) exported the scene's PNG with other fills, blurs and decodes. Worst difference in 1/255 at any scale from 1x to 4x, with the most pixels over 2 in one file:
 
 | Fill | no blur | blur 3 | blur 6 | blur 12 |
 | --- | --- | --- | --- | --- |
@@ -31,7 +31,7 @@ A probe on the same PC ([script](blur-probe.mjs.txt), [readings](blur-probe-1c83
 | gradient of the same colours, no image | 1.64 | 1.73 | 1.92 | 2.32 (36) |
 | 80 px image, enlarged, old decode (the fault) | 48.22 | 48.75 | 47.81 | 47.88 |
 
-- A blur passes 2 with no image or decode involved: the gradient at blur 12 and 4x in 36 of 284,096 pixels. At blur 6 the gradient does not, so rounding is the likely cause and not a proven one.
+- A blur passes 2 with no image or decode involved: the gradient at blur 12 and 4x in 36 of 284,096 pixels (1.3 in 10,000, so A01's rule on their number does not fit larger blurs). At blur 6 the gradient does not, so rounding is the likely cause and not a proven one.
 - The blurred scene itself passes 2 in 4 of 127,544 pixels at 3x and 4 of 226,438 at 4x, none by more than 0.28. Its worst pixels do not look like the fault: at 4x blue is 215 where alpha is 116, and the fault leaves no channel above the alpha. The excess goes both ways (+2.04, -2.27), and the mean error of a channel is at most 0.08 (about 22 with the fault, which puts 160,416 of the same pixels over 2).
 - The script needs a bundle of the editor's source beside it as `editor-bundle.js`, which is not committed: the exports of `createEditor` and its helpers, and of `exportPng`, as the global `VS`. It held the export code from before the change, and the script sets the alpha option itself. The unblurred and blurred `fit` readings equal those of A01 above.
 
