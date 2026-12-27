@@ -853,10 +853,9 @@ describe('V-135 one set ahead (A09)', () => {
  * test cannot measure. This is a rough guard over the shader text of the pipelines created up
  * front.
  */
-// 1,536,804 characters when written; 5,200,000 / 4,385,664 of that, rounded down. The bytes were
-// measured on the main PC for the prototype D (docs/evidence/v135/record.md), whose paint shader is
-// longer. A06 measures these pipelines.
-const MOST_CHARACTERS = 1_822_159;
+// 1,536,804 characters when written; 5,200,000 / 4,331,684 of that, rounded down. The bytes are
+// those of these pipelines on the main PC (docs/evidence/v135/record.md).
+const MOST_CHARACTERS = 1_844_866;
 describe('V-135 shader text created up front (A05)', () => {
   it('stays below the text that would fill the budget; if not, run `pnpm test:v64-first-draw`', async () => {
     const h = start({ images: true });
