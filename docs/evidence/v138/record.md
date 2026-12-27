@@ -27,12 +27,12 @@ At 81f4bc49, 06:27:38 to 06:30:14 KST, as reported by the main PC's session: 54 
 
 ## U2 (modes for layers), cloud, 2026-12-28 KST
 
-Linux container, no GPU, Node 24.22.1, on main e3c4cb82. No control changed, so there is no picture.
+Linux container, no GPU, Node 24.22.1, at 6c3f0da1 (main 21c375f6 merged). No control changed, so there is no picture.
 
 | Check | Criterion | Result |
 | --- | --- | --- |
-| `pnpm run test:unit` | A05, A06, A15 | 10,713 passed, 20 skipped; new: `v138-modes.test.ts` (40) |
+| `pnpm run test:unit` | A05, A06, A15 | 10,715 passed, 20 skipped; new: `v138-modes.test.ts` (42) |
 | `pnpm run format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | A15 | passed |
 | `pnpm test:v39-styles`, headless project (the export is read, the canvas is not) | A15, the V-39, V-81, V-88 and U1 suites | 9 passed |
 
-`v138-modes.test.ts` holds 60 random sequences of 30 commands (modes, moves, moves with a resize in one gesture, pastes, duplicates, groups, components, detaches, undo): every document validates, and no move or change of a mode loses a binding. Turning off the comparison with the gesture's beginning, the rule for copies or the exception for detached nodes each fails a test.
+`v138-modes.test.ts` holds 60 random sequences of 30 commands (modes, moves, moves with a resize in one gesture, pastes, duplicates, groups, components, detaches, undo): every document validates, and no move or change of a mode loses a binding. Turning off the rule for layers a gesture update puts back, the rule for copies or the exception for detached nodes each fails a test.
