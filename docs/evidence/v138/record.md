@@ -36,3 +36,12 @@ Linux container, no GPU, Node 24.22.1, at 303eaaa0 (main a34a1029 merged; the un
 | `pnpm test:v39-styles`, headless project (the export is read, the canvas is not) | A15, the V-39, V-81, V-88 and U1 suites | 9 passed |
 
 `v138-modes.test.ts` holds 60 random sequences of 30 commands (modes, moves, moves with a resize in one gesture, pastes, duplicates, groups, components, detaches, undo): every document validates, and no move or change of a mode loses a binding. Turning off the rule for layers a gesture update puts back, the rule for copies or the exception for detached nodes each fails a test.
+
+## U2 (modes for layers), main PC, headed Chrome and Edge, 2026-12-28 KST
+
+At 32cd6b24, 07:59:28 to 08:02:18 KST, as reported by the main PC's session: 54 passed, 0 failed, no repeats. The only difference from the commit was port 4196 instead of 4194 in the Playwright configs. Nothing was run on the base commit.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `pnpm test:v39-styles` | A15 | 18 passed |
+| `pnpm test:m8-next-host`, with the usual `M8_N3_BASELINE` | A15 | 36 passed |
