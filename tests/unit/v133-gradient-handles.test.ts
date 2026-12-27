@@ -350,14 +350,15 @@ describe('V133-H6 an angular stop', () => {
   });
 
   it('counts a half turn as forward whatever rounding makes of it', () => {
-    for (const offset of [0.2, 0.45]) {
+    // The raw difference of the angles is about a half to either side.
+    for (const offset of [0.2, 0.45, 0.6, 0.8]) {
       const { target, id } = circle(offset);
       for (let turn = 0; turn < 200; turn += 1) {
         const pivot = { x: 200, y: 200 };
         ok(target, { type: 'rotateNodes', ids: [id], angle: 0.0314, pivot } as never);
         const from = square(target, 0);
         drag(target, [from, { x: 400 - from.x, y: 400 - from.y }]);
-        expect(offsetsOf(target, id), `${turn}`).toEqual([offset + 0.5]);
+        expect(offsetsOf(target, id), `${turn}`).toEqual([Math.min(1, offset + 0.5)]);
         ok(target, { type: 'undo' });
       }
     }

@@ -260,13 +260,13 @@ describe('V133-R2 swatches', () => {
     spread: 'repeat',
   } as const satisfies Partial<Gradient>;
 
-  it('write an angular gradient as a conic one from three o’clock', () => {
+  it('writes an angular gradient as a conic one from three o’clock', () => {
     expect(paintCss(gradient('angular', paint))).toBe(
       'conic-gradient(from 90deg, rgba(255, 0, 0, 1) 10%, rgba(0, 0, 255, 0.5) 50%)',
     );
   });
 
-  it('write a diamond gradient as four quarters', () => {
+  it('writes a diamond gradient as four quarters', () => {
     const stops = 'rgba(255, 0, 0, 1) 5%, rgba(0, 0, 255, 0.5) 25%';
     expect(paintCss(gradient('diamond', paint)).split(/, (?=linear)/u)).toEqual([
       `linear-gradient(to left top, ${stops}) left top / 50% 50% no-repeat`,
@@ -276,7 +276,7 @@ describe('V133-R2 swatches', () => {
     ]);
   });
 
-  it('write an opaque diamond gradient with its colours on the axes below', () => {
+  it('writes an opaque diamond gradient with its colours on the axes below', () => {
     const [red, green, blue] = [RED, color(0, 1, 0), color(0, 0, 1)];
     const stops = [
       { offset: 0, color: red },
