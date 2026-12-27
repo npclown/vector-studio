@@ -71,10 +71,16 @@ export const DEFERRED_PIPELINE_GROUPS = Object.freeze([
 ] as const);
 export type RequestedPipelineGroup = (typeof DEFERRED_PIPELINE_GROUPS)[number];
 /**
- * V-71 contract, V71-K3c: `trim` is the one group no option asks for. A staged scene has it
- * pending from the first packet with a stroke cut to one side until the trims exist.
+ * V-135 contract, V135-K1: the paint variants of the layer group and of the effect group's shifted
+ * layers. A staged scene has one pending from the first packet with a gradient or an image in a
+ * layer that draws through it until it exists.
  */
-export type DeferredPipelineGroup = RequestedPipelineGroup | 'trim';
+export type LayerPaintGroup = 'layer-paint' | 'effect-paint';
+/**
+ * No option asks for the trims and the paint sets. V-71 contract, V71-K3c: a staged scene has
+ * `trim` pending from the first packet with a stroke cut to one side until the trims exist.
+ */
+export type DeferredPipelineGroup = RequestedPipelineGroup | LayerPaintGroup | 'trim';
 
 export interface WebGpuPrimitiveScenePort extends PrimitivePacketConsumer {
   readonly sampleCount: 1 | 4;
@@ -84,10 +90,15 @@ export interface WebGpuPrimitiveScenePort extends PrimitivePacketConsumer {
    * V-64 contract, V64-K2: the requested groups a staged creation has not settled yet; absent or
    * empty when every group is settled. A group in it is neither available nor unavailable (its
    * `...PipelineAvailable` below is false, but nothing is drawn without it), and a
-   * packet that needs it is not submitted (`not-ready`). `trim` is in it only while its pipelines
-   * are being created, and has no availability flag.
+   * packet that needs it is not submitted (`not-ready`). `trim` and the paint sets are in it only
+   * while their pipelines are being created, and have no availability flag.
    */
   readonly pendingPipelineGroups?: ReadonlySet<DeferredPipelineGroup>;
+  /**
+   * V-135 contract, V135-K4: true once a paint set could not be created; gradients and images in
+   * the layers it serves are then not drawn in this generation.
+   */
+  readonly layerPaintFailed?: boolean;
   /**
    * P3 V3 section f: true when this generation created the mesh pipeline. Absent or false means
    * the mesh path is unavailable: mesh draws and writes are skipped with a skipped mesh receipt.
@@ -267,6 +278,7 @@ export interface WebGpuPrimitiveSceneOptions {
    * once per requested group, after the scene has it or it has failed; never after a disposal.
    * The `trim` group is created when a packet first needs it, so its call can come at any time,
    * and twice: the trims of effect layers can be needed later than the others.
+   * A paint set (V-135) is created on demand too, once each.
    */
   readonly onPipelineGroupSettled?: (group: DeferredPipelineGroup) => void;
   /** @internal Tests only (E10 contract, section 5): creates the count pipelines. */

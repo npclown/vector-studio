@@ -303,7 +303,7 @@ U2 (2026-10-29):
 U3 (2026-10-29):
 
 - `packages/renderer-webgpu/src/layer-pipeline.ts` holds the layer block, `layerVariantSource` and the seven `+layer-v0` modules, which are generated from the existing modules. The file also holds the variant keys (layout key part `e25-layer-v0`), the composite pipeline `e25-layer-composite-v0` with and without the stencil keep state, and the pass and composite record packing.
-- The native scene creates the composite pipeline and the variants of the variants this generation has, after the paint variants and never on the frame path. That is up to 11 variants: analytic clip, paint and paint-clip; mesh fill and joint, each plain, clip, paint and paint-clip.
+- The native scene creates the composite pipeline and the variants of the variants this generation has, after the paint variants and never on the frame path (since [V-135](viz-v135-paint-pipelines-on-demand-contract.md) without the paint variants of a staged creation, which are created on demand and can fail alone). That is up to 11 variants: analytic clip, paint and paint-clip; mesh fill and joint, each plain, clip, paint and paint-clip.
   - Layouts are `[group 0, clip or empty, paint or empty, layer]`.
   - A failure, or `maxBindGroups < 4`, caches and tracks nothing and leaves the layer pipeline unavailable (the E22-K5 rule).
 - Each frame with layers builds one transient records buffer: the main pass record (shift 0), the tile pass records, then one composite record per layer, at the uniform offset alignment. It also builds the layer textures and the tile set.

@@ -394,9 +394,17 @@ export type PrimitivePacket = Readonly<{
   clipNotices?: readonly MaskBudgetNotice[];
   /** Absent for every frame without a drawn layer or a pending layer notice (E25 contract, U2). */
   layers?: LayerPacketPart;
+  /** V-135 contract, V135-K7: absent for every scene without painted content in a layer. */
+  paintedLayers?: PaintedLayers;
   /** Absent for every scene without text (E28 contract, section 4). */
   text?: TextPacketPart;
 }>;
+/**
+ * V-135 contract, V135-K7: whether the scene holds a gradient or an image in a layer with an effect
+ * or inside one (`effect`), and in any other layer (`layer`), in or out of view. The backend may
+ * prepare for it; it can name content that is never drawn.
+ */
+export type PaintedLayers = Readonly<{ layer: boolean; effect: boolean }>;
 export type PrimitiveReceipt = Readonly<{
   scene: SceneVersion;
   sceneEpoch: symbol;

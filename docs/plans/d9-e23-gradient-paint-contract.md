@@ -80,7 +80,7 @@ Alternatives: (b) a 256-texel ramp texture per gradient in an atlas, sampled wit
 
 ## 5. Diagnostics
 
-- `render.paint-unavailable` (new, warning): context `{}`; once per generation when the scene was asked for gradient paints and comes up without the paint variants.
+- `render.paint-unavailable` (new, warning): context `{}`; once per generation when the scene was asked for gradient paints and comes up without the paint variants, or when a set of paint variants for layers fails ([V135-K4](viz-v135-paint-pipelines-on-demand-contract.md)).
 - More than 16 stops, and gradients under `paints: 'solid'`: no diagnostic; the change set is rejected with `unsupported-feature`.
 - A gradient record outside binary32 range (E23-K8): no diagnostic.
 

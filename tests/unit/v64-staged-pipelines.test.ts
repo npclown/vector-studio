@@ -1,270 +1,26 @@
-import type {
-  FillMeshRequest,
-  RenderNodeSnapshot,
-  RenderSceneSnapshot,
-  RendererDiagnostic,
-  SceneEffect,
-  StrokeMeshRequest,
-} from '@vector-studio/contracts';
+import type { RenderNodeSnapshot } from '@vector-studio/contracts';
 import { DIAGNOSTIC_CODES } from '@vector-studio/contracts';
-import {
-  PrimitiveRendererService,
-  type AnimationFrameClock,
-  type PrimitivePacket,
-  type PrimitiveTarget,
-} from '@vector-studio/renderer-core';
-import { WebGpuBackend } from '@vector-studio/renderer-webgpu';
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { GpuRecorder, installRecordedBrowserGpu } from '../support/e10-gpu-recorder.js';
-import { FakeRaster, textNode } from '../support/e28-text-harness.js';
+import { pathStroke, strokedNode } from '../support/st-u6-stroke-harness.js';
 import {
-  ScriptedStrokeMeshPort,
-  coverageMesh,
-  pathStroke,
-  strokeOk,
-  strokedNode,
-} from '../support/st-u6-stroke-harness.js';
-import {
-  ScriptedFillMeshPort,
-  identity,
-  okResult,
-  rectangleNode,
-} from '../support/v3a-path-harness.js';
+  GROUPS,
+  PLAIN,
+  SCENES,
+  blur,
+  box,
+  child,
+  container,
+  settle,
+  start,
+} from '../support/v64-staged-harness.js';
 
 // V-64 contract (docs/plans/viz-v64-staged-first-draw-contract.md): the renderer is ready with the
 // primitive and mesh pipelines, a frame that needs a later group waits for it, and nothing is
-// drawn without content that is only late. The backend runs over a recorded fake device whose
-// pipelines settle only when the test releases their batch.
+// drawn without content that is only late. Since V-135 the layer and effect groups come without
+// their paint variants (v135-paint-sets.test.ts).
 
-const GROUPS = ['clip', 'paint', 'layer', 'text', 'effect', 'blend'] as const;
-type Group = (typeof GROUPS)[number];
-const BATCHES = [15, 20, 40, 4, 57, 5];
-
-/** Lets every queued promise reaction run. */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
-
-class ManualClock implements AnimationFrameClock {
-  #callback: ((timestampMs: number) => void) | undefined;
-  #now = 0;
-  public request(callback: (timestampMs: number) => void): number {
-    this.#callback = callback;
-    return 1;
-  }
-  public cancel(): void {
-    this.#callback = undefined;
-  }
-  public get asked(): boolean {
-    return this.#callback !== undefined;
-  }
-  public tick(): void {
-    const callback = this.#callback;
-    this.#callback = undefined;
-    this.#now += 16;
-    callback?.(this.#now);
-  }
-}
-
-const blur = (kind: 'layerBlur' | 'backgroundBlur'): SceneEffect => ({ kind, sigma: 4 });
-
-function box(id: string, x: number, extra: Partial<RenderNodeSnapshot> = {}): RenderNodeSnapshot {
-  return { ...rectangleNode(id, x), ...extra } as RenderNodeSnapshot;
-}
-
-function container(
-  id: string,
-  children: readonly string[],
-  extra: Record<string, unknown>,
-): RenderNodeSnapshot {
-  return {
-    id,
-    parentId: null,
-    transform: [1, 0, 0, 1, 0, 0],
-    visible: true,
-    opacity: 1,
-    kind: 'container',
-    clip: null,
-    children,
-    ...extra,
-  };
-}
-
-const clipRect = { clip: { kind: 'rect', x: 0, y: 18, width: 5, height: 5 } };
-const child = (id: string, parentId: string) => box(id, 2, { parentId });
-
-/** For each group, a scene whose packet needs it and no later group. */
-const SCENES: Readonly<Record<Group, readonly RenderNodeSnapshot[]>> = {
-  clip: [box('plain', 0), container('frame', ['inside'], clipRect), child('inside', 'frame')],
-  paint: [
-    box('plain', 0),
-    box('ramp', 20, {
-      style: {
-        fill: {
-          kind: 'linear',
-          transform: [10, 0, 0, 10, 0, 0],
-          stops: [
-            { offset: 0, color: { r: 1, g: 0, b: 0, a: 1 } },
-            { offset: 1, color: { r: 0, g: 0, b: 1, a: 1 } },
-          ],
-          spread: 'pad',
-        },
-        stroke: null,
-      },
-    }),
-  ],
-  layer: [
-    box('plain', 0),
-    container('faded', ['one', 'two'], { opacity: 0.5 }),
-    child('one', 'faded'),
-    child('two', 'faded'),
-  ],
-  text: [box('plain', 0), textNode('words', [['a', 0]])],
-  effect: [box('plain', 0), box('soft', 20, { effects: [blur('layerBlur')] })],
-  blend: [box('plain', 0), box('blended', 4, { blendMode: 'multiply' })],
-};
-const PLAIN = [box('plain', 0)];
-
-let cleanup: (() => void)[] = [];
-afterEach(() => {
-  for (const action of cleanup.reverse()) action();
-  cleanup = [];
-});
-
-type Batch = Readonly<{ label: string; resolve: () => void; reject: () => void }>[];
-
-function start(options: Readonly<{ test?: boolean }> = {}) {
-  const recorder = new GpuRecorder();
-  const installed = installRecordedBrowserGpu(recorder, 'bgra8unorm');
-  let held: Batch = [];
-  recorder.intercept = ({ method, args }) => {
-    if (method !== 'createRenderPipelineAsync') return undefined;
-    const { label = '' } = args[0] as GPURenderPipelineDescriptor;
-    return {
-      value: new Promise((resolve, reject) => {
-        held.push({
-          label,
-          resolve: () => resolve(recorder.object(`pipeline ${label} `)),
-          reject: () => reject(new Error('injected pipeline failure')),
-        });
-      }),
-    };
-  };
-  const take = async () => {
-    await settle();
-    const taken = held;
-    held = [];
-    return taken;
-  };
-  const clock = new ManualClock();
-  const backend = new WebGpuBackend({
-    animationFrameClock: clock,
-    now: () => 0,
-    ...(options.test === true ? { sampleCountForTesting: 4 as const } : {}),
-  });
-  const diagnostics: RendererDiagnostic[] = [];
-  backend.subscribeDiagnostics((diagnostic) => diagnostics.push(diagnostic));
-  const service = new PrimitiveRendererService(backend, {
-    fillMesh: new ScriptedFillMeshPort({
-      request: (request: FillMeshRequest, tag: number) =>
-        okResult(request, coverageMesh(tag, 'winding')),
-    }),
-    strokeMesh: new ScriptedStrokeMeshPort({
-      request: (request: StrokeMeshRequest, tag: number) =>
-        strokeOk(request, tag, coverageMesh(tag, 'union')),
-    }),
-    clips: 'all',
-    paints: 'gradient',
-    groups: 'isolated',
-    text: 'atlas',
-    glyphRaster: new FakeRaster(),
-    effects: 'v1',
-    blend: 'v0',
-  });
-  const targets: PrimitiveTarget[] = [];
-  const packets: PrimitivePacket[] = [];
-  const prepare = service.prepare.bind(service);
-  service.prepare = (target) => {
-    targets.push(target);
-    const packet = prepare(target);
-    if (packet !== null) packets.push(packet);
-    return packet;
-  };
-  backend.attachPrimitiveFrameSource(service);
-  cleanup.push(() => {
-    backend.dispose();
-    service.dispose();
-    installed.restore();
-  });
-  let ready = false;
-  const initialized = backend
-    .initialize({
-      canvas: installed.canvas,
-      cssSize: { width: 64, height: 32 },
-      devicePixelRatio: 1,
-    })
-    .then(() => (ready = true));
-  let revision = 0;
-  const show = (nodes: readonly RenderNodeSnapshot[]) => {
-    revision += 1;
-    const scene: RenderSceneSnapshot = {
-      identity,
-      revision,
-      nodes,
-      rootOrder: nodes.filter((node) => node.parentId === null).map((node) => node.id),
-    };
-    expect(service.replaceSnapshot(scene).status).toBe('applied');
-  };
-  service.setCamera({ position: { x: 0, y: 0 }, zoom: 1 });
-  /**
-   * One animation frame: whether it was submitted, and its GPU calls up to the submission, without
-   * object numbers and glyph bytes (the fake raster never repeats them).
-   */
-  const frame = () => {
-    const before = backend.getStatistics().framesSubmitted;
-    const from = recorder.log.length;
-    clock.tick();
-    const calls = recorder.log
-      .slice(from)
-      .map((entry) => JSON.stringify(entry).replaceAll(/#\d+/g, ''))
-      .map((call) =>
-        call.includes('.writeTexture') ? call.replace(/bytes:[^"]*/, 'bytes') : call,
-      );
-    const submit = calls.findIndex((call) => call.startsWith('["queue.submit"'));
-    return {
-      submitted: backend.getStatistics().framesSubmitted - before,
-      calls: submit < 0 ? calls : calls.slice(0, submit + 1),
-    };
-  };
-  const release = async () => {
-    for (const { resolve } of await take()) resolve();
-    await settle();
-  };
-  /** Releases the primitive and mesh batches: the renderer is then ready. */
-  const base = async () => {
-    await release();
-    await release();
-    await initialized;
-  };
-  const codes = () => diagnostics.map(({ code }) => code);
-  const live = () => backend.getStatistics().resources.live;
-  return {
-    recorder,
-    installed,
-    clock,
-    backend,
-    service,
-    targets,
-    packets,
-    take,
-    release,
-    base,
-    show,
-    frame,
-    codes,
-    live,
-    isReady: () => ready,
-  };
-}
+const BATCHES = [15, 20, 20, 4, 37, 5];
 
 describe('V-64 staged pipelines', () => {
   it('is ready and draws plain shapes with the first two batches; the rest follows (A1)', async () => {
@@ -288,7 +44,7 @@ describe('V-64 staged pipelines', () => {
     // A settled group asks for no frame when none was held (A3).
     expect(h.clock.asked).toBe(false);
     expect(h.backend.blendPipelineAvailable).toBe(true);
-    expect(h.backend.getStatistics().pipelinesCreated).toBe(156);
+    expect(h.backend.getStatistics().pipelinesCreated).toBe(116);
     expect(h.codes()).toEqual([]);
   });
 
@@ -577,7 +333,7 @@ describe('V71-K3c trims on demand', () => {
       expect(h.frame().submitted).toBe(1);
     }
     expect((await requested(h)).labels).toEqual([]);
-    expect(h.backend.getStatistics().pipelinesCreated).toBe(156);
+    expect(h.backend.getStatistics().pipelinesCreated).toBe(116);
   });
 
   it('the first frame that needs them waits, then draws; later frames ask for nothing', async () => {
@@ -599,7 +355,7 @@ describe('V71-K3c trims on demand', () => {
     const drawn = h.frame();
     expect(drawn.submitted).toBe(1);
     expect(drawn.calls.filter((call) => call.includes('-trim-outside-nonzero-'))).toHaveLength(1);
-    expect(h.backend.getStatistics().pipelinesCreated).toBe(160);
+    expect(h.backend.getStatistics().pipelinesCreated).toBe(120);
     h.show([aligned('a', 20, 'inside')]);
     expect(h.frame().submitted).toBe(1);
     expect((await requested(h)).labels).toEqual([]);
@@ -618,7 +374,7 @@ describe('V71-K3c trims on demand', () => {
     const drawn = both.frame();
     expect(drawn.submitted).toBe(1);
     expect(drawn.calls.some((call) => call.includes(label(SHIFTED)[0]!))).toBe(true);
-    expect(both.backend.getStatistics().pipelinesCreated).toBe(164);
+    expect(both.backend.getStatistics().pipelinesCreated).toBe(124);
 
     const later = await settled();
     later.show([aligned('a', 20, 'inside')]);
@@ -675,7 +431,7 @@ describe('V71-K3c trims on demand', () => {
     expect(h.frame().submitted).toBe(1);
     expect((await requested(h)).labels).toEqual([]);
     expect(h.backend.getStatistics().resources.byCategory['render-pipeline'].live).toBe(live);
-    expect(h.backend.getStatistics().pipelinesCreated).toBe(156);
+    expect(h.backend.getStatistics().pipelinesCreated).toBe(116);
   });
 
   it('the shifted trims needed while the plain ones are pending follow them, and may fail', async () => {
@@ -695,7 +451,7 @@ describe('V71-K3c trims on demand', () => {
     for (const { reject } of shifted.batch) reject();
     await settle();
     expect(h.frame().submitted).toBe(1);
-    expect(h.backend.getStatistics().pipelinesCreated).toBe(160);
+    expect(h.backend.getStatistics().pipelinesCreated).toBe(120);
     // The plain set still serves the paths outside effects.
     h.show([aligned('a', 20, 'outside')]);
     const drawn = h.frame();
