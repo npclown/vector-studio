@@ -15,6 +15,7 @@ import {
   isColor,
   isValidId,
   isValidRunText,
+  isVariableAlias,
   bindingHolds,
   resolvedValue,
   runTypography,
@@ -22,6 +23,7 @@ import {
   validatePaint,
   validateStyleEffects,
   validateTypography,
+  variableOutcomes,
   withBoundValue,
   withRunTypography,
   type BindingKey,
@@ -38,6 +40,8 @@ import {
   type TextNodeV8,
   type Typography,
   type Variable,
+  type VariableAlias,
+  type VariableSet,
 } from '@vector-studio/model';
 import { Draft, fail, type Failure } from './draft.js';
 import {
@@ -50,7 +54,7 @@ import {
 } from './edit-support.js';
 import { MIN_AUTHORED_TEXT_SIZE } from './text.js';
 import { documentTree, pageOf } from './tree.js';
-import type { DocumentCommand } from './types.js';
+import type { DocumentCommand, EditorErrorCode } from './types.js';
 
 // V-39 contract (docs/plans/viz-v39-styles-variables-contract.md), section 3: the colour style,
 // variable, mode and binding commands. Each runs in an edit draft; a change of a style's paint,
@@ -102,6 +106,8 @@ export const TABLE_COMMANDS: ReadonlySet<string> = new Set([
 ]);
 
 type Finish = (draft: Draft) => DocumentV8 | Failure;
+/** A variable's value in one mode, as the document holds it. */
+type StoredValue = Color | number | VariableAlias;
 type DefaultStroke = (node: NodeV8) => Readonly<Record<string, unknown>>;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -130,6 +136,39 @@ function validNumber(value: unknown): number | null {
 /** A variable value of `kind`, normalized, or null. */
 function validValue(kind: Variable['type'], value: unknown): Color | number | null {
   return kind === 'color' ? validColor(value) : validNumber(value);
+}
+
+/** V138-A-E2: a value `updateVariable` takes, normalized: one of `kind` or an alias; else null. */
+function validStored(kind: Variable['type'], value: unknown): StoredValue | null {
+  if (!isRecord(value) || !Object.hasOwn(value, 'alias')) return validValue(kind, value);
+  const { alias, ...rest } = value;
+  return Object.keys(rest).length === 0 && typeof alias === 'string' && isValidId(alias)
+    ? { alias }
+    : null;
+}
+
+const valueFailure = (code: EditorErrorCode, mode: string): Failure =>
+  fail(code, `/values/${mode.replaceAll('~', '~0').replaceAll('/', '~1')}`);
+
+/**
+ * V138-A-E2: why the values of `given`, already in `set` as the variable `id`, cannot refer to
+ * what they name; each kind for all modes before the next.
+ */
+function aliasFailure(
+  set: VariableSet,
+  id: string,
+  given: readonly (readonly [string, StoredValue])[],
+): Failure | null {
+  const types = new Map(set.items.map((item) => [item.id, item.type]));
+  const aliases = given.flatMap(([mode, value]) =>
+    isVariableAlias(value) ? [{ mode, type: types.get(value.alias) }] : [],
+  );
+  const unknown = aliases.find(({ type }) => type === undefined);
+  if (unknown !== undefined) return valueFailure('editor.unknown-variable', unknown.mode);
+  const other = aliases.find(({ type }) => type !== types.get(id));
+  if (other !== undefined) return valueFailure('editor.binding-type', other.mode);
+  const loop = aliases.find(({ mode }) => variableOutcomes(set, mode).get(id) === 'loop');
+  return loop === undefined ? null : valueFailure('editor.alias-cycle', loop.mode);
 }
 
 /** The bindings with `key` set to `ref` (or removed), in BINDING_KEYS order; undefined if none. */
@@ -257,7 +296,7 @@ function resync(draft: Draft, defaultStroke: DefaultStroke): void {
       const value =
         target === null || !bindingTypeFits(target, key)
           ? undefined
-          : resolvedValue(target, tables.variables?.mode);
+          : resolvedValue(target, tables, tables.variables?.mode);
       const rewritten =
         value === undefined ? null : withBoundValue(next, key, value, defaultStroke);
       next =
@@ -299,7 +338,7 @@ function adopt(
     .filter((node) => bindingKeyAllowed(node.type, key));
   if (nodes.length === 0) return fail('editor.invalid-command', '/ids');
   const ref = { style: id };
-  const value = resolvedValue(bindingTarget(draft.tables, ref)!, undefined)!;
+  const value = resolvedValue(bindingTarget(draft.tables, ref)!, draft.tables, undefined)!;
   // A user of the style already holds its value; rewriting it would only reorder its keys.
   const joining = nodes.filter((node) => {
     const bound = node.bindings?.[key];
@@ -319,22 +358,28 @@ const changedIds = (draft: Draft, nodes: readonly NodeV8[]): string[] =>
     .filter((node) => JSON.stringify(draft.node(node.id)) !== JSON.stringify(node))
     .map((node) => node.id);
 
-/** Every node of the draft whose binding names `ref`, with its keys. */
-function users(draft: Draft, matches: (ref: BindingRef) => boolean): [NodeV8, BindingKey[]][] {
-  const out: [NodeV8, BindingKey[]][] = [];
-  for (const id of draft.nodeIds()) {
-    const node = draft.node(id)!;
-    if (node.bindings === undefined) continue;
-    const keys = BINDING_KEYS.filter((key) => {
-      const ref = node.bindings![key];
-      return ref !== undefined && matches(ref);
-    });
-    if (keys.length > 0) out.push([node, keys]);
+/**
+ * Whether each number variable whose value in one of `modes` is not what it was in `before` is in
+ * the range of the properties bound to it, in every mode. The others are as they were.
+ */
+function rangesFit(draft: Draft, before: VariableSet, modes: readonly string[]): boolean {
+  const tables = draft.tables;
+  const changed = new Set<string>();
+  for (const mode of modes) {
+    const old = variableOutcomes(before, mode);
+    for (const [id, value] of variableOutcomes(tables.variables!, mode)) {
+      if (value !== old.get(id)) changed.add(id);
+    }
   }
-  return out;
+  return draft.nodeIds().every((id) => {
+    const { bindings } = draft.node(id)!;
+    return BINDING_KEYS.every((key) => {
+      const ref = bindings?.[key];
+      if (ref === undefined || !('variable' in ref) || !changed.has(ref.variable)) return true;
+      return bindingRangeFits(bindingTarget(tables, ref)!, key, tables);
+    });
+  });
 }
-
-const variableRef = (id: string) => (ref: BindingRef) => 'variable' in ref && ref.variable === id;
 
 /** Any valid text style, over which the fields given for an unknown ID are checked. */
 const UNKNOWN_TEXT_STYLE: NamedTextStyle = {
@@ -528,43 +573,51 @@ export function tableCommand(
       const index = set?.items.findIndex((item) => item.id === command.id) ?? -1;
       if (set === undefined || index < 0) return fail('editor.unknown-variable');
       const variable = set.items[index]!;
-      const merged: Record<string, Color | number> = { ...variable.values };
-      const entries = Object.entries(values ?? {});
-      // E3: every malformed value before an unknown mode key.
-      const checked = entries.map(([key, raw]) => [key, validValue(variable.type, raw)] as const);
-      const bad = checked.find(([, value]) => value === null);
-      if (bad !== undefined)
-        return fail(
-          'editor.invalid-command',
-          `/values/${bad[0].replaceAll('~', '~0').replaceAll('/', '~1')}`,
-        );
-      for (const [key, value] of checked) {
-        if (!Object.hasOwn(merged, key)) return fail('editor.unknown-mode');
-        merged[key] = value!;
+      // V138-A-E2: the modes in the set's order, then the keys that name none.
+      const keys = Object.keys(values ?? {});
+      const modes = set.modes.map((mode) => mode.id).filter((mode) => keys.includes(mode));
+      const given: [string, StoredValue][] = [];
+      for (const key of new Set([...modes, ...keys])) {
+        const value = validStored(variable.type, values![key]);
+        if (value === null) return valueFailure('editor.invalid-command', key);
+        given.push([key, value]);
       }
+      // E3: every malformed value before an unknown mode key.
+      if (given.length > modes.length) return fail('editor.unknown-mode');
       const next = {
         ...variable,
         name: command.name ?? variable.name,
-        values: merged,
+        values: Object.fromEntries([...Object.entries<StoredValue>(variable.values), ...given]),
       } as Variable;
-      // E3: every mode's value in the range of every property bound to it.
-      for (const [, keys] of users(draft, variableRef(variable.id))) {
-        for (const key of keys) {
-          if (!bindingRangeFits({ kind: 'variable', variable: next }, key)) {
-            return fail('editor.binding-range');
-          }
-        }
-      }
       const items = set.items.map((item, i) => (i === index ? next : item));
-      draft.setTables({ ...tables, variables: { ...set, items } });
+      const variables: VariableSet = { ...set, items };
+      const refused = aliasFailure(variables, variable.id, given);
+      if (refused !== null) return refused;
+      draft.setTables({ ...tables, variables });
+      // E3, V138-A-E2: the resolved value of this variable and of each that follows it, in every
+      // mode, in the range of every property bound to it.
+      if (variable.type === 'number' && !rangesFit(draft, set, modes)) {
+        return fail('editor.binding-range');
+      }
       resync(draft, defaultStroke);
       return done(document, draft, finish);
     }
     case 'removeVariable': {
-      if (set === undefined || !set.items.some((item) => item.id === command.id)) {
-        return fail('editor.unknown-variable');
-      }
-      const items = set.items.filter((item) => item.id !== command.id);
+      const removed = set?.items.find((item) => item.id === command.id);
+      if (set === undefined || removed === undefined) return fail('editor.unknown-variable');
+      // V138-A-E3: an alias of it takes its stored value, so no other variable's value changes.
+      const items = set.items
+        .filter((item) => item !== removed)
+        .map((item) => {
+          const values = Object.entries<StoredValue>(item.values);
+          const follows = (value: StoredValue) =>
+            isVariableAlias(value) && value.alias === removed.id;
+          if (!values.some(([, value]) => follows(value))) return item;
+          const kept = values.map(
+            ([mode, value]) => [mode, follows(value) ? removed.values[mode]! : value] as const,
+          );
+          return { ...item, values: Object.fromEntries<StoredValue>(kept) } as Variable;
+        });
       const { variables: _old, ...rest } = tables;
       void _old;
       draft.setTables(items.length === 0 ? rest : { ...rest, variables: { ...set, items } });
@@ -605,7 +658,7 @@ export function tableCommand(
       if (set.modes.length === 1) return fail('editor.last-mode');
       const modes = set.modes.filter((mode) => mode.id !== command.id);
       const items = set.items.map((item) => {
-        const { [command.id]: _old, ...values } = item.values as Record<string, Color | number>;
+        const { [command.id]: _old, ...values } = item.values as Record<string, StoredValue>;
         void _old;
         return { ...item, values } as Variable;
       });
@@ -673,8 +726,8 @@ function bindProperty(
     return fail('style' in reference ? 'editor.unknown-style' : 'editor.unknown-variable');
   }
   if (!bindingTypeFits(target, key)) return fail('editor.binding-type');
-  if (!bindingRangeFits(target, key)) return fail('editor.binding-range');
-  const value = resolvedValue(target, tables.variables?.mode);
+  if (!bindingRangeFits(target, key, tables)) return fail('editor.binding-range');
+  const value = resolvedValue(target, tables, tables.variables?.mode);
   if (value === undefined) return fail('editor.unknown-mode');
   if (typeof value === 'number') {
     const [min, max] = bindingRange(key);

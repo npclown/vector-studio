@@ -24,6 +24,8 @@ export { extensionCommand, type ExtensionCommandBuilder } from './extension-comm
  * instances, as the override commands take them in `node` (V-122 contract, V122-K1 and U6).
  */
 export { overridePath, splitOverridePath } from '@vector-studio/model';
+// V-138 contract, V138-A-S2: a variable's value with its aliases followed.
+export { resolvedVariableValue } from '@vector-studio/model';
 export {
   isSvgText,
   svgToFragment,
@@ -163,6 +165,7 @@ export type {
   TextRun,
   TextRunStyle,
   Variable,
+  VariableAlias,
   VariableMode,
   VariableSet,
 } from '@vector-studio/model';

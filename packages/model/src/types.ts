@@ -977,14 +977,25 @@ export type EffectStyle = Readonly<{ id: string; name: string; effects: readonly
 /** One mode of the variable set (V39-S2). */
 export type VariableMode = Readonly<{ id: string; name: string }>;
 
-/** A colour or number variable with exactly one value per mode (V39-S2). */
+/** A value that is another variable's, of the same type, in the same mode (V138-A-S1). */
+export type VariableAlias = Readonly<{ alias: string }>;
+
+/**
+ * A colour or number variable with exactly one value per mode (V39-S2), which may be an alias of
+ * another variable (V138-A-S1).
+ */
 export type Variable =
-  | Readonly<{ id: string; name: string; type: 'color'; values: Readonly<Record<string, Color>> }>
+  | Readonly<{
+      id: string;
+      name: string;
+      type: 'color';
+      values: Readonly<Record<string, Color | VariableAlias>>;
+    }>
   | Readonly<{
       id: string;
       name: string;
       type: 'number';
-      values: Readonly<Record<string, number>>;
+      values: Readonly<Record<string, number | VariableAlias>>;
     }>;
 
 /** The variables, their 1 to 16 modes and the active `mode` (V39-S2). */

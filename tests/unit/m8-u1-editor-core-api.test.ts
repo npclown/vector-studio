@@ -43,8 +43,9 @@ describe('M8-A01 editor-core re-exports its model and contracts reach', () => {
   const reached = reach.names.filter((name) => name.owner === MODEL || name.owner === CONTRACTS);
   const reachedTypes = reached.filter((name) => name.viaType);
   const typeofOnly = reached.filter((name) => !name.viaType);
-  // V-122 (V122-U6): the override keys are the only values among them, pinned below.
-  const keys = ['overridePath', 'splitOverridePath'];
+  // V-122 (V122-U6) and V-138 (A-S2): the override keys and the value of a variable are the only
+  // values among them, pinned below.
+  const keys = ['overridePath', 'resolvedVariableValue', 'splitOverridePath'];
   const reExports = reach.exports.filter(
     (entry) => (entry.owner === MODEL || entry.owner === CONTRACTS) && !keys.includes(entry.name),
   );
@@ -129,6 +130,8 @@ describe('M8-A01 editor-core re-exports its model and contracts reach', () => {
       'layoutGridLines',
       // V-122 (nested instances, V122-U6): the keys the override commands take.
       'overridePath',
+      // V-138 (variable aliases, A-S2).
+      'resolvedVariableValue',
       // V-131 (polygons and arcs, S5).
       'shownArc',
       'splitOverridePath',

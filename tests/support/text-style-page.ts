@@ -17,10 +17,11 @@ export const SIZE = 60;
 export const LEFT = 200;
 export const TOP = 200;
 
-export async function open(page: Page) {
+/** Opens the studio; `query` adds parameters, as `&persist=1`. */
+export async function open(page: Page, query = '') {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/?test=1&layout=studio');
+  await page.goto(`/?test=1&layout=studio${query}`);
   await page.waitForFunction(
     () => (window as unknown as { __p5Host?: Hook }).__p5Host !== undefined,
   );

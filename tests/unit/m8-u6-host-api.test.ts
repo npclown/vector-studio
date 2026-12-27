@@ -102,13 +102,15 @@ const AT_17A2B0A: Readonly<Record<'editor-core' | 'react' | 'ui', readonly strin
 
 /** The re-exports M8 added that carry a comment of their own at the re-export. */
 const REEXPORTS: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
-  // V-122 (V122-U6): the keys of the override commands, from the model.
-  'editor-core': ['overridePath', 'splitOverridePath'],
+  // V-122 (V122-U6): the keys of the override commands, from the model; V-138 (A-S2): the value of
+  // a variable.
+  'editor-core': ['overridePath', 'resolvedVariableValue', 'splitOverridePath'],
   // V-134: the coefficients of the image adjustments, from the contracts.
   react: [
     'extensionCommand',
     'imageAdjustCoefficients',
     'overridePath',
+    'resolvedVariableValue',
     'shownArc',
     'splitOverridePath',
     'withShownArc',
@@ -177,6 +179,7 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'joinedDashes',
     'layoutGridLines',
     'overridePath',
+    'resolvedVariableValue',
     'splitOverridePath',
     'svgToFragment',
   ],
@@ -220,6 +223,7 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'isImageFile',
     'isSvgFile',
     'overridePath',
+    'resolvedVariableValue',
     'shownArc',
     'withShownArc',
     'pickImageFiles',

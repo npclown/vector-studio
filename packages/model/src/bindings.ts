@@ -4,6 +4,7 @@ import { mapRuns, sameTypography, typographyOf, withRunTypography } from './text
 import type {
   BindingKey,
   BindingRef,
+  Color,
   ColorStyle,
   DocumentV8,
   Effect,
@@ -14,6 +15,7 @@ import type {
   TextRun,
   Typography,
   Variable,
+  VariableAlias,
   VariableSet,
 } from './types.js';
 
@@ -147,26 +149,105 @@ export function bindingTypeFits(target: BindingTarget, key: BindingKey): boolean
   return isPaintKey(key) ? target.variable.type === 'color' : target.variable.type === 'number';
 }
 
-/**
- * Whether every mode's value of a number variable is in `key`'s range (V39-S5: the range holds
- * in every mode, so switching modes never leaves it).
- */
-export function bindingRangeFits(target: BindingTarget, key: BindingKey): boolean {
-  if (target.kind !== 'variable' || target.variable.type !== 'number') return true;
-  const [min, max] = bindingRange(key);
-  return Object.values(target.variable.values).every((value) => value >= min && value <= max);
+/** Whether a variable's stored value refers to another variable (V138-A-S1). */
+export function isVariableAlias(value: Color | number | VariableAlias): value is VariableAlias {
+  return typeof value === 'object' && 'alias' in value;
 }
 
-/** The resolved value of a target in the active mode `mode`, or undefined when it has none. */
+/**
+ * What a variable's value in one mode comes to: a colour or number, or why it has none: `missing`
+ * when a variable or mode on the way does not exist, `loop` when the chain comes back to a
+ * variable already on it.
+ */
+export type VariableOutcome = Color | number | 'missing' | 'loop';
+
+/** The outcomes of each set by mode. A set never changes: an edit makes a new one. */
+const outcomes = new WeakMap<VariableSet, Map<string, ReadonlyMap<string, VariableOutcome>>>();
+
+/**
+ * V138-A-S2: the outcome of every variable of `set` in `mode`, by ID. Computed once for a set and
+ * mode, and each variable once, since a chain may be as long as the table.
+ */
+export function variableOutcomes(
+  set: VariableSet,
+  mode: string,
+): ReadonlyMap<string, VariableOutcome> {
+  let byMode = outcomes.get(set);
+  if (byMode === undefined) {
+    byMode = new Map<string, ReadonlyMap<string, VariableOutcome>>();
+    outcomes.set(set, byMode);
+  }
+  const known = byMode.get(mode);
+  if (known !== undefined) return known;
+  const items = new Map(set.items.map((item) => [item.id, item]));
+  const out = new Map<string, VariableOutcome>();
+  for (const { id } of set.items) {
+    const chain = new Set<string>();
+    let at = id;
+    let outcome = out.get(at);
+    while (outcome === undefined) {
+      const values = items.get(at)?.values;
+      if (chain.has(at)) outcome = 'loop';
+      else if (values === undefined || !Object.hasOwn(values, mode)) outcome = 'missing';
+      else {
+        chain.add(at);
+        const value = values[mode]!;
+        if (isVariableAlias(value)) {
+          at = value.alias;
+          outcome = out.get(at);
+        } else outcome = value;
+      }
+    }
+    for (const one of chain) out.set(one, outcome);
+    out.set(id, outcome);
+  }
+  byMode.set(mode, out);
+  return out;
+}
+
+/**
+ * The colour or number of the variable `id` in the mode `mode`, with aliases followed in that mode
+ * (V-138 contract, V138-A-S2); undefined for a variable, mode or target that does not exist and
+ * for a loop. `tables` is a document, or its `variables` alone, and must not be changed in place.
+ */
+export function resolvedVariableValue(
+  tables: Readonly<{ variables?: VariableSet }>,
+  id: string,
+  mode: string,
+): Color | number | undefined {
+  if (tables.variables === undefined) return undefined;
+  const outcome = variableOutcomes(tables.variables, mode).get(id);
+  return typeof outcome === 'string' ? undefined : outcome;
+}
+
+/**
+ * Whether every mode's resolved value of a number variable is in `key`'s range (V39-S5: the range
+ * holds in every mode, so switching modes never leaves it).
+ */
+export function bindingRangeFits(
+  target: BindingTarget,
+  key: BindingKey,
+  tables: BindingTables,
+): boolean {
+  if (target.kind !== 'variable' || target.variable.type !== 'number') return true;
+  const [min, max] = bindingRange(key);
+  const { id, values } = target.variable;
+  return Object.keys(values).every((mode) => {
+    const value = resolvedVariableValue(tables, id, mode);
+    return typeof value === 'number' && value >= min && value <= max;
+  });
+}
+
+/** The resolved value of a target in the mode `mode`, or undefined when it has none. */
 export function resolvedValue(
   target: BindingTarget,
+  tables: BindingTables,
   mode: string | undefined,
 ): BindingValue | undefined {
   if (target.kind === 'style') return target.style.paint;
   if (target.kind === 'textStyle') return typographyFields(target.style);
   if (target.kind === 'effectStyle') return target.style.effects;
-  if (mode === undefined || !Object.hasOwn(target.variable.values, mode)) return undefined;
-  return target.variable.values[mode];
+  return mode === undefined ? undefined : resolvedVariableValue(tables, target.variable.id, mode);
 }
 
 function typographyFields(style: Typography): Typography {
@@ -257,10 +338,10 @@ export function bindingHolds(
 ): boolean {
   if (!bindingKeyAllowed(node.type, key)) return false;
   const target = bindingTarget(tables, ref);
-  if (target === null || !bindingTypeFits(target, key) || !bindingRangeFits(target, key)) {
+  if (target === null || !bindingTypeFits(target, key) || !bindingRangeFits(target, key, tables)) {
     return false;
   }
-  const expected = resolvedValue(target, tables.variables?.mode);
+  const expected = resolvedValue(target, tables, tables.variables?.mode);
   const actual = boundValue(node, key);
   if (expected === undefined || actual === null) return false;
   if (typeof expected === 'number' || typeof actual === 'number') return expected === actual;

@@ -130,14 +130,18 @@ export {
   bindingTypeFits,
   boundValue,
   isPaintKey,
+  isVariableAlias,
   recolourRuns,
   type BindingValue,
   resolvedValue,
+  resolvedVariableValue,
+  variableOutcomes,
   tableIds,
   tablesOf,
   withBoundValue,
   type BindingTables,
   type BindingTarget,
+  type VariableOutcome,
 } from './bindings.js';
 export type * from './types.js';
 export { isColor, samePaint } from './paint.js';

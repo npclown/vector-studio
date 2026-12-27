@@ -99,6 +99,11 @@ export {
   overridePath,
   splitOverridePath,
   /**
+   * The colour or number of a variable in one mode, with aliases followed (V-138 contract,
+   * V138-A-S2); undefined when it has none. Pass a document or its tables, not changed in place.
+   */
+  resolvedVariableValue,
+  /**
    * `shownArc` gives the start, sweep and ratio that an arc recipe shows after its flips, and
    * `withShownArc` the recipe that shows given values (V-131 contract, S5), for `setNodeShape`.
    */
@@ -378,6 +383,7 @@ export type {
   ToolName,
   ToolOverlay,
   Variable,
+  VariableAlias,
   VariableMode,
   VariableSet,
   ViewportSize,
