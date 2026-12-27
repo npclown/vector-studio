@@ -424,6 +424,7 @@ export function ImageControls({
   const crops = paints.map((paint) => (isImagePaint(paint) ? paint.crop : undefined));
   const zooms = new Set(crops.map((crop) => crop?.zoom ?? 1));
   const src = useThumbnailUrl(image.images, lead?.image ?? null);
+  const identity = image.identity ?? image.ids.join(' ');
   return (
     <>
       <Row>
@@ -450,6 +451,7 @@ export function ImageControls({
         />
         {mode === 'tile' && (
           <TextField
+            identity={identity}
             label={prefix === 'Fill' ? 'Tile scale' : `${prefix} tile scale`}
             number={NUMBERS.tileScale}
             caption="Tile scale"
@@ -463,6 +465,7 @@ export function ImageControls({
         )}
         {mode === 'fill' && (
           <TextField
+            identity={identity}
             label={prefix === 'Fill' ? 'Image zoom' : `${prefix} image zoom`}
             number={NUMBERS.imageZoom}
             caption="Zoom"
@@ -502,7 +505,7 @@ export function ImageControls({
             )}
           </Row>
         )}
-      {!plain && <AdjustControls paints={paints} image={image} prefix={prefix} />}
+      {!plain && <AdjustControls {...{ paints, image, identity, prefix }} />}
     </>
   );
 }
@@ -514,10 +517,13 @@ export function ImageControls({
 function AdjustControls({
   paints,
   image,
+  identity,
   prefix,
 }: {
   paints: readonly (FillPaint | null)[];
   image: ImageSupport;
+  /** What the fields edit, as `TextField`'s `identity`. */
+  identity: string;
   prefix: string;
 }) {
   const start = prefix === 'Fill' ? 'Image' : `${prefix} image`;
@@ -531,7 +537,7 @@ function AdjustControls({
           return (
             <TextField
               key={key}
-              identity={image.identity ?? image.ids.join(' ')}
+              identity={identity}
               label={`${start} ${key}`}
               number={NUMBERS.imageAdjust}
               caption={key[0]!.toUpperCase() + key.slice(1)}
