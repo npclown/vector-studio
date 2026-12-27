@@ -445,6 +445,7 @@ function commands(next: () => number, editor: Editor): Record<Type, () => Loose>
       return { id: mode() };
     },
     setVariableMode: () => ({ id: mode() }),
+    setNodeVariableMode: () => ({ ids: [id('frame')], mode: pick([mode(), null]) }),
     bindProperty: () => ({ ids: [recipe()], key: 'fill', ref: { style: entry('colorStyles') } }),
     addPage: () => ({ name: name() }),
     duplicatePage: () => ({ id: page() }),

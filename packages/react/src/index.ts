@@ -239,6 +239,7 @@ export type {
   Modifiers,
   NodeBaseV2,
   NodeBindings,
+  NodeVariableMode,
   NodeClip,
   FrameCorners,
   NodeEffects,

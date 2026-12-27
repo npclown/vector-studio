@@ -1,4 +1,4 @@
-import { BINDING_KEYS, isVariableAlias } from './bindings.js';
+import { BINDING_KEYS, isModeHolder, isVariableAlias } from './bindings.js';
 import { REVISION_RULES, requiredRevision, type RevisionRule } from './format-revision.js';
 import { storedAdjust } from './image-adjust.js';
 import { LIMIT_KEYS } from './layout-limits.js';
@@ -193,7 +193,8 @@ function fill(value: Fill): Ordered {
  * `blendMode` (V35-S2), `effects` (E41-S1), `autoLayout`, `layoutSizing`, `layoutPosition` and
  * `layoutLimits` when present (V34-S4, V78-S2, V78-S3), `clipContent` only when false (V84-S1),
  * a frame's or symbol's `cornerRadii` when present (V87-S1),
- * `locked` only when true (V31-S1), a text's or instance's flips (V67-S3), then `bindings` when
+ * `locked` only when true (V31-S1), a text's or instance's flips (V67-S3), `variableMode` when
+ * present (V138-B-S1), then `bindings` when
  * present (V39-S7), the V-37 keys, and `propertyRefs` and `properties` when not empty (V-122).
  */
 function nodeV8(value: NodeV8): Ordered {
@@ -257,6 +258,10 @@ function nodeV8(value: NodeV8): Ordered {
   }
   if (value.locked === true) node.locked = true;
   if (value.type === 'text' || value.type === 'instance') Object.assign(node, flips(value));
+  // V138-B-S1: `variableMode` immediately before `bindings`.
+  if (isModeHolder(value) && value.variableMode !== undefined) {
+    node.variableMode = value.variableMode;
+  }
   // V39-S7: `bindings` last, keys in BINDING_KEYS order, each `{ style }` or `{ variable }`.
   if (value.bindings !== undefined) {
     const bindings: Ordered = {};

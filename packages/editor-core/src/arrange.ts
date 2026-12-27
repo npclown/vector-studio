@@ -500,6 +500,7 @@ function buildDuplicate(
     );
     if (rootSet.has(id)) copy.frame = translated(tree, node, offset.x, offset.y);
     draft.set(copy as NodeV8);
+    draft.markCopied(copy.id as string);
   }
   const parents = [...new Set(roots.map((id) => document.nodes[id]!.parent))];
   for (const parent of parents) {

@@ -107,6 +107,7 @@ export type {
   ModelErrorCode,
   NodeBaseV2,
   NodeBindings,
+  NodeVariableMode,
   NodeClip,
   FrameCorners,
   NodeEffects,

@@ -4,14 +4,27 @@ import {
   MAX_IMAGE_TABLE_BYTES,
   MAX_TREE_DEPTH,
   bindingHolds,
+  bindingRangeFits,
+  bindingTarget,
+  bindingTypeFits,
+  boundValue,
   imageDataBytes,
   isImagePaint,
+  isModeHolder,
   isOverridePath,
   propertyRefFits,
+  resolvedValue,
+  sameBindingValue,
   splitOverridePath,
   tablesOf,
   validateNode,
+  variableModes,
+  withBoundValue,
+  type BindingKey,
+  type BindingRef,
   type BindingTables,
+  type BindingTarget,
+  type BindingValue,
   type ComponentProperty,
   type Bindings,
   type DocumentV8,
@@ -104,6 +117,9 @@ function sameValue(a: unknown, b: unknown): boolean {
   return a === b || JSON.stringify(a) === JSON.stringify(b);
 }
 
+/** The `variableMode` a node has itself (V138-B-S1). */
+const ownMode = (node: NodeV8) => (isModeHolder(node) ? node.variableMode : undefined);
+
 function sameChildren(a: NodeV8, b: NodeV8): boolean {
   const x = (a as { children?: readonly string[] }).children ?? [];
   const y = (b as { children?: readonly string[] }).children ?? [];
@@ -149,6 +165,10 @@ export class Draft implements WritableTree {
   readonly fromBase = new Set<string>();
   /** Nodes created, changed or removed. */
   readonly touched = new Set<string>();
+  /** Nodes a paste or a duplicate created, which take the mode they land in (V138-B-E3). */
+  private readonly copied = new Set<string>();
+  /** Nodes a detach wrote, whose look stays as it was (V138-B-E2). */
+  private readonly detached = new Set<string>();
   /** Nodes set from derived values, validated by `finish`. */
   private readonly unchecked = new Set<string>();
   /** V122-P7: IDs that no node or property has, for the properties a set renews (`success`). */
@@ -237,6 +257,7 @@ export class Draft implements WritableTree {
    * image fills whose key the table does not hold, which drew nothing (V56-R2).
    */
   setDetached(node: NodeV8): void {
+    this.detached.add(node.id);
     const table = this.imageState ?? {};
     if (imageKeys(node).every((key) => Object.hasOwn(table, key)) || !('fills' in node)) {
       this.set(node);
@@ -291,6 +312,11 @@ export class Draft implements WritableTree {
    */
   markScaledAbsolute(id: string, owner: Size): void {
     this.scaledAbsolutes.set(id, { width: owner.width, height: owner.height });
+  }
+
+  /** Records a node that a paste or a duplicate created, detached copies apart (V138-B-E3). */
+  markCopied(id: string): void {
+    this.copied.add(id);
   }
 
   /** Marks a text node for the refit step of `finish` (M6a contract, section 6.3). */
@@ -382,6 +408,7 @@ export class Draft implements WritableTree {
       if (error instanceof NoTextLayoutError) return fail('editor.no-text-layout');
       throw error;
     }
+    this.followModes(options.origin?.document);
     this.detachBindings();
     const invalid = this.checkFields();
     if (invalid !== null) return invalid;
@@ -451,11 +478,127 @@ export class Draft implements WritableTree {
   }
 
   /**
+   * A reader of the effective modes of the draft's nodes as they are now (V138-B-S2): not to be
+   * used after a node's parent or `variableMode` changed.
+   */
+  modes(): (id: string) => string | undefined {
+    return variableModes((id) => this.nodes.get(id), this.tableState.variables?.mode);
+  }
+
+  /**
+   * V-138 contract, B-E2 and B-E3: the variable bindings of nodes that came to show another mode
+   * take that mode's value, so that E4 keeps them. First, a new node whose `variableMode` names no
+   * mode of the document loses it. Then a node whose effective mode is not the one it had in
+   * `base` follows for each binding that is the base's and whose property still has the base's
+   * value; during a gesture the same holds against `origin`, the document at its beginning, from
+   * which an update may have restored nodes. A copy follows for each binding whose value is the
+   * variable's in some mode. A node that a detach wrote keeps its values.
+   */
+  private followModes(origin: DocumentV8 | undefined): void {
+    const { variables } = this.tableState;
+    const known = new Set(variables?.modes.map((mode) => mode.id));
+    for (const id of this.touched) {
+      const node = this.nodes.get(id);
+      if (node === undefined || Object.hasOwn(this.base.nodes, id)) continue;
+      if (!isModeHolder(node) || node.variableMode === undefined) continue;
+      if (known.has(node.variableMode)) continue;
+      const { variableMode: _unknown, ...rest } = node;
+      void _unknown;
+      this.rewrite(rest);
+    }
+    if (variables === undefined) return;
+    const modeOf = this.modes();
+    for (const id of this.copied) {
+      this.showMode(id, modeOf(id)!, (value, target) =>
+        variables.modes.some((mode) => {
+          const shown = resolvedValue(target, this.tableState, mode.id);
+          return shown !== undefined && sameBindingValue(shown, value);
+        }),
+      );
+    }
+    const follow = (from: DocumentV8, id: string, before: string | undefined) => {
+      const mode = modeOf(id)!;
+      if (mode === before || this.detached.has(id)) return;
+      const old = from.nodes[id]!;
+      this.showMode(id, mode, (value, _target, key, ref) => {
+        const was = old.bindings?.[key];
+        if (was === undefined || !('variable' in was) || was.variable !== ref.variable) {
+          return false;
+        }
+        const held = boundValue(old, key);
+        return held !== null && sameBindingValue(held, value);
+      });
+    };
+    const modesOf = (from: DocumentV8) =>
+      variableModes(
+        (id) => (Object.hasOwn(from.nodes, id) ? from.nodes[id] : undefined),
+        from.variables?.mode,
+      );
+    const baseMode = modesOf(this.base);
+    for (const root of [...this.touched]) {
+      const node = this.nodes.get(root);
+      const old = Object.hasOwn(this.base.nodes, root) ? this.base.nodes[root] : undefined;
+      // Where a mode changed, one of these two did, at the node or above it.
+      if (node === undefined || old === undefined) continue;
+      if (node.parent === old.parent && ownMode(node) === ownMode(old)) continue;
+      if (baseMode(root) === modeOf(root)) continue;
+      const stack = [root];
+      while (stack.length > 0) {
+        const id = stack.pop()!;
+        if (id !== root && ownMode(this.nodes.get(id)!) !== undefined) continue;
+        if (Object.hasOwn(this.base.nodes, id)) follow(this.base, id, baseMode(id));
+        stack.push(...childrenOf(this, id));
+      }
+    }
+    if (origin === undefined || origin === this.base) return;
+    const originMode = modesOf(origin);
+    for (const id of [...this.touched]) {
+      if (this.nodes.get(id)?.bindings === undefined || !Object.hasOwn(origin.nodes, id)) continue;
+      follow(origin, id, originMode(id));
+    }
+  }
+
+  /**
+   * Gives each variable binding of a node that does not hold in `mode`, and whose value `follows`
+   * accepts, the variable's value in `mode`.
+   */
+  private showMode(
+    id: string,
+    mode: string,
+    follows: (
+      value: BindingValue,
+      target: BindingTarget,
+      key: BindingKey,
+      ref: Extract<BindingRef, { variable: string }>,
+    ) => boolean,
+  ): void {
+    const node = this.nodes.get(id);
+    if (node?.bindings === undefined) return;
+    const tables = this.tableState;
+    let next: NodeV8 = node;
+    for (const key of BINDING_KEYS) {
+      const ref = node.bindings[key];
+      if (ref === undefined || !('variable' in ref)) continue;
+      if (bindingHolds(next, key, ref, tables, mode)) continue;
+      const target = bindingTarget(tables, ref);
+      const value = boundValue(next, key);
+      if (target === null || value === null || !bindingTypeFits(target, key)) continue;
+      if (!bindingRangeFits(target, key, tables) || !follows(value, target, key, ref)) continue;
+      const shown = resolvedValue(target, tables, mode);
+      // The property has a value, so no default stroke is made.
+      const written = shown === undefined ? null : withBoundValue(next, key, shown, () => ({}));
+      if (written !== null) next = written;
+    }
+    if (next !== node) this.set(next);
+  }
+
+  /**
    * V-39 contract, E4: each touched node loses every binding that no longer holds against the
    * draft's tables (a missing target, a field it can no longer carry, a value that differs), so
    * a direct edit of a bound property detaches it. The node keeps its unchecked state.
    */
   private detachBindings(): void {
+    const modeOf = this.modes();
     for (const id of this.touched) {
       const node = this.nodes.get(id);
       if (node?.bindings === undefined) continue;
@@ -464,7 +607,7 @@ export class Draft implements WritableTree {
       for (const key of BINDING_KEYS) {
         const ref = node.bindings[key];
         if (ref === undefined) continue;
-        if (bindingHolds(node, key, ref, this.tableState)) kept[key] = ref;
+        if (bindingHolds(node, key, ref, this.tableState, modeOf(id))) kept[key] = ref;
         else dropped = true;
       }
       if (!dropped) continue;

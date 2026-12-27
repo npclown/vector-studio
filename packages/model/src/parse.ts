@@ -11,6 +11,7 @@ import {
   MAX_VARIABLE_MODES,
   MAX_VARIABLES,
   bindingHolds,
+  isModeHolder,
   bindingKeyAllowed,
   bindingTarget,
   isVariableAlias,
@@ -18,6 +19,7 @@ import {
   type BindingTables,
   MAX_EFFECT_STYLES,
   MAX_TEXT_STYLES,
+  variableModes,
 } from './bindings.js';
 import {
   isTextCase,
@@ -1872,6 +1874,18 @@ function readNode(key: string, value: unknown, path: Path, schema: Schema): Node
     raw = rest;
     bindings = own;
   }
+  // V138-B-S1: on a mode holder the optional `variableMode`, elsewhere an unknown key.
+  let mode: unknown;
+  const hasMode =
+    schema.tables === 'read' &&
+    isPlainObject(raw) &&
+    ['frame', 'symbol', 'instance'].includes(raw.type as string) &&
+    Object.hasOwn(raw, 'variableMode');
+  if (hasMode) {
+    const { variableMode, ...rest } = raw as Record<string, unknown>;
+    raw = rest;
+    mode = variableMode;
+  }
   // V122-P1 to P3: the optional keys of component properties, read after the node's own fields.
   // `properties` on another type stays an unknown key.
   const propertyKeys: Record<string, unknown> = {};
@@ -1966,7 +1980,18 @@ function readNode(key: string, value: unknown, path: Path, schema: Schema): Node
   // V-37: a symbol's `variant` or an instance's non-empty `overrides` (read at v8 only).
   const optional = schema.variants === 'read' ? readOptional(node.type, record, path, schema) : {};
   const own = readPropertyFields(propertyKeys, node.type, path);
-  const result = { ...withFills, blendMode, effects, ...lock, ...flip, ...optional, ...own };
+  if (hasMode && !(typeof mode === 'string' && isValidId(mode))) invalid([...path, 'variableMode']);
+  const shown = hasMode ? { variableMode: mode as string } : {};
+  const result = {
+    ...withFills,
+    blendMode,
+    effects,
+    ...lock,
+    ...flip,
+    ...optional,
+    ...own,
+    ...shown,
+  };
   const bound = (hasBindings
     ? { ...result, bindings: readBindings(bindings, node.type, [...path, 'bindings']) }
     : result) as unknown as NodeV8;
@@ -3411,9 +3436,9 @@ function sourceHeights(
 /**
  * V39-S6's document checks after every node and tree rule: (1) the tables' shapes; (2) ID
  * uniqueness across the document, pages, nodes and tables; (3) the active mode, then the aliases of
- * the variables (V138-A-S1); (4) each node's
+ * the variables (V138-A-S1), then the modes that nodes name (V138-B-S1); (4) each node's
  * bindings in code-unit ID order and S4 key order: a missing target, then the kind, type, null
- * field, value and range (V39-S5).
+ * field, value and range (V39-S5), the value in the node's effective mode (V138-B-S3).
  */
 function readTables(
   record: Record<string, unknown>,
@@ -3455,7 +3480,19 @@ function readTables(
     ...(effectStyles === undefined ? {} : { effectStyles }),
     ...(variables === undefined ? {} : { variables }),
   };
-  for (const key of Object.keys(nodes).sort(compareUnits)) {
+  const keys = Object.keys(nodes).sort(compareUnits);
+  for (const key of keys) {
+    const node = nodes[key]!;
+    if (!isModeHolder(node) || node.variableMode === undefined) continue;
+    if (variables?.modes.some((mode) => mode.id === node.variableMode) !== true) {
+      throw new Failure('document.dangling-reference', ['nodes', key, 'variableMode']);
+    }
+  }
+  const modeOf = variableModes(
+    (at) => (Object.hasOwn(nodes, at) ? nodes[at] : undefined),
+    variables?.mode,
+  );
+  for (const key of keys) {
     const node = nodes[key]!;
     if (node.bindings === undefined) continue;
     for (const name of BINDING_KEYS) {
@@ -3465,7 +3502,7 @@ function readTables(
       if (bindingTarget(tables, ref) === null) {
         throw new Failure('document.dangling-reference', path);
       }
-      if (!bindingHolds(node, name, ref, tables)) invalid(path);
+      if (!bindingHolds(node, name, ref, tables, modeOf(key))) invalid(path);
     }
   }
   return tables;

@@ -10,6 +10,8 @@ Amended 2026-12-24 by [V-85](viz-v85-text-gradient-contract.md): a gradient cros
 
 Amended 2026-12-24 by [V-88](viz-v88-effect-styles-contract.md): a copied layer carries its effect style's binding (S5, S6).
 
+Amended 2026-12-28 by [V-138](viz-v138-variable-aliases-frame-modes-grid-styles-contract.md), B-E4: a copied variable binding is written with the value of the mode each target shows (S6, E2).
+
 ## 1. What a user can do
 
 - Select one layer and choose **Copy style** in the right click menu, or press Ctrl+Alt+C (⌥⌘C on a Mac).
