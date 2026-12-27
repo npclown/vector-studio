@@ -35,7 +35,7 @@ import {
 import { copiedStyle, type CopiedStyle } from './copy-style.js';
 import { buildExportScene, exportSceneToSvg, svgOmissions } from './export.js';
 import { isSvgText, svgToFragment, type SvgTextRun } from './svg-import.js';
-import { ExpansionCache, expansionFailure } from './expansion.js';
+import { ExpansionCache, expansionFailure, modeChanges } from './expansion.js';
 import {
   applyEdit,
   applyGestureEdit,
@@ -3413,7 +3413,10 @@ class EditorCore implements Editor {
     // Any document change breaks the merge (section 8.2); a text step records its own merge
     // after its change (`recordTextStep`).
     this.textMerge = null;
-    const scene = projected === undefined ? ids : sorted(projected);
+    // V138-B-X3: also the instances that show other variable values, whose nodes need not change.
+    const modes = modeChanges(document, previous, ids);
+    const changed = projected === undefined ? ids : sorted(projected);
+    const scene = modes.length === 0 ? changed : sorted(new Set([...changed, ...modes]));
     // A load activates the first page; removing or undoing away the active page activates the
     // page now at its index, else the last one (M1 contract, section 3), unless the step names
     // another (`fallbackPage`, V55-C6).

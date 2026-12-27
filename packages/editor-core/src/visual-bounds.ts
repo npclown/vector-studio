@@ -1,9 +1,17 @@
 import { nodeShowsSpread, spreadOf } from './shadow-spread.js';
-import type { DocumentV8, Frame, NodeV8, Stroke, StrokeAlign } from '@vector-studio/model';
+import type {
+  DocumentV8,
+  Frame,
+  InstanceNodeV8,
+  NodeV8,
+  Stroke,
+  StrokeAlign,
+} from '@vector-studio/model';
 import { equalPath, fittedPath } from './boolean-path.js';
 import type { BooleanResults } from './boolean-result.js';
 import { ExpansionCache, sourceAppearance, type Expansion } from './expansion.js';
 import { apply, boundsOfPoints, localTransform } from './geometry.js';
+import { shownRoot } from './shown-modes.js';
 import { effectiveStrokeAlign, outerWidth } from './stroke-align.js';
 import { isOpen } from './tree.js';
 import { nodeStrokes, withStrokes } from './strokes.js';
@@ -149,6 +157,8 @@ type Scope = Readonly<{
   nodeAt(id: string): NodeV8 | undefined;
   /** The content of an instance there (V122-X1), or undefined when it is invalid. */
   contentAt(id: string): Expansion | undefined;
+  /** The component of an instance there as the instance shows its root (V138-B-X2). */
+  sourceOf(instance: InstanceNodeV8): NodeV8 | undefined;
   /** The editor's boolean results; without them a boolean counts its frame (V129-R4). */
   results: BooleanResults | undefined;
   /** An export (V129-B2): a child boolean without an `ok` result, which draws nothing, is left out. */
@@ -220,7 +230,7 @@ function ownBox(scope: Scope, node: NodeV8): Box {
       return isOpen(node) ? withChildren(scope, box, node.frame, node.children, false) : box;
     }
     case 'instance': {
-      const source = document.nodes[node.symbol];
+      const source = scope.sourceOf(node);
       const drawn = source?.type === 'symbol' ? nodeStrokes(sourceAppearance(node, source)) : [];
       const box = grow(boxOf(node.frame), Math.max(0, ...drawn.map(borderGrowth)));
       if (!isOpen(source)) return box;
@@ -231,6 +241,7 @@ function ownBox(scope: Scope, node: NodeV8): Box {
         ...scope,
         nodeAt: (id) => nodes.get(id),
         contentAt: (id) => nested.get(id),
+        sourceOf: ({ id, symbol }) => nested.get(id)?.root ?? document.nodes[symbol],
       };
       return withChildren(inside, box, node.frame, children, false);
     }
@@ -328,6 +339,7 @@ function documentScope(
     document,
     nodeAt: (id) => document.nodes[id],
     contentAt,
+    sourceOf: (instance) => shownRoot(document, instance),
     results,
     drawnOnly: false,
   };

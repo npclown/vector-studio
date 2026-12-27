@@ -7,7 +7,7 @@ import {
   type TextOverride,
 } from '@vector-studio/model';
 import { Draft, fail, type Failure } from './draft.js';
-import { layerAt, layerRuns, nodesOf, sameRuns } from './override-paths.js';
+import { layerAt, layerRuns, nodesOf, sameRuns, type Layer } from './override-paths.js';
 import { nodeOf, success, type EditContext, type EditResult } from './edit-support.js';
 import { MIN_AUTHORED_TEXT_SIZE } from './text.js';
 import type { DocumentCommand } from './types.js';
@@ -46,19 +46,20 @@ function instanceOf(document: DocumentV8, id: string): InstanceNodeV8 | Failure 
 }
 
 /**
- * The runs that the text node named by `key` (V122-K1) shows without an override of `instance` on
- * it, or null when it names no text node of the instance's content.
+ * The text layer named by `key` (V122-K1) as it is without an override of `instance` on it, with
+ * the runs it then shows, or null when it names no text node of the instance's content.
  */
-function shownRuns(
+function textLayer(
   document: DocumentV8,
   instance: InstanceNodeV8,
   key: string,
-): TextOverride['runs'] | null {
+): (Pick<Layer, 'followed'> & TextOverride) | null {
   const ids = splitOverridePath(key);
   if (ids.length > MAX_OVERRIDE_PATH) return null;
   const without = { ...instance, textOverrides: withKey(instance.textOverrides, key, null) };
   const layer = layerAt(nodesOf(document), without, ids);
-  return layer === null ? null : layerRuns(layer);
+  const runs = layer === null ? null : layerRuns(layer);
+  return runs === null ? null : { followed: layer!.followed, runs };
 }
 
 function isFailure(value: object): value is Failure {
@@ -90,8 +91,8 @@ function written(
  * (`editor.invalid-command` at `/id` or `/node`), `editor.unknown-node`, `editor.not-an-instance`,
  * `node` a text node of the source's subtree (`editor.not-a-text-node` at `/node`), the model's
  * rules on the runs (`document.invalid-field` at `/runs...`), then the authored size floor
- * (`editor.invalid-command` at `/runs/<k>/size`). Runs equal to the source node's remove the key;
- * a command that changes nothing records no step.
+ * (`editor.invalid-command` at `/runs/<k>/size`). Runs equal to the source node's, both as the
+ * instance shows them (V138-B-X6), remove the key; a command that changes nothing records no step.
  */
 export function setInstanceText(
   document: DocumentV8,
@@ -104,8 +105,8 @@ export function setInstanceText(
   if (typeof node !== 'string') return fail('editor.invalid-command', '/node');
   const instance = instanceOf(document, id);
   if (isFailure(instance)) return instance;
-  const shown = shownRuns(document, instance, node);
-  if (shown === null) return fail('editor.not-a-text-node', '/node');
+  const layer = textLayer(document, instance, node);
+  if (layer === null) return fail('editor.not-a-text-node', '/node');
   // The model's rules on the runs, as a load reads an override (M6a-S1 to S4).
   const prefix = `/textOverrides/${node.replaceAll('~', '~0').replaceAll('/', '~1')}`;
   const checked = validateNode({ ...instance, textOverrides: { [node]: { runs } } });
@@ -116,11 +117,12 @@ export function setInstanceText(
   const valid = (checked.node as InstanceNodeV8).textOverrides[node]!;
   const small = valid.runs.findIndex((run) => run.size < MIN_AUTHORED_TEXT_SIZE);
   if (small >= 0) return fail('editor.invalid-command', `/runs/${small}/size`);
-  const same = sameRuns(shown, valid.runs);
+  const { followed } = layer;
+  const same = sameRuns(layer.runs, followed(valid.runs));
   const current = Object.hasOwn(instance.textOverrides, node)
     ? instance.textOverrides[node]
     : undefined;
-  if (current !== undefined && !same && sameRuns(current.runs, valid.runs)) {
+  if (current !== undefined && !same && sameRuns(followed(current.runs), followed(valid.runs))) {
     return { ok: true, document, touched: [], created: [] };
   }
   return written(
@@ -151,7 +153,7 @@ export function clearInstanceText(
   const instance = instanceOf(document, id);
   if (isFailure(instance)) return instance;
   if (node === undefined) return written(document, instance, {}, finish);
-  if (shownRuns(document, instance, node) === null) {
+  if (textLayer(document, instance, node) === null) {
     return fail('editor.not-a-text-node', '/node');
   }
   return written(document, instance, withKey(instance.textOverrides, node, null), finish);

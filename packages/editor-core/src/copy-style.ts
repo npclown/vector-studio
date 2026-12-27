@@ -51,6 +51,7 @@ import { deepFreeze } from './freeze.js';
 import { withAssets } from './image-commands.js';
 import { isLocked } from './hit-test.js';
 import { mirrorPaint } from './resize.js';
+import { rootMode, shownNode, shownRoot } from './shown-modes.js';
 import { nodeStrokes, strokeFields, type RootAppearance } from './strokes.js';
 import { followTypography, setBindings } from './table-commands.js';
 import { restyleText, textLength } from './text.js';
@@ -108,8 +109,8 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 /** The style of `node` in `document` (V54-S1, S5 to S7), frozen. */
 export function copiedStyle(document: DocumentV8, node: NodeV8): CopiedStyle {
-  const source =
-    node.type === 'instance' ? (document.nodes[node.symbol] as SymbolNodeV8) : undefined;
+  // V138-B-X2: the component as the instance shows its root.
+  const source = node.type === 'instance' ? shownRoot(document, node) : undefined;
   const drawn =
     node.type === 'instance' && source !== undefined
       ? {
@@ -535,14 +536,17 @@ export function pasteStyle(
     ...nodes.filter((entry) => isInstance(entry)),
   ]) {
     // V138-B-E4: an instance's own opacity in its own mode, the paints it takes from its component
-    // in the one that the component's stored values, which it shows, are in.
-    const paints = modeOf(node.type === 'instance' ? node.symbol : node.id);
+    // in the mode it shows the component's root in.
+    const source = node.type === 'instance' ? (draft.node(node.symbol) as SymbolNodeV8) : undefined;
+    const paints =
+      node.type === 'instance' ? rootMode(node, source, modeOf(node.id)) : modeOf(node.id);
     const style = resolved(copied, draft.tables, (key) =>
       key === 'opacity' ? modeOf(node.id) : paints,
     );
     let next = styled(node, style);
     if (next.type === 'instance') {
-      next = withRootOverride(next, draft.node(next.symbol) as SymbolNodeV8, style);
+      const shown = shownNode(source!, draft.tables.variables, paints);
+      next = withRootOverride(next, shown, style);
     }
     const result = validateNode(next);
     if (!result.ok) return fail(result.code, nodePath(node.id, result.path));

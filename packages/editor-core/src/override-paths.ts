@@ -11,6 +11,7 @@ import {
   type PropertyValues,
   type TextOverride,
   type TextRun,
+  type VariableSet,
 } from '@vector-studio/model';
 import { autoLayoutOf, hugsInEffect, layoutSizingOf } from './auto-layout.js';
 import {
@@ -23,6 +24,7 @@ import {
   sortedValues,
   type BoundFields,
 } from './component-properties.js';
+import { documentModes, followedRuns, ownMode, rootMode, shownNode } from './shown-modes.js';
 import { overrideNeeds } from './strokes.js';
 
 // Overrides that reach into nested instances (V-122 contract, sections 3 and 5). An instance's
@@ -60,7 +62,17 @@ type Loose = Record<string, unknown>;
  * clipboard fragment reads `source`, since an ID can stand both in a carried component and among
  * the copied nodes.
  */
-export type NodeAt = (id: string, source?: string) => NodeV8 | undefined;
+export type NodeAt = ((id: string, source?: string) => NodeV8 | undefined) &
+  Readonly<{
+    /**
+     * The variables of the document and the mode of the place where a node sits (V138-B-X1): the
+     * layers of an instance then have the values it shows. Without it, the stored ones.
+     */
+    modes?: Readonly<{
+      variables: VariableSet;
+      at(id: string): string | undefined;
+    }>;
+  }>;
 
 const NONE: ReadonlyMap<string, OverrideMaps> = new Map();
 const byUnits = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
@@ -215,6 +227,7 @@ export function foldInto(
 
 /** A layer that an override key names. */
 export type Layer = Readonly<{
+  /** With the values of its place mode (V138-B-X1). */
   node: NodeV8;
   /** Whether it is the component itself that the instance above it shows. */
   root: boolean;
@@ -222,6 +235,8 @@ export type Layer = Readonly<{
   holder: InstanceNodeV8;
   /** What that instance's property values set on the layer (V122-P4). */
   bound: BoundFields | null;
+  /** Runs stored as an override of the layer, as they show in its place mode (V138-B-X6). */
+  followed(runs: TextOverride['runs']): TextOverride['runs'];
 }>;
 
 /** The component `instance` shows holds node `id`, itself included. */
@@ -232,21 +247,48 @@ function holds(nodeAt: NodeAt, symbol: string, id: string): boolean {
   return at?.id === symbol;
 }
 
+/** The place mode of layer `node` of component `symbol`, whose root is in `root` (V138-B-X1). */
+function layerMode(
+  nodeAt: NodeAt,
+  symbol: string,
+  node: NodeV8,
+  root: string | undefined,
+): string | undefined {
+  let at: NodeV8 | undefined = node;
+  while (at !== undefined && at.id !== symbol) {
+    const mode = ownMode(at);
+    if (mode !== undefined) return mode;
+    at = nodeAt(at.parent, symbol);
+  }
+  return root;
+}
+
 /** The layer that `ids`, the IDs of an override key, name from `instance`, or null (V122-K1). */
 export function layerAt(
   nodeAt: NodeAt,
   instance: InstanceNodeV8,
   ids: readonly string[],
 ): Layer | null {
+  const variables = nodeAt.modes?.variables;
   let holder = instance;
+  let place = nodeAt.modes?.at(instance.id);
   for (const [index, id] of ids.entries()) {
-    const node = nodeAt(id, holder.symbol);
-    if (node === undefined || !holds(nodeAt, holder.symbol, id)) return null;
+    const stored = nodeAt(id, holder.symbol);
+    if (stored === undefined || !holds(nodeAt, holder.symbol, id)) return null;
+    if (variables !== undefined) {
+      const root = rootMode(holder, nodeAt(holder.symbol), place);
+      place = layerMode(nodeAt, holder.symbol, stored, root);
+    }
+    const mode = place;
+    const node = shownNode(stored, variables, mode);
     const bound: BoundFields | null =
       holder.properties === undefined
         ? null
         : boundFields(definitionsOf(nodeAt, holder.symbol), holder.properties, node);
-    if (index === ids.length - 1) return { node, root: id === holder.symbol, holder, bound };
+    if (index === ids.length - 1) {
+      const followed = (runs: TextOverride['runs']) => followedRuns(runs, stored, variables, mode);
+      return { node, root: id === holder.symbol, holder, bound, followed };
+    }
     if (node.type !== 'instance') return null;
     const props = shownProps(bound, own(holder.overrides, id));
     holder = foldInto(node, props, mapsBelow(holder).get(id), nodeAt);
@@ -280,9 +322,10 @@ export function layerValue({ node, holder, bound }: Layer, field: string): unkno
 }
 
 /** The runs a text layer shows, or null for another layer. */
-export function layerRuns({ node, holder, bound }: Layer): TextOverride['runs'] | null {
+export function layerRuns({ node, holder, bound, followed }: Layer): TextOverride['runs'] | null {
   if (node.type !== 'text') return null;
-  return own(holder.textOverrides, node.id)?.runs ?? bound?.text?.runs ?? node.runs;
+  const override = own(holder.textOverrides, node.id);
+  return override === undefined ? (bound?.text?.runs ?? node.runs) : followed(override.runs);
 }
 
 /** The path of `id` below `source`: each node's name and its index among same-named siblings. */
@@ -470,8 +513,9 @@ export function carryKeys(
     // A longer key that names nothing stays one that names nothing (V122-K3).
     if (runs !== undefined) {
       const shown = layer === null ? undefined : layerRuns(layer);
-      if (shown === undefined || (shown !== null && !sameRuns(shown, runs.runs)))
+      if (shown === undefined || (shown !== null && !sameRuns(shown, layer!.followed(runs.runs)))) {
         text.set(name, runs);
+      }
     }
     const override = own(overrides, key) as Loose | undefined;
     if (override === undefined) continue;
@@ -673,7 +717,17 @@ export function renamedReferences(
   );
 }
 
-/** `nodeAt` of a document. */
+/** `nodeAt` of a document, with its variable modes. */
 export function nodesOf(document: DocumentV8): NodeAt {
-  return (id) => (Object.hasOwn(document.nodes, id) ? document.nodes[id] : undefined);
+  const { nodes, variables } = document;
+  const nodeAt = (id: string) => (Object.hasOwn(nodes, id) ? nodes[id] : undefined);
+  if (variables === undefined) return nodeAt;
+  return Object.assign(nodeAt, { modes: { variables, at: documentModes(document) } });
+}
+
+/** `nodeAt` for an instance that sits in a place of variable mode `mode`, whatever its ID. */
+export function inMode(nodeAt: NodeAt, mode: string | undefined): NodeAt {
+  if (nodeAt.modes === undefined) return nodeAt;
+  const placed = (id: string, source?: string) => nodeAt(id, source);
+  return Object.assign(placed, { modes: { ...nodeAt.modes, at: () => mode } });
 }

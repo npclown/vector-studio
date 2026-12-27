@@ -17,9 +17,13 @@ import {
   isValidRunText,
   isVariableAlias,
   bindingHolds,
+  recolourRuns,
   resolvedValue,
+  resolvedVariableValue,
   runTypography,
+  sameBindingValue,
   sameRunTypography,
+  splitOverridePath,
   validatePaint,
   validateStyleEffects,
   validateTypography,
@@ -39,6 +43,7 @@ import {
   type NamedTextStyle,
   type NodeV8,
   type TextNodeV8,
+  type TextOverride,
   type Typography,
   type Variable,
   type VariableAlias,
@@ -328,6 +333,47 @@ function resync(draft: Draft, defaultStroke: DefaultStroke): void {
     if (next.bindings?.textStyle !== undefined) texts.push(node);
   }
   followTypography(draft, texts);
+}
+
+/**
+ * V138-B-X6: after the variables changed from `before`, a text override that followed the variable
+ * its source text is bound to, since its one colour was the variable's value in some mode, and
+ * whose colour is no longer one, takes the new value of the first mode it was the value of, or of
+ * the active mode where that one was removed.
+ */
+function carryTextOverrides(draft: Draft, before: VariableSet): void {
+  const after = draft.tables.variables;
+  if (after === undefined) return;
+  const colours = (set: VariableSet, variable: string) =>
+    new Map(
+      set.modes.flatMap(({ id }) => {
+        const value = resolvedVariableValue({ variables: set }, variable, id);
+        return value === undefined || typeof value === 'number' ? [] : [[id, value] as const];
+      }),
+    );
+  const carried = (override: TextOverride, variable: string): TextOverride => {
+    const { runs } = override;
+    const shows = (value: Color) => runs.every(({ color }) => sameBindingValue(color, value));
+    const [mode] = [...colours(before, variable)].find(([, value]) => shows(value)) ?? [];
+    if (mode === undefined) return override;
+    const next = colours(after, variable);
+    if ([...next.values()].some(shows)) return override;
+    const value = next.get(mode) ?? next.get(after.mode);
+    return value === undefined ? override : { runs: recolourRuns(runs, value) };
+  };
+  for (const id of draft.nodeIds()) {
+    const instance = draft.node(id)!;
+    if (instance.type !== 'instance') continue;
+    let changed = false;
+    const overrides = Object.entries(instance.textOverrides).map(([key, override]) => {
+      const ref = draft.node(splitOverridePath(key).at(-1)!)?.bindings?.text;
+      if (ref === undefined || !('variable' in ref)) return [key, override] as const;
+      const next = carried(override, ref.variable);
+      changed ||= next !== override;
+      return [key, next] as const;
+    });
+    if (changed) draft.set({ ...instance, textOverrides: Object.fromEntries(overrides) });
+  }
 }
 
 /** Whether every ID names a node on the active page. */
@@ -621,6 +667,7 @@ export function tableCommand(
         return fail('editor.binding-range');
       }
       resync(draft, defaultStroke);
+      carryTextOverrides(draft, set);
       return done(document, draft, finish);
     }
     case 'removeVariable': {
@@ -688,6 +735,7 @@ export function tableCommand(
       draft.setTables({ ...tables, variables: { modes, mode, items } });
       dropModes(draft, (gone) => gone === command.id);
       resync(draft, defaultStroke);
+      carryTextOverrides(draft, set);
       return done(document, draft, finish);
     }
     case 'setVariableMode': {
