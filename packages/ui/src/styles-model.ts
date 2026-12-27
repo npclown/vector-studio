@@ -92,10 +92,15 @@ export function paintCss(paint: Paint): string {
       .join(', ');
   if (paint.kind === 'diamond') {
     // A quarter each, from the middle to its corner: half that way is the line between the middles
-    // of the two sides, where the diamond's edge lies.
-    return ['left top', 'right top', 'left bottom', 'right bottom']
-      .map((corner) => `linear-gradient(to ${corner}, ${stops(50)}) ${corner} / 50% 50% no-repeat`)
-      .join(', ');
+    // of the two sides, where the diamond's edge lies. Where the middle falls inside a device pixel
+    // the quarters cover it in part: below opaque ones lies their colour on the axes.
+    const below = paint.stops.every((stop) => stop.color.a === 1)
+      ? [`radial-gradient(closest-side, ${stops(100)}) no-repeat`]
+      : [];
+    const quarters = ['left top', 'right top', 'left bottom', 'right bottom'].map(
+      (corner) => `linear-gradient(to ${corner}, ${stops(50)}) ${corner} / 50% 50% no-repeat`,
+    );
+    return [...quarters, ...below].join(', ');
   }
   const form = {
     linear: 'linear-gradient(90deg',

@@ -195,7 +195,8 @@ export function gradientOverlay(document: DocumentV8, target: GradientTarget): G
     const point = target.toPage(onRing(target, offset));
     const [x, y] = [point.x - start.x, point.y - start.y];
     const radius = Math.hypot(x, y);
-    return { point, normal: { x: x / radius + 0, y: y / radius + 0 } };
+    // An axis too short to be told from the centre has no direction.
+    return { point, normal: radius === 0 ? normal : { x: x / radius + 0, y: y / radius + 0 } };
   };
   return deepFreeze({
     id: node.id,
@@ -349,12 +350,12 @@ export function ringStep(
   const { start, axis, second } = target;
   const centre = target.toPage(start);
   if (Math.hypot(to.x - centre.x, to.y - centre.y) <= closest) return null;
-  // The angle of the gradient point, whose length does not matter: only the determinant's sign does.
-  const sign = Math.sign(axis.x * second.y - axis.y * second.x);
+  // The angle of the gradient point times the determinant. A negative one turns both angles by a
+  // half, which their difference does not show.
   const angle = (point: PagePoint) => {
     const at = target.toBox(point);
     const [x, y] = [at.x - start.x, at.y - start.y];
-    return Math.atan2(sign * (axis.x * y - axis.y * x), sign * (x * second.y - y * second.x));
+    return Math.atan2(axis.x * y - axis.y * x, x * second.y - y * second.x);
   };
   const turns = (angle(to) - angle(from)) / (2 * Math.PI);
   // Rounding must not turn a half turn round.

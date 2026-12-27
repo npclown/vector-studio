@@ -276,6 +276,25 @@ describe('V133-R2 swatches', () => {
     ]);
   });
 
+  it('write an opaque diamond gradient with its colours on the axes below', () => {
+    const [red, green, blue] = [RED, color(0, 1, 0), color(0, 0, 1)];
+    const stops = [
+      { offset: 0, color: red },
+      { offset: 0.4, color: green },
+      { offset: 0.4, color: blue },
+    ];
+    const layers = paintCss(gradient('diamond', { stops })).split(/, (?=linear|radial)/u);
+    expect(layers).toHaveLength(5);
+    expect(layers[0]).toBe(
+      'linear-gradient(to left top, rgba(255, 0, 0, 1) 0%, rgba(0, 255, 0, 1) 20%, ' +
+        'rgba(0, 0, 255, 1) 20%) left top / 50% 50% no-repeat',
+    );
+    expect(layers[4]).toBe(
+      'radial-gradient(closest-side, rgba(255, 0, 0, 1) 0%, rgba(0, 255, 0, 1) 40%, ' +
+        'rgba(0, 0, 255, 1) 40%) no-repeat',
+    );
+  });
+
   it('leaves the other two as they were', () => {
     const stops = 'rgba(255, 0, 0, 1) 10%, rgba(0, 0, 255, 0.5) 50%';
     expect(paintCss(gradient('linear', paint))).toBe(`linear-gradient(90deg, ${stops})`);

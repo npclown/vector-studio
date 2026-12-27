@@ -106,3 +106,4 @@ Linux container, Node 24.22.1, no GPU: Chromium from Playwright, SwiftShader for
 
 - The screenshots of `test:v133-gradients` were looked at: the ring, the line, the stems and the squares can be told apart on a green, a white and a black layer, for both kinds; so can the two swatches in the Local styles panel.
 - The spec reads the SVG's marks and the PDF's header alone: how those files draw is A08's and A09's.
+- After the reviews, with the diamond swatch's lower layer (R2 amended) and three more tests of the handles: the V-133, V-91, V-62 and V-39 unit files, `pnpm build` and `pnpm test:v133-gradients` were run again and pass; the numbers above are those of 2791828f.

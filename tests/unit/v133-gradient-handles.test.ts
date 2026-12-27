@@ -349,6 +349,28 @@ describe('V133-H6 an angular stop', () => {
     expect(offsetsOf(target, id)).toEqual([0.3]);
   });
 
+  it('counts a half turn as forward whatever rounding makes of it', () => {
+    for (const offset of [0.2, 0.45]) {
+      const { target, id } = circle(offset);
+      for (let turn = 0; turn < 200; turn += 1) {
+        const pivot = { x: 200, y: 200 };
+        ok(target, { type: 'rotateNodes', ids: [id], angle: 0.0314, pivot } as never);
+        const from = square(target, 0);
+        drag(target, [from, { x: 400 - from.x, y: 400 - from.y }]);
+        expect(offsetsOf(target, id), `${turn}`).toEqual([offset + 0.5]);
+        ok(target, { type: 'undo' });
+      }
+    }
+  });
+
+  it('measures the way to the centre in screen pixels', () => {
+    const { target, id } = circle(0.2);
+    ok(target, { type: 'setViewport', camera: { position: { x: 0, y: 0 }, zoom: 8 } });
+    // Half a page unit is 4 pixels here.
+    drag(target, [round(0.2, 102), round(0.4, 0.5)]);
+    expect(offsetsOf(target, id)).toEqual([0.4]);
+  });
+
   it('runs with a mirrored gradient', () => {
     const { target, id } = edited(
       gradient('angular', { transform: MIRRORED, stops: stopsAt(0.25) }),
@@ -443,6 +465,13 @@ describe('V133-H5 a press near the ring', () => {
     const { target } = edited(gradient('diamond', { transform: [1.5, 0, 0, 1.5, 0.5, 0.5] }));
     drag(target, [{ x: 200, y: 400 }]);
     expect(target.query({ type: 'gradientEdit' })).toBeNull();
+  });
+
+  it('gives a stop a direction where rounding has lost the second axis', () => {
+    const { target } = edited(
+      gradient('angular', { transform: [0.5, 0, 0, 1e-17, 0.5, 0.5], stops: stopsAt(0.25) }),
+    );
+    expect(overlay(target).stops[0]!.normal).toEqual({ x: 0, y: -1 });
   });
 
   it('answers at once for a ring of any size', () => {
@@ -542,6 +571,8 @@ describe('V133-H7 what the host draws', () => {
       drawn(edited(gradient(kind)).target),
     );
     expect(diamond).toEqual(radial);
+    // Neither has a ring.
+    expect(lineOf(edited(gradient('radial')).target)).not.toContain('A');
   });
 
   it('shows the move cursor over an angular square, and not on the ring', () => {
