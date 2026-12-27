@@ -483,7 +483,7 @@ function shownFill(document: DocumentV8, id: string, layer: string): Fill | null
 /**
  * V68-C3: `asset` as the layer's fill, brought into the image table by the same command. As with
  * `setImageFill`, a shown fill keeps its visibility, opacity and blend mode, and a shown image its
- * scale mode and flips (V67-E2). Null when the layer has no single fill to replace.
+ * scale mode, flips (V67-E2) and adjustments (V134-S2). Null when the layer has no single fill to replace.
  */
 export function imageOverrideCommand(
   document: DocumentV8,
@@ -501,6 +501,7 @@ export function imageOverrideCommand(
     scale: 1,
     ...(old?.flipX === true ? { flipX: true } : {}),
     ...(old?.flipY === true ? { flipY: true } : {}),
+    ...(old?.adjust === undefined ? {} : { adjust: old.adjust }),
   };
   const base = shown ?? { visible: true, opacity: 1, blendMode: 'normal' as const };
   return {
@@ -524,7 +525,7 @@ export function imagePaintOverrideCommand(
 ): Command | null {
   const shown = shownFill(document, id, layer);
   if (command.type !== 'setImagePaint' || !shown || !isImagePaint(shown.paint)) return null;
-  const { crop: old, ...rest } = shown.paint;
+  const { crop: old, adjust: values, ...rest } = shown.paint;
   const { scaleMode = rest.scaleMode, scale = rest.scale, crop: patch } = command;
   // V83-E1: a crop patch is merged into the shown crop, null removes it.
   const crop =
@@ -533,7 +534,20 @@ export function imagePaintOverrideCommand(
       : patch === null
         ? undefined
         : { x: 0.5, y: 0.5, zoom: 1, ...old, ...patch };
-  const paint = { ...rest, scaleMode, scale, ...(crop === undefined ? {} : { crop }) };
+  // V134-C1: the same for the adjustments; the document drops a value of 0.
+  const adjust =
+    command.adjust === undefined
+      ? values
+      : command.adjust === null
+        ? undefined
+        : { ...values, ...command.adjust };
+  const paint = {
+    ...rest,
+    scaleMode,
+    scale,
+    ...(crop === undefined ? {} : { crop }),
+    ...(adjust === undefined ? {} : { adjust }),
+  };
   return overrideCommand(id, layer, { fills: [{ ...shown, paint }] });
 }
 

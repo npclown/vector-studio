@@ -1721,6 +1721,7 @@ function LayerControlsSection({
   // V68-C3: the image controls address the node; their commands become overrides of the layer.
   const image: ImageSupport = {
     ids: [layer],
+    identity: `${id}/${layer}`,
     images: document.images,
     choose: () => void chooseLayerImage(editor, id, paint.layer, run),
     run: (command) => {

@@ -104,3 +104,20 @@ Windows, headed Chrome and Edge, head 32e9d85e, 01:25:22 to 01:47:34 KST: `pnpm 
 | A06, JPEG by V72-A01's rule | flat blocks 4.00/255, means 2.04/255 | 6 and 16 |
 
 The PDF files, one set from each browser, were compared in the container (`tooling/compare-export-pdf.py`, pypdfium2 5.16.0), since the PC has no Python: **28 of 28 scenes pass in both sets**; `adjusted-images` 10.0/255, the two pages of `adjusted-pages` 1.0 and 2.0/255 (A06, limit 16).
+
+## U3, cloud, 2026-12-28
+
+Linux container, no GPU: Chromium from Playwright on SwiftShader, headless. Branch on U2's head 4f6653fd.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `vitest run tests/unit/v134-adjust-ui.test.ts` | A09, but the filter on the crop picture, which A10 reads | 11 passed |
+| `pnpm test:v134-image-adjust` | A10 | 3 passed: the canvas against `adjustColor` at most 0.50/255 (limit 2) for each field at 60 and -60, M1 to M3 and after a reload; the PNG from the panel 1.09, its SVG as Chromium draws it 1.76 (limit 6); the crop picture 1.38 and the thumbnail 1.76 (limit 6) |
+| `pnpm run test:unit` | A11, nothing else moved | 10,641 passed, 20 skipped, before the review's corrections; after them the 19 files on the panel, the crop, images on instances and the public exports, 408 passed |
+| `pnpm test:v83-image-crop`, `test:v68-instance-image`, `test:v62-panel-names`, `test:v92-number-fields` | nothing else moved | 1, 1, 5 and 5 passed |
+
+![The panel with the seven adjustment fields under an image fill, and the first of three images adjusted](panel.png)
+
+![Crop mode on the adjusted image: the faint part outside the shape has the colours of the part inside](crop-mode.png)
+
+NOT RUN until the main PC: A10 in headed Chrome and Edge.

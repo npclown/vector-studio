@@ -15,7 +15,7 @@ Status: DONE 2026-12-24 (#635). Full tier (user-visible behaviour). Visualizatio
 
 | Section | Names |
 | --- | --- |
-| Fill, stroke paint | Type, Colour, Alpha, Stop _n_ with Colour and Alpha, Angle, Spread, Scale mode, Tile scale; for a fill row also Opacity and Blend mode |
+| Fill, stroke paint | Type, Colour, Alpha, Stop _n_ with Colour and Alpha, Angle, Spread, Scale mode, Tile scale; for an image also Exposure, Contrast, Saturation, Temperature, Tint, Highlights and Shadows ([V-134](viz-v134-image-adjustments-contract.md), P1); for a fill row also Opacity and Blend mode |
 | Stroke | Width, Cap, Join, Miter limit, Dash pattern, Dash phase |
 | Layer | Opacity, Blend mode |
 | Corner radii | Top left, Top right, Bottom right, Bottom left |

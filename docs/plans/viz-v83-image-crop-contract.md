@@ -66,13 +66,15 @@ A "Fill" image is scaled to cover its shape and centred, so the middle of the pi
 
 ## 6. Host and panel
 
-**V83-U1 overlay (`next-host`).** In the mode, the selection outline and handles give way to: the picture at 40 % opacity outside the shape's outline only (E4, so also in the corners around an ellipse), an outline around the picture and four square handles, blue on white as V-65's, and a thin outline of the box. The picture is an SVG `<image>` of the asset's bytes behind an object URL, revoked when the mode ends or the image changes. Over a corner the pointer is the resize cursor for its direction; inside the picture it is `move`. Ruler guides (V-38) take no press and set no cursor in the mode, as in path edit mode, so a guide across the picture does not catch a drag.
+**V83-U1 overlay (`next-host`).** In the mode, the selection outline and handles give way to: the picture at 40 % opacity outside the shape's outline only (E4, so also in the corners around an ellipse), an outline around the picture and four square handles, blue on white as V-65's, and a thin outline of the box. The picture has the fill's adjustments ([V-134](viz-v134-image-adjustments-contract.md), P3) and is an SVG `<image>` of the asset's bytes behind an object URL, revoked when the mode ends or the image changes. Over a corner the pointer is the resize cursor for its direction; inside the picture it is `move`. Ruler guides (V-38) take no press and set no cursor in the mode, as in path edit mode, so a guide across the picture does not catch a drag.
 
 **V83-U2 panel (`ui`).** When all selected topmost fills are images in mode Fill, the image controls show:
 
 - "Zoom" in percent, 100 to 10000, mixed when the layers differ; an edit is one `setImagePaint` for all;
 - "Crop image", a toggle that reads "Done" in the mode, for one selected node that E3 accepts;
 - "Reset crop", shown when a selected fill has a crop.
+
+The adjustments of [V-134](viz-v134-image-adjustments-contract.md) (P1) follow them, in every mode.
 
 "Layer overrides" of an instance (V68-C3) shows the zoom and the reset, each written as one override that merges or removes the crop as E1 does; it has no "Crop image". Names follow V-62. The Fill section stays usable in the mode, and choosing another image, mode or paint ends the mode when E3 says so.
 

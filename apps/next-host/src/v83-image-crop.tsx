@@ -1,10 +1,12 @@
 import type { ImageCropOverlay, PagePoint, RenderCamera } from '@vector-studio/editor-core';
-import type { ImageAsset } from '@vector-studio/model';
+import { isImagePaint, type ImageAdjust, type ImageAsset, type NodeV8 } from '@vector-studio/model';
+import { ImageAdjustFilter } from '@vector-studio/ui';
 import { useEffect, useId, useState } from 'react';
 import { HANDLE_PX, type HandleCursor } from './m2-geometry';
 
 // V-83 contract, V83-U1: crop mode's overlay: the picture, faint outside the shape, its outline
-// with four handles, and the shape's box; and the cursor over them.
+// with four handles, and the shape's box; and the cursor over them. V-134 (V134-P3): the picture
+// has the fill's adjustments, as inside the shape.
 
 /**
  * The cursor of a hover at `point`, in the order of the select tool's press (V83-T1): a corner of
@@ -60,6 +62,12 @@ export function outlinePath(
     .join('');
 }
 
+/** The adjustments of the image crop mode moves: those of the node's topmost fill. */
+export function croppedAdjust(node: NodeV8 | undefined): ImageAdjust | undefined {
+  const paint = node !== undefined && 'fills' in node ? node.fills.at(-1)?.paint : undefined;
+  return paint !== undefined && isImagePaint(paint) ? paint.adjust : undefined;
+}
+
 /** An object URL of the asset's bytes, revoked when the image changes or the mode ends. */
 function useAssetUrl(asset: ImageAsset | undefined): string | null {
   const [url, setUrl] = useState<string | null>(null);
@@ -79,18 +87,22 @@ function useAssetUrl(asset: ImageAsset | undefined): string | null {
 export function ImageCropShapes({
   overlay,
   asset,
+  adjust,
   camera,
   width,
   height,
 }: {
   overlay: ImageCropOverlay;
   asset: ImageAsset | undefined;
+  /** `croppedAdjust` of the node (V134-P3). */
+  adjust?: ImageAdjust | undefined;
   camera: RenderCamera;
   /** The canvas size in CSS px. */
   width: number;
   height: number;
 }) {
   const mask = useId();
+  const filter = useId();
   const url = useAssetUrl(asset);
   const { position, zoom } = camera;
   const toScreen = (x: number, y: number) =>
@@ -117,6 +129,7 @@ export function ImageCropShapes({
               fillRule={overlay.fillRule}
             />
           </mask>
+          {adjust !== undefined && <ImageAdjustFilter id={filter} adjust={adjust} />}
           <g mask={`url(#${mask})`}>
             <image
               data-testid="image-crop-ghost"
@@ -125,6 +138,7 @@ export function ImageCropShapes({
               height={asset.height}
               preserveAspectRatio="none"
               opacity={0.4}
+              filter={adjust === undefined ? undefined : `url(#${filter})`}
               transform={`matrix(${[
                 (right[0] - origin[0]) / asset.width,
                 (right[1] - origin[1]) / asset.width,
