@@ -51,7 +51,7 @@ Windows, headed Chrome and Edge, head cbf83370 against base 79d5f53b.
 - What the change could affect there, by reading: the test's shader is `MESH_FILL_SHADER`, and neither it, `packages/geometry-*`, the playground page nor the test's own files changed. Of the modules the test loads, `contracts/src/scene.ts`, `paint-records.ts`, `scene-validation.ts` and `text-atlas.ts` in `renderer-core` changed, only in the gradient kinds they name; the test's cases hold no gradient.
 - On the laptop, where this test passed on 2026-11-10 with a 12 GB Node heap ([E41 exit record](../e41/exit-2026-11-10.md)), it stopped the same way at b3c8b6f6 on 2026-12-27. Chrome there refuses an answer that is too large. On the main PC that cause is inferred from the same message. The repair is in the [V-139 record](../v139/record.md).
 
-The full set then passed on the laptop in Chrome and Edge on 2026-12-27, at main b3c8b6f6, which holds U1 ([V-139 record](../v139/record.md#full-set-on-the-laptop)). A05 is closed on that, with the departure that this one test ran on the laptop and not on the main PC; the decision is in the [contract's record](../../plans/viz-v133-angular-diamond-gradients-contract.md#13-record).
+The full set then passed on the laptop in Chrome and Edge on 2026-12-27, at main b3c8b6f6, which holds U1, with the repaired test as an untracked copy ([V-139 record](../v139/record.md#full-set-on-the-laptop)). A05 is closed on that, with the departure that this one test ran on the laptop and not on the main PC; the decision is in the [contract's record](../../plans/viz-v133-angular-diamond-gradients-contract.md#13-record).
 
 ## U2, cloud, 2026-12-27
 

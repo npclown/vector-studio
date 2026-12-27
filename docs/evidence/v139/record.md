@@ -25,7 +25,7 @@ The test still works on 64 cases at a time, but asks the page for at most 250,00
 ## Runs of the repaired test
 
 - **Cloud, SwiftShader, 2026-12-27** (software, so not evidence for E3): a temporary copy with calls of at most 5,000 points, stopped after the first 10,944 cases, so that the split is used often. Passed: 10,656 draws and 1,560,565 points in 448 calls, 57 chunks split over more than one call, 0 failures, 0 clip mismatches, and E3-PC12 rejected. The chunk that stopped the laptop was not reached: Node's own part of it did not finish there within 10 minutes.
-- **Full set, headed Chrome and Edge, 2026-12-27**: passed in both on the laptop, below. This meets V-139's acceptance.
+- **Full set, headed Chrome and Edge, 2026-12-27**: passed in both on the laptop, below. This meets V-139's acceptance; what ran was a copy equal to the committed test in all that bears on the result.
 
 ### Full set on the laptop
 
@@ -43,7 +43,7 @@ A secondary record, as on 2026-11-10 ([E41 exit record](../e41/exit-2026-11-10.m
 - The same in both: 13,364 cases (`idsSha256` f220b37d...26ae5), 13,076 draws, 14,525,631 points, 0 failures, 0 page errors, E3-PC12 rejected, 216 draws skipped as empty and 72 as rejected.
 - Largest error against its bound: 0.2497 on the vertex path, 0.3679 on the feature path (limit about 1). Clipped draws: 3,374, with 53,375,187 pixel centres compared and 0 mismatches. Widest crack 0.0035 (reported, not judged).
 - Shader 1986fd23...59ee and WASM 1d7cd698...2788 are those of 2026-11-10. The laptop compared both records field by field with the [committed ones](../e41/laptop-1bbec13/e3-u4.txt); only the browser versions differ, so the new files are not kept here.
-- The WASM was not built again for the run. A build in the cloud from main 79d5f53b with #730 has the same SHA-256.
+- The WASM was not built again for the run. A build in the cloud from main 79d5f53b with #730 has the same SHA-256, and no geometry package changed from there to b3c8b6f6.
 
 **The file that ran** was an untracked copy, git blob 9cfa2af9, not the committed test. That blob was rebuilt here and compared: the committed test differs only in three comments and in the shader hash it checks. The copy checks the last call of a chunk, the committed test every call. The split, the points, the bounds and the joining are the same.
 
