@@ -371,3 +371,43 @@ test('V134-A10 two layers, an instance, the exports and a reload', async ({ page
   await ok(page, { type: 'setSelection', ids: ['a'] });
   await expect(field(page, 'saturation')).toHaveValue('-40');
 });
+
+// V-140 (light tier, docs/plans/d9-visualization-track.md): the two older fields of an image fill.
+for (const { scaleMode, label, inside } of [
+  { scaleMode: 'fill', label: 'Image zoom', inside: false },
+  { scaleMode: 'tile', label: 'Tile scale', inside: false },
+  { scaleMode: 'fill', label: 'Layer fill image zoom', inside: true },
+  { scaleMode: 'tile', label: 'Layer fill tile scale', inside: true },
+] as const) {
+  test(`V140 a refused "${label}" stays with its layer`, async ({ page }) => {
+    const { add, document } = documentOf(['a', 'b', 'copy', 'card']);
+    add('a', 'page', 'rectangle', PLACES.a, imageFill({ scaleMode }));
+    add('b', 'page', 'rectangle', PLACES.b, imageFill({ scaleMode }));
+    add('copy', 'page', 'instance', PLACES.copy, { symbol: 'card', textOverrides: {} });
+    add('card', 'page', 'symbol', box(0, 300, SIDE, SIDE), {
+      children: ['one', 'two'],
+      fills: [],
+      stroke: null,
+    });
+    add('one', 'card', 'rectangle', box(0, 0, 60, SIDE), imageFill({ scaleMode }));
+    add('two', 'card', 'rectangle', box(68, 0, 60, SIDE), imageFill({ scaleMode }));
+    await open(page, { ...document, images: { [IMAGE]: ASSET } });
+    /** Selects a layer, or one inside the instance. */
+    const select = async (first: boolean) => {
+      if (inside) await page.getByTestId(`instance-layer-${first ? 'one' : 'two'}`).click();
+      else await ok(page, { type: 'setSelection', ids: [first ? 'a' : 'b'] });
+    };
+    if (inside) await ok(page, { type: 'setSelection', ids: ['copy'] });
+    await select(true);
+    const edited = page.getByTestId('property-panel').getByLabel(label, { exact: true });
+    const steps = await undoDepth(page);
+    await edited.fill('0');
+    await edited.press('Enter');
+    await expect(edited).toHaveValue('0');
+    await expect(edited).toHaveAttribute('aria-invalid', 'true');
+    expect(await undoDepth(page)).toBe(steps);
+    await select(false);
+    await expect(edited).toHaveValue('100');
+    await expect(edited).toHaveAttribute('aria-invalid', 'false');
+  });
+}
