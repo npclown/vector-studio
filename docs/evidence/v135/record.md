@@ -81,10 +81,15 @@ The rule in section 5 of the contract, written and reviewed before the run: fort
 
 ## Headed tier 3, main PC, d9d38cec, 2026-12-27
 
+14 stages in headed Chrome and Edge, 10:13 to 14:04 KST: **566 passed, 2 failed**, the same counts as V-133's U1 (#730). `packages/` and `apps/` were built from 615e64f4, which has the same files.
+
 | Stage | Passed | Failed |
 | --- | --- | --- |
 | `test:gpu` | 290 | 2 |
-| the 12 next-host stages | 252 | 0 |
-| `test:gpu:viz-v4` | open | |
+| the 12 next-host stages (p5 4, m1 2, m2 12, m3 2, m4 10, m5 10, m6a 26, m6b 38, m6c 100 and 8, m7 4, m8 36) | 252 | 0 |
+| `test:gpu:viz-v4` | 24 | 0 |
 
-The two failures are `e3-a04-readback` in Chrome and in Edge. They stop the same way on `main`: Chrome refuses a `page.evaluate` result that is too large. [#740](https://github.com/npclown/vector-studio/pull/740) (b33180d7) repairs the test, which is newer than this head.
+- The two failures are `e3-a04-readback` ("E3-U4 GPU model check and E3-PC12"), once in Chrome and once in Edge, so that test is INCONCLUSIVE here. It stopped the same way before this change (#730): Chrome refuses a `page.evaluate` result that is too large. [#740](https://github.com/npclown/vector-studio/pull/740) (b33180d7) repairs the test and is newer than this head. It was not repeated, nor run on the base that day.
+- Two attempts of `test:gpu:viz-v4` are not counted: at 10:12 all 24 stopped before any comparison, because `pnpm viz-v4:expected` had not been run, and the one from 12:44 to 13:15 was cut off by a movement of the mouse, with no failure printed.
+- In the clone alone: `a08-expected-status.json` made again for the WASM 1d7cd698 (byte-identical to #730's), and port 4196 instead of 4194 in the Playwright configs. Lowest free memory 3.7 GB.
+- `main` was merged in after the run. Its changes touch no file of `renderer-core` or `renderer-webgpu`, and in the canvas's image port only a comment, so the run was not repeated.
