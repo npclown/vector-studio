@@ -259,6 +259,33 @@ export async function matchesSvg(
   expect(result.skipped).toBeLessThanOrEqual(0.15);
 }
 
+/** The SVG as an `<img>` on a page draws it. */
+export async function drawSvg(
+  page: Page,
+  svg: Buffer,
+  width: number,
+  height: number,
+): Promise<Buffer> {
+  const viewer = await page.context().newPage();
+  await viewer.setContent(
+    '<style>html, body { margin: 0; background: transparent } img { display: block }</style>',
+  );
+  await viewer.evaluate(
+    async (src) => {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      document.body.replaceChildren(image);
+    },
+    `data:image/svg+xml;base64,${svg.toString('base64')}`,
+  );
+  await viewer.waitForTimeout(300);
+  const clip = { x: 0, y: 0, width, height };
+  const shot = await viewer.screenshot({ omitBackground: true, clip });
+  await viewer.close();
+  return shot;
+}
+
 /** Opens the studio with the page's test hook. */
 export async function openStudio(page: Page) {
   await page.goto('/?test=1&layout=studio');
