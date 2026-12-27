@@ -668,6 +668,36 @@ describe('V138-A06 a layer that moves to another mode follows it (B-E2)', () => 
     gesture.commit();
   });
 
+  it('a layer detached inside an absolute child stays detached when a later update maps it', () => {
+    const layout = { autoLayout: autoLayout({ direction: 'vertical' }) };
+    const target = editorOf([
+      frame('t', 'p1', box(0, 200, 200, 100), [], layout),
+      frame('p', 'p1', box(0, 400, 300, 100), [], layout),
+      frame('a', 'p1', box(0, 600, 100, 50), ['w'], {
+        ...layout,
+        layoutSizing: { horizontal: 'fill', vertical: 'fixed' },
+      }),
+      frame('w', 'a', box(10, 0, 50, 50), ['x'], {
+        layoutPosition: 'absolute',
+        constraints: { horizontal: 'end', vertical: 'start' },
+      }),
+      inked('x', 'w'),
+    ]);
+    const gesture = gestureOf(target);
+    gesture.begin();
+    for (const command of [
+      { type: 'moveNodes', ids: ['a'], parent: 't', index: 0 },
+      { type: 'setStyle', ids: ['x', 'a'], style: { fill: blue } },
+      { type: 'moveNodes', ids: ['a'], parent: 'p', index: 0 },
+    ] as const) {
+      expect(gesture.update(command).ok).toBe(true);
+      check(target, command.type);
+    }
+    gesture.commit();
+    expect(fillOf(target, 'x')).toEqual(blue);
+    expect(nodeOf(target, 'x').bindings).toBeUndefined();
+  });
+
   it('a removed frame leaves its children to the mode outside, and a detach its colours', () => {
     const target = editorOf([
       ...pair(),

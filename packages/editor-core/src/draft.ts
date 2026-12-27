@@ -1238,10 +1238,29 @@ export class Draft implements WritableTree {
     return subtree(this, id).map((member) => this.nodes.get(member)!);
   }
 
-  /** This edit's mappings of absolute children, for the next update of its gesture (V78-P2). */
+  /**
+   * This edit's mappings of absolute children, for the next update of its gesture (V78-P2). A
+   * binding that the edit detached is left out of the nodes to put back, so it does not return.
+   */
   absoluteStarts(): ReadonlyMap<string, AbsoluteStart> {
     const mapped = [...this.starts].filter(([id]) => this.nodes.has(id));
-    return new Map(mapped.map(([id, start]) => [id, { ...start, result: this.members(id) }]));
+    return new Map(
+      mapped.map(([id, { size, nodes }]) => [
+        id,
+        { size, nodes: nodes.map((node) => this.withoutDetached(node)), result: this.members(id) },
+      ]),
+    );
+  }
+
+  /** `node`, an earlier state, without the bindings that the finished node no longer has. */
+  private withoutDetached(node: NodeV8): NodeV8 {
+    const held = this.nodes.get(node.id)?.bindings;
+    const all = Object.entries(node.bindings ?? {});
+    const kept = all.filter(([key]) => held !== undefined && Object.hasOwn(held, key));
+    if (kept.length === all.length) return node;
+    const { bindings: _bindings, ...rest } = node;
+    void _bindings;
+    return (kept.length === 0 ? rest : { ...rest, bindings: Object.fromEntries(kept) }) as NodeV8;
   }
 
   /**
