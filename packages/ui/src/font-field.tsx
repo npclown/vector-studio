@@ -1,5 +1,6 @@
 import type { DocumentV8 } from '@vector-studio/react';
 import {
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -11,7 +12,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import { inTextEditFocus } from './color-controls.js';
-import { Captioned } from './fields.js';
+import { Captioned, FieldOwner } from './fields.js';
 import {
   canListInstalled,
   createCanDraw,
@@ -127,10 +128,11 @@ export function FontField({
 
   // As `TextField`: a new value or target replaces the draft, during render. A new target, or a
   // field that became disabled, also closes the list.
-  const [source, setSource] = useState({ shown, identity });
-  const retargeted = source.identity !== identity;
+  const owner = useContext(FieldOwner);
+  const [source, setSource] = useState({ shown, identity, owner });
+  const retargeted = source.identity !== identity || source.owner !== owner;
   if (source.shown !== shown || retargeted) {
-    setSource({ shown, identity });
+    setSource({ shown, identity, owner });
     setDraft(shown);
     setInvalid(false);
     setMoved(null);
