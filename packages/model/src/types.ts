@@ -648,6 +648,12 @@ export type LeafBlend = Readonly<{ blendMode: BlendMode }>;
 /** V35-S2: a container's or instance's blend mode. */
 export type ContainerBlend = Readonly<{ blendMode: ContainerBlendMode }>;
 
+/**
+ * V138-B-S1: the variable mode, by ID, that a frame, component or instance and its content show;
+ * absent means that of the nearest ancestor with one, else the document's active mode.
+ */
+export type NodeVariableMode = Readonly<{ variableMode?: string }>;
+
 /** The field V-39 adds to every v8 node (V39-S4): its bindings, absent when it has none. */
 export type NodeBindings = Readonly<{ bindings?: Bindings }>;
 
@@ -768,6 +774,7 @@ export type FrameNodeV8 = Omit<FrameNodeV6, 'fill'> &
   NodeLock &
   NodePropertyRefs &
   NodeLayoutGrids &
+  NodeVariableMode &
   NodeBindings &
   NodeSizing &
   FrameLayout &
@@ -805,6 +812,7 @@ export type InstanceNodeV8 = InstanceNodeV5 &
   NodeLock &
   NodePropertyRefs &
   ContentFlip &
+  NodeVariableMode &
   NodeBindings &
   NodeSizing &
   Readonly<{
@@ -824,12 +832,16 @@ export type SymbolNodeV8 = Omit<SymbolNodeV6, 'fill'> &
   NodeLock &
   ComponentProperties &
   NodeLayoutGrids &
+  NodeVariableMode &
   NodeBindings &
   NodeSizing &
   FrameLayout &
   NodeClip &
   FrameCorners &
   Readonly<{ variant?: Readonly<Record<string, string>> }>;
+
+/** The nodes that may have a variable mode of their own (V138-B-S1). */
+export type ModeHolderNode = FrameNodeV8 | SymbolNodeV8 | InstanceNodeV8;
 
 /** A component set (V37-S1) before V-35: a frame's v6 fields (`fill`), holding only symbols. */
 export type SymbolSetNodeV6 = NodeBaseV2 &

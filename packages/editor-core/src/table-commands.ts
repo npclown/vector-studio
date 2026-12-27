@@ -8,11 +8,11 @@ import {
   MAX_VARIABLES,
   TYPOGRAPHY_KEYS,
   bindingKeyAllowed,
-  bindingRange,
   bindingRangeFits,
   bindingTarget,
   bindingTypeFits,
   isColor,
+  isModeHolder,
   isValidId,
   isValidRunText,
   isVariableAlias,
@@ -35,6 +35,7 @@ import {
   type DocumentV8,
   type Effect,
   type EffectStyle,
+  type ModeHolderNode,
   type NamedTextStyle,
   type NodeV8,
   type TextNodeV8,
@@ -81,6 +82,7 @@ export type TableCommand = Extract<
       | 'renameVariableMode'
       | 'removeVariableMode'
       | 'setVariableMode'
+      | 'setNodeVariableMode'
       | 'bindProperty';
   }
 >;
@@ -102,6 +104,7 @@ export const TABLE_COMMANDS: ReadonlySet<string> = new Set([
   'renameVariableMode',
   'removeVariableMode',
   'setVariableMode',
+  'setNodeVariableMode',
   'bindProperty',
 ]);
 
@@ -192,6 +195,22 @@ export function setBindings(node: NodeV8, bindings: Bindings | undefined): NodeV
   return bindings === undefined ? rest : { ...rest, bindings };
 }
 
+/** `node` with `mode` as its `variableMode`; undefined removes the key (V138-B-S1). */
+function withMode(node: ModeHolderNode, mode: string | undefined): NodeV8 {
+  const { variableMode: _old, ...rest } = node;
+  void _old;
+  return mode === undefined ? rest : { ...rest, variableMode: mode };
+}
+
+/** V138-B-E1: takes a removed mode, or every one, from the nodes that name it. */
+function dropModes(draft: Draft, gone: (mode: string) => boolean): void {
+  for (const id of draft.nodeIds()) {
+    const node = draft.node(id)!;
+    if (!isModeHolder(node) || node.variableMode === undefined) continue;
+    if (gone(node.variableMode)) draft.set(withMode(node, undefined));
+  }
+}
+
 /** V86-S4: `node` without the bindings of its bottom stroke. */
 export function withoutStrokeBindings(node: NodeV8): NodeV8 {
   if (node.bindings === undefined) return node;
@@ -278,11 +297,13 @@ export function followTypography(draft: Draft, texts: readonly NodeV8[]): void {
 }
 
 /**
- * E1: rewrites every bound property to its resolved value against the draft's tables; a binding
+ * E1: rewrites every bound property to its resolved value against the draft's tables, a variable's
+ * in the node's effective mode (V138-B-E1); a binding
  * whose target is gone or no longer fits is dropped (V39-Q7). Returns the IDs it changed.
  */
 function resync(draft: Draft, defaultStroke: DefaultStroke): void {
   const tables = draft.tables;
+  const modeOf = draft.modes();
   const texts: NodeV8[] = [];
   for (const id of draft.nodeIds()) {
     const node = draft.node(id)!;
@@ -291,12 +312,12 @@ function resync(draft: Draft, defaultStroke: DefaultStroke): void {
     for (const key of BINDING_KEYS) {
       const ref = node.bindings[key];
       // Untouched when it still holds (review r1 nit 7): no new object, no touched ID.
-      if (ref === undefined || bindingHolds(next, key, ref, tables)) continue;
+      if (ref === undefined || bindingHolds(next, key, ref, tables, modeOf(id))) continue;
       const target = bindingTarget(tables, ref);
       const value =
         target === null || !bindingTypeFits(target, key)
           ? undefined
-          : resolvedValue(target, tables, tables.variables?.mode);
+          : resolvedValue(target, tables, modeOf(id));
       const rewritten =
         value === undefined ? null : withBoundValue(next, key, value, defaultStroke);
       next =
@@ -621,6 +642,7 @@ export function tableCommand(
       const { variables: _old, ...rest } = tables;
       void _old;
       draft.setTables(items.length === 0 ? rest : { ...rest, variables: { ...set, items } });
+      if (items.length === 0) dropModes(draft, () => true);
       resync(draft, defaultStroke);
       return done(document, draft, finish);
     }
@@ -664,6 +686,7 @@ export function tableCommand(
       });
       const mode = set.mode === command.id ? modes[0]!.id : set.mode;
       draft.setTables({ ...tables, variables: { modes, mode, items } });
+      dropModes(draft, (gone) => gone === command.id);
       resync(draft, defaultStroke);
       return done(document, draft, finish);
     }
@@ -675,9 +698,38 @@ export function tableCommand(
       resync(draft, defaultStroke);
       return done(document, draft, finish);
     }
+    case 'setNodeVariableMode':
+      return setNodeVariableMode(document, draft, command, context, finish);
     case 'bindProperty':
       return bindProperty(document, draft, command, context, finish, defaultStroke);
   }
+}
+
+/** `setNodeVariableMode` (V138-B-E1): the draft's follow pass gives the content its new values. */
+function setNodeVariableMode(
+  document: DocumentV8,
+  draft: Draft,
+  command: Extract<TableCommand, { type: 'setNodeVariableMode' }>,
+  context: EditContext,
+  finish: Finish,
+): EditResult {
+  const ids = uniqueIds(command.ids);
+  if (ids === null || ids.length === 0) return fail('editor.invalid-command', '/ids');
+  const mode: unknown = command.mode;
+  if (mode !== null && typeof mode !== 'string') return fail('editor.invalid-command', '/mode');
+  if (!onActivePage(document, ids, context)) return fail('editor.unknown-node');
+  const changed: string[] = [];
+  for (const [index, id] of ids.entries()) {
+    const node = document.nodes[id]!;
+    if (!isModeHolder(node)) return fail('editor.invalid-command', `/ids/${index}`);
+    if (node.variableMode === (mode ?? undefined)) continue;
+    draft.set(withMode(node, mode ?? undefined));
+    changed.push(id);
+  }
+  if (mode !== null && draft.tables.variables?.modes.some((entry) => entry.id === mode) !== true) {
+    return fail('editor.unknown-mode');
+  }
+  return done(document, draft, finish, changed);
 }
 
 function bindProperty(
@@ -727,13 +779,11 @@ function bindProperty(
   }
   if (!bindingTypeFits(target, key)) return fail('editor.binding-type');
   if (!bindingRangeFits(target, key, tables)) return fail('editor.binding-range');
-  const value = resolvedValue(target, tables, tables.variables?.mode);
-  if (value === undefined) return fail('editor.unknown-mode');
-  if (typeof value === 'number') {
-    const [min, max] = bindingRange(key);
-    if (value < min || value > max) return fail('editor.binding-range');
-  }
+  const modeOf = draft.modes();
   for (const node of carriers) {
+    // V138-B-E1: in the node's own effective mode; the range holds in every mode.
+    const value = resolvedValue(target, tables, modeOf(node.id));
+    if (value === undefined) return fail('editor.unknown-mode');
     const next = withBoundValue(node, key, value, defaultStroke);
     if (next === null) continue;
     const bound = setBindings(next, withBinding(node.bindings, key, reference));

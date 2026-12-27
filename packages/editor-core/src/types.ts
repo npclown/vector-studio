@@ -1136,6 +1136,12 @@ export type DocumentCommand =
   /** Sets the active mode. */
   | Readonly<{ type: 'setVariableMode'; id: string }>
   /**
+   * Gives the listed frames, components and instances (active page, any depth) the variable mode
+   * `mode`, a mode's ID, or with null none of their own; their bound content follows (V-138
+   * contract, V138-B-E1). Returns the IDs it changed.
+   */
+  | Readonly<{ type: 'setNodeVariableMode'; ids: readonly string[]; mode: string | null }>
+  /**
    * Binds `key` of the listed nodes (active page, any depth) to a style or variable, setting the
    * property to its resolved value, or with `ref: null` detaches it (V39-E2). Returns the IDs it
    * changed.

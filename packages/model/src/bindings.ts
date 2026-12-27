@@ -9,6 +9,7 @@ import type {
   DocumentV8,
   Effect,
   EffectStyle,
+  ModeHolderNode,
   NamedTextStyle,
   NodeV8,
   Paint,
@@ -329,29 +330,72 @@ export function boundValue(node: NodeV8, key: BindingKey): BindingValue | null {
   }
 }
 
-/** Whether a node's binding of `key` to `ref` holds against `tables` (V39-S5, E4). */
+/** Whether two values of a bound property are equal (V39-S5). */
+export function sameBindingValue(a: BindingValue, b: BindingValue): boolean {
+  if (typeof a === 'number' || typeof b === 'number') return a === b;
+  if (isEffects(a) || isEffects(b)) return isEffects(a) && isEffects(b) && sameEffects(a, b);
+  if (isTypography(a) || isTypography(b)) {
+    return isTypography(a) && isTypography(b) && sameTypography(a, b);
+  }
+  return samePaint(a, b);
+}
+
+/** The node types that may hold a `variableMode` (V-138 contract, V138-B-S1). */
+export function isModeHolder(node: NodeV8): node is ModeHolderNode {
+  return node.type === 'frame' || node.type === 'symbol' || node.type === 'instance';
+}
+
+/**
+ * V138-B-S2: a reader of the effective mode of nodes: a node's own `variableMode`, else that of
+ * its nearest ancestor with one, else `mode`, the document's. `nodeAt` answers undefined for a
+ * page. The reader keeps what it found, so no parent or `variableMode` may change while it is used.
+ */
+export function variableModes(
+  nodeAt: (id: string) => NodeV8 | undefined,
+  mode: string | undefined,
+): (id: string) => string | undefined {
+  const known = new Map<string, string | undefined>();
+  return (id) => {
+    const walked: string[] = [];
+    let found = mode;
+    for (let at = id; ;) {
+      if (known.has(at)) {
+        found = known.get(at);
+        break;
+      }
+      const node = nodeAt(at);
+      if (node === undefined) break;
+      walked.push(at);
+      if (isModeHolder(node) && node.variableMode !== undefined) {
+        found = node.variableMode;
+        break;
+      }
+      at = node.parent;
+    }
+    for (const at of walked) known.set(at, found);
+    return found;
+  };
+}
+
+/**
+ * Whether a node's binding of `key` to `ref` holds against `tables` (V39-S5, E4), where `mode` is
+ * the node's effective mode (V138-B-S3).
+ */
 export function bindingHolds(
   node: NodeV8,
   key: BindingKey,
   ref: BindingRef,
   tables: BindingTables,
+  mode: string | undefined,
 ): boolean {
   if (!bindingKeyAllowed(node.type, key)) return false;
   const target = bindingTarget(tables, ref);
   if (target === null || !bindingTypeFits(target, key) || !bindingRangeFits(target, key, tables)) {
     return false;
   }
-  const expected = resolvedValue(target, tables, tables.variables?.mode);
+  const expected = resolvedValue(target, tables, mode);
   const actual = boundValue(node, key);
-  if (expected === undefined || actual === null) return false;
-  if (typeof expected === 'number' || typeof actual === 'number') return expected === actual;
-  if (isEffects(expected) || isEffects(actual)) {
-    return isEffects(expected) && isEffects(actual) && sameEffects(expected, actual);
-  }
-  if (isTypography(expected) || isTypography(actual)) {
-    return isTypography(expected) && isTypography(actual) && sameTypography(expected, actual);
-  }
-  return samePaint(expected, actual);
+  return expected !== undefined && actual !== null && sameBindingValue(expected, actual);
 }
 
 /** Runs with `color`, a paint, everywhere; adjacent runs of one style merged (M6a-S1). */

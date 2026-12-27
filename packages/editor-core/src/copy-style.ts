@@ -197,10 +197,14 @@ function instanceBindings(
 }
 
 /**
- * V54-S6: the style with each binding that `tables` still resolves set to its current value, and
- * without the others.
+ * V54-S6: the style with each binding that `tables` still resolves set to its current value in the
+ * mode `modeFor` gives for its key (V138-B-E4), and without the others.
  */
-function resolved(style: CopiedStyle, tables: BindingTables): CopiedStyle {
+function resolved(
+  style: CopiedStyle,
+  tables: BindingTables,
+  modeFor: (key: BindingKey) => string | undefined,
+): CopiedStyle {
   let next = style;
   const bindings: Refs = {};
   for (const key of BINDING_KEYS) {
@@ -213,7 +217,7 @@ function resolved(style: CopiedStyle, tables: BindingTables): CopiedStyle {
     ) {
       continue;
     }
-    const value = resolvedValue(target, tables, tables.variables?.mode);
+    const value = resolvedValue(target, tables, modeFor(key));
     if (value === undefined) continue;
     next = withValue(next, key, value);
     bindings[key] = ref!;
@@ -520,8 +524,8 @@ export function pasteStyle(
     return fail('editor.unknown-node');
   }
   const draft = new Draft(document);
-  const style = resolved(copied, draft.tables);
-  const assets = Object.entries(style.images).map(([key, asset]) => ({ key, asset }));
+  const modeOf = draft.modes();
+  const assets = Object.entries(copied.images).map(([key, asset]) => ({ key, asset }));
   const paths = assets.map(({ key }) => `/images/${key}`);
   // V54-S5: instances last, so each compares with its symbol as the paste leaves it.
   const nodes = ids.map((id) => document.nodes[id]!);
@@ -530,6 +534,12 @@ export function pasteStyle(
     ...nodes.filter((entry) => !isInstance(entry)),
     ...nodes.filter((entry) => isInstance(entry)),
   ]) {
+    // V138-B-E4: an instance's own opacity in its own mode, the paints it takes from its component
+    // in the one that the component's stored values, which it shows, are in.
+    const paints = modeOf(node.type === 'instance' ? node.symbol : node.id);
+    const style = resolved(copied, draft.tables, (key) =>
+      key === 'opacity' ? modeOf(node.id) : paints,
+    );
     let next = styled(node, style);
     if (next.type === 'instance') {
       next = withRootOverride(next, draft.node(next.symbol) as SymbolNodeV8, style);

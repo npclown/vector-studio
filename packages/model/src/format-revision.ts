@@ -1,4 +1,4 @@
-import { isVariableAlias } from './bindings.js';
+import { isModeHolder, isVariableAlias } from './bindings.js';
 import { storedAdjust } from './image-adjust.js';
 import { isOverridePath } from './override-path.js';
 import type { DocumentV8, Fill, FillPaint, NodeOverride, TextRun } from './types.js';
@@ -13,7 +13,7 @@ import type { DocumentV8, Fill, FillPaint, NodeOverride, TextRun } from './types
  * before it would refuse (a new key, a new value, a wider range, a new node type) raises this by
  * one and adds its entry to `REVISION_RULES`, in the same change (V121-F4).
  */
-export const FORMAT_REVISION = 11;
+export const FORMAT_REVISION = 12;
 
 /** One addition to the format: its revision, its plan item, and whether a document uses it. */
 export type RevisionRule = Readonly<{
@@ -172,6 +172,16 @@ function holdsAlias({ variables }: DocumentV8): boolean {
   );
 }
 
+/** V138-B-S1: whether a node has a variable mode of its own. */
+function holdsVariableMode({ nodes }: DocumentV8): boolean {
+  for (const id in nodes) {
+    if (!Object.hasOwn(nodes, id)) continue;
+    const node = nodes[id]!;
+    if (isModeHolder(node) && node.variableMode !== undefined) return true;
+  }
+  return false;
+}
+
 /** V121-F4: one entry per revision above 1, in order. */
 export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 2, item: 'V-122 nested instance', uses: holdsNestedInstance },
@@ -184,6 +194,7 @@ export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 9, item: 'V-133 gradient kinds', uses: holdsGradientKind },
   { revision: 10, item: 'V-134 image adjustments', uses: holdsAdjust },
   { revision: 11, item: 'V-138 variable aliases', uses: holdsAlias },
+  { revision: 12, item: 'V-138 variable modes on frames', uses: holdsVariableMode },
 ];
 
 /** V121-F2: the lowest revision a reader needs for `document`; 1 when it uses no addition. */

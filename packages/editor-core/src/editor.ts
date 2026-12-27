@@ -556,6 +556,7 @@ const DOCUMENT_COMMANDS = new Set([
   'renameVariableMode',
   'removeVariableMode',
   'setVariableMode',
+  'setNodeVariableMode',
   'bindProperty',
 ]);
 

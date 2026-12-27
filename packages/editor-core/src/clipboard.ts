@@ -384,7 +384,8 @@ function readFields(
     }
     // Below schema v8 a node has no `autoLayout` or `layoutSizing` (V-34 contract, section 2):
     // both are unknown keys there, and absent means no auto layout and fixed sizing. So are a
-    // text's and an instance's flips (V67-S2), a frame's `clipContent` (V84-S1) and its
+    // text's and an instance's flips (V67-S2), a frame's `clipContent` (V84-S1), a
+    // `variableMode` (V138-B-S1) and a frame's
     // `cornerRadii`, which a rectangle had before (V87-S1), `moreStrokes` (V86-S2), a path's `shape` (V131-S1), and the component property fields (V122-P1 to P3).
     const layoutWritten =
       schemaVersion < 8 && isRecord(raw)
@@ -395,6 +396,7 @@ function readFields(
               'layoutPosition',
               'layoutLimits',
               'clipContent',
+              'variableMode',
               ...(raw.type === 'rectangle' ? [] : (['cornerRadii'] as const)),
               'flipX',
               'flipY',
@@ -1337,6 +1339,7 @@ export function paste(
         parent,
       };
       if (isContainer(node)) copy.children = node.children.map((child) => copyOf.get(child)!);
+      draft.markCopied(own);
       // A root's mapped placement is validated again; the rest is as the fragment checks left it.
       if (root) draft.set({ ...copy, ...place(node) } as NodeV8);
       else draft.setChecked(copy as NodeV8, true);
