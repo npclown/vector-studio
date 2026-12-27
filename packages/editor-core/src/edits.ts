@@ -341,7 +341,7 @@ export function markResizedSubtree(draft: Draft, base: DocumentV8, id: string): 
 
 /**
  * Restores the descendants of container `id` to their state in `base` when its subtree there has
- * the same members, and returns the container's frame in `base`; null leaves the draft as is.
+ * the same members in the same places, and returns the container's frame in `base`; null leaves the draft as is.
  */
 function restoreSubtree(draft: Draft, base: DocumentV8, id: string): Frame | null {
   const baseTree = documentTree(base);
@@ -349,9 +349,11 @@ function restoreSubtree(draft: Draft, base: DocumentV8, id: string): Frame | nul
   if (origin === undefined) return null;
   const members = subtree(baseTree, id);
   const current = subtree(draft, id);
-  if (members.length !== current.length || members.some((member, i) => member !== current[i])) {
-    return null;
-  }
+  // The same paint order can come from another structure (V-142), so the parents count too.
+  const moved = (member: string, i: number) =>
+    member !== current[i] ||
+    (i > 0 && baseTree.node(member)!.parent !== draft.node(member)!.parent);
+  if (members.length !== current.length || members.some(moved)) return null;
   for (const member of members.slice(1)) {
     const node = baseTree.node(member)!;
     if (draft.node(member) !== node) draft.restore(node);
