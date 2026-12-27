@@ -25,7 +25,7 @@ import { shaderCache } from './shader-cache.mjs';
 //   --edit  after the first drawing, adds a shadow to the gradient of the document `plain` and
 //     prints `editDrawn`: ms from the click to the drawing with it.
 //   --then-empty  opens an empty document last, in the same profile.
-//   --against <url>  compares two builds in new profiles only: a warm-up open of each, then `runs`
+//   --against <url>  compares two builds, in new profiles unless --reopen: a warm-up open of each, then `runs`
 //     opens of each in turn (A B, B A, ...), and last a line per browser with the medians of
 //     `firstDrawn` and their difference, --url minus --against.
 //   --reopen  with --against: each profile's page is opened again too, with its own summary line.

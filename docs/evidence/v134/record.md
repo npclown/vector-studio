@@ -27,7 +27,7 @@ After `main` with V-135 (faa652e1) was merged in, on the merged tree:
 
 ## U1, main PC
 
-First drawing, d628d27f (A) against d8dc4cb7 (0), 2026-12-27, before V-135, five runs a side after a discarded warm-up, medians of `firstDrawn` in ms, limit +100 ([raw lines](first-draw-1.jsonl.txt); `B` there is the prototype 8e179a9a, which was not kept): **MISSED in three of four cases.**
+First drawing, d628d27f (A) against d8dc4cb7 (0), 2026-12-27, before V-135, five runs a side after a discarded warm-up, medians of `firstDrawn` in ms, limit +100 ([raw lines](first-draw-1.jsonl.txt); the first line of each build, browser and state is the warm-up; `B` there is the prototype 8e179a9a, which was not kept): **MISSED in three of four cases.**
 
 | | A: median (range) | 0 | Difference |
 | --- | --- | --- | --- |
