@@ -35,7 +35,7 @@ The bytes differ from the main PC's, whose compiled shaders are for another grap
 
 ## Main PC, 615e64f4, 2026-12-27
 
-Headed Chrome and Edge, PC idle, production builds N (615e64f4), P (79d5f53b) and Q (d8dc4cb7), five runs a build after a discarded warm-up, order turned ([raw lines](pr736-615e64f4.jsonl.txt), with the durations of the first 15 pipelines in creation order; a few short file reads and git commands ran during round 1). The empty document was measured in two rounds. Medians of `firstDrawn`, ms.
+Headed Chrome and Edge, production builds N (615e64f4), P (79d5f53b) and Q (d8dc4cb7), five runs a build after a discarded warm-up, order turned ([raw lines](pr736-615e64f4.jsonl.txt), with the durations of the first 15 pipelines in creation order). The PC was idle except for a few short file reads and git commands during round 1. The empty document was measured in two rounds; why, was not written down at the time. Medians of `firstDrawn`, ms.
 
 **Empty document, new profile: MISSED** (limit P + 50, each round alone).
 
@@ -53,8 +53,8 @@ Headed Chrome and Edge, PC idle, production builds N (615e64f4), P (79d5f53b) an
 | Check | Chrome | Edge | Limit |
 | --- | --- | --- | --- |
 | Empty, reopened, N against P (rounds) | 437 against 541, 437 against 539 | 474 against 572, 457 against 587 | 50 below |
-| `effect-away`, reopened | 430 | 440 | 50 above the empty one |
-| `layer-away`, reopened | 433 | 480 | 50 above the empty one |
+| `effect-away`, reopened (range) | 430 (414 to 602) | 440 (431 to 487) | 50 above the empty one |
+| `layer-away`, reopened (range) | 433 (419 to 460) | 480 (437 to 492) | 50 above the empty one |
 | `both`, new, N against Q | 2657 against 2598 | 2992 against 3086 | 100 above |
 | `both`, reopened, N against Q | 1108 against 1119 | 1280 against 1258 | 100 above |
 | First shadow on a gradient, new | 430 | 463 | 600 |
@@ -62,4 +62,8 @@ Headed Chrome and Edge, PC idle, production builds N (615e64f4), P (79d5f53b) an
 
 Bytes in the shader cache: N empty 4,331,684 (budget 5,200,000), `effect-away` 5,361,692 and `layer-away` 5,355,880 (limit 6,291,456), `both` 6,385,888; P 6,293,220; Q 6,385,888. For the record, an empty document opened after `both` in the same profile: 645 (Chrome) and 647 (Edge), about 170 to 210 ms later than a plain reopening. `pnpm test:v64-first-draw`: 12 of 12.
 
-**Looking for a cause of the miss.** By phase, Chrome, new profile, medians of ten: the page starts asking for the adapter at 402 (N) and 403 ms (P); the adapter takes 221 and 247, the device 229 and 215, the first pipeline 138 (101 to 224) and 119 (98 to 203), the next 14 207 and 204, from there to the drawing 34 and 38. The spread is in the adapter, the device and the first pipeline, which the browser does alone, and it is as wide in P. In a cloud container (Chromium, SwiftShader) every WebGPU call of both builds was written down with its arguments and shader text (written data by its length only): up to and including the first submission, 68 calls with 30 pipeline requests, there is no difference. The page loads 2,630,538 bytes in N and 2,619,764 in P. So nothing N does before its first drawing was found that P does not.
+**Looking for a cause of the miss.** Medians of ten in Chrome with a new profile, in ms: the device is ready at 848.5 (N) and 812.5 (P), and from the first pipeline's request to the drawing it takes 386.5 and 349.5, so N is later by about 36 in both halves. The ranges overlap in each. The parts that vary most, in N as in P, are the wait for the adapter, for the device and for the first pipeline (101 to 224 in N, 98 to 203 in P); the next 14 pipelines take 207 and 204.
+
+- In a cloud container (Chromium, SwiftShader) the WebGPU calls of both builds were written down with their arguments and shader text. Up to and including the first submission there is no difference: 71 calls, 30 of them pipeline requests (the contract's reviewer repeated the comparison on builds of their own, with the written data). On the main PC, too, every open of the three builds has 30 requests before its first drawing.
+- The page loads 2,630,538 bytes in N and 2,619,764 in P. The script time before the first drawing was not compared.
+- The numbers neither show a real difference nor rule one out: exchanging the ten Chrome opens of N and P at random gives a difference this large in about one of nine cases. P itself had a median of 1287 in the earlier session against 1141 and 1175 here, and Q, which creates as many pipelines as P, is 47.5 above P here.

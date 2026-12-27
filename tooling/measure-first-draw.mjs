@@ -42,6 +42,9 @@ const thenEmpty = process.argv.includes('--then-empty');
 const browserArgs = option('browser-args', '').split(' ').filter(Boolean);
 const against = option('against', '');
 if (edit && stored !== 'plain') throw new Error('--edit needs --document plain.');
+if (against === undefined || against === url || against.startsWith('--')) {
+  throw new Error('--against needs the address of another build.');
+}
 if (against !== '' && (stored !== '' || edit || thenEmpty)) {
   throw new Error('--against opens empty documents alone.');
 }
