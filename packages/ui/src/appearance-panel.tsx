@@ -86,6 +86,7 @@ import {
   Captioned,
   Choice,
   NARROW_FIELD,
+  FieldOwner,
   PlainFields,
   Row,
   TextField,
@@ -126,7 +127,6 @@ import {
   strokePrefix,
   strokeView,
 } from './stroke-model.js';
-import { fieldIdentity } from './property-model.js';
 import { RowBinding, type Binder, type BindRun } from './style-controls.js';
 import { bindingState, tablesOfDocument } from './styles-model.js';
 
@@ -322,8 +322,6 @@ type GradientToggles = (kind: 'fill' | 'stroke', index: number) => GradientToggl
 export type ImageSupport = Readonly<{
   /** The nodes the image fill commands address. */
   ids: readonly string[];
-  /** What the fields edit, as `TextField`'s `identity`; default the `ids`. */
-  identity?: string;
   /** The document's image table, for the thumbnail. */
   images: Readonly<Record<string, ImageAsset>> | undefined;
   /** Opens the file chooser and sets the chosen image as the fill; call it from a click. */
@@ -424,7 +422,6 @@ export function ImageControls({
   const crops = paints.map((paint) => (isImagePaint(paint) ? paint.crop : undefined));
   const zooms = new Set(crops.map((crop) => crop?.zoom ?? 1));
   const src = useThumbnailUrl(image.images, lead?.image ?? null);
-  const identity = image.identity ?? image.ids.join(' ');
   return (
     <>
       <Row>
@@ -451,7 +448,6 @@ export function ImageControls({
         />
         {mode === 'tile' && (
           <TextField
-            identity={identity}
             label={prefix === 'Fill' ? 'Tile scale' : `${prefix} tile scale`}
             number={NUMBERS.tileScale}
             caption="Tile scale"
@@ -465,7 +461,6 @@ export function ImageControls({
         )}
         {mode === 'fill' && (
           <TextField
-            identity={identity}
             label={prefix === 'Fill' ? 'Image zoom' : `${prefix} image zoom`}
             number={NUMBERS.imageZoom}
             caption="Zoom"
@@ -505,7 +500,7 @@ export function ImageControls({
             )}
           </Row>
         )}
-      {!plain && <AdjustControls {...{ paints, image, identity, prefix }} />}
+      {!plain && <AdjustControls paints={paints} image={image} prefix={prefix} />}
     </>
   );
 }
@@ -517,13 +512,10 @@ export function ImageControls({
 function AdjustControls({
   paints,
   image,
-  identity,
   prefix,
 }: {
   paints: readonly (FillPaint | null)[];
   image: ImageSupport;
-  /** What the fields edit, as `TextField`'s `identity`. */
-  identity: string;
   prefix: string;
 }) {
   const start = prefix === 'Fill' ? 'Image' : `${prefix} image`;
@@ -537,7 +529,6 @@ function AdjustControls({
           return (
             <TextField
               key={key}
-              identity={identity}
               label={`${start} ${key}`}
               number={NUMBERS.imageAdjust}
               caption={key[0]!.toUpperCase() + key.slice(1)}
@@ -1348,7 +1339,6 @@ function OpacitySlider({
           caption="Opacity"
           suffix="%"
           width={NARROW_FIELD}
-          identity={fieldIdentity(nodes)}
           value={mixed ? null : percentText(shown)}
           commit={(text) => {
             const opacity = parsePercent(text);
@@ -1543,60 +1533,63 @@ export function AppearancePanel({ layout = 'aside' }: AppearancePanelProps) {
     },
   };
   const opacity = common(nodes, 'opacity', (node) => node.opacity);
+  const owner = useMemo(() => JSON.stringify(selection), [selection]);
   return (
     <PlainFields value={layout === 'aside'}>
-      <aside
-        aria-label="Appearance"
-        data-testid="appearance-panel"
-        style={layout === 'aside' ? ASIDE_STYLE : SECTION_STYLE}
-      >
-        {nodes.length === 0 ? (
-          <p>no selection</p>
-        ) : (
-          <>
-            {fillTakers.length > 0 && (
-              <FillSection
-                nodes={nodes}
-                run={runCommand}
-                commit={commit}
-                binder={binder}
-                image={image}
-                toggles={toggles}
-              />
-            )}
-            {nodes.some((node) => idsTaking([node], 'stroke').length > 0) && (
-              <StrokeSection
-                nodes={nodes}
-                run={runCommand}
-                commit={commit}
-                binder={binder}
-                toggles={toggles}
-              />
-            )}
-            <fieldset>
-              <legend>Layer</legend>
-              <OpacitySlider value={opacity} commit={commit} binder={binder} nodes={nodes} />
-              <Row>
-                <BlendSelect
-                  label="Blend mode"
-                  testId="layer-blend"
-                  value={blend.state === 'one' ? blend.value : null}
-                  passThrough={offersPassThrough(nodes)}
-                  onChange={(mode) => void runCommand(blendCommand(nodes, mode))}
+      <FieldOwner value={owner}>
+        <aside
+          aria-label="Appearance"
+          data-testid="appearance-panel"
+          style={layout === 'aside' ? ASIDE_STYLE : SECTION_STYLE}
+        >
+          {nodes.length === 0 ? (
+            <p>no selection</p>
+          ) : (
+            <>
+              {fillTakers.length > 0 && (
+                <FillSection
+                  nodes={nodes}
+                  run={runCommand}
+                  commit={commit}
+                  binder={binder}
+                  image={image}
+                  toggles={toggles}
                 />
-              </Row>
-            </fieldset>
-            {nodes.some((node) => radiiOf(node) !== null) && (
-              <RadiiControls nodes={nodes} commit={commit} binder={binder} />
-            )}
-          </>
-        )}
-        {status !== '' && (
-          <p data-testid="appearance-error" role="status" style={{ color: '#b00' }}>
-            {status}
-          </p>
-        )}
-      </aside>
+              )}
+              {nodes.some((node) => idsTaking([node], 'stroke').length > 0) && (
+                <StrokeSection
+                  nodes={nodes}
+                  run={runCommand}
+                  commit={commit}
+                  binder={binder}
+                  toggles={toggles}
+                />
+              )}
+              <fieldset>
+                <legend>Layer</legend>
+                <OpacitySlider value={opacity} commit={commit} binder={binder} nodes={nodes} />
+                <Row>
+                  <BlendSelect
+                    label="Blend mode"
+                    testId="layer-blend"
+                    value={blend.state === 'one' ? blend.value : null}
+                    passThrough={offersPassThrough(nodes)}
+                    onChange={(mode) => void runCommand(blendCommand(nodes, mode))}
+                  />
+                </Row>
+              </fieldset>
+              {nodes.some((node) => radiiOf(node) !== null) && (
+                <RadiiControls nodes={nodes} commit={commit} binder={binder} />
+              )}
+            </>
+          )}
+          {status !== '' && (
+            <p data-testid="appearance-error" role="status" style={{ color: '#b00' }}>
+              {status}
+            </p>
+          )}
+        </aside>
+      </FieldOwner>
     </PlainFields>
   );
 }

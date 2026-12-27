@@ -118,6 +118,7 @@ import {
   Captioned,
   Choice,
   ColourPair,
+  FieldOwner,
   FIELDS_STYLE,
   MENU_STYLE,
   NARROW_FIELD,
@@ -1721,7 +1722,6 @@ function LayerControlsSection({
   // V68-C3: the image controls address the node; their commands become overrides of the layer.
   const image: ImageSupport = {
     ids: [layer],
-    identity: `${id}/${layer}`,
     images: document.images,
     choose: () => void chooseLayerImage(editor, id, paint.layer, run),
     run: (command) => {
@@ -1750,7 +1750,7 @@ function LayerControlsSection({
     return override !== null && run(override);
   };
   return (
-    <>
+    <FieldOwner value={identity}>
       <Section legend="Layer overrides">
         <div role="group" aria-label={`Layer ${node.name}`} data-testid="layer-controls">
           <p style={{ margin: '0 0 4px' }}>{node.name}</p>
@@ -1872,7 +1872,7 @@ function LayerControlsSection({
       {controls.inner && (
         <EffectsSection document={document} nodes={[node]} run={effectRun} legend="Layer effects" />
       )}
-    </>
+    </FieldOwner>
   );
 }
 
@@ -2221,6 +2221,7 @@ export function PropertySections() {
   // A refusal shows only while the selection it was made on stays selected.
   const [refusal, setRefusal] = useState({ selection: '', text: '' });
   const nodes = selectedNodes(document, selection);
+  const key = useMemo(() => JSON.stringify(selection), [selection]);
   // M8-R4: a run field keeps the text edit selection while focused; leaving it for anything but
   // the canvas, another run field or the window (Alt+Tab keeps edit mode, as M6b-H2) exits.
   const exitTextEdit = () => {
@@ -2245,7 +2246,6 @@ export function PropertySections() {
       </Section>
     );
   }
-  const key = JSON.stringify(selection);
   const setStatus = (text: string) => setRefusal({ selection: key, text });
   const status = refusal.selection === key ? refusal.text : '';
   const run: Run = (command) => {
@@ -2270,69 +2270,71 @@ export function PropertySections() {
   const texts = textNodes(nodes);
   const gridHolder = layoutGridTarget(nodes);
   return (
-    <div style={{ fontSize: 13 }}>
-      <TransformSection
-        document={document}
-        selection={selection}
-        keymap={keymap}
-        nodes={nodes}
-        target={transformTarget(nodes, handles, page)}
-        run={run}
-        laidOut={laidOut}
-      />
-      <LayerSection nodes={nodes} run={run} />
-      {lineNodes(nodes).length > 0 && <LineSection nodes={nodes} run={run} />}
-      {constrained.length > 0 && (
-        <ConstraintSection nodes={constrained} editable={nodes.length === 1} run={run} />
-      )}
-      {texts.length > 0 && (
-        <TextSection
-          texts={texts}
-          editable={nodes.length === 1}
-          textEdit={textEdit}
-          run={run}
-          exitTextEdit={exitTextEdit}
+    <FieldOwner value={key}>
+      <div style={{ fontSize: 13 }}>
+        <TransformSection
           document={document}
-          bindRun={bindRun}
+          selection={selection}
+          keymap={keymap}
+          nodes={nodes}
+          target={transformTarget(nodes, handles, page)}
+          run={run}
+          laidOut={laidOut}
         />
-      )}
-      {autoLayout !== null && (
-        <AutoLayoutSection state={autoLayout} keymap={keymap} run={run} execute={execute} />
-      )}
-      {placement !== null && <PlacementSection nodes={nodes} value={placement} run={run} />}
-      {(resizing !== null || limits !== null) && (
-        <Section legend="Resizing">
-          {resizing !== null && <SizingSelects state={resizing} run={run} />}
-          {limits !== null && <LimitFields nodes={nodes} fields={limits} run={run} />}
-        </Section>
-      )}
-      <EffectsSection
-        document={document}
-        nodes={nodes}
-        run={run}
-        binder={{ tables: tablesOfDocument(document), run: bindRun }}
-      />
-      {gridHolder !== null && <LayoutGridSection node={gridHolder} run={run} />}
-      <BooleanSection document={document} selection={selection} keymap={keymap} run={run} />
-      <PathSection document={document} selection={selection} keymap={keymap} bindRun={bindRun} />
-      <SymbolSection
-        document={document}
-        selection={selection}
-        runAction={(action) => setStatus(refusalText(runPropertyAction(execute, action)))}
-      />
-      <VariantSections
-        document={document}
-        selection={selection}
-        focus={focus}
-        run={run}
-        runAction={(action) => setStatus(refusalText(runPropertyAction(execute, action)))}
-      />
-      {status !== '' && (
-        <p data-testid="property-refusal" role="status" style={{ color: '#b00' }}>
-          {status}
-        </p>
-      )}
-    </div>
+        <LayerSection nodes={nodes} run={run} />
+        {lineNodes(nodes).length > 0 && <LineSection nodes={nodes} run={run} />}
+        {constrained.length > 0 && (
+          <ConstraintSection nodes={constrained} editable={nodes.length === 1} run={run} />
+        )}
+        {texts.length > 0 && (
+          <TextSection
+            texts={texts}
+            editable={nodes.length === 1}
+            textEdit={textEdit}
+            run={run}
+            exitTextEdit={exitTextEdit}
+            document={document}
+            bindRun={bindRun}
+          />
+        )}
+        {autoLayout !== null && (
+          <AutoLayoutSection state={autoLayout} keymap={keymap} run={run} execute={execute} />
+        )}
+        {placement !== null && <PlacementSection nodes={nodes} value={placement} run={run} />}
+        {(resizing !== null || limits !== null) && (
+          <Section legend="Resizing">
+            {resizing !== null && <SizingSelects state={resizing} run={run} />}
+            {limits !== null && <LimitFields nodes={nodes} fields={limits} run={run} />}
+          </Section>
+        )}
+        <EffectsSection
+          document={document}
+          nodes={nodes}
+          run={run}
+          binder={{ tables: tablesOfDocument(document), run: bindRun }}
+        />
+        {gridHolder !== null && <LayoutGridSection node={gridHolder} run={run} />}
+        <BooleanSection document={document} selection={selection} keymap={keymap} run={run} />
+        <PathSection document={document} selection={selection} keymap={keymap} bindRun={bindRun} />
+        <SymbolSection
+          document={document}
+          selection={selection}
+          runAction={(action) => setStatus(refusalText(runPropertyAction(execute, action)))}
+        />
+        <VariantSections
+          document={document}
+          selection={selection}
+          focus={focus}
+          run={run}
+          runAction={(action) => setStatus(refusalText(runPropertyAction(execute, action)))}
+        />
+        {status !== '' && (
+          <p data-testid="property-refusal" role="status" style={{ color: '#b00' }}>
+            {status}
+          </p>
+        )}
+      </div>
+    </FieldOwner>
   );
 }
 

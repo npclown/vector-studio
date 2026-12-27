@@ -1,5 +1,12 @@
 import type { Command, Editor } from '@vector-studio/editor-core';
 import { expect, test, type Page } from '@playwright/test';
+import {
+  BLUE,
+  ORANGE,
+  box,
+  documentOf,
+  open as openDocument,
+} from '../v129-editable-booleans/support.js';
 
 // V-92 contract (docs/plans/viz-v92-number-fields-contract.md), V92-A4 to A6: calculations and arrow
 // keys in the studio's number fields. Runs in playwright.v92-number-fields.config.ts.
@@ -285,4 +292,166 @@ test('V92-A6 arrow keys in the font size keep the text selection', async ({ page
   });
   expect(selection).toEqual([1, 3]);
   expect(errors).toEqual([]);
+});
+
+// V-141 (light tier, docs/plans/d9-visualization-track.md): two layers with the same values, and
+// every text field shown for them that can refuse a text.
+const solid = { visible: true, opacity: 1, blendMode: 'normal' };
+const stroke = {
+  color: BLUE,
+  width: 2,
+  cap: 'butt',
+  join: 'miter',
+  miterLimit: 4,
+  dash: { pattern: [6, 3], phase: 1 },
+};
+const gradient = {
+  kind: 'linear',
+  stops: [
+    { offset: 0, color: BLUE },
+    { offset: 1, color: ORANGE },
+  ],
+  transform: [1, 0, 0, 1, 0, 0],
+  spread: 'pad',
+};
+const shadow = {
+  kind: 'dropShadow',
+  visible: true,
+  color: BLUE,
+  offsetX: 1,
+  offsetY: 2,
+  radius: 3,
+};
+const look = (more: object = {}) => ({
+  cornerRadii: [4, 4, 4, 4],
+  fills: [{ paint: BLUE, ...solid }],
+  stroke,
+  effects: [shadow],
+  ...more,
+});
+const SHAPE = ['Corner radius top left', 'Corner radius bottom right', 'Opacity value', 'X', 'W'];
+const STROKE = ['Stroke width', 'Miter limit', 'Dash pattern', 'Dash phase'];
+for (const { what, more, inside, least, type = 'rectangle' } of [
+  {
+    what: 'one colour',
+    more: look(),
+    inside: false,
+    least: ['Fill opacity', 'Fill colour', 'Fill alpha', 'Stroke colour', ...STROKE, ...SHAPE],
+  },
+  {
+    what: 'two fills and strokes, with gradients',
+    more: look({
+      fills: [
+        { paint: BLUE, ...solid },
+        { paint: gradient, ...solid },
+      ],
+      moreStrokes: [{ ...stroke, color: gradient }],
+    }),
+    inside: false,
+    least: [
+      'Fill opacity',
+      'Fill 2 opacity',
+      'Fill stop 1 offset',
+      'Fill angle',
+      'Stroke 2 width',
+      'Effect 1 Blur',
+      ...SHAPE,
+    ],
+  },
+  {
+    what: 'texts',
+    type: 'text',
+    more: {
+      runs: [{ text: 'Go', family: 'Inter', size: 20, color: gradient }],
+      align: 'left',
+      letterSpacing: 0,
+      lineHeight: 1.2,
+      sizing: 'fixed',
+    },
+    inside: false,
+    least: ['Text stop 1 offset', 'Opacity value', 'X', 'W'],
+  },
+  {
+    what: 'layers of an instance',
+    more: look(),
+    inside: true,
+    least: ['Layer fill colour', 'Layer stroke colour', 'Layer opacity', 'Effect 1 Blur'],
+  },
+]) {
+  test(`V141 a refused text stays with its layer: ${what}`, async ({ page }) => {
+    const { add, document } = documentOf(inside ? ['card', 'copy'] : ['one', 'two']);
+    if (inside) {
+      add('card', 'page', 'symbol', box(0, 200, 240, 80), {
+        children: ['one', 'two'],
+        fills: [],
+        stroke: null,
+      });
+      add('copy', 'page', 'instance', box(0, 0, 240, 80), { symbol: 'card', textOverrides: {} });
+    }
+    // The same box, so that X and Y are the same too.
+    for (const id of ['one', 'two']) {
+      add(id, inside ? 'card' : 'page', type, box(0, 0, 100, 80), more);
+    }
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    await openDocument(page, document);
+    const select = async (id: string) => {
+      if (inside) await page.getByTestId(`instance-layer-${id}`).click();
+      else await ok(page, { type: 'setSelection', ids: [id] });
+    };
+    if (inside) await ok(page, { type: 'setSelection', ids: ['copy'] });
+    await select('two');
+    const panel = page.getByTestId('property-panel');
+    const names = await panel
+      .locator('input[type=text][aria-invalid]:enabled')
+      .evaluateAll((inputs) => inputs.map((input) => input.getAttribute('aria-label')!));
+    const refused: string[] = [];
+    // A name and a font take any text, and the rest of an instance's panel is not the layer's.
+    for (const name of names.filter(
+      (each) =>
+        !['Name', 'Font family'].includes(each) && (!inside || /^(Layer|Effect) /.test(each)),
+    )) {
+      const edited = panel.getByLabel(name, { exact: true });
+      await select('two');
+      const value = await edited.inputValue();
+      await select('one');
+      const steps = await depth(page);
+      await edited.fill('?');
+      await edited.press('Enter');
+      await expect(edited, name).toHaveAttribute('aria-invalid', 'true');
+      await expect(edited, name).toHaveValue('?');
+      expect(await depth(page), name).toBe(steps);
+      refused.push(name);
+      await select('two');
+      await expect.soft(edited, name).toHaveValue(value);
+      await expect.soft(edited, name).toHaveAttribute('aria-invalid', 'false');
+      // For the next field, whatever this one did.
+      await edited.fill(value);
+      await edited.press('Enter');
+    }
+    console.log(`v141 ${what}: ${refused.join(', ')}`);
+    expect(refused).toEqual(expect.arrayContaining(least));
+    expect(errors).toEqual([]);
+  });
+}
+
+test('V141 a refused font family goes when a layer joins the selection', async ({ page }) => {
+  const { add, document } = documentOf(['text', 'shape']);
+  add('text', 'page', 'text', box(0, 0, 100, 80), {
+    runs: [{ text: 'Go', family: 'Inter', size: 20, color: BLUE }],
+    align: 'left',
+    letterSpacing: 0,
+    lineHeight: 1.2,
+    sizing: 'fixed',
+  });
+  add('shape', 'page', 'rectangle', box(120, 0, 100, 80), look());
+  await openDocument(page, document);
+  await ok(page, { type: 'setSelection', ids: ['text'] });
+  const family = page.getByTestId('property-panel').getByLabel('Font family', { exact: true });
+  await family.fill('');
+  await family.press('Enter');
+  await expect(family).toHaveAttribute('aria-invalid', 'true');
+  await ok(page, { type: 'setSelection', ids: ['text', 'shape'] });
+  await expect(family).toHaveValue('Inter');
+  await expect(family).toHaveAttribute('aria-invalid', 'false');
 });

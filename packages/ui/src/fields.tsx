@@ -21,6 +21,12 @@ import { readNumberText, ruleText, stepNumber, type NumberRule } from './number-
  */
 export const PlainFields = createContext(false);
 
+/**
+ * V-141: what the fields below edit, such as the selected nodes. `TextField` and `FontField` add it to
+ * their own `identity`, so a field needs none to drop a refused text when another layer is selected.
+ */
+export const FieldOwner = createContext('');
+
 /** The least width of a captioned field in px: two fit a line of the studio's 280 px column. */
 const FIELD_WIDTH = 96;
 /** The least width of a captioned field in a row of three or more. */
@@ -125,9 +131,8 @@ export function TextField({
   /** The input's own style (V-25 slice 9: the transform grid's fields fill their cells). */
   inputStyle?: CSSProperties;
   /**
-   * What the field edits (the property panel passes the node IDs): a change resets the draft
-   * and its invalid mark even when the shown value stays the same. Most fields of the
-   * appearance panel pass none, as at M4.
+   * What the field edits beside the panel's `FieldOwner`, such as a style: a change of either
+   * resets the draft and its invalid mark even when the shown value stays the same.
    */
   identity?: string;
   /** The shown text, or null when mixed. */
@@ -152,9 +157,10 @@ export function TextField({
   // effect's update is a further commit per change, and a drag changes the transform fields on
   // every move, so with moves queued behind a busy main thread each input-driven commit left that
   // update pending and React stopped the chain with error #185 (M9-U1 pre-run).
-  const [source, setSource] = useState({ shown, identity });
-  if (source.shown !== shown || source.identity !== identity) {
-    setSource({ shown, identity });
+  const owner = useContext(FieldOwner);
+  const [source, setSource] = useState({ shown, identity, owner });
+  if (source.shown !== shown || source.identity !== identity || source.owner !== owner) {
+    setSource({ shown, identity, owner });
     setDraft(shown);
     setInvalid(false);
   }
