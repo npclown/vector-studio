@@ -165,7 +165,10 @@ export class Draft implements WritableTree {
   readonly fromBase = new Set<string>();
   /** Nodes created, changed or removed. */
   readonly touched = new Set<string>();
-  /** Nodes a paste or a duplicate created, which take the mode they land in (V138-B-E3). */
+  /**
+   * Nodes a paste or a duplicate created, and nodes a gesture update put back to an earlier state
+   * of the gesture, which take the mode they are in (V138-B-E3).
+   */
   private readonly copied = new Set<string>();
   /** Nodes a detach wrote, whose look stays as it was (V138-B-E2). */
   private readonly detached = new Set<string>();
@@ -319,6 +322,12 @@ export class Draft implements WritableTree {
     this.copied.add(id);
   }
 
+  /** Puts a node back to its state earlier in the gesture, perhaps from another mode (V138-B-E2). */
+  restore(node: NodeV8): void {
+    this.setChecked(node, true);
+    this.copied.add(node.id);
+  }
+
   /** Marks a text node for the refit step of `finish` (M6a contract, section 6.3). */
   markTextRefit(id: string): void {
     this.textRefits.add(id);
@@ -408,7 +417,7 @@ export class Draft implements WritableTree {
       if (error instanceof NoTextLayoutError) return fail('editor.no-text-layout');
       throw error;
     }
-    this.followModes(options.origin?.document);
+    this.followModes();
     this.detachBindings();
     const invalid = this.checkFields();
     if (invalid !== null) return invalid;
@@ -490,11 +499,10 @@ export class Draft implements WritableTree {
    * take that mode's value, so that E4 keeps them. First, a new node whose `variableMode` names no
    * mode of the document loses it. Then a node whose effective mode is not the one it had in
    * `base` follows for each binding that is the base's and whose property still has the base's
-   * value; during a gesture the same holds against `origin`, the document at its beginning, from
-   * which an update may have restored nodes. A copy follows for each binding whose value is the
-   * variable's in some mode. A node that a detach wrote keeps its values.
+   * value. A copy, and a node that a gesture update put back to an earlier state, follows for each
+   * binding whose value is the variable's in some mode. A node that a detach wrote keeps its values.
    */
-  private followModes(origin: DocumentV8 | undefined): void {
+  private followModes(): void {
     const { variables } = this.tableState;
     const known = new Set(variables?.modes.map((mode) => mode.id));
     for (const id of this.touched) {
@@ -516,10 +524,13 @@ export class Draft implements WritableTree {
         }),
       );
     }
-    const follow = (from: DocumentV8, id: string, before: string | undefined) => {
+    const { nodes } = this.base;
+    const baseNode = (id: string) => (Object.hasOwn(nodes, id) ? nodes[id] : undefined);
+    const baseMode = variableModes(baseNode, this.base.variables?.mode);
+    const follow = (id: string) => {
+      const old = baseNode(id);
       const mode = modeOf(id)!;
-      if (mode === before || this.detached.has(id)) return;
-      const old = from.nodes[id]!;
+      if (old === undefined || mode === baseMode(id) || this.detached.has(id)) return;
       this.showMode(id, mode, (value, _target, key, ref) => {
         const was = old.bindings?.[key];
         if (was === undefined || !('variable' in was) || was.variable !== ref.variable) {
@@ -529,15 +540,9 @@ export class Draft implements WritableTree {
         return held !== null && sameBindingValue(held, value);
       });
     };
-    const modesOf = (from: DocumentV8) =>
-      variableModes(
-        (id) => (Object.hasOwn(from.nodes, id) ? from.nodes[id] : undefined),
-        from.variables?.mode,
-      );
-    const baseMode = modesOf(this.base);
     for (const root of [...this.touched]) {
       const node = this.nodes.get(root);
-      const old = Object.hasOwn(this.base.nodes, root) ? this.base.nodes[root] : undefined;
+      const old = baseNode(root);
       // Where a mode changed, one of these two did, at the node or above it.
       if (node === undefined || old === undefined) continue;
       if (node.parent === old.parent && ownMode(node) === ownMode(old)) continue;
@@ -546,15 +551,9 @@ export class Draft implements WritableTree {
       while (stack.length > 0) {
         const id = stack.pop()!;
         if (id !== root && ownMode(this.nodes.get(id)!) !== undefined) continue;
-        if (Object.hasOwn(this.base.nodes, id)) follow(this.base, id, baseMode(id));
+        follow(id);
         stack.push(...childrenOf(this, id));
       }
-    }
-    if (origin === undefined || origin === this.base) return;
-    const originMode = modesOf(origin);
-    for (const id of [...this.touched]) {
-      if (this.nodes.get(id)?.bindings === undefined || !Object.hasOwn(origin.nodes, id)) continue;
-      follow(origin, id, originMode(id));
     }
   }
 
@@ -1229,7 +1228,7 @@ export class Draft implements WritableTree {
     if (kept && sameNodes(this.members(id), last.result)) return null;
     // Each node the updates since then left alone goes back; one they changed keeps its change.
     for (const [index, node] of last.nodes.entries()) {
-      if (state(node.id) === last.result[index]) this.setChecked(node, true);
+      if (state(node.id) === last.result[index]) this.restore(node);
     }
     return { size: last.size, restored: true };
   }

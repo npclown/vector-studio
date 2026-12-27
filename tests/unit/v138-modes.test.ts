@@ -32,6 +32,7 @@ import {
 import { parseDocumentAt } from '../../packages/model/src/parse.js';
 import { mulberry32 } from '../support/boolean-oracle.js';
 import {
+  autoLayout,
   box,
   frame,
   rawDocument,
@@ -612,6 +613,61 @@ describe('V138-A06 a layer that moves to another mode follows it (B-E2)', () => 
     expect(nodeOf(target, 'wn').bindings).toEqual(ink);
   });
 
+  it('a gesture leaves a direct edit back to the first value alone', () => {
+    const target = editorOf(pair());
+    const gesture = gestureOf(target);
+    gesture.begin();
+    gesture.update({ type: 'moveNodes', ids: ['ln'], parent: 'd', index: 0 });
+    expect(fillOf(target, 'ln')).toEqual(blue);
+    gesture.update({ type: 'setStyle', ids: ['ln'], style: { fill: red } });
+    gesture.commit();
+    check(target, 'setStyle');
+    expect(fillOf(target, 'ln')).toEqual(red);
+    expect(nodeOf(target, 'ln').bindings).toBeUndefined();
+  });
+
+  it('an absolute child put back to an update in between, in a third mode, still follows', () => {
+    const tables = variables();
+    const three = {
+      ...tables,
+      modes: [...tables.modes, { id: 'third', name: 'Third' }],
+      items: [{ ...tables.items[0]!, values: { light: red, dark: blue, third: green } }],
+    };
+    const layout = (extra: object) => ({
+      autoLayout: autoLayout({ direction: 'vertical' }),
+      ...extra,
+    });
+    const fills = { layoutSizing: { horizontal: 'fill', vertical: 'fixed' } };
+    const target = editorOf(
+      [
+        frame('plain', 'p1', box(0, 0, 300, 100), [], dark),
+        frame('t', 'p1', box(0, 200, 200, 100), [], layout({ variableMode: 'third' })),
+        frame('l', 'p1', box(0, 400, 300, 100), [], layout({ variableMode: 'light' })),
+        frame('a', 'p1', box(0, 600, 100, 50), ['x'], layout(fills)),
+        inked('x', 'a', red, {
+          layoutPosition: 'absolute',
+          constraints: { horizontal: 'end', vertical: 'start' },
+        }),
+      ],
+      three,
+    );
+    const gesture = gestureOf(target);
+    gesture.begin();
+    for (const [parent, colour, width] of [
+      ['plain', blue, 100],
+      ['t', green, 200],
+      ['l', red, 300],
+      ['t', green, 200],
+    ] as const) {
+      expect(gesture.update({ type: 'moveNodes', ids: ['a'], parent, index: 0 }).ok).toBe(true);
+      check(target, parent);
+      expect(nodeOf(target, 'a').frame.width).toBe(width);
+      expect(fillOf(target, 'x'), parent).toEqual(colour);
+      expect(nodeOf(target, 'x').bindings, parent).toEqual(ink);
+    }
+    gesture.commit();
+  });
+
   it('a removed frame leaves its children to the mode outside, and a detach its colours', () => {
     const target = editorOf([
       ...pair(),
@@ -896,7 +952,11 @@ describe('V138-A06 random sequences', () => {
               frames: [{ id: moved.id, frame: { ...rest, width: width + 1, height } }],
             });
           }
-          gesture.commit();
+          // One in four gestures is cancelled, which puts back the document as it was.
+          if (next() < 0.25) {
+            gesture.cancel();
+            expect(doc(target)).toBe(document);
+          } else gesture.commit();
           check(target, type);
         } else run(target, command);
         if (!keeps) continue;

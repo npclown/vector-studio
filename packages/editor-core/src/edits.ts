@@ -354,7 +354,7 @@ function restoreSubtree(draft: Draft, base: DocumentV8, id: string): Frame | nul
   }
   for (const member of members.slice(1)) {
     const node = baseTree.node(member)!;
-    if (draft.node(member) !== node) draft.setChecked(node, true);
+    if (draft.node(member) !== node) draft.restore(node);
   }
   return origin.frame;
 }

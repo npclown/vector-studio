@@ -199,7 +199,7 @@ export function setBindings(node: NodeV8, bindings: Bindings | undefined): NodeV
 function withMode(node: ModeHolderNode, mode: string | undefined): NodeV8 {
   const { variableMode: _old, ...rest } = node;
   void _old;
-  return (mode === undefined ? rest : { ...rest, variableMode: mode });
+  return mode === undefined ? rest : { ...rest, variableMode: mode };
 }
 
 /** V138-B-E1: takes a removed mode, or every one, from the nodes that name it. */
