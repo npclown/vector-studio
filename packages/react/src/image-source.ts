@@ -105,9 +105,10 @@ export type DecodePlan =
   | Readonly<{ ok: false; reason: 'decode-failed' | 'too-large' }>;
 
 /**
- * V32-H1 and V32-E4: the checks and `createImageBitmap` options shared by the port and the PNG
- * export. The header must be one of the four types and agree with the asset's type and declared
- * size, and be within the V32-M1 caps; the decode is at most `MAX_SIDE` per side.
+ * V32-H1 and V32-E4: the checks and `createImageBitmap` options of the port, which the exports
+ * share but for the alpha (V-136). The header must be one of the four types and agree with the
+ * asset's type and declared size, and be within the V32-M1 caps; the decode is at most `MAX_SIDE`
+ * per side.
  */
 export function planDecode(asset: ImageAsset): DecodePlan {
   let data: Uint8Array;
