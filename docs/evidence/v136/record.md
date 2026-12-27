@@ -6,8 +6,9 @@ Criteria V136-A01 and A02 of the [V-32 contract](../../plans/viz-v32-image-contr
 
 Worst difference in 1/255; the limits then were 2 for PNG and PDF and 6 for JPEG.
 
-- **Without the change** (`export-painter.ts` of main): 10 failed, 2 passed, exactly as the contract expects. PNG 47.60 (the probe's reading below) to 48.28 at every scale, JPEG 48.90 to 50.80, PDF 47.60 to 47.88 in the two `fit` tests; `tile` at most 1.62 (JPEG 5.00).
-- **With the change**: 10 passed, 2 failed under these limits. The repeat at the amended limits is outstanding.
+- **Without the change** (`export-painter.ts` of main): 10 failed, 2 passed, exactly as the contract expects. PNG 47.60 to 48.28 at every scale, JPEG 48.90 to 50.80, PDF 47.60 to 47.88 in the two `fit` tests; `tile` at most 1.62 (JPEG 5.00).
+- **With the change**: 10 passed, 2 failed under these limits.
+- **Repeat at the amended limits** (commit d762b948, the same build, since only documents and this test had changed): **12 of 12 passed**, with the readings below again. The blurred scene had 0.31 in 10,000 pixels over 2 at 3x, and 0.18 at 4x and in the PDF; the limit is 1.
 
 | Scene | PNG 1x / 2x / 3x / 4x | JPEG 3x / 4x | PDF |
 | --- | --- | --- | --- |
