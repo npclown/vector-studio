@@ -38,6 +38,8 @@ type Scene = Readonly<{
   rotation?: number;
   scaleMode: 'fill' | 'fit' | 'stretch' | 'tile';
   then?: (page: Page, id: string) => Promise<unknown>;
+  /** The limit for PNG and PDF where a blur adds its own rounding; 2/255 elsewhere. */
+  limit?: number;
 }>;
 const SCENES: Readonly<Record<string, Scene>> = {
   stretch: { frame: { x: 0, y: 0, width: 160, height: 120 }, scaleMode: 'stretch' },
@@ -63,6 +65,7 @@ const SCENES: Readonly<Record<string, Scene>> = {
     frame: { x: 0, y: 0, width: 120, height: 140 },
     scaleMode: 'fit',
     then: (page, id) => addEffects(page, id, [{ kind: 'layerBlur', radius: 6 }]),
+    limit: 3,
   },
   tile: {
     frame: { x: 0, y: 0, width: 200, height: 150 },
@@ -131,39 +134,53 @@ for (const [name, scene] of Object.entries(SCENES)) {
     });
     await scene.then?.(page, id);
 
-    /** The scales or pictures with their worst difference, and the limit they are held to. */
-    const readings: { what: string; worst: number; limit: number }[] = [];
+    const limit = scene.limit ?? 2;
+    /**
+     * The scales or pictures with their worst difference and the limit it is held to; where that is
+     * over 2, `over` is the share of painted pixels over 2, at most one in 10,000.
+     */
+    const readings: { what: string; worst: number; limit: number; over?: number }[] = [];
     for (const scale of [1, 2, 3, 4]) {
       const png = await pixels(page, await exportFile(page, id, 'png', scale));
       let worst = 0;
       let painted = 0;
+      let over = 0;
       for (let at = 0; at < png.data.length; at += 4) {
         const alpha = png.data[at + 3]!;
         if (alpha > 0) painted += 1;
-        COLOR.forEach((value, c) => {
-          worst = Math.max(worst, Math.abs(png.data[at + c]! * 255 - value * alpha));
-        });
+        const errors = COLOR.map((value, c) => Math.abs(png.data[at + c]! * 255 - value * alpha));
+        worst = Math.max(worst, ...errors);
+        if (Math.max(...errors) > 2) over += 1;
       }
       expect(painted).toBeGreaterThan(5000 * scale * scale);
-      readings.push({ what: `PNG ${scale}x`, worst, limit: 2 });
+      readings.push({ what: `PNG ${scale}x`, worst, limit, over: over / painted });
       if (scale >= 3) readings.push(await jpegOf(page, id, scale, png));
     }
     const images = masked(await exportFile(page, id, 'pdf'));
     expect(images).toHaveLength(1);
     images.forEach(({ color, alpha }) => {
       let worst = 0;
-      alpha.forEach((a, at) =>
-        COLOR.forEach((value, c) => {
-          worst = Math.max(worst, (Math.abs(color[at * 3 + c]! - value) * a) / 255);
-        }),
-      );
-      readings.push({ what: `PDF image of ${alpha.length} px`, worst, limit: 2 });
+      let painted = 0;
+      let over = 0;
+      alpha.forEach((a, at) => {
+        if (a > 0) painted += 1;
+        const errors = COLOR.map((value, c) => (Math.abs(color[at * 3 + c]! - value) * a) / 255);
+        worst = Math.max(worst, ...errors);
+        if (Math.max(...errors) > 2) over += 1;
+      });
+      readings.push({
+        what: `PDF image of ${alpha.length} px`,
+        worst,
+        limit,
+        over: over / painted,
+      });
     });
     console.log(
       `V136 ${name}: ${readings.map(({ what, worst }) => `${what} ${worst.toFixed(2)}`).join('; ')}`,
     );
-    for (const { what, worst, limit } of readings) {
+    for (const { what, worst, limit, over = 0 } of readings) {
       expect.soft(worst, what).toBeLessThanOrEqual(limit);
+      expect.soft(over, `${what}, share over 2`).toBeLessThanOrEqual(1e-4);
     }
   });
 }
