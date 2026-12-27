@@ -107,7 +107,7 @@ The PDF files, one set from each browser, were compared in the container (`tooli
 
 ## U3, cloud, 2026-12-28
 
-Linux container, no GPU: Chromium from Playwright on SwiftShader, headless. Branch on U2's head 4f6653fd.
+Linux container, no GPU: Chromium from Playwright on SwiftShader, headless. Branch on U2's head 4f6653fd; it was brought onto `main` with U2 (6ba3f84a) after these runs.
 
 | Check | Criterion | Result |
 | --- | --- | --- |
@@ -142,10 +142,12 @@ The readings of A10 are the same in both browsers ([all lines](u3-main-pc-lines.
 | Canvas against `adjustColor`: each field at 60 and -60 | 0.90/255 (temperature and tint) | 2 |
 | Canvas after each undo and after "Reset adjustments" | 0.40/255 | 2 |
 | Canvas, M3; three sets of values, the file chosen again, read back | 0.84/255; 0.88/255 each | 2 |
-| Crop mode, inside the shape | 0.84/255 (M3) | 2 |
+| Crop mode, inside the shape | 0.84/255 (M3) | 6 (the test holds both parts to one limit) |
 | Crop mode, the faint picture outside it | 1.38/255 (a value typed in the mode) | 6 |
 | Thumbnail | 1.76/255 | 6 |
 | PNG from the panel | 1.09/255 | 2 |
-| SVG from the panel, as Chromium draws it | 1.81/255 (the instance's override) | 6 |
+| SVG from the panel, as each browser draws it | 1.81/255 (the instance's override) | 6 |
 
-The screenshots of the panel, crop mode and the instance's override were looked at. Shadows, the seventh field, stands alone in its row and is as wide as the panel; it was left so.
+The test looks only at the header of the panel's PDF and at its three images, not at its colours; those are A06's. The screenshots of the panel, crop mode and the instance's override were looked at; the last one is below. Shadows, the seventh field, stands alone in its row and is as wide as the panel; it was left so.
+
+![An instance with its own image values under "Layer overrides", in Edge](override-edge.png)
