@@ -496,10 +496,11 @@ export class Painter {
 
   /**
    * V32-E4: fills the shape of `geometry` (node space, mapped to the device by `m`) with an image
-   * paint, its values applied to the image before it is scaled (V134-X1). `repeat` is a canvas pattern placed by `setTransform`; `extend` and `decal` are
-   * `drawImage` under the shape's clip, `decal` only where the image is (so it clips to the image
-   * rectangle too) and `extend` also holding the edge texels beyond it. A pair with one repeating
-   * axis is the repeat-x or repeat-y pattern, which leaves the other axis `decal`.
+   * paint, its values applied to the image before it is scaled (V134-X1). `repeat` is a canvas
+   * pattern placed by `setTransform`; `extend` and `decal` are `drawImage` under the shape's clip,
+   * `decal` only where the image is (so it clips to the image rectangle too) and `extend` also
+   * holding the edge texels beyond it. A pair with one repeating axis is the repeat-x or repeat-y
+   * pattern, which leaves the other axis `decal`.
    */
   imageFill(
     context: Context,

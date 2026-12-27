@@ -146,8 +146,11 @@ describe('V134-A07 SVG', () => {
       stroke: null,
     });
     const result = svgToFragment(svgOf(target).text);
-    expect(result.ok && result.skipped).toContain('image');
-    expect(result.ok && result.fragment).not.toContain('"kind": "image"');
+    if (!result.ok) throw new Error(result.code);
+    expect(result.skipped).toEqual(['filter', 'image']);
+    // The rectangle came, so the fragment is the drawing's.
+    expect(result.fragment).toMatch(/"type":\s*"path"/);
+    expect(result.fragment).not.toMatch(/"kind":\s*"image"/);
   });
 });
 
@@ -219,12 +222,14 @@ function adjusted(adjust: ImageAdjust): Uint8ClampedArray {
 }
 
 describe('V134-A06 adjusted copies', () => {
+  let aliveAtDecode: number[] = [];
   let bitmaps: { width: number; height: number; close(): void }[] = [];
   beforeEach(() => {
     FakeCanvas.made = [];
     FakeCanvas.drawn = [];
     FakeCanvas.most = 0;
     bitmaps = [];
+    aliveAtDecode = [];
     vi.stubGlobal('OffscreenCanvas', FakeCanvas);
     vi.stubGlobal('DOMMatrix', class {});
     vi.stubGlobal(
@@ -238,6 +243,7 @@ describe('V134-A06 adjusted copies', () => {
     vi.stubGlobal('createImageBitmap', () => {
       const bitmap = { width: SIDE, height: SIDE, close: () => undefined };
       bitmaps.push(bitmap);
+      aliveAtDecode.push(FakeCanvas.alive().length);
       return Promise.resolve(bitmap);
     });
   });
@@ -346,8 +352,19 @@ describe('V134-A06 adjusted copies', () => {
     [adjusted(MIXED.M1), own, adjusted(MIXED.M2)].forEach((expected, index) => {
       expect(colors(inflateSync(images[index]!.data), 3)).toEqual(colors(expected, 4));
     });
-    // Each page has its own copies, released after it.
+    // Each page has its own copies, released before the next page's images decode.
+    expect(aliveAtDecode).toEqual([0, 0]);
     expect(FakeCanvas.alive()).toEqual([]);
+  });
+
+  it("shares a page's copies with the pictures of the PDF", async () => {
+    const target = editor();
+    image(target, { adjust: MIXED.M1 });
+    // A repeating image is a picture of the node (V72-P2).
+    const tiled = image(target, { adjust: MIXED.M1, scaleMode: 'tile' });
+    ok(target, { type: 'setImagePaint', ids: [tiled], scale: 0.25 });
+    await exportPdf(target);
+    expect(order()).toEqual([0, 0]);
   });
 
   it('writes the adjusted copy of a JPEG as a JPEG', async () => {

@@ -46,11 +46,11 @@ Linux container, no GPU: Chromium from Playwright (`M8_NEXT_HOST_CHROMIUM`), pyp
 
 | Check | Criterion | Result |
 | --- | --- | --- |
-| `vitest run tests/unit/v134-exports.test.ts` | A07, A06 (cache, PDF images) | 12 passed |
+| `vitest run tests/unit/v134-exports.test.ts` | A07, A06 (cache, PDF images) | 13 passed |
 | `pnpm test:v30-export v134-adjust` | A06, limit 2/255 | 10 passed with A08; PNG against `adjustColor` at most 1.28/255 over each value alone at -1, -0.5, 0.5 and 1, M1 to M3 at 1x and 2x, several sets at once, under a drop shadow and under a layer blur |
 | the same run | A08, limit 6/255 | SVG as Chromium draws it against the PNG at most 2.00/255 |
 | `pnpm test:v30-export v72-formats` | A06, JPEG by V72-A01's rule (6 and 16/255) | flat blocks at most 4.00/255, means at most 2.01/255 |
-| `V72_OUTPUT_DIR` files with `tooling/compare-export-pdf.py` | A06, limit 16/255 | all 28 scenes pass; `adjusted-images` 10.0/255, the two pages of `adjusted-pages` 2.0/255 each |
+| `V72_OUTPUT_DIR` files with `tooling/compare-export-pdf.py` | A06, limit 16/255 | all 28 scenes pass; `adjusted-images` 10.0/255 (its JPEG with exposure -0.5 and saturation -0.4; with M3 the JPEG reads 26/255, contract section 12), the two pages of `adjusted-pages` 2.0/255 each |
 | `pnpm test:v30-export`, the other files | nothing else moved | all pass but six tests of `v45-effects.spec.ts`, which fail in this container without the change too ([V-133's record](../v133/record.md)) |
 
 - The rule over 4,096 × 4,096 px takes 1.0 to 1.5 s in Node here, a feasibility reading and not a performance record.

@@ -1,6 +1,7 @@
-"""V72-A03 (docs/plans/viz-v72-export-formats-contract.md): draws each `<name>.pdf` of a directory
-with PDFium at 2 px per unit on white and compares it with `<name>.png`, the 2x PNG export of the
-same scene, and each further page n with `<name>-page<n>.png`. The files come from tests/v30-export/v72-formats.spec.ts with V72_OUTPUT_DIR set.
+"""V72-A03 (docs/plans/viz-v72-export-formats-contract.md): draws each `<name>.pdf` of a
+directory with PDFium at 2 px per unit on white and compares it with `<name>.png`, the 2x PNG
+export of the same scene, and each further page n with `<name>-page<n>.png`. The files come from
+tests/v30-export/v72-formats.spec.ts with V72_OUTPUT_DIR set.
 
     pip install pypdfium2==5.16.0 pillow numpy
     python tooling/compare-export-pdf.py <directory>
@@ -63,6 +64,7 @@ SCENES = {
     "text",
     "text-list",
 }
+PAGES = {"adjusted-pages": 2}
 PIXEL_LIMIT = 8
 PIXEL_LIMITS = {
     "adjusted-images": 16,
@@ -121,7 +123,12 @@ def main():
     failed = 0
     pdfs = [pdf for pdf in sorted(directory.glob("*.pdf")) if pdf.with_suffix(".png").exists()]
     for pdf in pdfs:
-        for number, page in enumerate(pdfium.PdfDocument(pdf), 1):
+        pages = pdfium.PdfDocument(pdf)
+        if len(pages) != PAGES.get(pdf.stem, 1):
+            failed += 1
+            print(f"FAIL {pdf.stem}: {len(pages)} pages")
+            continue
+        for number, page in enumerate(pages, 1):
             name = pdf.stem if number == 1 else f"{pdf.stem}-page{number}"
             text, good = compare(pdf, page, directory / f"{name}.png", directory)
             failed += not good
