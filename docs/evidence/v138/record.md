@@ -14,4 +14,6 @@ Linux container, no GPU, Node 24.22.1, on main f8996715.
 
 ![Left: the menu "Use a variable" of Color 1 with the choice Color 2. Right: Color 1 with the chip Color 2 in both modes](u1-link-menu-and-chips.png)
 
+After the review's changes: `typecheck`, lint of the changed files, `pnpm build`, the V-39, V-88, V-138 and m8 unit files (299 passed) and `pnpm test:v39-styles` (9 passed) again; the whole unit suite runs in CI.
+
 NOT RUN in the cloud: headed Chrome and Edge, where A04 also reads the canvas, and the m8 suite of A15. Both belong to the main PC.

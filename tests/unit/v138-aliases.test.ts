@@ -250,7 +250,15 @@ describe('V138-A01 the format revision (A-S3)', () => {
       /^\{\n {2}"schemaVersion": 8,\n {2}"formatRevision": 11,/u,
     );
     expect(requiredRevision(plain)).toBe(1);
-    expect(serializeDocument(plain)).not.toContain('formatRevision');
+    const text = serializeDocument(plain);
+    expect(text).not.toContain('formatRevision');
+    // As the build before wrote them.
+    expect(JSON.stringify((JSON.parse(text) as DocumentV8).variables)).toBe(
+      '{"modes":[{"id":"m1","name":"Light"},{"id":"m2","name":"Dark"}],"mode":"m1","items":[' +
+        '{"id":"a","name":"a","type":"color","values":{"m1":{"r":1,"g":0,"b":0,"a":1},' +
+        '"m2":{"r":0,"g":0,"b":1,"a":1}}},{"id":"b","name":"b","type":"color","values":' +
+        '{"m1":{"r":0,"g":0,"b":1,"a":1},"m2":{"r":0,"g":0,"b":1,"a":1}}}]}',
+    );
   });
 
   it('is newer to a build of the revision before, and the next one is newer to this build', () => {

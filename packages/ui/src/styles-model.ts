@@ -266,6 +266,7 @@ function linkedId(variable: Variable, mode: string): string | null {
  */
 export function linkState(tables: StyleTables, variable: Variable, mode: string): BindingState {
   const id = linkedId(variable, mode);
+  if (id === null) return { state: 'none' };
   const target = tables.variables?.items.find((entry) => entry.id === id);
   return target === undefined
     ? { state: 'none' }

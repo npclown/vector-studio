@@ -358,15 +358,25 @@ const changedIds = (draft: Draft, nodes: readonly NodeV8[]): string[] =>
     .filter((node) => JSON.stringify(draft.node(node.id)) !== JSON.stringify(node))
     .map((node) => node.id);
 
-/** Whether every number variable is in the range of the properties bound to it, in every mode. */
-function rangesFit(draft: Draft): boolean {
+/**
+ * Whether each number variable whose value in one of `modes` is not what it was in `before` is in
+ * the range of the properties bound to it, in every mode. The others are as they were.
+ */
+function rangesFit(draft: Draft, before: VariableSet, modes: readonly string[]): boolean {
   const tables = draft.tables;
+  const changed = new Set<string>();
+  for (const mode of modes) {
+    const old = variableOutcomes(before, mode);
+    for (const [id, value] of variableOutcomes(tables.variables!, mode)) {
+      if (value !== old.get(id)) changed.add(id);
+    }
+  }
   return draft.nodeIds().every((id) => {
     const { bindings } = draft.node(id)!;
     return BINDING_KEYS.every((key) => {
       const ref = bindings?.[key];
-      const target = ref === undefined ? null : bindingTarget(tables, ref);
-      return target === null || bindingRangeFits(target, key, tables);
+      if (ref === undefined || !('variable' in ref) || !changed.has(ref.variable)) return true;
+      return bindingRangeFits(bindingTarget(tables, ref)!, key, tables);
     });
   });
 }
@@ -585,8 +595,8 @@ export function tableCommand(
       if (refused !== null) return refused;
       draft.setTables({ ...tables, variables });
       // E3, V138-A-E2: the resolved value of this variable and of each that follows it, in every
-      // mode, in the range of every property bound to it. The others held before.
-      if (variable.type === 'number' && given.length > 0 && !rangesFit(draft)) {
+      // mode, in the range of every property bound to it.
+      if (variable.type === 'number' && !rangesFit(draft, set, modes)) {
         return fail('editor.binding-range');
       }
       resync(draft, defaultStroke);
