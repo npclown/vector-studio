@@ -5,6 +5,7 @@ import {
   type RenderNodeSnapshot,
   type RenderSceneSnapshot,
   type SceneAffine,
+  type SceneEffect,
   type SceneImageAdjust,
   type SceneImagePaint,
 } from '@vector-studio/contracts';
@@ -59,6 +60,26 @@ const SETS: readonly (readonly [string, SceneImageAdjust])[] = [
   ),
   ...Object.entries(MIXED),
 ];
+
+/** What the images' parent adds, so that they are drawn in a layer (V-135's two sets). */
+type Layer = Readonly<{ opacity: number; effects?: readonly SceneEffect[] }>;
+const NO_LAYER: Layer = { opacity: 1 };
+const LAYERS: Readonly<Record<string, Layer>> = {
+  'a layer': { opacity: 0.5 },
+  // The shadow falls below the canvas: it makes the effect layer and changes no probe.
+  'an effect layer': {
+    opacity: 0.5,
+    effects: [
+      {
+        kind: 'dropShadow',
+        color: { r: 0, g: 0, b: 0, a: 1 },
+        offsetX: 0,
+        offsetY: 400,
+        sigma: 0,
+      },
+    ],
+  },
+};
 
 type Place = Readonly<{
   name: string;
@@ -130,7 +151,7 @@ function leaf(place: Place, adjust: SceneImageAdjust): RenderNodeSnapshot {
   } as unknown as RenderNodeSnapshot;
 }
 
-function scene(adjust: SceneImageAdjust): RenderSceneSnapshot {
+function scene(adjust: SceneImageAdjust, layer = NO_LAYER): RenderSceneSnapshot {
   const [r, g, b] = BACKDROP;
   const nodes = [
     {
@@ -148,7 +169,7 @@ function scene(adjust: SceneImageAdjust): RenderSceneSnapshot {
       parentId: null,
       transform: PARENT,
       visible: true,
-      opacity: 1,
+      ...layer,
       kind: 'container',
       children: PLACES.map(({ name }) => name),
       clip: null,
@@ -164,7 +185,7 @@ function scene(adjust: SceneImageAdjust): RenderSceneSnapshot {
 }
 
 async function open(page: Page, dpr: number): Promise<void> {
-  await page.goto(`/e23-gradient-paint.html?paints=image&groups=isolated&dpr=${dpr}`);
+  await page.goto(`/e23-gradient-paint.html?paints=image&groups=isolated&effects=v1&dpr=${dpr}`);
   await page.waitForFunction(() => window.__vectorStudioE23 !== undefined, undefined, {
     timeout: 60_000,
   });
@@ -181,10 +202,10 @@ async function open(page: Page, dpr: number): Promise<void> {
   );
 }
 
-async function frameOf(page: Page, adjust: SceneImageAdjust) {
+async function frameOf(page: Page, adjust: SceneImageAdjust, layer = NO_LAYER) {
   const result = await page.evaluate(
     (snapshot) => window.__vectorStudioE23.render(snapshot, { position: { x: 0, y: 0 }, zoom: 1 }),
-    scene(adjust),
+    scene(adjust, layer),
   );
   expect(result.status).toBe('applied');
   const { width, height, rgbaBase64 } = result.frame;
@@ -198,6 +219,7 @@ function compare(
   frame: Awaited<ReturnType<typeof frameOf>>,
   adjust: SceneImageAdjust,
   dpr: number,
+  { opacity } = NO_LAYER,
 ) {
   const expected = (values: SceneImageAdjust) => {
     const coefficients = imageAdjustCoefficients(values);
@@ -207,7 +229,9 @@ function compare(
         const color = adjustColor([r, g, b], coefficients);
         return [
           square,
-          color.map((lane, index) => 255 * (lane * a + BACKDROP[index]! * (1 - a))),
+          color.map(
+            (lane, index) => 255 * (lane * a * opacity + BACKDROP[index]! * (1 - a * opacity)),
+          ),
         ] as const;
       }),
     );
@@ -280,6 +304,23 @@ for (const dpr of [1, 2]) {
     console.log(
       `v134 dpr ${dpr}: ${sets.length} sets, ${worst.probes} probes, worst ${worst.off.toFixed(2)} at ${worst.at}`,
     );
+  });
+}
+
+for (const [name, layer] of Object.entries(LAYERS)) {
+  test(`V134-A04 the mixed sets in ${name}`, async ({ page }) => {
+    await open(page, 1);
+    for (const [set, adjust] of Object.entries(MIXED)) {
+      const frame = await frameOf(page, adjust, layer);
+      for (const { place, seen, probes, off, at } of compare(frame, adjust, 1, layer)) {
+        const label = `${set}, ${place.name}`;
+        expect(seen, label).toBe(SQUARES.length);
+        expect(probes, label).toBeGreaterThan(3000);
+        expect(off, `${label} at ${at}`).toBeLessThanOrEqual(
+          place.plain === true ? PLAIN_TOLERANCE : TOLERANCE,
+        );
+      }
+    }
   });
 }
 
