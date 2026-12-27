@@ -26,7 +26,8 @@ export type SceneImageWrap = 'extend' | 'decal' | 'repeat';
 /**
  * V-32 contract, section 3: an image paint. `image` is the document's image key, resolved through
  * the renderer's `ImageSourcePort`; `transform` maps image space [0, 1]² to the node's local space
- * (as `SceneGradient.transform`). Valid in fill slots only (V32-S2).
+ * (as `SceneGradient.transform`). Valid in fill slots only (V32-S2). `adjust` changes the drawn
+ * colours, not the image (V-134).
  */
 export type SceneImagePaint = Readonly<{
   kind: 'image';
@@ -34,9 +35,34 @@ export type SceneImagePaint = Readonly<{
   transform: SceneAffine;
   wrapX: SceneImageWrap;
   wrapY: SceneImageWrap;
+  adjust?: SceneImageAdjust;
+}>;
+/**
+ * V-134 contract (docs/plans/viz-v134-image-adjustments-contract.md), V134-K1: the values of an
+ * adjusted image paint, each from -1 to 1. An absent value is 0, no change; validation drops the
+ * zeros. `imageAdjustCoefficients` and `adjustColor` say what they do to a colour.
+ */
+export type SceneImageAdjust = Readonly<{
+  exposure?: number;
+  contrast?: number;
+  saturation?: number;
+  temperature?: number;
+  tint?: number;
+  highlights?: number;
+  shadows?: number;
 }>;
 /** V32-S1: the longest image key. */
 export const SCENE_MAX_IMAGE_KEY = 128;
+/** V134-K1: the keys of `SceneImageAdjust`, in the order they are stored. */
+export const SCENE_IMAGE_ADJUST_KEYS = [
+  'exposure',
+  'contrast',
+  'saturation',
+  'temperature',
+  'tint',
+  'highlights',
+  'shadows',
+] as const satisfies readonly (keyof SceneImageAdjust)[];
 /** V32-P1: the largest side of a ready image, in pixels. */
 export const SCENE_IMAGE_MAX_SIDE = 4096;
 /** A solid colour, one gradient (E23-S1) or one image (V32-S1). */

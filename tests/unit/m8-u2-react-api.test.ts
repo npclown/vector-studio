@@ -163,6 +163,8 @@ describe('M8-A02 react re-exports the editor-core types and one value (M8-T2, T3
       'exportPdf',
       'exportPng',
       'extensionCommand',
+      // V-134 (image adjustments), the first value from contracts.
+      'imageAdjustCoefficients',
       'imageAssetFromBlob',
       'importSvgFiles',
       'isImageFile',
@@ -197,6 +199,7 @@ describe('M8-A02 react re-exports the editor-core types and one value (M8-T2, T3
     const values = reach.exports.filter((entry) => entry.isValue);
     expect(values.filter((entry) => entry.owner !== REACT).map((entry) => entry.name)).toEqual([
       'extensionCommand',
+      'imageAdjustCoefficients',
       'overridePath',
       'shownArc',
       'splitOverridePath',

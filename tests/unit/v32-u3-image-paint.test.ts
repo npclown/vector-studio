@@ -133,6 +133,65 @@ describe('V32-S1 to S3 image paint validation', () => {
   });
 });
 
+describe('V134-K1 the values of an image paint', () => {
+  const adjusted = (adjust: unknown) => image('k1', { adjust });
+
+  it('takes the seven keys from -1 to 1, a zero and an empty object', () => {
+    for (const adjust of [{}, { exposure: 1, shadows: -1 }, { tint: 0 }, { tint: -0 }]) {
+      expect(replace([box('a', 0, adjusted(adjust))]), JSON.stringify(adjust)).toBe('applied');
+    }
+  });
+
+  it('refuses another key, value or type as invalid-value', () => {
+    for (const adjust of [
+      { tint: 1.01 },
+      { tint: Number.NaN },
+      { tint: '1' },
+      { tint: undefined },
+      { blur: 0 },
+      null,
+      undefined,
+      [],
+      1,
+    ]) {
+      expect(replace([box('a', 0, adjusted(adjust))]), String(JSON.stringify(adjust))).toBe(
+        'invalid-value',
+      );
+    }
+  });
+
+  it('drops zeros and an empty object, and tells two sets of values apart', () => {
+    const mirror = new RetainedSceneMirror(undefined, IMAGES);
+    const put = (revision: number, fill: SceneImagePaint) => {
+      const result = mirror.replaceSnapshot({
+        identity: { documentId: 'v134', pageId: 'page' },
+        revision,
+        nodes: [box('a', 0, fill)],
+        rootOrder: ['a'],
+      });
+      return result.status === 'invalid-scene' ? result.reason : result.status;
+    };
+    // The same revision again is taken only with the same values (the replay rule).
+    expect(put(1, adjusted({ tint: 0.5, shadows: 0 }))).toBe('applied');
+    const stored = () => {
+      const [node] = mirror.readRetainedScene()!.nodes.values() as Iterable<{
+        style: { fill: SceneImagePaint };
+      }>;
+      return node!.style.fill;
+    };
+    expect(stored().adjust).toEqual({ tint: 0.5 });
+    const again = put(1, adjusted({ tint: 0.5 }));
+    expect(put(1, adjusted({ shadows: -0, tint: 0.5 }))).toBe(again);
+    for (const adjust of [{ tint: 0.25 }, { tint: 0.5, shadows: 0.5 }, { shadows: 0.5 }, {}]) {
+      expect(put(1, adjusted(adjust)), JSON.stringify(adjust)).not.toBe(again);
+    }
+    expect(put(1, image('k1'))).not.toBe(again);
+    expect(put(2, adjusted({ tint: -0 }))).toBe('applied');
+    expect(stored()).not.toHaveProperty('adjust');
+    expect(put(2, image('k1'))).toBe(again);
+  });
+});
+
 describe('V32-K4 premultiplied mip chain', () => {
   it('premultiplies level 0 in binary64 and rounds to 8 bits', () => {
     const pixels = new Uint8Array([255, 128, 0, 128, 10, 20, 30, 0, 200, 100, 50, 255]);
@@ -257,6 +316,60 @@ describe('V32-K8 image records', () => {
     ).toEqual([1, 1, 1, 1]);
   });
 
+  it('V134-K2: an adjusted record holds the seven coefficients and the flag', () => {
+    const build = (adjust?: SceneImagePaint['adjust']) =>
+      buildGradientRecord(image('k1', adjust === undefined ? {} : { adjust }), [1, 0, 0, 1, 0, 0], {
+        x: 0,
+        y: 0,
+      }) as ImagePaintRecord;
+    const plain = build();
+    expect('adjust' in plain).toBe(false);
+    const record = build({ temperature: 0.4, contrast: 0.2, saturation: -0.3, shadows: 0.6 });
+    // Slopes 1.1 · 1.2, 1.2 and 0.9 · 1.2, then the intercept, the saturation and the two points.
+    const lanes = [1.1 * 1.2, 1.2, 0.9 * 1.2, -0.1, 0.7, 0.325, 0.75].map(Math.fround);
+    expect(record).toEqual({ ...plain, adjust: lanes });
+    const read = (from: ImagePaintRecord) => {
+      const view = new DataView(
+        packGradientRecord(from, { width: 4, height: 2, levels: 3 })!.buffer,
+      );
+      return Array.from({ length: 92 }, (_, lane) => view.getFloat32(lane * 4, true));
+    };
+    const [without, held] = [read(plain), read(record)];
+    // Offsets 64 to 95 (offsets[1] and offsets[2]) were 0 before V-134, and stay so without values.
+    expect(without.slice(15)).toEqual(new Array(77).fill(0));
+    expect(held.slice(0, 16)).toEqual(without.slice(0, 16));
+    expect(held.slice(16, 24)).toEqual([...lanes, 1]);
+    expect(held.slice(24)).toEqual(without.slice(24));
+  });
+
+  it('V134-A03: a record without values keeps its bytes', () => {
+    const record: ImagePaintRecord = {
+      kind: 'image',
+      wrapX: 'decal',
+      wrapY: 'repeat',
+      map: [0.5, 0, 0, 0.25, 1, 2],
+      image: 'k1',
+    };
+    const bytes = packGradientRecord(record, { width: 64, height: 32, levels: 7 })!;
+    const words = Array.from(new Uint32Array(bytes.buffer), (word) => word.toString(16));
+    expect(words).toEqual([
+      ...['2', '1', '7', '2', '3f000000', '0', '0', '3e800000', '3f800000', '40000000', '0', '0'],
+      ...['42800000', '42000000', '40e00000'],
+      ...new Array<string>(77).fill('0'),
+    ]);
+  });
+
+  it('V134-K2: refuses malformed coefficients', () => {
+    const good = buildGradientRecord(image('k1', { adjust: { tint: 1 } }), [1, 0, 0, 1, 0, 0], {
+      x: 0,
+      y: 0,
+    }) as ImagePaintRecord;
+    expect(packGradientRecord(good)).not.toBeNull();
+    for (const adjust of [[1, 1, 1], [0.1, 1, 1, 0, 1, 0.25, 0.75], [], 1, null]) {
+      expect(packGradientRecord({ ...good, adjust } as unknown as ImagePaintRecord)).toBeNull();
+    }
+  });
+
   it('refuses an unknown wrap or a map lane outside binary32', () => {
     const good: ImagePaintRecord = {
       kind: 'image',
@@ -374,6 +487,19 @@ describe('V32-K7 per-draw image binding', () => {
     expect(requests).toEqual(['k1', 'k2']);
     expect(scene.imageTextureStatsForTesting.uploads).toBe(2);
     expect(scene.takeImageNotices()).toEqual([]);
+    creation.dispose();
+  });
+
+  it('V134-K4: a change of a value writes records only', async () => {
+    const { scene, creation, run, requests } = await imageScene(new Map([['k1', ready(4, 2)]]));
+    const nodes = (tint: number) => [
+      box('a', 0, image('k1', { adjust: { tint } })),
+      box('b', 20, image('k1')),
+    ];
+    const first = run(nodes(0.5));
+    expect(run(nodes(1))).toEqual(first);
+    expect(requests).toEqual(['k1']);
+    expect(scene.imageTextureStatsForTesting.uploads).toBe(1);
     creation.dispose();
   });
 

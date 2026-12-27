@@ -14,7 +14,7 @@ import { shaderCache } from './shader-cache.mjs';
 // calls of the page, then opens it again in the same profile. Prints one JSON line per open; all
 // times are ms since the navigation started. Usage:
 //   node tooling/measure-first-draw.mjs [--url http://127.0.0.1:4194/] [--channel chrome,msedge]
-//     [--runs 3] [--detail] [--document both] [--edit] [--then-empty] [--against <url>]
+//     [--runs 3] [--detail] [--document both] [--edit] [--then-empty] [--against <url> [--reopen]]
 //     [--browser-args '...']
 // Without --channel it runs Playwright's Chromium (or the executable FIRST_DRAW_CHROMIUM names)
 // headless on SwiftShader; times then only show the order of the work. `--detail` adds every
@@ -25,9 +25,10 @@ import { shaderCache } from './shader-cache.mjs';
 //   --edit  after the first drawing, adds a shadow to the gradient of the document `plain` and
 //     prints `editDrawn`: ms from the click to the drawing with it.
 //   --then-empty  opens an empty document last, in the same profile.
-//   --against <url>  compares two builds in new profiles only: a warm-up open of each, then `runs`
+//   --against <url>  compares two builds, in new profiles unless --reopen: a warm-up open of each, then `runs`
 //     opens of each in turn (A B, B A, ...), and last a line per browser with the medians of
 //     `firstDrawn` and their difference, --url minus --against.
+//   --reopen  with --against: each profile's page is opened again too, with its own summary line.
 const option = (name, fallback) => {
   const at = process.argv.indexOf(`--${name}`);
   return at < 0 ? fallback : process.argv[at + 1];
@@ -41,6 +42,8 @@ const edit = process.argv.includes('--edit');
 const thenEmpty = process.argv.includes('--then-empty');
 const browserArgs = option('browser-args', '').split(' ').filter(Boolean);
 const against = option('against', '');
+const reopen = process.argv.includes('--reopen');
+if (reopen && against === '') throw new Error('--reopen needs --against.');
 if (edit && stored !== 'plain') throw new Error('--edit needs --document plain.');
 if (against === undefined || against === url || against.startsWith('--')) {
   throw new Error('--against needs the address of another build.');
@@ -246,22 +249,20 @@ for (const channel of channels) {
     for (let run = 1; run <= runs; run += 1) await visit(channel, run, url, states);
     continue;
   }
-  const drawn = { [url]: [], [against]: [] };
+  const states = ['new', ...(reopen ? ['reopened'] : [])];
+  const drawn = states.map(() => ({ [url]: [], [against]: [] }));
   // Run 0 is the warm-up.
   for (let run = 0; run <= runs; run += 1) {
     for (const address of run % 2 === 0 ? [url, against] : [against, url]) {
-      const [result] = await visit(channel, run, address, ['new'], { url: address });
-      if (run > 0) drawn[address].push(result.firstDrawn);
+      const results = await visit(channel, run, address, states, { url: address });
+      if (run > 0) results.forEach((result, at) => drawn[at][address].push(result.firstDrawn));
     }
   }
-  const [a, b] = [median(drawn[url]), median(drawn[against])];
-  console.log(
-    JSON.stringify({
-      browser: channel || 'swiftshader',
-      runs,
-      url: a,
-      against: b,
-      difference: a - b,
-    }),
-  );
+  for (const [at, profileState] of states.entries()) {
+    const [a, b] = [median(drawn[at][url]), median(drawn[at][against])];
+    const browser = channel || 'swiftshader';
+    console.log(
+      JSON.stringify({ browser, runs, profileState, url: a, against: b, difference: a - b }),
+    );
+  }
 }

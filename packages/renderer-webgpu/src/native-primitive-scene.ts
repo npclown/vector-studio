@@ -6672,7 +6672,7 @@ export function createNativePrimitiveSceneCreation(
                   sampleCount,
                   stencil,
                 ),
-                '+paint-v2',
+                '+paint-v3',
               ),
             ),
           );
@@ -6693,7 +6693,7 @@ export function createNativePrimitiveSceneCreation(
                   sampleCount,
                   stencil,
                 ),
-                '+paint-v2+clip-v0',
+                '+paint-v3+clip-v0',
               ),
             ),
           );
@@ -6711,7 +6711,7 @@ export function createNativePrimitiveSceneCreation(
                 device.createRenderPipelineAsync(
                   variantDescriptor(
                     createMeshPipelineDescriptor(shader, pipelineLayout, format, sampleCount, kind),
-                    clipped ? '+paint-v2+clip-v0' : '+paint-v2',
+                    clipped ? '+paint-v3+clip-v0' : '+paint-v3',
                   ),
                 ),
             );
@@ -7541,7 +7541,7 @@ async function createLayerPaintSet(
       ],
     });
     track(`${prefix}/${name}-pipeline-layout`, { category: 'pipeline-layout' });
-    const suffix = `${kind === 'paint' ? '+paint-v2' : '+paint-v2+clip-v0'}${LAYER_VARIANT_SUFFIX}${shifted ? SHIFTED_LAYER_VARIANT_SUFFIX : ''}`;
+    const suffix = `${kind === 'paint' ? '+paint-v3' : '+paint-v3+clip-v0'}${LAYER_VARIANT_SUFFIX}${shifted ? SHIFTED_LAYER_VARIANT_SUFFIX : ''}`;
     return (
       part: string,
       mainKey: PipelineCacheKey,

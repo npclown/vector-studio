@@ -5,3 +5,4 @@ export * from './resources.js';
 export * from './scene.js';
 export * from './text.js';
 export * from './image.js';
+export * from './image-adjust.js';

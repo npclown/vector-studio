@@ -1,5 +1,6 @@
 import { BINDING_KEYS } from './bindings.js';
 import { REVISION_RULES, requiredRevision, type RevisionRule } from './format-revision.js';
+import { storedAdjust } from './image-adjust.js';
 import { LIMIT_KEYS } from './layout-limits.js';
 import { textTraitsOf } from './text-style.js';
 import type {
@@ -60,8 +61,12 @@ function flips(value: ContentFlip): Ordered {
   };
 }
 
-/** V32-M3 key order: `kind, image, scaleMode, scale`, then the flips (V67-S3) and the crop (V83-S2). */
+/**
+ * V32-M3 key order: `kind, image, scaleMode, scale`, then the flips (V67-S3), the crop (V83-S2) and
+ * the adjustments (V134-S1).
+ */
 function imagePaint(value: ImagePaint): Ordered {
+  const adjust = storedAdjust(value);
   return {
     kind: 'image',
     image: value.image,
@@ -71,6 +76,7 @@ function imagePaint(value: ImagePaint): Ordered {
     ...(value.crop !== undefined && {
       crop: { x: value.crop.x, y: value.crop.y, zoom: value.crop.zoom },
     }),
+    ...(adjust !== undefined && { adjust }),
   };
 }
 

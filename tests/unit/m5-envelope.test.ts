@@ -559,6 +559,8 @@ describe('M5-A03 model stays unchanged and import-free', () => {
       'envelope.ts',
       // V-121: the format revision, a type import only.
       'format-revision.ts',
+      // V-134: the keys of an image paint's adjustments, a type import only.
+      'image-adjust.ts',
       'index.ts',
       'json-scan.ts',
       // V-78: the keys of the size limits.

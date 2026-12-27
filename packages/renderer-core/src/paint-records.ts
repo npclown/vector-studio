@@ -1,8 +1,11 @@
 import {
+  SCENE_IMAGE_ADJUST_KEYS,
+  imageAdjustCoefficients,
   isSceneColor,
   type SceneAffine,
   type SceneColor,
   type SceneGradient,
+  type SceneImageAdjust,
   type SceneImagePaint,
   type ScenePaint,
 } from '@vector-studio/contracts';
@@ -27,7 +30,9 @@ export type GradientRecord = Readonly<{
  * V-32 contract (docs/plans/viz-v32-image-contract.md), V32-K8: an image paint record. `map` is
  * G = M⁻¹ · W⁻¹ · T(origin) as for a gradient, from a document point relative to the origin to
  * image space [0, 1]². The backend binds the texture of `image` for the draw and writes the
- * texture size into the record (V32-K2 LOD).
+ * texture size into the record (V32-K2 LOD). `adjust` is absent, or the coefficients of the
+ * paint's values, each rounded once (V134-K2): three slopes, the intercept, the saturation and the
+ * low and the high point of the tone curve.
  */
 export type ImagePaintRecord = Readonly<{
   kind: 'image';
@@ -35,6 +40,7 @@ export type ImagePaintRecord = Readonly<{
   wrapY: SceneImagePaint['wrapY'];
   map: readonly number[];
   image: string;
+  adjust?: readonly number[];
 }>;
 
 /** A paint record of the frame's table: a gradient (E23) or an image (V-32). */
@@ -84,6 +90,7 @@ export function buildGradientRecord(
       wrapY: gradient.wrapY,
       map: Object.freeze(map),
       image: gradient.image,
+      ...(gradient.adjust === undefined ? {} : { adjust: adjustLanes(gradient.adjust) }),
     });
   }
   const offsets = gradient.stops.map((stop) => Math.fround(stop.offset));
@@ -97,6 +104,12 @@ export function buildGradientRecord(
     offsets: Object.freeze(offsets),
     colors: Object.freeze(colors),
   });
+}
+
+/** V134-K2: the coefficients in the order of `ImagePaintRecord.adjust`. */
+function adjustLanes(adjust: SceneImageAdjust): readonly number[] {
+  const { slopes, intercept, saturation, low, high } = imageAdjustCoefficients(adjust);
+  return Object.freeze([...slopes, intercept, saturation, low, high].map(Math.fround));
 }
 
 type CacheEntry = Readonly<{
@@ -191,6 +204,7 @@ function gradientEquals(left: RecordPaint, right: RecordPaint): boolean {
       left.image === right.image &&
       left.wrapX === right.wrapX &&
       left.wrapY === right.wrapY &&
+      imageAdjustEquals(left.adjust, right.adjust) &&
       left.transform.every((lane, index) => lane === right.transform[index])
     );
   }
@@ -209,6 +223,17 @@ function gradientEquals(left: RecordPaint, right: RecordPaint): boolean {
         stop.color.a === other.color.a
       );
     })
+  );
+}
+
+/** V134-K1: whether two image paints have the same values, an absent one counting as 0. */
+export function imageAdjustEquals(
+  left: SceneImageAdjust | undefined,
+  right: SceneImageAdjust | undefined,
+): boolean {
+  return (
+    left === right ||
+    SCENE_IMAGE_ADJUST_KEYS.every((key) => (left?.[key] ?? 0) === (right?.[key] ?? 0))
   );
 }
 

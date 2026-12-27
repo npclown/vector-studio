@@ -2,6 +2,7 @@ import { FORMAT_REVISION } from './format-revision.js';
 import { isOverridePath, isOverridePathForm } from './override-path.js';
 import { cyclicReference, storedReferences } from './symbol-cycle.js';
 import { MAX_DEPTH, scanJson } from './json-scan.js';
+import { IMAGE_ADJUST_KEYS } from './image-adjust.js';
 import { LIMIT_KEYS } from './layout-limits.js';
 import {
   BINDING_KEYS,
@@ -81,6 +82,7 @@ import type {
   Paint,
   FillPaint,
   ContentFlip,
+  ImageAdjust,
   ImageCrop,
   ImagePaint,
   ImageScaleMode,
@@ -1197,15 +1199,33 @@ function readCrop(record: Record<string, unknown>, path: Path): { crop?: ImageCr
   return x === 0.5 && y === 0.5 && zoom === 1 ? {} : { crop: { x, y, zoom } };
 }
 
+/** V134-S1: the values other than 0 as a member, or nothing without one. */
+function readAdjust(record: Record<string, unknown>, path: Path): { adjust?: ImageAdjust } {
+  if (!Object.hasOwn(record, 'adjust')) return {};
+  const at = [...path, 'adjust'];
+  const value = record.adjust;
+  if (!isPlainObject(value)) invalid(at);
+  const keys: readonly string[] = IMAGE_ADJUST_KEYS;
+  const unknown = Object.keys(value).find((key) => !keys.includes(key));
+  if (unknown !== undefined) invalid([...at, unknown]);
+  const adjust: { -readonly [K in keyof ImageAdjust]: ImageAdjust[K] } = {};
+  for (const key of IMAGE_ADJUST_KEYS) {
+    if (!Object.hasOwn(value, key)) continue;
+    const read = readNumber(value[key], [...at, key], -1, 1);
+    if (read !== 0) adjust[key] = read;
+  }
+  return Object.keys(adjust).length === 0 ? {} : { adjust };
+}
+
 /**
  * V32-M3: a fill slot's paint, a `Paint` or an image paint (exactly `kind, image, scaleMode,
- * scale`, and the optional `flipX` and `flipY`, V67-S1, and `crop`, V83-S1). Whether `image` names
- * a table entry is checked with the document (V32-M4).
+ * scale`, and the optional `flipX` and `flipY`, V67-S1, `crop`, V83-S1, and `adjust`, V134-S1).
+ * Whether `image` names a table entry is checked with the document (V32-M4).
  */
 function readFillPaint(value: unknown, path: Path): FillPaint {
   if (!isPlainObject(value) || value.kind !== 'image') return readPaint(value, path);
-  // V67-S1, V83-S1: the optional keys; any other key set fails at the paint.
-  const optional = [...FLIP_KEYS, 'crop'].filter((key) => Object.hasOwn(value, key));
+  // V67-S1, V83-S1, V134-S1: the optional keys; any other key set fails at the paint.
+  const optional = [...FLIP_KEYS, 'crop', 'adjust'].filter((key) => Object.hasOwn(value, key));
   if (!hasExactKeys(value, [...IMAGE_PAINT_KEYS, ...optional])) invalid(path);
   if (typeof value.image !== 'string' || !IMAGE_KEY.test(value.image)) {
     invalid([...path, 'image']);
@@ -1217,6 +1237,7 @@ function readFillPaint(value: unknown, path: Path): FillPaint {
     scale: readNumber(value.scale, [...path, 'scale'], MIN_IMAGE_SCALE, MAX_IMAGE_SCALE),
     ...readFlip(value, path),
     ...readCrop(value, path),
+    ...readAdjust(value, path),
   };
 }
 

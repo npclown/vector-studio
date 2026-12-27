@@ -600,7 +600,7 @@ export type ImagePaint = Readonly<{
   scale: number;
 }> &
   ContentFlip &
-  Readonly<{ crop?: ImageCrop }>;
+  Readonly<{ crop?: ImageCrop; adjust?: ImageAdjust }>;
 
 /**
  * V-83 contract (docs/plans/viz-v83-image-crop-contract.md), V83-S1: which part of an image shows
@@ -609,6 +609,21 @@ export type ImagePaint = Readonly<{
  * just covers the box. A validated paint has no `crop` when it is the default, 0.5, 0.5 and 1.
  */
 export type ImageCrop = Readonly<{ x: number; y: number; zoom: number }>;
+
+/**
+ * V-134 contract (docs/plans/viz-v134-image-adjustments-contract.md), V134-S1: how the colours of
+ * an image are changed where this paint draws it; the image itself stays. Each value is from -1 to
+ * 1. A validated paint has only the values other than 0, and no `adjust` without one.
+ */
+export type ImageAdjust = Readonly<{
+  exposure?: number;
+  contrast?: number;
+  saturation?: number;
+  temperature?: number;
+  tint?: number;
+  highlights?: number;
+  shadows?: number;
+}>;
 
 /** V-32 (V32-M3): the paint of a fill slot; strokes keep `Paint`. */
 export type FillPaint = Paint | ImagePaint;

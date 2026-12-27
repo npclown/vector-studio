@@ -497,7 +497,7 @@ describe('V-135 a set that fails (A03)', () => {
     expect(layersOf(drawn.calls).length).toBeGreaterThan(0);
   });
 
-  it.each(['+paint-v2', 'layer-composite'])(
+  it.each(['+paint-v3', 'layer-composite'])(
     'nothing is asked for without the %s pipelines',
     async (failed) => {
       const h = start({ images: true });

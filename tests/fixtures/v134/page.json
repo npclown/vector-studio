@@ -1,0 +1,1011 @@
+{
+  "schemaVersion": 8,
+  "formatRevision": 10,
+  "id": "built",
+  "pages": [
+    {
+      "id": "page-1",
+      "name": "Page 1",
+      "children": [
+        "M1-plain",
+        "M1-fill",
+        "M1-tile",
+        "M1-crop",
+        "M1-path",
+        "M1-card",
+        "M1-copy",
+        "M2-plain",
+        "M2-fill",
+        "M2-tile",
+        "M2-crop",
+        "M2-path",
+        "M2-card",
+        "M2-copy",
+        "M3-plain",
+        "M3-fill",
+        "M3-tile",
+        "M3-crop",
+        "M3-path",
+        "M3-card",
+        "M3-copy"
+      ]
+    }
+  ],
+  "nodes": {
+    "M1-card": {
+      "id": "M1-card",
+      "name": "M1-card",
+      "parent": "page-1",
+      "frame": {
+        "x": 800,
+        "y": 0,
+        "width": 128,
+        "height": 128
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "symbol",
+      "children": ["M1-inner"],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "passThrough",
+      "effects": []
+    },
+    "M1-copy": {
+      "id": "M1-copy",
+      "name": "M1-copy",
+      "parent": "page-1",
+      "frame": {
+        "x": 960,
+        "y": 0,
+        "width": 128,
+        "height": 128
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "instance",
+      "symbol": "M1-card",
+      "textOverrides": {},
+      "blendMode": "passThrough",
+      "effects": [],
+      "overrides": {
+        "M1-inner": {
+          "fills": [
+            {
+              "paint": {
+                "kind": "image",
+                "image": "0d48494a6bb90461c2f16261d13b2eba967b46cca056dbc48cec0a08e47f3427",
+                "scaleMode": "fill",
+                "scale": 1,
+                "adjust": {
+                  "exposure": 0.25,
+                  "contrast": 0.3,
+                  "saturation": -0.4
+                }
+              },
+              "visible": true,
+              "opacity": 1,
+              "blendMode": "normal"
+            }
+          ]
+        }
+      }
+    },
+    "M1-crop": {
+      "id": "M1-crop",
+      "name": "M1-crop",
+      "parent": "page-1",
+      "frame": {
+        "x": 480,
+        "y": 0,
+        "width": 128,
+        "height": 128
+      },
+      "rotation": 0.3,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [
+        {
+          "paint": {
+            "kind": "image",
+            "image": "0d48494a6bb90461c2f16261d13b2eba967b46cca056dbc48cec0a08e47f3427",
+            "scaleMode": "fill",
+            "scale": 1,
+            "flipX": true,
+            "crop": {
+              "x": 0.3,
+              "y": 0.5,
+              "zoom": 2
+            },
+            "adjust": {
+              "exposure": 0.25,
+              "contrast": 0.3,
+              "saturation": -0.4
+            }
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "M1-fill": {
+      "id": "M1-fill",
+      "name": "M1-fill",
+      "parent": "page-1",
+      "frame": {
+        "x": 160,
+        "y": 0,
+        "width": 128,
+        "height": 128
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [
+        {
+          "paint": {
+            "kind": "image",
+            "image": "0d48494a6bb90461c2f16261d13b2eba967b46cca056dbc48cec0a08e47f3427",
+            "scaleMode": "fill",
+            "scale": 1,
+            "adjust": {
+              "exposure": 0.25,
+              "contrast": 0.3,
+              "saturation": -0.4
+            }
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "M1-inner": {
+      "id": "M1-inner",
+      "name": "M1-inner",
+      "parent": "M1-card",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "M1-path": {
+      "id": "M1-path",
+      "name": "M1-path",
+      "parent": "page-1",
+      "frame": {
+        "x": 640,
+        "y": 0,
+        "width": 128,
+        "height": 128
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "close"],
+        "points": [0, 0, 1, 0, 1, 0.5, 0.5, 1, 0, 1],
+        "fillRule": "nonzero"
+      },
+      "fills": [
+        {
+          "paint": {
+            "kind": "image",
+            "image": "0d48494a6bb90461c2f16261d13b2eba967b46cca056dbc48cec0a08e47f3427",
+            "scaleMode": "fill",
+            "scale": 1,
+            "adjust": {
+              "exposure": 0.25,
+              "contrast": 0.3,
+              "saturation": -0.4
+            }
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        },
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 0.2,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "M1-plain": {
+      "id": "M1-plain",
+      "name": "M1-plain",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 128,
+        "height": 128
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [
+        {
+          "paint": {
+            "kind": "image",
+            "image": "0d48494a6bb90461c2f16261d13b2eba967b46cca056dbc48cec0a08e47f3427",
+            "scaleMode": "fill",
+            "scale": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "M1-tile": {
+      "id": "M1-tile",
+      "name": "M1-tile",
+      "parent": "page-1",
+      "frame": {
+        "x": 320,
+        "y": 0,
+        "width": 128,
+        "height": 128
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [
+        {
+          "paint": {
+            "kind": "image",
+            "image": "0d48494a6bb90461c2f16261d13b2eba967b46cca056dbc48cec0a08e47f3427",
+            "scaleMode": "tile",
+            "scale": 0.5,
+            "adjust": {
+              "exposure": 0.25,
+              "contrast": 0.3,
+              "saturation": -0.4
+            }
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "M2-card": {
+      "id": "M2-card",
+      "name": "M2-card",
+      "parent": "page-1",
+      "frame": {
+        "x": 800,
+        "y": 160,
+        "width": 128,
+        "height": 128
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "symbol",
+      "children": ["M2-inner"],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "passThrough",
+      "effects": []
+    },
+    "M2-copy": {
+      "id": "M2-copy",
+      "name": "M2-copy",
+      "parent": "page-1",
+      "frame": {
+        "x": 960,
+        "y": 160,
+        "width": 128,
+        "height": 128
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "instance",
+      "symbol": "M2-card",
+      "textOverrides": {},
+      "blendMode": "passThrough",
+      "effects": [],
+      "overrides": {
+        "M2-inner": {
+          "fills": [
+            {
+              "paint": {
+                "kind": "image",
+                "image": "0d48494a6bb90461c2f16261d13b2eba967b46cca056dbc48cec0a08e47f3427",
+                "scaleMode": "fill",
+                "scale": 1,
+                "adjust": {
+                  "temperature": 0.6,
+                  "tint": -0.5,
+                  "highlights": 0.5,
+                  "shadows": -0.5
+                }
+              },
+              "visible": true,
+              "opacity": 1,
+              "blendMode": "normal"
+            }
+          ]
+        }
+      }
+    },
+    "M2-crop": {
+      "id": "M2-crop",
+      "name": "M2-crop",
+      "parent": "page-1",
+      "frame": {
+        "x": 480,
+        "y": 160,
+        "width": 128,
+        "height": 128
+      },
+      "rotation": 0.3,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [
+        {
+          "paint": {
+            "kind": "image",
+            "image": "0d48494a6bb90461c2f16261d13b2eba967b46cca056dbc48cec0a08e47f3427",
+            "scaleMode": "fill",
+            "scale": 1,
+            "flipX": true,
+            "crop": {
+              "x": 0.3,
+              "y": 0.5,
+              "zoom": 2
+            },
+            "adjust": {
+              "temperature": 0.6,
+              "tint": -0.5,
+              "highlights": 0.5,
+              "shadows": -0.5
+            }
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "M2-fill": {
+      "id": "M2-fill",
+      "name": "M2-fill",
+      "parent": "page-1",
+      "frame": {
+        "x": 160,
+        "y": 160,
+        "width": 128,
+        "height": 128
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [
+        {
+          "paint": {
+            "kind": "image",
+            "image": "0d48494a6bb90461c2f16261d13b2eba967b46cca056dbc48cec0a08e47f3427",
+            "scaleMode": "fill",
+            "scale": 1,
+            "adjust": {
+              "temperature": 0.6,
+              "tint": -0.5,
+              "highlights": 0.5,
+              "shadows": -0.5
+            }
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "M2-inner": {
+      "id": "M2-inner",
+      "name": "M2-inner",
+      "parent": "M2-card",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "M2-path": {
+      "id": "M2-path",
+      "name": "M2-path",
+      "parent": "page-1",
+      "frame": {
+        "x": 640,
+        "y": 160,
+        "width": 128,
+        "height": 128
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "close"],
+        "points": [0, 0, 1, 0, 1, 0.5, 0.5, 1, 0, 1],
+        "fillRule": "nonzero"
+      },
+      "fills": [
+        {
+          "paint": {
+            "kind": "image",
+            "image": "0d48494a6bb90461c2f16261d13b2eba967b46cca056dbc48cec0a08e47f3427",
+            "scaleMode": "fill",
+            "scale": 1,
+            "adjust": {
+              "temperature": 0.6,
+              "tint": -0.5,
+              "highlights": 0.5,
+              "shadows": -0.5
+            }
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        },
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 0.2,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "M2-plain": {
+      "id": "M2-plain",
+      "name": "M2-plain",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 160,
+        "width": 128,
+        "height": 128
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [
+        {
+          "paint": {
+            "kind": "image",
+            "image": "0d48494a6bb90461c2f16261d13b2eba967b46cca056dbc48cec0a08e47f3427",
+            "scaleMode": "fill",
+            "scale": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "M2-tile": {
+      "id": "M2-tile",
+      "name": "M2-tile",
+      "parent": "page-1",
+      "frame": {
+        "x": 320,
+        "y": 160,
+        "width": 128,
+        "height": 128
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [
+        {
+          "paint": {
+            "kind": "image",
+            "image": "0d48494a6bb90461c2f16261d13b2eba967b46cca056dbc48cec0a08e47f3427",
+            "scaleMode": "tile",
+            "scale": 0.5,
+            "adjust": {
+              "temperature": 0.6,
+              "tint": -0.5,
+              "highlights": 0.5,
+              "shadows": -0.5
+            }
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "M3-card": {
+      "id": "M3-card",
+      "name": "M3-card",
+      "parent": "page-1",
+      "frame": {
+        "x": 800,
+        "y": 320,
+        "width": 128,
+        "height": 128
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "symbol",
+      "children": ["M3-inner"],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "passThrough",
+      "effects": []
+    },
+    "M3-copy": {
+      "id": "M3-copy",
+      "name": "M3-copy",
+      "parent": "page-1",
+      "frame": {
+        "x": 960,
+        "y": 320,
+        "width": 128,
+        "height": 128
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "instance",
+      "symbol": "M3-card",
+      "textOverrides": {},
+      "blendMode": "passThrough",
+      "effects": [],
+      "overrides": {
+        "M3-inner": {
+          "fills": [
+            {
+              "paint": {
+                "kind": "image",
+                "image": "0d48494a6bb90461c2f16261d13b2eba967b46cca056dbc48cec0a08e47f3427",
+                "scaleMode": "fill",
+                "scale": 1,
+                "adjust": {
+                  "exposure": -0.3,
+                  "contrast": 0.5,
+                  "saturation": 0.5,
+                  "temperature": -0.4,
+                  "tint": 0.3,
+                  "highlights": -0.6,
+                  "shadows": 0.6
+                }
+              },
+              "visible": true,
+              "opacity": 1,
+              "blendMode": "normal"
+            }
+          ]
+        }
+      }
+    },
+    "M3-crop": {
+      "id": "M3-crop",
+      "name": "M3-crop",
+      "parent": "page-1",
+      "frame": {
+        "x": 480,
+        "y": 320,
+        "width": 128,
+        "height": 128
+      },
+      "rotation": 0.3,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [
+        {
+          "paint": {
+            "kind": "image",
+            "image": "0d48494a6bb90461c2f16261d13b2eba967b46cca056dbc48cec0a08e47f3427",
+            "scaleMode": "fill",
+            "scale": 1,
+            "flipX": true,
+            "crop": {
+              "x": 0.3,
+              "y": 0.5,
+              "zoom": 2
+            },
+            "adjust": {
+              "exposure": -0.3,
+              "contrast": 0.5,
+              "saturation": 0.5,
+              "temperature": -0.4,
+              "tint": 0.3,
+              "highlights": -0.6,
+              "shadows": 0.6
+            }
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "M3-fill": {
+      "id": "M3-fill",
+      "name": "M3-fill",
+      "parent": "page-1",
+      "frame": {
+        "x": 160,
+        "y": 320,
+        "width": 128,
+        "height": 128
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [
+        {
+          "paint": {
+            "kind": "image",
+            "image": "0d48494a6bb90461c2f16261d13b2eba967b46cca056dbc48cec0a08e47f3427",
+            "scaleMode": "fill",
+            "scale": 1,
+            "adjust": {
+              "exposure": -0.3,
+              "contrast": 0.5,
+              "saturation": 0.5,
+              "temperature": -0.4,
+              "tint": 0.3,
+              "highlights": -0.6,
+              "shadows": 0.6
+            }
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "M3-inner": {
+      "id": "M3-inner",
+      "name": "M3-inner",
+      "parent": "M3-card",
+      "frame": {
+        "x": 0,
+        "y": 0,
+        "width": 100,
+        "height": 100
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "M3-path": {
+      "id": "M3-path",
+      "name": "M3-path",
+      "parent": "page-1",
+      "frame": {
+        "x": 640,
+        "y": 320,
+        "width": 128,
+        "height": 128
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "path",
+      "path": {
+        "verbs": ["move", "line", "cubic", "close"],
+        "points": [0, 0, 1, 0, 1, 0.5, 0.5, 1, 0, 1],
+        "fillRule": "nonzero"
+      },
+      "fills": [
+        {
+          "paint": {
+            "kind": "image",
+            "image": "0d48494a6bb90461c2f16261d13b2eba967b46cca056dbc48cec0a08e47f3427",
+            "scaleMode": "fill",
+            "scale": 1,
+            "adjust": {
+              "exposure": -0.3,
+              "contrast": 0.5,
+              "saturation": 0.5,
+              "temperature": -0.4,
+              "tint": 0.3,
+              "highlights": -0.6,
+              "shadows": 0.6
+            }
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        },
+        {
+          "paint": {
+            "r": 1,
+            "g": 0,
+            "b": 0,
+            "a": 1
+          },
+          "visible": true,
+          "opacity": 0.2,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "M3-plain": {
+      "id": "M3-plain",
+      "name": "M3-plain",
+      "parent": "page-1",
+      "frame": {
+        "x": 0,
+        "y": 320,
+        "width": 128,
+        "height": 128
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [
+        {
+          "paint": {
+            "kind": "image",
+            "image": "0d48494a6bb90461c2f16261d13b2eba967b46cca056dbc48cec0a08e47f3427",
+            "scaleMode": "fill",
+            "scale": 1
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    },
+    "M3-tile": {
+      "id": "M3-tile",
+      "name": "M3-tile",
+      "parent": "page-1",
+      "frame": {
+        "x": 320,
+        "y": 320,
+        "width": 128,
+        "height": 128
+      },
+      "rotation": 0,
+      "constraints": {
+        "horizontal": "start",
+        "vertical": "start"
+      },
+      "opacity": 1,
+      "visible": true,
+      "type": "rectangle",
+      "cornerRadii": [0, 0, 0, 0],
+      "fills": [
+        {
+          "paint": {
+            "kind": "image",
+            "image": "0d48494a6bb90461c2f16261d13b2eba967b46cca056dbc48cec0a08e47f3427",
+            "scaleMode": "tile",
+            "scale": 0.5,
+            "adjust": {
+              "exposure": -0.3,
+              "contrast": 0.5,
+              "saturation": 0.5,
+              "temperature": -0.4,
+              "tint": 0.3,
+              "highlights": -0.6,
+              "shadows": 0.6
+            }
+          },
+          "visible": true,
+          "opacity": 1,
+          "blendMode": "normal"
+        }
+      ],
+      "stroke": null,
+      "blendMode": "normal",
+      "effects": []
+    }
+  },
+  "images": {
+    "0d48494a6bb90461c2f16261d13b2eba967b46cca056dbc48cec0a08e47f3427": {
+      "mimeType": "image/png",
+      "width": 128,
+      "height": 128,
+      "data": "iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAB3UlEQVR4nO3doa2EQBSGUUpBotkGKAVBEUiqIFlHKcgpgzrWzAs1/OrNHMgnYUI4+t5hGIaaFF/vO4LiOzv+/YCo7On4+PcfAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA0CCAcRxr0rIsUeu6Rh3HEXVdV9R931HP80QN6QUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAECTAKa91KSyT1F7CZtKVNnmb9J8/qJqrVFb2aIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABoE0DZ5k/SfP6iaq1R51yiuh+QAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQJMAwvP//cKE3gdkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA0CaA3hcm9D4gAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgDYB9L4wofsBGQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADQJwMKEvgdkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA0CSAP4IXCtrXoEbwAAAAAElFTkSuQmCC"
+    }
+  }
+}

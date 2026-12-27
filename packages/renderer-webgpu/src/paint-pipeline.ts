@@ -19,8 +19,8 @@ import {
 // clip modules, keys and pipelines are untouched (E23-A08); a draw whose paints are all solid
 // always uses its base or clip pipeline.
 
-/** v1: V-32's image branch; v2: V-133's angular and diamond gradients. */
-export const PAINT_VARIANT_SUFFIX = '+paint-v2';
+/** v1: V-32's image branch; v2: V-133's angular and diamond gradients; v3: V-134's adjustments. */
+export const PAINT_VARIANT_SUFFIX = '+paint-v3';
 export const PAINT_LAYOUT_KEY = 'e23-paint-v1';
 export const PAINT_BIND_GROUP_INDEX = 2;
 /**
@@ -117,7 +117,7 @@ fn paintValue(index: u32, solid: vec4f, pixel: vec2f) -> vec4f {
   let point = (map.xy * document.x + map.zw * document.y) + gradients[index].mapTranslation.xy;
   if (header.x == PAINT_IMAGE) {
     let jacobian = map / (frame.zoom * frame.devicePixelRatio);
-    return imageValue(header, gradients[index].offsets[0], jacobian, point);
+    return imageValue(index, jacobian, point);
   }
   var t = gradientParameter(header.x, point);
   if (header.y == SPREAD_REPEAT) {
@@ -154,7 +154,7 @@ fn imageWrap(value: f32, mode: u32) -> f32 {
   return select(value, value - floor(value), mode == WRAP_REPEAT);
 }
 
-fn imageValue(header: vec4u, size: vec4f, jacobian: vec4f, point: vec2f) -> vec4f {
+fn imageSample(header: vec4u, size: vec4f, jacobian: vec4f, point: vec2f) -> vec4f {
   let texels = max(length(jacobian.xy * size.xy), length(jacobian.zw * size.xy));
   let lod = clamp(log2(max(texels, 1e-6)), 0.0, max(size.z - 1.0, 0.0));
   let outsideX = point.x < 0.0 || point.x > 1.0;
@@ -167,6 +167,25 @@ fn imageValue(header: vec4u, size: vec4f, jacobian: vec4f, point: vec2f) -> vec4
   }
   let wrapped = vec2f(imageWrap(point.x, header.y), imageWrap(point.y, header.w));
   return textureSampleLevel(paintImage, paintClampSampler, wrapped, lod);
+}
+
+// V-134 contract, section 4 and V134-K2: contracts' adjustColor on the straight colour of the
+// sample, for a record with the flag in offsets[2].w. The curve is the identity plus a tent of
+// width 0.5 at 0.25 and at 0.75.
+fn imageValue(index: u32, jacobian: vec4f, point: vec2f) -> vec4f {
+  let gain = gradients[index].offsets[1];
+  let tone = gradients[index].offsets[2];
+  let value = imageSample(gradients[index].header, gradients[index].offsets[0], jacobian, point);
+  if (tone.w == 0.0 || value.a <= 0.0) {
+    return value;
+  }
+  let gained = saturate(value.rgb / value.a * gain.rgb + gain.w);
+  let luminance = dot(gained, vec3f(0.213, 0.715, 0.072));
+  let mixed = saturate(luminance + (gained - luminance) * tone.x);
+  let low = max(vec3f(0.0), 1.0 - 4.0 * abs(mixed - 0.25));
+  let high = max(vec3f(0.0), 1.0 - 4.0 * abs(mixed - 0.75));
+  let adjusted = mixed + (tone.y - 0.25) * low + (tone.z - 0.75) * high;
+  return vec4f(adjusted * value.a, value.a);
 }
 `;
 }
@@ -417,7 +436,8 @@ const WRAP_CODES: Readonly<Record<string, number>> = Object.freeze({
  * gradient's,
  * and the texture's width, height and level count in the first offset lanes. Without a texture
  * (pending, failed or over budget) the size is 1 × 1 with one level: the draw binds the
- * transparent texture, so the paint contributes nothing (V32-K3). Null when malformed.
+ * transparent texture, so the paint contributes nothing (V32-K3). An adjusted record holds its
+ * seven coefficients in the next two offset lanes, with 1 behind them (V134-K2). Null when malformed.
  */
 function packImageRecord(
   record: Extract<GradientPaintRecord, { kind: 'image' }>,
@@ -425,15 +445,19 @@ function packImageRecord(
 ): Uint8Array | null {
   const wrapX = WRAP_CODES[record.wrapX];
   const wrapY = WRAP_CODES[record.wrapY];
-  const map: unknown = record.map;
+  const map = record.map;
+  const adjust = record.adjust;
+  const isLanes = (value: unknown, length: number): boolean =>
+    Array.isArray(value) &&
+    value.length === length &&
+    (value as readonly unknown[]).every(
+      (lane) => typeof lane === 'number' && Number.isFinite(lane) && Math.fround(lane) === lane,
+    );
   if (
     wrapX === undefined ||
     wrapY === undefined ||
-    !Array.isArray(map) ||
-    map.length !== 6 ||
-    !(map as readonly unknown[]).every(
-      (lane) => typeof lane === 'number' && Number.isFinite(lane) && Math.fround(lane) === lane,
-    )
+    !isLanes(map, 6) ||
+    (adjust !== undefined && !isLanes(adjust, 7))
   ) {
     return null;
   }
@@ -444,12 +468,15 @@ function packImageRecord(
   view.setUint32(4, wrapX, true);
   view.setUint32(8, size.levels, true);
   view.setUint32(12, wrapY, true);
-  for (const [lane, value] of (map as readonly number[]).entries()) {
-    view.setFloat32(16 + lane * 4, value, true);
-  }
+  for (const [lane, value] of map.entries()) view.setFloat32(16 + lane * 4, value, true);
   view.setFloat32(48, size.width, true);
   view.setFloat32(52, size.height, true);
   view.setFloat32(56, size.levels, true);
+  if (adjust !== undefined) {
+    for (const [lane, value] of [...adjust, 1].entries()) {
+      view.setFloat32(64 + lane * 4, value, true);
+    }
+  }
   return bytes;
 }
 

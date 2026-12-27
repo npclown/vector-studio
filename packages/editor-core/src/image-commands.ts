@@ -1,4 +1,5 @@
 import {
+  IMAGE_ADJUST_KEYS,
   MAX_TREE_DEPTH,
   isImagePaint,
   validateImageAsset,
@@ -27,9 +28,10 @@ import {
 import { paintFill } from './fills.js';
 import { deepFreeze } from './freeze.js';
 import { IDENTITY, relocate } from './geometry.js';
+import { pointerTo } from './edits.js';
 import { DEFAULT_IMAGE_CROP } from './image-placement.js';
 import { childrenOf, documentTree, nodePath, pageOf, spaceOf, treeDepth } from './tree.js';
-import type { DocumentCommand, ImageCropPatch } from './types.js';
+import type { DocumentCommand, ImageAdjustPatch, ImageCropPatch } from './types.js';
 
 // V-32 contract (docs/plans/viz-v32-image-contract.md), V32-E1, E2: the image commands.
 // `insertImages` adds one rectangle per asset with the image as its fill, `setImageFill` sets the
@@ -242,7 +244,8 @@ export function insertImages(
  * `setImageFill`: the topmost fill's paint of each listed fill-capable node becomes the image
  * (a node without fills gets one fill; visibility, opacity and blend mode of a replaced fill are
  * kept). Nodes without fills are skipped; none qualifying is `editor.image-no-target`. Mode
- * defaults to `fill`, scale to 1. The old image's crop goes with it (V83-E2).
+ * defaults to `fill`, scale to 1. The old image's crop goes with it (V83-E2), its flips and
+ * adjustments stay (V67-E2, V134-S2).
  */
 export function setImageFill(
   document: DocumentV8,
@@ -261,7 +264,7 @@ export function setImageFill(
   if ('ok' in table) return table;
   const targets = nodes.filter((node): node is Filled => 'fills' in node);
   if (targets.length === 0) return fail('editor.image-no-target', '/ids');
-  // V67-E2: an image that replaces an image keeps its flips.
+  // V67-E2, V134-S2: an image that replaces an image keeps its flips and its adjustments.
   const paintOver = (old: FillPaint | undefined): ImagePaint => ({
     kind: 'image',
     image: read.key,
@@ -271,6 +274,7 @@ export function setImageFill(
       ? {
           ...(old.flipX === true ? { flipX: true } : {}),
           ...(old.flipY === true ? { flipY: true } : {}),
+          ...(old.adjust === undefined ? {} : { adjust: old.adjust }),
         }
       : {}),
   });
@@ -314,9 +318,38 @@ function withCrop(paint: ImagePaint, patch: ImageCropPatch | null): ImagePaint {
 }
 
 /**
- * `setImagePaint`: sets the mode, the scale and/or the crop (V83-E1) of the topmost fill of each
- * listed node whose topmost fill is an image paint; none is `editor.image-no-target`. A value out of range fails
- * the model's check at the paint (`/fills/<i>/paint/scale`).
+ * V134-C1: an adjust patch without its `undefined` members, null for a removal, undefined when the
+ * command has none, or the path of what is wrong in it.
+ */
+function adjustOf(
+  value: unknown,
+): ImageAdjustPatch | null | undefined | Readonly<{ invalid: string }> {
+  if (value === undefined || value === null) return value;
+  if (!isPlainRecord(value)) return { invalid: '/adjust' };
+  const keys: readonly string[] = IMAGE_ADJUST_KEYS;
+  const given = Object.entries(value).filter(
+    ([key, member]) => member !== undefined || !keys.includes(key),
+  );
+  if (given.length === 0) return { invalid: '/adjust' };
+  const wrong = given.find(
+    ([key, member]) =>
+      !keys.includes(key) || typeof member !== 'number' || !(member >= -1 && member <= 1),
+  );
+  if (wrong !== undefined) return { invalid: pointerTo('/adjust', wrong[0]) };
+  return Object.fromEntries(given);
+}
+
+/** V134-C1: `paint` with `patch` merged into its values (the model drops the zeros), or none. */
+function withAdjust(paint: ImagePaint, patch: ImageAdjustPatch | null): ImagePaint {
+  const { adjust, ...rest } = paint;
+  return patch === null ? rest : { ...rest, adjust: { ...adjust, ...patch } };
+}
+
+/**
+ * `setImagePaint`: sets the mode, the scale, the crop (V83-E1) and/or the adjustments (V134-C1) of
+ * the topmost fill of each listed node whose topmost fill is an image paint; none is
+ * `editor.image-no-target`. A mode, scale or crop out of range fails the model's check at the
+ * paint (`/fills/<i>/paint/scale`).
  */
 export function setImagePaint(
   document: DocumentV8,
@@ -332,8 +365,13 @@ export function setImagePaint(
   const scale: unknown = command.scale;
   const crop = cropOf(command.crop);
   if (crop === 'invalid') return fail('editor.invalid-command', '/crop');
-  if (mode === undefined && scale === undefined && crop === undefined)
+  const adjust = adjustOf(command.adjust);
+  if (adjust !== undefined && adjust !== null && 'invalid' in adjust) {
+    return fail('editor.invalid-command', adjust.invalid);
+  }
+  if (mode === undefined && scale === undefined && crop === undefined && adjust === undefined) {
     return fail('editor.invalid-command', '/scaleMode');
+  }
   const targets = nodes.filter(
     (node): node is Filled =>
       'fills' in node &&
@@ -341,6 +379,10 @@ export function setImagePaint(
       isImagePaint(node.fills[node.fills.length - 1]!.paint),
   );
   if (targets.length === 0) return fail('editor.image-no-target', '/ids');
+  const changed = (paint: ImagePaint): ImagePaint => {
+    const cropped = crop === undefined ? paint : withCrop(paint, crop);
+    return adjust === undefined ? cropped : withAdjust(cropped, adjust);
+  };
   return commit(
     document,
     targets.map((node) => ({
@@ -350,7 +392,7 @@ export function setImagePaint(
           ? {
               ...fill,
               paint: {
-                ...(crop === undefined ? fill.paint : withCrop(fill.paint, crop)),
+                ...changed(fill.paint),
                 ...(mode === undefined ? {} : { scaleMode: mode }),
                 ...(scale === undefined ? {} : { scale: scale as number }),
               },
