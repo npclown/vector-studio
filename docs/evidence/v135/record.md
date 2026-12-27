@@ -35,7 +35,7 @@ The bytes differ from the main PC's, whose compiled shaders are for another grap
 
 ## Main PC, 615e64f4, 2026-12-27
 
-Headed Chrome and Edge, production builds N (615e64f4), P (79d5f53b) and Q (d8dc4cb7), five runs a build after a discarded warm-up, order turned ([raw lines](pr736-615e64f4.jsonl.txt), with the durations of the first 15 pipelines in creation order). The PC was idle except for a few short file reads and git commands during round 1. The empty document was measured in two rounds; why, was not written down at the time. Medians of `firstDrawn`, ms.
+Headed Chrome and Edge, production builds N (615e64f4), P (79d5f53b) and Q (d8dc4cb7), five runs a build after a discarded warm-up, order turned ([raw lines](pr736-615e64f4.jsonl.txt), with the durations of the first 15 pipelines in creation order). The PC was idle except for a few short file reads and git commands during round 1. The empty document was measured in two rounds; the second is a repeat, decided after round 1 and its miss had been read, not an independent sample. Medians of `firstDrawn`, ms.
 
 **Empty document, new profile: MISSED** (limit P + 50, each round alone).
 
@@ -67,3 +67,24 @@ Bytes in the shader cache: N empty 4,331,684 (budget 5,200,000), `effect-away` 5
 - In a cloud container (Chromium, SwiftShader) the WebGPU calls of both builds were written down with their arguments and shader text. Up to and including the first submission there is no difference: 71 calls, 30 of them pipeline requests (the contract's reviewer repeated the comparison on builds of their own, with the written data). On the main PC, too, every open of the three builds has 30 requests before its first drawing.
 - The page loads 2,630,538 bytes in N and 2,619,764 in P. The script time before the first drawing was not compared.
 - The numbers neither show a real difference nor rule one out: exchanging the ten Chrome opens of N and P at random gives a difference this large in about one of nine cases. P itself had a median of 1287 in the earlier session against 1141 and 1175 here, and Q, which creates as many pipelines as P, is 47.5 above P here.
+
+## Main PC, the deciding run for a new profile, d9d38cec, 2026-12-27
+
+The rule in section 5 of the contract, written and reviewed before the run: forty opens a build in turn, each in its own new profile, limit P + 50 ms. One attempt, not interrupted, 09:56:52 to 10:10:14 KST, PC idle; the file was opened after the tool had ended ([raw lines](decide-d9d38cec.jsonl.txt)). N is the build of 615e64f4, which has the same `packages/` and `apps/` as d9d38cec, on port 4196; P is 79d5f53b on port 4197.
+
+| `firstDrawn`, ms | N: median (min, quartiles, max) | P | N - P |
+| --- | --- | --- | --- |
+| Chrome | 1184 (996, 1130, 1297, 1362) | 1244 (1005, 1164, 1305, 1356) | **-60** |
+| Edge | 1261.5 (1104, 1237, 1306, 1353) | 1267 (1144, 1220, 1316, 1391) | **-5.5** |
+
+**Both are within the limit.** The ranges overlap widely, so this says that a new profile is not slower than before, not that it is faster. The first measurement's miss above stays on record.
+
+## Headed tier 3, main PC, d9d38cec, 2026-12-27
+
+| Stage | Passed | Failed |
+| --- | --- | --- |
+| `test:gpu` | 290 | 2 |
+| the 12 next-host stages | 252 | 0 |
+| `test:gpu:viz-v4` | open | |
+
+The two failures are `e3-a04-readback` in Chrome and in Edge. They stop the same way on `main`: Chrome refuses a `page.evaluate` result that is too large. [#740](https://github.com/npclown/vector-studio/pull/740) (b33180d7) repairs the test, which is newer than this head.
