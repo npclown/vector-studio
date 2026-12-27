@@ -1260,7 +1260,7 @@ export class Draft implements WritableTree {
     if (kept.length === all.length) return node;
     const { bindings: _bindings, ...rest } = node;
     void _bindings;
-    return (kept.length === 0 ? rest : { ...rest, bindings: Object.fromEntries(kept) }) as NodeV8;
+    return kept.length === 0 ? rest : { ...rest, bindings: Object.fromEntries(kept) };
   }
 
   /**
