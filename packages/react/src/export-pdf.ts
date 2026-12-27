@@ -19,9 +19,9 @@ import {
   multiply,
   Painter,
   requireFilter,
-  type Bitmaps,
   type Matrix,
 } from './export-painter.js';
+import { imageVariant, type ExportImages } from './export-images.js';
 import { pdfMatrix, pdfNumber, PdfFile } from './pdf-file.js';
 
 // V-72 contract (docs/plans/viz-v72-export-formats-contract.md), section 3: a PDF of export
@@ -297,9 +297,9 @@ class PageWriter {
     private readonly file: PdfFile,
     private readonly resources: Resources,
     private readonly scene: ExportScene,
-    private readonly bitmaps: Bitmaps,
-    /** Object numbers of the document's images, by key, over all pages. */
-    private readonly images: Map<string, string>,
+    private readonly images: ExportImages,
+    /** Object numbers of the document's images, by image and values, over all pages. */
+    private readonly references: Map<string, string>,
   ) {
     const { x, y, width, height } = scene.bounds;
     this.page = { minX: x, minY: y, maxX: x + width, maxY: y + height };
@@ -592,20 +592,21 @@ class PageWriter {
 
   /** A document image under `clip`, each pixel shown at most once. */
   private async image(out: string[], paint: SceneImagePaint, clip: string): Promise<void> {
-    const bitmap = this.bitmaps.get(paint.image);
-    if (bitmap === undefined) return;
-    let reference = this.images.get(paint.image);
+    const variant = imageVariant(paint);
+    let reference = this.references.get(variant);
     if (reference === undefined) {
+      const source = this.images.source(paint);
+      if (source === null) return;
       const id = this.file.reserve();
       reference = `${id} 0 R`;
-      this.images.set(paint.image, reference);
+      this.references.set(variant, reference);
       const { surface, context, width, height } = new Painter(
-        bitmap.width,
-        bitmap.height,
+        source.width,
+        source.height,
         defaultSurface,
         this.scene,
       ).layer();
-      context.drawImage(bitmap, 0, 0);
+      context.drawImage(source, 0, 0);
       const jpeg = this.scene.images?.[paint.image]?.mimeType === 'image/jpeg';
       if (jpeg) {
         const data = await (await encode(surface, 'image/jpeg', 0.95)).arrayBuffer();
@@ -685,7 +686,7 @@ class PageWriter {
       Math.max(1, Math.ceil(height * scale)),
       defaultSurface,
       this.scene,
-      this.bitmaps,
+      this.images,
     );
     const target = painter.layer();
     draw(painter, target, [scale, 0, 0, scale, -cut.minX * scale, -cut.minY * scale]);
@@ -784,7 +785,7 @@ export async function exportPdf(
   }
   const file = new PdfFile();
   const resources = new Resources(file);
-  const images = new Map<string, string>();
+  const references = new Map<string, string>();
   for (const [index, each] of (pages ?? [ids]).entries()) {
     try {
       const scene = editor.query(
@@ -792,11 +793,11 @@ export async function exportPdf(
       );
       if (scene === null) continue;
       requireFilter(scene, new Painter(1, 1, defaultSurface, scene).layer().context, 'PDF');
-      const bitmaps = await decodeImages(scene);
+      const images = await decodeImages(scene);
       try {
-        await new PageWriter(file, resources, scene, bitmaps, images).write();
+        await new PageWriter(file, resources, scene, images, references).write();
       } finally {
-        for (const bitmap of bitmaps.values()) bitmap.close();
+        images.close();
       }
     } catch (error) {
       throw error instanceof Error ? Object.assign(error, { page: index }) : error;

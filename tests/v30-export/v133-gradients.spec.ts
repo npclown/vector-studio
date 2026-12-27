@@ -13,6 +13,7 @@ import type { OracleImage } from '../support/e41-effect-oracle.js';
 import { IDENTITY, invert, multiply, transformPoint } from '../support/p4-clip-oracle.js';
 import {
   BLACK,
+  drawSvg,
   exportFile,
   ok,
   openStudio,
@@ -238,28 +239,6 @@ function nearJump({ kind, stops, spread }: SceneGradient, map: SceneAffine, x: n
     }
   }
   return false;
-}
-
-/** The SVG as an `<img>` on a page draws it. */
-async function drawSvg(page: Page, svg: Buffer, width: number, height: number): Promise<Buffer> {
-  const viewer = await page.context().newPage();
-  await viewer.setContent(
-    '<style>html, body { margin: 0; background: transparent } img { display: block }</style>',
-  );
-  await viewer.evaluate(
-    async (src) => {
-      const image = new Image();
-      image.src = src;
-      await image.decode();
-      document.body.replaceChildren(image);
-    },
-    `data:image/svg+xml;base64,${svg.toString('base64')}`,
-  );
-  await viewer.waitForTimeout(300);
-  const clip = { x: 0, y: 0, width, height };
-  const shot = await viewer.screenshot({ omitBackground: true, clip });
-  await viewer.close();
-  return shot;
 }
 
 /** The pixels of `mask` with every pixel within `EDGE` px fully covered. */

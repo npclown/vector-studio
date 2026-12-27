@@ -40,7 +40,7 @@ A `primitive` is turned into the `path` the renderer's outline functions give: a
 | gradient | `<linearGradient>` (0,0 to 1,0) or `<radialGradient>` (centre 0,0, r 1), `gradientUnits="userSpaceOnUse"`, `gradientTransform` the paint's transform, `spreadMethod`; since 2026-12-27 a marked `<pattern>` for an angular or diamond one ([V-133](viz-v133-angular-diamond-gradients-contract.md), X2) |
 | text | `<text>` per run with `font-family` (the run's font list), `font-size`, `fill`; one `<tspan x y>` per cluster; `xml:space="preserve"`; `xml:lang` |
 
-Numbers are written with at most 4 decimals. Text stays live text: the file names the fonts and a viewer without them substitutes.
+Numbers are written with at most 4 decimals; those of an image adjustment's filter have 6 significant digits ([V-134](viz-v134-image-adjustments-contract.md), X2). Text stays live text: the file names the fonts and a viewer without them substitutes.
 
 ## 3. PNG (`react`)
 

@@ -110,6 +110,21 @@ export function squaresAsset(): AssetInput {
   };
 }
 
+/** A JPEG's header of the fixture image's size, for tests whose decoder is a stand-in. */
+export function squaresJpegHeader(): AssetInput {
+  const bytes = Buffer.from([
+    ...[0xff, 0xd8, 0xff, 0xc0, 0, 17, 8, 0, SIDE, 0, SIDE, 3, 1, 0x11, 0, 2, 0x11, 0, 3, 0x11, 0],
+    ...[0xff, 0xda, 0, 12, 3, 1, 0, 2, 0, 3, 0, 0, 63, 0, 0xff, 0xd9],
+  ]);
+  return {
+    key: createHash('sha256').update(bytes).digest('hex'),
+    mimeType: 'image/jpeg',
+    width: SIDE,
+    height: SIDE,
+    data: bytes.toString('base64'),
+  };
+}
+
 const { key: KEY, ...ASSET } = squaresAsset();
 export const imagePaint = (adjust?: ImageAdjust, more: Partial<ImagePaint> = {}): ImagePaint => ({
   kind: 'image',

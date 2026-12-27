@@ -13,6 +13,7 @@ import type {
   SceneTextRun,
 } from '@vector-studio/contracts';
 import {
+  imageAdjustCoefficients,
   isSceneGradient,
   isSceneImagePaint,
   SCENE_TEXT_STRIKETHROUGH_RISE,
@@ -64,6 +65,7 @@ import { exportBounds, strokeGrowth } from './visual-bounds.js';
 // V-72 contract (docs/plans/viz-v72-export-formats-contract.md): background blur in the SVG.
 // V-133 contract (docs/plans/viz-v133-angular-diamond-gradients-contract.md): angular and diamond
 // gradients in the SVG, as patterns.
+// V-134 contract (docs/plans/viz-v134-image-adjustments-contract.md): adjusted images in the SVG.
 
 /** Primitive strokes take the SVG and Canvas default miter limit (V30-S3). */
 const PRIMITIVE_MITER_LIMIT = 4;
@@ -452,6 +454,8 @@ class SvgWriter {
   private next = 0;
   /** Image key to the id of its `<image>` in `<defs>`. */
   private readonly imageIds = new Map<string, string>();
+  /** V134-X2: the ids of the image adjustment filters, by their content. */
+  private readonly adjustIds = new Map<string, string>();
   /** V133-X2: the ids of the gradient patterns, by all they are written from but the id. */
   private readonly patternIds = new Map<string, string>();
   /** Whether a `<use>` carries `xlink:href`, so the root declares the namespace. */
@@ -576,21 +580,40 @@ class SvgWriter {
     return id;
   }
 
-  /** `<use>` of a defs image; `xlink:href` goes with `href` for older viewers (not on the data). */
-  private use(id: string, transform: string): string {
+  /** `<use>` of a defs element; `xlink:href` goes with `href` for older viewers (not on the data). */
+  private use(id: string, attributes: string): string {
     this.xlink = true;
-    return `<use href="#${id}" xlink:href="#${id}"${transform}/>`;
+    return `<use href="#${id}" xlink:href="#${id}"${attributes}/>`;
+  }
+
+  /**
+   * V134-X2: the `filter` attribute that applies `adjust` to an image, or '' without values. The
+   * image keeps its own bytes; equal coefficients share one filter.
+   */
+  private adjustment(adjust: SceneImagePaint['adjust']): string {
+    if (adjust === undefined) return '';
+    const primitives = adjustPrimitives(adjust);
+    let id = this.adjustIds.get(primitives);
+    if (id === undefined) {
+      id = this.id('f');
+      this.adjustIds.set(primitives, id);
+      this.defs.push(
+        `<filter id="${id}" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB">${primitives}</filter>`,
+      );
+    }
+    return ` filter="url(#${id})"`;
   }
 
   /** V32-E4: `fill="url(#p)"` for a repeating image paint, or `fill="none"` without its data. */
   private pattern(paint: SceneImagePaint): string {
     const image = this.imageId(paint.image);
     if (image === null) return ' fill="none"';
+    const adjustment = this.adjustment(paint.adjust);
     const id = this.id('p');
     this.defs.push(
       `<pattern id="${id}" patternUnits="userSpaceOnUse" width="1" height="1" patternTransform="matrix(${paint.transform
         .map(svgNumber)
-        .join(' ')})">${this.use(image, '')}</pattern>`,
+        .join(' ')})">${this.use(image, adjustment)}</pattern>`,
     );
     return ` fill="url(#${id})"`;
   }
@@ -607,7 +630,8 @@ class SvgWriter {
     this.defs.push(
       `<clipPath id="${id}"><path d="${svgPathData(geometry)}" clip-rule="${geometry.fillRule}"/></clipPath>`,
     );
-    return `<g clip-path="url(#${id})">${this.use(image, matrixAttribute(paint.transform))}</g>`;
+    const attributes = matrixAttribute(paint.transform) + this.adjustment(paint.adjust);
+    return `<g clip-path="url(#${id})">${this.use(image, attributes)}</g>`;
   }
 
   private opacity(node: ExportNode): string {
@@ -971,6 +995,36 @@ class SvgWriter {
       `${defs}${body}</svg>\n`
     );
   }
+}
+
+/**
+ * V134-X2: the rule of an adjusted image as SVG primitives, one for each of its three steps: gain
+ * and contrast, saturation as the matrix of `saturate`, and the tone table. Numbers have 6
+ * significant digits.
+ */
+function adjustPrimitives(adjust: NonNullable<SceneImagePaint['adjust']>): string {
+  const { slopes, intercept, saturation, low, high } = imageAdjustCoefficients(adjust);
+  const number = (value: number) => String(Number(value.toPrecision(6)));
+  const transfer = (attributes: (channel: number) => string) =>
+    `<feComponentTransfer>${['R', 'G', 'B']
+      .map((name, channel) => `<feFunc${name} ${attributes(channel)}/>`)
+      .join('')}</feComponentTransfer>`;
+  const luminance = [0.213, 0.715, 0.072];
+  const rows = luminance.map((_, row) => {
+    const lanes = luminance.map(
+      (weight, column) => weight * (1 - saturation) + (row === column ? saturation : 0),
+    );
+    return `${lanes.map(number).join(' ')} 0 0`;
+  });
+  const table = [0, low, 0.5, high, 1].map(number).join(' ');
+  return (
+    transfer(
+      (channel) =>
+        `type="linear" slope="${number(slopes[channel]!)}" intercept="${number(intercept)}"`,
+    ) +
+    `<feColorMatrix type="matrix" values="${rows.join(' ')} 0 0 0 1 0"/>` +
+    transfer(() => `type="table" tableValues="${table}"`)
+  );
 }
 
 /** V32-E4: whether an image paint repeats (a pattern in SVG); the other wraps draw one image. */

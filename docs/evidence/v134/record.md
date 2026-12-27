@@ -75,3 +75,32 @@ Old build (A01), headless Chrome and Edge, d8dc4cb7, as the session on the PC re
 - Not counted: runs cut off by a movement of the cursor (the Chrome run of `fringe-4x` was cut five times before its full run; no cut run printed a failure), and a first tier 3 attempt, 15 passed and 9 failed on a missing Playwright file, because Windows Storage Sense deleted `node_modules` from the clone in Temp at 16:53 while it ran.
 - The counted tier 3 ran from 17:09 in a new clone on drive D. The first drawing, A01 and the three separate suites used the clone in Temp, at the same commit, and had ended before the deletion.
 - In the clones alone: `a08-expected-status.json` made again for that PC's WASM, and port 4196 instead of 4194 in the Playwright configs. Lowest free disk 65.2 GB, lowest free memory 9.8 GB.
+
+## U2, cloud, 2026-12-27
+
+Linux container, no GPU: Chromium from Playwright (`M8_NEXT_HOST_CHROMIUM`), pypdfium2 5.16.0 for the PDF. Branch on U1's head d8083115.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `vitest run tests/unit/v134-exports.test.ts` | A07, A06 (cache, PDF images) | 13 passed |
+| `pnpm test:v30-export v134-adjust` | A06, limit 2/255 | 10 passed with A08; PNG against `adjustColor` at most 1.28/255 over each value alone at -1, -0.5, 0.5 and 1, M1 to M3 at 1x and 2x, several sets at once, under a drop shadow and under a layer blur |
+| the same run | A08, limit 6/255 | SVG as Chromium draws it against the PNG at most 2.00/255 |
+| `pnpm test:v30-export v72-formats` | A06, JPEG by V72-A01's rule (6 and 16/255) | flat blocks at most 4.00/255, means at most 2.01/255 |
+| `V72_OUTPUT_DIR` files with `tooling/compare-export-pdf.py` | A06, limit 16/255 | all 28 scenes pass; `adjusted-images` 10.0/255 (its JPEG with exposure -0.5 and saturation -0.4; with M3 the JPEG reads 26/255, contract section 12), the two pages of `adjusted-pages` 2.0/255 each |
+| `pnpm test:v30-export`, the other files | nothing else moved | all pass but six tests of `v45-effects.spec.ts`, which fail in this container without the change too ([V-133's record](../v133/record.md)) |
+
+- The rule over 4,096 × 4,096 px takes 1.0 to 1.5 s in Node here, a feasibility reading and not a performance record.
+- Not checked: programs other than Chromium and PDFium drawing the files.
+
+## U2, main PC, 2026-12-28
+
+Windows, headed Chrome and Edge, head 32e9d85e, 01:25:22 to 01:47:34 KST: `pnpm test:v30-export`, 4 workers, **250 passed, 0 failed**, no repeats. The readings are the same in both browsers.
+
+| Reading | Worst | Limit |
+| --- | --- | --- |
+| A06, PNG against `adjustColor` | 1.09/255 (M1 at 1x and 2x, and several sets at once at 1x) | 2 |
+| A06, under a layer blur and under a drop shadow | 0.84/255 each | 2 |
+| A08, SVG against PNG | 2.00/255 (M3, and several sets at once) | 6 |
+| A06, JPEG by V72-A01's rule | flat blocks 4.00/255, means 2.04/255 | 6 and 16 |
+
+The PDF files, one set from each browser, were compared in the container (`tooling/compare-export-pdf.py`, pypdfium2 5.16.0), since the PC has no Python: **28 of 28 scenes pass in both sets**; `adjusted-images` 10.0/255, the two pages of `adjusted-pages` 1.0 and 2.0/255 (A06, limit 16).

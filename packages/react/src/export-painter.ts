@@ -30,6 +30,7 @@ import {
   type Rect,
   type Surface,
 } from './export-effects.js';
+import { ExportImages } from './export-images.js';
 import { planDecode } from './image-source.js';
 
 // The Canvas 2D painter of export scenes: V-30 export contract
@@ -160,9 +161,6 @@ export function spreadStops(
   return out;
 }
 
-/** The decoded images of an export, by document key; a key that failed to decode is absent. */
-export type Bitmaps = ReadonlyMap<string, ImageBitmap>;
-
 /** The pieces of `0..1` an `extend` axis draws: the image, and the edge texel held beyond it. */
 export type Band = Readonly<{ u0: number; u1: number; s0: number; s1: number }>;
 
@@ -201,10 +199,11 @@ const EXPORT_DECODE_CONCURRENCY = 3;
  * export still succeeds. At most `EXPORT_DECODE_CONCURRENCY` decodes run at once, and the bitmaps
  * are closed on failure.
  */
-export async function decodeImages(scene: ExportScene): Promise<Map<string, ImageBitmap>> {
+export async function decodeImages(scene: ExportScene): Promise<ExportImages> {
   const out = new Map<string, ImageBitmap>();
+  const images = new ExportImages(out, defaultSurface);
   const table = scene.images;
-  if (table === undefined) return out;
+  if (table === undefined) return images;
   const keys = imageKeys(scene);
   const one = async (key: string) => {
     const asset = Object.hasOwn(table, key) ? table[key] : undefined;
@@ -232,7 +231,7 @@ export async function decodeImages(scene: ExportScene): Promise<Map<string, Imag
   await Promise.all(
     Array.from({ length: Math.min(EXPORT_DECODE_CONCURRENCY, keys.length) }, () => worker()),
   );
-  return out;
+  return images;
 }
 
 export class Painter {
@@ -241,7 +240,7 @@ export class Painter {
     private readonly height: number,
     private readonly make: (width: number, height: number) => Surface,
     private readonly scene: ExportScene,
-    private readonly bitmaps: Bitmaps = new Map(),
+    private readonly images: ExportImages | null = null,
   ) {}
 
   layer(): Layer {
@@ -297,7 +296,7 @@ export class Painter {
     const device = deviceEffects(effects, m);
     const rect = effectRect(contentBounds, m, device, this.width, this.height);
     if (rect === null) return null;
-    const inner = new Painter(rect.width, rect.height, this.make, this.scene, this.bitmaps);
+    const inner = new Painter(rect.width, rect.height, this.make, this.scene, this.images);
     const content = inner.layer();
     inner.draw(content.context, node, multiply([1, 0, 0, 1, -rect.x, -rect.y], m));
     let coverage: Layer | null = null;
@@ -497,10 +496,11 @@ export class Painter {
 
   /**
    * V32-E4: fills the shape of `geometry` (node space, mapped to the device by `m`) with an image
-   * paint. `repeat` is a canvas pattern placed by `setTransform`; `extend` and `decal` are
-   * `drawImage` under the shape's clip, `decal` only where the image is (so it clips to the image
-   * rectangle too) and `extend` also holding the edge texels beyond it. A pair with one repeating
-   * axis is the repeat-x or repeat-y pattern, which leaves the other axis `decal`.
+   * paint, its values applied to the image before it is scaled (V134-X1). `repeat` is a canvas
+   * pattern placed by `setTransform`; `extend` and `decal` are `drawImage` under the shape's clip,
+   * `decal` only where the image is (so it clips to the image rectangle too) and `extend` also
+   * holding the edge texels beyond it. A pair with one repeating axis is the repeat-x or repeat-y
+   * pattern, which leaves the other axis `decal`.
    */
   imageFill(
     context: Context,
@@ -509,10 +509,10 @@ export class Painter {
     path: Path2D,
     geometry: ScenePathGeometry,
   ): void {
-    const bitmap = this.bitmaps.get(paint.image);
-    if (bitmap === undefined || bitmap.width < 1 || bitmap.height < 1) return;
     const toNode = invert(paint.transform);
     if (toNode === null) return;
+    const bitmap = this.images?.source(paint) ?? null;
+    if (bitmap === null || bitmap.width < 1 || bitmap.height < 1) return;
     context.save();
     try {
       setMatrix(context, m);
