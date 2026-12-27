@@ -120,4 +120,32 @@ Linux container, no GPU: Chromium from Playwright on SwiftShader, headless. Bran
 
 ![Crop mode on the adjusted image: the faint part outside the shape has the colours of the part inside](crop-mode.png)
 
-NOT RUN until the main PC: A10 in headed Chrome and Edge.
+A10 in headed Chrome and Edge is in the next section.
+
+## U3, main PC, 2026-12-28
+
+Windows, headed Chrome and Edge, head ddae1bac, 06:13:00 to 06:16:31 KST: **66 passed, 0 failed**, no repeats. The only difference from the commit was the port in the Playwright configurations (4196 instead of 4194, where the user's editor runs). Nothing was run on the base.
+
+| Suite | Passed, both browsers together |
+| --- | --- |
+| `pnpm test:v134-image-adjust` (A10) | 6 |
+| `test:v83-image-crop` | 2 |
+| `test:v68-instance-image` | 2 |
+| `test:v62-panel-names` | 10 |
+| `test:v92-number-fields` | 10 |
+| m8-next-host, against the M8-A14 baseline | 36 |
+
+The readings of A10 are the same in both browsers ([all lines](u3-main-pc-lines.txt)). The passed counts are as the PC session reported them; no test log is kept.
+
+| Reading | Worst | Limit |
+| --- | --- | --- |
+| Canvas against `adjustColor`: each field at 60 and -60 | 0.90/255 (temperature and tint) | 2 |
+| Canvas after each undo and after "Reset adjustments" | 0.40/255 | 2 |
+| Canvas, M3; three sets of values, the file chosen again, read back | 0.84/255; 0.88/255 each | 2 |
+| Crop mode, inside the shape | 0.84/255 (M3) | 2 |
+| Crop mode, the faint picture outside it | 1.38/255 (a value typed in the mode) | 6 |
+| Thumbnail | 1.76/255 | 6 |
+| PNG from the panel | 1.09/255 | 2 |
+| SVG from the panel, as Chromium draws it | 1.81/255 (the instance's override) | 6 |
+
+The screenshots of the panel, crop mode and the instance's override were looked at. Shadows, the seventh field, stands alone in its row and is as wide as the panel; it was left so.
