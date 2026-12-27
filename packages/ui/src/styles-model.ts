@@ -1,21 +1,22 @@
-import type {
-  BindingKey,
-  BindingRef,
-  Color,
-  ColorStyle,
-  Command,
-  DocumentV8,
-  Effect,
-  EffectStyle,
-  NamedTextStyle,
-  NodeV8,
-  Paint,
-  TextNodeV8,
-  TextStyle,
-  Typography,
-  TypographyInput,
-  Variable,
-  VariableSet,
+import {
+  resolvedVariableValue,
+  type BindingKey,
+  type BindingRef,
+  type Color,
+  type ColorStyle,
+  type Command,
+  type DocumentV8,
+  type Effect,
+  type EffectStyle,
+  type NamedTextStyle,
+  type NodeV8,
+  type Paint,
+  type TextNodeV8,
+  type TextStyle,
+  type Typography,
+  type TypographyInput,
+  type Variable,
+  type VariableSet,
 } from '@vector-studio/react';
 import { colorHex, isGradient, numberText } from './appearance-model.js';
 import { DEFAULT_EFFECTS, effectLabel } from './effects-model.js';
@@ -112,19 +113,17 @@ export function paintCss(paint: Paint): string {
 
 const paintText = (paint: Paint) => (isGradient(paint) ? 'Gradient' : colorHex(paint));
 
-/** The active mode's value of a variable, or undefined. */
-function activeValue(tables: StyleTables, variable: Variable): Color | number | undefined {
-  const mode = tables.variables?.mode;
-  if (mode === undefined || !Object.hasOwn(variable.values, mode)) return undefined;
-  return variable.values[mode];
-}
-
 function styleLabel(style: ColorStyle): BindingLabel {
   return { name: style.name, swatch: paintCss(style.paint), value: paintText(style.paint) };
 }
 
-function variableLabel(tables: StyleTables, variable: Variable): BindingLabel {
-  const value = activeValue(tables, variable);
+/** A variable with its resolved value in `mode`, the active one unless given (V138-A-U1). */
+function variableLabel(
+  tables: StyleTables,
+  variable: Variable,
+  mode = tables.variables?.mode,
+): BindingLabel {
+  const value = mode === undefined ? undefined : resolvedVariableValue(tables, variable.id, mode);
   if (value === undefined) return { name: variable.name, swatch: null, value: '' };
   if (typeof value === 'number') {
     return { name: variable.name, swatch: null, value: numberText(value) };
@@ -235,7 +234,7 @@ export function effectStyleOptions(tables: StyleTables): BindOption[] {
 
 /**
  * The bind menu's choices for a number key (U3): the number variables whose value in every mode
- * is in the key's range (V39-S5), so a choice never fails on `binding-range`.
+ * resolves into the key's range (V39-S5), so a choice never fails on `binding-range`.
  */
 export function numberOptions(tables: StyleTables, key: BindingKey): BindOption[] {
   const [min, max] = bindingRangeOf(key);
@@ -243,13 +242,82 @@ export function numberOptions(tables: StyleTables, key: BindingKey): BindOption[
     .filter(
       (variable) =>
         variable.type === 'number' &&
-        Object.values(variable.values).every((value) => value >= min && value <= max),
+        Object.keys(variable.values).every((mode) => {
+          const value = resolvedVariableValue(tables, variable.id, mode);
+          return typeof value === 'number' && value >= min && value <= max;
+        }),
     )
     .map((variable) => ({
       ref: { variable: variable.id },
       kind: 'variable' as const,
       label: variableLabel(tables, variable),
     }));
+}
+
+/** The ID of the variable that `variable` uses in `mode`, or null for a value of its own. */
+function linkedId(variable: Variable, mode: string): string | null {
+  const value = variable.values[mode];
+  return typeof value === 'object' && 'alias' in value ? value.alias : null;
+}
+
+/**
+ * The variable that `variable` uses in `mode`, for the chip in place of the value's control
+ * (V138-A-U1), or none for a value of its own.
+ */
+export function linkState(tables: StyleTables, variable: Variable, mode: string): BindingState {
+  const id = linkedId(variable, mode);
+  const target = tables.variables?.items.find((entry) => entry.id === id);
+  return target === undefined
+    ? { state: 'none' }
+    : {
+        state: 'one',
+        ref: { variable: target.id },
+        label: variableLabel(tables, target, mode),
+      };
+}
+
+/**
+ * The link menu's choices for the value of `variable` in `mode` (V138-A-U1): the other variables
+ * of its type, without those that lead to it in that mode, which would close a loop.
+ */
+export function linkOptions(tables: StyleTables, variable: Variable, mode: string): BindOption[] {
+  const items = tables.variables?.items ?? [];
+  const followers = new Map<string, string[]>();
+  for (const entry of items) {
+    const id = linkedId(entry, mode);
+    if (id !== null) followers.set(id, [...(followers.get(id) ?? []), entry.id]);
+  }
+  // A set visits what is added while it is read: `variable`, then all that leads to it.
+  const leading = new Set([variable.id]);
+  for (const id of leading) for (const follower of followers.get(id) ?? []) leading.add(follower);
+  return items
+    .filter((entry) => entry.type === variable.type && !leading.has(entry.id))
+    .map((entry) => ({
+      ref: { variable: entry.id },
+      kind: 'variable' as const,
+      label: variableLabel(tables, entry, mode),
+    }));
+}
+
+/**
+ * Makes the value of `variable` in `mode` the variable `ref` names, or with null its present
+ * resolved value (V138-A-U1, `Detach`). Null when there is no such value.
+ */
+export function linkCommand(
+  tables: StyleTables,
+  variable: Variable,
+  mode: string,
+  ref: BindingRef | null,
+): Command | null {
+  const value =
+    ref === null
+      ? resolvedVariableValue(tables, variable.id, mode)
+      : 'variable' in ref
+        ? { alias: ref.variable }
+        : undefined;
+  return value === undefined
+    ? null
+    : { type: 'updateVariable', id: variable.id, values: { [mode]: value } };
 }
 
 /** `bindProperty` of `key` on `ids` to `ref`, or detaching it with null (V39-E2). */

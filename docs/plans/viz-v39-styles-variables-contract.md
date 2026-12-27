@@ -8,6 +8,8 @@ Amended 2026-12-24 by [V-81](viz-v81-text-styles-contract.md): text styles, a th
 
 Amended 2026-12-24 by [V-88](viz-v88-effect-styles-contract.md): effect styles, a fourth table (`effectStyles`) and the binding key `effectStyle` (S3 to S7, E1 to E4, U2, U4, section 8).
 
+Amended 2026-12-28 by [V-138](viz-v138-variable-aliases-frame-modes-grid-styles-contract.md), part A: a variable's value may be an alias of another variable, and every rule that reads a value reads the resolved one (S2, S5, S6, E1 to E3, U2 to U4, section 8).
+
 It changes `model` (optional document and node fields of schema v8), `editor-core` (commands, two queries, one tool, the binding rules), `react` (re-exports), `ui` (panels and controls) and `apps/next-host` (the studio mounts the panel, the overlay draws the eyedropper). It changes no scene contract, renderer, projector output or export: a bound property always holds its concrete value (V39-Q1), so every reader of the document reads it as today.
 
 ## 1. What a user can do
@@ -134,7 +136,7 @@ E4 runs over the draft's touched nodes, so a gesture update costs O(touched) plu
 ## 8. Known limits (disclosed)
 
 - The canvas eyedropper samples the document's paint, not the rendered pixel: opacity, translucent layering, effects and anti-aliasing are not mixed in, dash gaps and fully transparent paints are sampled, and text gives its first run colour anywhere in its box. The screen picker of U1 samples pixels.
-- Styles hold one paint; Figma's multi-paint, text, effect and grid styles are not included. A style cannot reference a variable. Variables have one collection, colour and number types only, one active mode per document (no per-frame mode), no aliasing and no scoping.
+- Styles hold one paint; Figma's multi-paint, text, effect and grid styles are not included. A style cannot reference a variable. Variables have one collection, colour and number types only, one active mode per document (no per-frame mode) and no scoping. Aliases came with [V-138](viz-v138-variable-aliases-frame-modes-grid-styles-contract.md).
 - Text binding covers the whole node, not a run range; instance text overrides keep their own colours.
 - A flip mirrors gradient paints, so it detaches a gradient style (E4).
 - Fragments do not carry styles or variables, so pasting into another document detaches.

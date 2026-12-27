@@ -176,6 +176,8 @@ describe('M8-A02 react re-exports the editor-core types and one value (M8-T2, T3
       'placeImagesFromPicker',
       'raiseImageNotice',
       'readImageHeader',
+      // V-138 (variable aliases, A-S2).
+      'resolvedVariableValue',
       // V-131 (polygons and arcs, S5).
       'shownArc',
       'splitOverridePath',
@@ -201,6 +203,7 @@ describe('M8-A02 react re-exports the editor-core types and one value (M8-T2, T3
       'extensionCommand',
       'imageAdjustCoefficients',
       'overridePath',
+      'resolvedVariableValue',
       'shownArc',
       'splitOverridePath',
       'withShownArc',

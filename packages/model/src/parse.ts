@@ -13,6 +13,8 @@ import {
   bindingHolds,
   bindingKeyAllowed,
   bindingTarget,
+  isVariableAlias,
+  variableOutcomes,
   type BindingTables,
   MAX_EFFECT_STYLES,
   MAX_TEXT_STYLES,
@@ -50,6 +52,7 @@ import type {
   Typography,
   ContainerBlendMode,
   Variable,
+  VariableAlias,
   VariableSet,
   Constraint,
   Constraints,
@@ -2484,7 +2487,8 @@ const VARIABLE_TYPES: readonly Variable['type'][] = ['color', 'number'];
 /**
  * V39-S2: exactly `modes, mode, items`; 1 to 16 modes (`id, name`), 1 to 1,000 variables (`id,
  * name, type, values`), each `values` exactly one key per mode, read in code-unit key order.
- * Whether `mode` names a mode is checked with the IDs (V39-S6 (3)).
+ * Whether `mode` names a mode is checked with the IDs (V39-S6 (3)), and what an alias names after
+ * that (`checkAliases`).
  */
 function readVariables(value: unknown, path: Path): VariableSet {
   const record = readRecord(value, ['modes', 'mode', 'items'], path);
@@ -2527,16 +2531,49 @@ function readVariables(value: unknown, path: Path): VariableSet {
     }
     if (type === 'color') {
       const read = Object.fromEntries(
-        keys.map((key) => [key, readColor(values[key], [...valuesPath, key])]),
+        keys.map((key) => [
+          key,
+          readAlias(values[key], [...valuesPath, key]) ??
+            readColor(values[key], [...valuesPath, key]),
+        ]),
       );
       return { id, name, type, values: read };
     }
     const read = Object.fromEntries(
-      keys.map((key) => [key, readNumber(values[key], [...valuesPath, key])]),
+      keys.map((key) => [
+        key,
+        readAlias(values[key], [...valuesPath, key]) ??
+          readNumber(values[key], [...valuesPath, key]),
+      ]),
     );
     return { id, name, type, values: read };
   });
   return { modes, mode, items };
+}
+
+/** V138-A-S1: an object with `alias` is exactly `{ alias }` with a valid ID; null without it. */
+function readAlias(value: unknown, path: Path): VariableAlias | null {
+  if (!isPlainObject(value) || !Object.hasOwn(value, 'alias')) return null;
+  if (!hasExactKeys(value, ['alias'])) invalid(path);
+  return { alias: readBindingId(value.alias, path) };
+}
+
+/**
+ * V138-A-S1: for each variable in table order and each mode in mode order, an alias names a
+ * variable, of the same type, and its chain in that mode is no loop.
+ */
+function checkAliases(set: VariableSet): void {
+  const types = new Map(set.items.map((item) => [item.id, item.type]));
+  set.items.forEach(({ id, type, values }, index) => {
+    for (const { id: mode } of set.modes) {
+      const value = values[mode]!;
+      if (!isVariableAlias(value)) continue;
+      const path = ['variables', 'items', index, 'values', mode];
+      const target = types.get(value.alias);
+      if (target === undefined) throw new Failure('document.dangling-reference', path);
+      if (target !== type || variableOutcomes(set, mode).get(id) === 'loop') invalid(path);
+    }
+  });
 }
 
 function compareUnits(a: string, b: string): number {
@@ -3373,7 +3410,8 @@ function sourceHeights(
 
 /**
  * V39-S6's document checks after every node and tree rule: (1) the tables' shapes; (2) ID
- * uniqueness across the document, pages, nodes and tables; (3) the active mode; (4) each node's
+ * uniqueness across the document, pages, nodes and tables; (3) the active mode, then the aliases of
+ * the variables (V138-A-S1); (4) each node's
  * bindings in code-unit ID order and S4 key order: a missing target, then the kind, type, null
  * field, value and range (V39-S5).
  */
@@ -3410,6 +3448,7 @@ function readTables(
   if (variables !== undefined && !variables.modes.some((mode) => mode.id === variables.mode)) {
     throw new Failure('document.dangling-reference', ['variables', 'mode']);
   }
+  if (variables !== undefined) checkAliases(variables);
   const tables: BindingTables = {
     ...(colorStyles === undefined ? {} : { colorStyles }),
     ...(textStyles === undefined ? {} : { textStyles }),

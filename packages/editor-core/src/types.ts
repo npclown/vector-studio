@@ -58,6 +58,7 @@ import type {
   TextParagraph,
   TextRun,
   TextRunStyle,
+  VariableAlias,
   Guide,
   PageGrid,
   LayoutGrid,
@@ -1116,13 +1117,17 @@ export type DocumentCommand =
       kind: 'color' | 'number';
       value: Color | number;
     }>
-  /** Renames, or sets the values of the listed modes (by mode ID). */
+  /**
+   * Renames, or sets the values of the listed modes (by mode ID); `{ alias: id }` makes a value
+   * another variable's of the same type (V-138 contract, V138-A-E1).
+   */
   | Readonly<{
       type: 'updateVariable';
       id: string;
       name?: string;
-      values?: Readonly<Record<string, Color | number>>;
+      values?: Readonly<Record<string, Color | number | VariableAlias>>;
     }>
+  /** Removes a variable; aliases of it take its stored value (V138-A-E3), its users keep theirs. */
   | Readonly<{ type: 'removeVariable'; id: string }>
   /** Appends a mode whose values copy the active mode's; returns its ID. */
   | Readonly<{ type: 'addVariableMode'; name: string }>
@@ -1374,6 +1379,8 @@ export type EditorErrorCode =
   | 'editor.unknown-mode'
   | 'editor.binding-type'
   | 'editor.binding-range'
+  /** V-138 contract, V138-A-E2: the alias would close a loop. */
+  | 'editor.alias-cycle'
   | 'editor.table-limit'
   | 'editor.last-mode'
   /** V-35 contract, V35-C1: `addFill` past 16 fills. */

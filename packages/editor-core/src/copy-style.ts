@@ -206,10 +206,14 @@ function resolved(style: CopiedStyle, tables: BindingTables): CopiedStyle {
   for (const key of BINDING_KEYS) {
     const ref = style.bindings[key];
     const target = ref === undefined ? null : bindingTarget(tables, ref);
-    if (target === null || !bindingTypeFits(target, key) || !bindingRangeFits(target, key)) {
+    if (
+      target === null ||
+      !bindingTypeFits(target, key) ||
+      !bindingRangeFits(target, key, tables)
+    ) {
       continue;
     }
-    const value = resolvedValue(target, tables.variables?.mode);
+    const value = resolvedValue(target, tables, tables.variables?.mode);
     if (value === undefined) continue;
     next = withValue(next, key, value);
     bindings[key] = ref!;
