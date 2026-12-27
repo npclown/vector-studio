@@ -36,6 +36,7 @@ import {
   paintForKind,
   paintKind,
   parseNumber,
+  GRADIENT_KINDS,
   PAINT_KIND_NAMES,
   type Common,
   type PaintKind,
@@ -577,7 +578,7 @@ function TextStyleButtons({
 }
 
 /** V85-U1: the types of a text's paint. */
-const TEXT_PAINT_KINDS: readonly PaintKind[] = ['solid', 'linear', 'radial'];
+const TEXT_PAINT_KINDS: readonly PaintKind[] = ['solid', ...GRADIENT_KINDS];
 
 function TextSection({
   texts,
@@ -898,7 +899,7 @@ function TextSection({
           pick={(hex) => void setColor(hex)}
         />
       )}
-      {(paintType === 'linear' || paintType === 'radial') && lead !== null && !colorBound && (
+      {lead !== null && paintType === lead.kind && !colorBound && (
         <GradientControls
           prefix="Text"
           lower="text"

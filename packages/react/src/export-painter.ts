@@ -194,10 +194,12 @@ const EXPORT_DECODE_CONCURRENCY = 3;
 
 /**
  * V32-E4: awaits a decode of each image the scene's fills name, with the checks and the V32-H1
- * options of the image source (header and caps, no colour conversion, straight alpha, EXIF
- * orientation, at most 4096 per side). A key that is not in the scene's table, fails a check or
- * fails to decode is left out, and its paint draws nothing; the export still succeeds. At most
- * `EXPORT_DECODE_CONCURRENCY` decodes run at once, and the bitmaps are closed on failure.
+ * options of the image source (header and caps, no colour conversion, EXIF orientation, at most
+ * 4096 per side), but with premultiplied alpha: a canvas on a GPU that enlarges a bitmap of
+ * straight alpha at high quality cuts its colours to the alpha (V-136). A key that is not in the
+ * scene's table, fails a check or fails to decode is left out, and its paint draws nothing; the
+ * export still succeeds. At most `EXPORT_DECODE_CONCURRENCY` decodes run at once, and the bitmaps
+ * are closed on failure.
  */
 export async function decodeImages(scene: ExportScene): Promise<Map<string, ImageBitmap>> {
   const out = new Map<string, ImageBitmap>();
@@ -210,7 +212,10 @@ export async function decodeImages(scene: ExportScene): Promise<Map<string, Imag
     try {
       const plan = planDecode(asset);
       if (!plan.ok) return;
-      const bitmap = await createImageBitmap(plan.blob, plan.options as ImageBitmapOptions);
+      const bitmap = await createImageBitmap(plan.blob, {
+        ...plan.options,
+        premultiplyAlpha: 'premultiply',
+      });
       if (bitmap.width !== plan.width || bitmap.height !== plan.height) {
         bitmap.close();
         return;
@@ -364,8 +369,17 @@ export class Painter {
       minY: Math.min(...ys),
       maxY: Math.max(...ys),
     };
+    if (gradient.kind === 'diamond') {
+      this.diamondInto(context, gradient, toDevice, toGradient);
+      return;
+    }
     let canvasGradient: CanvasGradient;
-    if (gradient.kind === 'linear') {
+    if (gradient.kind === 'angular') {
+      // V133-S2: from the x axis clockwise, once round, whatever the spread.
+      canvasGradient = context.createConicGradient(0, 0, 0);
+      for (const stop of spreadStops({ stops: gradient.stops, spread: 'pad' }, 0, 1))
+        canvasGradient.addColorStop(stop.offset, stop.color);
+    } else if (gradient.kind === 'linear') {
       const t0 = gradient.spread === 'pad' ? 0 : Math.min(0, box.minX);
       const t1 = gradient.spread === 'pad' ? 1 : Math.max(1, box.maxX);
       canvasGradient = context.createLinearGradient(t0, 0, t1, 0);
@@ -383,6 +397,79 @@ export class Painter {
     setMatrix(context, toDevice);
     context.fillStyle = canvasGradient;
     context.fillRect(box.minX, box.minY, box.maxX - box.minX, box.maxY - box.minY);
+    context.restore();
+  }
+
+  /**
+   * V133-X1: `gradientInto` for a diamond gradient, whose t is linear in each quarter about its
+   * centre. The quarters are filled in whole pixels, each pixel with the quarter its centre lies
+   * in, so that no antialiased edge shows where two of them meet.
+   */
+  private diamondInto(
+    context: Context,
+    gradient: SceneGradient,
+    toDevice: Matrix,
+    toGradient: Matrix,
+  ): void {
+    const { width, height } = this;
+    const [a, b, c, d, e, f] = toGradient;
+    const across = (x: number, y: number) => a * x + c * y + e;
+    const down = (x: number, y: number) => b * x + d * y + f;
+    const { surface, context: layer } = this.layer();
+    const styles = new Map<string, CanvasGradient>();
+    const style = (x: 1 | -1, y: 1 | -1) => {
+      const key = `${x} ${y}`;
+      let held = styles.get(key);
+      if (held === undefined) {
+        // t = u · X + v · Y from the centre: the canvas gradient runs along (u, v) to t = t1.
+        const [u, v] = [x * a + y * b, x * c + y * d];
+        const corners = [across(0, 0), across(width, 0), across(0, height), across(width, height)];
+        const others = [down(0, 0), down(width, 0), down(0, height), down(width, height)];
+        const reach = Math.max(...corners.map((at, i) => Math.abs(at) + Math.abs(others[i]!)));
+        const t1 = gradient.spread === 'pad' ? 1 : Math.max(1, reach);
+        const by = t1 / (u * u + v * v);
+        const [centreX, centreY] = [toDevice[4], toDevice[5]];
+        held = layer.createLinearGradient(centreX, centreY, centreX + u * by, centreY + v * by);
+        for (const stop of spreadStops(gradient, 0, t1)) held.addColorStop(stop.offset, stop.color);
+        styles.set(key, held);
+      }
+      return held;
+    };
+    // The first pixel of a row whose centre is past the point where `at0 + slope · X` is 0.
+    const crossing = (at0: number, slope: number) =>
+      slope === 0 ? 0 : Math.min(width, Math.max(0, Math.ceil(-at0 / slope - 0.5)));
+    // Rows that are cut alike are filled together: all of them when the gradient is not turned.
+    let runs: { x0: number; x1: number; sx: 1 | -1; sy: 1 | -1 }[] = [];
+    let from = 0;
+    let key = '';
+    const flush = (to: number) => {
+      for (const { x0, x1, sx, sy } of runs) {
+        layer.fillStyle = style(sx, sy);
+        layer.fillRect(x0, from, x1 - x0, to - from);
+      }
+      from = to;
+    };
+    for (let row = 0; row < height; row += 1) {
+      const y = row + 0.5;
+      const cuts = [0, crossing(across(0, y), a), crossing(down(0, y), b), width];
+      cuts.sort((p, q) => p - q);
+      const next: typeof runs = [];
+      for (let i = 0; i < 3; i += 1) {
+        const [x0, x1] = [cuts[i]!, cuts[i + 1]!];
+        if (x1 <= x0) continue;
+        const middle = (x0 + x1) / 2;
+        next.push({ x0, x1, sx: across(middle, y) < 0 ? -1 : 1, sy: down(middle, y) < 0 ? -1 : 1 });
+      }
+      const nextKey = next.map(({ x0, sx, sy }) => `${x0} ${sx} ${sy}`).join();
+      if (nextKey === key) continue;
+      flush(row);
+      runs = next;
+      key = nextKey;
+    }
+    flush(height);
+    context.save();
+    context.globalCompositeOperation = 'source-in';
+    this.composite(context, surface, 1);
     context.restore();
   }
 

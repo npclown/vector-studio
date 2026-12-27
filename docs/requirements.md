@@ -62,7 +62,7 @@ Booleans of text, lines, groups and component instances are deferred.
 ## Text
 
 - Multiple styled runs in a text node
-- Font family, size, and color per run; the color is solid or, since 2026-12-24, a linear or radial gradient over the text's box ([V-85](plans/viz-v85-text-gradient-contract.md)), since 2026-12-27 also an angular or diamond one through the commands ([V-133](plans/viz-v133-angular-diamond-gradients-contract.md))
+- Font family, size, and color per run; the color is solid or, since 2026-12-24, a linear or radial gradient over the text's box ([V-85](plans/viz-v85-text-gradient-contract.md)), since 2026-12-27 also an angular or diamond one ([V-133](plans/viz-v133-angular-diamond-gradients-contract.md))
 - Nine font weights, italic, underline, and strikethrough per run ([V-49](plans/viz-v49-text-styles-contract.md), [V-70](plans/viz-v70-text-formatting-contract.md))
 - Wrapping and auto width/height
 - Letter spacing, line height, and paragraph alignment
@@ -104,7 +104,7 @@ Since 2026-11-12 (Figma gap item 9; [V-39 contract](plans/viz-v39-styles-variabl
 ## Initial appearance model
 
 - Solid fill
-- One linear or radial gradient; since 2026-12-24 its start, end and stops can be dragged on the canvas ([V-91 contract](plans/viz-v91-gradient-handles-contract.md)). Since 2026-12-27 a document can also hold, and the canvas draws, an angular gradient (its colours run once clockwise around a centre) and a diamond gradient; so far only a host's commands make them, and the exports and the panel follow ([V-133 contract](plans/viz-v133-angular-diamond-gradients-contract.md))
+- One linear or radial gradient; since 2026-12-24 its start, end and stops can be dragged on the canvas ([V-91 contract](plans/viz-v91-gradient-handles-contract.md)). Since 2026-12-27 the gradient can also be angular (its colours run once clockwise around a centre) or a diamond, chosen in the panel and placed on the canvas, where the stops of an angular one are dragged around a ring; the exports draw both and an exported SVG brings them back when it is imported ([V-133 contract](plans/viz-v133-angular-diamond-gradients-contract.md))
 - Stroke color and width
 - Dash pattern
 - Stroke join and cap

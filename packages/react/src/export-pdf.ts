@@ -187,7 +187,7 @@ export function stopFunction(
 }
 
 /** Whether `box` in paint space shows a gradient's first cycle only, or an image once. */
-function insideUnit(box: Box, kind: SceneGradient['kind'] | 'image'): boolean {
+function insideUnit(box: Box, kind: 'linear' | 'radial' | 'image'): boolean {
   const { minX, minY, maxX, maxY } = box;
   if (kind === 'radial') {
     const reach = Math.hypot(Math.max(-minX, maxX), Math.max(-minY, maxY));
@@ -201,13 +201,17 @@ function insideUnit(box: Box, kind: SceneGradient['kind'] | 'image'): boolean {
 function drawsAsPath(node: PathNode): boolean {
   const box = leafBox(node);
   if (box === null) return true;
-  return [node.fill, node.stroke?.color ?? null].every((paint: ScenePaint | null) => {
+  const line = node.stroke !== null && node.stroke.width > 0 ? node.stroke.color : null;
+  return [node.fill, line].every((paint: ScenePaint | null) => {
     if (paint === null || !('kind' in paint)) return true;
+    const inverse = invert(paint.transform);
+    // Such a paint draws nothing.
+    if (inverse === null) return true;
+    // V133-X3: PDF has no shading for these.
+    if (paint.kind === 'angular' || paint.kind === 'diamond') return false;
     if (paint.kind === 'image') {
       if (paint.wrapX === 'decal' && paint.wrapY === 'decal') return true;
     } else if (paint.spread === 'pad') return true;
-    const inverse = invert(paint.transform);
-    if (inverse === null) return true;
     const shape = paint.kind === 'image' ? leafBox({ ...node, stroke: null })! : box;
     return insideUnit(mapBox(shape, inverse), paint.kind);
   });

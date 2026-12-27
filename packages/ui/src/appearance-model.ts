@@ -35,6 +35,14 @@ export type Common<T> =
 /** V-32: an image fill is its own kind, not a gradient (V32-H3). */
 export type PaintKind = 'none' | 'solid' | Gradient['kind'] | 'image';
 
+/** The gradient types in the paint type menus' order (V133-P1). */
+export const GRADIENT_KINDS = [
+  'linear',
+  'radial',
+  'angular',
+  'diamond',
+] as const satisfies readonly Gradient['kind'][];
+
 /** V62-N2: the paint type menu's words. */
 export const PAINT_KIND_NAMES: Readonly<Record<PaintKind, string>> = Object.freeze({
   none: 'None',
@@ -222,21 +230,24 @@ export const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
 /**
  * Section 8: the paint for a kind change. Solid (or none) to a gradient writes two stops, the
  * current colour (opaque black from none) at 0 and the same colour at alpha 0 at 1, spread `pad`;
- * linear at angle 0 or the radial preset. Between gradient kinds the stops and spread are kept
- * and the kind's default transform is written. A gradient to solid keeps its first stop's colour.
+ * linear at angle 0 or the preset of the kinds with a centre. Between gradient kinds the stops and
+ * spread are kept, and among the kinds with a centre the transform too (V133-P2); else the kind's
+ * default transform is written. A gradient to solid keeps its first stop's colour.
  */
 export function paintForKind(kind: PaintKind, current: FillPaint | null): Paint | null {
   // An image needs a file: the panel opens the chooser (`setImageFill`) instead of writing one.
   if (kind === 'none' || kind === 'image') return null;
   if (kind === 'solid') return leadColor(current) ?? BLACK;
-  const transform = kind === 'linear' ? linearTransform(0) : RADIAL_TRANSFORM;
+  const preset = kind === 'linear' ? linearTransform(0) : RADIAL_TRANSFORM;
   if (isGradient(current)) {
+    const placed = kind !== 'linear' && current.kind !== 'linear';
+    const transform = placed ? current.transform : preset;
     return { kind, transform, stops: current.stops, spread: current.spread };
   }
   const color = isImagePaint(current) ? BLACK : (current ?? BLACK);
   return {
     kind,
-    transform,
+    transform: preset,
     stops: [
       { offset: 0, color },
       { offset: 1, color: { ...color, a: 0 } },

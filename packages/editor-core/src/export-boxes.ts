@@ -1,4 +1,10 @@
-import type { SceneAffine, SceneEffect, ScenePathGeometry } from '@vector-studio/contracts';
+import type {
+  SceneAffine,
+  SceneEffect,
+  ScenePathGeometry,
+  SceneStrokeCap,
+  SceneStrokeJoin,
+} from '@vector-studio/contracts';
 import { apply, boundsOfPoints } from './geometry.js';
 import type { ExportNode } from './types.js';
 import { strokeGrowth } from './visual-bounds.js';
@@ -34,6 +40,106 @@ export function pointsBox({ points }: ScenePathGeometry): Box | null {
     const x = points[i]!;
     const y = points[i + 1]!;
     box = unionBox(box, { minX: x, minY: y, maxX: x, maxY: y });
+  }
+  return box;
+}
+
+type Point = readonly [number, number];
+
+/** The unit vector from `a` to the first of `points` that is not at `a`, or null. */
+function towards(a: Point, points: readonly Point[]): Point | null {
+  for (const [x, y] of points) {
+    const length = Math.hypot(x - a[0], y - a[1]);
+    if (length > 0) return [(x - a[0]) / length, (y - a[1]) / length];
+  }
+  return null;
+}
+
+/** Up to this miter limit `strokeBox` takes every point of a path for a corner cut by the limit. */
+const PLAIN_MITER_LIMIT = 10;
+
+/**
+ * A box for what the centred `stroke` of a path paints, or null without a point. The box grows by
+ * the miter limit up to `PLAIN_MITER_LIMIT`; a longer miter counts only where a corner has one,
+ * since a high limit can be far more than the stroke reaches (V133-X2: the smaller a pattern's
+ * tile, the truer a browser draws it). A browser may skip a very short segment or cut a dash beside
+ * a corner, and then draws a miter that the path does not show; the box holds those up to
+ * `PLAIN_MITER_LIMIT` only.
+ */
+export function strokeBox(
+  geometry: ScenePathGeometry,
+  stroke: Readonly<{
+    width: number;
+    cap: SceneStrokeCap;
+    join: SceneStrokeJoin;
+    miterLimit: number;
+  }>,
+): Box | null {
+  const points = pointsBox(geometry);
+  if (points === null) return null;
+  const half = stroke.width / 2;
+  const plain = strokeGrowth(
+    { ...stroke, miterLimit: Math.min(stroke.miterLimit, PLAIN_MITER_LIMIT) },
+    undefined,
+  );
+  let box: Box = growBox(points, plain);
+  if (stroke.join !== 'miter' || stroke.miterLimit <= PLAIN_MITER_LIMIT) return box;
+  /** The miter's tip where a stroke along unit vector `u` turns along `v`. */
+  const corner = ([x, y]: Point, u: Point | null, v: Point | null) => {
+    if (u === null || v === null) return;
+    // 1 / sin of half the corner's angle; at a full turn there is no miter.
+    const ratio = Math.SQRT2 / Math.sqrt(Math.max(0, 1 + u[0] * v[0] + u[1] * v[1]));
+    const [dx, dy] = [u[0] - v[0], u[1] - v[1]];
+    const length = Math.hypot(dx, dy);
+    // A little over the limit counts, since the numbers in the file are rounded.
+    if (length === 0 || !(ratio <= stroke.miterLimit * 1.001)) return;
+    const by = (half * ratio) / length;
+    const tip = { x: x + dx * by, y: y + dy * by };
+    box = unionBox(box, { minX: tip.x, minY: tip.y, maxX: tip.x, maxY: tip.y })!;
+  };
+  const p = geometry.points;
+  const pointAt = (i: number): Point => [p[i]!, p[i + 1]!];
+  let at = 0;
+  let start: Point = [0, 0];
+  let last: Point = start;
+  /** The directions of the subpath's first segment and of the one before. */
+  let first: Point | null = null;
+  let before: Point | null = null;
+  /** One segment through `controls`, which end with its end. */
+  const segment = (controls: readonly Point[]) => {
+    const out = towards(last, controls);
+    if (out === null) return;
+    corner(last, before, out);
+    first ??= out;
+    const end = controls[controls.length - 1]!;
+    const back = towards(end, [...controls.slice(0, -1).reverse(), last]);
+    before = back === null ? null : [-back[0], -back[1]];
+    last = end;
+  };
+  for (const verb of geometry.verbs) {
+    switch (verb) {
+      case 'move':
+        start = pointAt(at);
+        last = start;
+        first = null;
+        before = null;
+        at += 2;
+        break;
+      case 'line':
+        segment([pointAt(at)]);
+        at += 2;
+        break;
+      case 'cubic':
+        segment([pointAt(at), pointAt(at + 2), pointAt(at + 4)]);
+        at += 6;
+        break;
+      case 'close':
+        segment([start]);
+        corner(start, before, first);
+        first = null;
+        before = null;
+        break;
+    }
   }
   return box;
 }

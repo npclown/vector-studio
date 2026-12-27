@@ -71,7 +71,8 @@ P0 adds explicit resource counters and diagnostic events so validation does not 
 
 Required checks:
 
-- Pipeline creation count is unchanged during steady-state frames.
+- Pipeline creation count is unchanged during steady-state frames, after a warm-up that has shown the same content ([V-135](plans/viz-v135-paint-pipelines-on-demand-contract.md) creates some pipelines when a frame first needs them).
+- The pipelines of an empty document leave room in the browser's shader cache (V135-K6). Run `pnpm test:v64-first-draw` in headed Chrome and Edge after a change that adds a pipeline or lengthens a shader.
 - Live tracked resource counts return to their pre-initialize baseline after dispose.
 - Resize replaces size-dependent attachments without accumulating live attachments.
 - Deliberate device destruction emits loss and recovery diagnostics in order.

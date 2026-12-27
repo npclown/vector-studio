@@ -13,6 +13,7 @@ import type {
   MeshReceiptResource,
   MeshRecordRange,
   MeshResourceId,
+  PaintedLayers,
   PrimitiveDraw,
   PrimitivePacket,
   PrimitiveReceipt,
@@ -126,7 +127,6 @@ import {
   layerVariantBaseKey,
   packLayerCompositeRecord,
   packLayerPassRecord,
-  type LayerVariantBase,
 } from './layer-pipeline.js';
 import {
   EFFECT_BINDINGS,
@@ -232,6 +232,7 @@ import {
 import {
   DEFERRED_PIPELINE_GROUPS,
   type DeferredPipelineGroup,
+  type LayerPaintGroup,
   type RequestedPipelineGroup,
   type WebGpuCanvasContextPort,
   type WebGpuPrimitiveSceneCreationPort,
@@ -452,22 +453,51 @@ interface LayerPipelineState {
   readonly emptyLayout: GPUBindGroupLayout;
   readonly composite: GPURenderPipeline;
   readonly analyticClip: GPURenderPipeline | null;
-  readonly analyticPaint: GPURenderPipeline | null;
-  readonly analyticPaintClip: GPURenderPipeline | null;
   readonly mesh: GPURenderPipeline | null;
   readonly meshJoint: GPURenderPipeline | null;
   readonly meshClip: GPURenderPipeline | null;
   readonly meshJointClip: GPURenderPipeline | null;
+  /** E39-R7: the layer variants' covers (plain and clip). */
+  readonly meshCover: MeshCoverPipelines | null;
+  readonly meshCoverClip: MeshCoverPipelines | null;
+}
+
+/** The paint variants a layer pass draws gradients and images with. */
+interface LayerPaintVariants {
+  readonly analyticPaint: GPURenderPipeline | null;
+  readonly analyticPaintClip: GPURenderPipeline | null;
   readonly meshPaint: GPURenderPipeline | null;
   readonly meshJointPaint: GPURenderPipeline | null;
   readonly meshPaintClip: GPURenderPipeline | null;
   readonly meshJointPaintClip: GPURenderPipeline | null;
-  /** E39-R7: the layer variants' covers (plain, clip, paint, paint and clip). */
-  readonly meshCover: MeshCoverPipelines | null;
-  readonly meshCoverClip: MeshCoverPipelines | null;
   readonly meshCoverPaint: MeshCoverPipelines | null;
   readonly meshCoverPaintClip: MeshCoverPipelines | null;
 }
+/** Bound where a set does not exist: its painted draws are then not drawn. */
+const NO_LAYER_PAINT: LayerPaintVariants = Object.freeze({
+  analyticPaint: null,
+  analyticPaintClip: null,
+  meshPaint: null,
+  meshJointPaint: null,
+  meshPaintClip: null,
+  meshJointPaintClip: null,
+  meshCoverPaint: null,
+  meshCoverPaintClip: null,
+});
+type LayerPaintSet = LayerPaintVariants &
+  Readonly<{
+    modules: number;
+    /** The tracked names of its pipelines, in creation order. */
+    names: readonly string[];
+  }>;
+/** V135-K1: the sets created so far; null when one is unavailable, absent when not asked for. */
+type LayerPaintSets = Partial<Record<LayerPaintGroup, LayerPaintSet | null>>;
+/** The settled groups a paint set is made from. */
+type LayerPaintBase = Readonly<{
+  clip: ClipPipelineState | null;
+  paint: PaintPipelineState;
+  layer: LayerPipelineState;
+}>;
 
 /**
  * E28 contract, U3: the text pipelines and the sampler created at initialization or recovery.
@@ -521,43 +551,36 @@ type LayerDrawPipelines = Readonly<
   Pick<
     LayerPipelineState,
     | 'analyticClip'
-    | 'analyticPaint'
-    | 'analyticPaintClip'
     | 'mesh'
     | 'meshJoint'
     | 'meshClip'
     | 'meshJointClip'
-    | 'meshPaint'
-    | 'meshJointPaint'
-    | 'meshPaintClip'
-    | 'meshJointPaintClip'
     | 'meshCover'
     | 'meshCoverClip'
-    | 'meshCoverPaint'
-    | 'meshCoverPaintClip'
     | 'composite'
-  > & {
-    analytic: GPURenderPipeline;
-    /** Null without the mesh path. */
-    stencil: MeshStencilPipelines | null;
-    /** V71-K3c: absent or null when this set has no trims; an aligned joint is then not drawn. */
-    trims?: MeshTrimPipelines | null;
-    text: GPURenderPipeline | null;
-    textClip: GPURenderPipeline | null;
-    /** E41 U5c: the effect composite's clip variant for this set's passes, or null. */
-    compositeClip: GPURenderPipeline | null;
-    /** V35-K5: the blend composite and its clip variant for this set's passes, or null. */
-    blendComposite?: GPURenderPipeline | null;
-    blendCompositeClip?: GPURenderPipeline | null;
-    /**
-     * Whether the plain analytic and stencil pipelines have groups 1 to 3 (the shifted set):
-     * the empty groups are then bound before them.
-     */
-    fullLayouts: boolean;
-  }
+  > &
+    LayerPaintVariants & {
+      analytic: GPURenderPipeline;
+      /** Null without the mesh path. */
+      stencil: MeshStencilPipelines | null;
+      /** V71-K3c: absent or null when this set has no trims; an aligned joint is then not drawn. */
+      trims?: MeshTrimPipelines | null;
+      text: GPURenderPipeline | null;
+      textClip: GPURenderPipeline | null;
+      /** E41 U5c: the effect composite's clip variant for this set's passes, or null. */
+      compositeClip: GPURenderPipeline | null;
+      /** V35-K5: the blend composite and its clip variant for this set's passes, or null. */
+      blendComposite?: GPURenderPipeline | null;
+      blendCompositeClip?: GPURenderPipeline | null;
+      /**
+       * Whether the plain analytic and stencil pipelines have groups 1 to 3 (the shifted set):
+       * the empty groups are then bound before them.
+       */
+      fullLayouts: boolean;
+    }
 >;
 
-type ShiftedLayerPipelines = LayerDrawPipelines &
+type ShiftedLayerPipelines = Omit<LayerDrawPipelines, keyof LayerPaintVariants> &
   Readonly<{
     modules: number;
     /** The tracked names of its pipelines, in creation order. */
@@ -1143,12 +1166,35 @@ function frozenResult(
   return Object.freeze({ status: 'failed' as const, reason });
 }
 
+/**
+ * E41 U5b: which layers draw through the shifted variants: with the effect pipelines, an effect
+ * root and every layer inside one. A layer comes before its parent.
+ */
+function shiftedLayers(layers: LayerPacketPart['layers'], effects: boolean): boolean[] {
+  const count = layers.length;
+  const shifted = new Array<boolean>(count).fill(false);
+  if (!effects) return shifted;
+  for (let index = count - 1; index >= 0; index -= 1) {
+    const layer: LayerPacketPart['layers'][number] | null = layers[index]!;
+    const parent = layer?.parent;
+    shifted[index] =
+      layer?.effect !== undefined ||
+      (Number.isSafeInteger(parent) && parent > index && parent < count && shifted[parent]!);
+  }
+  return shifted;
+}
+
 class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
   readonly #meshShaderModulesCreated: number;
   readonly #pending: Set<DeferredPipelineGroup>;
   /** V71-K3c: the trims created so far, and how a staged scene asks for the ones it needs. */
   readonly #trims: MeshTrimSets;
   readonly #requestTrims: ((shifted: ShiftedLayerPipelines | null, plain: boolean) => void) | null;
+  /** V135-K1: the paint sets of layers, and how a staged scene asks for the ones it needs. */
+  readonly #layerPaint: LayerPaintSets;
+  readonly #requestLayerPaint: ((group: LayerPaintGroup, base: LayerPaintBase) => void) | null;
+  /** V135-K7: what the last submitted packet says of the page; null for nothing. */
+  #paintedLayers: PaintedLayers | null = null;
   readonly meshPipelineAvailable: boolean;
   get clipPipelineAvailable(): boolean {
     return this.#clip !== null;
@@ -1315,7 +1361,11 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
     pending: Iterable<DeferredPipelineGroup> = [],
     trims: MeshTrimSets = {},
     requestTrims: ((shifted: ShiftedLayerPipelines | null, plain: boolean) => void) | null = null,
+    layerPaint: LayerPaintSets = {},
+    requestLayerPaint: ((group: LayerPaintGroup, base: LayerPaintBase) => void) | null = null,
   ) {
+    this.#layerPaint = { ...layerPaint };
+    this.#requestLayerPaint = requestLayerPaint;
     this.#trims = { ...trims };
     this.#requestTrims = requestTrims;
     this.#pending = new Set(pending);
@@ -1371,21 +1421,16 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
         ? 0
         : (1 + (paint.mesh === null ? 0 : 1)) * (paint.analyticClip === null ? 1 : 2);
     // E25 contract, U3: the composite module and one layer module per position-reading module
-    // (the clip and paint ones, and the plain mesh module); none without the layerPipeline
-    // option. Each mesh layer module has a fill and a joint pipeline.
-    const analyticLayerModules =
-      layer === null
-        ? 0
-        : [layer.analyticClip, layer.analyticPaint, layer.analyticPaintClip].filter(
-            (pipeline) => pipeline !== null,
-          ).length;
+    // (the clip ones and the plain mesh module); none without the layerPipeline option. Each mesh
+    // layer module has a fill and a joint pipeline. The paint ones are V-135's sets.
+    const analyticLayerModules = layer === null || layer.analyticClip === null ? 0 : 1;
     const meshLayerModules =
       layer === null
         ? 0
-        : [layer.mesh, layer.meshClip, layer.meshPaint, layer.meshPaintClip].filter(
-            (pipeline) => pipeline !== null,
-          ).length;
+        : [layer.mesh, layer.meshClip].filter((pipeline) => pipeline !== null).length;
     const layerModules = layer === null ? 0 : 1 + analyticLayerModules + meshLayerModules;
+    const paintSets = Object.values(this.#layerPaint).filter((set) => set !== null);
+    const sum = (counts: readonly number[]) => counts.reduce((total, count) => total + count, 0);
     // E28 contract, U3: one module and one pipeline per text variant (plain, and the clip,
     // layer and combined ones the generation has); none without the textPipeline option.
     const textVariants =
@@ -1411,6 +1456,7 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
       layerModules +
       textVariants +
       (effect === null ? 0 : 1 + effect.shifted.modules) +
+      sum(paintSets.map((set) => set.modules)) +
       blendPipelines;
     const pipelines =
       // E39-R8: with the mesh path, four stencil pass pipelines per target (two plain, two
@@ -1427,6 +1473,7 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
       (layer === null ? 0 : 1 + analyticLayerModules + 9 * meshLayerModules) +
       textVariants +
       (effect === null ? 0 : EFFECT_PASS_KINDS.length + effect.shifted.names.length) +
+      sum(paintSets.map((set) => set.names.length)) +
       blendPipelines;
     return { modules, pipelines };
   }
@@ -1466,6 +1513,7 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
     this.#effect = state.effect ?? this.#effect;
     this.#blend = state.blend ?? this.#blend;
     this.#pending.delete(group);
+    this.#requestLayerPaintAhead();
   }
 
   /** V71-K3c: requested trims are done; a set is null when its creation failed. */
@@ -1505,6 +1553,96 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
       this.#requestTrims(needsShifted ? effect.shifted : null, plain);
     }
     return true;
+  }
+
+  /** V135-K1: a requested paint set is done; null when its creation failed. */
+  public settleLayerPaint(group: LayerPaintGroup, set: LayerPaintSet | null): void {
+    this.#requireActive();
+    this.#layerPaint[group] = set;
+    this.#pending.delete(group);
+  }
+
+  /** V135-K4: a paint set failed, so its layers are drawn without their gradients and images. */
+  public get layerPaintFailed(): boolean {
+    return Object.values(this.#layerPaint).includes(null);
+  }
+
+  /**
+   * V-135 contract, V135-K2: whether the packet waits for the paint variants of its layers, which
+   * it asks for when it is the first to need them. Creating them up front pushed the pipelines a
+   * reopened page needs first out of the browser's shader cache.
+   */
+  #needsLayerPaint(packet: PrimitivePacket): boolean {
+    const request = this.#requestLayerPaint;
+    const sets = this.#layerPaint;
+    const layers = packet.layers?.layers;
+    if (
+      request === null ||
+      !Array.isArray(layers) ||
+      (sets['layer-paint'] !== undefined && sets['effect-paint'] !== undefined)
+    ) {
+      return false;
+    }
+    const pending = this.#pending;
+    // A malformed layer or draw is left to the packet check, which runs after this.
+    const painted = (draws: unknown) =>
+      Array.isArray(draws) &&
+      draws.some(
+        (draw: Partial<MeshFillDraw & PrimitiveDraw> | null) =>
+          draw?.paint === 'gradient' ||
+          draw?.gradient !== undefined ||
+          draw?.strokeGradient !== undefined,
+      );
+    const shifted = shiftedLayers(layers, this.#effect !== null || pending.has('effect'));
+    const needed = new Set<LayerPaintGroup>();
+    layers.forEach((layer: LayerPacketPart['layers'][number] | null, index) => {
+      if (painted(layer?.draws) || painted(layer?.meshDraws)) {
+        needed.add(shifted[index]! ? 'effect-paint' : 'layer-paint');
+      }
+    });
+    let waits = false;
+    for (const group of needed) {
+      if (sets[group] !== undefined) continue;
+      const settling =
+        pending.has('clip') ||
+        pending.has('paint') ||
+        pending.has('layer') ||
+        (group === 'effect-paint' && pending.has('effect'));
+      if (!settling && !pending.has(group)) {
+        // Without these the draws are left out by their own fallback.
+        if (this.#paint === null || this.#layer === null) continue;
+        pending.add(group);
+        request(group, { clip: this.#clip, paint: this.#paint, layer: this.#layer });
+      }
+      waits = true;
+    }
+    return waits;
+  }
+
+  /**
+   * V135-K7: after a submitted frame and the last group, asks for one set the page may need when
+   * its view moves. Never for a second one: with both, a page is over the browser's cache limit.
+   */
+  #requestLayerPaintAhead(): void {
+    const sets = this.#layerPaint;
+    const pending = this.#pending;
+    const page = this.#paintedLayers;
+    if (
+      page === null ||
+      this.#requestLayerPaint === null ||
+      this.#paint === null ||
+      this.#layer === null ||
+      sets['layer-paint'] !== undefined ||
+      sets['effect-paint'] !== undefined ||
+      pending.has('layer-paint') ||
+      pending.has('effect-paint') ||
+      DEFERRED_PIPELINE_GROUPS.some((group) => pending.has(group))
+    ) {
+      return;
+    }
+    const group = page.effect && this.#effect !== null ? 'effect-paint' : 'layer-paint';
+    pending.add(group);
+    this.#requestLayerPaint(group, { clip: this.#clip, paint: this.#paint, layer: this.#layer });
   }
 
   /**
@@ -1651,6 +1789,18 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
   }
 
   public submitPrimitivePacket(packet: PrimitivePacket): PrimitiveSubmitResult {
+    const result = this.#submitCaptured(packet);
+    if (result.status === 'submitted') {
+      const page: Partial<PaintedLayers> | null | undefined = packet.paintedLayers;
+      const effect = page?.effect === true;
+      const layer = page?.layer === true;
+      this.#paintedLayers = effect || layer ? { effect, layer } : null;
+      this.#requestLayerPaintAhead();
+    }
+    return result;
+  }
+
+  #submitCaptured(packet: PrimitivePacket): PrimitiveSubmitResult {
     const request = this.#capture;
     this.#capture = undefined;
     if (request === undefined) return this.#submit(packet, null);
@@ -1675,7 +1825,9 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
     if (packet.generation !== this.#generation) {
       return Object.freeze({ status: 'stale-generation' });
     }
-    if (this.#needsPendingGroup(packet) || this.#needsTrims(packet)) {
+    // V135-K2: a paint set is asked for beside the groups and the trims the packet waits for.
+    const waitsForPaint = this.#needsLayerPaint(packet);
+    if (this.#needsPendingGroup(packet) || this.#needsTrims(packet) || waitsForPaint) {
       return Object.freeze({ status: 'not-ready' });
     }
 
@@ -3205,15 +3357,7 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
     // the effect pipeline exists, so their bounds may reach past the target (E41-K2), up to the
     // device's texture limit; other layers stay inside the target (E25-K5).
     const maximum = safeLimit(this.#device.limits.maxTextureDimension2D, 0);
-    const shifted: boolean[] = new Array<boolean>(count).fill(false);
-    for (let index = count - 1; index >= 0; index -= 1) {
-      const layer = layers[index]!;
-      const parent = layer.parent;
-      shifted[index] =
-        this.#effect !== null &&
-        (layer.effect !== undefined ||
-          (Number.isSafeInteger(parent) && parent > index && parent < count && shifted[parent]!));
-    }
+    const shifted = shiftedLayers(layers, this.#effect !== null);
     layers.forEach((layer, index) => {
       const bound = layer.bound;
       const free = shifted[index]!;
@@ -3877,6 +4021,7 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
     // E41 U5b: E25's draw set; layers in or of an effect root draw with the shifted one.
     const e25: LayerDrawPipelines = Object.freeze({
       ...pipelines,
+      ...(this.#layerPaint['layer-paint'] ?? NO_LAYER_PAINT),
       analytic: this.#pipeline,
       stencil: this.#mesh?.stencil ?? null,
       trims: this.#trims.plain ?? null,
@@ -3892,6 +4037,7 @@ class NativePrimitiveScene implements WebGpuPrimitiveScenePort {
         ? null
         : Object.freeze({
             ...this.#effect.shifted,
+            ...(this.#layerPaint['effect-paint'] ?? NO_LAYER_PAINT),
             trims: this.#trims.shifted ?? null,
             blendComposite: this.#blend?.shifted ?? null,
             blendCompositeClip: this.#blend?.clipShifted ?? null,
@@ -6174,6 +6320,51 @@ export function createNativePrimitiveSceneCreation(
         });
         notifySettled('trim');
       };
+      // V135-K1 and K4: a set's modules, layouts and pipelines; a failure keeps none of them.
+      const requestLayerPaint = async (
+        group: LayerPaintGroup,
+        { clip, paint, layer }: LayerPaintBase,
+      ) => {
+        const setTracked: string[] = [];
+        const keys: PipelineCacheKey[] = [];
+        const trackSet = (id: string, descriptor: ResourceDescriptor) => {
+          track(id, descriptor);
+          setTracked.push(id);
+        };
+        let set: LayerPaintSet | null;
+        try {
+          set = await createLayerPaintSet(
+            device,
+            cache,
+            format,
+            sampleCount,
+            stencil,
+            prefix,
+            trackSet,
+            keys,
+            group === 'effect-paint',
+            { analytic: bindGroupLayout, mesh, clip, paint, layer },
+          );
+          if (disposed) return;
+          for (const name of set.names) {
+            trackSet(`${prefix}/${name}`, { category: 'render-pipeline' });
+          }
+        } catch {
+          if (disposed) return;
+          set = null;
+          for (const key of keys) cache.evict(key);
+          for (const id of setTracked) {
+            tracked.delete(id);
+            try {
+              resources.release(id);
+            } catch {
+              // Accounting cleanup is best effort.
+            }
+          }
+        }
+        scene!.settleLayerPaint(group, set);
+        notifySettled(group);
+      };
       scene = new NativePrimitiveScene(
         device,
         context,
@@ -6202,6 +6393,8 @@ export function createNativePrimitiveSceneCreation(
         DEFERRED_PIPELINE_GROUPS.filter((group) => options[`${group}Pipeline`] === true),
         {},
         (shifted, plain) => void requestTrims(shifted, plain),
+        {},
+        (group, base) => void requestLayerPaint(group, base),
       );
       // The scene owns the buffers now; it shares the cache and `tracked` with the groups below.
       vertexBuffer = undefined;
@@ -6605,13 +6798,16 @@ export function createNativePrimitiveSceneCreation(
     // paint variants and never on the frame path. A failure, or an adapter with fewer than 4
     // bind groups, leaves them unavailable, and the content of isolated containers is then not
     // drawn (fail closed; the U3 record's departure).
+    // V135-K1: a staged scene asks for the paint variants when a packet needs them.
     let layer: LayerPipelineState | null = null;
+    const layerPaint: LayerPaintSets = {};
     if (
       options.layerPipeline === true &&
       !disposed &&
       safeLimit(device.limits.maxBindGroups, 0) >= LAYER_REQUIRED_BIND_GROUPS
     ) {
       const layerTracked: string[] = [];
+      const layerPaintKeys: PipelineCacheKey[] = [];
       const trackLayer = (id: string, descriptor: ResourceDescriptor) => {
         track(id, descriptor);
         layerTracked.push(id);
@@ -6669,14 +6865,14 @@ export function createNativePrimitiveSceneCreation(
               ),
             ),
           );
-        const analyticVariant = async (
-          kind: 'clip' | 'paint' | 'paint-clip',
-          code: string,
-          groups: GPUBindGroupLayout[],
-        ) => {
-          const shader = module(`layer-${kind}-shader`, code);
-          const pipelineLayout = layout(`layer-${kind}-pipeline-layout`, groups);
-          return pipelineCache!.getOrCreate(layerVariantBaseKey(analyticKey, kind), () =>
+        const createAnalyticClip = async (clipLayout: GPUBindGroupLayout) => {
+          const shader = module('layer-clip-shader', PRIMITIVE_ANALYTIC_CLIP_LAYER_SHADER);
+          const pipelineLayout = layout('layer-clip-pipeline-layout', [
+            bindGroupLayout,
+            clipLayout,
+            emptyLayout,
+          ]);
+          return pipelineCache!.getOrCreate(layerVariantBaseKey(analyticKey, 'clip'), () =>
             device.createRenderPipelineAsync(
               variantDescriptor(
                 createPrimitivePipelineDescriptor(
@@ -6686,19 +6882,19 @@ export function createNativePrimitiveSceneCreation(
                   sampleCount,
                   stencil,
                 ),
-                `${kind === 'clip' ? '+clip-v0' : kind === 'paint' ? '+paint-v3' : '+paint-v3+clip-v0'}${LAYER_VARIANT_SUFFIX}`,
+                `+clip-v0${LAYER_VARIANT_SUFFIX}`,
               ),
             ),
           );
         };
         const meshVariants = async (
-          kind: LayerVariantBase,
+          kind: 'plain' | 'clip',
           code: string,
           groups: GPUBindGroupLayout[],
         ) => {
           const shader = module(`mesh-layer-${kind}-shader`, code);
           const pipelineLayout = layout(`mesh-layer-${kind}-pipeline-layout`, groups);
-          const suffix = `${kind === 'plain' ? '' : kind === 'clip' ? '+clip-v0' : kind === 'paint' ? '+paint-v3' : '+paint-v3+clip-v0'}${LAYER_VARIANT_SUFFIX}`;
+          const suffix = `${kind === 'plain' ? '' : '+clip-v0'}${LAYER_VARIANT_SUFFIX}`;
           const variant = (meshKind: MeshPipelineKind) =>
             pipelineCache!.getOrCreate(
               layerVariantBaseKey(meshPipelineKey(format, sampleCount, meshKind), kind),
@@ -6722,41 +6918,9 @@ export function createNativePrimitiveSceneCreation(
             createMeshCoverPipelines(variant),
           ]);
         };
-        const {
-          composite,
-          analyticClip,
-          analyticPaint,
-          analyticPaintClip,
-          meshPlain,
-          meshClip,
-          meshPaint,
-          meshPaintClip,
-        } = await allNamed({
+        const { composite, analyticClip, meshPlain, meshClip, paintSet } = await allNamed({
           composite: createComposite(),
-          analyticClip:
-            clip === null
-              ? null
-              : analyticVariant('clip', PRIMITIVE_ANALYTIC_CLIP_LAYER_SHADER, [
-                  bindGroupLayout,
-                  clip.bindGroupLayout,
-                  emptyLayout,
-                ]),
-          analyticPaint:
-            paint === null
-              ? null
-              : analyticVariant('paint', PRIMITIVE_ANALYTIC_PAINT_LAYER_SHADER, [
-                  bindGroupLayout,
-                  emptyLayout,
-                  paint.bindGroupLayout,
-                ]),
-          analyticPaintClip:
-            paint === null || clip === null || paint.analyticClip === null
-              ? null
-              : analyticVariant('paint-clip', PRIMITIVE_ANALYTIC_PAINT_CLIP_LAYER_SHADER, [
-                  bindGroupLayout,
-                  clip.bindGroupLayout,
-                  paint.bindGroupLayout,
-                ]),
+          analyticClip: clip === null ? null : createAnalyticClip(clip.bindGroupLayout),
           meshPlain:
             mesh === null
               ? null
@@ -6773,24 +6937,29 @@ export function createNativePrimitiveSceneCreation(
                   clip.bindGroupLayout,
                   emptyLayout,
                 ]),
-          meshPaint:
-            mesh === null || paint?.mesh == null
+          paintSet:
+            paint === null || settled !== undefined
               ? null
-              : meshVariants('paint', MESH_FILL_PAINT_LAYER_SHADER, [
-                  mesh.bindGroupLayout,
-                  emptyLayout,
-                  paint.bindGroupLayout,
-                ]),
-          meshPaintClip:
-            mesh === null || paint?.meshClip == null || clip === null
-              ? null
-              : meshVariants('paint-clip', MESH_FILL_PAINT_CLIP_LAYER_SHADER, [
-                  mesh.bindGroupLayout,
-                  clip.bindGroupLayout,
-                  paint.bindGroupLayout,
-                ]),
+              : createLayerPaintSet(
+                  device,
+                  pipelineCache,
+                  format,
+                  sampleCount,
+                  stencil,
+                  prefix,
+                  trackLayer,
+                  layerPaintKeys,
+                  false,
+                  {
+                    analytic: bindGroupLayout,
+                    mesh,
+                    clip,
+                    paint,
+                    layer: { bindGroupLayout: layerBindGroupLayout, emptyLayout },
+                  },
+                ),
         });
-        const meshNames = (kind: LayerVariantBase) => [
+        const meshNames = (kind: 'plain' | 'clip') => [
           `mesh-layer-${kind}`,
           `mesh-joint-layer-${kind}`,
           ...MESH_COVER_NAMES.map((rule) => `mesh-cover-${rule}-layer-${kind}`),
@@ -6798,14 +6967,13 @@ export function createNativePrimitiveSceneCreation(
         for (const name of [
           'layer-composite',
           ...(analyticClip === null ? [] : ['layer-clip']),
-          ...(analyticPaint === null ? [] : ['layer-paint']),
-          ...(analyticPaintClip === null ? [] : ['layer-paint-clip']),
           ...(meshPlain === null ? [] : meshNames('plain')),
           ...(meshClip === null ? [] : meshNames('clip')),
-          ...(meshPaint === null ? [] : meshNames('paint')),
-          ...(meshPaintClip === null ? [] : meshNames('paint-clip')),
         ]) {
           trackLayer(`${prefix}/${name}-pipeline`, { category: 'render-pipeline' });
+        }
+        for (const name of paintSet?.names ?? []) {
+          trackLayer(`${prefix}/${name}`, { category: 'render-pipeline' });
         }
         layer = Object.freeze({
           bindGroupLayout: layerBindGroupLayout,
@@ -6814,28 +6982,20 @@ export function createNativePrimitiveSceneCreation(
           emptyLayout,
           composite,
           analyticClip,
-          analyticPaint,
-          analyticPaintClip,
           mesh: meshPlain?.[0] ?? null,
           meshJoint: meshPlain?.[1] ?? null,
           meshClip: meshClip?.[0] ?? null,
           meshJointClip: meshClip?.[1] ?? null,
-          meshPaint: meshPaint?.[0] ?? null,
-          meshJointPaint: meshPaint?.[1] ?? null,
-          meshPaintClip: meshPaintClip?.[0] ?? null,
-          meshJointPaintClip: meshPaintClip?.[1] ?? null,
           meshCover: meshPlain?.[2] ?? null,
           meshCoverClip: meshClip?.[2] ?? null,
-          meshCoverPaint: meshPaint?.[2] ?? null,
-          meshCoverPaintClip: meshPaintClip?.[2] ?? null,
         });
+        if (paintSet !== null) layerPaint['layer-paint'] = paintSet;
       } catch {
         // The E22-K5 rule: no layer variant this attempt cached outlives the failure.
         pipelineCache?.evict(layerCompositePipelineKey(format, sampleCount, stencil));
-        for (const kind of ['clip', 'paint', 'paint-clip'] as const) {
-          pipelineCache?.evict(layerVariantBaseKey(analyticKey, kind));
-        }
-        for (const kind of ['plain', 'clip', 'paint', 'paint-clip'] as const) {
+        for (const key of layerPaintKeys) pipelineCache?.evict(key);
+        pipelineCache?.evict(layerVariantBaseKey(analyticKey, 'clip'));
+        for (const kind of ['plain', 'clip'] as const) {
           for (const meshKind of MESH_PIPELINE_KINDS) {
             pipelineCache?.evict(
               layerVariantBaseKey(meshPipelineKey(format, sampleCount, meshKind), kind),
@@ -6972,7 +7132,7 @@ export function createNativePrimitiveSceneCreation(
           code: EFFECT_SHADER,
         });
         trackEffect(`${prefix}/effect-shader`, { category: 'shader-module' });
-        const [passes, shifted] = await Promise.all([
+        const [passes, shifted, paintSet] = await Promise.all([
           createEach(EFFECT_PASS_KINDS, (kind) =>
             pipelineCache!.getOrCreate(effectPipelineKey(format, kind), () =>
               device.createRenderPipelineAsync(
@@ -6993,17 +7153,30 @@ export function createNativePrimitiveSceneCreation(
               analytic: bindGroupLayout,
               mesh: mesh?.bindGroupLayout ?? null,
               clip: clip?.bindGroupLayout ?? null,
-              paint: paint?.bindGroupLayout ?? null,
               text: text?.bindGroupLayout ?? null,
             },
             layer,
             text,
           ),
+          paint === null || settled !== undefined
+            ? null
+            : createLayerPaintSet(
+                device,
+                pipelineCache,
+                format,
+                sampleCount,
+                stencil,
+                prefix,
+                trackEffect,
+                shiftedKeys,
+                true,
+                { analytic: bindGroupLayout, mesh, clip, paint, layer },
+              ),
         ]);
         for (const kind of EFFECT_PASS_KINDS) {
           trackEffect(`${prefix}/effect-${kind}-pipeline`, { category: 'render-pipeline' });
         }
-        for (const name of shifted.names) {
+        for (const name of [...shifted.names, ...(paintSet?.names ?? [])]) {
           trackEffect(`${prefix}/${name}`, { category: 'render-pipeline' });
         }
         const pipelines = new Map<EffectPassKind, GPURenderPipeline>(
@@ -7015,6 +7188,7 @@ export function createNativePrimitiveSceneCreation(
           shifted,
           compositeClip: shifted.targetCompositeClip,
         });
+        if (paintSet !== null) layerPaint['effect-paint'] = paintSet;
       } catch {
         // The E22-K5 rule: no effect pipeline this attempt cached outlives the failure.
         for (const kind of EFFECT_PASS_KINDS) pipelineCache?.evict(effectPipelineKey(format, kind));
@@ -7198,6 +7372,8 @@ export function createNativePrimitiveSceneCreation(
       blend,
       [],
       trims,
+      null,
+      layerPaint,
     );
     vertexBuffer = undefined;
     indexBuffer = undefined;
@@ -7211,10 +7387,10 @@ export function createNativePrimitiveSceneCreation(
       if (staged === undefined || disposed) releasePending();
       else {
         // V64-K1: no group stays pending, or the frames that need it would be held for good.
-        for (const group of [...scene!.pendingPipelineGroups]) {
+        // The trims and the paint sets have their own requests, which always settle.
+        for (const group of DEFERRED_PIPELINE_GROUPS) {
           if (disposed) break;
-          // The trims have their own request, which always settles.
-          if (group === 'trim') continue;
+          if (!scene!.pendingPipelineGroups.has(group)) continue;
           scene!.settlePipelineGroup(group, {});
           notifySettled(group);
         }
@@ -7310,6 +7486,140 @@ const MESH_COVER_NAMES: readonly string[] = Object.freeze([
 ]);
 
 /**
+ * V135-K1: the paint variants of E25's layer variants, or of E41's shifted ones. One exists
+ * exactly when the main paint variant it is made from does. As in `createShiftedLayerPipelines`,
+ * each key goes to `keys` before its pipeline is created, and the caller tracks the pipelines by
+ * `names`.
+ */
+async function createLayerPaintSet(
+  device: GPUDevice,
+  pipelineCache: PipelineCache<GPURenderPipeline>,
+  format: PrimitiveTargetFormat,
+  sampleCount: 1 | 4,
+  stencil: boolean,
+  prefix: string,
+  track: (id: string, descriptor: ResourceDescriptor) => void,
+  keys: PipelineCacheKey[],
+  shifted: boolean,
+  base: Readonly<{
+    analytic: GPUBindGroupLayout;
+    mesh: MeshPipelineState | null;
+    clip: ClipPipelineState | null;
+    paint: PaintPipelineState;
+    layer: Pick<LayerPipelineState, 'bindGroupLayout' | 'emptyLayout'>;
+  }>,
+): Promise<LayerPaintSet> {
+  const { mesh, clip, paint, layer } = base;
+  const names: string[] = [];
+  let modules = 0;
+  /** One module and layout, and the pipeline of each descriptor over them that is asked for. */
+  const variant = (
+    source: 'analytic' | 'mesh',
+    kind: 'paint' | 'paint-clip',
+    code: string,
+    group0: GPUBindGroupLayout,
+  ) => {
+    const name = `${
+      source === 'analytic'
+        ? shifted
+          ? 'shifted'
+          : 'layer'
+        : shifted
+          ? 'shifted-mesh'
+          : 'mesh-layer'
+    }-${kind}`;
+    const shader = device.createShaderModule({ label: `${prefix}/${name}-shader`, code });
+    track(`${prefix}/${name}-shader`, { category: 'shader-module' });
+    modules += 1;
+    const layout = device.createPipelineLayout({
+      label: `${prefix}/${name}-pipeline-layout`,
+      bindGroupLayouts: [
+        group0,
+        kind === 'paint' ? layer.emptyLayout : clip!.bindGroupLayout,
+        paint.bindGroupLayout,
+        layer.bindGroupLayout,
+      ],
+    });
+    track(`${prefix}/${name}-pipeline-layout`, { category: 'pipeline-layout' });
+    const suffix = `${kind === 'paint' ? '+paint-v3' : '+paint-v3+clip-v0'}${LAYER_VARIANT_SUFFIX}${shifted ? SHIFTED_LAYER_VARIANT_SUFFIX : ''}`;
+    return (
+      part: string,
+      mainKey: PipelineCacheKey,
+      descriptor: (
+        shader: GPUShaderModule,
+        layout: GPUPipelineLayout,
+      ) => GPURenderPipelineDescriptor,
+    ) => {
+      const key = shifted
+        ? shiftedLayerVariantKey(
+            kind === 'paint' ? paintVariantKey(mainKey) : paintClipVariantKey(mainKey),
+          )
+        : layerVariantBaseKey(mainKey, kind);
+      keys.push(key);
+      names.push(`${name}${part}-pipeline`);
+      return pipelineCache.getOrCreate(key, () =>
+        device.createRenderPipelineAsync(variantDescriptor(descriptor(shader, layout), suffix)),
+      );
+    };
+  };
+  const analytic = async (kind: 'paint' | 'paint-clip', code: string) =>
+    variant(
+      'analytic',
+      kind,
+      code,
+      base.analytic,
+    )('', primitivePipelineKey(format, sampleCount, stencil), (shader, layout) =>
+      createPrimitivePipelineDescriptor(shader, layout, format, sampleCount, stencil),
+    );
+  const meshes = async (kind: 'paint' | 'paint-clip', code: string) => {
+    const create = variant('mesh', kind, code, mesh!.bindGroupLayout);
+    const pipeline = (meshKind: MeshPipelineKind) =>
+      create(`-${meshKind}`, meshPipelineKey(format, sampleCount, meshKind), (shader, layout) =>
+        createMeshPipelineDescriptor(shader, layout, format, sampleCount, meshKind),
+      );
+    return Promise.all([pipeline('fill'), pipeline('joint'), createMeshCoverPipelines(pipeline)]);
+  };
+  const { analyticPaint, analyticPaintClip, meshPaint, meshPaintClip } = await allNamed({
+    analyticPaint: analytic(
+      'paint',
+      shifted ? PRIMITIVE_ANALYTIC_PAINT_SHIFTED_SHADER : PRIMITIVE_ANALYTIC_PAINT_LAYER_SHADER,
+    ),
+    analyticPaintClip:
+      clip === null || paint.analyticClip === null
+        ? null
+        : analytic(
+            'paint-clip',
+            shifted
+              ? PRIMITIVE_ANALYTIC_PAINT_CLIP_SHIFTED_SHADER
+              : PRIMITIVE_ANALYTIC_PAINT_CLIP_LAYER_SHADER,
+          ),
+    meshPaint:
+      mesh === null || paint.mesh === null
+        ? null
+        : meshes('paint', shifted ? MESH_FILL_PAINT_SHIFTED_SHADER : MESH_FILL_PAINT_LAYER_SHADER),
+    meshPaintClip:
+      mesh === null || clip === null || paint.meshClip === null
+        ? null
+        : meshes(
+            'paint-clip',
+            shifted ? MESH_FILL_PAINT_CLIP_SHIFTED_SHADER : MESH_FILL_PAINT_CLIP_LAYER_SHADER,
+          ),
+  });
+  return Object.freeze({
+    analyticPaint,
+    analyticPaintClip,
+    meshPaint: meshPaint?.[0] ?? null,
+    meshJointPaint: meshPaint?.[1] ?? null,
+    meshPaintClip: meshPaintClip?.[0] ?? null,
+    meshJointPaintClip: meshPaintClip?.[1] ?? null,
+    meshCoverPaint: meshPaint?.[2] ?? null,
+    meshCoverPaintClip: meshPaintClip?.[2] ?? null,
+    modules,
+    names,
+  });
+}
+
+/**
  * E41 U5b: the shifted layer variants (shifted-layer-pipeline.ts). A variant exists exactly when
  * E25's layer variant does, plus the plain analytic one and, with the mesh path, the stencil
  * pass pipelines over the plain mesh module. Each pipeline's key goes to `keys` before it is
@@ -7329,7 +7639,6 @@ async function createShiftedLayerPipelines(
     analytic: GPUBindGroupLayout;
     mesh: GPUBindGroupLayout | null;
     clip: GPUBindGroupLayout | null;
-    paint: GPUBindGroupLayout | null;
     text: GPUBindGroupLayout | null;
   }>,
   layer: LayerPipelineState,
@@ -7361,16 +7670,10 @@ async function createShiftedLayerPipelines(
     names.push(name);
     return pipelineCache.getOrCreate(key, () => device.createRenderPipelineAsync(descriptor()));
   };
-  const suffix = (kind: LayerVariantBase) =>
-    `${kind === 'plain' ? '' : kind === 'clip' ? '+clip-v0' : kind === 'paint' ? '+paint-v3' : '+paint-v3+clip-v0'}${LAYER_VARIANT_SUFFIX}${SHIFTED_LAYER_VARIANT_SUFFIX}`;
-  const baseKey = (key: PipelineCacheKey, kind: LayerVariantBase) =>
-    kind === 'plain'
-      ? key
-      : kind === 'clip'
-        ? clipVariantKey(key)
-        : kind === 'paint'
-          ? paintVariantKey(key)
-          : paintClipVariantKey(key);
+  const suffix = (kind: 'plain' | 'clip') =>
+    `${kind === 'plain' ? '' : '+clip-v0'}${LAYER_VARIANT_SUFFIX}${SHIFTED_LAYER_VARIANT_SUFFIX}`;
+  const baseKey = (key: PipelineCacheKey, kind: 'plain' | 'clip') =>
+    kind === 'plain' ? key : clipVariantKey(key);
 
   const compositeLayout = pipelineLayout('shifted-composite-pipeline-layout', [
     layer.compositeBindGroupLayout,
@@ -7424,10 +7727,10 @@ async function createShiftedLayerPipelines(
     );
   };
 
-  const { analytic: analyticLayout, mesh: meshLayout, clip, paint } = layouts;
+  const { analytic: analyticLayout, mesh: meshLayout, clip } = layouts;
   const analyticKey = primitivePipelineKey(format, sampleCount, stencil);
   const analyticVariant = async (
-    kind: LayerVariantBase,
+    kind: 'plain' | 'clip',
     code: string,
     groups: GPUBindGroupLayout[],
   ) => {
@@ -7444,7 +7747,7 @@ async function createShiftedLayerPipelines(
     );
   };
   const meshVariants = async (
-    kind: LayerVariantBase,
+    kind: 'plain' | 'clip',
     code: string,
     groups: GPUBindGroupLayout[],
   ) => {
@@ -7516,12 +7819,8 @@ async function createShiftedLayerPipelines(
     compositeClip,
     analytic,
     analyticClip,
-    analyticPaint,
-    analyticPaintClip,
     meshPlain,
     meshClip,
-    meshPaint,
-    meshPaintClip,
     textPlain,
     textClip,
   } = await allNamed({
@@ -7541,22 +7840,6 @@ async function createShiftedLayerPipelines(
             clip!,
             empty,
           ]),
-    analyticPaint:
-      layer.analyticPaint === null
-        ? null
-        : analyticVariant('paint', PRIMITIVE_ANALYTIC_PAINT_SHIFTED_SHADER, [
-            analyticLayout,
-            empty,
-            paint!,
-          ]),
-    analyticPaintClip:
-      layer.analyticPaintClip === null
-        ? null
-        : analyticVariant('paint-clip', PRIMITIVE_ANALYTIC_PAINT_CLIP_SHIFTED_SHADER, [
-            analyticLayout,
-            clip!,
-            paint!,
-          ]),
     meshPlain:
       layer.mesh === null || meshLayout === null
         ? null
@@ -7565,18 +7848,6 @@ async function createShiftedLayerPipelines(
       layer.meshClip === null
         ? null
         : meshVariants('clip', MESH_FILL_CLIP_SHIFTED_SHADER, [meshLayout!, clip!, empty]),
-    meshPaint:
-      layer.meshPaint === null
-        ? null
-        : meshVariants('paint', MESH_FILL_PAINT_SHIFTED_SHADER, [meshLayout!, empty, paint!]),
-    meshPaintClip:
-      layer.meshPaintClip === null
-        ? null
-        : meshVariants('paint-clip', MESH_FILL_PAINT_CLIP_SHIFTED_SHADER, [
-            meshLayout!,
-            clip!,
-            paint!,
-          ]),
     textPlain: text?.layer == null ? null : textVariant('layer'),
     textClip: text?.clipLayer == null ? null : textVariant('clip-layer'),
   });
@@ -7587,20 +7858,12 @@ async function createShiftedLayerPipelines(
     targetCompositeClip,
     analytic,
     analyticClip,
-    analyticPaint,
-    analyticPaintClip,
     mesh: meshPlain?.fill ?? null,
     meshJoint: meshPlain?.joint ?? null,
     meshClip: meshClip?.fill ?? null,
     meshJointClip: meshClip?.joint ?? null,
-    meshPaint: meshPaint?.fill ?? null,
-    meshJointPaint: meshPaint?.joint ?? null,
-    meshPaintClip: meshPaintClip?.fill ?? null,
-    meshJointPaintClip: meshPaintClip?.joint ?? null,
     meshCover: meshPlain?.cover ?? null,
     meshCoverClip: meshClip?.cover ?? null,
-    meshCoverPaint: meshPaint?.cover ?? null,
-    meshCoverPaintClip: meshPaintClip?.cover ?? null,
     stencil: meshPlain?.stencil ?? null,
     stencilSource: meshPlain?.source ?? null,
     text: textPlain,

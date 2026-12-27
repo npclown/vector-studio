@@ -46,6 +46,8 @@ SCENES = {
     "glass-over-glass",
     "glass-turned",
     "gradient-hard-stop",
+    "gradients-angular",
+    "gradients-diamond",
     "gradients-linear",
     "gradients-radial-stroke",
     "images",
@@ -62,9 +64,12 @@ SCENES = {
 PIXEL_LIMIT = 8
 PIXEL_LIMITS = {
     "text": 16,
+    "text-list": 16,
     "images": 16,
     "cropped-images": 16,
     "flipped-content": 16,
+    "gradients-angular": 16,
+    "gradients-diamond": 16,
     "inside-stroke-over-fill": 64,
 }
 REACH = {"glass-turned": 5}

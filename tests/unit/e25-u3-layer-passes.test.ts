@@ -249,8 +249,6 @@ describe('E25 U3 pipeline creation', () => {
     expect(fixture.pipelineLabels.slice(50, 90)).toEqual([
       composite,
       `${stencilP1}+clip-v0+layer-v0`,
-      `${stencilP1}+paint-v3+layer-v0`,
-      `${stencilP1}+paint-v3+clip-v0+layer-v0`,
       'vector-studio/p3-mesh-fill-4x+layer-v0',
       'vector-studio/p3-mesh-joint-4x+layer-v0',
       'vector-studio/p3-mesh-cover-nonzero-4x+layer-v0',
@@ -269,6 +267,8 @@ describe('E25 U3 pipeline creation', () => {
       'vector-studio/p3-mesh-cover-joint-fill-nonzero-4x+clip-v0+layer-v0',
       'vector-studio/p3-mesh-cover-joint-fill-evenodd-4x+clip-v0+layer-v0',
       'vector-studio/p3-mesh-cover-joint-stroke-4x+clip-v0+layer-v0',
+      `${stencilP1}+paint-v3+layer-v0`,
+      `${stencilP1}+paint-v3+clip-v0+layer-v0`,
       'vector-studio/p3-mesh-fill-4x+paint-v3+layer-v0',
       'vector-studio/p3-mesh-joint-4x+paint-v3+layer-v0',
       'vector-studio/p3-mesh-cover-nonzero-4x+paint-v3+layer-v0',

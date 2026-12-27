@@ -329,7 +329,7 @@ describe('V32-H1 image source', () => {
   });
 });
 
-describe('V32-H1 and V32-E4 decode plan', () => {
+describe('V32-H1 decode plan, which the exports share but for the alpha', () => {
   it('refuses before any decode what the caps or the declared size forbid', () => {
     expect(planDecode(asset(20000, 20000))).toEqual({ ok: false, reason: 'too-large' });
     expect(planDecode(asset(8, 8, { width: 9, height: 8 }))).toEqual({

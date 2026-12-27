@@ -78,15 +78,36 @@ export function bindingRangeOf(key: BindingKey): readonly [number, number] {
 
 const channel = (value: number) => Math.round(Math.min(1, Math.max(0, value)) * 255);
 
-/** A paint as a CSS background: a colour with its alpha, a gradient as a left-to-right ramp. */
+/**
+ * A paint as a CSS background: a colour with its alpha; a linear gradient as a left-to-right ramp,
+ * the others about the middle (V133-R2), without the paint's `transform` and `spread`.
+ */
 export function paintCss(paint: Paint): string {
   if (!isGradient(paint)) {
     return `rgba(${channel(paint.r)}, ${channel(paint.g)}, ${channel(paint.b)}, ${paint.a})`;
   }
-  const stops = paint.stops.map(
-    (stop) => `${paintCss(stop.color)} ${Math.round(stop.offset * 1000) / 10}%`,
-  );
-  return `${paint.kind === 'radial' ? 'radial-gradient(circle' : 'linear-gradient(90deg'}, ${stops.join(', ')})`;
+  const stops = (length: number) =>
+    paint.stops
+      .map((stop) => `${paintCss(stop.color)} ${Math.round(stop.offset * length * 10) / 10}%`)
+      .join(', ');
+  if (paint.kind === 'diamond') {
+    // A quarter each, from the middle to its corner: half that way is the line between the middles
+    // of the two sides, where the diamond's edge lies. Where the middle falls inside a device pixel
+    // the quarters cover it in part: below opaque ones lies their colour on the axes.
+    const below = paint.stops.every((stop) => stop.color.a === 1)
+      ? [`radial-gradient(closest-side, ${stops(100)}) no-repeat`]
+      : [];
+    const quarters = ['left top', 'right top', 'left bottom', 'right bottom'].map(
+      (corner) => `linear-gradient(to ${corner}, ${stops(50)}) ${corner} / 50% 50% no-repeat`,
+    );
+    return [...quarters, ...below].join(', ');
+  }
+  const form = {
+    linear: 'linear-gradient(90deg',
+    radial: 'radial-gradient(circle',
+    angular: 'conic-gradient(from 90deg',
+  }[paint.kind];
+  return `${form}, ${stops(100)})`;
 }
 
 const paintText = (paint: Paint) => (isGradient(paint) ? 'Gradient' : colorHex(paint));

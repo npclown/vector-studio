@@ -243,16 +243,25 @@ export type GradientSlot =
 export type GradientEditState = Readonly<{ id: string; paint: GradientSlot }>;
 
 /**
- * The `gradientOverlay` query (V91-E2), in page space: the ends of the gradient's line, its stops
- * with their points on the line, and the corners of the node's frame. A stop's handle is centred
- * `stopDistance` screen pixels from its point along the unit vector `normal`.
+ * The `gradientOverlay` query (V91-E2, V133-H4), in page space: the ends of the gradient's line, the
+ * end of its second axis (`second`), its stops, and the corners of the node's frame. A stop's
+ * `point` lies on the line; for an angular gradient on the ring, the ellipse about `start` with the
+ * conjugate half-axes `end - start` and `second - start`. A stop's handle is centred `stopDistance`
+ * screen pixels from its point along the stop's unit vector `normal`: the overlay's own `normal`,
+ * across the line, but for an angular gradient, where it points away from the centre.
  */
 export type GradientOverlay = Readonly<{
   id: string;
   kind: Gradient['kind'];
   start: PagePoint;
   end: PagePoint;
-  stops: readonly Readonly<{ offset: number; color: Color; point: PagePoint }>[];
+  second: PagePoint;
+  stops: readonly Readonly<{
+    offset: number;
+    color: Color;
+    point: PagePoint;
+    normal: PagePoint;
+  }>[];
   normal: PagePoint;
   stopDistance: number;
   box: PageCorners;

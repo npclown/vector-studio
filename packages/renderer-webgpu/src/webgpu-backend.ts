@@ -221,6 +221,8 @@ export class WebGpuBackend implements RendererLifecycle<WebGpuSurface>, Renderer
   #scenePipelineTotals = { modules: 0, pipelines: 0 };
   /** V-64 contract, V64-K3: a frame was not submitted because a pipeline group is pending. */
   #frameHeld = false;
+  /** V135-K4: the generation whose failed paint set has been reported. */
+  #layerPaintReported = 0;
   #capabilityResult: RendererCapabilityResult | undefined;
   #canvas: HTMLCanvasElement | undefined;
   #context: WebGpuCanvasContextPort | undefined;
@@ -1206,6 +1208,21 @@ export class WebGpuBackend implements RendererLifecycle<WebGpuSurface>, Renderer
       this.#emit(
         DIAGNOSTIC_CODES.PAINT_UNAVAILABLE,
         'The paint pipelines are unavailable; content with a gradient paint is not drawn.',
+        'warning',
+        generation,
+      );
+      return true;
+    }
+    if (
+      (group === 'layer-paint' || group === 'effect-paint') &&
+      scene.layerPaintFailed === true &&
+      this.#layerPaintReported !== generation
+    ) {
+      // V135-K4: once per generation, whether one set or both fail.
+      this.#layerPaintReported = generation;
+      this.#emit(
+        DIAGNOSTIC_CODES.PAINT_UNAVAILABLE,
+        'Paint pipelines are unavailable; gradients and images in layers are not drawn.',
         'warning',
         generation,
       );

@@ -69,6 +69,7 @@ import {
   withStop,
   LINE_CAP_NAMES,
   LINE_JOIN_NAMES,
+  GRADIENT_KINDS,
   PAINT_KIND_NAMES,
   SPREAD_NAMES,
   type Common,
@@ -276,7 +277,7 @@ function PaintControls({
         />
       )}
       {kind === 'image' && image !== undefined && <ImageControls paints={paints} image={image} />}
-      {(kind === 'linear' || kind === 'radial') && lead !== null && (
+      {lead !== null && kind === lead.kind && (
         <GradientControls
           prefix={prefix}
           lower={prefix.toLowerCase()}
@@ -623,17 +624,20 @@ export function GradientControls({
             }}
           />
         )}
-        <Choice
-          {...(onLeaveTextEdit === undefined ? {} : { onLeaveTextEdit })}
-          disabled={disabled}
-          label={`${prefix} spread`}
-          caption="Spread"
-          names={SPREAD_NAMES}
-          width={NARROW_FIELD}
-          value={same((gradient) => gradient.spread) as Gradient['spread'] | null}
-          options={['pad', 'reflect', 'repeat'] as const}
-          onChange={(spread) => void write(withSpread(lead, spread))}
-        />
+        {/* V133-P3: it changes nothing in an angular gradient. */}
+        {lead.kind !== 'angular' && (
+          <Choice
+            {...(onLeaveTextEdit === undefined ? {} : { onLeaveTextEdit })}
+            disabled={disabled}
+            label={`${prefix} spread`}
+            caption="Spread"
+            names={SPREAD_NAMES}
+            width={NARROW_FIELD}
+            value={same((gradient) => gradient.spread) as Gradient['spread'] | null}
+            options={['pad', 'reflect', 'repeat'] as const}
+            onChange={(spread) => void write(withSpread(lead, spread))}
+          />
+        )}
       </Row>
     </>
   );
@@ -677,7 +681,7 @@ function StrokeFields({
       <PaintControls
         prefix={prefix}
         paints={strokes.map((stroke) => stroke.color)}
-        kinds={['solid', 'linear', 'radial']}
+        kinds={['solid', ...GRADIENT_KINDS]}
         write={(paint) => paint !== null && patch({ color: paint })}
         nodes={nodes}
         editGradient={editGradient}
@@ -1081,8 +1085,8 @@ function FillRow({
         paints={[fill.paint]}
         kinds={
           image !== undefined || isImagePaint(fill.paint)
-            ? ['none', 'solid', 'linear', 'radial', 'image']
-            : ['none', 'solid', 'linear', 'radial']
+            ? ['none', 'solid', ...GRADIENT_KINDS, 'image']
+            : ['none', 'solid', ...GRADIENT_KINDS]
         }
         // "none" removes the fill (a fill always has a paint); any other kind patches its paint.
         write={(paint) =>
@@ -1155,7 +1159,7 @@ function FillSection({
         <PaintControls
           prefix="Fill"
           paints={holders.map((node) => node.fills.at(-1)?.paint ?? null)}
-          kinds={['none', 'solid', 'linear', 'radial', 'image']}
+          kinds={['none', 'solid', ...GRADIENT_KINDS, 'image']}
           write={(paint) => run(singleFillCommand(holders, paint))}
           binder={binder}
           nodes={holders}
@@ -1166,7 +1170,7 @@ function FillSection({
         <PaintControls
           prefix="Fill"
           paints={[null]}
-          kinds={['none', 'solid', 'linear', 'radial', 'image']}
+          kinds={['none', 'solid', ...GRADIENT_KINDS, 'image']}
           write={(fill) => commit({ fill })}
           binder={binder}
           nodes={holders}

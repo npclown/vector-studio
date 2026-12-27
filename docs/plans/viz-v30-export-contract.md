@@ -37,7 +37,7 @@ A `primitive` is turned into the `path` the renderer's outline functions give: a
 | mask | `clip-path` to the source's geometry with `clip-rule` = its fill rule (fill area, P4-S2); a text source or a container source covers nothing (the subtree is left out) |
 | path | `<path d>` with `fill-rule`, stroke width, cap, join, `stroke-miterlimit`, `stroke-dasharray` and `stroke-dashoffset` |
 | solid paint | `#rrggbb` with `fill-opacity` or `stroke-opacity` below 1 |
-| gradient | `<linearGradient>` (0,0 to 1,0) or `<radialGradient>` (centre 0,0, r 1), `gradientUnits="userSpaceOnUse"`, `gradientTransform` the paint's transform, `spreadMethod` |
+| gradient | `<linearGradient>` (0,0 to 1,0) or `<radialGradient>` (centre 0,0, r 1), `gradientUnits="userSpaceOnUse"`, `gradientTransform` the paint's transform, `spreadMethod`; since 2026-12-27 a marked `<pattern>` for an angular or diamond one ([V-133](viz-v133-angular-diamond-gradients-contract.md), X2) |
 | text | `<text>` per run with `font-family` (the run's font list), `font-size`, `fill`; one `<tspan x y>` per cluster; `xml:space="preserve"`; `xml:lang` |
 
 Numbers are written with at most 4 decimals. Text stays live text: the file names the fonts and a viewer without them substitutes.
@@ -46,7 +46,7 @@ Numbers are written with at most 4 decimals. Text stays live text: the file name
 
 **V30-P1 function.** `exportPng(editor, { ids?, scale? })` returns a `Promise<Blob | null>`: null when `exportScene` is null. `scale` is in (0, 16], default 1; the image is `ceil(width × scale) × ceil(height × scale)` pixels. A scale outside the range, or an image above 16,384 px on a side or 2^27 pixels, rejects with a `RangeError` (the panel shows `Image too large at <scale>x`).
 
-**V30-P2 painter.** The image is painted from the export scene with the browser's Canvas 2D on a transparent background, in the main document, so the fonts the text layout port registered draw as on the canvas. Isolated opacity paints a layer and composites it once; rect clips and masks are `clip()` paths; a gradient paints its shape into a layer and fills the layer `source-in` with the gradient under the paint's transform; `reflect` and `repeat` spreads repeat the stops over the shape's extent (canvas gradients only pad).
+**V30-P2 painter.** The image is painted from the export scene with the browser's Canvas 2D on a transparent background, in the main document, so the fonts the text layout port registered draw as on the canvas. Isolated opacity paints a layer and composites it once; rect clips and masks are `clip()` paths; a gradient paints its shape into a layer and fills the layer `source-in` with the gradient under the paint's transform; `reflect` and `repeat` spreads repeat the stops over the shape's extent (canvas gradients only pad). Angular and diamond gradients: [V-133](viz-v133-angular-diamond-gradients-contract.md), X1.
 
 ## 4. UI (`ui`)
 
