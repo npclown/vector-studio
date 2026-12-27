@@ -1763,7 +1763,7 @@ Dated append. E3-U5 is the reference run of section 9.1, after the freeze of sec
 
 ### 19.1 The GPU model check on the named subset
 
-The spec now reads back, after the non-corpus cases of section 16.2, the named subset of section 7.1. That is the named rows of E3-C1, E3-C3, E3-C5, E3-C9 and E3-C12 at every transform and pair. E3-C6 is added for the clip readback. The subset holds 13,364 corpus cases, drawn in chunks of 64. Joint cases of E3-C9 are drawn with their partner, as the measurement draws them.
+The spec now reads back, after the non-corpus cases of section 16.2, the named subset of section 7.1. That is the named rows of E3-C1, E3-C3, E3-C5, E3-C9 and E3-C12 at every transform and pair. E3-C6 is added for the clip readback. The subset holds 13,364 corpus cases, drawn in chunks of 64. Joint cases of E3-C9 are drawn with their partner, as the measurement draws them. Since 2026-12-27 a chunk's draws go to the page in calls of at most 250,000 points, because Chrome 159 refuses answers that are too large (750,000 points returned, 1,000,000 refused) ([V-139 record](../evidence/v139/record.md)); the cases and checks are the same.
 
 - **Clip readback (E3-Q11 (a)).** For a draw that the GPU clips, the page also rasterizes the mesh at `meshPositionNdc` into an `r32uint` target of the frame's size, with one sample at each pixel centre. It returns the coverage of a 4 px strip along the viewport edge.
   - `clipCheck` requires the GPU to cover a centre exactly when `M*` contains it. This applies to centres farther than `β_c` plus the snapping residual from every boundary candidate of `M*` and from every edge of a clipped triangle. The snapping residual is `√2·2^-5` px, Vulkan's minimum of 4 subpixel bits, E3-Q7 (a).

@@ -2,7 +2,8 @@ import type { GradientOverlay, PagePoint, RenderCamera } from '@vector-studio/ed
 import type { HandleCursor } from './m2-geometry';
 
 // V-91 contract (docs/plans/viz-v91-gradient-handles-contract.md), V91-U1: gradient edit mode's
-// overlay: the layer's box, the gradient's line with its ends, and a square for each stop.
+// overlay: the layer's box, the gradient's line with its ends, and a square for each stop; for an
+// angular gradient (V133-H7) the ring its stops lie around too.
 
 const BLUE = '#1e78ff';
 /** The pick radius of the select tool in the mode (V91-T1), in CSS px. */
@@ -10,8 +11,8 @@ const PICK_PX = 8;
 
 /** Where the square of a stop is centred, in page space. */
 const stopHandle = (
-  { normal, stopDistance }: GradientOverlay,
-  { point }: GradientOverlay['stops'][number],
+  { stopDistance }: GradientOverlay,
+  { point, normal }: GradientOverlay['stops'][number],
   zoom: number,
 ): PagePoint => ({
   x: point.x + (normal.x * stopDistance) / zoom,
@@ -35,6 +36,19 @@ export function gradientCursorAt(
     return (index < 2 ? Math.hypot(dx, dy) : Math.max(dx, dy)) <= PICK_PX / zoom;
   });
   return over ? { kind: 'move', angle: 0 } : null;
+}
+
+/** The ellipse about `centre` through the ends `a` and `b` of two conjugate half-axes, from `a`. */
+function ringPath(centre: PagePoint, a: PagePoint, b: PagePoint): string {
+  const [ax, ay, bx, by] = [a.x - centre.x, a.y - centre.y, b.x - centre.x, b.y - centre.y];
+  // The singular values and the first axis of the matrix with the columns `a` and `b`.
+  const [sum, difference] = [Math.hypot(ax + by, ay - bx) / 2, Math.hypot(ax - by, ay + bx) / 2];
+  const turn = (Math.atan2(ay + bx, ax - by) + Math.atan2(ay - bx, ax + by)) / 2;
+  const radii = `${sum + difference} ${Math.abs(sum - difference)} ${(turn * 180) / Math.PI}`;
+  const sweep = ax * by - ay * bx < 0 ? 0 : 1;
+  // Quarters: half an ellipse in one arc leaves its centre to rounding.
+  const to = (x: number, y: number) => `A${radii} 0 ${sweep} ${centre.x + x} ${centre.y + y}`;
+  return `M${a.x} ${a.y}${to(bx, by)}${to(-ax, -ay)}${to(-bx, -by)}${to(ax, ay)}`;
 }
 
 export function GradientShapes({
@@ -66,6 +80,7 @@ export function GradientShapes({
   const outline = box.map(({ x, y }) => `${x},${y}`).join(' ');
   const lines = [
     `M${start.x} ${start.y}L${end.x} ${end.y}`,
+    ...(overlay.kind === 'angular' ? [ringPath(start, end, screen(overlay.second))] : []),
     ...stops.map(({ foot, at }) => `M${foot.x} ${foot.y}L${at.x} ${at.y}`),
   ].join('');
   return (

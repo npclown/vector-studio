@@ -1,0 +1,87 @@
+// V-137 probe: where the 117 of V77-A5 comes from. Run from the repository root after `pnpm build`:
+//   node <this file> [chromium executable]   (without it: headed Chrome and Edge)
+// Reads only its own pages, sends no key, writes cover-probe.json next to itself.
+import { createRequire } from 'node:module';
+import { spawn } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const require = createRequire(path.join(process.cwd(), 'package.json'));
+const { chromium } = require('@playwright/test');
+const executablePath = process.argv[2];
+const PORT = 4197;
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+const IMAGE = { key: createHash('sha256').update(Buffer.from(PNG, 'base64')).digest('hex'), mimeType: 'image/png', width: 1, height: 1, data: PNG };
+const LINE = 'linear-gradient(to top right, transparent calc(50% - 1px), #767676 calc(50% - 1px), #767676 calc(50% + 1px), transparent calc(50% + 1px))';
+const box = (id, top, background, border = '1px solid #767676') =>
+  `<div id="${id}" style="position:absolute;left:20px;top:${top}px;box-sizing:border-box;width:46px;height:18px;border:${border};background:${background}"></div>`;
+const PLAIN = [
+  ['cover', 20, `${LINE}, #fff`], ['cover-fraction', 60.4, `${LINE}, #fff`],
+  ['line-without-border', 100, `${LINE}, #fff`, '0'], ['border-without-line', 140, '#fff'],
+  ['flat', 180, '#767676', '0'], ['flat-gradient', 220, 'linear-gradient(#767676, #767676)', '0'],
+  ['wide-gradient', 260, 'linear-gradient(to right, #767676 0, #767676 50%, #fff 50%), #fff', '0'],
+];
+/** Counts of the dark values, and where those below 118 lie. */
+const values = (page, png) => page.evaluate(async (data) => {
+  const bitmap = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (c) => c.charCodeAt(0))]));
+  const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d');
+  context.drawImage(bitmap, 0, 0);
+  const p = context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+  const counts = {}, low = [];
+  for (let i = 0; i < p.length; i += 4) {
+    const v = Math.max(p[i], p[i + 1], p[i + 2]);
+    if (v < 124) counts[v] = (counts[v] ?? 0) + 1;
+    if (v < 118 && low.length < 60) low.push([(i / 4) % bitmap.width, Math.floor(i / 4 / bitmap.width), p[i], p[i + 1], p[i + 2]]);
+  }
+  return { size: [bitmap.width, bitmap.height], counts, low };
+}, png.toString('base64'));
+const server = spawn(process.execPath, [require.resolve('next/dist/bin/next', { paths: [path.resolve('apps/next-host')] }), 'start', '-H', '127.0.0.1', '-p', String(PORT)], { cwd: 'apps/next-host', stdio: 'ignore' });
+const out = [];
+try {
+  for (let i = 0; i < 60; i++) { if (await fetch(`http://127.0.0.1:${PORT}`).then((r) => r.ok, () => false)) break; await new Promise((r) => setTimeout(r, 500)); }
+  const browsers = executablePath ? [{ executablePath, headless: true }] : [{ channel: 'chrome', headless: false }, { channel: 'msedge', headless: false }];
+  const modes = [[], ['--disable-features=SkiaGraphite'], ['--enable-features=SkiaGraphite'], ['--disable-gpu-rasterization']];
+  for (const launch of browsers) for (const mode of modes) {
+    const browser = await chromium.launch({ ...launch, args: ['--enable-unsafe-webgpu', ...mode] });
+    try {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+      const row = { browser: launch.channel ?? 'chromium', version: browser.version(), mode, plain: {} };
+      await page.setContent(`<body style="margin:0;background:#fff">${PLAIN.map((x) => box(...x)).join('')}`);
+      for (const [id] of PLAIN) row.plain[id] = await values(page, await page.locator(`#${id}`).screenshot());
+      await page.goto(`http://127.0.0.1:${PORT}/?test=1&layout=studio`);
+      await page.waitForFunction(() => window.__p5Host !== undefined);
+      const layer = await page.evaluate((asset) => {
+        const { editor } = window.__p5Host;
+        const run = (command) => { const r = editor.execute(command); if (!r.ok) throw new Error(r.code); return [...r.ids]; };
+        const ids = run({ type: 'createRectangle', frame: { x: 40, y: 40, width: 120, height: 80 } });
+        run({ type: 'setImageFill', ids, asset });
+        const [symbol] = run({ type: 'createSymbol', ids });
+        run({ type: 'setSelection', ids: run({ type: 'createInstance', symbol }) });
+        return ids[0];
+      }, IMAGE);
+      await page.getByTestId(`instance-layer-${layer}`).click();
+      const picker = page.getByTestId('layer-fill-picker');
+      const cover = page.getByTestId('layer-fill-picker-none');
+      await cover.waitFor();
+      await page.mouse.move(0, 0);
+      row.pickerBox = await picker.boundingBox();
+      row.coverBox = await cover.boundingBox();
+      const shot = await picker.screenshot();
+      row.studio = await values(page, shot);
+      row.png = shot.toString('base64');
+      await cover.evaluate((e) => { e.style.background = '#fff'; });
+      row.studioNoLine = await values(page, await picker.screenshot());
+      await cover.evaluate((e) => { e.style.visibility = 'hidden'; });
+      row.studioNoCover = await values(page, await picker.screenshot());
+      await page.goto('chrome://gpu').catch(() => {});
+      await page.waitForTimeout(2000);
+      row.gpu = await page.evaluate(() => { const t = (r) => [...r.querySelectorAll('*')].map((e) => (e.shadowRoot ? t(e.shadowRoot) : '')).join('') + r.textContent; return (t(document).match(/(Rasterization|Skia Graphite|Skia Backend|GL_RENDERER)[^\n]{0,80}/g) ?? []).slice(0, 6); }).catch(() => []);
+      out.push(row);
+      const brief = (v) => JSON.stringify(v.counts);
+      console.log(row.browser, row.version, mode.join(' ') || 'default', '| studio', brief(row.studio), '| no line', brief(row.studioNoLine), '| no cover', brief(row.studioNoCover), '|', Object.entries(row.plain).map(([k, v]) => `${k} ${brief(v)}`).join(' '));
+    } catch (error) { out.push({ browser: launch.channel, mode, error: String(error) }); console.log(String(error)); }
+    finally { await browser.close(); }
+  }
+} finally { server.kill(); }
+writeFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), 'cover-probe.json'), JSON.stringify(out, null, 1));

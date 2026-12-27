@@ -120,6 +120,7 @@
     "test:v71-swiftshader": "playwright test --config playwright.v71-swiftshader.config.ts",
     "test:v87-swiftshader": "playwright test --config playwright.v87-swiftshader.config.ts",
     "test:v85-swiftshader": "playwright test --config playwright.v85-swiftshader.config.ts",
+    "test:v133-gradients": "playwright test --config playwright.v133-gradients.config.ts",
     "test:v133-swiftshader": "playwright test --config playwright.v133-swiftshader.config.ts",
     "test:v85-text-gradient": "playwright test --config playwright.v85-text-gradient.config.ts",
     "test:v91-gradient-handles": "playwright test --config playwright.v91-gradient-handles.config.ts",

@@ -194,10 +194,12 @@ const EXPORT_DECODE_CONCURRENCY = 3;
 
 /**
  * V32-E4: awaits a decode of each image the scene's fills name, with the checks and the V32-H1
- * options of the image source (header and caps, no colour conversion, straight alpha, EXIF
- * orientation, at most 4096 per side). A key that is not in the scene's table, fails a check or
- * fails to decode is left out, and its paint draws nothing; the export still succeeds. At most
- * `EXPORT_DECODE_CONCURRENCY` decodes run at once, and the bitmaps are closed on failure.
+ * options of the image source (header and caps, no colour conversion, EXIF orientation, at most
+ * 4096 per side), but with premultiplied alpha: a canvas on a GPU that enlarges a bitmap of
+ * straight alpha at high quality cuts its colours to the alpha (V-136). A key that is not in the
+ * scene's table, fails a check or fails to decode is left out, and its paint draws nothing; the
+ * export still succeeds. At most `EXPORT_DECODE_CONCURRENCY` decodes run at once, and the bitmaps
+ * are closed on failure.
  */
 export async function decodeImages(scene: ExportScene): Promise<Map<string, ImageBitmap>> {
   const out = new Map<string, ImageBitmap>();
@@ -210,7 +212,10 @@ export async function decodeImages(scene: ExportScene): Promise<Map<string, Imag
     try {
       const plan = planDecode(asset);
       if (!plan.ok) return;
-      const bitmap = await createImageBitmap(plan.blob, plan.options as ImageBitmapOptions);
+      const bitmap = await createImageBitmap(plan.blob, {
+        ...plan.options,
+        premultiplyAlpha: 'premultiply',
+      });
       if (bitmap.width !== plan.width || bitmap.height !== plan.height) {
         bitmap.close();
         return;

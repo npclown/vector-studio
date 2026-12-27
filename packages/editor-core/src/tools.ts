@@ -54,8 +54,11 @@ import {
 import {
   gradientCommand,
   gradientHit,
+  lineStep,
   movedEnd,
   movedStop,
+  movesWhole,
+  ringStep,
   type GradientHandle,
   type GradientTarget,
 } from './gradient-edit.js';
@@ -1267,6 +1270,11 @@ type SelectState =
       moved: boolean;
       target: GradientTarget;
       handle: GradientHandle;
+      /**
+       * V133-H6: the turns an angular gradient's stop has been dragged so far, and the pointer they
+       * were last counted at.
+       */
+      ring: { turns: number; at: PagePoint };
       /** The pointer of the last update; null before the first movement. */
       last: LastPointer | null;
     }
@@ -1692,7 +1700,9 @@ export function createSelectTool(
       pointerDown(event, context, true);
     } else if (handle === 'inside') state = { kind: 'held' };
     else if (gradient?.begin() === true) {
-      state = { kind: 'gradient', start: event.point, moved: false, target, handle, last: null };
+      const ring = { turns: 0, at: event.point };
+      const start = event.point;
+      state = { kind: 'gradient', start, moved: false, target, handle, ring, last: null };
     }
   }
 
@@ -1703,10 +1713,16 @@ export function createSelectTool(
     context: ToolContext,
   ): void {
     current.last = { point, modifiers };
-    const { target, start, handle } = current;
+    const { target, start, handle, ring } = current;
+    const pixel = 1 / zoomOf(context);
     let paint: ReturnType<typeof movedEnd>;
-    if (typeof handle === 'number') paint = movedStop(target, handle, start, point);
-    else {
+    if (typeof handle === 'number') {
+      if (target.paint.kind === 'angular') {
+        const step = ringStep(target, ring.at, point, pixel);
+        if (step !== null) current.ring = { turns: ring.turns + step, at: point };
+        paint = movedStop(target, handle, current.ring.turns);
+      } else paint = movedStop(target, handle, lineStep(target, start, point));
+    } else {
       const { x, y } = target.start;
       const ends = {
         start: target.toPage(target.start),
@@ -1714,10 +1730,9 @@ export function createSelectTool(
       };
       const from = ends[handle];
       const to = { x: from.x + (point.x - start.x), y: from.y + (point.y - start.y) };
-      const whole = target.paint.kind === 'radial' && handle === 'start';
       const stays = ends[handle === 'start' ? 'end' : 'start'];
-      const at = whole ? to : lineEnd(stays, to, modifiers.shift);
-      paint = movedEnd(target, handle, at, 1 / zoomOf(context));
+      const at = movesWhole(target, handle) ? to : lineEnd(stays, to, modifiers.shift);
+      paint = movedEnd(target, handle, at, pixel);
     }
     if (paint === 'keep') return;
     context.gesture.replace(paint === null ? [] : [gradientCommand(target, paint)]);

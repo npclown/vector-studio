@@ -1,0 +1,117 @@
+// V-136 probe 3: is the 2.27/255 of the blurred half-transparent image rounding or the repair?
+// Run in the repository folder: node <path>\blur-probe.mjs <output.json>
+// Needs editor-bundle.js beside it (the editor's own PNG export before the repair; this probe sets
+// the alpha option of the decode itself). Opens headed Chrome and Edge with an empty page of its
+// own, some seconds each. No keys, no clicks, no network, no user files read.
+// PROBE_CHROMIUM=<path> runs that Chromium headless.
+import { createRequire } from 'node:module';
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+const require = createRequire(join(process.cwd(), 'package.json'));
+const { chromium } = require('@playwright/test');
+const bundle = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'editor-bundle.js'), 'utf8');
+const own = process.env.PROBE_CHROMIUM;
+const targets = own
+  ? [{ name: 'own', options: { executablePath: own, headless: true, args: (process.env.PROBE_ARGS ?? '').split(' ').filter(Boolean) } }]
+  : ['chrome', 'msedge'].map((channel) => ({ name: channel, options: { channel, headless: false, args: ['--enable-unsafe-webgpu'] } }));
+// One colour, alpha falling evenly from 1 at the left to `last` at the right, as in the spec.
+const picture = (page, width, height, last) => page.evaluate(({ width, height, last }) => {
+  const canvas = Object.assign(document.createElement('canvas'), { width, height });
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  const drawn = context.createImageData(width, height);
+  for (let at = 0; at < width * height; at += 1) {
+    drawn.data.set([20, 60, 220, Math.round(255 * (1 - ((1 - last) * (at % width)) / (width - 1)))], at * 4);
+  }
+  context.putImageData(drawn, 0, 0);
+  return canvas.toDataURL('image/png').split(',')[1];
+}, { width, height, last });
+const out = [];
+for (const { name, options } of targets) {
+  const browser = await chromium.launch(options);
+  const page = await browser.newPage();
+  await page.addScriptTag({ content: bundle.replace(/^var VS\b/m, 'window.VS') });
+  const asset = async (width, height, last) => {
+    const data = await picture(page, width, height, last);
+    return { key: createHash('sha256').update(Buffer.from(data, 'base64')).digest('hex'), mimeType: 'image/png', width, height, data };
+  };
+  const images = { small: await asset(80, 60, 0.25), large: await asset(480, 360, 0.25), opaque: await asset(80, 60, 1) };
+  const result = await page.evaluate(async (images) => {
+    const { VS } = window;
+    const decode = window.createImageBitmap.bind(window);
+    let alphaMode = null;
+    window.createImageBitmap = (blob, options) =>
+      decode(blob, alphaMode === null ? options : { ...options, premultiplyAlpha: alphaMode });
+    const COLOR = [20, 60, 220];
+    const judge = async (blob) => {
+      const bitmap = await decode(blob);
+      const canvas = Object.assign(document.createElement('canvas'), { width: bitmap.width, height: bitmap.height });
+      const context = canvas.getContext('2d', { willReadFrequently: true });
+      context.drawImage(bitmap, 0, 0);
+      const { data: d } = context.getImageData(0, 0, canvas.width, canvas.height);
+      const count = { over1: 0, over1_5: 0, over2: 0, over2_5: 0 };
+      let worst = 0, at = null, painted = 0;
+      const sum = [0, 0, 0];
+      for (let i = 0; i < d.length; i += 4) {
+        const a = d[i + 3];
+        if (a === 0) continue;
+        painted += 1;
+        let here = 0;
+        for (let c = 0; c < 3; c += 1) {
+          const error = ((d[i + c] - COLOR[c]) * a) / 255;
+          sum[c] += error;
+          if (Math.abs(error) > Math.abs(here)) here = error;
+          if (Math.abs(error) > Math.abs(worst)) { worst = error; at = { x: (i / 4) % canvas.width, y: Math.floor(i / 4 / canvas.width), channel: c, rgba: [...d.slice(i, i + 4)] }; }
+        }
+        here = Math.abs(here);
+        if (here > 1) count.over1 += 1;
+        if (here > 1.5) count.over1_5 += 1;
+        if (here > 2) count.over2 += 1;
+        if (here > 2.5) count.over2_5 += 1;
+      }
+      return { worst: +worst.toFixed(3), at, painted, ...count, mean: sum.map((s) => +(s / painted).toFixed(3)) };
+    };
+    const ramp = (last) => ({ kind: 'linear', transform: [1, 0, 0, 1, 0, 0], spread: 'pad',
+      stops: [1, last].map((a, offset) => ({ offset, color: { r: 20 / 255, g: 60 / 255, b: 220 / 255, a } })) });
+    // What is filled, and how an image is decoded. "gradient" holds no image and no decode at all.
+    const fills = [
+      ['image 80 px, enlarged, repaired decode', images.small, 'premultiply'],
+      ['image 80 px, enlarged, old decode', images.small, 'none'],
+      ['image 480 px, not enlarged, repaired decode', images.large, 'premultiply'],
+      ['image 480 px, not enlarged, old decode', images.large, 'none'],
+      ['opaque image 80 px, enlarged, repaired decode', images.opaque, 'premultiply'],
+      ['opaque image 80 px, enlarged, old decode', images.opaque, 'none'],
+      ['gradient of the same colours, no image', null, null],
+    ];
+    const rows = [];
+    for (const [what, image, mode] of fills) {
+      for (const radius of [0, 3, 6, 12]) {
+        const editor = VS.createEditor({ ids: VS.createCounterIdSource('n'), textLayout: VS.createFakeTextLayout() });
+        const run = (command) => { const r = editor.execute(command); if (!r.ok) throw new Error(`${command.type} ${r.code}`); return r; };
+        run({ type: 'setViewportSize', width: 800, height: 600 });
+        const frame = image === null ? { x: 0, y: 25, width: 120, height: 90 } : { x: 0, y: 0, width: 120, height: 140 };
+        const { ids } = run({ type: 'createRectangle', frame, fill: { r: 1, g: 1, b: 1, a: 1 }, stroke: null });
+        if (image === null) run({ type: 'setStyle', ids, style: { fill: ramp(0.25) } });
+        else run({ type: 'setImageFill', ids, asset: image, scaleMode: 'fit' });
+        if (radius > 0) {
+          run({ type: 'addEffect', ids, kind: 'layerBlur' });
+          run({ type: 'setEffect', ids, index: 0, patch: { radius } });
+        }
+        for (const scale of [1, 2, 3, 4]) {
+          alphaMode = mode;
+          const blob = await VS.exportPng(editor, { ids, scale });
+          rows.push({ what, radius, scale, ...(await judge(blob)) });
+        }
+      }
+    }
+    const gl = document.createElement('canvas').getContext('webgl');
+    const info = gl?.getExtension('WEBGL_debug_renderer_info');
+    return { agent: navigator.userAgent, gpu: info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : null, rows };
+  }, images);
+  await browser.close();
+  out.push({ browser: name, version: browser.version(), ...result });
+  console.log(`\n${name} ${browser.version()} | ${result.gpu}`);
+  for (const r of result.rows) console.log(`${r.what} | blur ${r.radius} | x${r.scale}: worst ${r.worst}, over 1/1.5/2/2.5: ${r.over1}/${r.over1_5}/${r.over2}/${r.over2_5} of ${r.painted}, mean ${r.mean}, at ${JSON.stringify(r.at)}`);
+}
+if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify(out, null, 1));

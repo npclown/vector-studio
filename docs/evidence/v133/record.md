@@ -47,9 +47,9 @@ Windows, headed Chrome and Edge, head cbf83370 against base 79d5f53b.
 ### The two failures: `tests/gpu/e3-a04-readback.spec.ts`, INCONCLUSIVE
 
 - It is one test, "E3-U4 GPU model check and E3-PC12", in both browsers. It gave no result: `page.evaluate` stopped with "Execution context was destroyed, most likely because of a navigation" at line 127, after 34.5 minutes in Chrome and 29.3 in Edge.
-- Alone on the base 79d5f53b it stops the same way in both browsers, after about 25.5 minutes with at least 9 GB of memory free. So the stop does not come from this change. Its cause was not found, and there is no complete result of this test on the main PC for the head or the base.
+- Alone on the base 79d5f53b it stops the same way in both browsers, after about 25.5 minutes with at least 9 GB of memory free. So the stop does not come from this change. Its cause was not found then, and there is no complete result of this test on the main PC for the head or the base.
 - What the change could affect there, by reading: the test's shader is `MESH_FILL_SHADER`, and neither it, `packages/geometry-*`, the playground page nor the test's own files changed. Of the modules the test loads, `contracts/src/scene.ts`, `paint-records.ts`, `scene-validation.ts` and `text-atlas.ts` in `renderer-core` changed, only in the gradient kinds they name; the test's cases hold no gradient.
-- A run on the laptop, where this test passed on 2026-11-10 with a 12 GB Node heap ([E41 exit record](../e41/exit-2026-11-10.md)), is NOT RUN yet.
+- On the laptop, where this test passed on 2026-11-10 with a 12 GB Node heap ([E41 exit record](../e41/exit-2026-11-10.md)), it stopped the same way at b3c8b6f6 on 2026-12-27. Chrome there refuses an answer that is too large. On the main PC that cause is inferred from the same message. The repair is in the [V-139 record](../v139/record.md).
 
 A05 stays open for this one test; the exception to merge before it is in the [contract's record](../../plans/viz-v133-angular-diamond-gradients-contract.md#13-record).
 
@@ -92,3 +92,37 @@ Windows, headed Chrome and Edge, head b5418999.
   - `images`: pixel 28.1 (limit 16), block 27.2 (limit 16). A PNG image with transparency loses its blue in the PDF; the PNG export of the scene is right. The cause is not known.
   - `text-list`: pixel 11.0. The script holds this scene to 8, though V72-A03 allows 16 for text.
   - Main d8dc4cb7 writes byte-identical files for both scenes in both browsers (`images.pdf` sha256 143ba07f9cfdfddd…, `text-list.pdf` d6930f92033e8439…), so neither comes from U2. Files written on this PC had not been compared before. V-136 takes both up.
+
+## U3, cloud, 2026-12-27
+
+Linux container, Node 24.22.1, no GPU: Chromium from Playwright, SwiftShader for WebGPU; branch from main 82d4eef8.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `pnpm test:unit` | A10 `tests/unit/v133-gradient-panel.test.ts`, V-62's name and aside tests; A11 `tests/unit/v133-gradient-handles.test.ts` | 10,451 passed, 20 skipped |
+| `git diff` of `tests/fixtures/v62-panel` | A10: the regenerated `aside` fixtures | the lines of the two options only, 8 of each |
+| `pnpm test:v133-gradients` | A12, limit 2/255 | 4 passed; canvas at most 0.50/255 (18 readings, 3,719 to 36,104 probes each), exported PNG at most 1.48/255 |
+| `pnpm test:v91-gradient-handles`, `test:v62-panel-names`, `test:v77-no-colour`, `test:v85-text-gradient` | nothing else moved | 4, 5, 3 and 3 passed |
+
+- The screenshots of `test:v133-gradients` were looked at: the ring, the line, the stems and the squares can be told apart on a green, a white and a black layer, for both kinds; so can the two swatches in the Local styles panel.
+- The spec reads the SVG's marks and the PDF's header alone: how those files draw is A08's and A09's.
+- After the reviews, with the diamond swatch's lower layer (R2 amended) and three more tests of the handles: the V-133, V-91, V-62 and V-39 unit files, `pnpm build` and `pnpm test:v133-gradients` were run again and pass; the numbers above are those of 2791828f.
+
+## U3, main PC, 2026-12-27
+
+Headed Chrome and Edge at fad8f43d, `--trace off`, 09:23:09 to 09:29:37 KST: 100 passed, 2 failed.
+
+| Suite | Passed, both browsers |
+| --- | --- |
+| `test:v133-gradients` (A12) | 8 of 8 |
+| `test:v91-gradient-handles` | 8 of 8 |
+| `test:v85-text-gradient` | 6 of 6 |
+| `test:v62-panel-names` | 10 of 10 |
+| `test:v77-no-colour` | 4 of 6 |
+| `test:v39-styles` | 16 of 16 |
+| `test:m4-next-host` | 10 of 10 |
+| `test:m8-next-host` | 36 of 36 |
+
+- The two failures are one test in both browsers, V77-A5 (`tests/v77-no-colour/v77-no-colour.spec.ts`): the darkest pixel of the covered colour picker is 117, expected at least 118. A repeat reads 117 again, and so does a build of d762b948, which is main 82d4eef8 with #735 and without U3. So it does not come from U3; the cause is the browser's drawing of CSS gradients on the GPU ([V-137's record](../v77/gradient-rounding.md)).
+- Six of the Chrome screenshots were looked at on the PC: the ring, the line and the squares are visible on the white layer for both kinds, "Spread" shows for the diamond only, and two stops at one position show the upper marker alone.
+- The branch was then synced with main b3c8b6f6 (#735). Its two changes in product code are the alpha option of the image decode in `export-painter.ts` and a comment in `image-source.ts`; none of these suites exports an image, so the run stands for the synced branch.

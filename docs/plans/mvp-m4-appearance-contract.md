@@ -119,6 +119,8 @@ A panel beside the canvas acts on the selection through public commands only: on
 
 **V-92 amendment (2026-12-24).** Number fields also take calculations and percentages, and the arrow keys step them, one command per press ([V-92 contract](viz-v92-number-fields-contract.md)).
 
+**V-133 amendment (2026-12-27).** The paint lists also have an angular and a diamond gradient; a change of type among radial, angular and diamond keeps the transform, and an angular gradient shows no spread ([V-133 contract](viz-v133-angular-diamond-gradients-contract.md), section 7).
+
 ## 9. Acceptance criteria
 
 Unit tests use exact values and committed fixtures under `tests/fixtures/m4-appearance/`.

@@ -311,11 +311,13 @@ describe('V62-A2 option words', () => {
     ['solid', 'Solid'],
     ['linear', 'Linear gradient'],
     ['radial', 'Radial gradient'],
+    ['angular', 'Angular gradient'],
+    ['diamond', 'Diamond gradient'],
     ['image', 'Image'],
   ];
   it.each([
     ['a path', 'Fill type', PAINTS],
-    ['a path', 'Stroke type', PAINTS.slice(1, 4)],
+    ['a path', 'Stroke type', PAINTS.slice(1, -1)],
     [
       'gradients',
       'Fill spread',
