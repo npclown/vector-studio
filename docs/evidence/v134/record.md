@@ -39,3 +39,19 @@ First drawing, d628d27f (A) against d8dc4cb7 (0), 2026-12-27, before V-135, five
 The cause of the reopened misses is in the [V-135 record](../v135/record.md). It does not explain Edge's new profile, for which no cause was looked for; the second measurement makes that comparison again.
 
 NOT RUN yet at the present head: the first drawing (A05), the headed tier 3 run, with the repaired `e3-a04-readback` that V135-A08 waits for, the three suites run separately and the old build (A01).
+
+## U2, cloud, 2026-12-27
+
+Linux container, no GPU: Chromium from Playwright (`M8_NEXT_HOST_CHROMIUM`), pypdfium2 5.16.0 for the PDF. Branch on U1's head d8083115.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `vitest run tests/unit/v134-exports.test.ts` | A07, A06 (cache, PDF images) | 12 passed |
+| `pnpm test:v30-export v134-adjust` | A06, limit 2/255 | 10 passed with A08; PNG against `adjustColor` at most 1.28/255 over each value alone at -1, -0.5, 0.5 and 1, M1 to M3 at 1x and 2x, several sets at once, under a drop shadow and under a layer blur |
+| the same run | A08, limit 6/255 | SVG as Chromium draws it against the PNG at most 2.00/255 |
+| `pnpm test:v30-export v72-formats` | A06, JPEG by V72-A01's rule (6 and 16/255) | flat blocks at most 4.00/255, means at most 2.01/255 |
+| `V72_OUTPUT_DIR` files with `tooling/compare-export-pdf.py` | A06, limit 16/255 | all 28 scenes pass; `adjusted-images` 10.0/255, the two pages of `adjusted-pages` 2.0/255 each |
+| `pnpm test:v30-export`, the other files | nothing else moved | all pass but six tests of `v45-effects.spec.ts`, which fail in this container without the change too ([V-133's record](../v133/record.md)) |
+
+- The rule over 4,096 × 4,096 px takes 1.0 to 1.5 s in Node here, a feasibility reading and not a performance record.
+- Not checked: programs other than Chromium and PDFium drawing the files. A canvas on a real GPU, where V-136 was found, is NOT RUN until the headed run on the main PC.

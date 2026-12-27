@@ -64,9 +64,9 @@ async function paintExport(
     );
   }
   // V32-E4: the images decode first, so the painting stays synchronous.
-  const bitmaps = await decodeImages(scene);
+  const images = await decodeImages(scene);
   try {
-    const painter = new Painter(size.width, size.height, defaultSurface, scene, bitmaps);
+    const painter = new Painter(size.width, size.height, defaultSurface, scene, images);
     const layer = painter.layer();
     requireFilter(scene, layer.context, what);
     const { x, y } = scene.bounds;
@@ -74,7 +74,7 @@ async function paintExport(
     for (const id of scene.rootOrder) painter.node(layer.context, id, base);
     return layer;
   } finally {
-    for (const bitmap of bitmaps.values()) bitmap.close();
+    images.close();
   }
 }
 

@@ -2,6 +2,7 @@ import { inflateSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
 import type { Command, ImageAssetInput, SceneBlendMode } from '@vector-studio/editor-core';
 import { expect, test, type Page } from '@playwright/test';
+import { MIXED } from '../support/v134-adjust.js';
 import { readZip } from '../support/v72-zip.js';
 import {
   addEffects,
@@ -216,6 +217,33 @@ async function croppedImages(page: Page, root: string, kind: 'photo' | 'lossless
   await ok(page, { type: 'flipNodes', ids: [turned], axis: 'horizontal' });
 }
 
+/**
+ * Adjusted images of a PNG, a JPEG and a half-transparent PNG, and a pattern (V-134). None is
+ * turned: this scene is for the colours, and PDFium places a turned image up to half a pixel off.
+ * The JPEG gets values that bring its colours together: the PDF writes it as a JPEG again (V72-P2),
+ * whose colour has half the resolution, and with M3 that alone is 26/255 next to an edge.
+ */
+async function adjustedImages(page: Page, root: string) {
+  const place = async (
+    frame: Frame,
+    kind: Parameters<typeof asset>[1],
+    scaleMode: string,
+    adjust: object,
+  ) => {
+    const id = await rectangle(page, root, frame, WHITE);
+    const value = await asset(page, kind);
+    await ok(page, { type: 'setImageFill', ids: [id], asset: value, scaleMode } as Command);
+    await ok(page, { type: 'setImagePaint', ids: [id], adjust });
+  };
+  await place({ x: 10, y: 5, width: 80, height: 60 }, 'lossless', 'stretch', MIXED.M3);
+  await place({ x: 110, y: 15, width: 80, height: 60 }, 'photo', 'fill', {
+    exposure: -0.5,
+    saturation: -0.4,
+  });
+  await place({ x: 10, y: 75, width: 80, height: 80 }, 'alpha', 'fit', MIXED.M2);
+  await place({ x: 110, y: 95, width: 80, height: 55 }, 'tile', 'tile', MIXED.M2);
+}
+
 /** A turned rectangle with a fading stroke inside its edge (V-71). */
 async function insideStroke(page: Page, root: string): Promise<string> {
   const id = await rectangle(page, root, { x: 20, y: 20, width: 70, height: 50 }, GOLD, 0.2);
@@ -326,6 +354,7 @@ const everyPaint = (kind: 'angular' | 'diamond') => async (page: Page, root: str
 
 /** V72-A03's scenes, each drawn into a 200 × 160 board without a fill. */
 const SCENES: Readonly<Record<string, (page: Page, root: string) => Promise<unknown>>> = {
+  'adjusted-images': adjustedImages,
   'cropped-images': croppedImages,
   'flipped-content': flippedContent,
   'gradients-angular': everyPaint('angular'),
@@ -704,6 +733,37 @@ for (const [name, build] of Object.entries(SCENES)) {
   });
 }
 
+test('V134-A06 PDF of one image with two sets of values on two pages', async ({ page }) => {
+  const picture = await asset(page, 'lossless');
+  const boards: string[] = [];
+  for (const [index, adjust] of [MIXED.M1, MIXED.M3].entries()) {
+    const root = await board(page, { ...BOARD, x: 300 * index });
+    const frame = { x: 300 * index + 20, y: 20, width: 160, height: 120 };
+    const id = await rectangle(page, root, frame, WHITE);
+    await ok(page, { type: 'setImageFill', ids: [id], asset: picture });
+    await ok(page, { type: 'setImagePaint', ids: [id], adjust });
+    save(
+      `adjusted-pages${index === 0 ? '' : '-page2'}.png`,
+      await exportFile(page, root, 'png', 2),
+      DIRECTORY,
+    );
+    boards.push(root);
+  }
+  await ok(page, { type: 'setSelection', ids: boards });
+  await page.getByLabel('Each layer separately').check();
+  await page.getByLabel('Export format').selectOption('pdf');
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('export-button').click(),
+  ]);
+  const chunks: Buffer[] = [];
+  for await (const chunk of await download.createReadStream()) chunks.push(chunk as Buffer);
+  const file = Buffer.concat(chunks);
+  save('adjusted-pages.pdf', file, DIRECTORY);
+  expect(readPdf(file).sizes).toEqual(boards.map(() => [BOARD.width, BOARD.height]));
+  expect(file.toString('latin1').match(/\/Subtype \/Image/g)).toHaveLength(2);
+});
+
 test('V83-A06 the SVG of cropped pictures is the PNG', async ({ page }) => {
   const root = await board(page);
   // As a PNG: a JPEG holds its colour at half resolution, and Chromium on a GPU enlarges that colour
@@ -758,52 +818,66 @@ for (const [name, paint, turn] of [
   });
 }
 
-test('V72-A01 a JPEG is the PNG on white', async ({ page }) => {
-  const root = await board(page);
-  await SCENES['opacity-and-blend']!(page, root);
-  await SCENES.shadows!(page, root);
-  for (const scale of [1, 2]) {
-    const expected = await png(page, root, scale);
-    for (let at = 0; at < expected.data.length; at += 4) {
-      const white = 1 - expected.data[at + 3]!;
-      for (let c = at; c < at + 4; c += 1) expected.data[c]! += white;
-    }
-    const file = await exportFile(page, root, 'jpg', scale);
-    expect([file[0], file[1]]).toEqual([0xff, 0xd8]);
-    const actual = await pixels(page, file);
-    expect([actual.width, actual.height]).toEqual([expected.width, expected.height]);
-    // A JPEG spreads an edge over its block of 16 × 16 pixels, so blocks are compared: every
-    // pixel of one without an edge in or beside it, and the mean of the others.
-    let [flat, mean, flats] = [0, 0, 0];
-    for (let y = 0; y < actual.height; y += 16) {
-      for (let x = 0; x < actual.width; x += 16) {
-        let [edge, worst] = [false, 0];
-        for (let c = 0; c < 4; c += 1) {
-          let [low, high, sum, count] = [1, 0, 0, 0];
-          for (let v = Math.max(0, y - 2); v < Math.min(y + 18, actual.height); v += 1) {
-            for (let u = Math.max(0, x - 2); u < Math.min(x + 18, actual.width); u += 1) {
-              const at = (v * actual.width + u) * 4 + c;
-              const want = expected.data[at]!;
-              [low, high] = [Math.min(low, want), Math.max(high, want)];
-              if (v < y || u < x || v >= y + 16 || u >= x + 16) continue;
-              const off = (actual.data[at]! - want) * 255;
-              [worst, sum, count] = [Math.max(worst, Math.abs(off)), sum + off, count + 1];
-            }
-          }
-          mean = Math.max(mean, Math.abs(sum / count));
-          edge ||= (high - low) * 255 > 32;
-        }
-        if (edge) continue;
-        flat = Math.max(flat, worst);
-        flats += 1;
+/** What the JPEG tests draw into the board; V-134's is an adjusted picture that fills it. */
+const JPEG_SCENES: typeof SCENES = {
+  'V72-A01 a JPEG': async (page, root) => {
+    await SCENES['opacity-and-blend']!(page, root);
+    await SCENES.shadows!(page, root);
+  },
+  'V134-A06 a JPEG of an adjusted image': async (page, root) => {
+    const id = await rectangle(page, root, BOARD, WHITE);
+    await ok(page, { type: 'setImageFill', ids: [id], asset: await asset(page, 'lossless') });
+    await ok(page, { type: 'setImagePaint', ids: [id], adjust: MIXED.M1 });
+  },
+};
+
+for (const [name, build] of Object.entries(JPEG_SCENES)) {
+  test(`${name} is the PNG on white`, async ({ page }) => {
+    const root = await board(page);
+    await build(page, root);
+    for (const scale of [1, 2]) {
+      const expected = await png(page, root, scale);
+      for (let at = 0; at < expected.data.length; at += 4) {
+        const white = 1 - expected.data[at + 3]!;
+        for (let c = at; c < at + 4; c += 1) expected.data[c]! += white;
       }
+      const file = await exportFile(page, root, 'jpg', scale);
+      expect([file[0], file[1]]).toEqual([0xff, 0xd8]);
+      const actual = await pixels(page, file);
+      expect([actual.width, actual.height]).toEqual([expected.width, expected.height]);
+      // A JPEG spreads an edge over its block of 16 × 16 pixels, so blocks are compared: every
+      // pixel of one without an edge in or beside it, and the mean of the others.
+      let [flat, mean, flats] = [0, 0, 0];
+      for (let y = 0; y < actual.height; y += 16) {
+        for (let x = 0; x < actual.width; x += 16) {
+          let [edge, worst] = [false, 0];
+          for (let c = 0; c < 4; c += 1) {
+            let [low, high, sum, count] = [1, 0, 0, 0];
+            for (let v = Math.max(0, y - 2); v < Math.min(y + 18, actual.height); v += 1) {
+              for (let u = Math.max(0, x - 2); u < Math.min(x + 18, actual.width); u += 1) {
+                const at = (v * actual.width + u) * 4 + c;
+                const want = expected.data[at]!;
+                [low, high] = [Math.min(low, want), Math.max(high, want)];
+                if (v < y || u < x || v >= y + 16 || u >= x + 16) continue;
+                const off = (actual.data[at]! - want) * 255;
+                [worst, sum, count] = [Math.max(worst, Math.abs(off)), sum + off, count + 1];
+              }
+            }
+            mean = Math.max(mean, Math.abs(sum / count));
+            edge ||= (high - low) * 255 > 32;
+          }
+          if (edge) continue;
+          flat = Math.max(flat, worst);
+          flats += 1;
+        }
+      }
+      console.log(`A01 ${scale}x: flat ${flat.toFixed(2)}/255, mean ${mean.toFixed(2)}/255`);
+      expect(flats).toBeGreaterThan(20);
+      expect(flat).toBeLessThanOrEqual(6);
+      expect(mean).toBeLessThanOrEqual(16);
     }
-    console.log(`A01 ${scale}x: flat ${flat.toFixed(2)}/255, mean ${mean.toFixed(2)}/255`);
-    expect(flats).toBeGreaterThan(20);
-    expect(flat).toBeLessThanOrEqual(6);
-    expect(mean).toBeLessThanOrEqual(16);
-  }
-});
+  });
+}
 
 const GLASS_FRAME: Frame = { x: 60, y: 50, width: 80, height: 50 };
 const GLASS_CASES: Readonly<Record<string, (page: Page, root: string) => Promise<unknown>>> = {

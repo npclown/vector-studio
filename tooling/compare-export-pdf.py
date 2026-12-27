@@ -1,6 +1,6 @@
 """V72-A03 (docs/plans/viz-v72-export-formats-contract.md): draws each `<name>.pdf` of a directory
 with PDFium at 2 px per unit on white and compares it with `<name>.png`, the 2x PNG export of the
-same scene. The files come from tests/v30-export/v72-formats.spec.ts with V72_OUTPUT_DIR set.
+same scene, and each further page n with `<name>-page<n>.png`. The files come from tests/v30-export/v72-formats.spec.ts with V72_OUTPUT_DIR set.
 
     pip install pypdfium2==5.16.0 pillow numpy
     python tooling/compare-export-pdf.py <directory>
@@ -34,6 +34,8 @@ import pypdfium2 as pdfium
 from PIL import Image
 
 SCENES = {
+    "adjusted-images",
+    "adjusted-pages",
     "aligned-strokes",
     "clips-and-mask",
     "cropped-images",
@@ -63,6 +65,8 @@ SCENES = {
 }
 PIXEL_LIMIT = 8
 PIXEL_LIMITS = {
+    "adjusted-images": 16,
+    "adjusted-pages": 16,
     "text": 16,
     "text-list": 16,
     "images": 16,
@@ -85,8 +89,7 @@ def neighbourhood(image, pick, reach):
     return pick([padded[y : y + height, x : x + width] for y in moves for x in moves], axis=0)
 
 
-def compare(pdf, png, directory):
-    page = pdfium.PdfDocument(pdf)[0]
+def compare(pdf, page, png, directory):
     finer = FINER.get(pdf.stem, 1)
     drawn = page.render(scale=2 * finer).to_pil().convert("RGB").reduce(finer)
     actual = np.asarray(drawn).astype(float)
@@ -95,7 +98,7 @@ def compare(pdf, png, directory):
     expected = image[..., :3] * alpha + 255 * (1 - alpha)
     if actual.shape != expected.shape:
         return f"size {actual.shape}, not {expected.shape}", False
-    Image.fromarray(actual.astype(np.uint8)).save(directory / f"{pdf.stem}.pdf.png")
+    Image.fromarray(actual.astype(np.uint8)).save(directory / f"{png.stem}.pdf.png")
     reach = REACH.get(pdf.stem, 1)
     low, high = (neighbourhood(expected, pick, reach) for pick in (np.min, np.max))
     error = np.maximum(low - actual, actual - high).max(axis=2)
@@ -118,9 +121,11 @@ def main():
     failed = 0
     pdfs = [pdf for pdf in sorted(directory.glob("*.pdf")) if pdf.with_suffix(".png").exists()]
     for pdf in pdfs:
-        text, good = compare(pdf, pdf.with_suffix(".png"), directory)
-        failed += not good
-        print(f"{'PASS' if good else 'FAIL'} {pdf.stem}: {text}")
+        for number, page in enumerate(pdfium.PdfDocument(pdf), 1):
+            name = pdf.stem if number == 1 else f"{pdf.stem}-page{number}"
+            text, good = compare(pdf, page, directory / f"{name}.png", directory)
+            failed += not good
+            print(f"{'PASS' if good else 'FAIL'} {name}: {text}")
     found = {pdf.stem for pdf in pdfs}
     if found != SCENES:
         sys.exit(f"missing: {sorted(SCENES - found)}, unknown: {sorted(found - SCENES)}")

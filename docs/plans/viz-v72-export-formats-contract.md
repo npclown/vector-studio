@@ -28,7 +28,7 @@ It changes `editor-core` (the SVG writer, `exportSvgOmissions`, one SVG import r
 | gradient paint | axial or radial shading pattern for fills and strokes, its matrix taken to the space of the page or group that holds it; stops at one offset are a jump without a zero-length interval; stops with alpha add a luminosity soft mask |
 | `reflect` or `repeat` gradient of which the shape shows more than the first cycle | a picture of the node (P3): PDFium samples a shading at a fixed number of points, so many cycles in one would be off |
 | angular or diamond gradient, in a fill, a stroke or a text ([V-133](viz-v133-angular-diamond-gradients-contract.md), X3) | a picture of the node (P3) |
-| image fill that shows each image pixel at most once inside the shape | the image under the shape's clip: JPEG data for a JPEG source (re-encoded at 0.95, upright), else lossless with its alpha as a soft mask |
+| image fill that shows each image pixel at most once inside the shape | the image under the shape's clip: JPEG data for a JPEG source (re-encoded at 0.95, upright), else lossless with its alpha as a soft mask; with `adjust`, the adjusted copy's pixels ([V-134](viz-v134-image-adjustments-contract.md), X1) |
 | other image fills (repeating, edge pixels held) | a picture of the node (P3) |
 | rect clip, mask | clip path (`W`, `W*`) |
 | opacity below 1, blend mode, effect root | an isolated transparency group drawn once with `ca` and `BM`; PDF has all 16 blend modes. A picture inside the group is made at opacity 1 and normal blend, so neither applies twice |
