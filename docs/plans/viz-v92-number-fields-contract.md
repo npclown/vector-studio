@@ -29,6 +29,7 @@ Today a number field takes only a plain number: `100+20` in W is refused, and th
 | Fill, effect, layer override, layout grid and canvas grid opacity | percent | 1 | 0 to 100 |
 | Tile scale | percent | 1 | 1 to 10,000 |
 | Image zoom | percent | 1 | 100 to 10,000 |
+| Image exposure, contrast, saturation, temperature, tint, highlights and shadows ([V-134](viz-v134-image-adjustments-contract.md), P1) | percent | 1 | -100 to 100 |
 | Shadow offsets | value | 1 | -10,000 to 10,000 |
 | Shadow and blur radius | value | 1 | 0 to 1000 |
 | Auto layout gap and line gap | value | 1 | -10,000 to 10,000 |

@@ -324,6 +324,13 @@ describe('V92-A3 the number fields', () => {
       ...names(['Layer opacity', 'Canvas grid opacity', 'Opacity value'], OPACITY),
       'Tile scale': 'percent 1 1 10000',
       'Image zoom': 'percent 1 100 10000',
+      // V-134 (P1).
+      ...names(
+        ['exposure', 'contrast', 'saturation', 'temperature', 'tint', 'highlights', 'shadows'].map(
+          (value) => `Image ${value}`,
+        ),
+        'percent 1 -100 100',
+      ),
       ...names(['Effect 1 X', 'Effect 1 Y', 'Gap', 'Line gap'], OFFSET),
       'Effect 1 Blur': 'value 1 0 1000',
       'Effect 1 Spread': 'value 1 -1000 1000',

@@ -47,6 +47,7 @@ export const NUMBERS = Object.freeze({
   opacity: rule('percent', 1, 0, 100),
   tileScale: rule('percent', 1, 1, 10_000),
   imageZoom: rule('percent', 1, 100, 10_000),
+  imageAdjust: rule('percent', 1, -100, 100),
   effectOffset: rule('value', 1, -10_000, 10_000),
   effectRadius: rule('value', 1, 0, 1000),
   effectSpread: rule('value', 1, -1000, 1000),

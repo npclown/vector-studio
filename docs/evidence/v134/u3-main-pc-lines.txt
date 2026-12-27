@@ -1,0 +1,85 @@
+chrome
+v134 placed: worst 0.40
+v134 exposure 60: worst 0.87
+v134 exposure undone: worst 0.40
+v134 exposure -60: worst 0.80
+v134 exposure undone: worst 0.40
+v134 contrast 60: worst 0.70
+v134 contrast undone: worst 0.40
+v134 contrast -60: worst 0.70
+v134 contrast undone: worst 0.40
+v134 saturation 60: worst 0.66
+v134 saturation undone: worst 0.40
+v134 saturation -60: worst 0.77
+v134 saturation undone: worst 0.40
+v134 temperature 60: worst 0.90
+v134 temperature undone: worst 0.40
+v134 temperature -60: worst 0.90
+v134 temperature undone: worst 0.40
+v134 tint 60: worst 0.90
+v134 tint undone: worst 0.40
+v134 tint -60: worst 0.90
+v134 tint undone: worst 0.40
+v134 highlights 60: worst 0.75
+v134 highlights undone: worst 0.40
+v134 highlights -60: worst 0.70
+v134 highlights undone: worst 0.40
+v134 shadows 60: worst 0.45
+v134 shadows undone: worst 0.40
+v134 shadows -60: worst 0.75
+v134 shadows undone: worst 0.40
+v134 M3: worst 0.84
+v134 thumbnail: 1.76
+v134 reset: worst 0.40
+v134 crop, M3: {"inside":0.8395397594554481,"outside":0.7037742605919561}
+v134 crop, a value typed: {"inside":0.6349351071131935,"outside":1.3822551695548668}
+v134 crop, reset: {"inside":0.4000000000000057,"outside":0.7999999999999972}
+v134 three sets of values: worst 0.88
+v134 the file chosen again: worst 0.88
+v134 a: PNG 1.09, SVG 1.09
+v134 b: PNG 0.84, SVG 1.35
+v134 copy: PNG 0.84, SVG 1.81
+v134 read back: worst 0.88
+
+edge
+v134 placed: worst 0.40
+v134 exposure 60: worst 0.87
+v134 exposure undone: worst 0.40
+v134 exposure -60: worst 0.80
+v134 exposure undone: worst 0.40
+v134 contrast 60: worst 0.70
+v134 contrast undone: worst 0.40
+v134 contrast -60: worst 0.70
+v134 contrast undone: worst 0.40
+v134 saturation 60: worst 0.66
+v134 saturation undone: worst 0.40
+v134 saturation -60: worst 0.77
+v134 saturation undone: worst 0.40
+v134 temperature 60: worst 0.90
+v134 temperature undone: worst 0.40
+v134 temperature -60: worst 0.90
+v134 temperature undone: worst 0.40
+v134 tint 60: worst 0.90
+v134 tint undone: worst 0.40
+v134 tint -60: worst 0.90
+v134 tint undone: worst 0.40
+v134 highlights 60: worst 0.75
+v134 highlights undone: worst 0.40
+v134 highlights -60: worst 0.70
+v134 highlights undone: worst 0.40
+v134 shadows 60: worst 0.45
+v134 shadows undone: worst 0.40
+v134 shadows -60: worst 0.75
+v134 shadows undone: worst 0.40
+v134 M3: worst 0.84
+v134 thumbnail: 1.76
+v134 reset: worst 0.40
+v134 crop, M3: {"inside":0.8395397594554481,"outside":0.7037742605919561}
+v134 crop, a value typed: {"inside":0.6349351071131935,"outside":1.3822551695548668}
+v134 crop, reset: {"inside":0.4000000000000057,"outside":0.7999999999999972}
+v134 three sets of values: worst 0.88
+v134 the file chosen again: worst 0.88
+v134 a: PNG 1.09, SVG 1.09
+v134 b: PNG 0.84, SVG 1.35
+v134 copy: PNG 0.84, SVG 1.81
+v134 read back: worst 0.88
