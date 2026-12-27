@@ -37,7 +37,7 @@ Clicking a name focuses its field. Pressing a new name does not take focus away 
 
 | Menu | Shown |
 | --- | --- |
-| Paint type | None, Solid, Linear gradient, Radial gradient, Image |
+| Paint type | None, Solid, Linear gradient, Radial gradient, since 2026-12-27 Angular gradient and Diamond gradient ([V-133](viz-v133-angular-diamond-gradients-contract.md), P1), Image |
 | Gradient spread | Pad, Reflect, Repeat |
 | Stroke cap; join | Butt, Round, Square; Miter, Round, Bevel |
 | Arrows | None, Line, Triangle |
@@ -48,7 +48,7 @@ Clicking a name focuses its field. Pressing a new name does not take focus away 
 
 The option values, and so the stored document, are unchanged.
 
-**V62-N3 bench page.** `AppearancePanel` with `layout="aside"`, its default, keeps its markup and option text, so `?bench=1` is unchanged ([M8-N5](mvp-m8-host-api-ui-contract.md)). This amends M8-R1, under which `layout` changed the outer box only: the `section` form now also has the names of N1 and N2.
+**V62-N3 bench page.** `AppearancePanel` with `layout="aside"`, its default, keeps its markup and option text, so `?bench=1` is unchanged ([M8-N5](mvp-m8-host-api-ui-contract.md)). This amends M8-R1, under which `layout` changed the outer box only: the `section` form now also has the names of N1 and N2. Since 2026-12-27 its paint type lists have the two options of [V133-P1](viz-v133-angular-diamond-gradients-contract.md) too, shown as `angular` and `diamond`.
 
 **V62-N4 other hosts.** `PropertyPanel`, `PropertySections`, `CanvasSection` and `EditorToolbar` are public, so every host gets the names and option words, and taller sections. next-host's M8 layout (`?test=1`, `?layout=legacy`) gets them too; its right column scrolls by itself, so the M8-N3 budget is unaffected.
 
@@ -62,7 +62,7 @@ The option values, and so the stored document, are unchanged.
 | --- | --- | --- |
 | V62-A1 | Every text input and select of the rendered `PropertyPanel` has a visible name contained in its accessible name (° excepted), for: nothing selected; a rectangle with a stroke and a dash; two fills; an image fill; linear and radial gradients; a line; a path; a text; a frame with auto layout and each layout grid type, and its child; each effect kind; a component set, a variant and an instance with a focused layer | Unit test over the rendered markup |
 | V62-A2 | The menus of the N2 table show its words, and their option values are the model's | Unit test |
-| V62-A3 | `AppearancePanel` in its `aside` layout renders the same markup as at `c9133e2` for a stroked solid, a gradient, two fills and a mixed selection | Unit test against a committed fixture |
+| V62-A3 | `AppearancePanel` in its `aside` layout renders the same markup as at `c9133e2` for a stroked solid, a gradient, two fills and a mixed selection | Unit test against a committed fixture, regenerated on 2026-12-27 for V-133's two options alone |
 | V62-A4 | Studio: no "Create star" and no path data box with nothing, a rectangle or a path selected; one selected star shows its two fields, and an edit applies; with `?debug=1`, "Create star" shows with nothing selected and the path data box for one selected path | `test:v62-panel-names` |
 | V62-A5 | Studio: every built-in tool button shows an icon and no text; the eyedropper's name is "Eyedropper (I)" | Same spec |
 | V62-A6 | No field, name or button of the panel reaches past the right column's `clientWidth` or overlaps another, for the A1 selections, in the studio with a visible (classic) scrollbar and in the M8 layout | Same spec; screenshots looked at |
