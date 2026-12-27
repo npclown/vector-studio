@@ -126,8 +126,8 @@ export function TextField({
   inputStyle?: CSSProperties;
   /**
    * What the field edits (the property panel passes the node IDs): a change resets the draft
-   * and its invalid mark even when the shown value stays the same. The appearance panel passes
-   * none, as at M4.
+   * and its invalid mark even when the shown value stays the same. Most fields of the
+   * appearance panel pass none, as at M4.
    */
   identity?: string;
   /** The shown text, or null when mixed. */
