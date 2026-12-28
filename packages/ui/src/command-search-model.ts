@@ -95,6 +95,7 @@ export const NEEDS_SELECTION: ReadonlySet<string> = new Set([
   'reorder',
   'align',
   'distribute',
+  'tidy',
   'flip',
   'group',
   'ungroup',

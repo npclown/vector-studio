@@ -47,6 +47,12 @@ type Arranged = Readonly<{ tree: TreeView; roots: readonly string[] }>;
 const EDGES: readonly AlignEdge[] = ['left', 'hcenter', 'right', 'top', 'vcenter', 'bottom'];
 const OPS: readonly ReorderOp[] = ['forward', 'backward', 'front', 'back'];
 
+/** The nodes of `ids` without a listed ancestor, in listed order (the M1 selection rule). */
+export function rootsOf(tree: TreeView, ids: readonly string[]): readonly string[] {
+  const listed = new Set(ids);
+  return ids.filter((id) => !ancestors(tree, id).some((entry) => listed.has(entry.id)));
+}
+
 /**
  * The shared checks of the arrange commands in the section 4.4 order: `ids` (a list of distinct
  * strings, not empty) at `/ids`, then the command's own fields (`fields`), then the nodes, which
@@ -68,8 +74,7 @@ export function arranged(
   ) {
     return fail('editor.unknown-node');
   }
-  const listed = new Set(ids);
-  return { tree, roots: ids.filter((id) => !ancestors(tree, id).some((n) => listed.has(n.id))) };
+  return { tree, roots: rootsOf(tree, ids) };
 }
 
 /**
@@ -93,16 +98,17 @@ export const canAlign = (document: DocumentV8, selection: readonly string[]): bo
 export const canDistribute = (document: DocumentV8, selection: readonly string[]): boolean =>
   arrangeRules(document, selection).distribute;
 
+/** The same rule from two layers on, which `tidy` and `selectionSpacing` follow (V151-R3). */
+export const canTidy = (document: DocumentV8, selection: readonly string[]): boolean =>
+  arrangeRules(document, selection).tidy;
+
 function arrangeRules(
   document: DocumentV8,
   selection: readonly string[],
-): Readonly<{ align: boolean; distribute: boolean }> {
-  const none = { align: false, distribute: false };
-  const listed = new Set(selection);
+): Readonly<{ align: boolean; distribute: boolean; tidy: boolean }> {
+  const none = { align: false, distribute: false, tidy: false };
   const tree = documentTree(document);
-  const roots = selection
-    .filter((id) => !ancestors(tree, id).some((entry) => listed.has(entry.id)))
-    .map((id) => document.nodes[id]!);
+  const roots = rootsOf(tree, selection).map((id) => document.nodes[id]!);
   const first = roots[0];
   if (first === undefined) return none;
   // Layers of one group line up with each other, wherever a layout then puts the group.
@@ -114,6 +120,7 @@ function arrangeRules(
   return {
     align: roots.length > 1 || ancestors(tree, first.id).some(isFrameLike),
     distribute: roots.length > 2,
+    tidy: roots.length > 1,
   };
 }
 
@@ -162,13 +169,13 @@ export function copyOffset(
 }
 
 /** The frame of `node` moved by the page vector `(dx, dy)` turned into its parent space. */
-function translated(tree: TreeView, node: NodeV8, dx: number, dy: number): Frame {
+export function translated(tree: TreeView, node: NodeV8, dx: number, dy: number): Frame {
   const d = rotate(-spaceOf(tree, node.parent).rotation, dx, dy);
   return { ...node.frame, x: node.frame.x + d.x, y: node.frame.y + d.y };
 }
 
 /** Sets `frame` on `node` when its position differs; true when it did. */
-function place(draft: Draft, node: NodeV8, frame: Frame): boolean {
+export function place(draft: Draft, node: NodeV8, frame: Frame): boolean {
   if (frame.x === node.frame.x && frame.y === node.frame.y) return false;
   draft.set({ ...node, frame });
   return true;

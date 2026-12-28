@@ -256,7 +256,8 @@ describe('M2-A11 default bindings run their actions through input', () => {
     // copy and paste style, V-70 strikethrough
     // and the bullet list, V-75 outline stroke, V-93 the parent, sibling and release-Tab keys,
     // V-94 align, rename, frame selection, swap and the shortcut list, V-108 the scale tool,
-    // V-112 the numbered list, V-145 the hand tool, distribute, create component and text size.
+    // V-112 the numbered list, V-145 the hand tool, distribute, create component and text size,
+    // V-151 tidy up.
     expect(chords).toEqual([
       '-',
       '=',
@@ -285,6 +286,7 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'Ctrl+Alt+KeyU',
       'Ctrl+Alt+KeyV',
       'Ctrl+Alt+KeyX',
+      'Ctrl+Alt+Shift+KeyT',
       'Ctrl+KeyA',
       'Ctrl+KeyB',
       'Ctrl+KeyD',
@@ -1215,6 +1217,14 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
       },
       check: (s) => expect(frameOf(s.target, s.b)?.[axis]).toBe(40),
     })),
+    // V-151: b goes from 20 to the middle, since the gaps are 10 and 20.
+    {
+      chord: 'Mod+Alt+Shift+T',
+      key: 'T',
+      modifiers: mods('ctrl', 'alt', 'shift'),
+      before: (s) => ok(s.target, { type: 'setSelection', ids: [s.a, s.b, s.c] }),
+      check: (s) => expect(frameOf(s.target, s.b)).toMatchObject({ x: 25, y: 0 }),
+    },
     {
       chord: 'Mod+Alt+K',
       key: 'k',
