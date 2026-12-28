@@ -71,7 +71,7 @@ The tests found one fault of the product: over two layers whose fills differ, th
 
 Which path each well's command takes in a drag (L2), as `live.spec.ts` checks it: live, one step on release, for the canvas background and grid colour, fills and strokes at any place of their lists, gradient stops of fills, strokes and text, the text colour, effects (also as an instance layer's overrides), layout grids, and the fill and stroke of "Layer overrides". Written once on release: every well of the Local styles panel (colour styles, colour variables, the effects of effect styles and the grids of grid styles), and every well while a text composition is active.
 
-Pictures, looked at, from the cloud: [the picker of a gradient stop](picker-stop.png), which U1 had left for this unit, and [a fill with the alpha bar and HSB fields](picker-alpha.png).
+Pictures, from Chrome on the main PC at 5b718025: [the picker of a gradient stop](picker-stop.png), which U1 had left for this unit, and [a fill with the alpha bar and HSB fields](picker-alpha.png).
 
 Tests changed besides those section 9 names: V-146's control list (percent alphas, four stop wells), and in U1's spec what U2 changes: the canvas follows before the release, a hex of 8 digits is taken, "Alpha" is a Tab stop.
 
@@ -83,7 +83,15 @@ With main f637b37 (V-146 U4) merged in, without a conflict: typecheck and build 
 
 A second independent review, of the fixes and of `beginGesture` at 0e3c2096: READY WITH FOLLOW-UPS, nothing blocking, the built-in panels sound. Fixed: `ColourPicker` alone reported no end of a drag when it unmounted, or when a host answered the first preview with another value; the documents now say that a gesture always has to be ended, and what the canvas does until then. `alone.spec.ts` is new for these. After it: `pnpm test:v149-colour-picker` 33 passed (without the pictures), typecheck, boundaries, lint of the changed files and build passed.
 
-Main PC, headed Chrome and Edge: NOT RUN yet, it follows the review.
+With main 2aff83cd (V-147 U3) merged in, without a conflict and without a change of the panel: typecheck and build passed, the V-149, V-147 and host API unit files 385 of 385, v149 33 (without the pictures).
+
+### Main PC, U2
+
+Headed Chrome and Edge at 5b718025, 2026-12-29 07:54 to 08:08 (KST), PC on its lock screen, port 4196, 4 workers, `--trace off`, `M8_N3_BASELINE` as in U1, `V149_SHOTS` set. In each browser: v149 34, with the pictures, v77 3, v39 11, v57 21, v92 10, v99 3, v91 4, v85 3, v62 5, v133 4, v146-panel-layout 14, m4 5 and m8 18, all passed; m2 5 of 6. Together 280 of 282.
+
+The two that failed are M2-A13 with the system clipboard (`m2-next-host.spec.ts:933`) in both browsers, also when repeated: the lock screen refuses the clipboard. It counts as NOT RUN there, with the rerun owed since V-146 U1; it passed in the cloud, above. The panel's heights are those of V-146 U4's run.
+
+All eight pictures were looked at: the picker is complete in both browsers, and a stop row stays on one line beside the 16 px scrollbar.
 
 ### Where U2 differs from the contract's words
 
