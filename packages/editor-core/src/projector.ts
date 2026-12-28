@@ -1717,7 +1717,8 @@ type MemoEntry = Readonly<{
   outcome?: BooleanOutcome;
   /**
    * For an instance, on the page or in another's expansion: the expansion and the source node as
-   * the instance shows it (V138-B-X2) that the snapshots were built from, and the entries of its expanded nodes keyed by source node ID.
+   * the instance shows it (V138-B-X2) that the snapshots were built from, and the entries of its
+   * expanded nodes keyed by source node ID.
    */
   instance?: Readonly<{
     /** Null after a layout generation or image table change: rebuilt, its other entries kept. */
@@ -1867,8 +1868,9 @@ function sourceOf(
 
 /**
  * The entry of instance `node` under the scene ID `scene`, with `expansion` as its content: `old`
- * when that was built from the same. `stored` is its component in the document. `node` is a document
- * node or, inside another expansion, its expanded copy (V122-X6). Expanded text left out is added to `textless`.
+ * when that was built from the same. `stored` is its component in the document. `node` is a
+ * document node or, inside another expansion, its expanded copy (V122-X6). Expanded text left out
+ * is added to `textless`.
  */
 function instanceEntry(
   scene: string,

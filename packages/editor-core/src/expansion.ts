@@ -1767,6 +1767,9 @@ function hasInstance(document: DocumentV8, change?: DocumentChange): boolean {
 /** A document's origin: the document an edit started from and every node the edit wrote. */
 export type DocumentChange = Readonly<{ base: DocumentV8; touched: Iterable<string> }>;
 
+const modeAt = ({ nodes }: DocumentV8, id: string): string | undefined =>
+  Object.hasOwn(nodes, id) ? ownMode(nodes[id]) : undefined;
+
 /** Documents found to hold a node with a variable mode or none, as `WITHOUT_INSTANCES`. */
 const HOLDING_MODES = new WeakMap<DocumentV8, boolean>();
 
@@ -1775,13 +1778,14 @@ function holdsModes(document: DocumentV8, change?: DocumentChange): boolean {
   if (document.variables === undefined) return false;
   let found = HOLDING_MODES.get(document);
   if (found === undefined) {
-    const sets = (id: string) =>
-      Object.hasOwn(document.nodes, id) && ownMode(document.nodes[id]) !== undefined;
-    const ids =
-      change !== undefined && HOLDING_MODES.get(change.base) === false
-        ? change.touched
-        : Object.keys(document.nodes);
-    found = [...ids].some(sets);
+    const base = change === undefined ? undefined : HOLDING_MODES.get(change.base);
+    const touched = base === undefined ? [] : [...change!.touched];
+    // A base with modes still has them while no node lost its own.
+    const kept =
+      base === true &&
+      touched.every((id) => modeAt(change!.base, id) === undefined || modeAt(document, id));
+    const ids = base === false ? touched : Object.keys(document.nodes);
+    found = kept || ids.some((id) => modeAt(document, id) !== undefined);
     HOLDING_MODES.set(document, found);
   }
   return found;
@@ -1802,7 +1806,16 @@ export function modeChanges(
   const change = { base, touched };
   if (!hasInstance(document, change)) return [];
   const all = document.variables !== base.variables;
-  if (!all && !holdsModes(base) && !holdsModes(document, change)) return [];
+  if (!all) {
+    if (!holdsModes(base) && !holdsModes(document, change)) return [];
+    // An effective mode changes only by a key or a move; a new instance is touched itself.
+    const moved = (id: string) =>
+      Object.hasOwn(document.nodes, id) &&
+      Object.hasOwn(base.nodes, id) &&
+      (document.nodes[id]!.parent !== base.nodes[id]!.parent ||
+        modeAt(document, id) !== modeAt(base, id));
+    if (!touched.some(moved)) return [];
+  }
   const [now, before] = [documentModes(document), documentModes(base)];
   return Object.keys(document.nodes).filter(
     (id) => document.nodes[id]!.type === 'instance' && (all || now(id) !== before(id)),

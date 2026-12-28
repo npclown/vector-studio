@@ -52,8 +52,9 @@ Linux container, no GPU, on main b6e968b5. No control changed, so there is no pi
 
 | Check | Criterion | Result |
 | --- | --- | --- |
-| `pnpm run test:unit` | A07, A08, A14, A15 | 10,753 passed, 20 skipped, 1 failed: this run used Node 22.24.0 by mistake, on which the pinned corpus hash of `p3-b0r-identity.test.ts` differs; that file passes on the pinned Node 24.22.1 (18 passed). New: `v138-instance-modes.test.ts` (38) |
+| `pnpm run test:unit` in CI at 1568bd53 (Node 24.22.1), with V-142 merged | A07, A08, A14, A15 | 452 test files passed, 4 skipped; new: `v138-instance-modes.test.ts` (38). After the review's changes the V-138, V-122, V-37, V-39, V-7x, V-14x and E26 files again: 1,454 passed, 8 skipped; the whole suite runs in CI |
 | `pnpm run format:check`, `lint` (`packages/editor-core/src` and the new test files), `typecheck`, `check:boundaries`, `pnpm build` | A15 | passed |
 | `pnpm test:v39-styles`, headless project (the export is read, the canvas is not), Node 24.22.1 | A15, the V-39, V-81, V-88 and U1 suites | 9 passed |
+| `pnpm test:v39-styles` and `pnpm test:m8-next-host`, headed Chrome and Edge | A15 | NOT RUN here: no GPU in the container; asked of the main PC |
 
 After every command `v138-instance-modes.test.ts` loads the document again and compares the editor's expansions, their levels and the scene in the renderer's mirror with fresh ones, through undo, redo, gesture updates, commit, cancel and page switches. It holds 12 random sequences of 30 commands; 220 more of 40 commands were run once and passed. The reuse counts (`computed`) that the V-122 and V-125 tests pin are unchanged. Of twelve rules turned off one at a time (the refresh after a mode or a value changed, the check of every instance, the shown levels, the carried text overrides, the place mode in a detach, the shown root in detach, copy style and hit test, the comparison after recolouring), eleven each fail a test and the twelfth was no change of behaviour. Two U2 tests changed with B-X5: a detached frame now has the mode of its instance or component, so its bindings stay.
