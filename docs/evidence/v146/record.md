@@ -38,4 +38,17 @@ Hand-check words corrected with this unit: V-138 (where "Mode" stands, and "Crea
 
 Review r2 (f1dc52c): READY WITH FOLLOW-UPS, no blocking finding; the reviewer made the control list again from the base and got the committed file. Its notes on words, and a wait before the heights are read, are applied.
 
-Open: the headed runs and the base heights of Chrome and Edge on the main PC.
+## U1, main PC, headed Chrome and Edge, 2026-12-29 KST
+
+Base heights recorded at d1f5ff5 with `V146_RECORD=1` (`chrome.json` and `edge.json`, byte-identical); suites run at d11d23b, 01:39 to 02:01 KST, port 4196, 4 workers, `--trace off`, the usual `M8_N3_BASELINE`. The suites: `v146-panel-layout`, `v131-shapes`, `v42-align`, `v39-styles`, `v57-canvas-focus`, `v62-panel-names`, `v93-select-inner`, `v99-opacity-percent`, `v69-font-list`, `v110-star-tool`, `v53-flip`, `v85-text-gradient`, `v64-first-draw`, `v107-corner-handles`, `v133-gradients`, `v134-image-adjust`, `v145-component-keys`, `e41-studio`, and `m1`, `m2`, `m3`, `m4`, `m5`, `m6b`, `m7`, `m8-next-host`.
+
+Result: 334 of 340 passed. The other six are three tests of the system clipboard in both browsers, `m2-next-host.spec.ts:933` (M2-A13) and `m6b-next-host.spec.ts:489` and `:606` (M6b-A13). They failed again on a repeat, and fail the same way, twice, at the base d1f5ff5. The PC stood on the Windows lock screen after a restart, where Windows refuses the clipboard (`OpenClipboard` error 5); that this is the cause is likely, not proven. They count as NOT RUN for this unit. U1 changes no clipboard or paste code, and the A13 tests of both suites passed headless in the cloud on the final code. The whole run, the `m8` budget test included, was made behind the lock screen, unlike earlier runs.
+
+| Selection | Chrome and Edge, U1 | Ratio to the base |
+| --- | --- | --- |
+| Rectangle | 919.89 | 0.941 |
+| Rectangle with a stroke | 1,312.17 | 0.958 |
+| Text | 998.47 | 0.946 |
+| Frame with auto layout | 1,291.14 | 0.957 |
+
+Owed: `m2-next-host` and `m6b-next-host` again, headed, once the PC is unlocked.
