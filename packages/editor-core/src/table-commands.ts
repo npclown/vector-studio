@@ -57,7 +57,7 @@ import {
 } from '@vector-studio/model';
 import { autoLayoutOf, layoutSizingOf } from './auto-layout.js';
 import { Draft, fail, withSizing, type Failure } from './draft.js';
-import { addWrite, dropWrite, type LayoutWrites } from './layout-values.js';
+import { addWrite, dropWrite } from './layout-values.js';
 import {
   drawIds,
   freshId,
@@ -881,10 +881,8 @@ function bindLayoutKey(
   const target = bindingTarget(draft.tables, ref)!;
   const modeOf = draft.modes();
   const ids = new Set(carriers.map((node) => node.id));
-  const writes: LayoutWrites =
-    key === 'width' || key === 'height'
-      ? draft.putBackSizes(context.gestureOrigin, (id) => ids.has(id))
-      : new Map<string, never>();
+  const sized = key === 'width' || key === 'height';
+  const writes = draft.putBackSizes(context.gestureOrigin, (id) => sized && ids.has(id));
   for (const { id } of carriers) {
     const node = draft.node(id)!;
     const value = resolvedValue(target, draft.tables, modeOf(id));
