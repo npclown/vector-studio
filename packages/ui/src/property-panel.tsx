@@ -804,7 +804,7 @@ function TextSection({
         />
         {/* V147-U1: the variable that gives the words, on the same line while both fit it. */}
         <span style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 'auto' }}>
-          <span aria-hidden="true" style={{ fontSize: 11, opacity: 0.7 }}>
+          <span aria-hidden="true" style={{ fontSize: 11, opacity: 0.7, whiteSpace: 'nowrap' }}>
             Text variable
           </span>
           <RowBinding

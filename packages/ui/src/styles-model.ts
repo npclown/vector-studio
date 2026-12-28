@@ -79,7 +79,7 @@ export const NEW_STYLE_PAINT: Color = Object.freeze({
 export const isPaintBinding = (key: BindingKey): boolean =>
   key === 'fill' || key === 'stroke' || key === 'text';
 
-/** The inclusive range of a number key (V39-S5, V147-S2). */
+/** The inclusive range of a number key (V39-S5, V147-S2), as `bindingRange` of the model has it. */
 export function bindingRangeOf(key: BindingKey): readonly [number, number] {
   switch (key) {
     case 'opacity':

@@ -390,4 +390,36 @@ test('V147-A09 each field keeps its line, and no chip leaves the panel', async (
       await property.screenshot({ path: `${SHOTS}/v147-chips-${name.length}.png` });
     }
   }
+
+  // The two chips of the Text section, with a long name.
+  const name = 'Words on the button of the first page';
+  const [text] = await run(page, {
+    type: 'createText',
+    frame: { x: 40, y: 200, width: 0, height: 0 },
+    runs: [{ text: 'x', family: 'Arial', size: 16, color: paint(RED) }],
+    sizing: 'autoWidth',
+  });
+  const [words] = await run(page, { type: 'createVariable', name, kind: 'string', value: 'Buy' });
+  const [size] = await run(page, { type: 'createVariable', name, kind: 'number', value: 24 });
+  await run(page, {
+    type: 'bindProperty',
+    ids: [text!],
+    key: 'characters',
+    ref: { variable: words! },
+  });
+  await run(page, {
+    type: 'bindProperty',
+    ids: [text!],
+    key: 'fontSize',
+    ref: { variable: size! },
+  });
+  await select(page, [text!]);
+  const outer = await box(property);
+  for (const id of ['bind-characters', 'bind-font-size']) {
+    const chip = await box(page.getByTestId(`${id}-binding`));
+    expect(chip.x, id).toBeGreaterThanOrEqual(outer.x);
+    expect(chip.x + chip.width, id).toBeLessThanOrEqual(outer.x + outer.width);
+  }
+  const caption = await box(property.getByText('Text variable', { exact: true }));
+  expect(caption.height, 'the caption stays on one line').toBeLessThan(20);
 });
