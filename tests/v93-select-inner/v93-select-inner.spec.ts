@@ -122,7 +122,7 @@ test('Tab leaves the canvas with the selection kept', async ({ page }) => {
   // On to the property panel, which still shows the layer's fill.
   const inPanel = () =>
     page.evaluate(() => document.activeElement?.matches('[data-testid="fill-0-visible"]') === true);
-  for (let i = 0; i < 20 && !(await inPanel()); i += 1) await page.keyboard.press('Tab');
+  for (let i = 0; i < 40 && !(await inPanel()); i += 1) await page.keyboard.press('Tab');
   expect([await inPanel(), await selection(page)]).toEqual([true, [ids.a]]);
 });
 

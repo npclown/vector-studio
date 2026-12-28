@@ -105,6 +105,8 @@ Each control commits through one public command (one undo step for a document co
 
 ### 7.3 Property panel
 
+**V-146 amendment (2026-12-28).** The order of the panel's sections is [V146-O1](viz-v146-panel-order-contract.md#3-order)'s. In `PropertyPanel` the landmark "Appearance" of M8-R1 and M8-N4 wraps Fill and Stroke only and is absent when both are; the opacity, the blend mode and the corner radii stand outside it, and the name and "visible" of M8-R3 stand in the section "Layer". M8-A14 therefore focuses a field of Stroke, below the column's visible box.
+
 - **V-42 amendment (2026-12-23).** The panel starts with the Align section (align and distribute buttons), above the appearance panel ([V-42 contract](viz-v42-align-buttons-contract.md)).
 - **M8-R1 appearance.** The M4 panel unchanged (multi-node through `setStyle`), keeping its `complementary` landmark named "Appearance" (M8-Q11). Amended by [V-62](viz-v62-panel-names-contract.md) (V62-N3, 2026-12-24): in the right column its fields also show their names and its menus words; the `?bench=1` aside keeps the M4 markup. [V-99](viz-v99-opacity-percent-contract.md) (V99-Q5, 2026-12-25): the right column alone has the layer opacity's percent field.
 - **V-92 amendment (2026-12-24).** The panel's number fields, those of M8-R1 included, take calculations and percentages, and the arrow keys step them ([V-92 contract](viz-v92-number-fields-contract.md)).

@@ -1008,8 +1008,8 @@ async function replayTrace(
       }
       case 'blur':
         if (event.relatedTarget === '#panel') {
-          // Focus, not a click: a click on the panel's range input would also set the opacity.
-          await page.getByTestId('appearance-panel').locator('input').first().focus();
+          // Focus, not a click: a click on a control of the panel could also change the text.
+          await page.getByTestId('property-panel').locator('input:enabled').first().focus();
           browserEnds = true;
         }
         break;

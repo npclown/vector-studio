@@ -129,7 +129,7 @@ export function focusName(element: unknown): FocusName {
   if (tag === 'textarea' && value.getAttribute?.('aria-label') === 'Text input') return 'textarea';
   if (tag === 'canvas') return 'canvas';
   if (tag === 'body') return 'body';
-  if (typeof value.closest === 'function' && value.closest('[data-testid="appearance-panel"]')) {
+  if (typeof value.closest === 'function' && value.closest('[data-testid="property-panel"]')) {
     return 'panel';
   }
   return 'other';

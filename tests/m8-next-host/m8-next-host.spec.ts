@@ -157,7 +157,7 @@ test('M8-A14: focusing an Appearance field scrolls the right column, never the w
     frame: { x: 40, y: 40, width: 200, height: 120 },
     name: 'Box',
     // A four-stop gradient fill and a stroke make the Appearance section long enough that its
-    // last field starts below the column's visible box.
+    // last enabled field starts below the column's visible box.
     fill: {
       kind: 'linear',
       transform: [1, 0, 0, 1, 0, 0],
@@ -174,13 +174,13 @@ test('M8-A14: focusing an Appearance field scrolls the right column, never the w
   await ok(page, { type: 'setSelection', ids: [id!] });
   const column = page.getByTestId('right-column');
   const panel = page.getByRole('complementary', { name: 'Appearance' });
-  // The last corner radius field starts below the column's visible box, so focusing it must
+  // The dash pattern field starts below the column's visible box, so focusing it must
   // scroll something.
-  const field = textbox(panel, 'Corner radius bottom left');
+  const field = textbox(panel, 'Dash pattern');
   await expect(field).toBeVisible();
   const before = await page.evaluate(() => {
     const element = document.querySelector('[data-testid="right-column"]')!;
-    const input = document.querySelector('[aria-label="Corner radius bottom left"]')!;
+    const input = document.querySelector('[aria-label="Dash pattern"]')!;
     return {
       scrollY: window.scrollY,
       scrollTop: element.scrollTop,
@@ -195,7 +195,7 @@ test('M8-A14: focusing an Appearance field scrolls the right column, never the w
   await expect(field).toBeFocused();
   const after = await page.evaluate(() => {
     const element = document.querySelector('[data-testid="right-column"]')!;
-    const input = document.querySelector('[aria-label="Corner radius bottom left"]')!;
+    const input = document.querySelector('[aria-label="Dash pattern"]')!;
     const box = element.getBoundingClientRect();
     const rect = input.getBoundingClientRect();
     return {

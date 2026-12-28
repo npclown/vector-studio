@@ -190,7 +190,9 @@ describe('V42-A02 section', () => {
     expect(panel(target)).not.toContain('data-testid="align-row"');
     ok(target, { type: 'setSelection', ids });
     const html = panel(target);
-    expect(html).toMatch(/data-testid="property-panel"><fieldset[^>]*><legend>Align<\/legend>/u);
+    expect(html).toMatch(
+      /data-testid="property-panel"><fieldset[^>]*><legend[^>]*>Align<\/legend>/u,
+    );
     // The U2 table, in order.
     const names = [
       ['align-left', 'Align left', ' (Alt+A)'],

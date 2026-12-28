@@ -1,0 +1,3882 @@
+{
+  "nothing": [
+    {
+      "legend": "Canvas",
+      "controls": [
+        "textbox \"Canvas background\" = \"#000000\"",
+        "colour \"Canvas background picker\" #canvas-background-picker = \"#000000\"",
+        "textbox \"Canvas grid colour\" = \"#808080\"",
+        "colour \"Canvas grid colour picker\" #canvas-grid-colour-picker = \"#808080\"",
+        "textbox \"Canvas grid opacity\" = \"35\"",
+        "textbox \"Canvas grid size\" = \"10\""
+      ]
+    }
+  ],
+  "a dashed rectangle": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Fill",
+      "controls": [
+        "button \"Add fill\" #fill-add",
+        "checkbox \"Fill visible\" #fill-0-visible = true",
+        "textbox \"Fill opacity\" = \"100\"",
+        "combobox \"Fill blend mode\" #fill-0-blend = \"normal\"",
+        "button \"Move fill up\" #fill-0-up disabled",
+        "button \"Move fill down\" #fill-0-down disabled",
+        "button \"Remove fill\" #fill-0-remove",
+        "combobox \"Fill type\" = \"solid\"",
+        "button \"Fill style\" #fill-bind",
+        "colour \"Fill colour picker\" #fill-colour-picker = \"#2b8a3e\"",
+        "textbox \"Fill colour\" = \"#2b8a3e\"",
+        "textbox \"Fill alpha\" = \"1\"",
+        "button \"Fill swatch #000000\" #fill-swatch-000000 pressed=false",
+        "button \"Fill swatch #ffffff\" #fill-swatch-ffffff pressed=false",
+        "button \"Fill swatch #757575\" #fill-swatch-757575 pressed=false",
+        "button \"Fill swatch #d9d9d9\" #fill-swatch-d9d9d9 pressed=false",
+        "button \"Fill swatch #f24822\" #fill-swatch-f24822 pressed=false",
+        "button \"Fill swatch #ff8a00\" #fill-swatch-ff8a00 pressed=false",
+        "button \"Fill swatch #ffcd29\" #fill-swatch-ffcd29 pressed=false",
+        "button \"Fill swatch #14ae5c\" #fill-swatch-14ae5c pressed=false",
+        "button \"Fill swatch #0fa5a0\" #fill-swatch-0fa5a0 pressed=false",
+        "button \"Fill swatch #0d99ff\" #fill-swatch-0d99ff pressed=false",
+        "button \"Fill swatch #9747ff\" #fill-swatch-9747ff pressed=false",
+        "button \"Fill swatch #ff24bd\" #fill-swatch-ff24bd pressed=false"
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": [
+        "checkbox \"Stroke\" = true",
+        "button \"Add stroke\" #stroke-add",
+        "combobox \"Stroke type\" = \"solid\"",
+        "button \"Stroke style\" #stroke-bind",
+        "colour \"Stroke colour picker\" #stroke-colour-picker = \"#000000\"",
+        "textbox \"Stroke colour\" = \"#000000\"",
+        "textbox \"Stroke alpha\" = \"1\"",
+        "button \"Stroke swatch #000000\" #stroke-swatch-000000 pressed=true",
+        "button \"Stroke swatch #ffffff\" #stroke-swatch-ffffff pressed=false",
+        "button \"Stroke swatch #757575\" #stroke-swatch-757575 pressed=false",
+        "button \"Stroke swatch #d9d9d9\" #stroke-swatch-d9d9d9 pressed=false",
+        "button \"Stroke swatch #f24822\" #stroke-swatch-f24822 pressed=false",
+        "button \"Stroke swatch #ff8a00\" #stroke-swatch-ff8a00 pressed=false",
+        "button \"Stroke swatch #ffcd29\" #stroke-swatch-ffcd29 pressed=false",
+        "button \"Stroke swatch #14ae5c\" #stroke-swatch-14ae5c pressed=false",
+        "button \"Stroke swatch #0fa5a0\" #stroke-swatch-0fa5a0 pressed=false",
+        "button \"Stroke swatch #0d99ff\" #stroke-swatch-0d99ff pressed=false",
+        "button \"Stroke swatch #9747ff\" #stroke-swatch-9747ff pressed=false",
+        "button \"Stroke swatch #ff24bd\" #stroke-swatch-ff24bd pressed=false",
+        "textbox \"Stroke width\" = \"2\"",
+        "button \"Stroke width variable\" #stroke-width-bind",
+        "combobox \"Stroke position\" = \"center\"",
+        "combobox \"Stroke cap\" = \"butt\"",
+        "combobox \"Stroke join\" = \"round\"",
+        "textbox \"Miter limit\" = \"4\"",
+        "textbox \"Dash pattern\" = \"4 2\"",
+        "textbox \"Dash phase\" = \"1\""
+      ]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"normal\""
+      ]
+    },
+    {
+      "legend": "Corner radii",
+      "controls": [
+        "button \"Link corner radii\" pressed=true",
+        "textbox \"Corner radius top left\" = \"0\"",
+        "textbox \"Corner radius top right\" = \"0\"",
+        "textbox \"Corner radius bottom right\" = \"0\"",
+        "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner radius variable\" #corner-radius-bind"
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"60\"",
+        "textbox \"H\" = \"40\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Rectangle\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    },
+    {
+      "legend": "Path",
+      "controls": ["button \"Outline stroke\" #path-outline"]
+    }
+  ],
+  "two fills": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Fill",
+      "controls": [
+        "button \"Add fill\" #fill-add",
+        "checkbox \"Fill visible\" #fill-0-visible = true",
+        "textbox \"Fill opacity\" = \"100\"",
+        "combobox \"Fill blend mode\" #fill-0-blend = \"normal\"",
+        "button \"Move fill up\" #fill-0-up disabled",
+        "button \"Move fill down\" #fill-0-down",
+        "button \"Remove fill\" #fill-0-remove",
+        "combobox \"Fill type\" = \"solid\"",
+        "button \"Fill style\" #fill-bind",
+        "colour \"Fill colour picker\" #fill-colour-picker = \"#2b8a3e\"",
+        "textbox \"Fill colour\" = \"#2b8a3e\"",
+        "textbox \"Fill alpha\" = \"1\"",
+        "button \"Fill swatch #000000\" #fill-swatch-000000 pressed=false",
+        "button \"Fill swatch #ffffff\" #fill-swatch-ffffff pressed=false",
+        "button \"Fill swatch #757575\" #fill-swatch-757575 pressed=false",
+        "button \"Fill swatch #d9d9d9\" #fill-swatch-d9d9d9 pressed=false",
+        "button \"Fill swatch #f24822\" #fill-swatch-f24822 pressed=false",
+        "button \"Fill swatch #ff8a00\" #fill-swatch-ff8a00 pressed=false",
+        "button \"Fill swatch #ffcd29\" #fill-swatch-ffcd29 pressed=false",
+        "button \"Fill swatch #14ae5c\" #fill-swatch-14ae5c pressed=false",
+        "button \"Fill swatch #0fa5a0\" #fill-swatch-0fa5a0 pressed=false",
+        "button \"Fill swatch #0d99ff\" #fill-swatch-0d99ff pressed=false",
+        "button \"Fill swatch #9747ff\" #fill-swatch-9747ff pressed=false",
+        "button \"Fill swatch #ff24bd\" #fill-swatch-ff24bd pressed=false",
+        "checkbox \"Fill 2 visible\" #fill-1-visible = true",
+        "textbox \"Fill 2 opacity\" = \"100\"",
+        "combobox \"Fill 2 blend mode\" #fill-1-blend = \"normal\"",
+        "button \"Move fill 2 up\" #fill-1-up",
+        "button \"Move fill 2 down\" #fill-1-down disabled",
+        "button \"Remove fill 2\" #fill-1-remove",
+        "combobox \"Fill 2 type\" = \"solid\"",
+        "colour \"Fill 2 colour picker\" #fill-2-colour-picker = \"#2b8a3e\"",
+        "textbox \"Fill 2 colour\" = \"#2b8a3e\"",
+        "textbox \"Fill 2 alpha\" = \"1\"",
+        "button \"Fill 2 swatch #000000\" #fill-2-swatch-000000 pressed=false",
+        "button \"Fill 2 swatch #ffffff\" #fill-2-swatch-ffffff pressed=false",
+        "button \"Fill 2 swatch #757575\" #fill-2-swatch-757575 pressed=false",
+        "button \"Fill 2 swatch #d9d9d9\" #fill-2-swatch-d9d9d9 pressed=false",
+        "button \"Fill 2 swatch #f24822\" #fill-2-swatch-f24822 pressed=false",
+        "button \"Fill 2 swatch #ff8a00\" #fill-2-swatch-ff8a00 pressed=false",
+        "button \"Fill 2 swatch #ffcd29\" #fill-2-swatch-ffcd29 pressed=false",
+        "button \"Fill 2 swatch #14ae5c\" #fill-2-swatch-14ae5c pressed=false",
+        "button \"Fill 2 swatch #0fa5a0\" #fill-2-swatch-0fa5a0 pressed=false",
+        "button \"Fill 2 swatch #0d99ff\" #fill-2-swatch-0d99ff pressed=false",
+        "button \"Fill 2 swatch #9747ff\" #fill-2-swatch-9747ff pressed=false",
+        "button \"Fill 2 swatch #ff24bd\" #fill-2-swatch-ff24bd pressed=false"
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": ["checkbox \"Stroke\" = false", "button \"Add stroke\" #stroke-add"]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"normal\""
+      ]
+    },
+    {
+      "legend": "Corner radii",
+      "controls": [
+        "button \"Link corner radii\" pressed=true",
+        "textbox \"Corner radius top left\" = \"0\"",
+        "textbox \"Corner radius top right\" = \"0\"",
+        "textbox \"Corner radius bottom right\" = \"0\"",
+        "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner radius variable\" #corner-radius-bind"
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"60\"",
+        "textbox \"H\" = \"40\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Rectangle\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    }
+  ],
+  "a mixed selection": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left",
+        "button \"Align horizontal centres\" #align-hcenter",
+        "button \"Align right\" #align-right",
+        "button \"Align top\" #align-top",
+        "button \"Align vertical centres\" #align-vcenter",
+        "button \"Align bottom\" #align-bottom",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Fill",
+      "controls": [
+        "button \"Add fill\" #fill-add",
+        "combobox \"Fill type\" = \"solid\"",
+        "button \"Fill style\" #fill-bind",
+        "colour \"Fill colour picker\" #fill-colour-picker = \"#010101\"",
+        "textbox \"Fill colour\" mixed = \"\"",
+        "textbox \"Fill alpha\" = \"1\"",
+        "button \"Fill swatch #000000\" #fill-swatch-000000 pressed=false",
+        "button \"Fill swatch #ffffff\" #fill-swatch-ffffff pressed=false",
+        "button \"Fill swatch #757575\" #fill-swatch-757575 pressed=false",
+        "button \"Fill swatch #d9d9d9\" #fill-swatch-d9d9d9 pressed=false",
+        "button \"Fill swatch #f24822\" #fill-swatch-f24822 pressed=false",
+        "button \"Fill swatch #ff8a00\" #fill-swatch-ff8a00 pressed=false",
+        "button \"Fill swatch #ffcd29\" #fill-swatch-ffcd29 pressed=false",
+        "button \"Fill swatch #14ae5c\" #fill-swatch-14ae5c pressed=false",
+        "button \"Fill swatch #0fa5a0\" #fill-swatch-0fa5a0 pressed=false",
+        "button \"Fill swatch #0d99ff\" #fill-swatch-0d99ff pressed=false",
+        "button \"Fill swatch #9747ff\" #fill-swatch-9747ff pressed=false",
+        "button \"Fill swatch #ff24bd\" #fill-swatch-ff24bd pressed=false"
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": ["checkbox \"Stroke\" = false", "button \"Add stroke\" #stroke-add"]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" mixed = \"\"",
+        "slider \"Opacity\" mixed = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"normal\""
+      ]
+    },
+    {
+      "legend": "Corner radii",
+      "controls": [
+        "button \"Link corner radii\" pressed=true",
+        "textbox \"Corner radius top left\" = \"0\"",
+        "textbox \"Corner radius top right\" = \"0\"",
+        "textbox \"Corner radius bottom right\" = \"0\"",
+        "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner radius variable\" #corner-radius-bind"
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"60\"",
+        "textbox \"H\" = \"40\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": [
+        "textbox \"Name\" disabled = \"Rectangle\"",
+        "checkbox \"Visible\" disabled = true"
+      ]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    },
+    {
+      "legend": "Boolean",
+      "controls": [
+        "button \"Union\" #property-boolean-union",
+        "button \"Subtract\" #property-boolean-subtract",
+        "button \"Intersect\" #property-boolean-intersect",
+        "button \"Exclude\" #property-boolean-exclude"
+      ]
+    }
+  ],
+  "an image fill": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Fill",
+      "controls": [
+        "button \"Add fill\" #fill-add",
+        "checkbox \"Fill visible\" #fill-0-visible = true",
+        "textbox \"Fill opacity\" = \"100\"",
+        "combobox \"Fill blend mode\" #fill-0-blend = \"normal\"",
+        "button \"Move fill up\" #fill-0-up disabled",
+        "button \"Move fill down\" #fill-0-down disabled",
+        "button \"Remove fill\" #fill-0-remove",
+        "combobox \"Fill type\" = \"image\"",
+        "button \"Fill style\" #fill-bind",
+        "button \"Fill swatch #000000\" #fill-swatch-000000 pressed=false",
+        "button \"Fill swatch #ffffff\" #fill-swatch-ffffff pressed=false",
+        "button \"Fill swatch #757575\" #fill-swatch-757575 pressed=false",
+        "button \"Fill swatch #d9d9d9\" #fill-swatch-d9d9d9 pressed=false",
+        "button \"Fill swatch #f24822\" #fill-swatch-f24822 pressed=false",
+        "button \"Fill swatch #ff8a00\" #fill-swatch-ff8a00 pressed=false",
+        "button \"Fill swatch #ffcd29\" #fill-swatch-ffcd29 pressed=false",
+        "button \"Fill swatch #14ae5c\" #fill-swatch-14ae5c pressed=false",
+        "button \"Fill swatch #0fa5a0\" #fill-swatch-0fa5a0 pressed=false",
+        "button \"Fill swatch #0d99ff\" #fill-swatch-0d99ff pressed=false",
+        "button \"Fill swatch #9747ff\" #fill-swatch-9747ff pressed=false",
+        "button \"Fill swatch #ff24bd\" #fill-swatch-ff24bd pressed=false",
+        "button \"Choose image…\" #fill-image-choose",
+        "combobox \"Fill scale mode\" = \"tile\"",
+        "textbox \"Tile scale\" = \"100\"",
+        "textbox \"Image exposure\" = \"0\"",
+        "textbox \"Image contrast\" = \"0\"",
+        "textbox \"Image saturation\" = \"0\"",
+        "textbox \"Image temperature\" = \"0\"",
+        "textbox \"Image tint\" = \"0\"",
+        "textbox \"Image highlights\" = \"0\"",
+        "textbox \"Image shadows\" = \"0\"",
+        "button \"Reset adjustments\" #fill-image-adjust-reset disabled"
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": ["checkbox \"Stroke\" = false", "button \"Add stroke\" #stroke-add"]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"normal\""
+      ]
+    },
+    {
+      "legend": "Corner radii",
+      "controls": [
+        "button \"Link corner radii\" pressed=true",
+        "textbox \"Corner radius top left\" = \"0\"",
+        "textbox \"Corner radius top right\" = \"0\"",
+        "textbox \"Corner radius bottom right\" = \"0\"",
+        "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner radius variable\" #corner-radius-bind"
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"60\"",
+        "textbox \"H\" = \"40\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Rectangle\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    }
+  ],
+  "gradients": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Fill",
+      "controls": [
+        "button \"Add fill\" #fill-add",
+        "checkbox \"Fill visible\" #fill-0-visible = true",
+        "textbox \"Fill opacity\" = \"100\"",
+        "combobox \"Fill blend mode\" #fill-0-blend = \"normal\"",
+        "button \"Move fill up\" #fill-0-up disabled",
+        "button \"Move fill down\" #fill-0-down disabled",
+        "button \"Remove fill\" #fill-0-remove",
+        "combobox \"Fill type\" = \"linear\"",
+        "button \"Fill style\" #fill-bind",
+        "textbox \"Fill stop 1 offset\" = \"0\"",
+        "textbox \"Fill stop 1 colour\" = \"#ff0000\"",
+        "textbox \"Fill stop 1 alpha\" = \"1\"",
+        "button \"Remove fill stop 1\"",
+        "textbox \"Fill stop 2 offset\" = \"1\"",
+        "textbox \"Fill stop 2 colour\" = \"#ff0000\"",
+        "textbox \"Fill stop 2 alpha\" = \"0.5\"",
+        "button \"Remove fill stop 2\"",
+        "button \"Add fill stop\"",
+        "button \"Edit on canvas: fill\" #fill-gradient-edit pressed=false",
+        "textbox \"Fill angle\" = \"0\"",
+        "combobox \"Fill spread\" = \"pad\""
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": [
+        "checkbox \"Stroke\" = true",
+        "button \"Add stroke\" #stroke-add",
+        "combobox \"Stroke type\" = \"radial\"",
+        "button \"Stroke style\" #stroke-bind",
+        "textbox \"Stroke stop 1 offset\" = \"0\"",
+        "textbox \"Stroke stop 1 colour\" = \"#ff0000\"",
+        "textbox \"Stroke stop 1 alpha\" = \"1\"",
+        "button \"Remove stroke stop 1\"",
+        "textbox \"Stroke stop 2 offset\" = \"1\"",
+        "textbox \"Stroke stop 2 colour\" = \"#ff0000\"",
+        "textbox \"Stroke stop 2 alpha\" = \"0.5\"",
+        "button \"Remove stroke stop 2\"",
+        "button \"Add stroke stop\"",
+        "button \"Edit on canvas: stroke\" #stroke-gradient-edit pressed=false",
+        "combobox \"Stroke spread\" = \"pad\"",
+        "textbox \"Stroke width\" = \"1\"",
+        "button \"Stroke width variable\" #stroke-width-bind",
+        "combobox \"Stroke position\" = \"center\"",
+        "combobox \"Stroke cap\" = \"butt\"",
+        "combobox \"Stroke join\" = \"round\"",
+        "textbox \"Miter limit\" = \"4\"",
+        "textbox \"Dash pattern\" = \"\"",
+        "textbox \"Dash phase\" disabled = \"\""
+      ]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"normal\""
+      ]
+    },
+    {
+      "legend": "Corner radii",
+      "controls": [
+        "button \"Link corner radii\" pressed=true",
+        "textbox \"Corner radius top left\" = \"0\"",
+        "textbox \"Corner radius top right\" = \"0\"",
+        "textbox \"Corner radius bottom right\" = \"0\"",
+        "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner radius variable\" #corner-radius-bind"
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"60\"",
+        "textbox \"H\" = \"40\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Rectangle\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    },
+    {
+      "legend": "Path",
+      "controls": ["button \"Outline stroke\" #path-outline"]
+    }
+  ],
+  "a line": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": [
+        "checkbox \"Stroke\" = true",
+        "button \"Add stroke\" #stroke-add",
+        "combobox \"Stroke type\" = \"solid\"",
+        "button \"Stroke style\" #stroke-bind",
+        "colour \"Stroke colour picker\" #stroke-colour-picker = \"#000000\"",
+        "textbox \"Stroke colour\" = \"#000000\"",
+        "textbox \"Stroke alpha\" = \"1\"",
+        "button \"Stroke swatch #000000\" #stroke-swatch-000000 pressed=true",
+        "button \"Stroke swatch #ffffff\" #stroke-swatch-ffffff pressed=false",
+        "button \"Stroke swatch #757575\" #stroke-swatch-757575 pressed=false",
+        "button \"Stroke swatch #d9d9d9\" #stroke-swatch-d9d9d9 pressed=false",
+        "button \"Stroke swatch #f24822\" #stroke-swatch-f24822 pressed=false",
+        "button \"Stroke swatch #ff8a00\" #stroke-swatch-ff8a00 pressed=false",
+        "button \"Stroke swatch #ffcd29\" #stroke-swatch-ffcd29 pressed=false",
+        "button \"Stroke swatch #14ae5c\" #stroke-swatch-14ae5c pressed=false",
+        "button \"Stroke swatch #0fa5a0\" #stroke-swatch-0fa5a0 pressed=false",
+        "button \"Stroke swatch #0d99ff\" #stroke-swatch-0d99ff pressed=false",
+        "button \"Stroke swatch #9747ff\" #stroke-swatch-9747ff pressed=false",
+        "button \"Stroke swatch #ff24bd\" #stroke-swatch-ff24bd pressed=false",
+        "textbox \"Stroke width\" = \"1\"",
+        "button \"Stroke width variable\" #stroke-width-bind",
+        "combobox \"Stroke cap\" = \"butt\"",
+        "combobox \"Stroke join\" = \"miter\"",
+        "textbox \"Miter limit\" = \"4\"",
+        "textbox \"Dash pattern\" = \"\"",
+        "textbox \"Dash phase\" disabled = \"\""
+      ]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"normal\""
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"40\"",
+        "textbox \"H\" = \"20\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Line\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Line",
+      "controls": ["combobox \"Start arrow\" = \"none\"", "combobox \"End arrow\" = \"none\""]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    },
+    {
+      "legend": "Path",
+      "controls": ["button \"Outline stroke\" #path-outline"]
+    }
+  ],
+  "a path": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Fill",
+      "controls": [
+        "button \"Add fill\" #fill-add",
+        "combobox \"Fill type\" = \"none\"",
+        "button \"Fill style\" #fill-bind",
+        "button \"Fill swatch #000000\" #fill-swatch-000000 pressed=false",
+        "button \"Fill swatch #ffffff\" #fill-swatch-ffffff pressed=false",
+        "button \"Fill swatch #757575\" #fill-swatch-757575 pressed=false",
+        "button \"Fill swatch #d9d9d9\" #fill-swatch-d9d9d9 pressed=false",
+        "button \"Fill swatch #f24822\" #fill-swatch-f24822 pressed=false",
+        "button \"Fill swatch #ff8a00\" #fill-swatch-ff8a00 pressed=false",
+        "button \"Fill swatch #ffcd29\" #fill-swatch-ffcd29 pressed=false",
+        "button \"Fill swatch #14ae5c\" #fill-swatch-14ae5c pressed=false",
+        "button \"Fill swatch #0fa5a0\" #fill-swatch-0fa5a0 pressed=false",
+        "button \"Fill swatch #0d99ff\" #fill-swatch-0d99ff pressed=false",
+        "button \"Fill swatch #9747ff\" #fill-swatch-9747ff pressed=false",
+        "button \"Fill swatch #ff24bd\" #fill-swatch-ff24bd pressed=false"
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": [
+        "checkbox \"Stroke\" = true",
+        "button \"Add stroke\" #stroke-add",
+        "combobox \"Stroke type\" = \"solid\"",
+        "button \"Stroke style\" #stroke-bind",
+        "colour \"Stroke colour picker\" #stroke-colour-picker = \"#000000\"",
+        "textbox \"Stroke colour\" = \"#000000\"",
+        "textbox \"Stroke alpha\" = \"1\"",
+        "button \"Stroke swatch #000000\" #stroke-swatch-000000 pressed=true",
+        "button \"Stroke swatch #ffffff\" #stroke-swatch-ffffff pressed=false",
+        "button \"Stroke swatch #757575\" #stroke-swatch-757575 pressed=false",
+        "button \"Stroke swatch #d9d9d9\" #stroke-swatch-d9d9d9 pressed=false",
+        "button \"Stroke swatch #f24822\" #stroke-swatch-f24822 pressed=false",
+        "button \"Stroke swatch #ff8a00\" #stroke-swatch-ff8a00 pressed=false",
+        "button \"Stroke swatch #ffcd29\" #stroke-swatch-ffcd29 pressed=false",
+        "button \"Stroke swatch #14ae5c\" #stroke-swatch-14ae5c pressed=false",
+        "button \"Stroke swatch #0fa5a0\" #stroke-swatch-0fa5a0 pressed=false",
+        "button \"Stroke swatch #0d99ff\" #stroke-swatch-0d99ff pressed=false",
+        "button \"Stroke swatch #9747ff\" #stroke-swatch-9747ff pressed=false",
+        "button \"Stroke swatch #ff24bd\" #stroke-swatch-ff24bd pressed=false",
+        "textbox \"Stroke width\" = \"1\"",
+        "button \"Stroke width variable\" #stroke-width-bind",
+        "combobox \"Stroke cap\" = \"butt\"",
+        "combobox \"Stroke join\" = \"miter\"",
+        "textbox \"Miter limit\" = \"4\"",
+        "textbox \"Dash pattern\" = \"\"",
+        "textbox \"Dash phase\" disabled = \"\""
+      ]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"normal\""
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"40\"",
+        "textbox \"H\" = \"20\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Path\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    },
+    {
+      "legend": "Path",
+      "controls": ["button \"Outline stroke\" #path-outline", "button \"Simplify\" #path-simplify"]
+    }
+  ],
+  "a text": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"normal\""
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"24\"",
+        "textbox \"H\" = \"19.2\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Text\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Text",
+      "controls": [
+        "button \"Text style\" #text-style-bind",
+        "combobox \"Text sizing\" = \"autoWidth\"",
+        "combobox \"Text align\" = \"left\"",
+        "combobox \"Vertical align\" disabled = \"top\"",
+        "textbox \"Letter spacing\" = \"0\"",
+        "textbox \"Line height\" = \"1.2\"",
+        "textbox \"Paragraph spacing\" = \"0\"",
+        "checkbox \"Truncate text\" #text-truncate = false",
+        "textbox \"Max lines\" disabled = \"\"",
+        "button \"Bold\" #text-bold pressed=false",
+        "button \"Italic\" #text-italic pressed=false",
+        "button \"Underline\" #text-underline pressed=false",
+        "button \"Strikethrough\" #text-strikethrough pressed=false",
+        "button \"Bullet list\" #text-bullet-list pressed=false",
+        "button \"Numbered list\" #text-numbered-list pressed=false",
+        "textbox \"Font family\" = \"Inter\"",
+        "button \"Show fonts\" #font-list-button",
+        "textbox \"Font size\" = \"16\"",
+        "combobox \"Font weight\" = \"400\"",
+        "combobox \"Letter case\" = \"none\"",
+        "combobox \"Text type\" = \"solid\"",
+        "button \"Text colour style\" #text-colour-bind",
+        "textbox \"Text colour\" = \"#ff0000\"",
+        "colour \"Text colour picker\" #text-colour-picker = \"#ff0000\"",
+        "button \"Text swatch #000000\" #text-swatch-000000 pressed=false",
+        "button \"Text swatch #ffffff\" #text-swatch-ffffff pressed=false",
+        "button \"Text swatch #757575\" #text-swatch-757575 pressed=false",
+        "button \"Text swatch #d9d9d9\" #text-swatch-d9d9d9 pressed=false",
+        "button \"Text swatch #f24822\" #text-swatch-f24822 pressed=false",
+        "button \"Text swatch #ff8a00\" #text-swatch-ff8a00 pressed=false",
+        "button \"Text swatch #ffcd29\" #text-swatch-ffcd29 pressed=false",
+        "button \"Text swatch #14ae5c\" #text-swatch-14ae5c pressed=false",
+        "button \"Text swatch #0fa5a0\" #text-swatch-0fa5a0 pressed=false",
+        "button \"Text swatch #0d99ff\" #text-swatch-0d99ff pressed=false",
+        "button \"Text swatch #9747ff\" #text-swatch-9747ff pressed=false",
+        "button \"Text swatch #ff24bd\" #text-swatch-ff24bd pressed=false"
+      ]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    }
+  ],
+  "a frame with auto layout and layout grids": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Fill",
+      "controls": [
+        "button \"Add fill\" #fill-add",
+        "checkbox \"Fill visible\" #fill-0-visible = true",
+        "textbox \"Fill opacity\" = \"100\"",
+        "combobox \"Fill blend mode\" #fill-0-blend = \"normal\"",
+        "button \"Move fill up\" #fill-0-up disabled",
+        "button \"Move fill down\" #fill-0-down disabled",
+        "button \"Remove fill\" #fill-0-remove",
+        "combobox \"Fill type\" = \"solid\"",
+        "button \"Fill style\" #fill-bind",
+        "colour \"Fill colour picker\" #fill-colour-picker = \"#ffffff\"",
+        "textbox \"Fill colour\" = \"#ffffff\"",
+        "textbox \"Fill alpha\" = \"1\"",
+        "button \"Fill swatch #000000\" #fill-swatch-000000 pressed=false",
+        "button \"Fill swatch #ffffff\" #fill-swatch-ffffff pressed=true",
+        "button \"Fill swatch #757575\" #fill-swatch-757575 pressed=false",
+        "button \"Fill swatch #d9d9d9\" #fill-swatch-d9d9d9 pressed=false",
+        "button \"Fill swatch #f24822\" #fill-swatch-f24822 pressed=false",
+        "button \"Fill swatch #ff8a00\" #fill-swatch-ff8a00 pressed=false",
+        "button \"Fill swatch #ffcd29\" #fill-swatch-ffcd29 pressed=false",
+        "button \"Fill swatch #14ae5c\" #fill-swatch-14ae5c pressed=false",
+        "button \"Fill swatch #0fa5a0\" #fill-swatch-0fa5a0 pressed=false",
+        "button \"Fill swatch #0d99ff\" #fill-swatch-0d99ff pressed=false",
+        "button \"Fill swatch #9747ff\" #fill-swatch-9747ff pressed=false",
+        "button \"Fill swatch #ff24bd\" #fill-swatch-ff24bd pressed=false"
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": ["checkbox \"Stroke\" = false", "button \"Add stroke\" #stroke-add"]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"passThrough\""
+      ]
+    },
+    {
+      "legend": "Corner radii",
+      "controls": [
+        "button \"Link corner radii\" pressed=true",
+        "textbox \"Corner radius top left\" = \"0\"",
+        "textbox \"Corner radius top right\" = \"0\"",
+        "textbox \"Corner radius bottom right\" = \"0\"",
+        "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner radius variable\" #corner-radius-bind"
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"200\"",
+        "textbox \"H\" = \"200\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical",
+        "checkbox \"Clip content\" #clip-content = true"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Frame\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Auto layout",
+      "controls": [
+        "button \"→\" #auto-layout-horizontal pressed=false",
+        "button \"↓\" #auto-layout-vertical pressed=true",
+        "textbox \"Gap\" = \"0\"",
+        "button \"Remove auto layout\" #auto-layout-remove",
+        "textbox \"Padding top\" = \"0\"",
+        "textbox \"Padding right\" = \"140\"",
+        "textbox \"Padding bottom\" = \"160\"",
+        "textbox \"Padding left\" = \"0\"",
+        "combobox \"Main alignment\" #auto-layout-primary = \"start\"",
+        "combobox \"Cross alignment\" #auto-layout-counter = \"start\""
+      ]
+    },
+    {
+      "legend": "Resizing",
+      "controls": [
+        "combobox \"Width sizing\" #resizing-horizontal = \"hug\"",
+        "combobox \"Height sizing\" #resizing-vertical = \"hug\"",
+        "textbox \"Min width\" = \"\"",
+        "textbox \"Max width\" = \"\"",
+        "textbox \"Min height\" = \"\"",
+        "textbox \"Max height\" = \"\""
+      ]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    },
+    {
+      "legend": "Layout grid",
+      "controls": [
+        "button \"Grid style\" #grid-style-bind",
+        "button \"+ Grid\" #layout-grid-add-grid",
+        "button \"+ Columns\" #layout-grid-add-columns",
+        "button \"+ Rows\" #layout-grid-add-rows",
+        "checkbox \"Layout grid 1 visible\" #layout-grid-0-visible = true",
+        "combobox \"Layout grid 1 type\" = \"grid\"",
+        "textbox \"Layout grid 1 size\" = \"8\"",
+        "textbox \"Layout grid 1 colour\" = \"#ff0000\"",
+        "colour \"Layout grid 1 colour picker\" #layout-grid-0-colour-picker = \"#ff0000\"",
+        "textbox \"Layout grid 1 opacity\" = \"100\"",
+        "button \"Remove Layout grid 1\" #layout-grid-0-remove",
+        "checkbox \"Layout grid 2 visible\" #layout-grid-1-visible = true",
+        "combobox \"Layout grid 2 type\" = \"columns\"",
+        "combobox \"Layout grid 2 alignment\" = \"stretch\"",
+        "textbox \"Layout grid 2 count\" = \"3\"",
+        "textbox \"Layout grid 2 gutter\" = \"4\"",
+        "textbox \"Layout grid 2 margin\" = \"0\"",
+        "textbox \"Layout grid 2 colour\" = \"#ff0000\"",
+        "colour \"Layout grid 2 colour picker\" #layout-grid-1-colour-picker = \"#ff0000\"",
+        "textbox \"Layout grid 2 opacity\" = \"100\"",
+        "button \"Remove Layout grid 2\" #layout-grid-1-remove",
+        "checkbox \"Layout grid 3 visible\" #layout-grid-2-visible = true",
+        "combobox \"Layout grid 3 type\" = \"rows\"",
+        "combobox \"Layout grid 3 alignment\" = \"stretch\"",
+        "textbox \"Layout grid 3 count\" = \"3\"",
+        "textbox \"Layout grid 3 gutter\" = \"4\"",
+        "textbox \"Layout grid 3 margin\" = \"0\"",
+        "textbox \"Layout grid 3 colour\" = \"#ff0000\"",
+        "colour \"Layout grid 3 colour picker\" #layout-grid-2-colour-picker = \"#ff0000\"",
+        "textbox \"Layout grid 3 opacity\" = \"100\"",
+        "button \"Remove Layout grid 3\" #layout-grid-2-remove"
+      ]
+    }
+  ],
+  "a frame with wrapping auto layout": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Fill",
+      "controls": [
+        "button \"Add fill\" #fill-add",
+        "checkbox \"Fill visible\" #fill-0-visible = true",
+        "textbox \"Fill opacity\" = \"100\"",
+        "combobox \"Fill blend mode\" #fill-0-blend = \"normal\"",
+        "button \"Move fill up\" #fill-0-up disabled",
+        "button \"Move fill down\" #fill-0-down disabled",
+        "button \"Remove fill\" #fill-0-remove",
+        "combobox \"Fill type\" = \"solid\"",
+        "button \"Fill style\" #fill-bind",
+        "colour \"Fill colour picker\" #fill-colour-picker = \"#ffffff\"",
+        "textbox \"Fill colour\" = \"#ffffff\"",
+        "textbox \"Fill alpha\" = \"1\"",
+        "button \"Fill swatch #000000\" #fill-swatch-000000 pressed=false",
+        "button \"Fill swatch #ffffff\" #fill-swatch-ffffff pressed=true",
+        "button \"Fill swatch #757575\" #fill-swatch-757575 pressed=false",
+        "button \"Fill swatch #d9d9d9\" #fill-swatch-d9d9d9 pressed=false",
+        "button \"Fill swatch #f24822\" #fill-swatch-f24822 pressed=false",
+        "button \"Fill swatch #ff8a00\" #fill-swatch-ff8a00 pressed=false",
+        "button \"Fill swatch #ffcd29\" #fill-swatch-ffcd29 pressed=false",
+        "button \"Fill swatch #14ae5c\" #fill-swatch-14ae5c pressed=false",
+        "button \"Fill swatch #0fa5a0\" #fill-swatch-0fa5a0 pressed=false",
+        "button \"Fill swatch #0d99ff\" #fill-swatch-0d99ff pressed=false",
+        "button \"Fill swatch #9747ff\" #fill-swatch-9747ff pressed=false",
+        "button \"Fill swatch #ff24bd\" #fill-swatch-ff24bd pressed=false"
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": ["checkbox \"Stroke\" = false", "button \"Add stroke\" #stroke-add"]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"passThrough\""
+      ]
+    },
+    {
+      "legend": "Corner radii",
+      "controls": [
+        "button \"Link corner radii\" pressed=true",
+        "textbox \"Corner radius top left\" = \"0\"",
+        "textbox \"Corner radius top right\" = \"0\"",
+        "textbox \"Corner radius bottom right\" = \"0\"",
+        "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner radius variable\" #corner-radius-bind"
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"200\"",
+        "textbox \"H\" = \"200\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical",
+        "checkbox \"Clip content\" #clip-content = true"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Frame\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Auto layout",
+      "controls": [
+        "button \"→\" #auto-layout-horizontal pressed=true",
+        "button \"↓\" #auto-layout-vertical pressed=false",
+        "textbox \"Gap\" = \"0\"",
+        "button \"Remove auto layout\" #auto-layout-remove",
+        "checkbox \"Wrap\" #auto-layout-wrap = true",
+        "textbox \"Line gap\" = \"0\"",
+        "textbox \"Padding top\" = \"0\"",
+        "textbox \"Padding right\" = \"140\"",
+        "textbox \"Padding bottom\" = \"160\"",
+        "textbox \"Padding left\" = \"0\"",
+        "combobox \"Main alignment\" #auto-layout-primary = \"start\"",
+        "combobox \"Cross alignment\" #auto-layout-counter = \"start\""
+      ]
+    },
+    {
+      "legend": "Resizing",
+      "controls": [
+        "combobox \"Width sizing\" #resizing-horizontal = \"hug\"",
+        "combobox \"Height sizing\" #resizing-vertical = \"hug\"",
+        "textbox \"Min width\" = \"\"",
+        "textbox \"Max width\" = \"\"",
+        "textbox \"Min height\" = \"\"",
+        "textbox \"Max height\" = \"\""
+      ]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    },
+    {
+      "legend": "Layout grid",
+      "controls": [
+        "button \"Grid style\" #grid-style-bind",
+        "button \"+ Grid\" #layout-grid-add-grid",
+        "button \"+ Columns\" #layout-grid-add-columns",
+        "button \"+ Rows\" #layout-grid-add-rows"
+      ]
+    }
+  ],
+  "a component with auto layout": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Fill",
+      "controls": [
+        "button \"Add fill\" #fill-add",
+        "checkbox \"Fill visible\" #fill-0-visible = true",
+        "textbox \"Fill opacity\" = \"100\"",
+        "combobox \"Fill blend mode\" #fill-0-blend = \"normal\"",
+        "button \"Move fill up\" #fill-0-up disabled",
+        "button \"Move fill down\" #fill-0-down disabled",
+        "button \"Remove fill\" #fill-0-remove",
+        "combobox \"Fill type\" = \"solid\"",
+        "button \"Fill style\" #fill-bind",
+        "colour \"Fill colour picker\" #fill-colour-picker = \"#ffffff\"",
+        "textbox \"Fill colour\" = \"#ffffff\"",
+        "textbox \"Fill alpha\" = \"1\"",
+        "button \"Fill swatch #000000\" #fill-swatch-000000 pressed=false",
+        "button \"Fill swatch #ffffff\" #fill-swatch-ffffff pressed=true",
+        "button \"Fill swatch #757575\" #fill-swatch-757575 pressed=false",
+        "button \"Fill swatch #d9d9d9\" #fill-swatch-d9d9d9 pressed=false",
+        "button \"Fill swatch #f24822\" #fill-swatch-f24822 pressed=false",
+        "button \"Fill swatch #ff8a00\" #fill-swatch-ff8a00 pressed=false",
+        "button \"Fill swatch #ffcd29\" #fill-swatch-ffcd29 pressed=false",
+        "button \"Fill swatch #14ae5c\" #fill-swatch-14ae5c pressed=false",
+        "button \"Fill swatch #0fa5a0\" #fill-swatch-0fa5a0 pressed=false",
+        "button \"Fill swatch #0d99ff\" #fill-swatch-0d99ff pressed=false",
+        "button \"Fill swatch #9747ff\" #fill-swatch-9747ff pressed=false",
+        "button \"Fill swatch #ff24bd\" #fill-swatch-ff24bd pressed=false"
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": ["checkbox \"Stroke\" = false", "button \"Add stroke\" #stroke-add"]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"passThrough\""
+      ]
+    },
+    {
+      "legend": "Corner radii",
+      "controls": [
+        "button \"Link corner radii\" pressed=true",
+        "textbox \"Corner radius top left\" = \"0\"",
+        "textbox \"Corner radius top right\" = \"0\"",
+        "textbox \"Corner radius bottom right\" = \"0\"",
+        "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner radius variable\" #corner-radius-bind"
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"200\"",
+        "textbox \"H\" = \"200\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical",
+        "checkbox \"Clip content\" #clip-content = true"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Frame\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Auto layout",
+      "controls": [
+        "button \"→\" #auto-layout-horizontal pressed=false",
+        "button \"↓\" #auto-layout-vertical pressed=true",
+        "textbox \"Gap\" = \"0\"",
+        "button \"Remove auto layout\" #auto-layout-remove",
+        "textbox \"Padding top\" = \"0\"",
+        "textbox \"Padding right\" = \"140\"",
+        "textbox \"Padding bottom\" = \"160\"",
+        "textbox \"Padding left\" = \"0\"",
+        "combobox \"Main alignment\" #auto-layout-primary = \"start\"",
+        "combobox \"Cross alignment\" #auto-layout-counter = \"start\""
+      ]
+    },
+    {
+      "legend": "Resizing",
+      "controls": [
+        "combobox \"Width sizing\" #resizing-horizontal = \"hug\"",
+        "combobox \"Height sizing\" #resizing-vertical = \"hug\"",
+        "textbox \"Min width\" = \"\"",
+        "textbox \"Max width\" = \"\"",
+        "textbox \"Min height\" = \"\"",
+        "textbox \"Max height\" = \"\""
+      ]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    },
+    {
+      "legend": "Layout grid",
+      "controls": [
+        "button \"Grid style\" #grid-style-bind",
+        "button \"+ Grid\" #layout-grid-add-grid",
+        "button \"+ Columns\" #layout-grid-add-columns",
+        "button \"+ Rows\" #layout-grid-add-rows"
+      ]
+    },
+    {
+      "legend": "Main component",
+      "controls": ["button \"Create instance\""]
+    },
+    {
+      "legend": "Component",
+      "controls": ["combobox \"Add property\" = \"\""]
+    }
+  ],
+  "a child of an auto layout frame": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Fill",
+      "controls": [
+        "button \"Add fill\" #fill-add",
+        "checkbox \"Fill visible\" #fill-0-visible = true",
+        "textbox \"Fill opacity\" = \"100\"",
+        "combobox \"Fill blend mode\" #fill-0-blend = \"normal\"",
+        "button \"Move fill up\" #fill-0-up disabled",
+        "button \"Move fill down\" #fill-0-down disabled",
+        "button \"Remove fill\" #fill-0-remove",
+        "combobox \"Fill type\" = \"solid\"",
+        "button \"Fill style\" #fill-bind",
+        "colour \"Fill colour picker\" #fill-colour-picker = \"#2b8a3e\"",
+        "textbox \"Fill colour\" = \"#2b8a3e\"",
+        "textbox \"Fill alpha\" = \"1\"",
+        "button \"Fill swatch #000000\" #fill-swatch-000000 pressed=false",
+        "button \"Fill swatch #ffffff\" #fill-swatch-ffffff pressed=false",
+        "button \"Fill swatch #757575\" #fill-swatch-757575 pressed=false",
+        "button \"Fill swatch #d9d9d9\" #fill-swatch-d9d9d9 pressed=false",
+        "button \"Fill swatch #f24822\" #fill-swatch-f24822 pressed=false",
+        "button \"Fill swatch #ff8a00\" #fill-swatch-ff8a00 pressed=false",
+        "button \"Fill swatch #ffcd29\" #fill-swatch-ffcd29 pressed=false",
+        "button \"Fill swatch #14ae5c\" #fill-swatch-14ae5c pressed=false",
+        "button \"Fill swatch #0fa5a0\" #fill-swatch-0fa5a0 pressed=false",
+        "button \"Fill swatch #0d99ff\" #fill-swatch-0d99ff pressed=false",
+        "button \"Fill swatch #9747ff\" #fill-swatch-9747ff pressed=false",
+        "button \"Fill swatch #ff24bd\" #fill-swatch-ff24bd pressed=false"
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": ["checkbox \"Stroke\" = false", "button \"Add stroke\" #stroke-add"]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"normal\""
+      ]
+    },
+    {
+      "legend": "Corner radii",
+      "controls": [
+        "button \"Link corner radii\" pressed=true",
+        "textbox \"Corner radius top left\" = \"0\"",
+        "textbox \"Corner radius top right\" = \"0\"",
+        "textbox \"Corner radius bottom right\" = \"0\"",
+        "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner radius variable\" #corner-radius-bind"
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" disabled = \"0\"",
+        "textbox \"Y\" disabled = \"40\"",
+        "textbox \"W\" = \"60\"",
+        "textbox \"H\" = \"40\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Rectangle\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Position in layout",
+      "controls": ["combobox \"Placement\" #layout-placement = \"auto\""]
+    },
+    {
+      "legend": "Resizing",
+      "controls": [
+        "combobox \"Width sizing\" #resizing-horizontal = \"fixed\"",
+        "combobox \"Height sizing\" #resizing-vertical = \"fixed\"",
+        "textbox \"Min width\" = \"\"",
+        "textbox \"Max width\" = \"\"",
+        "textbox \"Min height\" = \"\"",
+        "textbox \"Max height\" = \"\""
+      ]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    }
+  ],
+  "a child of a frame": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left",
+        "button \"Align horizontal centres\" #align-hcenter",
+        "button \"Align right\" #align-right",
+        "button \"Align top\" #align-top",
+        "button \"Align vertical centres\" #align-vcenter",
+        "button \"Align bottom\" #align-bottom",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Fill",
+      "controls": [
+        "button \"Add fill\" #fill-add",
+        "checkbox \"Fill visible\" #fill-0-visible = true",
+        "textbox \"Fill opacity\" = \"100\"",
+        "combobox \"Fill blend mode\" #fill-0-blend = \"normal\"",
+        "button \"Move fill up\" #fill-0-up disabled",
+        "button \"Move fill down\" #fill-0-down disabled",
+        "button \"Remove fill\" #fill-0-remove",
+        "combobox \"Fill type\" = \"solid\"",
+        "button \"Fill style\" #fill-bind",
+        "colour \"Fill colour picker\" #fill-colour-picker = \"#2b8a3e\"",
+        "textbox \"Fill colour\" = \"#2b8a3e\"",
+        "textbox \"Fill alpha\" = \"1\"",
+        "button \"Fill swatch #000000\" #fill-swatch-000000 pressed=false",
+        "button \"Fill swatch #ffffff\" #fill-swatch-ffffff pressed=false",
+        "button \"Fill swatch #757575\" #fill-swatch-757575 pressed=false",
+        "button \"Fill swatch #d9d9d9\" #fill-swatch-d9d9d9 pressed=false",
+        "button \"Fill swatch #f24822\" #fill-swatch-f24822 pressed=false",
+        "button \"Fill swatch #ff8a00\" #fill-swatch-ff8a00 pressed=false",
+        "button \"Fill swatch #ffcd29\" #fill-swatch-ffcd29 pressed=false",
+        "button \"Fill swatch #14ae5c\" #fill-swatch-14ae5c pressed=false",
+        "button \"Fill swatch #0fa5a0\" #fill-swatch-0fa5a0 pressed=false",
+        "button \"Fill swatch #0d99ff\" #fill-swatch-0d99ff pressed=false",
+        "button \"Fill swatch #9747ff\" #fill-swatch-9747ff pressed=false",
+        "button \"Fill swatch #ff24bd\" #fill-swatch-ff24bd pressed=false"
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": ["checkbox \"Stroke\" = false", "button \"Add stroke\" #stroke-add"]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"normal\""
+      ]
+    },
+    {
+      "legend": "Corner radii",
+      "controls": [
+        "button \"Link corner radii\" pressed=true",
+        "textbox \"Corner radius top left\" = \"0\"",
+        "textbox \"Corner radius top right\" = \"0\"",
+        "textbox \"Corner radius bottom right\" = \"0\"",
+        "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner radius variable\" #corner-radius-bind"
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"60\"",
+        "textbox \"H\" = \"40\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Rectangle\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Constraints",
+      "controls": [
+        "combobox \"Horizontal constraint\" = \"start\"",
+        "combobox \"Vertical constraint\" = \"start\""
+      ]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    }
+  ],
+  "a dropShadow effect": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Fill",
+      "controls": [
+        "button \"Add fill\" #fill-add",
+        "checkbox \"Fill visible\" #fill-0-visible = true",
+        "textbox \"Fill opacity\" = \"100\"",
+        "combobox \"Fill blend mode\" #fill-0-blend = \"normal\"",
+        "button \"Move fill up\" #fill-0-up disabled",
+        "button \"Move fill down\" #fill-0-down disabled",
+        "button \"Remove fill\" #fill-0-remove",
+        "combobox \"Fill type\" = \"solid\"",
+        "button \"Fill style\" #fill-bind",
+        "colour \"Fill colour picker\" #fill-colour-picker = \"#2b8a3e\"",
+        "textbox \"Fill colour\" = \"#2b8a3e\"",
+        "textbox \"Fill alpha\" = \"1\"",
+        "button \"Fill swatch #000000\" #fill-swatch-000000 pressed=false",
+        "button \"Fill swatch #ffffff\" #fill-swatch-ffffff pressed=false",
+        "button \"Fill swatch #757575\" #fill-swatch-757575 pressed=false",
+        "button \"Fill swatch #d9d9d9\" #fill-swatch-d9d9d9 pressed=false",
+        "button \"Fill swatch #f24822\" #fill-swatch-f24822 pressed=false",
+        "button \"Fill swatch #ff8a00\" #fill-swatch-ff8a00 pressed=false",
+        "button \"Fill swatch #ffcd29\" #fill-swatch-ffcd29 pressed=false",
+        "button \"Fill swatch #14ae5c\" #fill-swatch-14ae5c pressed=false",
+        "button \"Fill swatch #0fa5a0\" #fill-swatch-0fa5a0 pressed=false",
+        "button \"Fill swatch #0d99ff\" #fill-swatch-0d99ff pressed=false",
+        "button \"Fill swatch #9747ff\" #fill-swatch-9747ff pressed=false",
+        "button \"Fill swatch #ff24bd\" #fill-swatch-ff24bd pressed=false"
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": ["checkbox \"Stroke\" = false", "button \"Add stroke\" #stroke-add"]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"normal\""
+      ]
+    },
+    {
+      "legend": "Corner radii",
+      "controls": [
+        "button \"Link corner radii\" pressed=true",
+        "textbox \"Corner radius top left\" = \"0\"",
+        "textbox \"Corner radius top right\" = \"0\"",
+        "textbox \"Corner radius bottom right\" = \"0\"",
+        "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner radius variable\" #corner-radius-bind"
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"60\"",
+        "textbox \"H\" = \"40\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Rectangle\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur",
+        "checkbox \"Effect 1 visible\" #effect-0-visible = true",
+        "combobox \"Effect 1 kind\" #effect-0-kind disabled = \"dropShadow\"",
+        "textbox \"Effect 1 colour\" = \"#000000\"",
+        "colour \"Effect 1 colour picker\" #effect-0-colour-picker = \"#000000\"",
+        "textbox \"Effect 1 opacity\" = \"25\"",
+        "textbox \"Effect 1 X\" = \"0\"",
+        "textbox \"Effect 1 Y\" = \"4\"",
+        "textbox \"Effect 1 Blur\" = \"8\"",
+        "textbox \"Effect 1 Spread\" = \"0\"",
+        "button \"Remove Effect 1\" #effect-0-remove"
+      ]
+    }
+  ],
+  "a innerShadow effect": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Fill",
+      "controls": [
+        "button \"Add fill\" #fill-add",
+        "checkbox \"Fill visible\" #fill-0-visible = true",
+        "textbox \"Fill opacity\" = \"100\"",
+        "combobox \"Fill blend mode\" #fill-0-blend = \"normal\"",
+        "button \"Move fill up\" #fill-0-up disabled",
+        "button \"Move fill down\" #fill-0-down disabled",
+        "button \"Remove fill\" #fill-0-remove",
+        "combobox \"Fill type\" = \"solid\"",
+        "button \"Fill style\" #fill-bind",
+        "colour \"Fill colour picker\" #fill-colour-picker = \"#2b8a3e\"",
+        "textbox \"Fill colour\" = \"#2b8a3e\"",
+        "textbox \"Fill alpha\" = \"1\"",
+        "button \"Fill swatch #000000\" #fill-swatch-000000 pressed=false",
+        "button \"Fill swatch #ffffff\" #fill-swatch-ffffff pressed=false",
+        "button \"Fill swatch #757575\" #fill-swatch-757575 pressed=false",
+        "button \"Fill swatch #d9d9d9\" #fill-swatch-d9d9d9 pressed=false",
+        "button \"Fill swatch #f24822\" #fill-swatch-f24822 pressed=false",
+        "button \"Fill swatch #ff8a00\" #fill-swatch-ff8a00 pressed=false",
+        "button \"Fill swatch #ffcd29\" #fill-swatch-ffcd29 pressed=false",
+        "button \"Fill swatch #14ae5c\" #fill-swatch-14ae5c pressed=false",
+        "button \"Fill swatch #0fa5a0\" #fill-swatch-0fa5a0 pressed=false",
+        "button \"Fill swatch #0d99ff\" #fill-swatch-0d99ff pressed=false",
+        "button \"Fill swatch #9747ff\" #fill-swatch-9747ff pressed=false",
+        "button \"Fill swatch #ff24bd\" #fill-swatch-ff24bd pressed=false"
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": ["checkbox \"Stroke\" = false", "button \"Add stroke\" #stroke-add"]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"normal\""
+      ]
+    },
+    {
+      "legend": "Corner radii",
+      "controls": [
+        "button \"Link corner radii\" pressed=true",
+        "textbox \"Corner radius top left\" = \"0\"",
+        "textbox \"Corner radius top right\" = \"0\"",
+        "textbox \"Corner radius bottom right\" = \"0\"",
+        "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner radius variable\" #corner-radius-bind"
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"60\"",
+        "textbox \"H\" = \"40\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Rectangle\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur",
+        "checkbox \"Effect 1 visible\" #effect-0-visible = true",
+        "combobox \"Effect 1 kind\" #effect-0-kind = \"innerShadow\"",
+        "textbox \"Effect 1 colour\" = \"#000000\"",
+        "colour \"Effect 1 colour picker\" #effect-0-colour-picker = \"#000000\"",
+        "textbox \"Effect 1 opacity\" = \"25\"",
+        "textbox \"Effect 1 X\" = \"0\"",
+        "textbox \"Effect 1 Y\" = \"4\"",
+        "textbox \"Effect 1 Blur\" = \"4\"",
+        "textbox \"Effect 1 Spread\" = \"0\"",
+        "button \"Remove Effect 1\" #effect-0-remove"
+      ]
+    }
+  ],
+  "a layerBlur effect": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Fill",
+      "controls": [
+        "button \"Add fill\" #fill-add",
+        "checkbox \"Fill visible\" #fill-0-visible = true",
+        "textbox \"Fill opacity\" = \"100\"",
+        "combobox \"Fill blend mode\" #fill-0-blend = \"normal\"",
+        "button \"Move fill up\" #fill-0-up disabled",
+        "button \"Move fill down\" #fill-0-down disabled",
+        "button \"Remove fill\" #fill-0-remove",
+        "combobox \"Fill type\" = \"solid\"",
+        "button \"Fill style\" #fill-bind",
+        "colour \"Fill colour picker\" #fill-colour-picker = \"#2b8a3e\"",
+        "textbox \"Fill colour\" = \"#2b8a3e\"",
+        "textbox \"Fill alpha\" = \"1\"",
+        "button \"Fill swatch #000000\" #fill-swatch-000000 pressed=false",
+        "button \"Fill swatch #ffffff\" #fill-swatch-ffffff pressed=false",
+        "button \"Fill swatch #757575\" #fill-swatch-757575 pressed=false",
+        "button \"Fill swatch #d9d9d9\" #fill-swatch-d9d9d9 pressed=false",
+        "button \"Fill swatch #f24822\" #fill-swatch-f24822 pressed=false",
+        "button \"Fill swatch #ff8a00\" #fill-swatch-ff8a00 pressed=false",
+        "button \"Fill swatch #ffcd29\" #fill-swatch-ffcd29 pressed=false",
+        "button \"Fill swatch #14ae5c\" #fill-swatch-14ae5c pressed=false",
+        "button \"Fill swatch #0fa5a0\" #fill-swatch-0fa5a0 pressed=false",
+        "button \"Fill swatch #0d99ff\" #fill-swatch-0d99ff pressed=false",
+        "button \"Fill swatch #9747ff\" #fill-swatch-9747ff pressed=false",
+        "button \"Fill swatch #ff24bd\" #fill-swatch-ff24bd pressed=false"
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": ["checkbox \"Stroke\" = false", "button \"Add stroke\" #stroke-add"]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"normal\""
+      ]
+    },
+    {
+      "legend": "Corner radii",
+      "controls": [
+        "button \"Link corner radii\" pressed=true",
+        "textbox \"Corner radius top left\" = \"0\"",
+        "textbox \"Corner radius top right\" = \"0\"",
+        "textbox \"Corner radius bottom right\" = \"0\"",
+        "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner radius variable\" #corner-radius-bind"
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"60\"",
+        "textbox \"H\" = \"40\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Rectangle\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur",
+        "checkbox \"Effect 1 visible\" #effect-0-visible = true",
+        "combobox \"Effect 1 kind\" #effect-0-kind disabled = \"layerBlur\"",
+        "textbox \"Effect 1 Blur\" = \"4\"",
+        "button \"Remove Effect 1\" #effect-0-remove"
+      ]
+    }
+  ],
+  "a backgroundBlur effect": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Fill",
+      "controls": [
+        "button \"Add fill\" #fill-add",
+        "checkbox \"Fill visible\" #fill-0-visible = true",
+        "textbox \"Fill opacity\" = \"100\"",
+        "combobox \"Fill blend mode\" #fill-0-blend = \"normal\"",
+        "button \"Move fill up\" #fill-0-up disabled",
+        "button \"Move fill down\" #fill-0-down disabled",
+        "button \"Remove fill\" #fill-0-remove",
+        "combobox \"Fill type\" = \"solid\"",
+        "button \"Fill style\" #fill-bind",
+        "colour \"Fill colour picker\" #fill-colour-picker = \"#2b8a3e\"",
+        "textbox \"Fill colour\" = \"#2b8a3e\"",
+        "textbox \"Fill alpha\" = \"1\"",
+        "button \"Fill swatch #000000\" #fill-swatch-000000 pressed=false",
+        "button \"Fill swatch #ffffff\" #fill-swatch-ffffff pressed=false",
+        "button \"Fill swatch #757575\" #fill-swatch-757575 pressed=false",
+        "button \"Fill swatch #d9d9d9\" #fill-swatch-d9d9d9 pressed=false",
+        "button \"Fill swatch #f24822\" #fill-swatch-f24822 pressed=false",
+        "button \"Fill swatch #ff8a00\" #fill-swatch-ff8a00 pressed=false",
+        "button \"Fill swatch #ffcd29\" #fill-swatch-ffcd29 pressed=false",
+        "button \"Fill swatch #14ae5c\" #fill-swatch-14ae5c pressed=false",
+        "button \"Fill swatch #0fa5a0\" #fill-swatch-0fa5a0 pressed=false",
+        "button \"Fill swatch #0d99ff\" #fill-swatch-0d99ff pressed=false",
+        "button \"Fill swatch #9747ff\" #fill-swatch-9747ff pressed=false",
+        "button \"Fill swatch #ff24bd\" #fill-swatch-ff24bd pressed=false"
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": ["checkbox \"Stroke\" = false", "button \"Add stroke\" #stroke-add"]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"normal\""
+      ]
+    },
+    {
+      "legend": "Corner radii",
+      "controls": [
+        "button \"Link corner radii\" pressed=true",
+        "textbox \"Corner radius top left\" = \"0\"",
+        "textbox \"Corner radius top right\" = \"0\"",
+        "textbox \"Corner radius bottom right\" = \"0\"",
+        "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner radius variable\" #corner-radius-bind"
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"60\"",
+        "textbox \"H\" = \"40\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Rectangle\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur",
+        "checkbox \"Effect 1 visible\" #effect-0-visible = true",
+        "combobox \"Effect 1 kind\" #effect-0-kind = \"backgroundBlur\"",
+        "textbox \"Effect 1 Blur\" = \"4\"",
+        "button \"Remove Effect 1\" #effect-0-remove"
+      ]
+    }
+  ],
+  "an instance layer with a tiled image": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"passThrough\""
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"100\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"60\"",
+        "textbox \"H\" = \"40\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Component\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    },
+    {
+      "legend": "Instance",
+      "controls": [
+        "combobox \"Instance component\" = \"n4\"",
+        "button \"Detach instance\"",
+        "button \"Reset all overrides\""
+      ]
+    },
+    {
+      "legend": "Layers",
+      "controls": [
+        "button \"Component\" #instance-layer-n4 pressed=false",
+        "button \"Rectangle\" #instance-layer-n3 pressed=true"
+      ]
+    },
+    {
+      "legend": "Layer overrides",
+      "controls": [
+        "textbox \"Layer fill colour\" = \"\"",
+        "colour \"Layer fill colour picker\" #layer-fill-picker = \"#010101\"",
+        "button \"Choose image…\" #layer-fill-image-choose",
+        "combobox \"Layer fill scale mode\" = \"tile\"",
+        "textbox \"Layer fill tile scale\" = \"100\"",
+        "textbox \"Layer fill image exposure\" = \"0\"",
+        "textbox \"Layer fill image contrast\" = \"0\"",
+        "textbox \"Layer fill image saturation\" = \"0\"",
+        "textbox \"Layer fill image temperature\" = \"0\"",
+        "textbox \"Layer fill image tint\" = \"0\"",
+        "textbox \"Layer fill image highlights\" = \"0\"",
+        "textbox \"Layer fill image shadows\" = \"0\"",
+        "button \"Reset adjustments\" #layer-fill-image-adjust-reset disabled",
+        "button \"Remove fill\" #layer-fill-remove",
+        "textbox \"Layer stroke colour\" = \"\"",
+        "colour \"Layer stroke colour picker\" #layer-stroke-picker = \"#010101\"",
+        "textbox \"Layer opacity\" = \"100\"",
+        "checkbox \"Layer visible\" = true",
+        "button \"Reset\""
+      ]
+    },
+    {
+      "legend": "Layer effects",
+      "controls": [
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    }
+  ],
+  "the variants fixture's set1": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Fill",
+      "controls": [
+        "button \"Add fill\" #fill-add",
+        "combobox \"Fill type\" = \"none\"",
+        "button \"Fill style\" #fill-bind",
+        "button \"Fill swatch #000000\" #fill-swatch-000000 pressed=false",
+        "button \"Fill swatch #ffffff\" #fill-swatch-ffffff pressed=false",
+        "button \"Fill swatch #757575\" #fill-swatch-757575 pressed=false",
+        "button \"Fill swatch #d9d9d9\" #fill-swatch-d9d9d9 pressed=false",
+        "button \"Fill swatch #f24822\" #fill-swatch-f24822 pressed=false",
+        "button \"Fill swatch #ff8a00\" #fill-swatch-ff8a00 pressed=false",
+        "button \"Fill swatch #ffcd29\" #fill-swatch-ffcd29 pressed=false",
+        "button \"Fill swatch #14ae5c\" #fill-swatch-14ae5c pressed=false",
+        "button \"Fill swatch #0fa5a0\" #fill-swatch-0fa5a0 pressed=false",
+        "button \"Fill swatch #0d99ff\" #fill-swatch-0d99ff pressed=false",
+        "button \"Fill swatch #9747ff\" #fill-swatch-9747ff pressed=false",
+        "button \"Fill swatch #ff24bd\" #fill-swatch-ff24bd pressed=false"
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": [
+        "checkbox \"Stroke\" = true",
+        "button \"Add stroke\" #stroke-add",
+        "combobox \"Stroke type\" = \"solid\"",
+        "button \"Stroke style\" #stroke-bind",
+        "colour \"Stroke colour picker\" #stroke-colour-picker = \"#0000ff\"",
+        "textbox \"Stroke colour\" = \"#0000ff\"",
+        "textbox \"Stroke alpha\" = \"1\"",
+        "button \"Stroke swatch #000000\" #stroke-swatch-000000 pressed=false",
+        "button \"Stroke swatch #ffffff\" #stroke-swatch-ffffff pressed=false",
+        "button \"Stroke swatch #757575\" #stroke-swatch-757575 pressed=false",
+        "button \"Stroke swatch #d9d9d9\" #stroke-swatch-d9d9d9 pressed=false",
+        "button \"Stroke swatch #f24822\" #stroke-swatch-f24822 pressed=false",
+        "button \"Stroke swatch #ff8a00\" #stroke-swatch-ff8a00 pressed=false",
+        "button \"Stroke swatch #ffcd29\" #stroke-swatch-ffcd29 pressed=false",
+        "button \"Stroke swatch #14ae5c\" #stroke-swatch-14ae5c pressed=false",
+        "button \"Stroke swatch #0fa5a0\" #stroke-swatch-0fa5a0 pressed=false",
+        "button \"Stroke swatch #0d99ff\" #stroke-swatch-0d99ff pressed=false",
+        "button \"Stroke swatch #9747ff\" #stroke-swatch-9747ff pressed=false",
+        "button \"Stroke swatch #ff24bd\" #stroke-swatch-ff24bd pressed=false",
+        "textbox \"Stroke width\" = \"2\"",
+        "button \"Stroke width variable\" #stroke-width-bind",
+        "combobox \"Stroke position\" = \"center\"",
+        "combobox \"Stroke cap\" = \"butt\"",
+        "combobox \"Stroke join\" = \"round\"",
+        "textbox \"Miter limit\" = \"4\"",
+        "textbox \"Dash pattern\" = \"\"",
+        "textbox \"Dash phase\" disabled = \"\""
+      ]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"passThrough\""
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"300\"",
+        "textbox \"H\" = \"120\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Component set\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    },
+    {
+      "legend": "Properties",
+      "controls": [
+        "textbox \"Property 1 name\" = \"Size\"",
+        "button \"Remove property Size\"",
+        "textbox \"Property 2 name\" = \"State\"",
+        "button \"Remove property State\"",
+        "button \"Add property\"",
+        "button \"Add variant\""
+      ]
+    },
+    {
+      "legend": "Component",
+      "controls": ["combobox \"Add property\" = \"\""]
+    }
+  ],
+  "the variants fixture's sA": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left",
+        "button \"Align horizontal centres\" #align-hcenter",
+        "button \"Align right\" #align-right",
+        "button \"Align top\" #align-top",
+        "button \"Align vertical centres\" #align-vcenter",
+        "button \"Align bottom\" #align-bottom",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Fill",
+      "controls": [
+        "button \"Add fill\" #fill-add",
+        "checkbox \"Fill visible\" #fill-0-visible = true",
+        "textbox \"Fill opacity\" = \"100\"",
+        "combobox \"Fill blend mode\" #fill-0-blend = \"normal\"",
+        "button \"Move fill up\" #fill-0-up disabled",
+        "button \"Move fill down\" #fill-0-down disabled",
+        "button \"Remove fill\" #fill-0-remove",
+        "combobox \"Fill type\" = \"solid\"",
+        "button \"Fill style\" #fill-bind",
+        "colour \"Fill colour picker\" #fill-colour-picker = \"#ff0000\"",
+        "textbox \"Fill colour\" = \"#ff0000\"",
+        "textbox \"Fill alpha\" = \"1\"",
+        "button \"Fill swatch #000000\" #fill-swatch-000000 pressed=false",
+        "button \"Fill swatch #ffffff\" #fill-swatch-ffffff pressed=false",
+        "button \"Fill swatch #757575\" #fill-swatch-757575 pressed=false",
+        "button \"Fill swatch #d9d9d9\" #fill-swatch-d9d9d9 pressed=false",
+        "button \"Fill swatch #f24822\" #fill-swatch-f24822 pressed=false",
+        "button \"Fill swatch #ff8a00\" #fill-swatch-ff8a00 pressed=false",
+        "button \"Fill swatch #ffcd29\" #fill-swatch-ffcd29 pressed=false",
+        "button \"Fill swatch #14ae5c\" #fill-swatch-14ae5c pressed=false",
+        "button \"Fill swatch #0fa5a0\" #fill-swatch-0fa5a0 pressed=false",
+        "button \"Fill swatch #0d99ff\" #fill-swatch-0d99ff pressed=false",
+        "button \"Fill swatch #9747ff\" #fill-swatch-9747ff pressed=false",
+        "button \"Fill swatch #ff24bd\" #fill-swatch-ff24bd pressed=false"
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": ["checkbox \"Stroke\" = false", "button \"Add stroke\" #stroke-add"]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"passThrough\""
+      ]
+    },
+    {
+      "legend": "Corner radii",
+      "controls": [
+        "button \"Link corner radii\" pressed=true",
+        "textbox \"Corner radius top left\" = \"0\"",
+        "textbox \"Corner radius top right\" = \"0\"",
+        "textbox \"Corner radius bottom right\" = \"0\"",
+        "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner radius variable\" #corner-radius-bind"
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"20\"",
+        "textbox \"Y\" = \"20\"",
+        "textbox \"W\" = \"100\"",
+        "textbox \"H\" = \"40\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical",
+        "checkbox \"Clip content\" #clip-content = true"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Default\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Auto layout",
+      "controls": ["button \"+ Auto layout\" #auto-layout-add"]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    },
+    {
+      "legend": "Layout grid",
+      "controls": [
+        "button \"Grid style\" #grid-style-bind",
+        "button \"+ Grid\" #layout-grid-add-grid",
+        "button \"+ Columns\" #layout-grid-add-columns",
+        "button \"+ Rows\" #layout-grid-add-rows"
+      ]
+    },
+    {
+      "legend": "Main component",
+      "controls": ["button \"Create instance\""]
+    },
+    {
+      "legend": "Variant properties",
+      "controls": [
+        "textbox \"Variant Size\" = \"Large\"",
+        "textbox \"Variant State\" = \"Default\""
+      ]
+    },
+    {
+      "legend": "Component",
+      "controls": ["combobox \"Add property\" = \"\""]
+    }
+  ],
+  "the variants fixture's inst1": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"passThrough\""
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"200\"",
+        "textbox \"W\" = \"100\"",
+        "textbox \"H\" = \"40\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Button\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    },
+    {
+      "legend": "Instance",
+      "controls": [
+        "combobox \"Instance component\" = \"set1\"",
+        "button \"Detach instance\"",
+        "button \"Reset all overrides\"",
+        "button \"Reset text\""
+      ]
+    },
+    {
+      "legend": "Variant",
+      "controls": [
+        "combobox \"Variant Size\" = \"Large\"",
+        "combobox \"Variant State\" = \"Default\""
+      ]
+    },
+    {
+      "legend": "Layers",
+      "controls": [
+        "button \"Default (overridden)\" #instance-layer-sA pressed=false",
+        "button \"Box (overridden)\" #instance-layer-r1 pressed=true",
+        "button \"Label (overridden)\" #instance-layer-t1 pressed=false"
+      ]
+    },
+    {
+      "legend": "Layer overrides",
+      "controls": [
+        "textbox \"Layer fill colour\" = \"#00ff00\"",
+        "colour \"Layer fill colour picker\" #layer-fill-picker = \"#00ff00\"",
+        "button \"Choose image…\" #layer-fill-image-choose",
+        "textbox \"Layer stroke colour\" = \"#0000ff\"",
+        "colour \"Layer stroke colour picker\" #layer-stroke-picker = \"#0000ff\"",
+        "textbox \"Layer opacity\" = \"50\"",
+        "checkbox \"Layer visible\" = false",
+        "button \"Reset\""
+      ]
+    },
+    {
+      "legend": "Layer effects",
+      "controls": [
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur",
+        "checkbox \"Effect 1 visible\" #effect-0-visible = true",
+        "combobox \"Effect 1 kind\" #effect-0-kind disabled = \"dropShadow\"",
+        "textbox \"Effect 1 colour\" = \"#000000\"",
+        "colour \"Effect 1 colour picker\" #effect-0-colour-picker = \"#000000\"",
+        "textbox \"Effect 1 opacity\" = \"50\"",
+        "textbox \"Effect 1 X\" = \"1\"",
+        "textbox \"Effect 1 Y\" = \"2\"",
+        "textbox \"Effect 1 Blur\" = \"3\"",
+        "textbox \"Effect 1 Spread\" = \"0\"",
+        "button \"Remove Effect 1\" #effect-0-remove"
+      ]
+    }
+  ],
+  "the component properties fixture's button": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Fill",
+      "controls": [
+        "button \"Add fill\" #fill-add",
+        "combobox \"Fill type\" = \"none\"",
+        "button \"Fill style\" #fill-bind",
+        "button \"Fill swatch #000000\" #fill-swatch-000000 pressed=false",
+        "button \"Fill swatch #ffffff\" #fill-swatch-ffffff pressed=false",
+        "button \"Fill swatch #757575\" #fill-swatch-757575 pressed=false",
+        "button \"Fill swatch #d9d9d9\" #fill-swatch-d9d9d9 pressed=false",
+        "button \"Fill swatch #f24822\" #fill-swatch-f24822 pressed=false",
+        "button \"Fill swatch #ff8a00\" #fill-swatch-ff8a00 pressed=false",
+        "button \"Fill swatch #ffcd29\" #fill-swatch-ffcd29 pressed=false",
+        "button \"Fill swatch #14ae5c\" #fill-swatch-14ae5c pressed=false",
+        "button \"Fill swatch #0fa5a0\" #fill-swatch-0fa5a0 pressed=false",
+        "button \"Fill swatch #0d99ff\" #fill-swatch-0d99ff pressed=false",
+        "button \"Fill swatch #9747ff\" #fill-swatch-9747ff pressed=false",
+        "button \"Fill swatch #ff24bd\" #fill-swatch-ff24bd pressed=false"
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": ["checkbox \"Stroke\" = false", "button \"Add stroke\" #stroke-add"]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"passThrough\""
+      ]
+    },
+    {
+      "legend": "Corner radii",
+      "controls": [
+        "button \"Link corner radii\" pressed=true",
+        "textbox \"Corner radius top left\" = \"0\"",
+        "textbox \"Corner radius top right\" = \"0\"",
+        "textbox \"Corner radius bottom right\" = \"0\"",
+        "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner radius variable\" #corner-radius-bind"
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"80\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"100\"",
+        "textbox \"H\" = \"40\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical",
+        "checkbox \"Clip content\" #clip-content = true"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"button\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Auto layout",
+      "controls": ["button \"+ Auto layout\" #auto-layout-add"]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    },
+    {
+      "legend": "Layout grid",
+      "controls": [
+        "button \"Grid style\" #grid-style-bind",
+        "button \"+ Grid\" #layout-grid-add-grid",
+        "button \"+ Columns\" #layout-grid-add-columns",
+        "button \"+ Rows\" #layout-grid-add-rows"
+      ]
+    },
+    {
+      "legend": "Main component",
+      "controls": ["button \"Create instance\""]
+    },
+    {
+      "legend": "Component",
+      "controls": [
+        "textbox \"Component property 1 name\" = \"Label\"",
+        "button \"Remove component property Label\"",
+        "textbox \"Component property 2 name\" = \"Icon\"",
+        "button \"Remove component property Icon\"",
+        "textbox \"Component property 3 name\" = \"Kind\"",
+        "button \"Remove component property Kind\"",
+        "combobox \"Add property\" = \"\""
+      ]
+    }
+  ],
+  "the component properties fixture's chips": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Fill",
+      "controls": [
+        "button \"Add fill\" #fill-add",
+        "combobox \"Fill type\" = \"none\"",
+        "button \"Fill style\" #fill-bind",
+        "button \"Fill swatch #000000\" #fill-swatch-000000 pressed=false",
+        "button \"Fill swatch #ffffff\" #fill-swatch-ffffff pressed=false",
+        "button \"Fill swatch #757575\" #fill-swatch-757575 pressed=false",
+        "button \"Fill swatch #d9d9d9\" #fill-swatch-d9d9d9 pressed=false",
+        "button \"Fill swatch #f24822\" #fill-swatch-f24822 pressed=false",
+        "button \"Fill swatch #ff8a00\" #fill-swatch-ff8a00 pressed=false",
+        "button \"Fill swatch #ffcd29\" #fill-swatch-ffcd29 pressed=false",
+        "button \"Fill swatch #14ae5c\" #fill-swatch-14ae5c pressed=false",
+        "button \"Fill swatch #0fa5a0\" #fill-swatch-0fa5a0 pressed=false",
+        "button \"Fill swatch #0d99ff\" #fill-swatch-0d99ff pressed=false",
+        "button \"Fill swatch #9747ff\" #fill-swatch-9747ff pressed=false",
+        "button \"Fill swatch #ff24bd\" #fill-swatch-ff24bd pressed=false"
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": ["checkbox \"Stroke\" = false", "button \"Add stroke\" #stroke-add"]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"passThrough\""
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"400\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"100\"",
+        "textbox \"H\" = \"50\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"chips\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    },
+    {
+      "legend": "Properties",
+      "controls": [
+        "textbox \"Property 1 name\" = \"Size\"",
+        "button \"Remove property Size\" disabled",
+        "button \"Add property\"",
+        "button \"Add variant\""
+      ]
+    },
+    {
+      "legend": "Component",
+      "controls": [
+        "textbox \"Component property 1 name\" = \"Dot\"",
+        "button \"Remove component property Dot\"",
+        "combobox \"Add property\" = \"\""
+      ]
+    }
+  ],
+  "the component properties fixture's ico": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left",
+        "button \"Align horizontal centres\" #align-hcenter",
+        "button \"Align right\" #align-right",
+        "button \"Align top\" #align-top",
+        "button \"Align vertical centres\" #align-vcenter",
+        "button \"Align bottom\" #align-bottom",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"passThrough\""
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"5\"",
+        "textbox \"Y\" = \"10\"",
+        "textbox \"W\" = \"20\"",
+        "textbox \"H\" = \"20\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"ico\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Constraints",
+      "controls": [
+        "combobox \"Horizontal constraint\" = \"start\"",
+        "combobox \"Vertical constraint\" = \"start\""
+      ]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    },
+    {
+      "legend": "Instance",
+      "controls": [
+        "combobox \"Instance component\" = \"icon\"",
+        "button \"Detach instance\"",
+        "button \"Reset all overrides\""
+      ]
+    },
+    {
+      "legend": "Component properties",
+      "controls": [
+        "combobox \"Visible property\" = \"id:b\"",
+        "combobox \"Swap property\" = \"id:s\""
+      ]
+    },
+    {
+      "legend": "Layers",
+      "controls": [
+        "button \"icon\" #instance-layer-icon pressed=false",
+        "button \"dot\" #instance-layer-dot pressed=false"
+      ]
+    }
+  ],
+  "the component properties fixture's label": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left",
+        "button \"Align horizontal centres\" #align-hcenter",
+        "button \"Align right\" #align-right",
+        "button \"Align top\" #align-top",
+        "button \"Align vertical centres\" #align-vcenter",
+        "button \"Align bottom\" #align-bottom",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"normal\""
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"40\"",
+        "textbox \"Y\" = \"10\"",
+        "textbox \"W\" = \"50\"",
+        "textbox \"H\" = \"20\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"label\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Constraints",
+      "controls": [
+        "combobox \"Horizontal constraint\" = \"start\"",
+        "combobox \"Vertical constraint\" = \"start\""
+      ]
+    },
+    {
+      "legend": "Text",
+      "controls": [
+        "button \"Text style\" #text-style-bind",
+        "combobox \"Text sizing\" = \"fixed\"",
+        "combobox \"Text align\" = \"left\"",
+        "combobox \"Vertical align\" = \"top\"",
+        "textbox \"Letter spacing\" = \"0\"",
+        "textbox \"Line height\" = \"1.2\"",
+        "textbox \"Paragraph spacing\" = \"0\"",
+        "checkbox \"Truncate text\" #text-truncate = false",
+        "textbox \"Max lines\" disabled = \"\"",
+        "button \"Bold\" #text-bold pressed=false",
+        "button \"Italic\" #text-italic pressed=false",
+        "button \"Underline\" #text-underline pressed=false",
+        "button \"Strikethrough\" #text-strikethrough pressed=false",
+        "button \"Bullet list\" #text-bullet-list pressed=false",
+        "button \"Numbered list\" #text-numbered-list pressed=false",
+        "textbox \"Font family\" = \"Inter\"",
+        "button \"Show fonts\" #font-list-button",
+        "textbox \"Font size\" mixed = \"\"",
+        "combobox \"Font weight\" = \"400\"",
+        "combobox \"Letter case\" = \"none\"",
+        "combobox \"Text type\" = \"solid\"",
+        "button \"Text colour style\" #text-colour-bind",
+        "textbox \"Text colour\" = \"#000000\"",
+        "colour \"Text colour picker\" #text-colour-picker = \"#000000\"",
+        "button \"Text swatch #000000\" #text-swatch-000000 pressed=true",
+        "button \"Text swatch #ffffff\" #text-swatch-ffffff pressed=false",
+        "button \"Text swatch #757575\" #text-swatch-757575 pressed=false",
+        "button \"Text swatch #d9d9d9\" #text-swatch-d9d9d9 pressed=false",
+        "button \"Text swatch #f24822\" #text-swatch-f24822 pressed=false",
+        "button \"Text swatch #ff8a00\" #text-swatch-ff8a00 pressed=false",
+        "button \"Text swatch #ffcd29\" #text-swatch-ffcd29 pressed=false",
+        "button \"Text swatch #14ae5c\" #text-swatch-14ae5c pressed=false",
+        "button \"Text swatch #0fa5a0\" #text-swatch-0fa5a0 pressed=false",
+        "button \"Text swatch #0d99ff\" #text-swatch-0d99ff pressed=false",
+        "button \"Text swatch #9747ff\" #text-swatch-9747ff pressed=false",
+        "button \"Text swatch #ff24bd\" #text-swatch-ff24bd pressed=false"
+      ]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    },
+    {
+      "legend": "Component properties",
+      "controls": [
+        "combobox \"Text property\" = \"id:t\"",
+        "combobox \"Visible property\" = \"none\""
+      ]
+    }
+  ],
+  "the component properties fixture's one": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"passThrough\""
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"120\"",
+        "textbox \"W\" = \"100\"",
+        "textbox \"H\" = \"40\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"one\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    },
+    {
+      "legend": "Instance",
+      "controls": [
+        "combobox \"Instance component\" = \"button\"",
+        "button \"Detach instance\"",
+        "button \"Reset all overrides\""
+      ]
+    },
+    {
+      "legend": "Properties",
+      "controls": [
+        "textbox \"Property Label\" = \"Stop\"",
+        "button \"Reset property Label\"",
+        "checkbox \"Property Icon\" = false",
+        "button \"Reset property Icon\"",
+        "combobox \"Property Kind\" = \"icon\""
+      ]
+    },
+    {
+      "legend": "Layers",
+      "controls": [
+        "button \"button\" #instance-layer-button pressed=false",
+        "button \"Layers of ico\" #instance-layer-toggle-ico",
+        "button \"ico\" #instance-layer-ico pressed=false",
+        "button \"label\" #instance-layer-label pressed=false",
+        "button \"hint\" #instance-layer-hint pressed=false"
+      ]
+    }
+  ],
+  "the component properties fixture's big": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"passThrough\""
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"240\"",
+        "textbox \"W\" = \"400\"",
+        "textbox \"H\" = \"200\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"big\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    },
+    {
+      "legend": "Instance",
+      "controls": [
+        "combobox \"Instance component\" = \"card\"",
+        "button \"Detach instance\"",
+        "button \"Reset all overrides\""
+      ]
+    },
+    {
+      "legend": "Layers",
+      "controls": [
+        "button \"card\" #instance-layer-card pressed=false",
+        "button \"Layers of btn\" #instance-layer-toggle-btn",
+        "button \"btn\" #instance-layer-btn pressed=true"
+      ]
+    },
+    {
+      "legend": "Nested instance",
+      "controls": ["combobox \"Layer component\" = \"button\""]
+    },
+    {
+      "legend": "Layer properties",
+      "controls": [
+        "textbox \"Layer property Label\" = \"\"",
+        "checkbox \"Layer property Icon\" = true",
+        "combobox \"Layer property Kind\" = \"icon\""
+      ]
+    },
+    {
+      "legend": "Layer overrides",
+      "controls": [
+        "textbox \"Layer fill colour\" = \"\"",
+        "colour \"Layer fill colour picker\" #layer-fill-picker = \"#010101\"",
+        "button \"Choose image…\" #layer-fill-image-choose",
+        "textbox \"Layer stroke colour\" = \"\"",
+        "colour \"Layer stroke colour picker\" #layer-stroke-picker = \"#010101\"",
+        "textbox \"Layer opacity\" = \"100\"",
+        "checkbox \"Layer visible\" = true",
+        "button \"Reset\""
+      ]
+    },
+    {
+      "legend": "Layer effects",
+      "controls": [
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    }
+  ],
+  "a rectangle": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Fill",
+      "controls": [
+        "button \"Add fill\" #fill-add",
+        "checkbox \"Fill visible\" #fill-0-visible = true",
+        "textbox \"Fill opacity\" = \"100\"",
+        "combobox \"Fill blend mode\" #fill-0-blend = \"normal\"",
+        "button \"Move fill up\" #fill-0-up disabled",
+        "button \"Move fill down\" #fill-0-down disabled",
+        "button \"Remove fill\" #fill-0-remove",
+        "combobox \"Fill type\" = \"solid\"",
+        "button \"Fill style\" #fill-bind",
+        "colour \"Fill colour picker\" #fill-colour-picker = \"#2b8a3e\"",
+        "textbox \"Fill colour\" = \"#2b8a3e\"",
+        "textbox \"Fill alpha\" = \"1\"",
+        "button \"Fill swatch #000000\" #fill-swatch-000000 pressed=false",
+        "button \"Fill swatch #ffffff\" #fill-swatch-ffffff pressed=false",
+        "button \"Fill swatch #757575\" #fill-swatch-757575 pressed=false",
+        "button \"Fill swatch #d9d9d9\" #fill-swatch-d9d9d9 pressed=false",
+        "button \"Fill swatch #f24822\" #fill-swatch-f24822 pressed=false",
+        "button \"Fill swatch #ff8a00\" #fill-swatch-ff8a00 pressed=false",
+        "button \"Fill swatch #ffcd29\" #fill-swatch-ffcd29 pressed=false",
+        "button \"Fill swatch #14ae5c\" #fill-swatch-14ae5c pressed=false",
+        "button \"Fill swatch #0fa5a0\" #fill-swatch-0fa5a0 pressed=false",
+        "button \"Fill swatch #0d99ff\" #fill-swatch-0d99ff pressed=false",
+        "button \"Fill swatch #9747ff\" #fill-swatch-9747ff pressed=false",
+        "button \"Fill swatch #ff24bd\" #fill-swatch-ff24bd pressed=false"
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": ["checkbox \"Stroke\" = false", "button \"Add stroke\" #stroke-add"]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"normal\""
+      ]
+    },
+    {
+      "legend": "Corner radii",
+      "controls": [
+        "button \"Link corner radii\" pressed=true",
+        "textbox \"Corner radius top left\" = \"0\"",
+        "textbox \"Corner radius top right\" = \"0\"",
+        "textbox \"Corner radius bottom right\" = \"0\"",
+        "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner radius variable\" #corner-radius-bind"
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"60\"",
+        "textbox \"H\" = \"40\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Rectangle\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    }
+  ],
+  "a polygon": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Polygon",
+      "controls": ["textbox \"Sides\" = \"5\""]
+    },
+    {
+      "legend": "Fill",
+      "controls": [
+        "button \"Add fill\" #fill-add",
+        "checkbox \"Fill visible\" #fill-0-visible = true",
+        "textbox \"Fill opacity\" = \"100\"",
+        "combobox \"Fill blend mode\" #fill-0-blend = \"normal\"",
+        "button \"Move fill up\" #fill-0-up disabled",
+        "button \"Move fill down\" #fill-0-down disabled",
+        "button \"Remove fill\" #fill-0-remove",
+        "combobox \"Fill type\" = \"solid\"",
+        "button \"Fill style\" #fill-bind",
+        "colour \"Fill colour picker\" #fill-colour-picker = \"#2b8a3e\"",
+        "textbox \"Fill colour\" = \"#2b8a3e\"",
+        "textbox \"Fill alpha\" = \"1\"",
+        "button \"Fill swatch #000000\" #fill-swatch-000000 pressed=false",
+        "button \"Fill swatch #ffffff\" #fill-swatch-ffffff pressed=false",
+        "button \"Fill swatch #757575\" #fill-swatch-757575 pressed=false",
+        "button \"Fill swatch #d9d9d9\" #fill-swatch-d9d9d9 pressed=false",
+        "button \"Fill swatch #f24822\" #fill-swatch-f24822 pressed=false",
+        "button \"Fill swatch #ff8a00\" #fill-swatch-ff8a00 pressed=false",
+        "button \"Fill swatch #ffcd29\" #fill-swatch-ffcd29 pressed=false",
+        "button \"Fill swatch #14ae5c\" #fill-swatch-14ae5c pressed=false",
+        "button \"Fill swatch #0fa5a0\" #fill-swatch-0fa5a0 pressed=false",
+        "button \"Fill swatch #0d99ff\" #fill-swatch-0d99ff pressed=false",
+        "button \"Fill swatch #9747ff\" #fill-swatch-9747ff pressed=false",
+        "button \"Fill swatch #ff24bd\" #fill-swatch-ff24bd pressed=false"
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": ["checkbox \"Stroke\" = false", "button \"Add stroke\" #stroke-add"]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"normal\""
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"60\"",
+        "textbox \"H\" = \"40\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Polygon\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    },
+    {
+      "legend": "Path",
+      "controls": ["button \"Simplify\" #path-simplify"]
+    }
+  ],
+  "an ellipse": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Arc",
+      "controls": [
+        "textbox \"Start\" = \"0\"",
+        "textbox \"Sweep\" = \"360\"",
+        "textbox \"Ratio\" = \"0\""
+      ]
+    },
+    {
+      "legend": "Fill",
+      "controls": [
+        "button \"Add fill\" #fill-add",
+        "checkbox \"Fill visible\" #fill-0-visible = true",
+        "textbox \"Fill opacity\" = \"100\"",
+        "combobox \"Fill blend mode\" #fill-0-blend = \"normal\"",
+        "button \"Move fill up\" #fill-0-up disabled",
+        "button \"Move fill down\" #fill-0-down disabled",
+        "button \"Remove fill\" #fill-0-remove",
+        "combobox \"Fill type\" = \"solid\"",
+        "button \"Fill style\" #fill-bind",
+        "colour \"Fill colour picker\" #fill-colour-picker = \"#2b8a3e\"",
+        "textbox \"Fill colour\" = \"#2b8a3e\"",
+        "textbox \"Fill alpha\" = \"1\"",
+        "button \"Fill swatch #000000\" #fill-swatch-000000 pressed=false",
+        "button \"Fill swatch #ffffff\" #fill-swatch-ffffff pressed=false",
+        "button \"Fill swatch #757575\" #fill-swatch-757575 pressed=false",
+        "button \"Fill swatch #d9d9d9\" #fill-swatch-d9d9d9 pressed=false",
+        "button \"Fill swatch #f24822\" #fill-swatch-f24822 pressed=false",
+        "button \"Fill swatch #ff8a00\" #fill-swatch-ff8a00 pressed=false",
+        "button \"Fill swatch #ffcd29\" #fill-swatch-ffcd29 pressed=false",
+        "button \"Fill swatch #14ae5c\" #fill-swatch-14ae5c pressed=false",
+        "button \"Fill swatch #0fa5a0\" #fill-swatch-0fa5a0 pressed=false",
+        "button \"Fill swatch #0d99ff\" #fill-swatch-0d99ff pressed=false",
+        "button \"Fill swatch #9747ff\" #fill-swatch-9747ff pressed=false",
+        "button \"Fill swatch #ff24bd\" #fill-swatch-ff24bd pressed=false"
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": ["checkbox \"Stroke\" = false", "button \"Add stroke\" #stroke-add"]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"normal\""
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"60\"",
+        "textbox \"H\" = \"40\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Ellipse\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    }
+  ],
+  "a boolean": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Fill",
+      "controls": [
+        "button \"Add fill\" #fill-add",
+        "checkbox \"Fill visible\" #fill-0-visible = true",
+        "textbox \"Fill opacity\" = \"100\"",
+        "combobox \"Fill blend mode\" #fill-0-blend = \"normal\"",
+        "button \"Move fill up\" #fill-0-up disabled",
+        "button \"Move fill down\" #fill-0-down disabled",
+        "button \"Remove fill\" #fill-0-remove",
+        "combobox \"Fill type\" = \"solid\"",
+        "button \"Fill style\" #fill-bind",
+        "colour \"Fill colour picker\" #fill-colour-picker = \"#2b8a3e\"",
+        "textbox \"Fill colour\" = \"#2b8a3e\"",
+        "textbox \"Fill alpha\" = \"1\"",
+        "button \"Fill swatch #000000\" #fill-swatch-000000 pressed=false",
+        "button \"Fill swatch #ffffff\" #fill-swatch-ffffff pressed=false",
+        "button \"Fill swatch #757575\" #fill-swatch-757575 pressed=false",
+        "button \"Fill swatch #d9d9d9\" #fill-swatch-d9d9d9 pressed=false",
+        "button \"Fill swatch #f24822\" #fill-swatch-f24822 pressed=false",
+        "button \"Fill swatch #ff8a00\" #fill-swatch-ff8a00 pressed=false",
+        "button \"Fill swatch #ffcd29\" #fill-swatch-ffcd29 pressed=false",
+        "button \"Fill swatch #14ae5c\" #fill-swatch-14ae5c pressed=false",
+        "button \"Fill swatch #0fa5a0\" #fill-swatch-0fa5a0 pressed=false",
+        "button \"Fill swatch #0d99ff\" #fill-swatch-0d99ff pressed=false",
+        "button \"Fill swatch #9747ff\" #fill-swatch-9747ff pressed=false",
+        "button \"Fill swatch #ff24bd\" #fill-swatch-ff24bd pressed=false"
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": ["checkbox \"Stroke\" = false", "button \"Add stroke\" #stroke-add"]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"normal\""
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"90\"",
+        "textbox \"H\" = \"40\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Union\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    },
+    {
+      "legend": "Boolean",
+      "controls": [
+        "combobox \"Operation\" #property-boolean-operation = \"union\"",
+        "button \"Flatten\" #property-flatten"
+      ]
+    }
+  ],
+  "a group": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"passThrough\""
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"60\"",
+        "textbox \"H\" = \"40\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Group\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    }
+  ],
+  "a rectangle and a text": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left",
+        "button \"Align horizontal centres\" #align-hcenter",
+        "button \"Align right\" #align-right",
+        "button \"Align top\" #align-top",
+        "button \"Align vertical centres\" #align-vcenter",
+        "button \"Align bottom\" #align-bottom",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Fill",
+      "controls": [
+        "button \"Add fill\" #fill-add",
+        "checkbox \"Fill visible\" #fill-0-visible = true",
+        "textbox \"Fill opacity\" = \"100\"",
+        "combobox \"Fill blend mode\" #fill-0-blend = \"normal\"",
+        "button \"Move fill up\" #fill-0-up disabled",
+        "button \"Move fill down\" #fill-0-down disabled",
+        "button \"Remove fill\" #fill-0-remove",
+        "combobox \"Fill type\" = \"solid\"",
+        "button \"Fill style\" #fill-bind",
+        "colour \"Fill colour picker\" #fill-colour-picker = \"#2b8a3e\"",
+        "textbox \"Fill colour\" = \"#2b8a3e\"",
+        "textbox \"Fill alpha\" = \"1\"",
+        "button \"Fill swatch #000000\" #fill-swatch-000000 pressed=false",
+        "button \"Fill swatch #ffffff\" #fill-swatch-ffffff pressed=false",
+        "button \"Fill swatch #757575\" #fill-swatch-757575 pressed=false",
+        "button \"Fill swatch #d9d9d9\" #fill-swatch-d9d9d9 pressed=false",
+        "button \"Fill swatch #f24822\" #fill-swatch-f24822 pressed=false",
+        "button \"Fill swatch #ff8a00\" #fill-swatch-ff8a00 pressed=false",
+        "button \"Fill swatch #ffcd29\" #fill-swatch-ffcd29 pressed=false",
+        "button \"Fill swatch #14ae5c\" #fill-swatch-14ae5c pressed=false",
+        "button \"Fill swatch #0fa5a0\" #fill-swatch-0fa5a0 pressed=false",
+        "button \"Fill swatch #0d99ff\" #fill-swatch-0d99ff pressed=false",
+        "button \"Fill swatch #9747ff\" #fill-swatch-9747ff pressed=false",
+        "button \"Fill swatch #ff24bd\" #fill-swatch-ff24bd pressed=false"
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": ["checkbox \"Stroke\" = false", "button \"Add stroke\" #stroke-add"]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"normal\""
+      ]
+    },
+    {
+      "legend": "Corner radii",
+      "controls": [
+        "button \"Link corner radii\" pressed=true",
+        "textbox \"Corner radius top left\" = \"0\"",
+        "textbox \"Corner radius top right\" = \"0\"",
+        "textbox \"Corner radius bottom right\" = \"0\"",
+        "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner radius variable\" #corner-radius-bind"
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"60\"",
+        "textbox \"H\" = \"40\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" disabled mixed = \"\"", "checkbox \"Visible\" disabled = true"]
+    },
+    {
+      "legend": "Text",
+      "controls": [
+        "button \"Text style\" #text-style-bind",
+        "combobox \"Text sizing\" disabled = \"autoWidth\"",
+        "combobox \"Text align\" disabled = \"left\"",
+        "combobox \"Vertical align\" disabled = \"top\"",
+        "textbox \"Letter spacing\" disabled = \"0\"",
+        "textbox \"Line height\" disabled = \"1.2\"",
+        "textbox \"Paragraph spacing\" disabled = \"0\"",
+        "checkbox \"Truncate text\" #text-truncate disabled = false",
+        "textbox \"Max lines\" disabled = \"\"",
+        "button \"Bold\" #text-bold pressed=false",
+        "button \"Italic\" #text-italic pressed=false",
+        "button \"Underline\" #text-underline pressed=false",
+        "button \"Strikethrough\" #text-strikethrough pressed=false",
+        "button \"Bullet list\" #text-bullet-list pressed=false",
+        "button \"Numbered list\" #text-numbered-list pressed=false",
+        "textbox \"Font family\" disabled = \"Inter\"",
+        "button \"Show fonts\" #font-list-button disabled",
+        "textbox \"Font size\" disabled = \"16\"",
+        "combobox \"Font weight\" disabled = \"400\"",
+        "combobox \"Letter case\" disabled = \"none\"",
+        "combobox \"Text type\" disabled = \"solid\"",
+        "button \"Text colour style\" #text-colour-bind",
+        "textbox \"Text colour\" disabled = \"#ff0000\"",
+        "colour \"Text colour picker\" #text-colour-picker disabled = \"#ff0000\"",
+        "button \"Text swatch #000000\" #text-swatch-000000 disabled pressed=false",
+        "button \"Text swatch #ffffff\" #text-swatch-ffffff disabled pressed=false",
+        "button \"Text swatch #757575\" #text-swatch-757575 disabled pressed=false",
+        "button \"Text swatch #d9d9d9\" #text-swatch-d9d9d9 disabled pressed=false",
+        "button \"Text swatch #f24822\" #text-swatch-f24822 disabled pressed=false",
+        "button \"Text swatch #ff8a00\" #text-swatch-ff8a00 disabled pressed=false",
+        "button \"Text swatch #ffcd29\" #text-swatch-ffcd29 disabled pressed=false",
+        "button \"Text swatch #14ae5c\" #text-swatch-14ae5c disabled pressed=false",
+        "button \"Text swatch #0fa5a0\" #text-swatch-0fa5a0 disabled pressed=false",
+        "button \"Text swatch #0d99ff\" #text-swatch-0d99ff disabled pressed=false",
+        "button \"Text swatch #9747ff\" #text-swatch-9747ff disabled pressed=false",
+        "button \"Text swatch #ff24bd\" #text-swatch-ff24bd disabled pressed=false"
+      ]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    }
+  ],
+  "two strokes": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Fill",
+      "controls": [
+        "button \"Add fill\" #fill-add",
+        "checkbox \"Fill visible\" #fill-0-visible = true",
+        "textbox \"Fill opacity\" = \"100\"",
+        "combobox \"Fill blend mode\" #fill-0-blend = \"normal\"",
+        "button \"Move fill up\" #fill-0-up disabled",
+        "button \"Move fill down\" #fill-0-down disabled",
+        "button \"Remove fill\" #fill-0-remove",
+        "combobox \"Fill type\" = \"solid\"",
+        "button \"Fill style\" #fill-bind",
+        "colour \"Fill colour picker\" #fill-colour-picker = \"#2b8a3e\"",
+        "textbox \"Fill colour\" = \"#2b8a3e\"",
+        "textbox \"Fill alpha\" = \"1\"",
+        "button \"Fill swatch #000000\" #fill-swatch-000000 pressed=false",
+        "button \"Fill swatch #ffffff\" #fill-swatch-ffffff pressed=false",
+        "button \"Fill swatch #757575\" #fill-swatch-757575 pressed=false",
+        "button \"Fill swatch #d9d9d9\" #fill-swatch-d9d9d9 pressed=false",
+        "button \"Fill swatch #f24822\" #fill-swatch-f24822 pressed=false",
+        "button \"Fill swatch #ff8a00\" #fill-swatch-ff8a00 pressed=false",
+        "button \"Fill swatch #ffcd29\" #fill-swatch-ffcd29 pressed=false",
+        "button \"Fill swatch #14ae5c\" #fill-swatch-14ae5c pressed=false",
+        "button \"Fill swatch #0fa5a0\" #fill-swatch-0fa5a0 pressed=false",
+        "button \"Fill swatch #0d99ff\" #fill-swatch-0d99ff pressed=false",
+        "button \"Fill swatch #9747ff\" #fill-swatch-9747ff pressed=false",
+        "button \"Fill swatch #ff24bd\" #fill-swatch-ff24bd pressed=false"
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": [
+        "button \"Add stroke\" #stroke-add",
+        "button \"Move stroke up\" #stroke-0-up disabled",
+        "button \"Move stroke down\" #stroke-0-down",
+        "button \"Remove stroke\" #stroke-0-remove",
+        "combobox \"Stroke type\" = \"solid\"",
+        "colour \"Stroke colour picker\" #stroke-colour-picker = \"#000000\"",
+        "textbox \"Stroke colour\" = \"#000000\"",
+        "textbox \"Stroke alpha\" = \"1\"",
+        "button \"Stroke swatch #000000\" #stroke-swatch-000000 pressed=true",
+        "button \"Stroke swatch #ffffff\" #stroke-swatch-ffffff pressed=false",
+        "button \"Stroke swatch #757575\" #stroke-swatch-757575 pressed=false",
+        "button \"Stroke swatch #d9d9d9\" #stroke-swatch-d9d9d9 pressed=false",
+        "button \"Stroke swatch #f24822\" #stroke-swatch-f24822 pressed=false",
+        "button \"Stroke swatch #ff8a00\" #stroke-swatch-ff8a00 pressed=false",
+        "button \"Stroke swatch #ffcd29\" #stroke-swatch-ffcd29 pressed=false",
+        "button \"Stroke swatch #14ae5c\" #stroke-swatch-14ae5c pressed=false",
+        "button \"Stroke swatch #0fa5a0\" #stroke-swatch-0fa5a0 pressed=false",
+        "button \"Stroke swatch #0d99ff\" #stroke-swatch-0d99ff pressed=false",
+        "button \"Stroke swatch #9747ff\" #stroke-swatch-9747ff pressed=false",
+        "button \"Stroke swatch #ff24bd\" #stroke-swatch-ff24bd pressed=false",
+        "textbox \"Stroke width\" = \"1\"",
+        "combobox \"Stroke position\" = \"center\"",
+        "combobox \"Stroke cap\" = \"butt\"",
+        "combobox \"Stroke join\" = \"round\"",
+        "textbox \"Miter limit\" = \"4\"",
+        "textbox \"Dash pattern\" = \"\"",
+        "textbox \"Dash phase\" disabled = \"\"",
+        "button \"Move stroke 2 up\" #stroke-1-up",
+        "button \"Move stroke 2 down\" #stroke-1-down disabled",
+        "button \"Remove stroke 2\" #stroke-1-remove",
+        "combobox \"Stroke 2 type\" = \"solid\"",
+        "button \"Stroke 2 style\" #stroke-2-bind",
+        "colour \"Stroke 2 colour picker\" #stroke-2-colour-picker = \"#000000\"",
+        "textbox \"Stroke 2 colour\" = \"#000000\"",
+        "textbox \"Stroke 2 alpha\" = \"1\"",
+        "button \"Stroke 2 swatch #000000\" #stroke-2-swatch-000000 pressed=true",
+        "button \"Stroke 2 swatch #ffffff\" #stroke-2-swatch-ffffff pressed=false",
+        "button \"Stroke 2 swatch #757575\" #stroke-2-swatch-757575 pressed=false",
+        "button \"Stroke 2 swatch #d9d9d9\" #stroke-2-swatch-d9d9d9 pressed=false",
+        "button \"Stroke 2 swatch #f24822\" #stroke-2-swatch-f24822 pressed=false",
+        "button \"Stroke 2 swatch #ff8a00\" #stroke-2-swatch-ff8a00 pressed=false",
+        "button \"Stroke 2 swatch #ffcd29\" #stroke-2-swatch-ffcd29 pressed=false",
+        "button \"Stroke 2 swatch #14ae5c\" #stroke-2-swatch-14ae5c pressed=false",
+        "button \"Stroke 2 swatch #0fa5a0\" #stroke-2-swatch-0fa5a0 pressed=false",
+        "button \"Stroke 2 swatch #0d99ff\" #stroke-2-swatch-0d99ff pressed=false",
+        "button \"Stroke 2 swatch #9747ff\" #stroke-2-swatch-9747ff pressed=false",
+        "button \"Stroke 2 swatch #ff24bd\" #stroke-2-swatch-ff24bd pressed=false",
+        "textbox \"Stroke 2 width\" = \"1\"",
+        "button \"Stroke 2 width variable\" #stroke-width-bind",
+        "combobox \"Stroke 2 position\" = \"center\"",
+        "combobox \"Stroke 2 cap\" = \"butt\"",
+        "combobox \"Stroke 2 join\" = \"round\"",
+        "textbox \"Stroke 2 miter limit\" = \"4\"",
+        "textbox \"Stroke 2 dash pattern\" = \"\"",
+        "textbox \"Stroke 2 dash phase\" disabled = \"\""
+      ]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"normal\""
+      ]
+    },
+    {
+      "legend": "Corner radii",
+      "controls": [
+        "button \"Link corner radii\" pressed=true",
+        "textbox \"Corner radius top left\" = \"0\"",
+        "textbox \"Corner radius top right\" = \"0\"",
+        "textbox \"Corner radius bottom right\" = \"0\"",
+        "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner radius variable\" #corner-radius-bind"
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"60\"",
+        "textbox \"H\" = \"40\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Rectangle\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    },
+    {
+      "legend": "Path",
+      "controls": ["button \"Outline stroke\" #path-outline"]
+    }
+  ],
+  "a bound fill, opacity, radius and stroke width": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Fill",
+      "controls": [
+        "button \"Add fill\" #fill-add",
+        "checkbox \"Fill visible\" #fill-0-visible = true",
+        "textbox \"Fill opacity\" = \"100\"",
+        "combobox \"Fill blend mode\" #fill-0-blend = \"normal\"",
+        "button \"Move fill up\" #fill-0-up disabled",
+        "button \"Move fill down\" #fill-0-down disabled",
+        "button \"Remove fill\" #fill-0-remove",
+        "combobox \"Fill type\" = \"solid\"",
+        "button \"Fill style\" #fill-bind",
+        "colour \"Fill colour picker\" #fill-colour-picker = \"#ff0000\"",
+        "button \"Fill swatch #000000\" #fill-swatch-000000 pressed=false",
+        "button \"Fill swatch #ffffff\" #fill-swatch-ffffff pressed=false",
+        "button \"Fill swatch #757575\" #fill-swatch-757575 pressed=false",
+        "button \"Fill swatch #d9d9d9\" #fill-swatch-d9d9d9 pressed=false",
+        "button \"Fill swatch #f24822\" #fill-swatch-f24822 pressed=false",
+        "button \"Fill swatch #ff8a00\" #fill-swatch-ff8a00 pressed=false",
+        "button \"Fill swatch #ffcd29\" #fill-swatch-ffcd29 pressed=false",
+        "button \"Fill swatch #14ae5c\" #fill-swatch-14ae5c pressed=false",
+        "button \"Fill swatch #0fa5a0\" #fill-swatch-0fa5a0 pressed=false",
+        "button \"Fill swatch #0d99ff\" #fill-swatch-0d99ff pressed=false",
+        "button \"Fill swatch #9747ff\" #fill-swatch-9747ff pressed=false",
+        "button \"Fill swatch #ff24bd\" #fill-swatch-ff24bd pressed=false"
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": [
+        "checkbox \"Stroke\" = true",
+        "button \"Add stroke\" #stroke-add",
+        "combobox \"Stroke type\" = \"solid\"",
+        "button \"Stroke style\" #stroke-bind",
+        "colour \"Stroke colour picker\" #stroke-colour-picker = \"#000000\"",
+        "textbox \"Stroke colour\" = \"#000000\"",
+        "textbox \"Stroke alpha\" = \"1\"",
+        "button \"Stroke swatch #000000\" #stroke-swatch-000000 pressed=true",
+        "button \"Stroke swatch #ffffff\" #stroke-swatch-ffffff pressed=false",
+        "button \"Stroke swatch #757575\" #stroke-swatch-757575 pressed=false",
+        "button \"Stroke swatch #d9d9d9\" #stroke-swatch-d9d9d9 pressed=false",
+        "button \"Stroke swatch #f24822\" #stroke-swatch-f24822 pressed=false",
+        "button \"Stroke swatch #ff8a00\" #stroke-swatch-ff8a00 pressed=false",
+        "button \"Stroke swatch #ffcd29\" #stroke-swatch-ffcd29 pressed=false",
+        "button \"Stroke swatch #14ae5c\" #stroke-swatch-14ae5c pressed=false",
+        "button \"Stroke swatch #0fa5a0\" #stroke-swatch-0fa5a0 pressed=false",
+        "button \"Stroke swatch #0d99ff\" #stroke-swatch-0d99ff pressed=false",
+        "button \"Stroke swatch #9747ff\" #stroke-swatch-9747ff pressed=false",
+        "button \"Stroke swatch #ff24bd\" #stroke-swatch-ff24bd pressed=false",
+        "textbox \"Stroke width\" = \"3\"",
+        "button \"Stroke width variable\" #stroke-width-bind",
+        "combobox \"Stroke position\" = \"center\"",
+        "combobox \"Stroke cap\" = \"butt\"",
+        "combobox \"Stroke join\" = \"round\"",
+        "textbox \"Miter limit\" = \"4\"",
+        "textbox \"Dash pattern\" = \"\"",
+        "textbox \"Dash phase\" disabled = \"\""
+      ]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"50\"",
+        "slider \"Opacity\" = \"0.5\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"normal\""
+      ]
+    },
+    {
+      "legend": "Corner radii",
+      "controls": [
+        "button \"Link corner radii\" pressed=true",
+        "textbox \"Corner radius top left\" = \"6\"",
+        "textbox \"Corner radius top right\" = \"6\"",
+        "textbox \"Corner radius bottom right\" = \"6\"",
+        "textbox \"Corner radius bottom left\" = \"6\"",
+        "button \"Corner radius variable\" #corner-radius-bind"
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"60\"",
+        "textbox \"H\" = \"40\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Rectangle\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    },
+    {
+      "legend": "Path",
+      "controls": ["button \"Outline stroke\" #path-outline"]
+    }
+  ],
+  "a frame with a variable mode": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Fill",
+      "controls": [
+        "button \"Add fill\" #fill-add",
+        "checkbox \"Fill visible\" #fill-0-visible = true",
+        "textbox \"Fill opacity\" = \"100\"",
+        "combobox \"Fill blend mode\" #fill-0-blend = \"normal\"",
+        "button \"Move fill up\" #fill-0-up disabled",
+        "button \"Move fill down\" #fill-0-down disabled",
+        "button \"Remove fill\" #fill-0-remove",
+        "combobox \"Fill type\" = \"solid\"",
+        "button \"Fill style\" #fill-bind",
+        "colour \"Fill colour picker\" #fill-colour-picker = \"#ffffff\"",
+        "textbox \"Fill colour\" = \"#ffffff\"",
+        "textbox \"Fill alpha\" = \"1\"",
+        "button \"Fill swatch #000000\" #fill-swatch-000000 pressed=false",
+        "button \"Fill swatch #ffffff\" #fill-swatch-ffffff pressed=true",
+        "button \"Fill swatch #757575\" #fill-swatch-757575 pressed=false",
+        "button \"Fill swatch #d9d9d9\" #fill-swatch-d9d9d9 pressed=false",
+        "button \"Fill swatch #f24822\" #fill-swatch-f24822 pressed=false",
+        "button \"Fill swatch #ff8a00\" #fill-swatch-ff8a00 pressed=false",
+        "button \"Fill swatch #ffcd29\" #fill-swatch-ffcd29 pressed=false",
+        "button \"Fill swatch #14ae5c\" #fill-swatch-14ae5c pressed=false",
+        "button \"Fill swatch #0fa5a0\" #fill-swatch-0fa5a0 pressed=false",
+        "button \"Fill swatch #0d99ff\" #fill-swatch-0d99ff pressed=false",
+        "button \"Fill swatch #9747ff\" #fill-swatch-9747ff pressed=false",
+        "button \"Fill swatch #ff24bd\" #fill-swatch-ff24bd pressed=false"
+      ]
+    },
+    {
+      "legend": "Stroke",
+      "controls": ["checkbox \"Stroke\" = false", "button \"Add stroke\" #stroke-add"]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"passThrough\""
+      ]
+    },
+    {
+      "legend": "Corner radii",
+      "controls": [
+        "button \"Link corner radii\" pressed=true",
+        "textbox \"Corner radius top left\" = \"0\"",
+        "textbox \"Corner radius top right\" = \"0\"",
+        "textbox \"Corner radius bottom right\" = \"0\"",
+        "textbox \"Corner radius bottom left\" = \"0\"",
+        "button \"Corner radius variable\" #corner-radius-bind"
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"0\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"60\"",
+        "textbox \"H\" = \"40\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical",
+        "checkbox \"Clip content\" #clip-content = true"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Frame\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Mode",
+      "controls": ["combobox \"Variable mode\" #variable-mode = \"auto\""]
+    },
+    {
+      "legend": "Auto layout",
+      "controls": ["button \"+ Auto layout\" #auto-layout-add"]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    },
+    {
+      "legend": "Layout grid",
+      "controls": [
+        "button \"Grid style\" #grid-style-bind",
+        "button \"+ Grid\" #layout-grid-add-grid",
+        "button \"+ Columns\" #layout-grid-add-columns",
+        "button \"+ Rows\" #layout-grid-add-rows"
+      ]
+    }
+  ],
+  "an instance with a focused text layer": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"passThrough\""
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"64\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"24\"",
+        "textbox \"H\" = \"19.2\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Component\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    },
+    {
+      "legend": "Instance",
+      "controls": [
+        "combobox \"Instance component\" = \"n4\"",
+        "button \"Detach instance\"",
+        "button \"Reset all overrides\""
+      ]
+    },
+    {
+      "legend": "Layers",
+      "controls": [
+        "button \"Component\" #instance-layer-n4 pressed=false",
+        "button \"Text\" #instance-layer-n3 pressed=true"
+      ]
+    },
+    {
+      "legend": "Layer overrides",
+      "controls": [
+        "textbox \"Layer text\" = \"abc\"",
+        "textbox \"Layer opacity\" = \"100\"",
+        "checkbox \"Layer visible\" = true",
+        "button \"Reset\""
+      ]
+    },
+    {
+      "legend": "Layer effects",
+      "controls": [
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    }
+  ],
+  "a text being created": [
+    {
+      "legend": "Text",
+      "controls": [
+        "button \"Bold\" #text-bold pressed=false",
+        "button \"Italic\" #text-italic pressed=false",
+        "button \"Underline\" #text-underline pressed=false",
+        "button \"Strikethrough\" #text-strikethrough pressed=false",
+        "button \"Bullet list\" #text-bullet-list pressed=false",
+        "button \"Numbered list\" #text-numbered-list pressed=false"
+      ]
+    },
+    {
+      "legend": "Canvas",
+      "controls": [
+        "textbox \"Canvas background\" = \"#000000\"",
+        "colour \"Canvas background picker\" #canvas-background-picker = \"#000000\"",
+        "textbox \"Canvas grid colour\" = \"#808080\"",
+        "colour \"Canvas grid colour picker\" #canvas-grid-colour-picker = \"#808080\"",
+        "textbox \"Canvas grid opacity\" = \"35\"",
+        "textbox \"Canvas grid size\" = \"10\""
+      ]
+    }
+  ]
+}
