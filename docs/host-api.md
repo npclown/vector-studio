@@ -28,6 +28,8 @@ Tab in the canvas selects sibling layers since V-93; the list of additions below
 
 Shortcuts, copy, cut and paste reach the editor only while the canvas has focus, and a mouse press on a host button takes it away. The host gives it back by calling `focus()` on the `<canvas>` that `EditorCanvas` renders; in text edit mode the canvas passes focus on to its text input. next-host's studio does this when Enter or Escape closes a rename field, whose removal leaves focus nowhere, and after pointer presses, except where the user goes on in the page: a field, a menu, a dialog, selected text ([`v57-canvas-focus.ts`](../apps/next-host/src/v57-canvas-focus.ts), [V-57](plans/viz-v57-canvas-focus-contract.md) and [V-58](plans/viz-v58-rename-page-double-click-contract.md) contracts).
 
+Mounting the editor never takes the focus from the host's page. A host whose page is the editor calls `focus()` on the canvas once its document has loaded; next-host's studio does so unless something else has the focus, a menu is open, page text is selected, or it is shown in a frame that does not have the focus ([V-144 contract](plans/viz-v144-focus-on-open-contract.md)). The browser draws its focus ring around a canvas focused this way; the studio leaves it out until that focus is lost.
+
 ## Hooks
 
 The hooks are in [`context.tsx`](../packages/react/src/context.tsx) and [`hooks.ts`](../packages/react/src/hooks.ts):
