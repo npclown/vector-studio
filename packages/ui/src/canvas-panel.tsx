@@ -1,10 +1,4 @@
-import {
-  useActivePage,
-  useEditorCommands,
-  useEditorSelector,
-  useSelection,
-  type Command,
-} from '@vector-studio/react';
+import { useActivePage, useEditorSelector, useSelection, type Command } from '@vector-studio/react';
 import {
   backgroundCommand,
   canvasFields,
@@ -14,6 +8,7 @@ import {
 } from './canvas-model.js';
 import { ColorWell } from './color-controls.js';
 import { Row, TextField } from './fields.js';
+import { usePanelCommands } from './label-drag.js';
 import { NUMBERS } from './number-input.js';
 import { PickerHost } from './picker-host.js';
 
@@ -32,7 +27,7 @@ export function CanvasSection() {
 }
 
 function CanvasFields() {
-  const execute = useEditorCommands();
+  const execute = usePanelCommands();
   const selection = useSelection();
   const activePage = useActivePage();
   const page = useEditorSelector((snapshot) =>

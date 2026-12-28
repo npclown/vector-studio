@@ -3273,6 +3273,10 @@ class EditorCore implements Editor {
         isActive()
           ? this.held(() => this.updateGesture(command))
           : failure('editor.invalid-command'),
+      replace: (commands: readonly DocumentCommand[]) =>
+        isActive()
+          ? this.held(() => this.replaceGesture(commands))
+          : failure('editor.invalid-command'),
       commit: () => {
         if (isActive()) this.held(() => this.commitGesture());
       },

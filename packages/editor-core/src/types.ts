@@ -1974,6 +1974,12 @@ export type EditorGesture = Readonly<{
   active: boolean;
   /** Fails with `editor.invalid-command` for a relative command and once the gesture has ended. */
   update(command: DocumentCommand): CommandResult;
+  /**
+   * Applies `commands` in order to the document from before the gesture, in place of every earlier
+   * `update` and `replace` (V-150 contract, section 3); it also takes relative commands. A refused
+   * command leaves the live document as it was. Fails like `update` once the gesture has ended.
+   */
+  replace(commands: readonly DocumentCommand[]): CommandResult;
   commit(): void;
   cancel(): void;
 }>;
