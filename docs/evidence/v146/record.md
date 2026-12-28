@@ -213,16 +213,18 @@ A10, against the base of U1. In brackets the classic scrollbar, where it differs
 
 With the rectangle selected and the column scrolled to the top, the bottom of Effects is inside the column's visible box.
 
-R6: over the 27 combinations of the three menus none is cut. "Vertical" shares the line in all 27 with an overlay scrollbar and in 19 with a classic one; in the other 8 it has a line of its own. There a change of a menu can move the fields below it by one line.
+R6: over the 27 combinations of the three menus none is cut. "Vertical" shares the line in all 27 with an overlay scrollbar and in 19 with a classic one; in the other 8 it has a line of its own. There a change of a menu can move the fields below it by one line, 47 px, and the Text section is then 0.87 of its base height; A9 names the default text only. These counts hold for this container's fonts. The same test also covers two texts with mixed values, and menus without `field-sizing`: nothing is cut.
 
 ![The base and U4 side by side for the four selections](u4-before-after.png)
 
 The base halves of the picture are those of U1's picture.
 
-Suites run beside the two above: `v149-colour-picker`, `v133-gradients`, `v34-studio`, `v39-styles` (with `v81-text-styles`), `v42-align`, `v49-text-styles`, `v53-flip`, `v57-canvas-focus`, `v69-font-list`, `v70-text-formatting`, `v77-no-colour`, `v85-text-gradient`, `v92-number-fields`, `v99-opacity-percent`, `v110-star-tool`, `v112-list-levels`, `v115-text-case-spacing`, `v122-component-properties`, `v145-component-keys`, `m6b` and `m8-next-host`. `m6a` and `m6c-next-host` need an installed Chrome: NOT RUN; they test text on the canvas.
+Suites run beside the two above: `v149-colour-picker`, `v133-gradients`, `v34-studio`, `v39-styles` (with `v81-text-styles`), `v42-align`, `v49-text-styles`, `v53-flip`, `v57-canvas-focus`, `v69-font-list`, `v70-text-formatting`, `v77-no-colour`, `v85-text-gradient`, `v92-number-fields`, `v99-opacity-percent`, `v110-star-tool`, `v112-list-levels`, `v115-text-case-spacing`, `v122-component-properties`, `v145-component-keys`, `m6b` and `m8-next-host`. `m6a` and `m6c-next-host` need an installed Chrome: NOT RUN; they test text on the canvas. Headed Chrome and Edge on the main PC: owed at this point.
 
 Skipped there, as in U3: one test of `v69-font-list` and the screenshots of `v149-colour-picker`.
 
-No existing test changed what it asserts, except that the heights test now holds A10's limits. Confirmed unchanged: `v25-text-colour`, the Tab steps of `m8-next-host` and `v85-text-gradient`.
+No existing test changed what it asserts, except that the heights test now holds A10's limits. The Tab test (A6) also takes a text whose menus need two lines. Confirmed unchanged: `v25-text-colour`, the Tab steps of `m8-next-host` and `v85-text-gradient`.
 
 Hand checks: no step of V-138, V-122, V-115 or V-69 names a line of the Text section that moved.
+
+Review r1 (2026-12-29 KST, independent reviewer, 81ee909): READY WITH FOLLOW-UPS, no blocking finding. Two should-fix (the owed headed run and the last unit's duties were not named) and the nits on mixed values, `field-sizing`, the 0.87 and the Tab test, all applied. The reviewer measured 32 cases in both layouts with both scrollbars, with and without `field-sizing`: no menu cut.

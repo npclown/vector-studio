@@ -217,6 +217,35 @@ test('V146-R6 the lines of a text', async ({ page }, testInfo) => {
       }
     }
   }
+  // Two texts that differ, and a browser without `field-sizing`: no menu cuts what it shows.
+  const [other] = await SELECTIONS.text!(page);
+  const menus = ['Text sizing', 'Text align', 'Vertical align'];
+  const uncut = async (name: string) => {
+    for (const { label, width, needs } of await read(menus)) {
+      expect(width, `${name}: ${label}`).toBeGreaterThanOrEqual(needs - 0.5);
+    }
+  };
+  for (const sizing of ['content', 'fixed']) {
+    await select(page, [id!, other!]);
+    await settled(page);
+    await page.getByTestId('property-panel').evaluate(
+      (panel, [value, ...labels]) => {
+        for (const label of labels) {
+          const menu = panel.querySelector<HTMLElement>(`[aria-label="${label}"]`)!;
+          menu.style.setProperty('field-sizing', value!);
+        }
+      },
+      [sizing, ...menus],
+    );
+    for (const label of menus) await expect(page.getByLabel(label)).toHaveValue('');
+    await uncut(`mixed, ${sizing}`);
+    await select(page, [id!]);
+    await expect(page.getByLabel('Text sizing')).toHaveValue('fixed');
+    expect(await page.getByLabel('Text sizing').evaluate((menu) => menu.style.fieldSizing)).toBe(
+      sizing,
+    );
+    await uncut(`one text, ${sizing}`);
+  }
   console.log(`V146-R6 ${testInfo.project.name}: "Vertical" wraps for ${wrapped} of 27`);
   expect(errors).toEqual([]);
 });
