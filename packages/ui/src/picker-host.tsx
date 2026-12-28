@@ -251,7 +251,7 @@ function PickerDialog({ well, close }: { well: Well; close: () => void }) {
     >
       <ColourPicker
         value={{ hex: well.value }}
-        onCommit={({ hex }) => dropped.current || well.commit(hex)}
+        onCommit={({ hex }) => dropped.current || hex === undefined || well.commit(hex)}
         lists={{ palette: PANEL_SWATCHES }}
         onUndo={() => void execute({ type: 'undo' })}
         onRedo={() => void execute({ type: 'redo' })}

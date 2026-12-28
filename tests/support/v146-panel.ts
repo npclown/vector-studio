@@ -74,8 +74,8 @@ export function sectionsOf(html: string): readonly PanelSection[] {
       legend = null;
     } else if (token.startsWith('<button')) {
       // V-149: a colour well describes itself by its colour.
-      const dialog = attribute('aria-haspopup') === 'dialog';
-      const colour = dialog ? ` = ${JSON.stringify(attribute('aria-description') ?? '')}` : '';
+      const well = attribute('class') === 'vs-colour-well';
+      const colour = well ? ` = ${JSON.stringify(attribute('aria-description') ?? '')}` : '';
       button = { line: (text) => describe('button', text) + colour, label, text: '' };
     } else if (token === '</button>') {
       add(button!.line(button!.label ?? button!.text.trim()));

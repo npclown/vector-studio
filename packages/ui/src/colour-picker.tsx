@@ -27,8 +27,11 @@ import { NUMBERS, type NumberRule } from './number-input.js';
 // itself, which knows no editor. Its inline styles carry only what it needs to work; the look is
 // the host's, by the `vs-colour-*` class names.
 
-/** The parts of the colour that the user changed. */
-export type ColourChange = Readonly<{ hex: string }>;
+/** The parts of the colour that the user changed; one that is absent stays as it is. */
+export type ColourChange = Readonly<{
+  /** `#rrggbb` in lower case. */
+  hex?: string;
+}>;
 
 /** Props of `ColourPicker` (V149-P7). */
 export type ColourPickerProps = Readonly<{
@@ -233,7 +236,7 @@ export function ColourPicker({
   screenPick = true,
   testId,
 }: ColourPickerProps) {
-  const { hex } = value;
+  const hex = value.hex?.toLowerCase() ?? null;
   // P3: the picker's own colour, which keeps the hue and saturation that a grey or black loses.
   const [base, setBase] = useState<Hsv>(() => (hex === null ? WHITE : hsvOfHex(hex)));
   /** The colour of a drag or held key, and the `value.hex` it began on. */
@@ -242,14 +245,19 @@ export function ColourPicker({
   const [seen, setSeen] = useState(hex);
   if (seen !== hex) {
     setSeen(hex);
-    // Not the picker's own write: the colour of the document, which also ends a drag.
-    if (hex === null || hexOfHsv(shown) !== hex) {
+    // Not the picker's own write, which a drag may have begun on: the colour of the document, which
+    // also ends a drag.
+    if (hex === null || (hexOfHsv(shown) !== hex && draft?.from !== hex)) {
       setBase(hex === null ? WHITE : hsvOfHex(hex));
       setDraft(null);
     }
   }
   /** The arrow keys that are down on a thumb. */
   const held = useRef(new Set<string>());
+  /** The pointer whose press moves a thumb. */
+  const pressed = useRef<number | null>(null);
+  /** The last write that was taken, which the render of an event in progress does not know. */
+  const written = useRef<Readonly<{ hsv: Hsv; hex: string }> | null>(null);
   const [model, setModel] = useState<Model>(lastModel);
   const pickFromScreen = useScreenPick();
 
@@ -257,17 +265,22 @@ export function ColourPicker({
   const write = (next: Hsv, from = hex): boolean => {
     setBase(next);
     const to = hexOfHsv(next);
-    if (to === from || onCommit({ hex: to }) !== false) return true;
+    if (to === from || onCommit({ hex: to }) !== false) {
+      written.current = { hsv: next, hex: to };
+      return true;
+    }
     setBase(hex === null ? WHITE : hsvOfHex(hex));
     return false;
   };
   const writeHex = (to: string) => write(hsvOfHex(to, base));
-  const preview = (next: Hsv) => {
-    setDraft({ hsv: next, from: draft === null ? hex : draft.from });
+  const began = draft === null ? hex : draft.from;
+  const preview = (next: Hsv, from = began) => {
+    setDraft({ hsv: next, from });
     onPreview?.({ hex: hexOfHsv(next) });
   };
   const cancel = () => {
     held.current.clear();
+    pressed.current = null;
     setDraft(null);
     onCancel?.();
   };
@@ -284,28 +297,43 @@ export function ColourPicker({
   const thumbHandlers = (part: 'area' | 'hue') => {
     // Without a colour the hue bar moves only the picker's own hue (P3).
     const mute = part === 'hue' && hex === null;
-    const at = (event: PointerEvent): Hsv => {
+    const at = (event: PointerEvent, hsv = shown): Hsv => {
       const { x, y } = placeIn(event.currentTarget, event);
-      return part === 'area' ? { h: shown.h, s: x, v: 1 - y } : { ...shown, h: x * 360 };
+      return part === 'area' ? { h: hsv.h, s: x, v: 1 - y } : { ...hsv, h: x * 360 };
     };
     const update = (next: Hsv) => (mute ? setBase(next) : preview(next));
+    /** The pointer went without a release. */
+    const lost = (event: PointerEvent) => {
+      if (pressed.current !== event.pointerId) return;
+      pressed.current = null;
+      if (draft !== null) cancel();
+    };
     return {
       onPointerDown: (event: PointerEvent) => {
         if (event.button !== 0 || !event.isPrimary) return;
+        // First the blur of the control with focus, which writes a typed text or a held key (P4, P5);
+        // the press then starts from that colour.
+        written.current = null;
+        (event.currentTarget as HTMLElement).focus({ preventScroll: true });
+        const now = written.current as Readonly<{ hsv: Hsv; hex: string }> | null;
         event.currentTarget.setPointerCapture(event.pointerId);
         held.current.clear();
-        update(at(event));
+        pressed.current = event.pointerId;
+        if (now === null) update(at(event));
+        else preview(at(event, now.hsv), now.hex);
       },
       onPointerMove: (event: PointerEvent) => {
-        if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+        if (pressed.current !== event.pointerId) return;
         if (mute || draft !== null) update(at(event));
       },
       onPointerUp: (event: PointerEvent) => {
-        if (event.button === 0) finish(at(event));
+        // Not by its button: with a second mouse button down the last one up ends the press.
+        if (pressed.current !== event.pointerId) return;
+        pressed.current = null;
+        finish(at(event));
       },
-      onPointerCancel: () => {
-        if (draft !== null) cancel();
-      },
+      onPointerCancel: lost,
+      onLostPointerCapture: lost,
       onKeyDown: (event: KeyboardEvent) => {
         const next = keyed(part, shown, event);
         if (next === null) return;
@@ -357,7 +385,7 @@ export function ColourPicker({
   const empty = hex === null && draft === null;
   const s = Math.round(shown.s * 100);
   const v = Math.round(shown.v * 100);
-  const palette = lists?.palette ?? [];
+  const palette = (lists?.palette ?? []).map((colour) => colour.toLowerCase());
   const part = (name: string) => `${testId}-dialog-${name}`;
   return (
     <div className="vs-colour-picker" onKeyDown={onKeyDown}>

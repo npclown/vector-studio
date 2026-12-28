@@ -112,6 +112,17 @@ async function at(part: Locator, x: number, y: number): Promise<[number, number]
   return [box.x + x * box.width, box.y + y * box.height];
 }
 
+/** Waits for the picker's place after its height changed: level with its well or 8 px from the edge. */
+const inside = (page: Page, dialog: Locator) =>
+  expect
+    .poll(async () => {
+      const { y, height } = (await dialog.boundingBox())!;
+      const well = (await page.getByTestId('fill-colour-picker').boundingBox())!;
+      const top = Math.max(8, Math.min(well.y, page.viewportSize()!.height - 8 - height));
+      return Math.abs(Math.round(y - top));
+    })
+    .toBe(0);
+
 test('V149-A02 every well opens its picker, one at a time, and a second press closes it', async ({
   page,
 }) => {
@@ -278,7 +289,7 @@ test('a drag shows in the picker and writes one step on release', async ({ page 
   // So does a cancelled pointer; a drag back to the start writes no step.
   await page.mouse.move(...(await at(area, 0.5, 0.5)));
   await page.mouse.down();
-  await area.dispatchEvent('pointercancel');
+  await area.dispatchEvent('pointercancel', { pointerId: 1 });
   await page.mouse.up();
   await expect(hex).toHaveValue(shown);
   await page.mouse.move(...(await at(area, 0.5, 0.5)));
@@ -478,6 +489,125 @@ test('V149-A03 typed values, by Enter, by a press outside and dropped by Escape'
   expect(await steps(page)).toBe(kept + 2);
 });
 
+test('V149-A03 a press in the area or on the bar first writes a typed text', async ({ page }) => {
+  await open(page);
+  const id = await rectangle(page);
+  const { well, dialog, area, hue, hex } = pickerOf(page, 'fill-colour-picker');
+  await well.click();
+  const model = dialog.getByRole('combobox', { name: 'Colour model' });
+  const start = await steps(page);
+  // The press does not change the typed field: the drag goes on from the typed hue.
+  await model.selectOption('hsb');
+  await field(dialog, 'Hue').fill('240');
+  await inside(page, dialog);
+  await page.mouse.move(...(await at(area, 0.9, 0.9)));
+  await page.mouse.down();
+  await expect.poll(() => fillOf(page, id)).toBe('#0000ff');
+  await page.mouse.move(...(await at(area, 0.5, 0.5)), { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(() => fillOf(page, id)).toBe('#404080');
+  await expect(field(dialog, 'Hue')).toHaveValue('240');
+  expect(await steps(page)).toBe(start + 2);
+
+  // The press changes the typed field: the bar turns the typed colour.
+  await model.selectOption('hex');
+  await hex.fill('#800000');
+  await inside(page, dialog);
+  await page.mouse.click(...(await at(hue, 1 / 3, 0.5)));
+  await expect.poll(() => fillOf(page, id)).toMatch(/^#0[01]800[01]$/u);
+  expect(await steps(page)).toBe(start + 4);
+  await ok(page, { type: 'undo' });
+  await expect.poll(() => fillOf(page, id)).toBe('#800000');
+
+  // A refused text is dropped, and Escape in the drag goes back to the written colour.
+  await hex.fill('red');
+  await page.mouse.move(...(await at(area, 0.5, 0.5)));
+  await page.mouse.down();
+  await expect(hex).toHaveValue('#804040');
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(hex).toHaveValue('#800000');
+  await hex.fill('#008000');
+  await page.mouse.down();
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(hex).toHaveValue('#008000');
+  expect(await fillOf(page, id)).toBe('#008000');
+  // So is a key held on the bar written before a press in the area.
+  await hue.focus();
+  await page.keyboard.down('Home');
+  await page.mouse.move(...(await at(area, 0.5, 0.5)));
+  await page.mouse.down();
+  await page.keyboard.up('Home');
+  await expect.poll(() => fillOf(page, id)).toBe('#800000');
+  await page.mouse.up();
+  await expect.poll(() => fillOf(page, id)).toBe('#804040');
+});
+
+test('V149-A03 only the pointer that pressed ends a drag, by its last button', async ({ page }) => {
+  await open(page);
+  const id = await rectangle(page);
+  const { well, area, hue, hex } = pickerOf(page, 'fill-colour-picker');
+  await well.click();
+  const start = await steps(page);
+  await page.mouse.move(...(await at(area, 0.5, 0.5)));
+  await page.mouse.down();
+  await expect(hex).toHaveValue('#804040');
+  const [clientX, clientY] = await at(hue, 0.7, 0.5);
+  await hue.dispatchEvent('pointerup', { pointerId: 7, clientX, clientY });
+  await hue.dispatchEvent('pointercancel', { pointerId: 7 });
+  await expect(hex).toHaveValue('#804040');
+  expect(await steps(page)).toBe(start);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.up();
+  await page.mouse.up({ button: 'right' });
+  await expect.poll(() => fillOf(page, id)).toBe('#804040');
+  expect(await steps(page)).toBe(start + 1);
+  // A capture that is lost without a release gives the drag up.
+  await page.mouse.move(...(await at(area, 0.2, 0.2)));
+  await page.mouse.down();
+  await expect(hex).not.toHaveValue('#804040');
+  // The capture is set with the first event after the press.
+  await page.mouse.move(...(await at(area, 0.25, 0.25)));
+  await expect.poll(() => area.evaluate((e) => e.hasPointerCapture(1))).toBe(true);
+  await area.evaluate((e) => e.releasePointerCapture(1));
+  await page.mouse.move(...(await at(area, 0.3, 0.3)), { steps: 2 });
+  await page.mouse.up();
+  await expect(hex).toHaveValue('#804040');
+  expect(await steps(page)).toBe(start + 1);
+});
+
+test('the Appearance aside keeps the browser input: one step on its change event', async ({
+  page,
+}) => {
+  await page.goto('/?bench=1&test=1');
+  await page.waitForFunction(
+    () => (window as unknown as { __p5Host?: Hook }).__p5Host !== undefined,
+  );
+  const id = await rectangle(page);
+  const input = page.locator('input[type="color"][data-testid="fill-colour-picker"]');
+  await expect(input).toHaveValue('#ff0000');
+  const start = await steps(page);
+  /** What the browser's window sends: `input` for each colour shown, `change` for the choice. */
+  const send = (type: 'input' | 'change', hex: string) =>
+    input.evaluate(
+      (element: HTMLInputElement, [name, next]) => {
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;
+        setter.set!.call(element, next);
+        element.dispatchEvent(new Event(name!, { bubbles: true }));
+      },
+      [type, hex],
+    );
+  await input.focus();
+  await send('input', '#00ff00');
+  await send('input', '#ff8a00');
+  await expect(input).toHaveValue('#ff8a00');
+  expect(await steps(page)).toBe(start);
+  await send('change', '#ff8a00');
+  await expect.poll(() => fillOf(page, id)).toBe('#ff8a00');
+  expect(await steps(page)).toBe(start + 1);
+});
+
 test('V149-A03 the picker stands beside the column and inside the window', async ({ page }) => {
   await open(page);
   const id = await rectangle(page);
@@ -641,6 +771,15 @@ test('V149-A09 shortcuts work after the picker closes, and a text edit survives 
   await page.keyboard.press('Escape');
   await expect(colour.dialog).toHaveCount(0);
   expect(await editing()).toEqual({ anchor: 1, focus: 3 });
+  // V149-A02: it closes when its well becomes disabled, here by a caret between two colours.
+  await ok(page, { type: 'enterTextEdit', id: node, anchor: 0, focus: 3 });
+  await expect(colour.well).toBeEnabled();
+  await colour.well.click();
+  await expect(colour.dialog).toBeVisible();
+  await ok(page, { type: 'enterTextEdit', id: node, anchor: 2, focus: 2 });
+  await expect(colour.well).toBeDisabled();
+  await expect(colour.dialog).toHaveCount(0);
+  await ok(page, { type: 'enterTextEdit', id: node, anchor: 1, focus: 3 });
   // Focus that leaves the well and the picker for a control elsewhere ends the edit mode.
   await colour.well.click();
   await field(page, 'Name').click();
