@@ -94,6 +94,7 @@ test('the heights of the four panels, beside those at the base', async ({ page }
   const found: Record<string, Heights> = {};
   for (const [name, build] of Object.entries(SELECTIONS)) {
     await select(page, await build(page));
+    await settled(page);
     found[name] = await heights(page);
     if (SHOTS === undefined) continue;
     const file = `${testInfo.project.name}-${name.replaceAll(' ', '-')}.png`;

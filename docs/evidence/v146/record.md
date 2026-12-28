@@ -4,7 +4,7 @@ Contract: [V-146](../../plans/viz-v146-panel-order-contract.md).
 
 ## U1 (order), cloud, 2026-12-28 KST
 
-Linux container, no GPU, Node 24.22.1, base main 5c6a8982. The base heights (`tests/v146-panel-layout/base-heights/`) and the control list (`tests/fixtures/v146-panel/controls.json`) were made at the base, in this pull request's first commit, before any change of the panel.
+Linux container, no GPU, Node 24.22.1, base main 5c6a8982. The base heights (`tests/v146-panel-layout/base-heights/`) and the control list (`tests/fixtures/v146-panel/controls.json`) were made at the base, in this pull request's first commit, before any change of the panel; one entry of the list was added later, also made at the base (below).
 
 | Check | Criterion | Result |
 | --- | --- | --- |
@@ -32,8 +32,10 @@ Runs that did not pass here:
 
 Tests changed, by section 8's rule: `v131-shape-ui`, `v42-align-buttons`, `m8-u6-next-host`, `m8-u5-ui-property` (order and legend markup); `m6b-u9-next-host` (the test log's panel); `m8-next-host` (Dash pattern in place of a corner radius as the Appearance field below the column's box); `m4-next-host` and `m6b-next-host` (controls looked up in the whole panel); `v93-select-inner` (Fill within 40 presses of Tab in place of 20); `v39-styles` and `v57-canvas-focus` (which button's menu is opened). `v62-panel-names.test.ts` takes its selections from `tests/support/v62-panel-cases.ts`, without a change of them. Confirmed unchanged: `m8-n3-read.ts`, `v99-opacity-percent`, `v69-font-list`, `v110-star-tool`, `v42-align`, `v53-flip`, `v85-text-gradient`. Not by this item: `v62-panel-names` counts 13 tool buttons, since V-145 added the hand tool.
 
-Review r1 found that A6 numbered the controls before the screen-pick buttons had mounted, so the numbers could shift under it (it failed in the reviewer's repeats). The test now waits until the number of controls has stood still for ten frames. The control list also reads the text of a text area and has one more selection, an instance with a focused text layer; it was made again at the base, and the other entries came out the same.
+Review r1 found that A6 numbered the controls before the screen-pick buttons had mounted, so the late buttons had no number (it failed in the reviewer's repeats). The test now waits until the number of controls has stood still for ten frames. The control list also reads the text of a text area and has one more selection, an instance with a focused text layer; it was made again at the base, and the other entries came out the same.
 
 Hand-check words corrected with this unit: V-138 (where "Mode" stands, and "Create component", which V-145 left as "Create symbol") and V-147 (the "Visible" checkbox of "Layer").
+
+Review r2 (f1dc52c): READY WITH FOLLOW-UPS, no blocking finding; the reviewer made the control list again from the base and got the committed file. Its notes on words, and a wait before the heights are read, are applied.
 
 Open: the headed runs and the base heights of Chrome and Edge on the main PC.
