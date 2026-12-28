@@ -463,7 +463,7 @@ test('M4-A12: every panel control once, one undo step each', async ({ page }) =>
   );
   await step(
     'fill stop alpha (blur)',
-    blur('Fill stop 2 alpha', '0.5'),
+    blur('Fill stop 2 alpha', '50'),
     (v) => grad(v).stops[1]!.color,
     {
       ...GREEN,
@@ -528,7 +528,7 @@ test('M4-A12: every panel control once, one undo step each', async ({ page }) =>
     RED,
   );
   await step('fill colour', enter('Fill colour', '#0000ff'), fill, BLUE);
-  await step('fill alpha', enter('Fill alpha', '0.25'), fill, { ...BLUE, a: 0.25 });
+  await step('fill alpha', enter('Fill alpha', '25'), fill, { ...BLUE, a: 0.25 });
   await step(
     'fill none',
     () =>
@@ -550,7 +550,7 @@ test('M4-A12: every panel control once, one undo step each', async ({ page }) =>
     dash: null,
   });
   await step('stroke colour', enter('Stroke colour', '#ff0000'), (v) => strokeOf(v).color, RED);
-  await step('stroke alpha', enter('Stroke alpha', '0.5'), (v) => strokeOf(v).color, {
+  await step('stroke alpha', enter('Stroke alpha', '50'), (v) => strokeOf(v).color, {
     ...RED,
     a: 0.5,
   });
@@ -588,7 +588,7 @@ test('M4-A12: every panel control once, one undo step each', async ({ page }) =>
   );
   await step(
     'stroke stop alpha',
-    enter('Stroke stop 1 alpha', '1'),
+    enter('Stroke stop 1 alpha', '100'),
     (v) => strokeGrad(v).stops[0]!.color,
     GREEN,
   );

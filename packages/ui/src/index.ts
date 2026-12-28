@@ -112,6 +112,7 @@ export type {
   EditorCanvasProps,
   EditorErrorCode,
   EditorEvent,
+  EditorGesture,
   EditorOptions,
   EditorProviderProps,
   EditorSnapshot,

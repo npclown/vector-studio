@@ -1,7 +1,10 @@
 import { useContext, useEffect, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
 import { PANEL_SWATCHES } from './appearance-model.js';
-import { useScreenPick } from './colour-picker.js';
+import type { Command } from '@vector-studio/react';
+import { CHECKERS, useScreenPick, type ColourChange } from './colour-picker.js';
+import { rgbOfHex } from './colour-math.js';
 import { FieldOwner, PlainFields } from './fields.js';
+import { percentText } from './fill-model.js';
 import { Icon } from './icons.js';
 import { useOpenPicker } from './picker-host.js';
 import { inTextEditFocus, type TextEditFocus } from './text-edit-focus.js';
@@ -40,8 +43,36 @@ type ColorWellProps = Readonly<{
   textEdit?: TextEditFocus;
   /** Called before a picker opens and before each of its writes, to capture its target. */
   onOpen?: () => void;
-  commit: (hex: string) => boolean;
-}>;
+  /** Runs a command; false when the editor refused it. */
+  run: (command: Command) => boolean;
+  /** False leaves out the screen eyedropper button beside the well (V149-W2). */
+  screenPick?: boolean;
+}> &
+  (
+    | Readonly<{
+        alpha?: undefined;
+        /** The command that writes the colour `#rrggbb`; null when it cannot be one. */
+        command: (hex: string) => Command | null;
+      }>
+    | Readonly<{
+        /** The colour's alpha, or null when it is mixed; the picker then changes it too (V149-P2). */
+        alpha: number | null;
+        /** The command that writes the changed parts; null when it cannot be one. */
+        command: (change: ColourChange) => Command | null;
+      }>
+  );
+
+/** The command of a well for `change`. */
+const commandOf = (well: ColorWellProps, change: ColourChange): Command | null => {
+  if (well.alpha !== undefined) return well.command(change);
+  return change.hex === undefined ? null : well.command(change.hex);
+};
+
+/** Writes `hex` by the command of a well. */
+const writeHex = (well: ColorWellProps, hex: string): boolean => {
+  const command = commandOf(well, { hex });
+  return command !== null && well.run(command);
+};
 
 /**
  * The square beside a colour field, which shows the colour and opens a picker, and the screen
@@ -53,22 +84,24 @@ export function ColorWell(props: ColorWellProps) {
   return (
     <>
       {plain ? <BrowserWell {...props} /> : <PickerWell {...props} />}
-      <ScreenPickButton {...props} />
+      {props.screenPick !== false && <ScreenPickButton {...props} />}
     </>
   );
 }
 
 /** V149-P1: the button that opens the editor's own colour picker. */
-function PickerWell({
-  label,
-  testId,
-  value,
-  target = '',
-  disabled = false,
-  textEdit,
-  onOpen,
-  commit,
-}: ColorWellProps) {
+function PickerWell(props: ColorWellProps) {
+  const {
+    label,
+    testId,
+    value,
+    alpha,
+    target = '',
+    disabled = false,
+    textEdit,
+    onOpen,
+    run,
+  } = props;
   const button = useRef<HTMLButtonElement>(null);
   const owner = useContext(FieldOwner);
   const { open, toggle } = useOpenPicker({
@@ -76,14 +109,20 @@ function PickerWell({
     label,
     testId,
     value,
+    alpha,
     disabled,
     textEdit,
     button,
-    commit: (hex) => {
-      onOpen?.();
-      return commit(hex);
-    },
+    onOpen,
+    command: (change) => commandOf(props, change),
+    run,
   });
+  const clear =
+    alpha === undefined || alpha === 1
+      ? ''
+      : alpha === null
+        ? ', mixed alpha'
+        : `, alpha ${percentText(alpha)} %`;
   return (
     <button
       ref={button}
@@ -92,7 +131,7 @@ function PickerWell({
       aria-label={label}
       aria-haspopup="dialog"
       aria-expanded={open}
-      aria-description={value ?? 'No single colour'}
+      aria-description={value === null ? 'No single colour' : `${value}${clear}`}
       title={label}
       data-testid={testId}
       disabled={disabled}
@@ -115,7 +154,7 @@ function PickerWell({
       {value === null ? (
         <span aria-hidden="true" data-testid={`${testId}-none`} style={COVER} />
       ) : (
-        <span aria-hidden="true" style={{ ...WELL, background: value }} />
+        <span aria-hidden="true" style={{ ...WELL, background: wellFill(value, alpha ?? 1) }} />
       )}
     </button>
   );
@@ -128,20 +167,13 @@ function PickerWell({
  * it shows black. A new document value drops the shown draft, but the pick itself (`pending`)
  * still commits when `change` comes.
  */
-function BrowserWell({
-  label,
-  testId,
-  value,
-  disabled = false,
-  textEdit,
-  onOpen,
-  commit,
-}: ColorWellProps) {
+function BrowserWell(props: ColorWellProps) {
+  const { label, testId, value, disabled = false, textEdit, onOpen } = props;
   const input = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<string | null>(null);
-  const latest = useRef(commit);
+  const latest = useRef(props);
   useEffect(() => {
-    latest.current = commit;
+    latest.current = props;
   });
   // Review r2: the pick is kept apart from the shown value. Closing Chrome's popup by a click
   // outside it queues `change` after that click, whose blur or caret move can change `value`
@@ -177,7 +209,7 @@ function BrowserWell({
       setDraft(null);
       if (hex !== null && hex !== opened.current) {
         opened.current = hex;
-        void latest.current(hex);
+        void writeHex(latest.current, hex);
       }
     };
     element.addEventListener('change', onChange);
@@ -216,18 +248,12 @@ function BrowserWell({
  * V39-U1: the browser's screen eyedropper, where it has one (Chromium). A pick that resolves after
  * the well unmounts still commits to the target `onOpen` captured.
  */
-function ScreenPickButton({
-  label,
-  testId,
-  disabled = false,
-  textEdit,
-  onOpen,
-  commit,
-}: ColorWellProps) {
+function ScreenPickButton(props: ColorWellProps) {
+  const { label, testId, disabled = false, textEdit, onOpen } = props;
   const pick = useScreenPick();
-  const latest = useRef(commit);
+  const latest = useRef(props);
   useEffect(() => {
-    latest.current = commit;
+    latest.current = props;
   });
   if (pick === null) return null;
   return (
@@ -241,7 +267,7 @@ function ScreenPickButton({
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => {
         onOpen?.();
-        pick((hex) => void latest.current(hex));
+        pick((hex) => void writeHex(latest.current, hex));
       }}
       onBlur={(event: FocusEvent<HTMLButtonElement>) => {
         if (textEdit !== undefined && !inTextEditFocus(event.relatedTarget)) textEdit.onLeave();
@@ -261,6 +287,15 @@ const WELL = {
   boxSizing: 'border-box',
   border: '1px solid #767676',
 } as const;
+
+/** The background of a well: its colour, over checkers where they show through (V149-P1). */
+function wellFill(hex: string, alpha: number): string {
+  if (alpha === 1) return hex;
+  const percent = `${percentText(alpha)}%`;
+  const [r, g, b] = rgbOfHex(hex);
+  const colour = `rgb(${r} ${g} ${b} / ${percent})`;
+  return `linear-gradient(${colour}, ${colour}), ${CHECKERS}`;
+}
 
 /** V77-N2: the cover of a well without a single colour. */
 const COVER = {

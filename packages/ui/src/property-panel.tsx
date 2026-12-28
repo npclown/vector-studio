@@ -687,11 +687,6 @@ function TextSection({
     picked.current =
       only !== null && range !== null ? { id: only.id, ...range, shown: color } : null;
   };
-  const pickColor = (hex: string) => {
-    const target = picked.current;
-    const command = target === null ? null : pickedColorCommand(target, hex);
-    return command !== null && run(command);
-  };
   return (
     <Section legend="Text">
       {/* V81-U1: the text style the whole of each selected text follows. */}
@@ -929,7 +924,10 @@ function TextSection({
             disabled={runsDisabled}
             textEdit={{ onLeave: exitTextEdit }}
             onOpen={openPicker}
-            commit={pickColor}
+            command={(hex) =>
+              picked.current === null ? null : pickedColorCommand(picked.current, hex)
+            }
+            run={run}
           />
         </Row>
       )}
@@ -952,7 +950,11 @@ function TextSection({
           identity={runIdentity}
           disabled={runsDisabled}
           onLeaveTextEdit={exitTextEdit}
-          write={(paint) => setStyle({ color: paint })}
+          place={runIdentity}
+          command={(paint) =>
+            only === null || range === null ? null : textStyleCommand(only, range, { color: paint })
+          }
+          run={(command) => command !== null && run(command)}
           edit={gradientEdit}
         />
       )}
@@ -1040,12 +1042,15 @@ function SymbolSection({
 function EffectsSection({
   document,
   nodes,
+  through,
   run,
   binder = null,
   legend = 'Effects',
 }: {
   document: DocumentV8;
   nodes: readonly NodeV8[];
+  /** What `run` gets of a command of the rows; null refuses it. Without it, the command. */
+  through?: (command: Command) => Command | null;
   run: Run;
   /** V88-U1: for the `Effect style` row; null for a layer of an instance, which takes no style. */
   binder?: Binder | null;
@@ -1074,7 +1079,15 @@ function EffectsSection({
           />
         </Row>
       )}
-      <EffectAddButtons nodes={nodes} offered={offered} disabled={masked} run={run} />
+      <EffectAddButtons
+        nodes={nodes}
+        offered={offered}
+        disabled={masked}
+        run={(command) => {
+          const own = through === undefined ? command : through(command);
+          return own !== null && run(own);
+        }}
+      />
       {masked && (
         <p data-testid="effects-mask-note" style={{ margin: '4px 0', opacity: 0.7 }}>
           A mask uses its shape only, so its effects do not show
@@ -1082,7 +1095,14 @@ function EffectsSection({
       )}
       {rows.map((row) => (
         <Fragment key={row.index}>
-          <EffectRowFields nodes={nodes} row={row} offered={offered} disabled={masked} run={run} />
+          <EffectRowFields
+            nodes={nodes}
+            row={row}
+            offered={offered}
+            disabled={masked}
+            through={through}
+            run={run}
+          />
           {/* V109-C3: a spread on a layer that does not show it. */}
           {spreadIgnored(document, nodes, row) && (
             <p
@@ -1782,19 +1802,10 @@ function LayerControlsSection({
   // The fields list the component's stored colours; an edit keeps the alpha and the stroke width
   // that the canvas shows, which are another mode's in a frame with a mode (V-138).
   const inPlace = shownPaint(document, id, paint.layer);
-  const setFill = (hex: string) => {
-    const command = fillOverrideCommand(id, paint.layer, inPlace.fill, hex);
-    return command !== null && run(command);
-  };
-  const setStroke = (hex: string) => {
-    const command = strokeOverrideCommand(id, paint.layer, inPlace.stroke, hex);
-    return command !== null && run(command);
-  };
-  // The effects rows build node-level effect commands; they become overrides of the layer.
-  const effectRun: Run = (command) => {
-    const override = effectOverrideCommand(id, layer, node.effects, command);
-    return override !== null && run(override);
-  };
+  const fillCommand = (hex: string) => fillOverrideCommand(id, paint.layer, inPlace.fill, hex);
+  const strokeCommand = (hex: string) =>
+    strokeOverrideCommand(id, paint.layer, inPlace.stroke, hex);
+  const send = (command: Command | null) => command !== null && run(command);
   return (
     <FieldOwner value={identity}>
       <Section legend="Layer overrides">
@@ -1828,13 +1839,14 @@ function LayerControlsSection({
                 caption="Fill colour"
                 value={fill}
                 {...placeholderOf(paintKind(fillShown))}
-                commit={setFill}
+                commit={(text) => send(fillCommand(text))}
               />
               <ColorWell
                 label="Layer fill colour picker"
                 testId="layer-fill-picker"
                 value={fill === null || fill === '' ? null : fill}
-                commit={setFill}
+                command={fillCommand}
+                run={run}
               />
             </Row>
           )}
@@ -1875,13 +1887,14 @@ function LayerControlsSection({
                 caption="Stroke colour"
                 value={strokeText}
                 {...placeholderOf(strokeKind)}
-                commit={setStroke}
+                commit={(text) => send(strokeCommand(text))}
               />
               <ColorWell
                 label="Layer stroke colour picker"
                 testId="layer-stroke-picker"
                 value={strokeText === '' ? null : strokeText}
-                commit={setStroke}
+                command={strokeCommand}
+                run={run}
               />
             </Row>
           )}
@@ -1916,7 +1929,14 @@ function LayerControlsSection({
         </div>
       </Section>
       {controls.inner && (
-        <EffectsSection document={document} nodes={[node]} run={effectRun} legend="Layer effects" />
+        <EffectsSection
+          document={document}
+          nodes={[node]}
+          // The rows build node-level effect commands; they become overrides of the layer.
+          through={(command) => effectOverrideCommand(id, layer, node.effects, command)}
+          run={run}
+          legend="Layer effects"
+        />
       )}
     </FieldOwner>
   );

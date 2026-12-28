@@ -13,8 +13,8 @@ export const COLOUR_PICKER_CSS = `
 }
 .vs-colour-dialog:focus-visible { outline: none; }
 .vs-colour-area { border-radius: 4px; cursor: crosshair; }
-.vs-colour-hue { margin-top: 12px; border-radius: 6px; }
-.vs-colour-area:focus-visible, .vs-colour-hue:focus-visible {
+.vs-colour-hue, .vs-colour-alpha { margin-top: 12px; border-radius: 6px; }
+.vs-colour-area:focus-visible, .vs-colour-hue:focus-visible, .vs-colour-alpha:focus-visible {
   outline: 2px solid var(--vs-accent, #0d99ff);
   outline-offset: 2px;
 }

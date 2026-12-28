@@ -33,6 +33,7 @@ import {
   addStop,
   adjustCommand,
   adjustText,
+  changedColour,
   colorHex,
   common,
   cropZoomCommand,
@@ -82,6 +83,7 @@ import {
   type Common,
   type PaintKind,
 } from './appearance-model.js';
+import type { ColourChange } from './colour-picker.js';
 import { ColorWell, Swatches, textEditButton } from './color-controls.js';
 import {
   ButtonGroup,
@@ -172,7 +174,8 @@ function PaintControls({
   prefix,
   paints,
   kinds,
-  write,
+  command,
+  run,
   binder,
   nodes,
   image,
@@ -185,7 +188,10 @@ function PaintControls({
   /** The paints of the nodes the controls write (V-32: a fill may be an image paint). */
   paints: readonly (FillPaint | null)[];
   kinds: readonly PaintKind[];
-  write: (paint: Paint | null) => boolean;
+  /** The command that writes a paint, none for null; null when there is none. */
+  command: (paint: Paint | null) => Command | null;
+  /** Runs one command; false for null and when the editor refused it (the panel shows its code). */
+  run: (command: Command | null) => boolean;
   /**
    * The style and variable binder (V-39 U2); absent for a lower fill row, since a `fill` binding
    * holds the top fill's paint (V-35 with V-39).
@@ -202,6 +208,7 @@ function PaintControls({
   /** V146-R4: the buttons after the style button. */
   actions?: ReactNode;
 }) {
+  const write = (paint: Paint | null) => run(command(paint));
   const kindValue = useMemo(() => {
     const values = new Set(paints.map(paintKind));
     return values.size === 1 ? [...values][0]! : null;
@@ -214,6 +221,8 @@ function PaintControls({
   const lead = leadGradient(paints);
   const kind = kindValue;
   const hexValue = sameText((paint) => (isSolid(paint) ? colorHex(paint) : null));
+  const solids = new Set(paints.map((paint) => (isSolid(paint) ? paint.a : null)));
+  const sameAlpha = solids.size === 1 ? [...solids][0]! : null;
   const bindingKey = prefix.startsWith('Fill') ? 'fill' : 'stroke';
   // U2: a row bound to one style or variable shows it in place of the hex and alpha fields.
   const plain = useContext(PlainFields);
@@ -267,10 +276,12 @@ function PaintControls({
             testId={`${lower}-colour-picker`}
             target={place}
             value={hexValue}
-            commit={(hex) => {
-              const color = solidFromHex(hex, paints);
-              return color !== null && write(color);
+            alpha={sameAlpha}
+            command={(change) => {
+              const color = changedColour(change, paints.find(isSolid));
+              return color === null ? null : command(color);
             }}
+            run={run}
           />
           {!bound && (
             <>
@@ -287,17 +298,12 @@ function PaintControls({
                   return write(color);
                 }}
               />
-              <TextField
+              <AlphaField
                 label={`${prefix} alpha`}
-                number={NUMBERS.alpha}
-                caption="Alpha"
-                width={NARROW_FIELD}
-                value={sameText((paint) => (isSolid(paint) ? numberText(paint.a) : null))}
-                commit={(text) => {
-                  const a = parseNumber(text, 0, 1);
-                  const first = paints.find(isSolid);
-                  if (a === null || first === undefined) return false;
-                  return write({ ...first, a });
+                value={sameAlpha}
+                commit={(alpha) => {
+                  const color = changedColour({ alpha }, paints.find(isSolid));
+                  return color !== null && write(color);
                 }}
               />
             </>
@@ -322,11 +328,48 @@ function PaintControls({
           lower={prefix.toLowerCase()}
           lead={lead}
           paints={paints}
-          write={write}
+          command={command}
+          run={run}
+          place={place}
           edit={editGradient}
         />
       )}
     </>
+  );
+}
+
+/** The least widths in px of a stop's offset and hex text: with its well the stop stays on one line. */
+const STOP_OFFSET = 44;
+const STOP_COLOUR = 64;
+
+/** V149-W4: an alpha in percent; the Appearance aside keeps its number from 0 to 1. */
+function AlphaField({
+  value,
+  commit,
+  ...field
+}: {
+  label: string;
+  /** Null when mixed. */
+  value: number | null;
+  commit: (alpha: number) => boolean;
+  identity?: string;
+  disabled?: boolean;
+  onLeaveTextEdit?: () => void;
+}) {
+  const plain = useContext(PlainFields);
+  return (
+    <TextField
+      {...field}
+      number={plain ? NUMBERS.alpha : NUMBERS.opacity}
+      caption="Alpha"
+      suffix="%"
+      width={NARROW_FIELD}
+      value={value === null ? null : plain ? numberText(value) : percentText(value)}
+      commit={(text) => {
+        const alpha = plain ? parseNumber(text, 0, 1) : parsePercent(text);
+        return alpha !== null && commit(alpha);
+      }}
+    />
   );
 }
 
@@ -600,7 +643,9 @@ export function GradientControls({
   lower,
   lead,
   paints,
-  write,
+  command,
+  run,
+  place = '',
   identity,
   disabled = false,
   onLeaveTextEdit,
@@ -610,13 +655,19 @@ export function GradientControls({
   lower: string;
   lead: Gradient;
   paints: readonly (FillPaint | null)[];
-  write: (paint: Paint) => boolean;
+  /** As those of the paint controls. */
+  command: (paint: Paint) => Command | null;
+  run: (command: Command | null) => boolean;
+  /** What the gradient belongs to, for an open picker of a stop (V149-P6). */
+  place?: string;
   /** As `TextField`'s, for every field. */
   identity?: string;
   disabled?: boolean;
   onLeaveTextEdit?: () => void;
   edit?: GradientToggle | undefined;
 }) {
+  const plain = useContext(PlainFields);
+  const write = (paint: Paint) => run(command(paint));
   // V91-U3: the stop a key has just removed. The focus moves before the browser sees it lost.
   const removed = useRef<number | null>(null);
   const removeButtons = useRef<(HTMLButtonElement | null)[]>([]);
@@ -645,6 +696,10 @@ export function GradientControls({
     const values = new Set(gradients.map(read));
     return values.size === 1 ? [...values][0]! : null;
   };
+  const alphaOf = (index: number) => {
+    const alphas = new Set(gradients.map((gradient) => gradient.stops[index]?.color.a));
+    return alphas.size === 1 ? ([...alphas][0] ?? null) : null;
+  };
   const sameCount = new Set(gradients.map((gradient) => gradient.stops.length)).size === 1;
   return (
     <>
@@ -658,7 +713,7 @@ export function GradientControls({
                 label={`${prefix} stop ${n} offset`}
                 number={stopOffsetRule(lead.stops, index)}
                 caption={`Stop ${n}`}
-                width={NARROW_FIELD}
+                width={STOP_OFFSET}
                 value={same((gradient) => numberText(gradient.stops[index]!.offset))}
                 commit={(text) => {
                   const offset = parseNumber(text, 0, 1);
@@ -666,11 +721,31 @@ export function GradientControls({
                   return write(withStop(lead, index, { offset }));
                 }}
               />
+              {/* V149-W2: the picker has the screen eyedropper, so the row stays on one line. */}
+              {!plain && (
+                <ColorWell
+                  label={`${prefix} stop ${n} colour picker`}
+                  testId={`${lower.replaceAll(' ', '-')}-stop-${n}-colour-picker`}
+                  target={`${place} ${lead.stops.length}`}
+                  value={same((gradient) => colorHex(gradient.stops[index]!.color))}
+                  alpha={alphaOf(index)}
+                  disabled={disabled}
+                  screenPick={false}
+                  {...(onLeaveTextEdit === undefined
+                    ? {}
+                    : { textEdit: { onLeave: onLeaveTextEdit } })}
+                  command={(change: ColourChange) => {
+                    const color = changedColour(change, stop.color);
+                    return color === null ? null : command(withStop(lead, index, { color }));
+                  }}
+                  run={run}
+                />
+              )}
               <TextField
                 {...field}
                 label={`${prefix} stop ${n} colour`}
                 caption="Colour"
-                width={NARROW_FIELD}
+                width={STOP_COLOUR}
                 value={same((gradient) => colorHex(gradient.stops[index]!.color))}
                 commit={(text) => {
                   const color = parseHex(text, stop.color.a);
@@ -678,18 +753,11 @@ export function GradientControls({
                   return write(withStop(lead, index, { color }));
                 }}
               />
-              <TextField
+              <AlphaField
                 {...field}
                 label={`${prefix} stop ${n} alpha`}
-                number={NUMBERS.alpha}
-                caption="Alpha"
-                width={NARROW_FIELD}
-                value={same((gradient) => numberText(gradient.stops[index]!.color.a))}
-                commit={(text) => {
-                  const a = parseNumber(text, 0, 1);
-                  if (a === null) return false;
-                  return write(withStop(lead, index, { color: { ...stop.color, a } }));
-                }}
+                value={alphaOf(index)}
+                commit={(a) => write(withStop(lead, index, { color: { ...stop.color, a } }))}
               />
               <button
                 type="button"
@@ -784,7 +852,8 @@ function StrokeFields({
   strokes,
   position,
   count = 1,
-  patch,
+  command,
+  run,
   binder,
   editGradient,
 }: {
@@ -794,12 +863,14 @@ function StrokeFields({
   position: number;
   /** How many strokes each node has. */
   count?: number;
-  /** Patches the stroke of `nodes`, or of the nodes given. */
-  patch: (value: StrokePatch, nodes?: readonly NodeV8[]) => boolean;
+  /** The command that patches the stroke of `nodes`, or of the nodes given. */
+  command: (value: StrokePatch, nodes?: readonly NodeV8[]) => Command;
+  run: (command: Command | null) => boolean;
   /** Absent for a stroke above the bottom one, which takes no binding (V86-S4). */
   binder?: Binder;
   editGradient?: GradientToggle | undefined;
 }) {
+  const patch = (value: StrokePatch, only?: readonly NodeV8[]) => run(command(value, only));
   const same = (read: (stroke: Stroke) => string) => {
     const values = new Set(strokes.map(read));
     return values.size === 1 ? [...values][0]! : null;
@@ -915,7 +986,8 @@ function StrokeFields({
         prefix={prefix}
         paints={strokes.map((stroke) => stroke.color)}
         kinds={['solid', ...GRADIENT_KINDS]}
-        write={(paint) => paint !== null && patch({ color: paint })}
+        command={(paint) => (paint === null ? null : command({ color: paint }))}
+        run={run}
         nodes={nodes}
         place={`${modelIndex(count, position)}/${count}`}
         editGradient={editGradient}
@@ -1011,7 +1083,8 @@ function StrokeRow({
         strokes={nodes.map(() => strokes[index]!)}
         position={position}
         count={strokes.length}
-        patch={(value, only = nodes) => run(setStrokeCommand(only, index, value))}
+        command={(value, only = nodes) => setStrokeCommand(only, index, value)}
+        run={run}
         editGradient={toggles('stroke', index)}
         {...(index === 0 ? { binder } : {})}
       />
@@ -1102,12 +1175,13 @@ function StrokeSection({
             nodes={stroked}
             strokes={stroked.map((node) => strokeOf(node)!)}
             position={0}
-            patch={(value, only = stroked) =>
-              commit(
-                { stroke: value },
+            command={(value, only = stroked) =>
+              styleCommand(
                 only.map((node) => node.id),
+                { stroke: value },
               )
             }
+            run={run}
             binder={binder}
             editGradient={toggles('stroke', 0)}
           />
@@ -1283,13 +1357,10 @@ function FillRow({
             : ['none', 'solid', ...GRADIENT_KINDS]
         }
         // "none" removes the fill (a fill always has a paint); any other kind patches its paint.
-        write={(paint) =>
-          run(
-            paint === null
-              ? removeFillCommand(nodes, index)
-              : setFillCommand(nodes, index, { paint }),
-          )
+        command={(paint) =>
+          paint === null ? removeFillCommand(nodes, index) : setFillCommand(nodes, index, { paint })
         }
+        run={run}
         nodes={nodes}
         place={`${index}/${fills.length}`}
         editGradient={toggles('fill', index)}
@@ -1309,14 +1380,12 @@ function FillRow({
 function FillSection({
   nodes,
   run,
-  commit,
   binder,
   image,
   toggles,
 }: {
   nodes: readonly NodeV8[];
   run: (command: Command | null) => boolean;
-  commit: Commit;
   binder: Binder;
   /** V32-H3: the image controls, offered where the edit addresses the top fill. */
   image: ImageSupport;
@@ -1357,7 +1426,8 @@ function FillSection({
           prefix="Fill"
           paints={holders.map((node) => node.fills.at(-1)?.paint ?? null)}
           kinds={['none', 'solid', ...GRADIENT_KINDS, 'image']}
-          write={(paint) => run(singleFillCommand(holders, paint))}
+          command={(paint) => singleFillCommand(holders, paint)}
+          run={run}
           binder={binder}
           nodes={holders}
           image={image}
@@ -1368,7 +1438,13 @@ function FillSection({
           prefix="Fill"
           paints={[null]}
           kinds={['none', 'solid', ...GRADIENT_KINDS, 'image']}
-          write={(fill) => commit({ fill })}
+          command={(fill) =>
+            styleCommand(
+              nodes.map((node) => node.id),
+              { fill },
+            )
+          }
+          run={run}
           binder={binder}
           nodes={holders}
           image={image}

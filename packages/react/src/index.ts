@@ -180,6 +180,7 @@ export type {
   Editor,
   EditorErrorCode,
   EditorEvent,
+  EditorGesture,
   EditorOptions,
   EditorSnapshot,
   EllipseNodeV6,

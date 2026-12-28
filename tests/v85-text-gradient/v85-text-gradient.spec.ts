@@ -124,7 +124,7 @@ test('V85-A7 a whole text: type, stops, angle, spread, undo and reload', async (
   await expect(field(page, 'Text colour')).toHaveCount(0);
   await fill(page, 'Text stop 1 colour', '#ff0000');
   await fill(page, 'Text stop 2 colour', '#0000ff');
-  await fill(page, 'Text stop 2 alpha', '1');
+  await fill(page, 'Text stop 2 alpha', '100');
   await compare(page, id, 'linear');
   await fill(page, 'Text angle', '30');
   await page.getByRole('button', { name: 'Add text stop' }).click();
@@ -168,7 +168,7 @@ test('V85-A7 selected letters: the panel keeps the selection', async ({ page }) 
   expect(await editing(page)).toEqual([1, 3]);
   await fill(page, 'Text stop 1 colour', '#ff0000');
   await fill(page, 'Text stop 2 colour', '#0000ff');
-  await fill(page, 'Text stop 2 alpha', '1');
+  await fill(page, 'Text stop 2 alpha', '100');
   await page.getByRole('button', { name: 'Add text stop' }).click();
   expect(await editing(page)).toEqual([1, 3]);
   const text = await node(page, id);
