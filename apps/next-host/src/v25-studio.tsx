@@ -501,7 +501,7 @@ const STUDIO_CSS = `
 }
 .vs-layers li > input { flex: 1; width: auto !important; }
 
-.vs-right [data-testid='appearance-panel'] > p { padding: 12px; color: var(--vs-muted); margin: 0; }
+.vs-right [data-testid='appearance-panel'] > p, .vs-right [data-testid='appearance-error'] { padding: 12px; color: var(--vs-muted); margin: 0; }
 .vs-right section[data-panel] button { text-align: left; }
 [data-testid='styles-panel'] { padding: 4px 12px 8px; }
 .vs-right section[data-panel] { border-top: 1px solid var(--vs-border); padding: 4px 12px 8px; }

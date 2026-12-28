@@ -417,8 +417,8 @@ describe('V131-A11 the fields of the panel (L1)', () => {
       ['Polygon', make(editor, { kind: 'polygon', sides: 5 })],
     ] as const) {
       ok(editor, { type: 'setSelection', ids: [id] });
-      expect(legends(PropertyPanel).slice(0, 2)).toEqual(['Align', name]);
-      expect(legends(PropertyPanel).indexOf('Fill')).toBeGreaterThan(1);
+      expect(legends(PropertyPanel).slice(0, 3)).toEqual(['Align', 'Transform', name]);
+      expect(legends(PropertyPanel).indexOf('Fill')).toBeGreaterThan(2);
       expect(legends(PropertyPanel).filter((legend) => legend === name)).toHaveLength(1);
       expect(legends(PropertySections)).not.toContain(name);
     }

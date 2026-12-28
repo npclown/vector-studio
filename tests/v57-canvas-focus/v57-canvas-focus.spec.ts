@@ -211,7 +211,8 @@ test('a slider and a style menu return focus after a change', async ({ page }) =
   await page.keyboard.press('Control+z');
   expect(await opacities()).toEqual([1, 1]);
 
-  const bind = page.locator('.vs-right [data-testid$="-bind"]:enabled').first();
+  // Its menu ends with "Create style", which the variable menus above it do not have.
+  const bind = page.getByTestId('fill-bind');
   await bind.click();
   await expect(page.getByRole('menu')).toBeVisible();
   const create = page.getByRole('menuitem').last();

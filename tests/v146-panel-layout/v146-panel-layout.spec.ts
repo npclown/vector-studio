@@ -85,7 +85,10 @@ test('the heights of the four panels, beside those at the base', async ({ page }
     found[name] = await heights(page);
     if (SHOTS === undefined) continue;
     const file = `${testInfo.project.name}-${name.replaceAll(' ', '-')}.png`;
+    // Tall enough for the whole panel; the heights above are those at 900 px.
+    await page.setViewportSize({ width: 1280, height: 1700 });
     await page.getByTestId('property-panel').screenshot({ path: path.join(SHOTS, file) });
+    await page.setViewportSize({ width: 1280, height: 900 });
   }
   expect(errors).toEqual([]);
   const file = path.join(BASE, `${testInfo.project.name}.json`);
@@ -100,4 +103,171 @@ test('the heights of the four panels, beside those at the base', async ({ page }
     const ratio = (panel / base[name]!.panel).toFixed(3);
     console.log(`V146 ${testInfo.project.name} ${name}: ${panel} px, ratio ${ratio}`);
   }
+});
+
+test('V146-A5 position and size first, layout above "Layer"', async ({ page }) => {
+  await open(page);
+  for (const [name, build] of Object.entries(SELECTIONS)) {
+    await select(page, await build(page));
+    const { top, sections } = await page.getByTestId('property-panel').evaluate((panel) => ({
+      top: panel.getBoundingClientRect().top,
+      sections: [...panel.querySelectorAll('fieldset')].map((section) => ({
+        legend: section.querySelector('legend')!.textContent,
+        top: section.getBoundingClientRect().top,
+        bottom: section.getBoundingClientRect().bottom,
+      })),
+    }));
+    const find = (legend: string) => sections.find((section) => section.legend === legend);
+    expect(find('Transform')!.top - top, name).toBeLessThanOrEqual(48);
+    const layer = find('Layer')!;
+    const above = ['Align', 'Transform', 'Corner radii', 'Auto layout', 'Resizing']
+      .map(find)
+      .filter((section) => section !== undefined);
+    expect(above.length, name).toBe({ text: 2, 'frame with auto layout': 5 }[name] ?? 3);
+    for (const section of above) {
+      expect(section.bottom, `${name}: ${section.legend}`).toBeLessThanOrEqual(layer.top + 0.5);
+    }
+    // R1: the legend "Align" names its group and is not shown.
+    const align = page.getByRole('group', { name: 'Align', exact: true });
+    await expect(align).toBeVisible();
+    const legend = (await align.locator('legend').boundingBox())!;
+    expect(Math.max(legend.width, legend.height)).toBeLessThanOrEqual(1);
+  }
+});
+
+test('V146-A6 Tab visits the controls in the order of their positions', async ({ page }) => {
+  await open(page);
+  for (const [name, build] of Object.entries(SELECTIONS)) {
+    await select(page, await build(page));
+    const count = await page.getByTestId('property-panel').evaluate((panel) => {
+      const all = [
+        ...panel.querySelectorAll<HTMLElement>('input, select, button, textarea'),
+      ].filter((control) => !control.matches(':disabled') && control.tabIndex >= 0);
+      all.forEach((control, index) => (control.dataset.tabProbe = String(index)));
+      all[0]!.focus();
+      return all.length;
+    });
+    const visited: { probe: string; label: string; x: number; y: number; height: number }[] = [];
+    for (let index = 0; index < count; index += 1) {
+      visited.push(
+        await page.evaluate(() => {
+          const control = document.activeElement as HTMLElement;
+          const column = document.querySelector('.vs-right')!;
+          const box = control.getBoundingClientRect();
+          return {
+            probe: control.dataset.tabProbe ?? 'outside the panel',
+            label: control.getAttribute('aria-label') ?? control.textContent,
+            x: box.x,
+            y: box.y + column.scrollTop,
+            height: box.height,
+          };
+        }),
+      );
+      await page.keyboard.press('Tab');
+    }
+    expect(new Set(visited.map(({ probe }) => probe)).size, name).toBe(count);
+    expect(visited.map(({ probe }) => probe)).not.toContain('outside the panel');
+    const late: string[] = [];
+    visited.forEach((a, index) => {
+      for (const b of visited.slice(index + 1)) {
+        const overlap = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+        const line = overlap >= Math.min(a.height, b.height) / 2;
+        if (line ? b.x < a.x : b.y < a.y) late.push(`${b.label} after ${a.label}`);
+      }
+    });
+    expect(late, name).toEqual([]);
+  }
+});
+
+/** Makes the editor refuse its next command of one of `types`; `refused` is then true. */
+const refuseNext = (page: Page, types: readonly string[]) =>
+  page.evaluate((list: readonly string[]) => {
+    const hook = (window as unknown as { __p5Host: Hook }).__p5Host;
+    const state = window as unknown as { refused: boolean };
+    state.refused = false;
+    const { editor } = hook;
+    const execute = editor.execute.bind(editor);
+    const set = (value: typeof execute) =>
+      Object.defineProperty(editor, 'execute', { configurable: true, writable: true, value });
+    set((command) => {
+      if (!list.includes(command.type)) return execute(command);
+      set(execute);
+      state.refused = true;
+      return { ok: false, code: 'editor.gesture-active' };
+    });
+  }, types);
+const refused = (page: Page) =>
+  page.evaluate(() => (window as unknown as { refused: boolean }).refused);
+
+/** The legend of the section directly before `testId`, and whether anything follows it. */
+const place = (page: Page, testId: string) =>
+  page.getByTestId(testId).evaluate((message) => ({
+    after: message.previousElementSibling?.querySelector(':scope > legend')?.textContent,
+    last: message.nextElementSibling === null,
+  }));
+
+test('V146-A13 a refusal stands after its section and belongs to its selection', async ({
+  page,
+}) => {
+  const errors = await open(page);
+  const ids = await SELECTIONS['rectangle with a stroke']!(page);
+  const other = await SELECTIONS.rectangle!(page);
+  const error = page.getByTestId('appearance-error');
+  for (const [label, value, section] of [
+    ['Fill colour', '#00ff00', 'Fill'],
+    ['Stroke width', '7', 'Stroke'],
+    ['Opacity value', '40', 'Layer'],
+    ['Corner radius top left', '9', 'Corner radii'],
+  ] as const) {
+    await select(page, ids);
+    await expect(error).toHaveCount(0);
+    await refuseNext(page, ['setStyle', 'setFill', 'setStroke']);
+    const field = page.getByRole('textbox', { name: label, exact: true });
+    await field.fill(value);
+    await field.press('Enter');
+    await expect(error).toHaveText('editor.gesture-active');
+    expect((await place(page, 'appearance-error')).after, label).toBe(section);
+    await expect(page.getByTestId('property-refusal')).toHaveCount(0);
+    await select(page, other);
+    await expect(error).toHaveCount(0);
+    await select(page, ids);
+    await expect(error).toHaveText('editor.gesture-active');
+    // The next command of the appearance clears it.
+    await field.fill(value);
+    await field.press('Enter');
+    await expect(error).toHaveCount(0);
+  }
+
+  await refuseNext(page, ['setNodeProps']);
+  const name = page.getByRole('textbox', { name: 'Name', exact: true });
+  await name.fill('Refused');
+  await name.press('Enter');
+  await expect(page.getByTestId('property-refusal')).toHaveText('editor.gesture-active');
+  expect(await place(page, 'property-refusal')).toEqual({ after: 'Path', last: true });
+  await expect(error).toHaveCount(0);
+
+  // "Choose image…" answers after the selection has changed.
+  const png =
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const image = { name: 'dot.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') };
+  const choose = async () => {
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByTestId('fill-image-choose').click();
+    return chooser;
+  };
+  await select(page, ids);
+  const typed = page.waitForEvent('filechooser');
+  await page.getByRole('combobox', { name: 'Fill type', exact: true }).selectOption('image');
+  await (await typed).setFiles(image);
+  await expect(page.getByTestId('fill-image-choose')).toBeVisible();
+  const late = await choose();
+  await select(page, other);
+  await refuseNext(page, ['setImageFill']);
+  await late.setFiles(image);
+  await expect.poll(() => refused(page)).toBe(true);
+  await expect(error).toHaveCount(0);
+  await select(page, ids);
+  await expect(error).toHaveText('editor.gesture-active');
+  expect((await place(page, 'appearance-error')).after).toBe('Fill');
+  expect(errors).toEqual([]);
 });

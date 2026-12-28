@@ -17,9 +17,9 @@ Status: DONE 2026-12-24 (#635). Full tier (user-visible behaviour). Visualizatio
 | --- | --- |
 | Fill, stroke paint | Type, Colour, Alpha, Stop _n_ with Colour and Alpha, Angle, Spread, Scale mode, Tile scale; for an image also Exposure, Contrast, Saturation, Temperature, Tint, Highlights and Shadows ([V-134](viz-v134-image-adjustments-contract.md), P1); for a fill row also Opacity and Blend mode |
 | Stroke | Width, Cap, Join, Miter limit, Dash pattern, Dash phase |
-| Layer | Opacity, Blend mode |
+| Layer | Name, Opacity, Blend mode |
 | Corner radii | Top left, Top right, Bottom right, Bottom left |
-| Name and visibility, Line, Constraints | Name; Start arrow, End arrow; Horizontal, Vertical |
+| Line, Constraints | Start arrow, End arrow; Horizontal, Vertical |
 | Text | Sizing, Align, Letter spacing, Line height, Family, Size, Colour |
 | Auto layout | Main alignment, Cross alignment |
 | Resizing | Width, Height; the options lose their W and H prefix |
@@ -29,7 +29,7 @@ Status: DONE 2026-12-24 (#635). Full tier (user-visible behaviour). Visualizatio
 | Layer overrides | Fill colour, Stroke colour, Opacity |
 | Canvas (nothing selected) | Background, Grid colour, Grid opacity, Grid size |
 
-A visible name is part of the control's accessible name, ignoring case, so speech control finds it (WCAG 2.5.3); the symbol ° of Rotation is the one exception. Accessible names, roles, test IDs, control order and commit rules do not change.
+A visible name is part of the control's accessible name, ignoring case, so speech control finds it (WCAG 2.5.3); the symbol ° of Rotation is the one exception. Accessible names, roles, test IDs, control order and commit rules do not change with this item; since 2026-12-28 the order of the sections is [V146-O1](viz-v146-panel-order-contract.md#3-order)'s.
 
 Clicking a name focuses its field. Pressing a new name does not take focus away first, so the name of a text run field (Family, Size, Colour) keeps the text edit selection as the field itself does (M8-R4).
 

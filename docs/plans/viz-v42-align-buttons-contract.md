@@ -13,7 +13,7 @@ The commands exist: `alignNodes` and `distributeNodes` ([M2 contract, section 4.
 
 ## 2. The section
 
-**V42-U1 place.** `PropertyPanel` starts with an "Align" section, above the appearance panel, whenever at least one node is selected, so it needs no scrolling to reach (Figma puts these buttons at the top of its panel; the studio's artboard presets still come before the panel while the frame tool is active). It has one row: the six align buttons, a divider, then the two distribute buttons. The buttons are icons of the existing `Icon` set, 26 px square with 2 px gaps and no wrapping, so the row takes one line in the studio's 280 px column with a scroll bar. With nothing selected the section is absent.
+**V42-U1 place.** `PropertyPanel` starts with an "Align" section, above the appearance panel, whenever at least one node is selected, so it needs no scrolling to reach (since 2026-12-28 the position follows it directly and the legend is not shown, [V146-O1 and R1](viz-v146-panel-order-contract.md#3-order); Figma puts these buttons at the top of its panel; the studio's artboard presets still come before the panel while the frame tool is active). It has one row: the six align buttons, a divider, then the two distribute buttons. The buttons are icons of the existing `Icon` set, 26 px square with 2 px gaps and no wrapping, so the row takes one line in the studio's 280 px column with a scroll bar. With nothing selected the section is absent.
 
 **V42-U2 buttons.** Each click sends one command with the whole selection, so it is one undo step, and the selection stays.
 
