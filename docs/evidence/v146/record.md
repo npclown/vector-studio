@@ -188,3 +188,41 @@ Result: 261 of 265 passed. The other four:
 
 - `m2-next-host.spec.ts:933` (M2-A13, the system clipboard) in both browsers, twice, as in U1 behind the lock screen. It counts as NOT RUN; the rerun is owed with U1's.
 - Both tests of `v21-count`, twice: the bundled Chromium gives no WebGPU adapter on this PC. They fail the same way on main d0883f7b and on b6fb321e. With `V21_CHROMIUM` set to the installed Chrome 159, headless, 2 of 2 passed at 32db409c.
+
+## U4 (text), cloud, 2026-12-29 KST
+
+The same container kind and base heights as U1; base main decb7a98 (U3).
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `pnpm check`, `pnpm build` | A2, A3 | passed; 11,403 unit tests passed, 20 skipped |
+| `pnpm test:v146-panel-layout`, headless, overlay and classic scrollbar | A6, A9, A10; the lines of R6; F2's two fields to a line | 28 passed |
+| `pnpm test:v62-panel-names`, headless, classic and overlay scrollbar | A11 | 6 passed |
+| The suites that reach the text fields or a place in the column, headless | section 8 | 21 more suites passed |
+
+A9, the same with both scrollbars: 0.784 for the text (limit 0.82).
+
+A10, against the base of U1. In brackets the classic scrollbar, where it differs:
+
+| Selection | Base | U4 | Ratio | Limit |
+| --- | --- | --- | --- | --- |
+| Rectangle | 975 | 724 | 0.742 | 0.78 |
+| Rectangle with a stroke | 1,365 | 1,048 | 0.768 | 0.80 |
+| Text | 1,052 | 831 | 0.790 | 0.84 |
+| Frame with auto layout | 1,345 (1,401) | 1,094 (1,150) | 0.813 (0.821) | 0.85 |
+
+With the rectangle selected and the column scrolled to the top, the bottom of Effects is inside the column's visible box.
+
+R6: over the 27 combinations of the three menus none is cut. "Vertical" shares the line in all 27 with an overlay scrollbar and in 19 with a classic one; in the other 8 it has a line of its own. There a change of a menu can move the fields below it by one line.
+
+![The base and U4 side by side for the four selections](u4-before-after.png)
+
+The base halves of the picture are those of U1's picture.
+
+Suites run beside the two above: `v149-colour-picker`, `v133-gradients`, `v34-studio`, `v39-styles` (with `v81-text-styles`), `v42-align`, `v49-text-styles`, `v53-flip`, `v57-canvas-focus`, `v69-font-list`, `v70-text-formatting`, `v77-no-colour`, `v85-text-gradient`, `v92-number-fields`, `v99-opacity-percent`, `v110-star-tool`, `v112-list-levels`, `v115-text-case-spacing`, `v122-component-properties`, `v145-component-keys`, `m6b` and `m8-next-host`. `m6a` and `m6c-next-host` need an installed Chrome: NOT RUN; they test text on the canvas.
+
+Skipped there, as in U3: one test of `v69-font-list` and the screenshots of `v149-colour-picker`.
+
+No existing test changed what it asserts, except that the heights test now holds A10's limits. Confirmed unchanged: `v25-text-colour`, the Tab steps of `m8-next-host` and `v85-text-gradient`.
+
+Hand checks: no step of V-138, V-122, V-115 or V-69 names a line of the Text section that moved.

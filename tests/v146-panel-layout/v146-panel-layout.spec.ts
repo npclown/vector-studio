@@ -90,7 +90,17 @@ const heights = (page: Page): Promise<Heights> =>
     };
   });
 
-test('the heights of the four panels, beside those at the base', async ({ page }, testInfo) => {
+/** V146-A10: the greatest ratio of each panel to its height at the base. */
+const LIMITS: Readonly<Record<string, number>> = {
+  rectangle: 0.78,
+  'rectangle with a stroke': 0.8,
+  text: 0.84,
+  'frame with auto layout': 0.85,
+};
+
+test('V146-A10 the heights of the four panels, beside those at the base', async ({
+  page,
+}, testInfo) => {
   const errors = await open(page);
   const found: Record<string, Heights> = {};
   for (const [name, build] of Object.entries(SELECTIONS)) {
@@ -114,8 +124,116 @@ test('the heights of the four panels, beside those at the base', async ({ page }
   const base = JSON.parse(readFileSync(file, 'utf8')) as Record<string, Heights>;
   expect(Object.keys(base)).toEqual(Object.keys(found));
   for (const [name, { panel }] of Object.entries(found)) {
-    const ratio = (panel / base[name]!.panel).toFixed(3);
-    console.log(`V146 ${testInfo.project.name} ${name}: ${panel} px, ratio ${ratio}`);
+    const ratio = panel / base[name]!.panel;
+    console.log(`V146 ${testInfo.project.name} ${name}: ${panel} px, ratio ${ratio.toFixed(3)}`);
+    expect(ratio, name).toBeLessThanOrEqual(LIMITS[name]!);
+  }
+});
+
+test('V146-A10 a rectangle shows down to its effects without scrolling', async ({ page }) => {
+  await open(page);
+  await select(page, await SELECTIONS.rectangle!(page));
+  await settled(page);
+  const { top, effects, column } = await page.evaluate(() => {
+    const right = document.querySelector('.vs-right')!;
+    const legends = [...right.querySelectorAll('[data-testid="property-panel"] legend')];
+    const section = legends.find(({ textContent }) => textContent === 'Effects')!.parentElement!;
+    return {
+      top: right.scrollTop,
+      effects: section.getBoundingClientRect().bottom,
+      column: Math.min(right.getBoundingClientRect().bottom, window.innerHeight),
+    };
+  });
+  expect(top).toBe(0);
+  expect(effects).toBeLessThanOrEqual(column);
+});
+
+test('V146-A9 Text takes less height', async ({ page }, testInfo) => {
+  await open(page);
+  const file = path.join(BASE, `${testInfo.project.name}.json`);
+  test.skip(!existsSync(file), `no base heights for ${testInfo.project.name}`);
+  const base = JSON.parse(readFileSync(file, 'utf8')) as Record<string, Heights>;
+  await select(page, await SELECTIONS.text!(page));
+  await settled(page);
+  const ratio = (await heights(page)).sections.Text! / base.text!.sections.Text!;
+  console.log(`V146-A9 ${testInfo.project.name}: ratio ${ratio.toFixed(3)}`);
+  expect(ratio).toBeLessThanOrEqual(0.82);
+});
+
+test('V146-R6 the lines of a text', async ({ page }, testInfo) => {
+  const errors = await open(page);
+  const [id] = await SELECTIONS.text!(page);
+  await select(page, [id!]);
+  await settled(page);
+  /** The boxes of the controls with these names, and each menu's width for its chosen option. */
+  const read = (names: readonly string[]) =>
+    page.getByTestId('property-panel').evaluate(
+      (panel, labels) =>
+        labels.map((label) => {
+          const control = panel.querySelector<HTMLElement>(`[aria-label="${label}"]`)!;
+          const { x, y, width, height } = control.getBoundingClientRect();
+          const caption = control.closest('label')!.querySelector('[data-caption]')!;
+          let needs = 0;
+          if (control instanceof HTMLSelectElement) {
+            const alone = control.cloneNode(false) as HTMLSelectElement;
+            alone.append(control.selectedOptions[0]!.cloneNode(true));
+            Object.assign(alone.style, { position: 'absolute', width: 'auto' });
+            control.after(alone);
+            needs = alone.getBoundingClientRect().width;
+            alone.remove();
+          }
+          const cut = caption.scrollWidth > caption.clientWidth;
+          return { label, x, y, width, height, needs, cut };
+        }),
+      names,
+    );
+  const numbers = await read(['Letter spacing', 'Line height', 'Paragraph spacing']);
+  expect(new Set(numbers.map(({ y }) => y)).size).toBe(1);
+  expect(numbers.filter(({ cut }) => cut)).toEqual([]);
+
+  const line = await page
+    .getByRole('combobox', { name: 'Text sizing', exact: true })
+    .evaluate((menu) => menu.closest('label')!.parentElement!.getBoundingClientRect().width);
+  let wrapped = 0;
+  for (const sizing of ['autoWidth', 'autoHeight', 'fixed'] as const) {
+    for (const align of ['left', 'center', 'right'] as const) {
+      for (const verticalAlign of ['top', 'middle', 'bottom'] as const) {
+        const name = `${sizing}, ${align}, ${verticalAlign}`;
+        await ok(page, { type: 'setTextProps', id: id!, sizing, align, verticalAlign });
+        await expect(page.getByLabel('Text sizing')).toHaveValue(sizing);
+        await expect(page.getByLabel('Text align')).toHaveValue(align);
+        await expect(page.getByLabel('Vertical align')).toHaveValue(verticalAlign);
+        const menus = await read(['Text sizing', 'Text align', 'Vertical align']);
+        for (const { label, width, needs, cut } of menus) {
+          expect(width, `${name}: ${label}`).toBeGreaterThanOrEqual(needs - 0.5);
+          expect(cut, `${name}: ${label}`).toBe(false);
+        }
+        const [first, second, third] = menus;
+        expect(second!.y, name).toBe(first!.y);
+        // "Vertical" leaves the line only where the three do not fit it.
+        const room = line - 8 - menus.reduce((total, { needs }) => total + needs, 0);
+        if (Math.abs(room) > 1) expect(third!.y === first!.y, name).toBe(room > 0);
+        if (third!.y !== first!.y) wrapped += 1;
+      }
+    }
+  }
+  console.log(`V146-R6 ${testInfo.project.name}: "Vertical" wraps for ${wrapped} of 27`);
+  expect(errors).toEqual([]);
+});
+
+test('V146-F2 at most two number fields on a line of the layout sections', async ({ page }) => {
+  await open(page);
+  await select(page, await SELECTIONS['frame with auto layout']!(page));
+  await settled(page);
+  for (const legend of ['Transform', 'Corner radii', 'Auto layout']) {
+    const tops = await page
+      .getByRole('group', { name: legend, exact: true })
+      .locator('input[data-number]')
+      .evaluateAll((fields) => fields.map((field) => field.getBoundingClientRect().y));
+    expect(tops.length, legend).toBeGreaterThan(3);
+    for (const top of tops) {
+      expect(tops.filter((other) => Math.abs(other - top) < 8).length, legend).toBeLessThan(3);
+    }
   }
 });
 
@@ -331,8 +449,14 @@ test('V146-A5 position and size first, layout above "Layer"', async ({ page }) =
   }
 });
 
-/** Selections of R4 and R5 that have no height at the base. */
+/** Selections of R4 to R6 that have no height at the base. */
 const PAINTS: typeof SELECTIONS = {
+  'a text whose menus take two lines': async (page) => {
+    const ids = await SELECTIONS.text!(page);
+    const fixed = { sizing: 'fixed', align: 'center', verticalAlign: 'bottom' } as const;
+    await ok(page, { type: 'setTextProps', id: ids[0]!, ...fixed });
+    return ids;
+  },
   'two fills and two strokes': async (page) => {
     const ids = await SELECTIONS['rectangle with a stroke']!(page);
     await ok(page, { type: 'addFill', ids });

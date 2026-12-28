@@ -83,7 +83,8 @@ export function Captioned({
   children,
 }: {
   caption: string | undefined;
-  width?: number;
+  /** The least width in px, or `content` for the width of the name and the control. */
+  width?: number | 'content';
   beside?: boolean;
   /** A unit after the control, such as `%`. */
   suffix?: string;
@@ -96,7 +97,7 @@ export function Captioned({
       style={{
         display: 'flex',
         ...(beside ? { alignItems: 'center', gap: 4 } : { flexDirection: 'column', gap: 2 }),
-        flex: `1 1 ${width}px`,
+        flex: width === 'content' ? '1 1 auto' : `1 1 ${width}px`,
         minWidth: 0,
       }}
       onMouseDown={(event) => {
@@ -291,8 +292,11 @@ export function Choice<T extends string>({
   names?: Readonly<Record<T, string>>;
   /** V62-N1: the visible name above the menu, a part of `label`; none without it. */
   caption?: string;
-  /** The least width of a captioned menu, in px. */
-  width?: number;
+  /**
+   * The least width of a captioned menu, in px; `content` for that of its chosen option, so the menu
+   * takes a new line only where that option would be cut (V146-R6).
+   */
+  width?: number | 'content';
   onChange: (value: T) => void;
   /** As `TextField`'s (M8-R4), for a menu of the text run fields. */
   onLeaveTextEdit?: () => void;
@@ -307,7 +311,13 @@ export function Choice<T extends string>({
         data-mixed={value === null && none === undefined ? 'true' : undefined}
         value={value ?? ''}
         disabled={disabled}
-        style={caption === undefined || plain ? undefined : FILL}
+        style={
+          caption === undefined || plain
+            ? undefined
+            : width === 'content'
+              ? { ...FILL, fieldSizing: 'content' }
+              : FILL
+        }
         onChange={(event) => onChange(event.currentTarget.value as T)}
         onBlur={(event) => {
           if (onLeaveTextEdit !== undefined && !inTextEditFocus(event.relatedTarget)) {
