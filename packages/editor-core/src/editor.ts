@@ -388,6 +388,20 @@ type OpacityFirst = Readonly<{ digit: number; time: number; entry: HistoryEntry 
 /** V73-K3: the longest time from the first digit to the second, in milliseconds. */
 const OPACITY_PAIR_MS = 1000;
 
+function hasPage(document: DocumentV8, id: string): boolean {
+  return document.pages.some((page) => page.id === id);
+}
+
+/**
+ * The active page after a change from `previous` to `next` (M1 contract, section 3): `page` while
+ * `next` holds it, else the page now at its index, else the last one.
+ */
+function followPage(previous: DocumentV8, next: DocumentV8, page: string): string {
+  if (hasPage(next, page)) return page;
+  const index = previous.pages.findIndex((entry) => entry.id === page);
+  return next.pages[Math.min(index, next.pages.length - 1)]!.id;
+}
+
 /** Adds an update's V-34 placement targets to the gesture (section 4.1). */
 function collectLayoutMarks(gesture: Gesture, result: EditResult): void {
   if (!result.ok) return;
@@ -1622,7 +1636,7 @@ class EditorCore implements Editor {
       // The command's own draws, apart from those of a gesture it may interrupt.
       const outer = this.drawing;
       this.drawing = [];
-      const result = applyEdit(base, command as DocumentCommand, this.context(true));
+      const result = applyEdit(base, command as DocumentCommand, this.baseContext());
       const returned = this.drawing;
       this.drawing = outer;
       if (!result.ok) return result;
@@ -1696,7 +1710,9 @@ class EditorCore implements Editor {
             ? null
             : { id: caret.id, caret: command.type === 'undo' ? caret.before : caret.after };
         try {
-          const page = command.type === 'undo' ? entry.undoPage : undefined;
+          // Undoing a duplicate away from its active copy activates the original (V55-C6).
+          const lost = !hasPage(target, this.activePage);
+          const page = command.type === 'undo' && lost ? entry.undoPage : undefined;
           this.changeDocument(target, command.type, entry.touched, entry.projected, page);
         } finally {
           this.textCaretRestore = null;
@@ -1738,7 +1754,11 @@ class EditorCore implements Editor {
       }
       case 'setActivePage': {
         if (typeof command.id !== 'string') return failure('editor.invalid-command', '/id');
-        if (!this.document.pages.some((page) => page.id === command.id)) {
+        // V143-P4: the cancel below would take away a page that only the gesture added.
+        if (
+          !hasPage(this.document, command.id) ||
+          (this.gestureState !== null && !hasPage(this.gestureState.base, command.id))
+        ) {
           return failure('editor.unknown-page');
         }
         // Like setTool, it first cancels an active gesture (M1 contract, section 3). A real
@@ -1904,7 +1924,8 @@ class EditorCore implements Editor {
           command.type === 'cut' ? (this.gestureState?.base ?? this.document) : this.document;
         // Only an omitted `ids` means the selection; any other value is checked (`null` fails).
         const listed = ids === undefined ? this.selection : ids;
-        const copied = copyFragment(source, listed, this.activePage);
+        const page = command.type === 'cut' ? this.basePage() : this.activePage;
+        const copied = copyFragment(source, listed, page);
         if ('ok' in copied) return copied;
         if (command.type === 'cut') {
           // One transaction; a failed delete leaves the clipboard as it was.
@@ -1924,7 +1945,7 @@ class EditorCore implements Editor {
         // Checked on the pre-gesture document, which the gesture's cancel restores.
         const base = this.gestureState?.base ?? this.document;
         const node = Object.hasOwn(base.nodes, id) ? base.nodes[id] : undefined;
-        if (node === undefined || pageOf(documentTree(base), id) !== this.activePage) {
+        if (node === undefined || pageOf(documentTree(base), id) !== this.basePage()) {
           return failure('editor.unknown-node');
         }
         if (node.type !== 'path') return failure('editor.not-a-path');
@@ -1953,10 +1974,10 @@ class EditorCore implements Editor {
         if (typeof id !== 'string') return failure('editor.invalid-command', '/id');
         // As `enterPathEdit`, checked on the document a cancelled gesture leaves.
         const base = this.gestureState?.base ?? this.document;
-        if (nodeIn(base, id) === undefined || pageOf(documentTree(base), id) !== this.activePage) {
+        if (nodeIn(base, id) === undefined || pageOf(documentTree(base), id) !== this.basePage()) {
           return failure('editor.unknown-node');
         }
-        if (cropTarget(base, this.activePage, id) === null) {
+        if (cropTarget(base, this.basePage(), id) === null) {
           return failure('editor.image-no-target', '/id');
         }
         if (this.imageCrop?.id === id) return { ok: true, ids: [] };
@@ -1980,10 +2001,10 @@ class EditorCore implements Editor {
         const paint = gradientSlot(command.paint);
         if (paint === null) return failure('editor.invalid-command', '/paint');
         const base = this.gestureState?.base ?? this.document;
-        if (nodeIn(base, id) === undefined || pageOf(documentTree(base), id) !== this.activePage) {
+        if (nodeIn(base, id) === undefined || pageOf(documentTree(base), id) !== this.basePage()) {
           return failure('editor.unknown-node');
         }
-        if (gradientTarget(base, this.activePage, { id, paint }) === null) {
+        if (gradientTarget(base, this.basePage(), { id, paint }) === null) {
           return failure('editor.gradient-no-target', '/paint');
         }
         const current = this.gradientEdit;
@@ -2129,6 +2150,20 @@ class EditorCore implements Editor {
       layout: this.layout,
       adoptIntoFrames: this.adoptIntoFrames,
     };
+  }
+
+  /**
+   * V143-P1: the page that cancelling the gesture would leave active, for a command judged on the
+   * pre-gesture document; the active page without a gesture.
+   */
+  private basePage(): string {
+    const base = this.gestureState?.base;
+    return base === undefined ? this.activePage : followPage(this.document, base, this.activePage);
+  }
+
+  /** The context of a document command from outside the gesture (V143-P2). */
+  private baseContext() {
+    return { ...this.context(true), activePage: this.basePage() };
   }
 
   query<Q extends Query>(query: Q): QueryResult<Q> {
@@ -3159,6 +3194,8 @@ class EditorCore implements Editor {
     if (gesture === null) return failure('editor.invalid-command');
     if (!Array.isArray(commands)) return failure('editor.invalid-command', '/commands');
     let document = gesture.base;
+    // V143-P3: the active page follows the commands from the pre-gesture document on.
+    let page = this.basePage();
     const touched = new Set<string>();
     const created: string[] = [];
     const indexed = new Map<string, boolean>();
@@ -3171,12 +3208,14 @@ class EditorCore implements Editor {
       const result = this.gestureStep(gesture, on, () =>
         applyEdit(on, command, {
           ...this.context(false),
+          activePage: page,
           resizeBase: gesture.base,
           gestureOrigin: { document: gesture.base, starts: gesture.starts },
         }),
       );
       if (!result.ok) return result;
       document = result.document;
+      page = followPage(on, document, page);
       result.touched.forEach((id) => touched.add(id));
       collectLayoutMarks(gesture, result);
       result.indexed?.forEach(([id, keep]) => indexed.set(id, keep));
@@ -3192,7 +3231,7 @@ class EditorCore implements Editor {
     const previous = this.document;
     if (document !== previous) {
       const changed = [...touched].filter((id) => nodeIn(previous, id) !== nodeIn(document, id));
-      this.changeDocument(document, 'gesture-update', changed);
+      this.changeDocument(document, 'gesture-update', changed, undefined, page);
     }
     return { ok: true, ids: created };
   }
@@ -3402,7 +3441,7 @@ class EditorCore implements Editor {
     cause: DocumentChangeCause,
     touched: Iterable<string>,
     projected?: Iterable<string>,
-    fallbackPage?: string,
+    activePage?: string,
   ): void {
     const previous = this.document;
     this.document = document;
@@ -3419,14 +3458,11 @@ class EditorCore implements Editor {
     const scene = modes.length === 0 ? changed : sorted(new Set([...changed, ...modes]));
     // A load activates the first page; removing or undoing away the active page activates the
     // page now at its index, else the last one (M1 contract, section 3), unless the step names
-    // another (`fallbackPage`, V55-C6).
-    const index = previous.pages.findIndex((page) => page.id === this.activePage);
+    // another (`activePage`, V55-C6 and V143-P3).
     const page =
       cause === 'load'
         ? document.pages[0]!.id
-        : document.pages.some((entry) => entry.id === this.activePage)
-          ? this.activePage
-          : (fallbackPage ?? document.pages[Math.min(index, document.pages.length - 1)]!.id);
+        : (activePage ?? followPage(previous, document, this.activePage));
     const pageChanged = page !== this.activePage;
     let selectionChanged: boolean;
     // A load clears the scope; so does deleting or undoing away the scoped node (section 5), and
@@ -3924,7 +3960,7 @@ class EditorCore implements Editor {
     if (typeof id !== 'string') return failure('editor.invalid-command', '/id');
     const base = this.gestureState?.base ?? this.document;
     const node = Object.hasOwn(base.nodes, id) ? base.nodes[id] : undefined;
-    if (node === undefined || pageOf(documentTree(base), id) !== this.activePage) {
+    if (node === undefined || pageOf(documentTree(base), id) !== this.basePage()) {
       return failure('editor.unknown-node');
     }
     if (node.type !== 'text') return failure('editor.not-a-text-node', '/id');
@@ -4751,7 +4787,7 @@ class EditorCore implements Editor {
             lineHeight: TEXT_LINE_HEIGHT,
           });
     // The target as the fragment paste picks it, on the pre-gesture document a creation uses.
-    const parent = pasteTargetOf(this.gestureState?.base ?? this.document, this.context(true));
+    const parent = pasteTargetOf(this.gestureState?.base ?? this.document, this.baseContext());
     const result = this.run({
       type: 'createText',
       frame: {
