@@ -846,7 +846,7 @@ export class ExpansionCache {
     if (entry === null) return null;
     const result =
       this.laidOutInPlace(document, id, entry) ??
-      this.laidOut(document, id, entry, this.entries).result;
+      this.laidOut(document, id, entry, this.entries, null).result;
     const slot = result === entry.result ? 'plain' : 'laid';
     return this.inPlace(document, id, result, slot)?.result ?? result;
   }
@@ -871,7 +871,7 @@ export class ExpansionCache {
           this.placedEntries.set(id, last);
         }
         if (!last.result.ok) return entry.result;
-        const shown = this.laidOut(document, id, last, this.placedEntries);
+        const shown = this.laidOut(document, id, last, this.placedEntries, mode);
         return shown.fallback ? entry.result : shown.result;
       }
     }
@@ -895,12 +895,17 @@ export class ExpansionCache {
     return rootMode(instance, source.node, documentModes(document)(id)) ?? null;
   }
 
-  /** The laid-out or plain result of `entry`, one of `entries`, without the values of paints. */
+  /**
+   * The laid-out or plain result of `entry`, one of `entries`, without the values of paints. `mode`
+   * is the one the component's root has now; the plain level can have been made for another mode with
+   * the same values.
+   */
   private laidOut(
     document: DocumentV8,
     id: string,
     entry: Entry,
     entries: Map<string, Entry>,
+    mode: string | null,
   ): Shown {
     if (!entry.result.ok) return { result: entry.result, generation: null, fallback: false };
     this.generation = this.text?.generation() ?? 0;
@@ -910,7 +915,7 @@ export class ExpansionCache {
     let laid: Entry['laid'] = null;
     let { result } = entry;
     if (pending) {
-      const { instance, mode } = entry.level;
+      const { instance } = entry.level;
       const source = this.source(document, instance.symbol)!;
       const last = this.sizings.get(id)?.laid ?? entry.laid?.level;
       const level = this.level(document, last, instance, source, 0, entry.level, mode);
@@ -1436,12 +1441,13 @@ export class ExpansionCache {
     mode: string | null,
   ): boolean {
     if (mode === null && level.mode === null) return level.source === stored;
-    if (this.sourceIn(document, stored, mode) !== level.source) return false;
     const { instance, texts, expansion, nested } = level;
+    // What stopped it can be a value that its source does not tell: one that leaves no valid source,
+    // or one of a nested instance that has no level.
+    if ('failed' in expansion) return false;
+    if (this.sourceIn(document, stored, mode) !== level.source) return false;
     if (this.textsIn(document, instance, stored, mode, texts) !== texts) return false;
     if (stored.nested.size === 0 && level.swapped.size === 0) return true;
-    // What stopped it can lie in a nested instance that has no level.
-    if ('failed' in expansion) return false;
     const modes = mode === null ? null : contentModes(expansion.nodes, mode);
     return [...nested].every(([id, inner]) => {
       const component = this.source(document, inner.instance.symbol)!;

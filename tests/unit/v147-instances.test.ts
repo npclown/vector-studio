@@ -893,6 +893,76 @@ describe('V147-A08 the cache (X3)', () => {
     expect(at(document, 'i', [], kept).nodes.get('n')!.frame.width).toBe(294);
   });
 
+  it.each([
+    ['set back', values('side', { comfy: 40 })],
+    ['undone', { type: 'undo' }],
+  ])('an invalid value that is %s to the stored one shows the layout again', (_name, back) => {
+    const it = stageOf(
+      [
+        symbol('s', box(0, 0, 90, 10), ['t', 'a', 'b'], {
+          autoLayout: autoLayout({ gap: 0 }),
+          ...hug,
+        }),
+        words('t', 's', box(0, 0, 10, 10)),
+        rect('a', 's', box(10, 0, 40, 10), bound({ width: 'side' })),
+        rect('b', 's', box(50, 0, 40, 10), bound({ width: 'side' })),
+        frame('f', 'p1', box(500, 0, 400, 400), ['i'], comfy),
+        instance('i', 'f', 's', box(0, 0, 90, 10), hug),
+      ],
+      variables([numberOf('side', 40, 40)]),
+    );
+    step(it, relabel('i', 't', 'Longer', 10));
+    step(it, values('side', { comfy: 1.5e308 }), fresh);
+    ok(it.editor, back);
+    settled(it, 'back');
+    expect(boxes(it, 'i', ['t', 'a', 'b'])).toEqual({
+      t: [0, 0, 30, 10],
+      a: [30, 0, 40, 10],
+      b: [70, 0, 40, 10],
+    });
+  });
+
+  it('a mode with the values of the last one is the mode that later lays out', () => {
+    const three = (id: string, ...[a, b, c]: number[]) => ({
+      ...numberOf(id, 0, 0),
+      values: { a, b, c },
+    });
+    const nodes = [
+      symbol('s', box(0, 0, 54, 20), ['t', 'r'], {
+        autoLayout: autoLayout({ gap: 4 }),
+        ...hug,
+        ...bound({ gap: 'space' }),
+      }),
+      words('t', 's', box(0, 0, 20, 20), {
+        runs: [{ text: 'ab', family: 'Inter', size: 20, color: { r: 0, g: 0, b: 0, a: 1 } }],
+        ...bound({ fontSize: 'type' }),
+      }),
+      rect('r', 's', box(24, 0, 30, 10)),
+      frame('f', 'p1', box(500, 0, 400, 400), ['i'], { variableMode: 'b' }),
+      instance('i', 'f', 's', box(0, 0, 54, 20), hug),
+    ];
+    const tables = {
+      modes: ['a', 'b', 'c'].map((id) => ({ id, name: id })),
+      mode: 'c',
+      items: [three('type', 10, 20, 20), three('space', 4, 4, 4)],
+    };
+    const { editor } = stageOf(nodes, tables);
+    ok(editor, relabel('i', 't', 'Own', 10));
+    const { text, arrive } = arrivingFont();
+    const kept = new ExpansionCache(undefined, text);
+    const holds = (what: string) =>
+      expect(kept.expand(doc(editor), 'i'), what).toEqual(
+        new ExpansionCache(undefined, text).expand(doc(editor), 'i'),
+      );
+    holds('mode b');
+    ok(editor, mode(['f'], 'c'));
+    holds('mode c');
+    ok(editor, values('space', { b: 30 }));
+    holds('another value of mode b');
+    arrive();
+    holds('the font');
+  });
+
   it('where every value is the stored one, the expansion is the component’s nodes', () => {
     const it = stageOf([...button(), instance('a', 'p1', 'btn', box(0, 100, 74, 14), hug)], TABLES);
     const document = doc(it.editor);
