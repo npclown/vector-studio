@@ -9,6 +9,9 @@ import { NUMBERS, type NumberRule } from './number-input.js';
 /** A frame or symbol node, the only types with layout grids (V38-S2). */
 export type GridHolder = Extract<NodeV8, { type: 'frame' | 'symbol' }>;
 
+/** What the edits read and write: a frame or symbol, or a grid style's list under its ID. */
+export type GridList = Pick<GridHolder, 'id' | 'layoutGrids'>;
+
 /** The one selected frame or symbol, or null (several nodes or another type show no section). */
 export function layoutGridTarget(nodes: readonly NodeV8[]): GridHolder | null {
   if (nodes.length !== 1) return null;
@@ -34,30 +37,39 @@ export function newLayoutGrid(type: LayoutGrid['type']): LayoutGrid {
   };
 }
 
-const gridsOf = (node: GridHolder): readonly LayoutGrid[] => node.layoutGrids ?? [];
+const gridsOf = (node: GridList): readonly LayoutGrid[] => node.layoutGrids ?? [];
 
-const write = (node: GridHolder, layoutGrids: readonly LayoutGrid[]): Command => ({
+const write = (node: GridList, layoutGrids: readonly LayoutGrid[]): Command => ({
   type: 'setNodeProps',
   id: node.id,
   props: { layoutGrids },
 });
 
-const replace = (node: GridHolder, index: number, grid: LayoutGrid): Command =>
+const replace = (node: GridList, index: number, grid: LayoutGrid): Command =>
   write(
     node,
     gridsOf(node).map((entry, at) => (at === index ? grid : entry)),
   );
 
-export const addGridCommand = (node: GridHolder, type: LayoutGrid['type']): Command =>
+/**
+ * The whole list that one of this module's commands writes, or null for any other command: the
+ * grid styles of the Local styles panel use the same edits (V138-C-U2).
+ */
+export function editedGrids(command: Command): readonly LayoutGrid[] | null {
+  if (command.type !== 'setNodeProps') return null;
+  return (command.props as Pick<GridHolder, 'layoutGrids'>).layoutGrids ?? null;
+}
+
+export const addGridCommand = (node: GridList, type: LayoutGrid['type']): Command =>
   write(node, [...gridsOf(node), newLayoutGrid(type)]);
 
-export const removeGridCommand = (node: GridHolder, index: number): Command =>
+export const removeGridCommand = (node: GridList, index: number): Command =>
   write(
     node,
     gridsOf(node).filter((_, at) => at !== index),
   );
 
-export function toggleGridCommand(node: GridHolder, index: number): Command | null {
+export function toggleGridCommand(node: GridList, index: number): Command | null {
   const grid = gridsOf(node)[index];
   return grid === undefined ? null : replace(node, index, { ...grid, visible: !grid.visible });
 }
@@ -67,7 +79,7 @@ export function toggleGridCommand(node: GridHolder, index: number): Command | nu
  * the new type's defaults are taken, with the colour and visibility kept.
  */
 export function gridTypeCommand(
-  node: GridHolder,
+  node: GridList,
   index: number,
   type: LayoutGrid['type'],
 ): Command | null {
@@ -78,7 +90,7 @@ export function gridTypeCommand(
 }
 
 export function gridAlignCommand(
-  node: GridHolder,
+  node: GridList,
   index: number,
   align: BandLayoutGrid['align'],
 ): Command | null {
@@ -120,7 +132,7 @@ export function gridNumberRule(grid: LayoutGrid, key: GridNumberKey): NumberRule
 
 /** One number field's edit, or null when the text cannot be a value (S2's bounds). */
 export function gridNumberCommand(
-  node: GridHolder,
+  node: GridList,
   index: number,
   key: GridNumberKey,
   text: string,
@@ -136,7 +148,7 @@ export function gridNumberCommand(
   return replace(node, index, { ...grid, [key]: value });
 }
 
-export function gridColorCommand(node: GridHolder, index: number, hex: string): Command | null {
+export function gridColorCommand(node: GridList, index: number, hex: string): Command | null {
   const grid = gridsOf(node)[index];
   if (grid === undefined) return null;
   const color = parseHex(hex, grid.color.a);
@@ -147,7 +159,7 @@ export function gridColorCommand(node: GridHolder, index: number, hex: string): 
 export const gridOpacityText = (grid: LayoutGrid): string =>
   numberText(Math.round(grid.color.a * 1000) / 10);
 
-export function gridOpacityCommand(node: GridHolder, index: number, text: string): Command | null {
+export function gridOpacityCommand(node: GridList, index: number, text: string): Command | null {
   const grid = gridsOf(node)[index];
   if (grid === undefined) return null;
   const percent = parseNumber(text.replace(/%$/u, ''), 0, 100);

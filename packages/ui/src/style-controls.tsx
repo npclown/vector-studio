@@ -14,6 +14,7 @@ import {
   bindingState,
   createStyleCommand,
   effectStyleOptions,
+  gridStyleOptions,
   numberOptions,
   paintOptions,
   textStyleOptions,
@@ -148,7 +149,7 @@ export function BindMenu({
   empty?: string;
   /** Binds the row to a choice, or with null detaches it. */
   bind: (ref: BindOption['ref'] | null) => void;
-  /** Creates a style from the row and binds it (paint and text style rows only). */
+  /** Creates a style from the row and binds it (not in a number row). */
   create?: () => void;
   /** Updates the chosen style from the row (text and effect style rows only). */
   update?: Readonly<{ heading: string; choose: (ref: BindOption['ref']) => void }>;
@@ -393,13 +394,14 @@ export type Binder = Readonly<{ tables: StyleTables; run: BindRun }>;
 const STYLE_ROWS = {
   textStyle: { options: textStyleOptions, empty: 'No text styles' },
   effectStyle: { options: effectStyleOptions, empty: 'No effect styles' },
+  gridStyle: { options: gridStyleOptions, empty: 'No grid styles' },
 } as const;
 
 /**
  * The binding chip and the Style or bind menu of one row (U2, U3) over `nodes`, the nodes
- * the row writes. A paint row offers Create style from `paint` when it has one, and the text and
- * effect style rows (V81-U1, V88-U1) from `create`, the command that makes the style, and
- * `Update a style` from `update` (V88-U3).
+ * the row writes. A paint row offers Create style from `paint` when it has one, and the text,
+ * effect and grid style rows (V81-U1, V88-U1, V138-C-U1) from `create`, the command that makes the
+ * style; the first two offer `Update a style` from `update` (V88-U3).
  */
 export function RowBinding({
   binder,
@@ -428,7 +430,9 @@ export function RowBinding({
   const ids = nodes.map((node) => node.id);
   const state = bindingState(tables, nodes, bindingKey);
   const styleRow =
-    bindingKey === 'textStyle' || bindingKey === 'effectStyle' ? STYLE_ROWS[bindingKey] : null;
+    bindingKey === 'textStyle' || bindingKey === 'effectStyle' || bindingKey === 'gridStyle'
+      ? STYLE_ROWS[bindingKey]
+      : null;
   const options = styleRow
     ? styleRow.options(tables)
     : paint !== undefined

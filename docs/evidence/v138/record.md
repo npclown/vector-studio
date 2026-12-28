@@ -45,3 +45,17 @@ At 32cd6b24, 07:59:28 to 08:02:18 KST, as reported by the main PC's session: 54 
 | --- | --- | --- |
 | `pnpm test:v39-styles` | A15 | 18 passed |
 | `pnpm test:m8-next-host`, with the usual `M8_N3_BASELINE` | A15 | 36 passed |
+
+## U5 (grid styles), cloud, 2026-12-28 KST
+
+Linux container, no GPU, Node 24.22.1, on main 3c8cf1b9.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `pnpm run test:unit` | A11, A12, A15 | 10,745 passed, 20 skipped; new: `v138-grid-styles.test.ts` (17) and `v138-grid-styles-ui.test.ts` (6), and the three commands in the random sequences of `v131-shape-random.test.ts` |
+| `pnpm run format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | A15 | passed |
+| `pnpm test:v39-styles`, headless project | A12 (the open menu, the fields under "Edit"), A13, and the V-39, V-81, V-88 and U1 suites | 10 passed |
+
+The overlay that draws layout grids is SVG over the canvas, so the headless project counts the columns too.
+
+![Two frames with three red columns each, after "Count" of Grid style 1 was changed to 3 in Local styles](u5-grid-style-two-frames.png)

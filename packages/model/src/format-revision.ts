@@ -13,7 +13,7 @@ import type { DocumentV8, Fill, FillPaint, NodeOverride, TextRun } from './types
  * before it would refuse (a new key, a new value, a wider range, a new node type) raises this by
  * one and adds its entry to `REVISION_RULES`, in the same change (V121-F4).
  */
-export const FORMAT_REVISION = 12;
+export const FORMAT_REVISION = 13;
 
 /** One addition to the format: its revision, its plan item, and whether a document uses it. */
 export type RevisionRule = Readonly<{
@@ -182,6 +182,9 @@ function holdsVariableMode({ nodes }: DocumentV8): boolean {
   return false;
 }
 
+/** V138-C-S3: whether the table of grid styles is written; a binding to one needs it. */
+const holdsGridStyles = ({ gridStyles }: DocumentV8): boolean => gridStyles !== undefined;
+
 /** V121-F4: one entry per revision above 1, in order. */
 export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 2, item: 'V-122 nested instance', uses: holdsNestedInstance },
@@ -195,6 +198,7 @@ export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 10, item: 'V-134 image adjustments', uses: holdsAdjust },
   { revision: 11, item: 'V-138 variable aliases', uses: holdsAlias },
   { revision: 12, item: 'V-138 variable modes on frames', uses: holdsVariableMode },
+  { revision: 13, item: 'V-138 grid styles', uses: holdsGridStyles },
 ];
 
 /** V121-F2: the lowest revision a reader needs for `document`; 1 when it uses no addition. */

@@ -131,7 +131,9 @@ export function copiedStyle(document: DocumentV8, node: NodeV8): CopiedStyle {
   }
   const run = node.type === 'text' ? node.runs[0]! : undefined;
   const color = run === undefined ? undefined : flipped(run.color, node as TextNodeV8);
-  const { text: textRef, ...otherRefs } = node.bindings ?? {};
+  // V138-C-E3: a style carries no layout grids, so no binding of them either.
+  const { text: textRef, gridStyle: _grids, ...otherRefs } = node.bindings ?? {};
+  void _grids;
   // V85-E2: a paint the flip mirrored is no longer its style's.
   const keepsText = textRef !== undefined && color !== undefined && samePaint(run!.color, color);
   return deepFreeze({
@@ -241,6 +243,8 @@ function withValue(style: CopiedStyle, key: BindingKey, value: BindingValue): Co
       return { ...style, opacity: value as number };
     case 'effectStyle':
       return { ...style, effects: value as readonly Effect[] };
+    case 'gridStyle':
+      return style;
     case 'cornerRadius': {
       const radius = value as number;
       return { ...style, cornerRadii: [radius, radius, radius, radius] };
