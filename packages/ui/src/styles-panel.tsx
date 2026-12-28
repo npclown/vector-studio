@@ -7,6 +7,7 @@ import {
   type DocumentV8,
   type Effect,
   type EffectStyle,
+  type GridStyle,
   type NamedTextStyle,
   type TextWeight,
   type TypographyInput,
@@ -18,6 +19,8 @@ import { ColorWell } from './color-controls.js';
 import { EffectAddButtons, EffectRowFields } from './effect-fields.js';
 import { editedEffects, effectRows } from './effects-model.js';
 import { Choice, Row, TextField } from './fields.js';
+import { GridAddButtons, GridRowFields } from './layout-grid-fields.js';
+import { editedGrids } from './layout-grid-model.js';
 import { NUMBERS } from './number-input.js';
 import { FontField } from './font-field.js';
 import {
@@ -31,8 +34,10 @@ import {
 import { BindingChip, BindMenu } from './style-controls.js';
 import {
   addEffectStyleCommand,
+  addGridStyleCommand,
   addTextStyleCommand,
   effectsText,
+  gridsText,
   linkCommand,
   linkOptions,
   linkState,
@@ -47,8 +52,8 @@ import {
 } from './styles-model.js';
 
 // V-39 contract (docs/plans/viz-v39-styles-variables-contract.md), U4: the Local styles panel.
-// It lists the document's colour styles, text styles (V-81), effect styles (V-88) and
-// variables and edits them through the section 3 table commands only (one command, one undo step
+// It lists the document's colour styles, text styles (V-81), effect styles (V-88), grid
+// styles (V-138) and variables and edits them through the section 3 table commands only (one command, one undo step
 // each); a refused command shows its code or its notice.
 
 const SWATCH = {
@@ -340,12 +345,84 @@ function EffectStyleRow({
   );
 }
 
+/** V138-C-U2: a grid style's row, and its grids while `Edit` is on; each edit is one command. */
+function GridStyleRow({
+  style,
+  index,
+  run,
+}: {
+  style: GridStyle;
+  index: number;
+  run: (command: Command) => boolean;
+}) {
+  const [editing, setEditing] = useState(false);
+  const owner = { label: `Grid style ${index}`, testId: `grid-style-${index}` };
+  const holder = { id: style.id, layoutGrids: style.grids };
+  // The rows build a frame's commands; they become updates of the style's whole list.
+  const edit = (command: Command) => {
+    const grids = editedGrids(command);
+    return grids !== null && run({ type: 'updateGridStyle', id: style.id, grids });
+  };
+  return (
+    <>
+      <Row>
+        <TextField
+          identity={style.id}
+          label={`${owner.label} name`}
+          value={style.name}
+          commit={(name) => run({ type: 'updateGridStyle', id: style.id, name })}
+        />
+        <span data-testid={`${owner.testId}-summary`} style={{ opacity: 0.7 }}>
+          {gridsText(style.grids)}
+        </span>
+        <button
+          type="button"
+          aria-label={`Edit grid style ${index}`}
+          aria-expanded={editing}
+          data-testid={`${owner.testId}-edit`}
+          onClick={() => setEditing((value) => !value)}
+        >
+          Edit
+        </button>
+        <button
+          type="button"
+          aria-label={`Delete grid style ${index}`}
+          onClick={() => void run({ type: 'removeGridStyle', id: style.id })}
+        >
+          ×
+        </button>
+      </Row>
+      {editing && (
+        <div
+          role="group"
+          aria-label={`${owner.label} grids`}
+          data-testid={`${owner.testId}-fields`}
+        >
+          <GridAddButtons node={holder} owner={owner} run={edit} />
+          {style.grids.map((grid, at) => (
+            <GridRowFields
+              key={at}
+              node={holder}
+              grid={grid}
+              index={at}
+              removable={style.grids.length > 1}
+              owner={owner}
+              run={edit}
+            />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
 /**
  * The Local styles panel (V-39 U4), the `region` named "Local styles" (test ID `styles-panel`):
  * the colour styles (swatch, inline rename, a colour well for a solid style, delete) and `+` (a
  * new `#D9D9D9` style named `Color <n>`); the text styles (V81-U2: inline rename, a summary, the
  * fields under `Edit`, delete) and `+` (the text tool's font as `Text <n>`); the effect styles
- * (V88-U2: the same, with the Effects section's controls) and `+` (a drop shadow); the variables with
+ * (V88-U2: the same, with the Effects section's controls) and `+` (a drop shadow); the grid styles
+ * (V138-C-U2: with the Layout grid section's controls) and `+` (a uniform grid); the variables with
  * an active-mode selector, add, rename and remove mode, a row per variable (name, type, one value
  * per mode, delete), and add colour or number variable. next-host's studio mounts it in its right
  * column when nothing is selected.
@@ -478,6 +555,25 @@ export function StylesPanel() {
             </button>
           </Row>
         )}
+      </fieldset>
+      <fieldset>
+        <legend>Grid styles</legend>
+        {tables.gridStyles === undefined && (
+          <p style={{ margin: 0, opacity: 0.7 }}>No grid styles</p>
+        )}
+        {(tables.gridStyles ?? []).map((style, i) => (
+          <GridStyleRow key={style.id} style={style} index={i + 1} run={run} />
+        ))}
+        <Row>
+          <button
+            type="button"
+            aria-label="Add grid style"
+            data-testid="add-grid-style"
+            onClick={() => void run(addGridStyleCommand(tables))}
+          >
+            +
+          </button>
+        </Row>
       </fieldset>
       <fieldset>
         <legend>Variables</legend>

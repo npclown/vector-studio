@@ -12,6 +12,8 @@ Amended 2026-12-28 by [V-138](viz-v138-variable-aliases-frame-modes-grid-styles-
 
 Amended 2026-12-28 by [V-138](viz-v138-variable-aliases-frame-modes-grid-styles-contract.md), part B for layers: a frame, component or instance may have a variable mode of its own (`variableMode`), and a variable binding holds the value of its node's effective mode (S5, S6, E1, E2). A bound layer that comes to show another mode by a move, a paste or a duplicate takes that mode's value before E4 runs (E4, E5). An expansion node gets the values of the mode where the instance sits (S9), and an instance's text override follows while its colour is the variable's (section 8). The chips and menus of bound rows show a variable's value in the effective mode of the first selected node (U2, U3).
 
+Amended 2026-12-28 by [V-138](viz-v138-variable-aliases-frame-modes-grid-styles-contract.md), part C: grid styles, a further table (`gridStyles`) and the binding key `gridStyle` (S3 to S7, E1 to E4, U4, section 8).
+
 It changes `model` (optional document and node fields of schema v8), `editor-core` (commands, two queries, one tool, the binding rules), `react` (re-exports), `ui` (panels and controls) and `apps/next-host` (the studio mounts the panel, the overlay draws the eyedropper). It changes no scene contract, renderer, projector output or export: a bound property always holds its concrete value (V39-Q1), so every reader of the document reads it as today.
 
 ## 1. What a user can do
@@ -138,7 +140,7 @@ E4 runs over the draft's touched nodes, so a gesture update costs O(touched) plu
 ## 8. Known limits (disclosed)
 
 - The canvas eyedropper samples the document's paint, not the rendered pixel: opacity, translucent layering, effects and anti-aliasing are not mixed in, dash gaps and fully transparent paints are sampled, and text gives its first run colour anywhere in its box. The screen picker of U1 samples pixels.
-- Styles hold one paint; Figma's multi-paint, text, effect and grid styles are not included. A style cannot reference a variable. Variables have one collection, colour and number types only, and no scoping. Aliases and modes of single frames came with [V-138](viz-v138-variable-aliases-frame-modes-grid-styles-contract.md).
+- Styles hold one paint; Figma's multi-paint styles are not included; text, effect and grid styles came with V-81, V-88 and V-138. A style cannot reference a variable. Variables have one collection, colour and number types only, and no scoping. Aliases and modes of single frames came with [V-138](viz-v138-variable-aliases-frame-modes-grid-styles-contract.md).
 - Text binding covers the whole node, not a run range; an instance's text override follows the variable while its one colour is the variable's in some mode, since [V-138](viz-v138-variable-aliases-frame-modes-grid-styles-contract.md) (B-X6).
 - A flip mirrors gradient paints, so it detaches a gradient style (E4).
 - Fragments do not carry styles or variables, so pasting into another document detaches.

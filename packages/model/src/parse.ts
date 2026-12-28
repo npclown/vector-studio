@@ -18,6 +18,7 @@ import {
   variableOutcomes,
   type BindingTables,
   MAX_EFFECT_STYLES,
+  MAX_GRID_STYLES,
   MAX_TEXT_STYLES,
   variableModes,
 } from './bindings.js';
@@ -69,6 +70,7 @@ import type {
   BandLayoutGrid,
   Effect,
   EffectStyle,
+  GridStyle,
   Fill,
   Guide,
   LayoutGrid,
@@ -1015,7 +1017,7 @@ type Schema = Readonly<{
   effectKinds: 'v7' | 'v8';
   /**
    * V-39 (V39-S1 to S6): `read` reads a node's optional `bindings` and a document's optional
-   * `colorStyles`, `textStyles` (V-81), `effectStyles` (V-88) and `variables`; absent (every older
+   * `colorStyles`, `textStyles` (V-81), `effectStyles` (V-88), `gridStyles` (V-138) and `variables`; absent (every older
    * input) means none, which is their default.
    */
   tables?: 'read';
@@ -2507,6 +2509,38 @@ export function validateStyleEffects(
   }
 }
 
+/** V138-C-S1: 1 to 1,000 grid styles, each `id`, `name` and one or more grids. */
+function readGridStyles(value: unknown, path: Path): GridStyle[] {
+  if (!Array.isArray(value) || value.length === 0 || value.length > MAX_GRID_STYLES) {
+    invalid(path);
+  }
+  return readArray(value, path, (entry, entryPath) => {
+    const record = readRecord(entry, ['id', 'name', 'grids'], entryPath);
+    const id = readIdV2(record.id, [...entryPath, 'id']);
+    const name = readTableName(record.name, [...entryPath, 'name']);
+    const at = [...entryPath, 'grids'];
+    const grids = readLayoutGrids(record.grids, at);
+    if (grids.length === 0) invalid(at);
+    return { id, name, grids };
+  });
+}
+
+/**
+ * V138-C-E1: a style's grid list from a command, normalized, or the pointer of its bad part, `''`
+ * for a value that is no list, an empty one or one of more than MAX_LAYOUT_GRIDS grids.
+ */
+export function validateStyleGrids(
+  value: unknown,
+): readonly LayoutGrid[] | Readonly<{ bad: string }> {
+  try {
+    const grids = readLayoutGrids(value, []);
+    return grids.length === 0 ? { bad: '' } : grids;
+  } catch (error) {
+    if (error instanceof Failure) return { bad: pointer(error.path) };
+    throw error;
+  }
+}
+
 const VARIABLE_TYPES: readonly Variable['type'][] = ['color', 'number'];
 
 /**
@@ -3023,6 +3057,7 @@ type Tree<D extends { pages: unknown; nodes: unknown } = DocumentV8> = Readonly<
   colorStyles?: readonly ColorStyle[];
   textStyles?: readonly NamedTextStyle[];
   effectStyles?: readonly EffectStyle[];
+  gridStyles?: readonly GridStyle[];
   variables?: VariableSet;
   pages: D['pages'];
   nodes: D['nodes'];
@@ -3030,11 +3065,8 @@ type Tree<D extends { pages: unknown; nodes: unknown } = DocumentV8> = Readonly<
 
 /** A v8 document read with the schema of its source version (an older one when migrating). */
 function readDocumentV8(value: Record<string, unknown>, schema: Schema): DocumentV8 {
-  const { id, colorStyles, textStyles, effectStyles, variables, pages, nodes } = readTree(
-    value,
-    schema,
-    true,
-  );
+  const { id, colorStyles, textStyles, effectStyles, gridStyles, variables, pages, nodes } =
+    readTree(value, schema, true);
   // V32-M1: absent stays absent, which means no images.
   const images =
     schema.images === 'read' && Object.hasOwn(value, 'images')
@@ -3047,6 +3079,7 @@ function readDocumentV8(value: Record<string, unknown>, schema: Schema): Documen
     ...(colorStyles === undefined ? {} : { colorStyles }),
     ...(textStyles === undefined ? {} : { textStyles }),
     ...(effectStyles === undefined ? {} : { effectStyles }),
+    ...(gridStyles === undefined ? {} : { gridStyles }),
     ...(variables === undefined ? {} : { variables }),
     pages,
     nodes,
@@ -3184,11 +3217,11 @@ function compareKeys(left: string, right: string): number {
  * `validateFragmentTree`.
  */
 function readTree(value: Record<string, unknown>, schema: Schema, references: boolean): Tree {
-  // V39-S1, S2, V81-S1 and V88-S1: a v8 document (not a fragment) may add its tables.
+  // V39-S1, S2, V81-S1, V88-S1 and V138-C-S1: a v8 document (not a fragment) may add its tables.
   const optional =
     schema.tables === 'read' && references && isPlainObject(value)
-      ? (['colorStyles', 'textStyles', 'effectStyles', 'variables'] as const).filter((key) =>
-          Object.hasOwn(value, key),
+      ? (['colorStyles', 'textStyles', 'effectStyles', 'gridStyles', 'variables'] as const).filter(
+          (key) => Object.hasOwn(value, key),
         )
       : [];
   // V32-M1: a v8 document may carry `images`, which `readDocumentV8` reads.
@@ -3383,12 +3416,18 @@ function readTree(value: Record<string, unknown>, schema: Schema, references: bo
     }
   }
   if (schema.tables !== 'read' || !references) return { id, pages, nodes };
-  const { colorStyles, textStyles, effectStyles, variables } = readTables(record, id, pages, nodes);
+  const { colorStyles, textStyles, effectStyles, gridStyles, variables } = readTables(
+    record,
+    id,
+    pages,
+    nodes,
+  );
   return {
     id,
     ...(colorStyles === undefined ? {} : { colorStyles }),
     ...(textStyles === undefined ? {} : { textStyles }),
     ...(effectStyles === undefined ? {} : { effectStyles }),
+    ...(gridStyles === undefined ? {} : { gridStyles }),
     ...(variables === undefined ? {} : { variables }),
     pages,
     nodes,
@@ -3455,6 +3494,9 @@ function readTables(
   const effectStyles = Object.hasOwn(record, 'effectStyles')
     ? readEffectStyles(record.effectStyles, ['effectStyles'])
     : undefined;
+  const gridStyles = Object.hasOwn(record, 'gridStyles')
+    ? readGridStyles(record.gridStyles, ['gridStyles'])
+    : undefined;
   const variables = Object.hasOwn(record, 'variables')
     ? readVariables(record.variables, ['variables'])
     : undefined;
@@ -3468,6 +3510,7 @@ function readTables(
   colorStyles?.forEach((style, index) => claim(style.id, ['colorStyles', index, 'id']));
   textStyles?.forEach((style, index) => claim(style.id, ['textStyles', index, 'id']));
   effectStyles?.forEach((style, index) => claim(style.id, ['effectStyles', index, 'id']));
+  gridStyles?.forEach((style, index) => claim(style.id, ['gridStyles', index, 'id']));
   variables?.items.forEach((item, index) => claim(item.id, ['variables', 'items', index, 'id']));
   variables?.modes.forEach((mode, index) => claim(mode.id, ['variables', 'modes', index, 'id']));
   if (variables !== undefined && !variables.modes.some((mode) => mode.id === variables.mode)) {
@@ -3478,6 +3521,7 @@ function readTables(
     ...(colorStyles === undefined ? {} : { colorStyles }),
     ...(textStyles === undefined ? {} : { textStyles }),
     ...(effectStyles === undefined ? {} : { effectStyles }),
+    ...(gridStyles === undefined ? {} : { gridStyles }),
     ...(variables === undefined ? {} : { variables }),
   };
   const keys = Object.keys(nodes).sort(compareUnits);

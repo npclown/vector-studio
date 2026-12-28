@@ -7,7 +7,7 @@ import type { Command, DocumentV8, NodeV8 } from '@vector-studio/react';
 const nodeAt = (document: DocumentV8, id: string): NodeV8 | undefined =>
   Object.hasOwn(document.nodes, id) ? document.nodes[id] : undefined;
 
-/** The node types that may have a mode of their own (V138-B-S1). */
+/** The node types that may have a mode of their own (V138-B-S1), as `isModeHolder` of `model`. */
 const holdsMode = (node: NodeV8) =>
   node.type === 'frame' || node.type === 'symbol' || node.type === 'instance';
 
@@ -16,7 +16,7 @@ export const ownMode = (node: NodeV8 | undefined): string | undefined =>
   node !== undefined && 'variableMode' in node ? node.variableMode : undefined;
 
 /**
- * V138-B-S2: the effective mode of node `id`: its own, else that of its nearest ancestor with one,
+ * V138-B-S2, as `variableModes` of `model`: the effective mode of node `id`: its own, else that of its nearest ancestor with one,
  * else the document's active one. `inside` ends the walk at a component's root, for a layer that an
  * instance shows with that root in `rootMode` (V138-B-X1).
  */

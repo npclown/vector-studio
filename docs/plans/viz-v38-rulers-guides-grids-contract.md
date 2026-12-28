@@ -2,6 +2,8 @@
 
 Status: APPROVED r3 2026-11-12, Full tier. Visualization-track item [V-38](d9-visualization-track.md#status-index). Requested by the user on 2026-11-12 (item 8 of the Figma gap list in the thread "Compare Vector Studio with Figma, Illustrator, Excalidraw"; the user asked for items 1 to 10). It adds rulers, page guides and frame layout grids to [requirements, editing behavior](../requirements.md#editing-behavior). Questions V38-Q1 to V38-Q7 (section 8) are adopted as recommended under the user's standing instruction of 2026-10-24 (추천안 자동 채택, recommended option auto-adopted).
 
+Amended 2026-12-28 by [V-138](viz-v138-variable-aliases-frame-modes-grid-styles-contract.md), part C: a frame's or component's grids can be bound to a grid style. The Layout grid section starts with the row "Grid style" (U1), and `detachInstances` gives the frame the component's binding with its grids (S2).
+
 It changes `model` (two optional fields of schema v8), `editor-core` (one document command, a `setNodeProps` key, two session flags, two keymap actions, snapping to guides and grid lines, a layout-grid geometry helper), `ui` (a Layout grid section of the property panel) and next-host (rulers, guide dragging, the guide and grid overlay, two toggle buttons). It changes no scene contract or renderer: rulers, guides and grids are host overlay, never drawn by the renderer and never exported (V-30). It amends the MVP M2 contract, sections 4.2 (snapping) and 7 (default keymap).
 
 ## 1. What a user can do (Figma)

@@ -159,6 +159,7 @@ export type {
   DropShadowEffect,
   Effect,
   EffectStyle,
+  GridStyle,
   BandLayoutGrid,
   Guide,
   LayoutGrid,

@@ -172,6 +172,30 @@ test('V138-A10 a frame has a variable mode of its own', async ({ page }) => {
   await undo();
   await shows(RED, BLUE);
 
+  // A colour edit of the instance's layer keeps the stroke width shown there, not the component's.
+  const [wide] = await run(page, {
+    type: 'createVariable',
+    name: 'Wide',
+    kind: 'number',
+    value: 2,
+  });
+  await run(page, { type: 'updateVariable', id: wide!, values: { [second]: 6 } });
+  for (const [key, variable] of [
+    ['stroke', items[0]!.id],
+    ['strokeWidth', wide!],
+  ] as const) {
+    await run(page, { type: 'bindProperty', ids: [source], key, ref: { variable } });
+  }
+  await select(page, [instance!]);
+  await page.getByTestId(`instance-layer-${source}`).click();
+  const stroke = page.getByLabel('Layer stroke colour', { exact: true });
+  await stroke.fill('#00ff00');
+  await step(() => stroke.press('Enter'));
+  expect((await docOf(page)).nodes[instance!]).toMatchObject({
+    overrides: { [source]: { stroke: { width: 6, color: { r: 0, g: 1, b: 0, a: 1 } } } },
+  });
+  await shows(RED, BLUE);
+
   // A rectangle dragged in from the page takes the mode, and undo gives it back.
   const canvas = (await page.locator('[data-testid="canvas-host"] canvas').boundingBox())!;
   const from = plus(plus(canvas, LOOSE), MIDDLE);

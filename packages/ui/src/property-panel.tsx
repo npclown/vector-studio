@@ -29,7 +29,6 @@ import {
   type ReactNode,
 } from 'react';
 import {
-  colorHex,
   fillPaintOf,
   isImagePaint,
   leadGradient,
@@ -60,27 +59,8 @@ import {
   isMaskSource,
 } from './effects-model.js';
 import { shortcutFor, withShortcut } from './editor-toolbar-model.js';
-import {
-  GRID_ALIGNS,
-  GRID_ALIGN_NAMES,
-  GRID_NUMBER_LABELS,
-  GRID_TYPES,
-  GRID_TYPE_NAMES,
-  addGridCommand,
-  gridAlignCommand,
-  gridColorCommand,
-  gridNumberCommand,
-  gridNumberKeys,
-  gridNumberRule,
-  gridNumberText,
-  gridOpacityCommand,
-  gridOpacityText,
-  gridTypeCommand,
-  layoutGridTarget,
-  removeGridCommand,
-  toggleGridCommand,
-  type GridHolder,
-} from './layout-grid-model.js';
+import { GridAddButtons, GridRowFields } from './layout-grid-fields.js';
+import { layoutGridTarget, type GridHolder } from './layout-grid-model.js';
 import {
   ALIGN_LABELS,
   COUNTER_ALIGNS,
@@ -117,11 +97,9 @@ import { ColorWell, Swatches, textEditButton } from './color-controls.js';
 import {
   Captioned,
   Choice,
-  ColourPair,
   FieldOwner,
   FIELDS_STYLE,
   MENU_STYLE,
-  NARROW_FIELD,
   Row,
   ROW_STYLE,
   Section,
@@ -239,6 +217,7 @@ import { keysAbove, shownPaint } from './nested-layers.js';
 import { RowBinding, type Binder, type BindRun } from './style-controls.js';
 import {
   bindingState,
+  createGridStyleCommand,
   effectStyleActions,
   tablesOfDocument,
   textStyleActions,
@@ -2000,117 +1979,28 @@ function VariantSections({
 /**
  * V-38 (contract, V38-U1): the layout grids of one selected frame or symbol: add a grid, columns
  * or rows, and per grid a visible checkbox, type, colour, opacity, its numbers and remove; each
- * edit is one `setNodeProps` of the whole list.
+ * edit is one `setNodeProps` of the whole list. V138-C-U1: the `Grid style` row comes first.
  */
-function LayoutGridSection({ node, run }: { node: GridHolder; run: Run }) {
-  const grids = node.layoutGrids ?? [];
-  const send = (command: Command | null) => command !== null && run(command);
+function LayoutGridSection({ node, run, binder }: { node: GridHolder; run: Run; binder: Binder }) {
   return (
     <Section legend="Layout grid">
       <Row>
-        {GRID_TYPES.map((type) => (
-          <button
-            key={type}
-            type="button"
-            data-testid={`layout-grid-add-${type}`}
-            onClick={() => void run(addGridCommand(node, type))}
-          >
-            + {type === 'grid' ? 'Grid' : type === 'columns' ? 'Columns' : 'Rows'}
-          </button>
-        ))}
+        <span aria-hidden="true" style={{ fontSize: 11, opacity: 0.7 }}>
+          Grid style
+        </span>
+        <RowBinding
+          binder={binder}
+          nodes={[node]}
+          bindingKey="gridStyle"
+          label="Grid style"
+          testId="grid-style"
+          create={createGridStyleCommand(binder.tables, node)}
+        />
       </Row>
-      {grids.map((grid, index) => {
-        const name = `Layout grid ${index + 1}`;
-        const identity = `${node.id} ${index} ${JSON.stringify(grid)}`;
-        const colour = colorHex(grid.color);
-        return (
-          <div
-            key={index}
-            role="group"
-            aria-label={name}
-            data-testid={`layout-grid-${index}`}
-            data-type={grid.type}
-            style={FIELDS_STYLE}
-          >
-            <input
-              type="checkbox"
-              aria-label={`${name} visible`}
-              data-testid={`layout-grid-${index}-visible`}
-              checked={grid.visible}
-              onChange={() => void send(toggleGridCommand(node, index))}
-            />
-            <Choice
-              label={`${name} type`}
-              caption="Type"
-              names={GRID_TYPE_NAMES}
-              width={NARROW_FIELD}
-              value={grid.type}
-              options={GRID_TYPES}
-              onChange={(type) => void send(gridTypeCommand(node, index, type))}
-            />
-            {grid.type !== 'grid' && (
-              <Choice
-                label={`${name} alignment`}
-                caption="Alignment"
-                names={GRID_ALIGN_NAMES[grid.type]}
-                width={NARROW_FIELD}
-                value={grid.align}
-                options={GRID_ALIGNS}
-                onChange={(align) => void send(gridAlignCommand(node, index, align))}
-              />
-            )}
-            {gridNumberKeys(grid).map((key) => (
-              <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                <span aria-hidden="true" style={{ opacity: 0.6 }}>
-                  {GRID_NUMBER_LABELS[key]}
-                </span>
-                <TextField
-                  identity={identity}
-                  label={`${name} ${GRID_NUMBER_LABELS[key].toLowerCase()}`}
-                  number={gridNumberRule(grid, key)}
-                  value={gridNumberText(grid, key)}
-                  commit={(text) => send(gridNumberCommand(node, index, key, text))}
-                />
-              </label>
-            ))}
-            <ColourPair>
-              <TextField
-                identity={identity}
-                label={`${name} colour`}
-                caption="Colour"
-                width={72}
-                value={colour}
-                commit={(hex) => send(gridColorCommand(node, index, hex))}
-              />
-              <ColorWell
-                label={`${name} colour picker`}
-                testId={`layout-grid-${index}-colour-picker`}
-                value={colour}
-                commit={(hex) => send(gridColorCommand(node, index, hex))}
-              />
-            </ColourPair>
-            <TextField
-              identity={identity}
-              label={`${name} opacity`}
-              number={NUMBERS.opacity}
-              caption="Opacity"
-              suffix="%"
-              width={NARROW_FIELD}
-              value={gridOpacityText(grid)}
-              commit={(text) => send(gridOpacityCommand(node, index, text))}
-            />
-            <button
-              type="button"
-              aria-label={`Remove ${name}`}
-              title={`Remove ${name.toLowerCase()}`}
-              data-testid={`layout-grid-${index}-remove`}
-              onClick={() => void run(removeGridCommand(node, index))}
-            >
-              −
-            </button>
-          </div>
-        );
-      })}
+      <GridAddButtons node={node} run={run} />
+      {(node.layoutGrids ?? []).map((grid, index) => (
+        <GridRowFields key={index} node={node} grid={grid} index={index} run={run} />
+      ))}
     </Section>
   );
 }
@@ -2368,7 +2258,9 @@ export function PropertySections() {
           run={run}
           binder={{ tables, run: bindRun }}
         />
-        {gridHolder !== null && <LayoutGridSection node={gridHolder} run={run} />}
+        {gridHolder !== null && (
+          <LayoutGridSection node={gridHolder} run={run} binder={{ tables, run: bindRun }} />
+        )}
         <BooleanSection document={document} selection={selection} keymap={keymap} run={run} />
         <PathSection document={document} selection={selection} keymap={keymap} bindRun={bindRun} />
         <SymbolSection

@@ -254,6 +254,30 @@ describe('V138 a colour edit of a layer of an instance', () => {
       withModes({ db: 'light', ls: 'dark' }),
       withModes({ c: 'dark', ds: 'light' }, 'light', { dot: wide }),
     ];
+    // Other components inside, and colours of their own at two levels.
+    const mixed = editorOf(documents[2]!);
+    const override = (id: string, key: readonly string[], props: object) =>
+      step(mixed, { type: 'setInstanceOverride', id, node: overridePath(key), props });
+    const [plain] = step(mixed, {
+      type: 'createRectangle',
+      frame: box(900, 900, 30, 30),
+      fill: green,
+      stroke: border(green, 3) as never,
+    });
+    for (const [key, variable] of [
+      ['fill', 'ink'],
+      ['stroke', 'line'],
+      ['strokeWidth', 'wide'],
+    ] as const) {
+      step(mixed, { type: 'bindProperty', ids: [plain!], key, ref: { variable } });
+    }
+    const [other] = step(mixed, { type: 'createSymbol', ids: [plain!] });
+    override('ls', ['c'], { symbol: 'button' });
+    override('ds', ['c', 'b'], { symbol: other! });
+    override('ls', ['c', 'dot'], { stroke: border(pink, 5) });
+    override('ds', ['c', 'bd', 'dot'], { fills: fills(pink) });
+    override('bd', ['dot'], { stroke: border(red, 7) });
+    documents.push(documentOf(mixed));
     let compared = 0;
     let differ = 0;
     for (const document of documents) {
