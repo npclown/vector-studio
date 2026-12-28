@@ -20,7 +20,7 @@ The first review (NOT READY) found that a text typed in the picker and a press i
 
 The merge of main at d10aa1c4 (V-146 U2, the "Layer" section and the corner rows) conflicted in one import line of `appearance-panel.tsx`. On the merged tree typecheck, lint of the UI package and build passed, the panel's unit files 697 of 697, and v149 15, v77 3, v146-panel-layout 12, v62 6, v99 3 and v57 21.
 
-Pictures, looked at: [the picker of a fill](picker-fill.png), [the HSB fields](picker-hsb.png), [the picker of a text colour](picker-text.png). A12's third picture, a gradient stop, comes with U2, whose well it is. Headless screenshots show the canvas itself empty.
+Pictures, looked at, from Chrome on the main PC at 89d2d0ec: [the picker of a fill](picker-fill.png), [the HSB fields](picker-hsb.png), [the picker of a text colour](picker-text.png). A12's third picture, a gradient stop, comes with U2, whose well it is.
 
 ## Where U1 differs from the contract's words
 
@@ -46,7 +46,7 @@ Headed Chrome and Edge, 2026-12-29 (KST), PC on its lock screen, port 4196, 4 wo
 | 630477f6 | v149 15, v77 3, v39 11, v57 21, v92 10, v99 3, v91 4, v85 3, v62 5, v133 4, v146-panel-layout 4, m4 5, m8 18 | 212 of 212 |
 | 757ee102, with V-146 U2 | v146-panel-layout 6, v149 15, v62 5 | 52 of 52 |
 
-The pictures of 757ee102 showed a complete picker but an empty canvas: the test took them before a fresh page's first drawing. It now waits for the layer's colour on the canvas; in the cloud the fill and the text then showed, with the picker open.
+The pictures of 757ee102 showed a complete picker but an empty canvas: the test took them before a fresh page's first drawing. It now waits for the layer's colour on the canvas; at 89d2d0ec, in the cloud and in Chrome and Edge on the PC, the fill and the text show with the picker open. The black page in them is the default page background (V41-Q5).
 
 The merge of main at 230f4c08 (V-148, spacing handles) after those runs conflicted in the track table only and changed no code of the panel. It was checked in the cloud, not by another headed run: typecheck, lint, boundaries and build passed, v149 15, v148 4, v146-panel-layout 12, v57 21 and 389 unit tests of the panel, V-148 and the public API.
 
