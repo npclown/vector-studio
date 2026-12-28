@@ -129,6 +129,6 @@ Suites run: `v146-panel-layout`, `v62-panel-names`, `v149-colour-picker`, `v133-
 
 Tests changed, by section 8's rule: `v146-panel-order` (the place of a fill's buttons, and no move buttons for a single fill), `m8-u5-ui-property` (the section and the `aside` differ by the same rule). `v62-panel-aside.test.ts` (A3) and `controls.json` are unchanged. A6 also takes two fills with two strokes, and a bound fill with a bound stroke width.
 
-`v69-font-list` skipped one test and `v149-colour-picker` its screenshots, which need an option.
+Skipped there: the test of `v69-font-list` that needs a desktop browser's real font list, and the screenshots of `v149-colour-picker`, which need an option.
 
 Hand checks: no step of V-138, V-147, V-134, V-133, V-122, V-115, V-69 or V-149 names a place that moved.
