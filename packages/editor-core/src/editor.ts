@@ -3447,6 +3447,7 @@ class EditorCore implements Editor {
     const base = this.gestureState?.base;
     if (base === undefined) return null;
     const { drawing } = this;
+    this.drawing = [];
     const result = applyEdit(base, command, {
       ...this.context(false),
       activePage: this.basePage(),

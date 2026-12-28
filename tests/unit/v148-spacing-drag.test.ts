@@ -188,9 +188,9 @@ describe('V148-A02 the press', () => {
     expect(gapPoint(target, 0)).toEqual(at(120, 200));
     const before = doc(target);
     // Seven pixels below the edge there is only the layer `under`; no spacing drag starts.
-    send(target, 'pointerdown', at(130, 207));
+    send(target, 'pointerdown', at(120, 207));
     expect(spacing(target)?.drag ?? null).toBeNull();
-    send(target, 'pointerup', at(130, 207));
+    send(target, 'pointerup', at(120, 207));
     expect(selected(target)).toEqual(['under']);
     // On the edge the press is a resize's, and a click there changes nothing and ends.
     select(target, 'f');
@@ -229,6 +229,65 @@ describe('V148-A02 the press', () => {
     drag(out, [at(222, 118), at(242, 118)]);
     expect(gapOf(out)).toBe(40);
     expect(boxOf(out, 'beside')).toEqual([230, 90, 60, 60]);
+  });
+
+  it('starts a marquee or a rotation at the place of a space outside the frame', () => {
+    // The space is from 200 to 220, its middle at (210, 105): outside the box, near its corner.
+    const nodes = (gap: number) =>
+      stack(
+        100,
+        100,
+        { gap },
+        parts([
+          [100, 10],
+          [80, 10],
+        ]),
+      );
+    const turned = laid(nodes(20));
+    expect(spacing(turned)!.gaps).toEqual([]);
+    drag(turned, [at(210, 105), at(210, 135)]);
+    expect(doc(turned).nodes.f!.rotation).not.toBe(0);
+    expect(gapOf(turned)).toBe(20);
+    // With a gap of 80 the middle, (240, 105), is beyond the rotate zone.
+    const wide = laid(nodes(80));
+    expect(spacing(wide)!.gaps).toEqual([]);
+    const before = doc(wide);
+    send(wide, 'pointerdown', at(240, 105));
+    send(wide, 'pointermove', at(260, 125));
+    expect(JSON.stringify(wide.query({ type: 'overlay' }))).toContain('"kind":"marquee"');
+    expect(spacing(wide)?.drag ?? null).toBeNull();
+    send(wide, 'pointerup', at(260, 125));
+    expect(doc(wide)).toBe(before);
+    expect(depth(wide)).toBe(0);
+  });
+
+  it('takes no handle with the scale tool', () => {
+    const target = laid(row({}, WHITE));
+    ok(target, { type: 'setTool', tool: 'scale' });
+    drag(target, [at(125, 200), at(145, 210)]);
+    expect(paddingOf(target)).toEqual([20, 30, 40, 50]);
+    expect(boxOf(target, 'f')).toEqual([120, 110, 300, 200]);
+  });
+
+  it('names the sides of keys that changed without a movement', () => {
+    const target = laid(row());
+    const from = paddingPoint(target, 3);
+    send(target, 'pointerdown', from);
+    send(target, 'pointermove', from, alt);
+    expect([...spacing(target)!.drag!.sides].sort()).toEqual([1, 3]);
+    send(target, 'pointerup', from);
+    expect(depth(target)).toBe(0);
+  });
+
+  it('changes a gap that is not whole only from half a unit on', () => {
+    const target = laid(row({ gap: 40.4 }));
+    const from = gapPoint(target, 0);
+    send(target, 'pointerdown', from);
+    send(target, 'pointermove', plus(from, 10, 0));
+    expect(gapOf(target)).toBe(50);
+    send(target, 'pointermove', plus(from, 0.4, 0));
+    expect(doc(target)).toBe(committed(target));
+    send(target, 'pointerup', from);
   });
 });
 

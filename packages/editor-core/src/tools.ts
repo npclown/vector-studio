@@ -2579,7 +2579,8 @@ export function createSelectTool(
     }
     const dx = event.point.x - state.start.x;
     const dy = event.point.y - state.start.y;
-    if (!state.moved && dx === 0 && dy === 0) return;
+    // V148-H4: a spacing drag still tells the editor of keys that changed at the press point.
+    if (!state.moved && dx === 0 && dy === 0 && state.kind !== 'spacing') return;
     if (
       !state.moved &&
       // V107-T4, V131-H4, V148-T2: nor does a corner radius, arc or spacing handle change anything
