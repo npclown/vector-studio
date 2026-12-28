@@ -16,9 +16,9 @@ export const ownMode = (node: NodeV8 | undefined): string | undefined =>
   node !== undefined && 'variableMode' in node ? node.variableMode : undefined;
 
 /**
- * V138-B-S2, as `variableModes` of `model`: the effective mode of node `id`: its own, else that of its nearest ancestor with one,
- * else the document's active one. `inside` ends the walk at a component's root, for a layer that an
- * instance shows with that root in `rootMode` (V138-B-X1).
+ * V138-B-S2, as `variableModes` of `model`: the effective mode of node `id`, which is its own, else
+ * that of its nearest ancestor with one, else the document's active one. `inside` ends the walk at a
+ * component's root, for a layer that an instance shows with that root in `rootMode` (V138-B-X1).
  */
 export function modeOf(
   document: DocumentV8,
