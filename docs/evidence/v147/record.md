@@ -20,3 +20,20 @@ Before the reviews' changes, turning off each of these rules failed a test: the 
 A06 is tested with this build's own reader held to revision 13. The reviewer also gave a document of revision 14 to the model built from main before this unit: `document.newer-version` at `/formatRevision`.
 
 Documents without the eight keys, against `editor-core` of main 5c6a8982, in random gestures of resizes, moves, modes and variable updates with paint bindings (once, outside the repository): 3 of 24,000 gestures of three updates and 9 of 12,000 of six ended differently. Most keep a hug or fill size that main drops, or a place that main maps twice, when a layer goes back to an earlier state of the gesture; not every case was judged. Reviews 2 and 3 found no difference in single commands and none in gestures of resizes alone.
+
+## U1, main PC, headed Chrome and Edge, 2026-12-29 02:08 to 02:14 KST
+
+At edac3de4, port 4196, 4 workers, `--trace off`, the usual `M8_N3_BASELINE`; 72 of 74 passed. The PC stood on the Windows lock screen during every run, the time budget test of M8 included.
+
+| Suite | Result |
+| --- | --- |
+| `test:v34-next-host` | 2 passed |
+| `test:v39-styles` | 22 passed |
+| `test:v122-component-properties` | 4 passed |
+| `test:v125-layout-components` | 6 passed |
+| `test:m8-next-host` | 36 passed |
+| `test:v122-nested-instances` | 2 passed, 2 FAILED, the same on a repeat |
+
+The failure is V122-A16 in both browsers: after Ctrl+V the selection does not change (line 136), so the steps after it did not run. It fails the same way at d1f5ff5f, which is main 5c6a8982 with tests and documents only and so has none of this unit. The likely cause is the lock screen, on which Windows refuses the clipboard; that is inferred, not proven.
+
+V122-A16 is therefore UNVERIFIED in headed Chrome and Edge for this unit, and a run on the unlocked PC is owed. In the cloud container, at the same head, headless Chromium with SwiftShader and `pnpm build:kernel` (2026-12-29 KST): `test:v122-nested-instances` 2 passed, V122-A16 included with its paste and its pictures; `test:m2-next-host` 6 passed, copy, cut and paste through the system clipboard included.
