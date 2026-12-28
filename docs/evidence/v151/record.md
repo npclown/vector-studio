@@ -14,10 +14,18 @@ Linux container, no GPU, Node 24.22.1, base main 14e099d4 (the contract, [#770](
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | CI | passed |
 | `test:m2-next-host`, headless Chromium with SwiftShader, with one press of `Ctrl+Alt+Shift+T` | A06 | 6 passed; the chord reaches the page and is consumed there |
 | `test:v94-shortcuts`, `test:v98-command-search`, `test:m8-next-host`, headless | the action in the lists | 6, 10 and 18 passed |
-| `test:m2-next-host` in headed Chrome and Edge | A06 | NOT RUN yet |
+| `test:m2-next-host` in headed Chrome and Edge | A06 | the chord test passed in both on the main PC, see below |
 
 ## Review, 2026-12-29 KST
 
 Independent reviewer at 67c7c84b: READY WITH FOLLOW-UPS, no defect in the product code. Its probes on the real editor (400 random documents with rotated layers, groups, rotated frames, a boolean and a curve) agreed with C2 written a second time. Four should-fix, all in the tests and this record, are applied: a layer inside a later column's extent is now a case of A01 (the first version of this record wrongly said that it cannot occur); both random tests compare the bands with R1 written out again (before, one did, though the record said both); A02 tidies every case of A01 with more than one cell and the rotated layer, line, group, curve and boolean; and the auto layout case of A04 has a real move that the layout takes back, and a drop that changes the order. Of three nits one is applied (the random coordinates stay within ±100,000). Not applied: a command on children of an auto layout frame whose move the layout takes back still records a step, as `alignNodes` does; and the test for `-0` may not be able to fail.
 
 Not checked by the review: headed browsers, instances and texts as roots, and `spaceNodes` on groups, paths and booleans by themselves.
+
+After the review the branch took main e5124d2b (V-149 U2). There 29 unit files (V-151, M2, M8, V-94, V-98, V-131 random, V-149; 1,096 tests), `lint`, `typecheck`, `pnpm build` and `test:m2-next-host` (headless, 6) passed.
+
+## Main PC, headed, 2026-12-29 08:42 to 08:44 KST
+
+`test:m2-next-host` at 4982dfb5, reported by the session that ran it: 5 of 6 in Chrome and 5 of 6 in Edge, the same when repeated once. The PC was on the Windows lock screen. The suite's own port 4178, 4 workers, `--trace off`.
+
+"M2-A13 section 7: every default chord reaches the editor", which presses `Ctrl+Alt+Shift+T`, passed in both browsers both times, so A06 is met. The failure in each browser is "M2-A13: copy, cut and paste through the system clipboard", which needs an unlocked PC; it passes headless in the cloud. **Owed:** that test headed at main on the unlocked PC.
