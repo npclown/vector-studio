@@ -17,6 +17,7 @@ import {
   roundAlpha,
   type Rgb,
 } from '../../packages/ui/src/colour-math.js';
+import { parsePercent } from '../../packages/ui/src/fill-model.js';
 import { NUMBERS, stepNumber } from '../../packages/ui/src/number-input.js';
 import { pickerPlacement } from '../../packages/ui/src/picker-host.js';
 import { markupOf, ORDER_CASES } from '../support/v146-panel.js';
@@ -95,6 +96,42 @@ describe('V149-A01 the arithmetic', () => {
     expect(stepNumber(250, 10, NUMBERS.channel)).toBe(255);
     expect(stepNumber(3, -10, NUMBERS.channel)).toBe(0);
     expect(stepNumber(355, 10, NUMBERS.hue)).toBe(360);
+  });
+});
+
+describe('V149-A06 alpha in percent (the cases of V-99)', () => {
+  it.each([
+    ['50', 0.5],
+    ['50%', 0.5],
+    [' 12.5 % ', 0.125],
+    ['0', 0],
+    ['100', 1],
+    ['100.1', null],
+    ['-1', null],
+    ['', null],
+    ['half', null],
+  ])('%j is %s', (typed, alpha) => {
+    expect(parsePercent(typed)).toBe(alpha);
+  });
+
+  it.each([
+    [1, '100'],
+    [0.45, '45'],
+    [0.333, '33.3'],
+    [1 / 3, '33.3333'],
+    [0.07, '7'],
+  ])('a stored %d shows as %s in the panel, and as it is in the aside', (a, shown) => {
+    const build = () => {
+      const target = ORDER_CASES['a rectangle']!();
+      const ids = target.getSnapshot().selection;
+      const fill = { r: 1, g: 0, b: 0, a };
+      expect(target.execute({ type: 'setStyle', ids, style: { fill } }).ok).toBe(true);
+      return target;
+    };
+    const value = (html: string) =>
+      /<input[^>]*aria-label="Fill alpha"[^>]*>/u.exec(html)![0].match(/ value="([^"]*)"/u)![1];
+    expect(value(markupOf(build(), PropertyPanel))).toBe(shown);
+    expect(Number(value(markupOf(build(), AppearancePanel)))).toBeCloseTo(a, 3);
   });
 });
 

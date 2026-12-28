@@ -69,16 +69,22 @@ The same container and tools as U1, on main decb7a98.
 
 The tests found one fault of the product: over two layers whose fills differ, the first write of a drag moves the row of the well, and the picker, which was placed again at every render, went from under the pointer. It is now placed on opening and by the events that P1b names, and not during a drag. The unit suite and the neighbouring suites ran before that fix, `pnpm test:v149-colour-picker`, typecheck, lint of the changed files and the build after it.
 
-Which path each well's command takes in a drag (L2), as `live.spec.ts` checks it: live, one step on release, for the canvas background and grid colour, fills and strokes at any place of their lists, gradient stops of fills, strokes and text, the text colour, effects (also as an instance layer's overrides), layout grids, and the fill and stroke of "Layer overrides". Written once on release: colour styles and colour variables, and every well while a text composition is active.
+Which path each well's command takes in a drag (L2), as `live.spec.ts` checks it: live, one step on release, for the canvas background and grid colour, fills and strokes at any place of their lists, gradient stops of fills, strokes and text, the text colour, effects (also as an instance layer's overrides), layout grids, and the fill and stroke of "Layer overrides". Written once on release: every well of the Local styles panel (colour styles, colour variables, the effects of effect styles and the grids of grid styles), and every well while a text composition is active.
 
 Pictures, looked at, from the cloud: [the picker of a gradient stop](picker-stop.png), which U1 had left for this unit, and [a fill with the alpha bar and HSB fields](picker-alpha.png).
 
 Tests changed besides those section 9 names: V-146's control list (percent alphas, four stop wells), and in U1's spec what U2 changes: the canvas follows before the release, a hex of 8 digits is taken, "Alpha" is a Tab stop.
 
+The independent review of e1fe8337: READY WITH FOLLOW-UPS, nothing blocking. Fixed: an arrow key whose hold something else had ended stayed recorded as held when it came up elsewhere, so a later key did not commit; a drag whose later preview was refused wrote nothing on release, and `ColourPicker` did not tell a host that another value had ended its drag; a window resize or a scroll during a drag was not caught up after it. Added: A06's cases of rounding for the alpha fields, and in A05 the comparison with the row's field for two layers. After the fixes: `pnpm test:v149-colour-picker` 32 passed, its unit file 42 passed, typecheck, lint of the changed files and build passed; the neighbouring suites did not run again in the cloud.
+
+Main PC, headed Chrome and Edge: NOT RUN yet, it follows the review.
+
 ### Where U2 differs from the contract's words
 
 - The least widths of a gradient stop's fields changed: 44 px for the offset and 64 px for the hex text, 56 px each before, so that the row stays on one line with its well and the hex text is whole, also beside a scrollbar of 16 px.
 - P7's `value.alpha` may be left out, and is then null.
+- P3's four decimals hold for an alpha typed or dragged in the picker; the panel's own field stores what is typed, as V-99's does.
+- An alpha change over layers that show one hex and store channels less than one level apart gives all of them the first layer's channels, as the row's field did before.
 - A code that the panel shows for a refused command stays there through a live drag that succeeds, until the next command that is not a drag's.
 
 ### Hand checks of U2

@@ -403,6 +403,17 @@ test('V149-A05 alpha: the bar, the field and one colour with two alphas', async 
   const { well, dialog, area, alphaBar, alpha, swatch } = pickerOf(page, 'fill-colour-picker');
   await expect(well).toHaveAttribute('aria-description', '#800000, mixed alpha');
   await expect(field(page, 'Fill alpha')).toHaveValue('');
+  // A06: a stored value that only rounds to its text stays when the field is left as it is.
+  await ok(page, { type: 'setStyle', ids: [a], style: { fill: { ...odd, a: 1 / 3 } } });
+  await ok(page, { type: 'setSelection', ids: [a] });
+  const rounded = await snapshot(page);
+  await expect(field(page, 'Fill alpha')).toHaveValue('33.3333');
+  await field(page, 'Fill alpha').click();
+  await field(page, 'Name').click();
+  expect((await snapshot(page)).document).toBe(rounded.document);
+  await ok(page, { type: 'undo' });
+  await ok(page, { type: 'setSelection', ids: [a, b] });
+
   await well.click();
   await expect(alphaBar).toHaveAttribute('aria-valuetext', 'Mixed');
   await expect(alphaBar.locator('.vs-colour-thumb')).toHaveCount(0);
@@ -632,6 +643,18 @@ test('V149-A05 the wells of gradient stops, for one and for two layers', async (
     'aria-description',
     '#0000ff, mixed alpha',
   );
+  // The picker writes what the row's field writes.
+  const base = await snapshot(page);
+  await field(page, 'Stroke stop 1 colour').fill('#0d99ff');
+  await field(page, 'Stroke stop 1 colour').press('Enter');
+  const typed = (await snapshot(page)).document;
+  await ok(page, { type: 'undo' });
+  expect((await snapshot(page)).document).toBe(base.document);
+  await both.well.click();
+  await both.swatch('#0d99ff').click();
+  await expect.poll(async () => (await snapshot(page)).document).toBe(typed);
+  await page.keyboard.press('Escape');
+  await ok(page, { type: 'undo' });
   for (const way of ['drag', 'key'] as const) {
     const before = await snapshot(page);
     await both.well.click();
@@ -724,4 +747,84 @@ test('V149-A09 undo goes on by the keyboard after one has taken the well away', 
   await page.keyboard.press('Control+Shift+z');
   await expect.poll(() => steps(page)).toBe(start - 1);
   expect(errors).toEqual([]);
+});
+
+test('V149-A03 a key whose hold something else ended does not stay held', async ({ page }) => {
+  await open(page);
+  const id = await rectangle(page);
+  const { well, area } = pickerOf(page, 'fill-colour-picker');
+  await well.click();
+  await page.keyboard.down('ArrowDown');
+  await ok(page, { type: 'setNodeProps', id, props: { name: 'Other' } });
+  // The window loses the focus, and the key comes up elsewhere.
+  await area.evaluate((e: HTMLElement) => {
+    e.blur();
+    window.addEventListener('keyup', (event) => event.stopImmediatePropagation(), {
+      capture: true,
+      once: true,
+    });
+  });
+  await page.keyboard.up('ArrowDown');
+  await area.focus();
+  const start = await steps(page);
+  await page.keyboard.press('ArrowDown');
+  expect(await steps(page)).toBe(start + 1);
+  await page.keyboard.press('ArrowLeft');
+  expect(await steps(page)).toBe(start + 2);
+});
+
+test('V149-A04 a preview that is refused later leaves the write to the release', async ({
+  page,
+}) => {
+  await open(page);
+  const id = await rectangle(page);
+  const { well, area, hex } = pickerOf(page, 'fill-colour-picker');
+  await well.click();
+  const start = await steps(page);
+  // The first gesture takes only colours with a brightness above one half.
+  await page.evaluate(() => {
+    const { editor } = (window as unknown as { __p5Host: Hook }).__p5Host;
+    const begin = editor.beginGesture.bind(editor);
+    editor.beginGesture = () => {
+      editor.beginGesture = begin;
+      const gesture = begin()!;
+      return {
+        get active() {
+          return gesture.active;
+        },
+        update: (command) =>
+          JSON.stringify(command).includes('"r":0.50196')
+            ? ({ ok: false, code: 'editor.invalid-command', path: '' } as never)
+            : gesture.update(command),
+        commit: () => gesture.commit(),
+        cancel: () => gesture.cancel(),
+      };
+    };
+  });
+  await page.mouse.move(...(await at(area, 0.8, 0.2)));
+  await page.mouse.down();
+  await expect.poll(() => fillOf(page, id)).toBe('#cc2929');
+  await page.mouse.move(...(await at(area, 0.5, 0.5)));
+  await expect.poll(() => fillOf(page, id)).toBe('#ff0000');
+  await expect(hex).toHaveValue('#804040');
+  await page.mouse.up();
+  await expect.poll(() => fillOf(page, id)).toBe('#804040');
+  expect(await steps(page)).toBe(start + 1);
+  // The next drag is live again.
+  await hold(page, area, [0.5, 0.4], [0, 0.4]);
+  await expect.poll(() => fillOf(page, id)).toBe('#999999');
+  await page.mouse.up();
+  expect(await steps(page)).toBe(start + 2);
+});
+
+test('V149-A03 a resize during a held key is caught up after it', async ({ page }) => {
+  await open(page);
+  await rectangle(page);
+  const { well, dialog, area } = pickerOf(page, 'fill-colour-picker');
+  await well.click();
+  await expect(area).toBeFocused();
+  await page.keyboard.down('ArrowDown');
+  await page.setViewportSize({ width: 900, height: 500 });
+  await page.keyboard.up('ArrowDown');
+  await expect(dialog).toBeInViewport({ ratio: 1 });
 });

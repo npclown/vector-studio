@@ -646,7 +646,6 @@ export function GradientControls({
   command,
   run,
   place = '',
-  onOpen,
   identity,
   disabled = false,
   onLeaveTextEdit,
@@ -661,8 +660,6 @@ export function GradientControls({
   run: (command: Command | null) => boolean;
   /** What the gradient belongs to, for an open picker of a stop (V149-P6). */
   place?: string;
-  /** As `ColorWell`'s, for the stops' wells. */
-  onOpen?: () => void;
   /** As `TextField`'s, for every field. */
   identity?: string;
   disabled?: boolean;
@@ -737,7 +734,6 @@ export function GradientControls({
                   {...(onLeaveTextEdit === undefined
                     ? {}
                     : { textEdit: { onLeave: onLeaveTextEdit } })}
-                  {...(onOpen === undefined ? {} : { onOpen })}
                   command={(change: ColourChange) => {
                     const color = changedColour(change, stop.color);
                     return color === null ? null : command(withStop(lead, index, { color }));

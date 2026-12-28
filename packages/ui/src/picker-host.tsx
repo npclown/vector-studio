@@ -185,9 +185,16 @@ type Writes = Readonly<{
 /**
  * The writes of an open picker. `well` gives the well of the last render. A drag runs in a gesture of
  * its own, one update for each frame, so the canvas follows it (L1); where that cannot be, its
- * release writes once (L2). `onLost` is called when something else ended the drag (L4).
+ * release writes once (L2). `onLost` is called when something else ended the drag (L4), `onEnd`
+ * after every drag.
  */
-function createWrites(editor: Editor, live: boolean, well: () => Well, onLost: () => void): Writes {
+function createWrites(
+  editor: Editor,
+  live: boolean,
+  well: () => Well,
+  onLost: () => void,
+  onEnd: () => void,
+): Writes {
   type Drag = {
     /** Null on the path without a live preview. */
     gesture: EditorGesture | null;
@@ -248,6 +255,7 @@ function createWrites(editor: Editor, live: boolean, well: () => Well, onLost: (
     drag = null;
     cancelAnimationFrame(at.frame);
     at.unsubscribe();
+    onEnd();
   };
   const write = (change: ColourChange) => {
     const command = well().command(change);
@@ -321,6 +329,8 @@ function PickerDialog({ well, live, close }: { well: Well; live: boolean; close:
   // P1b: once here, then by the events below, not when a write moves the well's row: the picker
   // would go from under the pointer of a drag.
   useLayoutEffect(() => latest.current.place(), []);
+  /** A change of the place waits for the end of a drag. */
+  const skipped = useRef(false);
   const [lost, setLost] = useState(0);
   const [writes] = useState(() =>
     createWrites(
@@ -328,6 +338,10 @@ function PickerDialog({ well, live, close }: { well: Well; live: boolean; close:
       live,
       () => latest.current.well,
       () => setLost((count) => count + 1),
+      () => {
+        if (skipped.current) latest.current.place();
+        skipped.current = false;
+      },
     ),
   );
   useLayoutEffect(() => {
@@ -345,7 +359,8 @@ function PickerDialog({ well, live, close }: { well: Well; live: boolean; close:
   useEffect(() => {
     const box = dialog.current!;
     const again = () => {
-      if (!writes.dragging()) latest.current.place();
+      if (writes.dragging()) skipped.current = true;
+      else latest.current.place();
     };
     /** A press outside: focus goes to the well, which commits a typed text or a held key. */
     const press = ({ target }: PointerEvent) => {

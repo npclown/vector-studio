@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -47,8 +48,8 @@ export type ColourPickerProps = Readonly<{
   /** Whether the colour has an alpha to change: the alpha bar and field, and hex texts of 8 digits. */
   alpha?: boolean;
   /**
-   * The change during a drag or while an arrow key is held. `value` may follow it; a `value` that no
-   * call of the same drag gave ends the drag.
+   * The change during a drag or while an arrow key is held. `value` may follow it; a `value` that is
+   * neither the starting one nor from a call of the same drag ends the drag (`onCancel`).
    */
   onPreview?: (change: ColourChange) => void;
   /**
@@ -311,11 +312,15 @@ export function Picker({
   if (seen.hex !== hex || seen.alpha !== alpha || seen.ended !== ended) {
     setSeen({ hex, alpha, ended });
     // A colour change may also make the alphas one (P3).
+    // So may a refused preview give the start back; the release then writes (V149-L2).
     const own =
       draft !== null &&
       seen.ended === ended &&
-      (seen.hex === hex || (hex !== null && draft.own.has(hex))) &&
-      (seen.alpha === alpha || draft.part !== 'alpha' || (alpha !== null && draft.own.has(alpha)));
+      (seen.hex === hex || hex === draft.from.hex || (hex !== null && draft.own.has(hex))) &&
+      (seen.alpha === alpha ||
+        draft.part !== 'alpha' ||
+        alpha === draft.from.alpha ||
+        (alpha !== null && draft.own.has(alpha)));
     if (!own) {
       setDraft(null);
       // Not the picker's own write: the colour of the document.
@@ -329,6 +334,20 @@ export function Picker({
   const pressed = useRef<number | null>(null);
   /** The last write that was taken, which the render of an event in progress does not know. */
   const written = useRef<Readonly<{ hsv: Hsv; change: ColourChange }> | null>(null);
+  /** A drag or held key has reported changes and not yet its end. */
+  const previewed = useRef(false);
+  const latestCancel = useRef(onCancel);
+  useLayoutEffect(() => {
+    latestCancel.current = onCancel;
+  });
+  const idle = draft === null;
+  useLayoutEffect(() => {
+    if (!idle) return;
+    held.current.clear();
+    // Another value has ended the drag.
+    if (previewed.current) latestCancel.current?.();
+    previewed.current = false;
+  }, [idle]);
   const [model, setModel] = useState<Model>(lastModel);
   const pickFromScreen = useScreenPick();
 
@@ -359,11 +378,13 @@ export function Picker({
     const change = changeOf(part, next);
     own.add(change.hex ?? change.alpha!);
     setDraft({ ...next, part, from, own });
+    previewed.current = true;
     onPreview?.(change);
   };
   const cancel = () => {
     held.current.clear();
     pressed.current = null;
+    previewed.current = false;
     setDraft(null);
     onCancel?.();
   };
@@ -371,6 +392,7 @@ export function Picker({
   const finish = (next: Shade) => {
     if (draft === null) return;
     held.current.clear();
+    previewed.current = false;
     setDraft(null);
     const change = changeOf(draft.part, next);
     const same =
