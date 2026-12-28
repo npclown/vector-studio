@@ -1,6 +1,6 @@
 # V-144 contract: shortcuts work as soon as the studio opens
 
-Status: contract APPROVED 2026-12-28 (independent review r2 READY WITH FOLLOW-UPS, applied); implemented, in review. Full tier (user-visible behaviour). Visualization-track item [V-144](d9-visualization-track.md#status-index), the first item of the gap audit of 2026-12-28 (coordinator's pick). It extends [V-57](viz-v57-canvas-focus-contract.md), which covers focus after a pointer press.
+Status: contract APPROVED 2026-12-28 (independent review r2 READY WITH FOLLOW-UPS, applied); implemented in [#755](https://github.com/npclown/vector-studio/pull/755). Full tier (user-visible behaviour). Visualization-track item [V-144](d9-visualization-track.md#status-index), the first item of the gap audit of 2026-12-28 (coordinator's pick). It extends [V-57](viz-v57-canvas-focus-contract.md), which covers focus after a pointer press.
 
 ## 1. Cause
 
@@ -74,4 +74,4 @@ A1, A2 and A6 fail without the change, where they expect the canvas to have focu
 - The new cases can fail (same place, each on a changed build): without the hook A1, A2 (both), A4 and A6 fail; without the wait for saved work A2; without O2 A3; without O3 A4; without O4 A6 (the last four from the code review's runs). A5 fails only if `EditorCanvas` itself takes the focus, which was not tried.
 - `pnpm check`'s parts in the same container (2026-12-28): format, lint, typecheck and boundaries pass; unit tests 10,805 passed, 20 skipped.
 - Code review at d166a5c1 (2026-12-28): READY WITH FOLLOW-UPS, no blocking finding. Applied: A5 opens the legacy layout with saved work on, the ring is hidden only when the canvas did get the focus, the checks that focus stays elsewhere wait a moment first, and the record of which cases fail is corrected.
-- Headed Chrome and Edge on the main PC: pending.
+- Headed Chrome and Edge on the main PC at 8ff49642: the result is in the description of [#755](https://github.com/npclown/vector-studio/pull/755), which merges only if it is clean.
