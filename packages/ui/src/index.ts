@@ -341,6 +341,7 @@ export type {
   VariableAlias,
   VariableMode,
   VariableSet,
+  VariableValue,
   ViewportSize,
 } from '@vector-studio/react';
 

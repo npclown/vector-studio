@@ -83,7 +83,7 @@ export function shownNode<T extends NodeV8>(
     const value = resolvedVariableValue({ variables }, ref.variable, mode);
     const held = boundValue(next, key);
     if (value === undefined || held === null || sameBindingValue(held, value)) continue;
-    if (isPaintKey(key) === (typeof value === 'number')) continue;
+    if (isPaintKey(key) !== (typeof value === 'object')) continue;
     // The property has a value, so no default stroke is made.
     next = withBoundValue(next, key, value, () => ({})) ?? next;
   }
@@ -106,7 +106,7 @@ export function followedRuns(
     return runs;
   }
   const value = resolvedVariableValue({ variables }, ref.variable, mode);
-  if (value === undefined || typeof value === 'number') return runs;
+  if (typeof value !== 'object') return runs;
   if (runs.every(({ color }) => sameBindingValue(color, value))) return runs;
   const follows = variables.modes.some(({ id }) => {
     const other = resolvedVariableValue({ variables }, ref.variable, id);

@@ -291,7 +291,7 @@ function variableSet(value: VariableSet): Ordered {
           .map((key) => {
             const entry = item.values[key]!;
             const written =
-              typeof entry === 'number'
+              typeof entry !== 'object'
                 ? entry
                 : isVariableAlias(entry)
                   ? { alias: entry.alias }

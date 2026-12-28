@@ -224,6 +224,9 @@ export function booleanContainer(
   place: Pick<BooleanNode, 'id' | 'parent' | 'frame' | 'children'>,
 ): BooleanNode {
   const paint = repaint(base, { frame: place.frame, rotation: 0 });
+  // V147: the bottom input keeps the variable that hides it; the boolean is shown.
+  const { visible: _visible, ...bindings } = base.bindings ?? {};
+  void _visible;
   return {
     ...place,
     name: BOOLEAN_NAMES[op],
@@ -239,7 +242,7 @@ export function booleanContainer(
     ...strokeFields(nodeStrokes(base).map(paint.stroke)),
     blendMode: base.blendMode === 'passThrough' ? 'normal' : base.blendMode,
     // V39-E4: the bindings too; the draft drops those that no longer hold.
-    ...(base.bindings === undefined ? {} : { bindings: base.bindings }),
+    ...(Object.keys(bindings).length === 0 ? {} : { bindings }),
   };
 }
 

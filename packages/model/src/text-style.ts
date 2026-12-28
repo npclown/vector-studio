@@ -165,6 +165,11 @@ export function withRunTypography(runs: readonly TextRun[], style: RunTypography
   }));
 }
 
+/** The whole text of `runs`. */
+export function textOf(runs: readonly Readonly<{ text: string }>[]): string {
+  return runs.map(({ text }) => text).join('');
+}
+
 /** The number of paragraphs of a text (V70-S4): one more than its LFs. */
 export function paragraphCount(runs: readonly Readonly<{ text: string }>[]): number {
   return runs.reduce((count, { text }) => count + text.split('\n').length - 1, 1);
@@ -175,4 +180,18 @@ export function paragraphsField(
   paragraphs: readonly TextParagraph[] | undefined,
 ): Readonly<{ paragraphs?: readonly TextParagraph[] }> {
   return paragraphs?.some(({ list }) => list !== undefined) === true ? { paragraphs } : {};
+}
+
+/**
+ * `node` with other words: a paragraph of `runs` has the list of the node's at its index, or its
+ * last (V70-S5).
+ */
+export function withRuns(node: TextNodeV8, runs: readonly TextRun[]): TextNodeV8 {
+  const { paragraphs: lists, ...rest } = node;
+  if (lists === undefined) return { ...node, runs };
+  const carried = Array.from(
+    { length: paragraphCount(runs) },
+    (_, index) => lists[Math.min(index, lists.length - 1)]!,
+  );
+  return { ...rest, runs, ...paragraphsField(carried) };
 }
