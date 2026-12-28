@@ -94,7 +94,7 @@ After the trim, bit 7 is exactly G1's region per sample, so R6's covers composit
 
 ## 7. Panel (`ui`)
 
-**V71-U1.** The Stroke section gains a `Stroke position` select with `center`, `inside` and `outside`, in the row with width, cap and join; layers that differ show the mixed state the other selects show. It shows when at least one selected stroked layer takes a position by S3 (custom shapes always do), and it writes to those layers only. V-62 is tidying this panel in parallel; the control follows the labels and layout that are on `main` when U3 is built.
+**V71-U1.** The Stroke section gains a `Stroke position` select with `center`, `inside` and `outside`, in the row with width, cap and join (since V-146 U3 beside the width alone, [V146-R5](viz-v146-panel-order-contract.md#4-rows)); layers that differ show the mixed state the other selects show. It shows when at least one selected stroked layer takes a position by S3 (custom shapes always do), and it writes to those layers only. V-62 is tidying this panel in parallel; the control follows the labels and layout that are on `main` when U3 is built.
 
 ## 8. Acceptance criteria
 

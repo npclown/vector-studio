@@ -33,10 +33,42 @@ function radii(controls: readonly string[], bound: boolean): readonly string[] {
   expect(controls).toHaveLength(6);
   return bound ? [link!, ...fields, variable!] : [link!, variable!, ...fields];
 }
+
+/**
+ * V146-R4 (U3): a fill's move and remove buttons after its type and its style button, the move
+ * buttons only among several fills.
+ */
+function fills(controls: readonly string[]): readonly string[] {
+  const starts = controls.flatMap((line, at) =>
+    /^checkbox "Fill.* visible"/u.test(line) ? at : [],
+  );
+  if (starts.length === 0) return controls;
+  const rows = starts.map((start, at) => controls.slice(start, starts[at + 1]));
+  return [
+    ...controls.slice(0, starts[0]),
+    ...rows.flatMap((row) => {
+      const buttons = row.filter((line) =>
+        /^button "(?:Move|Remove) fill(?: \d+)?(?: up| down)?"/u.test(line),
+      );
+      expect(buttons).toHaveLength(3);
+      const rest = row.filter((line) => !buttons.includes(line));
+      const type = rest.findIndex((line) => /^combobox "Fill.* type"/u.test(line));
+      const after = type + (rest[type + 1]?.startsWith('button "Fill style"') === true ? 2 : 1);
+      const shown = rows.length > 1 ? buttons : buttons.slice(2);
+      return [...rest.slice(0, after), ...shown, ...rest.slice(after)];
+    }),
+  ];
+}
+
 /** The base's section with the order its unit gives its controls. */
 const reordered = (name: string, { legend, controls }: PanelSection): PanelSection => ({
   legend,
-  controls: legend === 'Corner radii' ? radii(controls, name.startsWith('a bound')) : controls,
+  controls:
+    legend === 'Corner radii'
+      ? radii(controls, name.startsWith('a bound'))
+      : legend === 'Fill'
+        ? fills(controls)
+        : controls,
 });
 
 /** The base's sections as U1 orders them, "Name and visibility" at the start of "Layer". */

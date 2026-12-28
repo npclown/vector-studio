@@ -48,7 +48,7 @@ Today a layer has one stroke. This item lets it have up to 16, each with its own
 
 ## 5. Panel (`ui`)
 
-**V86-U1 list.** The Stroke section keeps today's checkbox and controls when every selected layer has at most one stroke, and gains `Add stroke` (`+`). When the selected layers have the same strokes and there are two or more, it shows one group per stroke, top first, labelled `Stroke`, `Stroke 2` and so on, with today's controls (the bottom stroke is therefore the highest number, as with fills) and `Move … up`, `Move … down` and `Remove …`. Style and variable buttons show on the bottom stroke only (S4). When the layers differ and one has two or more, it says "Mixed", and `+` replaces the strokes of all of them with one stroke, the default of shapes, as the Fill section does.
+**V86-U1 list.** The Stroke section keeps today's checkbox and controls when every selected layer has at most one stroke, and gains `Add stroke` (`+`). When the selected layers have the same strokes and there are two or more, it shows one group per stroke, top first, labelled `Stroke`, `Stroke 2` and so on, with today's controls (the bottom stroke is therefore the highest number, as with fills) and `Move … up`, `Move … down` and `Remove …`. Style and variable buttons show on the bottom stroke only (S4). When the layers differ and one has two or more, it says "Mixed", and `+` replaces the strokes of all of them with one stroke, the default of shapes, as the Fill section does. Since V-146 U3 the checkbox and `+` stand on the heading's line ([V146-R5](viz-v146-panel-order-contract.md#4-rows)).
 
 **V86-U2 instance layers.** "Layer overrides" shows "Multiple strokes" in place of the stroke colour field for a layer with two or more, as it does for fills.
 

@@ -103,6 +103,59 @@ Result: 416 of 420 passed. The other four are `m6b-next-host.spec.ts:489` and `:
 
 A7 in both browsers: 0.722 for the rectangle (limit 0.75) and 0.745 for the text (limit 0.80).
 
+## U3 (fill and stroke), cloud, 2026-12-29 KST
+
+The same container kind and base heights as U1; base main b6fb321 (V-149 U1). The suites ran before the merge of main d0883f7, whose changes are outside the changed rows; `v146-panel-layout` and `v62-panel-names` ran again after it.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `pnpm check`, `pnpm build` | A2, A3 | passed after the merge of main d0883f7 (V-147 U2); 11,394 unit tests passed, 20 skipped |
+| `pnpm test:v146-panel-layout`, headless, overlay and classic scrollbar | A6, A8, A13; the lines of R4 and R5 | 16 passed |
+| `pnpm test:v62-panel-names`, headless, classic and overlay scrollbar | A11 | 6 passed; new selections: two gradient fills, and a gradient style bound to the fill and the stroke, with seven names and one or two fills |
+| The suites that reach the changed sections, headless | section 8 | 31 suites, 193 tests passed, before the fixes of reviews r1 and r2 (below); `v107-corner-handles` A05 failed while three groups ran at once, as in U1, and passed alone |
+
+A8, the same with both scrollbars: 0.698 for the rectangle (limit 0.74) and 0.749 for the rectangle with a stroke (limit 0.77).
+
+| Selection | Base | U3 | Ratio |
+| --- | --- | --- | --- |
+| Rectangle | 975 | 724 | 0.742 |
+| Rectangle with a stroke | 1,365 | 1,048 | 0.768 |
+| Text | 1,052 | 926 | 0.880 |
+| Frame with auto layout | 1,345 (1,401) | 1,094 (1,150) | 0.813 (0.821) |
+
+![U2 and U3 side by side for the four selections](u3-before-after.png)
+
+Suites run: `v146-panel-layout`, `v62-panel-names`, `v149-colour-picker`, `v133-gradients`, `v134-image-adjust`, `v39-styles`, `v57-canvas-focus`, `v71-stroke-position`, `v77-no-colour`, `v83-image-crop`, `v86-multiple-strokes`, `v91-gradient-handles`, `v92-number-fields`, `v93-select-inner`, `v34-studio`, `v35-studio`, `v68-instance-image`, `v87-frame-corners`, `v85-text-gradient`, `v99-opacity-percent`, `v69-font-list`, `v107-corner-handles`, `v110-star-tool`, `v131-shapes`, `v42-align`, `v53-flip`, `v145-component-keys`, `e41-studio`, and `m4`, `m5`, `m6b`, `m7`, `m8-next-host`.
+
+Tests changed, by section 8's rule: `v146-panel-order` (the place of a fill's buttons, and no move buttons for a single fill), `m8-u5-ui-property` (the section and the `aside` differ by the same rule). `v62-panel-aside.test.ts` (A3) and `controls.json` are unchanged. A6 also takes two fills with two strokes, and a bound fill with a bound stroke width.
+
+Skipped there: the test of `v69-font-list` that needs a desktop browser's real font list, and the screenshots of `v149-colour-picker`, which need an option.
+
+Hand checks: no step of V-138, V-147, V-134, V-133, V-122, V-115, V-69 or V-149 names a place that moved.
+
+Review r1 (2026-12-29 KST, independent reviewer, d245a30): NOT READY, one blocking finding: "Type" cut the name of a gradient bound to a style, beside the chip and the remove button. "Type" got a least width for a gradient's name.
+
+Review r2 (2026-12-29 KST, another independent reviewer, a90e1c4): NOT READY, two blocking findings: that width, 130 px, still cut "Diamond gradient" (it needs 140), and the check of V62-A6 counted 16 px for a menu's padding and arrow where the studio's take about 29, so it could not see it. The width is 144 px, and the check now compares each menu with the width it takes by itself for its chosen option; it fails on the earlier code. Should-fix, applied: a bound paint's chip, style button and the buttons after them leave the "Type" line together. `v146-panel-layout` (16, with the chip's line for five names) and `v62-panel-names` (6) passed after it, with the same ratios.
+
+Review r3 (2026-12-29 KST, a third independent reviewer, a9ba44f): READY WITH FOLLOW-UPS, no blocking finding; the notes on words are applied. The reviewer ran `v39-styles` (11), `v57-canvas-focus` (21), `v133-gradients` (4) and `v86-multiple-strokes` (1) at that code, and all passed; most of the others ran again in the headed run below.
+
+## U3, main PC, headed Chrome and Edge, 2026-12-29 KST
+
+Run at 39b6398, 05:48 to 06:07 KST, port 4196, 4 workers, `--trace off`, the usual `M8_N3_BASELINE`, the PC on the lock screen. The suites: the cloud's of U3 less `m5-next-host`, `v42-align`, `v53-flip`, `v69-font-list`, `v87-frame-corners`, `v107-corner-handles` and `v110-star-tool`.
+
+Result: 332 of 336 passed. The other four are `m6b-next-host.spec.ts:489` and `:606` (M6b-A13, the system clipboard) in both browsers, twice, as in U1 behind the lock screen. They count as NOT RUN; the rerun is owed with U1's.
+
+| Selection | Chrome and Edge, U3 | Ratio to the base |
+| --- | --- | --- |
+| Rectangle | 726.19 | 0.743 |
+| Rectangle with a stroke | 1,052.89 | 0.769 |
+| Text | 930.11 | 0.881 |
+| Frame with auto layout | 1,097.44 | 0.814 |
+
+A8 in both browsers: 0.700 for the rectangle (limit 0.74) and 0.751 for the rectangle with a stroke (limit 0.77).
+
+After the merge of main 0a75efe (U5, list icons, no panel code): `pnpm check` and `pnpm build` passed (11,403 unit tests, 20 skipped), and `v146-panel-layout` in the cloud (20).
+
 ## U5 (list icons), cloud, 2026-12-29 KST
 
 Linux container, no GPU, Node 24.22.1, base main d0883f7b. U3 runs beside it in its own pull request; the two share no rows.
