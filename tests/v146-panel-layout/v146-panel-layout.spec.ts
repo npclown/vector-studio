@@ -218,8 +218,8 @@ test('V146-R4 and R5 the lines of a fill and of a stroke', async ({ page }) => {
   expect(await button.boundingBox()).toEqual(before);
   await lines([...stroke.slice(0, 5), ['stroke-width-binding'], ...stroke.slice(5)]);
 
-  // The style, remove and move buttons of a bound fill stay beside its chip, on the "Type" line or
-  // the next, for every width of the chip; the style button keeps the focus.
+  // The style and remove buttons of a single bound fill stay beside its chip, on the "Type" line or
+  // the next, for chips of several widths; the style button keeps the focus.
   const bind = page.getByTestId('fill-bind');
   await bind.focus();
   for (const name of ['S', 'Red', 'Sunset', 'Sunset sky', 'A name longer than its chip']) {

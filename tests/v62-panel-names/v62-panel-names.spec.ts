@@ -237,6 +237,7 @@ function misplaced(page: Page) {
       menu.after(alone);
       const needs = alone.getBoundingClientRect().width;
       alone.remove();
+      // A menu 2 px narrower still shows its whole text.
       if (needs > menu.getBoundingClientRect().width + 2) {
         found.push(`${menu.getAttribute('aria-label')!} cuts "${chosen.textContent!}"`);
       }
