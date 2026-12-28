@@ -5,15 +5,15 @@ import {
   type Editor,
   type PagePoint,
 } from '@vector-studio/editor-core';
-import { EditorProvider, PropertyPanel } from '@vector-studio/ui';
-import { createElement } from 'react';
+import { AppearancePanel, EditorProvider, PropertyPanel } from '@vector-studio/ui';
+import { createElement, type ComponentType } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { PANEL_SWATCHES, solidFromHex } from '../../packages/ui/src/appearance-model.js';
 
 // V-25 slice 3 (colour picking, return to Select): with `returnToSelect` the drawing tools hand
 // over to `select` after each shape in one undo step, without it they stay active as at M2; the
-// swatches and the colour picker in the property panel, and the solid paint they write.
+// swatches and the colour picker in the panels, and the solid paint they write.
 
 const none = { shift: false, alt: false, meta: false, ctrl: false };
 
@@ -154,7 +154,10 @@ describe('V-25 colour picking', () => {
     expect(new Set(PANEL_SWATCHES).size).toBe(PANEL_SWATCHES.length);
   });
 
-  function panel(fill: (Command & { type: 'setStyle' }) | null): string {
+  function panel(
+    fill: (Command & { type: 'setStyle' }) | null,
+    component: ComponentType = PropertyPanel,
+  ): string {
     const target = editor();
     const [id] = ok(target, {
       type: 'createRectangle',
@@ -163,17 +166,21 @@ describe('V-25 colour picking', () => {
     if (fill !== null) ok(target, { ...fill, ids: [id!] });
     ok(target, { type: 'setSelection', ids: [id!] });
     return renderToString(
-      createElement(EditorProvider, { editor: target }, createElement(PropertyPanel)),
+      createElement(EditorProvider, { editor: target }, createElement(component)),
     );
   }
 
-  it('shows the picker and the swatches for a solid fill, the current one pressed', () => {
-    const html = panel({
+  it('shows the picker for a solid fill, and the swatches beside it in the aside only', () => {
+    const solid = {
       type: 'setStyle',
       ids: [],
       style: { fill: { r: 13 / 255, g: 153 / 255, b: 1, a: 1 } },
-    });
-    expect(html).toMatch(/aria-label="Fill colour picker"[^>]*aria-description="#0d99ff"/u);
+    } as const;
+    const own = panel(solid);
+    expect(own).toMatch(/aria-label="Fill colour picker"[^>]*aria-description="#0d99ff"/u);
+    expect(own).not.toContain('Fill swatch');
+    const html = panel(solid, AppearancePanel);
+    expect(html).toMatch(/type="color"[^>]*aria-label="Fill colour picker"/u);
     expect(html).toContain('aria-label="Fill swatches"');
     expect(html).toMatch(/aria-label="Fill swatch #0d99ff" aria-pressed="true"/u);
     expect(html).toMatch(/aria-label="Fill swatch #000000" aria-pressed="false"/u);

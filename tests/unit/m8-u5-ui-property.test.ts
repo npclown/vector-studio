@@ -242,12 +242,14 @@ describe('M8-R1: the moved M4 appearance panel', () => {
     expect(names(section)[added + 1]).toBe('Opacity');
     // V146-R2 amends it too: the section has the radius variable's button beside the link button and
     // the lower corners from left to right. So does V146-R4: a single fill has no move buttons, and
-    // its remove button stands after its style button.
+    // its remove button stands after its style button. And V149-D5: its palette is in the pickers.
     const moved = ['Link corner radii', 'Corner radius', 'Remove fill'];
     const isMoved = (name: string | undefined) => moved.some((start) => name!.startsWith(start));
     const rest = names(section).filter((_, index) => index !== added);
-    const before = names(aside).filter((name) => !/^Move fill (?:up|down)$/u.test(name!));
-    expect(before).toHaveLength(names(aside).length - 2);
+    const before = names(aside).filter(
+      (name) => !/^(?:Move fill (?:up|down)|(?:Fill|Stroke) swatch .*)$/u.test(name!),
+    );
+    expect(before).toHaveLength(names(aside).length - 2 - 12);
     expect(rest.filter((name) => !isMoved(name))).toEqual(before.filter((name) => !isMoved(name)));
     expect(rest.filter(isMoved).sort()).toEqual(before.filter(isMoved).sort());
     expect(rest.indexOf('Remove fill')).toBe(rest.indexOf('Fill style') + 1);

@@ -272,7 +272,9 @@ test('fields and keyboard presses keep focus', async ({ page }) => {
   await page.keyboard.press('Delete');
   expect((await state(page)).count).toBe(2);
 
-  // A swatch never takes focus, so it leaves the field where it was.
+  // A swatch never takes focus, so it leaves the field where it was. A row without a well has them
+  // (V149-D5), here a layer without a fill.
+  await run(page, { type: 'setStyle', ids: [first!], style: { fill: null } });
   const inField = await page.evaluateHandle(() => document.activeElement);
   await page.locator('[data-testid*="-swatch-"]:enabled').first().click();
   await page.waitForTimeout(50);

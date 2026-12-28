@@ -252,7 +252,7 @@ test('V149-A03 the keyboard: arrows, held keys, Tab, Escape, undo and redo', asy
   await says('Saturation 100 %, brightness 48 %');
   expect(await steps(page)).toBe(start + 6);
 
-  // Tab goes through the picker and stays inside; the palette is one stop.
+  // Tab goes through the picker and stays inside; each list is one stop.
   await page.keyboard.press('Tab');
   await expect(hue).toBeFocused();
   await page.keyboard.press('End');
@@ -274,6 +274,7 @@ test('V149-A03 the keyboard: arrows, held keys, Tab, Escape, undo and redo', asy
     'Colour model',
     'Hex',
     'Alpha',
+    'fill-colour-picker-dialog-page-1',
     'fill-colour-picker-dialog-swatch-000000',
     'fill-colour-picker-dialog-area',
   ]);
@@ -761,6 +762,10 @@ test('V149-A10 the picker works without the studio rules, and in the M8 layout',
   await expect.poll(() => fillOf(page, id)).toBe('#010203');
   await swatch('#ff24bd').click();
   await expect.poll(() => fillOf(page, id)).toBe('#ff24bd');
+  const [style] = await ok(page, { type: 'createColorStyle', name: 'Brand', paint: BLUE });
+  await page.getByTestId('fill-colour-picker-dialog-style-1').click();
+  await expect.poll(() => fillOf(page, id)).toBe('#0000ff');
+  await ok(page, { type: 'removeColorStyle', id: style! });
 
   await open(page, '?test=1');
   const other = await rectangle(page);
@@ -807,10 +812,20 @@ test('screenshots of the open picker', async ({ page }) => {
     await page.keyboard.press('Escape');
   };
   const id = await rectangle(page, { r: 0.2, g: 0.5, b: 0.8, a: 1 });
+  await ok(page, {
+    type: 'setStyle',
+    ids: [id],
+    style: { stroke: { color: { r: 1, g: 0.6, b: 0, a: 0.4 }, width: 4 } },
+  });
+  await ok(page, { type: 'createColorStyle', name: 'Brand', paint: RED });
+  await ok(page, { type: 'createVariable', name: 'Accent', kind: 'color', value: BLUE });
   await page.getByTestId('fill-colour-picker').click();
   // The first drawing of a fresh page comes after its first controls.
   await drawn(page, [51, 128, 204]);
   await shoot('fill');
+  await page.getByTestId('fill-colour-picker').click();
+  await page.getByTestId('fill-colour-picker-dialog-variable-1').scrollIntoViewIfNeeded();
+  await shoot('fill-lists');
   await page.getByTestId('fill-colour-picker').click();
   await page.getByRole('combobox', { name: 'Colour model' }).selectOption('hsb');
   await shoot('hsb');

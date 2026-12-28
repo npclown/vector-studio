@@ -1,6 +1,7 @@
 import {
   useEditor,
   useEditorCommands,
+  type BindingRef,
   type Command,
   type DocumentCommand,
   type Editor,
@@ -11,6 +12,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -20,12 +22,22 @@ import {
   type RefObject,
 } from 'react';
 import { PANEL_SWATCHES } from './appearance-model.js';
+import { bindableColours, bindingOf, boundEntry, pageColours } from './colour-lists.js';
 import { historyKey, Picker, type ColourChange } from './colour-picker.js';
+import type { StyleTables } from './styles-model.js';
 import { inTextEditFocus, type TextEditFocus } from './text-edit-focus.js';
 
 // V-149 contract (docs/plans/viz-v149-colour-picker-contract.md), P1, P1b and P6: the one open colour
 // picker of a panel. It is drawn here, above the wells, because it belongs to what a well writes
 // to and not to the well: a write can make the panel draw the same row by another component.
+
+/** What a well binds to a colour style or a colour variable (V149-D3). */
+export type WellBinding = Readonly<{
+  tables: StyleTables;
+  /** What it is bound to; null for nothing, or when its layers differ in it. */
+  bound: BindingRef | null;
+  bind: (ref: BindingRef) => void;
+}>;
 
 /** A colour well as the open picker needs it. */
 type Well = Readonly<{
@@ -45,6 +57,8 @@ type Well = Readonly<{
   command: (change: ColourChange) => Command | null;
   /** Runs a command; false when the editor refused it. */
   run: (command: Command) => boolean;
+  /** Absent for a colour that takes no binding. */
+  binding: WellBinding | undefined;
 }>;
 
 function createPickerStore() {
@@ -412,7 +426,19 @@ function PickerDialog({ well, live, close }: { well: Well; live: boolean; close:
       void execute({ type: key });
     }
   };
-  const { textEdit } = well;
+  const { textEdit, binding } = well;
+  const withAlpha = well.alpha !== undefined;
+  // D1: read when the picker opens and after each of its own writes, not on every change.
+  const readPage = () => {
+    const { document, activePage } = editor.getSnapshot();
+    return pageColours(document, activePage, withAlpha);
+  };
+  const [page, setPage] = useState(readPage);
+  const tables = binding?.tables;
+  const bindable = useMemo(
+    () => (tables === undefined ? undefined : bindableColours(tables)),
+    [tables],
+  );
   return (
     <div
       ref={dialog}
@@ -433,16 +459,36 @@ function PickerDialog({ well, live, close }: { well: Well; live: boolean; close:
         width: 240,
         maxHeight: `min(420px, calc(100vh - ${2 * GAP}px))`,
         overflowY: 'auto',
+        display: 'flex',
+        flexDirection: 'column',
       }}
     >
       <Picker
         value={{ hex: well.value, alpha: well.alpha ?? null }}
-        alpha={well.alpha !== undefined}
+        alpha={withAlpha}
         onPreview={writes.preview}
-        onCommit={(change) => dropped.current || writes.commit(change)}
+        onCommit={(change) => {
+          if (dropped.current) return true;
+          const written = writes.commit(change);
+          if (written) setPage(readPage());
+          return written;
+        }}
         onCancel={writes.cancel}
         ended={lost}
-        lists={{ palette: PANEL_SWATCHES }}
+        lists={{
+          page,
+          palette: PANEL_SWATCHES,
+          ...bindable,
+          bound: binding == null || binding.bound === null ? null : boundEntry(binding.bound),
+        }}
+        {...(binding === undefined
+          ? {}
+          : {
+              onBind: (kind, id) => {
+                binding.bind(bindingOf(kind, id));
+                setPage(readPage());
+              },
+            })}
         onUndo={() => void execute({ type: 'undo' })}
         onRedo={() => void execute({ type: 'redo' })}
         testId={well.testId}

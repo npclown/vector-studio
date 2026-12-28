@@ -104,3 +104,40 @@ All eight pictures were looked at: the picker is complete in both browsers, and 
 ### Hand checks of U2
 
 NOT RUN yet, for the user: how a drag feels on a real screen, in Chrome or Edge.
+
+## U3, the lists and the shorter rows: cloud, 2026-12-29 (KST)
+
+The same kind of container, on main e5124d22, with Node 24.24.0.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `pnpm test:unit`, whole suite in parts | A07, A08, A12 | 11,536 passed, 20 skipped |
+| `pnpm typecheck`, `pnpm build`, lint and format of the changed packages and tests, boundaries | A12 | Passed |
+| `pnpm test:v149-colour-picker` | A02 to A12 | 40, with the pictures: 39 passed in the first run; the other, a mistake of the new test, passed after its correction |
+| `pnpm test:v146-panel-layout`, overlay and classic scrollbar | A08 | 28 passed |
+| The neighbouring suites | A09, A12 | v39 11, v57 21, v62 6, v77 3, v85 3, v91 4, v92 10, v99 3, v133 4, m4 5, m8 18, all passed; one test of v57 looked for a palette that a filled layer has no longer, and passed after its change |
+
+Heights of V-146's four panels, as ratios to its base (V149-A08; the limit is what V-146 left, now asserted in `v146-panel-layout.spec.ts`):
+
+| Selection | V-146, overlay (classic) scrollbar | U3, overlay (classic) |
+| --- | --- | --- |
+| Rectangle | 0.742 | 0.722 |
+| Rectangle with a stroke | 0.768 | 0.737 |
+| Text | 0.790 | 0.771 |
+| Frame with auto layout | 0.813 (0.821) | 0.798 (0.807) |
+
+Pictures, from the cloud's Chromium: [the picker with its lists](picker-lists.png) and [the same scrolled to the end](picker-lists-end.png).
+
+Tests changed besides those section 9 names: V-146's control list (384 palette lines left, nothing else) and the lines of its fill and stroke, `m8-u5-ui-property.test.ts` (the section has no palette beside a well, the aside has), `v25-text-colour.test.ts`. `tests/v57-canvas-focus` presses the palette of a layer without a fill, whose row still has one; focus inside the picker is A09's.
+
+### Where U3 differs from the contract's words
+
+- D3 and P6 meet in text edit mode: a click on a style or a variable ends the text edit, so the range that the picker wrote to is gone, and the picker closes (P6). For a text that is not being edited it stays open.
+- P7's `lists` also has `bound`, the style or variable that the colour follows, without which an entry could not show that it is the current one (D4).
+- P7's class names also include `vs-colour-lists`, `vs-colour-heading` and `vs-colour-entry`.
+- A colour with an alpha below 1 is named by its hex text and its alpha ("#0000ff, alpha 50 %"), since two entries may differ in it alone.
+- D1's list has no colours of a component instance's content, which is no layer of the page, as in V-102; a component on the page itself is listed.
+
+### Hand checks of U3
+
+NOT RUN yet, for the user: the whole picker, with the open checks of U1 and U2.
