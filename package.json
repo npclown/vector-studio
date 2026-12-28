@@ -29,7 +29,7 @@
     "report:p3-t03": "vitest run --config vitest.p3-t03.config.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint": "eslint .",
+    "lint": "eslint . --ignore-pattern \"tests/**\" && eslint tests",
     "test:browser": "playwright test --config playwright.config.ts",
     "test:gpu": "playwright test --config playwright.gpu.config.ts",
     "test:gpu:full": "node tooling/run-headed-tier.mjs --tier 3 --gpu-only",

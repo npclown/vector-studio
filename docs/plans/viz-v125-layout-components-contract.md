@@ -4,6 +4,8 @@ Status: APPROVED 2026-12-26 (KST) under the standing rule (independent review r1
 
 Amended 2026-12-28 by [V-147](viz-v147-variables-sizes-text-contract.md), unit U1: the draft writes the values of variables before the layout pass, so an instance that hugs is also marked when that changed its component (H2, H3).
 
+Amended 2026-12-29 by [V-147](viz-v147-variables-sizes-text-contract.md), unit U3: an instance that hugs is measured in the variable mode of its place, also when only that mode or a value of it changed (H2, H3), and a component can lay out with other values than it stores (X2, X4, X8).
+
 Owners: this file owns auto layout on a `symbol`, the root layout of an instance expansion, the `hug` sizing of an instance, criteria V125-A01 to A18 and the units. The [V-34](viz-v34-auto-layout-contract.md), [V-78](viz-v78-auto-layout-options-contract.md), [M7](mvp-m7-symbols-contract.md), [V-37](viz-v37-variants-overrides-contract.md), [V-108](viz-v108-scale-tool-contract.md), [V-122](viz-v122-nested-instances-component-properties-contract.md) and V-124 contracts stay in force except as section 2.2 lists.
 
 Terms. A **layout component** is a `symbol` with `autoLayout`; a **plain component** is one without. An instance axis **hugs in effect** when its `layoutSizing` there is `hug`, its effective source is a layout component, and that component's own sizing on the axis is `hug`; a stored `hug` that is not in effect is **inert**, and the axis acts as fixed. "Participant", "box", "seed" and "settle" are V-34's, "absolute", "limits" and "wrap" V-78's, "effective source", "holder", "fold" and "path key" V-122's, "the step", "plain result" and "laid-out result" V-124's.
