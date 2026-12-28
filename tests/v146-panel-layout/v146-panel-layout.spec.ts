@@ -420,14 +420,19 @@ for (const [layout, query] of [
     expect(new Set(boxes.slice(3, 7).map(({ y }) => y)).size).toBe(1);
 
     expect(await order()).toEqual([high, middle, low]);
-    await page.getByTestId('reorder-forward').click();
-    await expect.poll(order).toEqual([high, low, middle]);
+    // To the front from the bottom and to the back from the top: two places, not one.
     await page.getByTestId('reorder-front').click();
     await expect.poll(order).toEqual([low, high, middle]);
     await page.getByTestId('reorder-backward').click();
     await expect.poll(order).toEqual([high, low, middle]);
+    await page.getByTestId('reorder-forward').click();
+    await expect.poll(order).toEqual([low, high, middle]);
     await page.getByTestId('reorder-back').click();
     await expect.poll(order).toEqual([high, middle, low]);
+    // V146-L3: the M8 layout keeps the row height the words gave (the studio's follows its font).
+    if (layout === 'M8 layout') {
+      expect((await page.getByTestId(`layer-${high!}`).boundingBox())!.height).toBe(37);
+    }
 
     const eye = page.getByTestId(`layer-visible-${low!}`);
     const drawing = () => eye.locator('svg').innerHTML();
