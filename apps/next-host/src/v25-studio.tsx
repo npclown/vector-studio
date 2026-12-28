@@ -20,7 +20,7 @@ import { studioDebug } from './v25-layout';
 import { PathDebugPanel } from './v25-path-debug';
 import { ViewToggles } from './v38-rulers';
 import { WebGpuGuidePanel } from './v50-webgpu-guide';
-import { useCanvasFocusReturn } from './v57-canvas-focus';
+import { useCanvasFocusOnOpen, useCanvasFocusReturn } from './v57-canvas-focus';
 import { useShortcutsDialog } from './v94-shortcuts';
 import { useCommandSearchDialog } from './v98-command-search';
 
@@ -176,6 +176,8 @@ export type StudioShellProps = StudioStatusProps &
     files: ReactNode;
     /** V-50: why the canvas has no WebGPU, or null; shown over the canvas. */
     webGpuError: WebGpuUnavailableError | null;
+    /** Saved work is being opened; the canvas takes the focus once it is not (V-144). */
+    opening: boolean;
   }>;
 
 /** The studio layout (V-25); see the module comment. */
@@ -184,11 +186,13 @@ export function StudioShell({
   fileControls,
   files,
   webGpuError,
+  opening,
   ...status
 }: StudioShellProps) {
   const [cell, size] = useElementSize();
   const root = useRef<HTMLDivElement>(null);
   useCanvasFocusReturn(root);
+  useCanvasFocusOnOpen(root, size !== null && !opening);
   const shortcuts = useShortcutsDialog();
   const commands = useCommandSearchDialog();
   // A status bar dialog gives the focus back to where it was: after a pointer press, the canvas.

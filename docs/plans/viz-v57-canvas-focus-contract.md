@@ -1,6 +1,6 @@
 # V-57 contract: shortcuts work after a panel press
 
-Status: DONE 2026-12-23 (#620; record in section 7). Full tier (user-visible behaviour). Visualization-track item [V-57](d9-visualization-track.md#status-index). It follows from the user's approval of 2026-12-23 of the gap-audit fixes ("전체 진행해") and closes a limit disclosed in [V-49, section 8](viz-v49-text-styles-contract.md#8-disclosures).
+Status: DONE 2026-12-23 (#620; record in section 7). Full tier (user-visible behaviour). Visualization-track item [V-57](d9-visualization-track.md#status-index). It follows from the user's approval of 2026-12-23 of the gap-audit fixes ("전체 진행해") and closes a limit disclosed in [V-49, section 8](viz-v49-text-styles-contract.md#8-disclosures). [V-144](viz-v144-focus-on-open-contract.md) (2026-12-28) adds the focus when the studio opens.
 
 ## 1. Cause
 

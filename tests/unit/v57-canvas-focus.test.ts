@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
   returnsFocus as decide,
+  takesFocusOnOpen,
   type FocusSituation,
 } from '../../apps/next-host/src/v57-canvas-focus.js';
 import { textHost } from '../support/m6b-text-host.js';
@@ -22,6 +23,25 @@ function element(own: readonly string[], around: readonly string[] = []) {
     closest: (selector: string) => (has([...own, ...around], selector) ? {} : null),
   };
 }
+
+// V-144 contract (docs/plans/viz-v144-focus-on-open-contract.md), V144-A7.
+describe('takesFocusOnOpen', () => {
+  const still = { textSelected: false, menuOpen: false, picked: false };
+  const own = { framed: false, documentFocused: true };
+
+  test.each([
+    ['nothing has focus', null, still, own, true],
+    ['own page without window focus', null, still, { ...own, documentFocused: false }, true],
+    ['frame with the focus', null, still, { framed: true, documentFocused: true }, true],
+    ['frame without the focus', null, still, { framed: true, documentFocused: false }, false],
+    ['a field has focus', element(['input']), still, own, false],
+    ['a button has focus', element(['button']), still, own, false],
+    ['a menu is open', null, { ...still, menuOpen: true }, own, false],
+    ['page text is selected', null, { ...still, textSelected: true }, own, false],
+  ] as const)('%s', (_, active, situation, page, takes) => {
+    expect(takesFocusOnOpen(active, situation, page)).toBe(takes);
+  });
+});
 
 describe('returnsFocus', () => {
   test('a pressed button, checkbox, radio, file control or summary gives focus back', () => {

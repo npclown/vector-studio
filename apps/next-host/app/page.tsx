@@ -1027,6 +1027,7 @@ function Surface({
           )
         }
         webGpuError={webGpuError}
+        opening={opening}
         errors={errors}
         file={file}
         persistence={<StudioPersistence persistence={persistence} />}

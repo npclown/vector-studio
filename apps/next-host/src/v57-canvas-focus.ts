@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 
 // V-57 (docs/plans/viz-v57-canvas-focus-contract.md): the editor reads its shortcuts from the
 // canvas, so a mouse press on a panel button, which leaves focus on that button, made the next
@@ -50,6 +50,62 @@ export function returnsFocus(
 }
 
 /**
+ * V-144 (docs/plans/viz-v144-focus-on-open-contract.md), O2 and O3: whether the canvas takes the
+ * focus when the studio has opened. `framed`: the page is shown inside another one, whose focus
+ * `focus()` would take unless the frame's document has it.
+ */
+export function takesFocusOnOpen(
+  active: FocusedLike | null,
+  situation: FocusSituation,
+  { framed, documentFocused }: Readonly<{ framed: boolean; documentFocused: boolean }>,
+): boolean {
+  return active === null && returnsFocus(null, situation) && (!framed || documentFocused);
+}
+
+/** What has focus in `document`; null for nothing, which browsers report as the body. */
+const focusedIn = ({ activeElement, body }: Document): Element | null =>
+  activeElement === body ? null : activeElement;
+
+const situationIn = (root: HTMLElement, picked: boolean): FocusSituation => ({
+  textSelected: root.ownerDocument.getSelection()?.isCollapsed === false,
+  menuOpen: root.querySelector('[role="menu"]') !== null,
+  picked,
+});
+
+const canvasIn = (root: HTMLElement): HTMLElement | null =>
+  root.querySelector<HTMLElement>('.vs-canvas canvas');
+
+/**
+ * V-144: gives the studio's canvas the focus once, when `ready` first holds: the canvas is shown
+ * and no saved work is being opened, which an edit made meanwhile would stop (V43-H5).
+ */
+export function useCanvasFocusOnOpen(root: RefObject<HTMLElement | null>, ready: boolean): void {
+  const done = useRef(false);
+  useEffect(() => {
+    if (!ready || done.current) return;
+    done.current = true;
+    const element = root.current;
+    const canvas = element === null ? null : canvasIn(element);
+    if (element === null || canvas === null) return;
+    const takes = takesFocusOnOpen(focusedIn(document), situationIn(element, false), {
+      framed: window.parent !== window,
+      documentFocused: document.hasFocus(),
+    });
+    if (!takes) return;
+    // V144-O4: no focus ring, which browsers draw for focus given before any pointer press, until
+    // this focus is lost. A window switch also sends `blur`, but the canvas stays active.
+    canvas.style.outline = 'none';
+    const onBlur = () => {
+      if (document.activeElement === canvas) return;
+      canvas.style.outline = '';
+      canvas.removeEventListener('blur', onBlur);
+    };
+    canvas.addEventListener('blur', onBlur);
+    canvas.focus({ preventScroll: true });
+  }, [root, ready]);
+}
+
+/**
  * V-57: gives focus back to the studio's canvas after pointer presses in `root`. V-58: also after
  * Enter or Escape closed a text field there.
  */
@@ -75,17 +131,11 @@ export function useCanvasFocusReturn(root: RefObject<HTMLElement | null>): void 
      */
     let ended: { focus: Element | null } | null = null;
     const settle = (picked: boolean) => {
-      const active = document.activeElement;
-      const nowhere = active === null || active === document.body;
-      if (!nowhere && !element.contains(active)) return;
-      const situation = {
-        textSelected: document.getSelection()?.isCollapsed === false,
-        menuOpen: element.querySelector('[role="menu"]') !== null,
-        picked,
-      };
-      if (!returnsFocus(nowhere ? null : active, situation)) return;
+      const active = focusedIn(document);
+      if (active !== null && !element.contains(active)) return;
+      if (!returnsFocus(active, situationIn(element, picked))) return;
       // In text edit mode `EditorCanvas` passes the focus on to its text input.
-      element.querySelector<HTMLElement>('.vs-canvas canvas')?.focus({ preventScroll: true });
+      canvasIn(element)?.focus({ preventScroll: true });
     };
     /** The settles still to run after the events they follow. */
     const due = new Set<() => void>();
