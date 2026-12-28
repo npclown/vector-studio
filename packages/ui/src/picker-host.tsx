@@ -13,7 +13,7 @@ import {
   type RefObject,
 } from 'react';
 import { PANEL_SWATCHES } from './appearance-model.js';
-import { ColourPicker } from './colour-picker.js';
+import { ColourPicker, historyKey } from './colour-picker.js';
 import { inTextEditFocus, type TextEditFocus } from './text-edit-focus.js';
 
 // V-149 contract (docs/plans/viz-v149-colour-picker-contract.md), P1, P1b and P6: the one open colour
@@ -224,6 +224,12 @@ function PickerDialog({ well, close }: { well: Well; close: () => void }) {
         event.preventDefault();
         (event.shiftKey ? last : first).focus();
       }
+    } else if (event.target === event.currentTarget) {
+      // P5 after a press on an empty part, which focuses the dialog; within, the picker has them.
+      const key = historyKey(event);
+      if (key === null) return;
+      event.preventDefault();
+      void execute({ type: key });
     }
   };
   const { textEdit } = well;

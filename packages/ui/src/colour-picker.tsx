@@ -206,6 +206,14 @@ const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
   ArrowDown: [0, -1],
 };
 
+/** V149-P5: what an undo or redo key asks for; null for another key. */
+export function historyKey(event: KeyboardEvent): 'undo' | 'redo' | null {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey) return null;
+  const key = event.key.toLowerCase();
+  if (key === 'z') return event.shiftKey ? 'redo' : 'undo';
+  return key === 'y' && !event.shiftKey ? 'redo' : null;
+}
+
 /** The colour an arrow key (or Home and End on the hue bar) gives; null for another key. */
 function keyed(part: 'area' | 'hue', hsv: Hsv, event: KeyboardEvent): Hsv | null {
   if (event.ctrlKey || event.altKey || event.metaKey) return null;
@@ -338,6 +346,8 @@ export function ColourPicker({
         const next = keyed(part, shown, event);
         if (next === null) return;
         event.preventDefault();
+        // The pointer has the thumb.
+        if (pressed.current !== null) return;
         if (mute) {
           setBase(next);
           return;
@@ -364,17 +374,9 @@ export function ColourPicker({
       cancel();
       return;
     }
-    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
     if (event.target instanceof HTMLInputElement) return;
-    const key = event.key.toLowerCase();
-    const run =
-      key === 'z'
-        ? event.shiftKey
-          ? onRedo
-          : onUndo
-        : key === 'y' && !event.shiftKey
-          ? onRedo
-          : undefined;
+    const key = historyKey(event);
+    const run = key === 'undo' ? onUndo : key === 'redo' ? onRedo : undefined;
     if (run === undefined) return;
     event.preventDefault();
     if (draft !== null) cancel();

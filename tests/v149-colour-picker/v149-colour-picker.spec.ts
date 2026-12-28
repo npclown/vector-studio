@@ -399,6 +399,14 @@ test('V149-A03 the keyboard: arrows, held keys, Tab, Escape, undo and redo', asy
   const box = (await dialog.boundingBox())!;
   await page.mouse.click(box.x + 3, box.y + 3);
   await expect.poll(() => focused(page)).toBe('fill-colour-picker-dialog');
+  // The undo and redo keys work from there too.
+  const there = await hex.inputValue();
+  await page.keyboard.press('Control+z');
+  expect(await steps(page)).toBe(depth - 1);
+  await expect(hex).not.toHaveValue(there);
+  await page.keyboard.press('Control+Shift+z');
+  expect(await steps(page)).toBe(depth);
+  await expect(hex).toHaveValue(there);
   await page.keyboard.press('Shift+Tab');
   expect(await dialog.evaluate((e) => e.contains(document.activeElement))).toBe(true);
   await page.keyboard.press('Escape');
@@ -538,6 +546,12 @@ test('V149-A03 a press in the area or on the bar first writes a typed text', asy
   await page.keyboard.down('Home');
   await page.mouse.move(...(await at(area, 0.5, 0.5)));
   await page.mouse.down();
+  // The key that is still down does not move the pressed thumb.
+  await page.keyboard.down('Shift');
+  await page.keyboard.down('ArrowLeft');
+  await expect(hex).toHaveValue('#804040');
+  await page.keyboard.up('ArrowLeft');
+  await page.keyboard.up('Shift');
   await page.keyboard.up('Home');
   await expect.poll(() => fillOf(page, id)).toBe('#800000');
   await page.mouse.up();
