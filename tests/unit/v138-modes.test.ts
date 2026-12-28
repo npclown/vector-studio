@@ -712,11 +712,12 @@ describe('V138-A06 a layer that moves to another mode follows it (B-E2)', () => 
     expect(fillOf(target, 'hn')).toEqual(blue);
     step(target, { type: 'moveNodes', ids: ['hn'], parent: 'p1', index: 0 });
     expect(fillOf(target, 'hn')).toEqual(red);
-    // A detached copy keeps its colour, and its binding goes where the colour is another mode's.
+    // The frame takes the component's mode (B-X5), so a detached copy keeps colour and binding.
     step(target, { type: 'detachInstances', ids: ['i'] });
     const copy = (nodeOf(target, 'i') as NodeV8 & { children: readonly string[] }).children[0]!;
+    expect(nodeOf(target, 'i')).toMatchObject(dark);
     expect(fillOf(target, copy)).toEqual(blue);
-    expect(nodeOf(target, copy).bindings).toBeUndefined();
+    expect(nodeOf(target, copy).bindings).toEqual(ink);
   });
 
   it('a detached instance keeps the opacity it showed, also when it had a mode of its own', () => {
@@ -729,8 +730,12 @@ describe('V138-A06 a layer that moves to another mode follows it (B-E2)', () => 
       }),
     ]);
     step(target, { type: 'detachInstances', ids: ['i'] });
-    expect(nodeOf(target, 'i')).toMatchObject({ type: 'frame', opacity: 0.5 });
-    expect(nodeOf(target, 'i').bindings).toBeUndefined();
+    expect(nodeOf(target, 'i')).toMatchObject({
+      type: 'frame',
+      opacity: 0.5,
+      ...dark,
+      bindings: { opacity: { variable: 'see' } },
+    });
   });
 
   describe('in one draft', () => {

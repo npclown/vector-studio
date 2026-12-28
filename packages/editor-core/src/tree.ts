@@ -26,6 +26,11 @@ export interface TreeView {
   page(id: string): PageV2 | undefined;
   /** The fills an instance draws on its background, where they are not its source's (V122-X3). */
   shownFills?(instance: InstanceNodeV8): readonly Fill[] | undefined;
+  /**
+   * The component of `instance` as it shows the root, where the view knows it (V138-B-X2); else
+   * the opacity it gives the instance is the stored one.
+   */
+  shownSource?(instance: InstanceNodeV8): NodeV8 | undefined;
 }
 
 export function documentTree(document: DocumentV8): TreeView {
@@ -459,11 +464,12 @@ const MAX_ISOLATED_UNIT_COUNT = 31;
 
 /**
  * A node's effective opacity (M4-P6, M4-Q15 (a)): an instance's opacity times its source's, any
- * other node's own opacity. An instance whose source is missing takes its own.
+ * other node's own opacity. An instance whose source is missing takes its own. Only the view of an
+ * expansion knows the source's opacity where the instance sits (V138-B-X2).
  */
 export function effectiveOpacity(tree: TreeView, node: NodeV8): number {
   if (node.type !== 'instance') return node.opacity;
-  const source = tree.node(node.symbol);
+  const source = tree.shownSource?.(node) ?? tree.node(node.symbol);
   return source?.type === 'symbol' ? node.opacity * source.opacity : node.opacity;
 }
 
@@ -850,17 +856,19 @@ export function contentLevels(
 }
 
 /**
- * `document` with the nodes `expanded` gives in place of its own, and each instance's background
- * as its overrides show it.
+ * `document` with the nodes `expanded` gives in place of its own, each instance's background as
+ * its overrides show it, and its component as `shownSource` gives it (V138-B-X2).
  */
 export function shownTree(
   document: DocumentV8,
   expanded: (id: string) => NodeV8 | undefined = () => undefined,
+  shownSource?: (instance: InstanceNodeV8) => NodeV8 | undefined,
 ): TreeView {
   const tree = documentTree(document);
   return {
     ...tree,
     node: (id) => expanded(id) ?? tree.node(id),
+    ...(shownSource === undefined ? {} : { shownSource }),
     shownFills: ({ symbol, overrides }) =>
       overrides !== undefined && Object.hasOwn(overrides, symbol)
         ? overrides[symbol]!.fills

@@ -46,6 +46,30 @@ At 32cd6b24, 07:59:28 to 08:02:18 KST, as reported by the main PC's session: 54 
 | `pnpm test:v39-styles` | A15 | 18 passed |
 | `pnpm test:m8-next-host`, with the usual `M8_N3_BASELINE` | A15 | 36 passed |
 
+## U3 (modes inside instances), cloud, 2026-12-28 KST
+
+Linux container, no GPU, on main b6e968b5. No control changed, so there is no picture.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `pnpm run test:unit` in CI at 1568bd53 (Node 24.22.1), with V-142 merged | A07, A08, A14, A15 | 452 test files passed, 4 skipped; new: `v138-instance-modes.test.ts` (38). After the review's changes the V-138, V-122, V-37, V-39, V-7x, V-14x and E26 files again: 1,454 passed, 8 skipped; the whole suite runs in CI |
+| `pnpm run format:check`, `lint` (`packages/editor-core/src` and the new test files), `typecheck`, `check:boundaries`, `pnpm build` | A15 | passed |
+| `pnpm test:v39-styles`, headless project (the export is read, the canvas is not), Node 24.22.1 | A15, the V-39, V-81, V-88 and U1 suites | 9 passed |
+| `pnpm test:v39-styles` and `pnpm test:m8-next-host`, headed Chrome and Edge | A15 | NOT RUN here: no GPU in the container; run on the main PC, below |
+
+After every command `v138-instance-modes.test.ts` loads the document again and compares the editor's expansions, their levels and the scene in the renderer's mirror with fresh ones, through undo, redo, gesture updates, commit, cancel and page switches. It holds 12 random sequences of 30 commands; 220 more of 40 commands were run once and passed. The reuse counts (`computed`) that the V-122 and V-125 tests pin are unchanged. Of twelve rules turned off one at a time (the refresh after a mode or a value changed, the check of every instance, the shown levels, the carried text overrides, the place mode in a detach, the shown root in detach, copy style and hit test, the comparison after recolouring), eleven each fail a test and the twelfth was no change of behaviour. Two U2 tests changed with B-X5: a detached frame now has the mode of its instance or component, so its bindings stay.
+
+## U3 (modes inside instances), main PC, headed Chrome and Edge, 2026-12-28 KST
+
+At 8809349f, 09:09:15 to 09:13:41 KST, as reported by the main PC's session: 62 passed, 0 failed, no repeats. The only difference from the commit was port 4196 instead of 4194 in the Playwright configs. Nothing was run on the base commit.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `pnpm test:v39-styles` | A15 | 18 passed |
+| `pnpm test:v122-nested-instances` | nested instances still draw and edit as before | 4 passed |
+| `pnpm test:v122-component-properties` | component properties still draw and edit as before | 4 passed |
+| `pnpm test:m8-next-host`, with the usual `M8_N3_BASELINE` | A15 | 36 passed |
+
 ## U5 (grid styles), cloud, 2026-12-28 KST
 
 Linux container, no GPU, Node 24.22.1, on main 3c8cf1b9.
@@ -55,6 +79,7 @@ Linux container, no GPU, Node 24.22.1, on main 3c8cf1b9.
 | `pnpm run test:unit` | A11, A12, A15 | 10,745 passed, 20 skipped; new: `v138-grid-styles.test.ts` (17) and `v138-grid-styles-ui.test.ts` (6), and the three commands in the random sequences of `v131-shape-random.test.ts` |
 | `pnpm run format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | A15 | passed |
 | `pnpm test:v39-styles`, headless project | A12 (the open menu, the fields under "Edit"), A13, and the V-39, V-81, V-88 and U1 suites | 10 passed |
+| After the merge of main 4781de3d (U3), where only documents conflicted: `typecheck`, `check:boundaries` and the V-138, V-122, V-131, V-88, V-81, V-54, V-39, V-38 and `m8-u6` unit files | A11, A12, A15 | passed; 994 tests in 40 files. The whole suite runs in CI |
 | Headed Chrome and Edge on the main PC: `test:v39-styles`, `test:v38-rulers`, `test:m8-next-host` | A13, A15 | NOT RUN yet: the container has neither a GPU nor the two browsers |
 
 The overlay that draws layout grids is SVG over the canvas, so the headless project counts the columns too.

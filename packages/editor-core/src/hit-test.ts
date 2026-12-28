@@ -1,5 +1,13 @@
 import { hasVisibleFill } from './fills.js';
-import type { DocumentV8, Frame, NodeV8, PathData, PathVerb, Stroke } from '@vector-studio/model';
+import type {
+  DocumentV8,
+  Frame,
+  InstanceNodeV8,
+  NodeV8,
+  PathData,
+  PathVerb,
+  Stroke,
+} from '@vector-studio/model';
 import {
   cornerRadiiOf,
   MAX_OVERRIDE_PATH,
@@ -20,6 +28,7 @@ import { BooleanResults } from './boolean-result.js';
 import { contentBounds, contentCorners, hasInnerContentBox } from './content-box.js';
 import { ExpansionCache, sourceAppearance, type Expansion } from './expansion.js';
 import { clampedRadii } from './projector.js';
+import { shownRoot } from './shown-modes.js';
 import { effectiveStrokeAlign, strokeHitRadius } from './stroke-align.js';
 import { nodeStrokes, withStrokes } from './strokes.js';
 import {
@@ -467,14 +476,20 @@ function memo(test: () => boolean): Clip {
 }
 
 /** A tree the walk below visits, with the content of the instances in it. */
-type HitView = TreeView & Readonly<{ content(instance: string): Expansion | undefined }>;
+type HitView = TreeView &
+  Readonly<{
+    content(instance: string): Expansion | undefined;
+    /** The component of an instance there as the instance shows its root (V138-B-X2). */
+    shownSource(instance: InstanceNodeV8): NodeV8 | undefined;
+  }>;
 
-/** The nodes of one instance's expansion as a tree, for the walk below. */
-function expansionTree(expansion: Expansion): HitView {
+/** The nodes of one instance's expansion in `document` as a tree, for the walk below. */
+function expansionTree(document: DocumentV8, expansion: Expansion): HitView {
   return {
     node: (id) => expansion.nodes.get(id),
     page: () => undefined,
     content: (id) => expansion.nested.get(id),
+    shownSource: ({ id, symbol }) => expansion.nested.get(id)?.root ?? document.nodes[symbol],
   };
 }
 
@@ -547,6 +562,7 @@ function visitHits(
       const result = expansions.expand(document, id);
       return result?.ok === true ? result.expansion : undefined;
     },
+    shownSource: (instance) => shownRoot(document, instance),
   };
   // The tree depth is bounded by 256 (M1-S3), and through an expansion by M7-S5, so the
   // recursion is too. Each call returns true when `take` stopped the walk. Inside an expansion
@@ -638,7 +654,7 @@ function visitHits(
     let within = view;
     let as = owner;
     let under = above;
-    const source = node.type === 'instance' ? tree.node(node.symbol) : undefined;
+    const source = node.type === 'instance' ? view.shownSource(node) : undefined;
     const own =
       node.type === 'instance' && source?.type === 'symbol' ? sourceAppearance(node, source) : null;
     // V87-E1: a rounded frame is hit inside its outline only.
@@ -659,7 +675,7 @@ function visitHits(
       const expansion = shown ? view.content(id) : undefined;
       if (expansion !== undefined) {
         content = expansion.children;
-        within = expansionTree(expansion);
+        within = expansionTree(document, expansion);
         as = owner ?? id;
         if (owner !== null) under = [...above, id];
       }

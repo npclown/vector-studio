@@ -1716,8 +1716,9 @@ type MemoEntry = Readonly<{
   /** For a boolean, the result the snapshots draw (V129-D1): its sources can change alone. */
   outcome?: BooleanOutcome;
   /**
-   * For an instance, on the page or in another's expansion: the expansion and source node the
-   * snapshots were built from, and the entries of its expanded nodes keyed by source node ID.
+   * For an instance, on the page or in another's expansion: the expansion and the source node as
+   * the instance shows it (V138-B-X2) that the snapshots were built from, and the entries of its
+   * expanded nodes keyed by source node ID.
    */
   instance?: Readonly<{
     /** Null after a layout generation or image table change: rebuilt, its other entries kept. */
@@ -1867,13 +1868,14 @@ function sourceOf(
 
 /**
  * The entry of instance `node` under the scene ID `scene`, with `expansion` as its content: `old`
- * when that was built from the same. `node` is a document node or, inside another expansion, its
- * expanded copy (V122-X6). Expanded text left out is added to `textless`.
+ * when that was built from the same. `stored` is its component in the document. `node` is a
+ * document node or, inside another expansion, its expanded copy (V122-X6). Expanded text left out
+ * is added to `textless`.
  */
 function instanceEntry(
   scene: string,
   node: Extract<NodeV8, { type: 'instance' }>,
-  source: Extract<NodeV8, { type: 'symbol' }>,
+  stored: Extract<NodeV8, { type: 'symbol' }>,
   expansion: Expansion,
   parentId: string | null,
   masked: boolean,
@@ -1881,6 +1883,8 @@ function instanceEntry(
   context: ExpansionContext,
   textless: string[],
 ): MemoEntry {
+  // V138-B-X2: the component as this instance shows its root.
+  const source = expansion.root ?? stored;
   const held = old?.instance;
   if (
     held !== undefined &&
