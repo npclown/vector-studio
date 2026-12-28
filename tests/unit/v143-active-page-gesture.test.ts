@@ -103,10 +103,15 @@ function ok(result: CommandResult): readonly string[] {
 }
 const activePage = (editor: Editor) => editor.query({ type: 'activePage' });
 const pages = (editor: Editor) => editor.query({ type: 'document' }).pages.map((page) => page.id);
+const modes = (editor: Editor) => {
+  const { textEdit, pathEdit, imageCrop, gradientEdit } = editor.getSnapshot();
+  return [textEdit, pathEdit, imageCrop, gradientEdit].map((mode) => mode?.id ?? null);
+};
 const state = (editor: Editor) => ({
   document: serializeDocument(editor.query({ type: 'document' })),
   page: activePage(editor),
   history: editor.query({ type: 'history' }),
+  modes: modes(editor),
 });
 
 /** The gesture of the fault: the active page gives way to its copy, which becomes active. */
@@ -156,6 +161,8 @@ describe('V143-A01 a command during the gesture acts as after its cancel', () =>
     const [during, after] = both(command, 'page-1');
     expect(during).toEqual(after);
     expect(during!.page).toBe('page-1');
+    const entered = command.type.startsWith('enter') ? 1 : 0;
+    expect(during!.modes.filter((id) => id !== null)).toHaveLength(entered);
   });
 
   it('paste with the last page active, and with an index beyond the pages before', () => {
@@ -339,7 +346,7 @@ describe('V143-A04 random sequences', () => {
       () => ({ type: 'duplicateNodes', ids: [layer()] }),
       () => ({ type: 'setActivePage', id: page() }),
       () => ({ type: 'setSelection', ids: [layer()] }),
-      () => ({ type: 'setScope', id: pick(['f', 's', null]) }),
+      () => ({ type: 'setScope', id: pick([layer(), layer(), null]) }),
       () => ({ type: 'loadDocument', document: small }),
     ];
     const swap = () => {
