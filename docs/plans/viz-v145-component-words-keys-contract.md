@@ -72,7 +72,7 @@ The canvas consumes both keys, but whether Edge lets the page have them first on
 | Any | Load | The loaded document | None | None |
 
   Entering another shape or path ends the mode on the first, and takes an untouched conversion back, before the second is converted; the refusals of `enterPathEdit`, a conversion that cannot be made among them, are checked before both. Entering a shape raises a `document` event with the cause `command`, then the selection, then `pathEdit`. While an untouched conversion is open there is nothing to redo. The take-back raises the session event `pathEdit`, then a `document` event with the cause `undo`, so autosave writes the shape again. By then the mode and the memory of the conversion are cleared, and a mode that takes over is set after it. The memory ends with the mode in every case, so a conversion that is redone later is an ordinary step.
-- **V145-P4.** A double-click with the select tool on a rectangle or ellipse, and Enter with one selected, do this where they did nothing before. A shape filled with an image still opens the crop mode (V83-T6). The double-click and Enter leave locked layers alone; `enterPathEdit` itself does not look at the lock, as for a path today. A corner radius or arc handle does not guard its shape: a double-click on one opens the points, as anywhere else on the shape.
+- **V145-P4.** A double-click with the select tool on a rectangle or ellipse, and Enter with one selected, do this where they did nothing before. A shape filled with an image still opens the crop mode (V83-T6). The double-click and Enter leave locked layers alone; `enterPathEdit` itself does not look at the lock, as for a path today. A held Enter acts once, so that it does not open and close the points in turn. A corner radius or arc handle does not guard its shape: a double-click on one opens the points, as anywhere else on the shape.
 
 ## 7. Questions, taken as recommended on 2026-12-28
 
@@ -106,9 +106,11 @@ Hand checks for the user, since no test sends system-level keys: every key of se
 - A rectangle whose points were edited has no corner radius fields. Undo is the way back. Its corners are part of the outline, so a later resize, by hand, by auto layout, by constraints or in an instance of another size, stretches them.
 - While points are being edited the document holds the path, and autosave stores it: a tab closed in the mode reopens with a path, without the way back.
 - Stars and other extension shapes, frames and components do not open for point editing.
-- Existing documents may still hold layers named "Symbol".
+- Existing documents may still hold layers named "Symbol", and importing an SVG `<symbol>` without an `id` names its group after that element.
+- The text size keys go by the typed character outside an input method. On layouts where Shift with the comma and period keys types others, as on a German keyboard, those keys do not act; the Size field and the command search do.
 
 ## 11. Record
 
 - **Contract review r1 (2026-12-28, fresh-context `reviewer`, before any code): NOT READY.** Blocking: P3 did not cover an open gesture, an edit that was undone, the order when one shape is entered from another, or the events. Now the table and text of P3. Taken too: D1 and D2 made exact, zero sizes, no recipe, the limits of resize and autosave, Edge's possible use of `Ctrl+Shift+.`, more suites, the owning documents.
 - **Contract review r2 (2026-12-28, fresh-context `reviewer`, before any code): READY WITH FOLLOW-UPS.** All taken: which ends of the mode cancel an open gesture, undo past the conversion, crop and gradient modes taking over, a copy dropped into a turned parent, a double-click on a handle, the entry events, two more suites. NOT RUN by the reviewer: the browsers' own lists, not reachable for it.
+- **Diff review r1 (2026-12-28, fresh-context `reviewer`, at 09028b88): READY WITH FOLLOW-UPS**, no blocking finding in the code. Taken: the last copy is forgotten only by a selection change, not by any change of the document; the comment on `enterPathEdit`; tests for the ends of the mode with an open gesture; a held Enter acts once; the closed hand for a middle-button drag; two limits in section 10. Validation: [record](../evidence/v145/record.md).
