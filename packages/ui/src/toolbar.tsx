@@ -11,7 +11,7 @@ import {
   type EditorSnapshot,
 } from '@vector-studio/react';
 import { useState, type ReactNode } from 'react';
-import { cycleNotice } from './component-model.js';
+import { componentNotice } from './component-model.js';
 import {
   editActions,
   runAction,
@@ -46,7 +46,7 @@ function useRefusal(): [string | null, (result: CommandResult | null) => void] {
   return [
     refusal,
     (result) =>
-      setRefusal(result !== null && !result.ok ? (cycleNotice(result) ?? result.code) : null),
+      setRefusal(result !== null && !result.ok ? (componentNotice(result) ?? result.code) : null),
   ];
 }
 
@@ -117,7 +117,7 @@ export function ToolbarPrimaryRow({ children }: ToolbarRowProps) {
 
 /**
  * Toolbar row 2 (MVP M8 contract, M8-L1): the zoom controls (zoom in, zoom out, fit, selection,
- * 100% and the current zoom in `zoom`) and the symbol, instance and detach buttons
+ * 100% and the current zoom in `zoom`) and the component, instance and detach buttons
  * (`create-symbol`, `create-instance`, `detach`) with next-host's enable rules; a refused
  * command shows its code (`view-refusal`). Host controls follow as `children`.
  */
@@ -129,14 +129,14 @@ export function ToolbarSecondaryRow({ children }: ToolbarRowProps) {
   const [refusal, show] = useRefusal();
   const onRun = (button: ActionButton) => show(runAction(execute, button));
   return (
-    <div role="toolbar" aria-label="view and symbols" style={GROUP}>
+    <div role="toolbar" aria-label="view and components" style={GROUP}>
       <span role="group" aria-label="zoom" style={GROUP}>
         <Actions buttons={zoomActions(selection.length)} onRun={onRun} />
         <output data-testid="zoom" data-zoom={zoom} style={{ alignSelf: 'center' }}>
           {zoomLabel(zoom)}
         </output>
       </span>
-      <span role="group" aria-label="symbols" style={GROUP}>
+      <span role="group" aria-label="components" style={GROUP}>
         <Actions buttons={symbolActions(selection, types)} onRun={onRun} />
       </span>
       {children}

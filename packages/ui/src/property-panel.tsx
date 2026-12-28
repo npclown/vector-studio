@@ -972,7 +972,7 @@ function SymbolSection({
   const resetAll = resetAllAction(selection[0]!);
   if (section.kind === 'source') {
     return (
-      <Section legend="Symbol">
+      <Section legend="Main component">
         <Row>
           <ActionButton action={section.create} onRun={() => runAction(section.create)} />
         </Row>

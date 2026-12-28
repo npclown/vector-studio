@@ -141,11 +141,12 @@ describe('M2-A01 dispatch order and consumed', () => {
     expect(children(target)).toEqual([]);
   });
 
-  it('a double-click goes to the tool; M2-U1 tools do not act on it', () => {
+  it('a double-click goes to the tool, which does not act on a line', () => {
     const target = editor();
     const [a] = ok(target, {
-      type: 'createRectangle',
-      frame: { x: 0, y: 0, width: 10, height: 10 },
+      type: 'createLine',
+      start: { x: 0, y: 5 },
+      end: { x: 10, y: 5 },
     });
     expect(input(target, { kind: 'doubleclick', point: at(5, 5), modifiers: none })).toEqual({
       ok: true,

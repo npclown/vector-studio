@@ -110,6 +110,7 @@ const GROUPS: readonly (readonly [title: string, entries: readonly Entry[]])[] =
       [ACTION_NAMES.mask!, 'maskGroup'],
       ['Add auto layout', 'addAutoLayout'],
       ['Remove auto layout', 'removeAutoLayout'],
+      [ACTION_NAMES['create-symbol']!, 'createComponent'],
     ],
   ],
   [
@@ -134,6 +135,8 @@ const GROUPS: readonly (readonly [title: string, entries: readonly Entry[]])[] =
       ['Italic', 'toggleTextStyle', { key: 'italic' }],
       ['Underline', 'toggleTextStyle', { key: 'underline' }],
       ['Strikethrough', 'toggleTextStyle', { key: 'strikethrough' }],
+      ['Increase text size', 'stepTextSize', { by: 1 }],
+      ['Decrease text size', 'stepTextSize', { by: -1 }],
       ['Bullet list', 'toggleTextList', { list: 'bullet' }],
       ['Numbered list', 'toggleTextList', { list: 'number' }],
       ['Increase list level', 'shiftTextListLevel', { by: 1 }],

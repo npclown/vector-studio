@@ -134,11 +134,13 @@ export type LayerRow = Readonly<{
   image: boolean;
 }>;
 
-/** V-114, V131-L2: the word a layer row shows for the node's type, or for its shape. */
+/** V-114, V131-L2, V145-W1: the word a layer row shows for the node's type, or for its shape. */
 export function layerTypeName(node: NodeV8): string {
   if (node.type === 'path' && node.shape !== undefined) {
     return node.shape.kind === 'polygon' ? 'polygon' : 'ellipse';
   }
+  if (node.type === 'symbol') return 'component';
+  if (node.type === 'symbolSet') return 'component set';
   return node.type === 'custom' && node.customType === 'ext.star' ? 'star' : node.type;
 }
 

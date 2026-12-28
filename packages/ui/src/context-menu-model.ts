@@ -8,7 +8,7 @@ import type {
   SelectionHandles,
 } from '@vector-studio/react';
 import { booleanActions, flattenAction } from './boolean-model.js';
-import { chordLabel, macKeymap, shortcutFor } from './editor-toolbar-model.js';
+import { actionShortcut, chordLabel, macKeymap, shortcutFor } from './editor-toolbar-model.js';
 import { flipActions } from './flip-model.js';
 import { pathActions } from './path-model.js';
 import { selectSameActions } from './select-same-model.js';
@@ -231,7 +231,7 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
   const layoutAction = autoLayoutMenuAction(nodes);
   const sames = selectSameActions(document, snapshot.activePage, ids);
   const symbolItem = (id: string, label: string) =>
-    item(id, label, null, fromButton(symbols.get(id)!));
+    item(id, label, actionShortcut(id, keymap), fromButton(symbols.get(id)!));
   return [
     [
       item(
@@ -247,7 +247,8 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
         'duplicate',
         'Duplicate',
         shortcut('duplicate'),
-        thenSelect({ type: 'duplicateNodes', ids }),
+        // V145-D3: as its key, it repeats the move of the last copy and selects the copies.
+        single({ type: 'runAction', action: 'duplicate' }),
       ),
       deleteItem(snapshot, shortcut('delete')),
     ],
@@ -396,7 +397,7 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
       ),
     ],
     [
-      symbolItem('create-symbol', 'Create symbol'),
+      symbolItem('create-symbol', 'Create component'),
       symbolItem('create-instance', 'Create instance'),
       symbolItem('detach', 'Detach instance'),
       // V-37 section 6.1: two or more symbols, none in a set, become a component set.

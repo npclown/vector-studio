@@ -72,6 +72,8 @@ export type ToolName =
   | 'select'
   /** V-108 contract, section 3: the select tool whose handle drag scales the selection. */
   | 'scale'
+  /** V-145 contract, V145-T1: a drag moves the view. */
+  | 'hand'
   | 'rectangle'
   | 'ellipse'
   | 'line'
@@ -592,6 +594,11 @@ export type DocumentCommand =
    * and its points with it. An arc on an `ellipse` makes it such a path, with its ID and style.
    */
   | Readonly<{ type: 'setNodeShape'; id: string; shape: ShapeRecipe }>
+  /**
+   * V145-P1: a rectangle or an ellipse becomes a path with the outline it is drawn with, in place
+   * and under its ID (`editor.not-a-shape` for another type).
+   */
+  | Readonly<{ type: 'convertToPath'; id: string }>
   /**
    * V-31 contract, V31-E4: sets `locked` and/or `visible` on nodes of the active page in one
    * transaction (one undo step); `locked: false` removes the key; returns empty `ids`.
@@ -1243,7 +1250,9 @@ export type SessionCommand =
   /**
    * Enters edit mode on a `path` of the active page at any depth: cancels an active gesture,
    * activates the select tool, selects `[id]` with an empty anchor selection. A no-op on the
-   * path already in edit mode.
+   * path already in edit mode. A `rectangle` or `ellipse` is first converted to a path, one undo
+   * step (V-145 contract, P2, P3); when the mode ends and the document did not change in it, the
+   * conversion is taken back with a `document` event of the cause `undo`.
    */
   | Readonly<{ type: 'enterPathEdit'; id: string }>
   /** Ends edit mode and keeps the selection; a no-op outside edit mode. */
@@ -1357,6 +1366,7 @@ export type EditorErrorCode =
   | 'editor.unsupported-clipboard'
   // MVP M3 contract, section 3.5.
   | 'editor.not-a-path'
+  | 'editor.not-a-shape'
   | 'editor.invalid-path-ref'
   | 'editor.too-few-anchors'
   | 'editor.empty-path'

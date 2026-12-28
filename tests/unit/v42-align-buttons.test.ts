@@ -199,8 +199,8 @@ describe('V42-A02 section', () => {
       ['align-top', 'Align top', ' (Alt+W)'],
       ['align-vcenter', 'Align vertical centres', ' (Alt+V)'],
       ['align-bottom', 'Align bottom', ' (Alt+S)'],
-      ['distribute-horizontal', 'Distribute horizontal spacing', ''],
-      ['distribute-vertical', 'Distribute vertical spacing', ''],
+      ['distribute-horizontal', 'Distribute horizontal spacing', ' (Alt+Shift+H)'],
+      ['distribute-vertical', 'Distribute vertical spacing', ' (Alt+Shift+V)'],
     ] as const;
     expect(html.match(/(?<=data-testid=")(?:align|distribute)-(?!row)[a-z]+/gu)).toEqual(
       names.map(([testId]) => testId),

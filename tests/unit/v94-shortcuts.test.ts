@@ -702,6 +702,7 @@ describe('V94-A06 the list', () => {
       toggleTextStyle: { key: 'bold' },
       toggleTextList: { list: 'bullet' },
       shiftTextListLevel: { by: 1 },
+      stepTextSize: { by: 1 },
       opacityDigit: { digit: 4 },
       selectSibling: { direction: 'next' },
     };

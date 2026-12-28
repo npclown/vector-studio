@@ -230,6 +230,7 @@ function commands(next: () => number, editor: Editor): Record<Type, () => Loose>
       id: chance(0.8) ? recipe() : id('ellipse'),
       shape: randomRecipe(next),
     }),
+    convertToPath: () => ({ id: id('rectangle', 'ellipse') }),
     setLayerState: () => ({ ids: ids(), ...pick([{ locked: chance(0.3) }, { visible: true }]) }),
     setStyle: () => ({
       ids: ids(),
@@ -254,10 +255,11 @@ function commands(next: () => number, editor: Editor): Record<Type, () => Loose>
     addFill: () => ({ ids: ids() }),
     setFill: () => ({ ids: [recipe()], index: 0, patch: { paint: gradient() } }),
     removeFill: () => ({ ids: [recipe()], index: 0 }),
-    moveFill: () => ({
-      ids: [pick(all((n) => 'fills' in n && n.fills.length > 1)) ?? 'none'],
-      ...{ from: 0, to: 1 },
-    }),
+    moveFill: () => {
+      const key = recipe();
+      for (let at = 0; at < 2; at += 1) first({ type: 'addFill', ids: [key] });
+      return { ids: [key], from: 0, to: 1 };
+    },
     addStroke: () => ({ ids: ids() }),
     swapFillStroke: () => ({ ids: ids() }),
     setStroke: () => ({

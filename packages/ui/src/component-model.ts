@@ -2,6 +2,7 @@ import type {
   Command,
   CommandResult,
   DocumentV8,
+  EditorErrorCode,
   NodeV8,
   SymbolNodeV8,
 } from '@vector-studio/react';
@@ -97,11 +98,18 @@ export function insertComponentCommand(
   };
 }
 
-/** V122-U1: the words of a command refused for a component inside itself, else null. */
-export const cycleNotice = (result: CommandResult | null): string | null =>
-  result !== null && !result.ok && result.code === 'editor.symbol-cycle'
-    ? 'A component cannot contain itself.'
-    : null;
+const ITSELF = 'A component cannot contain itself.';
+const REFUSALS: Readonly<Partial<Record<EditorErrorCode, string>>> = {
+  'editor.symbol-cycle': ITSELF,
+  'document.symbol-cycle': ITSELF,
+  'editor.nested-symbol': 'A component cannot be inside another component. Use an instance of it.',
+  'editor.not-a-symbol': 'This needs a component.',
+  'document.invalid-symbol': 'A component in this content is not valid.',
+};
+
+/** V122-U1, V145-W3: the words of a refusal whose code names a symbol, else null. */
+export const componentNotice = (result: CommandResult | null): string | null =>
+  result !== null && !result.ok ? (REFUSALS[result.code] ?? null) : null;
 
 /** V101-S1: the component of instance `id`: its source's set, else its source; null for none. */
 export function componentOfInstance(document: DocumentV8, id: string): string | null {

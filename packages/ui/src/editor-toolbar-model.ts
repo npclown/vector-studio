@@ -15,6 +15,7 @@ import { toolbarTools } from './toolbar-model.js';
 export const TOOL_NAMES: Readonly<Record<string, string>> = Object.freeze({
   select: 'Select',
   scale: 'Scale',
+  hand: 'Hand',
   rectangle: 'Rectangle',
   ellipse: 'Ellipse',
   line: 'Line',
@@ -60,7 +61,7 @@ export const ACTION_NAMES: Readonly<Record<string, string>> = Object.freeze({
   'zoom-fit': 'Zoom to fit',
   'zoom-selection': 'Zoom to selection',
   'zoom-actual': 'Zoom to 100%',
-  'create-symbol': 'Create symbol',
+  'create-symbol': 'Create component',
   'create-instance': 'Create instance',
   detach: 'Detach instance',
 });
@@ -79,6 +80,7 @@ export const ACTION_KEYS: Readonly<Record<string, string>> = Object.freeze({
   'zoom-fit': 'zoomToFit',
   'zoom-selection': 'zoomToSelection',
   'zoom-actual': 'zoomTo100',
+  'create-symbol': 'createComponent',
 });
 
 const KEY_NAMES: Readonly<Record<string, string>> = Object.freeze({
@@ -96,6 +98,8 @@ const KEY_NAMES: Readonly<Record<string, string>> = Object.freeze({
   ArrowUp: '↑',
   ArrowDown: '↓',
   Slash: '/',
+  Period: '.',
+  Comma: ',',
 });
 
 /**

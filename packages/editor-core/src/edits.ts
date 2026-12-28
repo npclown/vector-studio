@@ -72,7 +72,7 @@ import {
 } from './draft.js';
 import { flattenNodes } from './flatten-command.js';
 import { outlineStrokes } from './outline-command.js';
-import { setNodeShape } from './shape-command.js';
+import { convertToPath, setNodeShape } from './shape-command.js';
 import { shapePath } from './shape-recipe.js';
 import { simplifyPaths } from './simplify-command.js';
 import type { BooleanResults } from './boolean-result.js';
@@ -516,6 +516,8 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
     }
     case 'setNodeShape':
       return setNodeShape(document, command, finish);
+    case 'convertToPath':
+      return convertToPath(document, command, context, finish);
     case 'setLayerState':
       return setLayerState(document, command, context, custom, finish);
     case 'setStyle':
@@ -1621,7 +1623,7 @@ function textChecks(node: TextNodeV8, layout: TextLayouter | undefined): TextNod
  * `createSymbol` (M7 contract, section 5.1): sibling nodes of the active page, checked as
  * `groupNodes` checks them (`ids` shape, `editor.unknown-node`, `editor.not-siblings`). One
  * `frame` becomes a `symbol` in place (same ID, fields and children); otherwise a new `symbol`
- * wraps the nodes as `groupNodes` does, named `Symbol`, with fill and stroke null. A source
+ * wraps the nodes as `groupNodes` does, named `Component` (V145-W2), with fill and stroke null. A source
  * that would hold or sit in a source fails with `editor.nested-symbol` (section 5.3).
  */
 function createSymbol(
@@ -1791,7 +1793,7 @@ function buildGroup(
   switch (kind) {
     case 'symbol':
       // A source wraps the nodes as a group does, with no fill or stroke (M7 contract, 5.1).
-      container = { ...shared, name: 'Symbol', type: 'symbol', fills: [], stroke: null };
+      container = { ...shared, name: 'Component', type: 'symbol', fills: [], stroke: null };
       break;
     case 'autoLayoutFrame':
       container = { ...shared, name: 'Frame', type: 'frame', fills: [], stroke: null };
