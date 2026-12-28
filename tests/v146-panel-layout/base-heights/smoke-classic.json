@@ -1,0 +1,56 @@
+{
+  "rectangle": {
+    "panel": 975.06,
+    "sections": {
+      "Align": 60.19,
+      "Fill": 281.11,
+      "Stroke": 58.38,
+      "Layer": 129.16,
+      "Corner radii": 135.34,
+      "Transform": 120.56,
+      "Name and visibility": 87.77,
+      "Effects": 102.56
+    }
+  },
+  "rectangle with a stroke": {
+    "panel": 1364.53,
+    "sections": {
+      "Align": 60.19,
+      "Fill": 281.11,
+      "Stroke": 389.47,
+      "Layer": 129.16,
+      "Corner radii": 135.34,
+      "Transform": 120.56,
+      "Name and visibility": 87.77,
+      "Effects": 102.56,
+      "Path": 58.38
+    }
+  },
+  "text": {
+    "panel": 1052.06,
+    "sections": {
+      "Align": 60.19,
+      "Layer": 129.16,
+      "Transform": 120.56,
+      "Name and visibility": 87.77,
+      "Text": 551.83,
+      "Effects": 102.56
+    }
+  },
+  "frame with auto layout": {
+    "panel": 1401.3,
+    "sections": {
+      "Align": 60.19,
+      "Fill": 281.11,
+      "Stroke": 58.38,
+      "Layer": 129.16,
+      "Corner radii": 135.34,
+      "Transform": 146.75,
+      "Name and visibility": 87.77,
+      "Auto layout": 208.52,
+      "Resizing": 117.16,
+      "Effects": 102.56,
+      "Layout grid": 74.38
+    }
+  }
+}
