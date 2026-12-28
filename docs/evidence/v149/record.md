@@ -37,6 +37,8 @@ Pictures, looked at, from Chrome on the main PC at 89d2d0ec: [the picker of a fi
 
 When an undo pressed in the picker takes away its well (the undo of an added stroke), the picker closes and focus falls to the page body, so a second undo by the keyboard does nothing until the canvas is pressed.
 
+Fixed in U2, below.
+
 ## Main PC
 
 Headed Chrome and Edge, 2026-12-29 (KST), PC on its lock screen, port 4196, 4 workers, `--trace off`, `M8_N3_BASELINE` the main PC's headed file of 17a2b0a, `V149_SHOTS` set. Nothing failed and nothing was repeated.
@@ -50,6 +52,35 @@ The pictures of 757ee102 showed a complete picker but an empty canvas: the test 
 
 The merge of main at 230f4c08 (V-148, spacing handles) after those runs conflicted in the track table only and changed no code of the panel. It was checked in the cloud, not by another headed run: typecheck, lint, boundaries and build passed, v149 15, v148 4, v146-panel-layout 12, v57 21 and 389 unit tests of the panel, V-148 and the public API.
 
-## Hand checks
+## Hand checks of U1
 
 NOT RUN yet, for the user: the real screen eyedropper from inside the picker, in Chrome or Edge.
+
+## U2, live drag, alpha and gradient stops: cloud, 2026-12-29 (KST)
+
+The same container and tools as U1, on main decb7a98.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `pnpm test:unit`, whole suite | A04 to A06, A12 | 11,418 passed, 20 skipped |
+| `pnpm check`'s other parts, `pnpm build` | A12 | Passed: format, lint, typecheck, boundaries, build |
+| `pnpm test:v149-colour-picker` | A02 to A06, A09 to A12 | 29 passed, with the pictures |
+| The neighbouring suites | A12 | v77 3, v39 11, v57 21, v92 10, v99 3, v85 3, v62 6, v146-panel-layout 20, m4 5, v91 4, v133 4, m8 18, all passed |
+
+The tests found one fault of the product: over two layers whose fills differ, the first write of a drag moves the row of the well, and the picker, which was placed again at every render, went from under the pointer. It is now placed on opening and by the events that P1b names, and not during a drag. The unit suite and the neighbouring suites ran before that fix, `pnpm test:v149-colour-picker`, typecheck, lint of the changed files and the build after it.
+
+Which path each well's command takes in a drag (L2), as `live.spec.ts` checks it: live, one step on release, for the canvas background and grid colour, fills and strokes at any place of their lists, gradient stops of fills, strokes and text, the text colour, effects (also as an instance layer's overrides), layout grids, and the fill and stroke of "Layer overrides". Written once on release: colour styles and colour variables, and every well while a text composition is active.
+
+Pictures, looked at, from the cloud: [the picker of a gradient stop](picker-stop.png), which U1 had left for this unit, and [a fill with the alpha bar and HSB fields](picker-alpha.png).
+
+Tests changed besides those section 9 names: V-146's control list (percent alphas, four stop wells), and in U1's spec what U2 changes: the canvas follows before the release, a hex of 8 digits is taken, "Alpha" is a Tab stop.
+
+### Where U2 differs from the contract's words
+
+- The least widths of a gradient stop's fields changed: 44 px for the offset and 64 px for the hex text, 56 px each before, so that the row stays on one line with its well and the hex text is whole, also beside a scrollbar of 16 px.
+- P7's `value.alpha` may be left out, and is then null.
+- A code that the panel shows for a refused command stays there through a live drag that succeeds, until the next command that is not a drag's.
+
+### Hand checks of U2
+
+NOT RUN yet, for the user: how a drag feels on a real screen, in Chrome or Edge.

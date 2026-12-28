@@ -152,7 +152,7 @@ test('V92-A4 the arrow keys', async ({ page }) => {
     '100',
     1,
   );
-  await edits(page, 'Fill alpha', press('Fill alpha', 'ArrowDown'), '0.99', 1);
+  await edits(page, 'Fill alpha', press('Fill alpha', 'ArrowDown'), '99', 1);
   // The rotation is shown as the document holds it.
   await field(page, 'Rotation').fill('180');
   await page.keyboard.press('Enter');

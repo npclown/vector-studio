@@ -347,6 +347,19 @@ export function parseHex(text: string, alpha: number): Color | null {
 }
 
 /**
+ * V-149: the colour after a picker's `change`, over the shown colour `from`: a hex keeps its alpha
+ * (opaque without one), an alpha keeps its channels as they are stored. Null when it is no colour.
+ */
+export function changedColour(
+  { hex, alpha }: Readonly<{ hex?: string; alpha?: number }>,
+  from: Color | undefined,
+): Color | null {
+  const a = alpha ?? from?.a ?? 1;
+  if (hex === undefined) return from === undefined ? null : { ...from, a };
+  return parseHex(hex, a);
+}
+
+/**
  * A number field's text as a finite number within `[min, max]`, or null. The model checks the
  * value again; the panel only refuses what cannot be one (section 8, `aria-invalid`).
  */

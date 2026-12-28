@@ -1954,7 +1954,26 @@ export interface Editor {
    * undefined for any other ID.
    */
   booleanState(id: string): BooleanState | undefined;
+  /**
+   * Begins a gesture for the host's own controls, such as a drag in a panel (V-149 contract,
+   * V149-L0); null while a gesture or a composition is active or a press on the canvas is held.
+   */
+  beginGesture(): EditorGesture | null;
 }
+
+/**
+ * One gesture of a host (V-149 contract, V149-L0): `update` applies an absolute command to the live
+ * document, `commit` records one undo step, `cancel` puts the document back. Any other document
+ * command, an undo, a tool or page switch ends it, and then nothing here acts, whatever gesture is
+ * active: check `active` after each `update`, since a listener's command can end it too.
+ */
+export type EditorGesture = Readonly<{
+  readonly active: boolean;
+  /** Fails with `editor.invalid-command` for a relative command and once the gesture has ended. */
+  update(command: DocumentCommand): CommandResult;
+  commit(): void;
+  cancel(): void;
+}>;
 
 /**
  * `ok`: the boolean draws its result. Otherwise it draws nothing: `empty`, its sources leave
