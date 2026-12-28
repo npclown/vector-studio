@@ -16,6 +16,7 @@ import {
   isColor,
   isModeHolder,
   isValidId,
+  isTextValue,
   isValidRunText,
   isVariableAlias,
   bindingHolds,
@@ -31,6 +32,7 @@ import {
   validateStyleEffects,
   validateStyleGrids,
   validateTypography,
+  variableFailure,
   variableOutcomes,
   withBoundValue,
   withRunTypography,
@@ -54,10 +56,11 @@ import {
   type Variable,
   type VariableAlias,
   type VariableSet,
+  type VariableValue,
 } from '@vector-studio/model';
 import { autoLayoutOf, layoutSizingOf } from './auto-layout.js';
 import { Draft, fail, withSizing, type Failure } from './draft.js';
-import { addWrite, dropWrite } from './layout-values.js';
+import { addWrite, dropWrite, isLayoutValue } from './layout-values.js';
 import {
   drawIds,
   freshId,
@@ -129,7 +132,8 @@ export const TABLE_COMMANDS: ReadonlySet<string> = new Set([
 
 type Finish = (draft: Draft) => DocumentV8 | Failure;
 /** A variable's value in one mode, as the document holds it. */
-type StoredValue = Color | number | VariableAlias;
+type StoredValue = VariableValue | VariableAlias;
+const VARIABLE_KINDS: readonly Variable['type'][] = ['color', 'number', 'string', 'boolean'];
 type DefaultStroke = (node: NodeV8) => Readonly<Record<string, unknown>>;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -156,8 +160,17 @@ function validNumber(value: unknown): number | null {
 }
 
 /** A variable value of `kind`, normalized, or null. */
-function validValue(kind: Variable['type'], value: unknown): Color | number | null {
-  return kind === 'color' ? validColor(value) : validNumber(value);
+function validValue(kind: Variable['type'], value: unknown): VariableValue | null {
+  switch (kind) {
+    case 'color':
+      return validColor(value);
+    case 'number':
+      return validNumber(value);
+    case 'string':
+      return isTextValue(value) ? value : null;
+    case 'boolean':
+      return typeof value === 'boolean' ? value : null;
+  }
 }
 
 /** V138-A-E2: a value `updateVariable` takes, normalized: one of `kind` or an alias; else null. */
@@ -189,7 +202,9 @@ function aliasFailure(
   if (unknown !== undefined) return valueFailure('editor.unknown-variable', unknown.mode);
   const other = aliases.find(({ type }) => type !== types.get(id));
   if (other !== undefined) return valueFailure('editor.binding-type', other.mode);
-  const loop = aliases.find(({ mode }) => variableOutcomes(set, mode).get(id) === 'loop');
+  const loop = aliases.find(
+    ({ mode }) => variableFailure(variableOutcomes(set, mode).get(id)!) === 'loop',
+  );
   return loop === undefined ? null : valueFailure('editor.alias-cycle', loop.mode);
 }
 
@@ -360,7 +375,7 @@ function resync(draft: Draft, defaultStroke: DefaultStroke, context: EditContext
           : resolvedValue(target, tables, modeOf(id));
       const rewritten =
         value === undefined ? null : withBoundValue(next, key, value, defaultStroke);
-      if (rewritten !== null && isLayoutKey(key) && typeof value === 'number') {
+      if (rewritten !== null && isLayoutKey(key) && isLayoutValue(value)) {
         addWrite(writes, id, key, value);
         continue;
       }
@@ -395,7 +410,7 @@ function carryTextOverrides(draft: Draft, before: VariableSet): void {
     new Map(
       set.modes.flatMap(({ id }) => {
         const value = resolvedVariableValue({ variables: set }, variable, id);
-        return value === undefined || typeof value === 'number' ? [] : [[id, value] as const];
+        return typeof value === 'object' ? [[id, value] as const] : [];
       }),
     );
   const carried = (override: TextOverride, variable: string): TextOverride => {
@@ -699,7 +714,7 @@ export function tableCommand(
     case 'createVariable': {
       if (!validName(command.name)) return fail('editor.invalid-command', '/name');
       const kind = command.kind;
-      if (kind !== 'color' && kind !== 'number') return fail('editor.invalid-command', '/kind');
+      if (!VARIABLE_KINDS.includes(kind)) return fail('editor.invalid-command', '/kind');
       const value = validValue(kind, command.value);
       if (value === null) return fail('editor.invalid-command', '/value');
       if ((set?.items.length ?? 0) >= MAX_VARIABLES) return fail('editor.table-limit');
@@ -872,7 +887,7 @@ function setNodeVariableMode(
 const isSpacingKey = (key: BindingKey): boolean => key === 'gap' || key.startsWith('padding');
 
 /**
- * V147-E3: binds a gap, a padding, a size or a font size of `carriers` to a variable whose range
+ * V147-E3: binds a layout key of `carriers` to a variable whose range
  * was checked. The bindings and fixed axes come first, so that no resize changes a bound size.
  */
 function bindLayoutKey(
@@ -892,7 +907,7 @@ function bindLayoutKey(
   for (const { id } of carriers) {
     const node = draft.node(id)!;
     const value = resolvedValue(target, draft.tables, modeOf(id));
-    if (typeof value !== 'number') return fail('editor.unknown-mode');
+    if (!isLayoutValue(value)) return fail('editor.unknown-mode');
     const axis = key === 'width' ? 'horizontal' : key === 'height' ? 'vertical' : null;
     const sizing = layoutSizingOf(node);
     const fixed =

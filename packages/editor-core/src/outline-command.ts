@@ -212,6 +212,7 @@ function outlined(
       ...bindingsField({
         fill: index === 0 ? bindings.stroke : undefined,
         opacity: bindings.opacity,
+        visible: bindings.visible,
         effectStyle: bindings.effectStyle,
       } as Bindings),
     },
@@ -296,6 +297,7 @@ function grouped(
       children: [...(keeps ? [node.id] : []), ...outlineIds],
       ...bindingsField({
         opacity: bindings.opacity,
+        visible: bindings.visible,
         effectStyle: bindings.effectStyle,
       } as Bindings),
     },

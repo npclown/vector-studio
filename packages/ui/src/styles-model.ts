@@ -47,7 +47,7 @@ export type BindingLabel = Readonly<{
   name: string;
   /** A CSS background for a paint target, or null for a number. */
   swatch: string | null;
-  /** The resolved value as text: `#rrggbb`, `Gradient`, a number, or '' for a text, effect or grid style. */
+  /** The resolved value as text: `#rrggbb`, `Gradient`, a number, `"words"`, `True`, or '' for a text, effect or grid style. */
   value: string;
   /** What such a style sets, after its name in the menu (V81-U1, V88-U1): `Inter 16`. */
   detail?: string;
@@ -124,6 +124,18 @@ function styleLabel(style: ColorStyle): BindingLabel {
   return { name: style.name, swatch: paintCss(style.paint), value: paintText(style.paint) };
 }
 
+/** The most characters of a string value that a label shows (V147-U2). */
+const MAX_SHOWN_WORDS = 24;
+
+/** A variable's value that is no colour, as text: a string in quotes, cut when it is long. */
+export function plainText(value: number | string | boolean): string {
+  if (typeof value === 'number') return numberText(value);
+  if (typeof value === 'boolean') return value ? 'True' : 'False';
+  const letters = Array.from(value);
+  const cut = letters.length > MAX_SHOWN_WORDS;
+  return `"${cut ? `${letters.slice(0, MAX_SHOWN_WORDS).join('')}…` : value}"`;
+}
+
 /** A variable with its resolved value in `mode`, that of the tables unless given (V138-A-U1). */
 function variableLabel(
   tables: StyleTables,
@@ -132,8 +144,8 @@ function variableLabel(
 ): BindingLabel {
   const value = mode === undefined ? undefined : resolvedVariableValue(tables, variable.id, mode);
   if (value === undefined) return { name: variable.name, swatch: null, value: '' };
-  if (typeof value === 'number') {
-    return { name: variable.name, swatch: null, value: numberText(value) };
+  if (typeof value !== 'object') {
+    return { name: variable.name, swatch: null, value: plainText(value) };
   }
   return { name: variable.name, swatch: paintCss(value), value: colorHex(value) };
 }
@@ -524,9 +536,11 @@ export function nextModeName(tables: StyleTables): string {
   return `Mode ${n}`;
 }
 
-/** A new variable's name (U4): `Color <n>` or `Number <n>`, as `nextStyleName`. */
+const VARIABLE_NAMES = { color: 'Color', number: 'Number', string: 'Text', boolean: 'Boolean' };
+
+/** A new variable's name (U4), `Color <n>` or `Number <n>`, as `nextStyleName`. */
 export function nextVariableName(tables: StyleTables, kind: Variable['type']): string {
-  const prefix = kind === 'color' ? 'Color' : 'Number';
+  const prefix = VARIABLE_NAMES[kind];
   const names = new Set((tables.variables?.items ?? []).map((variable) => variable.name));
   let n = (tables.variables?.items ?? []).filter((variable) => variable.type === kind).length + 1;
   while (names.has(`${prefix} ${n}`)) n += 1;

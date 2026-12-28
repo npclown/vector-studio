@@ -259,6 +259,8 @@ function withValue(style: CopiedStyle, key: BindingKey, value: BindingValue): Co
     case 'width':
     case 'height':
     case 'fontSize':
+    case 'characters':
+    case 'visible':
       return style;
     case 'cornerRadius': {
       const radius = value as number;

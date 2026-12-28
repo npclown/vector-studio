@@ -25,12 +25,12 @@ import {
   editorOf,
   group,
   instance,
-  numberOf,
   symbol,
 } from '../support/v147-numbers.js';
 
-// V-147 contract (docs/plans/viz-v147-variables-sizes-text-contract.md), unit U1: V147-A05, random
-// sequences of the commands that bind, rewrite, move and resize layers with bound numbers.
+// V-147 contract (docs/plans/viz-v147-variables-sizes-text-contract.md), units U1 and U2: V147-A05,
+// random sequences of the commands that bind, rewrite, move and resize layers with bound numbers,
+// words and visibility.
 
 const PARTS = 10;
 const RUNS = 30;
@@ -38,19 +38,27 @@ const COMMANDS = 100;
 
 const at = (horizontal: string, vertical = 'start') => ({ constraints: { horizontal, vertical } });
 
+const variable = (id: string, type: string, compact: unknown, comfy: unknown, wide: unknown) => ({
+  id,
+  name: id,
+  type,
+  values: { compact, comfy, wide },
+});
+
 /** Three modes; `far` is an alias of `near`, which is one of `base` in the third mode. */
 const TABLES = {
   modes: ['compact', 'comfy', 'wide'].map((id) => ({ id, name: id })),
   mode: 'compact',
   items: [
-    numberOf('base', 12, 18),
-    numberOf('near', 4, { alias: 'base' }),
-    numberOf('far', { alias: 'near' }, 30),
-    numberOf('side', 40, 72.5),
-  ].map((item, i) => ({
-    ...item,
-    values: { ...item.values, wide: i === 1 ? { alias: 'base' } : [25, 0, 9, 110 / 3][i] },
-  })),
+    variable('base', 'number', 12, 18, 25),
+    variable('near', 'number', 4, { alias: 'base' }, { alias: 'base' }),
+    variable('far', 'number', { alias: 'near' }, 30, 9),
+    variable('side', 'number', 40, 72.5, 110 / 3),
+    variable('label', 'string', 'abc', 'one\ntwo', ''),
+    variable('title', 'string', 'ab', { alias: 'label' }, 'missing'),
+    variable('shown', 'boolean', true, false, { alias: 'extra' }),
+    variable('extra', 'boolean', false, true, true),
+  ],
 };
 
 /** A layer with each key, in rows, columns, a plain frame, a group and a component. */
@@ -65,21 +73,29 @@ const START: readonly Loose[] = [
   text('k2', 'r2', box(0, 14, 12, 12), 'ab', {
     ...at('scale', 'scale'),
     runs: [{ text: 'ab', family: 'Inter', size: 12, color: { r: 0, g: 0, b: 0, a: 1 } }],
-    ...bound({ fontSize: 'base' }),
+    ...bound({ fontSize: 'base', characters: 'title' }),
   }),
-  rect('r3', 'row', box(112, 12, 188, 20), { layoutSizing: sizing('fill', 'fixed') }),
+  rect('r3', 'row', box(112, 12, 188, 20), {
+    layoutSizing: sizing('fill', 'fixed'),
+    ...bound({ visible: 'shown' }),
+  }),
   frame('col', 'p1', box(400, 0, 100, 200), ['c1', 'c2'], {
     autoLayout: autoLayout({ direction: 'vertical', gap: 18, padding: [0, 30, 0, 0] }),
     ...comfy,
     ...bound({ gap: 'near', paddingRight: 'far' }),
   }),
   rect('c1', 'col', box(0, 0, 72.5, 20), bound({ width: 'side' })),
-  text('c2', 'col', box(0, 38, 27, 18), 'abc', {
-    runs: [{ text: 'abc', family: 'Inter', size: 18, color: { r: 0, g: 0, b: 0, a: 1 } }],
-    ...bound({ fontSize: 'base' }),
+  text('c2', 'col', box(0, 38, 36, 36), 'one\ntwo', {
+    runs: [{ text: 'one\ntwo', family: 'Inter', size: 18, color: { r: 0, g: 0, b: 0, a: 1 } }],
+    paragraphs: [{ list: 'bullet' }, {}],
+    ...bound({ fontSize: 'base', characters: 'label' }),
   }),
   frame('box', 'p1', box(0, 300, 40, 100), ['b1', 'b2', 'g'], bound({ width: 'side' })),
-  rect('b1', 'box', box(5, 0, 20, 10), at('scale')),
+  rect('b1', 'box', box(5, 0, 20, 10), {
+    visible: false,
+    ...at('scale'),
+    ...bound({ visible: 'extra' }),
+  }),
   rect('b2', 'box', box(5, 20, 20, 12), {
     rotation: 0.5,
     ...at('end'),
@@ -93,11 +109,12 @@ const START: readonly Loose[] = [
     ...bound({ gap: 'near' }),
   }),
   rect('s1', 's', box(0, 0, 40, 20), bound({ width: 'side' })),
-  rect('s2', 's', box(44, 0, 4, 20)),
+  rect('s2', 's', box(44, 0, 4, 20), bound({ visible: 'shown' })),
   instance('i', 'p1', 's', box(600, 200, 48, 20)),
 ];
 
-const LAYOUT_KEYS = new Set<string>(NUMBER_KEYS);
+const KEYS = [...NUMBER_KEYS, 'characters', 'visible'] as const;
+const LAYOUT_KEYS = new Set<string>(KEYS);
 const layoutRefs = (document: DocumentV8, id: string) =>
   Object.keys(document.nodes[id]?.bindings ?? {}).filter((key) => LAYOUT_KEYS.has(key));
 
@@ -147,6 +164,9 @@ function randomCommand(next: () => number, document: DocumentV8): Command {
   const laid = () => some((node) => node.autoLayout !== undefined);
   const modes = document.variables!.modes.map(({ id }) => id);
   const items = document.variables!.items.map(({ id }) => id);
+  const typeOf = (id: string) => document.variables!.items.find((item) => item.id === id)?.type;
+  const ofType = (type: string) => pick(items.filter((id) => typeOf(id) === type)) ?? 'none';
+  const words = () => pick(['', 'a', 'abcd', 'one\ntwo', 'one\ntwo\nthree', 'loop']);
   const styles = document.textStyles?.map(({ id }) => id) ?? [];
   const resize = () => {
     const id = pick(ids);
@@ -168,27 +188,36 @@ function randomCommand(next: () => number, document: DocumentV8): Command {
     mode: pick([...modes, null]),
   });
   const bindKey = () => {
-    const key = pick(NUMBER_KEYS);
+    const key = pick(KEYS);
+    const type = key === 'characters' ? 'string' : key === 'visible' ? 'boolean' : 'number';
     return {
       type: 'bindProperty',
       ids: [
-        key === 'fontSize'
+        key === 'fontSize' || key === 'characters'
           ? some(({ type }) => type === 'text')
           : key === 'gap' || (PADDINGS as readonly string[]).includes(key)
             ? laid()
             : pick(ids),
       ],
       key,
-      ref: next() < 0.1 ? null : { variable: pick(items) ?? 'none' },
+      ref: next() < 0.1 ? null : { variable: next() < 0.1 ? pick(items) : ofType(type) },
     };
   };
-  const update = () => ({
-    type: 'updateVariable',
-    id: pick(items) ?? 'none',
-    values: {
-      [pick(modes)]: next() < 0.25 ? { alias: pick(items) } : Math.round(between(1, 90)) / 2,
-    },
-  });
+  const value = (type: string | undefined) =>
+    type === 'string'
+      ? words()
+      : type === 'boolean'
+        ? next() < 0.5
+        : Math.round(between(1, 90)) / 2;
+  const update = () => {
+    const id = pick(items) ?? 'none';
+    const type = typeOf(id);
+    return {
+      type: 'updateVariable',
+      id,
+      values: { [pick(modes)]: next() < 0.25 ? { alias: ofType(type ?? '') } : value(type) },
+    };
+  };
   const sizes = ['fixed', 'hug', 'fill'];
   const makers: (() => unknown)[] = [
     ...[bindKey, bindKey, bindKey, bindKey, update, update, update, mode, mode, mode],
@@ -197,7 +226,15 @@ function randomCommand(next: () => number, document: DocumentV8): Command {
     () => ({ type: 'setVariableMode', id: pick(modes) }),
     () => ({ type: 'addVariableMode', name: 'More' }),
     () => ({ type: 'removeVariableMode', id: pick(modes) }),
-    () => ({ type: 'createVariable', name: 'New', kind: 'number', value: between(1, 50) }),
+    () => {
+      const kind = pick(['number', 'string', 'boolean']);
+      return { type: 'createVariable', name: 'New', kind, value: value(kind) };
+    },
+    () => ({
+      type: 'setText',
+      id: some(({ type }) => type === 'text'),
+      ...{ start: 0, end: 0, text: pick(['x', '\n', '']) },
+    }),
     () => (next() < 0.3 ? { type: 'removeVariable', id: pick(items) ?? 'none' } : update()),
     () => ({ type: 'setLayout', ids: [laid()], autoLayout: { gap: Math.round(between(-5, 30)) } }),
     () => ({
@@ -344,7 +381,10 @@ function randomTree(next: () => number): Loose[] {
       const held = keys.filter(() => next() < 0.4);
       if (held.length > 0) {
         extra.bindings = Object.fromEntries(
-          held.map((key) => [key, { variable: pick(['a', 'b']) }]),
+          held.map((key) => [
+            key,
+            { variable: key === 'characters' ? 'w' : key === 'visible' ? 'v' : pick(['a', 'b']) },
+          ]),
         );
       }
     };
@@ -361,15 +401,15 @@ function randomTree(next: () => number): Loose[] {
     const kind =
       depth === 0 ? 'frame' : depth > 3 ? 'rect' : pick(['frame', 'frame', 'rect', 'text']);
     if (kind === 'rect') {
-      refs(['cornerRadius', 'width', 'height']);
+      refs(['cornerRadius', 'width', 'height', 'visible']);
       if (fills) size(false);
       nodes[index] = rect(id, parent, place, extra);
     } else if (kind === 'text') {
-      refs(['fontSize']);
+      refs(['fontSize', 'characters', 'visible']);
       nodes[index] = text(id, parent, place, 'abc', extra);
     } else {
       const auto = next() < 0.5;
-      refs(auto ? ['gap', 'paddingLeft', 'width', 'height'] : ['width', 'height']);
+      refs([...(auto ? ['gap', 'paddingLeft'] : []), 'width', 'height', 'visible']);
       if (auto) {
         extra.autoLayout = autoLayout({ direction: pick(['horizontal', 'vertical']) });
       }
@@ -383,11 +423,13 @@ function randomTree(next: () => number): Loose[] {
   add('p1', false, 0);
   // The values a binding needs in Compact.
   return nodes.map((node) => {
-    const refs = Object.entries((node.bindings ?? {}) as Record<string, { variable: 'a' | 'b' }>);
+    const refs = Object.entries((node.bindings ?? {}) as Record<string, { variable: string }>);
     const now = JSON.parse(JSON.stringify(node)) as LaidNode & { runs: { size: number }[] };
     const { frame: size } = now as { frame: Record<string, number> };
     for (const [key, { variable }] of refs) {
+      // `w` is `abc` and `v` true in Compact, as the tree has them.
       const to = { a: 40, b: 12 }[variable];
+      if (to === undefined) continue;
       if (key === 'fontSize') now.runs[0]!.size = to;
       else if (key === 'gap') (now.autoLayout as { gap: number }).gap = to;
       else if (key === 'paddingLeft') (now.autoLayout!.padding as unknown as number[])[3] = to;
@@ -405,20 +447,46 @@ const PAIR = {
   items: [
     { id: 'a', name: 'a', type: 'number', values: { compact: 40, comfy: 80, wide: 3, other: 40 } },
     { id: 'b', name: 'b', type: 'number', values: { compact: 12, comfy: 30, wide: 12, other: 55 } },
+    {
+      id: 'w',
+      name: 'w',
+      type: 'string',
+      values: { compact: 'abc', comfy: 'one\ntwo', wide: '', other: 'abc' },
+    },
+    {
+      id: 'v',
+      name: 'v',
+      type: 'boolean',
+      values: { compact: true, comfy: true, wide: false, other: true },
+    },
   ],
 };
 
 describe('V147-A03 random gestures (E2)', () => {
-  /** The largest difference of a box or a font size between two documents. */
+  /** Whether the layout passes over `id`: it or a layer around it is hidden in an auto layout. */
+  const skipped = (document: DocumentV8, id: string): boolean => {
+    const node = document.nodes[id] as LaidNode | undefined;
+    if (node === undefined) return false;
+    const { autoLayout: laid } = (document.nodes[node.parent] ?? {}) as Partial<LaidNode>;
+    const inFlow = laid !== undefined && node.layoutPosition !== 'absolute';
+    return (inFlow && !node.visible) || skipped(document, node.parent);
+  };
+  /**
+   * The largest difference of a box or a font size between two documents. A layer that the layout
+   * passes over has the box of the last update that showed it, until it is shown again.
+   */
   const apart = (a: DocumentV8, b: DocumentV8) => {
     let most = 0;
     for (const [id, node] of Object.entries(a.nodes)) {
       const other = b.nodes[id]!;
+      expect(other.visible).toBe(node.visible);
+      if (skipped(a, id)) continue;
       for (const key of ['x', 'y', 'width', 'height'] as const) {
         most = Math.max(most, Math.abs(node.frame[key] - other.frame[key]));
       }
       if (node.type !== 'text' || other.type !== 'text') continue;
       most = Math.max(most, Math.abs(node.runs[0]!.size - other.runs[0]!.size));
+      expect(node.runs.map((run) => run.text)).toEqual(other.runs.map((run) => run.text));
     }
     return most;
   };
@@ -448,9 +516,14 @@ describe('V147-A03 random gestures (E2)', () => {
         }
         // Each value and each free text changes and comes back, so that every text is measured.
         for (const by of [1, 0]) {
-          for (const { id, values } of PAIR.items) {
+          for (const { id, type: kind, values } of PAIR.items) {
+            if (kind === 'boolean') continue;
             const moved = Object.entries(values).map(
-              ([mode, value]) => [mode, value + by] as const,
+              ([mode, value]) =>
+                [
+                  mode,
+                  typeof value === 'number' ? value + by : `${value}${'x'.repeat(by)}`,
+                ] as const,
             );
             settled.execute({ type: 'updateVariable', id, values: Object.fromEntries(moved) });
           }
@@ -467,13 +540,18 @@ describe('V147-A03 random gestures (E2)', () => {
         }
         const start = JSON.parse(JSON.stringify(doc(settled))) as unknown;
         const holder = pick(nodes.filter((node) => node.type === 'frame')).id;
-        const item = pick(['a', 'b']);
+        const item = pick(['a', 'b', 'w', 'v']);
+        const values = { w: ['', 'ab', 'abc', 'a\nb'], v: [true, false] }[item] ?? [1, 20, 55, 90];
         const command = () =>
           (type === 'setVariableMode'
             ? { type, id: pick(['compact', 'comfy', 'wide', 'other']) }
             : type === 'setNodeVariableMode'
               ? { type, ids: [holder], mode: pick([null, 'comfy', 'wide', 'other']) }
-              : { type, id: item, values: { compact: pick([1, 20, 55, 90]) } }) as DocumentCommand;
+              : {
+                  type,
+                  id: item,
+                  values: { compact: pick<string | number | boolean>(values) },
+                }) as DocumentCommand;
         const commands = Array.from({ length: 2 + Math.floor(next() * 3) }, command);
         const play = (list: readonly DocumentCommand[]) => {
           const target = editorOf([], null, { document: start });

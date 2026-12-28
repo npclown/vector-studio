@@ -3,8 +3,6 @@ import { frameSceneCount, leafSceneCount } from './fills.js';
 import { spreadSceneBound } from './shadow-spread.js';
 import {
   MAX_TREE_DEPTH,
-  paragraphCount,
-  paragraphsField,
   storedReferences,
   validateNode,
   type ComponentProperty,
@@ -16,6 +14,7 @@ import {
   type TextNodeV8,
   type TextOverride,
   type VariableSet,
+  withRuns,
 } from '@vector-studio/model';
 import { fail, samePlacement, withSizing, type CustomCheck, type Failure } from './draft.js';
 import { boundFields, definitionsOf } from './component-properties.js';
@@ -428,24 +427,10 @@ export function mirroredAppearance(
 /** `node` with `override` applied: the runs of a text node, then each property that fits it. */
 function applyOverride(node: NodeV8, override: ChildOverride, nodeAt: NodeAt): NodeV8 {
   if (node.type === 'instance') return foldInto(node, override.props, override.below, nodeAt);
-  const next: Record<string, unknown> = { ...node };
-  if (override.text !== undefined && node.type === 'text') {
-    next.runs = override.text.runs;
-    // V70-S5: a paragraph of the override has the list of the source's at its index, or its last.
-    const lists = node.paragraphs;
-    if (lists !== undefined) {
-      delete next.paragraphs;
-      Object.assign(
-        next,
-        paragraphsField(
-          Array.from(
-            { length: paragraphCount(override.text.runs) },
-            (_, index) => lists[Math.min(index, lists.length - 1)]!,
-          ),
-        ),
-      );
-    }
-  }
+  const next: Record<string, unknown> =
+    override.text !== undefined && node.type === 'text'
+      ? { ...withRuns(node, override.text.runs) }
+      : { ...node };
   const props = override.props;
   if (props !== undefined) {
     if (props.fills !== undefined && 'fills' in node) next.fills = props.fills;

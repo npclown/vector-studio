@@ -1,4 +1,10 @@
-import { withBoundValue, type BindingKey, type Frame, type NodeV8 } from '@vector-studio/model';
+import {
+  withBoundValue,
+  type BindingKey,
+  type BindingValue,
+  type Frame,
+  type NodeV8,
+} from '@vector-studio/model';
 import { anchoredResize, autoLayoutOf } from './auto-layout.js';
 import type { Draft } from './draft.js';
 import { resizeContainer } from './resize.js';
@@ -7,11 +13,30 @@ import { isContainer, subtree, treeDepth } from './tree.js';
 // V-147 contract, E1: a pass writes the value of a layout key (`isLayoutKey`) as the direct
 // command of that property does; the draft's finish then refits the texts and lays out once.
 
+/** The value of a layout key: a number, the words of a text or a visibility. */
+export type LayoutValue = number | string | boolean;
+
+/** Whether `value` is one a layout key can have. */
+export const isLayoutValue = (value: BindingValue | undefined | null): value is LayoutValue =>
+  value !== undefined && typeof value !== 'object';
+
+type NodeWrites = Readonly<
+  Partial<Record<Exclude<BindingKey, 'width' | 'height'>, LayoutValue>> & {
+    width?: number;
+    height?: number;
+  }
+>;
+
 /** The values a pass gives the layout keys of nodes, by node and key. */
-export type LayoutWrites = Map<string, Partial<Record<BindingKey, number>>>;
+export type LayoutWrites = Map<string, NodeWrites>;
 
 /** Adds the value of one key to `writes`. */
-export function addWrite(writes: LayoutWrites, id: string, key: BindingKey, value: number): void {
+export function addWrite(
+  writes: LayoutWrites,
+  id: string,
+  key: BindingKey,
+  value: LayoutValue,
+): void {
   writes.set(id, { ...writes.get(id), [key]: value });
 }
 
@@ -36,7 +61,7 @@ export function writeLayoutValues(draft: Draft, writes: LayoutWrites): void {
       next = withBoundValue(next, key as BindingKey, value, () => ({})) ?? next;
     }
     if (next !== draft.node(id)) draft.set(next);
-    if (values.fontSize !== undefined) draft.markTextRefit(id);
+    if (values.fontSize !== undefined || values.characters !== undefined) draft.markTextRefit(id);
     if (width === undefined && height === undefined) continue;
     const { frame, rotation } = next;
     resizeNode(

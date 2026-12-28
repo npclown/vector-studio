@@ -1,11 +1,17 @@
 import { cornerRadiiOf, takesCorners, withCornerRadii } from './corners.js';
 import { samePaint } from './paint.js';
-import { mapRuns, sameTypography, typographyOf, withRunTypography } from './text-style.js';
+import {
+  mapRuns,
+  sameTypography,
+  textOf,
+  typographyOf,
+  withRuns,
+  withRunTypography,
+} from './text-style.js';
 import type {
   AutoLayout,
   BindingKey,
   BindingRef,
-  Color,
   ColorStyle,
   DocumentV8,
   Effect,
@@ -22,6 +28,7 @@ import type {
   Variable,
   VariableAlias,
   VariableSet,
+  VariableValue,
 } from './types.js';
 
 // V-39 contract (docs/plans/viz-v39-styles-variables-contract.md), sections 2 and 3: the pure
@@ -44,6 +51,8 @@ export const BINDING_KEYS: readonly BindingKey[] = Object.freeze([
   'width',
   'height',
   'fontSize',
+  'characters',
+  'visible',
   'textStyle',
   'effectStyle',
   'gridStyle',
@@ -102,8 +111,10 @@ export function bindingKeyAllowed(type: string, key: BindingKey): boolean {
     case 'text':
     case 'textStyle':
     case 'fontSize':
+    case 'characters':
       return type === 'text';
     case 'opacity':
+    case 'visible':
     case 'effectStyle':
       return true;
     case 'cornerRadius':
@@ -130,6 +141,8 @@ const LAYOUT_KEYS: ReadonlySet<BindingKey> = new Set([
   'width',
   'height',
   'fontSize',
+  'characters',
+  'visible',
 ]);
 
 /** Whether `key` binds a value the text layout or the auto layout reads (V-147, a layout key). */
@@ -137,7 +150,7 @@ export function isLayoutKey(key: BindingKey): boolean {
   return LAYOUT_KEYS.has(key);
 }
 
-/** Whether `key` binds a paint (a style or a colour variable) rather than a number. */
+/** Whether `key` binds a paint: a style or a colour variable. */
 export function isPaintKey(key: BindingKey): boolean {
   return key === 'fill' || key === 'stroke' || key === 'text';
 }
@@ -153,9 +166,10 @@ export type BindingTables = Readonly<{
 
 /**
  * The value of a bound property: a typography for `textStyle`, a list for `effectStyle` and, never
- * empty, for `gridStyle`.
+ * empty, for `gridStyle`, a string for `characters` and a boolean for `visible`.
  */
-export type BindingValue = Paint | number | Typography | readonly Effect[] | readonly LayoutGrid[];
+export type BindingValue =
+  Paint | VariableValue | Typography | readonly Effect[] | readonly LayoutGrid[];
 
 /** What a reference names, or null when it names nothing. */
 export type BindingTarget =
@@ -221,8 +235,8 @@ function axisOf(key: BindingKey): 'horizontal' | 'vertical' | null {
 
 /**
  * Whether `target` may bind `key` at all (V39-S4's reference column, E3's `binding-type`): a
- * style or colour variable on a paint key (V85-S4: `text` included), a number variable on a
- * number key, a text style on `textStyle` alone (V81-S3), an effect style on `effectStyle` alone
+ * style or colour variable on a paint key (V85-S4: `text` included), a string variable on
+ * `characters`, a boolean one on `visible` (V147-S2), a number variable on every other key, a text style on `textStyle` alone (V81-S3), an effect style on `effectStyle` alone
  * (V88-S3), a grid style on `gridStyle` alone (V138-C-S2).
  */
 export function bindingTypeFits(target: BindingTarget, key: BindingKey): boolean {
@@ -233,20 +247,37 @@ export function bindingTypeFits(target: BindingTarget, key: BindingKey): boolean
   if (target.kind === 'style') {
     return isPaintKey(key);
   }
-  return isPaintKey(key) ? target.variable.type === 'color' : target.variable.type === 'number';
+  return target.variable.type === variableTypeOf(key);
+}
+
+/** The type of the variables `key` takes; a style key, which takes none, is not asked for. */
+function variableTypeOf(key: BindingKey): Variable['type'] {
+  if (isPaintKey(key)) return 'color';
+  return key === 'characters' ? 'string' : key === 'visible' ? 'boolean' : 'number';
 }
 
 /** Whether a variable's stored value refers to another variable (V138-A-S1). */
-export function isVariableAlias(value: Color | number | VariableAlias): value is VariableAlias {
+export function isVariableAlias(value: VariableValue | VariableAlias): value is VariableAlias {
   return typeof value === 'object' && 'alias' in value;
 }
 
 /**
- * What a variable's value in one mode comes to: a colour or number, or why it has none: `missing`
- * when a variable or mode on the way does not exist, `loop` when the chain comes back to a
- * variable already on it.
+ * Why a variable has no value in a mode: `missing` when a variable or mode on the way does not
+ * exist, `loop` when the chain comes back to a variable already on it. An object, since any string
+ * can be a value (V147-S1).
  */
-export type VariableOutcome = Color | number | 'missing' | 'loop';
+export type VariableFailure = Readonly<{ failure: 'missing' | 'loop' }>;
+
+/** What a variable's value in one mode comes to: a value, or why it has none. */
+export type VariableOutcome = VariableValue | VariableFailure;
+
+const MISSING: VariableFailure = Object.freeze({ failure: 'missing' });
+const LOOP: VariableFailure = Object.freeze({ failure: 'loop' });
+
+/** Why an outcome is no value, or null for a value. */
+export function variableFailure(outcome: VariableOutcome): VariableFailure['failure'] | null {
+  return typeof outcome === 'object' && 'failure' in outcome ? outcome.failure : null;
+}
 
 /** The outcomes of each set by mode. A set never changes: an edit makes a new one. */
 const outcomes = new WeakMap<VariableSet, Map<string, ReadonlyMap<string, VariableOutcome>>>();
@@ -274,8 +305,8 @@ export function variableOutcomes(
     let outcome = out.get(at);
     while (outcome === undefined) {
       const values = items.get(at)?.values;
-      if (chain.has(at)) outcome = 'loop';
-      else if (values === undefined || !Object.hasOwn(values, mode)) outcome = 'missing';
+      if (chain.has(at)) outcome = LOOP;
+      else if (values === undefined || !Object.hasOwn(values, mode)) outcome = MISSING;
       else {
         chain.add(at);
         const value = values[mode]!;
@@ -293,18 +324,19 @@ export function variableOutcomes(
 }
 
 /**
- * The colour or number of the variable `id` in the mode `mode`, with aliases followed in that mode
- * (V-138 contract, V138-A-S2); undefined for a variable, mode or target that does not exist and
- * for a loop. `tables` is a document, or its `variables` alone, and must not be changed in place.
+ * The value of the variable `id` in the mode `mode`, with aliases followed in that mode (V-138
+ * contract, V138-A-S2): a colour, a number, a string or a boolean; undefined for a variable, mode
+ * or target that does not exist and for a loop. `tables` is a document, or its `variables` alone,
+ * and must not be changed in place.
  */
 export function resolvedVariableValue(
   tables: Readonly<{ variables?: VariableSet }>,
   id: string,
   mode: string,
-): Color | number | undefined {
+): VariableValue | undefined {
   if (tables.variables === undefined) return undefined;
   const outcome = variableOutcomes(tables.variables, mode).get(id);
-  return typeof outcome === 'string' ? undefined : outcome;
+  return typeof outcome === 'object' && 'failure' in outcome ? undefined : outcome;
 }
 
 /**
@@ -366,7 +398,7 @@ function typographyFields(style: Typography): Typography {
 }
 
 function isTypography(value: BindingValue): value is Typography {
-  return typeof value !== 'number' && 'lineHeight' in value;
+  return typeof value === 'object' && 'lineHeight' in value;
 }
 
 /** A list of grids: such a value is never empty, and only a grid has a `type`. */
@@ -475,12 +507,16 @@ export function boundValue(node: NodeV8, key: BindingKey): BindingValue | null {
       const { size } = node.runs[0]!;
       return node.runs.every((run) => run.size === size) ? size : null;
     }
+    case 'characters':
+      return node.type === 'text' ? textOf(node.runs) : null;
+    case 'visible':
+      return node.visible;
   }
 }
 
 /** Whether two values of a bound property are equal (V39-S5). */
 export function sameBindingValue(a: BindingValue, b: BindingValue): boolean {
-  if (typeof a === 'number' || typeof b === 'number') return a === b;
+  if (typeof a !== 'object' || typeof b !== 'object') return a === b;
   if (isGrids(a) || isGrids(b)) return isGrids(a) && isGrids(b) && sameLayoutGrids(a, b);
   if (isEffects(a) || isEffects(b)) return isEffects(a) && isEffects(b) && sameEffects(a, b);
   if (isTypography(a) || isTypography(b)) {
@@ -579,7 +615,7 @@ export function withBoundValue(
   switch (key) {
     case 'fill': {
       // V-35: the top fill's paint, or one fill of the paint when the node has none.
-      if (typeof value === 'number') return null;
+      if (typeof value !== 'object') return null;
       const fills = (record.fills as readonly Record<string, unknown>[] | undefined) ?? [];
       const top = fills.at(-1);
       const next =
@@ -589,7 +625,7 @@ export function withBoundValue(
       return { ...node, fills: next } as unknown as NodeV8;
     }
     case 'stroke':
-      if (typeof value === 'number') return null;
+      if (typeof value !== 'object') return null;
       return { ...node, stroke: { ...(stroke ?? defaultStroke(node)), color: value } } as NodeV8;
     case 'strokeWidth':
       if (typeof value !== 'number' || stroke == null) return null;
@@ -601,7 +637,7 @@ export function withBoundValue(
         ? withCornerRadii(node, [value, value, value, value])
         : null;
     case 'text':
-      if (node.type !== 'text' || typeof value === 'number') return null;
+      if (node.type !== 'text' || typeof value !== 'object') return null;
       return { ...node, runs: recolourRuns(node.runs, value) };
     case 'gap':
     case 'paddingTop':
@@ -622,6 +658,12 @@ export function withBoundValue(
     case 'fontSize':
       if (node.type !== 'text' || typeof value !== 'number') return null;
       return { ...node, runs: mapRuns(node.runs, (run) => ({ ...run, size: value })) };
+    case 'characters':
+      // V147-E1: in the style of the first run.
+      if (node.type !== 'text' || typeof value !== 'string') return null;
+      return withRuns(node, [{ ...node.runs[0]!, text: value }]);
+    case 'visible':
+      return typeof value === 'boolean' ? { ...node, visible: value } : null;
   }
 }
 

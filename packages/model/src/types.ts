@@ -997,9 +997,12 @@ export type VariableMode = Readonly<{ id: string; name: string }>;
 /** A value that is another variable's, of the same type, in the same mode (V138-A-S1). */
 export type VariableAlias = Readonly<{ alias: string }>;
 
+/** A variable's own value: a colour, a number, a text or a yes or no (V39-S2, V147-S1). */
+export type VariableValue = Color | number | string | boolean;
+
 /**
- * A colour or number variable with exactly one value per mode (V39-S2), which may be an alias of
- * another variable (V138-A-S1).
+ * A colour, number, string or boolean variable with exactly one value per mode (V39-S2, V147-S1),
+ * which may be an alias of another variable (V138-A-S1).
  */
 export type Variable =
   | Readonly<{
@@ -1013,6 +1016,18 @@ export type Variable =
       name: string;
       type: 'number';
       values: Readonly<Record<string, number | VariableAlias>>;
+    }>
+  | Readonly<{
+      id: string;
+      name: string;
+      type: 'string';
+      values: Readonly<Record<string, string | VariableAlias>>;
+    }>
+  | Readonly<{
+      id: string;
+      name: string;
+      type: 'boolean';
+      values: Readonly<Record<string, boolean | VariableAlias>>;
     }>;
 
 /** The variables, their 1 to 16 modes and the active `mode` (V39-S2). */
@@ -1044,6 +1059,8 @@ export type BindingKey =
   | 'width'
   | 'height'
   | 'fontSize'
+  | 'characters'
+  | 'visible'
   | 'textStyle'
   | 'effectStyle'
   | 'gridStyle';

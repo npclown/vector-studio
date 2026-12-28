@@ -4,6 +4,8 @@ Status: ADOPTED 2026-12-24 (r3), Full tier (two public commands, a default short
 
 Amended 2026-12-24 by [V-88](viz-v88-effect-styles-contract.md): an effect style's binding goes with the effects to the layer that keeps them.
 
+Amended 2026-12-28 by [V-147](viz-v147-variables-sizes-text-contract.md), unit U2: a `visible` binding moves with `opacity` to the node that takes the layer's place (O5b).
+
 Neither command changes the document format, the scene contract, the renderer or the kernel. Both write ordinary `path` nodes.
 
 ## 1. What the user can do

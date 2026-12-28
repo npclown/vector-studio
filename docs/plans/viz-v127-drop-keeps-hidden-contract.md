@@ -2,6 +2,8 @@
 
 Status: DONE 2026-12-26 ([#712](https://github.com/npclown/vector-studio/pull/712)), approved 2026-12-26 (추천안 자동 채택). Full tier (user-visible behaviour of existing commands; no API or format change). Visualization-track item [V-127](d9-visualization-track.md#status-index), the limit [V-126](viz-v126-copied-layer-order-contract.md#3-out-of-scope) left open.
 
+Amended 2026-12-28 by [V-147](viz-v147-variables-sizes-text-contract.md), unit U2: a layer that a variable of the new mode hides counts as shown for the drop, so it keeps the slot it was dropped in (E1).
+
 ## 1. The fault
 
 In an auto-layout frame F that existed before the edit, with `h` and `i` hidden and `G` a new container. The order of the visible layers stays, yet a hidden one moves:

@@ -13,7 +13,7 @@ import type { BindingKey, DocumentV8, Fill, FillPaint, NodeOverride, TextRun } f
  * before it would refuse (a new key, a new value, a wider range, a new node type) raises this by
  * one and adds its entry to `REVISION_RULES`, in the same change (V121-F4).
  */
-export const FORMAT_REVISION = 14;
+export const FORMAT_REVISION = 15;
 
 /** One addition to the format: its revision, its plan item, and whether a document uses it. */
 export type RevisionRule = Readonly<{
@@ -194,11 +194,16 @@ function holdsNumberKey({ nodes }: DocumentV8): boolean {
     if (!Object.hasOwn(nodes, id)) continue;
     const { bindings } = nodes[id]!;
     for (const key in bindings) {
+      if (key === 'characters' || key === 'visible') continue;
       if (isLayoutKey(key as BindingKey) && bindings[key as BindingKey] !== undefined) return true;
     }
   }
   return false;
 }
+
+/** V147-S6: whether a variable is a string or a boolean; a binding of its keys needs one. */
+const holdsWordsOrFlag = ({ variables }: DocumentV8): boolean =>
+  variables?.items.some(({ type }) => type === 'string' || type === 'boolean') === true;
 
 /** V121-F4: one entry per revision above 1, in order. */
 export const REVISION_RULES: readonly RevisionRule[] = [
@@ -219,6 +224,7 @@ export const REVISION_RULES: readonly RevisionRule[] = [
     item: 'V-147 variables for spacing, sizes and font size',
     uses: holdsNumberKey,
   },
+  { revision: 15, item: 'V-147 string and boolean variables', uses: holdsWordsOrFlag },
 ];
 
 /** V121-F2: the lowest revision a reader needs for `document`; 1 when it uses no addition. */

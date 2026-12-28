@@ -58,7 +58,9 @@ import type {
   TextParagraph,
   TextRun,
   TextRunStyle,
+  Variable,
   VariableAlias,
+  VariableValue,
   Guide,
   PageGrid,
   LayoutGrid,
@@ -1164,8 +1166,8 @@ export type DocumentCommand =
   | Readonly<{
       type: 'createVariable';
       name: string;
-      kind: 'color' | 'number';
-      value: Color | number;
+      kind: Variable['type'];
+      value: VariableValue;
     }>
   /**
    * Renames, or sets the values of the listed modes (by mode ID); `{ alias: id }` makes a value
@@ -1175,7 +1177,7 @@ export type DocumentCommand =
       type: 'updateVariable';
       id: string;
       name?: string;
-      values?: Readonly<Record<string, Color | number | VariableAlias>>;
+      values?: Readonly<Record<string, VariableValue | VariableAlias>>;
     }>
   /** Removes a variable; aliases of it take its stored value (V138-A-E3), its users keep theirs. */
   | Readonly<{ type: 'removeVariable'; id: string }>

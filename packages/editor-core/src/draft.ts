@@ -71,7 +71,13 @@ import { imageKeys } from './fills.js';
 import { rotatedBounds } from './geometry.js';
 import { deepFreeze } from './freeze.js';
 import { InstanceSizes } from './instance-sizes.js';
-import { addWrite, dropWrite, writeLayoutValues, type LayoutWrites } from './layout-values.js';
+import {
+  addWrite,
+  dropWrite,
+  isLayoutValue,
+  writeLayoutValues,
+  type LayoutWrites,
+} from './layout-values.js';
 import { NodeTable } from './node-table.js';
 import { distinctVariant, namesOf, tupleKey, valueFromName } from './variant-names.js';
 import { refitGroup, resizeContainer, type Size, type WritableTree } from './resize.js';
@@ -437,7 +443,7 @@ export class Draft implements WritableTree {
       const [value, old] = [boundValue(live, key), boundValue(node, key)];
       if (value === null || old === null || sameBindingValue(value, old)) continue;
       if (!isLayoutKey(key)) next = withBoundValue(next, key, value, () => ({})) ?? next;
-      else if (typeof value === 'number') addWrite(writes, node.id, key, value);
+      else if (isLayoutValue(value)) addWrite(writes, node.id, key, value);
     }
     this.restore(next);
   }
@@ -732,7 +738,7 @@ export class Draft implements WritableTree {
       const written = shown === undefined ? null : withBoundValue(next, key, shown, () => ({}));
       if (written === null) continue;
       if (!isLayoutKey(key)) next = written;
-      else if (typeof shown === 'number') addWrite(writes, id, key, shown);
+      else if (isLayoutValue(shown)) addWrite(writes, id, key, shown);
     }
     if (next === node) return;
     const first = !this.touched.has(id);
@@ -1255,9 +1261,10 @@ export class Draft implements WritableTree {
         pending.delete(deepest);
         done.add(deepest);
         const node = this.nodes.get(deepest);
+        const emptied = this.putBackEmptied(deepest, commanded, origin);
         const changed =
           autoLayoutOf(node) !== null
-            ? layoutFrame(env, deepest)
+            ? layoutFrame(env, deepest) || emptied
             : groups && refitGroup(this, deepest);
         const parent = this.nodes.get(deepest)?.parent;
         if (changed && parent !== undefined) {
@@ -1285,6 +1292,35 @@ export class Draft implements WritableTree {
       }
     }
     this.placeAbsolutes(env, commanded, origin);
+  }
+
+  /**
+   * V147-E2: a hugging frame with nothing left to lay out keeps its size. In a gesture, where a
+   * variable hid a layer of it, that is its size at the beginning, not the one an earlier update
+   * gave it, so updates do not add up. Whether its size changed.
+   */
+  private putBackEmptied(
+    id: string,
+    commanded: ReadonlyMap<string, NodeV8 | undefined>,
+    origin: GestureOrigin | undefined,
+  ): boolean {
+    if (origin === undefined || !Object.hasOwn(origin.document.nodes, id)) return false;
+    const node = this.nodes.get(id)!;
+    const first = origin.document.nodes[id]!;
+    if (autoLayoutOf(node) === null || autoLayoutOf(first) === null) return false;
+    // A command that sized the frame itself decides.
+    if (commanded.has(id) && commanded.get(id)?.frame !== this.base.nodes[id]?.frame) return false;
+    const [now, was] = [layoutSizingOf(node), layoutSizingOf(first)];
+    const kept = (axis: 'horizontal' | 'vertical') => now[axis] === 'hug' && was[axis] === 'hug';
+    const width = (kept('horizontal') ? first : node).frame.width;
+    const height = (kept('vertical') ? first : node).frame.height;
+    if (width === node.frame.width && height === node.frame.height) return false;
+    if (participantsOf({ tree: this, measure: undefined }, node).length > 0) return false;
+    const hidden = (child: NodeV8 | undefined) =>
+      child?.visible === false && child.bindings?.visible !== undefined;
+    if (!childrenOf(this, id).some((child) => hidden(this.nodes.get(child)))) return false;
+    this.set({ ...node, frame: anchoredResize(node.frame, node.rotation, width, height) });
+    return true;
   }
 
   /** Called at every frame layout of this edit: the counter of V147-A02 watches it. */
@@ -1574,15 +1610,26 @@ export class Draft implements WritableTree {
       const box = rotatedBounds((ids.includes(id) ? this.asCommanded(id) : this.nodes.get(id))!);
       return layout.direction === 'horizontal' ? box.x + box.width / 2 : box.y + box.height / 2;
     };
+    // Nor does it lose its slot when a variable hides it there.
+    const dropped = {
+      node: (id: string) => {
+        const node = this.nodes.get(id);
+        return node !== undefined && ids.includes(id) && this.shownAsDropped(id, before)
+          ? { ...node, visible: true }
+          : node;
+      },
+      page: (id: string) => this.page(id),
+      set: () => undefined,
+    };
     const visible = new Set(
-      participantsOf({ tree: this, measure: undefined }, frame).map((n) => n.id),
+      participantsOf({ tree: dropped, measure: undefined }, frame).map((n) => n.id),
     );
     const children = [...childrenOf(this, owner)];
     const moving = children.filter((id) => ids.includes(id) && visible.has(id));
     if (moving.length === 0) return;
     const list = children.filter((id) => !moving.includes(id));
-    const settle = (dropped: readonly string[]) =>
-      this.setChildren(owner, this.keepOthers(children, dropped, moving, fresh, visible));
+    const settle = (order: readonly string[]) =>
+      this.setChildren(owner, this.keepOthers(children, order, moving, fresh, visible));
     const oldLayout = autoLayoutOf(old);
     if (old !== undefined && oldLayout !== null && wraps(oldLayout) && wraps(layout)) {
       const tree = { node: before, page: () => undefined, set: () => undefined };
@@ -1601,6 +1648,15 @@ export class Draft implements WritableTree {
       else list.splice(index, 0, id);
     }
     settle(list);
+  }
+
+  /**
+   * Whether a moved node was visible until a pass gave it the visibility of another mode: this
+   * edit's, or that of an earlier update of the gesture, since only a pass changes a bound one.
+   */
+  private shownAsDropped(id: string, before: (id: string) => NodeV8 | undefined): boolean {
+    const node = this.asCommanded(id)!;
+    return node.visible || (node.bindings?.visible !== undefined && before(id)?.visible === true);
   }
 
   /**
