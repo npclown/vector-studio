@@ -81,7 +81,7 @@ Linux container, no GPU, Node 24.24.0, built on main d0883f7b; decb7a98 (V-146 U
 | The suites of V-34, V-37, V-54, V-56, V-116, V-12x, V-138, V-147, M6a and M7, before any change and after it | A08 | 2,212 passed before; after it every test passed unchanged but the two of U1 and U2 that pinned the stored layout "until U3", which now hold the new one. The tests of the `computed`, layout, root and measure counts were not edited |
 | The whole unit suite, `vitest run` in two shards | A07, A08, A11, A12 | 11,462 passed, 20 skipped, after the changes of the three reviews and with main decb7a98 merged; new: `v147-instances.test.ts` (37), `v147-instances-random.test.ts` (18), `v147-instance-exports.test.ts` (4) |
 | `pnpm run format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | A12 | passed, at the same state |
-| The suites of A12 in headed Chrome and Edge | A12 | NOT RUN here: no GPU in the container; to be run on the main PC |
+| The suites of A12 in headed Chrome and Edge | A12 | run on the main PC, below |
 
 The oracle of X1 is `tests/support/v147-instances.ts`: each component is copied once per mode it is shown in, inner ones first, the copy gets the mode by `setNodeVariableMode`, and the instance becomes one of the copy. `v147-instances-random.test.ts` compares 240 random pairs of components, one holding the other, in twelve instances each, with it; and in 30 random sequences of commands, gestures, undo and redo, the editor's cache and scene with fresh ones after every change, an instance with the oracle, and the stored size of every instance that hugs with a new measure. The oracle holds no override key that is a path and copies no component that an override names; the tests of those compare with fresh work and written numbers only: directed ones, and 36 random documents in which an override, a property or a command swaps a component two levels down, compared after each of 14 commands and once more after a font that arrives (240 documents once, none differed).
 
@@ -90,3 +90,20 @@ Both parts also ran once with more seeds (1,440 pairs, 150 sequences). The seque
 Turning off each of these rules fails a test: the mark of an instance by its mode, the wait of changed values for the end of a gesture, the size of changed words, "only a binding that holds counts", the root's own `visible`, the fallback to the plain result at both places, the check that a kept expansion still shows its mode, the measure of a nested instance that hugs, and what the reviews found missing: the mode key of a component's root in the mark, a binding that holds for changed words, the font and the values below a kept layout step, a new expansion after an invalid one, and the present mode where a kept level was made for another with the same values.
 
 Cost, measured once in this container and not a benchmark record: with 160 instances that hug a component of 400 bound layers, shown in another mode than it stores, a change of the mode, a value or the gap takes about 1 s, against 0.15 s for a gap edit without variables. Each instance is then checked at its size as a resized one (V147-X6), which copies its layers. Edits that touch neither cost what they did.
+
+`pnpm run lint` runs in two processes since this unit, first all but `tests/`, then `tests/`. One process held 3,950 MB after a full collection on main f637b37d with a limit of 4,096 MB, and at 1d33904c it stopped there with "heap out of memory", as it did in CI; the two hold 2,283 and 2,732 MB and lint the same 1,631 files.
+
+## U3, main PC, headed Chrome and Edge, 2026-12-29 07:34 to 07:41 KST
+
+At 1d33904c, port 4196, 4 workers, `--trace off`, the usual `M8_N3_BASELINE`, the PC on the Windows lock screen; 72 of 74 passed. The commits after it change the lint command and documents only.
+
+| Suite | Result |
+| --- | --- |
+| `test:v34-next-host` | 2 passed |
+| `test:v39-styles` | 22 passed |
+| `test:v122-component-properties` | 4 passed |
+| `test:v125-layout-components` | 6 passed |
+| `test:m8-next-host` | 36 passed |
+| `test:v122-nested-instances` | 2 passed, 2 FAILED, the same on a repeat |
+
+The failure is V122-A16 after its Ctrl+V (line 136), once per browser, as in the runs of U1 and U2, and what follows the paste did not run. At the same commit the suite passed whole (2 of 2) in the cloud container, headless Chromium with SwiftShader. V122-A16 is UNVERIFIED in headed Chrome and Edge; the one rerun on the unlocked PC covers the three units.
