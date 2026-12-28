@@ -95,6 +95,7 @@ import {
   HeadingLine,
   PlainFields,
   Row,
+  ROW_STYLE,
   Section,
   TextField,
 } from './fields.js';
@@ -157,7 +158,11 @@ import { bindingState, tablesOfDocument, type BindingState } from './styles-mode
 type Commit = (style: StyleProps, ids?: readonly string[]) => boolean;
 
 /** The least width of the "Type" menu in px that shows "Diamond gradient" uncut (V146-R4). */
-const GRADIENT_TYPE = 130;
+const GRADIENT_TYPE = 144;
+
+/** The buttons after "Type": with a chip they leave its line together (V146-R4). */
+const BOUND = { ...ROW_STYLE, minWidth: 0 } as const;
+const UNBOUND = { display: 'contents' } as const;
 
 /**
  * The paint controls of the fill or the stroke paint: kind, then the colour and alpha of a solid,
@@ -211,8 +216,27 @@ function PaintControls({
   const hexValue = sameText((paint) => (isSolid(paint) ? colorHex(paint) : null));
   const bindingKey = prefix.startsWith('Fill') ? 'fill' : 'stroke';
   // U2: a row bound to one style or variable shows it in place of the hex and alpha fields.
-  const bound =
-    binder !== undefined && bindingState(binder.tables, nodes, bindingKey).state === 'one';
+  const plain = useContext(PlainFields);
+  const binding =
+    binder === undefined ? 'none' : bindingState(binder.tables, nodes, bindingKey).state;
+  const bound = binding === 'one';
+  const buttons = (
+    <>
+      {binder !== undefined && (
+        <RowBinding
+          binder={binder}
+          nodes={nodes}
+          bindingKey={bindingKey}
+          label={`${prefix} style`}
+          testId={lower}
+          paint={
+            paints.find((paint): paint is Paint => paint !== null && !isImagePaint(paint)) ?? null
+          }
+        />
+      )}
+      {actions}
+    </>
+  );
   return (
     <>
       <Row end>
@@ -234,19 +258,7 @@ function PaintControls({
             void write(paintForKind(next, first));
           }}
         />
-        {binder !== undefined && (
-          <RowBinding
-            binder={binder}
-            nodes={nodes}
-            bindingKey={bindingKey}
-            label={`${prefix} style`}
-            testId={lower}
-            paint={
-              paints.find((paint): paint is Paint => paint !== null && !isImagePaint(paint)) ?? null
-            }
-          />
-        )}
-        {actions}
+        {plain ? buttons : <span style={binding === 'none' ? UNBOUND : BOUND}>{buttons}</span>}
       </Row>
       {kind === 'solid' && (
         <Row end>

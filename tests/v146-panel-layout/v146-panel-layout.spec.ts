@@ -218,6 +218,22 @@ test('V146-R4 and R5 the lines of a fill and of a stroke', async ({ page }) => {
   expect(await button.boundingBox()).toEqual(before);
   await lines([...stroke.slice(0, 5), ['stroke-width-binding'], ...stroke.slice(5)]);
 
+  // The style, remove and move buttons of a bound fill stay beside its chip, on the "Type" line or
+  // the next, for every width of the chip; the style button keeps the focus.
+  const bind = page.getByTestId('fill-bind');
+  await bind.focus();
+  for (const name of ['S', 'Red', 'Sunset', 'Sunset sky', 'A name longer than its chip']) {
+    const [style] = await ok(page, { type: 'createColorStyle', name, paint: RED });
+    await ok(page, { type: 'bindProperty', ids, key: 'fill', ref: { style: style! } });
+    await expect(page.getByTestId('fill-binding')).toHaveText(name);
+    const [chip, ...rest] = await middles(['fill-binding', 'fill-bind', 'fill-0-remove']);
+    for (const y of rest) expect(Math.abs(y - chip!), name).toBeLessThan(8);
+    await expect(bind).toBeFocused();
+  }
+  await ok(page, { type: 'bindProperty', ids, key: 'fill', ref: null });
+  await expect(page.getByTestId('fill-binding')).toHaveCount(0);
+  await lines(fill);
+
   // Several fills have move buttons, which leave with the second fill; the focus stays.
   await ok(page, { type: 'addFill', ids });
   for (const row of ['0', '1']) {

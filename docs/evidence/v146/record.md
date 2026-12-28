@@ -111,7 +111,7 @@ The same container kind and base heights as U1; base main b6fb321 (V-149 U1). Th
 | --- | --- | --- |
 | `pnpm check`, `pnpm build` | A2, A3 | passed after the merge of main d0883f7 (V-147 U2); 11,394 unit tests passed, 20 skipped |
 | `pnpm test:v146-panel-layout`, headless, overlay and classic scrollbar | A6, A8, A13; the lines of R4 and R5 | 16 passed |
-| `pnpm test:v62-panel-names`, headless, classic and overlay scrollbar | A11 | 6 passed; new selections: two gradient fills, and a gradient style bound to the fill and the stroke, with four lengths of name and one or two fills |
+| `pnpm test:v62-panel-names`, headless, classic and overlay scrollbar | A11 | 6 passed; new selections: two gradient fills, and a gradient style bound to the fill and the stroke, with seven names and one or two fills |
 | The suites that reach the changed sections, headless | section 8 | 31 suites, 193 tests passed; `v107-corner-handles` A05 failed while three groups ran at once, as in U1, and passed alone |
 
 A8, the same with both scrollbars: 0.698 for the rectangle (limit 0.74) and 0.749 for the rectangle with a stroke (limit 0.77).
@@ -133,4 +133,6 @@ Skipped there: the test of `v69-font-list` that needs a desktop browser's real f
 
 Hand checks: no step of V-138, V-147, V-134, V-133, V-122, V-115, V-69 or V-149 names a place that moved.
 
-Review r1 (2026-12-29 KST, independent reviewer, d245a30): NOT READY, one blocking finding: "Type" cut the name of a gradient bound to a style, beside the chip and the remove button. "Type" now has a least width that shows "Diamond gradient" while the paint is a gradient, so the chip or the buttons take another line where they must; the new selections of `v62-panel-names` fail without it. `v146-panel-layout` (16) and `v62-panel-names` (6) passed after it, with the same ratios.
+Review r1 (2026-12-29 KST, independent reviewer, d245a30): NOT READY, one blocking finding: "Type" cut the name of a gradient bound to a style, beside the chip and the remove button. "Type" got a least width for a gradient's name.
+
+Review r2 (2026-12-29 KST, another independent reviewer, a90e1c4): NOT READY, two blocking findings: that width, 130 px, still cut "Diamond gradient" (it needs 140), and the check of V62-A6 counted 16 px for a menu's padding and arrow where the studio's take about 29, so it could not see it. The width is 144 px, and the check now compares each menu with the width it takes by itself for its chosen option; it fails on the earlier code. Should-fix, applied: a bound paint's chip, style button and the buttons after them leave the "Type" line together. `v146-panel-layout` (16, with the chip's line for five names) and `v62-panel-names` (6) passed after it, with the same ratios.
