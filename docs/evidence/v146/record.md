@@ -61,7 +61,7 @@ The same container kind and base heights as U1. Main b14f4c2 (V-147 U1) merged i
 | --- | --- | --- |
 | `pnpm check`, `pnpm build` | A2, A3 | passed; 11,219 unit tests passed, 20 skipped |
 | `pnpm test:v146-panel-layout`, headless, overlay and classic scrollbar | A6, A7, A13; the radius button's line and focus | 12 passed |
-| `pnpm test:v62-panel-names`, headless, classic scrollbar | A11 | 5 passed; new selections: two strokes, a bound fill, opacity, radius and stroke width with short and with long names, a text with "Fixed size", "Centre" and "Bottom"; new checks: legends, cut chips, 72 px |
+| `pnpm test:v62-panel-names`, headless, classic and overlay scrollbar | A11 | 6 passed (overlay: the studio's rows); new selections: two strokes, a bound fill, opacity, radius and stroke width with short and with long names, a text with "Fixed size", "Centre" and "Bottom"; new checks: legends, cut chips, 72 px |
 | The suites that reach the changed sections, headless | section 8 | passed, except the runs named below |
 
 A7, the same with both scrollbars: 0.721 for the rectangle (limit 0.75) and 0.744 for the text (limit 0.80).
@@ -81,6 +81,9 @@ All suites but three ran before the merge of main b14f4c2, whose changes are in 
 
 - `v107-corner-handles` A05 failed while three groups of suites ran at once, as in U1, and passed alone.
 - `v64-first-draw` has no project that starts in this container: NOT RUN.
+- Headed Chrome and Edge on the main PC: owed before the merge.
+
+After review r1 (READY WITH FOLLOW-UPS) the radius button keeps the focus when Tab after an edit reaches it, the opacity field is wider and V-62's config has a second headless project, for the studio with an overlay scrollbar (in the M8 layout, which A11 does not name, that width cuts "Columns" and "Stretch" in the menus of Layout grid, whose rows this unit does not change); `v146-panel-layout`, `v62-panel-names`, `v99-opacity-percent`, `v39-styles` and `v87-frame-corners` ran again and passed.
 
 Tests changed, by section 8's rule: `v146-panel-order` (the radius controls' order), `v87-corner-panel` (marks and tooltips in place of the words, the order), `v62-panel-names.test.ts` (the second exception to a visible name), `m8-u5-ui-property` (the section and the `aside` have the same radius controls in another order). `v62-panel-aside.test.ts` (A3) and `controls.json` are unchanged. The spec of V-62 no longer skips legends, except the hidden "Align", and reads a chip's box in place of its cut text.
 

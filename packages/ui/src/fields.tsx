@@ -69,10 +69,10 @@ const CAPTION_STYLE = {
 } as const;
 
 /**
- * V62-N1: a control with its short visible name above it, or beside it (V146-R3). The control keeps its own `aria-label`,
- * which contains the name, so the name is hidden from assistive technology. A press on the name
- * keeps focus where it is until the click moves it to the control: a blur first would end text
- * edit mode and lose its selection (M8-R4).
+ * V62-N1: a control with its short visible name above it, or beside it (V146-R3). The control keeps
+ * its own `aria-label`, which contains the name, so the name is hidden from assistive technology. A
+ * press on the name keeps focus where it is until the click moves it to the control: a blur first
+ * would end text edit mode and lose its selection (M8-R4).
  */
 export function Captioned({
   caption,

@@ -1306,7 +1306,7 @@ function FillSection({
 }
 
 /** The least width of the opacity field with its name beside it and its unit, in px. */
-const OPACITY_FIELD = 122;
+const OPACITY_FIELD = 136;
 
 /**
  * The layer opacity: a percent field (V-99) and a slider that commits on its `change` event only
@@ -1371,7 +1371,7 @@ function OpacitySlider({
         max={1}
         step={0.01}
         defaultValue={shown}
-        style={plain ? undefined : { flex: '2 1 60px', minWidth: 0 }}
+        style={plain ? undefined : { flex: '1 1 48px', minWidth: 0 }}
       />
       {plain && <output aria-label="Opacity value">{mixed ? 'mixed' : numberText(shown)}</output>}
       <ButtonGroup>
@@ -1410,12 +1410,20 @@ function RadiiControls({
   const takers = nodes.filter((node) => radiiOf(node) !== null);
   const radii = takers.map((node) => radiiOf(node)!);
   const bound = bindingState(binder.tables, takers, 'cornerRadius').state !== 'none';
-  // The variable button is another element once it changes its line: it takes the focus along.
+  // The variable button is another element once it changes its line, and takes the focus along. An
+  // edit that a Tab to the button commits ends the binding before the button has the focus, so it
+  // leaves its own line a task later.
+  const [lingers, setLingers] = useState(bound);
+  useEffect(() => {
+    const timer = setTimeout(() => setLingers(bound));
+    return () => clearTimeout(timer);
+  }, [bound]);
+  const below = bound || lingers;
   const button = useRef<HTMLSpanElement>(null);
   const focused = useRef(false);
   useLayoutEffect(() => {
     if (focused.current) button.current?.querySelector('button')?.focus();
-  }, [bound]);
+  }, [below]);
   const link = (
     <button
       type="button"
@@ -1467,7 +1475,7 @@ function RadiiControls({
   const binding = (
     <span
       ref={button}
-      style={{ display: 'flex', gap: 4, marginTop: bound ? 6 : 0 }}
+      style={{ display: 'flex', gap: 4, marginTop: below ? 6 : 0 }}
       onFocus={() => (focused.current = true)}
       onBlur={() => (focused.current = false)}
     >
@@ -1478,7 +1486,7 @@ function RadiiControls({
     <Section legend="Corner radii">
       <HeadingLine>
         {link}
-        {!bound && binding}
+        {!below && binding}
       </HeadingLine>
       <div data-testid="corner-grid" style={GRID_STYLE}>
         {CORNER_LINES.map((corner) => (
@@ -1490,7 +1498,7 @@ function RadiiControls({
           </label>
         ))}
       </div>
-      {bound && binding}
+      {below && binding}
     </Section>
   );
 }

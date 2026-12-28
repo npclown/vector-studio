@@ -177,6 +177,15 @@ test('V146-R2 the radius variable button: its line, and the focus when it change
   await ok(page, { type: 'undo' });
   await expect(page.getByTestId('corner-radius-binding')).toBeVisible();
   await expect(name).toBeFocused();
+  // An edit that Tab commits ends the binding, and the focus still reaches the button.
+  const last = page.getByRole('textbox', { name: 'Corner radius bottom right', exact: true });
+  await last.fill('20');
+  await last.press('Tab');
+  await expect(page.getByTestId('corner-radius-binding')).toHaveCount(0);
+  await expect
+    .poll(async () => (await button.boundingBox())?.y ?? Infinity)
+    .toBeLessThan(await top('Corner radius top left'));
+  await expect(button).toBeFocused();
   expect(errors).toEqual([]);
 });
 
