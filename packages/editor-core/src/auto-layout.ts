@@ -1,5 +1,6 @@
 import {
   normalizeRotation,
+  withinLimits,
   type AutoLayout,
   type Frame,
   type InstanceNodeV8,
@@ -83,15 +84,6 @@ export function takesLimits(
   if (!participant || !canFill(node, axis)) return false;
   if (node.type !== 'text' || filling) return true;
   return node.sizing === 'fixed' || (node.sizing === 'autoHeight' && axis === 'horizontal');
-}
-
-/** `size` within the limits of `node` on `axis`, the minimum winning (V78-L2). */
-export function withinLimits(node: NodeV8, axis: Axis, size: number): number {
-  const limits = (node as LayoutNode).layoutLimits;
-  if (limits === undefined) return size;
-  const { minWidth, maxWidth, minHeight, maxHeight } = limits;
-  const [min, max] = axis === 'horizontal' ? [minWidth, maxWidth] : [minHeight, maxHeight];
-  return Math.max(min ?? 0, Math.min(max ?? Infinity, size));
 }
 
 /** The clamp of a participant's size (V78-L2), the identity where it takes no limits. */
@@ -295,14 +287,21 @@ function settle(env: LayoutEnv, id: string, marks: ReadonlySet<string>): void {
 
 /**
  * V78-P2: child `id` follows its constraints for a frame resized from `before` to `after`, and
- * its subtree settles.
+ * its subtree settles. `changed` are the texts and instances in it to measure whatever the
+ * constraints do.
  */
-export function constrainAbsolute(env: LayoutEnv, id: string, before: Size, after: Size): void {
-  const marks = new Set<string>();
+export function constrainAbsolute(
+  env: LayoutEnv,
+  id: string,
+  before: Size,
+  after: Size,
+  changed: ReadonlySet<string> = new Set(),
+): void {
+  const marks = new Set(changed);
   const child = env.tree.node(id);
   constrainChild(recordingTree(env.tree, marks), id, before, after);
   // A group's own frame is untouched by the map: its children moved.
-  if (env.tree.node(id) !== child || isContainer(child)) settle(env, id, marks);
+  if (env.tree.node(id) !== child || isContainer(child) || changed.size > 0) settle(env, id, marks);
 }
 
 /** V78-W1: how far a line may pass the limit by rounding before it breaks. */

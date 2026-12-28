@@ -1,6 +1,7 @@
 import {
   BINDING_KEYS,
   boundValue,
+  isLayoutKey,
   isModeHolder,
   isPaintKey,
   recolourRuns,
@@ -64,7 +65,8 @@ function supplies(override: NodeOverride | undefined, key: BindingKey): boolean 
 
 /**
  * B-X1: `node` with the value of `mode` for each property bound to a variable, but for those that
- * `override` supplies; the same object when it has them.
+ * `override` supplies; the same object when it has them. A layout key is left out: a finished copy
+ * would get its value without the layout that goes with it (V-147 contract, section 5).
  */
 export function shownNode<T extends NodeV8>(
   node: T,
@@ -76,7 +78,8 @@ export function shownNode<T extends NodeV8>(
   let next: NodeV8 = node;
   for (const key of BINDING_KEYS) {
     const ref = node.bindings[key];
-    if (ref === undefined || !('variable' in ref) || supplies(override, key)) continue;
+    if (ref === undefined || !('variable' in ref) || isLayoutKey(key)) continue;
+    if (supplies(override, key)) continue;
     const value = resolvedVariableValue({ variables }, ref.variable, mode);
     const held = boundValue(next, key);
     if (value === undefined || held === null || sameBindingValue(held, value)) continue;

@@ -4,6 +4,8 @@ Status: ADOPTED 2026-12-24 (r3), Full tier (an optional document field, a bindin
 
 Amended 2026-12-24 by [V-88](viz-v88-effect-styles-contract.md): `updateTextStyle` takes `ids`, and the `Text style` menu gets `Update a style` (E1, U1, Q7, section 6).
 
+Amended 2026-12-28 by [V-147](viz-v147-variables-sizes-text-contract.md), unit U1: a text has a `textStyle` or a `fontSize` binding, not both; whatever binds a text style removes the other (S3, E1, E3).
+
 A text style is a third table beside colour styles and variables, and applying one is a V-39 binding. Every V-39 rule holds for it unless this contract says otherwise. As there, a styled text keeps its concrete values, so the projector, layout, renderer and exports do not change.
 
 ## 1. What a user can do
