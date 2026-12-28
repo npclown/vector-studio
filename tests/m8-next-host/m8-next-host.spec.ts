@@ -559,6 +559,11 @@ test('M8-A14: a text style over a text edit selection', async ({ page }) => {
   expect(await textEditOf(), 'text edit state after the commit').not.toBe('null');
   // Moving between run fields keeps edit mode.
   await size.press('Tab');
+  // V-147 put the size's variable button after it.
+  const variable = panel.getByLabel('Font size variable', { exact: true });
+  await expect(variable).toBeFocused();
+  expect(await textEditOf(), 'text edit state on the variable button').not.toBe('null');
+  await variable.press('Tab');
   const weight = panel.getByLabel('Font weight', { exact: true });
   await expect(weight).toBeFocused();
   expect(await textEditOf(), 'text edit state on the weight menu').not.toBe('null');

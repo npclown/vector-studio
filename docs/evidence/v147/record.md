@@ -107,3 +107,21 @@ At 1d33904c, port 4196, 4 workers, `--trace off`, the usual `M8_N3_BASELINE`, th
 | `test:v122-nested-instances` | 2 passed, 2 FAILED, the same on a repeat |
 
 The failure is V122-A16 after its Ctrl+V (line 136), once per browser, as in the runs of U1 and U2, and what follows the paste did not run. At the same commit the suite passed whole (2 of 2) in the cloud container, headless Chromium with SwiftShader. V122-A16 is UNVERIFIED in headed Chrome and Edge; the one rerun on the unlocked PC covers the three units.
+
+## U4 (panel), cloud, 2026-12-29 KST
+
+The usual cloud container, Node 24.22.1; browser suites in headless Chromium with SwiftShader. Main e5124d2 (V-149 U2) merged in.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| The whole unit suite, `vitest run` in two shards | A09, A12 | 11495 passed, 20 skipped; new: `v147-panel.test.ts` |
+| `pnpm run format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | A12 | passed |
+| `pnpm test:v39-styles` | A09, A10 | 14 passed; new: `v147-variables.spec.ts` (3) |
+| `pnpm test:v146-panel-layout`, overlay and classic scrollbar | V146-A6 to A10 | 28 passed |
+| `pnpm test:v62-panel-names` | the names of the new buttons | 6 passed |
+| `test:m8-next-host`, `test:v92-number-fields`, `test:v49-text-styles`, `test:v149-colour-picker`, `test:v148-spacing-handles` | A12 | 18, 10, 6, 33 (1 skipped) and 4 passed |
+| Section 12 of the contract, followed by a script from "New file" at 1440 x 1000 | A13 | every expected result was seen on screen; the words that differed are corrected in the contract |
+
+Height of the panel against V-146's base (overlay scrollbar, nothing bound), the same as before U4: rectangle 0.742, rectangle with a stroke 0.768, text 0.790, auto-layout frame 0.821; the last is 0.788 with a classic scrollbar, where the padding fields no longer wrap. A bound field adds one line for its chip.
+
+Tests of other items that changed, each for a reason a person can see: m8's "a text style over a text edit selection" presses Tab once more, since "Font size variable" stands between the size and the weight; the V-148 and V-49 specs look "Gap" and "Font size" up with an exact label; `v146-panel/controls.json` lists the new buttons.
