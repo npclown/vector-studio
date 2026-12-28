@@ -1471,7 +1471,7 @@ export function AppearancePanel({ layout = 'aside' }: AppearancePanelProps) {
     setStatus(result.ok ? '' : `${result.code} ${result.path ?? ''}`.trimEnd());
     return result.ok;
   };
-  const tables = useMemo(() => tablesOfDocument(content), [content]);
+  const tables = useMemo(() => tablesOfDocument(content, nodes[0]), [content, nodes]);
   const run: BindRun = (command) => {
     const result = execute(command);
     setStatus(result.ok ? '' : `${result.code} ${result.path ?? ''}`.trimEnd());

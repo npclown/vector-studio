@@ -1,18 +1,23 @@
 import {
   overridePath,
+  resolvedVariableValue,
   splitOverridePath,
+  type BindingKey,
   type ComponentProperty,
   type DocumentV8,
+  type FillPaint,
   type InstanceNodeV8,
   type NodeOverride,
   type NodeV8,
   type PropertyRefs,
   type PropertyValue,
   type PropertyValues,
+  type Stroke,
   type SymbolNodeV8,
   type SymbolSetNode,
   type TextRun,
 } from '@vector-studio/react';
+import { modeOf, ownMode } from './mode-model.js';
 
 // V-122 contract, V122-U2: the layers of an instance at any level, as the property panel names and
 // reads them. A layer inside nested instances has the path key of the override commands (V122-K1).
@@ -38,6 +43,10 @@ export type NestedLayer = Readonly<{
   shows: string | null;
   /** The symbol that the instance above it shows, which holds the layer. */
   source: string;
+  /** The mode in which the instance shows the layer, its place mode (V138-B-X1). */
+  mode: string | undefined;
+  /** The overrides that show on the layer. */
+  override: NodeOverride;
 }>;
 
 /** The instances that can store an override of the layer `ids`, outermost first, and their keys. */
@@ -163,6 +172,8 @@ export function nestedLayer(document: DocumentV8, id: string, key: string): Nest
   const ids = splitOverridePath(key);
   let source: string | null = instance.symbol;
   let found: NestedLayer | null = null;
+  let holder: InstanceNodeV8 = instance;
+  let place = modeOf(document, id);
   for (const [index, layer] of ids.entries()) {
     const node = nodeAt(document, layer);
     if (source === null || node === undefined || !isIn(document, source, layer)) return null;
@@ -175,10 +186,52 @@ export function nestedLayer(document: DocumentV8, id: string, key: string): Nest
     const values = node.type === 'instance' ? shownValues(document, instance, at) : {};
     const properties = Object.keys(values).length === 0 ? {} : { properties: values };
     const seen = { ...node, ...props, ...properties } as NodeV8;
-    found = { node: seen, root: layer === source, shows, source };
+    // V138-B-X1: the instance's own mode, else its component's, else that of its place.
+    const rootMode = holder.variableMode ?? ownMode(nodeAt(document, source)) ?? place;
+    const mode = layer === source ? rootMode : modeOf(document, layer, { root: source, rootMode });
+    found = { node: seen, root: layer === source, shows, source, mode, override };
+    if (node.type === 'instance') holder = node;
+    place = mode;
     source = shows;
   }
   return found;
+}
+
+/**
+ * The top fill and the stroke of the layer `key` as the canvas shows them: a value that no override
+ * supplies and that is bound to a variable is that of the layer's place mode (V138-B-X1). An edit
+ * of the colour alone keeps the rest of them, though the panel lists the component's stored colours.
+ */
+export function shownPaint(
+  document: DocumentV8,
+  id: string,
+  key: string,
+): Readonly<{ fill: FillPaint | null; stroke: Stroke | null }> {
+  const layer = nestedLayer(document, id, key);
+  if (layer === null) return { fill: null, stroke: null };
+  const { node, mode, override } = layer;
+  const value = (bound: BindingKey) => {
+    const ref = node.bindings?.[bound];
+    return ref === undefined || !('variable' in ref) || mode === undefined
+      ? undefined
+      : resolvedVariableValue(document, ref.variable, mode);
+  };
+  let fill = 'fills' in node ? (node.fills.at(-1)?.paint ?? null) : null;
+  if (fill !== null && override.fills === undefined) {
+    const color = value('fill');
+    if (typeof color === 'object') fill = color;
+  }
+  let stroke = 'stroke' in node ? node.stroke : null;
+  if (stroke !== null && override.stroke === undefined) {
+    const color = value('stroke');
+    const width = value('strokeWidth');
+    stroke = {
+      ...stroke,
+      ...(typeof color === 'object' ? { color } : {}),
+      ...(typeof width === 'number' ? { width } : {}),
+    };
+  }
+  return { fill, stroke };
 }
 
 /** The runs that the text layer `key` of instance `id` shows, or null for another layer. */

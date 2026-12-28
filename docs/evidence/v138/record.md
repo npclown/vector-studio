@@ -69,3 +69,19 @@ At 8809349f, 09:09:15 to 09:13:41 KST, as reported by the main PC's session: 62 
 | `pnpm test:v122-nested-instances` | nested instances still draw and edit as before | 4 passed |
 | `pnpm test:v122-component-properties` | component properties still draw and edit as before | 4 passed |
 | `pnpm test:m8-next-host`, with the usual `M8_N3_BASELINE` | A15 | 36 passed |
+
+## U4 (the "Variable mode" row), cloud, 2026-12-28 KST
+
+Linux container, no GPU, Node 24.22.1, on main 4781de3d.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `pnpm run test:unit` | A09, A15 | 10,773 passed, 20 skipped; new: `v138-mode-ui.test.ts` (13) |
+| `pnpm test:v39-styles`, headless project (the exports are read, the canvas is not) | A10, A15, the V-39, V-81, V-88 and U1 suites | 10 passed; new: `v138-modes.spec.ts` |
+| `pnpm run format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | A15 | passed |
+| The hand check of section 12 done by a script with page-level mouse and keyboard input, the canvas drawn by a software renderer | A10 | every expected colour seen; the PNG of the second frame holds the blue instance |
+| `pnpm test:v39-styles` and `pnpm test:m8-next-host`, headed Chrome and Edge | A10, A15 | NOT RUN here: no GPU in the container |
+
+The fill and stroke that a colour edit starts from (`shownPaint` of `ui`) equal those of the editor's own expansion for every layer of five instances in seven documents, nested instances and their backgrounds included.
+
+![Two frames with the same content; the second is selected, has "Variable mode" set to "Mode 2" and shows its rectangle, an instance and the instance text "Sell" in blue](u4-variable-mode-row.png)
