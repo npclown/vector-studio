@@ -308,10 +308,11 @@ function PickerDialog({ well, live, close }: { well: Well; live: boolean; close:
   const dialog = useRef<HTMLDivElement>(null);
   /** Escape: the typed text that the closing blurs is dropped (P4). */
   const dropped = useRef(false);
+  /** False when it could not. */
   const place = () => {
     const box = dialog.current;
     const button = well.button.current;
-    if (box === null || button === null) return;
+    if (box === null || button === null) return false;
     const root = box.ownerDocument.documentElement;
     const { left, top } = pickerPlacement(
       button.getBoundingClientRect(),
@@ -321,6 +322,7 @@ function PickerDialog({ well, live, close }: { well: Well; live: boolean; close:
     );
     box.style.left = `${left}px`;
     box.style.top = `${top}px`;
+    return true;
   };
   const latest = useRef({ place, well, close });
   useLayoutEffect(() => {
@@ -328,7 +330,7 @@ function PickerDialog({ well, live, close }: { well: Well; live: boolean; close:
   });
   // P1b: once here, then by the events below, not when a write moves the well's row: the picker
   // would go from under the pointer of a drag.
-  useLayoutEffect(() => latest.current.place(), []);
+  useLayoutEffect(() => void latest.current.place(), []);
   /** A change of the place waits for the end of a drag. */
   const skipped = useRef(false);
   const [lost, setLost] = useState(0);
@@ -339,8 +341,8 @@ function PickerDialog({ well, live, close }: { well: Well; live: boolean; close:
       () => latest.current.well,
       () => setLost((count) => count + 1),
       () => {
-        if (skipped.current) latest.current.place();
-        skipped.current = false;
+        // Before the gesture ends: a row that its end moves does not move the picker (P1b).
+        if (skipped.current) skipped.current = !latest.current.place();
       },
     ),
   );

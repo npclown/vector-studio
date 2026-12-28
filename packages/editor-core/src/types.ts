@@ -1963,12 +1963,15 @@ export interface Editor {
 
 /**
  * One gesture of a host (V-149 contract, V149-L0): `update` applies an absolute command to the live
- * document, `commit` records one undo step, `cancel` puts the document back. Any other document
- * command, an undo, a tool or page switch ends it, and then nothing here acts, whatever gesture is
- * active: check `active` after each `update`, since a listener's command can end it too.
+ * document, `commit` records one undo step, `cancel` puts the document back. Always end it with one of
+ * them, also when the control goes: until then the canvas takes no drags and no editing keys.
+ * Another document command that changes something, an undo, a tool or page switch ends it, and then
+ * nothing here acts, whatever gesture is active: check `active` after each `update`, since a
+ * listener's command can end it too. `commit` compares nodes and pages only: a style's or variable's
+ * value that no layer shows is put back.
  */
 export type EditorGesture = Readonly<{
-  readonly active: boolean;
+  active: boolean;
   /** Fails with `editor.invalid-command` for a relative command and once the gesture has ended. */
   update(command: DocumentCommand): CommandResult;
   commit(): void;

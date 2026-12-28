@@ -57,7 +57,7 @@ export type ColourPickerProps = Readonly<{
    * pick. Return false when it was refused; the picker then shows `value` again.
    */
   onCommit: (change: ColourChange) => boolean | void;
-  /** A drag or a held key ended without a change to write. */
+  /** A drag or a held key ended without a change to write, also by the picker's unmount. */
   onCancel?: () => void;
   /** Colours to pick with one click. */
   lists?: Readonly<{
@@ -340,14 +340,22 @@ export function Picker({
   useLayoutEffect(() => {
     latestCancel.current = onCancel;
   });
-  const idle = draft === null;
+  // Every render: a value that answers the first preview ends the drag before a render shows it.
   useLayoutEffect(() => {
-    if (!idle) return;
+    if (draft !== null) return;
     held.current.clear();
-    // Another value has ended the drag.
-    if (previewed.current) latestCancel.current?.();
+    if (!previewed.current) return;
     previewed.current = false;
-  }, [idle]);
+    latestCancel.current?.();
+  });
+  useLayoutEffect(
+    () => () => {
+      if (!previewed.current) return;
+      previewed.current = false;
+      latestCancel.current?.();
+    },
+    [],
+  );
   const [model, setModel] = useState<Model>(lastModel);
   const pickFromScreen = useScreenPick();
 

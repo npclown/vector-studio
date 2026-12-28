@@ -79,6 +79,10 @@ The independent review of e1fe8337: READY WITH FOLLOW-UPS, nothing blocking. Fix
 
 With main f637b37 (V-146 U4) merged in, without a conflict: typecheck and build passed, v149 31 (without the pictures), v146-panel-layout 28, v62 6, v57 21, v85 3, and the 2,411 unit tests of the files that use the UI package.
 
+`pnpm test:m2-next-host` in the cloud at 0e3c2096: 6 passed, M2-A13 with the system clipboard included, which the main PC cannot run on its lock screen.
+
+A second independent review, of the fixes and of `beginGesture` at 0e3c2096: READY WITH FOLLOW-UPS, nothing blocking, the built-in panels sound. Fixed: `ColourPicker` alone reported no end of a drag when it unmounted, or when a host answered the first preview with another value; the documents now say that a gesture always has to be ended, and what the canvas does until then. `alone.spec.ts` is new for these. After it: `pnpm test:v149-colour-picker` 33 passed (without the pictures), typecheck, boundaries, lint of the changed files and build passed.
+
 Main PC, headed Chrome and Edge: NOT RUN yet, it follows the review.
 
 ### Where U2 differs from the contract's words
