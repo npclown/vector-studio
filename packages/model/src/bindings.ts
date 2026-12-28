@@ -9,6 +9,8 @@ import type {
   DocumentV8,
   Effect,
   EffectStyle,
+  GridStyle,
+  LayoutGrid,
   ModeHolderNode,
   NamedTextStyle,
   NodeV8,
@@ -34,6 +36,7 @@ export const BINDING_KEYS: readonly BindingKey[] = Object.freeze([
   'cornerRadius',
   'textStyle',
   'effectStyle',
+  'gridStyle',
 ]);
 
 /** The most colour styles, and the most variables (V39-S1, S2). */
@@ -43,6 +46,8 @@ export const MAX_VARIABLES = 1000;
 export const MAX_TEXT_STYLES = 1000;
 /** The most effect styles (V88-S1). */
 export const MAX_EFFECT_STYLES = 1000;
+/** The most grid styles (V138-C-S1). */
+export const MAX_GRID_STYLES = 1000;
 /** The most modes of the variable set (V39-S2). */
 export const MAX_VARIABLE_MODES = 16;
 /** The longest style, variable or mode name in UTF-16 units (V39-S3). */
@@ -89,6 +94,8 @@ export function bindingKeyAllowed(type: string, key: BindingKey): boolean {
       return true;
     case 'cornerRadius':
       return type === 'rectangle' || type === 'frame' || type === 'symbol';
+    case 'gridStyle':
+      return type === 'frame' || type === 'symbol';
   }
 }
 
@@ -102,17 +109,22 @@ export type BindingTables = Readonly<{
   colorStyles?: readonly ColorStyle[];
   textStyles?: readonly NamedTextStyle[];
   effectStyles?: readonly EffectStyle[];
+  gridStyles?: readonly GridStyle[];
   variables?: VariableSet;
 }>;
 
-/** The value of a bound property: a typography for `textStyle`, a list for `effectStyle`. */
-export type BindingValue = Paint | number | Typography | readonly Effect[];
+/**
+ * The value of a bound property: a typography for `textStyle`, a list for `effectStyle` and, never
+ * empty, for `gridStyle`.
+ */
+export type BindingValue = Paint | number | Typography | readonly Effect[] | readonly LayoutGrid[];
 
 /** What a reference names, or null when it names nothing. */
 export type BindingTarget =
   | Readonly<{ kind: 'style'; style: ColorStyle }>
   | Readonly<{ kind: 'textStyle'; style: NamedTextStyle }>
   | Readonly<{ kind: 'effectStyle'; style: EffectStyle }>
+  | Readonly<{ kind: 'gridStyle'; style: GridStyle }>
   | Readonly<{ kind: 'variable'; variable: Variable }>;
 
 export function bindingTarget(tables: BindingTables, ref: BindingRef): BindingTarget | null {
@@ -122,7 +134,9 @@ export function bindingTarget(tables: BindingTables, ref: BindingRef): BindingTa
     const text = tables.textStyles?.find((entry) => entry.id === ref.style);
     if (text !== undefined) return { kind: 'textStyle', style: text };
     const effect = tables.effectStyles?.find((entry) => entry.id === ref.style);
-    return effect === undefined ? null : { kind: 'effectStyle', style: effect };
+    if (effect !== undefined) return { kind: 'effectStyle', style: effect };
+    const grid = tables.gridStyles?.find((entry) => entry.id === ref.style);
+    return grid === undefined ? null : { kind: 'gridStyle', style: grid };
   }
   const variable = tables.variables?.items.find((entry) => entry.id === ref.variable);
   return variable === undefined ? null : { kind: 'variable', variable };
@@ -136,14 +150,14 @@ export function bindingRange(key: BindingKey): readonly [number, number] {
 /**
  * Whether `target` may bind `key` at all (V39-S4's reference column, E3's `binding-type`): a
  * style or colour variable on a paint key (V85-S4: `text` included), a number variable on a
- * number key, a text style on `textStyle` alone (V81-S3), an effect style on
- * `effectStyle` alone (V88-S3).
+ * number key, a text style on `textStyle` alone (V81-S3), an effect style on `effectStyle` alone
+ * (V88-S3), a grid style on `gridStyle` alone (V138-C-S2).
  */
 export function bindingTypeFits(target: BindingTarget, key: BindingKey): boolean {
-  for (const kind of ['textStyle', 'effectStyle'] as const) {
+  for (const kind of ['textStyle', 'effectStyle', 'gridStyle'] as const) {
     if (key === kind || target.kind === kind) return key === target.kind;
   }
-  if (target.kind === 'textStyle' || target.kind === 'effectStyle') return false;
+  if (target.kind !== 'style' && target.kind !== 'variable') return false;
   if (target.kind === 'style') {
     return isPaintKey(key);
   }
@@ -248,6 +262,7 @@ export function resolvedValue(
   if (target.kind === 'style') return target.style.paint;
   if (target.kind === 'textStyle') return typographyFields(target.style);
   if (target.kind === 'effectStyle') return target.style.effects;
+  if (target.kind === 'gridStyle') return target.style.grids;
   return mode === undefined ? undefined : resolvedVariableValue(tables, target.variable.id, mode);
 }
 
@@ -267,8 +282,33 @@ function isTypography(value: BindingValue): value is Typography {
   return typeof value !== 'number' && 'lineHeight' in value;
 }
 
+/** A list of grids: such a value is never empty, and only a grid has a `type`. */
+function isGrids(value: BindingValue): value is readonly LayoutGrid[] {
+  return Array.isArray(value) && value.length > 0 && 'type' in (value[0] as Effect | LayoutGrid);
+}
+
 function isEffects(value: BindingValue): value is readonly Effect[] {
-  return Array.isArray(value);
+  return Array.isArray(value) && !isGrids(value);
+}
+
+/** Whether two lists of layout grids are equal entry by entry and field by field (V138-C-S2). */
+export function sameLayoutGrids(a: readonly LayoutGrid[], b: readonly LayoutGrid[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((one, index) => {
+      const two = b[index]!;
+      if (one.size !== two.size || one.visible !== two.visible) return false;
+      if (!samePaint(one.color, two.color)) return false;
+      if (one.type === 'grid' || two.type === 'grid') return one.type === two.type;
+      return (
+        one.type === two.type &&
+        one.count === two.count &&
+        one.align === two.align &&
+        one.gutter === two.gutter &&
+        one.offset === two.offset
+      );
+    })
+  );
 }
 
 /** Whether two effect lists are equal entry by entry and field by field (V88-S2). */
@@ -327,12 +367,17 @@ export function boundValue(node: NodeV8, key: BindingKey): BindingValue | null {
       return node.type === 'text' ? typographyOf(node) : null;
     case 'effectStyle':
       return node.effects;
+    case 'gridStyle': {
+      const grids = (node.type === 'frame' || node.type === 'symbol') && node.layoutGrids;
+      return grids && grids.length > 0 ? grids : null;
+    }
   }
 }
 
 /** Whether two values of a bound property are equal (V39-S5). */
 export function sameBindingValue(a: BindingValue, b: BindingValue): boolean {
   if (typeof a === 'number' || typeof b === 'number') return a === b;
+  if (isGrids(a) || isGrids(b)) return isGrids(a) && isGrids(b) && sameLayoutGrids(a, b);
   if (isEffects(a) || isEffects(b)) return isEffects(a) && isEffects(b) && sameEffects(a, b);
   if (isTypography(a) || isTypography(b)) {
     return isTypography(a) && isTypography(b) && sameTypography(a, b);
@@ -421,7 +466,10 @@ export function withBoundValue(
     return { ...node, runs: withRunTypography(node.runs, value), letterSpacing, lineHeight };
   }
   if (key === 'effectStyle') return isEffects(value) ? { ...node, effects: value } : null;
-  if (isTypography(value) || isEffects(value)) return null;
+  if (key === 'gridStyle') {
+    return isGrids(value) ? ({ ...node, layoutGrids: value } as NodeV8) : null;
+  }
+  if (isTypography(value) || isEffects(value) || isGrids(value)) return null;
   const record = node as unknown as Record<string, unknown>;
   const stroke = record.stroke as Record<string, unknown> | null | undefined;
   switch (key) {
@@ -454,12 +502,13 @@ export function withBoundValue(
   }
 }
 
-/** The table IDs of a document: styles, variables and modes (V39-S3, V81-S1, V88-S1). */
+/** The table IDs of a document: styles, variables and modes (V39-S3, V81-S1, V88-S1, V138-C-S1). */
 export function tableIds(document: BindingTables): string[] {
   return [
     ...(document.colorStyles ?? []).map((style) => style.id),
     ...(document.textStyles ?? []).map((style) => style.id),
     ...(document.effectStyles ?? []).map((style) => style.id),
+    ...(document.gridStyles ?? []).map((style) => style.id),
     ...(document.variables?.items ?? []).map((variable) => variable.id),
     ...(document.variables?.modes ?? []).map((mode) => mode.id),
   ];
@@ -471,6 +520,7 @@ export function tablesOf(document: DocumentV8): BindingTables {
     ...(document.colorStyles === undefined ? {} : { colorStyles: document.colorStyles }),
     ...(document.textStyles === undefined ? {} : { textStyles: document.textStyles }),
     ...(document.effectStyles === undefined ? {} : { effectStyles: document.effectStyles }),
+    ...(document.gridStyles === undefined ? {} : { gridStyles: document.gridStyles }),
     ...(document.variables === undefined ? {} : { variables: document.variables }),
   };
 }

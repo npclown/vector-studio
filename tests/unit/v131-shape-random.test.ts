@@ -167,7 +167,7 @@ function commands(next: () => number, editor: Editor): Record<Type, () => Loose>
   });
   const place = () => (chance(0.3) ? { parent: id('frame', 'group', 'symbol') } : {});
   const name = () => `Name ${whole(0, 1e6)}`;
-  const entry = (table: 'colorStyles' | 'textStyles' | 'effectStyles') =>
+  const entry = (table: 'colorStyles' | 'textStyles' | 'effectStyles' | 'gridStyles') =>
     pick<{ id: string }>(document()[table] ?? [])?.id ?? 'none';
   const variable = () => pick(document().variables?.items ?? [])?.id ?? 'none';
   const mode = () => document().variables?.modes.at(-1)?.id ?? 'none';
@@ -194,6 +194,7 @@ function commands(next: () => number, editor: Editor): Record<Type, () => Loose>
     ...{ weight: 400, letterSpacing: 0, lineHeight: 1.2 },
   });
   const span = () => ({ start: 0, end: 1 });
+  const grid = () => ({ type: 'grid', size: whole(1, 50), color: paint(), visible: true });
 
   return {
     createRectangle: () => ({ frame: frame(), ...place() }),
@@ -434,6 +435,15 @@ function commands(next: () => number, editor: Editor): Record<Type, () => Loose>
     removeEffectStyle: () => {
       first({ type: 'createEffectStyle', name: name(), effects: [shadow()] });
       return { id: entry('effectStyles') };
+    },
+    createGridStyle: () => ({ name: name(), grids: [grid()] }),
+    updateGridStyle: () => {
+      first({ type: 'createGridStyle', name: name(), grids: [grid()] });
+      return { id: entry('gridStyles'), name: name(), grids: [grid()] };
+    },
+    removeGridStyle: () => {
+      first({ type: 'createGridStyle', name: name(), grids: [grid()] });
+      return { id: entry('gridStyles') };
     },
     createVariable: () => ({ name: name(), kind: 'number', value: next() }),
     updateVariable: () => ({ id: variable(), name: name() }),

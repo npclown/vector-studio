@@ -948,6 +948,8 @@ export type DocumentV8 = Readonly<{
   textStyles?: readonly NamedTextStyle[];
   /** V-88 (V88-S1): named effect lists, 1 to 1,000 when present, in panel order. */
   effectStyles?: readonly EffectStyle[];
+  /** V-138 (V138-C-S1): named layout grid lists, 1 to 1,000 when present, in panel order. */
+  gridStyles?: readonly GridStyle[];
   /** V-39 (V39-S2): the variables and their modes, present only with a variable. */
   variables?: VariableSet;
   /** One or more pages. */
@@ -986,6 +988,9 @@ export type NamedTextStyle = Readonly<{ id: string; name: string }> & Typography
 /** A named list of one or more effects (V88-S1). */
 export type EffectStyle = Readonly<{ id: string; name: string; effects: readonly Effect[] }>;
 
+/** A named list of 1 to 16 layout grids (V138-C-S1). */
+export type GridStyle = Readonly<{ id: string; name: string; grids: readonly LayoutGrid[] }>;
+
 /** One mode of the variable set (V39-S2). */
 export type VariableMode = Readonly<{ id: string; name: string }>;
 
@@ -1017,7 +1022,10 @@ export type VariableSet = Readonly<{
   items: readonly Variable[];
 }>;
 
-/** What a binding names: a colour style, a text style (`textStyle` only) or a variable (V39-S4). */
+/**
+ * What a binding names: a colour style, a text, effect or grid style (each for its own key only)
+ * or a variable (V39-S4).
+ */
 export type BindingRef = Readonly<{ style: string }> | Readonly<{ variable: string }>;
 
 /** The node properties a binding can hold (V39-S4), in canonical order. */
@@ -1029,7 +1037,8 @@ export type BindingKey =
   | 'strokeWidth'
   | 'cornerRadius'
   | 'textStyle'
-  | 'effectStyle';
+  | 'effectStyle'
+  | 'gridStyle';
 
 /** A node's bindings (V39-S4): never empty when present. */
 export type Bindings = Readonly<Partial<Record<BindingKey, BindingRef>>>;

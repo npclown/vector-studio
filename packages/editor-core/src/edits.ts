@@ -626,6 +626,9 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
     case 'createEffectStyle':
     case 'updateEffectStyle':
     case 'removeEffectStyle':
+    case 'createGridStyle':
+    case 'updateGridStyle':
+    case 'removeGridStyle':
     case 'createVariable':
     case 'updateVariable':
     case 'removeVariable':

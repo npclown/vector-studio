@@ -2,6 +2,7 @@ import {
   BINDING_KEYS,
   MAX_COLOR_STYLES,
   MAX_EFFECT_STYLES,
+  MAX_GRID_STYLES,
   MAX_TABLE_NAME_LENGTH,
   MAX_TEXT_STYLES,
   MAX_VARIABLE_MODES,
@@ -26,6 +27,7 @@ import {
   splitOverridePath,
   validatePaint,
   validateStyleEffects,
+  validateStyleGrids,
   validateTypography,
   variableOutcomes,
   withBoundValue,
@@ -39,6 +41,8 @@ import {
   type DocumentV8,
   type Effect,
   type EffectStyle,
+  type GridStyle,
+  type LayoutGrid,
   type ModeHolderNode,
   type NamedTextStyle,
   type NodeV8,
@@ -80,6 +84,9 @@ export type TableCommand = Extract<
       | 'createEffectStyle'
       | 'updateEffectStyle'
       | 'removeEffectStyle'
+      | 'createGridStyle'
+      | 'updateGridStyle'
+      | 'removeGridStyle'
       | 'createVariable'
       | 'updateVariable'
       | 'removeVariable'
@@ -102,6 +109,9 @@ export const TABLE_COMMANDS: ReadonlySet<string> = new Set([
   'createEffectStyle',
   'updateEffectStyle',
   'removeEffectStyle',
+  'createGridStyle',
+  'updateGridStyle',
+  'removeGridStyle',
   'createVariable',
   'updateVariable',
   'removeVariable',
@@ -250,6 +260,12 @@ function givenEffects(value: unknown): readonly Effect[] | Failure {
   return effects.bad === 'limit'
     ? fail('editor.effect-limit', '/effects')
     : fail('editor.invalid-command', `/effects${effects.path}`);
+}
+
+/** V138-C-E1: the grid list a command gives, or its failure. */
+function givenGrids(value: unknown): readonly LayoutGrid[] | Failure {
+  const grids = validateStyleGrids(value);
+  return 'bad' in grids ? fail('editor.invalid-command', `/grids${grids.bad}`) : grids;
 }
 
 /** V88-E2: the `ids` of an update command, `[]` when absent, or their failure. */
@@ -481,6 +497,7 @@ export function tableCommand(
   const styles = tables.colorStyles ?? [];
   const textStyles = tables.textStyles ?? [];
   const effectStyles = tables.effectStyles ?? [];
+  const gridStyles = tables.gridStyles ?? [];
   const set = tables.variables;
   const fresh = (): string | Failure =>
     freshId(document, context.ids) ?? fail('editor.duplicate-id');
@@ -605,6 +622,46 @@ export function tableCommand(
       const { effectStyles: _old, ...rest } = tables;
       void _old;
       draft.setTables(remaining.length === 0 ? rest : { ...rest, effectStyles: remaining });
+      resync(draft, defaultStroke);
+      return done(document, draft, finish);
+    }
+    case 'createGridStyle': {
+      if (!validName(command.name)) return fail('editor.invalid-command', '/name');
+      const grids = givenGrids(command.grids);
+      if ('ok' in grids) return grids;
+      if (gridStyles.length >= MAX_GRID_STYLES) return fail('editor.table-limit');
+      const id = fresh();
+      if (typeof id !== 'string') return id;
+      const entry: GridStyle = { id, name: command.name, grids };
+      draft.setTables({ ...tables, gridStyles: [...gridStyles, entry] });
+      return done(document, draft, finish, [id]);
+    }
+    case 'updateGridStyle': {
+      if (command.name !== undefined && !validName(command.name)) {
+        return fail('editor.invalid-command', '/name');
+      }
+      const grids = command.grids === undefined ? undefined : givenGrids(command.grids);
+      if (grids !== undefined && 'ok' in grids) return grids;
+      const style = gridStyles.find((entry) => entry.id === command.id);
+      if (style === undefined) return fail('editor.unknown-style');
+      const next: GridStyle = {
+        id: style.id,
+        name: command.name ?? style.name,
+        grids: grids ?? style.grids,
+      };
+      draft.setTables({
+        ...tables,
+        gridStyles: gridStyles.map((entry) => (entry === style ? next : entry)),
+      });
+      resync(draft, defaultStroke);
+      return done(document, draft, finish);
+    }
+    case 'removeGridStyle': {
+      const remaining = gridStyles.filter((entry) => entry.id !== command.id);
+      if (remaining.length === gridStyles.length) return fail('editor.unknown-style');
+      const { gridStyles: _old, ...rest } = tables;
+      void _old;
+      draft.setTables(remaining.length === 0 ? rest : { ...rest, gridStyles: remaining });
       resync(draft, defaultStroke);
       return done(document, draft, finish);
     }

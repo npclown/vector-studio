@@ -8,6 +8,8 @@ import {
   type DocumentV8,
   type Effect,
   type EffectStyle,
+  type GridStyle,
+  type LayoutGrid,
   type NamedTextStyle,
   type NodeV8,
   type Paint,
@@ -20,6 +22,7 @@ import {
 } from '@vector-studio/react';
 import { colorHex, isGradient, numberText } from './appearance-model.js';
 import { DEFAULT_EFFECTS, effectLabel } from './effects-model.js';
+import { newLayoutGrid, type GridList } from './layout-grid-model.js';
 import { TEXT_WEIGHT_NAMES } from './property-model.js';
 
 // V-39 contract (docs/plans/viz-v39-styles-variables-contract.md), section 5, U2 to U4: the pure
@@ -27,11 +30,12 @@ import { TEXT_WEIGHT_NAMES } from './property-model.js';
 // the document's tables and the selected nodes' bindings, and turn one action into one command
 // (`bindProperty` and the table commands); the editor checks every value (E3).
 
-/** The tables a panel reads: a document's colour, text and effect styles and variables. */
+/** The tables a panel reads: a document's colour, text, effect and grid styles and variables. */
 export type StyleTables = Readonly<{
   colorStyles?: readonly ColorStyle[];
   textStyles?: readonly NamedTextStyle[];
   effectStyles?: readonly EffectStyle[];
+  gridStyles?: readonly GridStyle[];
   variables?: VariableSet;
 }>;
 
@@ -40,9 +44,9 @@ export type BindingLabel = Readonly<{
   name: string;
   /** A CSS background for a paint target, or null for a number. */
   swatch: string | null;
-  /** The resolved value as text: `#rrggbb`, `Gradient`, a number, or '' for a text or effect style. */
+  /** The resolved value as text: `#rrggbb`, `Gradient`, a number, or '' for a text, effect or grid style. */
   value: string;
-  /** What a text or effect style sets, after its name in the menu (V81-U1, V88-U1): `Inter 16`. */
+  /** What such a style sets, after its name in the menu (V81-U1, V88-U1): `Inter 16`. */
   detail?: string;
 }>;
 
@@ -157,6 +161,20 @@ function effectStyleLabel(style: EffectStyle): BindingLabel {
   return { name: style.name, swatch: null, value: '', detail: effectsText(style.effects) };
 }
 
+/** A list of layout grids in a few words (V138-C-U1): `Grid 10, 5 columns`. */
+export const gridsText = (grids: readonly LayoutGrid[]): string =>
+  grids
+    .map((grid) => {
+      if (grid.type === 'grid') return `Grid ${numberText(grid.size)}`;
+      const band = grid.type === 'columns' ? 'column' : 'row';
+      return `${numberText(grid.count)} ${band}${grid.count === 1 ? '' : 's'}`;
+    })
+    .join(', ');
+
+function gridStyleLabel(style: GridStyle): BindingLabel {
+  return { name: style.name, swatch: null, value: '', detail: gridsText(style.grids) };
+}
+
 /** The label of what `ref` names, or null when it names nothing. */
 export function bindingLabel(tables: StyleTables, ref: BindingRef): BindingLabel | null {
   if ('style' in ref) {
@@ -166,7 +184,9 @@ export function bindingLabel(tables: StyleTables, ref: BindingRef): BindingLabel
     const text = tables.textStyles?.find((entry) => entry.id === ref.style);
     if (text !== undefined) return textStyleLabel(text);
     const effect = tables.effectStyles?.find((entry) => entry.id === ref.style);
-    return effect === undefined ? null : effectStyleLabel(effect);
+    if (effect !== undefined) return effectStyleLabel(effect);
+    const grid = tables.gridStyles?.find((entry) => entry.id === ref.style);
+    return grid === undefined ? null : gridStyleLabel(grid);
   }
   const variable = tables.variables?.items.find((entry) => entry.id === ref.variable);
   return variable === undefined ? null : variableLabel(tables, variable);
@@ -229,6 +249,15 @@ export function effectStyleOptions(tables: StyleTables): BindOption[] {
     ref: { style: style.id },
     kind: 'style' as const,
     label: effectStyleLabel(style),
+  }));
+}
+
+/** The grid style menu's choices (V138-C-U1), in table order. */
+export function gridStyleOptions(tables: StyleTables): BindOption[] {
+  return (tables.gridStyles ?? []).map((style) => ({
+    ref: { style: style.id },
+    kind: 'style' as const,
+    label: gridStyleLabel(style),
   }));
 }
 
@@ -354,6 +383,14 @@ export function nextEffectStyleName(tables: StyleTables): string {
   return `Effect style ${n}`;
 }
 
+/** `Grid style <n>`, as `nextStyleName`, for a new grid style (V138-C-U1, U2). */
+export function nextGridStyleName(tables: StyleTables): string {
+  const names = new Set((tables.gridStyles ?? []).map((style) => style.name));
+  let n = names.size + 1;
+  while (names.has(`Grid style ${n}`)) n += 1;
+  return `Grid style ${n}`;
+}
+
 /** The smallest size a text style can be given (V81-E2). */
 const MIN_STYLE_SIZE = 0.5;
 
@@ -437,6 +474,26 @@ export const addEffectStyleCommand = (tables: StyleTables): Command => ({
   effects: [DEFAULT_EFFECTS.dropShadow],
 });
 
+/**
+ * The style the Layout grid section's Create style makes (V138-C-U1), from the frame's grids, or
+ * null for a frame without any.
+ */
+export function createGridStyleCommand(
+  tables: StyleTables,
+  { layoutGrids: grids = [] }: GridList,
+): Command | null {
+  return grids.length === 0
+    ? null
+    : { type: 'createGridStyle', name: nextGridStyleName(tables), grids };
+}
+
+/** The grid style the Local styles panel's `+` makes (V138-C-U2): one default uniform grid. */
+export const addGridStyleCommand = (tables: StyleTables): Command => ({
+  type: 'createGridStyle',
+  name: nextGridStyleName(tables),
+  grids: [newLayoutGrid('grid')],
+});
+
 /** The style the Local styles panel's `+` makes (V81-U2), from the text tool's style. */
 export function addTextStyleCommand(tables: StyleTables, tool: TextStyle): Command {
   const { family, size, weight, italic } = tool;
@@ -484,6 +541,7 @@ export function tablesOfDocument(document: DocumentV8): StyleTables {
     ...(document.colorStyles === undefined ? {} : { colorStyles: document.colorStyles }),
     ...(document.textStyles === undefined ? {} : { textStyles: document.textStyles }),
     ...(document.effectStyles === undefined ? {} : { effectStyles: document.effectStyles }),
+    ...(document.gridStyles === undefined ? {} : { gridStyles: document.gridStyles }),
     ...(document.variables === undefined ? {} : { variables: document.variables }),
   };
 }
