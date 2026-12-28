@@ -1250,7 +1250,9 @@ export type SessionCommand =
   /**
    * Enters edit mode on a `path` of the active page at any depth: cancels an active gesture,
    * activates the select tool, selects `[id]` with an empty anchor selection. A no-op on the
-   * path already in edit mode.
+   * path already in edit mode. A `rectangle` or `ellipse` is first converted to a path, one undo
+   * step (V-145 contract, P2, P3); when the mode ends and the document did not change in it, the
+   * conversion is taken back with a `document` event of the cause `undo`.
    */
   | Readonly<{ type: 'enterPathEdit'; id: string }>
   /** Ends edit mode and keeps the selection; a no-op outside edit mode. */

@@ -128,6 +128,15 @@ describe('V145-A04 repeat the copy', () => {
     expect(place(target, again(target))).toEqual(there);
   });
 
+  it('remembers a copy that a host moves before it selects it', () => {
+    const target = editorOf([A, B]);
+    select(target, 'a');
+    const [copy] = ok(target, { type: 'duplicateNodes', ids: ['a'] });
+    ok(target, { type: 'nudgeNodes', ids: [copy!], dx: 30, dy: 0 });
+    select(target, copy!);
+    expect(place(target, again(target))).toEqual([60, 0]);
+  });
+
   it('forgets after another selection, a load and an undone copy', () => {
     const other = (target: Editor, act: (copy: string) => void) => {
       select(target, 'a');

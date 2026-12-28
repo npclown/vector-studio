@@ -203,7 +203,7 @@ describe('V145-A05 path edit mode of a shape (P2, P3)', () => {
     ['another selection', (t) => select(t, 'b'), ['b']],
     ['a click on another layer', (t) => drag(t, at(250, 30), at(250, 30)), ['b']],
     ['an empty click', (t) => drag(t, at(700, 500), at(700, 500)), []],
-    ['a scope', (t) => ok(t, { type: 'setScope', id: null }), ['a']],
+    ['the scope that is set already', (t) => ok(t, { type: 'setScope', id: null }), ['a']],
   ];
   it.each(leave)('takes an untouched conversion back: %s', (name, act, selected) => {
     const target = scene();
@@ -211,7 +211,7 @@ describe('V145-A05 path edit mode of a shape (P2, P3)', () => {
     enter(target);
     const seen = eventsOf(target, () => act(target));
     // Setting the scope that is set already ends nothing.
-    if (name === 'a scope') {
+    if (name === 'the scope that is set already') {
       expect(mode(target)).toBe('a');
       return;
     }
@@ -337,12 +337,33 @@ describe('V145-A05 path edit mode of a shape (P2, P3)', () => {
     ok(target, { type: 'undo' });
     expect(documentIn(target)).toBe(shape);
 
-    enter(target);
-    send(target, 'pointerdown', anchor);
-    send(target, 'pointermove', at(30, 20));
-    ok(target, { type: 'exitPathEdit' });
-    send(target, 'pointerup', at(30, 20));
-    expect(nodeIn(target, 'a').type).toBe('path');
+    const [group] = ok(target, { type: 'groupNodes', ids: ['c'], kind: 'group' });
+    for (const command of [
+      { type: 'exitPathEdit' },
+      { type: 'setSelection', ids: ['b'] },
+      { type: 'setScope', id: group! },
+    ] as const) {
+      const [undo] = depths(target);
+      enter(target);
+      send(target, 'pointerdown', anchor);
+      send(target, 'pointermove', at(30, 20));
+      ok(target, command);
+      send(target, 'pointerup', at(30, 20));
+      expect(mode(target), command.type).toBeNull();
+      expect(nodeIn(target, 'a').type, command.type).toBe('path');
+      expect(depths(target)[0], command.type).toBeGreaterThan(undo!);
+      while (depths(target)[0]! > undo!) ok(target, { type: 'undo' });
+      expect(nodeIn(target, 'a').type).toBe('rectangle');
+      ok(target, { type: 'setScope', id: null });
+    }
+  });
+
+  it('opens the points once for a held Enter', () => {
+    const target = scene();
+    select(target, 'a');
+    press(target, { key: 'Enter' });
+    press(target, { key: 'Enter', repeat: true });
+    expect(mode(target)).toBe('a');
   });
 
   it('gives way to crop, gradient and text edit mode with the shape back', () => {

@@ -961,7 +961,7 @@ function Surface({
           : undefined
       }
       onPointerDown={(event) => {
-        if (event.button === 0) setGrabbing(true);
+        if (event.button === 0 || event.button === 1) setGrabbing(true);
       }}
       onPointerUp={() => setGrabbing(false)}
       onPointerCancel={() => setGrabbing(false)}

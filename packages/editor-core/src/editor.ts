@@ -629,8 +629,9 @@ const ONCE_PER_PRESS: ReadonlySet<string> = new Set([
   'showShortcuts',
   // V98-E1.
   'showCommands',
-  // V145-K1.
+  // V145-K1; a held Enter would open and close a shape's points in turn (P4).
   'createComponent',
+  'enterScope',
 ]);
 
 /**
@@ -3579,7 +3580,7 @@ class EditorCore implements Editor {
       if (selectionChanged) this.selection = Object.freeze(normalized);
     }
     if (cause === 'load') this.lastCopy = null;
-    this.syncLastCopy();
+    if (selectionChanged || pageChanged) this.syncLastCopy();
     // The renderer follows before any listener runs; its diagnostics follow the change event.
     const diagnostics: EditorEvent[] = [];
     this.withProjector((projector) => {
