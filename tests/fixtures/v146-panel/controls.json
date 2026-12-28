@@ -3776,6 +3776,85 @@
       ]
     }
   ],
+  "an instance with a focused text layer": [
+    {
+      "legend": "Align",
+      "controls": [
+        "button \"Align left\" #align-left disabled",
+        "button \"Align horizontal centres\" #align-hcenter disabled",
+        "button \"Align right\" #align-right disabled",
+        "button \"Align top\" #align-top disabled",
+        "button \"Align vertical centres\" #align-vcenter disabled",
+        "button \"Align bottom\" #align-bottom disabled",
+        "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+      ]
+    },
+    {
+      "legend": "Layer",
+      "controls": [
+        "textbox \"Opacity value\" = \"100\"",
+        "slider \"Opacity\" = \"1\"",
+        "button \"Opacity variable\" #opacity-bind",
+        "combobox \"Blend mode\" #layer-blend = \"passThrough\""
+      ]
+    },
+    {
+      "legend": "Transform",
+      "controls": [
+        "textbox \"X\" = \"64\"",
+        "textbox \"Y\" = \"0\"",
+        "textbox \"W\" = \"24\"",
+        "textbox \"H\" = \"19.2\"",
+        "textbox \"Rotation\" = \"0\"",
+        "button \"Flip horizontal\" #flip-horizontal",
+        "button \"Flip vertical\" #flip-vertical"
+      ]
+    },
+    {
+      "legend": "Name and visibility",
+      "controls": ["textbox \"Name\" = \"Component\"", "checkbox \"Visible\" = true"]
+    },
+    {
+      "legend": "Effects",
+      "controls": [
+        "button \"Effect style\" #effect-style-bind",
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    },
+    {
+      "legend": "Instance",
+      "controls": [
+        "combobox \"Instance component\" = \"n4\"",
+        "button \"Detach instance\"",
+        "button \"Reset all overrides\""
+      ]
+    },
+    {
+      "legend": "Layers",
+      "controls": [
+        "button \"Component\" #instance-layer-n4 pressed=false",
+        "button \"Text\" #instance-layer-n3 pressed=true"
+      ]
+    },
+    {
+      "legend": "Layer overrides",
+      "controls": [
+        "textbox \"Layer text\" = \"abc\"",
+        "textbox \"Layer opacity\" = \"100\"",
+        "checkbox \"Layer visible\" = true",
+        "button \"Reset\""
+      ]
+    },
+    {
+      "legend": "Layer effects",
+      "controls": [
+        "button \"+ Drop shadow\" #effects-add-shadow",
+        "button \"+ Layer blur\" #effects-add-blur"
+      ]
+    }
+  ],
   "a text being created": [
     {
       "legend": "Text",

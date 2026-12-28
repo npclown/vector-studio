@@ -39,6 +39,18 @@ async function ok(page: Page, command: Command): Promise<readonly string[]> {
 
 const select = (page: Page, ids: readonly string[]) => ok(page, { type: 'setSelection', ids });
 
+/** Waits until no control has come or gone for ten frames: the screen pickers mount late. */
+const settled = (page: Page) =>
+  page.getByTestId('property-panel').evaluate(async (panel) => {
+    const controls = () => panel.querySelectorAll('input, select, button, textarea').length;
+    for (let last = controls(), same = 0; same < 10;) {
+      await new Promise(requestAnimationFrame);
+      const now = controls();
+      same = now === last ? same + 1 : 0;
+      last = now;
+    }
+  });
+
 /** The four selections of section 2.1, by name. */
 const SELECTIONS: Readonly<Record<string, (page: Page) => Promise<readonly string[]>>> = {
   rectangle: (page) => ok(page, { type: 'createRectangle', frame: BOX }),
@@ -139,6 +151,7 @@ test('V146-A6 Tab visits the controls in the order of their positions', async ({
   await open(page);
   for (const [name, build] of Object.entries(SELECTIONS)) {
     await select(page, await build(page));
+    await settled(page);
     const count = await page.getByTestId('property-panel').evaluate((panel) => {
       const all = [
         ...panel.querySelectorAll<HTMLElement>('input, select, button, textarea'),

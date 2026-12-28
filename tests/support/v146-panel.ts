@@ -1,6 +1,6 @@
 import type { Editor } from '@vector-studio/editor-core';
 import type { ComponentType } from 'react';
-import { EditorProvider } from '@vector-studio/ui';
+import { EditorProvider, setInstanceFocus } from '@vector-studio/ui';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { ok, PANEL_CASES, rect, shown } from './v62-panel-cases.js';
@@ -40,6 +40,7 @@ export function sectionsOf(html: string): readonly PanelSection[] {
   let button: { line: (text: string) => string; label: string | undefined; text: string } | null =
     null;
   let select: { line: string; value: string } | null = null;
+  let area: { line: string; value: string } | null = null;
   const add = (line: string) => {
     let section = open.at(-1);
     if (section === undefined) {
@@ -91,10 +92,15 @@ export function sectionsOf(html: string): readonly PanelSection[] {
           ? String(attribute('checked') !== undefined)
           : JSON.stringify(attribute('value') ?? '');
       add(`${describe(ROLES[type] ?? type, label ?? '')} = ${value}`);
-    } else if (token.startsWith('<textarea')) add(describe('textbox', label ?? ''));
-    else if (!token.startsWith('<')) {
+    } else if (token.startsWith('<textarea')) {
+      area = { line: describe('textbox', label ?? ''), value: '' };
+    } else if (token === '</textarea>') {
+      add(`${area!.line} = ${JSON.stringify(area!.value)}`);
+      area = null;
+    } else if (!token.startsWith('<')) {
       if (legend !== null) legend += unescape(token);
       if (button !== null) button.text += unescape(token);
+      if (area !== null) area.value += unescape(token);
     }
   }
   return sections;
@@ -159,6 +165,16 @@ export const ORDER_CASES: Readonly<Record<string, () => Editor>> = {
       ok(target, { type: 'addVariableMode', name: 'Dark' });
       return ok(target, { type: 'createFrame', frame: BOX });
     }),
+  'an instance with a focused text layer': () => {
+    let layer = '';
+    const target = shown((editor) => {
+      [layer = ''] = text(editor);
+      const [symbol] = ok(editor, { type: 'createSymbol', ids: [layer] });
+      return ok(editor, { type: 'createInstance', symbol: symbol! });
+    });
+    setInstanceFocus(target, target.query({ type: 'selection' })[0]!, layer);
+    return target;
+  },
   'a text being created': () => {
     const target = shown(() => []);
     ok(target, { type: 'setViewportSize', width: 800, height: 600 });
