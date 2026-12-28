@@ -20,7 +20,7 @@ A page can be added, renamed, moved and removed, but not copied. Copying its lay
 
 **V55-C6 undo.** Undoing the step while the copy is active activates the original page, instead of the page that is then at the copy's index (an exception to the M1 contract, section 3). Redo brings the copy back and, as for `addPage`, does not activate it. The page is chosen within the undo's own document change: one scene replacement, under the original page's identity, one `document` event and one `activePage` event. As for any page change the selection and scope are cleared, and the selection held before the button was pressed is not restored.
 
-**V55-U1 button.** `PageList` gains a `duplicate page` button (test ID `duplicate-page`) between `add page` and `remove page`. It duplicates the active page and, on success, activates the copy with `setActivePage`; a refusal shows its code in `pages-refusal`. It is always enabled. Both next-host layouts get it. The camera stays, so the copy appears where the original was.
+**V55-U1 button.** `PageList` gains a `duplicate page` button (test ID `duplicate-page`) between `add page` and `remove page`. It duplicates the active page and, on success, activates the copy with `setActivePage`; a refusal shows its code in `pages-refusal`. It is always enabled. Both next-host layouts get it. The camera stays, so the copy appears where the original was. Since [V-146](viz-v146-panel-order-contract.md#6-lists) (2026-12-29) the three buttons are icons under these accessible names.
 
 No schema or stored format changes.
 

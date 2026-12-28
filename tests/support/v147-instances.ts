@@ -299,3 +299,25 @@ export function seen(shown: Readonly<Record<string, Shown>>): Readonly<Record<st
   }
   return out;
 }
+
+/**
+ * A text layout of one font until `arrive`, which replaces it by one three times as wide and starts
+ * a new generation.
+ */
+export function arrivingFont(): Readonly<{
+  text: Readonly<{ generation: () => number; layout: typeof layout }>;
+  arrive: () => void;
+}> {
+  let generation = 0;
+  return {
+    text: {
+      generation: () => generation,
+      layout: (node) => {
+        if (generation === 0) return layout(node);
+        const runs = node.runs.map((run) => ({ ...run, text: run.text.repeat(3) }));
+        return layout({ ...node, runs });
+      },
+    },
+    arrive: () => void (generation += 1),
+  };
+}

@@ -76,7 +76,7 @@ import {
   benchTextFont,
   pageBench,
 } from '../src/e26-bench';
-import { CanvasSide, hostContributions } from '../src/m8-layout';
+import { CanvasSide, M8_LIST_CSS, hostContributions } from '../src/m8-layout';
 import { faultPanelsQuery, testUiExtension } from '../src/m8-test-panels';
 import { StudioShell, studioLayout, type StudioCanvasSize } from '../src/v25-studio';
 import {
@@ -1073,6 +1073,7 @@ function Surface({
   }
   return (
     <>
+      <style>{M8_LIST_CSS}</style>
       <ToolbarPrimaryRow>
         <StarButton />
         <FileControls onFileStatus={setFile} />

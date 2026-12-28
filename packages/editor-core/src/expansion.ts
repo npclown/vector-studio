@@ -438,14 +438,21 @@ function sameStates(
   return a.size === b.size && [...a].every(([symbol, state]) => b.get(symbol) === state);
 }
 
-/** Whether the nested instances of `read` still reach the same sources in `levels` (V125-X8). */
+/**
+ * Whether the nested instances of `read` still reach the same sources in `levels` (V125-X8), and in
+ * a variable mode the same values at every level below them (V147-X3).
+ */
 function sameSources(
   read: ReadonlyMap<string, Level>,
   levels: ReadonlyMap<string, Level>,
 ): boolean {
-  for (const [id, { source, swapped }] of read) {
+  for (const [id, { source, swapped, mode, texts, nested }] of read) {
     const now = levels.get(id);
     if (now?.source !== source || !sameStates(now.swapped, swapped)) return false;
+    // The states of the stored values tell all below them.
+    if (mode === null && now.mode === null) continue;
+    if (!sameJson(now.texts.textOverrides, texts.textOverrides)) return false;
+    if (now.nested.size !== nested.size || !sameSources(nested, now.nested)) return false;
   }
   return true;
 }
@@ -821,7 +828,8 @@ export class ExpansionCache {
     return {
       width: hugs.horizontal ? Math.max(1, layout.size.width) : width,
       height: hugs.vertical ? Math.max(1, layout.size.height) : height,
-      measured: layout.generation !== null,
+      // A text can have been measured in the component as its mode lays it out, too.
+      measured: layout.generation !== null || level.generation !== null,
       unmeasured: layout.unmeasured,
       failed: 'failed' in layout.nodes ? layout.nodes.failed : null,
     };

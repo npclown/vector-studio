@@ -1,8 +1,14 @@
-import type { DocumentV8, NodeV8 } from '@vector-studio/model';
+import {
+  overridePath,
+  type DocumentV8,
+  type InstanceNodeV8,
+  type NodeV8,
+} from '@vector-studio/model';
 import { describe, expect, it } from 'vitest';
 import type { Command, DocumentCommand, Editor } from '../../packages/editor-core/src/index.js';
 import { hugsInEffect } from '../../packages/editor-core/src/auto-layout.js';
 import { internalsOf } from '../../packages/editor-core/src/editor.js';
+import { ExpansionCache } from '../../packages/editor-core/src/expansion.js';
 import { mulberry32 } from '../support/boolean-oracle.js';
 import {
   autoLayout,
@@ -14,6 +20,7 @@ import {
   type Loose,
 } from '../support/v78-layout-documents.js';
 import {
+  arrivingFont,
   editorOn,
   fresh,
   freshCache,
@@ -182,6 +189,21 @@ function start(random: () => number): Readonly<{ target: Editor; instances: stri
   return { target, instances };
 }
 
+/** V-125 keeps the size of each instance that hugs, whatever changed what it shows (X2). */
+function sizesHold(document: DocumentV8, what: string): void {
+  const size = ({ frame: own }: NodeV8) =>
+    [own.width, own.height].map((value) => Math.round(value * 1e6) / 1e6);
+  for (const node of Object.values(document.nodes)) {
+    if (node.type !== 'instance') continue;
+    const hugs = hugsInEffect(node, document.nodes[node.symbol]);
+    if (!hugs.horizontal && !hugs.vertical) continue;
+    const kept = freshCache().sized(document, node);
+    if (kept !== null) {
+      expect(size(node), `${what}: size of ${node.id}`).toEqual(size(kept.node));
+    }
+  }
+}
+
 const ids = (document: DocumentV8, symbolId: string): string[] => {
   const out: string[] = [];
   const walk = (id: string) => {
@@ -323,22 +345,156 @@ describe('V147-A08 random sequences (X2, X3)', () => {
           expect(seen(shownBy(document, id)), `${what}: ${id}`).toEqual(
             seen(oracle(document, id).shown),
           );
-          // V-125 keeps the size of each instance that hugs, whatever changed what it shows.
-          for (const node of Object.values(document.nodes)) {
-            if (node.type !== 'instance') continue;
-            const hugs = hugsInEffect(node, document.nodes[node.symbol]);
-            if (!hugs.horizontal && !hugs.vertical) continue;
-            const kept = freshCache().sized(document, node);
-            if (kept === null) continue;
-            const size = ({ frame: own }: NodeV8) =>
-              [own.width, own.height].map((each) => Math.round(each * 1e6) / 1e6);
-            expect(size(node), `${what}: size of ${node.id}`).toEqual(size(kept.node));
-          }
+          sizesHold(document, what);
           compared += 1;
         }
       }
       expect(accepted).toBeGreaterThan(30);
       expect(compared).toBeGreaterThan(40);
+    }, 60_000);
+  }
+});
+
+/**
+ * Leaves of several kinds, two components that hold one of them and offer another by a property,
+ * and a card of both, so that an override of an instance swaps what lies two levels down. Each
+ * component binds a layout key or none.
+ */
+function swapping(random: () => number): Editor {
+  const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)]!;
+  const chance = (p: number) => random() < p;
+  const rows = () => ({
+    autoLayout: autoLayout({ gap: 5, direction: pick(['horizontal', 'vertical']) }),
+    layoutSizing: sizing(pick(['hug', 'hug', 'fixed']), pick(['hug', 'hug', 'fixed'])),
+    ...(chance(0.2) ? { variableMode: pick(['compact', 'comfy']) } : {}),
+  });
+  const hugs = () => (chance(0.75) ? { layoutSizing: sizing('hug', 'hug') } : {});
+  const nodes: Loose[] = [];
+  const binds: object[] = [];
+  const bind = (id: string, key: string, name: string, p = 0.5) => {
+    if (chance(p)) binds.push({ type: 'bindProperty', ids: [id], key, ref: { variable: name } });
+  };
+  LEAVES.forEach((leaf, i) => {
+    nodes.push(
+      symbol(leaf, box(0, i * 100, 60, 40), [`${leaf}r`, `${leaf}t`], rows()),
+      rect(`${leaf}r`, leaf, box(0, 0, 20, 10)),
+      text(`${leaf}t`, leaf, box(25, 0, 20, 20), 'ab', { sizing: 'autoWidth' }),
+    );
+    bind(leaf, 'gap', 'space');
+    bind(`${leaf}r`, 'width', 'side');
+    bind(`${leaf}r`, 'visible', 'shown', 0.3);
+    bind(`${leaf}t`, 'fontSize', 'type');
+    bind(`${leaf}t`, 'characters', 'label', 0.3);
+  });
+  MIDDLES.forEach((middle, i) => {
+    nodes.push(
+      symbol(middle, box(200, i * 100, 60, 40), [`${middle}n`], {
+        ...rows(),
+        properties: [{ id: 'k', name: 'Kind', type: 'instanceSwap' }],
+      }),
+      instance(`${middle}n`, middle, pick(LEAVES), box(0, 0, 60, 40), {
+        ...hugs(),
+        propertyRefs: { symbol: 'k' },
+      }),
+    );
+    bind(middle, 'gap', 'space', 0.2);
+  });
+  nodes.push(
+    symbol('card', box(400, 0, 150, 60), ['cn', 'cr'], rows()),
+    instance('cn', 'card', pick(MIDDLES), box(0, 0, 60, 40), hugs()),
+    rect('cr', 'card', box(80, 0, 20, 10)),
+  );
+  bind('card', 'gap', 'space', 0.2);
+  for (const [place, x] of [
+    ['row', 0],
+    ['free', 700],
+  ] as const) {
+    const held = [0, 1].map((i) => `${place}${i}`);
+    nodes.push(
+      frame(place, 'p1', box(x, 600, 500, 300), held, {
+        variableMode: pick(['compact', 'comfy']),
+        ...(place === 'row' ? { autoLayout: autoLayout({ gap: 6 }) } : {}),
+      }),
+    );
+    for (const id of held) {
+      const flip = chance(0.2) ? { flipX: true } : {};
+      nodes.push(instance(id, place, 'card', box(0, 0, 150, 60), { ...hugs(), ...flip }));
+    }
+  }
+  const target = editorOn(raw(nodes, TABLES));
+  for (const node of nodes) {
+    if (node.type === 'text') target.execute({ type: 'refitText', ids: [node.id] });
+  }
+  for (const node of nodes) {
+    if (!('autoLayout' in node)) continue;
+    target.execute({ type: 'setLayout', ids: [node.id], autoLayout: { gap: 4 } });
+  }
+  for (const command of binds) target.execute(command as Command);
+  return target;
+}
+const LEAVES = ['l0', 'l1', 'l2'];
+const MIDDLES = ['m0', 'm1'];
+
+describe('V147-A08 random swaps two levels down (X2, X3)', () => {
+  for (let part = 0; part < PARTS; part += 1) {
+    it(`the cache, the scene and the sizes hold, part ${part + 1}`, () => {
+      let accepted = 0;
+      for (let run = 0; run < 6; run += 1) {
+        const seed = 5000 + part * 6 + run;
+        const random = mulberry32(seed);
+        const pick = <T>(items: readonly T[]): T => items[Math.floor(random() * items.length)]!;
+        const target = swapping(random);
+        const stage = onStage(target);
+        const shown = ['row0', 'row1', 'free0', 'free1'];
+        const kinds: (() => object)[] = [
+          () => ({
+            type: 'setNodeVariableMode',
+            ids: [pick(['row', 'free', ...shown, 'card', ...MIDDLES, ...LEAVES])],
+            mode: pick(['compact', 'comfy', null]),
+          }),
+          () => ({ type: 'setVariableMode', id: pick(['compact', 'comfy']) }),
+          () => ({
+            type: 'updateVariable',
+            id: pick(['side', 'space', 'type']),
+            values: { [pick(['compact', 'comfy'])]: pick([6, 15, 30, 55]) },
+          }),
+          () => ({
+            type: 'setInstanceOverride',
+            id: pick(shown),
+            node: overridePath(['cn', `${pick(MIDDLES)}n`]),
+            props: { symbol: pick(LEAVES) },
+          }),
+          () => ({ type: 'swapInstance', id: pick(['cn', 'm0n', 'm1n']), symbol: pick(LEAVES) }),
+          () => ({ type: 'swapInstance', id: 'cn', symbol: pick(MIDDLES) }),
+          () => ({
+            type: 'setInstanceProperty',
+            id: pick(shown),
+            node: 'cn',
+            property: 'k',
+            value: { symbol: pick(LEAVES) },
+          }),
+          () => ({ type: 'undo' }),
+        ];
+        for (let at = 0; at < 14; at += 1) {
+          const command = pick(kinds)() as Command;
+          const what = `seed ${seed}, command ${at + 1} ${command.type}`;
+          const { text: font, arrive } = arrivingFont();
+          const kept = new ExpansionCache(undefined, font);
+          const all = (cache: ExpansionCache) =>
+            shown.map((id) => {
+              const node = doc(target).nodes[id] as InstanceNodeV8;
+              return [cache.expand(doc(target), id), cache.sized(doc(target), node)];
+            });
+          all(kept);
+          if (target.execute(command).ok) accepted += 1;
+          fresh(stage, what);
+          sizesHold(doc(target), what);
+          expect(all(kept), `${what}: kept`).toEqual(all(new ExpansionCache(undefined, font)));
+          arrive();
+          expect(all(kept), `${what}: font`).toEqual(all(new ExpansionCache(undefined, font)));
+        }
+      }
+      expect(accepted).toBeGreaterThan(40);
     }, 60_000);
   }
 });

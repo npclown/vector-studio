@@ -201,6 +201,18 @@ function NameInput({
   );
 }
 
+/** V146-L1, L2: the tooltips of the icon buttons, by test ID. */
+const TOOLTIPS: Readonly<Record<string, string>> = {
+  'add-page': 'Add page',
+  'duplicate-page': 'Duplicate page',
+  'remove-page': 'Remove page',
+  'reorder-forward': 'Bring forward',
+  'reorder-backward': 'Send backward',
+  'reorder-front': 'Bring to front',
+  'reorder-back': 'Send to back',
+};
+
+/** One icon button per action, named by its label (V146-L1, L2). */
 function Actions({
   buttons,
   onRun,
@@ -213,10 +225,12 @@ function Actions({
       key={button.testId}
       type="button"
       data-testid={button.testId}
+      aria-label={button.label}
+      title={TOOLTIPS[button.testId]}
       disabled={button.disabled}
       onClick={(event) => onRun(button, event)}
     >
-      {button.label}
+      <Icon name={button.testId} />
     </button>
   ));
 }
@@ -225,7 +239,7 @@ function Actions({
  * The page list (MVP M8 contract, M8-L2): exactly one button per page, in order, inside one
  * element (`data-testid="pages"`), the active one pressed (`setActivePage`); a double-click
  * replaces that page's button with a rename textbox (`renamePage` on Enter or blur, Escape
- * cancels). The add, duplicate and remove buttons (`add-page`, `duplicate-page`, `remove-page`)
+ * cancels). The add, duplicate and remove icon buttons (`add-page`, `duplicate-page`, `remove-page`)
  * sit outside that element; a refused command shows its code (`pages-refusal`).
  *
  * The list grows and shrinks under a pointer that has not moved, so the later clicks of a
@@ -479,11 +493,11 @@ const LayerRowItem = memo(function LayerRowItem({
         data-testid={`layer-visible-${row.id}`}
         data-layer-flag=""
         data-active={!row.visible}
+        aria-label={row.visible ? 'hide' : 'show'}
         title={row.visible ? 'Hide' : 'Show'}
         onClick={() => actions.toggleVisible(row)}
       >
         <Icon name={row.visible ? 'eye' : 'eye-off'} />
-        <span data-layer-flag-text="">{row.visible ? 'hide' : 'show'}</span>
       </button>
     </li>
   );
@@ -573,7 +587,7 @@ function rowIndexOf(target: EventTarget | null): number | null {
  * `layer-visible-<id>` hides or shows the node
  * (`setNodeProps visible`), `layer-lock-<id>` locks or unlocks it (`setNodeProps locked`, V31-U1;
  * both buttons carry `data-layer-flag`, and `data-active` when the row is hidden or locked, so a
- * host stylesheet can reveal the inactive ones on hover by opacity), and the forward, backward, front and back buttons reorder the
+ * host stylesheet can reveal the inactive ones on hover by opacity), and the forward, backward, front and back icon buttons reorder the
  * selection (`reorderNodes`). A refused command shows its code (`layers-refusal`).
  *
  * V-20 contract (levers L2 and L3, section 4): the list is windowed. Every row has one height,

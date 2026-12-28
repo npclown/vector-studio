@@ -1,4 +1,9 @@
-import { overridePath, type DocumentV8, type NodeV8, type TextNodeV8 } from '@vector-studio/model';
+import {
+  overridePath,
+  type DocumentV8,
+  type InstanceNodeV8,
+  type NodeV8,
+} from '@vector-studio/model';
 import { describe, expect, it, vi } from 'vitest';
 import type { DocumentCommand } from '../../packages/editor-core/src/index.js';
 import { internalsOf } from '../../packages/editor-core/src/editor.js';
@@ -15,8 +20,8 @@ import {
   type Loose,
 } from '../support/v78-layout-documents.js';
 import {
+  arrivingFont,
   freshCache,
-  layout,
   settled,
   fresh,
   stageOf,
@@ -758,6 +763,82 @@ describe('V147-A07 limits and readers', () => {
   });
 });
 
+describe('V147-A07 a component swapped two levels down', () => {
+  /** `card` holds `mid`, which binds nothing and holds `plain`, which an override swaps. */
+  const nodes = (overrides: object) => {
+    const rows = { autoLayout: autoLayout({ gap: 0 }), ...hug };
+    const forty = box(0, 0, 40, 10);
+    return [
+      symbol('plain', forty, ['p'], rows),
+      rect('p', 'plain', forty),
+      symbol('bnd', box(0, 50, 40, 10), ['b'], rows),
+      rect('b', 'bnd', forty, bound({ width: 'side' })),
+      symbol('says', box(0, 100, 10, 10), ['w'], rows),
+      words('w', 'says', box(0, 0, 10, 10), bound({ fontSize: 'type', characters: 'label' })),
+      symbol('mid', box(0, 150, 40, 10), ['n'], {
+        ...rows,
+        properties: [{ id: 'k', name: 'Kind', type: 'instanceSwap' }],
+      }),
+      instance('n', 'mid', 'plain', forty, { ...hug, propertyRefs: { symbol: 'k' } }),
+      symbol('card', box(0, 200, 60, 10), ['cn', 'cz'], rows),
+      instance('cn', 'card', 'mid', forty, hug),
+      rect('cz', 'card', box(40, 0, 20, 10)),
+      frame('row', 'p1', box(300, 0, 400, 50), ['i', 'next'], {
+        autoLayout: autoLayout({ gap: 6 }),
+      }),
+      instance('i', 'row', 'card', box(0, 0, 60, 10), { ...hug, overrides }),
+      rect('next', 'row', box(66, 0, 10, 10)),
+      frame('g', 'p1', box(300, 100, 400, 50), ['j'], {}),
+      instance('j', 'g', 'card', box(0, 0, 60, 10), { overrides }),
+    ];
+  };
+  const byProperty = (to: string) => ({ cn: { properties: { k: { symbol: to } } } });
+  const byPath = (to: string) => ({ [overridePath(['cn', 'n'])]: { symbol: to } });
+
+  it.each([
+    ['a property value', byProperty('bnd')],
+    ['a path key', byPath('bnd')],
+  ])('by %s follows every change of a mode and a value', (_name, overrides) => {
+    const it = stageOf(nodes(overrides), TABLES);
+    const now = () => [
+      sizeOf(it.editor, 'i')[0],
+      boxOf(it.editor, 'next')[0],
+      boxIn(it, 'i', 'cn')[2],
+      boxIn(it, 'j', 'cn')[2],
+    ];
+    expect(now()).toEqual([60, 66, 40, 40]);
+    // The oracle copies no component that an override names.
+    step(it, mode(['row', 'g'], 'comfy'), fresh);
+    expect(now()).toEqual([100, 106, 80, 80]);
+    step(it, mode(['row', 'g'], null), fresh);
+    expect(now()).toEqual([60, 66, 40, 40]);
+    step(it, mode(['row', 'g'], 'comfy'), fresh);
+    step(it, values('side', { comfy: 100 }), fresh);
+    expect(now()).toEqual([120, 126, 100, 100]);
+  });
+
+  it.each([
+    ['a property value', byProperty('says')],
+    ['a path key', byPath('says')],
+  ])('by %s follows a font that arrives', (_name, overrides) => {
+    const { editor } = stageOf(nodes(overrides), TABLES);
+    ok(editor, mode(['row', 'g'], 'comfy'));
+    const document = doc(editor);
+    const { text, arrive } = arrivingFont();
+    const kept = new ExpansionCache(undefined, text);
+    const both = (cache: ExpansionCache) =>
+      ['i', 'j'].map((id) => [
+        cache.expand(document, id),
+        cache.sized(document, document.nodes[id] as InstanceNodeV8),
+      ]);
+    const before = both(kept);
+    arrive();
+    const after = both(kept);
+    expect(after).toEqual(both(new ExpansionCache(undefined, text)));
+    expect(after).not.toEqual(before);
+  });
+});
+
 describe('V147-A08 the cache (X3)', () => {
   it('two instances of one component in two modes, in either order', () => {
     const it = stageOf(
@@ -801,19 +882,11 @@ describe('V147-A08 the cache (X3)', () => {
       TABLES,
     );
     const document = doc(it.editor);
-    let generation = 0;
-    /** The texts of the font that arrives are three times as wide. */
-    const text = {
-      generation: () => generation,
-      layout: (node: TextNodeV8) => {
-        const runs = node.runs.map((each) => ({ ...each, text: each.text.repeat(3) }));
-        return layout(generation === 0 ? node : { ...node, runs });
-      },
-    };
+    const { text, arrive } = arrivingFont();
     const kept = new ExpansionCache(undefined, text);
     const all = (cache: ExpansionCache) => ['i', 'j'].map((id) => cache.expand(document, id));
     const before = all(kept);
-    generation = 1;
+    arrive();
     const after = all(kept);
     expect(after).toEqual(all(new ExpansionCache(undefined, text)));
     expect(after).not.toEqual(before);
