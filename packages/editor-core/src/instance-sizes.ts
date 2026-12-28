@@ -1,11 +1,18 @@
 import {
+  sameBindingValue,
   storedReferences,
+  variableFailure,
+  variableModes,
+  variableOutcomes,
+  type BindingValue,
   type DocumentV8,
   type InstanceNodeV8,
   type NodeV8,
+  type VariableSet,
 } from '@vector-studio/model';
 import { hugsInEffect, layoutSizingOf, NoTextLayoutError } from './auto-layout.js';
 import type { ExpansionCache } from './expansion.js';
+import { bindsLayout, ownMode, rootMode } from './shown-modes.js';
 import { symbolCycle } from './symbol-cycle.js';
 import {
   ancestors,
@@ -25,6 +32,7 @@ export type SizedDraft = TreeView &
   Readonly<{
     base: DocumentV8;
     touched: ReadonlySet<string>;
+    variables: VariableSet | undefined;
     /** Every node of the draft. */
     all: () => Iterable<NodeV8>;
     /**
@@ -51,6 +59,31 @@ function resizes(before: NodeV8 | undefined, now: InstanceNodeV8): boolean {
     (value, i) => value !== old[i] && JSON.stringify(value) !== JSON.stringify(old[i]),
   );
 }
+
+/** Whether a variable other than a colour has another value, or another mode one, than in `old`. */
+function valuesChanged(old: VariableSet | undefined, now: VariableSet | undefined): boolean {
+  if (old === now) return false;
+  if (old === undefined || now === undefined) return true;
+  const modes = new Set([...old.modes, ...now.modes].map(({ id }) => id));
+  const items = new Set([...old.items, ...now.items].filter(({ type }) => type !== 'color'));
+  const ids = new Set([...items].map(({ id }) => id));
+  return [...modes].some((mode) => {
+    const [before, after] = [variableOutcomes(old, mode), variableOutcomes(now, mode)];
+    return [...ids].some((id) => {
+      const [a, b] = [before.get(id), after.get(id)];
+      if (a === undefined || b === undefined) return a !== b;
+      const failed = [variableFailure(a), variableFailure(b)];
+      if (failed[0] !== null || failed[1] !== null) return failed[0] !== failed[1];
+      return !sameBindingValue(a as BindingValue, b as BindingValue);
+    });
+  });
+}
+
+/** What a layout reads to keep the instances that hug as large as their content (V125-H2). */
+export type LayoutSizes = Pick<
+  InstanceSizes,
+  'wrote' | 'inline' | 'measure' | 'marked' | 'steps' | 'secondSteps' | 'stale'
+>;
 
 export class InstanceSizes {
   /** Instances measured inside a layout (H5), and in each of the two rounds (H4). */
@@ -167,9 +200,15 @@ export class InstanceSizes {
 
   /**
    * The instances to measure (H3): those the edit changed against `before`, and with `reaching`
-   * those that reach a component in which a node differs from it.
+   * those that reach a component in which a node differs from it. Also those whose content has a
+   * layout key bound and is shown in another mode than before or, with `reaching`, with other
+   * values than those of `variables` (V147-X2).
    */
-  marked(before: (id: string) => NodeV8 | undefined, reaching: boolean): Set<string> {
+  marked(
+    before: (id: string) => NodeV8 | undefined,
+    reaching: boolean,
+    variables: VariableSet | undefined,
+  ): Set<string> {
     const out = new Set<string>();
     const sources = new Map<string, number>();
     for (const id of this.draft.touched) {
@@ -180,10 +219,51 @@ export class InstanceSizes {
       const holder = reaching ? this.holder(id) : undefined;
       if (holder !== undefined) sources.set(holder, 0);
     }
+    this.markModes(out, before, variables, reaching);
     if (sources.size === 0) return out;
     const latest = this.latest(sources);
     for (const node of this.hugging()) if (latest(node) === 0) out.add(node.id);
     return out;
+  }
+
+  /** V147-X2: adds the instances that show their component in another mode, or with other values. */
+  private markModes(
+    out: Set<string>,
+    before: (id: string) => NodeV8 | undefined,
+    variables: VariableSet | undefined,
+    reaching: boolean,
+  ): void {
+    const { draft } = this;
+    if (draft.variables === undefined && variables === undefined) return;
+    const values = reaching && valuesChanged(variables, draft.variables);
+    const active = draft.variables?.mode !== variables?.mode;
+    const moved = (id: string) => {
+      const [old, now] = [before(id), draft.node(id)];
+      return (
+        old !== undefined &&
+        now !== undefined &&
+        (old.parent !== now.parent || ownMode(old) !== ownMode(now))
+      );
+    };
+    if (!values && !active && ![...draft.touched].some(moved)) return;
+    const was = variableModes(before, variables?.mode);
+    const is = variableModes((id) => draft.node(id), draft.variables?.mode);
+    const bound = this.reached(
+      0,
+      (symbol) => Number(subtree(draft, symbol).some((id) => bindsLayout(draft.node(id)!))),
+      (_instance, value) => value,
+    );
+    // The mode of the component's root: a key of the component can hide that of the place.
+    const turned = (now: InstanceNodeV8) => {
+      const old = before(now.id);
+      if (old?.type !== 'instance') return true;
+      const root = rootMode(old, before(old.symbol), was(old.id));
+      return rootMode(now, draft.node(now.symbol), is(now.id)) !== root;
+    };
+    for (const node of this.hugging()) {
+      if (out.has(node.id) || (!values && !turned(node))) continue;
+      if (bound(node) > 0) out.add(node.id);
+    }
   }
 
   /** The instances that hug in effect. */

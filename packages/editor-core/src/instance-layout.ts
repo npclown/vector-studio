@@ -290,7 +290,7 @@ export function layoutStep(
  * Whether the content of an instance of `source`, a component with auto layout, lays out in the
  * instance's box of `size` (V125-X2), `hugs` telling the axes on which the instance hugs in effect,
  * where its size decides nothing: `now` gives the direct children after the overrides and the
- * step, `storedAt` as the document holds them.
+ * step, `storedAt` as the component holds them.
  */
 export function rootPending(
   source: SymbolNodeV8,
@@ -320,7 +320,7 @@ export function rootPending(
  * box of `size`, or on an axis of `hugs` in the box its content makes, where `rootPending` holds
  * (V125-X1, X2), and then places the absolute children of
  * every frame laid out, by it or by the steps (`laidOut`), and the component's own. `tree` holds
- * the subtrees of all direct children after their steps, `storedAt` the document's nodes. The
+ * the subtrees of all direct children after their steps, `storedAt` the component's nodes. The
  * caller validates what changed.
  */
 export function layoutRoot(

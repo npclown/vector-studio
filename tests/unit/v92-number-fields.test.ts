@@ -209,7 +209,6 @@ const rect = (target: Target, parent?: string) =>
 const ANY = 'value 1 -Infinity Infinity';
 const SIZE = 'value 1 >0 Infinity';
 const LENGTH = 'value 1 0 Infinity';
-const ALPHA = 'factor 0.01 0 1';
 const OPACITY = 'percent 1 0 100';
 const OFFSET = 'value 1 -10000 10000';
 const PADDING = 'value 1 0 10000';
@@ -314,9 +313,9 @@ describe('V92-A3 the number fields', () => {
       'Line height': 'factor 0.1 0.1 10',
       'Paragraph spacing': 'value 1 0 4096',
       'Max lines': 'value 1 1 1000',
-      ...names(['Fill alpha', 'Fill 2 alpha', 'Stroke alpha'], ALPHA),
-      ...names(['Fill stop 1 alpha', 'Fill stop 2 alpha'], ALPHA),
-      ...names(['Stroke stop 1 alpha', 'Stroke stop 2 alpha'], ALPHA),
+      ...names(['Fill alpha', 'Fill 2 alpha', 'Stroke alpha'], OPACITY),
+      ...names(['Fill stop 1 alpha', 'Fill stop 2 alpha'], OPACITY),
+      ...names(['Stroke stop 1 alpha', 'Stroke stop 2 alpha'], OPACITY),
       ...names(['Fill stop 1 offset', 'Stroke stop 1 offset'], 'factor 0.01 0 0.9'),
       ...names(['Fill stop 2 offset', 'Stroke stop 2 offset'], 'factor 0.01 0.1 1'),
       ...names(['Fill opacity', 'Fill 2 opacity', 'Effect 1 opacity'], OPACITY),

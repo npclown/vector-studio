@@ -4,6 +4,8 @@ Status: APPROVED 2026-12-25 under the standing rule (independent review r1 and r
 
 Amended 2026-12-28 by [V-138](viz-v138-variable-aliases-frame-modes-grid-styles-contract.md), B-X1 to X6: an expansion also depends on the variable mode of the place where the instance sits (X4, X5), in a document with a `variableMode` the limits of X3 are checked for every instance after every command, and carried keys are compared with what the instance shows (K4).
 
+Amended 2026-12-29 by [V-147](viz-v147-variables-sizes-text-contract.md), unit U3: words, a font size and a visibility that a variable gives also depend on that mode, after the instance's override and its property value (P2), and carried keys are compared with them (K4). The limits of X3 and the sizes of X2 keep reading stored values.
+
 Owners: this file owns the rules for an instance inside a component, the reference cycle rule, override keys that reach into a nested instance, component properties (definitions, layer references, instance values), their commands, codes and UI, criteria V122-A01 to A31 and the units. The [M7 contract](mvp-m7-symbols-contract.md), the [V-37 contract](viz-v37-variants-overrides-contract.md), the [V-101 contract](viz-v101-component-list-swap-contract.md) and the [V-121 contract](viz-v121-newer-documents-contract.md) stay in force except as section 1.2 lists. "Component" below means a `symbol` outside a set, or a `symbolSet` with its variants; "source" means a `symbol` node.
 
 ## 1. Scope and order

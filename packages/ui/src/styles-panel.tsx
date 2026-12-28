@@ -14,7 +14,13 @@ import {
   type Variable,
 } from '@vector-studio/react';
 import { useMemo, useState } from 'react';
-import { colorHex, isGradient, numberText, parseHex, parseNumber } from './appearance-model.js';
+import {
+  changedColour,
+  colorHex,
+  isGradient,
+  numberText,
+  parseNumber,
+} from './appearance-model.js';
 import { ColorWell } from './color-controls.js';
 import { EffectAddButtons, EffectRowFields } from './effect-fields.js';
 import { editedEffects, effectRows } from './effects-model.js';
@@ -127,8 +133,11 @@ function ValueField({
 }) {
   const value = variable.values[mode];
   const label = `Variable ${index} mode ${modeIndex} value`;
-  const set = (next: Color | number) =>
-    run({ type: 'updateVariable', id: variable.id, values: { [mode]: next } });
+  const setting = (next: Color | number): Command => ({
+    type: 'updateVariable',
+    id: variable.id,
+    values: { [mode]: next },
+  });
   if (variable.type === 'color') {
     const color = value as Color;
     return (
@@ -137,10 +146,12 @@ function ValueField({
         testId={`variable-${index}-value-${mode}`}
         target={variable.id}
         value={colorHex(color)}
-        commit={(hex) => {
-          const next = parseHex(hex, color.a);
-          return next !== null && set(next);
+        alpha={color.a}
+        command={(change) => {
+          const next = changedColour(change, color);
+          return next === null ? null : setting(next);
         }}
+        run={run}
       />
     );
   }
@@ -158,7 +169,7 @@ function ValueField({
       value={numberText(value as number)}
       commit={(text) => {
         const next = parseNumber(text);
-        return next !== null && set(next);
+        return next !== null && run(setting(next));
       }}
     />
   );
@@ -447,7 +458,7 @@ function GridStyleRow({
  */
 export function StylesPanel() {
   return (
-    <PickerHost>
+    <PickerHost live={false}>
       <LocalStyles />
     </PickerHost>
   );
@@ -503,10 +514,14 @@ function LocalStyles() {
                   testId={`style-${n}-colour`}
                   target={style.id}
                   value={colorHex(style.paint)}
-                  commit={(hex) => {
-                    const paint = isGradient(style.paint) ? null : parseHex(hex, style.paint.a);
-                    return paint !== null && run({ type: 'updateColorStyle', id: style.id, paint });
+                  alpha={style.paint.a}
+                  command={(change) => {
+                    const paint = isGradient(style.paint)
+                      ? null
+                      : changedColour(change, style.paint);
+                    return paint && { type: 'updateColorStyle', id: style.id, paint };
                   }}
+                  run={run}
                 />
               )}
               <button

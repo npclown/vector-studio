@@ -1,11 +1,11 @@
-// V-149 contract (docs/plans/viz-v149-colour-picker-contract.md), U1: V149-A01 (the arithmetic), A02
+// V-149 contract (docs/plans/viz-v149-colour-picker-contract.md): V149-A01 (the arithmetic), A02
 // (the wells and the server markup), A03's placement rule and A10 (the look is the host's). What
 // needs a pointer, a key or focus is in tests/v149-colour-picker.
 import { AppearancePanel, ColourPicker, PropertyPanel, StylesPanel } from '@vector-studio/ui';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { PANEL_SWATCHES } from '../../packages/ui/src/appearance-model.js';
+import { changedColour, PANEL_SWATCHES } from '../../packages/ui/src/appearance-model.js';
 import {
   hexOfHsv,
   hexOfRgb,
@@ -14,8 +14,10 @@ import {
   hsvOfHsl,
   readHex,
   rgbOfHex,
+  roundAlpha,
   type Rgb,
 } from '../../packages/ui/src/colour-math.js';
+import { parsePercent } from '../../packages/ui/src/fill-model.js';
 import { NUMBERS, stepNumber } from '../../packages/ui/src/number-input.js';
 import { pickerPlacement } from '../../packages/ui/src/picker-host.js';
 import { markupOf, ORDER_CASES } from '../support/v146-panel.js';
@@ -60,22 +62,76 @@ describe('V149-A01 the arithmetic', () => {
     expect(hsvOfHsl({ ...hslOfHsv({ ...own, v: 0 }), l: 0 })).toEqual({ h: 210, s: 0.4, v: 0 });
   });
 
-  it('reads 3 and 6 hex digits', () => {
-    expect(readHex('#0d99ff')).toBe('#0d99ff');
-    expect(readHex(' 0D99FF ')).toBe('#0d99ff');
-    expect(readHex('#f0a')).toBe('#ff00aa');
-    expect(readHex('123')).toBe('#112233');
-    // 8 digits hold an alpha, which no well has yet (P4).
-    for (const text of ['', '#', '12', '1234', '12345', '#0d99ff80', 'red', '#ggg', '##fff']) {
+  it('reads 3, 6 and 8 hex digits', () => {
+    expect(readHex('#0d99ff')).toEqual({ hex: '#0d99ff' });
+    expect(readHex(' 0D99FF ')).toEqual({ hex: '#0d99ff' });
+    expect(readHex('#f0a')).toEqual({ hex: '#ff00aa' });
+    expect(readHex('123')).toEqual({ hex: '#112233' });
+    // 128 / 255, rounded to four decimals (P3).
+    expect(readHex('#0D99FF80')).toEqual({ hex: '#0d99ff', alpha: 0.502 });
+    expect(readHex('0d99ff00')).toEqual({ hex: '#0d99ff', alpha: 0 });
+    expect(readHex('#0d99ffff')).toEqual({ hex: '#0d99ff', alpha: 1 });
+    for (const text of ['', '#', '12', '1234', '12345', '#0d99ff8', 'red', '#ggg', '##fff']) {
       expect(readHex(text), text).toBeNull();
     }
     expect(rgbOfHex('#0d99ff')).toEqual([13, 153, 255]);
+  });
+
+  it('rounds an alpha to four decimals', () => {
+    expect(roundAlpha(0.123456)).toBe(0.1235);
+    expect(roundAlpha(1 / 3)).toBe(0.3333);
+    expect(roundAlpha(1)).toBe(1);
+  });
+
+  it('a change keeps the parts that it does not name, as they are stored (P3)', () => {
+    const from = { r: 0.5004, g: 0.1, b: 0, a: 0.4 };
+    expect(changedColour({ alpha: 0.25 }, from)).toEqual({ ...from, a: 0.25 });
+    expect(changedColour({ hex: '#ff0000' }, from)).toEqual({ r: 1, g: 0, b: 0, a: 0.4 });
+    expect(changedColour({ hex: '#ff0000', alpha: 1 }, from)).toEqual({ r: 1, g: 0, b: 0, a: 1 });
+    expect(changedColour({ hex: '#ff0000' }, undefined)).toEqual({ r: 1, g: 0, b: 0, a: 1 });
+    expect(changedColour({ alpha: 0.25 }, undefined)).toBeNull();
   });
 
   it('steps a channel and a hue within their limits', () => {
     expect(stepNumber(250, 10, NUMBERS.channel)).toBe(255);
     expect(stepNumber(3, -10, NUMBERS.channel)).toBe(0);
     expect(stepNumber(355, 10, NUMBERS.hue)).toBe(360);
+  });
+});
+
+describe('V149-A06 alpha in percent (the cases of V-99)', () => {
+  it.each([
+    ['50', 0.5],
+    ['50%', 0.5],
+    [' 12.5 % ', 0.125],
+    ['0', 0],
+    ['100', 1],
+    ['100.1', null],
+    ['-1', null],
+    ['', null],
+    ['half', null],
+  ])('%j is %s', (typed, alpha) => {
+    expect(parsePercent(typed)).toBe(alpha);
+  });
+
+  it.each([
+    [1, '100'],
+    [0.45, '45'],
+    [0.333, '33.3'],
+    [1 / 3, '33.3333'],
+    [0.07, '7'],
+  ])('a stored %d shows as %s in the panel, and as it is in the aside', (a, shown) => {
+    const build = () => {
+      const target = ORDER_CASES['a rectangle']!();
+      const ids = target.getSnapshot().selection;
+      const fill = { r: 1, g: 0, b: 0, a };
+      expect(target.execute({ type: 'setStyle', ids, style: { fill } }).ok).toBe(true);
+      return target;
+    };
+    const value = (html: string) =>
+      /<input[^>]*aria-label="Fill alpha"[^>]*>/u.exec(html)![0].match(/ value="([^"]*)"/u)![1];
+    expect(value(markupOf(build(), PropertyPanel))).toBe(shown);
+    expect(Number(value(markupOf(build(), AppearancePanel)))).toBeCloseTo(a, 3);
   });
 });
 
@@ -94,7 +150,9 @@ describe('V149-A02 the wells', () => {
         for (const tag of wells(html)) {
           expect(tag).toMatch(/type="button"/u);
           expect(tag).toMatch(/aria-expanded="false"/u);
-          expect(tag).toMatch(/aria-description="(?:#[0-9a-f]{6}|No single colour)"/u);
+          expect(tag).toMatch(
+            /aria-description="(?:#[0-9a-f]{6}(?:, (?:mixed alpha|alpha [\d.]+ %))?|No single colour)"/u,
+          );
           count += 1;
         }
       }
@@ -153,10 +211,10 @@ describe('V149-A03 the place of the picker (P1b)', () => {
 });
 
 describe('V149-A10 ColourPicker alone', () => {
-  const html = (hex: string | null) =>
+  const html = (hex: string | null, alpha?: number | null) =>
     renderToString(
       createElement(ColourPicker, {
-        value: { hex },
+        ...(alpha === undefined ? { value: { hex } } : { value: { hex, alpha }, alpha: true }),
         onCommit: () => undefined,
         lists: { palette: ['#ff0000', '#00ff00'] },
         testId: 'own',
@@ -171,10 +229,31 @@ describe('V149-A10 ColourPicker alone', () => {
     expect(markup).toMatch(/aria-label="Hex"[^>]*value="#00ff00"/u);
     expect(markup).toMatch(/aria-pressed="true"[^>]*data-testid="own-dialog-swatch-00ff00"/u);
     expect(markup).not.toContain('screen-pick');
+    expect(markup).not.toContain('Alpha');
+  });
+
+  it('with an alpha has a bar and a percent field for it (P2)', () => {
+    const markup = html('#00ff00', 0.255);
+    expect(markup).toMatch(/class="vs-colour-alpha"[^>]*aria-label="Alpha"/u);
+    expect(markup).toMatch(/aria-valuetext="25.5 %"[^>]*data-testid="own-dialog-alpha"/u);
+    expect(markup).toMatch(/<input[^>]*aria-label="Alpha"[^>]*value="25.5"/u);
+    expect(markup.match(/vs-colour-thumb/gu)).toHaveLength(3);
+  });
+
+  it('a mixed alpha has no thumb, and without a single colour there is none to change (P3)', () => {
+    const mixed = html('#00ff00', null);
+    expect(mixed.match(/vs-colour-thumb/gu)).toHaveLength(2);
+    expect(mixed).toMatch(/aria-valuetext="Mixed"/u);
+    expect(mixed).toMatch(/<input[^>]*aria-label="Alpha"[^>]*placeholder="mixed"/u);
+    const none = html(null, 0.5);
+    expect(none).toMatch(/class="vs-colour-alpha"[^>]*aria-disabled="true"/u);
+    expect(none.match(/<input[^>]*aria-label="Alpha"[^>]*>/u)![0]).toContain('disabled=""');
   });
 
   it('sets no border, shadow, font or text colour of its own', () => {
-    const styles = [...html('#00ff00').matchAll(/ style="([^"]*)"/gu)].map((match) => match[1]!);
+    const styles = [...html('#00ff00', 0.5).matchAll(/ style="([^"]*)"/gu)].map(
+      (match) => match[1]!,
+    );
     expect(styles.length).toBeGreaterThan(5);
     for (const style of styles) {
       expect(style).not.toMatch(/(?:^|;)(?:border|box-shadow|font|color|opacity)/u);
