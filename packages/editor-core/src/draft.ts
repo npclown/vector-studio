@@ -178,7 +178,7 @@ export class Draft implements WritableTree {
   /** The nodes that a pass gave values of variables, as they were before (V147-E2). */
   private readonly unfollowed = new Map<string, NodeV8>();
   private following = false;
-  /** The nodes that only the follow pass wrote, and only their paints. */
+  /** The nodes that only the follow pass wrote, and only in keys that are no layout keys. */
   private readonly painted = new Set<string>();
   private finishing = false;
   private readonly nodes: NodeTable;

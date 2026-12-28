@@ -694,6 +694,37 @@ describe('V147-A03 gestures', () => {
     expect(many).toEqual(once);
   });
 
+  it('a mode that changes paints alone leaves what the gesture edited inside', () => {
+    const dim = { opacity: 0.5, ...bound({ opacity: 'dim' }) };
+    const target = editorOf(
+      [
+        frame('o', 'p1', box(0, 0, 200, 200), ['f'], dim),
+        frame('f', 'o', box(0, 0, 100, 100), ['r', 'a'], {
+          autoLayout: autoLayout({ direction: 'vertical' }),
+          ...at('scale', 'end'),
+          ...dim,
+        }),
+        rect('r', 'f', box(0, 0, 20, 20)),
+        frame('a', 'f', box(50, 40, 40, 40), ['k'], {
+          ...free,
+          ...at('startEnd', 'scale'),
+          ...dim,
+        }),
+        rect('k', 'a', box(20, 10, 10, 10), { ...at('end'), ...dim }),
+      ],
+      variables([numberOf('dim', 0.5, 1)]),
+    );
+    const gesture = gestureOf(target);
+    gesture.begin();
+    gesture.update({ type: 'setFrames', frames: [{ id: 'f', frame: box(0, 0, 129, 63) }] });
+    gesture.update({ type: 'setFrames', frames: [{ id: 'k', frame: box(30, 8, 13, 7) }] });
+    const edited = ['f', 'a', 'k'].map((id) => boxOf(target, id));
+    gesture.update({ type: 'setNodeVariableMode', ids: ['o'], mode: 'comfy' });
+    expect(nodeOf(target, 'k').opacity).toBe(1);
+    expect(['f', 'a', 'k'].map((id) => boxOf(target, id))).toEqual(edited);
+    gesture.commit();
+  });
+
   it('an update of a paint leaves what the gesture edited inside', () => {
     const target = editorOf(
       [
