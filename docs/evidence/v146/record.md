@@ -102,3 +102,31 @@ Result: 416 of 420 passed. The other four are `m6b-next-host.spec.ts:489` and `:
 | Frame with auto layout | 1,200 | 0.890 |
 
 A7 in both browsers: 0.722 for the rectangle (limit 0.75) and 0.745 for the text (limit 0.80).
+
+## U3 (fill and stroke), cloud, 2026-12-29 KST
+
+The same container kind and base heights as U1; base main b6fb321 (V-149 U1).
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `pnpm check`, `pnpm build` | A2, A3 | @@CHECK@@ |
+| `pnpm test:v146-panel-layout`, headless, overlay and classic scrollbar | A6, A8, A13; the lines of R4 and R5 | 16 passed |
+| `pnpm test:v62-panel-names`, headless, classic and overlay scrollbar | A11 | 6 passed; one new selection, two fills with an angular gradient |
+| The suites that reach the changed sections, headless | section 8 | @@SUITES@@ |
+
+A8, the same with both scrollbars: 0.698 for the rectangle (limit 0.74) and 0.749 for the rectangle with a stroke (limit 0.77).
+
+| Selection | Base | U3 | Ratio |
+| --- | --- | --- | --- |
+| Rectangle | 975 | 724 | 0.742 |
+| Rectangle with a stroke | 1,365 | 1,048 | 0.768 |
+| Text | 1,052 | 926 | 0.880 |
+| Frame with auto layout | 1,345 (1,401) | @@F@@ |
+
+![U2 and U3 side by side for the four selections](u3-before-after.png)
+
+Suites run: `v146-panel-layout`, `v62-panel-names`, `v149-colour-picker`, `v133-gradients`, `v134-image-adjust`, `v39-styles`, `v57-canvas-focus`, `v71-stroke-position`, `v77-no-colour`, `v83-image-crop`, `v86-multiple-strokes`, `v91-gradient-handles`, `v92-number-fields`, `v93-select-inner`, `v34-studio`, `v35-studio`, `v68-instance-image`, `v87-frame-corners`, `v85-text-gradient`, `v99-opacity-percent`, `v69-font-list`, `v107-corner-handles`, `v110-star-tool`, `v131-shapes`, `v42-align`, `v53-flip`, `v145-component-keys`, `e41-studio`, and `m4`, `m5`, `m6b`, `m7`, `m8-next-host`.
+
+Tests changed, by section 8's rule: `v146-panel-order` (the place of a fill's buttons, and no move buttons for a single fill), `m8-u5-ui-property` (the section and the `aside` differ by the same rule). `v62-panel-aside.test.ts` (A3) and `controls.json` are unchanged. A6 also takes two fills with two strokes, and a bound fill with a bound stroke width.
+
+Hand checks: no step of V-138, V-147, V-134, V-133, V-122, V-115, V-69 or V-149 names a place that moved.

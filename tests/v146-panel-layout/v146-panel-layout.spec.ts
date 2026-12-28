@@ -138,6 +138,101 @@ test('V146-A7 corner radii and "Layer" take less height', async ({ page }, testI
   }
 });
 
+test('V146-A8 Fill and Stroke take less height', async ({ page }, testInfo) => {
+  await open(page);
+  const file = path.join(BASE, `${testInfo.project.name}.json`);
+  test.skip(!existsSync(file), `no base heights for ${testInfo.project.name}`);
+  const base = JSON.parse(readFileSync(file, 'utf8')) as Record<string, Heights>;
+  const paint = ({ sections }: Heights) => sections.Fill! + sections.Stroke!;
+  for (const [name, limit] of [
+    ['rectangle', 0.74],
+    ['rectangle with a stroke', 0.77],
+  ] as const) {
+    await select(page, await SELECTIONS[name]!(page));
+    await settled(page);
+    const ratio = paint(await heights(page)) / paint(base[name]!);
+    console.log(`V146-A8 ${testInfo.project.name} ${name}: ratio ${ratio.toFixed(3)}`);
+    expect(ratio, name).toBeLessThanOrEqual(limit);
+  }
+});
+
+test('V146-R4 and R5 the lines of a fill and of a stroke', async ({ page }) => {
+  const errors = await open(page);
+  const ids = await SELECTIONS['rectangle with a stroke']!(page);
+  await select(page, ids);
+  await settled(page);
+  const panel = page.getByTestId('property-panel');
+  /** The vertical middle of the controls with these names or test IDs. */
+  const middles = (names: readonly string[]) =>
+    Promise.all(
+      names.map(async (name) => {
+        const control = panel.locator(`[aria-label="${name}"], [data-testid="${name}"]`);
+        const box = (await control.boundingBox())!;
+        return box.y + box.height / 2;
+      }),
+    );
+  /** The controls of a line cross one height, below those of the line before. */
+  const lines = async (all: readonly (readonly string[])[]) => {
+    let last = 0;
+    for (const line of all) {
+      const found = await middles(line);
+      expect(Math.max(...found) - Math.min(...found), line.join(', ')).toBeLessThan(8);
+      expect(Math.min(...found), line.join(', ')).toBeGreaterThan(last + 12);
+      last = Math.max(...found);
+    }
+  };
+  const swatches = (row: string) =>
+    ['000000', '757575', 'ff24bd'].map((hex) => `${row}-swatch-${hex}`);
+  const colour = (name: string) =>
+    ['colour picker', 'colour picker: pick from screen', 'colour', 'alpha'].map(
+      (part) => `${name} ${part}`,
+    );
+  const fill = [
+    ['Add fill'],
+    ['Fill visible', 'Fill opacity', 'Fill blend mode'],
+    ['Fill type', 'Fill style', 'Remove fill'],
+    colour('Fill'),
+    swatches('fill'),
+  ];
+  const stroke = [
+    ['Stroke', 'Add stroke'],
+    ['Stroke type', 'Stroke style'],
+    colour('Stroke'),
+    swatches('stroke'),
+    ['Stroke width', 'stroke-width-bind', 'Stroke position'],
+    ['Stroke cap', 'Stroke join'],
+    ['Miter limit', 'Dash pattern', 'Dash phase'],
+  ];
+  await lines([...fill, ...stroke]);
+  for (const id of ['up', 'down']) await expect(page.getByTestId(`fill-0-${id}`)).toHaveCount(0);
+
+  // The variable of a bound width has its own line, and its button keeps its place and the focus.
+  const [width] = await ok(page, { type: 'createVariable', name: 'W', kind: 'number', value: 3 });
+  await select(page, ids);
+  const button = page.getByTestId('stroke-width-bind');
+  const before = await button.boundingBox();
+  await button.focus();
+  await ok(page, { type: 'bindProperty', ids, key: 'strokeWidth', ref: { variable: width! } });
+  await expect(page.getByTestId('stroke-width-binding')).toHaveText('W = 3');
+  await expect(button).toBeFocused();
+  expect(await button.boundingBox()).toEqual(before);
+  await lines([...stroke.slice(0, 5), ['stroke-width-binding'], ...stroke.slice(5)]);
+
+  // Several fills have move buttons, which leave with the second fill; the focus stays.
+  await ok(page, { type: 'addFill', ids });
+  for (const row of ['0', '1']) {
+    for (const id of ['up', 'down', 'remove']) {
+      await expect(page.getByTestId(`fill-${row}-${id}`)).toBeVisible();
+    }
+  }
+  const remove = page.getByTestId('fill-0-remove');
+  await remove.press('Enter');
+  await expect(page.getByTestId('fill-row-1')).toHaveCount(0);
+  await expect(page.getByTestId('fill-0-up')).toHaveCount(0);
+  await expect(remove).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
 test('V146-R2 the radius variable button: its line, and the focus when it changes it', async ({
   page,
 }) => {
@@ -219,9 +314,27 @@ test('V146-A5 position and size first, layout above "Layer"', async ({ page }) =
   }
 });
 
+/** Selections of R4 and R5 that have no height at the base. */
+const PAINTS: typeof SELECTIONS = {
+  'two fills and two strokes': async (page) => {
+    const ids = await SELECTIONS['rectangle with a stroke']!(page);
+    await ok(page, { type: 'addFill', ids });
+    await ok(page, { type: 'addStroke', ids });
+    return ids;
+  },
+  'a bound fill and stroke width': async (page) => {
+    const ids = await SELECTIONS['rectangle with a stroke']!(page);
+    const [style] = await ok(page, { type: 'createColorStyle', name: 'Red', paint: RED });
+    await ok(page, { type: 'bindProperty', ids, key: 'fill', ref: { style: style! } });
+    const [width] = await ok(page, { type: 'createVariable', name: 'W', kind: 'number', value: 3 });
+    await ok(page, { type: 'bindProperty', ids, key: 'strokeWidth', ref: { variable: width! } });
+    return ids;
+  },
+};
+
 test('V146-A6 Tab visits the controls in the order of their positions', async ({ page }) => {
   await open(page);
-  for (const [name, build] of Object.entries(SELECTIONS)) {
+  for (const [name, build] of Object.entries({ ...SELECTIONS, ...PAINTS })) {
     await select(page, await build(page));
     await settled(page);
     const count = await page.getByTestId('property-panel').evaluate((panel) => {

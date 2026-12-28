@@ -54,7 +54,7 @@ const node = async (page: Page, id: string): Promise<unknown> => {
 
 const select = (page: Page, ids: readonly string[]) => ok(page, { type: 'setSelection', ids });
 
-const gradient = (kind: 'linear' | 'radial') => ({
+const gradient = (kind: 'linear' | 'radial' | 'angular') => ({
   kind,
   stops: [
     { offset: 0, color: RED },
@@ -140,6 +140,15 @@ const SELECTIONS: Readonly<Record<string, (page: Page) => Promise<readonly strin
     const ids = await ok(page, { type: 'createRectangle', frame: BOX });
     await ok(page, { type: 'addStroke', ids });
     await ok(page, { type: 'addStroke', ids });
+    return ids;
+  },
+  // V146-R4: the longest name of a fill's type beside the buttons of several fills.
+  'two gradient fills': async (page) => {
+    const ids = await ok(page, { type: 'createRectangle', frame: BOX });
+    await ok(page, { type: 'addFill', ids });
+    for (const index of [0, 1]) {
+      await ok(page, { type: 'setFill', ids, index, patch: { paint: gradient('angular') } });
+    }
     return ids;
   },
   'bound, short names': (page) => bound(page, 'S'),

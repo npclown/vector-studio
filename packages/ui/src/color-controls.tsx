@@ -292,12 +292,15 @@ export function Swatches({
   textEdit?: TextEditFocus;
   pick: (hex: string) => void;
 }) {
+  // V146-R4: twelve colours fit the studio column's 239 px; the Appearance aside keeps its size.
+  const plain = useContext(PlainFields);
+  const size = plain ? 18 : 16;
   return (
     <div
       role="group"
       aria-label={`${name} swatches`}
       data-testid={`${testId}-swatches`}
-      style={{ display: 'flex', flexWrap: 'wrap', gap: 4, margin: '4px 0' }}
+      style={{ display: 'flex', ...(plain ? { flexWrap: 'wrap' } : {}), gap: 4, margin: '4px 0' }}
     >
       {PANEL_SWATCHES.map((hex) => (
         <button
@@ -315,8 +318,8 @@ export function Swatches({
           }}
           data-text-edit-focus={textEdit === undefined ? undefined : ''}
           style={{
-            width: 18,
-            height: 18,
+            width: size,
+            height: size,
             padding: 0,
             borderRadius: 3,
             border: current === hex ? '2px solid #0d99ff' : '1px solid rgba(128, 128, 128, 0.6)',
