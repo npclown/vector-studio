@@ -886,7 +886,8 @@ describe('V138-A08 the cache and the canvas (B-X3)', () => {
       }
     }
     expect(accepted).toBeGreaterThan(150);
-  });
+    // 360 commands, each compared with a fresh cache, scene and load: over 5 s on a slow CI machine.
+  }, 30_000);
 });
 
 describe('V138-A14 the clipboard', () => {
