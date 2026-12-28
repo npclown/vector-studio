@@ -413,7 +413,8 @@ test('M4-A12: every panel control once, one undo step each', async ({ page }) =>
   const { errors, status } = await open(page, '&fixture=appearance');
   await expect(status).toHaveAttribute('data-fixture', 'loaded', { timeout: 30_000 });
   await run(page, { type: 'setSelection', ids: ['h1'] });
-  const panel = page.getByRole('complementary', { name: 'Appearance' });
+  // V146-O5: the opacity and the corner radii stand outside the landmark "Appearance".
+  const panel = page.getByTestId('property-panel');
   const box = (name: string) => panel.getByRole('textbox', { name, exact: true });
   const select = (name: string) => panel.getByRole('combobox', { name, exact: true });
   const button = (name: string) => panel.getByRole('button', { name, exact: true });

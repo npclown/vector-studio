@@ -239,7 +239,7 @@ describe('M6b-U9 test hook log', () => {
       tagName: tag.toUpperCase(),
       getAttribute: (name: string) => attributes[name] ?? null,
       closest: (selector: string) =>
-        panel && selector === '[data-testid="appearance-panel"]' ? {} : null,
+        panel && selector === '[data-testid="property-panel"]' ? {} : null,
     };
   }
   const textarea = element('textarea', { 'aria-label': 'Text input' });

@@ -378,7 +378,7 @@ describe('M8-N2: the ?test=1&faults=1 fault panels', () => {
 });
 
 describe('M8-N3 and M8-N5: the right column and the bench aside', () => {
-  it('builds the right column: LayerTree, Appearance, the other sections, then extension panels', () => {
+  it('builds the right column: LayerTree, the sections with Appearance after X (V146-O1), then extension panels', () => {
     const target = editor();
     const [id] = ok(target, star.CREATE_STAR.command({ frame: { ...star.PANEL_STAR_FRAME } }));
     ok(target, { type: 'setSelection', ids: [id!] });
@@ -393,8 +393,8 @@ describe('M8-N3 and M8-N5: the right column and the bench aside', () => {
     };
     const order = [
       at('data-testid="layers"'),
-      at('<aside aria-label="Appearance" data-testid="appearance-panel" style="font-size:13px">'),
       at('aria-label="X"'),
+      at('<aside aria-label="Appearance" data-testid="appearance-panel" style="font-size:13px">'),
       at('data-panel="ext.star"'),
     ];
     expect([...order].sort((a, b) => a - b)).toEqual(order);

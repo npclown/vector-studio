@@ -16,6 +16,16 @@ const BUTTON = {
   flex: 'none',
 } as const;
 
+// V146-R1: the legend names the group and is not shown.
+const HIDDEN_LEGEND = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  overflow: 'hidden',
+  clipPath: 'inset(50%)',
+  whiteSpace: 'nowrap',
+} as const;
+
 /** The align and distribute buttons for the selection; nothing without one. */
 export function AlignSection() {
   const execute = useEditorCommands();
@@ -48,8 +58,8 @@ export function AlignSection() {
     </button>
   );
   return (
-    <fieldset style={{ fontSize: 13 }}>
-      <legend>Align</legend>
+    <fieldset style={{ fontSize: 13, position: 'relative' }}>
+      <legend style={HIDDEN_LEGEND}>Align</legend>
       <div data-testid="align-row" style={{ display: 'flex', gap: 2, alignItems: 'center' }}>
         {align.map(button)}
         <span

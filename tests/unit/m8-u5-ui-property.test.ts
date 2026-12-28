@@ -567,8 +567,8 @@ describe('M8-A11 markup: one node editable, several read-only (V-25: transform a
     target.execute({ type: 'setSelection', ids: ['c'] });
     const html = markup(target, PropertyPanel);
     expect(html).toContain('<section aria-label="Properties" data-testid="property-panel">');
-    // The appearance panel comes first, as a section of the column (M8-N3).
-    expect(html.indexOf('aria-label="Appearance"')).toBeLessThan(html.indexOf('aria-label="X"'));
+    // The position comes before the appearance, which is a section of the column (V146-O1, M8-N3).
+    expect(html.indexOf('aria-label="X"')).toBeLessThan(html.indexOf('aria-label="Appearance"'));
     expect(control(html, 'X')).toContain('value="10"');
     expect(control(html, 'X')).not.toContain('disabled');
     expect(control(html, 'W')).toContain('value="40"');

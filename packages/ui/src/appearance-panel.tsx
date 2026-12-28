@@ -26,6 +26,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type ReactNode,
 } from 'react';
 import {
   addStop,
@@ -89,6 +90,7 @@ import {
   FieldOwner,
   PlainFields,
   Row,
+  Section,
   TextField,
 } from './fields.js';
 import { NUMBERS, stopOffsetRule } from './number-input.js';
@@ -1440,16 +1442,39 @@ export type AppearancePanelProps = Readonly<{
 const ASIDE_STYLE = { width: 300, maxHeight: 640, overflowY: 'auto', fontSize: 13 } as const;
 const SECTION_STYLE = { fontSize: 13 } as const;
 
-/**
- * The appearance panel (MVP M8 contract, M8-R1; M4 contract, section 8), the `complementary`
- * landmark named "Appearance" (test ID `appearance-panel`): fill, stroke, opacity and corner
- * radii of the selection, each section shown when some selected node takes its key. One
- * committed edit is one `setStyle` command over the selected nodes (one undo step); text fields
- * commit on Enter and blur, the opacity slider on `change`; a mixed value shows "mixed"; input
- * that cannot be a value marks the field `aria-invalid` and sends nothing; a refused command
- * shows its code (`appearance-error`).
- */
-export function AppearancePanel({ layout = 'aside' }: AppearancePanelProps) {
+/** The parts of the appearance, each a section of the panel or the opacity and blend mode of one. */
+export type AppearancePart = 'fill' | 'stroke' | 'layer' | 'radii';
+
+/** What `useAppearance` makes: the parts of the selection's appearance and their last error. */
+export type Appearance = Readonly<{
+  /** The selection, as the fields' `FieldOwner`. */
+  owner: string;
+  empty: boolean;
+  /**
+   * Each part's section, null where no selected layer takes it; `layer` is the opacity and the
+   * blend mode alone, for a section "Layer" its user makes.
+   */
+  parts: Readonly<Record<AppearancePart, ReactNode>>;
+  /** The last command's refusal ('' for none), the part that sent it and the selection it was on. */
+  error: Readonly<{ part: AppearancePart; selection: string; text: string }>;
+}>;
+
+/** The code of a refused appearance command. */
+export const AppearanceError = ({ text }: { text: string }) => (
+  <p data-testid="appearance-error" role="status" style={{ color: '#b00' }}>
+    {text}
+  </p>
+);
+
+/** The "Appearance" landmark as a section of the right column (M8-R1). */
+export const AppearanceLandmark = ({ children }: { children: ReactNode }) => (
+  <aside aria-label="Appearance" data-testid="appearance-panel" style={SECTION_STYLE}>
+    {children}
+  </aside>
+);
+
+/** The appearance of the selection for `AppearancePanel` and, part by part, `PropertyPanel`. */
+export function useAppearance(layout: 'aside' | 'section'): Appearance {
   countRender(layout === 'aside' ? 'aside' : 'appearance');
   const editor = useEditor();
   const execute = useEditorCommands();
@@ -1464,25 +1489,36 @@ export function AppearancePanel({ layout = 'aside' }: AppearancePanelProps) {
       ),
     [selection, content],
   );
-  const [status, setStatus] = useState('');
-  const commit: Commit = (style, ids = selection) => {
-    if (ids.length === 0) return false;
-    const result = execute(styleCommand(ids, style));
-    setStatus(result.ok ? '' : `${result.code} ${result.path ?? ''}`.trimEnd());
-    return result.ok;
-  };
+  const owner = useMemo(() => JSON.stringify(selection), [selection]);
+  const [error, setError] = useState<Appearance['error']>({
+    part: 'fill',
+    selection: '',
+    text: '',
+  });
   const tables = useMemo(() => tablesOfDocument(content, nodes[0]), [content, nodes]);
-  const run: BindRun = (command) => {
-    const result = execute(command);
-    setStatus(result.ok ? '' : `${result.code} ${result.path ?? ''}`.trimEnd());
-    return result.ok ? { ok: true, ids: result.ids } : { ok: false, ids: [] };
+  /** How the controls of `part` run their commands; a refusal is that part's error. */
+  const sender = (part: AppearancePart) => {
+    const send = (command: Command) => {
+      const result = execute(command);
+      const text = result.ok ? '' : `${result.code} ${result.path ?? ''}`.trimEnd();
+      setError({ part, selection: owner, text });
+      return result;
+    };
+    const commit: Commit = (style, ids = selection) =>
+      ids.length > 0 && send(styleCommand(ids, style)).ok;
+    const run = (command: Command | null) => command !== null && send(command).ok;
+    const bindRun: BindRun = (command) => {
+      const result = send(command);
+      return result.ok ? { ok: true, ids: result.ids } : { ok: false, ids: [] };
+    };
+    const binder: Binder = { tables, run: bindRun };
+    return { commit, run, binder };
   };
-  const binder: Binder = { tables, run };
-  const runCommand = (command: Command | null): boolean => {
-    if (command === null) return false;
-    const result = execute(command);
-    setStatus(result.ok ? '' : `${result.code} ${result.path ?? ''}`.trimEnd());
-    return result.ok;
+  const senders = {
+    fill: sender('fill'),
+    stroke: sender('stroke'),
+    layer: sender('layer'),
+    radii: sender('radii'),
   };
   const blend = blendCommon(nodes);
   const fillTakers = nodes.filter((node) => idsTaking([node], 'fill').length > 0);
@@ -1496,14 +1532,18 @@ export function AppearancePanel({ layout = 'aside' }: AppearancePanelProps) {
   const toggles: GradientToggles = (kind, index) =>
     only === null || layout === 'aside'
       ? undefined
-      : gradientToggle(gradientEditTarget(content, only, { kind, index }), graded, runCommand);
+      : gradientToggle(
+          gradientEditTarget(content, only, { kind, index }),
+          graded,
+          senders[kind].run,
+        );
   const image: ImageSupport = {
     ...(only !== null && offersCrop(content, only)
       ? {
           crop: {
             active: cropped === only.id,
             toggle: () =>
-              void runCommand(
+              void senders.fill.run(
                 cropped === only.id
                   ? { type: 'exitImageCrop' }
                   : { type: 'enterImageCrop', id: only.id },
@@ -1513,27 +1553,70 @@ export function AppearancePanel({ layout = 'aside' }: AppearancePanelProps) {
       : {}),
     ids: fillIds,
     images: content.images,
-    run: (command) => {
-      const result = execute(command);
-      setStatus(result.ok ? '' : `${result.code} ${result.path ?? ''}`.trimEnd());
-      return result.ok;
-    },
+    run: senders.fill.run,
     choose: () => {
       void (async () => {
         const asset = await chooseImageAsset(editor);
         if (asset === null) return;
-        const result = execute({
+        senders.fill.run({
           type: 'setImageFill',
           ids: fillIds,
           asset,
           ...(leadMode === undefined ? {} : { scaleMode: leadMode }),
         });
-        setStatus(result.ok ? '' : `${result.code} ${result.path ?? ''}`.trimEnd());
       })();
     },
   };
   const opacity = common(nodes, 'opacity', (node) => node.opacity);
-  const owner = useMemo(() => JSON.stringify(selection), [selection]);
+  return {
+    owner,
+    empty: nodes.length === 0,
+    error,
+    parts: {
+      fill:
+        fillTakers.length > 0 ? (
+          <FillSection nodes={nodes} {...senders.fill} image={image} toggles={toggles} />
+        ) : null,
+      stroke: nodes.some((node) => idsTaking([node], 'stroke').length > 0) ? (
+        <StrokeSection nodes={nodes} {...senders.stroke} toggles={toggles} />
+      ) : null,
+      layer: (
+        <>
+          <OpacitySlider
+            value={opacity}
+            commit={senders.layer.commit}
+            binder={senders.layer.binder}
+            nodes={nodes}
+          />
+          <Row>
+            <BlendSelect
+              label="Blend mode"
+              testId="layer-blend"
+              value={blend.state === 'one' ? blend.value : null}
+              passThrough={offersPassThrough(nodes)}
+              onChange={(mode) => void senders.layer.run(blendCommand(nodes, mode))}
+            />
+          </Row>
+        </>
+      ),
+      radii: nodes.some((node) => radiiOf(node) !== null) ? (
+        <RadiiControls nodes={nodes} commit={senders.radii.commit} binder={senders.radii.binder} />
+      ) : null,
+    },
+  };
+}
+
+/**
+ * The appearance panel (MVP M8 contract, M8-R1; M4 contract, section 8), the `complementary`
+ * landmark named "Appearance" (test ID `appearance-panel`): fill, stroke, opacity and corner
+ * radii of the selection, each section shown when some selected node takes its key. One
+ * committed edit is one `setStyle` command over the selected nodes (one undo step); text fields
+ * commit on Enter and blur, the opacity slider on `change`; a mixed value shows "mixed"; input
+ * that cannot be a value marks the field `aria-invalid` and sends nothing; a refused command
+ * shows its code (`appearance-error`).
+ */
+export function AppearancePanel({ layout = 'aside' }: AppearancePanelProps) {
+  const { owner, empty, parts, error } = useAppearance(layout);
   return (
     <PlainFields value={layout === 'aside'}>
       <FieldOwner value={owner}>
@@ -1542,52 +1625,17 @@ export function AppearancePanel({ layout = 'aside' }: AppearancePanelProps) {
           data-testid="appearance-panel"
           style={layout === 'aside' ? ASIDE_STYLE : SECTION_STYLE}
         >
-          {nodes.length === 0 ? (
+          {empty ? (
             <p>no selection</p>
           ) : (
             <>
-              {fillTakers.length > 0 && (
-                <FillSection
-                  nodes={nodes}
-                  run={runCommand}
-                  commit={commit}
-                  binder={binder}
-                  image={image}
-                  toggles={toggles}
-                />
-              )}
-              {nodes.some((node) => idsTaking([node], 'stroke').length > 0) && (
-                <StrokeSection
-                  nodes={nodes}
-                  run={runCommand}
-                  commit={commit}
-                  binder={binder}
-                  toggles={toggles}
-                />
-              )}
-              <fieldset>
-                <legend>Layer</legend>
-                <OpacitySlider value={opacity} commit={commit} binder={binder} nodes={nodes} />
-                <Row>
-                  <BlendSelect
-                    label="Blend mode"
-                    testId="layer-blend"
-                    value={blend.state === 'one' ? blend.value : null}
-                    passThrough={offersPassThrough(nodes)}
-                    onChange={(mode) => void runCommand(blendCommand(nodes, mode))}
-                  />
-                </Row>
-              </fieldset>
-              {nodes.some((node) => radiiOf(node) !== null) && (
-                <RadiiControls nodes={nodes} commit={commit} binder={binder} />
-              )}
+              {parts.fill}
+              {parts.stroke}
+              <Section legend="Layer">{parts.layer}</Section>
+              {parts.radii}
             </>
           )}
-          {status !== '' && (
-            <p data-testid="appearance-error" role="status" style={{ color: '#b00' }}>
-              {status}
-            </p>
-          )}
+          {error.text !== '' && <AppearanceError text={error.text} />}
         </aside>
       </FieldOwner>
     </PlainFields>

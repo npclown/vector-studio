@@ -40,7 +40,6 @@ import {
   type Common,
   type PaintKind,
 } from './appearance-model.js';
-import { GradientControls, gradientToggle } from './appearance-panel.js';
 import {
   BOOLEAN_OPS,
   booleanActions,
@@ -86,7 +85,17 @@ import {
   type Placement,
   type ResizingSection as ResizingState,
 } from './layout-model.js';
-import { AppearancePanel, ImageControls, type ImageSupport } from './appearance-panel.js';
+import {
+  AppearanceError,
+  AppearanceLandmark,
+  GradientControls,
+  gradientToggle,
+  ImageControls,
+  useAppearance,
+  type Appearance,
+  type AppearancePart,
+  type ImageSupport,
+} from './appearance-panel.js';
 import { AlignSection } from './align-section.js';
 import { lockedInTree } from './context-menu-model.js';
 import { FLIP_NOTE, flipActions, keepsDirection } from './flip-model.js';
@@ -362,7 +371,8 @@ function TransformSection({
   );
 }
 
-function LayerSection({ nodes, run }: { nodes: readonly NodeV8[]; run: Run }) {
+/** The first line of the section "Layer" (V146-O2). */
+function NameRow({ nodes, run }: { nodes: readonly NodeV8[]; run: Run }) {
   const only = nodes.length === 1 ? nodes[0]! : null;
   const name = commonOf(nodes, (node) => node.name);
   const visible = commonOf(nodes, (node) => node.visible);
@@ -371,33 +381,31 @@ function LayerSection({ nodes, run }: { nodes: readonly NodeV8[]; run: Run }) {
     if (box.current !== null) box.current.indeterminate = visible.state === 'mixed';
   }, [visible.state]);
   return (
-    <Section legend="Name and visibility">
-      <Row end>
-        <TextField
-          identity={fieldIdentity(nodes)}
-          label="Name"
-          caption="Name"
-          value={name.state === 'one' ? name.value : null}
+    <Row end>
+      <TextField
+        identity={fieldIdentity(nodes)}
+        label="Name"
+        caption="Name"
+        value={name.state === 'one' ? name.value : null}
+        disabled={only === null}
+        commit={(text) => only !== null && run(nameCommand(only, text))}
+      />
+      <label>
+        <input
+          ref={box}
+          type="checkbox"
+          aria-label="Visible"
+          checked={visible.state === 'one' && visible.value}
           disabled={only === null}
-          commit={(text) => only !== null && run(nameCommand(only, text))}
-        />
-        <label>
-          <input
-            ref={box}
-            type="checkbox"
-            aria-label="Visible"
-            checked={visible.state === 'one' && visible.value}
-            disabled={only === null}
-            onChange={() => {
-              if (only !== null) {
-                void run(visibleCommand(only));
-              }
-            }}
-          />{' '}
-          visible
-        </label>
-      </Row>
-    </Section>
+          onChange={() => {
+            if (only !== null) {
+              void run(visibleCommand(only));
+            }
+          }}
+        />{' '}
+        visible
+      </label>
+    </Row>
   );
 }
 
@@ -2144,13 +2152,10 @@ function PathSection({
 }
 
 /**
- * The transform, layer, line, constraint, text and symbol sections of the property panel
- * (MVP M8 contract, M8-R2 to M8-R5), without the appearance panel. Each section shows when a
- * selected node has its fields; a field is editable for one selected node and shows the common
- * value or "mixed", read-only, for several (the transform fields, V-25 slice 9, edit several); one committed edit is one command; a refused command
- * shows its code (`property-refusal`).
+ * The sections in V146-O1's order: those of `PropertySections` and, with `appearance`, the parts
+ * of the appearance and the shape section between them.
  */
-export function PropertySections() {
+function Sections({ appearance }: { appearance?: Appearance }) {
   const execute = useEditorCommands();
   const selection = useSelection();
   const document = useEditorSelector((snapshot) => snapshot.document);
@@ -2171,20 +2176,28 @@ export function PropertySections() {
     }
   };
   if (nodes.length === 0) {
-    // V49-U1: a pending text node is not selected yet, but its style can already change.
-    if (textEdit === null || textEdit.pending === null) return null;
     return (
-      <Section legend="Text">
-        <Row>
-          <TextStyleButtons
-            document={document}
-            texts={[]}
-            textEdit={textEdit}
-            execute={execute}
-            onLeaveTextEdit={exitTextEdit}
-          />
-        </Row>
-      </Section>
+      <>
+        {appearance !== undefined && (
+          <AppearanceLandmark>
+            <p>no selection</p>
+          </AppearanceLandmark>
+        )}
+        {/* V49-U1: a pending text node is not selected yet, but its style can already change. */}
+        {textEdit !== null && textEdit.pending !== null && (
+          <Section legend="Text">
+            <Row>
+              <TextStyleButtons
+                document={document}
+                texts={[]}
+                textEdit={textEdit}
+                execute={execute}
+                onLeaveTextEdit={exitTextEdit}
+              />
+            </Row>
+          </Section>
+        )}
+      </>
     );
   }
   const setStatus = (text: string) => setRefusal({ selection: key, text });
@@ -2212,6 +2225,15 @@ export function PropertySections() {
   const gridHolder = layoutGridTarget(nodes);
   const modeRow = variableModeRow(document, nodes);
   const tables = tablesOfDocument(document, nodes[0]);
+  const runAction = (action: PropertyAction) =>
+    setStatus(refusalText(runPropertyAction(execute, action)));
+  const parts = appearance?.parts;
+  // V146-O3: after its part, and only for the selection it was made on.
+  const errorOf = (part: AppearancePart) =>
+    appearance !== undefined &&
+    appearance.error.part === part &&
+    appearance.error.selection === key &&
+    appearance.error.text !== '' && <AppearanceError text={appearance.error.text} />;
   return (
     <FieldOwner value={key}>
       <div style={{ fontSize: 13 }}>
@@ -2224,12 +2246,37 @@ export function PropertySections() {
           run={run}
           laidOut={laidOut}
         />
-        <LayerSection nodes={nodes} run={run} />
-        {modeRow !== null && <VariableModeSection row={modeRow} run={run} />}
+        {parts?.radii}
+        {errorOf('radii')}
+        {appearance !== undefined && <ShapeSection />}
         {lineNodes(nodes).length > 0 && <LineSection nodes={nodes} run={run} />}
         {constrained.length > 0 && (
           <ConstraintSection nodes={constrained} editable={nodes.length === 1} run={run} />
         )}
+        {autoLayout !== null && (
+          <AutoLayoutSection state={autoLayout} keymap={keymap} run={run} execute={execute} />
+        )}
+        {placement !== null && <PlacementSection nodes={nodes} value={placement} run={run} />}
+        {(resizing !== null || limits !== null) && (
+          <Section legend="Resizing">
+            {resizing !== null && <SizingSelects state={resizing} run={run} />}
+            {limits !== null && <LimitFields nodes={nodes} fields={limits} run={run} />}
+          </Section>
+        )}
+        <Section legend="Layer">
+          <NameRow nodes={nodes} run={run} />
+          {parts?.layer}
+        </Section>
+        {errorOf('layer')}
+        {modeRow !== null && <VariableModeSection row={modeRow} run={run} />}
+        <SymbolSection document={document} selection={selection} runAction={runAction} />
+        <VariantSections
+          document={document}
+          selection={selection}
+          focus={focus}
+          run={run}
+          runAction={runAction}
+        />
         {texts.length > 0 && (
           <TextSection
             texts={texts}
@@ -2242,15 +2289,13 @@ export function PropertySections() {
             bindRun={bindRun}
           />
         )}
-        {autoLayout !== null && (
-          <AutoLayoutSection state={autoLayout} keymap={keymap} run={run} execute={execute} />
-        )}
-        {placement !== null && <PlacementSection nodes={nodes} value={placement} run={run} />}
-        {(resizing !== null || limits !== null) && (
-          <Section legend="Resizing">
-            {resizing !== null && <SizingSelects state={resizing} run={run} />}
-            {limits !== null && <LimitFields nodes={nodes} fields={limits} run={run} />}
-          </Section>
+        {parts !== undefined && (parts.fill !== null || parts.stroke !== null) && (
+          <AppearanceLandmark>
+            {parts.fill}
+            {errorOf('fill')}
+            {parts.stroke}
+            {errorOf('stroke')}
+          </AppearanceLandmark>
         )}
         <EffectsSection
           document={document}
@@ -2263,18 +2308,6 @@ export function PropertySections() {
         )}
         <BooleanSection document={document} selection={selection} keymap={keymap} run={run} />
         <PathSection document={document} selection={selection} keymap={keymap} bindRun={bindRun} />
-        <SymbolSection
-          document={document}
-          selection={selection}
-          runAction={(action) => setStatus(refusalText(runPropertyAction(execute, action)))}
-        />
-        <VariantSections
-          document={document}
-          selection={selection}
-          focus={focus}
-          run={run}
-          runAction={(action) => setStatus(refusalText(runPropertyAction(execute, action)))}
-        />
         {status !== '' && (
           <p data-testid="property-refusal" role="status" style={{ color: '#b00' }}>
             {status}
@@ -2286,21 +2319,33 @@ export function PropertySections() {
 }
 
 /**
- * The property panel (MVP M8 contract, section 7.3): the align and distribute buttons (V-42),
- * the sides of a polygon or the arc of an ellipse (V131-L1),
- * the appearance panel as a section of the right column (M8-R1, `AppearancePanel` with
- * `layout="section"`), then `PropertySections`
- * (M8-R2 to M8-R5). A host that needs the appearance panel alone, as `?bench=1` does (M8-N5),
- * renders `AppearancePanel`.
+ * The sections of the property panel (MVP M8 contract, M8-R2 to M8-R5) without the appearance: in
+ * V146-O1's order, with the name and "visible" in "Layer". Each section shows when a selected node
+ * has its fields; a field is editable for one selected node and shows the common value or "mixed",
+ * read-only, for several (the transform fields, V-25 slice 9, edit several); one committed edit is
+ * one command; a refused command shows its code (`property-refusal`).
+ */
+export function PropertySections() {
+  return <Sections />;
+}
+
+/** The sections with the appearance. Its own component, so `PropertyPanel` has no subscription. */
+function PanelSections() {
+  return <Sections appearance={useAppearance('section')} />;
+}
+
+/**
+ * The property panel (V-146 contract, section 3): the align and distribute buttons (V-42), then the
+ * selection's sections in V146-O1's order, with those of the appearance (M8-R1) among them: the
+ * landmark "Appearance" holds Fill and Stroke. With nothing selected, the Canvas section. A host that
+ * needs the appearance panel alone, as `?bench=1` does (M8-N5), renders `AppearancePanel`.
  */
 export function PropertyPanel() {
   countRender('properties');
   return (
     <section aria-label="Properties" data-testid="property-panel">
       <AlignSection />
-      <ShapeSection />
-      <AppearancePanel layout="section" />
-      <PropertySections />
+      <PanelSections />
       <CanvasSection />
     </section>
   );
