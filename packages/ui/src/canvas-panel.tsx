@@ -57,7 +57,8 @@ function CanvasFields() {
           testId="canvas-background-picker"
           target={page.id}
           value={fields.background}
-          commit={(hex) => run(backgroundCommand(page, hex))}
+          command={(hex) => backgroundCommand(page, hex)}
+          run={run}
         />
       </Row>
       <Row end>
@@ -73,7 +74,8 @@ function CanvasFields() {
           testId="canvas-grid-colour-picker"
           target={page.id}
           value={fields.gridColor}
-          commit={(hex) => run(gridColorCommand(page, hex))}
+          command={(hex) => gridColorCommand(page, hex)}
+          run={run}
         />
         <TextField
           identity={page.id}

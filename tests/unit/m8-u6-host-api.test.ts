@@ -35,6 +35,7 @@ const AT_17A2B0A: Readonly<Record<'editor-core' | 'react' | 'ui', readonly strin
     'Editor',
     'EditorErrorCode',
     'EditorEvent',
+    'EditorGesture',
     'EditorOptions',
     'EditorSnapshot',
     'Extension',

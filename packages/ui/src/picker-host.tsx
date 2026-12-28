@@ -1,4 +1,11 @@
-import { useEditorCommands } from '@vector-studio/react';
+import {
+  useEditor,
+  useEditorCommands,
+  type Command,
+  type DocumentCommand,
+  type Editor,
+  type EditorGesture,
+} from '@vector-studio/react';
 import {
   createContext,
   useContext,
@@ -13,7 +20,7 @@ import {
   type RefObject,
 } from 'react';
 import { PANEL_SWATCHES } from './appearance-model.js';
-import { ColourPicker, historyKey } from './colour-picker.js';
+import { historyKey, Picker, type ColourChange } from './colour-picker.js';
 import { inTextEditFocus, type TextEditFocus } from './text-edit-focus.js';
 
 // V-149 contract (docs/plans/viz-v149-colour-picker-contract.md), P1, P1b and P6: the one open colour
@@ -27,10 +34,17 @@ type Well = Readonly<{
   label: string;
   testId: string;
   value: string | null;
+  /** As `ColorWell`'s. */
+  alpha: number | null | undefined;
   disabled: boolean;
   textEdit: TextEditFocus | undefined;
   button: RefObject<HTMLButtonElement | null>;
-  commit: (hex: string) => boolean;
+  /** Called before a press on a thumb and before each write, to capture the target. */
+  onOpen: (() => void) | undefined;
+  /** The command that writes a change; null when it cannot be one. */
+  command: (change: ColourChange) => Command | null;
+  /** Runs a command; false when the editor refused it. */
+  run: (command: Command) => boolean;
 }>;
 
 function createPickerStore() {
@@ -71,15 +85,19 @@ type PickerStore = ReturnType<typeof createPickerStore>;
 
 const PickerContext = createContext<PickerStore | null>(null);
 
-/** Holds the open picker of the wells in `children`; inside another host it adds nothing. */
-export function PickerHost({ children }: { children: ReactNode }) {
+/**
+ * Holds the open picker of the wells in `children`; inside another host it adds nothing. `live`: the
+ * canvas follows a drag in it (V149-L1). Not for the values of styles and variables: a gesture's
+ * commit would put back one that no layer uses (V149-L2).
+ */
+export function PickerHost({ live = true, children }: { live?: boolean; children: ReactNode }) {
   const outer = useContext(PickerContext);
   const [store] = useState(createPickerStore);
   if (outer !== null) return children;
   return (
     <PickerContext value={store}>
       {children}
-      <OpenPicker store={store} />
+      <OpenPicker store={store} live={live} />
     </PickerContext>
   );
 }
@@ -101,14 +119,14 @@ export function useOpenPicker(well: Well): Readonly<{ open: boolean; toggle: () 
   return { open, toggle: () => store.show(open ? null : key) };
 }
 
-function OpenPicker({ store }: { store: PickerStore }) {
+function OpenPicker({ store, live }: { store: PickerStore; live: boolean }) {
   const well = useSyncExternalStore(store.subscribe, store.current, never);
   // P6: the well has gone, or is disabled, after this commit: closed, also when it comes back.
   useLayoutEffect(() => {
     if (well === null) store.show(null);
   }, [store, well]);
   return well === null ? null : (
-    <PickerDialog key={well.key} well={well} close={() => store.show(null)} />
+    <PickerDialog key={well.key} well={well} live={live} close={() => store.show(null)} />
   );
 }
 
@@ -154,15 +172,147 @@ function scrollerOf(element: Element): Element {
   return element;
 }
 
-function PickerDialog({ well, close }: { well: Well; close: () => void }) {
+/** What a drag or held key asks of the document (V-149 contract, section 4). */
+type Writes = Readonly<{
+  preview: (change: ColourChange) => void;
+  /** Ends a drag, or writes a single change; false when nothing was written. */
+  commit: (change: ColourChange) => boolean;
+  cancel: () => void;
+  /** Whether a drag or held key is on. */
+  dragging: () => boolean;
+}>;
+
+/**
+ * The writes of an open picker. `well` gives the well of the last render. A drag runs in a gesture of
+ * its own, one update for each frame, so the canvas follows it (L1); where that cannot be, its
+ * release writes once (L2). `onLost` is called when something else ended the drag (L4), `onEnd`
+ * after every drag.
+ */
+function createWrites(
+  editor: Editor,
+  live: boolean,
+  well: () => Well,
+  onLost: () => void,
+  onEnd: () => void,
+): Writes {
+  type Drag = {
+    /** Null on the path without a live preview. */
+    gesture: EditorGesture | null;
+    /** The change that waits for its frame. */
+    next: ColourChange | null;
+    frame: number;
+    lost: boolean;
+    unsubscribe: () => void;
+  };
+  let drag: Drag | null = null;
+  /** The picker's own call of the gesture, whose events are no loss. */
+  let calling = false;
+  const call = <T,>(run: () => T): T => {
+    calling = true;
+    try {
+      return run();
+    } finally {
+      calling = false;
+    }
+  };
+  const lose = (at: Drag) => {
+    if (at.lost) return;
+    at.lost = true;
+    onLost();
+  };
+  const begin = (): Drag => {
+    well().onOpen?.();
+    const at: Drag = {
+      gesture: live ? editor.beginGesture() : null,
+      next: null,
+      frame: 0,
+      lost: false,
+      unsubscribe: editor.subscribe((event) => {
+        if (calling) return;
+        const over = at.gesture === null ? event.type === 'document' : !at.gesture.active;
+        if (over) lose(at);
+      }),
+    };
+    return at;
+  };
+  /** Shows the waiting change on the canvas. */
+  const flush = (at: Drag) => {
+    const { gesture, next } = at;
+    at.next = null;
+    if (next === null || gesture === null || at.lost) return;
+    const command = well().command(next);
+    // The model refuses a command of another kind.
+    const ok =
+      command !== null && call(() => gesture.update(command as DocumentCommand)).ok === true;
+    if (!gesture.active) {
+      lose(at);
+    } else if (!ok) {
+      call(() => gesture.cancel());
+      at.gesture = null;
+    }
+  };
+  const end = (at: Drag) => {
+    drag = null;
+    cancelAnimationFrame(at.frame);
+    at.unsubscribe();
+    onEnd();
+  };
+  const write = (change: ColourChange) => {
+    const command = well().command(change);
+    return command !== null && well().run(command);
+  };
+  return {
+    preview: (change) => {
+      drag ??= begin();
+      const at = drag;
+      if (at.next === null) at.frame = requestAnimationFrame(() => flush(at));
+      at.next = change;
+    },
+    commit: (change) => {
+      const at = drag;
+      if (at === null) {
+        well().onOpen?.();
+        return write(change);
+      }
+      at.next = change;
+      flush(at);
+      end(at);
+      if (at.lost) return false;
+      if (at.gesture === null) return write(change);
+      at.gesture.commit();
+      return true;
+    },
+    cancel: () => {
+      const at = drag;
+      if (at === null) return;
+      end(at);
+      at.gesture?.cancel();
+    },
+    dragging: () => drag !== null,
+  };
+}
+
+/** V149-P6: gives the canvas the focus of a picker that closes with it, so the undo keys go on. */
+function focusCanvas(from: Element): void {
+  for (let at = from.parentElement; at !== null; at = at.parentElement) {
+    const canvas = at.querySelector<HTMLElement>('canvas[data-text-edit-focus]');
+    if (canvas === null) continue;
+    canvas.focus({ preventScroll: true });
+    return;
+  }
+}
+
+function PickerDialog({ well, live, close }: { well: Well; live: boolean; close: () => void }) {
+  const editor = useEditor();
   const execute = useEditorCommands();
   const dialog = useRef<HTMLDivElement>(null);
   /** Escape: the typed text that the closing blurs is dropped (P4). */
   const dropped = useRef(false);
+  /** False when it could not. */
   const place = () => {
     const box = dialog.current;
     const button = well.button.current;
-    if (box === null || button === null) return;
+    if (box === null || button === null) return false;
     const root = box.ownerDocument.documentElement;
     const { left, top } = pickerPlacement(
       button.getBoundingClientRect(),
@@ -172,24 +322,54 @@ function PickerDialog({ well, close }: { well: Well; close: () => void }) {
     );
     box.style.left = `${left}px`;
     box.style.top = `${top}px`;
+    return true;
   };
-  const live = useRef({ place, well, close });
+  const latest = useRef({ place, well, close });
   useLayoutEffect(() => {
-    live.current = { place, well, close };
-    place();
+    latest.current = { place, well, close };
   });
+  // P1b: once here, then by the events below, not when a write moves the well's row: the picker
+  // would go from under the pointer of a drag.
+  useLayoutEffect(() => void latest.current.place(), []);
+  /** A change of the place waits for the end of a drag. */
+  const skipped = useRef(false);
+  const [lost, setLost] = useState(0);
+  const [writes] = useState(() =>
+    createWrites(
+      editor,
+      live,
+      () => latest.current.well,
+      () => setLost((count) => count + 1),
+      () => {
+        // Before the gesture ends: a row that its end moves does not move the picker (P1b).
+        if (skipped.current) skipped.current = !latest.current.place();
+      },
+    ),
+  );
   useLayoutEffect(() => {
-    dialog.current!.querySelector<HTMLElement>('[role="slider"]')!.focus({ preventScroll: true });
-  }, []);
+    // The picker shows no drag any more, so the next one is new.
+    if (lost > 0) writes.cancel();
+  }, [writes, lost]);
+  useLayoutEffect(() => {
+    const box = dialog.current!;
+    box.querySelector<HTMLElement>('[role="slider"]')!.focus({ preventScroll: true });
+    return () => {
+      writes.cancel();
+      if (box.contains(box.ownerDocument.activeElement)) focusCanvas(box);
+    };
+  }, [writes]);
   useEffect(() => {
     const box = dialog.current!;
-    const again = () => live.current.place();
+    const again = () => {
+      if (writes.dragging()) skipped.current = true;
+      else latest.current.place();
+    };
     /** A press outside: focus goes to the well, which commits a typed text or a held key. */
     const press = ({ target }: PointerEvent) => {
-      const button = live.current.well.button.current;
+      const button = latest.current.well.button.current;
       if (!(target instanceof Node) || box.contains(target) || button?.contains(target)) return;
       if (box.contains(box.ownerDocument.activeElement)) button?.focus({ preventScroll: true });
-      live.current.close();
+      latest.current.close();
     };
     const sized = new ResizeObserver(again);
     sized.observe(box);
@@ -202,7 +382,7 @@ function PickerDialog({ well, close }: { well: Well; close: () => void }) {
       window.removeEventListener('scroll', again, true);
       window.removeEventListener('pointerdown', press, true);
     };
-  }, []);
+  }, [writes]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.nativeEvent.isComposing) return;
@@ -255,9 +435,13 @@ function PickerDialog({ well, close }: { well: Well; close: () => void }) {
         overflowY: 'auto',
       }}
     >
-      <ColourPicker
-        value={{ hex: well.value }}
-        onCommit={({ hex }) => dropped.current || hex === undefined || well.commit(hex)}
+      <Picker
+        value={{ hex: well.value, alpha: well.alpha ?? null }}
+        alpha={well.alpha !== undefined}
+        onPreview={writes.preview}
+        onCommit={(change) => dropped.current || writes.commit(change)}
+        onCancel={writes.cancel}
+        ended={lost}
         lists={{ palette: PANEL_SWATCHES }}
         onUndo={() => void execute({ type: 'undo' })}
         onRedo={() => void execute({ type: 'redo' })}

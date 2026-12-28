@@ -14,11 +14,22 @@ export const WHITE: Hsv = Object.freeze({ h: 0, s: 0, v: 1 });
 export const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value));
 
-/** A typed hex text, 3 or 6 digits with or without `#`, as `#rrggbb`; null for another text. */
-export function readHex(text: string): string | null {
-  const digits = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/iu.exec(text.trim())?.[1]?.toLowerCase();
+/** An alpha as the picker writes it: four decimals (V149-P3). */
+export const roundAlpha = (alpha: number): number => Math.round(alpha * 10_000) / 10_000;
+
+/**
+ * A typed hex text, 3, 6 or 8 digits with or without `#`: the colour as `#rrggbb` and, of 8 digits,
+ * the alpha; null for another text.
+ */
+export function readHex(text: string): Readonly<{ hex: string; alpha?: number }> | null {
+  const digits = /^#?([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/iu.exec(text.trim())?.[1];
   if (digits === undefined) return null;
-  return `#${digits.length === 6 ? digits : digits.replace(/./gu, '$&$&')}`;
+  const lower = digits.toLowerCase();
+  if (lower.length === 3) return { hex: `#${lower.replace(/./gu, '$&$&')}` };
+  const hex = `#${lower.slice(0, 6)}`;
+  return lower.length === 6
+    ? { hex }
+    : { hex, alpha: roundAlpha(Number.parseInt(lower.slice(6), 16) / 255) };
 }
 
 /** The channels of `#rrggbb`. */

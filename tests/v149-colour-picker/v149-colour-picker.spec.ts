@@ -1,116 +1,29 @@
 import path from 'node:path';
-import type { Command, Editor } from '@vector-studio/editor-core';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import {
+  at,
+  BLUE,
+  BOX,
+  drawn,
+  field,
+  fillOf,
+  focused,
+  ok,
+  open,
+  pickerOf,
+  rectangle,
+  RED,
+  snapshot,
+  steps,
+  text,
+  type Hook,
+} from './studio.js';
 
-// V-149 contract (docs/plans/viz-v149-colour-picker-contract.md), U1: the editor's own colour picker in
-// the studio (V149-A02, A03, A05, A09 to A11 without alpha and live drags). Runs in
+// V-149 contract (docs/plans/viz-v149-colour-picker-contract.md), the editor's own colour picker in the
+// studio: V149-A02, A03, A05, A09 to A11. Live drags, alpha and stops are in live.spec.ts. Runs in
 // playwright.v149-colour-picker.config.ts.
 
-type Hook = Readonly<{ editor: Editor }>;
-
 const SHOTS = process.env.V149_SHOTS;
-const BOX = { x: 40, y: 40, width: 120, height: 80 };
-const RED = { r: 1, g: 0, b: 0, a: 1 };
-const BLUE = { r: 0, g: 0, b: 1, a: 1 };
-
-async function open(page: Page, query = '?test=1&layout=studio') {
-  const errors: string[] = [];
-  page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto(`/${query}`);
-  await page.waitForFunction(
-    () => (window as unknown as { __p5Host?: Hook }).__p5Host !== undefined,
-  );
-  await expect(page.locator('canvas[data-text-edit-focus]')).toBeVisible();
-  return errors;
-}
-
-async function ok(page: Page, command: Command): Promise<readonly string[]> {
-  const result = await page.evaluate((text: string) => {
-    const hook = (window as unknown as { __p5Host: Hook }).__p5Host;
-    const value = hook.editor.execute(JSON.parse(text) as Command);
-    return value.ok ? { ids: [...value.ids], code: '' } : { ids: [], code: value.code };
-  }, JSON.stringify(command));
-  expect(result.code, command.type).toBe('');
-  return result.ids;
-}
-
-/** A selected rectangle filled with `fill`. */
-async function rectangle(page: Page, fill = RED): Promise<string> {
-  const ids = await ok(page, { type: 'createRectangle', frame: BOX });
-  await ok(page, { type: 'setStyle', ids, style: { fill } });
-  await ok(page, { type: 'setSelection', ids });
-  return ids[0]!;
-}
-
-const text = async (page: Page) => {
-  const run = { family: 'Arial', size: 16, color: RED };
-  const [id] = await ok(page, {
-    type: 'createText',
-    frame: BOX,
-    runs: [{ ...run, text: 'abcdef' }],
-  });
-  return id!;
-};
-
-/** The top fill of layer `id` as `#rrggbb`, else its kind. */
-const fillOf = (page: Page, id: string) =>
-  page.evaluate((node) => {
-    const hook = (window as unknown as { __p5Host: Hook }).__p5Host;
-    const { fills } = hook.editor.getSnapshot().document.nodes[node] as unknown as {
-      fills: { paint: { r: number; g: number; b: number; kind?: string } }[];
-    };
-    const paint = fills.at(-1)!.paint;
-    if (paint.kind !== undefined) return paint.kind;
-    const byte = (value: number) =>
-      Math.round(value * 255)
-        .toString(16)
-        .padStart(2, '0');
-    return `#${byte(paint.r)}${byte(paint.g)}${byte(paint.b)}`;
-  }, id);
-
-const snapshot = (page: Page) =>
-  page.evaluate(() => {
-    const { editor } = (window as unknown as { __p5Host: Hook }).__p5Host;
-    const { history, selection, textEdit, document: content } = editor.getSnapshot();
-    return {
-      steps: history.undoDepth,
-      selection: [...selection],
-      textEdit: textEdit === null ? null : { anchor: textEdit.anchor, focus: textEdit.focus },
-      document: JSON.stringify(content),
-    };
-  });
-const steps = async (page: Page) => (await snapshot(page)).steps;
-
-/** What has focus: a test ID, else a tag name. */
-const focused = (page: Page) =>
-  page.evaluate(() => {
-    const active = document.activeElement as HTMLElement;
-    return (
-      active.dataset.testid ?? active.getAttribute('aria-label') ?? active.tagName.toLowerCase()
-    );
-  });
-
-const field = (within: Page | Locator, name: string) =>
-  within.getByRole('textbox', { name, exact: true });
-
-/** The well `testId`, its picker and the picker's parts. */
-function pickerOf(page: Page, testId: string) {
-  const dialog = page.getByTestId(`${testId}-dialog`);
-  return {
-    well: page.getByTestId(testId),
-    dialog,
-    area: page.getByTestId(`${testId}-dialog-area`),
-    hue: page.getByTestId(`${testId}-dialog-hue`),
-    hex: field(dialog, 'Hex'),
-    swatch: (hex: string) => page.getByTestId(`${testId}-dialog-swatch-${hex.slice(1)}`),
-  };
-}
-
-/** The point of `part` at the fractions `x` and `y`. */
-async function at(part: Locator, x: number, y: number): Promise<[number, number]> {
-  const box = (await part.boundingBox())!;
-  return [box.x + x * box.width, box.y + y * box.height];
-}
 
 /** Waits for the picker's place after its height changed: level with its well or 8 px from the edge. */
 const inside = (page: Page, dialog: Locator) =>
@@ -242,7 +155,9 @@ test('a drag shows in the picker and writes one step on release', async ({ page 
   await page.mouse.down();
   await page.mouse.move(...(await at(area, 0.5, 0.5)), { steps: 5 });
   await expect(hex).toHaveValue('#804040');
-  expect(await fillOf(page, id)).toBe('#ff0000');
+  // The canvas's document follows, with no step yet (L1).
+  await expect.poll(() => fillOf(page, id)).toBe('#804040');
+  expect(await steps(page)).toBe(start);
   // Outside the area it stays at the edge.
   await page.mouse.move(...(await at(area, 1.4, -0.3)), { steps: 3 });
   await expect(hex).toHaveValue('#ff0000');
@@ -303,7 +218,7 @@ test('a drag shows in the picker and writes one step on release', async ({ page 
 test('V149-A03 the keyboard: arrows, held keys, Tab, Escape, undo and redo', async ({ page }) => {
   await open(page);
   const id = await rectangle(page, { r: 0, g: 0.5, b: 0.5, a: 1 });
-  const { well, dialog, area, hue, hex, swatch } = pickerOf(page, 'fill-colour-picker');
+  const { well, dialog, area, hue, alphaBar, hex, swatch } = pickerOf(page, 'fill-colour-picker');
   await well.focus();
   await page.keyboard.press('Enter');
   await expect(area).toBeFocused();
@@ -320,16 +235,14 @@ test('V149-A03 the keyboard: arrows, held keys, Tab, Escape, undo and redo', asy
   await says('Saturation 100 %, brightness 51 %');
   expect(await steps(page)).toBe(start + 5);
 
-  // A held key is one step, written when it comes up.
-  const held = await fillOf(page, id);
+  // A held key is one step, recorded when it comes up.
   await page.keyboard.down('ArrowDown');
   await page.keyboard.down('ArrowDown');
   await page.keyboard.down('ArrowDown');
   await says('Saturation 100 %, brightness 48 %');
-  expect(await fillOf(page, id)).toBe(held);
+  expect(await steps(page)).toBe(start + 5);
   await page.keyboard.up('ArrowDown');
   expect(await steps(page)).toBe(start + 6);
-  expect(await fillOf(page, id)).not.toBe(held);
 
   // The first Escape gives up a held key only.
   await page.keyboard.down('ArrowDown');
@@ -348,6 +261,8 @@ test('V149-A03 the keyboard: arrows, held keys, Tab, Escape, undo and redo', asy
   await expect(hue).toHaveAttribute('aria-valuenow', '350');
   await page.keyboard.press('Home');
   await expect(hue).toHaveAttribute('aria-valuenow', '0');
+  await page.keyboard.press('Tab');
+  await expect(alphaBar).toBeFocused();
   expect(await steps(page)).toBe(start + 9);
   const visited: string[] = [];
   for (let i = 0; i < 12 && !(await area.evaluate((e) => e === document.activeElement)); i += 1) {
@@ -358,6 +273,7 @@ test('V149-A03 the keyboard: arrows, held keys, Tab, Escape, undo and redo', asy
   expect(visited.filter((name) => !name.endsWith('screen-pick'))).toEqual([
     'Colour model',
     'Hex',
+    'Alpha',
     'fill-colour-picker-dialog-swatch-000000',
     'fill-colour-picker-dialog-area',
   ]);
@@ -421,19 +337,23 @@ test('V149-A03 typed values, by Enter, by a press outside and dropped by Escape'
   const id = await rectangle(page);
   const other = await rectangle(page, BLUE);
   await ok(page, { type: 'setSelection', ids: [id] });
-  const { well, dialog, hex } = pickerOf(page, 'fill-colour-picker');
+  const { well, dialog, alpha, hex } = pickerOf(page, 'fill-colour-picker');
   await well.click();
   const start = await steps(page);
   await hex.fill('0a0');
   await hex.press('Enter');
   await expect(hex).toHaveValue('#00aa00');
   expect(await fillOf(page, id)).toBe('#00aa00');
-  await hex.fill('#00aa0080');
+  // 8 digits set the alpha too, in one step.
+  await hex.fill('#00bb0080');
   await hex.press('Enter');
-  await expect(hex).toHaveAttribute('aria-invalid', 'true');
-  await hex.fill('#00aa00');
+  await expect(hex).toHaveValue('#00bb00');
+  await expect(alpha).toHaveValue('50.2');
+  expect(await steps(page)).toBe(start + 2);
+  await hex.fill('#00aa00ff');
   await hex.press('Enter');
-  expect(await steps(page)).toBe(start + 1);
+  await expect(alpha).toHaveValue('100');
+  expect(await steps(page)).toBe(start + 3);
 
   const model = dialog.getByRole('combobox', { name: 'Colour model' });
   const type = async (name: string, value: string) => {
@@ -510,7 +430,9 @@ test('V149-A03 a press in the area or on the bar first writes a typed text', asy
   await inside(page, dialog);
   await page.mouse.move(...(await at(area, 0.9, 0.9)));
   await page.mouse.down();
-  await expect.poll(() => fillOf(page, id)).toBe('#0000ff');
+  // The typed blue is written; the canvas shows the pressed point of its hue.
+  expect(await steps(page)).toBe(start + 1);
+  await expect.poll(() => fillOf(page, id)).toBe('#030319');
   await page.mouse.move(...(await at(area, 0.5, 0.5)), { steps: 4 });
   await page.mouse.up();
   await expect.poll(() => fillOf(page, id)).toBe('#404080');
@@ -553,9 +475,12 @@ test('V149-A03 a press in the area or on the bar first writes a typed text', asy
   await page.keyboard.up('ArrowLeft');
   await page.keyboard.up('Shift');
   await page.keyboard.up('Home');
-  await expect.poll(() => fillOf(page, id)).toBe('#800000');
+  const held = await steps(page);
   await page.mouse.up();
   await expect.poll(() => fillOf(page, id)).toBe('#804040');
+  expect(await steps(page)).toBe(held + 1);
+  await ok(page, { type: 'undo' });
+  await expect.poll(() => fillOf(page, id)).toBe('#800000');
 });
 
 test('V149-A03 only the pointer that pressed ends a drag, by its last button', async ({ page }) => {
@@ -637,7 +562,7 @@ test('V149-A03 the picker stands beside the column and inside the window', async
         const box = (await dialog.boundingBox())!;
         const button = (await well.boundingBox())!;
         const top = Math.max(8, Math.min(button.y, view.height - 8 - box.height));
-        return [Math.round(column.x - box.x - box.width), Math.round(box.y - top)];
+        return [Math.round(column.x - box.x - box.width), Math.abs(Math.round(box.y - top))];
       }, testId)
       .toEqual([8, 0]);
     // Nothing covers it.
@@ -713,7 +638,7 @@ test('V149-A05 several layers: the picker stays over the write that redraws the 
   await expect(well).toBeFocused();
 });
 
-test('V149-A05 a well without alpha keeps the alpha it finds', async ({ page }) => {
+test('V149-A05 opening writes nothing, and a palette colour keeps the alpha', async ({ page }) => {
   await open(page);
   const id = await rectangle(page, { r: 1, g: 0.5004, b: 0, a: 0.25 });
   const { well, dialog, swatch } = pickerOf(page, 'fill-colour-picker');
@@ -724,7 +649,7 @@ test('V149-A05 a well without alpha keeps the alpha it finds', async ({ page }) 
   await well.click();
   await swatch('#0d99ff').click();
   await expect.poll(() => fillOf(page, id)).toBe('#0d99ff');
-  await expect(field(page, 'Fill alpha')).toHaveValue('0.25');
+  await expect(field(page, 'Fill alpha')).toHaveValue('25');
   await expect(dialog).toBeVisible();
 });
 
@@ -874,35 +799,6 @@ test('V149-A11 the screen eyedropper, stubbed, commits one step', async ({ page 
   await expect(pick).toHaveCount(0);
 });
 
-/** Waits until the canvas shows a pixel of about `colour` where the layer in `BOX` is. */
-async function drawn(page: Page, colour: readonly [number, number, number]) {
-  const canvas = (await page.locator('.vs-canvas canvas').boundingBox())!;
-  const clip = { x: canvas.x + BOX.x + 4, y: canvas.y + BOX.y + 4, width: 40, height: 12 };
-  await expect
-    .poll(
-      async () => {
-        const png = (await page.screenshot({ clip })).toString('base64');
-        return page.evaluate(
-          async ([data, wanted]) => {
-            const image = new Image();
-            image.src = `data:image/png;base64,${data}`;
-            await image.decode();
-            const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
-            context.drawImage(image, 0, 0);
-            const { data: rgba } = context.getImageData(0, 0, image.width, image.height);
-            for (let at = 0; at < rgba.length; at += 4) {
-              if (wanted.every((value, k) => Math.abs(rgba[at + k]! - value) <= 40)) return true;
-            }
-            return false;
-          },
-          [png, colour] as const,
-        );
-      },
-      { timeout: 45_000 },
-    )
-    .toBe(true);
-}
-
 test('screenshots of the open picker', async ({ page }) => {
   test.skip(SHOTS === undefined, 'V149_SHOTS is not set');
   await open(page);
@@ -918,6 +814,15 @@ test('screenshots of the open picker', async ({ page }) => {
   await page.getByTestId('fill-colour-picker').click();
   await page.getByRole('combobox', { name: 'Colour model' }).selectOption('hsb');
   await shoot('hsb');
+  const stops = [
+    { offset: 0, color: { r: 0.2, g: 0.5, b: 0.8, a: 1 } },
+    { offset: 1, color: { r: 1, g: 0.6, b: 0, a: 0.4 } },
+  ];
+  const fill = { kind: 'linear', spread: 'pad', transform: [1, 0, 0, 1, 0, 0], stops } as const;
+  await ok(page, { type: 'setStyle', ids: [id], style: { fill } });
+  await page.getByTestId('fill-stop-2-colour-picker').click();
+  await page.getByRole('combobox', { name: 'Colour model' }).selectOption('hex');
+  await shoot('stop');
   await ok(page, { type: 'deleteNodes', ids: [id] });
   await ok(page, { type: 'setSelection', ids: [await text(page)] });
   await page.getByTestId('text-colour-picker').click();

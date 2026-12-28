@@ -176,6 +176,7 @@ import type {
   Editor,
   EditorErrorCode,
   EditorEvent,
+  EditorGesture,
   EditorSnapshot,
   Extension,
   ExtensionSummary,
@@ -440,6 +441,8 @@ type Gesture = {
   accepted: string[];
   /** The composition when this is the text gesture (M6b contract, section 7.1), else null. */
   text: TextGesture | null;
+  /** V149-L0: the gesture of `Editor.beginGesture`, which no tool and no canvas press owns. */
+  host: boolean;
   /** V-34 section 4.1: placement targets of the updates, for the commit's pass. */
   placed: Set<string>;
   /** V78-P2: how the updates mapped absolute children. */
@@ -1394,7 +1397,7 @@ class EditorCore implements Editor {
       get active() {
         return isActive();
       },
-      begin: () => this.beginGesture(),
+      begin: () => this.startGesture(),
       update: (command) => (composing() ? inert() : this.updateGesture(command)),
       replace: (commands) => (composing() ? inert() : this.replaceGesture(commands)),
       edit: (edit) => (composing() ? inert() : this.editGesture(edit)),
@@ -1503,16 +1506,17 @@ class EditorCore implements Editor {
   private extensionTool(registered: RegisteredTool): Tool {
     const control = this.gesture;
     let resetting = false;
-    const own = () => !resetting && this.tool === registered.id;
+    const hosted = () => this.gestureState?.host === true;
+    const own = () => !resetting && this.tool === registered.id && !hosted();
+    const refused = () => failure(hosted() ? 'editor.gesture-active' : 'editor.invalid-command');
     const gesture: ToolGesture = Object.freeze({
       get active() {
         return control.active;
       },
       begin: () => own() && control.begin(),
-      update: (command: DocumentCommand) =>
-        own() ? control.update(command) : failure('editor.invalid-command'),
+      update: (command: DocumentCommand) => (own() ? control.update(command) : refused()),
       replace: (commands: readonly DocumentCommand[]) =>
-        own() ? control.replace(commands) : failure('editor.invalid-command'),
+        own() ? control.replace(commands) : refused(),
       commit: () => {
         if (own()) control.commit();
       },
@@ -1628,10 +1632,14 @@ class EditorCore implements Editor {
    * listener that executes a command never lands inside another command's change.
    */
   execute(command: Command): CommandResult {
-    if (this.holding) return this.run(command);
+    return this.held(() => this.run(command));
+  }
+
+  private held<T>(run: () => T): T {
+    if (this.holding) return run();
     this.holding = true;
     try {
-      return this.run(command);
+      return run();
     } finally {
       if (this.scopeExit !== null) this.syncPathEdit();
       if (this.textScopeExit) this.syncTextEdit();
@@ -2570,7 +2578,8 @@ class EditorCore implements Editor {
         this.pan = null;
         this.spaceHeld = false;
         this.altHeld = false;
-        this.cancelGesture();
+        // V149-L0: the press of a host's gesture is not the canvas's.
+        if (this.gestureState?.host !== true) this.cancelGesture();
         const tool = this.tools.get(this.tool);
         if (tool?.cancelPress !== undefined) tool.cancelPress();
         else tool?.reset();
@@ -3251,7 +3260,29 @@ class EditorCore implements Editor {
     return { ok: true, ids: [] };
   }
 
-  private beginGesture(text: TextGesture | null = null): boolean {
+  /** V149-L0: a gesture for the host's own controls, such as a drag in a panel. */
+  beginGesture(): EditorGesture | null {
+    if (this.pressHeld || !this.startGesture(null, true)) return null;
+    const own = this.gestureState;
+    const isActive = () => this.gestureState === own;
+    return Object.freeze({
+      get active() {
+        return isActive();
+      },
+      update: (command: DocumentCommand) =>
+        isActive()
+          ? this.held(() => this.updateGesture(command))
+          : failure('editor.invalid-command'),
+      commit: () => {
+        if (isActive()) this.held(() => this.commitGesture());
+      },
+      cancel: () => {
+        if (isActive()) this.held(() => this.cancelGesture());
+      },
+    });
+  }
+
+  private startGesture(text: TextGesture | null = null, host = false): boolean {
     if (this.gestureState !== null) return false;
     this.gestureState = {
       base: this.document,
@@ -3262,6 +3293,7 @@ class EditorCore implements Editor {
       pathEdit: this.pathEdit,
       mode: null,
       text,
+      host,
       placed: new Set(),
       starts: new Map(),
       sizes: new Map(),
@@ -3536,7 +3568,7 @@ class EditorCore implements Editor {
    * drag (load and tool switches drop overlay state).
    */
   private interrupt(always = false): void {
-    const active = this.gestureState !== null;
+    const active = this.gestureState?.host === false;
     this.cancelGesture();
     if (active || always) this.tools.get(this.tool)?.reset();
   }
@@ -3559,6 +3591,8 @@ class EditorCore implements Editor {
     if (gesture.updated && this.document !== gesture.base) {
       this.changeDocument(gesture.base, 'gesture-cancel', gesture.touched);
     }
+    // V149-L0: no press of the canvas set the selection or the anchors for this gesture.
+    if (gesture.host) return;
     const tree = documentTree(this.document);
     const kept = gesture.selection.filter((id) => pageOf(tree, id) === this.activePage);
     this.setSelectionState(normalizeSelection(this.document, this.activePage, kept) ?? []);
@@ -3951,7 +3985,7 @@ class EditorCore implements Editor {
   private readonly gradientSupport: GradientSupport = {
     target: () => this.gradientTarget(),
     begin: () => {
-      if (!this.beginGesture()) return false;
+      if (!this.startGesture()) return false;
       this.gestureState!.mode = 'gradient';
       return true;
     },
@@ -3962,7 +3996,7 @@ class EditorCore implements Editor {
     target: () => this.cropTarget(),
     accepts: (node) => this.canDoubleClickCrop(node),
     begin: () => {
-      if (!this.beginGesture()) return false;
+      if (!this.startGesture()) return false;
       this.gestureState!.mode = 'crop';
       return true;
     },
@@ -4361,7 +4395,7 @@ class EditorCore implements Editor {
     if (commands.length === 0) return { ok: true, ids: [] };
     if (commands.length === 1) return this.run(commands[0]!);
     this.interrupt();
-    this.beginGesture();
+    this.startGesture();
     const result = this.replaceGesture(commands);
     if (result.ok) this.commitGesture();
     else this.cancelGesture();
@@ -4646,7 +4680,7 @@ class EditorCore implements Editor {
       const start = Math.min(edit.anchor, edit.focus);
       const end = Math.max(edit.anchor, edit.focus);
       // The open merge is kept in the record: setting `composition` below ends `textMerge`.
-      this.beginGesture({ edit, start, end, merge: this.textMerge });
+      this.startGesture({ edit, start, end, merge: this.textMerge });
       this.setTextEditState({ ...edit, composition: { start, end } });
       return { ok: true, ids: [], consumed: true };
     }

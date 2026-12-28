@@ -59,7 +59,8 @@ export function EffectRowFields({
   disabled = false,
   removable = true,
   owner,
-  run,
+  through,
+  run: send,
 }: {
   nodes: readonly EffectHolder[];
   row: EffectRow;
@@ -68,8 +69,14 @@ export function EffectRowFields({
   /** False for the only effect of a style, which cannot be empty. */
   removable?: boolean;
   owner?: EffectOwner | undefined;
+  /** What `run` gets of a command of these fields; null refuses it. Without it, the command. */
+  through?: ((command: Command) => Command | null) | undefined;
   run: Run;
 }) {
+  const run: Run = (command) => {
+    const own = through === undefined ? command : through(command);
+    return own !== null && send(own);
+  };
   const name = `${owner === undefined ? 'Effect' : `${owner.label} effect`} ${row.index + 1}`;
   const testId = `${prefixOf(owner)}effect-${row.index}`;
   const kinds = kindOptions(row, offered);
@@ -143,7 +150,11 @@ export function EffectRowFields({
               target={place}
               value={colorValue}
               disabled={disabled}
-              commit={setColor}
+              command={(hex) => {
+                const command = effectColorCommand(nodes, row, hex);
+                return command === null || through === undefined ? command : through(command);
+              }}
+              run={send}
             />
           </ColourPair>
           <TextField
