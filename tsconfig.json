@@ -40,6 +40,7 @@
     "apps/next-host/src/v100-distances.tsx",
     "apps/next-host/src/v107-corner-handles.tsx",
     "apps/next-host/src/v131-arc-handles.tsx",
+    "apps/next-host/src/v148-spacing-handles.tsx",
     "apps/next-host/src/v28-handle-cursor.ts",
     "apps/next-host/src/v94-shortcuts.tsx",
     "apps/next-host/src/v98-command-search.tsx",

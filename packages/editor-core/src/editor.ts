@@ -71,6 +71,7 @@ import {
 } from './gradient-edit.js';
 import { arcHandles, arcTarget } from './arc-handles.js';
 import { cornerHandles, cornerTarget } from './corner-handles.js';
+import { spacingHandles, spacingTarget } from './spacing-handles.js';
 import { boundsOf, instanceLayerAt, instanceLayerCorners, isLocked } from './hit-test.js';
 import { stateBooleans } from './boolean-path.js';
 import { BooleanResults } from './boolean-result.js';
@@ -191,6 +192,7 @@ import type {
   QueryResult,
   ReorderOp,
   SnapOverlay,
+  SpacingDrag,
   TextCaret,
   TextEditPending,
   TextEditState,
@@ -298,6 +300,16 @@ export interface ToolContext {
    * The editor clears it when the gesture commits or cancels.
    */
   snap(overlay: SnapOverlay | null): void;
+  /**
+   * Package-internal: sets the `drag` of the `spacingHandles` query (V148-H4); ignored without an
+   * active gesture. The editor clears it when the gesture commits or cancels.
+   */
+  spacing(drag: SpacingDrag | null): void;
+  /**
+   * Package-internal: the document that `command` gives on the pre-gesture document (V148-T2), or
+   * null without an active gesture and when it is refused. It changes nothing.
+   */
+  trial(command: DocumentCommand): DocumentV8 | null;
 }
 
 /**
@@ -1026,6 +1038,8 @@ class EditorCore implements Editor {
   private snap: SnapOverlay | null = null;
   private snapKey = 'null';
   private snapping = true;
+  /** The spacing drag of the select tool (V148-H4), or null. */
+  private spacing: SpacingDrag | null = null;
   /** V-38 contract, V38-C3: the host's rulers and guides, and layout grids. */
   private rulersVisible = false;
   private layoutGridsVisible = true;
@@ -1192,6 +1206,12 @@ class EditorCore implements Editor {
   /** The built-in tools by name, then the extension tools by ID in registration order. */
   readonly tools = new Map<string, Tool>();
   readonly gesture: GestureControl;
+  /** The members of `ToolContext` that show or try something for the active gesture. */
+  private readonly toolState: Pick<ToolContext, 'snap' | 'spacing' | 'trial'> = {
+    snap: (overlay) => this.setSnap(overlay),
+    spacing: (drag) => this.setSpacing(drag),
+    trial: (command) => this.trial(command),
+  };
   /** What extension commands receive: `execute` and `query`, nothing else. */
   private readonly api = extensionApi({
     execute: (command) => this.execute(command),
@@ -2279,6 +2299,16 @@ class EditorCore implements Editor {
               : null;
           return target === null ? null : deepFreeze(cornerHandles(target, zoom));
         }
+        case 'spacingHandles': {
+          // V148-H1: a spacing drag keeps the handles of its own frame, whatever its size.
+          const gesture = this.gestureState;
+          const drag = gesture?.selection[0] === this.selection[0] ? this.spacing : null;
+          const target =
+            this.tool === 'select' && this.outsideEditModes()
+              ? spacingTarget(this.document, this.selection, this.viewport.zoom, drag !== null)
+              : null;
+          return target === null ? null : deepFreeze(spacingHandles(target, drag));
+        }
         case 'arcHandles': {
           const { zoom } = this.viewport;
           const target =
@@ -2572,7 +2602,7 @@ class EditorCore implements Editor {
         execute: (next) => this.execute(next),
         query: (query) => this.query(query),
         gesture: this.gesture,
-        snap: (overlay) => this.setSnap(overlay),
+        ...this.toolState,
       }) ?? false;
     const consumed = this.altKey(event, dragging) || handled;
     // (3) During a gesture only the tool sees events; (4) an unconsumed key-down goes to the
@@ -3404,12 +3434,36 @@ class EditorCore implements Editor {
     this.refresh({ type: 'session', field: 'snap' });
   }
 
+  /** V148-H4: the spacing drag of the active gesture; an equal value raises no event. */
+  private setSpacing(drag: SpacingDrag | null): void {
+    if (drag !== null && this.gestureState === null) return;
+    if (JSON.stringify(drag) === JSON.stringify(this.spacing)) return;
+    this.spacing = drag === null ? null : deepFreeze({ ...drag, sides: [...drag.sides] });
+    this.refresh({ type: 'session', field: 'spacing' });
+  }
+
+  /** V148-T2: what `command` makes of the pre-gesture document, kept apart from the gesture. */
+  private trial(command: DocumentCommand): DocumentV8 | null {
+    const base = this.gestureState?.base;
+    if (base === undefined) return null;
+    const { drawing } = this;
+    this.drawing = [];
+    const result = applyEdit(base, command, {
+      ...this.context(false),
+      activePage: this.basePage(),
+      resizeBase: base,
+    });
+    this.drawing = drawing;
+    return result.ok ? result.document : null;
+  }
+
   private commitGesture(): void {
     try {
       this.commitGestureState();
     } finally {
-      // The overlay ends with the gesture (M2 contract, section 4.2).
+      // The overlay and the spacing drag end with the gesture (M2 section 4.2, V148-H4).
       this.setSnap(null);
+      this.setSpacing(null);
     }
   }
 
@@ -3514,6 +3568,7 @@ class EditorCore implements Editor {
       this.setPathEditState(gesture.pathEdit);
     }
     this.setSnap(null);
+    this.setSpacing(null);
   }
 
   private changeDocument(
@@ -4365,7 +4420,7 @@ class EditorCore implements Editor {
         execute: (next) => this.execute(next),
         query: (query) => this.query(query),
         gesture: this.gesture,
-        snap: (overlay) => this.setSnap(overlay),
+        ...this.toolState,
       });
       return done(false);
     }

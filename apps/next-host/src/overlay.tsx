@@ -9,6 +9,7 @@ import type {
   PathEditOverlay,
   SelectionHandles,
   SnapOverlay,
+  SpacingHandles,
   ToolOverlay,
 } from '@vector-studio/editor-core';
 import { degreesLabel, nodePageCorners } from './m2-geometry';
@@ -19,6 +20,7 @@ import { GradientShapes } from './v91-gradient-handles';
 import { DistanceShapes } from './v100-distances';
 import { CornerHandleShapes } from './v107-corner-handles';
 import { ArcHandleShapes } from './v131-arc-handles';
+import { SpacingHandleShapes, type SpacingPointer } from './v148-spacing-handles';
 import type { TextEditMarkers } from './m6b-text-edit';
 
 // P5-U6: the host's selection and tool overlay (P5 plan, section 4.5). It is drawn in CSS pixels
@@ -44,6 +46,8 @@ import type { TextEditMarkers } from './m6b-text-edit';
 // V-100: the distances to the layer under the pointer while Alt is held, drawn last, above all.
 // V-107: the corner radius handles from the `cornerHandles` query, above the selection's handles.
 // V-131: so are the arc handles from the `arcHandles` query.
+// V-148: the gap and padding handles from the `spacingHandles` query, above the selection outline
+// and below the corner radius handles, while the pointer is over the frame or drags one.
 
 type Props = Readonly<{
   snapshot: EditorSnapshot;
@@ -58,6 +62,8 @@ type Props = Readonly<{
   gradient?: GradientOverlay | null;
   /** The `cornerHandles` query result for `snapshot` (V-107; null without such handles). */
   cornerHandles?: CornerHandles | null;
+  /** The `spacingHandles` query result for `snapshot`, and the pointer that shows them (V-148). */
+  spacing?: Readonly<{ handles: SpacingHandles; pointer: SpacingPointer }> | null;
   /** The `arcHandles` query result for `snapshot` (V-131; null without such handles). */
   arcHandles?: ArcHandles | null;
   /** The `textEditOverlay` query result in CSS px (null outside text edit mode). */
@@ -404,6 +410,7 @@ export function SelectionOverlay({
   imageCrop = null,
   gradient = null,
   cornerHandles = null,
+  spacing = null,
   arcHandles = null,
   textEdit = null,
   textBox = null,
@@ -494,6 +501,15 @@ export function SelectionOverlay({
           stroke="#1e78ff"
         />
       ))}
+      {spacing === null ? null : (
+        <SpacingHandleShapes
+          spacing={spacing.handles}
+          handles={handles}
+          cornerHandles={cornerHandles}
+          pointer={spacing.pointer}
+          camera={snapshot.viewport}
+        />
+      )}
       {cornerHandles === null ? null : (
         <CornerHandleShapes handles={cornerHandles} camera={snapshot.viewport} />
       )}
