@@ -560,6 +560,27 @@ describe('V147-A04 moves and copies between modes (E2, E6)', () => {
     expect(nodeOf(target, 'g').children).toEqual(order);
   });
 
+  it.each([
+    ['is empty', null, [90, 30]],
+    ['holds a layer hidden by hand', {}, [90, 30]],
+    ['holds a layer that a variable hides', bound({ visible: 'hidden' }), [40, 10]],
+  ])('a layer goes in and out of a hugging frame that %s', (_name, refs, size) => {
+    const target = editor([
+      frame('f', 'p1', box(0, 0, 40, 10), refs === null ? [] : ['r'], {
+        autoLayout: autoLayout(),
+        layoutSizing: { horizontal: 'hug', vertical: 'hug' },
+      }),
+      ...(refs === null ? [] : [rect('r', 'f', box(0, 0, 40, 10), { visible: false, ...refs })]),
+      rect('m', 'p1', box(300, 0, 90, 30)),
+    ]);
+    const { gesture } = internalsOf(target);
+    gesture.begin();
+    for (const parent of ['f', 'p1']) expect(gesture.update(move('m', parent)).ok).toBe(true);
+    gesture.commit();
+    // Only where a variable hides a layer does the frame go back to the size it began with.
+    expect(sizeOf(target, 'f')).toEqual(size);
+  });
+
   it('a hugging frame whose layer is hidden still scales', () => {
     const target = editor([
       frame('o', 'p1', box(0, 0, 100, 50), ['f']),
