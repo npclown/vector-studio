@@ -71,3 +71,20 @@ At b28420e8, port 4196, 4 workers, `--trace off`, the usual `M8_N3_BASELINE`, th
 | `test:v122-nested-instances` | 2 passed, 2 FAILED, the same on a repeat |
 
 The failure is again V122-A16 after its Ctrl+V (line 136), once per browser, as in U1's run. V122-A16 is UNVERIFIED in headed Chrome and Edge for this unit too; the rerun on the unlocked PC that U1 owes covers both.
+
+## U3 (instances in the mode of their place), cloud, 2026-12-29 KST
+
+Linux container, no GPU, Node 24.24.0, on main d0883f7b. No control changed, so there is no picture.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| The suites of V-34, V-37, V-54, V-56, V-116, V-12x, V-138, V-147, M6a and M7, before any change and after it | A08 | 2,212 passed before; after it every test passed unchanged but the two of U1 and U2 that pinned the stored layout "until U3", which now hold the new one. The tests of the `computed`, layout, root and measure counts were not edited |
+| The whole unit suite, `vitest run` in two shards | A07, A08, A11, A12 | 11,434 passed, 20 skipped, before one test was added; new: `v147-instances.test.ts` (25), `v147-instances-random.test.ts` (12), `v147-instance-exports.test.ts` (4) |
+| `pnpm run format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | A12 | passed |
+| The suites of A12 in headed Chrome and Edge | A12 | NOT RUN here: no GPU in the container; to be run on the main PC |
+
+The oracle of X1 is `tests/support/v147-instances.ts`: each component is copied once per mode it is shown in, inner ones first, the copy gets the mode by `setNodeVariableMode`, and the instance becomes one of the copy. `v147-instances-random.test.ts` compares 240 random pairs of components, one holding the other, in twelve instances each, with it; and in 30 random sequences of commands, gestures, undo and redo, the editor's cache and scene with fresh ones after every change and an instance with the oracle.
+
+Both parts also ran once with more seeds (1,440 pairs, 150 sequences). The sequences held. Eight of the 1,440 pairs met a difference, none judged a fault of the expansion: in five a layer hidden in an auto layout, or a hugging frame with nothing shown in it, had another box, which the oracle moves while it writes one component after the other; in two the oracle's own document was refused, since a stretched instance of the copy is invalid with its values stored; and in one the fixture itself held a component whose stored height was not that of its content (V-125's stale size). The comparison in the sequences leaves out the boxes of what is hidden for the first reason.
+
+Turning off each of these rules fails a test: the mark of an instance by its mode, the wait of changed values for the end of a gesture, the size of changed words, "only a binding that holds counts", the root's own `visible`, the fallback to the plain result at both places, the check that a kept expansion still shows its mode, and the measure of a nested instance that hugs.

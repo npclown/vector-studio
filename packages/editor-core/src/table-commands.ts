@@ -69,6 +69,7 @@ import {
   type EditContext,
   type EditResult,
 } from './edit-support.js';
+import { runsOfSize } from './shown-modes.js';
 import { MIN_AUTHORED_TEXT_SIZE } from './text.js';
 import { documentTree, pageOf } from './tree.js';
 import type { DocumentCommand, EditorErrorCode } from './types.js';
@@ -398,39 +399,51 @@ function resync(draft: Draft, defaultStroke: DefaultStroke, context: EditContext
 }
 
 /**
- * V138-B-X6: after the variables changed from `before`, a text override that followed the variable
- * its source text is bound to, since its one colour was the variable's value in some mode, and
- * whose colour is no longer one, takes the new value of the first mode it was the value of, or of
- * the active mode where that one was removed.
+ * V138-B-X6, V147-X5: after the variables changed from `before`, a text override that followed a
+ * variable its source text is bound to, since its one colour or font size was the variable's value
+ * in some mode, and whose value is no longer one, takes the new value of the first mode it was the
+ * value of, or of the active mode where that one was removed.
  */
 function carryTextOverrides(draft: Draft, before: VariableSet): void {
   const after = draft.tables.variables;
   if (after === undefined) return;
-  const colours = (set: VariableSet, variable: string) =>
+  const valuesIn = (set: VariableSet, variable: string) =>
     new Map(
       set.modes.flatMap(({ id }) => {
         const value = resolvedVariableValue({ variables: set }, variable, id);
-        return typeof value === 'object' ? [[id, value] as const] : [];
+        return value === undefined ? [] : [[id, value] as const];
       }),
     );
-  const carried = (override: TextOverride, variable: string): TextOverride => {
+  const carried = (
+    override: TextOverride,
+    source: TextNodeV8,
+    key: 'text' | 'fontSize',
+    variable: string,
+  ): TextOverride => {
     const { runs } = override;
-    const shows = (value: Color) => runs.every(({ color }) => sameBindingValue(color, value));
-    const [mode] = [...colours(before, variable)].find(([, value]) => shows(value)) ?? [];
+    const shows = (value: VariableValue) =>
+      runs.every(({ color, size }) => sameBindingValue(key === 'text' ? color : size, value));
+    const [mode] = [...valuesIn(before, variable)].find(([, value]) => shows(value)) ?? [];
     if (mode === undefined) return override;
-    const next = colours(after, variable);
+    const next = valuesIn(after, variable);
     if ([...next.values()].some(shows)) return override;
     const value = next.get(mode) ?? next.get(after.mode);
-    return value === undefined ? override : { runs: recolourRuns(runs, value) };
+    if (typeof value === 'number') return { runs: runsOfSize(runs, source, value) };
+    return typeof value === 'object' ? { runs: recolourRuns(runs, value) } : override;
   };
   for (const id of draft.nodeIds()) {
     const instance = draft.node(id)!;
     if (instance.type !== 'instance') continue;
     let changed = false;
     const overrides = Object.entries(instance.textOverrides).map(([key, override]) => {
-      const ref = draft.node(splitOverridePath(key).at(-1)!)?.bindings?.text;
-      if (ref === undefined || !('variable' in ref)) return [key, override] as const;
-      const next = carried(override, ref.variable);
+      const source = draft.node(splitOverridePath(key).at(-1)!);
+      if (source?.type !== 'text') return [key, override] as const;
+      let next = override;
+      for (const field of ['text', 'fontSize'] as const) {
+        const ref = source.bindings?.[field];
+        if (ref === undefined || !('variable' in ref)) continue;
+        next = carried(next, source, field, ref.variable);
+      }
       changed ||= next !== override;
       return [key, next] as const;
     });

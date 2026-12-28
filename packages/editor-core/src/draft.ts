@@ -70,7 +70,7 @@ import type { ExpansionCache } from './expansion.js';
 import { imageKeys } from './fills.js';
 import { rotatedBounds } from './geometry.js';
 import { deepFreeze } from './freeze.js';
-import { InstanceSizes } from './instance-sizes.js';
+import { InstanceSizes, type LayoutSizes } from './instance-sizes.js';
 import {
   addWrite,
   dropWrite,
@@ -216,7 +216,7 @@ export class Draft implements WritableTree {
   expansions: ExpansionCache | undefined;
 
   /** The sizes of the instances that hug, once `finish` has a cache to measure with (V125-H2). */
-  sizes: InstanceSizes | undefined;
+  sizes: LayoutSizes | undefined;
 
   /** V-39: the colour styles, text styles (V-81) and variables, carried over and replaceable. */
   private tableState: BindingTables;
@@ -533,6 +533,7 @@ export class Draft implements WritableTree {
           page: (id) => this.page(id),
           base: this.base,
           touched: this.touched,
+          variables: this.tableState.variables,
           all: () => this.nodes.values(),
           state: () => (this.checkFields() === null ? this.document() : null),
         },
@@ -555,6 +556,36 @@ export class Draft implements WritableTree {
       if (rejected !== null) return fail(rejected.code, nodePath(id, rejected.path));
     }
     return this.finishImages();
+  }
+
+  /**
+   * V147-X1: writes the values of a pass and lays out what they change, as `finish` does, for a
+   * component as an instance shows it; `sizes` measures the instances in it. Without `layout` each
+   * text keeps its box and `onUnmeasured` is called. No binding ends. Null, or why it is invalid.
+   */
+  layOut(
+    writes: LayoutWrites,
+    sizes: LayoutSizes,
+    check: CustomCheck,
+    layout: TextLayouter | undefined,
+    onUnmeasured: () => void,
+  ): Failure | null {
+    this.finishing = true;
+    this.sizes = sizes;
+    this.writeValues(writes);
+    if (layout !== undefined) {
+      const text = this.refitText(layout);
+      if (text !== null) return text;
+    } else if (this.textRefits.size > 0) onUnmeasured();
+    this.refit(this.base, true, layout, undefined, onUnmeasured);
+    const changed = [...this.unchecked];
+    const invalid = this.checkFields();
+    if (invalid !== null) return invalid;
+    for (const id of changed) {
+      const rejected = check(deepFreeze(this.nodes.get(id)!));
+      if (rejected !== null) return fail(rejected.code, nodePath(id, rejected.path));
+    }
+    return null;
   }
 
   /** Holds the nodes set from derived values to the model's field rules. */
@@ -1148,6 +1179,7 @@ export class Draft implements WritableTree {
     groups: boolean,
     measure: TextLayouter | undefined,
     origin: GestureOrigin | undefined,
+    onUnmeasured?: () => void,
   ): void {
     // The nodes the command changed, in the state it left them, before the follow pass (V147-E2).
     const commanded = new Map([...this.touched].map((id) => [id, this.asCommanded(id)]));
@@ -1244,6 +1276,7 @@ export class Draft implements WritableTree {
       laidOut,
       hugs,
       onLayout: () => this.countLayout(),
+      ...(onUnmeasured === undefined ? {} : { onUnmeasured }),
       ...(sizes === undefined ? {} : { hugSize: (node: InstanceNodeV8) => sizes.inline(node) }),
     };
     const pass = () => {
@@ -1282,7 +1315,7 @@ export class Draft implements WritableTree {
         }
         pass();
       };
-      const marked = sizes.marked(before, groups);
+      const marked = sizes.marked(before, groups, placementBase.variables);
       if (marked.size > 0) {
         for (const step of sizes.steps(marked)) measureStep(step, 0);
         // The instances of a component that the first round changed; a gesture leaves them, as

@@ -451,8 +451,8 @@ describe('V147-A02 refusals change nothing (E3)', () => {
   });
 });
 
-describe('V147-A02 instances until U3', () => {
-  it('show the stored layout with the paints of their place', () => {
+describe('V147-A07 instances', () => {
+  it('show the layout and the paints of their place', () => {
     const red = { r: 1, g: 0, b: 0, a: 1 };
     const blue = { r: 0, g: 0, b: 1, a: 1 };
     const tables = {
@@ -479,9 +479,10 @@ describe('V147-A02 instances until U3', () => {
     ok(target, { type: 'detachInstances', ids: ['i'] });
     expect(doc(target).nodes.s).toBe(before);
     const [a, b] = nodeOf(target, nodeOf(target, 'f').children![0]!).children!;
-    expect(boxOf(target, a!)).toEqual([0, 0, 40, 10]);
-    expect(boxOf(target, b!)).toEqual([44, 0, 10, 10]);
+    expect(boxOf(target, a!)).toEqual([0, 0, 80, 10]);
+    expect(boxOf(target, b!)).toEqual([96, 0, 10, 10]);
     expect(nodeOf(target, a!)).toMatchObject({ fills: [{ paint: blue }] });
+    expect(refsOf(target, a!)).toEqual(['fill', 'width']);
   });
 
   it('a resized one of a plain component keeps a bound width below a frame (S3)', () => {

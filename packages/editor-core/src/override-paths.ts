@@ -24,7 +24,14 @@ import {
   sortedValues,
   type BoundFields,
 } from './component-properties.js';
-import { documentModes, followedRuns, ownMode, rootMode, shownNode } from './shown-modes.js';
+import {
+  documentModes,
+  followedRuns,
+  followedSizes,
+  ownMode,
+  rootMode,
+  shownLayer,
+} from './shown-modes.js';
 import { overrideNeeds } from './strokes.js';
 
 // Overrides that reach into nested instances (V-122 contract, sections 3 and 5). An instance's
@@ -227,7 +234,7 @@ export function foldInto(
 
 /** A layer that an override key names. */
 export type Layer = Readonly<{
-  /** With the values of its place mode (V138-B-X1). */
+  /** With the values of its place mode (V138-B-X1, V147-X1), but for its box and its layout. */
   node: NodeV8;
   /** Whether it is the component itself that the instance above it shows. */
   root: boolean;
@@ -235,7 +242,7 @@ export type Layer = Readonly<{
   holder: InstanceNodeV8;
   /** What that instance's property values set on the layer (V122-P4). */
   bound: BoundFields | null;
-  /** Runs stored as an override of the layer, as they show in its place mode (V138-B-X6). */
+  /** Runs stored as an override of the layer, as they show in its place mode (V138-B-X6, V147-X5). */
   followed(runs: TextOverride['runs']): TextOverride['runs'];
 }>;
 
@@ -280,13 +287,14 @@ export function layerAt(
       place = layerMode(nodeAt, holder.symbol, stored, root);
     }
     const mode = place;
-    const node = shownNode(stored, variables, mode);
+    const node = shownLayer(stored, variables, mode);
     const bound: BoundFields | null =
       holder.properties === undefined
         ? null
         : boundFields(definitionsOf(nodeAt, holder.symbol), holder.properties, node);
     if (index === ids.length - 1) {
-      const followed = (runs: TextOverride['runs']) => followedRuns(runs, stored, variables, mode);
+      const followed = (runs: TextOverride['runs']) =>
+        followedSizes(followedRuns(runs, stored, variables, mode), stored, variables, mode);
       return { node, root: id === holder.symbol, holder, bound, followed };
     }
     if (node.type !== 'instance') return null;
