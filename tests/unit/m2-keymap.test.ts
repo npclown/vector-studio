@@ -256,7 +256,7 @@ describe('M2-A11 default bindings run their actions through input', () => {
     // copy and paste style, V-70 strikethrough
     // and the bullet list, V-75 outline stroke, V-93 the parent, sibling and release-Tab keys,
     // V-94 align, rename, frame selection, swap and the shortcut list, V-108 the scale tool,
-    // V-112 the numbered list.
+    // V-112 the numbered list, V-145 the hand tool, distribute, create component and text size.
     expect(chords).toEqual([
       '-',
       '=',
@@ -267,6 +267,8 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'Alt+KeyV',
       'Alt+KeyW',
       'Alt+Shift+KeyA',
+      'Alt+Shift+KeyH',
+      'Alt+Shift+KeyV',
       'ArrowDown',
       'ArrowLeft',
       'ArrowRight',
@@ -276,6 +278,7 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'Ctrl+Alt+KeyC',
       'Ctrl+Alt+KeyG',
       'Ctrl+Alt+KeyI',
+      'Ctrl+Alt+KeyK',
       'Ctrl+Alt+KeyM',
       'Ctrl+Alt+KeyO',
       'Ctrl+Alt+KeyS',
@@ -295,7 +298,10 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'Ctrl+Shift+$',
       'Ctrl+Shift+&',
       'Ctrl+Shift+*',
+      'Ctrl+Shift+<',
+      'Ctrl+Shift+>',
       'Ctrl+Shift+?',
+      'Ctrl+Shift+Comma',
       'Ctrl+Shift+Digit7',
       'Ctrl+Shift+Digit8',
       'Ctrl+Shift+KeyG',
@@ -303,6 +309,7 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'Ctrl+Shift+KeyL',
       'Ctrl+Shift+KeyX',
       'Ctrl+Shift+KeyZ',
+      'Ctrl+Shift+Period',
       'Ctrl+Shift+Slash',
       'Ctrl+Shift+{',
       'Ctrl+Shift+}',
@@ -324,6 +331,7 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'Escape',
       'F2',
       'KeyF',
+      'KeyH',
       'KeyI',
       'KeyK',
       'KeyL',
@@ -824,6 +832,7 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
       check: tool('select'),
     },
     { chord: 'K', key: 'k', check: tool('scale') },
+    { chord: 'H', key: 'h', check: tool('hand') },
     { chord: 'R', key: 'r', check: tool('rectangle') },
     { chord: 'O', key: 'o', check: tool('ellipse') },
     { chord: 'L', key: 'l', check: tool('line') },
@@ -1184,6 +1193,44 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
       modifiers: mods('alt'),
       before: (s) => ok(s.target, { type: 'setSelection', ids: [s.b, s.c] }),
       check: (s) => expect(frameOf(s.target, s.b)).toMatchObject(at),
+    })),
+    // V-145 contract, section 3 (tests/unit/v145-keys.test.ts has the rest). a, b and c of 10 at
+    // 0, 20 and 80, or down at 0, 5 and 80: b goes to 40.
+    ...(
+      [
+        ['H', 'x', 20],
+        ['V', 'y', 5],
+      ] as const
+    ).map(([key, axis, at]): Case => ({
+      chord: `Alt+Shift+${key}`,
+      key,
+      modifiers: mods('alt', 'shift'),
+      before: (s) => {
+        const frames = [s.a, s.b, s.c].map((id, i) => ({
+          id,
+          frame: { x: 0, y: 0, width: 10, height: 10, [axis]: [0, at, 80][i]! },
+        }));
+        ok(s.target, { type: 'setFrames', frames });
+        ok(s.target, { type: 'setSelection', ids: [s.a, s.b, s.c] });
+      },
+      check: (s) => expect(frameOf(s.target, s.b)?.[axis]).toBe(40),
+    })),
+    {
+      chord: 'Mod+Alt+K',
+      key: 'k',
+      modifiers: mods('ctrl', 'alt'),
+      result: () => ({ ok: true, ids: ['n6'], consumed: true }),
+      check: (s) => {
+        expect(s.target.query({ type: 'node', id: 'n6' })?.type).toBe('symbol');
+        expect(s.target.query({ type: 'selection' })).toEqual(['n6']);
+      },
+    },
+    // Without a text nothing to do.
+    ...['>', 'Period', '<', 'Comma'].map((key): Case => ({
+      chord: `Mod+Shift+${key}`,
+      key,
+      modifiers: mods('ctrl', 'shift'),
+      check: order(['a', 'b', 'c']),
     })),
     { chord: 'F2', key: 'F2', check: order(['a', 'b', 'c']) },
     {

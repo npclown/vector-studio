@@ -249,7 +249,7 @@ describe('M8-A10 layer rows (M8-L3)', () => {
         testId: `layer-${s}`,
         name: target.getSnapshot().document.nodes[s]!.name,
         type: 'symbol',
-        typeName: 'symbol',
+        typeName: 'component',
         depth: 0,
         expandable: true,
         expanded: false,
@@ -529,7 +529,7 @@ describe('M8-A10 PageList and LayerTree markup (M8-L2 to L4)', () => {
     expect(html).toContain(`aria-expanded="false" aria-label="expand"`);
     expect(html).toContain('<span>instance</span>');
     expect(html).toContain('<span>group</span>');
-    expect(html).toContain('<span>symbol</span>');
+    expect(html).toContain('<span>component</span>');
     // The hidden symbol is dimmed and offers "show".
     expect(html).toMatch(
       new RegExp(`data-testid="layer-visible-${s}"[^>]*>.*?show</span></button>`, 'u'),

@@ -16,6 +16,7 @@ import type {
 export const BUILT_IN_TOOLS: readonly ToolName[] = Object.freeze([
   'select',
   'scale',
+  'hand',
   'rectangle',
   'ellipse',
   'polygon',
@@ -33,11 +34,11 @@ export function toolbarTools(extensions: readonly ExtensionSummary[]): readonly 
 }
 
 /**
- * The tools of the M8 row 1: `toolbarTools` without `scale` (V108-U1), since the row has no room
- * for another built-in tool (see `TOOL_LABELS`). The studio toolbar lists every tool.
+ * The tools of the M8 row 1: `toolbarTools` without `scale` (V108-U1) and `hand` (V145-T2), since the row has
+ * no room for another built-in tool (see `TOOL_LABELS`). The studio toolbar lists every tool.
  */
 export function rowTools(extensions: readonly ExtensionSummary[]): readonly ToolId[] {
-  return toolbarTools(extensions).filter((tool) => tool !== 'scale');
+  return toolbarTools(extensions).filter((tool) => tool !== 'scale' && tool !== 'hand');
 }
 
 /**
@@ -161,7 +162,7 @@ export function zoomLabel(zoom: number): string {
 }
 
 /**
- * Row 2's symbol buttons (M7 contract, section 5), with next-host's enable rules: symbol (one or
+ * Row 2's component buttons (M7 contract, section 5), with next-host's enable rules: component (one or
  * more selected), instance (exactly one symbol) and detach (one or more, all instances). The new
  * source or instance becomes the selection; a detach keeps it.
  *
@@ -176,7 +177,7 @@ export function symbolActions(
   return [
     action(
       'create-symbol',
-      'symbol',
+      'component',
       some ? { type: 'createSymbol', ids: selection } : null,
       'result',
     ),

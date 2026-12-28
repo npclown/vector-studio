@@ -503,7 +503,7 @@ describe('V98-A04 the list', () => {
     const target = editorOf([]);
     const entries = entriesOf(target);
     expect(entry(entries, 'align-left').shortcut).toBe('Alt+A');
-    expect(entry(entries, 'distribute-horizontal').shortcut).toBeNull();
+    expect(entry(entries, 'distribute-horizontal').shortcut).toBe('Alt+Shift+H');
     expect(entry(entries, 'setTool-polygon').shortcut).toBeNull();
     expect(entry(entries, 'copy').shortcut).toBe('Ctrl+C');
     expect(entry(entries, 'showShortcuts').shortcut).toBe('Ctrl+Shift+/');
@@ -588,7 +588,7 @@ describe('V98-A04 the list', () => {
     expect(runIn(target, entry(entriesOf(target), 'setSnapping'))).toEqual(nothing);
     expect(target.getSnapshot().snapping).toBe(true);
     expect(entry(entriesOf(target), 'create-symbol')).toMatchObject({
-      label: 'Create symbol',
+      label: 'Create component',
       group: 'Components',
       disabled: true,
     });
@@ -709,6 +709,8 @@ describe('V98-A06 search', () => {
       'Text',
       // V-106: a name that holds the word comes before the matches by group.
       'Select same text properties',
+      'Increase text size',
+      'Decrease text size',
       'Bold',
       'Italic',
       'Underline',
@@ -721,7 +723,7 @@ describe('V98-A06 search', () => {
     expect(labels('rectangle tool')).toEqual(['Rectangle']);
     expect(labels('component')).toEqual([
       'Select same component',
-      'Create symbol',
+      'Create component',
       'Create instance',
       'Detach instance',
     ]);

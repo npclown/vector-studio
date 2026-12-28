@@ -21,7 +21,7 @@ import {
   type MouseEvent,
 } from 'react';
 import { booleanSign } from './boolean-model.js';
-import { cycleNotice } from './component-model.js';
+import { componentNotice } from './component-model.js';
 import { ContextMenuView, refusalText, runItem } from './context-menu.js';
 import { layerMenuItems, type ContextMenuItem } from './context-menu-model.js';
 import {
@@ -112,7 +112,7 @@ function useRefusal(): [
     refusal,
     (result, notice) =>
       setRefusal(
-        result !== null && !result.ok ? (notice ?? cycleNotice(result) ?? result.code) : null,
+        result !== null && !result.ok ? (notice ?? componentNotice(result) ?? result.code) : null,
       ),
   ];
 }

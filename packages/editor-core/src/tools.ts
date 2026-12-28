@@ -43,6 +43,7 @@ import {
   selectionTarget,
   targetChain,
   type CustomGeometry,
+  isLocked,
 } from './hit-test.js';
 import {
   cropCommand,
@@ -1644,6 +1645,11 @@ export function createSelectTool(
     }
     if (!scales && node !== undefined && crop?.accepts(node) === true) {
       return context.execute({ type: 'enterImageCrop', id: target }).ok;
+    }
+    // V145-P4: the points of a shape are edited as a path's.
+    if (node?.type === 'rectangle' || node?.type === 'ellipse') {
+      if (isLocked(document, target)) return false;
+      return context.execute({ type: 'enterPathEdit', id: target }).ok;
     }
     if (!isContainer(node)) return false;
     const next =

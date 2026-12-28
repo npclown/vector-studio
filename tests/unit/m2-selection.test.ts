@@ -316,12 +316,12 @@ describe('M2-A09 frame entry by double-click', () => {
     expect(doubleclick(target, P.gga)).toEqual(consumed);
     expect(scope(target)).toBe('gg');
     expect(selection(target)).toEqual(['gga']);
-    // A leaf target does nothing (path editing is M3).
+    // A leaf target enters no scope; a rectangle's points are edited (V145-P4).
     events.length = 0;
-    expect(doubleclick(target, P.gga)).toEqual(unconsumed);
+    expect(doubleclick(target, P.gga)).toEqual(consumed);
     expect(scope(target)).toBe('gg');
     expect(selection(target)).toEqual(['gga']);
-    expect(events).toEqual([]);
+    expect(events).toEqual(['document:command', 'pathEdit']);
   });
 
   it('follows the browser sequence: two clicks select the target, the double-click enters', () => {
@@ -377,10 +377,11 @@ describe('M2-A09 frame entry by double-click', () => {
     expect(scope(second)).toBeNull();
   });
 
-  it('a top-level frame’s leaf child is a leaf target: nothing happens', () => {
+  it('a top-level frame’s leaf child is a leaf target: no scope is entered', () => {
     const target = setup();
-    expect(doubleclick(target, P.fa)).toEqual(unconsumed);
+    expect(doubleclick(target, P.fa)).toEqual(consumed);
     expect(scope(target)).toBeNull();
+    expect(target.query({ type: 'pathEdit' })?.id).toBe('fa');
   });
 
   it('a nested frame: its child is selected, its own background gives an empty selection', () => {
@@ -512,7 +513,8 @@ describe('M2-A09 Escape and Enter', () => {
     expect(scope(target)).toBe('g');
     expect(selection(target)).toEqual(['ga', 'gg']);
     expect(events).toEqual(['scope', 'selection']);
-    // Two selected nodes, a leaf or nothing: a consumed no-op.
+    // Two selected nodes, a locked leaf or nothing: a consumed no-op.
+    ok(target, { type: 'setLayerState', ids: ['ga'], locked: true });
     events.length = 0;
     expect(key(target, 'Enter')).toEqual(consumed);
     select(target, ['ga']);

@@ -250,7 +250,7 @@ describe('createSymbol (M7-A07)', () => {
     expect(text(target)).toBe(serializeDocument(before));
   });
 
-  it('wraps siblings as groupNodes does: bounds, paint index, page placement, Symbol, no style', () => {
+  it('wraps siblings as groupNodes does: bounds, paint index, page placement, Component, no style', () => {
     const value: Json = {
       schemaVersion: 6,
       id: 'doc',
@@ -272,7 +272,7 @@ describe('createSymbol (M7-A07)', () => {
     expect(drawn()).toBe(1);
     const symbol = {
       id: 'n1',
-      name: 'Symbol',
+      name: 'Component',
       parent: 'p',
       frame: { x: 10, y: 0, width: 50, height: 60 },
       rotation: 0,
@@ -324,7 +324,7 @@ describe('createSymbol (M7-A07)', () => {
         {
           n2: {
             id: 'n2',
-            name: 'Symbol',
+            name: 'Component',
             parent: 'p',
             frame: { x: 10, y: 19.5, width: 100, height: 1 },
             rotation: 0,

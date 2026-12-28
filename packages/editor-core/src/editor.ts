@@ -6,6 +6,7 @@ import type {
 import {
   DOCUMENT_ERROR_CODES,
   MAX_TEXT_LENGTH,
+  MAX_TEXT_SIZE,
   isValidId,
   TEXT_STYLE_KEYS,
   textStyleKeyOn,
@@ -94,7 +95,7 @@ import {
   validateLayer,
   type CanonicalBinding,
 } from './keymap.js';
-import { canAlign } from './arrange.js';
+import { canAlign, canDistribute, copyOffset } from './arrange.js';
 import { takesSwap } from './swap-command.js';
 import { SceneProjector, fillOutline, type EffectProjection } from './projector.js';
 import {
@@ -480,6 +481,7 @@ const DOCUMENT_COMMANDS = new Set([
   'setFrames',
   'setNodeProps',
   'setNodeShape',
+  'convertToPath',
   'setLayerState',
   'setStyle',
   'pasteStyle',
@@ -609,6 +611,8 @@ const LAYER_ACTIONS: ReadonlySet<string> = new Set([
   'swapFillStroke',
   // V129-L4.
   'flatten',
+  // V145-K1.
+  'createComponent',
 ]);
 
 /** The actions a key repeat does not run again; it is consumed. */
@@ -628,6 +632,9 @@ const ONCE_PER_PRESS: ReadonlySet<string> = new Set([
   'showShortcuts',
   // V98-E1.
   'showCommands',
+  // V145-K1; a held Enter would open and close a shape's points in turn (P4).
+  'createComponent',
+  'enterScope',
 ]);
 
 /**
@@ -689,6 +696,7 @@ const ERROR_CODES: ReadonlySet<string> = new Set<EditorErrorCode>([
   'editor.invalid-clipboard',
   'editor.unsupported-clipboard',
   'editor.not-a-path',
+  'editor.not-a-shape',
   'editor.invalid-path-ref',
   'editor.too-few-anchors',
   'editor.empty-path',
@@ -1059,6 +1067,13 @@ class EditorCore implements Editor {
    * tool is `select`; every change that breaks either ends it.
    */
   private pathEdit: PathEditState | null = null;
+  /**
+   * V145-P3: the step that made a path of the shape whose points path edit mode shows, with the
+   * redo steps it dropped, while nothing has changed the path since; null otherwise.
+   */
+  private conversion: Readonly<{ entry: HistoryEntry; redo: HistoryEntry[] }> | null = null;
+  /** V145-D1: the originals and copies of the last duplicate while the copies are selected. */
+  private lastCopy: readonly (readonly [original: string, copy: string])[] | null = null;
   /** Crop mode (V-83 contract, V83-E3), or null. */
   private imageCrop: ImageCropState | null = null;
   /** Gradient edit mode (V-91 contract, V91-E1), or null. */
@@ -1287,6 +1302,8 @@ class EditorCore implements Editor {
         this.booleans,
       ),
     );
+    // V145-T1: `dispatch` pans with its drag, as with Space held; nothing else is its own.
+    this.tools.set('hand', { input: () => false, reset: () => undefined, overlay: () => null });
     const draw = {
       returnToSelect: options.returnToSelect === true,
       adoptIntoFrames: options.adoptIntoFrames === true,
@@ -1676,6 +1693,7 @@ class EditorCore implements Editor {
       this.undoStack.push(entry);
       this.redoStack = [];
       this.changeDocument(result.document, 'command', result.touched);
+      if (result.copies !== undefined) this.lastCopy = result.copies;
       // V35-C4: a group with a blend mode other than `passThrough` loses it on ungroup.
       if (command.type === 'ungroupNodes') {
         const group = base.nodes[command.id];
@@ -1704,6 +1722,11 @@ class EditorCore implements Editor {
           );
         }
         this.interrupt();
+        // V145-P3: undo in an untouched conversion takes that back, and nothing before it.
+        if (command.type === 'undo' && this.untouchedConversion()) {
+          this.setPathEditState(null);
+          return { ok: true, ids: [] };
+        }
         const entry = from.pop()!;
         to.push(entry);
         // The step's IDs now name other nodes, or none (section 6, rule (1)).
@@ -1954,7 +1977,13 @@ class EditorCore implements Editor {
         if (node === undefined || pageOf(documentTree(base), id) !== this.basePage()) {
           return failure('editor.unknown-node');
         }
-        if (node.type !== 'path') return failure('editor.not-a-path');
+        const shape = node.type === 'rectangle' || node.type === 'ellipse';
+        if (node.type !== 'path' && !shape) return failure('editor.not-a-path');
+        if (shape) {
+          // V145-P3: checked before anything changes.
+          const trial = applyEdit(base, { type: 'convertToPath', id }, this.baseContext());
+          if (!trial.ok) return trial;
+        }
         if (this.pathEdit?.id === id) {
           // Entering the edited path again cancels an exit a scope change deferred.
           if (this.scopeExit === id) this.scopeExit = null;
@@ -1964,6 +1993,14 @@ class EditorCore implements Editor {
         if (this.tool !== 'select') this.run({ type: 'setTool', tool: 'select' });
         this.endImageCrop();
         this.endGradientEdit();
+        // V145-P3: an untouched conversion of another shape is taken back first.
+        if (this.conversion !== null) this.setPathEditState(null);
+        if (shape) {
+          const redo = this.redoStack;
+          const result = this.run({ type: 'convertToPath', id });
+          if (!result.ok) return result;
+          this.conversion = { entry: this.undoStack.at(-1)!, redo };
+        }
         // Set first, so the selection change to `[id]` keeps it; the event follows the
         // selection's (section 4).
         this.pathEdit = deepFreeze({ id, anchors: [] });
@@ -2470,7 +2507,8 @@ class EditorCore implements Editor {
         if (this.pan !== null) return done(true);
         const button = event.button ?? 0;
         // Space pressed during a tool gesture starts no pan until that gesture ends.
-        if (this.gestureState === null && (button === 1 || (button === 0 && this.spaceHeld))) {
+        const grabs = button === 1 || (button === 0 && (this.spaceHeld || this.tool === 'hand'));
+        if (this.gestureState === null && grabs) {
           this.pan = { grab: event.point };
           return done(true);
         }
@@ -2749,6 +2787,10 @@ class EditorCore implements Editor {
         if (node !== undefined && this.canDoubleClickCrop(node)) {
           return this.run({ type: 'enterImageCrop', id: node.id });
         }
+        // V145-P4: one selected rectangle or ellipse enters path edit mode.
+        if (node?.type === 'rectangle' || node?.type === 'ellipse') {
+          return this.run({ type: 'enterPathEdit', id: node.id });
+        }
         if (!isContainer(node)) return nothing;
         this.run({ type: 'setScope', id: node.id });
         return this.run({ type: 'setSelection', ids: node.children });
@@ -2853,7 +2895,8 @@ class EditorCore implements Editor {
       }
       case 'duplicate': {
         if (selection.length === 0) return nothing;
-        const offset = (binding.args as { offset?: PagePoint } | undefined)?.offset;
+        const offset =
+          (binding.args as { offset?: PagePoint } | undefined)?.offset ?? this.repeatOffset();
         const result = this.run({
           type: 'duplicateNodes',
           ids: selection,
@@ -2894,6 +2937,14 @@ class EditorCore implements Editor {
           type: 'shiftTextListLevel',
           by: (binding.args as { by: 1 | -1 }).by,
         });
+      case 'stepTextSize':
+        return this.stepTextSize((binding.args as { by: 1 | -1 }).by);
+      case 'createComponent': {
+        // V145-K1: as the toolbar's button, the new component becomes the selection.
+        const result = this.run({ type: 'createSymbol', ids: selection });
+        if (result.ok) this.run({ type: 'setSelection', ids: result.ids });
+        return result;
+      }
       case 'toggleVisible': {
         // V31-E5: hide all when any selected node is visible, else show all; one step.
         if (selection.length === 0) return nothing;
@@ -2912,7 +2963,8 @@ class EditorCore implements Editor {
         return this.run({ type: 'alignNodes', ids: selection, edge });
       }
       case 'distribute': {
-        if (selection.length === 0) return nothing;
+        // V145-K2: as the property panel's button.
+        if (!canDistribute(this.document, selection)) return nothing;
         const { axis } = binding.args as { axis: DistributeAxis };
         return this.run({ type: 'distributeNodes', ids: selection, axis });
       }
@@ -2958,6 +3010,23 @@ class EditorCore implements Editor {
         return this.run(binding.args === undefined ? command : { ...command, args: binding.args });
       }
     }
+  }
+
+  /** Whether the selection is exactly the copies that `lastCopy` holds. */
+  private copiesSelected(): boolean {
+    const copies = new Set(this.lastCopy?.map(([, copy]) => copy));
+    return copies.size === this.selection.length && this.selection.every((id) => copies.has(id));
+  }
+
+  /** V145-D1: a selection of anything but the last copies forgets them. */
+  private syncLastCopy(): void {
+    if (this.lastCopy !== null && !this.copiesSelected()) this.lastCopy = null;
+  }
+
+  /** V145-D2: the offset that repeats the last copy's move, or undefined to copy in place. */
+  private repeatOffset(): PagePoint | undefined {
+    if (this.lastCopy === null || !this.copiesSelected()) return undefined;
+    return copyOffset(this.document, this.activePage, this.lastCopy) ?? undefined;
   }
 
   /**
@@ -3205,6 +3274,7 @@ class EditorCore implements Editor {
     let page = this.basePage();
     const touched = new Set<string>();
     const created: string[] = [];
+    let copies: typeof this.lastCopy = null;
     const indexed = new Map<string, boolean>();
     for (const [index, command] of (commands as readonly DocumentCommand[]).entries()) {
       if (typeof command !== 'object' || command === null) {
@@ -3227,6 +3297,7 @@ class EditorCore implements Editor {
       collectLayoutMarks(gesture, result);
       result.indexed?.forEach(([id, keep]) => indexed.set(id, keep));
       created.push(...result.created);
+      copies = result.copies ?? copies;
     }
     // V48-E1: the discarded updates' index flags go with them.
     gesture.indexed = indexed;
@@ -3240,6 +3311,7 @@ class EditorCore implements Editor {
       const changed = [...touched].filter((id) => nodeIn(previous, id) !== nodeIn(document, id));
       this.changeDocument(document, 'gesture-update', changed, undefined, page);
     }
+    if (copies !== null) this.lastCopy = copies;
     return { ok: true, ids: created };
   }
 
@@ -3315,6 +3387,7 @@ class EditorCore implements Editor {
     result.indexed?.forEach(([id, keep]) => gesture.indexed.set(id, keep));
     gesture.updated = true;
     this.changeDocument(result.document, 'gesture-update', result.touched);
+    if (result.copies !== undefined) this.lastCopy = result.copies;
     return { ok: true, ids: result.created };
   }
 
@@ -3452,6 +3525,15 @@ class EditorCore implements Editor {
   ): void {
     const previous = this.document;
     this.document = document;
+    // V145-P3: a gesture's updates and its return to the converted document leave a conversion
+    // untouched; anything else ends that.
+    if (
+      this.conversion !== null &&
+      cause !== 'gesture-update' &&
+      document !== this.conversion.entry.after
+    ) {
+      this.conversion = null;
+    }
     const ids = sorted(touched);
     if (document !== previous) this.keepBooleans(cause === 'load' ? null : ids);
     this.revision += 1;
@@ -3501,6 +3583,8 @@ class EditorCore implements Editor {
       selectionChanged = normalized.length !== this.selection.length;
       if (selectionChanged) this.selection = Object.freeze(normalized);
     }
+    if (cause === 'load') this.lastCopy = null;
+    if (selectionChanged || pageChanged) this.syncLastCopy();
     // The renderer follows before any listener runs; its diagnostics follow the change event.
     const diagnostics: EditorEvent[] = [];
     this.withProjector((projector) => {
@@ -3571,6 +3655,7 @@ class EditorCore implements Editor {
   private switchPage(page: string, reset = true): void {
     this.activePage = page;
     this.selection = Object.freeze([]);
+    this.lastCopy = null;
     this.scope = null;
     if (reset) this.tools.get(this.tool)?.reset();
   }
@@ -3615,6 +3700,7 @@ class EditorCore implements Editor {
     if (same) return;
     this.opacityFirst = null;
     this.selection = Object.freeze([...ids]);
+    this.syncLastCopy();
     this.refresh({ type: 'session', field: 'selection' });
     // A selection other than `[id]` ends path and text edit mode, crop mode and gradient
     // edit mode.
@@ -3661,6 +3747,31 @@ class EditorCore implements Editor {
         ? null
         : deepFreeze({ id: next.id, anchors: next.anchors.map((r) => ({ ...r })) });
     this.refresh({ type: 'session', field: 'pathEdit' });
+    if (next === null) this.endConversion();
+  }
+
+  /** V145-P3: whether path edit mode shows a shape's outline that nothing has changed since. */
+  private untouchedConversion(): boolean {
+    const entry = this.conversion?.entry;
+    return (
+      entry !== undefined &&
+      this.gestureState === null &&
+      this.document === entry.after &&
+      this.undoStack.at(-1) === entry
+    );
+  }
+
+  /** V145-P3: path edit mode has ended; an untouched conversion is taken back with its step. */
+  private endConversion(): void {
+    const conversion = this.conversion;
+    if (conversion === null) return;
+    const untouched = this.untouchedConversion();
+    this.conversion = null;
+    if (!untouched) return;
+    const { entry, redo } = conversion;
+    this.undoStack.pop();
+    this.redoStack = redo;
+    this.changeDocument(entry.before, 'undo', entry.touched);
   }
 
   /**
@@ -4151,6 +4262,42 @@ class EditorCore implements Editor {
       end: textLength(node.runs),
       style: textStyleKeyPatch(key, on),
     }));
+    return this.runTogether(commands);
+  }
+
+  /**
+   * `stepTextSize` (V145-K3): one unit onto the size of each run of the edited text's range, of
+   * all of it with only a caret, else of every selected, unlocked text; never below 1 or above the
+   * largest size a text may have. A run that is past a limit already stays.
+   */
+  private stepTextSize(by: 1 | -1): CommandResult {
+    const edit = this.textEdit;
+    const step = (size: number) =>
+      by === 1
+        ? Math.max(size, Math.min(size + 1, MAX_TEXT_SIZE))
+        : Math.min(size, Math.max(size - 1, 1));
+    if (edit !== null && edit.pending !== null) {
+      const { pending } = edit;
+      const style = { ...pending.style, size: step(pending.style.size) };
+      this.setTextEditState({ ...edit, pending: { ...pending, style } });
+      return { ok: true, ids: [] };
+    }
+    const commands = this.listRanges().flatMap((range): DocumentCommand[] => {
+      const { node } = range;
+      const whole = range.start === range.end;
+      const from = whole ? 0 : range.start;
+      const to = whole ? textLength(node.runs) : range.end;
+      let at = 0;
+      return node.runs.flatMap((run): DocumentCommand[] => {
+        const start = Math.max(from, at);
+        at += run.text.length;
+        const end = Math.min(to, at);
+        const size = step(run.size);
+        // An empty text has one empty run, styled over `0, 0`.
+        if (size === run.size || (start >= end && to > 0)) return [];
+        return [{ type: 'setTextStyle', id: node.id, start, end, style: { size } }];
+      });
+    });
     return this.runTogether(commands);
   }
 

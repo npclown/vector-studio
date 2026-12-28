@@ -95,7 +95,9 @@ describe('V-25 shortcut labels', () => {
     expect(actionShortcut('zoom-fit', other)).toBe('Shift+1');
     // No default chord: the name alone (M3-Q11, M7: unbound).
     expect(actionTitle('toggle-closed', other)).toBe('Open or close path');
-    expect(actionTitle('create-symbol', other)).toBe('Create symbol');
+    expect(actionTitle('create-instance', other)).toBe('Create instance');
+    // V145-K4.
+    expect(actionTitle('create-symbol', other)).toBe('Create component (Ctrl+Alt+K)');
     expect(shortcutFor(other, 'setTool', { tool: 'nope' })).toBeNull();
   });
 
@@ -148,7 +150,7 @@ describe('V-25 EditorToolbar and ZoomMenu markup', () => {
       expect(html).toMatch(new RegExp(`data-testid="${id}"[^>]*disabled=""`, 'u'));
     }
     expect(html).toContain('<svg aria-hidden="true"');
-    for (const group of ['tool', 'history', 'grouping', 'symbols', 'edit']) {
+    for (const group of ['tool', 'history', 'grouping', 'components', 'edit']) {
       expect(html).toContain(`role="group" aria-label="${group}"`);
     }
   });

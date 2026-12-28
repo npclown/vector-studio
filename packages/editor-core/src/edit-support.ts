@@ -58,6 +58,8 @@ export type EditResult =
       created: readonly string[];
       /** The IDs the command returns when they are not `created` (the path commands, M3). */
       ids?: readonly string[];
+      /** V145-D1: each root that `duplicateNodes` copied, with its copy. */
+      copies?: readonly (readonly [original: string, copy: string])[];
       /** V-34 section 4.1: placement targets, which a gesture carries to its commit. */
       placed?: readonly string[];
       /** V48-E1: whether the last placement of a node keeps its index, carried likewise. */

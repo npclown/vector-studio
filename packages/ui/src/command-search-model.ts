@@ -7,7 +7,13 @@ import type {
 } from '@vector-studio/react';
 import { flattenAction } from './boolean-model.js';
 import { clipboardChord } from './context-menu-model.js';
-import { ACTION_NAMES, chordLabel, macKeymap, shortcutFor } from './editor-toolbar-model.js';
+import {
+  ACTION_NAMES,
+  actionShortcut,
+  chordLabel,
+  macKeymap,
+  shortcutFor,
+} from './editor-toolbar-model.js';
 import { SAME_LABELS, SAME_PROPERTIES, selectSameActions } from './select-same-model.js';
 import { NAMED_ACTIONS, isNamed, ownName } from './shortcut-model.js';
 import { runAction, symbolActions } from './toolbar-model.js';
@@ -67,6 +73,8 @@ export const NOT_SEARCHED: ReadonlySet<string> = new Set([
   'opacityDigit',
   'releaseTab',
   'showCommands',
+  // V145-K4: listed with the component commands.
+  'createComponent',
 ]);
 
 /** V98-U2: the actions that do nothing without a selected layer. */
@@ -102,6 +110,7 @@ export const NEEDS_SELECTION: ReadonlySet<string> = new Set([
   'toggleTextStyle',
   'toggleTextList',
   'shiftTextListLevel',
+  'stepTextSize',
 ]);
 
 /** The group of the shortcut list that the "Select same ..." entries join. */
@@ -252,7 +261,7 @@ export function commandEntries(
       id: button.testId,
       label: ACTION_NAMES[button.testId] ?? button.label,
       group: 'Components',
-      shortcut: null,
+      shortcut: actionShortcut(button.testId, keymap),
       disabled: button.disabled,
       run: (execute) => runAction(execute, button),
     });

@@ -9,6 +9,7 @@ import type { InputEvent, KeyBinding, Modifiers, Platform, ToolName } from './ty
 export const TOOL_NAMES: readonly ToolName[] = [
   'select',
   'scale',
+  'hand',
   'rectangle',
   'ellipse',
   'line',
@@ -92,16 +93,21 @@ export const BUILTIN_ACTIONS: ReadonlySet<string> = new Set([
   'showShortcuts',
   // V-98 contract, section 2.
   'showCommands',
+  // V-145 contract, section 3: `stepTextSize { by }`.
+  'createComponent',
+  'stepTextSize',
 ]);
 
 /**
- * The default layer, with chords as written in the contract (section 7). `distribute` and the
- * clipboard actions have no default chord.
+ * The default layer, with chords as written in the contract (section 7). The clipboard
+ * actions have no default chord.
  */
 export const DEFAULT_KEYMAP: readonly KeyBinding[] = deepFreeze([
   { chord: 'V', action: 'setTool', args: { tool: 'select' } },
   // V-108 contract, V108-T1 (Figma).
   { chord: 'K', action: 'setTool', args: { tool: 'scale' } },
+  // V-145 contract, V145-T1 (Figma).
+  { chord: 'H', action: 'setTool', args: { tool: 'hand' } },
   { chord: 'R', action: 'setTool', args: { tool: 'rectangle' } },
   { chord: 'O', action: 'setTool', args: { tool: 'ellipse' } },
   { chord: 'L', action: 'setTool', args: { tool: 'line' } },
@@ -183,6 +189,14 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = deepFreeze([
   { chord: 'Alt+S', action: 'align', args: { edge: 'bottom' } },
   { chord: 'Alt+H', action: 'align', args: { edge: 'hcenter' } },
   { chord: 'Alt+V', action: 'align', args: { edge: 'vcenter' } },
+  // V-145 contract, section 3 (Figma); the text size also by its key under an input method.
+  { chord: 'Alt+Shift+H', action: 'distribute', args: { axis: 'horizontal' } },
+  { chord: 'Alt+Shift+V', action: 'distribute', args: { axis: 'vertical' } },
+  { chord: 'Mod+Alt+K', action: 'createComponent' },
+  { chord: 'Mod+Shift+>', action: 'stepTextSize', args: { by: 1 } },
+  { chord: 'Mod+Shift+Period', action: 'stepTextSize', args: { by: 1 } },
+  { chord: 'Mod+Shift+<', action: 'stepTextSize', args: { by: -1 } },
+  { chord: 'Mod+Shift+Comma', action: 'stepTextSize', args: { by: -1 } },
   { chord: 'F2', action: 'rename' },
   { chord: 'Mod+Alt+G', action: 'frameSelection' },
   { chord: 'Shift+X', action: 'swapFillStroke' },
@@ -375,7 +389,7 @@ const isFiniteNumber = (value: unknown) => typeof value === 'number' && Number.i
  * `nudge { dx, dy }` (finite page units), `reorder { op }`, `align { edge }`,
  * `distribute { axis }`, `flip { axis }` (V-53), `boolean { op }` (E41) and `duplicate { offset? }` with a finite page
  * vector, `toggleTextStyle { key }` (V49-E3), `toggleTextList { list }` (V70-E5), `shiftTextListLevel { by }` (V112-E4),
- * `opacityDigit { digit }` (V73-K1), `selectSibling { direction }` (V93-K2). Other actions take any JSON `args` (an extension
+ * `stepTextSize { by }` (V145-K3), `opacityDigit { digit }` (V73-K1), `selectSibling { direction }` (V93-K2). Other actions take any JSON `args` (an extension
  * command validates its own).
  */
 function argsValid(
@@ -417,6 +431,7 @@ function argsValid(
     case 'toggleTextList':
       return record !== null && (record.list === 'bullet' || record.list === 'number');
     case 'shiftTextListLevel':
+    case 'stepTextSize':
       return record !== null && (record.by === 1 || record.by === -1);
     case 'opacityDigit': {
       const digit = record?.digit;

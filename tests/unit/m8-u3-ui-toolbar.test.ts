@@ -68,6 +68,7 @@ describe('M8-A10 toolbar row 1: tools (M8-L1)', () => {
     expect(BUILT_IN_TOOLS).toEqual([
       'select',
       'scale',
+      'hand',
       'rectangle',
       'ellipse',
       'polygon',
@@ -86,9 +87,9 @@ describe('M8-A10 toolbar row 1: tools (M8-L1)', () => {
       'test.ui.draw',
     ]);
     expect(toolbarTools([])).toEqual(BUILT_IN_TOOLS);
-    // V108-U1: the M8 row has no room for the scale tool.
+    // V108-U1: the M8 row has no room for the scale tool, nor for the hand (V145-T2).
     expect(rowTools(editor().query({ type: 'extensions' }))).toEqual([
-      ...BUILT_IN_TOOLS.filter((tool) => tool !== 'scale'),
+      ...BUILT_IN_TOOLS.filter((tool) => tool !== 'scale' && tool !== 'hand'),
       'aaa.ext',
       'test.ui.alpha',
       'test.ui.draw',
@@ -283,7 +284,7 @@ describe('M8-A10 toolbar row 2: zoom and symbols (M8-L1)', () => {
         button.selectAfter,
       ]),
     ).toEqual([
-      ['create-symbol', 'symbol', { type: 'createSymbol', ids: ['a'] }, 'result'],
+      ['create-symbol', 'component', { type: 'createSymbol', ids: ['a'] }, 'result'],
       ['create-instance', 'instance', { type: 'createInstance', symbol: 'a' }, 'result'],
       ['detach', 'detach', null, null],
     ]);
@@ -392,7 +393,9 @@ describe('M8-A10 toolbar rows markup (M8-L1, M8-Q10 (a))', () => {
       '<output data-testid="zoom" data-zoom="1" style="align-self:center">100%</output>',
     );
     expect(html).toContain('<span role="group" aria-label="zoom" style="display:flex;gap:8px">');
-    expect(html).toContain('<span role="group" aria-label="symbols" style="display:flex;gap:8px">');
+    expect(html).toContain(
+      '<span role="group" aria-label="components" style="display:flex;gap:8px">',
+    );
     const id = ok(target, { type: 'createRectangle', frame })[0]!;
     const symbol = ok(target, { type: 'createSymbol', ids: [id] })[0]!;
     ok(target, { type: 'setSelection', ids: [symbol] });
