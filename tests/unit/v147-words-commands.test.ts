@@ -511,7 +511,9 @@ describe('V147-A04 moves and copies between modes (E2, E6)', () => {
     };
     const target = editor(
       [
-        frame('f', 'p1', box(0, 0, 40, 10), ['r'], {
+        frame('o', 'p1', box(0, 0, 200, 10), ['f', 'after'], { autoLayout: autoLayout() }),
+        rect('after', 'o', box(40, 0, 10, 10)),
+        frame('f', 'o', box(0, 0, 40, 10), ['r'], {
           autoLayout: autoLayout(),
           layoutSizing: { horizontal: 'hug', vertical: 'hug' },
         }),
@@ -528,8 +530,53 @@ describe('V147-A04 moves and copies between modes (E2, E6)', () => {
     ] as const) {
       gesture.update({ type: 'setNodeVariableMode', ids: ['f'], mode: id });
       expect(sizeOf(target, 'f'), id).toEqual([size, 10]);
+      expect(boxOf(target, 'after')[0], id).toBe(size);
     }
     gesture.commit();
+  });
+
+  it.each([
+    [
+      [5, 70],
+      ['g1', 'g2', 'n'],
+    ],
+    [
+      [70, 5],
+      ['n', 'g1', 'g2'],
+    ],
+  ])('the last update decides the slot of a layer that an earlier one hid (%j)', (xs, order) => {
+    const target = editor(rows('visible'));
+    const { gesture } = internalsOf(target);
+    gesture.begin();
+    expect(gesture.update({ type: 'moveNodes', ids: ['n'], parent: 'g', index: 1 }).ok).toBe(true);
+    for (const x of xs) {
+      const place = { x, y: 0, width: 10, height: 10 };
+      expect(gesture.update({ type: 'setFrames', frames: [{ id: 'n', frame: place }] }).ok).toBe(
+        true,
+      );
+      expect(nodeOf(target, 'n').visible).toBe(false);
+    }
+    gesture.commit();
+    expect(nodeOf(target, 'g').children).toEqual(order);
+  });
+
+  it('a hugging frame whose layer is hidden still scales', () => {
+    const target = editor([
+      frame('o', 'p1', box(0, 0, 100, 50), ['f']),
+      frame('f', 'o', box(0, 0, 40, 10), ['r'], {
+        autoLayout: autoLayout(),
+        layoutSizing: { horizontal: 'hug', vertical: 'hug' },
+      }),
+      rect('r', 'f', box(0, 0, 40, 10), { visible: false, ...bound({ visible: 'hidden' }) }),
+    ]);
+    const { gesture } = internalsOf(target);
+    gesture.begin();
+    for (const factor of [3, 2]) {
+      expect(gesture.replace([{ type: 'scaleNodes', ids: ['o'], factor }]).ok).toBe(true);
+      expect(sizeOf(target, 'f')).toEqual([40 * factor, 10 * factor]);
+    }
+    gesture.commit();
+    expect(sizeOf(target, 'f')).toEqual([80, 20]);
   });
 
   it('a copied style brings neither key', () => {
@@ -545,6 +592,25 @@ describe('V147-A04 moves and copies between modes (E2, E6)', () => {
       'z',
       [],
     ]);
+  });
+
+  it.each([
+    ['a group', [{ kind: 'solid', color: red }]],
+    ['its path', []],
+  ])('an outlined stroke: %s keeps the variable', (_name, fills) => {
+    const target = editor([
+      rect('a', 'p1', box(0, 0, 20, 20), {
+        ...bound({ visible: 'shown' }),
+        stroke: { color: black, width: 4, cap: 'butt', join: 'miter', miterLimit: 4, dash: null },
+        ...(fills.length === 0 ? { fill: null } : {}),
+      }),
+    ]);
+    step(target, { type: 'outlineStrokes', ids: ['a'] });
+    const [top] = doc(target).pages[0]!.children;
+    expect(nodeOf(target, top!).type).toBe(fills.length === 0 ? 'path' : 'group');
+    expect(refsOf(target, top!)).toEqual(['visible']);
+    step(target, mode('comfy'));
+    expect(nodeOf(target, top!).visible).toBe(false);
   });
 
   it('a new boolean is shown, and its bottom input keeps the variable', () => {
@@ -584,5 +650,16 @@ describe('V147-A04 instances until U3', () => {
     expect(nodeOf(target, r!).visible).toBe(true);
     expect(nodeOf(target, q!)).toMatchObject({ fills: [{ paint: blue }] });
     expect(refsOf(target, q!)).toEqual(['fill']);
+  });
+
+  it('a component keeps its own `visible` binding when an instance of the same mode is detached', () => {
+    const target = editor([
+      symbol('s', box(0, 0, 100, 40), [], bound({ visible: 'shown' })),
+      instance('i', 'p1', 's', box(0, 100, 100, 40)),
+    ]);
+    step(target, { type: 'detachInstances', ids: ['i'] });
+    const top = doc(target).pages[0]!.children.find((id) => id !== 's');
+    expect([nodeOf(target, top!).type, refsOf(target, top!)]).toEqual(['frame', []]);
+    expect(refsOf(target, 's')).toEqual(['visible']);
   });
 });

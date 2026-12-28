@@ -1295,9 +1295,9 @@ export class Draft implements WritableTree {
   }
 
   /**
-   * V147-E2: a hugging frame with nothing left to lay out keeps its size. In a gesture that is its
-   * size at the beginning, not the one an earlier update gave it, so updates do not add up. Whether
-   * its size changed.
+   * V147-E2: a hugging frame with nothing left to lay out keeps its size. In a gesture, where a
+   * variable hid a layer of it, that is its size at the beginning, not the one an earlier update
+   * gave it, so updates do not add up. Whether its size changed.
    */
   private putBackEmptied(
     id: string,
@@ -1316,6 +1316,9 @@ export class Draft implements WritableTree {
     const height = (kept('vertical') ? first : node).frame.height;
     if (width === node.frame.width && height === node.frame.height) return false;
     if (participantsOf({ tree: this, measure: undefined }, node).length > 0) return false;
+    const hidden = (child: NodeV8 | undefined) =>
+      child?.visible === false && child.bindings?.visible !== undefined;
+    if (!childrenOf(this, id).some((child) => hidden(this.nodes.get(child)))) return false;
     this.set({ ...node, frame: anchoredResize(node.frame, node.rotation, width, height) });
     return true;
   }

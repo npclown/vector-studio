@@ -99,7 +99,7 @@ export {
   overridePath,
   splitOverridePath,
   /**
-   * The colour or number of a variable in one mode, with aliases followed (V-138 contract,
+   * The value of a variable in one mode, with aliases followed (V-138 contract,
    * V138-A-S2); undefined when it has none. Pass a document or its tables, not changed in place.
    */
   resolvedVariableValue,

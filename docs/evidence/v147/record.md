@@ -44,7 +44,7 @@ Linux container, no GPU, Node 24.22.1, on main b14f4c24. The only change on scre
 
 | Check | Criterion | Result |
 | --- | --- | --- |
-| The whole unit suite, `vitest run` in two shards | A01, A04, A05, A06, A12 | 11,285 passed, 20 skipped; new: `v147-words-model.test.ts`, `v147-words-commands.test.ts`, `v147-words-ui.test.ts` (66 in all) |
+| The whole unit suite, `vitest run` in two shards | A01, A04, A05, A06, A12 | 11,291 passed, 20 skipped; new: `v147-words-model.test.ts`, `v147-words-commands.test.ts`, `v147-words-ui.test.ts` (72 in all) |
 | `pnpm run format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | A12 | passed |
 | `pnpm test:v39-styles`, headless project (the export is read, the canvas is not) | A12 | 11 passed |
 | The suites of A12 in headed Chrome and Edge | A12 | NOT RUN here: no GPU in the container; to be run on the main PC |
@@ -52,3 +52,5 @@ Linux container, no GPU, Node 24.22.1, on main b14f4c24. The only change on scre
 `v147-number-random.test.ts` now also binds words and visibility, in the 300 sequences of 100 commands and in the comparison of gestures with their last update. That comparison leaves out the boxes of layers that are hidden in an auto layout (see the contract's record). It found one fault, fixed: a hugging frame whose only layer an update hid kept the size of the update before.
 
 A06: this build's own reader held to revision 14 answers `document.newer-version` at `/formatRevision`, and so did the model source of main b14f4c24, given a document with a string variable (once, outside the repository).
+
+Turning off each of these rules fails a test: the drop slot of a layer that an earlier update hid, the size of an emptied hugging frame, the pass over the frame around it, the scaling of such a frame, the refit of changed words, the resync, and the `visible` binding left out of a new boolean and of a detached frame.
