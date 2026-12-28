@@ -95,6 +95,7 @@ import {
   HeadingLine,
   PlainFields,
   Row,
+  ROW_STYLE,
   Section,
   TextField,
 } from './fields.js';
@@ -136,8 +137,8 @@ import {
   strokePrefix,
   strokeView,
 } from './stroke-model.js';
-import { RowBinding, type Binder, type BindRun } from './style-controls.js';
-import { bindingState, tablesOfDocument } from './styles-model.js';
+import { BindingChip, RowBinding, type Binder, type BindRun } from './style-controls.js';
+import { bindingState, tablesOfDocument, type BindingState } from './styles-model.js';
 
 // MVP M8 contract, M8-R1 (M8-U5): the M4 appearance panel, moved from next-host's
 // `src/m4-appearance-panel.tsx` with its behavior, roles, names and test IDs unchanged (M8-Q11
@@ -156,6 +157,13 @@ import { bindingState, tablesOfDocument } from './styles-model.js';
 /** Runs one `setStyle`; false when the editor refused it (the panel shows its code). */
 type Commit = (style: StyleProps, ids?: readonly string[]) => boolean;
 
+/** The least width of the "Type" menu in px that shows "Diamond gradient" uncut (V146-R4). */
+const GRADIENT_TYPE = 144;
+
+/** The buttons after "Type": with a chip they leave its line together (V146-R4). */
+const BOUND = { ...ROW_STYLE, minWidth: 0 } as const;
+const UNBOUND = { display: 'contents' } as const;
+
 /**
  * The paint controls of the fill or the stroke paint: kind, then the colour and alpha of a solid,
  * or the stops, the linear angle and the spread of a gradient.
@@ -170,6 +178,7 @@ function PaintControls({
   image,
   place = '0/1',
   editGradient,
+  actions,
 }: {
   /** 'Fill', 'Stroke', or a fill row's 'Fill 2' and so on (labels use it, test IDs its slug). */
   prefix: string;
@@ -190,6 +199,8 @@ function PaintControls({
   image?: ImageSupport;
   /** V91-U2: "Edit on canvas" of the gradient. */
   editGradient?: GradientToggle | undefined;
+  /** V146-R4: the buttons after the style button. */
+  actions?: ReactNode;
 }) {
   const kindValue = useMemo(() => {
     const values = new Set(paints.map(paintKind));
@@ -205,8 +216,27 @@ function PaintControls({
   const hexValue = sameText((paint) => (isSolid(paint) ? colorHex(paint) : null));
   const bindingKey = prefix.startsWith('Fill') ? 'fill' : 'stroke';
   // U2: a row bound to one style or variable shows it in place of the hex and alpha fields.
-  const bound =
-    binder !== undefined && bindingState(binder.tables, nodes, bindingKey).state === 'one';
+  const plain = useContext(PlainFields);
+  const binding =
+    binder === undefined ? 'none' : bindingState(binder.tables, nodes, bindingKey).state;
+  const bound = binding === 'one';
+  const buttons = (
+    <>
+      {binder !== undefined && (
+        <RowBinding
+          binder={binder}
+          nodes={nodes}
+          bindingKey={bindingKey}
+          label={`${prefix} style`}
+          testId={lower}
+          paint={
+            paints.find((paint): paint is Paint => paint !== null && !isImagePaint(paint)) ?? null
+          }
+        />
+      )}
+      {actions}
+    </>
+  );
   return (
     <>
       <Row end>
@@ -214,6 +244,7 @@ function PaintControls({
           label={`${prefix} type`}
           caption="Type"
           names={PAINT_KIND_NAMES}
+          {...(lead === null ? {} : { width: GRADIENT_TYPE })}
           value={kind}
           options={kinds}
           format={(option) => (option === 'image' ? 'Image' : option)}
@@ -227,18 +258,7 @@ function PaintControls({
             void write(paintForKind(next, first));
           }}
         />
-        {binder !== undefined && (
-          <RowBinding
-            binder={binder}
-            nodes={nodes}
-            bindingKey={bindingKey}
-            label={`${prefix} style`}
-            testId={lower}
-            paint={
-              paints.find((paint): paint is Paint => paint !== null && !isImagePaint(paint)) ?? null
-            }
-          />
-        )}
+        {plain ? buttons : <span style={binding === 'none' ? UNBOUND : BOUND}>{buttons}</span>}
       </Row>
       {kind === 'solid' && (
         <Row end>
@@ -757,7 +777,7 @@ export function GradientControls({
 
 /**
  * The fields of one stroke of each of `nodes` (section 8): paint, width, position, cap, join, miter
- * limit and dash. `position` is its display position, 0 on top.
+ * limit and dash, two or three to a line (V146-R5). `position` is its display position, 0 on top.
  */
 function StrokeFields({
   nodes,
@@ -784,12 +804,110 @@ function StrokeFields({
     const values = new Set(strokes.map(read));
     return values.size === 1 ? [...values][0]! : null;
   };
+  const plain = useContext(PlainFields);
   const prefix = strokePrefix(position);
   const lead = strokes[0]!;
+  const bound: BindingState =
+    binder === undefined ? { state: 'none' } : bindingState(binder.tables, nodes, 'strokeWidth');
   // V71-U1: the layers whose stroke can lie on one side of the edge.
   const placed = nodes.filter(takesStrokeAlign);
   const positions = new Set(
     strokes.filter((_, i) => placed.includes(nodes[i]!)).map((stroke) => stroke.align ?? 'center'),
+  );
+  const width = (
+    <TextField
+      label={`${prefix} width`}
+      number={NUMBERS.length}
+      caption="Width"
+      value={same((stroke) => numberText(stroke.width))}
+      commit={(text) => {
+        const width = parseNumber(text, 0);
+        if (width === null) return false;
+        return patch({ width });
+      }}
+    />
+  );
+  const variable = binder !== undefined && (
+    <RowBinding
+      binder={binder}
+      nodes={nodes}
+      bindingKey="strokeWidth"
+      label={`${prefix} width variable`}
+      testId="stroke-width"
+      chip={plain}
+    />
+  );
+  const side = placed.length > 0 && (
+    <Choice
+      label={`${prefix} position`}
+      caption="Position"
+      names={STROKE_POSITION_NAMES}
+      value={positions.size === 1 ? [...positions][0]! : null}
+      options={['center', 'inside', 'outside'] as const}
+      onChange={(align) => patch({ align }, placed)}
+    />
+  );
+  const ends = (
+    <>
+      <Choice
+        label={`${prefix} cap`}
+        caption="Cap"
+        names={LINE_CAP_NAMES}
+        value={same((stroke) => stroke.cap) as Stroke['cap'] | null}
+        options={['butt', 'round', 'square'] as const}
+        onChange={(cap) => patch({ cap })}
+      />
+      <Choice
+        label={`${prefix} join`}
+        caption="Join"
+        names={LINE_JOIN_NAMES}
+        value={same((stroke) => stroke.join) as Stroke['join'] | null}
+        options={['miter', 'round', 'bevel'] as const}
+        onChange={(join) => patch({ join })}
+      />
+    </>
+  );
+  const miter = (
+    <TextField
+      label={position === 0 ? 'Miter limit' : `${prefix} miter limit`}
+      number={NUMBERS.miterLimit}
+      caption="Miter limit"
+      width={NARROW_FIELD}
+      value={same((stroke) => numberText(stroke.miterLimit))}
+      commit={(text) => {
+        const miterLimit = parseNumber(text, 1);
+        if (miterLimit === null) return false;
+        return patch({ miterLimit });
+      }}
+    />
+  );
+  const dash = (
+    <>
+      <TextField
+        label={position === 0 ? 'Dash pattern' : `${prefix} dash pattern`}
+        caption="Dash pattern"
+        width={NARROW_FIELD}
+        value={same((stroke) => dashText(stroke.dash?.pattern ?? null))}
+        commit={(text) => {
+          const parsed = parseDash(text);
+          if (parsed === null) return false;
+          return patch(dashPatch(lead.dash, { pattern: parsed.pattern }));
+        }}
+      />
+      <TextField
+        label={position === 0 ? 'Dash phase' : `${prefix} dash phase`}
+        number={NUMBERS.any}
+        caption="Dash phase"
+        width={NARROW_FIELD}
+        value={same((stroke) => (stroke.dash === null ? '' : numberText(stroke.dash.phase)))}
+        disabled={lead.dash === null}
+        commit={(text) => {
+          const phase = parseNumber(text);
+          if (phase === null || lead.dash === null) return false;
+          return patch(dashPatch(lead.dash, { phase }));
+        }}
+      />
+    </>
   );
   return (
     <>
@@ -803,89 +921,36 @@ function StrokeFields({
         editGradient={editGradient}
         {...(binder === undefined ? {} : { binder })}
       />
-      <Row end>
-        <TextField
-          label={`${prefix} width`}
-          number={NUMBERS.length}
-          caption="Width"
-          value={same((stroke) => numberText(stroke.width))}
-          commit={(text) => {
-            const width = parseNumber(text, 0);
-            if (width === null) return false;
-            return patch({ width });
-          }}
-        />
-        {binder !== undefined && (
-          <RowBinding
-            binder={binder}
-            nodes={nodes}
-            bindingKey="strokeWidth"
-            label={`${prefix} width variable`}
-            testId="stroke-width"
-          />
-        )}
-        {placed.length > 0 && (
-          <Choice
-            label={`${prefix} position`}
-            caption="Position"
-            names={STROKE_POSITION_NAMES}
-            value={positions.size === 1 ? [...positions][0]! : null}
-            options={['center', 'inside', 'outside'] as const}
-            onChange={(align) => patch({ align }, placed)}
-          />
-        )}
-        <Choice
-          label={`${prefix} cap`}
-          caption="Cap"
-          names={LINE_CAP_NAMES}
-          value={same((stroke) => stroke.cap) as Stroke['cap'] | null}
-          options={['butt', 'round', 'square'] as const}
-          onChange={(cap) => patch({ cap })}
-        />
-        <Choice
-          label={`${prefix} join`}
-          caption="Join"
-          names={LINE_JOIN_NAMES}
-          value={same((stroke) => stroke.join) as Stroke['join'] | null}
-          options={['miter', 'round', 'bevel'] as const}
-          onChange={(join) => patch({ join })}
-        />
-        <TextField
-          label={position === 0 ? 'Miter limit' : `${prefix} miter limit`}
-          number={NUMBERS.miterLimit}
-          caption="Miter limit"
-          value={same((stroke) => numberText(stroke.miterLimit))}
-          commit={(text) => {
-            const miterLimit = parseNumber(text, 1);
-            if (miterLimit === null) return false;
-            return patch({ miterLimit });
-          }}
-        />
-      </Row>
-      <Row>
-        <TextField
-          label={position === 0 ? 'Dash pattern' : `${prefix} dash pattern`}
-          caption="Dash pattern"
-          value={same((stroke) => dashText(stroke.dash?.pattern ?? null))}
-          commit={(text) => {
-            const parsed = parseDash(text);
-            if (parsed === null) return false;
-            return patch(dashPatch(lead.dash, { pattern: parsed.pattern }));
-          }}
-        />
-        <TextField
-          label={position === 0 ? 'Dash phase' : `${prefix} dash phase`}
-          number={NUMBERS.any}
-          caption="Dash phase"
-          value={same((stroke) => (stroke.dash === null ? '' : numberText(stroke.dash.phase)))}
-          disabled={lead.dash === null}
-          commit={(text) => {
-            const phase = parseNumber(text);
-            if (phase === null || lead.dash === null) return false;
-            return patch(dashPatch(lead.dash, { phase }));
-          }}
-        />
-      </Row>
+      {plain ? (
+        <>
+          <Row end>
+            {width}
+            {variable}
+            {side}
+            {ends}
+            {miter}
+          </Row>
+          <Row>{dash}</Row>
+        </>
+      ) : (
+        <>
+          <Row end>
+            {width}
+            {variable}
+            {side}
+          </Row>
+          {bound.state !== 'none' && (
+            <Row>
+              <BindingChip testId="stroke-width" state={bound} />
+            </Row>
+          )}
+          <Row end>{ends}</Row>
+          <Row end>
+            {miter}
+            {dash}
+          </Row>
+        </>
+      )}
     </>
   );
 }
@@ -982,10 +1047,11 @@ function StrokeSection({
     if (box.current !== null) box.current.indeterminate = on === null;
   }, [on, view.state]);
   const mixed = view.state === 'mixed';
+  const Heading = useContext(PlainFields) ? Row : HeadingLine;
   return (
     <fieldset>
       <legend>Stroke</legend>
-      <Row>
+      <Heading>
         {view.state === 'single' && (
           <label>
             <input
@@ -1013,7 +1079,7 @@ function StrokeSection({
         >
           +
         </button>
-      </Row>
+      </Heading>
       {view.state === 'mixed' ? (
         <p data-testid="stroke-mixed" style={{ margin: '4px 0' }}>
           Mixed <small>(+ replaces the strokes by one stroke)</small>
@@ -1111,8 +1177,9 @@ function BlendSelect({
 }
 
 /**
- * One row of the fill list (V35-C2): visibility, paint (swatch and editor), opacity in percent,
- * blend mode, move up and down, and remove. `position` is the display position, 0 on top.
+ * One row of the fill list (V35-C2): visibility, opacity in percent, blend mode, paint, move up and
+ * down among several fills (V146-R4), and remove. `position` is the display position, 0 on top. The
+ * Appearance aside keeps its buttons, all three, before the paint (V146-O6).
  */
 function FillRow({
   nodes,
@@ -1136,6 +1203,40 @@ function FillRow({
   const fill = fills[index]!;
   const prefix = rowPrefix(position);
   const lower = prefix.toLowerCase();
+  const actions = (
+    <ButtonGroup>
+      {(plain || fills.length > 1) && (
+        <>
+          <button
+            type="button"
+            aria-label={`Move ${lower} up`}
+            data-testid={`fill-${position}-up`}
+            disabled={position === 0}
+            onClick={() => void run(moveFillCommand(nodes, fills.length, position, 'up'))}
+          >
+            ↑
+          </button>
+          <button
+            type="button"
+            aria-label={`Move ${lower} down`}
+            data-testid={`fill-${position}-down`}
+            disabled={position === fills.length - 1}
+            onClick={() => void run(moveFillCommand(nodes, fills.length, position, 'down'))}
+          >
+            ↓
+          </button>
+        </>
+      )}
+      <button
+        type="button"
+        aria-label={`Remove ${lower}`}
+        data-testid={`fill-${position}-remove`}
+        onClick={() => void run(removeFillCommand(nodes, index))}
+      >
+        −
+      </button>
+    </ButtonGroup>
+  );
   return (
     <div role="group" aria-label={`Fill ${position + 1}`} data-testid={`fill-row-${position}`}>
       <Row end>
@@ -1171,34 +1272,7 @@ function FillRow({
             void run(setFillCommand(nodes, index, { blendMode: mode as BlendMode }))
           }
         />
-        <ButtonGroup>
-          <button
-            type="button"
-            aria-label={`Move ${lower} up`}
-            data-testid={`fill-${position}-up`}
-            disabled={position === 0}
-            onClick={() => void run(moveFillCommand(nodes, fills.length, position, 'up'))}
-          >
-            ↑
-          </button>
-          <button
-            type="button"
-            aria-label={`Move ${lower} down`}
-            data-testid={`fill-${position}-down`}
-            disabled={position === fills.length - 1}
-            onClick={() => void run(moveFillCommand(nodes, fills.length, position, 'down'))}
-          >
-            ↓
-          </button>
-          <button
-            type="button"
-            aria-label={`Remove ${lower}`}
-            data-testid={`fill-${position}-remove`}
-            onClick={() => void run(removeFillCommand(nodes, index))}
-          >
-            −
-          </button>
-        </ButtonGroup>
+        {plain && actions}
       </Row>
       <PaintControls
         prefix={prefix}
@@ -1219,6 +1293,7 @@ function FillRow({
         nodes={nodes}
         place={`${index}/${fills.length}`}
         editGradient={toggles('fill', index)}
+        actions={plain ? null : actions}
         {...(binder === undefined ? {} : { binder })}
         {...(image === undefined ? {} : { image })}
       />
@@ -1250,10 +1325,11 @@ function FillSection({
   const holders = fillHolders(nodes);
   const view = fillView(holders);
   const full = view.state === 'list' && view.fills.length >= PANEL_MAX_FILLS;
+  const Heading = useContext(PlainFields) ? Row : HeadingLine;
   return (
     <fieldset>
       <legend>Fill</legend>
-      <Row>
+      <Heading>
         <button
           type="button"
           aria-label="Add fill"
@@ -1271,7 +1347,7 @@ function FillSection({
         >
           +
         </button>
-      </Row>
+      </Heading>
       {view.state === 'mixed' ? (
         <p data-testid="fill-mixed" style={{ margin: '4px 0' }}>
           Mixed <small>(+ replaces the fills by one fill)</small>

@@ -241,14 +241,16 @@ describe('M8-R1: the moved M4 appearance panel', () => {
     const added = names(section).indexOf('Opacity value');
     expect(names(section)[added + 1]).toBe('Opacity');
     // V146-R2 amends it too: the section has the radius variable's button beside the link button and
-    // the lower corners from left to right.
-    const radii = ['Link corner radii', 'Corner radius'];
-    const isRadius = (name: string | undefined) => radii.some((start) => name!.startsWith(start));
+    // the lower corners from left to right. So does V146-R4: a single fill has no move buttons, and
+    // its remove button stands after its style button.
+    const moved = ['Link corner radii', 'Corner radius', 'Remove fill'];
+    const isMoved = (name: string | undefined) => moved.some((start) => name!.startsWith(start));
     const rest = names(section).filter((_, index) => index !== added);
-    expect(rest.filter((name) => !isRadius(name))).toEqual(
-      names(aside).filter((name) => !isRadius(name)),
-    );
-    expect(rest.filter(isRadius).sort()).toEqual(names(aside).filter(isRadius).sort());
+    const before = names(aside).filter((name) => !/^Move fill (?:up|down)$/u.test(name!));
+    expect(before).toHaveLength(names(aside).length - 2);
+    expect(rest.filter((name) => !isMoved(name))).toEqual(before.filter((name) => !isMoved(name)));
+    expect(rest.filter(isMoved).sort()).toEqual(before.filter(isMoved).sort());
+    expect(rest.indexOf('Remove fill')).toBe(rest.indexOf('Fill style') + 1);
   });
 });
 

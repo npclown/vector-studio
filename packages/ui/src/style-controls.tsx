@@ -414,6 +414,7 @@ export function RowBinding({
   create: createCommand = paint == null ? null : createStyleCommand(binder.tables, paint),
   update = null,
   disabled = false,
+  chip = true,
 }: {
   binder: Binder;
   nodes: readonly NodeV8[];
@@ -425,6 +426,8 @@ export function RowBinding({
   create?: Command | null;
   update?: StyleUpdate | null;
   disabled?: boolean;
+  /** Whether the chip stands before the button; false where the caller places it. */
+  chip?: boolean;
 }) {
   const { tables, run } = binder;
   const ids = nodes.map((node) => node.id);
@@ -451,7 +454,7 @@ export function RowBinding({
         };
   return (
     <>
-      <BindingChip testId={testId} state={state} />
+      {chip && <BindingChip testId={testId} state={state} />}
       <BindMenu
         label={label}
         testId={testId}

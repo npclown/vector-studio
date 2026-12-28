@@ -54,7 +54,7 @@ const node = async (page: Page, id: string): Promise<unknown> => {
 
 const select = (page: Page, ids: readonly string[]) => ok(page, { type: 'setSelection', ids });
 
-const gradient = (kind: 'linear' | 'radial') => ({
+const gradient = (kind: 'linear' | 'radial' | 'angular' | 'diamond') => ({
   kind,
   stops: [
     { offset: 0, color: RED },
@@ -142,6 +142,35 @@ const SELECTIONS: Readonly<Record<string, (page: Page) => Promise<readonly strin
     await ok(page, { type: 'addStroke', ids });
     return ids;
   },
+  // V146-R4: the longest name of a fill's type beside the buttons of several fills.
+  'two gradient fills': async (page) => {
+    const ids = await ok(page, { type: 'createRectangle', frame: BOX });
+    await ok(page, { type: 'addFill', ids });
+    for (const [index, kind] of (['angular', 'diamond'] as const).entries()) {
+      await ok(page, { type: 'setFill', ids, index, patch: { paint: gradient(kind) } });
+    }
+    return ids;
+  },
+  // V146-R4 and R5: the type of a bound gradient beside chips of several widths.
+  ...Object.fromEntries(
+    ['S', 'Se', 'Brand', 'Sunset', 'Primary', 'Sunset sky', 'A name longer than its chip'].flatMap(
+      (name) =>
+        [1, 2].map((fills) => [
+          `bound gradients, ${name}, fills ${fills}`,
+          async (page: Page) => {
+            const ids = await ok(page, { type: 'createRectangle', frame: BOX });
+            if (fills === 2) await ok(page, { type: 'addFill', ids });
+            await ok(page, { type: 'addStroke', ids });
+            const paint = gradient('diamond');
+            const [style] = await ok(page, { type: 'createColorStyle', name, paint });
+            for (const key of ['fill', 'stroke'] as const) {
+              await ok(page, { type: 'bindProperty', ids, key, ref: { style: style! } });
+            }
+            return ids;
+          },
+        ]),
+    ),
+  ),
   'bound, short names': (page) => bound(page, 'S'),
   'bound, long names': (page) => bound(page, 'A name longer than its chip'),
   'fixed text': async (page) => {
@@ -198,12 +227,19 @@ function misplaced(page: Page) {
         if (x > 0.5 && y > 1.5) found.push(`${a.name} over ${b.name}`);
       }
     });
-    const pen = document.createElement('canvas').getContext('2d')!;
     for (const menu of panel.querySelectorAll('select')) {
-      pen.font = getComputedStyle(menu).font;
-      const text = menu.selectedOptions[0]?.textContent ?? '';
-      if (pen.measureText(text).width + 16 > menu.clientWidth) {
-        found.push(`${menu.getAttribute('aria-label')!} cuts "${text}"`);
+      // The width the menu takes by itself for its chosen option alone, its arrow included.
+      const chosen = menu.selectedOptions[0]?.cloneNode(true);
+      if (chosen === undefined) continue;
+      const alone = menu.cloneNode(false) as HTMLSelectElement;
+      alone.append(chosen);
+      Object.assign(alone.style, { position: 'absolute', width: 'auto', maxWidth: 'none' });
+      menu.after(alone);
+      const needs = alone.getBoundingClientRect().width;
+      alone.remove();
+      // A menu 2 px narrower still shows its whole text.
+      if (needs > menu.getBoundingClientRect().width + 2) {
+        found.push(`${menu.getAttribute('aria-label')!} cuts "${chosen.textContent!}"`);
       }
     }
     for (const chip of panel.querySelectorAll<HTMLElement>('[data-testid$="-binding"]')) {
