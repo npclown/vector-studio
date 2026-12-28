@@ -1,4 +1,4 @@
-import { type DocumentV8, type NodeV8 } from '@vector-studio/model';
+import { overridePath, type DocumentV8, type NodeV8, type TextNodeV8 } from '@vector-studio/model';
 import { describe, expect, it, vi } from 'vitest';
 import type { DocumentCommand } from '../../packages/editor-core/src/index.js';
 import { internalsOf } from '../../packages/editor-core/src/editor.js';
@@ -14,12 +14,20 @@ import {
   text,
   type Loose,
 } from '../support/v78-layout-documents.js';
-import { freshCache, settled, fresh, stageOf, type Stage } from '../support/v147-instances.js';
+import {
+  freshCache,
+  layout,
+  settled,
+  fresh,
+  stageOf,
+  type Stage,
+} from '../support/v147-instances.js';
 import {
   bound,
   boxOf,
   comfy,
   doc,
+  editorOf,
   instance,
   nodeOf,
   numberOf,
@@ -27,6 +35,7 @@ import {
   ok,
   raw,
   refsOf,
+  run,
   sizeOf,
   symbol,
   valid,
@@ -246,6 +255,91 @@ describe('V147-A07 a button in the mode of its place (X1, X2)', () => {
       expect(boxIn(it, 'hugs', 'bar')[2]).toBe(80);
     },
   );
+
+  it('its own key resizes an instance whose component has a key, where the place has that mode', () => {
+    const it = stageOf(
+      [
+        ...button({ variableMode: 'compact' }),
+        frame('row', 'p1', box(500, 0, 400, 400), ['i', 'next'], {
+          ...comfy,
+          autoLayout: autoLayout({ gap: 6 }),
+        }),
+        instance('i', 'row', 'btn', box(0, 0, 74, 14), hug),
+        rect('next', 'row', box(80, 0, 10, 10)),
+      ],
+      TABLES,
+    );
+    settled(it, 'load');
+    const now = () => [...sizeOf(it.editor, 'i'), boxOf(it.editor, 'next')[0]];
+    step(it, mode(['i'], 'comfy'));
+    expect(now()).toEqual([174, 24, 180]);
+    step(it, mode(['i'], null));
+    expect(now()).toEqual([74, 14, 80]);
+    const { gesture } = internalsOf(it.editor);
+    gesture.begin();
+    expect(gesture.update(mode(['btn'], null)).ok).toBe(true);
+    fresh(it, 'update');
+    expect(now()).toEqual([174, 24, 180]);
+    gesture.commit();
+    settled(it, 'commit');
+    expect(now()).toEqual([174, 24, 180]);
+  });
+
+  it('a direct edit of the font size measures changed words as they then show', () => {
+    const it = stage();
+    step(it, relabel('hugs', 'word', 'Own', 10));
+    expect([said(it, 'hugs', 'word'), sizeOf(it.editor, 'hugs')]).toEqual([
+      [['Own', 20]],
+      [144, 24],
+    ]);
+    step(it, { type: 'setTextStyle', id: 'word', start: 0, end: 2, style: { size: 30 } });
+    expect([said(it, 'hugs', 'word'), sizeOf(it.editor, 'hugs')]).toEqual([
+      [['Own', 10]],
+      [129, 14],
+    ]);
+  });
+
+  it('changed words two levels down follow, are carried along and go when typed back', () => {
+    const it = stage();
+    const key = overridePath(['sub', 'deep', 'word']);
+    const shown = () => [
+      said(it, 'far', 'sub', 'deep', 'word'),
+      boxIn(it, 'far', 'sub', 'deep').slice(2),
+    ];
+    // The oracle holds no key that is a path.
+    step(it, relabel('far', key, 'Own', 10), fresh);
+    expect(shown()).toEqual([[['Own', 20]], [144, 24]]);
+    step(it, values('type', { compact: 12, comfy: 30 }), fresh);
+    expect(shown()).toEqual([[['Own', 30]], [159, 34]]);
+    step(it, mode(['f'], null), fresh);
+    expect(said(it, 'far', 'sub', 'deep', 'word')).toEqual([['Own', 12]]);
+    step(it, mode(['f'], 'comfy'), fresh);
+    step(it, relabel('far', key, 'abcdef', 30), fresh);
+    expect(nodeOf(it.editor, 'far')).toMatchObject({ textOverrides: {} });
+  });
+
+  it('without a text layouter an instance that hugs refuses a mode, and a fixed one takes it', () => {
+    const editorWith = (inner: Loose[], id: string, size: ReturnType<typeof box>, more: object) =>
+      editorOf(
+        [
+          ...button(),
+          ...inner,
+          frame('f', 'p1', box(500, 0, 400, 400), ['i'], {}),
+          instance('i', 'f', id, size, more),
+        ],
+        TABLES,
+        { measured: false },
+      );
+    const refused = { ok: false, code: 'editor.no-text-layout' };
+    const at74 = box(0, 0, 74, 14);
+    expect(run(editorWith([], 'btn', at74, hug), mode(['f'], 'comfy'))).toEqual(refused);
+    expect(run(editorWith([], 'btn', at74, {}), mode(['f'], 'comfy')).ok).toBe(true);
+    const outer = [
+      symbol('o', box(0, 100, 74, 14), ['n'], { autoLayout: autoLayout({ gap: 0 }), ...hug }),
+      instance('n', 'o', 'btn', at74, hug),
+    ];
+    expect(run(editorWith(outer, 'o', at74, hug), mode(['f'], 'comfy'))).toEqual(refused);
+  });
 
   it('a gesture measures the instances whose place mode it changed, and no others', () => {
     const it = stage();
@@ -692,6 +786,38 @@ describe('V147-A08 the cache (X3)', () => {
         measures,
       ]);
     }
+  });
+
+  it('a font that arrives lays out again what shows its texts, nested ones too', () => {
+    const it = stageOf(
+      [
+        ...button(),
+        symbol('o', box(0, 100, 74, 14), ['n'], { autoLayout: autoLayout({ gap: 0 }), ...hug }),
+        instance('n', 'o', 'btn', box(0, 0, 74, 14), hug),
+        frame('f', 'p1', box(500, 0, 400, 400), ['i', 'j'], comfy),
+        instance('i', 'f', 'o', box(0, 0, 174, 24), hug),
+        instance('j', 'f', 'btn', box(0, 50, 174, 24), hug),
+      ],
+      TABLES,
+    );
+    const document = doc(it.editor);
+    let generation = 0;
+    /** The texts of the font that arrives are three times as wide. */
+    const text = {
+      generation: () => generation,
+      layout: (node: TextNodeV8) => {
+        const runs = node.runs.map((each) => ({ ...each, text: each.text.repeat(3) }));
+        return layout(generation === 0 ? node : { ...node, runs });
+      },
+    };
+    const kept = new ExpansionCache(undefined, text);
+    const all = (cache: ExpansionCache) => ['i', 'j'].map((id) => cache.expand(document, id));
+    const before = all(kept);
+    generation = 1;
+    const after = all(kept);
+    expect(after).toEqual(all(new ExpansionCache(undefined, text)));
+    expect(after).not.toEqual(before);
+    expect(at(document, 'i', [], kept).nodes.get('n')!.frame.width).toBe(294);
   });
 
   it('where every value is the stored one, the expansion is the component’s nodes', () => {

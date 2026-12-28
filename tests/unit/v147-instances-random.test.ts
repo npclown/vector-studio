@@ -1,6 +1,7 @@
 import type { DocumentV8, NodeV8 } from '@vector-studio/model';
 import { describe, expect, it } from 'vitest';
 import type { Command, DocumentCommand, Editor } from '../../packages/editor-core/src/index.js';
+import { hugsInEffect } from '../../packages/editor-core/src/auto-layout.js';
 import { internalsOf } from '../../packages/editor-core/src/editor.js';
 import { mulberry32 } from '../support/boolean-oracle.js';
 import {
@@ -12,7 +13,15 @@ import {
   text,
   type Loose,
 } from '../support/v78-layout-documents.js';
-import { editorOn, fresh, onStage, oracle, seen, shownBy } from '../support/v147-instances.js';
+import {
+  editorOn,
+  fresh,
+  freshCache,
+  onStage,
+  oracle,
+  seen,
+  shownBy,
+} from '../support/v147-instances.js';
 import { doc, group, instance, numberOf, raw, symbol, variables } from '../support/v147-numbers.js';
 
 // V-147 contract (docs/plans/viz-v147-variables-sizes-text-contract.md), unit U3: V147-A07 on
@@ -314,6 +323,17 @@ describe('V147-A08 random sequences (X2, X3)', () => {
           expect(seen(shownBy(document, id)), `${what}: ${id}`).toEqual(
             seen(oracle(document, id).shown),
           );
+          // V-125 keeps the size of each instance that hugs, whatever changed what it shows.
+          for (const node of Object.values(document.nodes)) {
+            if (node.type !== 'instance') continue;
+            const hugs = hugsInEffect(node, document.nodes[node.symbol]);
+            if (!hugs.horizontal && !hugs.vertical) continue;
+            const kept = freshCache().sized(document, node);
+            if (kept === null) continue;
+            const size = ({ frame: own }: NodeV8) =>
+              [own.width, own.height].map((each) => Math.round(each * 1e6) / 1e6);
+            expect(size(node), `${what}: size of ${node.id}`).toEqual(size(kept.node));
+          }
           compared += 1;
         }
       }

@@ -96,6 +96,14 @@ export function shownNode<T extends NodeV8>(
   return next === node ? node : (deepFreeze(next) as T);
 }
 
+/** Whether the binding of `key` of `node` holds where `node` is in the document. */
+export function holdsAtHome(document: DocumentV8, node: NodeV8, key: BindingKey): boolean {
+  const ref = node.bindings?.[key];
+  return (
+    ref !== undefined && bindingHolds(node, key, ref, document, documentModes(document)(node.id))
+  );
+}
+
 /** The layout keys of `node` whose bindings hold where the component is defined (V147-X1). */
 function* heldLayoutKeys(
   document: DocumentV8,
@@ -105,8 +113,7 @@ function* heldLayoutKeys(
   for (const key of BINDING_KEYS) {
     const ref = node.bindings[key];
     if (ref === undefined || !('variable' in ref) || !isLayoutKey(key)) continue;
-    const home = documentModes(document)(node.id);
-    if (bindingHolds(node, key, ref, document, home)) yield [key, ref.variable];
+    if (holdsAtHome(document, node, key)) yield [key, ref.variable];
   }
 }
 

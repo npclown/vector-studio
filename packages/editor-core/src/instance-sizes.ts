@@ -12,7 +12,7 @@ import {
 } from '@vector-studio/model';
 import { hugsInEffect, layoutSizingOf, NoTextLayoutError } from './auto-layout.js';
 import type { ExpansionCache } from './expansion.js';
-import { bindsLayout, ownMode } from './shown-modes.js';
+import { bindsLayout, ownMode, rootMode } from './shown-modes.js';
 import { symbolCycle } from './symbol-cycle.js';
 import {
   ancestors,
@@ -253,8 +253,15 @@ export class InstanceSizes {
       (symbol) => Number(subtree(draft, symbol).some((id) => bindsLayout(draft.node(id)!))),
       (_instance, value) => value,
     );
+    // The mode of the component's root: a key of the component can hide that of the place.
+    const turned = (now: InstanceNodeV8) => {
+      const old = before(now.id);
+      if (old?.type !== 'instance') return true;
+      const root = rootMode(old, before(old.symbol), was(old.id));
+      return rootMode(now, draft.node(now.symbol), is(now.id)) !== root;
+    };
     for (const node of this.hugging()) {
-      if (out.has(node.id) || (!values && is(node.id) === was(node.id))) continue;
+      if (out.has(node.id) || (!values && !turned(node))) continue;
       if (bound(node) > 0) out.add(node.id);
     }
   }

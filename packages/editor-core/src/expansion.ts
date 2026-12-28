@@ -63,6 +63,7 @@ import {
   documentModes,
   followedRuns,
   followedSizes,
+  holdsAtHome,
   layoutValues,
   ownMode,
   rootMode,
@@ -1457,7 +1458,10 @@ export class ExpansionCache {
     let changed = false;
     const entries = Object.entries(instance.textOverrides).map(([key, override]) => {
       const node = nodeAt(key);
-      if (node?.bindings?.fontSize === undefined) return [key, override] as const;
+      // As for the component's own values, only a binding that holds counts.
+      if (node === undefined || !holdsAtHome(document, node, 'fontSize')) {
+        return [key, override] as const;
+      }
       const at = sourceModes(source, mode).get(key);
       const runs = followedSizes(override.runs, node, document.variables, at);
       if (runs === override.runs) return [key, override] as const;
@@ -1539,7 +1543,8 @@ export class ExpansionCache {
     ) {
       return last;
     }
-    const made = { values, levels, generation: null };
+    const measuredBelow = generationOf([...levels.values()]);
+    const made = { values, levels, generation: measuredBelow };
     if (writes.size === 0 && ![...levels.values()].some(({ differs }) => differs)) {
       return { ...made, state: source };
     }
@@ -1580,7 +1585,7 @@ export class ExpansionCache {
     };
     const text = this.text === undefined ? undefined : layout;
     const invalid = draft.layOut(writes, sizes, this.check, text, () => (unmeasured = true));
-    const generation = measured ? this.generation : null;
+    const generation = measured ? this.generation : measuredBelow;
     if (invalid !== null || failed) return { ...made, generation, state: null };
     const before = last?.state?.placed === undefined ? undefined : last.state;
     const state = withNodes(source, before, (id) => draft.node(id)!, { unmeasured, generation });
