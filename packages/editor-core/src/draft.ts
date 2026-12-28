@@ -74,7 +74,7 @@ import { InstanceSizes } from './instance-sizes.js';
 import { addWrite, dropWrite, writeLayoutValues, type LayoutWrites } from './layout-values.js';
 import { NodeTable } from './node-table.js';
 import { distinctVariant, namesOf, tupleKey, valueFromName } from './variant-names.js';
-import { refitGroup, type Size, type WritableTree } from './resize.js';
+import { refitGroup, resizeContainer, type Size, type WritableTree } from './resize.js';
 import { mapValues, type NodeAt } from './override-paths.js';
 import { overrideNeeds } from './strokes.js';
 import { refitFrame, type TextLayouter } from './text.js';
@@ -178,6 +178,8 @@ export class Draft implements WritableTree {
   /** The nodes that a pass gave values of variables, as they were before (V147-E2). */
   private readonly unfollowed = new Map<string, NodeV8>();
   private following = false;
+  /** The nodes that only the follow pass wrote, and only their paints. */
+  private readonly painted = new Set<string>();
   private finishing = false;
   private readonly nodes: NodeTable;
   private pages: PageV8[];
@@ -309,6 +311,7 @@ export class Draft implements WritableTree {
   /** Notes that `id` is about to become `next`. */
   private wrote(id: string, next: NodeV8): void {
     this.sizes?.wrote(id);
+    this.painted.delete(id);
     const known = this.unfollowed.has(id);
     if (this.following && !known) this.unfollowed.set(id, this.nodes.get(id)!);
     // The command itself changes a node after a pass did.
@@ -404,18 +407,20 @@ export class Draft implements WritableTree {
     if (width !== was.width || height !== was.height) return;
     if (!sameNodes(this.members(id).slice(1), result.slice(1))) return;
     const [before, ...content] = nodes;
-    for (const member of content) {
-      this.restoreWithValues(member, writes);
-      this.rewound.set(member.id, member);
-    }
-    const { frame } = before!;
-    if (frame.width !== width) addWrite(writes, id, 'width', width);
-    if (frame.height !== height) addWrite(writes, id, 'height', height);
-    this.set({
-      ...node,
-      frame: anchoredResize(node.frame, node.rotation, frame.width, frame.height),
-    });
-    this.rewound.set(id, this.nodes.get(id)!);
+    for (const member of content) this.restoreWithValues(member, writes);
+    const { frame, bindings } = before!;
+    const old = anchoredResize(node.frame, node.rotation, frame.width, frame.height);
+    this.set({ ...node, frame: old });
+    // An axis on which no variable gave the size, such as one that fills, stays as it is now.
+    const kept = {
+      width: bindings?.width === undefined ? width : frame.width,
+      height: bindings?.height === undefined ? height : frame.height,
+    };
+    this.set({ ...node, frame: anchoredResize(old, node.rotation, kept.width, kept.height) });
+    resizeContainer(this, id, old);
+    if (kept.width !== width) addWrite(writes, id, 'width', width);
+    if (kept.height !== height) addWrite(writes, id, 'height', height);
+    for (const member of this.members(id)) this.rewound.set(member.id, member);
     this.copied.add(id);
   }
 
@@ -729,7 +734,10 @@ export class Draft implements WritableTree {
       if (!isLayoutKey(key)) next = written;
       else if (typeof shown === 'number') addWrite(writes, id, key, shown);
     }
-    if (next !== node) this.set(next);
+    if (next === node) return;
+    const first = !this.touched.has(id);
+    this.set(next);
+    if (first) this.painted.add(id);
   }
 
   /**
@@ -1303,7 +1311,7 @@ export class Draft implements WritableTree {
       // as resized although they have the live size already.
       for (const id of commanded.keys()) {
         const node = this.nodes.get(id);
-        if (node === undefined) continue;
+        if (node === undefined || this.painted.has(id)) continue;
         if (autoLayoutOf(node) !== null) waiting.add(id);
         if (outOfFlow(node, this.nodes.get(node.parent))) waiting.add(node.parent);
       }
@@ -1413,10 +1421,10 @@ export class Draft implements WritableTree {
     const writes: LayoutWrites = new Map();
     for (const [index, node] of last.nodes.entries()) {
       const was = state(node.id);
-      const kept = was === last.result[index];
+      const same = was === last.result[index];
       // One that an earlier update changed and this one's pass moved goes back to before the pass.
-      if (!kept && (was === undefined || !this.unfollowed.has(node.id))) continue;
-      this.restoreWithValues(kept ? node : was!, writes);
+      if (!same && (was === undefined || !this.unfollowed.has(node.id))) continue;
+      this.restoreWithValues(same ? node : was!, writes);
       this.returned.add(node.id);
       this.rewound.delete(node.id);
       back.push(node.id);

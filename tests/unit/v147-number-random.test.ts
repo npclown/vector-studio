@@ -339,6 +339,7 @@ function randomTree(next: () => number): Loose[] {
       ...at(pick(pins), pick(pins)),
       ...(laid && next() < 0.6 ? { layoutPosition: 'absolute' } : {}),
     };
+    const fills = laid && extra.layoutPosition === undefined && next() < 0.4;
     const refs = (keys: readonly string[]) => {
       const held = keys.filter(() => next() < 0.4);
       if (held.length > 0) {
@@ -347,12 +348,21 @@ function randomTree(next: () => number): Loose[] {
         );
       }
     };
+    const size = (auto: boolean) => {
+      const own = (key: string) => {
+        if ((extra.bindings as Record<string, unknown> | undefined)?.[key] !== undefined)
+          return 'fixed';
+        return fills && next() < 0.6 ? 'fill' : auto && next() < 0.3 ? 'hug' : 'fixed';
+      };
+      extra.layoutSizing = sizing(own('width') as 'fixed', own('height') as 'fixed');
+    };
     const place = box(whole(0, 60), whole(0, 60), whole(5, 90), whole(5, 90));
     const index = nodes.push({ id, parent }) - 1;
     const kind =
       depth === 0 ? 'frame' : depth > 3 ? 'rect' : pick(['frame', 'frame', 'rect', 'text']);
     if (kind === 'rect') {
       refs(['cornerRadius', 'width', 'height']);
+      if (fills) size(false);
       nodes[index] = rect(id, parent, place, extra);
     } else if (kind === 'text') {
       refs(['fontSize']);
@@ -363,6 +373,7 @@ function randomTree(next: () => number): Loose[] {
       if (auto) {
         extra.autoLayout = autoLayout({ direction: pick(['horizontal', 'vertical']) });
       }
+      if (auto || fills) size(auto);
       const count = 1 + Math.floor(next() * 3);
       const children = Array.from({ length: count }, () => add(id, auto, depth + 1));
       nodes[index] = frame(id, parent, place, children, extra);
@@ -392,8 +403,8 @@ const PAIR = {
   modes: ['compact', 'comfy', 'wide', 'other'].map((id) => ({ id, name: id })),
   mode: 'compact',
   items: [
-    { ...numberOf('a', 40, 80), values: { compact: 40, comfy: 80, wide: 3, other: 40 } },
-    { ...numberOf('b', 12, 30), values: { compact: 12, comfy: 30, wide: 12, other: 55 } },
+    { id: 'a', name: 'a', type: 'number', values: { compact: 40, comfy: 80, wide: 3, other: 40 } },
+    { id: 'b', name: 'b', type: 'number', values: { compact: 12, comfy: 30, wide: 12, other: 55 } },
   ],
 };
 
@@ -413,6 +424,8 @@ describe('V147-A03 random gestures (E2)', () => {
   };
   const refs = (document: DocumentV8) =>
     Object.keys(document.nodes).map((id) => `${id}: ${layoutRefs(document, id).join()}`);
+  const sizings = (document: DocumentV8) =>
+    Object.values(document.nodes).map((node) => JSON.stringify(layoutSizingOf(node)));
 
   it.each(['setVariableMode', 'setNodeVariableMode', 'updateVariable'])(
     'several updates by %s are one',
@@ -422,10 +435,34 @@ describe('V147-A03 random gestures (E2)', () => {
       let compared = 0;
       for (let run = 0; run < 600; run += 1) {
         const nodes = randomTree(next);
-        // A first pass settles the layout of the random boxes.
+        // First passes settle the layout of the random boxes.
         const settled = editorOf(nodes, PAIR);
-        settled.execute({ type: 'setVariableMode', id: 'comfy' });
-        settled.execute({ type: 'setVariableMode', id: 'compact' });
+        for (const { id, type: kind } of nodes) {
+          if (kind !== 'frame' || next() >= 0.15) continue;
+          const mode = pick(['comfy', 'wide']);
+          settled.execute({ type: 'setNodeVariableMode', ids: [id], mode });
+        }
+        const autos = nodes.filter((node) => node.autoLayout !== undefined).map(({ id }) => id);
+        for (const counterAlign of ['center', 'start'] as const) {
+          settled.execute({ type: 'setLayout', ids: autos, autoLayout: { counterAlign } });
+        }
+        // Each value and each free text changes and comes back, so that every text is measured.
+        for (const by of [1, 0]) {
+          for (const { id, values } of PAIR.items) {
+            const moved = Object.entries(values).map(([mode, value]) => [mode, value + by]);
+            settled.execute({ type: 'updateVariable', id, values: Object.fromEntries(moved) });
+          }
+          for (const { id, type: kind, bindings } of nodes) {
+            if (kind !== 'text' || bindings !== undefined) continue;
+            settled.execute({
+              type: 'setTextStyle',
+              id,
+              start: 0,
+              end: 3,
+              style: { size: 20 + by },
+            });
+          }
+        }
         const start = JSON.parse(JSON.stringify(doc(settled))) as unknown;
         const holder = pick(nodes.filter((node) => node.type === 'frame')).id;
         const item = pick(['a', 'b']);
@@ -456,6 +493,7 @@ describe('V147-A03 random gestures (E2)', () => {
         if (many === null || once === null) continue;
         compared += 1;
         expect(refs(many), what).toEqual(refs(doc(settled)));
+        expect(sizings(many), what).toEqual(sizings(once));
         expect(apart(many, once), what).toBeLessThan(1e-6);
       }
       expect(compared).toBeGreaterThan(550);

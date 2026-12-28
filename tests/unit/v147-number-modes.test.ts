@@ -668,6 +668,20 @@ describe('V147-A03 gestures', () => {
       ],
       ['comfy', 'wide'],
     ],
+    [
+      'a frame that fills its width and has a bound height',
+      [
+        frame('o', 'p1', box(0, 0, 100, 100), ['i'], {
+          autoLayout: autoLayout({ direction: 'vertical', padding: [0, 0, 0, 40] }),
+          ...bound({ paddingLeft: 'a' }),
+        }),
+        frame('i', 'o', box(40, 0, 60, 40), [], {
+          layoutSizing: sizing('fill', 'fixed'),
+          ...bound({ height: 'a' }),
+        }),
+      ],
+      ['wide', 'comfy'],
+    ],
   ])('%s: several updates are one', (_name, nodes, modes) => {
     const [many, once] = [modes, modes.slice(-1)].map((list) => {
       const target = editorOf(nodes, THREE);
