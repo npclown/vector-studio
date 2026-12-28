@@ -18,6 +18,8 @@ The V-77 failure was a fault of the product: with a layer inside an instance cho
 
 The first review (NOT READY) found that a text typed in the picker and a press in its area or on its bar right after it undid each other, and that a drag could end by another pointer or, with a second mouse button, not at all. Both are fixed, with tests. Two of the new tests failed at first while three suites shared the container, by mistakes of their own (a press aimed at the picker's place before it grew; a capture released before the browser had set it). They wait for both now. The second review (READY WITH FOLLOW-UPS) found that the undo keys did nothing after a press on an empty part of the picker, and that a held arrow key took the thumb from the pointer. Both are fixed after the second round, with tests; then `pnpm test:v149-colour-picker`, typecheck and build passed again, the other suites did not run again.
 
+The merge of main at d10aa1c4 (V-146 U2, the "Layer" section and the corner rows) conflicted in one import line of `appearance-panel.tsx`. On the merged tree typecheck, lint of the UI package and build passed, the panel's unit files 697 of 697, and v149 15, v77 3, v146-panel-layout 12, v62 6, v99 3 and v57 21.
+
 Pictures, looked at: [the picker of a fill](picker-fill.png), [the HSB fields](picker-hsb.png), [the picker of a text colour](picker-text.png). A12's third picture, a gradient stop, comes with U2, whose well it is. Headless screenshots show the canvas itself empty.
 
 ## Where U1 differs from the contract's words

@@ -108,6 +108,9 @@ import {
   Choice,
   FieldOwner,
   FIELDS_STYLE,
+  GRID_CELL,
+  GRID_INPUT,
+  GRID_STYLE,
   MENU_STYLE,
   Row,
   ROW_STYLE,
@@ -246,9 +249,6 @@ import {
 /** Runs one command; false when the editor refused it (the panel shows its code). */
 type Run = (command: Command) => boolean;
 
-/** A field's input fills its grid cell. */
-const GRID_INPUT = { width: '100%', minWidth: 0, boxSizing: 'border-box' } as const;
-
 /** The short visible label before each transform field (the accessible name stays the label). */
 const TRANSFORM_PREFIX: Readonly<Record<TransformKey, string>> = {
   x: 'X',
@@ -295,14 +295,11 @@ function TransformSection({
   const clip = clipSection(nodes);
   return (
     <Section legend="Transform">
-      <div
-        data-testid="transform-grid"
-        style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, alignItems: 'center' }}
-      >
+      <div data-testid="transform-grid" style={GRID_STYLE}>
         {TRANSFORM_FIELDS.map(({ key, label }) => (
           <label
             key={key}
-            style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}
+            style={GRID_CELL}
             title={label === 'Rotation' ? 'Rotation (degrees)' : label}
           >
             <span aria-hidden="true" style={{ width: 12, opacity: 0.6, textAlign: 'center' }}>
@@ -382,11 +379,12 @@ function NameRow({ nodes, run }: { nodes: readonly NodeV8[]; run: Run }) {
     if (box.current !== null) box.current.indeterminate = visible.state === 'mixed';
   }, [visible.state]);
   return (
-    <Row end>
+    <Row beside>
       <TextField
         identity={fieldIdentity(nodes)}
         label="Name"
         caption="Name"
+        beside
         value={name.state === 'one' ? name.value : null}
         disabled={only === null}
         commit={(text) => only !== null && run(nameCommand(only, text))}

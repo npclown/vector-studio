@@ -67,6 +67,24 @@ const gradient = (kind: 'linear' | 'radial') => ({
 const GRID = { visible: true, color: RED } as const;
 const BAND = { ...GRID, count: 3, gutter: 4, offset: 0, size: 10, align: 'stretch' } as const;
 
+/** A rectangle whose fill, opacity, corner radius and stroke width are bound, the names starting so. */
+async function bound(page: Page, start: string): Promise<readonly string[]> {
+  const ids = await ok(page, { type: 'createRectangle', frame: BOX });
+  await ok(page, { type: 'addStroke', ids });
+  const [style] = await ok(page, { type: 'createColorStyle', name: `${start} fill`, paint: RED });
+  await ok(page, { type: 'bindProperty', ids, key: 'fill', ref: { style: style! } });
+  for (const [key, value] of [
+    ['opacity', 0.5],
+    ['cornerRadius', 6],
+    ['strokeWidth', 3],
+  ] as const) {
+    const name = `${start} ${key}`;
+    const [variable] = await ok(page, { type: 'createVariable', name, kind: 'number', value });
+    await ok(page, { type: 'bindProperty', ids, key, ref: { variable: variable! } });
+  }
+  return ids;
+}
+
 /** Makes one selection per kind of section, by name. */
 const SELECTIONS: Readonly<Record<string, (page: Page) => Promise<readonly string[]>>> = {
   nothing: () => Promise.resolve([]),
@@ -117,6 +135,21 @@ const SELECTIONS: Readonly<Record<string, (page: Page) => Promise<readonly strin
     await ok(page, { type: 'addAutoLayout', ids: [id!] });
     return ids;
   },
+  // V146-A11: strokes, bindings and text menus that the selections above do not have.
+  'two strokes': async (page) => {
+    const ids = await ok(page, { type: 'createRectangle', frame: BOX });
+    await ok(page, { type: 'addStroke', ids });
+    await ok(page, { type: 'addStroke', ids });
+    return ids;
+  },
+  'bound, short names': (page) => bound(page, 'S'),
+  'bound, long names': (page) => bound(page, 'A name longer than its chip'),
+  'fixed text': async (page) => {
+    const ids = await SELECTIONS.text!(page);
+    const fixed = { sizing: 'fixed', align: 'center', verticalAlign: 'bottom' } as const;
+    await ok(page, { type: 'setTextProps', id: ids[0]!, ...fixed });
+    return ids;
+  },
   child: async (page) => {
     const [id] = await ok(page, { type: 'createFrame', frame: { ...BOX, width: 300 } });
     return ok(page, { type: 'createRectangle', frame: BOX, parent: id! });
@@ -125,7 +158,8 @@ const SELECTIONS: Readonly<Record<string, (page: Page) => Promise<readonly strin
 
 /**
  * What of the panel reaches past the column's inner edge or overlaps something else, fields,
- * buttons and all text beside them, and the menus too narrow for their chosen option.
+ * buttons and all text beside them, the menus too narrow for their chosen option and, by V146-A11,
+ * the chips cut below their greatest width and the narrow fields of Transform and Corner radii.
  */
 function misplaced(page: Page) {
   return page.getByTestId('property-panel').evaluate((panel) => {
@@ -146,10 +180,14 @@ function misplaced(page: Page) {
     while (texts.nextNode()) {
       const text = texts.currentNode;
       if (text.textContent!.trim() === '') continue;
-      if (text.parentElement!.closest('button, select, legend') !== null) continue;
+      if (text.parentElement!.closest('button, select') !== null) continue;
+      // V146-R1: the legend "Align" is not shown.
+      if (getComputedStyle(text.parentElement!).clipPath !== 'none') continue;
       const range = document.createRange();
       range.selectNodeContents(text);
-      add(`"${text.textContent!}"`, range.getBoundingClientRect());
+      // A chip cuts its text off.
+      const chip = text.parentElement!.closest('[data-testid$="-binding"]');
+      add(`"${text.textContent!}"`, (chip ?? range).getBoundingClientRect());
     }
     const found = boxes.filter(({ box }) => box.right > right + 0.5).map(({ name }) => name);
     boxes.forEach((a, index) => {
@@ -166,6 +204,18 @@ function misplaced(page: Page) {
       const text = menu.selectedOptions[0]?.textContent ?? '';
       if (pen.measureText(text).width + 16 > menu.clientWidth) {
         found.push(`${menu.getAttribute('aria-label')!} cuts "${text}"`);
+      }
+    }
+    for (const chip of panel.querySelectorAll<HTMLElement>('[data-testid$="-binding"]')) {
+      const { width } = chip.getBoundingClientRect();
+      if (width < 171.5 && chip.scrollWidth > chip.clientWidth) {
+        found.push(`the chip "${chip.title}" is cut at ${width} px`);
+      }
+    }
+    for (const grid of ['transform-grid', 'corner-grid']) {
+      for (const field of panel.querySelectorAll(`[data-testid="${grid}"] input`)) {
+        const { width } = field.getBoundingClientRect();
+        if (width < 72) found.push(`${field.getAttribute('aria-label')!} is ${width} px wide`);
       }
     }
     return { found, count: boxes.length };

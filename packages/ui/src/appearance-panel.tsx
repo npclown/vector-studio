@@ -25,6 +25,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
@@ -88,6 +89,10 @@ import {
   Choice,
   NARROW_FIELD,
   FieldOwner,
+  GRID_CELL,
+  GRID_INPUT,
+  GRID_STYLE,
+  HeadingLine,
   PlainFields,
   Row,
   Section,
@@ -117,6 +122,7 @@ import {
   singleFillCommand,
 } from './fill-model.js';
 import { editsGradient, gradientEditTarget } from './gradient-model.js';
+import { Icon } from './icons.js';
 import { PickerHost } from './picker-host.js';
 import { countRender } from './render-probe.js';
 import {
@@ -1052,6 +1058,7 @@ function BlendSelect({
   passThrough,
   testId,
   width,
+  beside = false,
   onChange,
 }: {
   label: string;
@@ -1062,11 +1069,13 @@ function BlendSelect({
   testId?: string;
   /** The least width of the menu under its name, in px. */
   width?: number;
+  /** Whether the name stands beside the menu instead of above it. */
+  beside?: boolean;
   onChange: (mode: ContainerBlendMode) => void;
 }) {
   const plain = useContext(PlainFields);
   return (
-    <Captioned caption="Blend mode" {...(width === undefined ? {} : { width })}>
+    <Captioned caption="Blend mode" beside={beside} {...(width === undefined ? {} : { width })}>
       <select
         style={plain ? undefined : { width: '100%', minWidth: 0 }}
         aria-label={label}
@@ -1307,6 +1316,9 @@ function FillSection({
   );
 }
 
+/** The least width of the opacity field with its name beside it and its unit, in px. */
+const OPACITY_FIELD = 136;
+
 /**
  * The layer opacity: a percent field (V-99) and a slider that commits on its `change` event only
  * (no live preview, M4-Q13 (a)); both write the same `opacity` in [0, 1]. The Appearance aside
@@ -1344,14 +1356,15 @@ function OpacitySlider({
     if (slider.current !== null) slider.current.value = String(shown);
   }, [shown]);
   return (
-    <Row end>
+    <Row beside>
       {!plain && (
         <TextField
           label="Opacity value"
           number={NUMBERS.opacity}
           caption="Opacity"
           suffix="%"
-          width={NARROW_FIELD}
+          beside
+          width={OPACITY_FIELD}
           value={mixed ? null : percentText(shown)}
           commit={(text) => {
             const opacity = parsePercent(text);
@@ -1369,22 +1382,31 @@ function OpacitySlider({
         max={1}
         step={0.01}
         defaultValue={shown}
-        style={plain ? undefined : { flex: '2 1 96px', minWidth: 0 }}
+        style={plain ? undefined : { flex: '1 1 48px', minWidth: 0 }}
       />
       {plain && <output aria-label="Opacity value">{mixed ? 'mixed' : numberText(shown)}</output>}
-      <RowBinding
-        binder={binder}
-        nodes={nodes}
-        bindingKey="opacity"
-        label="Opacity variable"
-        testId="opacity"
-      />
+      <ButtonGroup>
+        <RowBinding
+          binder={binder}
+          nodes={nodes}
+          bindingKey="opacity"
+          label="Opacity variable"
+          testId="opacity"
+        />
+      </ButtonGroup>
     </Row>
   );
 }
 
 const CORNERS = ['top left', 'top right', 'bottom right', 'bottom left'] as const;
+/** V146-R2: the corners as they stand in the panel, two to a line. */
+const CORNER_LINES = ['top left', 'top right', 'bottom left', 'bottom right'] as const;
 
+/**
+ * V146-R2: the four radii with a corner mark each. The variable button stands on the heading's line,
+ * and once a radius is bound on a line of its own after the fields, with the variable's chip. The
+ * Appearance aside keeps its one row of controls, clockwise (V146-O6).
+ */
 function RadiiControls({
   nodes,
   commit,
@@ -1394,47 +1416,101 @@ function RadiiControls({
   commit: Commit;
   binder: Binder;
 }) {
+  const plain = useContext(PlainFields);
   const [linked, setLinked] = useState(true);
   const takers = nodes.filter((node) => radiiOf(node) !== null);
   const radii = takers.map((node) => radiiOf(node)!);
+  const bound = bindingState(binder.tables, takers, 'cornerRadius').state !== 'none';
+  // The variable button is another element once it changes its line, and takes the focus along. An
+  // edit that a Tab to the button commits ends the binding before the button has the focus, so it
+  // leaves its own line a task later.
+  const [lingers, setLingers] = useState(bound);
+  useEffect(() => {
+    const timer = setTimeout(() => setLingers(bound));
+    return () => clearTimeout(timer);
+  }, [bound]);
+  const below = bound || lingers;
+  const button = useRef<HTMLSpanElement>(null);
+  const focused = useRef(false);
+  useLayoutEffect(() => {
+    if (focused.current) button.current?.querySelector('button')?.focus();
+  }, [below]);
+  const link = (
+    <button
+      type="button"
+      aria-label="Link corner radii"
+      aria-pressed={linked}
+      onClick={() => setLinked((value) => !value)}
+    >
+      link
+    </button>
+  );
+  const field = (corner: (typeof CORNERS)[number], inputStyle?: CSSProperties) => {
+    const index = CORNERS.indexOf(corner);
+    const values = new Set(radii.map((each) => each[index]!));
+    return (
+      <TextField
+        key={corner}
+        label={`Corner radius ${corner}`}
+        number={NUMBERS.length}
+        {...(inputStyle === undefined ? {} : { inputStyle })}
+        value={values.size === 1 ? numberText([...values][0]!) : null}
+        commit={(text) => {
+          const radius = parseNumber(text, 0);
+          if (radius === null) return false;
+          return commit({ cornerRadii: radiiFor(radii[0]!, index, radius, linked) });
+        }}
+      />
+    );
+  };
+  const variable = (
+    <RowBinding
+      binder={binder}
+      nodes={takers}
+      bindingKey="cornerRadius"
+      label="Corner radius variable"
+      testId="corner-radius"
+    />
+  );
+  if (plain) {
+    return (
+      <Section legend="Corner radii">
+        <Row>
+          {link}
+          {CORNERS.map((corner) => field(corner))}
+          {variable}
+        </Row>
+      </Section>
+    );
+  }
+  const binding = (
+    <span
+      ref={button}
+      style={{ display: 'flex', gap: 4, marginTop: below ? 6 : 0 }}
+      onFocus={() => (focused.current = true)}
+      onBlur={() => (focused.current = false)}
+    >
+      {variable}
+    </span>
+  );
   return (
-    <fieldset>
-      <legend>Corner radii</legend>
-      <Row end>
-        <button
-          type="button"
-          aria-label="Link corner radii"
-          aria-pressed={linked}
-          onClick={() => setLinked((value) => !value)}
-        >
-          link
-        </button>
-        {CORNERS.map((corner, index) => {
-          const values = new Set(radii.map((each) => each[index]!));
-          return (
-            <TextField
-              key={corner}
-              label={`Corner radius ${corner}`}
-              number={NUMBERS.length}
-              caption={corner[0]!.toUpperCase() + corner.slice(1)}
-              value={values.size === 1 ? numberText([...values][0]!) : null}
-              commit={(text) => {
-                const radius = parseNumber(text, 0);
-                if (radius === null) return false;
-                return commit({ cornerRadii: radiiFor(radii[0]!, index, radius, linked) });
-              }}
-            />
-          );
-        })}
-        <RowBinding
-          binder={binder}
-          nodes={takers}
-          bindingKey="cornerRadius"
-          label="Corner radius variable"
-          testId="corner-radius"
-        />
-      </Row>
-    </fieldset>
+    <Section legend="Corner radii">
+      <HeadingLine>
+        {link}
+        {!below && binding}
+      </HeadingLine>
+      <div data-testid="corner-grid" style={GRID_STYLE}>
+        {CORNER_LINES.map((corner) => (
+          <label key={corner} style={GRID_CELL} title={corner[0]!.toUpperCase() + corner.slice(1)}>
+            <span aria-hidden="true" style={{ opacity: 0.6, flex: 'none' }}>
+              <Icon name={`corner-${corner.replace(' ', '-')}`} size={12} />
+            </span>
+            {field(corner, GRID_INPUT)}
+          </label>
+        ))}
+      </div>
+      {below && binding}
+    </Section>
   );
 }
 
@@ -1599,8 +1675,9 @@ export function useAppearance(layout: 'aside' | 'section'): Appearance {
             binder={senders.layer.binder}
             nodes={nodes}
           />
-          <Row>
+          <Row beside>
             <BlendSelect
+              beside
               label="Blend mode"
               testId="layer-blend"
               value={blend.state === 'one' ? blend.value : null}
