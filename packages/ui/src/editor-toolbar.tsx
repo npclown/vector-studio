@@ -23,7 +23,7 @@ import {
   type ReactNode,
 } from 'react';
 import { booleanCommand, booleanNotice, booleanTarget } from './boolean-model.js';
-import { cycleNotice } from './component-model.js';
+import { componentNotice } from './component-model.js';
 import {
   actionName,
   actionShortcut,
@@ -87,7 +87,9 @@ function useRefusal(): [string | null, (result: CommandResult | null) => void] {
     (result) => {
       clearTimeout(timer.current);
       const refused = result !== null && !result.ok;
-      setRefusal(refused ? (booleanNotice(result) ?? cycleNotice(result) ?? result.code) : null);
+      setRefusal(
+        refused ? (booleanNotice(result) ?? componentNotice(result) ?? result.code) : null,
+      );
       if (refused) timer.current = setTimeout(() => setRefusal(null), NOTICE_MS);
     },
   ];
@@ -213,7 +215,7 @@ export type EditorToolbarProps = Readonly<{
 
 /**
  * The icon toolbar (V-25): the built-in and extension tools (`tool-<id>`, the active one
- * pressed), then undo and redo, group, ungroup and mask, symbol, instance and detach, toggle
+ * pressed), then undo and redo, group, ungroup and mask, component, instance and detach, toggle
  * closed and delete, and the four booleans (`boolean-<op>`, E41-U3b, enabled for a selection
  * that qualifies), with the M8 rows' commands, enable rules and test IDs. Each button's
  * tooltip names it and its shortcut from the `keymap` query. A refused command shows its code
@@ -243,7 +245,7 @@ export function EditorToolbar({ children }: EditorToolbarProps) {
   const groups: readonly (readonly [string, readonly string[]])[] = [
     ['history', ['undo', 'redo']],
     ['grouping', ['group', 'ungroup', 'mask']],
-    ['symbols', ['create-symbol', 'create-instance', 'detach']],
+    ['components', ['create-symbol', 'create-instance', 'detach']],
     ['edit', ['toggle-closed', 'delete']],
   ];
   const tools = editorToolbarTools(extensions);

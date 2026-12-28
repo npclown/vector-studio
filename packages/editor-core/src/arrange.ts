@@ -14,7 +14,7 @@ import {
   type EditResult,
 } from './edit-support.js';
 import type { ExpansionCache } from './expansion.js';
-import { rotate } from './geometry.js';
+import { apply, rotate } from './geometry.js';
 import { hasInnerContentBox } from './content-box.js';
 import { boundsOf } from './hit-test.js';
 import { nodesOf, renamedReferences } from './override-paths.js';
@@ -86,21 +86,79 @@ function laidOut(document: DocumentV8, node: NodeV8): boolean {
  * Whether aligning `selection` means anything: the rule of the property panel's buttons (V42-U3,
  * `alignEnabled` in `packages/ui/src/align-model.ts`), which the `align` key follows (V94-K1).
  */
-export function canAlign(document: DocumentV8, selection: readonly string[]): boolean {
+export const canAlign = (document: DocumentV8, selection: readonly string[]): boolean =>
+  arrangeRules(document, selection).align;
+
+/** The same rule for distributing, which the `distribute` key follows (V145-K2). */
+export const canDistribute = (document: DocumentV8, selection: readonly string[]): boolean =>
+  arrangeRules(document, selection).distribute;
+
+function arrangeRules(
+  document: DocumentV8,
+  selection: readonly string[],
+): Readonly<{ align: boolean; distribute: boolean }> {
+  const none = { align: false, distribute: false };
   const listed = new Set(selection);
   const tree = documentTree(document);
   const roots = selection
     .filter((id) => !ancestors(tree, id).some((entry) => listed.has(entry.id)))
     .map((id) => document.nodes[id]!);
   const first = roots[0];
-  if (first === undefined) return false;
+  if (first === undefined) return none;
   // Layers of one group line up with each other, wherever a layout then puts the group.
   const inOneGroup =
     roots.length > 1 &&
     (autoLayoutOf(document.nodes[first.parent]) === null || isAbsolute(first)) &&
     roots.every((node) => node.parent === first.parent);
-  if (!inOneGroup && roots.some((node) => laidOut(document, node))) return false;
-  return roots.length > 1 || ancestors(tree, first.id).some(isFrameLike);
+  if (!inOneGroup && roots.some((node) => laidOut(document, node))) return none;
+  return {
+    align: roots.length > 1 || ancestors(tree, first.id).some(isFrameLike),
+    distribute: roots.length > 2,
+  };
+}
+
+/** How far two page vectors may differ on an axis and still count as one (V145-D2). */
+const SAME_VECTOR = 1e-6;
+/** How far two turns, in radians, may differ and still count as one (V145-D2: 1e-9 degrees). */
+const SAME_TURN = (1e-9 * Math.PI) / 180;
+
+/**
+ * V145-D2: the page vector that every copy of `pairs` stands from its original, or null when they
+ * stand at different ones, at none, or when auto layout places a layer of a pair.
+ */
+export function copyOffset(
+  document: DocumentV8,
+  page: string,
+  pairs: readonly (readonly [original: string, copy: string])[],
+): PagePoint | null {
+  const tree = documentTree(document);
+  const placed = (id: string) => {
+    const node = nodeOf(document, id);
+    if (node === undefined || pageOf(tree, id) !== page || laidOut(document, node)) return null;
+    const { matrix, rotation } = spaceOf(tree, node.parent);
+    return { ...apply(matrix, node.frame.x, node.frame.y), rotation };
+  };
+  let offset: PagePoint | null = null;
+  for (const [original, copy] of pairs) {
+    const from = placed(original);
+    const to = placed(copy);
+    if (from === null || to === null) return null;
+    // A frame's corner turns about the frame's centre, so between parents of different turns the
+    // corners do not tell how far the layer moved.
+    const turn = Math.abs(to.rotation - from.rotation) % (2 * Math.PI);
+    if (Math.min(turn, 2 * Math.PI - turn) > SAME_TURN) return null;
+    const vector = { x: to.x - from.x, y: to.y - from.y };
+    offset ??= vector;
+    if (
+      Math.abs(vector.x - offset.x) > SAME_VECTOR ||
+      Math.abs(vector.y - offset.y) > SAME_VECTOR
+    ) {
+      return null;
+    }
+  }
+  if (offset === null) return null;
+  const still = Math.abs(offset.x) <= SAME_VECTOR && Math.abs(offset.y) <= SAME_VECTOR;
+  return still ? null : offset;
 }
 
 /** The frame of `node` moved by the page vector `(dx, dy)` turned into its parent space. */
@@ -466,7 +524,8 @@ export function duplicateNodes(
   const result = build(painted, ids);
   if (!result.ok) return result;
   const { document: next, touched, created } = result;
-  return { ok: true, document: next, touched, created };
+  const copies = painted.map((root, i) => [root, result.ids[i]!] as const);
+  return { ok: true, document: next, touched, created, copies };
 }
 
 type Duplicate =

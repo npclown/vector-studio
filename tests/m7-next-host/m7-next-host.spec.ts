@@ -501,7 +501,7 @@ test('M7-A11: source edits reach instances; resize, detach, source delete and un
   const [symbol] = (await session(page)).selection;
   expect(wrapped.nodes[symbol!]).toMatchObject({
     type: 'symbol',
-    name: 'Symbol',
+    name: 'Component',
     frame: { x: 300, y: 200, width: 60, height: 60 },
     children: [rectangle],
     fills: [],
@@ -514,7 +514,7 @@ test('M7-A11: source edits reach instances; resize, detach, source delete and un
   expect(placed.nodes[instance!]).toMatchObject({
     type: 'instance',
     symbol,
-    name: 'Symbol',
+    name: 'Component',
     parent: 'page-1',
     frame: { x: 400, y: 200, width: 60, height: 60 },
     rotation: 0,

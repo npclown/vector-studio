@@ -270,6 +270,7 @@ describe('V110-A03 the toolbar button and the command search entry', () => {
     expect(editorToolbarTools(withStar)).toEqual([
       'select',
       'scale',
+      'hand',
       'rectangle',
       'ellipse',
       'polygon',
@@ -294,7 +295,7 @@ describe('V110-A03 the toolbar button and the command search entry', () => {
       { id: 'acme', nodeTypes: [], commands: [], tools: ['acme.tool'], bindings: [] },
       ...withStar,
     ];
-    expect(editorToolbarTools(extensions).slice(4, 6)).toEqual(['polygon', 'star']);
+    expect(editorToolbarTools(extensions).slice(5, 7)).toEqual(['polygon', 'star']);
     expect(editorToolbarTools(extensions).at(-1)).toBe('acme.tool');
   });
 

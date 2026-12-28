@@ -384,10 +384,6 @@ describe('M3-A08 edit mode entry', () => {
       ok: false,
       code: 'editor.unknown-node',
     });
-    expect(run({ type: 'enterPathEdit', id: 'r' })).toEqual({
-      ok: false,
-      code: 'editor.not-a-path',
-    });
     expect(run({ type: 'enterPathEdit', id: 'g' })).toEqual({
       ok: false,
       code: 'editor.not-a-path',

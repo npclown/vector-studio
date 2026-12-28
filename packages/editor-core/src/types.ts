@@ -72,6 +72,8 @@ export type ToolName =
   | 'select'
   /** V-108 contract, section 3: the select tool whose handle drag scales the selection. */
   | 'scale'
+  /** V-145 contract, V145-T1: a drag moves the view. */
+  | 'hand'
   | 'rectangle'
   | 'ellipse'
   | 'line'
@@ -592,6 +594,11 @@ export type DocumentCommand =
    * and its points with it. An arc on an `ellipse` makes it such a path, with its ID and style.
    */
   | Readonly<{ type: 'setNodeShape'; id: string; shape: ShapeRecipe }>
+  /**
+   * V145-P1: a rectangle or an ellipse becomes a path with the outline it is drawn with, in place
+   * and under its ID (`editor.not-a-shape` for another type).
+   */
+  | Readonly<{ type: 'convertToPath'; id: string }>
   /**
    * V-31 contract, V31-E4: sets `locked` and/or `visible` on nodes of the active page in one
    * transaction (one undo step); `locked: false` removes the key; returns empty `ids`.
@@ -1357,6 +1364,7 @@ export type EditorErrorCode =
   | 'editor.unsupported-clipboard'
   // MVP M3 contract, section 3.5.
   | 'editor.not-a-path'
+  | 'editor.not-a-shape'
   | 'editor.invalid-path-ref'
   | 'editor.too-few-anchors'
   | 'editor.empty-path'

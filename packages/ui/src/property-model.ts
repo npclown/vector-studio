@@ -22,7 +22,7 @@ import type {
 } from '@vector-studio/react';
 import { outlineNotice } from './path-model.js';
 import { booleanNotice } from './boolean-model.js';
-import { cycleNotice } from './component-model.js';
+import { componentNotice } from './component-model.js';
 import { layerName, nestedLayer } from './nested-layers.js';
 import { effectNotice } from './effects-model.js';
 import {
@@ -731,7 +731,7 @@ export const refusalText = (result: CommandResult): string =>
   result.ok
     ? ''
     : (booleanNotice(result) ??
-      cycleNotice(result) ??
+      componentNotice(result) ??
       effectNotice(result) ??
       outlineNotice(result) ??
       `${result.code} ${result.path ?? ''}`.trimEnd());

@@ -521,10 +521,11 @@ describe('M2-A05 distribute', () => {
     const target = editor();
     const before = documentOf(target);
     select(target, ['a', 'b']);
-    expect(press(target, '7', alt)).toEqual({
+    // V145-K2: the action, as the button, does nothing where the command refuses.
+    expect(press(target, '7', alt)).toEqual({ ok: true, ids: [], consumed: true });
+    expect(target.execute({ type: 'distributeNodes', ids: ['a', 'b'], axis: 'vertical' })).toEqual({
       ok: false,
       code: 'editor.too-few-nodes',
-      consumed: true,
     });
     expect(
       target.execute({ type: 'distributeNodes', ids: ['g', 'ga', 'a'], axis: 'vertical' }),

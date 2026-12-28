@@ -211,6 +211,8 @@ function playwrightKey(chord: string): string {
     ')': 'Digit0',
     '}': 'BracketRight',
     '{': 'BracketLeft',
+    '>': 'Period',
+    '<': 'Comma',
   };
   const plain: Record<string, string> = {
     ']': 'BracketRight',
@@ -308,7 +310,8 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
 
   // Tools. `T` (the text tool) joined the default keymap in M6b-U3; the expected chords below
   // come from the live keymap, so it is pressed here too, before `V` returns to the select tool.
-  // V-40 added the pencil on `Shift+P`, V-39 the eyedropper on `I`, V-108 the scale tool on `K`.
+  // V-40 added the pencil on `Shift+P`, V-39 the eyedropper on `I`, V-108 the scale tool on `K`,
+  // V-145 the hand tool on `H`.
   for (const [chord, tool] of [
     ['R', 'rectangle'],
     ['O', 'ellipse'],
@@ -319,6 +322,7 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
     ['T', 'text'],
     ['I', 'eyedropper'],
     ['K', 'scale'],
+    ['H', 'hand'],
     ['V', 'select'],
   ] as const) {
     await step(chord);
@@ -419,6 +423,34 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
     expect((await frameOf(page, ids.a))!.y).toBe(expected);
     await press(page, 'Mod+Z');
   }
+  // V-145: the middle one of three distributes; then all is undone.
+  const last = await page.evaluate(() => {
+    const result = window.__p5Host!.editor.execute({
+      type: 'createRectangle',
+      frame: { x: 700, y: 600, width: 20, height: 20 },
+    });
+    if (!result.ok) throw new Error(result.code);
+    return result.ids[0]!;
+  });
+  await select([ids.a, anchor, last]);
+  await step('Alt+Shift+H');
+  expect((await frameOf(page, anchor))!.x).toBe((at.x + at.width + 700 - 20) / 2);
+  await press(page, 'Mod+Z');
+  await step('Alt+Shift+V');
+  expect((await frameOf(page, anchor))!.y).toBe((at.y + at.height + 600 - 20) / 2);
+  await press(page, 'Mod+Z');
+  await press(page, 'Mod+Z');
+  expect((await readDocument(page)).nodes[last]).toBeUndefined();
+  await select([ids.a, anchor]);
+  await step('Mod+Alt+K');
+  const [component] = (await snapshotOf(page)).selection;
+  expect((await readDocument(page)).nodes[component!]).toMatchObject({
+    type: 'symbol',
+    name: 'Component',
+    children: expect.arrayContaining([ids.a, anchor]),
+  });
+  await press(page, 'Mod+Z');
+  await select([ids.a, anchor]);
   await step('Mod+Alt+G');
   const [framed] = (await snapshotOf(page)).selection;
   expect((await readDocument(page)).nodes[framed!]).toMatchObject({
@@ -638,7 +670,17 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
   });
   await step('Mod+Shift+7');
   expect((await readDocument(page)).nodes[text]).not.toHaveProperty('paragraphs');
-  for (let i = 0; i < 9; i += 1) await press(page, 'Mod+Z');
+  // V-145: the text size by the character and by the key.
+  for (const [chord, size] of [
+    ['Mod+Shift+>', 17],
+    ['Mod+Shift+Period', 18],
+    ['Mod+Shift+<', 17],
+    ['Mod+Shift+Comma', 16],
+  ] as const) {
+    await step(chord);
+    expect((await readDocument(page)).nodes[text]).toMatchObject({ runs: [{ size }] });
+  }
+  for (let i = 0; i < 13; i += 1) await press(page, 'Mod+Z');
   expect((await readDocument(page)).nodes[text]).toBeUndefined();
 
   // V-54 (contract, V54-E4): copy the style of `F` and paste it onto itself, which changes nothing.

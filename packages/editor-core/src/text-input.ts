@@ -61,11 +61,12 @@ function plain(modifiers: Modifiers): boolean {
   return !modifiers.ctrl && !modifiers.meta && !modifiers.alt && !modifiers.shift;
 }
 
-/** V49-E3, V70-E5, V112-E4: the actions a bound chord runs in text edit mode. */
+/** V49-E3, V70-E5, V112-E4, V145-K3: the actions a bound chord runs in text edit mode. */
 const STYLE_ACTIONS: ReadonlySet<string> = new Set([
   'toggleTextStyle',
   'toggleTextList',
   'shiftTextListLevel',
+  'stepTextSize',
 ]);
 
 /**

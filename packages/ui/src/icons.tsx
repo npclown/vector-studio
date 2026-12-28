@@ -12,6 +12,10 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
       <path d="M2.5 6 V2.5 H13.5 V13.5 H10 M8.5 7.5 L11.5 4.5 M9 4.5 H11.5 V7" />
     </>
   ),
+  // V-145: an open hand.
+  hand: (
+    <path d="M5 9 V4.2 A1 1 0 0 1 7 4.2 V7.5 V2.8 A1 1 0 0 1 9 2.8 V7.5 V3.6 A1 1 0 0 1 11 3.6 V8 V5.4 A1 1 0 0 1 13 5.4 V10 A4.5 4.5 0 0 1 8.5 14.5 C6.5 14.5 5.5 13.5 4.5 12 L2.6 9.4 A1 1 0 0 1 4.2 8.2 L5 9" />
+  ),
   rectangle: <rect x="2.5" y="3.5" width="11" height="9" rx="0.5" />,
   ellipse: <ellipse cx="8" cy="8" rx="5.5" ry="5" />,
   line: <path d="M3 13 L13 3" />,

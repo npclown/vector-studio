@@ -808,6 +808,8 @@ function Surface({
   // the box, while no button is held; during the drag a press there starts it stays at its
   // press-time angle (the hover does not run while a button is held).
   const [handleCursor, setHandleCursor] = useState<HandleCursor | null>(null);
+  // V145-T2: the hand tool's pointer is a closed hand while a press is held.
+  const [grabbing, setGrabbing] = useState(false);
   // V-83, V-91: the cursors of crop and gradient edit mode do not outlast them.
   const cropping = snapshot.imageCrop !== null;
   const grading = snapshot.gradientEdit !== null;
@@ -923,7 +925,13 @@ function Surface({
       ref={canvasHostRef}
       data-testid="canvas-host"
       data-cursor={
-        snapshot.tool === 'eyedropper' ? 'eyedropper' : (handleCursor?.kind ?? 'default')
+        snapshot.tool === 'eyedropper'
+          ? 'eyedropper'
+          : snapshot.tool === 'hand'
+            ? grabbing
+              ? 'grabbing'
+              : 'grab'
+            : (handleCursor?.kind ?? 'default')
       }
       style={{
         width: size.width,
@@ -931,7 +939,13 @@ function Surface({
         cursor:
           snapshot.tool === 'eyedropper'
             ? 'crosshair'
-            : (guideDrag.cursor ?? handleCursorCss(handleCursor)),
+            : (guideDrag.cursor ??
+              // V145-T2.
+              (snapshot.tool === 'hand'
+                ? grabbing
+                  ? 'grabbing'
+                  : 'grab'
+                : handleCursorCss(handleCursor))),
       }}
       onPointerMove={(event) => {
         hover(event);
@@ -946,6 +960,11 @@ function Surface({
             }
           : undefined
       }
+      onPointerDown={(event) => {
+        if (event.button === 0) setGrabbing(true);
+      }}
+      onPointerUp={() => setGrabbing(false)}
+      onPointerCancel={() => setGrabbing(false)}
       onContextMenu={contextMenu.onContextMenu}
       onPointerLeave={() => {
         setHandleCursor(null);
