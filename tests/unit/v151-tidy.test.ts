@@ -91,6 +91,32 @@ const TURNED: Loose[] = [
   rect('out', 'p1', box(0, 100, 20, 20)),
 ];
 
+/** A rotated layer, a line of no width, a group, a curve and a boolean in one rough row. */
+function kinds() {
+  const target = editorOf([
+    rect('turned', 'p1', box(0, 0, 100, 20), { rotation: Math.PI / 2 }),
+    group('g', 'p1', box(100, 0, 60, 40), ['ga', 'gb']),
+    rect('ga', 'g', box(0, 0, 10, 10)),
+    rect('gb', 'g', box(40, 30, 20, 10)),
+    rect('s1', 'p1', box(400, 0, 100, 100)),
+    rect('s2', 'p1', box(490, 90, 60, 60)),
+  ]);
+  const [line] = ok(target, {
+    type: 'createLine',
+    start: { x: 80, y: 0 },
+    end: { x: 80, y: 40 },
+  });
+  // The handles reach (200, 100); the curve ends at 75.
+  const [arch] = ok(target, {
+    type: 'createPath',
+    verbs: ['move', 'cubic'],
+    points: [200, 0, 300, 0, 300, 100, 200, 100],
+    fill: RED,
+  });
+  const [cut] = ok(target, { type: 'booleanNodes', ids: ['s1', 's2'], op: 'intersect' });
+  return { target, line, arch, cut };
+}
+
 describe('V151-A01 columns and rows (R1, R2)', () => {
   const cases: readonly [
     string,
@@ -170,6 +196,15 @@ describe('V151-A01 columns and rows (R1, R2)', () => {
       [-4],
       [40, 40],
     ],
+    // `b`, 12 to 26, lies in the second column, 11 to 61, which its member `d` widens.
+    [
+      "a layer inside a later column's extent",
+      rects([0, 0, 20, 10], [12, 20, 14, 10], [21, 40, 20, 10], [11, 60, 50, 10]),
+      ['ab', 'cd'],
+      ['a', 'b', 'c', 'd'],
+      [-15],
+      [10, 10, 10],
+    ],
     [
       "a layer inside an earlier column's extent",
       rects([0, 0, 10, 10], [-20, 50, 220, 10], [50, 100, 10, 10]),
@@ -210,27 +245,7 @@ describe('V151-A01 columns and rows (R1, R2)', () => {
   });
 
   it('counts a line of no width, a rotated layer, a group, a curve and a boolean by their boxes', () => {
-    const target = editorOf([
-      rect('turned', 'p1', box(0, 0, 100, 20), { rotation: Math.PI / 2 }),
-      group('g', 'p1', box(100, 0, 60, 40), ['ga', 'gb']),
-      rect('ga', 'g', box(0, 0, 10, 10)),
-      rect('gb', 'g', box(40, 30, 20, 10)),
-      rect('s1', 'p1', box(400, 0, 100, 100)),
-      rect('s2', 'p1', box(490, 90, 60, 60)),
-    ]);
-    const [line] = ok(target, {
-      type: 'createLine',
-      start: { x: 80, y: 0 },
-      end: { x: 80, y: 40 },
-    });
-    // The handles reach (200, 100); the curve ends at 75.
-    const [arch] = ok(target, {
-      type: 'createPath',
-      verbs: ['move', 'cubic'],
-      points: [200, 0, 300, 0, 300, 100, 200, 100],
-      fill: RED,
-    });
-    const [cut] = ok(target, { type: 'booleanNodes', ids: ['s1', 's2'], op: 'intersect' });
+    const { target, line, arch, cut } = kinds();
     const found = arrangement(target, ['turned', line!, 'g', arch!, cut!]);
     expect(found.columns).toEqual([['turned'], [line], ['g'], [arch], [cut]]);
     near(found.x.flat(), [40, 60, 80, 80, 100, 160, 200, 275, 490, 500]);
@@ -287,6 +302,41 @@ describe('V151-A02 tidyNodes (C2)', () => {
       rects([0, 0, 10, 10], [2, 20, 50, 10], [70, 0, 10, 10]),
       // The second row is empty at the right; the column is 52 wide before and 50 after.
       [0, 0, 0, 20, 68, 0],
+    ],
+    [
+      'one centre, the narrow one the seed',
+      rects([45, 0, 10, 10], [0, 50, 100, 10], [75, 100, 10, 10]),
+      [0, 0, 0, 50, 100, 100],
+    ],
+    [
+      'one centre, the wide one the seed',
+      rects([0, 50, 100, 10], [45, 0, 10, 10], [75, 100, 10, 10]),
+      [0, 50, 0, 0, 0, 100],
+    ],
+    [
+      'a small layer whose centre lies in a wide one',
+      rects([0, 0, 100, 10], [70, 50, 20, 10]),
+      [0, 0, 0, 50],
+    ],
+    [
+      "a wide layer that holds a small seed's centre",
+      rects([0, 0, 10, 10], [-20, 50, 220, 10]),
+      [-20, 0, -20, 50],
+    ],
+    [
+      "a layer under a later column's extent",
+      rects([30, 0, 10, 10], [36, 50, 264, 10], [50, 100, 10, 10]),
+      [30, 0, 40, 50, 40, 100],
+    ],
+    [
+      "a layer inside a later column's extent",
+      rects([0, 0, 20, 10], [12, 20, 14, 10], [21, 40, 20, 10], [11, 60, 50, 10]),
+      [0, 0, 0, 20, 20, 40, 20, 60],
+    ],
+    [
+      "a layer inside an earlier column's extent",
+      rects([0, 0, 10, 10], [-20, 50, 220, 10], [50, 100, 10, 10]),
+      [-20, 0, -20, 50, 200, 100],
     ],
     // The second column starts at 230 = 200 + 30, the second row at 140 = 100 + 40.
     ['a pile moves as one piece', PILES, [0, 0, 20, 40, 230, 0, 0, 140]],
@@ -367,6 +417,18 @@ describe('V151-A02 tidyNodes (C2)', () => {
     // One row, whose top is that of `out`; the column gap of 169.5 is even.
     near(corners(mixed, ['out', 'inner']), [0.5, 100, 190, 100]);
     near([frameIn(mixed, 'inner').x, frameIn(mixed, 'inner').y], [0, 0]);
+  });
+
+  it('moves a rotated layer, a line, a group, a curve and a boolean by their boxes', () => {
+    const { target, line, arch, cut } = kinds();
+    tidy(target, ['turned', line!, 'g', arch!, cut!]);
+    // The gaps 20, 20, 40 and 215 give 74. The boolean, at 90 to 100, is a second row, and the
+    // first, from -40, is as high as its highest layer, 100.
+    near(
+      corners(target, ['turned', line!, 'g', arch!, cut!]),
+      [40, -40, 134, -40, 208, -40, 342, -40, 491, 60],
+    );
+    near([pageBox(target, arch!).width, pageBox(target, cut!).width], [75, 10]);
   });
 
   it('does nothing for one column and one row', () => {
@@ -541,11 +603,32 @@ describe('V151-A04 checks (section 4)', () => {
     }
   });
 
-  it.each(makes)('%s leaves children of an auto layout frame to the layout', (_, make) => {
-    const target = editorOf(PLACED);
-    const before = ['x', 'y', 'z'].map((id) => frameIn(target, id));
-    expect(target.execute(make(['x', 'y', 'z']))).toEqual({ ok: true, ids: [] });
-    expect(['x', 'y', 'z'].map((id) => frameIn(target, id))).toEqual(before);
+  it('leaves children of an auto layout frame to the layout', () => {
+    const nodes = PLACED.map((node) => {
+      if (node.id === 'f') {
+        return { ...node, autoLayout: autoLayout({ gap: 5, counterAlign: 'center' }) };
+      }
+      return node.id === 'y' ? { ...node, frame: box(15, 0, 10, 30) } : node;
+    });
+    const ids = ['x', 'y', 'z'];
+    const rows = [box(0, 45, 10, 10), box(15, 35, 10, 30), box(30, 45, 10, 10)];
+    const order = (target: Editor) =>
+      (documentIn(target).nodes.f as unknown as { children: string[] }).children;
+    const target = editorOf(nodes);
+    // Lays the frame out; a tidy then wants equal tops, which the layout takes back.
+    ok(target, { type: 'setLayout', ids: ['f'], autoLayout: { gap: 5 } });
+    ok(target, { type: 'nudgeNodes', ids: ['x'], dx: 0, dy: 1 });
+    expect(ids.map((id) => frameIn(target, id))).toEqual(rows);
+    const held = documentIn(target);
+    expect(tidy(target, ids)).toEqual([]);
+    expect(documentIn(target)).not.toBe(held);
+    expect(ids.map((id) => frameIn(target, id))).toEqual(rows);
+    space(target, ids, 'horizontal', 9);
+    expect(ids.map((id) => frameIn(target, id))).toEqual(rows);
+    // The first column stays, and the others are dropped before it, in their order.
+    space(target, ids, 'horizontal', -100);
+    expect(order(target)).toEqual(['y', 'z', 'x']);
+    expect(frameIn(target, 'y').x).toBe(0);
   });
 
   it.each(makes)('%s goes through replace in a gesture', (_, make) => {

@@ -19,8 +19,8 @@ function layers(next: () => number): Loose[] {
   const across = Math.floor(between(1, 7));
   const size = between(1, 200);
   const rough = next() < 0.5 ? 0 : size * 0.4;
-  const origin = [between(-90000, 90000), between(-90000, 90000)] as const;
-  const reach = kind === 1 ? size * 12 : 90000;
+  const origin = [between(-80000, 80000), between(-80000, 80000)] as const;
+  const reach = kind === 1 ? size * 6 : 90000;
   const decimal = (value: number) => (next() < 0.3 ? Math.round(value * 10) / 10 : value);
   const nodes = Array.from({ length: count }, (_, at) => {
     const place = (cell: number, start: number) =>
@@ -125,6 +125,8 @@ describe('V151-A05 what holds afterwards (C3)', () => {
         expect(tries, 'cases without a pile').toBeLessThan(CASES * 10);
         const { target, ids, about } = start(next);
         const before = arrangement(target, ids);
+        const rule = [oracle(target, ids, 'x').bands, oracle(target, ids, 'y').bands];
+        expect([before.columns, before.rows], about()).toEqual(rule);
         const cell = (id: string) =>
           [before.columns, before.rows]
             .map((bands) => bands.findIndex((band) => band.includes(id)))
