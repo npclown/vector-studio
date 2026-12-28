@@ -23,8 +23,25 @@ const PAINT = ['Text', 'Fill', 'Stroke'];
 const REST = ['Effects', 'Layout grid', 'Boolean', 'Path', 'Canvas'];
 const ORDER = [POSITION, LAYOUT, LAYER, COMPONENT, PAINT, REST];
 
+/**
+ * V146-R2 (U2): the variable button beside the link button, at the end once a radius is bound (the
+ * control list has no chips, so the caller says it), and the lower corners from left to right.
+ */
+function radii(controls: readonly string[], bound: boolean): readonly string[] {
+  const [link, topLeft, topRight, bottomRight, bottomLeft, variable] = controls;
+  const fields = [topLeft!, topRight!, bottomLeft!, bottomRight!];
+  expect(controls).toHaveLength(6);
+  return bound ? [link!, ...fields, variable!] : [link!, variable!, ...fields];
+}
+/** The base's section with the order its unit gives its controls. */
+const reordered = (name: string, { legend, controls }: PanelSection): PanelSection => ({
+  legend,
+  controls: legend === 'Corner radii' ? radii(controls, name.startsWith('a bound')) : controls,
+});
+
 /** The base's sections as U1 orders them, "Name and visibility" at the start of "Layer". */
-function expected(base: readonly PanelSection[]): readonly PanelSection[] {
+function expected(name: string): readonly PanelSection[] {
+  const base = BASE[name]!.map((section) => reordered(name, section));
   const named = base.find(({ legend }) => legend === 'Name and visibility')?.controls ?? [];
   const sections = base
     .filter(({ legend }) => legend !== 'Name and visibility')
@@ -53,7 +70,7 @@ describe('V146-A1 and A2 the order of the sections and their controls', () => {
 
   it.each(Object.keys(ORDER_CASES))('%s', (name) => {
     const sections = sectionsOf(panel(name));
-    const wanted = expected(BASE[name]!);
+    const wanted = expected(name);
     expect(legends(sections)).toEqual(legends(wanted));
     expect(sections).toEqual(wanted);
   });
@@ -96,7 +113,7 @@ describe('V146-A4 the public pieces', () => {
   it.each(Object.keys(ORDER_CASES))('PropertySections alone: %s', (name) => {
     const alone = sectionsOf(markupOf(ORDER_CASES[name]!(), PropertySections));
     const others = ['Align', 'Polygon', 'Arc', 'Corner radii', 'Fill', 'Stroke', 'Canvas'];
-    const wanted = expected(BASE[name]!)
+    const wanted = expected(name)
       .filter(({ legend }) => !others.includes(legend))
       .map((section) =>
         section.legend === 'Layer'
@@ -110,6 +127,7 @@ describe('V146-A4 the public pieces', () => {
     const section = () => createElement(AppearancePanel, { layout: 'section' });
     const alone = sectionsOf(markupOf(ORDER_CASES[name]!(), section));
     const parts = ['Fill', 'Stroke', 'Layer', 'Corner radii'];
-    expect(alone).toEqual(BASE[name]!.filter(({ legend }) => parts.includes(legend)));
+    const wanted = BASE[name]!.filter(({ legend }) => parts.includes(legend));
+    expect(alone).toEqual(wanted.map((section) => reordered(name, section)));
   });
 });
