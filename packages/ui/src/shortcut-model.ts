@@ -97,6 +97,7 @@ const GROUPS: readonly (readonly [title: string, entries: readonly Entry[]])[] =
       ['Align bottom', 'align', { edge: 'bottom' }],
       ['Distribute horizontal spacing', 'distribute', { axis: 'horizontal' }],
       ['Distribute vertical spacing', 'distribute', { axis: 'vertical' }],
+      ['Tidy up', 'tidy'],
       ['Flip horizontal', 'flip', { axis: 'horizontal' }],
       ['Flip vertical', 'flip', { axis: 'vertical' }],
     ],

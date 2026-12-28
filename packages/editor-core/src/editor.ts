@@ -72,6 +72,7 @@ import {
 import { arcHandles, arcTarget } from './arc-handles.js';
 import { cornerHandles, cornerTarget } from './corner-handles.js';
 import { spacingHandles, spacingTarget } from './spacing-handles.js';
+import { selectionSpacing } from './tidy.js';
 import { boundsOf, instanceLayerAt, instanceLayerCorners, isLocked } from './hit-test.js';
 import { stateBooleans } from './boolean-path.js';
 import { BooleanResults } from './boolean-result.js';
@@ -96,7 +97,7 @@ import {
   validateLayer,
   type CanonicalBinding,
 } from './keymap.js';
-import { canAlign, canDistribute, copyOffset } from './arrange.js';
+import { canAlign, canDistribute, canTidy, copyOffset } from './arrange.js';
 import { takesSwap } from './swap-command.js';
 import { SceneProjector, fillOutline, type EffectProjection } from './projector.js';
 import {
@@ -192,6 +193,7 @@ import type {
   QueryResult,
   ReorderOp,
   SnapOverlay,
+  SelectionSpacing,
   SpacingDrag,
   TextCaret,
   TextEditPending,
@@ -546,6 +548,8 @@ const DOCUMENT_COMMANDS = new Set([
   'rotateNodes',
   'alignNodes',
   'distributeNodes',
+  'tidyNodes',
+  'spaceNodes',
   'flipNodes',
   'scaleNodes',
   'reorderNodes',
@@ -603,6 +607,8 @@ const RELATIVE_COMMANDS: ReadonlySet<string> = new Set([
   'nudgeNodes',
   'alignNodes',
   'distributeNodes',
+  'tidyNodes',
+  'spaceNodes',
   'flipNodes',
   'scaleNodes',
   'reorderNodes',
@@ -625,6 +631,8 @@ const LAYER_ACTIONS: ReadonlySet<string> = new Set([
   'flatten',
   // V145-K1.
   'createComponent',
+  // V151-K1.
+  'tidy',
 ]);
 
 /** The actions a key repeat does not run again; it is consumed. */
@@ -647,6 +655,8 @@ const ONCE_PER_PRESS: ReadonlySet<string> = new Set([
   // V145-K1; a held Enter would open and close a shape's points in turn (P4).
   'createComponent',
   'enterScope',
+  // V151-K1.
+  'tidy',
 ]);
 
 /**
@@ -1040,6 +1050,12 @@ class EditorCore implements Editor {
   private snapping = true;
   /** The spacing drag of the select tool (V148-H4), or null. */
   private spacing: SpacingDrag | null = null;
+  /** The last `selectionSpacing` result with what it was read from. */
+  private spacingRead: Readonly<{
+    document: DocumentV8;
+    selection: readonly string[];
+    value: SelectionSpacing | null;
+  }> | null = null;
   /** V-38 contract, V38-C3: the host's rulers and guides, and layout grids. */
   private rulersVisible = false;
   private layoutGridsVisible = true;
@@ -2229,6 +2245,16 @@ class EditorCore implements Editor {
     return { ...this.context(true), activePage: this.basePage() };
   }
 
+  /** V151-Q0, kept while the document and the selection stay the same. */
+  private selectionSpacing(): SelectionSpacing | null {
+    const { document, selection } = this;
+    const held = this.spacingRead;
+    if (held?.document === document && held.selection === selection) return held.value;
+    const value = selectionSpacing(document, this.activePage, selection, this.booleans);
+    this.spacingRead = { document, selection, value: value === null ? null : deepFreeze(value) };
+    return this.spacingRead.value;
+  }
+
   query<Q extends Query>(query: Q): QueryResult<Q> {
     const value = ((): unknown => {
       switch (query.type) {
@@ -2309,6 +2335,8 @@ class EditorCore implements Editor {
               : null;
           return target === null ? null : deepFreeze(spacingHandles(target, drag));
         }
+        case 'selectionSpacing':
+          return this.selectionSpacing();
         case 'arcHandles': {
           const { zoom } = this.viewport;
           const target =
@@ -2998,6 +3026,11 @@ class EditorCore implements Editor {
         const { axis } = binding.args as { axis: DistributeAxis };
         return this.run({ type: 'distributeNodes', ids: selection, axis });
       }
+      case 'tidy':
+        // V151-K1.
+        return canTidy(this.document, selection)
+          ? this.run({ type: 'tidyNodes', ids: selection })
+          : nothing;
       case 'flip': {
         // V53-K1.
         if (selection.length === 0) return nothing;

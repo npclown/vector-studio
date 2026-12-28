@@ -206,6 +206,7 @@ export type {
   SpacingDrag,
   SpacingHandle,
   SpacingHandles,
+  SelectionSpacing,
   ArcHandles,
   GradientSlot,
   GradientSpread,

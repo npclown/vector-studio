@@ -32,6 +32,7 @@ import {
   nudgeNodes,
   reorderNodes,
 } from './arrange.js';
+import { spaceNodes, tidyNodes } from './tidy.js';
 import {
   addComponentProperty,
   removeComponentProperty,
@@ -713,6 +714,10 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
       return alignNodes(document, command, context, finish);
     case 'distributeNodes':
       return distributeNodes(document, command, context, finish);
+    case 'tidyNodes':
+      return tidyNodes(document, command, context, finish);
+    case 'spaceNodes':
+      return spaceNodes(document, command, context, finish);
     case 'flipNodes':
       return flipNodes(document, command, context, finish);
     case 'scaleNodes':
