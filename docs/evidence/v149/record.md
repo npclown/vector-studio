@@ -39,7 +39,14 @@ When an undo pressed in the picker takes away its well (the undo of an added str
 
 ## Main PC
 
-NOT RUN yet.
+Headed Chrome and Edge, 2026-12-29 (KST), PC on its lock screen, port 4196, 4 workers, `--trace off`, `M8_N3_BASELINE` the main PC's headed file of 17a2b0a, `V149_SHOTS` set. Nothing failed and nothing was repeated.
+
+| Commit | Suites, tests in each browser | Result |
+| --- | --- | --- |
+| 630477f6 | v149 15, v77 3, v39 11, v57 21, v92 10, v99 3, v91 4, v85 3, v62 5, v133 4, v146-panel-layout 4, m4 5, m8 18 | 212 of 212 |
+| 757ee102, with V-146 U2 | v146-panel-layout 6, v149 15, v62 5 | 52 of 52 |
+
+The pictures of 757ee102 showed a complete picker but an empty canvas: the test took them before a fresh page's first drawing. It now waits for the layer's colour on the canvas; in the cloud the fill and the text then showed, with the picker open.
 
 ## Hand checks
 

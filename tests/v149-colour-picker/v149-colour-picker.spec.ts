@@ -874,6 +874,35 @@ test('V149-A11 the screen eyedropper, stubbed, commits one step', async ({ page 
   await expect(pick).toHaveCount(0);
 });
 
+/** Waits until the canvas shows a pixel of about `colour` where the layer in `BOX` is. */
+async function drawn(page: Page, colour: readonly [number, number, number]) {
+  const canvas = (await page.locator('.vs-canvas canvas').boundingBox())!;
+  const clip = { x: canvas.x + BOX.x + 4, y: canvas.y + BOX.y + 4, width: 40, height: 12 };
+  await expect
+    .poll(
+      async () => {
+        const png = (await page.screenshot({ clip })).toString('base64');
+        return page.evaluate(
+          async ([data, wanted]) => {
+            const image = new Image();
+            image.src = `data:image/png;base64,${data}`;
+            await image.decode();
+            const context = new OffscreenCanvas(image.width, image.height).getContext('2d')!;
+            context.drawImage(image, 0, 0);
+            const { data: rgba } = context.getImageData(0, 0, image.width, image.height);
+            for (let at = 0; at < rgba.length; at += 4) {
+              if (wanted.every((value, k) => Math.abs(rgba[at + k]! - value) <= 40)) return true;
+            }
+            return false;
+          },
+          [png, colour] as const,
+        );
+      },
+      { timeout: 45_000 },
+    )
+    .toBe(true);
+}
+
 test('screenshots of the open picker', async ({ page }) => {
   test.skip(SHOTS === undefined, 'V149_SHOTS is not set');
   await open(page);
@@ -881,13 +910,17 @@ test('screenshots of the open picker', async ({ page }) => {
     await page.screenshot({ path: path.join(SHOTS!, `${test.info().project.name}-${name}.png`) });
     await page.keyboard.press('Escape');
   };
-  await rectangle(page, { r: 0.2, g: 0.5, b: 0.8, a: 1 });
+  const id = await rectangle(page, { r: 0.2, g: 0.5, b: 0.8, a: 1 });
   await page.getByTestId('fill-colour-picker').click();
+  // The first drawing of a fresh page comes after its first controls.
+  await drawn(page, [51, 128, 204]);
   await shoot('fill');
   await page.getByTestId('fill-colour-picker').click();
   await page.getByRole('combobox', { name: 'Colour model' }).selectOption('hsb');
   await shoot('hsb');
+  await ok(page, { type: 'deleteNodes', ids: [id] });
   await ok(page, { type: 'setSelection', ids: [await text(page)] });
   await page.getByTestId('text-colour-picker').click();
+  await drawn(page, [255, 0, 0]);
   await shoot('text');
 });
