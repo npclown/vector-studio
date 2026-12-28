@@ -4,11 +4,11 @@ Contract: [V-147](../../plans/viz-v147-variables-sizes-text-contract.md).
 
 ## U1 (spacing, sizes and font size on layers), cloud, 2026-12-28 KST
 
-Linux container, no GPU, Node 24.22.1, main 5ec4e5e0 merged. No control changed, so there is no picture.
+Linux container, no GPU, Node 24.22.1, main 279c835b merged. No control changed, so there is no picture.
 
 | Check | Criterion | Result |
 | --- | --- | --- |
-| The whole unit suite, `vitest run` in two shards, after the reviews' changes | A01, A02, A03, A05, A06, A12 | 11,014 passed, 20 skipped; new: `v147-number-model.test.ts` (42), `v147-number-commands.test.ts` (54), `v147-number-modes.test.ts` (80), `v147-number-random.test.ts` (14) |
+| The whole unit suite, `vitest run` in two shards, after the reviews' changes | A01, A02, A03, A05, A06, A12 | 11,098 passed, 20 skipped; new: `v147-number-model.test.ts` (42), `v147-number-commands.test.ts` (54), `v147-number-modes.test.ts` (81), `v147-number-random.test.ts` (14) |
 | `pnpm run format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | A12 | passed |
 | `pnpm test:v39-styles`, headless project (the export is read, the canvas is not) | A12 | 11 passed |
 | The suites of A12 in headed Chrome and Edge | A12 | NOT RUN here: no GPU in the container; to be run on the main PC |

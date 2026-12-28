@@ -354,7 +354,7 @@ function randomTree(next: () => number): Loose[] {
           return 'fixed';
         return fills && next() < 0.6 ? 'fill' : auto && next() < 0.3 ? 'hug' : 'fixed';
       };
-      extra.layoutSizing = sizing(own('width') as 'fixed', own('height') as 'fixed');
+      extra.layoutSizing = sizing(own('width'), own('height'));
     };
     const place = box(whole(0, 60), whole(0, 60), whole(5, 90), whole(5, 90));
     const index = nodes.push({ id, parent }) - 1;
@@ -449,7 +449,9 @@ describe('V147-A03 random gestures (E2)', () => {
         // Each value and each free text changes and comes back, so that every text is measured.
         for (const by of [1, 0]) {
           for (const { id, values } of PAIR.items) {
-            const moved = Object.entries(values).map(([mode, value]) => [mode, value + by]);
+            const moved = Object.entries(values).map(
+              ([mode, value]) => [mode, value + by] as const,
+            );
             settled.execute({ type: 'updateVariable', id, values: Object.fromEntries(moved) });
           }
           for (const { id, type: kind, bindings } of nodes) {
