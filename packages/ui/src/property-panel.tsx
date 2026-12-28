@@ -29,7 +29,6 @@ import {
   type ReactNode,
 } from 'react';
 import {
-  colorHex,
   fillPaintOf,
   isImagePaint,
   leadGradient,
@@ -60,27 +59,8 @@ import {
   isMaskSource,
 } from './effects-model.js';
 import { shortcutFor, withShortcut } from './editor-toolbar-model.js';
-import {
-  GRID_ALIGNS,
-  GRID_ALIGN_NAMES,
-  GRID_NUMBER_LABELS,
-  GRID_TYPES,
-  GRID_TYPE_NAMES,
-  addGridCommand,
-  gridAlignCommand,
-  gridColorCommand,
-  gridNumberCommand,
-  gridNumberKeys,
-  gridNumberRule,
-  gridNumberText,
-  gridOpacityCommand,
-  gridOpacityText,
-  gridTypeCommand,
-  layoutGridTarget,
-  removeGridCommand,
-  toggleGridCommand,
-  type GridHolder,
-} from './layout-grid-model.js';
+import { GridAddButtons, GridRowFields } from './layout-grid-fields.js';
+import { layoutGridTarget, type GridHolder } from './layout-grid-model.js';
 import {
   ALIGN_LABELS,
   COUNTER_ALIGNS,
@@ -117,11 +97,9 @@ import { ColorWell, Swatches, textEditButton } from './color-controls.js';
 import {
   Captioned,
   Choice,
-  ColourPair,
   FieldOwner,
   FIELDS_STYLE,
   MENU_STYLE,
-  NARROW_FIELD,
   Row,
   ROW_STYLE,
   Section,
@@ -234,13 +212,16 @@ import {
   componentRows,
   swapInstanceCommand,
 } from './component-model.js';
-import { keysAbove } from './nested-layers.js';
+import { variableModeCommand, variableModeRow, type VariableModeRow } from './mode-model.js';
+import { keysAbove, shownPaint } from './nested-layers.js';
 import { RowBinding, type Binder, type BindRun } from './style-controls.js';
 import {
   bindingState,
+  createGridStyleCommand,
   effectStyleActions,
   tablesOfDocument,
   textStyleActions,
+  type StyleTables,
 } from './styles-model.js';
 
 // MVP M8 contract, section 7.3 (M8-R1 to M8-R5, M8-U5): the property panel. Under the moved M4
@@ -420,6 +401,51 @@ function LayerSection({ nodes, run }: { nodes: readonly NodeV8[]; run: Run }) {
   );
 }
 
+/**
+ * V138-B-U1: the variable mode of the selected frames, components and instances. A mode's ID follows
+ * a `:`, so none is taken for "Auto" or "Mixed".
+ */
+function VariableModeSection({ row, run }: { row: VariableModeRow; run: Run }) {
+  const mixed = row.value.state === 'mixed';
+  return (
+    <Section legend="Mode">
+      <Row end>
+        <Captioned caption="Variable mode">
+          <select
+            style={MENU_STYLE}
+            aria-label="Variable mode"
+            data-testid="variable-mode"
+            data-mixed={mixed ? 'true' : undefined}
+            value={
+              row.value.state === 'mixed'
+                ? 'mixed'
+                : row.value.mode === null
+                  ? 'auto'
+                  : `:${row.value.mode}`
+            }
+            onChange={(event) => {
+              const { value } = event.currentTarget;
+              void run(variableModeCommand(row, value === 'auto' ? null : value.slice(1)));
+            }}
+          >
+            {mixed && (
+              <option value="mixed" disabled>
+                Mixed
+              </option>
+            )}
+            <option value="auto">{row.auto}</option>
+            {row.modes.map((mode) => (
+              <option key={mode.id} value={`:${mode.id}`}>
+                {mode.name}
+              </option>
+            ))}
+          </select>
+        </Captioned>
+      </Row>
+    </Section>
+  );
+}
+
 function LineSection({ nodes, run }: { nodes: readonly NodeV8[]; run: Run }) {
   const lines = lineNodes(nodes);
   const only = nodes.length === 1 ? lines[0] : undefined;
@@ -588,10 +614,12 @@ function TextSection({
   run,
   exitTextEdit,
   document,
+  tables,
   bindRun,
 }: {
-  /** The document whose tables the text colour's Style menu lists (V-39 U2). */
   document: DocumentV8;
+  /** What the text colour's Style menu lists (V-39 U2). */
+  tables: StyleTables;
   bindRun: BindRun;
   texts: readonly TextNodeV8[];
   /** One node is selected, and it is this text node. */
@@ -639,7 +667,6 @@ function TextSection({
   const colorValue = choiceOf(runStyle.hex);
   // V-39 U2: the text colour row's binding; bound to one style or variable, the chip replaces
   // the hex field.
-  const tables = tablesOfDocument(document);
   const colorBound = bindingState(tables, texts, 'text').state === 'one';
   const setColor = (hex: string) => {
     const value = runColor(hex, color);
@@ -1736,12 +1763,15 @@ function LayerControlsSection({
   const identity = `${id}/${layer}`;
   const singleFill = controls.fill && !('fills' in painted && painted.fills.length > 1);
   const reset = resetLayerAction(id, layer);
+  // The fields list the component's stored colours; an edit keeps the alpha and the stroke width
+  // that the canvas shows, which are another mode's in a frame with a mode (V-138).
+  const inPlace = shownPaint(document, id, paint.layer);
   const setFill = (hex: string) => {
-    const command = fillOverrideCommand(id, paint.layer, fillShown, hex);
+    const command = fillOverrideCommand(id, paint.layer, inPlace.fill, hex);
     return command !== null && run(command);
   };
   const setStroke = (hex: string) => {
-    const command = strokeOverrideCommand(id, paint.layer, strokeShown, hex);
+    const command = strokeOverrideCommand(id, paint.layer, inPlace.stroke, hex);
     return command !== null && run(command);
   };
   // The effects rows build node-level effect commands; they become overrides of the layer.
@@ -1949,117 +1979,28 @@ function VariantSections({
 /**
  * V-38 (contract, V38-U1): the layout grids of one selected frame or symbol: add a grid, columns
  * or rows, and per grid a visible checkbox, type, colour, opacity, its numbers and remove; each
- * edit is one `setNodeProps` of the whole list.
+ * edit is one `setNodeProps` of the whole list. V138-C-U1: the `Grid style` row comes first.
  */
-function LayoutGridSection({ node, run }: { node: GridHolder; run: Run }) {
-  const grids = node.layoutGrids ?? [];
-  const send = (command: Command | null) => command !== null && run(command);
+function LayoutGridSection({ node, run, binder }: { node: GridHolder; run: Run; binder: Binder }) {
   return (
     <Section legend="Layout grid">
       <Row>
-        {GRID_TYPES.map((type) => (
-          <button
-            key={type}
-            type="button"
-            data-testid={`layout-grid-add-${type}`}
-            onClick={() => void run(addGridCommand(node, type))}
-          >
-            + {type === 'grid' ? 'Grid' : type === 'columns' ? 'Columns' : 'Rows'}
-          </button>
-        ))}
+        <span aria-hidden="true" style={{ fontSize: 11, opacity: 0.7 }}>
+          Grid style
+        </span>
+        <RowBinding
+          binder={binder}
+          nodes={[node]}
+          bindingKey="gridStyle"
+          label="Grid style"
+          testId="grid-style"
+          create={createGridStyleCommand(binder.tables, node)}
+        />
       </Row>
-      {grids.map((grid, index) => {
-        const name = `Layout grid ${index + 1}`;
-        const identity = `${node.id} ${index} ${JSON.stringify(grid)}`;
-        const colour = colorHex(grid.color);
-        return (
-          <div
-            key={index}
-            role="group"
-            aria-label={name}
-            data-testid={`layout-grid-${index}`}
-            data-type={grid.type}
-            style={FIELDS_STYLE}
-          >
-            <input
-              type="checkbox"
-              aria-label={`${name} visible`}
-              data-testid={`layout-grid-${index}-visible`}
-              checked={grid.visible}
-              onChange={() => void send(toggleGridCommand(node, index))}
-            />
-            <Choice
-              label={`${name} type`}
-              caption="Type"
-              names={GRID_TYPE_NAMES}
-              width={NARROW_FIELD}
-              value={grid.type}
-              options={GRID_TYPES}
-              onChange={(type) => void send(gridTypeCommand(node, index, type))}
-            />
-            {grid.type !== 'grid' && (
-              <Choice
-                label={`${name} alignment`}
-                caption="Alignment"
-                names={GRID_ALIGN_NAMES[grid.type]}
-                width={NARROW_FIELD}
-                value={grid.align}
-                options={GRID_ALIGNS}
-                onChange={(align) => void send(gridAlignCommand(node, index, align))}
-              />
-            )}
-            {gridNumberKeys(grid).map((key) => (
-              <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                <span aria-hidden="true" style={{ opacity: 0.6 }}>
-                  {GRID_NUMBER_LABELS[key]}
-                </span>
-                <TextField
-                  identity={identity}
-                  label={`${name} ${GRID_NUMBER_LABELS[key].toLowerCase()}`}
-                  number={gridNumberRule(grid, key)}
-                  value={gridNumberText(grid, key)}
-                  commit={(text) => send(gridNumberCommand(node, index, key, text))}
-                />
-              </label>
-            ))}
-            <ColourPair>
-              <TextField
-                identity={identity}
-                label={`${name} colour`}
-                caption="Colour"
-                width={72}
-                value={colour}
-                commit={(hex) => send(gridColorCommand(node, index, hex))}
-              />
-              <ColorWell
-                label={`${name} colour picker`}
-                testId={`layout-grid-${index}-colour-picker`}
-                value={colour}
-                commit={(hex) => send(gridColorCommand(node, index, hex))}
-              />
-            </ColourPair>
-            <TextField
-              identity={identity}
-              label={`${name} opacity`}
-              number={NUMBERS.opacity}
-              caption="Opacity"
-              suffix="%"
-              width={NARROW_FIELD}
-              value={gridOpacityText(grid)}
-              commit={(text) => send(gridOpacityCommand(node, index, text))}
-            />
-            <button
-              type="button"
-              aria-label={`Remove ${name}`}
-              title={`Remove ${name.toLowerCase()}`}
-              data-testid={`layout-grid-${index}-remove`}
-              onClick={() => void run(removeGridCommand(node, index))}
-            >
-              −
-            </button>
-          </div>
-        );
-      })}
+      <GridAddButtons node={node} run={run} />
+      {(node.layoutGrids ?? []).map((grid, index) => (
+        <GridRowFields key={index} node={node} grid={grid} index={index} run={run} />
+      ))}
     </Section>
   );
 }
@@ -2269,6 +2210,8 @@ export function PropertySections() {
   const limits = limitFields(document, nodes);
   const texts = textNodes(nodes);
   const gridHolder = layoutGridTarget(nodes);
+  const modeRow = variableModeRow(document, nodes);
+  const tables = tablesOfDocument(document, nodes[0]);
   return (
     <FieldOwner value={key}>
       <div style={{ fontSize: 13 }}>
@@ -2282,6 +2225,7 @@ export function PropertySections() {
           laidOut={laidOut}
         />
         <LayerSection nodes={nodes} run={run} />
+        {modeRow !== null && <VariableModeSection row={modeRow} run={run} />}
         {lineNodes(nodes).length > 0 && <LineSection nodes={nodes} run={run} />}
         {constrained.length > 0 && (
           <ConstraintSection nodes={constrained} editable={nodes.length === 1} run={run} />
@@ -2294,6 +2238,7 @@ export function PropertySections() {
             run={run}
             exitTextEdit={exitTextEdit}
             document={document}
+            tables={tables}
             bindRun={bindRun}
           />
         )}
@@ -2311,9 +2256,11 @@ export function PropertySections() {
           document={document}
           nodes={nodes}
           run={run}
-          binder={{ tables: tablesOfDocument(document), run: bindRun }}
+          binder={{ tables, run: bindRun }}
         />
-        {gridHolder !== null && <LayoutGridSection node={gridHolder} run={run} />}
+        {gridHolder !== null && (
+          <LayoutGridSection node={gridHolder} run={run} binder={{ tables, run: bindRun }} />
+        )}
         <BooleanSection document={document} selection={selection} keymap={keymap} run={run} />
         <PathSection document={document} selection={selection} keymap={keymap} bindRun={bindRun} />
         <SymbolSection

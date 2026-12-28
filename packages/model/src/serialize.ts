@@ -535,6 +535,15 @@ export function orderedDocument(
             effects: style.effects.map(effect),
           })),
         }),
+    ...(document.gridStyles === undefined
+      ? {}
+      : {
+          gridStyles: document.gridStyles.map((style) => ({
+            id: style.id,
+            name: style.name,
+            grids: style.grids.map(layoutGrid),
+          })),
+        }),
     ...(document.variables === undefined ? {} : { variables: variableSet(document.variables) }),
     pages: document.pages.map((page) => ({
       id: page.id,
@@ -595,8 +604,8 @@ export function orderedDocument(
  * `paragraphSpacing`, `truncate` and `maxLines` where held. Every node ends with `effects`, each effect in
  * the E41-S2 key order, then its V-39 `bindings` if any. A v8 node holds `fills` (each `paint`,
  * `visible`, `opacity`, `blendMode`) where v7 held `fill`, and `blendMode` before `effects`
- * (V35-S2). The V-39, V-81 and V-88 `colorStyles`, `textStyles`, `effectStyles` and `variables`
- * follow the document `id` when present (V39-S7). `formatRevision` follows `schemaVersion` when
+ * (V35-S2). The V-39, V-81, V-88 and V-138 `colorStyles`, `textStyles`, `effectStyles`,
+ * `gridStyles` and `variables` follow the document `id` when present (V39-S7). `formatRevision` follows `schemaVersion` when
  * the document uses an addition of a later format revision (V121-F2).
  */
 export function serializeDocument(document: DocumentV8): string {

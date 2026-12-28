@@ -1107,6 +1107,18 @@ export type DocumentCommand =
     }>
   /** Removes an effect style; its layers keep their effects, detached. */
   | Readonly<{ type: 'removeEffectStyle'; id: string }>
+  // V-138 contract, section 5: grid styles, applied with `bindProperty` and `gridStyle`.
+  /** Appends a grid style with 1 to 16 layout grids; returns its ID. */
+  | Readonly<{ type: 'createGridStyle'; name: string; grids: readonly LayoutGrid[] }>
+  /** Renames a grid style or replaces its list, and changes every frame that uses it. */
+  | Readonly<{
+      type: 'updateGridStyle';
+      id: string;
+      name?: string;
+      grids?: readonly LayoutGrid[];
+    }>
+  /** Removes a grid style; its frames keep their grids, detached. */
+  | Readonly<{ type: 'removeGridStyle'; id: string }>
   /**
    * Appends a variable of `kind` with `value` in every mode, creating the set with one mode
    * `Mode 1` when there is none; returns its ID.
