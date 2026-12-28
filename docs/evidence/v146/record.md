@@ -81,10 +81,24 @@ All suites but three ran before the merge of main b14f4c2, whose changes are in 
 
 - `v107-corner-handles` A05 failed while three groups of suites ran at once, as in U1, and passed alone.
 - `v64-first-draw` has no project that starts in this container: NOT RUN.
-- Headed Chrome and Edge on the main PC: owed before the merge.
 
 After review r1 (READY WITH FOLLOW-UPS) the radius button keeps the focus when Tab after an edit reaches it, the opacity field is wider and V-62's config has a second headless project, for the studio with an overlay scrollbar (in the M8 layout, which A11 does not name, that width cuts "Columns" and "Stretch" in the menus of Layout grid, whose rows this unit does not change); `v146-panel-layout`, `v62-panel-names`, `v99-opacity-percent`, `v39-styles` and `v87-frame-corners` ran again and passed.
 
 Tests changed, by section 8's rule: `v146-panel-order` (the radius controls' order), `v87-corner-panel` (marks and tooltips in place of the words, the order), `v62-panel-names.test.ts` (the second exception to a visible name), `m8-u5-ui-property` (the section and the `aside` have the same radius controls in another order). `v62-panel-aside.test.ts` (A3) and `controls.json` are unchanged. The spec of V-62 no longer skips legends, except the hidden "Align", and reads a chip's box in place of its cut text.
 
 Hand checks: no step of V-138, V-147, V-134, V-133, V-122, V-115 or V-69 names a place that moved.
+
+## U2, main PC, headed Chrome and Edge, 2026-12-29 KST
+
+Run at 5fe56a7, 03:15 to 03:38 KST, port 4196, 4 workers, `--trace off`, the usual `M8_N3_BASELINE`, the PC on the lock screen: the cloud's suites above and `v64-first-draw`.
+
+Result: 416 of 420 passed. The other four are `m6b-next-host.spec.ts:489` and `:606` (M6b-A13, the system clipboard) in both browsers, twice, as in U1 behind the lock screen. They count as NOT RUN; the rerun is owed with U1's.
+
+| Selection | Chrome and Edge, U2 | Ratio to the base |
+| --- | --- | --- |
+| Rectangle | 828.75 | 0.848 |
+| Rectangle with a stroke | 1,221.03 | 0.892 |
+| Text | 954.11 | 0.904 |
+| Frame with auto layout | 1,200 | 0.890 |
+
+A7 in both browsers: 0.722 for the rectangle (limit 0.75) and 0.745 for the text (limit 0.80).
