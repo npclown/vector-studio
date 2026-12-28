@@ -156,6 +156,9 @@ import { bindingState, tablesOfDocument, type BindingState } from './styles-mode
 /** Runs one `setStyle`; false when the editor refused it (the panel shows its code). */
 type Commit = (style: StyleProps, ids?: readonly string[]) => boolean;
 
+/** The least width of the "Type" menu in px that shows "Diamond gradient" uncut (V146-R4). */
+const GRADIENT_TYPE = 130;
+
 /**
  * The paint controls of the fill or the stroke paint: kind, then the colour and alpha of a solid,
  * or the stops, the linear angle and the spread of a gradient.
@@ -217,6 +220,7 @@ function PaintControls({
           label={`${prefix} type`}
           caption="Type"
           names={PAINT_KIND_NAMES}
+          {...(lead === null ? {} : { width: GRADIENT_TYPE })}
           value={kind}
           options={kinds}
           format={(option) => (option === 'image' ? 'Image' : option)}

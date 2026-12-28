@@ -54,7 +54,7 @@ const node = async (page: Page, id: string): Promise<unknown> => {
 
 const select = (page: Page, ids: readonly string[]) => ok(page, { type: 'setSelection', ids });
 
-const gradient = (kind: 'linear' | 'radial' | 'angular') => ({
+const gradient = (kind: 'linear' | 'radial' | 'angular' | 'diamond') => ({
   kind,
   stops: [
     { offset: 0, color: RED },
@@ -146,11 +146,30 @@ const SELECTIONS: Readonly<Record<string, (page: Page) => Promise<readonly strin
   'two gradient fills': async (page) => {
     const ids = await ok(page, { type: 'createRectangle', frame: BOX });
     await ok(page, { type: 'addFill', ids });
-    for (const index of [0, 1]) {
-      await ok(page, { type: 'setFill', ids, index, patch: { paint: gradient('angular') } });
+    for (const [index, kind] of (['angular', 'diamond'] as const).entries()) {
+      await ok(page, { type: 'setFill', ids, index, patch: { paint: gradient(kind) } });
     }
     return ids;
   },
+  // V146-R4 and R5: the type of a bound gradient beside its chip, the longest name last.
+  ...Object.fromEntries(
+    ['S', 'Sunset', 'Sunset sky', 'A name longer than its chip'].flatMap((name) =>
+      [1, 2].map((fills) => [
+        `bound gradients, ${name}, fills ${fills}`,
+        async (page: Page) => {
+          const ids = await ok(page, { type: 'createRectangle', frame: BOX });
+          if (fills === 2) await ok(page, { type: 'addFill', ids });
+          await ok(page, { type: 'addStroke', ids });
+          const paint = gradient('diamond');
+          const [style] = await ok(page, { type: 'createColorStyle', name, paint });
+          for (const key of ['fill', 'stroke'] as const) {
+            await ok(page, { type: 'bindProperty', ids, key, ref: { style: style! } });
+          }
+          return ids;
+        },
+      ]),
+    ),
+  ),
   'bound, short names': (page) => bound(page, 'S'),
   'bound, long names': (page) => bound(page, 'A name longer than its chip'),
   'fixed text': async (page) => {
