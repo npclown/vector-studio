@@ -1,5 +1,6 @@
 import {
   BINDING_KEYS,
+  bindingHolds,
   boundValue,
   isLayoutKey,
   isModeHolder,
@@ -10,11 +11,13 @@ import {
   variableModes,
   withBoundValue,
   type BindingKey,
+  type BindingValue,
   type DocumentV8,
   type InstanceNodeV8,
   type NodeOverride,
   type NodeV8,
   type SymbolNodeV8,
+  type TextNodeV8,
   type TextRun,
   type VariableSet,
 } from '@vector-studio/model';
@@ -24,6 +27,9 @@ import { deepFreeze } from './freeze.js';
 // it sits. The document stores the component's own values, which hold in the mode of the place
 // where the component is defined; these functions give a node, the component's root and an
 // overridden text the values of another mode. They change nothing where the values are the same.
+//
+// V-147 contract, section 5: the values of the layout keys go into the component before it is laid
+// out (`layoutValues`, which `expansion.ts` writes), not into a finished copy.
 
 const readers = new WeakMap<DocumentV8, (id: string) => string | undefined>();
 
@@ -66,7 +72,7 @@ function supplies(override: NodeOverride | undefined, key: BindingKey): boolean 
 /**
  * B-X1: `node` with the value of `mode` for each property bound to a variable, but for those that
  * `override` supplies; the same object when it has them. A layout key is left out: a finished copy
- * would get its value without the layout that goes with it (V-147 contract, section 5).
+ * has its value already, with the layout that goes with it (V147-X1).
  */
 export function shownNode<T extends NodeV8>(
   node: T,
@@ -88,6 +94,109 @@ export function shownNode<T extends NodeV8>(
     next = withBoundValue(next, key, value, () => ({})) ?? next;
   }
   return next === node ? node : (deepFreeze(next) as T);
+}
+
+/** Whether the binding of `key` of `node` holds where `node` is in the document. */
+export function holdsAtHome(document: DocumentV8, node: NodeV8, key: BindingKey): boolean {
+  const ref = node.bindings?.[key];
+  return (
+    ref !== undefined && bindingHolds(node, key, ref, document, documentModes(document)(node.id))
+  );
+}
+
+/** The layout keys of `node` whose bindings hold where the component is defined (V147-X1). */
+function* heldLayoutKeys(
+  document: DocumentV8,
+  node: NodeV8,
+): Generator<readonly [BindingKey, string]> {
+  if (node.bindings === undefined) return;
+  for (const key of BINDING_KEYS) {
+    const ref = node.bindings[key];
+    if (ref === undefined || !('variable' in ref) || !isLayoutKey(key)) continue;
+    if (holdsAtHome(document, node, key)) yield [key, ref.variable];
+  }
+}
+
+/** Whether `node` binds a layout key, `visible` left out on a component itself (V147-S2). */
+export const bindsLayout = ({ type, bindings }: NodeV8): boolean =>
+  bindings !== undefined &&
+  BINDING_KEYS.some(
+    (key) =>
+      bindings[key] !== undefined && isLayoutKey(key) && (key !== 'visible' || type !== 'symbol'),
+  );
+
+/**
+ * V147-X1: the values of `mode` for the layout keys of `node`, a layer of a component or, with
+ * `root`, the component itself, where they are not the stored ones.
+ */
+export function layoutValues(
+  document: DocumentV8,
+  node: NodeV8,
+  mode: string,
+  root: boolean,
+): (readonly [BindingKey, BindingValue])[] {
+  const out: (readonly [BindingKey, BindingValue])[] = [];
+  for (const [key, variable] of heldLayoutKeys(document, node)) {
+    // S2: an instance's visibility is its own.
+    if (root && key === 'visible') continue;
+    const value = resolvedVariableValue(document, variable, mode);
+    if (value !== undefined && !sameBindingValue(boundValue(node, key)!, value)) {
+      out.push([key, value]);
+    }
+  }
+  return out;
+}
+
+/**
+ * `node`, a layer of a component, as `shownNode` gives it, with the words, the font size and the
+ * visibility of `mode` too: what an override is compared with (V147-X1). Its box stays the stored one.
+ */
+export function shownLayer(
+  node: NodeV8,
+  variables: VariableSet | undefined,
+  mode: string | undefined,
+): NodeV8 {
+  let next = shownNode(node, variables, mode);
+  if (node.bindings === undefined || variables === undefined || mode === undefined) return next;
+  for (const key of ['fontSize', 'characters', 'visible'] as const) {
+    const ref = node.bindings[key];
+    if (ref === undefined || !('variable' in ref)) continue;
+    const value = resolvedVariableValue({ variables }, ref.variable, mode);
+    const held = boundValue(next, key);
+    if (value === undefined || held === null || sameBindingValue(held, value)) continue;
+    next = withBoundValue(next, key, value, () => ({})) ?? next;
+  }
+  return next;
+}
+
+/** `runs`, other words of the text `source`, in one font size. */
+export const runsOfSize = (
+  runs: readonly TextRun[],
+  source: TextNodeV8,
+  size: number,
+): readonly TextRun[] =>
+  (withBoundValue({ ...source, runs }, 'fontSize', size, () => ({})) as TextNodeV8).runs;
+
+/**
+ * V147-X5: `runs`, the words an instance gives the text `source`, as they show in `mode`: where they
+ * have one size that is the value of the variable of the font size of `source` in some mode, the
+ * value of `mode`. The same object without a change.
+ */
+export function followedSizes(
+  runs: readonly TextRun[],
+  source: NodeV8,
+  variables: VariableSet | undefined,
+  mode: string | undefined,
+): readonly TextRun[] {
+  const ref = source.bindings?.fontSize;
+  if (ref === undefined || !('variable' in ref) || variables === undefined || mode === undefined) {
+    return runs;
+  }
+  const at = (id: string) => resolvedVariableValue({ variables }, ref.variable, id);
+  const value = at(mode);
+  if (typeof value !== 'number' || runs.every(({ size }) => size === value)) return runs;
+  const follows = variables.modes.some(({ id }) => runs.every(({ size }) => size === at(id)));
+  return follows ? deepFreeze(runsOfSize(runs, source as TextNodeV8, value)) : runs;
 }
 
 /**

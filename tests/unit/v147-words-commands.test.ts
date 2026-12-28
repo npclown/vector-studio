@@ -646,8 +646,8 @@ describe('V147-A04 moves and copies between modes (E2, E6)', () => {
   });
 });
 
-describe('V147-A04 instances until U3', () => {
-  it('show the stored words and layers with the paints of their place', () => {
+describe('V147-A07 instances', () => {
+  it('show the words, the layers and the paints of their place', () => {
     const target = editor([
       symbol('s', box(0, 0, 100, 40), ['n', 'r', 'q'], {
         autoLayout: autoLayout(),
@@ -667,8 +667,10 @@ describe('V147-A04 instances until U3', () => {
     const top = nodeOf(target, 'f').children![0]!;
     expect([nodeOf(target, top).visible, refsOf(target, top)]).toEqual([true, []]);
     const [n, r, q] = nodeOf(target, top).children!;
-    expect([said(target, n), boxOf(target, r!)]).toEqual(['ab', [10, 0, 10, 10]]);
-    expect(nodeOf(target, r!).visible).toBe(true);
+    expect(said(target, n)).toBe('abcdef');
+    expect(nodeOf(target, r!).visible).toBe(false);
+    // The hidden layer takes no room beside the longer words.
+    expect(boxOf(target, q!)[0]).toBe(sizeOf(target, n!)[0]);
     expect(nodeOf(target, q!)).toMatchObject({ fills: [{ paint: blue }] });
     expect(refsOf(target, q!)).toEqual(['fill']);
   });
