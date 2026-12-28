@@ -448,6 +448,7 @@ describe('M8-A03 useEditorQuery over its store adapter (M8-H3, H4)', () => {
       'imageCropOverlay',
       'pathOverlay',
       'snap',
+      'spacingHandles',
       'textEditOverlay',
     ]);
     const all: Query[] = [
@@ -476,6 +477,7 @@ describe('M8-A03 useEditorQuery over its store adapter (M8-H3, H4)', () => {
       { type: 'gradientEdit' },
       { type: 'gradientOverlay' },
       { type: 'cornerHandles' },
+      { type: 'spacingHandles' },
       { type: 'arcHandles' },
       { type: 'textLayout', id: 't1' },
       { type: 'textEdit' },

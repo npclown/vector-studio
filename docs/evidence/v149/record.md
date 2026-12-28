@@ -48,6 +48,8 @@ Headed Chrome and Edge, 2026-12-29 (KST), PC on its lock screen, port 4196, 4 wo
 
 The pictures of 757ee102 showed a complete picker but an empty canvas: the test took them before a fresh page's first drawing. It now waits for the layer's colour on the canvas; in the cloud the fill and the text then showed, with the picker open.
 
+The merge of main at 230f4c08 (V-148, spacing handles) after those runs conflicted in the track table only and changed no code of the panel. It was checked in the cloud, not by another headed run: typecheck, lint, boundaries and build passed, v149 15, v148 4, v146-panel-layout 12, v57 21 and 389 unit tests of the panel, V-148 and the public API.
+
 ## Hand checks
 
 NOT RUN yet, for the user: the real screen eyedropper from inside the picker, in Chrome or Edge.

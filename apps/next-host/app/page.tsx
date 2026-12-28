@@ -100,6 +100,7 @@ import { SelectionOverlay } from '../src/overlay';
 import { GridsAndGuides, Rulers, useGuideDrag } from '../src/v38-rulers';
 import { placePagePoint, useDistancePointer } from '../src/v100-distances';
 import { cornerCursorAt } from '../src/v107-corner-handles';
+import { spacingCursorAt, useSpacingPointer } from '../src/v148-spacing-handles';
 import { arcCursorAt } from '../src/v131-arc-handles';
 import { createWebGpuRenderer } from '../src/webgpu-renderer';
 import type { ClusterRead, ClusterRect, FrameCrop, TextScene } from '../src/m6c-text-probe';
@@ -788,6 +789,9 @@ function Surface({
   const handles = editor.query({ type: 'handles' });
   // V-107: so do the corner radius handles, which also follow the zoom and the tool.
   const cornerHandles = editor.query({ type: 'cornerHandles' });
+  // V-148: and the gap and padding handles, which also follow their own drag.
+  const spacingHandles = editor.query({ type: 'spacingHandles' });
+  const spacingPointer = useSpacingPointer();
   // V-131: and the arc handles.
   const arcHandles = editor.query({ type: 'arcHandles' });
   const pathOverlay = usePathOverlay();
@@ -845,14 +849,16 @@ function Surface({
       if (imageCrop !== null) zone = cropCursorAt(imageCrop, point, zoom);
       else if (gradient !== null) zone = gradientCursorAt(gradient, point, zoom);
       else if (box !== null) {
-        // V107-U2, V131-H2: a corner radius or arc handle lies inside the box, where no resize
-        // handle reaches.
+        // V107-U2, V131-H2, V148-U3: a corner radius, arc or spacing handle lies inside the box,
+        // where a resize handle in reach wins, and a corner radius handle over a spacing handle.
         const corners = editor.query({ type: 'cornerHandles' });
         const arc = editor.query({ type: 'arcHandles' });
+        const spacing = editor.query({ type: 'spacingHandles' });
         zone =
           handleCursorAt(box, point, zoom) ??
           (corners === null ? null : cornerCursorAt(corners, point, zoom)) ??
-          (arc === null ? null : arcCursorAt(arc, point, zoom));
+          (arc === null ? null : arcCursorAt(arc, point, zoom)) ??
+          (spacing === null ? null : spacingCursorAt(spacing, point, zoom));
       }
     }
     // Set only when it changes, so a hover does not re-render the page on every move.
@@ -949,6 +955,7 @@ function Surface({
       }}
       onPointerMove={(event) => {
         hover(event);
+        spacingPointer.onPointer(event);
         distancePointer.onPointerMove(event);
         if (studio) guideDrag.onPointerMove(event);
       }}
@@ -961,14 +968,22 @@ function Surface({
           : undefined
       }
       onPointerDown={(event) => {
+        spacingPointer.onPointer(event);
         if (event.button === 0 || event.button === 1) setGrabbing(true);
       }}
-      onPointerUp={() => setGrabbing(false)}
-      onPointerCancel={() => setGrabbing(false)}
+      onPointerUp={(event) => {
+        spacingPointer.onPointer(event);
+        setGrabbing(false);
+      }}
+      onPointerCancel={() => {
+        spacingPointer.onPointerLeave();
+        setGrabbing(false);
+      }}
       onContextMenu={contextMenu.onContextMenu}
       onPointerLeave={() => {
         setHandleCursor(null);
         setPenCursor(null);
+        spacingPointer.onPointerLeave();
         distancePointer.onPointerLeave();
         guideDrag.onPointerLeave();
       }}
@@ -1002,6 +1017,9 @@ function Surface({
           imageCrop={imageCrop}
           gradient={gradient}
           cornerHandles={cornerHandles}
+          spacing={
+            spacingHandles === null ? null : { handles: spacingHandles, pointer: spacingPointer }
+          }
           arcHandles={arcHandles}
           textEdit={textEdit}
           textBox={studio ? textEditBox(snapshot) : null}

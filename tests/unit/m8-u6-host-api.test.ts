@@ -135,6 +135,10 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'ArcHandles',
     // V-107 (corner radius handles) adds the result of the `cornerHandles` query.
     'CornerHandles',
+    // V-148 (gap and padding handles) adds the result of the `spacingHandles` query and its parts.
+    'SpacingDrag',
+    'SpacingHandle',
+    'SpacingHandles',
     // V-30 (export) adds the export scene types of the `exportScene` query.
     'ExportNode',
     // V-100 (distances with Alt) adds the result of the `distances` query.
