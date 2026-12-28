@@ -57,7 +57,7 @@ import {
 } from '@vector-studio/model';
 import { autoLayoutOf, layoutSizingOf } from './auto-layout.js';
 import { Draft, fail, withSizing, type Failure } from './draft.js';
-import { addWrite, writeLayoutValues, type LayoutWrites } from './layout-values.js';
+import { addWrite, dropWrite, type LayoutWrites } from './layout-values.js';
 import {
   drawIds,
   freshId,
@@ -334,19 +334,24 @@ export function followTypography(draft: Draft, texts: readonly NodeV8[]): void {
  * size it had before the earlier updates (V147-E2).
  */
 function resync(draft: Draft, defaultStroke: DefaultStroke, context: EditContext): void {
-  draft.putBackSizes(context.gestureOrigin, () => true);
+  const writes = draft.putBackSizes(context.gestureOrigin, () => true);
   const tables = draft.tables;
-  const writes: LayoutWrites = new Map();
   const modeOf = draft.modes();
   const texts: NodeV8[] = [];
   for (const id of draft.nodeIds()) {
     const node = draft.node(id)!;
     if (node.bindings === undefined) continue;
     let next: NodeV8 = node;
+    // Whether only values of variables change, as in the follow pass.
+    let passed = true;
     for (const key of BINDING_KEYS) {
       const ref = node.bindings[key];
       // Untouched when it still holds (review r1 nit 7): no new object, no touched ID.
-      if (ref === undefined || bindingHolds(next, key, ref, tables, modeOf(id))) continue;
+      if (ref === undefined) continue;
+      if (bindingHolds(next, key, ref, tables, modeOf(id))) {
+        dropWrite(writes, id, key);
+        continue;
+      }
       const target = bindingTarget(tables, ref);
       const value =
         target === null || !bindingTypeFits(target, key)
@@ -358,15 +363,17 @@ function resync(draft: Draft, defaultStroke: DefaultStroke, context: EditContext
         addWrite(writes, id, key, value);
         continue;
       }
+      if (rewritten === null || !('variable' in ref)) passed = false;
       next =
         rewritten === null ? setBindings(next, withBinding(next.bindings, key, null)) : rewritten;
     }
     if (next === node) continue;
-    draft.set(next);
+    if (passed) draft.asPass(() => draft.set(next));
+    else draft.set(next);
     if (next.bindings?.textStyle !== undefined) texts.push(node);
   }
   followTypography(draft, texts);
-  writeLayoutValues(draft, writes);
+  draft.writeValues(writes);
 }
 
 /**
@@ -495,12 +502,12 @@ const UNKNOWN_TEXT_STYLE: NamedTextStyle = {
 function done(document: DocumentV8, draft: Draft, finish: Finish, ids: readonly string[] = []) {
   const result = success(finish(draft), draft, []);
   if (!result.ok) return result;
-  return { ...result, ids, document: same(document, result.document) };
-}
-
-/** The base document when nothing changed, so the editor records no step. */
-function same(base: DocumentV8, next: DocumentV8): DocumentV8 {
-  return JSON.stringify(base) === JSON.stringify(next) ? base : next;
+  if (JSON.stringify(document) !== JSON.stringify(result.document)) return { ...result, ids };
+  // The base document when nothing changed, so the editor records no step. The gesture keeps the
+  // starts it has, since those of this edit name nodes that are not in that document.
+  const { starts: _starts, sizes: _sizes, ...rest } = result;
+  void [_starts, _sizes];
+  return { ...rest, ids, document };
 }
 
 export function tableCommand(
@@ -873,11 +880,11 @@ function bindLayoutKey(
 ): EditResult {
   const target = bindingTarget(draft.tables, ref)!;
   const modeOf = draft.modes();
-  const writes: LayoutWrites = new Map();
-  if (key === 'width' || key === 'height') {
-    const ids = new Set(carriers.map((node) => node.id));
-    draft.putBackSizes(context.gestureOrigin, (id) => ids.has(id));
-  }
+  const ids = new Set(carriers.map((node) => node.id));
+  const writes: LayoutWrites =
+    key === 'width' || key === 'height'
+      ? draft.putBackSizes(context.gestureOrigin, (id) => ids.has(id))
+      : new Map<string, never>();
   for (const { id } of carriers) {
     const node = draft.node(id)!;
     const value = resolvedValue(target, draft.tables, modeOf(id));
@@ -891,8 +898,9 @@ function bindLayoutKey(
     const next = setBindings(fixed, withBinding(node.bindings, key, ref));
     if (JSON.stringify(next) !== JSON.stringify(node)) draft.set(next);
     if (boundValue(node, key) !== value) addWrite(writes, id, key, value);
+    else dropWrite(writes, id, key);
   }
-  writeLayoutValues(draft, writes);
+  draft.writeValues(writes);
   return done(document, draft, finish, changedIds(draft, carriers));
 }
 

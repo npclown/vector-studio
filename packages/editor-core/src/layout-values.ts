@@ -15,6 +15,14 @@ export function addWrite(writes: LayoutWrites, id: string, key: BindingKey, valu
   writes.set(id, { ...writes.get(id), [key]: value });
 }
 
+/** Takes the value of one key out of `writes`: the node has it already. */
+export function dropWrite(writes: LayoutWrites, id: string, key: BindingKey): void {
+  const { [key]: _value, ...rest } = writes.get(id) ?? {};
+  void _value;
+  if (Object.keys(rest).length === 0) writes.delete(id);
+  else writes.set(id, rest);
+}
+
 /**
  * E1: writes the values, outermost node first. A node takes a new width and height in one resize,
  * with its own top left corner kept, that its content follows as in `setFrames`.

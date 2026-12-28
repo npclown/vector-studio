@@ -326,3 +326,173 @@ function expectSoundUpdate(target: Editor, what: string): void {
   const again = parseDocument(written);
   if (!again.ok) throw new Error(`${what}: update ${again.code} ${again.path}`);
 }
+
+/** A random tree of plain and auto-layout frames, groups, rectangles and texts with bound keys. */
+function randomTree(next: () => number): Loose[] {
+  const pick = <T>(list: readonly T[]): T => list[Math.floor(next() * list.length)]!;
+  const whole = (low: number, high: number) => Math.round(low + next() * (high - low));
+  const pins = ['start', 'end', 'center', 'startEnd', 'scale'];
+  const nodes: Loose[] = [];
+  const add = (parent: string, laid: boolean, depth: number): string => {
+    const id = `n${nodes.length}`;
+    const extra: Record<string, unknown> = {
+      ...at(pick(pins), pick(pins)),
+      ...(laid && next() < 0.6 ? { layoutPosition: 'absolute' } : {}),
+    };
+    const refs = (keys: readonly string[]) => {
+      const held = keys.filter(() => next() < 0.4);
+      if (held.length > 0) {
+        extra.bindings = Object.fromEntries(
+          held.map((key) => [key, { variable: pick(['a', 'b']) }]),
+        );
+      }
+    };
+    const place = box(whole(0, 60), whole(0, 60), whole(5, 90), whole(5, 90));
+    const index = nodes.push({ id, parent }) - 1;
+    const kind =
+      depth === 0 ? 'frame' : depth > 3 ? 'rect' : pick(['frame', 'frame', 'rect', 'text']);
+    if (kind === 'rect') {
+      refs(['cornerRadius', 'width', 'height']);
+      nodes[index] = rect(id, parent, place, extra);
+    } else if (kind === 'text') {
+      refs(['fontSize']);
+      nodes[index] = text(id, parent, place, 'abc', extra);
+    } else {
+      const auto = next() < 0.5;
+      refs(auto ? ['gap', 'paddingLeft', 'width', 'height'] : ['width', 'height']);
+      if (auto) {
+        extra.autoLayout = autoLayout({ direction: pick(['horizontal', 'vertical']) });
+      }
+      const count = 1 + Math.floor(next() * 3);
+      const children = Array.from({ length: count }, () => add(id, auto, depth + 1));
+      nodes[index] = frame(id, parent, place, children, extra);
+    }
+    return id;
+  };
+  add('p1', false, 0);
+  // The values a binding needs in Compact.
+  return nodes.map((node) => {
+    const refs = Object.entries((node.bindings ?? {}) as Record<string, { variable: 'a' | 'b' }>);
+    const now = JSON.parse(JSON.stringify(node)) as LaidNode & { runs: { size: number }[] };
+    const { frame: size } = now as { frame: Record<string, number> };
+    for (const [key, { variable }] of refs) {
+      const to = { a: 40, b: 12 }[variable];
+      if (key === 'fontSize') now.runs[0]!.size = to;
+      else if (key === 'gap') (now.autoLayout as { gap: number }).gap = to;
+      else if (key === 'paddingLeft') (now.autoLayout!.padding as unknown as number[])[3] = to;
+      else if (key === 'cornerRadius') Object.assign(now, { cornerRadii: [to, to, to, to] });
+      else size[key] = to;
+    }
+    return now;
+  });
+}
+
+const PAIR = {
+  modes: ['compact', 'comfy', 'wide'].map((id) => ({ id, name: id })),
+  mode: 'compact',
+  items: [
+    { ...numberOf('a', 40, 80), values: { compact: 40, comfy: 80, wide: 3 } },
+    { ...numberOf('b', 12, 30), values: { compact: 12, comfy: 30, wide: 12 } },
+  ],
+};
+
+describe('V147-A03 random gestures (E2)', () => {
+  /** The largest difference of a box or a font size between two documents. */
+  const apart = (a: DocumentV8, b: DocumentV8) => {
+    let most = 0;
+    for (const [id, node] of Object.entries(a.nodes)) {
+      const other = b.nodes[id]!;
+      for (const key of ['x', 'y', 'width', 'height'] as const) {
+        most = Math.max(most, Math.abs(node.frame[key] - other.frame[key]));
+      }
+      if (node.type !== 'text' || other.type !== 'text') continue;
+      most = Math.max(most, Math.abs(node.runs[0]!.size - other.runs[0]!.size));
+    }
+    return most;
+  };
+  const refs = (document: DocumentV8) =>
+    Object.keys(document.nodes).map((id) => `${id}: ${layoutRefs(document, id).join()}`);
+
+  it.each(['setVariableMode', 'setNodeVariableMode', 'updateVariable'])(
+    'several updates by %s are one',
+    (type) => {
+      const next = mulberry32(1472);
+      const pick = <T>(list: readonly T[]): T => list[Math.floor(next() * list.length)]!;
+      let compared = 0;
+      for (let run = 0; run < 600; run += 1) {
+        const nodes = randomTree(next);
+        // A first pass settles the layout of the random boxes.
+        const settled = editorOf(nodes, PAIR);
+        settled.execute({ type: 'setVariableMode', id: 'comfy' });
+        settled.execute({ type: 'setVariableMode', id: 'compact' });
+        const start = JSON.parse(JSON.stringify(doc(settled))) as unknown;
+        const holder = pick(nodes.filter((node) => node.type === 'frame')).id;
+        const item = pick(['a', 'b']);
+        const command = () =>
+          (type === 'setVariableMode'
+            ? { type, id: pick(['compact', 'comfy', 'wide']) }
+            : type === 'setNodeVariableMode'
+              ? { type, ids: [holder], mode: pick([null, 'comfy', 'wide']) }
+              : { type, id: item, values: { compact: pick([1, 20, 55, 90]) } }) as DocumentCommand;
+        const commands = Array.from({ length: 2 + Math.floor(next() * 3) }, command);
+        const play = (list: readonly DocumentCommand[]) => {
+          const target = editorOf([], null, { document: start });
+          const { gesture } = internalsOf(target);
+          gesture.begin();
+          for (const each of list) {
+            const result = gesture.update(each);
+            // A text that a frame scales below the least size refuses the command.
+            if (!result.ok) {
+              expect(result.path).toMatch(/\/size$/);
+              return null;
+            }
+          }
+          gesture.commit();
+          return doc(target);
+        };
+        const what = `run ${run}: ${JSON.stringify(commands)}`;
+        const [many, once] = [play(commands), play(commands.slice(-1))];
+        if (many === null || once === null) continue;
+        compared += 1;
+        expect(refs(many), what).toEqual(refs(doc(settled)));
+        expect(apart(many, once), what).toBeLessThan(1e-6);
+      }
+      expect(compared).toBeGreaterThan(550);
+    },
+    60_000,
+  );
+
+  it('updates of several kinds keep every binding', () => {
+    const next = mulberry32(1473);
+    const pick = <T>(list: readonly T[]): T => list[Math.floor(next() * list.length)]!;
+    for (let run = 0; run < 300; run += 1) {
+      const nodes = randomTree(next);
+      const target = editorOf(nodes, PAIR);
+      target.execute({ type: 'setVariableMode', id: 'comfy' });
+      const before = refs(doc(target));
+      const frames = nodes.filter((node) => node.type === 'frame').map(({ id }) => id);
+      const command = () =>
+        pick([
+          { type: 'setVariableMode', id: pick(['compact', 'comfy', 'wide']) },
+          { type: 'setNodeVariableMode', ids: [pick(frames)], mode: pick([null, 'comfy', 'wide']) },
+          {
+            type: 'updateVariable',
+            id: pick(['a', 'b']),
+            values: { [pick(['compact', 'comfy'])]: pick([1, 20, 55, 90]) },
+          },
+        ]) as DocumentCommand;
+      const { gesture } = internalsOf(target);
+      const done: DocumentCommand[] = [];
+      gesture.begin();
+      for (let index = 0; index < 5; index += 1) {
+        done.push(command());
+        // A text that a frame scales below the least size refuses the command.
+        const result = gesture.update(done.at(-1)!);
+        if (!result.ok) expect(result.path).toMatch(/\/size$/);
+        expect(refs(doc(target)), `run ${run}: ${JSON.stringify(done)}`).toEqual(before);
+      }
+      gesture.commit();
+      expect(refs(doc(target))).toEqual(before);
+    }
+  }, 60_000);
+});

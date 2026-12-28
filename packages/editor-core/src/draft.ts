@@ -71,7 +71,7 @@ import { imageKeys } from './fills.js';
 import { rotatedBounds } from './geometry.js';
 import { deepFreeze } from './freeze.js';
 import { InstanceSizes } from './instance-sizes.js';
-import { addWrite, writeLayoutValues, type LayoutWrites } from './layout-values.js';
+import { addWrite, dropWrite, writeLayoutValues, type LayoutWrites } from './layout-values.js';
 import { NodeTable } from './node-table.js';
 import { distinctVariant, namesOf, tupleKey, valueFromName } from './variant-names.js';
 import { refitGroup, type Size, type WritableTree } from './resize.js';
@@ -171,11 +171,14 @@ export class Draft implements WritableTree {
   private readonly starts = new Map<string, Omit<AbsoluteStart, 'result'>>();
   /** The plain frames to which this edit gave a variable's size (`sizeStarts`). */
   private readonly sized = new Map<string, readonly NodeV8[]>();
-  /**
-   * The nodes the follow pass wrote, as the command left them (V147-E2).
-   */
+  /** The nodes that `putBackSizes` put back, in the state they went back to. */
+  private readonly rewound = new Map<string, NodeV8>();
+  /** The nodes that `absoluteStart` put back. */
+  private readonly returned = new Set<string>();
+  /** The nodes that a pass gave values of variables, as they were before (V147-E2). */
   private readonly unfollowed = new Map<string, NodeV8>();
   private following = false;
+  private finishing = false;
   private readonly nodes: NodeTable;
   private pages: PageV8[];
   /** Nodes a gesture edit computed from their state at its beginning, besides `placed`. */
@@ -266,7 +269,7 @@ export class Draft implements WritableTree {
 
   /** Replaces or adds a node; `finish` validates it with the model's field rules. */
   set(node: NodeV8): void {
-    this.wrote(node.id);
+    this.wrote(node.id, node);
     this.nodes.set(node.id, node);
     this.touched.add(node.id);
     this.unchecked.add(node.id);
@@ -295,7 +298,7 @@ export class Draft implements WritableTree {
    * its extension when `custom` is true.
    */
   setChecked(node: NodeV8, custom = false): void {
-    this.wrote(node.id);
+    this.wrote(node.id, node);
     this.nodes.set(node.id, node);
     this.touched.add(node.id);
     this.unchecked.delete(node.id);
@@ -303,11 +306,20 @@ export class Draft implements WritableTree {
     else this.customChecked.delete(node.id);
   }
 
-  /** Notes that `id` is about to be written. */
-  private wrote(id: string): void {
+  /** Notes that `id` is about to become `next`. */
+  private wrote(id: string, next: NodeV8): void {
     this.sizes?.wrote(id);
-    if (!this.following || this.unfollowed.has(id)) return;
-    this.unfollowed.set(id, this.nodes.get(id)!);
+    const known = this.unfollowed.has(id);
+    if (this.following && !known) this.unfollowed.set(id, this.nodes.get(id)!);
+    // The command itself changes a node after a pass did.
+    if (!this.following && !this.finishing && known) this.unfollowed.set(id, next);
+  }
+
+  /** Runs a step of a pass: the layout step reads the nodes as they were before it (V147-E2). */
+  asPass(step: () => void): void {
+    this.following = true;
+    step();
+    this.following = false;
   }
 
   /** Records nodes an earlier step changed and validated (a gesture's updates). */
@@ -364,25 +376,63 @@ export class Draft implements WritableTree {
   /**
    * V147-E2: puts each frame that an earlier update of the gesture gave a variable's size, and that
    * `which` accepts, back to where that update found it, with its content, so that updates do not
-   * add up. One whose content or size changed since stays. The caller then gives it its new size.
+   * add up. One whose content or size changed since stays. Returns the values that the nodes had
+   * until now, for the caller to change where its pass gives another one, and to write.
    */
-  putBackSizes(origin: GestureOrigin | undefined, which: (id: string) => boolean): void {
-    for (const [id, { nodes, result }] of origin?.sizes ?? []) {
-      const node = this.nodes.get(id);
-      if (node === undefined || !which(id)) continue;
-      const [was] = result;
-      const { width, height } = node.frame;
-      if (width !== was!.frame.width || height !== was!.frame.height) continue;
-      if (!sameNodes(this.members(id).slice(1), result.slice(1))) continue;
-      const [before, ...content] = nodes;
-      for (const member of content) this.restore(member);
-      const { frame } = before!;
-      this.set({
-        ...node,
-        frame: anchoredResize(node.frame, node.rotation, frame.width, frame.height),
-      });
-      this.copied.add(id);
+  putBackSizes(origin: GestureOrigin | undefined, which: (id: string) => boolean): LayoutWrites {
+    const writes: LayoutWrites = new Map();
+    this.asPass(() => {
+      for (const [id, start] of origin?.sizes ?? []) {
+        if (which(id)) this.putBackSize(id, start, writes);
+      }
+    });
+    return writes;
+  }
+
+  private putBackSize(id: string, { nodes, result }: SizeStart, writes: LayoutWrites): void {
+    const node = this.nodes.get(id);
+    if (node === undefined) return;
+    const { width, height } = node.frame;
+    const was = result[0]!.frame;
+    if (width !== was.width || height !== was.height) return;
+    if (!sameNodes(this.members(id).slice(1), result.slice(1))) return;
+    const [before, ...content] = nodes;
+    for (const member of content) {
+      this.restoreWithValues(member, writes);
+      this.rewound.set(member.id, member);
     }
+    const { frame } = before!;
+    if (frame.width !== width) addWrite(writes, id, 'width', width);
+    if (frame.height !== height) addWrite(writes, id, 'height', height);
+    this.set({
+      ...node,
+      frame: anchoredResize(node.frame, node.rotation, frame.width, frame.height),
+    });
+    this.rewound.set(id, this.nodes.get(id)!);
+    this.copied.add(id);
+  }
+
+  /**
+   * As `restore`, but each property bound to a variable keeps the value it has now, which the
+   * variable may have got since that earlier state; one of a layout key is added to `writes`.
+   */
+  private restoreWithValues(node: NodeV8, writes: LayoutWrites): void {
+    const live = this.nodes.get(node.id)!;
+    let next = node;
+    for (const key of BINDING_KEYS) {
+      const ref = node.bindings?.[key];
+      if (ref === undefined || !('variable' in ref)) continue;
+      const [value, old] = [boundValue(live, key), boundValue(node, key)];
+      if (value === null || old === null || sameBindingValue(value, old)) continue;
+      if (!isLayoutKey(key)) next = withBoundValue(next, key, value, () => ({})) ?? next;
+      else if (typeof value === 'number') addWrite(writes, node.id, key, value);
+    }
+    this.restore(next);
+  }
+
+  /** Writes the values of a pass. */
+  writeValues(writes: LayoutWrites): void {
+    this.asPass(() => writeLayoutValues(this, writes));
   }
 
   /** Marks a text node for the refit step of `finish` (M6a contract, section 6.3). */
@@ -443,6 +493,7 @@ export class Draft implements WritableTree {
     }> = { refit: true },
   ): DocumentV8 | Failure {
     this.expansions = options.expansions;
+    this.finishing = true;
     for (const id of options.placed ?? []) this.placed.add(id);
     for (const [id, keep] of options.indexed ?? []) this.indexed.set(id, keep);
     this.deleteEmptyGroups();
@@ -578,9 +629,11 @@ export class Draft implements WritableTree {
     const { nodes } = this.base;
     const baseNode = (id: string) => (Object.hasOwn(nodes, id) ? nodes[id] : undefined);
     const baseMode = variableModes(baseNode, this.base.variables?.mode);
-    this.putBackSizes(origin, (id) => baseNode(id) !== undefined && baseMode(id) !== modeOf(id));
+    const writes = this.putBackSizes(
+      origin,
+      (id) => baseNode(id) !== undefined && baseMode(id) !== modeOf(id),
+    );
     this.following = true;
-    const writes: LayoutWrites = new Map();
     this.followCopies(this.copied, modeOf, writes);
     const follow = (id: string) => {
       const old = baseNode(id);
@@ -610,8 +663,7 @@ export class Draft implements WritableTree {
         stack.push(...childrenOf(this, id));
       }
     }
-    writeLayoutValues(this, writes);
-    this.following = false;
+    this.writeValues(writes);
   }
 
   /** Copies and nodes put back follow for each binding whose value is the variable's in some mode. */
@@ -633,7 +685,8 @@ export class Draft implements WritableTree {
 
   /**
    * Gives each variable binding of a node that does not hold in `mode`, and whose value `follows`
-   * accepts, the variable's value in `mode`; that of a layout key is added to `writes`.
+   * accepts, the variable's value in `mode`; that of a layout key is added to `writes`, which may
+   * hold the value the node has until now.
    */
   private showMode(
     id: string,
@@ -653,9 +706,12 @@ export class Draft implements WritableTree {
     for (const key of BINDING_KEYS) {
       const ref = node.bindings[key];
       if (ref === undefined || !('variable' in ref)) continue;
-      if (bindingHolds(next, key, ref, tables, mode)) continue;
+      if (bindingHolds(next, key, ref, tables, mode)) {
+        dropWrite(writes, id, key);
+        continue;
+      }
       const target = bindingTarget(tables, ref);
-      const value = boundValue(next, key);
+      const value = writes.get(id)?.[key] ?? boundValue(next, key);
       if (target === null || value === null || !bindingTypeFits(target, key)) continue;
       if (!bindingRangeFits(target, key, tables, node)) continue;
       if (!follows(value, target, key, ref)) continue;
@@ -1262,12 +1318,33 @@ export class Draft implements WritableTree {
         const { width, height } = this.nodes.get(outer)!.frame;
         const { size, restored } = start;
         if (restored === null && size.width === width && size.height === height) continue;
-        const nodes = restored === null ? this.members(id) : restored.nodes;
+        const nodes = restored?.nodes ?? this.startNodes(id, commanded);
         constrainAbsolute(env, id, size, { width, height }, restored?.marks);
         if (origin !== undefined) this.starts.set(id, { size, nodes });
       }
       waiting.delete(outer);
     }
+  }
+
+  /**
+   * The subtree of the absolute child `id` for the next update to start from: as it was before this
+   * edit, or as this edit put it back, where only a pass wrote in it, else as it is before its
+   * mapping.
+   */
+  private startNodes(
+    id: string,
+    commanded: ReadonlyMap<string, NodeV8 | undefined>,
+  ): readonly NodeV8[] {
+    const now = this.members(id);
+    const live = this.base.nodes;
+    const before: NodeV8[] = [];
+    for (const { id: member } of now) {
+      const node = Object.hasOwn(live, member) ? live[member] : undefined;
+      const left = commanded.has(member) ? commanded.get(member) : node;
+      if (node === undefined || left !== node) return now;
+      before.push(this.rewound.get(member) ?? node);
+    }
+    return before;
   }
 
   /**
@@ -1307,29 +1384,49 @@ export class Draft implements WritableTree {
     // Placed by this update, or put back to the gesture's beginning by it.
     const direct = this.placed.has(id) || this.fromBase.has(id);
     const rebased = direct || left.every((node) => node === from[node!.id]);
-    if (rebased && own(from)) return { size: from[owner]!.frame, restored: null };
-    const last = origin.starts.get(id);
-    if (last === undefined || last.result[0] !== state(id)) return { size, restored: null };
+    const first = rebased && own(from) ? from[owner]!.frame : undefined;
+    // Unless the start of a frame around it, another state, took its place just now.
+    const moved = this.returned.has(id) || this.rewound.has(id);
+    if (first !== undefined && !moved) return { size: first, restored: null };
+    const last =
+      first === undefined
+        ? origin.starts.get(id)
+        : { size: first, nodes: left as readonly NodeV8[], result: left };
+    if (last === undefined || last.result[0] !== state(id)) {
+      // Put back with the frames around it, by the pass: its own frame went back to that size.
+      const rewound = this.rewound.has(id) ? this.rewound.get(owner)?.frame : undefined;
+      return { size: rewound ?? size, restored: null };
+    }
     const now = this.nodes.get(owner)!.frame;
     const kept = now.width === size.width && now.height === size.height;
     if (kept && sameNodes(this.members(id), last.result)) return null;
     // Each node the updates since then left alone goes back; one they changed keeps its change.
     const back: string[] = [];
+    const writes: LayoutWrites = new Map();
     for (const [index, node] of last.nodes.entries()) {
       if (state(node.id) !== last.result[index]) continue;
-      this.restore(node);
+      this.restoreWithValues(node, writes);
+      this.returned.add(node.id);
+      this.rewound.delete(node.id);
       back.push(node.id);
     }
     const nodes = this.members(id);
-    return { size: last.size, restored: { nodes, marks: this.followRestored(back, nodes) } };
+    return {
+      size: last.size,
+      restored: { nodes, marks: this.followRestored(back, nodes, writes) },
+    };
   }
 
   /**
    * V147-E2: `ids`, layers that the layout step put back in the subtree `nodes`, take the values of
-   * their modes. Returns the texts and instances to measure when the subtree settles.
+   * their modes, or keep those of `writes`. Returns the texts and instances to measure when the
+   * subtree settles.
    */
-  private followRestored(ids: readonly string[], nodes: readonly NodeV8[]): ReadonlySet<string> {
-    const writes: LayoutWrites = new Map();
+  private followRestored(
+    ids: readonly string[],
+    nodes: readonly NodeV8[],
+    writes: LayoutWrites,
+  ): ReadonlySet<string> {
     this.followCopies(ids, this.modes(), writes);
     // What the follow pass resized in them is undone, so only the sizes given here count.
     for (const id of ids) this.resized.delete(id);

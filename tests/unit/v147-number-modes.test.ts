@@ -536,6 +536,79 @@ describe('V147-A03 gestures', () => {
     expect(plain(doc(target))).toEqual(before);
   });
 
+  const mode = (value: string | null) =>
+    ({ type: 'setNodeVariableMode', ids: ['f'], mode: value }) as const;
+  const active = (id: string) => ({ type: 'setVariableMode', id }) as const;
+  const value = (id: string, compact: number) =>
+    ({ type: 'updateVariable', id, values: { compact } }) as const;
+
+  it.each([
+    ['the mode', [value('side', 50), mode('comfy')], 80, ['width', 'height']],
+    ['the mode there and back', [value('side', 50), mode('comfy'), mode(null)], 50, null],
+    ['the variable gone', [value('side', 50), { type: 'removeVariable', id: 'side' }], 50, []],
+    ['the other axis bound', [value('side', 50), bind(['f'], 'width', 'space')], 4, null],
+    [
+      'the binding ended, then the mode',
+      [active('comfy'), bind(['f'], 'width', null), active('compact')],
+      80,
+      ['height'],
+    ],
+  ])('a variable, then %s: sizes and bindings stay', (_name, commands, width, refs) => {
+    const target = editorOf(
+      [
+        frame('f', 'p1', box(0, 0, 40, 40), ['c', 'u'], bound({ width: 'side', height: 'side' })),
+        rect('c', 'f', box(0, 0, 40, 10), bound({ width: 'side', cornerRadius: 'side' })),
+        rect('u', 'f', box(5, 20, 30, 10), at('startEnd')),
+      ].map((node) => (node.id === 'c' ? { ...node, cornerRadii: [40, 40, 40, 40] } : node)),
+    );
+    const single = editorOf(
+      JSON.parse(JSON.stringify(Object.values(doc(target).nodes))) as Loose[],
+    );
+    const gesture = gestureOf(target);
+    gesture.begin();
+    for (const command of commands) {
+      expect(gesture.update(command as never).ok).toBe(true);
+      check(target, 'update');
+      ok(single, command);
+    }
+    gesture.commit();
+    expect(doc(target)).toEqual(doc(single));
+    expect(sizeOf(target, 'f')[0]).toBe(width);
+    expect(sizeOf(target, 'u')[0]).toBe(Math.max(0, width - 10));
+    expect(refsOf(target, 'f')).toEqual(refs ?? ['width', 'height']);
+  });
+
+  it('a bound absolute child of a frame in a bound frame: updates do not add up', () => {
+    const target = editorOf(
+      [
+        frame('u', 'p1', box(0, 0, 40, 40), ['o'], bound({ width: 'side' })),
+        frame('o', 'u', box(0, 0, 40, 40), ['x'], { autoLayout: autoLayout(), ...at('startEnd') }),
+        rect('x', 'o', box(30, 0, 10, 5), {
+          ...at('end'),
+          layoutPosition: 'absolute',
+          ...bound({ height: 'low' }),
+        }),
+      ],
+      variables([numberOf('side', 40, 80), numberOf('low', 5, 6)]),
+    );
+    const gesture = gestureOf(target);
+    gesture.begin();
+    for (const [id, x] of [
+      ['comfy', 70],
+      ['comfy', 70],
+      ['compact', 30],
+      ['comfy', 70],
+    ] as const) {
+      expect(gesture.update(active(id)).ok).toBe(true);
+      expect(boxOf(target, 'x')[0]).toBe(x);
+    }
+    for (const side of [90, 1, 40]) gesture.update(value('side', side));
+    gesture.update(active('compact'));
+    expect(boxOf(target, 'x')).toEqual([30, 0, 10, 5]);
+    expect(refsOf(target, 'x')).toEqual(['height']);
+    gesture.commit();
+  });
+
   it('a frame of another mode with absolute children: two updates are one', () => {
     const nodes = [
       frame('f', 'p1', box(0, 0, 40, 100), ['r', 'badge', 'fit'], {
