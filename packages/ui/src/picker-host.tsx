@@ -434,6 +434,36 @@ function PickerDialog({ well, live, close }: { well: Well; live: boolean; close:
     return pageColours(document, activePage, withAlpha);
   };
   const [page, setPage] = useState(readPage);
+  // A press can write a typed text by the blur it causes. Until its click is done the list stays as it
+  // is, or the pressed entry would go from under the pointer.
+  const pressing = useRef(false);
+  const stale = useRef(false);
+  const refreshPage = () => {
+    stale.current = pressing.current;
+    if (!pressing.current) setPage(readPage());
+  };
+  const latestRefresh = useRef(refreshPage);
+  useLayoutEffect(() => {
+    latestRefresh.current = refreshPage;
+  });
+  useEffect(() => {
+    const box = dialog.current!;
+    const down = () => void (pressing.current = true);
+    // After the click, which follows the release at once.
+    const up = () =>
+      void setTimeout(() => {
+        pressing.current = false;
+        if (stale.current) latestRefresh.current();
+      });
+    // A tap's mouse events come after its pointer events.
+    for (const type of ['pointerdown', 'mousedown']) box.addEventListener(type, down, true);
+    const ends = ['pointerup', 'pointercancel', 'mouseup'];
+    for (const type of ends) window.addEventListener(type, up, true);
+    return () => {
+      for (const type of ['pointerdown', 'mousedown']) box.removeEventListener(type, down, true);
+      for (const type of ends) window.removeEventListener(type, up, true);
+    };
+  }, []);
   const tables = binding?.tables;
   const bindable = useMemo(
     () => (tables === undefined ? undefined : bindableColours(tables)),
@@ -470,7 +500,7 @@ function PickerDialog({ well, live, close }: { well: Well; live: boolean; close:
         onCommit={(change) => {
           if (dropped.current) return true;
           const written = writes.commit(change);
-          if (written) setPage(readPage());
+          if (written) refreshPage();
           return written;
         }}
         onCancel={writes.cancel}
@@ -486,7 +516,7 @@ function PickerDialog({ well, live, close }: { well: Well; live: boolean; close:
           : {
               onBind: (kind, id) => {
                 binding.bind(bindingOf(kind, id));
-                setPage(readPage());
+                refreshPage();
               },
             })}
         onUndo={() => void execute({ type: 'undo' })}

@@ -138,6 +138,10 @@ Tests changed besides those section 9 names: V-146's control list (384 palette l
 - A colour with an alpha below 1 is named by its hex text and its alpha ("#0000ff, alpha 50 %"), since two entries may differ in it alone.
 - D1's list has no colours of a component instance's content, which is no layer of the page, as in V-102; a component on the page itself is listed.
 
+- D1's list is read after the picker's own writes only, so after an undo in the picker the current colour can be missing from it.
+
+The independent review of 82fc1f90: READY WITH FOLLOW-UPS, nothing blocking. Fixed: a press on a list entry that first wrote a typed text could lose its click, because the list "On this page" was read again between press and release and the entry moved; the list now waits for the end of the press, with a test for a typed text and for a held key. Corrected: the sentence on the palette in the requirements, and the shapes of the lists in `host-api.md`. After it, headless in the cloud: `test:v149-colour-picker` 38 passed and 1 skipped (the pictures), `test:v39-styles` 11, `test:v57-canvas-focus` 21, `test:v77-no-colour` 3, and 125 tests in the four unit files that U3 changes; typecheck, ESLint and Prettier pass.
+
 ### Hand checks of U3
 
 NOT RUN yet, for the user: the whole picker, with the open checks of U1 and U2.

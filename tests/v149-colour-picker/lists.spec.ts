@@ -65,7 +65,7 @@ test('V149-A07 the colours on the page: a click writes one with its alpha, in on
   await expect(alpha).toHaveValue('50');
   expect(await steps(page)).toBe(start + 1);
   // The picker's own write reads the page again; another's does not.
-  expect(await listed(page, 'On this page')).toEqual(['#0000ff, alpha 50 %*']);
+  await expect.poll(() => listed(page, 'On this page')).toEqual(['#0000ff, alpha 50 %*']);
   await expect(dialog).toBeVisible();
   await page.keyboard.press('Control+z');
   await expect(hex).toHaveValue('#ff0000');
@@ -165,10 +165,12 @@ test('V149-A07 a style and a variable: bound as by the row, and the picker stays
     await expect(well).toBeVisible();
   }
 
-  // Not for a lower fill, a further stroke or an effect, which take no binding.
+  // Not for a lower fill, a further stroke or an effect, which take no binding. The binding of a
+  // stroke is the first one's, and that is the lowest row.
   await ok(page, { type: 'addFill', ids: [id] });
+  await ok(page, { type: 'addStroke', ids: [id] });
   await ok(page, { type: 'addEffect', ids: [id], kind: 'dropShadow' });
-  for (const well of ['fill-2-colour-picker', 'effect-0-colour-picker']) {
+  for (const well of ['fill-2-colour-picker', 'stroke-colour-picker', 'effect-0-colour-picker']) {
     await page.getByTestId(well).click();
     await expect(page.getByRole('dialog').getByRole('group')).toHaveCount(2);
     await page.keyboard.press('Escape');
@@ -233,6 +235,42 @@ test('V149-A07 during a text edit a colour goes to the range, a style to the who
   await expect.poll(runs).toEqual(['abcdef 010']);
   await expect(dialog).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test('V149-A07 a click on an entry counts when its press first writes a typed text or a held key', async ({
+  page,
+}) => {
+  await open(page);
+  const green = { r: 0, g: 1, b: 0, a: 1 };
+  for (const fill of [RED, RED, BLUE, BLUE, green]) await rectangle(page, fill);
+  const id = await rectangle(page);
+  const { well, hex, area, swatch } = pickerOf(page, FILL);
+  await well.click();
+  expect(await listed(page, 'On this page')).toEqual(['#ff0000*', '#0000ff', '#00ff00']);
+  const start = await steps(page);
+  // The typed text leaves red with two uses as blue has, and adds a colour.
+  await hex.fill('#123456');
+  await entry(page, FILL, 'page', 2).click();
+  await expect.poll(() => fillOf(page, id)).toBe('#0000ff');
+  expect(await steps(page)).toBe(start + 2);
+  await expect.poll(() => listed(page, 'On this page')).toEqual(['#0000ff*', '#ff0000', '#00ff00']);
+  // A held key: its colour would come last, and its layer's present one lose a use.
+  await area.focus();
+  await page.keyboard.down('ArrowDown');
+  await entry(page, FILL, 'page', 2).click();
+  await page.keyboard.up('ArrowDown');
+  await expect.poll(() => fillOf(page, id)).toBe('#ff0000');
+  expect(await steps(page)).toBe(start + 4);
+
+  // Nine colours fill a line; the tenth would move the palette down.
+  for (let n = 1; n <= 6; n += 1) await rectangle(page, { r: 0, g: 0, b: n / 255, a: 1 });
+  await ok(page, { type: 'setSelection', ids: [id] });
+  await well.click();
+  expect(await listed(page, 'On this page')).toHaveLength(9);
+  await hex.fill('#123456');
+  await swatch('#ffffff').click();
+  await expect.poll(() => fillOf(page, id)).toBe('#ffffff');
+  await expect.poll(async () => (await listed(page, 'On this page')).length).toBe(10);
 });
 
 test('long lists scroll inside the picker, below its fields', async ({ page }) => {
