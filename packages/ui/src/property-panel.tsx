@@ -212,7 +212,8 @@ import {
   componentRows,
   swapInstanceCommand,
 } from './component-model.js';
-import { keysAbove } from './nested-layers.js';
+import { variableModeCommand, variableModeRow, type VariableModeRow } from './mode-model.js';
+import { keysAbove, shownPaint } from './nested-layers.js';
 import { RowBinding, type Binder, type BindRun } from './style-controls.js';
 import {
   bindingState,
@@ -220,6 +221,7 @@ import {
   effectStyleActions,
   tablesOfDocument,
   textStyleActions,
+  type StyleTables,
 } from './styles-model.js';
 
 // MVP M8 contract, section 7.3 (M8-R1 to M8-R5, M8-U5): the property panel. Under the moved M4
@@ -399,6 +401,51 @@ function LayerSection({ nodes, run }: { nodes: readonly NodeV8[]; run: Run }) {
   );
 }
 
+/**
+ * V138-B-U1: the variable mode of the selected frames, components and instances. A mode's ID follows
+ * a `:`, so none is taken for "Auto" or "Mixed".
+ */
+function VariableModeSection({ row, run }: { row: VariableModeRow; run: Run }) {
+  const mixed = row.value.state === 'mixed';
+  return (
+    <Section legend="Mode">
+      <Row end>
+        <Captioned caption="Variable mode">
+          <select
+            style={MENU_STYLE}
+            aria-label="Variable mode"
+            data-testid="variable-mode"
+            data-mixed={mixed ? 'true' : undefined}
+            value={
+              row.value.state === 'mixed'
+                ? 'mixed'
+                : row.value.mode === null
+                  ? 'auto'
+                  : `:${row.value.mode}`
+            }
+            onChange={(event) => {
+              const { value } = event.currentTarget;
+              void run(variableModeCommand(row, value === 'auto' ? null : value.slice(1)));
+            }}
+          >
+            {mixed && (
+              <option value="mixed" disabled>
+                Mixed
+              </option>
+            )}
+            <option value="auto">{row.auto}</option>
+            {row.modes.map((mode) => (
+              <option key={mode.id} value={`:${mode.id}`}>
+                {mode.name}
+              </option>
+            ))}
+          </select>
+        </Captioned>
+      </Row>
+    </Section>
+  );
+}
+
 function LineSection({ nodes, run }: { nodes: readonly NodeV8[]; run: Run }) {
   const lines = lineNodes(nodes);
   const only = nodes.length === 1 ? lines[0] : undefined;
@@ -567,10 +614,12 @@ function TextSection({
   run,
   exitTextEdit,
   document,
+  tables,
   bindRun,
 }: {
-  /** The document whose tables the text colour's Style menu lists (V-39 U2). */
   document: DocumentV8;
+  /** What the text colour's Style menu lists (V-39 U2). */
+  tables: StyleTables;
   bindRun: BindRun;
   texts: readonly TextNodeV8[];
   /** One node is selected, and it is this text node. */
@@ -618,7 +667,6 @@ function TextSection({
   const colorValue = choiceOf(runStyle.hex);
   // V-39 U2: the text colour row's binding; bound to one style or variable, the chip replaces
   // the hex field.
-  const tables = tablesOfDocument(document);
   const colorBound = bindingState(tables, texts, 'text').state === 'one';
   const setColor = (hex: string) => {
     const value = runColor(hex, color);
@@ -1715,12 +1763,15 @@ function LayerControlsSection({
   const identity = `${id}/${layer}`;
   const singleFill = controls.fill && !('fills' in painted && painted.fills.length > 1);
   const reset = resetLayerAction(id, layer);
+  // The fields list the component's stored colours; an edit keeps the alpha and the stroke width
+  // that the canvas shows, which are another mode's in a frame with a mode (V-138).
+  const inPlace = shownPaint(document, id, paint.layer);
   const setFill = (hex: string) => {
-    const command = fillOverrideCommand(id, paint.layer, fillShown, hex);
+    const command = fillOverrideCommand(id, paint.layer, inPlace.fill, hex);
     return command !== null && run(command);
   };
   const setStroke = (hex: string) => {
-    const command = strokeOverrideCommand(id, paint.layer, strokeShown, hex);
+    const command = strokeOverrideCommand(id, paint.layer, inPlace.stroke, hex);
     return command !== null && run(command);
   };
   // The effects rows build node-level effect commands; they become overrides of the layer.
@@ -2159,6 +2210,8 @@ export function PropertySections() {
   const limits = limitFields(document, nodes);
   const texts = textNodes(nodes);
   const gridHolder = layoutGridTarget(nodes);
+  const modeRow = variableModeRow(document, nodes);
+  const tables = tablesOfDocument(document, nodes[0]);
   return (
     <FieldOwner value={key}>
       <div style={{ fontSize: 13 }}>
@@ -2172,6 +2225,7 @@ export function PropertySections() {
           laidOut={laidOut}
         />
         <LayerSection nodes={nodes} run={run} />
+        {modeRow !== null && <VariableModeSection row={modeRow} run={run} />}
         {lineNodes(nodes).length > 0 && <LineSection nodes={nodes} run={run} />}
         {constrained.length > 0 && (
           <ConstraintSection nodes={constrained} editable={nodes.length === 1} run={run} />
@@ -2184,6 +2238,7 @@ export function PropertySections() {
             run={run}
             exitTextEdit={exitTextEdit}
             document={document}
+            tables={tables}
             bindRun={bindRun}
           />
         )}
@@ -2201,14 +2256,10 @@ export function PropertySections() {
           document={document}
           nodes={nodes}
           run={run}
-          binder={{ tables: tablesOfDocument(document), run: bindRun }}
+          binder={{ tables, run: bindRun }}
         />
         {gridHolder !== null && (
-          <LayoutGridSection
-            node={gridHolder}
-            run={run}
-            binder={{ tables: tablesOfDocument(document), run: bindRun }}
-          />
+          <LayoutGridSection node={gridHolder} run={run} binder={{ tables, run: bindRun }} />
         )}
         <BooleanSection document={document} selection={selection} keymap={keymap} run={run} />
         <PathSection document={document} selection={selection} keymap={keymap} bindRun={bindRun} />

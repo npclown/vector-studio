@@ -23,6 +23,7 @@ import {
 import { colorHex, isGradient, numberText } from './appearance-model.js';
 import { DEFAULT_EFFECTS, effectLabel } from './effects-model.js';
 import { newLayoutGrid, type GridList } from './layout-grid-model.js';
+import { modeOf } from './mode-model.js';
 import { TEXT_WEIGHT_NAMES } from './property-model.js';
 
 // V-39 contract (docs/plans/viz-v39-styles-variables-contract.md), section 5, U2 to U4: the pure
@@ -37,6 +38,8 @@ export type StyleTables = Readonly<{
   effectStyles?: readonly EffectStyle[];
   gridStyles?: readonly GridStyle[];
   variables?: VariableSet;
+  /** The mode whose values the labels show (V138-B-U1); the document's active one unless given. */
+  mode?: string;
 }>;
 
 /** What a binding names, for display: its name, and a swatch or a number value. */
@@ -121,11 +124,11 @@ function styleLabel(style: ColorStyle): BindingLabel {
   return { name: style.name, swatch: paintCss(style.paint), value: paintText(style.paint) };
 }
 
-/** A variable with its resolved value in `mode`, the active one unless given (V138-A-U1). */
+/** A variable with its resolved value in `mode`, that of the tables unless given (V138-A-U1). */
 function variableLabel(
   tables: StyleTables,
   variable: Variable,
-  mode = tables.variables?.mode,
+  mode = tables.mode ?? tables.variables?.mode,
 ): BindingLabel {
   const value = mode === undefined ? undefined : resolvedVariableValue(tables, variable.id, mode);
   if (value === undefined) return { name: variable.name, swatch: null, value: '' };
@@ -535,9 +538,14 @@ export function createStyleCommand(tables: StyleTables, paint: Paint): Command {
   return { type: 'createColorStyle', name: nextStyleName(tables), paint };
 }
 
-/** The tables of a document, for the panels. */
-export function tablesOfDocument(document: DocumentV8): StyleTables {
+/**
+ * The tables of a document, for the panels. With `first`, the first selected node, the labels show
+ * a variable's value in that node's effective mode (V138-B-U1).
+ */
+export function tablesOfDocument(document: DocumentV8, first?: NodeV8): StyleTables {
+  const mode = first === undefined ? undefined : modeOf(document, first.id);
   return {
+    ...(mode === undefined ? {} : { mode }),
     ...(document.colorStyles === undefined ? {} : { colorStyles: document.colorStyles }),
     ...(document.textStyles === undefined ? {} : { textStyles: document.textStyles }),
     ...(document.effectStyles === undefined ? {} : { effectStyles: document.effectStyles }),
