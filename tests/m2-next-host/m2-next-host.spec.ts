@@ -439,6 +439,14 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
   await step('Alt+Shift+V');
   expect((await frameOf(page, anchor))!.y).toBe((at.y + at.height + 600 - 20) / 2);
   await press(page, 'Mod+Z');
+  // V-151: the last one, moved to 293, gives the anchor's column its left side.
+  await page.evaluate((id) => {
+    window.__p5Host!.editor.execute({ type: 'nudgeNodes', ids: [id], dx: -407, dy: 0 });
+  }, last);
+  await step('Mod+Alt+Shift+T');
+  expect((await frameOf(page, anchor))!.x).toBe(293);
+  await press(page, 'Mod+Z');
+  await press(page, 'Mod+Z');
   await press(page, 'Mod+Z');
   expect((await readDocument(page)).nodes[last]).toBeUndefined();
   await select([ids.a, anchor]);
