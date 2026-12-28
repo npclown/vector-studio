@@ -48,7 +48,7 @@ Out of scope: component sets, a radius override on one instance, corner smoothin
 ## 6. Commands and panel
 
 - **V87-C1.** `cornerRadii` of `setNodeProps` and of `setStyle`'s `style` also applies to frames and symbols; four zeros remove the key. Refusals, undo steps and no step without a change are as for a rectangle.
-- **V87-C2 panel.** The "Corner radii" fields show when the selection has a rectangle, a frame or a component (not a set or an instance), with their link button and variable row. Mixed values show as today, and an edit applies to all of them. A linked edit takes one value for all corners; an unlinked one changes a single corner of the first such node's radii, as today.
+- **V87-C2 panel.** The "Corner radii" fields show when the selection has a rectangle, a frame or a component (not a set or an instance), with their link button and variable row; since V-146 U2 they stand as [V146-R2](viz-v146-panel-order-contract.md#4-rows) says. Mixed values show as today, and an edit applies to all of them. A linked edit takes one value for all corners; an unlinked one changes a single corner of the first such node's radii, as today.
 
 ## 7. Acceptance criteria
 

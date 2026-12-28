@@ -18,7 +18,7 @@ Status: DONE 2026-12-24 (#635). Full tier (user-visible behaviour). Visualizatio
 | Fill, stroke paint | Type, Colour, Alpha, Stop _n_ with Colour and Alpha, Angle, Spread, Scale mode, Tile scale; for an image also Exposure, Contrast, Saturation, Temperature, Tint, Highlights and Shadows ([V-134](viz-v134-image-adjustments-contract.md), P1); for a fill row also Opacity and Blend mode |
 | Stroke | Width, Cap, Join, Miter limit, Dash pattern, Dash phase |
 | Layer | Name, Opacity, Blend mode |
-| Corner radii | Top left, Top right, Bottom right, Bottom left |
+| Corner radii | A corner mark each since V-146 U2 ([V146-R2](viz-v146-panel-order-contract.md#4-rows)); the words Top left, Top right, Bottom left and Bottom right are the tooltips |
 | Line, Constraints | Start arrow, End arrow; Horizontal, Vertical |
 | Text | Sizing, Align, Letter spacing, Line height, Family, Size, Colour |
 | Auto layout | Main alignment, Cross alignment |
@@ -29,7 +29,7 @@ Status: DONE 2026-12-24 (#635). Full tier (user-visible behaviour). Visualizatio
 | Layer overrides | Fill colour, Stroke colour, Opacity |
 | Canvas (nothing selected) | Background, Grid colour, Grid opacity, Grid size |
 
-A visible name is part of the control's accessible name, ignoring case, so speech control finds it (WCAG 2.5.3); the symbol ° of Rotation is the one exception. Accessible names, roles, test IDs, control order and commit rules do not change with this item; since 2026-12-28 the order of the sections is [V146-O1](viz-v146-panel-order-contract.md#3-order)'s.
+A visible name is part of the control's accessible name, ignoring case, so speech control finds it (WCAG 2.5.3); the symbol ° of Rotation and, since V-146 U2, the four corner marks are the exceptions. Accessible names, roles, test IDs, control order and commit rules do not change with this item; since 2026-12-28 the order of the sections is [V146-O1](viz-v146-panel-order-contract.md#3-order)'s.
 
 Clicking a name focuses its field. Pressing a new name does not take focus away first, so the name of a text run field (Family, Size, Colour) keeps the text edit selection as the field itself does (M8-R4).
 
@@ -60,7 +60,7 @@ The option values, and so the stored document, are unchanged.
 
 | ID | Criterion | Evidence |
 | --- | --- | --- |
-| V62-A1 | Every text input and select of the rendered `PropertyPanel` has a visible name contained in its accessible name (° excepted), for: nothing selected; a rectangle with a stroke and a dash; two fills; an image fill; linear and radial gradients; a line; a path; a text; a frame with auto layout and each layout grid type, and its child; each effect kind; a component set, a variant and an instance with a focused layer | Unit test over the rendered markup |
+| V62-A1 | Every text input and select of the rendered `PropertyPanel` has a visible name contained in its accessible name (° and the four corner marks excepted), for: nothing selected; a rectangle with a stroke and a dash; two fills; an image fill; linear and radial gradients; a line; a path; a text; a frame with auto layout and each layout grid type, and its child; each effect kind; a component set, a variant and an instance with a focused layer | Unit test over the rendered markup |
 | V62-A2 | The menus of the N2 table show its words, and their option values are the model's | Unit test |
 | V62-A3 | `AppearancePanel` in its `aside` layout renders the same markup as at `c9133e2` for a stroked solid, a gradient, two fills and a mixed selection | Unit test against a committed fixture, regenerated on 2026-12-27 for V-133's two options alone |
 | V62-A4 | Studio: no "Create star" and no path data box with nothing, a rectangle or a path selected; one selected star shows its two fields, and an edit applies; with `?debug=1`, "Create star" shows with nothing selected and the path data box for one selected path | `test:v62-panel-names` |
@@ -83,7 +83,7 @@ Two unit tests of `m8-u5-ui-property.test.ts` change on purpose: the one that co
 - An extension tool still shows its ID as text: extensions have no icon field.
 - The Star panel opens expanded again at each selection of a star.
 - The mode menu of the Local styles panel still has no visible name; that panel is not part of this item.
-- The corner radii keep their control order (clockwise), so Bottom right stands under Top left.
+- The corner radii kept their clockwise order with this item; since V-146 U2 Bottom left stands under Top left.
 - A gradient stop's first field is named Stop 1, not that it is an offset.
 - Alpha is still 0 to 1 while the opacity fields are percentages.
 

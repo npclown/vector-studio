@@ -78,13 +78,23 @@ describe('V87-A09 the corner radius fields', () => {
     expect(values(panel(target, ['c', 'r']))).toEqual(['8', '', '', '']);
   });
 
-  it('have visible names contained in their accessible names, and a variable row', () => {
+  it('have a corner mark and a tooltip each, two to a line, and a variable button', () => {
     const html = panel(scene(), ['c']);
     for (const corner of CORNERS) {
-      const caption = corner[0]!.toUpperCase() + corner.slice(1);
-      expect(html).toContain(`>${caption}<`);
-      expect(`Corner radius ${corner}`.toLowerCase()).toContain(caption.toLowerCase());
+      const tooltip = corner[0]!.toUpperCase() + corner.slice(1);
+      expect(html).toMatch(
+        new RegExp(
+          `title="${tooltip}"><span aria-hidden="true"[^>]*><svg[^>]*>.*?</svg></span><input[^>]*aria-label="Corner radius ${corner}"`,
+          'u',
+        ),
+      );
+      expect(html).not.toContain(`>${tooltip}<`);
     }
+    expect(
+      [...html.matchAll(/aria-label="Corner radius ((?:top|bottom)[^"]*)"/gu)].map(
+        ([, corner]) => corner,
+      ),
+    ).toEqual(['top left', 'top right', 'bottom left', 'bottom right']);
     expect(html).toContain('aria-label="Corner radius variable"');
   });
 
