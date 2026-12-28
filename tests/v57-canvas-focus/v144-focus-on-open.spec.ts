@@ -9,6 +9,8 @@ type Hook = Readonly<{ editor: Editor; persistence: { flush(): Promise<void> } }
 type Held = { __release(): void };
 
 const STUDIO = '/?test=1&layout=studio&persist=1';
+/** Long enough for a focus that should not come to have come. */
+const SETTLE_MS = 500;
 const canvas = (page: Page | Frame) => page.locator('canvas[data-text-edit-focus]');
 const persist = (page: Page | Frame) => page.getByTestId('studio-persist');
 const expectPersist = (page: Page | Frame, state: string) =>
@@ -152,6 +154,7 @@ test('V144-A3: a field in use and an open menu keep the canvas from the focus', 
   await page.getByTestId('layer-search').click();
   await release(page);
   await expectPersist(page, 'empty');
+  await page.waitForTimeout(SETTLE_MS);
   await expect(page.getByTestId('layer-search')).toBeFocused();
 
   await page.reload();
@@ -161,6 +164,7 @@ test('V144-A3: a field in use and an open menu keep the canvas from the focus', 
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   await release(page);
   await expectPersist(page, 'empty');
+  await page.waitForTimeout(SETTLE_MS);
   await expect(page.getByRole('menu', { name: 'zoom' })).toBeVisible();
   await expect(canvas(page)).not.toBeFocused();
 });
@@ -186,6 +190,7 @@ test('V144-A4: in a frame, only a frame that has the focus gives it to the canva
   const frame = page.frame({ name: 'studio' })!;
   await expectPersist(frame, 'empty');
   await expect(canvas(frame)).toBeVisible();
+  await page.waitForTimeout(SETTLE_MS);
   await expect(page.locator('#field')).toBeFocused();
   await page.keyboard.type('host');
   await expect(page.locator('#field')).toHaveValue('host');
@@ -195,7 +200,7 @@ test('V144-A4: in a frame, only a frame that has the focus gives it to the canva
   await canvas(frame).focus();
   await frame.evaluate(() => {
     Object.assign(window, { __before: true });
-    window.location.reload();
+    setTimeout(() => window.location.reload());
   });
   await expect.poll(() => frame.evaluate(() => '__before' in window).catch(() => true)).toBe(false);
   await expectPersist(frame, 'empty');
@@ -203,10 +208,10 @@ test('V144-A4: in a frame, only a frame that has the focus gives it to the canva
 });
 
 test('V144-A5: the editor alone takes no focus', async ({ page }) => {
-  await page.goto('/?test=1&layout=legacy');
+  await page.goto('/?test=1&layout=legacy&persist=1');
   await expect(canvas(page)).toBeVisible();
-  await expect.poll(() => read(page).then(({ tool }) => tool)).toBe('select');
-  await page.waitForTimeout(500);
+  await expect(page.locator('[data-persist="empty"]')).toBeAttached();
+  await page.waitForTimeout(SETTLE_MS);
   expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
 });
 

@@ -62,7 +62,7 @@ A1, A2 and A6 fail without the change, where they expect the canvas to have focu
 ## 6. Amended documents
 
 - `docs/requirements.md`, Editing behavior, "Configurable shortcuts": they also work right after the studio opens, without a press first.
-- `docs/host-api.md`, The provider and the canvas: "Mounting the editor never takes the focus from the host's page. A host whose page is the editor calls `focus()` on the canvas once its document has loaded; next-host's studio does so unless something else has the focus or it is shown in a frame that does not have it. The browser draws its focus ring around a canvas focused this way; the studio leaves it out until that focus is lost."
+- `docs/host-api.md`, The provider and the canvas: "Mounting the editor never takes the focus from the host's page. A host whose page is the editor calls `focus()` on the canvas once its document has loaded; next-host's studio does so unless something else has the focus, a menu is open, page text is selected, or it is shown in a frame that does not have the focus. The browser draws its focus ring around a canvas focused this way; the studio leaves it out until that focus is lost."
 - [V-57](viz-v57-canvas-focus-contract.md): a pointer to this contract.
 
 ## 7. Record
@@ -70,7 +70,8 @@ A1, A2 and A6 fail without the change, where they expect the canvas to have focu
 - Cause and the frame behaviour reproduced 2026-12-28 in the container (section 1; O3 with a frame of the same origin).
 - Contract review r1 (2026-12-28): NOT READY, two blocking findings: an edit during the opening of the stored file (now O1's wait and A2), and a focus ring that stays (now O4 and A6). Its five should-fix points and five nits are applied or listed in section 5.
 - Contract review r2 (2026-12-28): READY WITH FOLLOW-UPS, no blocking finding; its four should-fix points and six nits are applied. That another file opened later does not act again follows from the hook, which runs once per mount.
-- Cloud container, headless Chromium with a WebGPU adapter (2026-12-28, not headed evidence): `test:v57-canvas-focus` 21/21, seven of them new, and every other suite of A8 passes: v43 5, v48 11 (1 skipped), v50 7, v51 6, v55 1 (1 skipped), v58 6, v63 4, v66 14, v93 4, v94 6, v96 9, v97 9, v98 10, v106 6, m8 18.
-- The new cases can fail (same place, each on a changed build): without the hook A1, A2 (both), A4 and A6 fail; without the wait for saved work and without O4, A2, A4 and A6 fail; without O2 and O3, A3 and A4 fail. A5 fails only if `EditorCanvas` itself takes the focus, which was not tried.
+- Cloud container, headless Chromium with a WebGPU adapter (2026-12-28, not headed evidence): `test:v57-canvas-focus` 21/21, seven of them new at d166a5c1, and every other suite of A8 passes: v43 5, v48 11 (1 skipped), v50 7, v51 6, v55 1 (1 skipped), v58 6, v63 4, v66 14, v93 4, v94 6, v96 9, v97 9, v98 10, v106 6, m8 18.
+- The new cases can fail (same place, each on a changed build): without the hook A1, A2 (both), A4 and A6 fail; without the wait for saved work A2; without O2 A3; without O3 A4; without O4 A6 (the last four from the code review's runs). A5 fails only if `EditorCanvas` itself takes the focus, which was not tried.
 - `pnpm check`'s parts in the same container (2026-12-28): format, lint, typecheck and boundaries pass; unit tests 10,805 passed, 20 skipped.
+- Code review at d166a5c1 (2026-12-28): READY WITH FOLLOW-UPS, no blocking finding. Applied: A5 opens the legacy layout with saved work on, the ring is hidden only when the canvas did get the focus, the checks that focus stays elsewhere wait a moment first, and the record of which cases fail is corrected.
 - Headed Chrome and Edge on the main PC: pending.

@@ -92,6 +92,9 @@ export function useCanvasFocusOnOpen(root: RefObject<HTMLElement | null>, ready:
       documentFocused: document.hasFocus(),
     });
     if (!takes) return;
+    canvas.focus({ preventScroll: true });
+    // Under an open dialog nothing can take the focus.
+    if (document.activeElement !== canvas) return;
     // V144-O4: no focus ring, which browsers draw for focus given before any pointer press, until
     // this focus is lost. A window switch also sends `blur`, but the canvas stays active.
     canvas.style.outline = 'none';
@@ -101,7 +104,6 @@ export function useCanvasFocusOnOpen(root: RefObject<HTMLElement | null>, ready:
       canvas.removeEventListener('blur', onBlur);
     };
     canvas.addEventListener('blur', onBlur);
-    canvas.focus({ preventScroll: true });
   }, [root, ready]);
 }
 
