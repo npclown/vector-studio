@@ -22,7 +22,7 @@ Independent reviewer at 67c7c84b: READY WITH FOLLOW-UPS, no defect in the produc
 
 Not checked by the review: headed browsers, instances and texts as roots, and `spaceNodes` on groups, paths and booleans by themselves.
 
-After the review the branch took main e5124d2b (V-149 U2). There 29 unit files (V-151, M2, M8, V-94, V-98, V-131 random, V-149; 1,096 tests), `lint`, `typecheck`, `pnpm build` and `test:m2-next-host` (headless, 6) passed.
+After the review the branch took main e5124d22 (V-149 U2). There 29 unit files (V-151, M2, M8, V-94, V-98, V-131 random, V-149; 1,096 tests), `lint`, `typecheck`, `pnpm build` and `test:m2-next-host` (headless, 6) passed.
 
 ## Main PC, headed, 2026-12-29 08:42 to 08:44 KST
 
