@@ -33,6 +33,7 @@
     "apps/next-host/src/v51-new-document.ts",
     "apps/next-host/src/v51-new-file-button.tsx",
     "apps/next-host/src/v57-canvas-focus.ts",
+    "apps/next-host/src/v149-colour-picker-css.ts",
     "apps/next-host/src/v66-file-records.ts",
     "apps/next-host/src/v66-stored-files.ts",
     "apps/next-host/src/v83-image-crop.tsx",

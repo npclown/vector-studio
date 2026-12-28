@@ -9,6 +9,7 @@ import {
 } from 'react';
 
 import { readNumberText, ruleText, stepNumber, type NumberRule } from './number-input.js';
+import { inTextEditFocus } from './text-edit-focus.js';
 
 // MVP M8 contract, section 7 (M8-U5): the field controls of the property panel, moved with the M4
 // appearance panel (M4 contract, section 8) and shared by its sections. A text field commits on
@@ -233,16 +234,6 @@ export function TextField({
     >
       {field}
     </Captioned>
-  );
-}
-
-/** Whether focus moved to an element of the canvas's text edit focus target (M8-R4). */
-function inTextEditFocus(node: EventTarget | null): boolean {
-  const element = node as { closest?: (selector: string) => unknown } | null;
-  return (
-    element !== null &&
-    typeof element.closest === 'function' &&
-    element.closest('[data-text-edit-focus]') != null
   );
 }
 

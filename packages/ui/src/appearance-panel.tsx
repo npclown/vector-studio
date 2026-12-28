@@ -117,6 +117,7 @@ import {
   singleFillCommand,
 } from './fill-model.js';
 import { editsGradient, gradientEditTarget } from './gradient-model.js';
+import { PickerHost } from './picker-host.js';
 import { countRender } from './render-probe.js';
 import {
   addStrokeCommand,
@@ -161,6 +162,7 @@ function PaintControls({
   binder,
   nodes,
   image,
+  place = '0/1',
   editGradient,
 }: {
   /** 'Fill', 'Stroke', or a fill row's 'Fill 2' and so on (labels use it, test IDs its slug). */
@@ -176,6 +178,8 @@ function PaintControls({
   binder?: Binder;
   /** The nodes the controls write, in `paints` order (V-39 U2). */
   nodes: readonly NodeV8[];
+  /** The paint's index and the number of paints: what an open picker belongs to (V149-P6). */
+  place?: string;
   /** V32-H3: the fill's image controls; absent for the stroke, which takes no image. */
   image?: ImageSupport;
   /** V91-U2: "Edit on canvas" of the gradient. */
@@ -235,6 +239,7 @@ function PaintControls({
           <ColorWell
             label={`${prefix} colour picker`}
             testId={`${lower}-colour-picker`}
+            target={place}
             value={hexValue}
             commit={(hex) => {
               const color = solidFromHex(hex, paints);
@@ -752,6 +757,7 @@ function StrokeFields({
   nodes,
   strokes,
   position,
+  count = 1,
   patch,
   binder,
   editGradient,
@@ -760,6 +766,8 @@ function StrokeFields({
   /** The strokes the fields write, in `nodes` order; at least one. */
   strokes: readonly Stroke[];
   position: number;
+  /** How many strokes each node has. */
+  count?: number;
   /** Patches the stroke of `nodes`, or of the nodes given. */
   patch: (value: StrokePatch, nodes?: readonly NodeV8[]) => boolean;
   /** Absent for a stroke above the bottom one, which takes no binding (V86-S4). */
@@ -785,6 +793,7 @@ function StrokeFields({
         kinds={['solid', ...GRADIENT_KINDS]}
         write={(paint) => paint !== null && patch({ color: paint })}
         nodes={nodes}
+        place={`${modelIndex(count, position)}/${count}`}
         editGradient={editGradient}
         {...(binder === undefined ? {} : { binder })}
       />
@@ -930,6 +939,7 @@ function StrokeRow({
         nodes={nodes}
         strokes={nodes.map(() => strokes[index]!)}
         position={position}
+        count={strokes.length}
         patch={(value, only = nodes) => run(setStrokeCommand(only, index, value))}
         editGradient={toggles('stroke', index)}
         {...(index === 0 ? { binder } : {})}
@@ -1198,6 +1208,7 @@ function FillRow({
           )
         }
         nodes={nodes}
+        place={`${index}/${fills.length}`}
         editGradient={toggles('fill', index)}
         {...(binder === undefined ? {} : { binder })}
         {...(image === undefined ? {} : { image })}
@@ -1620,23 +1631,25 @@ export function AppearancePanel({ layout = 'aside' }: AppearancePanelProps) {
   return (
     <PlainFields value={layout === 'aside'}>
       <FieldOwner value={owner}>
-        <aside
-          aria-label="Appearance"
-          data-testid="appearance-panel"
-          style={layout === 'aside' ? ASIDE_STYLE : SECTION_STYLE}
-        >
-          {empty ? (
-            <p>no selection</p>
-          ) : (
-            <>
-              {parts.fill}
-              {parts.stroke}
-              <Section legend="Layer">{parts.layer}</Section>
-              {parts.radii}
-            </>
-          )}
-          {error.text !== '' && <AppearanceError text={error.text} />}
-        </aside>
+        <PickerHost>
+          <aside
+            aria-label="Appearance"
+            data-testid="appearance-panel"
+            style={layout === 'aside' ? ASIDE_STYLE : SECTION_STYLE}
+          >
+            {empty ? (
+              <p>no selection</p>
+            ) : (
+              <>
+                {parts.fill}
+                {parts.stroke}
+                <Section legend="Layer">{parts.layer}</Section>
+                {parts.radii}
+              </>
+            )}
+            {error.text !== '' && <AppearanceError text={error.text} />}
+          </aside>
+        </PickerHost>
       </FieldOwner>
     </PlainFields>
   );

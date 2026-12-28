@@ -5,7 +5,7 @@ import { EditorProvider, PropertyPanel } from '../../packages/ui/src/index.js';
 import { pickedColorCommand, runColor } from '../../packages/ui/src/property-model.js';
 import { textHost } from '../support/m6b-text-host.js';
 
-// V-25 slice 5 (text colour picker): the text section's run colour has the browser colour picker
+// V-25 slice 5 (text colour picker): the text section's run colour has a colour picker
 // after its hex field (so Tab from Font size still reaches Text colour, as the M8 spec presses)
 // and the swatches, both in the text edit focus target (M8-R4) and disabled for a collapsed
 // caret, as the other run fields.
@@ -22,7 +22,7 @@ function panel(anchor?: number, focus?: number): string {
 describe('V-25 text colour picker and swatches', () => {
   it('shows the run colour in the picker and presses its swatch', () => {
     const html = panel();
-    expect(html).toMatch(/aria-label="Text colour picker"[^>]*value="#000000"/u);
+    expect(html).toMatch(/aria-label="Text colour picker"[^>]*aria-description="#000000"/u);
     expect(html).toMatch(/aria-label="Text swatch #000000" aria-pressed="true"/u);
     expect(html).toMatch(/aria-label="Text swatch #f24822" aria-pressed="false"/u);
   });

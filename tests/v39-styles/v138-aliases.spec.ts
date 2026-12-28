@@ -1,5 +1,6 @@
 import type { DocumentV8 } from '@vector-studio/editor-core';
 import { expect, test, type Page } from '@playwright/test';
+import { pickHex } from '../support/colour-picker.js';
 import {
   canvasPixels,
   exportPixels,
@@ -74,8 +75,8 @@ test('V138-A04 a variable uses another variable', async ({ page }) => {
   const link = (index: number, mode: string) => panel.getByTestId(`variable-${index}-link-${mode}`);
   const inMenu = (index: number, mode: string, part: string) =>
     page.getByTestId(`variable-${index}-link-${mode}-${part}`);
-  await well(2, light).fill('#ff0000');
-  await well(2, dark).fill('#0000ff');
+  await pickHex(page, well(2, light), '#ff0000');
+  await pickHex(page, well(2, dark), '#0000ff');
 
   // A03: the only number has nothing to use.
   await link(3, light).click();
@@ -115,7 +116,7 @@ test('V138-A04 a variable uses another variable', async ({ page }) => {
   await shows(page, rect!, BLUE);
 
   // It follows a change of Color 2 in that mode, and undo.
-  await step(() => well(2, dark).fill('#00ff00'));
+  await step(() => pickHex(page, well(2, dark), '#00ff00'));
   await shows(page, rect!, GREEN);
   await run(page, { type: 'undo' });
   await shows(page, rect!, BLUE);
@@ -129,15 +130,15 @@ test('V138-A04 a variable uses another variable', async ({ page }) => {
   await expect(inMenu(1, dark, 'binding')).toHaveText('Color 2');
   expect((await docOf(page)).variables).toEqual(before.variables);
   await run(page, { type: 'setViewport', camera: { position: { x: 0, y: 0 }, zoom: 1 } });
-  await well(2, dark).fill('#ff0000');
+  await pickHex(page, well(2, dark), '#ff0000');
   await shows(page, rect!, RED);
 
   // Detach keeps the colour of the moment; removing Color 2 leaves the other mode its colour.
   await link(1, dark).click();
   await step(() => inMenu(1, dark, 'detach').click());
-  await expect(well(1, dark)).toHaveValue('#ff0000');
+  await expect(well(1, dark)).toHaveAccessibleDescription('#ff0000');
   await step(() => panel.getByLabel('Delete variable 2').click());
-  await expect(well(1, light)).toHaveValue('#ff0000');
+  await expect(well(1, light)).toHaveAccessibleDescription('#ff0000');
   await expect(page.locator('[data-testid$="-binding"]')).toHaveCount(0);
   await shows(page, rect!, RED);
   expect(errors).toEqual([]);

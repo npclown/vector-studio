@@ -24,6 +24,7 @@ import {
   removeGridCommand,
   toggleGridCommand,
 } from '../../packages/ui/src/layout-grid-model.js';
+import { PickerHost } from '../../packages/ui/src/picker-host.js';
 import {
   addGridStyleCommand,
   bindCommand,
@@ -170,7 +171,16 @@ describe('V138-A12 markup', () => {
     const run = () => true;
     const row = (removable: boolean) =>
       renderToString(
-        createElement(GridRowFields, { node, grid: COLUMNS, index: 0, removable, owner, run }),
+        createElement(PickerHost, {
+          children: createElement(GridRowFields, {
+            node,
+            grid: COLUMNS,
+            index: 0,
+            removable,
+            owner,
+            run,
+          }),
+        }),
       );
     expect(row(true)).toContain('aria-label="Grid style 1 grid 1 count"');
     expect(row(true)).toContain('data-testid="grid-style-1-grid-0-visible"');

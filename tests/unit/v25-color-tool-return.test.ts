@@ -173,8 +173,7 @@ describe('V-25 colour picking', () => {
       ids: [],
       style: { fill: { r: 13 / 255, g: 153 / 255, b: 1, a: 1 } },
     });
-    expect(html).toContain('aria-label="Fill colour picker"');
-    expect(html).toMatch(/type="color"[^>]*value="#0d99ff"/u);
+    expect(html).toMatch(/aria-label="Fill colour picker"[^>]*aria-description="#0d99ff"/u);
     expect(html).toContain('aria-label="Fill swatches"');
     expect(html).toMatch(/aria-label="Fill swatch #0d99ff" aria-pressed="true"/u);
     expect(html).toMatch(/aria-label="Fill swatch #000000" aria-pressed="false"/u);
