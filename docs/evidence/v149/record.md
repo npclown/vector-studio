@@ -77,6 +77,8 @@ Tests changed besides those section 9 names: V-146's control list (percent alpha
 
 The independent review of e1fe8337: READY WITH FOLLOW-UPS, nothing blocking. Fixed: an arrow key whose hold something else had ended stayed recorded as held when it came up elsewhere, so a later key did not commit; a drag whose later preview was refused wrote nothing on release, and `ColourPicker` did not tell a host that another value had ended its drag; a window resize or a scroll during a drag was not caught up after it. Added: A06's cases of rounding for the alpha fields, and in A05 the comparison with the row's field for two layers. After the fixes: `pnpm test:v149-colour-picker` 32 passed, its unit file 42 passed, typecheck, lint of the changed files and build passed; the neighbouring suites did not run again in the cloud.
 
+With main f637b37 (V-146 U4) merged in, without a conflict: typecheck and build passed, v149 31 (without the pictures), v146-panel-layout 28, v62 6, v57 21, v85 3, and the 2,411 unit tests of the files that use the UI package.
+
 Main PC, headed Chrome and Edge: NOT RUN yet, it follows the review.
 
 ### Where U2 differs from the contract's words
