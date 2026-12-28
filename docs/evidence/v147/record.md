@@ -47,7 +47,7 @@ Linux container, no GPU, Node 24.22.1, on main b14f4c24. The only change on scre
 | The whole unit suite, `vitest run` in two shards | A01, A04, A05, A06, A12 | 11,291 passed, 20 skipped; new: `v147-words-model.test.ts`, `v147-words-commands.test.ts`, `v147-words-ui.test.ts` (75 in all, the last three added after that run) |
 | `pnpm run format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | A12 | passed |
 | `pnpm test:v39-styles`, headless project (the export is read, the canvas is not) | A12 | 11 passed |
-| The suites of A12 in headed Chrome and Edge | A12 | NOT RUN here: no GPU in the container; to be run on the main PC |
+| The suites of A12 in headed Chrome and Edge | A12 | NOT RUN here: no GPU in the container; run on the main PC, below |
 
 `v147-number-random.test.ts` now also binds words and visibility, in the 300 sequences of 100 commands and in the comparison of gestures with their last update. That comparison leaves out the boxes of layers that are hidden in an auto layout (see the contract's record). It found one fault, fixed: a hugging frame whose only layer an update hid kept the size of the update before.
 
@@ -56,3 +56,18 @@ A06: this build's own reader held to revision 14 answers `document.newer-version
 Turning off each of these rules fails a test: the drop slot of a layer that an earlier update hid, the size of an emptied hugging frame, the pass over the frame around it, the scaling of such a frame, the refit of changed words, the resync, and the `visible` binding left out of a new boolean and of a detached frame.
 
 `test:v122-nested-instances` in the cloud, headless Chromium with SwiftShader and `pnpm build:kernel`, at 8d287b4a: 2 passed, V122-A16 with its paste included.
+
+## U2, main PC, headed Chrome and Edge, 2026-12-29 04:01 to 04:08 KST
+
+At b28420e8, port 4196, 4 workers, `--trace off`, the usual `M8_N3_BASELINE`, the PC on the Windows lock screen; 72 of 74 passed.
+
+| Suite | Result |
+| --- | --- |
+| `test:v34-next-host` | 2 passed |
+| `test:v39-styles` | 22 passed |
+| `test:v122-component-properties` | 4 passed |
+| `test:v125-layout-components` | 6 passed |
+| `test:m8-next-host` | 36 passed |
+| `test:v122-nested-instances` | 2 passed, 2 FAILED, the same on a repeat |
+
+The failure is again V122-A16 after its Ctrl+V (line 136), once per browser, as in U1's run. V122-A16 is UNVERIFIED in headed Chrome and Edge for this unit too; the rerun on the unlocked PC that U1 owes covers both.
