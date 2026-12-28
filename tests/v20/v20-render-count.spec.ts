@@ -308,7 +308,8 @@ function mountedRows(page: Page) {
         selected: item.dataset.selected,
         name: item.querySelector('[data-testid^="layer-name-"]')?.textContent ?? null,
         toggle: item.querySelector('[data-testid^="layer-toggle-"]')?.textContent ?? null,
-        visible: item.querySelector('[data-testid^="layer-visible-"]')?.textContent ?? null,
+        visible:
+          item.querySelector('[data-testid^="layer-visible-"]')?.getAttribute('aria-label') ?? null,
       })),
     };
   });

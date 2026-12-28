@@ -155,6 +155,14 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
   'corner-top-right': <path d="M2 3 H7 A6 6 0 0 1 13 9 V14" />,
   'corner-bottom-left': <path d="M3 2 V7 A6 6 0 0 0 9 13 H14" />,
   'corner-bottom-right': <path d="M13 2 V7 A6 6 0 0 1 7 13 H2" />,
+  // V146-L1, L2: the page list's and the layer order's buttons, by test ID.
+  'add-page': <path d="M8 3 V13 M3 8 H13" />,
+  'duplicate-page': <path d="M5.5 5.5 H13.5 V13.5 H5.5 Z M10.5 5.5 V2.5 H2.5 V10.5 H5.5" />,
+  'remove-page': <path d="M3 8 H13" />,
+  'reorder-forward': <path d="M8 13 V3 M4 7 L8 3 L12 7" />,
+  'reorder-backward': <path d="M8 3 V13 M4 9 L8 13 L12 9" />,
+  'reorder-front': <path d="M3 2.5 H13 M8 14 V5.5 M4 9.5 L8 5.5 L12 9.5" />,
+  'reorder-back': <path d="M3 13.5 H13 M8 2 V10.5 M4 6.5 L8 10.5 L12 6.5" />,
   // V-42: two bars against the line they align to, and bars with even gaps between two lines.
   'align-left': <path d="M2.5 2 V14 M5 4 H13.5 V6.5 H5 Z M5 9.5 H10 V12 H5 Z" />,
   'align-hcenter': (

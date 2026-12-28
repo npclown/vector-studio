@@ -306,14 +306,14 @@ test('M8-A14: layer panel select, toggle, expand, rename, hide and reorder', asy
 
   // Hide and show.
   const visible = page.getByTestId(`layer-visible-${a}`);
-  await expect(visible).toHaveText('hide');
+  await expect(visible).toHaveAccessibleName('hide');
   await step(
     page,
     'hide',
     () => visible.click(),
     (document) => expect(document.nodes[a!]!.visible).toBe(false),
   );
-  await expect(visible).toHaveText('show');
+  await expect(visible).toHaveAccessibleName('show');
   await step(
     page,
     'show',
