@@ -150,6 +150,11 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
       <path d="M5.5 7 V5 A2.5 2.5 0 0 1 10.5 4" />
     </>
   ),
+  // V146-R2: which corner a radius field sets.
+  'corner-top-left': <path d="M3 14 V9 A6 6 0 0 1 9 3 H14" />,
+  'corner-top-right': <path d="M2 3 H7 A6 6 0 0 1 13 9 V14" />,
+  'corner-bottom-left': <path d="M3 2 V7 A6 6 0 0 0 9 13 H14" />,
+  'corner-bottom-right': <path d="M13 2 V7 A6 6 0 0 1 7 13 H2" />,
   // V-42: two bars against the line they align to, and bars with even gaps between two lines.
   'align-left': <path d="M2.5 2 V14 M5 4 H13.5 V6.5 H5 Z M5 9.5 H10 V12 H5 Z" />,
   'align-hcenter': (
@@ -188,14 +193,14 @@ export function hasIcon(name: string): boolean {
 }
 
 /** The icon named `name` (a tool ID or an action button's test ID), or null. */
-export function Icon({ name }: Readonly<{ name: string }>) {
+export function Icon({ name, size = 16 }: Readonly<{ name: string; size?: number }>) {
   if (!hasIcon(name)) return null;
   return (
     <svg
       aria-hidden
       focusable="false"
-      width={16}
-      height={16}
+      width={size}
+      height={size}
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
