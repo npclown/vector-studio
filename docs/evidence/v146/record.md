@@ -126,3 +126,12 @@ Tests changed, by section 8's rule: `m8-next-host.spec.ts`, `v20-render-count.sp
 Hand check 3 of section 8 matches the screen as written.
 
 Review r1 (c89baea, independent reviewer): READY WITH FOLLOW-UPS, no blocking finding. Applied: the A12 browser test reads the M8 layout's row height of 37 px and moves a layer two places for "front" and "back"; the M8 page buttons stretch again when a page name wraps. Not applied: no test says which of the seven drawings is the right one, only that they differ; the reviewer checked them by eye. After it, `v146-panel-layout`, `m8-next-host` and `v20-count` ran again and passed (16, 18 and 5 tests).
+
+## U5, main PC, headed Chrome and Edge, 2026-12-29 KST
+
+Run at 32db409c, 05:26 to 05:40 KST, port 4196, 4 workers for the headed suites, `--trace off`, the usual `M8_N3_BASELINE`, the PC on the lock screen. The suites: `v146-panel-layout`, `m1-next-host`, `m2-next-host`, `m8-next-host`, `v48-layer-drag`, `v55-duplicate-page`, `v57-canvas-focus`, `v58-rename-pages`, `v66-stored-files`, `v96-layer-search-menu`, `v97-page-reorder`, `v101-component-list`, `v106-command-search-studio`, `v129-editable-booleans`, `e41-studio`; and `v20-count` and `v21-count`, headless in the bundled Chromium 151.
+
+Result: 261 of 265 passed. The other four:
+
+- `m2-next-host.spec.ts:933` (M2-A13, the system clipboard) in both browsers, twice, as in U1 behind the lock screen. It counts as NOT RUN; the rerun is owed with U1's.
+- Both tests of `v21-count`, twice: the bundled Chromium gives no WebGPU adapter on this PC. They fail the same way on main d0883f7b and on b6fb321e. With `V21_CHROMIUM` set to the installed Chrome 159, headless, 2 of 2 passed at 32db409c.
