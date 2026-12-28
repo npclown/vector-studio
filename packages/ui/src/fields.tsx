@@ -41,8 +41,20 @@ export const ROW_STYLE = {
 } as const;
 /** `ROW_STYLE` for a group with captioned fields (V62-N1). */
 export const FIELDS_STYLE = { ...ROW_STYLE, alignItems: 'flex-end', marginBottom: 8 } as const;
+/** A grid of two fields to a line, a cell with its short name or mark, and the cell's field. */
+export const GRID_STYLE = {
+  display: 'grid',
+  gridTemplateColumns: '1fr 1fr',
+  gap: 6,
+  alignItems: 'center',
+} as const;
+export const GRID_CELL = { display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 } as const;
+export const GRID_INPUT = { width: '100%', minWidth: 0, boxSizing: 'border-box' } as const;
 /** A menu that fills the width under its name. */
 export const MENU_STYLE = { width: '100%', minWidth: 0 } as const;
+
+/** The width of a name beside its field, so the fields of the section "Layer" line up (V146-R3). */
+const BESIDE_WIDTH = 62;
 
 /** A captioned control's own style: it fills the width its caption's box gets. */
 const FILL = { width: '100%', minWidth: 0, boxSizing: 'border-box' } as const;
@@ -57,7 +69,7 @@ const CAPTION_STYLE = {
 } as const;
 
 /**
- * V62-N1: a control with its short visible name above it. The control keeps its own `aria-label`,
+ * V62-N1: a control with its short visible name above it, or beside it (V146-R3). The control keeps its own `aria-label`,
  * which contains the name, so the name is hidden from assistive technology. A press on the name
  * keeps focus where it is until the click moves it to the control: a blur first would end text
  * edit mode and lose its selection (M8-R4).
@@ -66,10 +78,12 @@ export function Captioned({
   caption,
   width = FIELD_WIDTH,
   suffix,
+  beside = false,
   children,
 }: {
   caption: string | undefined;
   width?: number;
+  beside?: boolean;
   /** A unit after the control, such as `%`. */
   suffix?: string;
   children: ReactNode;
@@ -80,8 +94,7 @@ export function Captioned({
     <label
       style={{
         display: 'flex',
-        flexDirection: 'column',
-        gap: 2,
+        ...(beside ? { alignItems: 'center', gap: 4 } : { flexDirection: 'column', gap: 2 }),
         flex: `1 1 ${width}px`,
         minWidth: 0,
       }}
@@ -89,13 +102,24 @@ export function Captioned({
         if ((event.target as Element).closest('input, select') === null) event.preventDefault();
       }}
     >
-      <span aria-hidden="true" data-caption="" style={CAPTION_STYLE}>
+      <span
+        aria-hidden="true"
+        data-caption=""
+        style={beside ? { ...CAPTION_STYLE, width: BESIDE_WIDTH, flex: 'none' } : CAPTION_STYLE}
+      >
         {caption}
       </span>
       {suffix === undefined ? (
         children
       ) : (
-        <span style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+        <span
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 2,
+            ...(beside ? { flex: 1, minWidth: 0 } : {}),
+          }}
+        >
           {children}
           <span aria-hidden="true">{suffix}</span>
         </span>
@@ -117,6 +141,7 @@ export function TextField({
   caption,
   width,
   suffix,
+  beside,
   number,
 }: {
   label: string;
@@ -128,6 +153,8 @@ export function TextField({
   width?: number;
   /** The unit after a captioned field. */
   suffix?: string;
+  /** Whether the visible name stands beside the field instead of above it. */
+  beside?: boolean;
   /** The input's own style (V-25 slice 9: the transform grid's fields fill their cells). */
   inputStyle?: CSSProperties;
   /**
@@ -230,6 +257,7 @@ export function TextField({
       caption={caption}
       {...(width === undefined ? {} : { width })}
       {...(suffix === undefined ? {} : { suffix })}
+      {...(beside === undefined ? {} : { beside })}
     >
       {field}
     </Captioned>
@@ -320,6 +348,31 @@ export const Section = ({ legend, children }: { legend: string; children: ReactN
   </fieldset>
 );
 
+/**
+ * V-146 contract, section 4: controls at the right end of the line that holds a section's legend.
+ * It directly follows the legend, so the group's name stays; its background covers the section's
+ * top rule, as the legend interrupts it.
+ */
+export const HeadingLine = ({ children }: { children: ReactNode }) => (
+  <div style={{ position: 'relative' }}>
+    <div
+      data-heading-line=""
+      style={{
+        position: 'absolute',
+        right: 0,
+        bottom: 4,
+        display: 'flex',
+        alignItems: 'center',
+        gap: 4,
+        paddingLeft: 4,
+        background: 'var(--vs-bg, #fff)',
+      }}
+    >
+      {children}
+    </div>
+  </div>
+);
+
 /** A colour's text field and its picker, which stay on one line (V-62). */
 export const ColourPair = ({ children }: { children: ReactNode }) => (
   <span style={{ display: 'flex', gap: 4, alignItems: 'flex-end', flex: '1 1 140px', minWidth: 0 }}>
@@ -331,8 +384,19 @@ export const ColourPair = ({ children }: { children: ReactNode }) => (
 export const ButtonGroup = ({ children }: { children: ReactNode }) =>
   useContext(PlainFields) ? children : <span style={{ display: 'flex', gap: 4 }}>{children}</span>;
 
-/** A row of controls; `end` lines its other controls up with captioned fields (V62-N1). */
-export const Row = ({ children, end = false }: { children: ReactNode; end?: boolean }) => {
+/**
+ * A row of controls; `end` lines its other controls up with captioned fields (V62-N1), `beside`
+ * with fields whose names stand beside them (V146-R3).
+ */
+export const Row = ({
+  children,
+  end = false,
+  beside = false,
+}: {
+  children: ReactNode;
+  end?: boolean;
+  beside?: boolean;
+}) => {
   const plain = useContext(PlainFields);
   return (
     <div
@@ -341,7 +405,7 @@ export const Row = ({ children, end = false }: { children: ReactNode; end?: bool
         gap: 4,
         alignItems: end && !plain ? 'flex-end' : 'center',
         flexWrap: 'wrap',
-        ...(end && !plain ? { rowGap: 6, margin: '6px 0' } : {}),
+        ...((end || beside) && !plain ? { rowGap: 6, margin: '6px 0' } : {}),
       }}
     >
       {children}

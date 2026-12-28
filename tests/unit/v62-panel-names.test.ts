@@ -59,6 +59,11 @@ describe('V62-A1 visible names', () => {
     expect(found.length).toBeGreaterThan(3);
     for (const { label, visible } of found) {
       expect(label).not.toBe('');
+      // V146-R2: a corner mark stands for the name.
+      if (label.startsWith('Corner radius ')) {
+        expect(visible).toBe('');
+        continue;
+      }
       expect(visible, `${label} has no visible name`).toBeTruthy();
       if (visible === '°') continue;
       // A unit after the field is not part of its name.

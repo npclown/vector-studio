@@ -118,6 +118,68 @@ test('the heights of the four panels, beside those at the base', async ({ page }
   }
 });
 
+test('V146-A7 corner radii and "Layer" take less height', async ({ page }, testInfo) => {
+  await open(page);
+  const file = path.join(BASE, `${testInfo.project.name}.json`);
+  test.skip(!existsSync(file), `no base heights for ${testInfo.project.name}`);
+  const base = JSON.parse(readFileSync(file, 'utf8')) as Record<string, Heights>;
+  const sum = ({ sections }: Heights, legends: readonly string[]) =>
+    legends.reduce((total, legend) => total + sections[legend]!, 0);
+  for (const [name, legends, limit] of [
+    ['rectangle', ['Align', 'Transform', 'Corner radii', 'Layer'], 0.75],
+    ['text', ['Align', 'Transform', 'Layer'], 0.8],
+  ] as const) {
+    await select(page, await SELECTIONS[name]!(page));
+    await settled(page);
+    const ratio =
+      sum(await heights(page), legends) / sum(base[name]!, [...legends, 'Name and visibility']);
+    console.log(`V146-A7 ${testInfo.project.name} ${name}: ratio ${ratio.toFixed(3)}`);
+    expect(ratio, name).toBeLessThanOrEqual(limit);
+  }
+});
+
+test('V146-R2 the radius variable button: its line, and the focus when it changes it', async ({
+  page,
+}) => {
+  const errors = await open(page);
+  const ids = await SELECTIONS.rectangle!(page);
+  await ok(page, { type: 'createVariable', name: 'Round', kind: 'number', value: 8 });
+  await select(page, ids);
+  const button = page.getByTestId('corner-radius-bind');
+  const top = async (label: string) =>
+    (await page.getByRole('textbox', { name: label, exact: true }).boundingBox())!.y;
+  const link = (await page.getByRole('button', { name: 'Link corner radii' }).boundingBox())!;
+  const legend = (await page.locator('legend', { hasText: 'Corner radii' }).boundingBox())!;
+  // On the heading's line: both buttons cross the legend's middle.
+  const middle = legend.y + legend.height / 2;
+  for (const box of [link, (await button.boundingBox())!]) {
+    expect(box.y).toBeLessThan(middle);
+    expect(box.y + box.height).toBeGreaterThan(middle);
+    expect(box.y + box.height).toBeLessThanOrEqual(await top('Corner radius top left'));
+  }
+  expect(await top('Corner radius top left')).toBe(await top('Corner radius top right'));
+  expect(await top('Corner radius bottom left')).toBe(await top('Corner radius bottom right'));
+
+  await button.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('corner-radius-option-1')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('corner-radius-binding')).toHaveText('Round = 8');
+  await expect(button).toBeFocused();
+  expect((await button.boundingBox())!.y).toBeGreaterThan(await top('Corner radius bottom left'));
+  await page.keyboard.press('Enter');
+  await page.getByTestId('corner-radius-detach').press('Enter');
+  await expect(page.getByTestId('corner-radius-binding')).toHaveCount(0);
+  await expect(button).toBeFocused();
+  // Without the focus on it, it takes none.
+  const name = page.getByRole('textbox', { name: 'Name', exact: true });
+  await name.focus();
+  await ok(page, { type: 'undo' });
+  await expect(page.getByTestId('corner-radius-binding')).toBeVisible();
+  await expect(name).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
 test('V146-A5 position and size first, layout above "Layer"', async ({ page }) => {
   await open(page);
   for (const [name, build] of Object.entries(SELECTIONS)) {

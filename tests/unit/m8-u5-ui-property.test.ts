@@ -240,7 +240,15 @@ describe('M8-R1: the moved M4 appearance panel', () => {
     // V99-Q5 amends M8-R1: the section alone has the opacity's percent field, before its slider.
     const added = names(section).indexOf('Opacity value');
     expect(names(section)[added + 1]).toBe('Opacity');
-    expect(names(section).filter((_, index) => index !== added)).toEqual(names(aside));
+    // V146-R2 amends it too: the section has the radius variable's button beside the link button and
+    // the lower corners from left to right.
+    const radii = ['Link corner radii', 'Corner radius'];
+    const isRadius = (name: string | undefined) => radii.some((start) => name!.startsWith(start));
+    const rest = names(section).filter((_, index) => index !== added);
+    expect(rest.filter((name) => !isRadius(name))).toEqual(
+      names(aside).filter((name) => !isRadius(name)),
+    );
+    expect(rest.filter(isRadius).sort()).toEqual(names(aside).filter(isRadius).sort());
   });
 });
 

@@ -52,3 +52,36 @@ Result: 334 of 340 passed. The other six are three tests of the system clipboard
 | Frame with auto layout | 1,291.14 | 0.957 |
 
 Owed: `m2-next-host` and `m6b-next-host` again, headed, once the PC is unlocked.
+
+## U2 (radii and layer), cloud, 2026-12-29 KST
+
+The same container kind and base heights as U1. Main b14f4c2 (V-147 U1) merged in.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `pnpm check`, `pnpm build` | A2, A3 | passed; 11,219 unit tests passed, 20 skipped |
+| `pnpm test:v146-panel-layout`, headless, overlay and classic scrollbar | A6, A7, A13; the radius button's line and focus | 12 passed |
+| `pnpm test:v62-panel-names`, headless, classic scrollbar | A11 | 5 passed; new selections: two strokes, a bound fill, opacity, radius and stroke width with short and with long names, a text with "Fixed size", "Centre" and "Bottom"; new checks: legends, cut chips, 72 px |
+| The suites that reach the changed sections, headless | section 8 | passed, except the runs named below |
+
+A7, the same with both scrollbars: 0.721 for the rectangle (limit 0.75) and 0.744 for the text (limit 0.80).
+
+| Selection | Base | U2 | Ratio |
+| --- | --- | --- | --- |
+| Rectangle | 975 | 827 | 0.848 |
+| Rectangle with a stroke | 1,365 | 1,216 | 0.891 |
+| Text | 1,052 | 950 | 0.903 |
+| Frame with auto layout | 1,345 (1,401) | 1,196 (1,253) | 0.890 (0.894) |
+
+![U1 and U2 side by side for the four selections](u2-before-after.png)
+
+Suites run: `v146-panel-layout`, `v62-panel-names`, `v131-shapes`, `v42-align`, `v39-styles`, `v57-canvas-focus`, `v93-select-inner`, `v99-opacity-percent`, `v69-font-list`, `v110-star-tool`, `v53-flip`, `v85-text-gradient`, `v107-corner-handles`, `v87-frame-corners`, `v92-number-fields`, `v73-opacity-keys`, `v145-component-keys`, `v109-shadow-spread`, `v77-no-colour`, `e41-studio`, `v133-gradients`, `v134-image-adjust`, `m4`, `m6b`, `m7` and `m8-next-host`.
+
+All suites but three ran before the merge of main b14f4c2, whose changes are in `editor-core`, `model` and documents; `v146-panel-layout`, `v62-panel-names` and `v107-corner-handles` ran again after it. Runs that did not pass here:
+
+- `v107-corner-handles` A05 failed while three groups of suites ran at once, as in U1, and passed alone.
+- `v64-first-draw` has no project that starts in this container: NOT RUN.
+
+Tests changed, by section 8's rule: `v146-panel-order` (the radius controls' order), `v87-corner-panel` (marks and tooltips in place of the words, the order), `v62-panel-names.test.ts` (the second exception to a visible name), `m8-u5-ui-property` (the section and the `aside` have the same radius controls in another order). `v62-panel-aside.test.ts` (A3) and `controls.json` are unchanged. The spec of V-62 no longer skips legends, except the hidden "Align", and reads a chip's box in place of its cut text.
+
+Hand checks: no step of V-138, V-147, V-134, V-133, V-122, V-115 or V-69 names a place that moved.
