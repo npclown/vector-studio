@@ -6,6 +6,7 @@ import { IMAGE_ADJUST_KEYS } from './image-adjust.js';
 import { LIMIT_KEYS } from './layout-limits.js';
 import {
   BINDING_KEYS,
+  MAX_LAYOUT_SPACING,
   MAX_COLOR_STYLES,
   MAX_TABLE_NAME_LENGTH,
   MAX_VARIABLE_MODES,
@@ -2216,8 +2217,6 @@ const COUNTER_ALIGNS: readonly AutoLayout['counterAlign'][] = ['start', 'center'
 export const MAX_LAYOUT_LIMIT = 100000;
 const LAYOUT_POSITIONS = ['auto', 'absolute'] as const;
 const AXIS_SIZINGS: readonly AxisSizing[] = ['fixed', 'hug', 'fill'];
-/** V34-S3: the bound of `gap` (either sign) and of each padding. */
-export const MAX_LAYOUT_SPACING = 10000;
 
 /**
  * V34-S1 to S3, V78-S1 and V125-S1: `autoLayout` on a frame or symbol only, exact keys;

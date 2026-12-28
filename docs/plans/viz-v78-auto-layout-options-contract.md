@@ -2,6 +2,8 @@
 
 Status: ADOPTED 2026-12-24 (r3), Full tier (optional document fields, a command, product behavior). Visualization-track item [V-78](d9-visualization-track.md#status-index). It takes three entries from the backlog of the [V-34 contract](viz-v34-auto-layout-contract.md#10-units) ("V-34" below) and lifts their deferral in [requirements](../requirements.md#containers). The user asked on 2026-12-24 to keep starting new work and to go with the recommended options ("추천사항으로 진행하고 … 새로운 일을 계속 진행해"); the item was picked under that request. The questions in section 9 take the recommended option (추천안 자동 채택).
 
+Amended 2026-12-28 by [V-147](viz-v147-variables-sizes-text-contract.md), unit U1: no constraint changes a size that a variable gives: `startEnd` and `scale` act as `start` for such an absolute child (P2).
+
 It adds to V-34's rules and changes none of them for a document without the new fields. It changes no scene contract, renderer, port or threshold: a document keeps storing resolved child frames. "F" is an auto-layout frame, and "participant", "box", "main" and "cross" are V-34's (section 3.1).
 
 ## 1. What a user can do

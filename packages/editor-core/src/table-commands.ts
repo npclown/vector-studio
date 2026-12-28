@@ -12,12 +12,14 @@ import {
   bindingRangeFits,
   bindingTarget,
   bindingTypeFits,
+  boundValue,
   isColor,
   isModeHolder,
   isValidId,
   isValidRunText,
   isVariableAlias,
   bindingHolds,
+  isLayoutKey,
   recolourRuns,
   resolvedValue,
   resolvedVariableValue,
@@ -53,7 +55,9 @@ import {
   type VariableAlias,
   type VariableSet,
 } from '@vector-studio/model';
-import { Draft, fail, type Failure } from './draft.js';
+import { autoLayoutOf, layoutSizingOf } from './auto-layout.js';
+import { Draft, fail, withSizing, type Failure } from './draft.js';
+import { addWrite, dropWrite } from './layout-values.js';
 import {
   drawIds,
   freshId,
@@ -189,14 +193,19 @@ function aliasFailure(
   return loop === undefined ? null : valueFailure('editor.alias-cycle', loop.mode);
 }
 
-/** The bindings with `key` set to `ref` (or removed), in BINDING_KEYS order; undefined if none. */
+/**
+ * The bindings with `key` set to `ref` (or removed), in BINDING_KEYS order; undefined if none. A
+ * text style takes the place of a bound font size and the other way round (V147-E3).
+ */
 export function withBinding(
   bindings: Bindings | undefined,
   key: BindingKey,
   ref: BindingRef | null,
 ): Bindings | undefined {
   const out: Partial<Record<BindingKey, BindingRef>> = {};
+  const other = key === 'fontSize' ? 'textStyle' : key === 'textStyle' ? 'fontSize' : null;
   for (const name of BINDING_KEYS) {
+    if (name === other && ref !== null) continue;
     const value = name === key ? ref : (bindings?.[name] ?? null);
     if (value !== null) out[name] = value;
   }
@@ -320,20 +329,30 @@ export function followTypography(draft: Draft, texts: readonly NodeV8[]): void {
 /**
  * E1: rewrites every bound property to its resolved value against the draft's tables, a variable's
  * in the node's effective mode (V138-B-E1); a binding
- * whose target is gone or no longer fits is dropped (V39-Q7). Returns the IDs it changed.
+ * whose target is gone or no longer fits is dropped (V39-Q7). The values of the layout keys come
+ * last, each as its direct command writes it (V147-E1). On a gesture update a frame starts from the
+ * size it had before the earlier updates (V147-E2).
  */
-function resync(draft: Draft, defaultStroke: DefaultStroke): void {
+function resync(draft: Draft, defaultStroke: DefaultStroke, context: EditContext): void {
+  const writes = draft.putBackSizes(context.gestureOrigin, () => true);
   const tables = draft.tables;
   const modeOf = draft.modes();
   const texts: NodeV8[] = [];
+  const changed: { node: NodeV8; passed: boolean }[] = [];
   for (const id of draft.nodeIds()) {
     const node = draft.node(id)!;
     if (node.bindings === undefined) continue;
     let next: NodeV8 = node;
+    // Whether only values of variables change, as in the follow pass.
+    let passed = true;
     for (const key of BINDING_KEYS) {
       const ref = node.bindings[key];
       // Untouched when it still holds (review r1 nit 7): no new object, no touched ID.
-      if (ref === undefined || bindingHolds(next, key, ref, tables, modeOf(id))) continue;
+      if (ref === undefined) continue;
+      if (bindingHolds(next, key, ref, tables, modeOf(id))) {
+        dropWrite(writes, id, key);
+        continue;
+      }
       const target = bindingTarget(tables, ref);
       const value =
         target === null || !bindingTypeFits(target, key)
@@ -341,14 +360,26 @@ function resync(draft: Draft, defaultStroke: DefaultStroke): void {
           : resolvedValue(target, tables, modeOf(id));
       const rewritten =
         value === undefined ? null : withBoundValue(next, key, value, defaultStroke);
+      if (rewritten !== null && isLayoutKey(key) && typeof value === 'number') {
+        addWrite(writes, id, key, value);
+        continue;
+      }
+      if (rewritten === null || !('variable' in ref)) passed = false;
       next =
         rewritten === null ? setBindings(next, withBinding(next.bindings, key, null)) : rewritten;
     }
     if (next === node) continue;
-    draft.set(next);
+    changed.push({ node: next, passed });
     if (next.bindings?.textStyle !== undefined) texts.push(node);
   }
+  // Where no layout value changes, this is a direct change of each node, as before V-147.
+  const lays = writes.size > 0 || draft.hasPutBack;
+  for (const { node, passed } of changed) {
+    if (lays && passed) draft.asPass(() => draft.set(node));
+    else draft.set(node);
+  }
   followTypography(draft, texts);
+  draft.writeValues(writes);
 }
 
 /**
@@ -459,7 +490,7 @@ function rangesFit(draft: Draft, before: VariableSet, modes: readonly string[]):
     return BINDING_KEYS.every((key) => {
       const ref = bindings?.[key];
       if (ref === undefined || !('variable' in ref) || !changed.has(ref.variable)) return true;
-      return bindingRangeFits(bindingTarget(tables, ref)!, key, tables);
+      return bindingRangeFits(bindingTarget(tables, ref)!, key, tables, draft.node(id));
     });
   });
 }
@@ -477,12 +508,12 @@ const UNKNOWN_TEXT_STYLE: NamedTextStyle = {
 function done(document: DocumentV8, draft: Draft, finish: Finish, ids: readonly string[] = []) {
   const result = success(finish(draft), draft, []);
   if (!result.ok) return result;
-  return { ...result, ids, document: same(document, result.document) };
-}
-
-/** The base document when nothing changed, so the editor records no step. */
-function same(base: DocumentV8, next: DocumentV8): DocumentV8 {
-  return JSON.stringify(base) === JSON.stringify(next) ? base : next;
+  if (JSON.stringify(document) !== JSON.stringify(result.document)) return { ...result, ids };
+  // The base document when nothing changed, so the editor records no step. The gesture keeps the
+  // starts it has, since those of this edit name nodes that are not in that document.
+  const { starts: _starts, sizes: _sizes, ...rest } = result;
+  void [_starts, _sizes];
+  return { ...rest, ids, document };
 }
 
 export function tableCommand(
@@ -527,7 +558,7 @@ export function tableCommand(
         paint: paint ?? style.paint,
       };
       draft.setTables({ ...tables, colorStyles: styles.map((s, i) => (i === index ? next : s)) });
-      resync(draft, defaultStroke);
+      resync(draft, defaultStroke, context);
       return done(document, draft, finish);
     }
     case 'removeColorStyle': {
@@ -536,7 +567,7 @@ export function tableCommand(
       const { colorStyles: _old, ...rest } = tables;
       void _old;
       draft.setTables(remaining.length === 0 ? rest : { ...rest, colorStyles: remaining });
-      resync(draft, defaultStroke);
+      resync(draft, defaultStroke, context);
       return done(document, draft, finish);
     }
     case 'createTextStyle': {
@@ -569,7 +600,7 @@ export function tableCommand(
         ...tables,
         textStyles: textStyles.map((entry, i) => (i === index ? next : entry)),
       });
-      resync(draft, defaultStroke);
+      resync(draft, defaultStroke, context);
       return done(document, draft, finish, changedIds(draft, bound));
     }
     case 'removeTextStyle': {
@@ -578,7 +609,7 @@ export function tableCommand(
       const { textStyles: _old, ...rest } = tables;
       void _old;
       draft.setTables(remaining.length === 0 ? rest : { ...rest, textStyles: remaining });
-      resync(draft, defaultStroke);
+      resync(draft, defaultStroke, context);
       return done(document, draft, finish);
     }
     case 'createEffectStyle': {
@@ -613,7 +644,7 @@ export function tableCommand(
         ...tables,
         effectStyles: effectStyles.map((entry) => (entry === style ? next : entry)),
       });
-      resync(draft, defaultStroke);
+      resync(draft, defaultStroke, context);
       return done(document, draft, finish, changedIds(draft, bound));
     }
     case 'removeEffectStyle': {
@@ -622,7 +653,7 @@ export function tableCommand(
       const { effectStyles: _old, ...rest } = tables;
       void _old;
       draft.setTables(remaining.length === 0 ? rest : { ...rest, effectStyles: remaining });
-      resync(draft, defaultStroke);
+      resync(draft, defaultStroke, context);
       return done(document, draft, finish);
     }
     case 'createGridStyle': {
@@ -653,7 +684,7 @@ export function tableCommand(
         ...tables,
         gridStyles: gridStyles.map((entry) => (entry === style ? next : entry)),
       });
-      resync(draft, defaultStroke);
+      resync(draft, defaultStroke, context);
       return done(document, draft, finish);
     }
     case 'removeGridStyle': {
@@ -662,7 +693,7 @@ export function tableCommand(
       const { gridStyles: _old, ...rest } = tables;
       void _old;
       draft.setTables(remaining.length === 0 ? rest : { ...rest, gridStyles: remaining });
-      resync(draft, defaultStroke);
+      resync(draft, defaultStroke, context);
       return done(document, draft, finish);
     }
     case 'createVariable': {
@@ -723,7 +754,7 @@ export function tableCommand(
       if (variable.type === 'number' && !rangesFit(draft, set, modes)) {
         return fail('editor.binding-range');
       }
-      resync(draft, defaultStroke);
+      resync(draft, defaultStroke, context);
       carryTextOverrides(draft, set);
       return done(document, draft, finish);
     }
@@ -747,7 +778,7 @@ export function tableCommand(
       void _old;
       draft.setTables(items.length === 0 ? rest : { ...rest, variables: { ...set, items } });
       if (items.length === 0) dropModes(draft, () => true);
-      resync(draft, defaultStroke);
+      resync(draft, defaultStroke, context);
       return done(document, draft, finish);
     }
     case 'addVariableMode': {
@@ -791,7 +822,7 @@ export function tableCommand(
       const mode = set.mode === command.id ? modes[0]!.id : set.mode;
       draft.setTables({ ...tables, variables: { modes, mode, items } });
       dropModes(draft, (gone) => gone === command.id);
-      resync(draft, defaultStroke);
+      resync(draft, defaultStroke, context);
       carryTextOverrides(draft, set);
       return done(document, draft, finish);
     }
@@ -800,7 +831,7 @@ export function tableCommand(
         return fail('editor.unknown-mode');
       }
       draft.setTables({ ...tables, variables: { ...set, mode: command.id } });
-      resync(draft, defaultStroke);
+      resync(draft, defaultStroke, context);
       return done(document, draft, finish);
     }
     case 'setNodeVariableMode':
@@ -837,6 +868,46 @@ function setNodeVariableMode(
   return done(document, draft, finish, changed);
 }
 
+/** Whether `key` binds a gap or a padding, which only an auto layout has (V147-S2). */
+const isSpacingKey = (key: BindingKey): boolean => key === 'gap' || key.startsWith('padding');
+
+/**
+ * V147-E3: binds a gap, a padding, a size or a font size of `carriers` to a variable whose range
+ * was checked. The bindings and fixed axes come first, so that no resize changes a bound size.
+ */
+function bindLayoutKey(
+  document: DocumentV8,
+  draft: Draft,
+  carriers: readonly NodeV8[],
+  key: BindingKey,
+  ref: BindingRef,
+  context: EditContext,
+  finish: Finish,
+): EditResult {
+  const target = bindingTarget(draft.tables, ref)!;
+  const modeOf = draft.modes();
+  const ids = new Set(carriers.map((node) => node.id));
+  const sized = key === 'width' || key === 'height';
+  const writes = draft.putBackSizes(context.gestureOrigin, (id) => sized && ids.has(id));
+  for (const { id } of carriers) {
+    const node = draft.node(id)!;
+    const value = resolvedValue(target, draft.tables, modeOf(id));
+    if (typeof value !== 'number') return fail('editor.unknown-mode');
+    const axis = key === 'width' ? 'horizontal' : key === 'height' ? 'vertical' : null;
+    const sizing = layoutSizingOf(node);
+    const fixed =
+      axis === null || sizing[axis] === 'fixed'
+        ? node
+        : withSizing(node, { ...sizing, [axis]: 'fixed' });
+    const next = setBindings(fixed, withBinding(node.bindings, key, ref));
+    if (JSON.stringify(next) !== JSON.stringify(node)) draft.set(next);
+    if (boundValue(node, key) !== value) addWrite(writes, id, key, value);
+    else dropWrite(writes, id, key);
+  }
+  draft.writeValues(writes);
+  return done(document, draft, finish, changedIds(draft, carriers));
+}
+
 function bindProperty(
   document: DocumentV8,
   draft: Draft,
@@ -864,7 +935,9 @@ function bindProperty(
   const carriers = nodes.filter(
     (node) =>
       bindingKeyAllowed(node.type, key) &&
-      (key !== 'strokeWidth' || (node as { stroke?: unknown }).stroke != null),
+      (key !== 'strokeWidth' || (node as { stroke?: unknown }).stroke != null) &&
+      // V147-E3: a frame without auto layout has no gap and no padding.
+      (!isSpacingKey(key) || autoLayoutOf(node) !== null),
   );
   if (carriers.length === 0) return fail('editor.invalid-command', '/key');
   const changed: string[] = [];
@@ -883,7 +956,11 @@ function bindProperty(
     return fail('style' in reference ? 'editor.unknown-style' : 'editor.unknown-variable');
   }
   if (!bindingTypeFits(target, key)) return fail('editor.binding-type');
-  if (!bindingRangeFits(target, key, tables)) return fail('editor.binding-range');
+  if (carriers.some((node) => !bindingRangeFits(target, key, tables, node))) {
+    return fail('editor.binding-range');
+  }
+  if (isLayoutKey(key))
+    return bindLayoutKey(document, draft, carriers, key, reference, context, finish);
   const modeOf = draft.modes();
   for (const node of carriers) {
     // V138-B-E1: in the node's own effective mode; the range holds in every mode.

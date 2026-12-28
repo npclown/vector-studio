@@ -1,7 +1,7 @@
-import { isModeHolder, isVariableAlias } from './bindings.js';
+import { isLayoutKey, isModeHolder, isVariableAlias } from './bindings.js';
 import { storedAdjust } from './image-adjust.js';
 import { isOverridePath } from './override-path.js';
-import type { DocumentV8, Fill, FillPaint, NodeOverride, TextRun } from './types.js';
+import type { BindingKey, DocumentV8, Fill, FillPaint, NodeOverride, TextRun } from './types.js';
 
 // V-121 contract (docs/plans/viz-v121-newer-documents-contract.md), F1 to F4: the format revision
 // counts the additions to schema v8, so that a build which meets a document from a later build
@@ -13,7 +13,7 @@ import type { DocumentV8, Fill, FillPaint, NodeOverride, TextRun } from './types
  * before it would refuse (a new key, a new value, a wider range, a new node type) raises this by
  * one and adds its entry to `REVISION_RULES`, in the same change (V121-F4).
  */
-export const FORMAT_REVISION = 13;
+export const FORMAT_REVISION = 14;
 
 /** One addition to the format: its revision, its plan item, and whether a document uses it. */
 export type RevisionRule = Readonly<{
@@ -185,6 +185,21 @@ function holdsVariableMode({ nodes }: DocumentV8): boolean {
 /** V138-C-S3: whether the table of grid styles is written; a binding to one needs it. */
 const holdsGridStyles = ({ gridStyles }: DocumentV8): boolean => gridStyles !== undefined;
 
+/**
+ * V147-S6: whether a node binds a gap, a padding, a size or a font size. The keys the serializer
+ * writes are those with a reference.
+ */
+function holdsNumberKey({ nodes }: DocumentV8): boolean {
+  for (const id in nodes) {
+    if (!Object.hasOwn(nodes, id)) continue;
+    const { bindings } = nodes[id]!;
+    for (const key in bindings) {
+      if (isLayoutKey(key as BindingKey) && bindings[key as BindingKey] !== undefined) return true;
+    }
+  }
+  return false;
+}
+
 /** V121-F4: one entry per revision above 1, in order. */
 export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 2, item: 'V-122 nested instance', uses: holdsNestedInstance },
@@ -199,6 +214,11 @@ export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 11, item: 'V-138 variable aliases', uses: holdsAlias },
   { revision: 12, item: 'V-138 variable modes on frames', uses: holdsVariableMode },
   { revision: 13, item: 'V-138 grid styles', uses: holdsGridStyles },
+  {
+    revision: 14,
+    item: 'V-147 variables for spacing, sizes and font size',
+    uses: holdsNumberKey,
+  },
 ];
 
 /** V121-F2: the lowest revision a reader needs for `document`; 1 when it uses no addition. */

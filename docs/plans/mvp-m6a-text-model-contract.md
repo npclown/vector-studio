@@ -1,5 +1,7 @@
 # MVP M6a contract: text model and layout port
 
+Amended 2026-12-28 by [V-147](viz-v147-variables-sizes-text-contract.md) (S3): in a frame resize, `scale` acts as `start` for a text whose font size a variable gives (section 6.3).
+
 Amended 2026-12-23 by [V-49](viz-v49-text-styles-contract.md) (bold, italic and underline): the run fields and equality (M6a-S2), the layout request (M6a-L1) and the text commands (section 6.1).
 
 Amended 2026-12-24 by [V-70](viz-v70-text-formatting-contract.md): the run fields, two optional node fields (`verticalAlign`, `paragraphs`), the layout request's `weight`, the text commands, and the placed layout that every reader uses for a node with lists or a vertical alignment (V70-L2 to L4).

@@ -1,5 +1,6 @@
 import {
   validateNode,
+  withinLimits,
   type InstanceNodeV8,
   type NodeV8,
   type SymbolNodeV8,
@@ -13,7 +14,6 @@ import {
   layoutFrame,
   layoutSizingOf,
   takesFill,
-  withinLimits,
   type Hugs,
   type LayoutEnv,
 } from './auto-layout.js';

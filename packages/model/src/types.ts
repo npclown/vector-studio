@@ -1028,7 +1028,7 @@ export type VariableSet = Readonly<{
  */
 export type BindingRef = Readonly<{ style: string }> | Readonly<{ variable: string }>;
 
-/** The node properties a binding can hold (V39-S4), in canonical order. */
+/** The node properties a binding can hold (V39-S4, V147-S2), in canonical order. */
 export type BindingKey =
   | 'fill'
   | 'stroke'
@@ -1036,6 +1036,14 @@ export type BindingKey =
   | 'opacity'
   | 'strokeWidth'
   | 'cornerRadius'
+  | 'gap'
+  | 'paddingTop'
+  | 'paddingRight'
+  | 'paddingBottom'
+  | 'paddingLeft'
+  | 'width'
+  | 'height'
+  | 'fontSize'
   | 'textStyle'
   | 'effectStyle'
   | 'gridStyle';

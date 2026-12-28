@@ -4,6 +4,7 @@ import {
   bindingTarget,
   bindingTypeFits,
   BINDING_KEYS,
+  isLayoutKey,
   isColor,
   isImagePaint,
   resolvedValue,
@@ -133,8 +134,12 @@ export function copiedStyle(document: DocumentV8, node: NodeV8): CopiedStyle {
   const run = node.type === 'text' ? node.runs[0]! : undefined;
   const color = run === undefined ? undefined : flipped(run.color, node as TextNodeV8);
   // V138-C-E3: a style carries no layout grids, so no binding of them either.
-  const { text: textRef, gridStyle: _grids, ...otherRefs } = node.bindings ?? {};
+  const { text: textRef, gridStyle: _grids, ...rest } = node.bindings ?? {};
   void _grids;
+  // V147-E6: nor any binding of a layout value.
+  const otherRefs = Object.fromEntries(
+    Object.entries(rest).filter(([key]) => !isLayoutKey(key as BindingKey)),
+  );
   // V85-E2: a paint the flip mirrored is no longer its style's.
   const keepsText = textRef !== undefined && color !== undefined && samePaint(run!.color, color);
   return deepFreeze({
@@ -244,7 +249,16 @@ function withValue(style: CopiedStyle, key: BindingKey, value: BindingValue): Co
       return { ...style, opacity: value as number };
     case 'effectStyle':
       return { ...style, effects: value as readonly Effect[] };
+    // Not copied (`copiedStyle`).
     case 'gridStyle':
+    case 'gap':
+    case 'paddingTop':
+    case 'paddingRight':
+    case 'paddingBottom':
+    case 'paddingLeft':
+    case 'width':
+    case 'height':
+    case 'fontSize':
       return style;
     case 'cornerRadius': {
       const radius = value as number;
@@ -389,6 +403,8 @@ function styled(node: NodeV8, style: CopiedStyle): NodeV8 {
         }),
       });
       written.set('textStyle', style.bindings.textStyle);
+      // V147-E3: the pasted size, from a text style or not, is not the target's variable's.
+      written.set('fontSize', undefined);
     } else if (color !== null) {
       next.runs = restyleText(node.runs, 0, textLength(node.runs), { color: color.color });
     }
