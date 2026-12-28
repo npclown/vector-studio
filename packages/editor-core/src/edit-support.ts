@@ -16,7 +16,14 @@ import {
   withRenamedRefs,
 } from './component-properties.js';
 import type { CopiedStyle } from './copy-style.js';
-import { fail, type AbsoluteStart, type Draft, type Failure, type GestureOrigin } from './draft.js';
+import {
+  fail,
+  type AbsoluteStart,
+  type Draft,
+  type Failure,
+  type GestureOrigin,
+  type SizeStart,
+} from './draft.js';
 import type { BooleanResults } from './boolean-result.js';
 import { expansionFailure, type ExpansionCache } from './expansion.js';
 import { deepFreeze } from './freeze.js';
@@ -57,6 +64,8 @@ export type EditResult =
       indexed?: readonly (readonly [string, boolean])[];
       /** V78-P2: the absolute children the edit mapped, for the gesture's next update. */
       starts?: ReadonlyMap<string, AbsoluteStart>;
+      /** V147-E2: the frames that took a variable's size, likewise. */
+      sizes?: ReadonlyMap<string, SizeStart>;
       /** V122-P5, P7: the stand-in IDs of properties whose own `withPropertyIds` draws. */
       properties?: readonly string[];
     }>
@@ -306,12 +315,14 @@ export function success(
       : expansionFailure(document, draft.expansions, { base: draft.base, touched: draft.touched });
   if (expansion !== null) return expansion;
   const starts = draft.absoluteStarts();
+  const sizes = draft.sizeStarts();
   const result = {
     ok: true as const,
     document,
     touched: [...draft.touched],
     created,
     ...(starts.size === 0 ? {} : { starts }),
+    ...(sizes.size === 0 ? {} : { sizes }),
     ...(draft.properties.length === 0 ? {} : { properties: draft.properties }),
   };
   // V-34 section 4.1: a gesture accumulates its placement targets.

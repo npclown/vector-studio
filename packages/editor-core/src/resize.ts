@@ -569,18 +569,52 @@ export function applyConstraints(
   for (const id of frame.children) constrainChild(tree, id, before, frame.frame);
 }
 
+/** Whether a map of `node` could change a size or a font size that a variable gives it (V147-S3). */
+function holdsBoundSize(tree: TreeView, node: NodeV8): boolean {
+  if (isGroup(node)) return node.children.some((id) => holdsBoundSize(tree, tree.node(id)!));
+  const { width, height, fontSize } = node.bindings ?? {};
+  return width !== undefined || height !== undefined || fontSize !== undefined;
+}
+
+/**
+ * The constraints `child` follows (V147-S3): `startEnd` and `scale` act as `start` where they would
+ * change a size that a variable gives the child, or a layer in it that a group carries along.
+ */
+function heldConstraints(tree: TreeView, child: NodeV8): NodeV8['constraints'] {
+  const { constraints, bindings, rotation } = child;
+  const { horizontal, vertical } = constraints;
+  const sizes = (constraint: Constraint) => constraint === 'startEnd' || constraint === 'scale';
+  if (!sizes(horizontal) && !sizes(vertical)) return constraints;
+  if (child.type === 'text') {
+    if (bindings?.fontSize === undefined) return constraints;
+    const hold = (constraint: Constraint) => (constraint === 'scale' ? 'start' : constraint);
+    return { horizontal: hold(horizontal), vertical: hold(vertical) };
+  }
+  let x: boolean;
+  let y: boolean;
+  if (isGroup(child)) x = y = holdsBoundSize(tree, child);
+  else {
+    x = bindings?.width !== undefined;
+    y = bindings?.height !== undefined;
+    // The parent's axes: the same at 0 and 180 degrees, both at any other angle.
+    if (rotation !== 0 && Math.abs(rotation) !== Math.PI) x = y = x || y;
+  }
+  return {
+    horizontal: x && sizes(horizontal) ? 'start' : horizontal,
+    vertical: y && sizes(vertical) ? 'start' : vertical,
+  };
+}
+
 /** Applies one child's constraints for a parent resized from `before` to `after`. */
 export function constrainChild(tree: WritableTree, id: string, before: Size, after: Size): void {
   const child = tree.node(id);
   if (child === undefined) return;
   const b = rotatedBounds(child);
-  const h = axisMap(child.constraints.horizontal, b.x, b.width, before.width, after.width);
-  const v = axisMap(child.constraints.vertical, b.y, b.height, before.height, after.height);
+  const { horizontal, vertical } = heldConstraints(tree, child);
+  const h = axisMap(horizontal, b.x, b.width, before.width, after.width);
+  const v = axisMap(vertical, b.y, b.height, before.height, after.height);
   // Only `scale` axes scale a text child's sizes (M6a contract, section 6.3).
-  const axes = {
-    x: child.constraints.horizontal === 'scale',
-    y: child.constraints.vertical === 'scale',
-  };
+  const axes = { x: horizontal === 'scale', y: vertical === 'scale' };
   mapNode(tree, id, { sx: h.s, sy: v.s, ox: h.o, oy: v.o, tx: h.t, ty: v.t, psi: 0 }, axes);
 }
 

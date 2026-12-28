@@ -2,6 +2,7 @@ import { cornerRadiiOf, takesCorners, withCornerRadii } from './corners.js';
 import { samePaint } from './paint.js';
 import { mapRuns, sameTypography, typographyOf, withRunTypography } from './text-style.js';
 import type {
+  AutoLayout,
   BindingKey,
   BindingRef,
   Color,
@@ -10,6 +11,7 @@ import type {
   Effect,
   EffectStyle,
   GridStyle,
+  LayoutFields,
   LayoutGrid,
   ModeHolderNode,
   NamedTextStyle,
@@ -34,6 +36,14 @@ export const BINDING_KEYS: readonly BindingKey[] = Object.freeze([
   'opacity',
   'strokeWidth',
   'cornerRadius',
+  'gap',
+  'paddingTop',
+  'paddingRight',
+  'paddingBottom',
+  'paddingLeft',
+  'width',
+  'height',
+  'fontSize',
   'textStyle',
   'effectStyle',
   'gridStyle',
@@ -52,6 +62,9 @@ export const MAX_GRID_STYLES = 1000;
 export const MAX_VARIABLE_MODES = 16;
 /** The longest style, variable or mode name in UTF-16 units (V39-S3). */
 export const MAX_TABLE_NAME_LENGTH = 200;
+
+/** V34-S3: the bound of `gap` (either sign) and of each padding. */
+export const MAX_LAYOUT_SPACING = 10000;
 
 const FILL_TYPES = new Set([
   'rectangle',
@@ -88,6 +101,7 @@ export function bindingKeyAllowed(type: string, key: BindingKey): boolean {
       return STROKE_TYPES.has(type);
     case 'text':
     case 'textStyle':
+    case 'fontSize':
       return type === 'text';
     case 'opacity':
     case 'effectStyle':
@@ -95,8 +109,32 @@ export function bindingKeyAllowed(type: string, key: BindingKey): boolean {
     case 'cornerRadius':
       return type === 'rectangle' || type === 'frame' || type === 'symbol';
     case 'gridStyle':
+    case 'gap':
+    case 'paddingTop':
+    case 'paddingRight':
+    case 'paddingBottom':
+    case 'paddingLeft':
       return type === 'frame' || type === 'symbol';
+    case 'width':
+    case 'height':
+      return type === 'rectangle' || type === 'ellipse' || type === 'frame';
   }
+}
+
+/** The keys of an auto layout's padding, in the order of its entries (V147-S2). */
+const PADDING_KEYS = ['paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'] as const;
+
+const LAYOUT_KEYS: ReadonlySet<BindingKey> = new Set([
+  'gap',
+  ...PADDING_KEYS,
+  'width',
+  'height',
+  'fontSize',
+]);
+
+/** Whether `key` binds a value the text layout or the auto layout reads (V-147, a layout key). */
+export function isLayoutKey(key: BindingKey): boolean {
+  return LAYOUT_KEYS.has(key);
 }
 
 /** Whether `key` binds a paint (a style or a colour variable) rather than a number. */
@@ -142,9 +180,43 @@ export function bindingTarget(tables: BindingTables, ref: BindingRef): BindingTa
   return variable === undefined ? null : { kind: 'variable', variable };
 }
 
-/** The inclusive range of a number key (V39-S5); paint keys have none. */
+/**
+ * The inclusive range of a number key (V39-S5, V147-S2); paint keys have none. A size is above 0,
+ * so its range starts at the least such number.
+ */
 export function bindingRange(key: BindingKey): readonly [number, number] {
-  return key === 'opacity' ? [0, 1] : [0, Infinity];
+  switch (key) {
+    case 'opacity':
+      return [0, 1];
+    case 'gap':
+      return [-MAX_LAYOUT_SPACING, MAX_LAYOUT_SPACING];
+    case 'paddingTop':
+    case 'paddingRight':
+    case 'paddingBottom':
+    case 'paddingLeft':
+      return [0, MAX_LAYOUT_SPACING];
+    case 'width':
+    case 'height':
+      return [Number.MIN_VALUE, Number.MAX_VALUE];
+    case 'fontSize':
+      return [0.5, 4096];
+    default:
+      return [0, Infinity];
+  }
+}
+
+/** `size` within the node's own size limits on `axis` (V78-S3), where a minimum wins. */
+export function withinLimits(node: NodeV8, axis: 'horizontal' | 'vertical', size: number): number {
+  const limits = (node as LayoutFields).layoutLimits;
+  if (limits === undefined) return size;
+  const { minWidth, maxWidth, minHeight, maxHeight } = limits;
+  const [min, max] = axis === 'horizontal' ? [minWidth, maxWidth] : [minHeight, maxHeight];
+  return Math.max(min ?? 0, Math.min(max ?? Infinity, size));
+}
+
+/** The axis a size key binds, or null for another key. */
+function axisOf(key: BindingKey): 'horizontal' | 'vertical' | null {
+  return key === 'width' ? 'horizontal' : key === 'height' ? 'vertical' : null;
 }
 
 /**
@@ -237,20 +309,35 @@ export function resolvedVariableValue(
 
 /**
  * Whether every mode's resolved value of a number variable is in `key`'s range (V39-S5: the range
- * holds in every mode, so switching modes never leaves it).
+ * holds in every mode, so switching modes never leaves it) and, for a size, left unchanged by the
+ * size limits of `node` (V147-S4), so that no layout clamps a bound size.
+ * Without a node its limits are not read.
  */
 export function bindingRangeFits(
   target: BindingTarget,
   key: BindingKey,
   tables: BindingTables,
+  node?: NodeV8,
 ): boolean {
   if (target.kind !== 'variable' || target.variable.type !== 'number') return true;
   const [min, max] = bindingRange(key);
+  const axis = axisOf(key);
   const { id, values } = target.variable;
   return Object.keys(values).every((mode) => {
     const value = resolvedVariableValue(tables, id, mode);
-    return typeof value === 'number' && value >= min && value <= max;
+    if (typeof value !== 'number' || value < min || value > max) return false;
+    return axis === null || node === undefined || withinLimits(node, axis, value) === value;
   });
+}
+
+/**
+ * Whether the node is in a state in which `key` may be bound: the axis of a bound size is fixed
+ * (V147-S3), and a text with a bound font size has no text style (V147-S5).
+ */
+function bindingStateFits(node: NodeV8, key: BindingKey): boolean {
+  if (key === 'fontSize') return node.bindings?.textStyle === undefined;
+  const axis = axisOf(key);
+  return axis === null || ((node as LayoutFields).layoutSizing?.[axis] ?? 'fixed') === 'fixed';
 }
 
 /** The resolved value of a target in the mode `mode`, or undefined when it has none. */
@@ -333,7 +420,7 @@ export function sameEffects(a: readonly Effect[], b: readonly Effect[]): boolean
 
 /**
  * The current value of a node's bound property, or null when the field is absent or null (or,
- * for `text` and `textStyle`, the runs disagree; for `cornerRadius`, the radii differ).
+ * for `text`, `textStyle` and `fontSize`, the runs disagree; for `cornerRadius`, the radii differ).
  */
 export function boundValue(node: NodeV8, key: BindingKey): BindingValue | null {
   const record = node as Partial<Record<string, unknown>>;
@@ -370,6 +457,23 @@ export function boundValue(node: NodeV8, key: BindingKey): BindingValue | null {
     case 'gridStyle': {
       const grids = (node.type === 'frame' || node.type === 'symbol') && node.layoutGrids;
       return grids && grids.length > 0 ? grids : null;
+    }
+    case 'gap':
+      return (record.autoLayout as AutoLayout | undefined)?.gap ?? null;
+    case 'paddingTop':
+    case 'paddingRight':
+    case 'paddingBottom':
+    case 'paddingLeft':
+      return (
+        (record.autoLayout as AutoLayout | undefined)?.padding[PADDING_KEYS.indexOf(key)] ?? null
+      );
+    case 'width':
+    case 'height':
+      return node.frame[key];
+    case 'fontSize': {
+      if (node.type !== 'text') return null;
+      const { size } = node.runs[0]!;
+      return node.runs.every((run) => run.size === size) ? size : null;
     }
   }
 }
@@ -424,7 +528,7 @@ export function variableModes(
 
 /**
  * Whether a node's binding of `key` to `ref` holds against `tables` (V39-S5, E4), where `mode` is
- * the node's effective mode (V138-B-S3).
+ * the node's effective mode (V138-B-S3). A layout key also needs a state of the node (V147-S3, S5).
  */
 export function bindingHolds(
   node: NodeV8,
@@ -433,11 +537,10 @@ export function bindingHolds(
   tables: BindingTables,
   mode: string | undefined,
 ): boolean {
-  if (!bindingKeyAllowed(node.type, key)) return false;
+  if (!bindingKeyAllowed(node.type, key) || !bindingStateFits(node, key)) return false;
   const target = bindingTarget(tables, ref);
-  if (target === null || !bindingTypeFits(target, key) || !bindingRangeFits(target, key, tables)) {
-    return false;
-  }
+  if (target === null || !bindingTypeFits(target, key)) return false;
+  if (!bindingRangeFits(target, key, tables, node)) return false;
   const expected = resolvedValue(target, tables, mode);
   const actual = boundValue(node, key);
   return expected !== undefined && actual !== null && sameBindingValue(expected, actual);
@@ -451,7 +554,8 @@ export function recolourRuns(runs: readonly TextRun[], color: Paint): TextRun[] 
 /**
  * The node with its `key` property set to `value` (E1, E2), or null when the node cannot take it
  * (no such field, a null field other than `fill` and `stroke`). A null
- * `stroke` is created from `defaultStroke`.
+ * `stroke` is created from `defaultStroke`. A layout key's value is set on the node alone: laying
+ * out what depends on it is the caller's work (V147-E1).
  */
 export function withBoundValue(
   node: NodeV8,
@@ -499,6 +603,25 @@ export function withBoundValue(
     case 'text':
       if (node.type !== 'text' || typeof value === 'number') return null;
       return { ...node, runs: recolourRuns(node.runs, value) };
+    case 'gap':
+    case 'paddingTop':
+    case 'paddingRight':
+    case 'paddingBottom':
+    case 'paddingLeft': {
+      const layout = record.autoLayout as AutoLayout | undefined;
+      if (typeof value !== 'number' || layout === undefined) return null;
+      if (key === 'gap') return { ...node, autoLayout: { ...layout, gap: value } } as NodeV8;
+      const side = PADDING_KEYS.indexOf(key);
+      const padding = layout.padding.map((own, index) => (index === side ? value : own));
+      return { ...node, autoLayout: { ...layout, padding } } as unknown as NodeV8;
+    }
+    case 'width':
+    case 'height':
+      if (typeof value !== 'number') return null;
+      return { ...node, frame: { ...node.frame, [key]: value } };
+    case 'fontSize':
+      if (node.type !== 'text' || typeof value !== 'number') return null;
+      return { ...node, runs: mapRuns(node.runs, (run) => ({ ...run, size: value })) };
   }
 }
 

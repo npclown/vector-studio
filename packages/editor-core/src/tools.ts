@@ -1,5 +1,6 @@
 import {
   normalizeRotation,
+  withinLimits,
   type Color,
   type Stroke,
   type DocumentV8,
@@ -81,7 +82,7 @@ import {
   type TextEditTarget,
   type TextToolSupport,
 } from './text-edit.js';
-import { autoLayoutOf, isAbsolute, takesLimits, withinLimits } from './auto-layout.js';
+import { autoLayoutOf, isAbsolute, takesLimits } from './auto-layout.js';
 import { resizeInOwnAxes, scaleAbout } from './resize.js';
 import { MAX_SCALE_FACTOR, MIN_SCALE_FACTOR } from './scale-command.js';
 import type { ScaledAxes } from './text.js';

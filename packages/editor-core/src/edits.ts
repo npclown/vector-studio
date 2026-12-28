@@ -1009,7 +1009,7 @@ export function applyGestureEdit(
       expansions: expansions ?? commandExpansions((node) => custom.check(node), layout),
       layout,
       // A mirror follows the update that resized the frame (V78-P2), so it starts from there.
-      origin: edit.kind === 'mirror' ? undefined : { document: base, starts },
+      origin: edit.kind === 'mirror' ? undefined : { document: base, starts, sizes: new Map() },
     }),
     draft,
     [],

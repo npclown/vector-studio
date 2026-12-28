@@ -24,7 +24,7 @@ import {
   type TextNodeV8,
   type NodeV8,
 } from '@vector-studio/model';
-import type { AbsoluteStart } from './draft.js';
+import type { AbsoluteStart, SizeStart } from './draft.js';
 import {
   copyFragment,
   fragmentPlainText,
@@ -407,6 +407,7 @@ function collectLayoutMarks(gesture: Gesture, result: EditResult): void {
   if (!result.ok) return;
   result.placed?.forEach((id) => gesture.placed.add(id));
   result.starts?.forEach((start, id) => gesture.starts.set(id, start));
+  result.sizes?.forEach((start, id) => gesture.sizes.set(id, start));
 }
 
 type Gesture = {
@@ -430,6 +431,8 @@ type Gesture = {
   placed: Set<string>;
   /** V78-P2: how the updates mapped absolute children. */
   starts: Map<string, AbsoluteStart>;
+  /** V147-E2: the frames that updates gave a variable's size. */
+  sizes: Map<string, SizeStart>;
   /** V48-E1: whether each placed node keeps its index at the commit's pass. */
   indexed: Map<string, boolean>;
 };
@@ -3162,6 +3165,7 @@ class EditorCore implements Editor {
       text,
       placed: new Set(),
       starts: new Map(),
+      sizes: new Map(),
       indexed: new Map(),
     };
     return true;
@@ -3181,7 +3185,7 @@ class EditorCore implements Editor {
       applyEdit(live, command, {
         ...this.context(false),
         resizeBase: gesture.base,
-        gestureOrigin: { document: gesture.base, starts: gesture.starts },
+        gestureOrigin: { document: gesture.base, starts: gesture.starts, sizes: gesture.sizes },
       }),
     );
     return this.applyGestureResult(gesture, result);
@@ -3213,7 +3217,7 @@ class EditorCore implements Editor {
           ...this.context(false),
           activePage: page,
           resizeBase: gesture.base,
-          gestureOrigin: { document: gesture.base, starts: gesture.starts },
+          gestureOrigin: { document: gesture.base, starts: gesture.starts, sizes: gesture.sizes },
         }),
       );
       if (!result.ok) return result;
@@ -3260,7 +3264,7 @@ class EditorCore implements Editor {
           {
             ...this.context(false),
             resizeBase: gesture.base,
-            gestureOrigin: { document: gesture.base, starts: gesture.starts },
+            gestureOrigin: { document: gesture.base, starts: gesture.starts, sizes: gesture.sizes },
             resizing: edit.scaled,
           },
         ),
