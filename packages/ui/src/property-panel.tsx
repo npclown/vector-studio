@@ -112,6 +112,7 @@ import {
   GRID_INPUT,
   GRID_STYLE,
   MENU_STYLE,
+  NARROW_FIELD,
   Row,
   ROW_STYLE,
   Section,
@@ -702,10 +703,12 @@ function TextSection({
           {...textStyleActions(tables, texts)}
         />
       </Row>
+      {/* V146-R6: one line, of uneven widths, while the chosen options fit it. */}
       <Row end>
         <Choice
           label="Text sizing"
           caption="Sizing"
+          width="content"
           names={TEXT_SIZING_NAMES}
           value={choiceOf(commonOf(texts, (node) => node.sizing))}
           options={TEXT_SIZINGS}
@@ -717,6 +720,7 @@ function TextSection({
         <Choice
           label="Text align"
           caption="Align"
+          width="content"
           names={TEXT_ALIGN_NAMES}
           value={choiceOf(commonOf(texts, (node) => node.align))}
           options={TEXT_ALIGNS}
@@ -728,6 +732,7 @@ function TextSection({
         <Choice
           label="Vertical align"
           caption="Vertical"
+          width="content"
           names={TEXT_VERTICAL_ALIGN_NAMES}
           value={choiceOf(commonOf(texts, (node) => node.verticalAlign ?? 'top'))}
           options={TEXT_VERTICAL_ALIGNS}
@@ -744,6 +749,7 @@ function TextSection({
           label="Letter spacing"
           number={NUMBERS.letterSpacing}
           caption="Letter spacing"
+          width={NARROW_FIELD}
           value={commonText(commonOf(texts, (node) => node.letterSpacing))}
           disabled={only === null}
           commit={(text) => {
@@ -757,6 +763,7 @@ function TextSection({
           label="Line height"
           number={NUMBERS.lineHeight}
           caption="Line height"
+          width={NARROW_FIELD}
           value={commonText(commonOf(texts, (node) => node.lineHeight))}
           disabled={only === null}
           commit={(text) => {
@@ -771,6 +778,7 @@ function TextSection({
           label="Paragraph spacing"
           number={NUMBERS.paragraphSpacing}
           caption="Paragraph"
+          width={NARROW_FIELD}
           value={commonText(commonOf(texts, (node) => node.paragraphSpacing ?? 0))}
           disabled={only === null}
           commit={(text) => {
