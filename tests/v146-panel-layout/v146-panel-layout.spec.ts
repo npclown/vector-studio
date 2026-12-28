@@ -4,7 +4,8 @@ import type { Command, Editor } from '@vector-studio/editor-core';
 import { expect, test, type Page } from '@playwright/test';
 
 // V-146 contract (docs/plans/viz-v146-panel-order-contract.md), section 7: the order and the heights
-// of the property panel in the studio (`?test=1&layout=studio`). Runs in
+// of the property panel in the studio (`?test=1&layout=studio`), and the icon buttons of the page
+// and layer lists in both layouts. Runs in
 // playwright.v146-panel-layout.config.ts.
 
 type Hook = Readonly<{ editor: Editor }>;
@@ -16,10 +17,10 @@ const SHOTS = process.env.V146_SHOTS;
 /** The heights at the base, one file per project; every ratio of the contract starts from them. */
 const BASE = path.resolve(import.meta.dirname, 'base-heights');
 
-async function open(page: Page) {
+async function open(page: Page, query = '/?test=1&layout=studio') {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.goto('/?test=1&layout=studio');
+  await page.goto(query);
   await page.waitForFunction(
     () => (window as unknown as { __p5Host?: Hook }).__p5Host !== undefined,
   );
@@ -485,3 +486,119 @@ test('V146-A13 a refusal stands after its section and belongs to its selection',
   expect((await place(page, 'appearance-error')).after).toBe('Fill');
   expect(errors).toEqual([]);
 });
+
+for (const [layout, query] of [
+  ['studio', '/?test=1&layout=studio'],
+  ['M8 layout', '/?test=1'],
+] as const) {
+  test(`V146-A12 the icon buttons of the lists, ${layout}`, async ({ page }, testInfo) => {
+    const errors = await open(page, query);
+    const pages = () =>
+      page.evaluate(() => {
+        const hook = (window as unknown as { __p5Host: Hook }).__p5Host;
+        return hook.editor.getSnapshot().document.pages.map(({ name }) => name);
+      });
+    /** The layers of the page, front first. */
+    const order = () =>
+      page
+        .locator('[data-testid="layers"] li')
+        .evaluateAll((rows) =>
+          rows.map((row) => row.getAttribute('data-testid')!.slice('layer-'.length)),
+        );
+    const [low] = await ok(page, { type: 'createRectangle', frame: BOX });
+    const [middle] = await ok(page, { type: 'createRectangle', frame: BOX });
+    const [high] = await ok(page, { type: 'createRectangle', frame: BOX });
+    await select(page, [low!]);
+
+    // Each shows its icon and nothing else, inside its own box and no other's.
+    const boxes: { x: number; y: number; width: number; height: number }[] = [];
+    for (const [testId, name, tooltip] of [
+      ['add-page', 'add page', 'Add page'],
+      ['duplicate-page', 'duplicate page', 'Duplicate page'],
+      ['remove-page', 'remove page', 'Remove page'],
+      ['reorder-forward', 'forward', 'Bring forward'],
+      ['reorder-backward', 'backward', 'Send backward'],
+      ['reorder-front', 'front', 'Bring to front'],
+      ['reorder-back', 'back', 'Send to back'],
+      [`layer-visible-${low!}`, 'hide', 'Hide'],
+    ] as const) {
+      const button = page.getByTestId(testId);
+      await expect(button).toHaveAccessibleName(name);
+      await expect(button).toHaveAttribute('title', tooltip);
+      await expect(button).toHaveText('');
+      const icon = (await button.locator('svg').boundingBox())!;
+      const box = (await button.boundingBox())!;
+      // The studio draws a row's eye and lock 14 px wide, as before V-146.
+      expect(icon.width, testId).toBe(layout === 'studio' && name === 'hide' ? 14 : 16);
+      expect(icon.x, testId).toBeGreaterThanOrEqual(box.x);
+      expect(icon.y, testId).toBeGreaterThanOrEqual(box.y);
+      expect(icon.x + icon.width, testId).toBeLessThanOrEqual(box.x + box.width);
+      expect(icon.y + icon.height, testId).toBeLessThanOrEqual(box.y + box.height);
+      for (const other of boxes) {
+        const apart =
+          box.x >= other.x + other.width ||
+          other.x >= box.x + box.width ||
+          box.y >= other.y + other.height ||
+          other.y >= box.y + box.height;
+        expect(apart, testId).toBe(true);
+      }
+      boxes.push(box);
+    }
+    // Three on one line, four on one line.
+    expect(new Set(boxes.slice(0, 3).map(({ y }) => y)).size).toBe(1);
+    expect(new Set(boxes.slice(3, 7).map(({ y }) => y)).size).toBe(1);
+
+    expect(await order()).toEqual([high, middle, low]);
+    // To the front from the bottom and to the back from the top: two places, not one.
+    await page.getByTestId('reorder-front').click();
+    await expect.poll(order).toEqual([low, high, middle]);
+    await page.getByTestId('reorder-backward').click();
+    await expect.poll(order).toEqual([high, low, middle]);
+    await page.getByTestId('reorder-forward').click();
+    await expect.poll(order).toEqual([low, high, middle]);
+    await page.getByTestId('reorder-back').click();
+    await expect.poll(order).toEqual([high, middle, low]);
+    // V146-L3: the M8 layout keeps the row height the words gave (the studio's follows its font).
+    if (layout === 'M8 layout') {
+      expect((await page.getByTestId(`layer-${high!}`).boundingBox())!.height).toBe(37);
+    }
+
+    const eye = page.getByTestId(`layer-visible-${low!}`);
+    const drawing = () => eye.locator('svg').innerHTML();
+    const shown = await drawing();
+    await eye.click();
+    await expect(eye).toHaveAccessibleName('show');
+    await expect(eye).toHaveAttribute('title', 'Show');
+    expect(await drawing()).not.toBe(shown);
+    if (SHOTS !== undefined) {
+      const file = `${testInfo.project.name}-lists-${layout.replaceAll(' ', '-')}.png`;
+      await page.screenshot({ path: path.join(SHOTS, file) });
+    }
+    await eye.click();
+    await expect(eye).toHaveAccessibleName('hide');
+    expect(await drawing()).toBe(shown);
+
+    // A row has three Tab stops: its name, the lock and the eye.
+    await page.getByTestId(`layer-name-${high!}`).focus();
+    const stops: (string | null)[] = [];
+    for (let index = 0; index < 4; index += 1) {
+      stops.push(await page.evaluate(() => document.activeElement!.getAttribute('data-testid')));
+      await page.keyboard.press('Tab');
+    }
+    expect(stops).toEqual([
+      `layer-name-${high!}`,
+      `layer-lock-${high!}`,
+      `layer-visible-${high!}`,
+      `layer-name-${middle!}`,
+    ]);
+
+    await expect(page.getByTestId('remove-page')).toBeDisabled();
+    await page.getByTestId('add-page').click();
+    await expect.poll(pages).toEqual(['Page 1', 'Page 2']);
+    await page.getByTestId('duplicate-page').click();
+    await expect.poll(pages).toEqual(['Page 1', 'Page 2', 'Page 2 copy']);
+    await page.getByTestId('remove-page').click();
+    await expect.poll(pages).toEqual(['Page 1', 'Page 2']);
+    expect(errors).toEqual([]);
+  });
+}

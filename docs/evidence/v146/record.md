@@ -138,3 +138,36 @@ Review r1 (2026-12-29 KST, independent reviewer, d245a30): NOT READY, one blocki
 Review r2 (2026-12-29 KST, another independent reviewer, a90e1c4): NOT READY, two blocking findings: that width, 130 px, still cut "Diamond gradient" (it needs 140), and the check of V62-A6 counted 16 px for a menu's padding and arrow where the studio's take about 29, so it could not see it. The width is 144 px, and the check now compares each menu with the width it takes by itself for its chosen option; it fails on the earlier code. Should-fix, applied: a bound paint's chip, style button and the buttons after them leave the "Type" line together. `v146-panel-layout` (16, with the chip's line for five names) and `v62-panel-names` (6) passed after it, with the same ratios.
 
 Review r3 (2026-12-29 KST, a third independent reviewer, a9ba44f): READY WITH FOLLOW-UPS, no blocking finding; the notes on words are applied. The reviewer ran `v39-styles` (11), `v57-canvas-focus` (21), `v133-gradients` (4) and `v86-multiple-strokes` (1) at that code, and all passed; the other suites run again at it with the headed run.
+
+## U5 (list icons), cloud, 2026-12-29 KST
+
+Linux container, no GPU, Node 24.22.1, base main d0883f7b. U3 runs beside it in its own pull request; the two share no rows.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `v146-list-icons.test.ts` (9 tests) | A12: icon and no text, names, tooltips, seven different drawings, the eye follows the state | passed; fails at the base |
+| `pnpm test:v146-panel-layout`, headless, overlay and classic scrollbar | A12 in both layouts: names, tooltips, icons inside their buttons, the clicks' results, three Tab stops a row | 16 passed |
+| `pnpm run test:unit`; `format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | all units | 11,403 passed, 20 skipped; passed |
+| `m8-next-host`, `v20-count`, `v55-duplicate-page`, `v97-page-reorder`, `v58-rename-pages`, `v48-layer-drag` (section 8), headless | section 8 | passed |
+| 20 more suites that use the left column, headless: `v96`, `v101`, `v106`, `v66`, `v99`, `v124`, `v98`, `v51`, `v129`, `e41-studio`, `v57`, `v68`, `v122` (two), `v94`, `v131`, `v104`, `v102`, `v145`, `v62` | no regression | passed |
+
+`v20-count` ran with its browser path pointed at this container's Chromium. `v21-count` and `m1-next-host` have no project that starts here: NOT RUN. Headed Chrome and Edge on the main PC: owed at this point.
+
+Boxes measured before and after, 1,280 × 900: in the M8 layout the page row (21 px), the reorder row (21), a layer row (37), the layer tree (240) and the canvas origin are the same; in the studio a layer row is the same (22.8), the page buttons take 24 px in place of 68.4 and the reorder buttons 24 in place of 22.8, so the layer list starts 43 px higher.
+
+![The lists before and after, studio on the left, M8 layout on the right](u5-before-after.png)
+
+Tests changed, by section 8's rule: `m8-next-host.spec.ts`, `v20-render-count.spec.ts` and `m8-u4-ui-layers.test.ts` read "hide" and "show" from the accessible name in place of the text. The other tests of section 8's U5 rows are unchanged.
+
+Hand check 3 of section 8 matches the screen as written.
+
+Review r1 (c89baea, independent reviewer): READY WITH FOLLOW-UPS, no blocking finding. Applied: the A12 browser test reads the M8 layout's row height of 37 px and moves a layer two places for "front" and "back"; the M8 page buttons stretch again when a page name wraps. Not applied: no test says which of the seven drawings is the right one, only that they differ; the reviewer checked them by eye. After it, `v146-panel-layout`, `m8-next-host` and `v20-count` ran again and passed (16, 18 and 5 tests).
+
+## U5, main PC, headed Chrome and Edge, 2026-12-29 KST
+
+Run at 32db409c, 05:26 to 05:40 KST, port 4196, 4 workers for the headed suites, `--trace off`, the usual `M8_N3_BASELINE`, the PC on the lock screen. The suites: `v146-panel-layout`, `m1-next-host`, `m2-next-host`, `m8-next-host`, `v48-layer-drag`, `v55-duplicate-page`, `v57-canvas-focus`, `v58-rename-pages`, `v66-stored-files`, `v96-layer-search-menu`, `v97-page-reorder`, `v101-component-list`, `v106-command-search-studio`, `v129-editable-booleans`, `e41-studio`; and `v20-count` and `v21-count`, headless in the bundled Chromium 151.
+
+Result: 261 of 265 passed. The other four:
+
+- `m2-next-host.spec.ts:933` (M2-A13, the system clipboard) in both browsers, twice, as in U1 behind the lock screen. It counts as NOT RUN; the rerun is owed with U1's.
+- Both tests of `v21-count`, twice: the bundled Chromium gives no WebGPU adapter on this PC. They fail the same way on main d0883f7b and on b6fb321e. With `V21_CHROMIUM` set to the installed Chrome 159, headless, 2 of 2 passed at 32db409c.

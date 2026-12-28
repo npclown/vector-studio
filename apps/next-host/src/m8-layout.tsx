@@ -29,6 +29,15 @@ import { COLOUR_PICKER_CSS } from './v149-colour-picker-css';
 /** The 17a2b0a Appearance aside's width, the right column's flex basis (it shrinks alike). */
 export const ASIDE_BASIS = 300;
 
+/**
+ * V146-L3: the page and layer lists' heights from before their buttons were icons, so row 2, the
+ * canvas origin and the layer tree's window stay (M8-N3): 21 px buttons and 37 px rows.
+ */
+export const M8_LIST_CSS = `
+[data-testid='pages'] ~ button, [role='toolbar'][aria-label='arrange'] button { min-height: 21px; padding-block: 0; }
+[data-testid='layers'] li { min-height: 37px; }
+`;
+
 /** The right column's style for a canvas row of `height` CSS px (M8-N3). */
 export function rightColumnStyle(height: number) {
   return {
