@@ -93,60 +93,29 @@ test('V77-A5 the picker over an image layer is covered until a colour is picked'
       .screenshot({ path: path.join(SHOTS, `image-${test.info().project.name}.png`) });
   }
 
+  // V-149: the well opens the editor's own picker, which writes nothing until a colour is picked.
   const before = await documentText(page);
-  const element = await picker.elementHandle();
-  /** What the browser's picker sends: `input` for each colour shown, `change` for the choice. */
-  const send = (type: 'input' | 'change', hex: string) =>
-    picker.evaluate(
-      (input: HTMLInputElement, [name, next]) => {
-        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!;
-        setter.set!.call(input, next);
-        input.dispatchEvent(new Event(name!, { bubbles: true }));
-      },
-      [type, hex],
-    );
-  // Not black: the browser confirms no pick that ends on the starting value.
-  const start = await picker.inputValue();
-  expect(start).toBe('#010101');
-  await picker.focus();
-  await send('input', '#ff8a00');
-  await expect(cover).toHaveCount(0);
-  await expect(picker).toHaveValue('#ff8a00');
-  expect(await picker.evaluate((now, old) => now === old, element)).toBe(true);
-  expect(await documentText(page)).toBe(before);
-
-  // Escape: the browser sends the hidden starting value again and no `change`.
-  await send('input', start);
+  await picker.click();
+  const dialog = page.getByRole('dialog', { name: 'Colour picker: Layer fill colour' });
+  const hex = dialog.getByLabel('Hex', { exact: true });
+  await expect(hex).toHaveValue('');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
   await expect(cover).toBeVisible();
   await expect(field).toHaveAttribute('placeholder', 'Image');
   expect(await documentText(page)).toBe(before);
 
-  await send('input', '#ff8a00');
-  await expect(cover).toHaveCount(0);
-  await send('change', '#ff8a00');
-  await expect(field).toHaveValue('#ff8a00');
-  await expect(cover).toHaveCount(0);
-  expect(await documentText(page)).not.toBe(before);
-
-  await ok(page, { type: 'undo' });
-  await expect(cover).toBeVisible();
-  await expect(field).toHaveAttribute('placeholder', 'Image');
-  expect(await documentText(page)).toBe(before);
-  expect(await picker.evaluate((now, old) => now === old, element)).toBe(true);
-
-  // Black is a pick like any other, at first and after another colour.
-  await send('input', '#000000');
-  await expect(cover).toHaveCount(0);
-  await send('change', '#000000');
-  await expect(field).toHaveValue('#000000');
-  await ok(page, { type: 'undo' });
-  await expect(cover).toBeVisible();
-  await send('input', '#ff8a00');
-  await send('input', '#000000');
-  await expect(cover).toHaveCount(0);
-  await send('change', '#000000');
-  await expect(field).toHaveValue('#000000');
-  await expect(cover).toHaveCount(0);
+  // Black is a pick like any other.
+  await picker.click();
+  for (const colour of ['#ff8a00', '#000000']) {
+    await dialog.getByTestId(`layer-fill-picker-dialog-swatch-${colour.slice(1)}`).click();
+    await expect(field).toHaveValue(colour);
+    await expect(cover).toHaveCount(0);
+    await ok(page, { type: 'undo' });
+    await expect(cover).toBeVisible();
+    await expect(hex).toHaveValue('');
+    expect(await documentText(page)).toBe(before);
+  }
   expect(errors).toEqual([]);
 });
 

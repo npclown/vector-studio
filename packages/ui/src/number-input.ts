@@ -45,6 +45,8 @@ export const NUMBERS = Object.freeze({
   maxLines: rule('value', 1, 1, 1000),
   alpha: rule('factor', 0.01, 0, 1),
   opacity: rule('percent', 1, 0, 100),
+  channel: rule('value', 1, 0, 255),
+  hue: rule('value', 1, 0, 360),
   tileScale: rule('percent', 1, 1, 10_000),
   imageZoom: rule('percent', 1, 100, 10_000),
   imageAdjust: rule('percent', 1, -100, 100),

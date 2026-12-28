@@ -11,7 +11,6 @@ import {
   type FocusEvent,
   type KeyboardEvent,
 } from 'react';
-import { inTextEditFocus } from './color-controls.js';
 import { Captioned, FieldOwner } from './fields.js';
 import {
   canListInstalled,
@@ -32,6 +31,7 @@ import {
   type FontList,
 } from './font-model.js';
 import { menuPlacement } from './style-controls.js';
+import { inTextEditFocus } from './text-edit-focus.js';
 
 // V-69 contract (docs/plans/viz-v69-font-list-contract.md): the Text section's Font family field,
 // a text field with a list of fonts under it (an ARIA combobox: focus stays in the field).

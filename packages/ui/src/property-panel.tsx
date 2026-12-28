@@ -183,6 +183,7 @@ import {
   type InstanceFocus,
 } from './instance-focus.js';
 import { gradientEditTarget } from './gradient-model.js';
+import { PickerHost } from './picker-host.js';
 import { countRender } from './render-probe.js';
 import { ShapeSection } from './shape-section.js';
 import { strokesOf } from './stroke-model.js';
@@ -915,6 +916,7 @@ function TextSection({
           <ColorWell
             label="Text colour picker"
             testId="text-colour-picker"
+            target={runIdentity}
             value={colorValue}
             disabled={runsDisabled}
             textEdit={{ onLeave: exitTextEdit }}
@@ -2324,7 +2326,11 @@ function Sections({ appearance }: { appearance?: Appearance }) {
  * one command; a refused command shows its code (`property-refusal`).
  */
 export function PropertySections() {
-  return <Sections />;
+  return (
+    <PickerHost>
+      <Sections />
+    </PickerHost>
+  );
 }
 
 /** The sections with the appearance. Its own component, so `PropertyPanel` has no subscription. */
@@ -2342,9 +2348,11 @@ export function PropertyPanel() {
   countRender('properties');
   return (
     <section aria-label="Properties" data-testid="property-panel">
-      <AlignSection />
-      <PanelSections />
-      <CanvasSection />
+      <PickerHost>
+        <AlignSection />
+        <PanelSections />
+        <CanvasSection />
+      </PickerHost>
     </section>
   );
 }

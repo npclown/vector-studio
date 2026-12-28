@@ -72,6 +72,16 @@ import {
   type CornerTarget,
 } from './corner-handles.js';
 import { arcDrag, arcHit, arcTarget, type ArcHandle, type ArcTarget } from './arc-handles.js';
+import {
+  gapDirection,
+  spacingDrag,
+  spacingHit,
+  spacingSides,
+  spacingTarget,
+  spacingValue,
+  type SpacingRef,
+  type SpacingTarget,
+} from './spacing-handles.js';
 import { isModifierKey } from './keymap.js';
 import { canonicalRefs, hasRef, pathTargetAt, segmentParameter } from './path-edit.js';
 import { inSegment, outSegment, readAnchorModel } from './paths.js';
@@ -1308,6 +1318,22 @@ type SelectState =
       /** The pointer of the last update; null before the first movement. */
       last: LastPointer | null;
     }
+  | {
+      /**
+       * A drag of a gap or padding handle (V-148 contract, section 4), as a `corner` drag:
+       * `target` is the frame at the press, and `direction` the way a gap handle moves when the
+       * gap grows.
+       */
+      kind: 'spacing';
+      start: PagePoint;
+      moved: boolean;
+      target: SpacingTarget;
+      ref: SpacingRef;
+      direction: 1 | -1;
+      press: Pointer;
+      /** The pointer of the last update; null before the first movement. */
+      last: LastPointer | null;
+    }
   /**
    * A press with the deep key that waits (V93-D2): a release selects the inner node, a drag runs
    * `event` as the press without that key's meaning. Tool state, not a gesture.
@@ -1932,6 +1958,32 @@ export function createSelectTool(
     context.gesture.replace(command === null ? [] : [command]);
   }
 
+  /** V148-H4: tells the editor what the spacing drag writes with these keys, and its value now. */
+  function spacingState(
+    { target, ref }: Extract<SelectState, { kind: 'spacing' }>,
+    modifiers: Modifiers,
+    context: ToolContext,
+  ): void {
+    context.spacing({
+      ...ref,
+      sides: spacingSides(ref, modifiers),
+      value: spacingValue(context.query({ type: 'document' }), target.id, ref),
+    });
+  }
+
+  /** V148-T2, T3: the gap or padding of a spacing drag at `point`, from the frame at the press. */
+  function spacingMove(
+    current: Extract<SelectState, { kind: 'spacing' }>,
+    { point, modifiers }: LastPointer,
+    context: ToolContext,
+  ): void {
+    current.last = { point, modifiers };
+    const { target, ref, direction, start } = current;
+    const command = spacingDrag(target, ref, direction, start, point, modifiers);
+    context.gesture.replace(command === null ? [] : [command]);
+    spacingState(current, modifiers, context);
+  }
+
   /** V131-H4: the shape of an arc handle's drag at `point`, from the layer at the press. */
   function arcMove(
     current: Extract<SelectState, { kind: 'arc' }>,
@@ -1989,7 +2041,10 @@ export function createSelectTool(
     edgesOff = false,
     /** Whether a deep-key press is one (V93-D2); false when its drag runs it as a plain press. */
     deep = true,
-    /** V107-T4, V131-H4: a click on a corner radius or arc handle replays its press without them. */
+    /**
+     * V107-T4, V131-H4, V148-T4: a click on a corner radius, arc or spacing handle replays its
+     * press without any of them.
+     */
     insideOff = false,
   ): void {
     if (state.kind !== 'idle') return;
@@ -2094,6 +2149,31 @@ export function createSelectTool(
           press: event,
           last: null,
         };
+      }
+      return;
+    }
+    // V148-T1: or a spacing handle, strictly inside the box (on its edge a press is a resize's).
+    const spaced =
+      handles === null || insideOff || scales || !insideHandles(handles, event.point)
+        ? null
+        : spacingTarget(document, selection, zoom);
+    const ref = spaced === null ? null : spacingHit(spaced, event.point, zoom);
+    if (spaced !== null && ref !== null) {
+      if (context.gesture.begin()) {
+        state = {
+          kind: 'spacing',
+          start: event.point,
+          moved: false,
+          target: spaced,
+          ref,
+          direction:
+            ref.kind === 'gap'
+              ? gapDirection(document, spaced.id, ref.index, (command) => context.trial(command))
+              : 1,
+          press: event,
+          last: null,
+        };
+        spacingState(state, event.modifiers, context);
       }
       return;
     }
@@ -2499,15 +2579,19 @@ export function createSelectTool(
     }
     const dx = event.point.x - state.start.x;
     const dy = event.point.y - state.start.y;
-    if (!state.moved && dx === 0 && dy === 0) return;
+    // V148-H4: a spacing drag still tells the editor of keys that changed at the press point.
+    if (!state.moved && dx === 0 && dy === 0 && state.kind !== 'spacing') return;
     if (
       !state.moved &&
-      // V107-T4, V131-H4: nor does a corner radius or arc handle change anything before it.
+      // V107-T4, V131-H4, V148-T2: nor does a corner radius, arc or spacing handle change anything
+      // before it.
       (((state.kind === 'move' || state.kind === 'duplicate') && state.slack) ||
         state.kind === 'corner' ||
-        state.kind === 'arc') &&
+        state.kind === 'arc' ||
+        state.kind === 'spacing') &&
       distance(event.point, state.start) < DRAG_THRESHOLD / zoomOf(context)
     ) {
+      if (state.kind === 'spacing') spacingState(state, event.modifiers, context);
       return;
     }
     state.moved = true;
@@ -2525,6 +2609,10 @@ export function createSelectTool(
     }
     if (state.kind === 'arc') {
       arcMove(state, event, context);
+      return;
+    }
+    if (state.kind === 'spacing') {
+      spacingMove(state, event, context);
       return;
     }
     if (state.kind === 'anchors') {
@@ -2711,9 +2799,10 @@ export function createSelectTool(
         return;
       }
     }
-    // V107-T4, V131-H4: so does a click on a corner radius or arc handle, without those handles.
+    // V107-T4, V131-H4, V148-T4: so does a click on a corner radius, arc or spacing handle, without
+    // those handles.
     if (
-      (state.kind === 'corner' || state.kind === 'arc') &&
+      (state.kind === 'corner' || state.kind === 'arc' || state.kind === 'spacing') &&
       !state.moved &&
       distance(event.point, state.start) < DRAG_THRESHOLD / zoomOf(context)
     ) {
@@ -2737,7 +2826,8 @@ export function createSelectTool(
       kind === 'crop' ||
       kind === 'gradient' ||
       kind === 'corner' ||
-      kind === 'arc';
+      kind === 'arc' ||
+      kind === 'spacing';
     if (gesture(state.kind)) pointerMove(event, context);
     const current = state;
     state = { kind: 'idle' };
@@ -2926,6 +3016,13 @@ export function createSelectTool(
         if (state.kind === 'arc') {
           // V131-H4: Shift acts at the last pointer position.
           if (state.last !== null) arcMove(state, { ...state.last, modifiers }, context);
+          return true;
+        }
+        if (state.kind === 'spacing') {
+          // V148-T2: Alt and Shift act at the last pointer position; before the first update they
+          // change only the sides the drag names.
+          if (state.last === null) spacingState(state, modifiers, context);
+          else spacingMove(state, { ...state.last, modifiers }, context);
           return true;
         }
         if (state.kind === 'deep') return true;

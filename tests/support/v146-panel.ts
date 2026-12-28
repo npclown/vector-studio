@@ -29,7 +29,6 @@ const ROLES: Readonly<Record<string, string>> = {
   text: 'textbox',
   checkbox: 'checkbox',
   range: 'slider',
-  color: 'colour',
 };
 
 /** The sections of `html` in markup order. */
@@ -74,7 +73,10 @@ export function sectionsOf(html: string): readonly PanelSection[] {
       open.at(-1)!.legend = legend!;
       legend = null;
     } else if (token.startsWith('<button')) {
-      button = { line: (text) => describe('button', text), label, text: '' };
+      // V-149: a colour well describes itself by its colour.
+      const well = attribute('class') === 'vs-colour-well';
+      const colour = well ? ` = ${JSON.stringify(attribute('aria-description') ?? '')}` : '';
+      button = { line: (text) => describe('button', text) + colour, label, text: '' };
     } else if (token === '</button>') {
       add(button!.line(button!.label ?? button!.text.trim()));
       button = null;

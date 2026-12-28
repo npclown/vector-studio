@@ -15,6 +15,7 @@ import {
 import { ColorWell } from './color-controls.js';
 import { Row, TextField } from './fields.js';
 import { NUMBERS } from './number-input.js';
+import { PickerHost } from './picker-host.js';
 
 /**
  * V-41 contract, V41-U1: the property panel's Canvas section, shown while nothing is selected:
@@ -23,6 +24,14 @@ import { NUMBERS } from './number-input.js';
  * marked `aria-invalid`.
  */
 export function CanvasSection() {
+  return (
+    <PickerHost>
+      <CanvasFields />
+    </PickerHost>
+  );
+}
+
+function CanvasFields() {
   const execute = useEditorCommands();
   const selection = useSelection();
   const activePage = useActivePage();
@@ -46,6 +55,7 @@ export function CanvasSection() {
         <ColorWell
           label="Canvas background picker"
           testId="canvas-background-picker"
+          target={page.id}
           value={fields.background}
           commit={(hex) => run(backgroundCommand(page, hex))}
         />
@@ -61,6 +71,7 @@ export function CanvasSection() {
         <ColorWell
           label="Canvas grid colour picker"
           testId="canvas-grid-colour-picker"
+          target={page.id}
           value={fields.gridColor}
           commit={(hex) => run(gridColorCommand(page, hex))}
         />

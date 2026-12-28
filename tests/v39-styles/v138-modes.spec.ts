@@ -1,5 +1,6 @@
 import type { DocumentV8 } from '@vector-studio/editor-core';
 import { expect, test, type Page } from '@playwright/test';
+import { pickHex } from '../support/colour-picker.js';
 import {
   canvasPixels,
   exportPixels,
@@ -64,8 +65,8 @@ test('V138-A10 a frame has a variable mode of its own', async ({ page }) => {
   const { modes, items } = (await docOf(page)).variables!;
   const [first, second] = modes.map(({ id }) => id) as [string, string];
   const well = (id: string) => panel.getByTestId(`variable-1-value-${id}`);
-  await well(first).fill('#ff0000');
-  await well(second).fill('#0000ff');
+  await pickHex(page, well(first), '#ff0000');
+  await pickHex(page, well(second), '#0000ff');
 
   const frameAt = async (at: Point) =>
     (await run(page, { type: 'createFrame', frame: { ...at, width: FRAME, height: FRAME } }))[0]!;
@@ -167,7 +168,7 @@ test('V138-A10 a frame has a variable mode of its own', async ({ page }) => {
 
   // A change of the second value reaches the instance.
   await select(page, []);
-  await step(() => well(second).fill('#00ff00'));
+  await step(() => pickHex(page, well(second), '#00ff00'));
   await shows(RED, GREEN);
   await undo();
   await shows(RED, BLUE);

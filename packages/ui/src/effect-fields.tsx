@@ -89,6 +89,8 @@ export function EffectRowFields({
   const identity = `${JSON.stringify(nodes.map((node) => node.id))} ${row.index} ${JSON.stringify(
     nodes.map((node) => node.effects[row.index] ?? null),
   )}`;
+  // What stays the same while the picker writes: an effect more or less closes it (V149-P6).
+  const place = JSON.stringify([row.kind, nodes.map((node) => [node.id, node.effects.length])]);
   return (
     <div
       role="group"
@@ -138,6 +140,7 @@ export function EffectRowFields({
             <ColorWell
               label={`${name} colour picker`}
               testId={`${testId}-colour-picker`}
+              target={place}
               value={colorValue}
               disabled={disabled}
               commit={setColor}

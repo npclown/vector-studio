@@ -23,6 +23,7 @@ import { WebGpuGuidePanel } from './v50-webgpu-guide';
 import { useCanvasFocusOnOpen, useCanvasFocusReturn } from './v57-canvas-focus';
 import { useShortcutsDialog } from './v94-shortcuts';
 import { useCommandSearchDialog } from './v98-command-search';
+import { COLOUR_PICKER_CSS } from './v149-colour-picker-css';
 
 export { studioLayout } from './v25-layout';
 
@@ -215,7 +216,7 @@ export function StudioShell({
   const hasComponents = useEditorSelector(({ document }) => holdsComponent(document));
   return (
     <div ref={root} className="vs-studio" data-testid="studio">
-      <style>{STUDIO_CSS}</style>
+      <style>{STUDIO_CSS + COLOUR_PICKER_CSS}</style>
       <header className="vs-topbar">
         <div className="vs-topbar-start">
           <strong className="vs-brand">Vector Studio</strong>

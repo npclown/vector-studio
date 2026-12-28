@@ -116,9 +116,9 @@ export function inRotateZone(handles: SelectionHandles, point: PagePoint, zoom: 
 export type HandleCursor = Readonly<{
   /**
    * `move` (V-83, over a cropped picture), `corner` (V-107, a radius handle) and `arc` (V-131, an
-   * arc handle) have angle 0.
+   * arc handle) have angle 0. `spacing` (V-148, a gap or padding handle) looks like `resize`.
    */
-  kind: 'resize' | 'rotate' | 'move' | 'corner' | 'arc';
+  kind: 'resize' | 'rotate' | 'move' | 'corner' | 'arc' | 'spacing';
   angle: number;
 }>;
 

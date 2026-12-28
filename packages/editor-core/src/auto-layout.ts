@@ -160,7 +160,10 @@ function canFill(child: NodeV8, axis: Axis): boolean {
  * The participants of `frame` (section 3.1): its visible children in the flow (V78-P1), not
  * floating, in order.
  */
-export function participantsOf(env: LayoutEnv, frame: NodeV8): NodeV8[] {
+export function participantsOf(
+  env: Partial<Omit<LayoutEnv, 'tree'>> & Readonly<{ tree: Pick<WritableTree, 'node'> }>,
+  frame: NodeV8,
+): NodeV8[] {
   if (!isContainer(frame)) return [];
   const out: NodeV8[] = [];
   for (const id of frame.children) {
@@ -337,6 +340,23 @@ export function linesOf(frame: NodeV8, parts: readonly NodeV8[]): NodeV8[][] {
     }
   }
   return lines;
+}
+
+/** A participant and its box in the frame's axes. */
+export type PlacedPart = Readonly<{ node: NodeV8; box: Frame }>;
+
+/**
+ * The participants of auto-layout `frame` as they lie now, in the lines of its layout (one unless
+ * it wraps, none without a participant), for the spacing handles (V-148 contract, section 2).
+ */
+export function placedLines(
+  nodes: Readonly<Record<string, NodeV8>>,
+  frame: NodeV8,
+): (readonly PlacedPart[])[] {
+  const parts = participantsOf({ tree: { node: (id) => nodes[id] } }, frame);
+  if (parts.length === 0) return [];
+  const lines = wraps(autoLayoutOf(frame)!) ? linesOf(frame, parts) : [parts];
+  return lines.map((line) => line.map((node) => ({ node, box: boxOf(node) })));
 }
 
 /** Moves `child` so that its box's origin lands on `(x, y)` (section 3.4). */

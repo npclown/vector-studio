@@ -61,7 +61,7 @@ const placeholder = (html: string, label: string) =>
 
 /** Whether the picker `label` is covered; its cover and description must agree. */
 function covered(html: string, label: string): boolean {
-  const picker = input(html, label);
+  const picker = new RegExp(`<button[^>]*aria-label="${label}"[^>]*>`, 'u').exec(html)?.[0] ?? '';
   const testId = / data-testid="([^"]*)"/u.exec(picker)![1]!;
   const cover = html.includes(`data-testid="${testId}-none"`);
   expect(picker.includes('aria-description="No single colour"')).toBe(cover);

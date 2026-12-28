@@ -159,24 +159,25 @@ test('a button that disables itself gives the keyboard back', async ({ page }) =
   expect((await state(page)).count).toBe(1);
 });
 
-test('a late change of one picker leaves focus on the one pressed since', async ({ page }) => {
+test('a late change of one control leaves focus on the one pressed since', async ({ page }) => {
   await open(page);
   const select = page.locator('.vs-right select:enabled').first();
-  const colour = page.locator('.vs-right input[type="color"]:enabled').first();
-  await colour.dispatchEvent('pointerdown');
+  // The colour wells are buttons since V-149, so the other control of the kind is the slider.
+  const slider = page.locator('.vs-right input[type="range"]:enabled').first();
+  await slider.dispatchEvent('pointerdown');
   await select.focus();
-  await colour.dispatchEvent('change');
+  await slider.dispatchEvent('change');
   await page.waitForTimeout(50);
   expect(await select.evaluate((element) => element === document.activeElement)).toBe(true);
   // The same for a button pressed since.
   const zoom = page.getByTestId('zoom');
   await zoom.focus();
-  await colour.dispatchEvent('change');
+  await slider.dispatchEvent('change');
   await page.waitForTimeout(50);
   await expect(zoom).toBeFocused();
   // Its own change gives focus back.
-  await colour.focus();
-  await colour.dispatchEvent('change');
+  await slider.focus();
+  await slider.dispatchEvent('change');
   await expect.poll(() => focused(page)).toBe('canvas');
 });
 

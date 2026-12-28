@@ -1,5 +1,6 @@
 import type { Command, DocumentV8, Editor, NodeV8 } from '@vector-studio/editor-core';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { pickHex } from '../support/colour-picker.js';
 
 // V-39 contract (docs/plans/viz-v39-styles-variables-contract.md), V39-A07: the Local styles
 // panel (U4), the style menus (U2) and the number bind buttons (U3) in the studio on the
@@ -110,7 +111,7 @@ test('V39-A07 styles and variables: panel, style menu, bind buttons, modes', asy
   await expect(styleName).toHaveValue('Color 1');
   await styleName.fill('Brand');
   await styleName.press('Enter');
-  await panel.getByTestId('style-1-colour').fill('#00ff00');
+  await pickHex(page, panel.getByTestId('style-1-colour'), '#00ff00');
   let doc = await docOf(page);
   expect(doc.colorStyles).toEqual([
     { id: expect.any(String), name: 'Brand', paint: { r: 0, g: 1, b: 0, a: 1 } },
@@ -123,7 +124,7 @@ test('V39-A07 styles and variables: panel, style menu, bind buttons, modes', asy
   doc = await docOf(page);
   const [m1, m2] = doc.variables!.modes.map((mode) => mode.id);
   expect(doc.variables!.modes.map((mode) => mode.name)).toEqual(['Mode 1', 'Mode 2']);
-  await panel.getByTestId(`variable-1-value-${m2}`).fill('#0000ff');
+  await pickHex(page, panel.getByTestId(`variable-1-value-${m2}`), '#0000ff');
   const half = panel.getByLabel('Variable 2 mode 2 value');
   await half.fill('0.5');
   await half.press('Enter');
