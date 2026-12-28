@@ -16,7 +16,7 @@ import {
   type VariableSet,
   withRuns,
 } from '@vector-studio/model';
-import { fail, samePlacement, withSizing, type CustomCheck, type Failure } from './draft.js';
+import { Draft, fail, samePlacement, withSizing, type CustomCheck, type Failure } from './draft.js';
 import { boundFields, definitionsOf } from './component-properties.js';
 import { deepFreeze } from './freeze.js';
 import {
@@ -34,6 +34,8 @@ import {
   type ContentSize,
   type StepEnv,
 } from './instance-layout.js';
+import type { LayoutSizes } from './instance-sizes.js';
+import { addWrite, isLayoutValue, type LayoutWrites } from './layout-values.js';
 import {
   mapNode,
   mirrorFills,
@@ -56,9 +58,13 @@ import {
   type OverrideMaps,
 } from './override-paths.js';
 import {
+  bindsLayout,
   contentModes,
   documentModes,
   followedRuns,
+  followedSizes,
+  holdsAtHome,
+  layoutValues,
   ownMode,
   rootMode,
   shownNode,
@@ -107,9 +113,14 @@ import {
 // effect it gives its size: that size is not written to the instance here, but a nested instance
 // that an outer one changes takes it (V125-X4).
 //
-// Last, the finished expansion takes the variable values of the mode where the instance sits
-// (V-138 contract, B-X1, X2 and X6; `shown-modes.ts`). Nothing before that step depends on a mode,
-// so it alone runs again when only a mode or a variable changed.
+// Where a layer of the component binds a layout key, a third run comes in between (V-147 contract,
+// section 5): the component first takes the values of the mode of its place and lays out as an edit
+// of it does (`placedSource`), at every level, and the instance is expanded and laid out from that.
+// What is shown is that result, or the plain one where it is invalid.
+//
+// Last, the finished expansion takes the other variable values of the mode where the instance sits
+// (V-138 contract, B-X1, X2 and X6; `shown-modes.ts`). Nothing before that step depends on the mode
+// of a paint, so it alone runs again when only such a mode or variable changed.
 
 /** Scene nodes the instances of one page may add (section 4.1; provisional, M7-Q13). */
 export const MAX_EXPANDED_NODES = 100_000;
@@ -141,7 +152,8 @@ export type Expansion = Readonly<{
   size?: Size;
   /**
    * The component as the instance shows its root (V138-B-X2), only where that differs from the
-   * document's: a variable it is bound to has another value where the instance sits.
+   * document's: a variable it is bound to has another value where the instance sits, or one of its
+   * content gives it another size (V147-X1).
    */
   root?: SymbolNodeV8;
 }>;
@@ -191,8 +203,23 @@ type SourceState = Readonly<{
   parts: ReadonlyMap<string, number>;
   /** Whether an instance it reaches overrides below a nested instance (`reachesNested`). */
   reaching: boolean;
+  /** Whether it or a source its instances reach binds a layout key (V147-X1). */
+  bound: boolean;
   /** Scene nodes one instance of the source adds (section 4.1), nested ones included (V122-S4). */
   count: number;
+  /** Set where the nodes are not the document's but those of another mode (V147-X1). */
+  placed?: Readonly<{ unmeasured: boolean; generation: number | null }>;
+}>;
+
+/** What a source comes to in one mode (V147-X1). */
+type PlacedSource = Readonly<{
+  /** The source itself where no value differs, and null where the result is invalid. */
+  state: SourceState | null;
+  /** What it was made from: the values, and the unscaled levels of the instances that hug. */
+  values: string;
+  levels: ReadonlyMap<string, Level>;
+  /** As `Subtree.generation`. */
+  generation: number | null;
 }>;
 
 /**
@@ -291,10 +318,21 @@ type Level = Readonly<{
   deep: boolean;
   /** As `Subtree.generation`, for all its subtrees and nested levels. */
   generation: number | null;
+  /** The mode of the component's root it was made for, or null for the stored values (V147-X1). */
+  mode: string | null;
+  /** The instance with the sizes of its text overrides in that mode (V147-X5). */
+  texts: InstanceNodeV8;
+  /** Whether a value of the layout is not the stored one, here or at a level below. */
+  differs: boolean;
 }>;
 
 /** What readers of an instance are given (V124-L7), for the text layout generation it holds for. */
-type Shown = Readonly<{ result: ExpansionResult; generation: number | null }>;
+type Shown = Readonly<{
+  result: ExpansionResult;
+  generation: number | null;
+  /** Whether it is the plain result because the laid-out one is invalid. */
+  fallback: boolean;
+}>;
 
 type Entry = Readonly<{
   /** The plain expansion, which decides validity. */
@@ -331,6 +369,37 @@ export type ExpansionText = Readonly<{
 const NO_NESTED: ReadonlyMap<string, never> = new Map<string, never>();
 
 const PASS: CustomCheck = () => null;
+
+const NO_LEVELS: ReadonlyMap<string, Level> = new Map();
+
+/** The place modes of the content of a source, by the mode of its root. */
+const modesOfSource = new WeakMap<
+  SourceState,
+  Map<string, ReadonlyMap<string, string | undefined>>
+>();
+
+function sourceModes(source: SourceState, mode: string): ReadonlyMap<string, string | undefined> {
+  let byMode = modesOfSource.get(source);
+  if (byMode === undefined) {
+    byMode = new Map<string, ReadonlyMap<string, string | undefined>>();
+    modesOfSource.set(source, byMode);
+  }
+  let modes = byMode.get(mode);
+  if (modes === undefined) {
+    const objects = source.children.flatMap((child) => child.objects);
+    modes = contentModes(new Map(objects.map((node) => [node.id, node])), mode);
+    byMode.set(mode, modes);
+  }
+  return modes;
+}
+
+/** The nodes of `source`, itself included, as it holds them. */
+function nodesIn(source: SourceState): NodeAt {
+  return (id) =>
+    id === source.node.id
+      ? source.node
+      : source.nodeChild.get(id)?.objects.find((node) => node.id === id);
+}
 
 /** The node objects of the subtree of `id` in `document`, in pre-order. */
 function subtreeObjects(document: DocumentV8, id: string): NodeV8[] {
@@ -369,14 +438,21 @@ function sameStates(
   return a.size === b.size && [...a].every(([symbol, state]) => b.get(symbol) === state);
 }
 
-/** Whether the nested instances of `read` still reach the same sources in `levels` (V125-X8). */
+/**
+ * Whether the nested instances of `read` still reach the same sources in `levels` (V125-X8), and in
+ * a variable mode the same values at every level below them (V147-X3).
+ */
 function sameSources(
   read: ReadonlyMap<string, Level>,
   levels: ReadonlyMap<string, Level>,
 ): boolean {
-  for (const [id, { source, swapped }] of read) {
+  for (const [id, { source, swapped, mode, texts, nested }] of read) {
     const now = levels.get(id);
     if (now?.source !== source || !sameStates(now.swapped, swapped)) return false;
+    // The states of the stored values tell all below them.
+    if (mode === null && now.mode === null) continue;
+    if (!sameJson(now.texts.textOverrides, texts.textOverrides)) return false;
+    if (now.nested.size !== nested.size || !sameSources(nested, now.nested)) return false;
   }
   return true;
 }
@@ -660,6 +736,11 @@ export class ExpansionCache {
   private checked = new Map<string, SourceState>();
   private readonly sources = new Map<string, SourceState>();
   private readonly entries = new Map<string, Entry>();
+  /** Those of instances that show other values of layout keys than the stored ones (V147-X1). */
+  private readonly placedEntries = new Map<string, Entry>();
+  /** The sources in the modes they were asked for, by mode, and those looked at for `document`. */
+  private readonly placedSources = new WeakMap<SourceState, Map<string, PlacedSource>>();
+  private current = new Map<SourceState, Map<string, PlacedSource>>();
   private readonly measured = new WeakMap<Level, ContentLevels>();
   /**
    * The plain and the laid-out result of each instance in the modes of its place, the last ones
@@ -747,7 +828,8 @@ export class ExpansionCache {
     return {
       width: hugs.horizontal ? Math.max(1, layout.size.width) : width,
       height: hugs.vertical ? Math.max(1, layout.size.height) : height,
-      measured: layout.generation !== null,
+      // A text can have been measured in the component as its mode lays it out, too.
+      measured: layout.generation !== null || level.generation !== null,
       unmeasured: layout.unmeasured,
       failed: 'failed' in layout.nodes ? layout.nodes.failed : null,
     };
@@ -756,36 +838,95 @@ export class ExpansionCache {
   /**
    * The expansion of instance `id` in `document` as it is shown, or null when `id` is not an
    * instance: the laid-out result where something in it lays out again and that result is valid,
-   * else the plain one (V124-L7), in the variable modes of the place where it sits (V138-B-X1).
+   * else the plain one (V124-L7), in the variable modes of the place where it sits (V138-B-X1,
+   * V147-X1).
    */
   expand(document: DocumentV8, id: string): ExpansionResult | null {
     const entry = this.plain(document, id);
     if (entry === null) return null;
-    const result = this.laidOut(document, id, entry);
+    const result =
+      this.laidOutInPlace(document, id, entry) ??
+      this.laidOut(document, id, entry, this.entries, null).result;
     const slot = result === entry.result ? 'plain' : 'laid';
     return this.inPlace(document, id, result, slot)?.result ?? result;
   }
 
-  /** The laid-out or plain result that `expand` shows, with the values the component stores. */
-  private laidOut(document: DocumentV8, id: string, entry: Entry): ExpansionResult {
-    if (!entry.result.ok) return entry.result;
+  /**
+   * The result of instance `id` where a layout key has another value in its place than the stored
+   * one, laid out with that value, or the plain result of `entry` where it is invalid (V147-X1);
+   * null where every such value is the stored one.
+   */
+  private laidOutInPlace(document: DocumentV8, id: string, entry: Entry): ExpansionResult | null {
+    if (!entry.result.ok) return null;
+    const { instance, source } = entry.level;
+    const mode = this.boundMode(document, id, instance, source, entry.level.swapped);
+    let last = this.placedEntries.get(id);
+    if (mode !== null) {
+      this.generation = this.text?.generation() ?? 0;
+      const previous = last?.level ?? entry.level;
+      const level = this.level(document, previous, instance, source, 0, null, mode);
+      if (level.differs) {
+        if (last?.level !== level) {
+          last = { level, result: resultOf(level, id), shown: null, laid: last?.laid ?? null };
+          this.placedEntries.set(id, last);
+        }
+        if (!last.result.ok) return entry.result;
+        const shown = this.laidOut(document, id, last, this.placedEntries, mode);
+        return shown.fallback ? entry.result : shown.result;
+      }
+    }
+    if (last !== undefined) this.placedEntries.delete(id);
+    return null;
+  }
+
+  /**
+   * The mode of the root of `source` in the place of `instance`, with ID `id`, or null where no
+   * layout key is bound in what the instance reaches.
+   */
+  private boundMode(
+    document: DocumentV8,
+    id: string,
+    instance: InstanceNodeV8,
+    source: SourceState,
+    swapped: ReadonlyMap<string, SourceState>,
+  ): string | null {
+    if (document.variables === undefined) return null;
+    if (!source.bound && ![...swapped.values()].some(({ bound }) => bound)) return null;
+    return rootMode(instance, source.node, documentModes(document)(id)) ?? null;
+  }
+
+  /**
+   * The laid-out or plain result of `entry`, one of `entries`, without the values of paints. `mode`
+   * is the one the component's root has now; the plain level can have been made for another mode with
+   * the same values.
+   */
+  private laidOut(
+    document: DocumentV8,
+    id: string,
+    entry: Entry,
+    entries: Map<string, Entry>,
+    mode: string | null,
+  ): Shown {
+    if (!entry.result.ok) return { result: entry.result, generation: null, fallback: false };
     this.generation = this.text?.generation() ?? 0;
-    if (entry.shown !== null && this.holds(entry.shown)) return entry.shown.result;
+    if (entry.shown !== null && this.holds(entry.shown)) return entry.shown;
     const { pending, generation } = this.probe(entry.level);
     let holdsFor = generation;
     let laid: Entry['laid'] = null;
     let { result } = entry;
     if (pending) {
-      const { instance, source } = entry.level;
+      const { instance } = entry.level;
+      const source = this.source(document, instance.symbol)!;
       const last = this.sizings.get(id)?.laid ?? entry.laid?.level;
-      const level = this.level(document, last, instance, source, 0, entry.level);
+      const level = this.level(document, last, instance, source, 0, entry.level, mode);
       laid = entry.laid?.level === level ? entry.laid : { level, result: resultOf(level, id) };
       if (laid.result.ok) result = laid.result;
       else this.fallbacks += 1;
       holdsFor = generationOf([{ generation }, level]);
     }
-    this.entries.set(id, { ...entry, laid, shown: { result, generation: holdsFor } });
-    return result;
+    const shown = { result, generation: holdsFor, fallback: laid?.result.ok === false };
+    entries.set(id, { ...entry, laid, shown });
+    return shown;
   }
 
   /**
@@ -821,7 +962,8 @@ export class ExpansionCache {
    * axis on which it hugs in effect, its top left corner kept (V125-H2); the same object where that
    * is the size it has. The size it has there does not matter, nor whether the plain result at that
    * size is valid. `unmeasured` tells that a text in it was not measured for want of a layouter.
-   * Null when its laid-out content is invalid (V125-H6).
+   * Null when its laid-out content is invalid (V125-H6). The content is that of the mode of its
+   * place (V147-X2), or the stored one where that is invalid.
    */
   sized(
     document: DocumentV8,
@@ -830,13 +972,29 @@ export class ExpansionCache {
     this.use(document);
     const source = this.source(document, instance.symbol);
     if (source === null) return null;
-    const { id } = instance;
-    const own = source.node.frame;
-    const hugs = hugsInEffect(instance, source.node);
+    const swapped = this.swapped(document, instance);
+    const mode = this.boundMode(document, instance.id, instance, source, swapped);
+    const placed = mode === null ? null : this.sizedIn(document, instance, source, mode);
+    return placed ?? this.sizedIn(document, instance, source, null);
+  }
+
+  /** `sized` in the mode `mode` of the component's root, null for the stored values. */
+  private sizedIn(
+    document: DocumentV8,
+    instance: InstanceNodeV8,
+    source: SourceState,
+    mode: string | null,
+  ): Readonly<{ node: InstanceNodeV8; unmeasured: boolean }> | null {
     this.generation = this.text?.generation() ?? 0;
+    const shown = this.sourceIn(document, source, mode);
+    if (shown === null) return null;
+    const { id } = instance;
+    const own = shown.node.frame;
+    const hugs = hugsInEffect(instance, source.node);
     const start = withSize(instance, hugs, own);
     if (start === null) return null;
-    const level = this.level(document, this.sizings.get(id)?.level, start, source, 0, null, true);
+    const before = this.sizings.get(id)?.level;
+    const level = this.level(document, before, start, source, 0, null, mode, true);
     this.sizings.set(id, { level });
     if ('failed' in level.expansion) return null;
     const { pending, unmeasured } = this.probe(level);
@@ -846,7 +1004,7 @@ export class ExpansionCache {
     const node = withSize(instance, hugs, layout.size);
     if (node === null) return null;
     const last = this.entries.get(id)?.laid?.level;
-    const laid = this.level(document, last, node, source, 0, level);
+    const laid = this.level(document, last, node, source, 0, level, mode);
     if ('failed' in laid.expansion) return null;
     this.sizings.set(id, { level, laid });
     return { node, unmeasured: unmeasured || layout.unmeasured };
@@ -888,7 +1046,7 @@ export class ExpansionCache {
     const source = this.source(document, instance.symbol);
     if (source === null) return null;
     const entry = this.entries.get(id);
-    const level = this.level(document, entry?.level, instance, source, 0, null);
+    const level = this.level(document, entry?.level, instance, source, 0, null, null);
     if (entry?.level === level) return entry;
     const next = { level, result: resultOf(level, id), shown: null, laid: entry?.laid ?? null };
     this.entries.set(id, next);
@@ -901,12 +1059,13 @@ export class ExpansionCache {
    * own document and generation.
    */
   private measure(node: TextNodeV8): TextLayoutResult {
-    const { document, checked, generation } = this;
+    const { document, checked, current, generation } = this;
     try {
       return this.text!.layout(node);
     } finally {
       this.document = document;
       this.checked = checked;
+      this.current = current;
       this.generation = generation;
     }
   }
@@ -950,7 +1109,8 @@ export class ExpansionCache {
     const known = this.probes.get(level);
     if (known !== undefined && this.holds(known)) return known;
     const { source, instance, subtrees } = level;
-    const parts: Probe[] = [];
+    const parts: Probe[] =
+      source.placed === undefined ? [] : [{ pending: false, ...source.placed }];
     const roots = new Map<string, NodeV8>();
     for (const subtree of subtrees) {
       let nodes = subtree.applied;
@@ -964,7 +1124,7 @@ export class ExpansionCache {
     for (const inner of level.nested.values()) parts.push(this.probe(inner));
     let pending = parts.some((part) => part.pending);
     if (!pending && autoLayoutOf(source.node) !== null) {
-      const stored = (id: string) => source.nodeChild.get(id)?.objects[0];
+      const stored = nodesIn(source);
       const hugs = hugsInEffect(instance, source.node);
       const { frame } = instance;
       const own = source.node.frame;
@@ -1023,7 +1183,8 @@ export class ExpansionCache {
       objects.push(...nodes);
     }
     const tree = localTree(objects);
-    const storedAt = nodesOf(this.document!);
+    const storedAt =
+      level.source.placed === undefined ? nodesOf(this.document!) : nodesIn(level.source);
     const env = this.stepEnv(level, new Map());
     const root = layoutRoot(tree, symbol, size, hugs, storedAt, laidOut, env);
     if (root.pending) this.roots += 1;
@@ -1083,29 +1244,37 @@ export class ExpansionCache {
    *
    * With `unscaled` it is what `sized` starts from: every level at its source's size, whatever the
    * instances' own sizes are, so that no map of the plain result can fail.
+   *
+   * `stored` is the component as the document holds it, and `mode` the mode of its root, whose
+   * values of the layout keys the expansion then has at every level (V147-X1), or null for the
+   * stored values.
    */
   private level(
     document: DocumentV8,
     previous: Level | undefined,
     instance: InstanceNodeV8,
-    source: SourceState,
+    stored: SourceState,
     above: number,
     plain: Level | null,
+    mode: string | null,
     unscaled = false,
   ): Level {
     const swapped = this.swapped(document, instance);
     if (
       previous?.instance === instance &&
-      previous.source === source &&
       !previous.deep &&
       this.holds(previous) &&
-      sameStates(swapped, previous.swapped)
+      sameStates(swapped, previous.swapped) &&
+      this.shows(document, previous, stored, mode)
     ) {
       return previous;
     }
+    const placed = this.sourceIn(document, stored, mode);
+    const source = placed ?? stored;
+    const texts = this.textsIn(document, instance, stored, mode, previous?.texts);
     const nodeAt = nodesOf(document);
     const { sx, sy } = unscaled ? { sx: 1, sy: 1 } : scaleOf(instance, source.node);
-    const overrides = overridesByChild(instance, source, nodeAt);
+    const overrides = overridesByChild(texts, source, nodeAt);
     const mirror = unscaled ? null : mirrorOf(instance);
     // The reuse key is the scale and the mirror: under M7-Q4 (c) a subtree's copies are a pure
     // function of its nodes and those. If M7-Q4 ever switches to (a) (constraints), the key must
@@ -1126,11 +1295,11 @@ export class ExpansionCache {
     const laysOut = autoLayoutOf(source.node) !== null;
     const subtrees: Subtree[] = [];
     const nodes = new Map<string, NodeV8>();
-    let failed: string | null = null;
+    let failed: string | null = placed === null ? stored.node.id : null;
     let rootGeneration: number | null = null;
     let size: Size | null = null;
     const isRoot = plain !== null && laysOut;
-    if (isRoot) {
+    if (isRoot && failed === null) {
       const hugs = hugsInEffect(instance, source.node);
       const { layout } = this.rootLayout(plain, instance.frame, hugs);
       rootGeneration = layout.generation;
@@ -1139,7 +1308,7 @@ export class ExpansionCache {
       if ('failed' in copies) failed = copies.failed;
       else for (const node of copies) nodes.set(node.id, node);
     }
-    for (const [index, child] of isRoot ? [] : source.children.entries()) {
+    for (const [index, child] of isRoot || failed !== null ? [] : source.children.entries()) {
       const last = before.get(child);
       const own = overrides.get(child) ?? NO_OVERRIDES;
       // The step is kept while the sources it read are the same, and so is what is made of it.
@@ -1193,7 +1362,9 @@ export class ExpansionCache {
     const levels = new Map<string, Level>();
     const nested = new Map<string, Expansion>();
     let deep = false;
+    let differs = source.placed !== undefined || texts !== instance;
     if (failed === null && source.nested.size > 0) {
+      const modes = mode === null ? null : contentModes(nodes, mode);
       for (const node of nodes.values()) {
         if (node.type !== 'instance') continue;
         // Absent only for a source in a reference cycle or missing, which no valid document has.
@@ -1207,8 +1378,10 @@ export class ExpansionCache {
         const last = previous?.nested.get(node.id);
         // A valid plain expansion holds a level of each instance.
         const below = plain === null ? null : plain.nested.get(node.id)!;
-        const level = this.level(document, last, node, inner, above + 1, below, unscaled);
+        const at = modes && (rootMode(node, inner.node, modes.get(node.id)) ?? null);
+        const level = this.level(document, last, node, inner, above + 1, below, at, unscaled);
         levels.set(node.id, level);
+        differs ||= level.differs;
         deep = level.deep;
         if ('failed' in level.expansion) {
           failed = `${node.id}\u0000${level.expansion.failed}`;
@@ -1230,11 +1403,19 @@ export class ExpansionCache {
               nodes,
               nested: nested.size === 0 ? NO_NESTED : nested,
               ...(size === null ? {} : { size }),
+              ...(source.node === stored.node ? {} : { root: source.node }),
             }
           : { failed },
       ),
       deep,
-      generation: generationOf([{ generation: rootGeneration }, ...subtrees, ...levels.values()]),
+      generation: generationOf([
+        { generation: rootGeneration ?? source.placed?.generation ?? null },
+        ...subtrees,
+        ...levels.values(),
+      ]),
+      mode,
+      texts,
+      differs: differs || placed === null,
     };
     // The same content keeps its levels, as when an instance only moves (V122-X3).
     const levelsBefore = previous === undefined ? undefined : this.measured.get(previous);
@@ -1247,6 +1428,182 @@ export class ExpansionCache {
       this.measured.set(next, levelsBefore);
     }
     return next;
+  }
+
+  /**
+   * Whether `level`, of an instance of `stored`, holds the values of the layout keys that the mode
+   * `mode` of the component's root gives (V147-X1): the ones it was made from, at every level.
+   */
+  private shows(
+    document: DocumentV8,
+    level: Level,
+    stored: SourceState,
+    mode: string | null,
+  ): boolean {
+    if (mode === null && level.mode === null) return level.source === stored;
+    const { instance, texts, expansion, nested } = level;
+    // What stopped it can be a value that its source does not tell: one that leaves no valid source,
+    // or one of a nested instance that has no level.
+    if ('failed' in expansion) return false;
+    if (this.sourceIn(document, stored, mode) !== level.source) return false;
+    if (this.textsIn(document, instance, stored, mode, texts) !== texts) return false;
+    if (stored.nested.size === 0 && level.swapped.size === 0) return true;
+    const modes = mode === null ? null : contentModes(expansion.nodes, mode);
+    return [...nested].every(([id, inner]) => {
+      const component = this.source(document, inner.instance.symbol)!;
+      const at = modes && (rootMode(inner.instance, component.node, modes.get(id)) ?? null);
+      return this.shows(document, inner, component, at);
+    });
+  }
+
+  /**
+   * `instance` with the sizes that its text overrides have in the mode `mode` of the root of
+   * `source` (V147-X5), itself without a change; `last` where that is the same.
+   */
+  private textsIn(
+    document: DocumentV8,
+    instance: InstanceNodeV8,
+    source: SourceState,
+    mode: string | null,
+    last: InstanceNodeV8 | undefined,
+  ): InstanceNodeV8 {
+    if (mode === null || !source.bound) return instance;
+    const nodeAt = nodesIn(source);
+    let changed = false;
+    const entries = Object.entries(instance.textOverrides).map(([key, override]) => {
+      const node = nodeAt(key);
+      // As for the component's own values, only a binding that holds counts.
+      if (node === undefined || !holdsAtHome(document, node, 'fontSize')) {
+        return [key, override] as const;
+      }
+      const at = sourceModes(source, mode).get(key);
+      const runs = followedSizes(override.runs, node, document.variables, at);
+      if (runs === override.runs) return [key, override] as const;
+      changed = true;
+      return [key, { ...override, runs }] as const;
+    });
+    if (!changed) return instance;
+    const next = { ...instance, textOverrides: Object.fromEntries(entries) };
+    return last !== undefined && sameJson(next, last) ? last : next;
+  }
+
+  /**
+   * `source` with the values that the mode `mode` of its root gives its layout keys, laid out as an
+   * edit of the component lays it out (V147-X1); itself for null and where nothing differs, null
+   * where the result is invalid. The generation must have been read.
+   */
+  private sourceIn(
+    document: DocumentV8,
+    source: SourceState,
+    mode: string | null,
+  ): SourceState | null {
+    if (mode === null || !source.bound) return source;
+    let current = this.current.get(source);
+    const known = current?.get(mode);
+    if (known !== undefined && this.holds(known)) return known.state;
+    let kept = this.placedSources.get(source);
+    if (kept === undefined) {
+      kept = new Map<string, PlacedSource>();
+      this.placedSources.set(source, kept);
+    }
+    if (current === undefined) {
+      current = new Map<string, PlacedSource>();
+      this.current.set(source, current);
+    }
+    // Read again before it is made only in a reference cycle, which no valid document has.
+    current.set(mode, { state: null, values: '', levels: NO_LEVELS, generation: null });
+    const placed = this.placedSource(document, source, mode, kept.get(mode));
+    kept.set(mode, placed);
+    current.set(mode, placed);
+    return placed.state;
+  }
+
+  /** What `sourceIn` keeps; `last` is returned where it was made from the same. */
+  private placedSource(
+    document: DocumentV8,
+    source: SourceState,
+    mode: string,
+    last: PlacedSource | undefined,
+  ): PlacedSource {
+    const { node: symbol } = source;
+    const modes = sourceModes(source, mode);
+    const writes: LayoutWrites = new Map();
+    const objects = source.children.flatMap((child) => child.objects);
+    for (const node of [symbol, ...objects]) {
+      const at = node === symbol ? mode : modes.get(node.id)!;
+      for (const [key, value] of layoutValues(document, node, at, node === symbol)) {
+        if (isLayoutValue(value)) addWrite(writes, node.id, key, value);
+      }
+    }
+    // The instances that hug, at the sizes of their components: their content decides the size.
+    const levels = new Map<string, Level>();
+    let failed = false;
+    for (const node of source.children.flatMap((child) => child.instances)) {
+      const inner = source.nested.get(node.symbol);
+      if (inner === undefined) continue;
+      const hugs = hugsInEffect(node, inner.node);
+      if (!hugs.horizontal && !hugs.vertical) continue;
+      const at = rootMode(node, inner.node, modes.get(node.id)) ?? null;
+      const level = this.level(document, last?.levels.get(node.id), node, inner, 1, null, at, true);
+      levels.set(node.id, level);
+      failed ||= 'failed' in level.expansion;
+    }
+    const values = JSON.stringify([...writes]);
+    if (
+      last?.values === values &&
+      this.holds(last) &&
+      last.levels.size === levels.size &&
+      [...levels].every(([id, level]) => last.levels.get(id) === level)
+    ) {
+      return last;
+    }
+    const measuredBelow = generationOf([...levels.values()]);
+    const made = { values, levels, generation: measuredBelow };
+    if (writes.size === 0 && ![...levels.values()].some(({ differs }) => differs)) {
+      return { ...made, state: source };
+    }
+    if (failed) return { ...made, state: null };
+    let measured = false;
+    let unmeasured = false;
+    const sizeOf = (node: InstanceNodeV8): ContentSize => {
+      const size = this.contentSize(node, levels.get(node.id));
+      measured ||= size.measured;
+      unmeasured ||= size.unmeasured;
+      failed ||= size.failed !== null;
+      return size;
+    };
+    const resized = (node: InstanceNodeV8): InstanceNodeV8 => {
+      const { width, height } = sizeOf(node);
+      if (width === node.frame.width && height === node.frame.height) return node;
+      return { ...node, frame: anchoredResize(node.frame, node.rotation, width, height) };
+    };
+    const draft = new Draft(alone(document, source));
+    const nodeOf = (id: string) => draft.node(id) as InstanceNodeV8;
+    const sizes: LayoutSizes = {
+      wrote: () => {},
+      inline: (node) => resized(node).frame,
+      marked: () => new Set(levels.keys()),
+      steps: (ids) => [[...ids]],
+      measure: (ids) =>
+        ids
+          .map(nodeOf)
+          .filter((node) => resized(node) !== node)
+          .map(resized),
+      secondSteps: () => [],
+      stale: () => [],
+    };
+    const layout: TextLayouter = (node) => {
+      measured = true;
+      this.measures += 1;
+      return this.measure(node);
+    };
+    const text = this.text === undefined ? undefined : layout;
+    const invalid = draft.layOut(writes, sizes, this.check, text, () => (unmeasured = true));
+    const generation = measured ? this.generation : measuredBelow;
+    if (invalid !== null || failed) return { ...made, generation, state: null };
+    const before = last?.state?.placed === undefined ? undefined : last.state;
+    const state = withNodes(source, before, (id) => draft.node(id)!, { unmeasured, generation });
+    return { ...made, generation, state };
   }
 
   /** The states of the sources the overrides and property values of `instance` name (V122-K2). */
@@ -1394,9 +1751,12 @@ export class ExpansionCache {
     if (document === this.document) return;
     this.document = document;
     this.checked = new Map();
+    this.current = new Map();
     const holds = (id: string, type: NodeV8['type']) =>
       Object.hasOwn(document.nodes, id) && document.nodes[id]!.type === type;
-    for (const id of this.entries.keys()) if (!holds(id, 'instance')) this.entries.delete(id);
+    for (const entries of [this.entries, this.placedEntries]) {
+      for (const id of entries.keys()) if (!holds(id, 'instance')) entries.delete(id);
+    }
     for (const id of this.sizings.keys()) {
       const node = Object.hasOwn(document.nodes, id) ? document.nodes[id]! : undefined;
       const hugs = node?.type === 'instance' && Object.values(layoutSizingOf(node)).includes('hug');
@@ -1502,6 +1862,9 @@ export class ExpansionCache {
     let count = 0;
     const parts = new Map<string, number>();
     let reaching = [...nested.values()].some((inner) => inner.reaching);
+    const bound =
+      [...nested.values()].some((inner) => inner.bound) ||
+      [node, ...children.flatMap((child) => child.objects)].some(bindsLayout);
     for (const child of children) {
       for (const object of child.objects) nodeChild.set(object.id, child);
       own += child.count;
@@ -1521,11 +1884,69 @@ export class ExpansionCache {
       own,
       parts,
       reaching,
+      bound,
       count: Math.min(own + count, MAX_EXPANDED_NODES_TOTAL + 1),
     };
     this.sources.set(node.id, state);
     return state;
   }
+}
+
+/** A document of the nodes of `source` alone and of the components its instances show. */
+function alone(document: DocumentV8, source: SourceState): DocumentV8 {
+  const { node: symbol, children, nested } = source;
+  const nodes = [
+    ...[...nested.values()].map(({ node }) => node),
+    symbol,
+    ...children.flatMap((child) => child.objects),
+  ];
+  const { variables } = document;
+  return {
+    schemaVersion: 8,
+    id: document.id,
+    ...(variables === undefined ? {} : { variables }),
+    pages: [{ id: symbol.parent, name: '', children: [symbol.id] }],
+    nodes: Object.fromEntries(nodes.map((node) => [node.id, node])),
+  };
+}
+
+/**
+ * `source` with the nodes that `nodeAt` gives (V147-X1). The nodes of `source`, and of `last`, an
+ * earlier such state, are kept where they are equal, and so are their subtrees.
+ */
+function withNodes(
+  source: SourceState,
+  last: SourceState | undefined,
+  nodeAt: (id: string) => NodeV8,
+  placed: SourceState['placed'],
+): SourceState {
+  const kept = <T extends NodeV8>(stored: T, before: NodeV8 | undefined): T => {
+    const now = nodeAt(stored.id);
+    if (now === stored || sameJson(now, stored)) return stored;
+    return (before !== undefined && sameJson(now, before) ? before : deepFreeze(now)) as T;
+  };
+  const children = source.children.map((child, index): ChildState => {
+    const before = last?.children[index];
+    const objects = child.objects.map((node, i) => kept(node, before?.objects[i]));
+    if (sameObjects(objects, child.objects)) return child;
+    if (before !== undefined && sameObjects(objects, before.objects)) return before;
+    return {
+      ...child,
+      objects,
+      instances: objects.filter((node) => node.type === 'instance'),
+      referring: objects.filter(
+        (node) => 'propertyRefs' in node && node.propertyRefs !== undefined,
+      ),
+    };
+  });
+  const node = kept(source.node, last?.node);
+  if (node === source.node && children.every((child, i) => child === source.children[i])) {
+    return source;
+  }
+  const nodeChild = new Map(
+    children.flatMap((child) => child.objects.map(({ id }) => [id, child] as const)),
+  );
+  return { ...source, node, children, nodeChild, ...(placed === undefined ? {} : { placed }) };
 }
 
 /**
@@ -1616,8 +2037,8 @@ function placedExpansion(
   previous: Placed | undefined,
 ): Placed {
   const raw = result.expansion;
-  // A valid expansion has a component.
-  const source = document.nodes[instance.symbol] as SymbolNodeV8;
+  // A valid expansion has a component; with values of layout keys it holds its own (V147-X1).
+  const source = raw.root ?? (document.nodes[instance.symbol] as SymbolNodeV8);
   const mode = rootMode(instance, source, place);
   if (previous?.raw === raw && previous.variables === variables && previous.mode === mode) {
     return previous;
