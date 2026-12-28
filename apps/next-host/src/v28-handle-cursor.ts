@@ -44,7 +44,7 @@ export function handleCursorCss(cursor: HandleCursor | null): string | undefined
   const hit = cache.get(key);
   if (hit !== undefined) return hit;
   let css: string;
-  if (cursor.kind === 'resize') {
+  if (cursor.kind !== 'rotate') {
     // A horizontal double arrow, black with a white outline, turned to the handle direction.
     css = svgCursor(
       `<g transform="rotate(${angle} 12 12)">` +

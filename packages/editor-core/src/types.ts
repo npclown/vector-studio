@@ -293,6 +293,37 @@ export type ArcHandles = Readonly<{
   ratio: PagePoint;
 }>;
 
+/** A handle of `spacingHandles`: its point, and the area its value fills, both in page space. */
+export type SpacingHandle = Readonly<{ point: PagePoint; band: PageCorners }>;
+
+/**
+ * The spacing drag of the select tool (V148-H4): the padding side (0 to 3: top, right, bottom,
+ * left) or the space of the press, the sides the drag writes with the keys held now (empty for a
+ * gap), and the value the document holds for the dragged side or the gap.
+ */
+export type SpacingDrag = Readonly<{
+  kind: 'padding' | 'gap';
+  index: number;
+  sides: readonly number[];
+  value: number;
+}>;
+
+/**
+ * The `spacingHandles` query (V148-H4): the handles of the one selected auto-layout frame or
+ * component, for its four paddings (top, right, bottom, left) and for the spaces between
+ * neighbouring children. A space's `index` is the place of its first child among the children in
+ * the flow. A band's corners run from the top left clockwise in the frame's own axes.
+ */
+export type SpacingHandles = Readonly<{
+  id: string;
+  direction: AutoLayout['direction'];
+  gap: number;
+  padding: readonly (SpacingHandle & Readonly<{ value: number }>)[];
+  gaps: readonly (SpacingHandle & Readonly<{ index: number }>)[];
+  /** The spacing drag from its press to its end, else null. */
+  drag: SpacingDrag | null;
+}>;
+
 /** Which line a caret at a soft wrap is drawn on (MVP M6b contract, section 2). */
 export type TextAffinity = 'downstream' | 'upstream';
 
@@ -1541,6 +1572,13 @@ export type Query =
    */
   | Readonly<{ type: 'cornerHandles' }>
   /**
+   * The gap and padding handles of the selection (V-148 contract, V148-H1 to H4), or null: with
+   * another tool than `select`, without exactly one unlocked frame or component with auto layout
+   * selected, for one under 64 screen pixels on a side (except during a spacing drag), and in path
+   * edit, text edit, crop and gradient edit mode.
+   */
+  | Readonly<{ type: 'spacingHandles' }>
+  /**
    * The arc handles of the selection (V-131 contract, V131-H1), or null: with another tool than
    * `select`, without exactly one ellipse or arc selected, for one that is locked or hidden, itself
    * or by a layer around it, or under 64 screen pixels on a side, and in path edit, text edit, crop
@@ -1762,47 +1800,50 @@ export type QueryResult<Q extends Query> = Q extends { type: 'document' | 'commi
                                           ? GradientOverlay | null
                                           : Q extends { type: 'cornerHandles' }
                                             ? CornerHandles | null
-                                            : Q extends { type: 'arcHandles' }
-                                              ? ArcHandles | null
-                                              : Q extends { type: 'pathOverlay' }
-                                                ? PathEditOverlay | null
-                                                : Q extends { type: 'textLayout' }
-                                                  ? TextLayoutResult | null
-                                                  : Q extends { type: 'textEdit' }
-                                                    ? TextEditState | null
-                                                    : Q extends { type: 'textEditOverlay' }
-                                                      ? TextEditOverlay | null
-                                                      : Q extends { type: 'extensions' }
-                                                        ? readonly ExtensionSummary[]
-                                                        : Q extends { type: 'exportScene' }
-                                                          ? ExportScene | null
-                                                          : Q extends { type: 'exportSvg' }
-                                                            ? string | null
-                                                            : Q extends {
-                                                                  type: 'exportSvgOmissions';
-                                                                }
-                                                              ? readonly ExportOmission[]
+                                            : Q extends { type: 'spacingHandles' }
+                                              ? SpacingHandles | null
+                                              : Q extends { type: 'arcHandles' }
+                                                ? ArcHandles | null
+                                                : Q extends { type: 'pathOverlay' }
+                                                  ? PathEditOverlay | null
+                                                  : Q extends { type: 'textLayout' }
+                                                    ? TextLayoutResult | null
+                                                    : Q extends { type: 'textEdit' }
+                                                      ? TextEditState | null
+                                                      : Q extends { type: 'textEditOverlay' }
+                                                        ? TextEditOverlay | null
+                                                        : Q extends { type: 'extensions' }
+                                                          ? readonly ExtensionSummary[]
+                                                          : Q extends { type: 'exportScene' }
+                                                            ? ExportScene | null
+                                                            : Q extends { type: 'exportSvg' }
+                                                              ? string | null
                                                               : Q extends {
-                                                                    type:
-                                                                      'sampleColor' | 'pickedColor';
+                                                                    type: 'exportSvgOmissions';
                                                                   }
-                                                                ? Color | null
-                                                                : Q extends { type: 'distances' }
-                                                                  ? DistanceOverlay | null
-                                                                  : Q extends {
-                                                                        type: 'effectKinds';
-                                                                      }
-                                                                    ? readonly Effect['kind'][]
+                                                                ? readonly ExportOmission[]
+                                                                : Q extends {
+                                                                      type:
+                                                                        | 'sampleColor'
+                                                                        | 'pickedColor';
+                                                                    }
+                                                                  ? Color | null
+                                                                  : Q extends { type: 'distances' }
+                                                                    ? DistanceOverlay | null
                                                                     : Q extends {
-                                                                          type: 'instanceLayerAt';
+                                                                          type: 'effectKinds';
                                                                         }
-                                                                      ? string | null
+                                                                      ? readonly Effect['kind'][]
                                                                       : Q extends {
-                                                                            type: 'instanceLayerCorners';
+                                                                            type: 'instanceLayerAt';
                                                                           }
-                                                                        ? | readonly PagePoint[]
-                                                                          | null
-                                                                        : number;
+                                                                        ? string | null
+                                                                        : Q extends {
+                                                                              type: 'instanceLayerCorners';
+                                                                            }
+                                                                          ? | readonly PagePoint[]
+                                                                            | null
+                                                                          : number;
 
 export type DocumentChangeCause =
   'command' | 'gesture-update' | 'gesture-commit' | 'gesture-cancel' | 'undo' | 'redo' | 'load';
@@ -1838,6 +1879,8 @@ export type EditorEvent =
         | 'imageCrop'
         /** Gradient edit mode (V91-E1). */
         | 'gradientEdit'
+        /** The `drag` of the `spacingHandles` query (V148-H4). */
+        | 'spacing'
         /** The text layout port's generation changed (M6a contract, section 5). */
         | 'textLayout'
         /** Text edit mode and the text tool style (M6b contract, M6b-S1 and S2). */
