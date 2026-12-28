@@ -9,6 +9,7 @@ import { memo } from 'react';
 import { starUiExtension, studioStarUiExtension } from './m8-star-panel';
 import { faultPanelsQuery, testUiPanels } from './m8-test-panels';
 import { studioDebug, studioLayout } from './v25-layout';
+import { COLOUR_PICKER_CSS } from './v149-colour-picker-css';
 
 // MVP M8 contract, M8-N1, M8-N3 and M8-N5 (M8-U6): the right side of next-host's canvas row.
 //
@@ -64,6 +65,7 @@ export const CanvasSide = memo(function CanvasSide({
   if (bench) return <AppearancePanel />;
   return (
     <div data-testid="right-column" style={rightColumnStyle(height)}>
+      <style>{COLOUR_PICKER_CSS}</style>
       <LayerTree />
       <PropertyPanel />
       <EditorPanels />

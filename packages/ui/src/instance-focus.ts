@@ -196,15 +196,21 @@ function isField(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA';
 }
 
+/** Whether a key event's target is in an open dialog, such as a colour picker (V-149). */
+function inDialog(target: EventTarget | null): boolean {
+  const { closest } = (target ?? {}) as { closest?: Element['closest'] };
+  return closest !== undefined && closest.call(target, '[role="dialog"]') !== null;
+}
+
 /**
  * The window `keydown` listener of a standing focus: the first Escape clears only the focus. It
  * is consumed in the capture phase, before the canvas's keymap (exit scope, clear selection)
- * sees it; a text field, select or textarea keeps its own Escape.
+ * sees it; a text field, select, textarea or dialog keeps its own Escape.
  */
 export function focusKeyListener(editor: Editor): (event: KeyboardEvent) => void {
   const store = storeOf(editor);
   return (event) => {
-    if (event.key !== 'Escape' || isField(event.target)) return;
+    if (event.key !== 'Escape' || isField(event.target) || inDialog(event.target)) return;
     event.preventDefault();
     event.stopPropagation();
     store.set(null);

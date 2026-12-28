@@ -106,6 +106,7 @@ The studio calls them components everywhere (since 2026-12-28; [V-145 contract](
 ## Initial appearance model
 
 - Solid fill
+- Since 2026-12-29 ([V-149 contract](plans/viz-v149-colour-picker-contract.md)) every colour of the property and style panels opens the editor's own colour picker beside the panel: an area of saturation and brightness, a hue bar, the colour as Hex, RGB, HSL or HSB, the browser's screen eyedropper where it has one and the palette. It works with the keyboard alone, and a drag in it is one undo step, written on release.
 - One linear or radial gradient; since 2026-12-24 its start, end and stops can be dragged on the canvas ([V-91 contract](plans/viz-v91-gradient-handles-contract.md)). Since 2026-12-27 the gradient can also be angular (its colours run once clockwise around a centre) or a diamond, chosen in the panel and placed on the canvas, where the stops of an angular one are dragged around a ring; the exports draw both and an exported SVG brings them back when it is imported ([V-133 contract](plans/viz-v133-angular-diamond-gradients-contract.md))
 - Stroke color and width
 - Dash pattern

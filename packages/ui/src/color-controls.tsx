@@ -1,27 +1,13 @@
 import { useContext, useEffect, useRef, useState, type FocusEvent, type MouseEvent } from 'react';
 import { PANEL_SWATCHES } from './appearance-model.js';
-import { PlainFields } from './fields.js';
+import { useScreenPick } from './colour-picker.js';
+import { FieldOwner, PlainFields } from './fields.js';
 import { Icon } from './icons.js';
+import { useOpenPicker } from './picker-host.js';
+import { inTextEditFocus, type TextEditFocus } from './text-edit-focus.js';
 
 // V-25 colour controls, shared by the appearance panel's solid paints (slice 3) and the text
 // section's run colour (slice 5): the browser colour picker and the one-click swatches.
-
-/**
- * A text run control (M8-R4): it carries `data-text-edit-focus`, so moving focus to it from the
- * canvas keeps the text edit selection, and `onLeave` ends text edit mode when focus leaves it
- * for an element outside that target (as the run `TextField`s).
- */
-export type TextEditFocus = Readonly<{ onLeave: () => void }>;
-
-/** Whether focus moved to an element of the canvas's text edit focus target (M8-R4). */
-export function inTextEditFocus(node: EventTarget | null): boolean {
-  const element = node as { closest?: (selector: string) => unknown } | null;
-  return (
-    element !== null &&
-    typeof element.closest === 'function' &&
-    element.closest('[data-text-edit-focus]') != null
-  );
-}
 
 /**
  * The attributes of a button in the canvas's text edit focus target: a press keeps the canvas's
@@ -40,15 +26,109 @@ export const textEditButton = (onLeave: () => void) => ({
   },
 });
 
+type ColorWellProps = Readonly<{
+  label: string;
+  testId: string;
+  /** `#rrggbb`, or null without a single colour (mixed, none, a gradient or an image). */
+  value: string | null;
+  /**
+   * V149-P6: what the well writes to beside the panel's `FieldOwner` and the test ID, such as a
+   * style's ID or a fill's place among the fills. An open picker closes when it changes.
+   */
+  target?: string;
+  disabled?: boolean;
+  textEdit?: TextEditFocus;
+  /** Called before a picker opens and before each of its writes, to capture its target. */
+  onOpen?: () => void;
+  commit: (hex: string) => boolean;
+}>;
+
 /**
- * The browser's colour picker beside a hex field. It shows the colour live while the picker is
- * open but commits once, on the input's native `change` (the picker closes or the choice is
- * confirmed), so one pick is one command and one undo step (M4-Q13 (a): no live preview in the
- * document). Without a single colour it is covered by a line (V77-N2; the Appearance aside shows
- * black). A new document value drops the shown draft, but the pick itself (`pending`) still
- * commits when `change` comes.
+ * The square beside a colour field, which shows the colour and opens a picker, and the screen
+ * eyedropper button. The picker is the editor's own (V-149) except in the Appearance aside, which
+ * keeps the browser's.
  */
-export function ColorWell({
+export function ColorWell(props: ColorWellProps) {
+  const plain = useContext(PlainFields);
+  return (
+    <>
+      {plain ? <BrowserWell {...props} /> : <PickerWell {...props} />}
+      <ScreenPickButton {...props} />
+    </>
+  );
+}
+
+/** V149-P1: the button that opens the editor's own colour picker. */
+function PickerWell({
+  label,
+  testId,
+  value,
+  target = '',
+  disabled = false,
+  textEdit,
+  onOpen,
+  commit,
+}: ColorWellProps) {
+  const button = useRef<HTMLButtonElement>(null);
+  const owner = useContext(FieldOwner);
+  const { open, toggle } = useOpenPicker({
+    key: JSON.stringify([owner, testId, target]),
+    label,
+    testId,
+    value,
+    disabled,
+    textEdit,
+    button,
+    commit: (hex) => {
+      onOpen?.();
+      return commit(hex);
+    },
+  });
+  return (
+    <button
+      ref={button}
+      type="button"
+      className="vs-colour-well"
+      aria-label={label}
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      aria-description={value ?? 'No single colour'}
+      title={label}
+      data-testid={testId}
+      disabled={disabled}
+      onClick={toggle}
+      onBlur={(event: FocusEvent<HTMLButtonElement>) => {
+        if (textEdit !== undefined && !inTextEditFocus(event.relatedTarget)) textEdit.onLeave();
+      }}
+      data-text-edit-focus={textEdit === undefined ? undefined : ''}
+      style={{
+        position: 'relative',
+        flex: 'none',
+        boxSizing: 'border-box',
+        width: 28,
+        height: 24,
+        padding: 0,
+        // Dimmed as a whole, with its cover.
+        opacity: value === null && disabled ? 0.4 : 1,
+      }}
+    >
+      {value === null ? (
+        <span aria-hidden="true" data-testid={`${testId}-none`} style={COVER} />
+      ) : (
+        <span aria-hidden="true" style={{ ...WELL, background: value }} />
+      )}
+    </button>
+  );
+}
+
+/**
+ * The browser's colour picker. It shows the colour live while it is open but commits once, on the
+ * input's native `change` (the picker closes or the choice is confirmed), so one pick is one
+ * command and one undo step (M4-Q13 (a): no live preview in the document). Without a single colour
+ * it shows black. A new document value drops the shown draft, but the pick itself (`pending`)
+ * still commits when `change` comes.
+ */
+function BrowserWell({
   label,
   testId,
   value,
@@ -56,17 +136,7 @@ export function ColorWell({
   textEdit,
   onOpen,
   commit,
-}: {
-  label: string;
-  testId: string;
-  /** `#rrggbb`, or null without a single colour (mixed, none, a gradient or an image). */
-  value: string | null;
-  disabled?: boolean;
-  textEdit?: TextEditFocus;
-  /** Called as the picker takes focus or is clicked, before it opens, to capture its target. */
-  onOpen?: () => void;
-  commit: (hex: string) => boolean;
-}) {
+}: ColorWellProps) {
   const input = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<string | null>(null);
   const latest = useRef(commit);
@@ -118,45 +188,18 @@ export function ColorWell({
     setSource(value);
     setDraft(null);
   }
-  // V-39 contract, V39-U1: the browser's screen eyedropper where it has one (Chromium), found
-  // after mount so the server markup stays the same.
-  const [screenPicker, setScreenPicker] = useState(false);
-  useEffect(() => {
-    setScreenPicker(eyeDropperConstructor() !== null);
-  }, []);
-  const pickFromScreen = () => {
-    const EyeDropper = eyeDropperConstructor();
-    if (EyeDropper === null) return;
-    onOpen?.();
-    new EyeDropper()
-      .open()
-      .then((result) => {
-        const hex = result.sRGBHex.toLowerCase();
-        if (/^#[0-9a-f]{6}$/u.test(hex)) void latest.current(hex);
-      })
-      .catch(() => {
-        // Escape or a lost focus cancels the pick; nothing changes.
-      });
-  };
-  const plain = useContext(PlainFields);
-  const covered = !plain && value === null && draft === null;
-  const picker = (
+  return (
     <input
       ref={input}
       type="color"
       aria-label={label}
       data-testid={testId}
       title={label}
-      aria-description={covered ? 'No single colour' : undefined}
       disabled={disabled}
-      value={draft ?? value ?? (plain ? '#000000' : NO_COLOUR)}
+      value={draft ?? value ?? '#000000'}
       onChange={(event) => {
-        const hex = event.target.value;
-        // A cancel (Escape) sends the starting value again and no `change`: no pick, so the cover
-        // comes back.
-        const cancelled = !plain && value === null && hex === NO_COLOUR;
-        pending.current = cancelled ? null : hex;
-        setDraft(cancelled ? null : hex);
+        pending.current = event.target.value;
+        setDraft(event.target.value);
       }}
       onFocus={focus}
       onClick={click}
@@ -167,75 +210,64 @@ export function ColorWell({
       style={{ width: 28, height: 24, padding: 0, border: 'none', background: 'none' }}
     />
   );
-  // The wrapper is there with and without the cover, so the input keeps its element.
-  const well = plain ? (
-    picker
-  ) : (
-    // Dimmed as a whole: a see-through cover would let the input's own dark colour show.
-    <span
-      style={{
-        position: 'relative',
-        display: 'inline-flex',
-        flex: 'none',
-        opacity: covered && disabled ? 0.4 : 1,
-      }}
-    >
-      {picker}
-      {covered && <span aria-hidden="true" data-testid={`${testId}-none`} style={COVER} />}
-    </span>
-  );
-  // The well stays the fragment's first child, so React keeps its element (and the native
-  // `change` listener above) when the button appears after mount. A pick that resolves after
-  // the well unmounts still commits to the target `onOpen` captured.
-  if (!screenPicker) return well;
-  return (
-    <>
-      {well}
-      <button
-        type="button"
-        className="vs-icon-button"
-        aria-label={`${label}: pick from screen`}
-        title="Pick from screen"
-        data-testid={`${testId}-screen-pick`}
-        disabled={disabled}
-        onMouseDown={(event) => event.preventDefault()}
-        onClick={pickFromScreen}
-        onBlur={(event: FocusEvent<HTMLButtonElement>) => {
-          if (textEdit !== undefined && !inTextEditFocus(event.relatedTarget)) textEdit.onLeave();
-        }}
-        data-text-edit-focus={textEdit === undefined ? undefined : ''}
-        style={{ width: 24, height: 24, padding: 0 }}
-      >
-        <Icon name="eyedropper" />
-      </button>
-    </>
-  );
 }
 
 /**
- * The input's value under the cover: a colour input always has one. The browser confirms no pick
- * that ends on its starting value, so it is the grey next to black, not black (V77-N2).
+ * V39-U1: the browser's screen eyedropper, where it has one (Chromium). A pick that resolves after
+ * the well unmounts still commits to the target `onOpen` captured.
  */
-const NO_COLOUR = '#010101';
+function ScreenPickButton({
+  label,
+  testId,
+  disabled = false,
+  textEdit,
+  onOpen,
+  commit,
+}: ColorWellProps) {
+  const pick = useScreenPick();
+  const latest = useRef(commit);
+  useEffect(() => {
+    latest.current = commit;
+  });
+  if (pick === null) return null;
+  return (
+    <button
+      type="button"
+      className="vs-icon-button"
+      aria-label={`${label}: pick from screen`}
+      title="Pick from screen"
+      data-testid={`${testId}-screen-pick`}
+      disabled={disabled}
+      onMouseDown={(event) => event.preventDefault()}
+      onClick={() => {
+        onOpen?.();
+        pick((hex) => void latest.current(hex));
+      }}
+      onBlur={(event: FocusEvent<HTMLButtonElement>) => {
+        if (textEdit !== undefined && !inTextEditFocus(event.relatedTarget)) textEdit.onLeave();
+      }}
+      data-text-edit-focus={textEdit === undefined ? undefined : ''}
+      style={{ width: 24, height: 24, padding: 0 }}
+    >
+      <Icon name="eyedropper" />
+    </button>
+  );
+}
 
-/** V77-N2: the cover of a picker without a single colour, inside the input's own border. */
-const COVER = {
+/** The colour of a well, inside the button as the browser draws its own. */
+const WELL = {
   position: 'absolute',
   inset: '4px 2px',
   boxSizing: 'border-box',
   border: '1px solid #767676',
-  background:
-    'linear-gradient(to top right, transparent calc(50% - 1px), #767676 calc(50% - 1px), #767676 calc(50% + 1px), transparent calc(50% + 1px)), #fff',
-  pointerEvents: 'none',
 } as const;
 
-type EyeDropperLike = new () => { open(): Promise<{ sRGBHex: string }> };
-
-/** The browser's `EyeDropper` constructor, or null where there is none (or no window). */
-function eyeDropperConstructor(): EyeDropperLike | null {
-  const scope = globalThis as { EyeDropper?: unknown };
-  return typeof scope.EyeDropper === 'function' ? (scope.EyeDropper as EyeDropperLike) : null;
-}
+/** V77-N2: the cover of a well without a single colour. */
+const COVER = {
+  ...WELL,
+  background:
+    'linear-gradient(to top right, transparent calc(50% - 1px), #767676 calc(50% - 1px), #767676 calc(50% + 1px), transparent calc(50% + 1px)), #fff',
+} as const;
 
 /**
  * One-click colours (`PANEL_SWATCHES`): a click calls `pick` with the swatch's `#rrggbb`. A press

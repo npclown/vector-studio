@@ -31,6 +31,7 @@ import {
   TEXT_WEIGHT_NAMES,
   TEXT_WEIGHTS,
 } from './property-model.js';
+import { PickerHost } from './picker-host.js';
 import { BindingChip, BindMenu } from './style-controls.js';
 import {
   addEffectStyleCommand,
@@ -125,6 +126,7 @@ function ValueField({
       <ColorWell
         label={label}
         testId={`variable-${index}-value-${mode}`}
+        target={variable.id}
         value={colorHex(color)}
         commit={(hex) => {
           const next = parseHex(hex, color.a);
@@ -428,6 +430,14 @@ function GridStyleRow({
  * column when nothing is selected.
  */
 export function StylesPanel() {
+  return (
+    <PickerHost>
+      <LocalStyles />
+    </PickerHost>
+  );
+}
+
+function LocalStyles() {
   const execute = useEditorCommands();
   const document = useEditorSelector((snapshot) => snapshot.document);
   const textStyle = useEditorSelector((snapshot) => snapshot.textStyle);
@@ -475,6 +485,7 @@ export function StylesPanel() {
                 <ColorWell
                   label={`Style ${n} colour`}
                   testId={`style-${n}-colour`}
+                  target={style.id}
                   value={colorHex(style.paint)}
                   commit={(hex) => {
                     const paint = isGradient(style.paint) ? null : parseHex(hex, style.paint.a);

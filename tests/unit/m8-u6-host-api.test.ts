@@ -258,6 +258,10 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'CanvasContextMenuProps',
     // V-41 (canvas background and grid).
     'CanvasSection',
+    // V-149 (the colour picker).
+    'ColourChange',
+    'ColourPicker',
+    'ColourPickerProps',
     // V-98 (the command search).
     'CommandSearch',
     'CommandSearchProps',
