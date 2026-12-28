@@ -1,6 +1,6 @@
 # V-145 contract: one word for components, and the missing keys
 
-Status: ADOPTED 2026-12-28. Full tier (new keymap actions and a tool, a command that accepts more, user-visible words). Visualization-track item [V-145](d9-visualization-track.md#status-index), item 3 of the inventory of 2026-12-28 with the small gaps listed for it, picked by the coordinator. Figma is the model. The questions in section 7 take the recommended option (추천안 자동 채택 2026-12-28).
+Status: DONE 2026-12-28 (#756), adopted the same day; the hand checks of section 8 are open. Full tier (new keymap actions and a tool, a command that accepts more, user-visible words). Visualization-track item [V-145](d9-visualization-track.md#status-index), item 3 of the inventory of 2026-12-28 with the small gaps listed for it, picked by the coordinator. Figma is the model. The questions in section 7 take the recommended option (추천안 자동 채택 2026-12-28).
 
 It amends the default keymap of the [M2 contract](mvp-m2-interaction-contract.md) (section 7), `enterPathEdit` of the [M3 contract](mvp-m3-path-editing-contract.md) (section 4), and the names of [V-94](viz-v94-shortcuts-contract.md), [V-98](viz-v98-command-search-contract.md) and [V-117](viz-v117-menu-submenus-contract.md). No document format, dependency or renderer change. V-146 plans the order of the property panel; this item changes words there only.
 
