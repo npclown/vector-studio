@@ -170,6 +170,7 @@ export type {
   VariableAlias,
   VariableMode,
   VariableSet,
+  VariableValue,
 } from '@vector-studio/model';
 export type {
   CameraApplyResult,

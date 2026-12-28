@@ -14,6 +14,8 @@ Amended 2026-12-28 by [V-138](viz-v138-variable-aliases-frame-modes-grid-styles-
 
 Amended 2026-12-28 by [V-147](viz-v147-variables-sizes-text-contract.md), unit U1: a copied style carries no binding of a gap, padding, size or font size; the font size travels as a value or through a text style, and pasting it ends the target's own `fontSize` binding (S6).
 
+Amended 2026-12-28 by [V-147](viz-v147-variables-sizes-text-contract.md), unit U2: nor does it carry a binding of the words or the visibility (S6).
+
 ## 1. What a user can do
 
 - Select one layer and choose **Copy style** in the right click menu, or press Ctrl+Alt+C (⌥⌘C on a Mac).

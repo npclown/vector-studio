@@ -46,6 +46,7 @@ import {
   nextModeName,
   nextStyleName,
   nextVariableName,
+  plainText,
   paintCss,
   tablesOfDocument,
   typographyText,
@@ -77,6 +78,14 @@ function ValueCell({
   const { variable, mode, modeIndex, index, run } = cell;
   const state = linkState(tables, variable, mode);
   const testId = `variable-${index}-link-${mode}`;
+  // Read-only until V-147's U4.
+  if (variable.type === 'string' || variable.type === 'boolean') {
+    return state.state === 'none' ? (
+      <ValueField {...cell} />
+    ) : (
+      <BindingChip testId={testId} state={state} />
+    );
+  }
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
       {state.state === 'none' ? (
@@ -101,7 +110,7 @@ function ValueCell({
   );
 }
 
-/** The value control of one variable in one mode: a colour well or a number field. */
+/** The value of one variable in one mode: a colour well, a number field or plain text. */
 function ValueField({
   variable,
   mode,
@@ -133,6 +142,13 @@ function ValueField({
           return next !== null && set(next);
         }}
       />
+    );
+  }
+  if (variable.type !== 'number') {
+    return (
+      <span data-testid={`variable-${index}-value-${mode}`} style={{ overflowWrap: 'anywhere' }}>
+        {plainText(value as string | boolean)}
+      </span>
     );
   }
   return (

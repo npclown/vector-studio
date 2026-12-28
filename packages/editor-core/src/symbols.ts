@@ -305,7 +305,8 @@ function detachedBindings(
   const out: Partial<Record<BindingKey, BindingRef>> = {};
   for (const key of BINDING_KEYS) {
     // V88-E5: an instance with effects of its own does not draw its source's style.
-    const own = key === 'effectStyle' && instance.effects.length > 0;
+    // V147-S2: an instance's visibility is its own.
+    const own = key === 'visible' || (key === 'effectStyle' && instance.effects.length > 0);
     const ref = instance.bindings?.[key] ?? (own ? undefined : source.bindings?.[key]);
     if (ref !== undefined) out[key] = ref;
   }

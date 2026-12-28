@@ -16,6 +16,7 @@ import {
   bindingKeyAllowed,
   bindingTarget,
   isVariableAlias,
+  variableFailure,
   variableOutcomes,
   type BindingTables,
   MAX_EFFECT_STYLES,
@@ -1717,8 +1718,7 @@ function readPropertyValues(value: unknown, path: Path): Record<string, Property
         const entry = value[key];
         if (typeof entry === 'boolean') return [key, entry];
         if (typeof entry === 'string') {
-          if (entry.length > MAX_TEXT_LENGTH || !isValidRunText(entry)) invalid(at);
-          return [key, entry];
+          return [key, readWords(entry, at)];
         }
         const record = readRecord(entry, ['symbol'], at);
         return [key, { symbol: readIdV2(record.symbol, [...at, 'symbol']) }];
@@ -2540,7 +2540,7 @@ export function validateStyleGrids(
   }
 }
 
-const VARIABLE_TYPES: readonly Variable['type'][] = ['color', 'number'];
+const VARIABLE_TYPES: readonly Variable['type'][] = ['color', 'number', 'string', 'boolean'];
 
 /**
  * V39-S2: exactly `modes, mode, items`; 1 to 16 modes (`id, name`), 1 to 1,000 variables (`id,
@@ -2587,26 +2587,35 @@ function readVariables(value: unknown, path: Path): VariableSet {
     if (keys.length !== modeIds.length || modeIds.some((key) => !Object.hasOwn(values, key))) {
       invalid(valuesPath);
     }
-    if (type === 'color') {
-      const read = Object.fromEntries(
-        keys.map((key) => [
-          key,
-          readAlias(values[key], [...valuesPath, key]) ??
-            readColor(values[key], [...valuesPath, key]),
-        ]),
+    const read = <T>(own: (value: unknown, path: Path) => T): Record<string, T | VariableAlias> =>
+      Object.fromEntries(
+        keys.map((key) => {
+          const at = [...valuesPath, key];
+          return [key, readAlias(values[key], at) ?? own(values[key], at)];
+        }),
       );
-      return { id, name, type, values: read };
+    switch (type) {
+      case 'color':
+        return { id, name, type, values: read(readColor) };
+      case 'number':
+        return { id, name, type, values: read((own, at) => readNumber(own, at)) };
+      case 'string':
+        return { id, name, type, values: read(readWords) };
+      case 'boolean':
+        return { id, name, type, values: read(readBoolean) };
     }
-    const read = Object.fromEntries(
-      keys.map((key) => [
-        key,
-        readAlias(values[key], [...valuesPath, key]) ??
-          readNumber(values[key], [...valuesPath, key]),
-      ]),
-    );
-    return { id, name, type, values: read };
   });
   return { modes, mode, items };
+}
+
+/** V147-S1: a string that a text layer may hold as its whole text. */
+export function isTextValue(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= MAX_TEXT_LENGTH && isValidRunText(value);
+}
+
+function readWords(value: unknown, path: Path): string {
+  if (!isTextValue(value)) invalid(path);
+  return value;
 }
 
 /** V138-A-S1: an object with `alias` is exactly `{ alias }` with a valid ID; null without it. */
@@ -2629,7 +2638,8 @@ function checkAliases(set: VariableSet): void {
       const path = ['variables', 'items', index, 'values', mode];
       const target = types.get(value.alias);
       if (target === undefined) throw new Failure('document.dangling-reference', path);
-      if (target !== type || variableOutcomes(set, mode).get(id) === 'loop') invalid(path);
+      const loops = variableFailure(variableOutcomes(set, mode).get(id)!) === 'loop';
+      if (target !== type || loops) invalid(path);
     }
   });
 }
