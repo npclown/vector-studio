@@ -1,5 +1,7 @@
 # V-88 contract: effect styles, and updating a style from the selection
 
+Amended 2026-12-28 by [V-138](viz-v138-variable-aliases-frame-modes-grid-styles-contract.md), part C: grid styles, a table that follows these rules. `gridStyles` stands between `effectStyles` and `variables`, in the document and in the order of IDs, and `gridStyle` is the last binding key (S2 to S4).
+
 Status: ADOPTED 2026-12-24 (r2), Full tier (an optional document field, a binding key, commands, product behavior). Visualization-track item [V-88](d9-visualization-track.md#status-index). It takes the two follow-ups of the [V-81 contract](viz-v81-text-styles-contract.md) ("V-81" below): effect styles (V81-Q7) and "update style from this text" (its section 6). The user asked on 2026-12-24 that new work keep starting that day with recommended options and no approval step ("사용자 승인을 기다리지 말고, 추천사항으로 진행하고 추천사항으로 진행한건 따로 정리해줘. 오늘 25일 되기 전까지는 일을 하다면 새로운 일을 계속 진행해."). Questions V88-Q1 to Q7 (section 7) take the recommended option.
 
 An effect style is a fourth table beside colour styles, text styles and variables, and applying one is a [V-39](viz-v39-styles-variables-contract.md) binding. Every V-39 rule holds for it unless this contract says otherwise. A bound layer keeps its concrete `effects`, so the projector, renderer and exports do not change.

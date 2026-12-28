@@ -55,6 +55,7 @@ Linux container, no GPU, Node 24.22.1, on main 3c8cf1b9.
 | `pnpm run test:unit` | A11, A12, A15 | 10,745 passed, 20 skipped; new: `v138-grid-styles.test.ts` (17) and `v138-grid-styles-ui.test.ts` (6), and the three commands in the random sequences of `v131-shape-random.test.ts` |
 | `pnpm run format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | A15 | passed |
 | `pnpm test:v39-styles`, headless project | A12 (the open menu, the fields under "Edit"), A13, and the V-39, V-81, V-88 and U1 suites | 10 passed |
+| Headed Chrome and Edge on the main PC: `test:v39-styles`, `test:v38-rulers`, `test:m8-next-host` | A13, A15 | NOT RUN yet: the container has neither a GPU nor the two browsers |
 
 The overlay that draws layout grids is SVG over the canvas, so the headless project counts the columns too.
 

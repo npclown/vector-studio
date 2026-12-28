@@ -40,6 +40,7 @@ const COLUMNS: LayoutGrid = {
   visible: true,
 };
 const ROWS: LayoutGrid = { ...COLUMNS, type: 'rows', count: 3, visible: false };
+const TEXT = { family: 'Inter', size: 10, letterSpacing: 0, lineHeight: 1.2 } as const;
 const LOOK: readonly LayoutGrid[] = [COLUMNS, GRID];
 
 let held: ToolApi | null = null;
@@ -213,14 +214,17 @@ describe('V138-A11 the document', () => {
       kind: 'number',
       value: 1,
     })[0]!;
+    const mode = ok(target, { type: 'addVariableMode', name: 'Dark' })[0]!;
+    const text = ok(target, { type: 'createTextStyle', name: 'T', style: TEXT })[0]!;
     const document = doc(target);
     const add = (entry: string) =>
       failure({ ...document, gridStyles: [...document.gridStyles!, { ...good, id: entry }] });
     expect(add('s1')).toBeNull();
-    for (const taken of [id, document.pages[0]!.id, color, effect, styleId]) {
+    for (const taken of [id, document.pages[0]!.id, color, text, effect, styleId]) {
       expect(add(taken)).toBe('document.duplicate-id /gridStyles/1/id');
     }
     // The variables claim theirs after the grid styles.
+    expect(add(mode)).toBe('document.duplicate-id /variables/modes/1/id');
     expect(add(variable)).toBe('document.duplicate-id /variables/items/0/id');
   });
 
@@ -420,6 +424,10 @@ describe('V138-A11 the commands', () => {
     expect(refused(target, { type: 'createGridStyle', name: 'S', grids: [GRID] })).toBe(
       'editor.table-limit',
     );
+    // A bad list is named first.
+    expect(refused(target, { type: 'createGridStyle', name: 'S', grids: [] })).toBe(
+      'editor.invalid-command /grids',
+    );
   });
 
   it('changes every frame and component that uses the style, on every page, and undoes it', () => {
@@ -545,6 +553,27 @@ describe('V138-A11 copies', () => {
       expect(refOf(target, id)).toEqual({ style });
       expect(grids(target, id)).toEqual(LOOK);
     }
+  });
+
+  it('a bound frame inside a component keeps its binding when an instance is detached', () => {
+    const target = editor();
+    const inner = frame(target);
+    const style = makeStyle(target);
+    ok(target, bindCommand([inner], style));
+    // Two layers, since a single frame would become the component itself.
+    const layers = [inner, rect(target, 120)];
+    const source = ok(target, { type: 'createSymbol', ids: layers })[0]!;
+    const instance = ok(target, { type: 'createInstance', symbol: source, frame: box(300) })[0]!;
+    const before = doc(target).nodes;
+    step(target, { type: 'detachInstances', ids: [instance] });
+    const copies = Object.keys(doc(target).nodes).filter(
+      (id) => before[id] === undefined && refOf(target, id) !== undefined,
+    );
+    expect(copies).toHaveLength(1);
+    expect(refOf(target, copies[0]!)).toEqual({ style });
+    expect(grids(target, copies[0]!)).toEqual(LOOK);
+    ok(target, { type: 'updateGridStyle', id: style, grids: [ROWS] });
+    for (const id of [inner, copies[0]!]) expect(grids(target, id)).toEqual([ROWS]);
   });
 
   it('copy style carries neither the grids nor the binding', () => {
