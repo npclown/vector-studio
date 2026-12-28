@@ -274,7 +274,7 @@ describe('V148-A02 the press', () => {
     const from = paddingPoint(target, 3);
     send(target, 'pointerdown', from);
     send(target, 'pointermove', from, alt);
-    expect([...spacing(target)!.drag!.sides].sort()).toEqual([1, 3]);
+    expect(spacing(target)!.drag!.sides).toEqual([1, 3]);
     send(target, 'pointerup', from);
     expect(depth(target)).toBe(0);
   });
@@ -285,6 +285,8 @@ describe('V148-A02 the press', () => {
     send(target, 'pointerdown', from);
     send(target, 'pointermove', plus(from, 10, 0));
     expect(gapOf(target)).toBe(50);
+    send(target, 'pointermove', plus(from, 0.6, 0));
+    expect(gapOf(target)).toBe(41);
     send(target, 'pointermove', plus(from, 0.4, 0));
     expect(doc(target)).toBe(committed(target));
     send(target, 'pointerup', from);
