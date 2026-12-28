@@ -424,10 +424,19 @@ const STUDIO_CSS = `
 .vs-path-debug textarea { width: 100%; box-sizing: border-box; font: 11px/1.3 ui-monospace, monospace; resize: vertical; }
 .vs-heading { margin: 0; padding: 10px 12px 6px; font-weight: 600; }
 .vs-pages { border-bottom: 1px solid var(--vs-border); padding-bottom: 6px; max-height: 40%; overflow-y: auto; }
-.vs-pages [role='group'][aria-label='pages'] { flex-direction: column; align-items: stretch; gap: 0 !important; padding: 0 4px !important; }
+/* The list, then the icon buttons side by side (V-146), then a refusal. */
+.vs-pages [role='group'][aria-label='pages'] { flex-wrap: wrap; gap: 0 !important; padding: 0 4px !important; }
+.vs-pages [role='group'][aria-label='pages'] > :not(button) { flex: 0 0 100%; min-width: 0; }
 .vs-pages nav { flex-direction: column; gap: 0 !important; }
 .vs-pages nav button { text-align: left; padding: 4px 8px; }
-.vs-pages [role='group'][aria-label='pages'] > button { text-align: left; color: var(--vs-muted); }
+.vs-pages [role='group'][aria-label='pages'] > button, .vs-layers [role='toolbar'][aria-label='arrange'] button {
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+.vs-pages [role='group'][aria-label='pages'] > button:not(:disabled), .vs-layers [role='toolbar'][aria-label='arrange'] button:not(:disabled) { color: var(--vs-muted); }
 .vs-artboards { border-bottom: 1px solid var(--vs-border); padding-bottom: 6px; max-height: 30%; overflow-y: auto; }
 .vs-artboard-list { list-style: none; margin: 0; padding: 0 4px; }
 .vs-artboard-list button, .vs-presets button { display: flex; width: 100%; justify-content: space-between; gap: 8px; text-align: left; padding: 4px 8px; }
@@ -457,7 +466,6 @@ const STUDIO_CSS = `
 .vs-layers { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .vs-layers > [data-testid='layers'] { flex: 1; min-height: 0; }
 .vs-layers [role='toolbar'][aria-label='arrange'] { padding: 0 8px 4px; gap: 2px !important; flex-wrap: wrap; }
-.vs-layers [role='toolbar'][aria-label='arrange'] button { color: var(--vs-muted); }
 .vs-layers [role='search'] { padding: 0 8px 4px; gap: 2px !important; align-items: center; }
 .vs-layers [data-testid='layer-search-count'] { padding: 0 8px 4px; color: var(--vs-muted); font-size: 11px; }
 .vs-layers li { align-items: center; gap: 4px !important; padding-right: 4px; }
@@ -492,14 +500,6 @@ const STUDIO_CSS = `
 .vs-layers li:focus-within > button[data-layer-flag],
 .vs-layers li > button[data-layer-flag][data-active='true'] { opacity: 1; }
 .vs-layers li > button[data-layer-flag]:hover { color: inherit; }
-.vs-layers [data-layer-flag-text] {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-}
 .vs-layers li > input { flex: 1; width: auto !important; }
 
 .vs-right [data-testid='appearance-panel'] > p, .vs-right [data-testid='appearance-error'] { padding: 12px; color: var(--vs-muted); margin: 0; }

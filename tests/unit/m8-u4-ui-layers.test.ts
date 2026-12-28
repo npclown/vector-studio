@@ -532,10 +532,10 @@ describe('M8-A10 PageList and LayerTree markup (M8-L2 to L4)', () => {
     expect(html).toContain('<span>component</span>');
     // The hidden symbol is dimmed and offers "show".
     expect(html).toMatch(
-      new RegExp(`data-testid="layer-visible-${s}"[^>]*>.*?show</span></button>`, 'u'),
+      new RegExp(`data-testid="layer-visible-${s}"[^>]* aria-label="show"`, 'u'),
     );
     expect(html).toMatch(
-      new RegExp(`data-testid="layer-visible-${g}"[^>]*>.*?hide</span></button>`, 'u'),
+      new RegExp(`data-testid="layer-visible-${g}"[^>]* aria-label="hide"`, 'u'),
     );
     expect(html).toContain('opacity:0.5');
     expect(html).not.toContain('layers-refusal');

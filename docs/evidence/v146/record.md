@@ -102,3 +102,25 @@ Result: 416 of 420 passed. The other four are `m6b-next-host.spec.ts:489` and `:
 | Frame with auto layout | 1,200 | 0.890 |
 
 A7 in both browsers: 0.722 for the rectangle (limit 0.75) and 0.745 for the text (limit 0.80).
+
+## U5 (list icons), cloud, 2026-12-29 KST
+
+Linux container, no GPU, Node 24.22.1, base main d0883f7b. U3 runs beside it in its own pull request; the two share no rows.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `v146-list-icons.test.ts` (9 tests) | A12: icon and no text, names, tooltips, seven different drawings, the eye follows the state | passed; fails at the base |
+| `pnpm test:v146-panel-layout`, headless, overlay and classic scrollbar | A12 in both layouts: names, tooltips, icons inside their buttons, the clicks' results, three Tab stops a row | 16 passed |
+| `pnpm run test:unit`; `format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | all units | 11,403 passed, 20 skipped; passed |
+| `m8-next-host`, `v20-count`, `v55-duplicate-page`, `v97-page-reorder`, `v58-rename-pages`, `v48-layer-drag` (section 8), headless | section 8 | passed |
+| 20 more suites that use the left column, headless: `v96`, `v101`, `v106`, `v66`, `v99`, `v124`, `v98`, `v51`, `v129`, `e41-studio`, `v57`, `v68`, `v122` (two), `v94`, `v131`, `v104`, `v102`, `v145`, `v62` | no regression | passed |
+
+`v20-count` ran with its browser path pointed at this container's Chromium. `v21-count` and `m1-next-host` have no project that starts here: NOT RUN.
+
+Boxes measured before and after, 1,280 × 900: in the M8 layout the page row (21 px), the reorder row (21), a layer row (37), the layer tree (240) and the canvas origin are the same; in the studio a layer row is the same (22.8), the page buttons take 24 px in place of 68.4 and the reorder buttons 24 in place of 22.8, so the layer list starts 43 px higher.
+
+![The lists before and after, studio on the left, M8 layout on the right](u5-before-after.png)
+
+Tests changed, by section 8's rule: `m8-next-host.spec.ts`, `v20-render-count.spec.ts` and `m8-u4-ui-layers.test.ts` read "hide" and "show" from the accessible name in place of the text. The other tests of section 8's U5 rows are unchanged.
+
+Hand check 3 of section 8 matches the screen as written.
