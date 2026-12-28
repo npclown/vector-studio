@@ -327,7 +327,7 @@ function expectSoundUpdate(target: Editor, what: string): void {
   if (!again.ok) throw new Error(`${what}: update ${again.code} ${again.path}`);
 }
 
-/** A random tree of plain and auto-layout frames, groups, rectangles and texts with bound keys. */
+/** A random tree of plain and auto-layout frames, rectangles and texts with bound keys. */
 function randomTree(next: () => number): Loose[] {
   const pick = <T>(list: readonly T[]): T => list[Math.floor(next() * list.length)]!;
   const whole = (low: number, high: number) => Math.round(low + next() * (high - low));
@@ -387,12 +387,13 @@ function randomTree(next: () => number): Loose[] {
   });
 }
 
+/** In `other` only `b` changes. */
 const PAIR = {
-  modes: ['compact', 'comfy', 'wide'].map((id) => ({ id, name: id })),
+  modes: ['compact', 'comfy', 'wide', 'other'].map((id) => ({ id, name: id })),
   mode: 'compact',
   items: [
-    { ...numberOf('a', 40, 80), values: { compact: 40, comfy: 80, wide: 3 } },
-    { ...numberOf('b', 12, 30), values: { compact: 12, comfy: 30, wide: 12 } },
+    { ...numberOf('a', 40, 80), values: { compact: 40, comfy: 80, wide: 3, other: 40 } },
+    { ...numberOf('b', 12, 30), values: { compact: 12, comfy: 30, wide: 12, other: 55 } },
   ],
 };
 
@@ -430,9 +431,9 @@ describe('V147-A03 random gestures (E2)', () => {
         const item = pick(['a', 'b']);
         const command = () =>
           (type === 'setVariableMode'
-            ? { type, id: pick(['compact', 'comfy', 'wide']) }
+            ? { type, id: pick(['compact', 'comfy', 'wide', 'other']) }
             : type === 'setNodeVariableMode'
-              ? { type, ids: [holder], mode: pick([null, 'comfy', 'wide']) }
+              ? { type, ids: [holder], mode: pick([null, 'comfy', 'wide', 'other']) }
               : { type, id: item, values: { compact: pick([1, 20, 55, 90]) } }) as DocumentCommand;
         const commands = Array.from({ length: 2 + Math.floor(next() * 3) }, command);
         const play = (list: readonly DocumentCommand[]) => {

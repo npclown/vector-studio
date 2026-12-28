@@ -609,6 +609,102 @@ describe('V147-A03 gestures', () => {
     gesture.commit();
   });
 
+  /** Three modes: 40, 80, 3 for `a`; 12, 30, 20 for `b`; 40, 3, 40 and 40, 80, 20 for a frame. */
+  const THREE = {
+    modes: ['compact', 'comfy', 'wide'].map((id) => ({ id, name: id })),
+    mode: 'compact',
+    items: [
+      { ...numberOf('a', 0, 0), values: { compact: 40, comfy: 80, wide: 3 } },
+      { ...numberOf('b', 0, 0), values: { compact: 12, comfy: 30, wide: 12 } },
+      { ...numberOf('c', 0, 0), values: { compact: 12, comfy: 55, wide: 20 } },
+      { ...numberOf('w', 0, 0), values: { compact: 40, comfy: 3, wide: 40 } },
+      { ...numberOf('h', 0, 0), values: { compact: 40, comfy: 80, wide: 20 } },
+    ],
+  };
+  const free = { layoutPosition: 'absolute' };
+  it.each<[string, Loose[], string[]]>([
+    [
+      'a bound frame in another, the inner one sized first',
+      [
+        frame('o', 'p1', box(0, 0, 40, 100), ['i'], bound({ width: 'w' })),
+        frame('i', 'o', box(0, 0, 40, 40), ['r'], { ...at('startEnd'), ...bound({ height: 'h' }) }),
+        rect('r', 'i', box(5, 5, 30, 30), at('startEnd', 'startEnd')),
+      ],
+      ['wide', 'comfy', 'compact'],
+    ],
+    [
+      'a layer in a bound absolute frame whose gap changed alone',
+      [
+        frame('o', 'p1', box(0, 0, 12, 40), ['i'], {
+          autoLayout: autoLayout({ direction: 'vertical', gap: 12, padding: [0, 0, 0, 40] }),
+          ...bound({ width: 'b', gap: 'b', paddingLeft: 'a' }),
+        }),
+        frame('i', 'o', box(43, 2, 78, 12), ['r'], {
+          ...free,
+          ...at('start', 'center'),
+          ...bound({ height: 'b' }),
+        }),
+        frame('r', 'i', box(42, 39, 12, 63), [], {
+          autoLayout: autoLayout({ direction: 'vertical', gap: 40 }),
+          ...at('start', 'center'),
+          ...bound({ gap: 'a', width: 'b' }),
+        }),
+      ],
+      ['comfy', 'compact', 'wide', 'comfy'],
+    ],
+    [
+      'a stretched absolute text with a bound font size',
+      [
+        frame('o', 'p1', box(0, 0, 12, 50), ['i'], {
+          autoLayout: autoLayout(),
+          ...bound({ width: 'c' }),
+        }),
+        text('i', 'o', box(0, 0, 18, 12), 'abc', {
+          runs: [{ text: 'abc', family: 'Inter', size: 12, color: black }],
+          ...free,
+          ...at('startEnd'),
+          ...bound({ fontSize: 'c' }),
+        }),
+      ],
+      ['comfy', 'wide'],
+    ],
+  ])('%s: several updates are one', (_name, nodes, modes) => {
+    const [many, once] = [modes, modes.slice(-1)].map((list) => {
+      const target = editorOf(nodes, THREE);
+      const gesture = gestureOf(target);
+      gesture.begin();
+      for (const id of list) expect(gesture.update(active(id)).ok).toBe(true);
+      gesture.commit();
+      return doc(target);
+    });
+    expect(many).toEqual(once);
+  });
+
+  it('an update of a paint leaves what the gesture edited inside', () => {
+    const target = editorOf(
+      [
+        frame('o', 'p1', box(0, 0, 10, 20), ['i'], { autoLayout: autoLayout() }),
+        group('i', 'o', box(2, 0, 43, 15), ['r'], {
+          ...free,
+          ...at('startEnd'),
+          opacity: 0.5,
+          ...bound({ opacity: 'dim' }),
+        }),
+        rect('r', 'i', box(0, 0, 43, 15)),
+      ],
+      variables([numberOf('dim', 0.5, 1)]),
+    );
+    const gesture = gestureOf(target);
+    gesture.begin();
+    gesture.update(resize(target, 'o', 15));
+    gesture.update({ type: 'setFrames', frames: [{ id: 'r', frame: box(28, 0, 36, 15) }] });
+    const edited = boxOf(target, 'r');
+    gesture.update(value('dim', 0.7));
+    expect(nodeOf(target, 'i').opacity).toBe(0.7);
+    expect(boxOf(target, 'r')).toEqual(edited);
+    gesture.commit();
+  });
+
   it('a frame of another mode with absolute children: two updates are one', () => {
     const nodes = [
       frame('f', 'p1', box(0, 0, 40, 100), ['r', 'badge', 'fit'], {

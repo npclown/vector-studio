@@ -382,16 +382,23 @@ export class Draft implements WritableTree {
   putBackSizes(origin: GestureOrigin | undefined, which: (id: string) => boolean): LayoutWrites {
     const writes: LayoutWrites = new Map();
     this.asPass(() => {
-      for (const [id, start] of origin?.sizes ?? []) {
-        if (which(id)) this.putBackSize(id, start, writes);
-      }
+      // Outermost first: the content that a frame's start holds includes the frames inside it.
+      const starts = [...(origin?.sizes ?? [])]
+        .filter(([id]) => this.nodes.has(id) && which(id))
+        .map(([id, start]) => ({ id, start, depth: treeDepth(this, id) }));
+      starts.sort((a, b) => a.depth - b.depth);
+      for (const { id, start } of starts) this.putBackSize(id, start, writes);
     });
     return writes;
   }
 
+  /** Whether `putBackSizes` put a frame back. */
+  get hasPutBack(): boolean {
+    return this.rewound.size > 0;
+  }
+
   private putBackSize(id: string, { nodes, result }: SizeStart, writes: LayoutWrites): void {
-    const node = this.nodes.get(id);
-    if (node === undefined) return;
+    const node = this.nodes.get(id)!;
     const { width, height } = node.frame;
     const was = result[0]!.frame;
     if (width !== was.width || height !== was.height) return;
@@ -1313,7 +1320,7 @@ export class Draft implements WritableTree {
       }
       for (const id of childrenOf(this, outer)) {
         if (!isAbsolute(this.nodes.get(id))) continue;
-        const start = this.absoluteStart(outer, id, commanded, origin);
+        const start = this.absoluteStart(outer, id, commanded, origin, env.measure);
         if (start === null) continue;
         const { width, height } = this.nodes.get(outer)!.frame;
         const { size, restored } = start;
@@ -1358,6 +1365,7 @@ export class Draft implements WritableTree {
     id: string,
     commanded: ReadonlyMap<string, NodeV8 | undefined>,
     origin: GestureOrigin | undefined,
+    measure: TextLayouter | undefined,
   ): Readonly<{ size: Size; restored: Restored | null }> | null {
     const scaled = this.scaledAbsolutes.get(id);
     if (scaled !== undefined) return { size: scaled, restored: null };
@@ -1404,8 +1412,11 @@ export class Draft implements WritableTree {
     const back: string[] = [];
     const writes: LayoutWrites = new Map();
     for (const [index, node] of last.nodes.entries()) {
-      if (state(node.id) !== last.result[index]) continue;
-      this.restoreWithValues(node, writes);
+      const was = state(node.id);
+      const kept = was === last.result[index];
+      // One that an earlier update changed and this one's pass moved goes back to before the pass.
+      if (!kept && (was === undefined || !this.unfollowed.has(node.id))) continue;
+      this.restoreWithValues(kept ? node : was!, writes);
       this.returned.add(node.id);
       this.rewound.delete(node.id);
       back.push(node.id);
@@ -1413,7 +1424,7 @@ export class Draft implements WritableTree {
     const nodes = this.members(id);
     return {
       size: last.size,
-      restored: { nodes, marks: this.followRestored(back, nodes, writes) },
+      restored: { nodes, marks: this.followRestored(back, nodes, writes, measure) },
     };
   }
 
@@ -1426,6 +1437,7 @@ export class Draft implements WritableTree {
     ids: readonly string[],
     nodes: readonly NodeV8[],
     writes: LayoutWrites,
+    measure: TextLayouter | undefined,
   ): ReadonlySet<string> {
     this.followCopies(ids, this.modes(), writes);
     // What the follow pass resized in them is undone, so only the sizes given here count.
@@ -1434,6 +1446,9 @@ export class Draft implements WritableTree {
     writeLayoutValues(this, writes);
     this.applySizingRules([...this.resized].filter(([id]) => !known.has(id)));
     const marks = new Set(this.textRefits);
+    // As in `finish`, a text takes the size of its words before the frame around it stretches it;
+    // a size it cannot have fails in `checkFields`.
+    if (measure !== undefined) this.refitText(measure);
     this.textRefits.clear();
     for (const { id, type, frame } of nodes) {
       if (type !== 'instance') continue;

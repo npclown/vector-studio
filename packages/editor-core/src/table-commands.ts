@@ -338,6 +338,7 @@ function resync(draft: Draft, defaultStroke: DefaultStroke, context: EditContext
   const tables = draft.tables;
   const modeOf = draft.modes();
   const texts: NodeV8[] = [];
+  const changed: { node: NodeV8; passed: boolean }[] = [];
   for (const id of draft.nodeIds()) {
     const node = draft.node(id)!;
     if (node.bindings === undefined) continue;
@@ -368,9 +369,14 @@ function resync(draft: Draft, defaultStroke: DefaultStroke, context: EditContext
         rewritten === null ? setBindings(next, withBinding(next.bindings, key, null)) : rewritten;
     }
     if (next === node) continue;
-    if (passed) draft.asPass(() => draft.set(next));
-    else draft.set(next);
+    changed.push({ node: next, passed });
     if (next.bindings?.textStyle !== undefined) texts.push(node);
+  }
+  // Where no layout value changes, this is a direct change of each node, as before V-147.
+  const lays = writes.size > 0 || draft.hasPutBack;
+  for (const { node, passed } of changed) {
+    if (lays && passed) draft.asPass(() => draft.set(node));
+    else draft.set(node);
   }
   followTypography(draft, texts);
   draft.writeValues(writes);
