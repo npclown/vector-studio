@@ -15,6 +15,7 @@ import {
   type SymbolNodeV8,
   type TextNodeV8,
   type TextOverride,
+  type VariableSet,
 } from '@vector-studio/model';
 import { fail, samePlacement, withSizing, type CustomCheck, type Failure } from './draft.js';
 import { boundFields, definitionsOf } from './component-properties.js';
@@ -55,6 +56,15 @@ import {
   type NodeAt,
   type OverrideMaps,
 } from './override-paths.js';
+import {
+  contentModes,
+  documentModes,
+  followedRuns,
+  ownMode,
+  rootMode,
+  shownNode,
+  shownRoot,
+} from './shown-modes.js';
 import { nodeStrokes, overriddenStrokes, type RootAppearance } from './strokes.js';
 import type { TextLayouter } from './text.js';
 import {
@@ -97,6 +107,10 @@ import {
 // the instance's box (V-125 contract, section 5), and on an axis on which the instance hugs in
 // effect it gives its size: that size is not written to the instance here, but a nested instance
 // that an outer one changes takes it (V125-X4).
+//
+// Last, the finished expansion takes the variable values of the mode where the instance sits
+// (V-138 contract, B-X1, X2 and X6; `shown-modes.ts`). Nothing before that step depends on a mode,
+// so it alone runs again when only a mode or a variable changed.
 
 /** Scene nodes the instances of one page may add (section 4.1; provisional, M7-Q13). */
 export const MAX_EXPANDED_NODES = 100_000;
@@ -126,6 +140,11 @@ export type Expansion = Readonly<{
    * (V125-X3, D1). It can be 0 where the content size, which is at least 1, is not.
    */
   size?: Size;
+  /**
+   * The component as the instance shows its root (V138-B-X2), only where that differs from the
+   * document's: a variable it is bound to has another value where the instance sits.
+   */
+  root?: SymbolNodeV8;
 }>;
 
 export type ExpansionResult =
@@ -288,6 +307,21 @@ type Entry = Readonly<{
   laid: Readonly<{ level: Level; result: ExpansionResult }> | null;
 }>;
 
+/** An expansion in the variable modes of a place (V138-B-X1, X2, X6). */
+type Placed = Readonly<{
+  /** What it was made from; `mode` is the place mode of the component's root. */
+  raw: Expansion;
+  variables: VariableSet;
+  mode: string | undefined;
+  /** `raw` itself where every value is the stored one. */
+  expansion: Expansion;
+  result: Extract<ExpansionResult, { ok: true }>;
+  root: SymbolNodeV8;
+  nested: ReadonlyMap<string, Placed>;
+  /** Stands for the nodes and nested roots alone: kept while they are the same objects. */
+  content: object;
+}>;
+
 /** How an expansion measures texts (V124-L6). */
 export type ExpansionText = Readonly<{
   layout: TextLayouter;
@@ -352,7 +386,8 @@ function sameSources(
 export type SourceAppearance = RootAppearance & Readonly<Pick<SymbolNodeV8, 'cornerRadii'>>;
 
 /**
- * The fills, strokes and corner radii an instance takes from its source: the source's own, unless
+ * The fills, strokes and corner radii an instance takes from its source, which is given as the
+ * instance shows it (V138-B-X2, `shownRoot` or `Expansion.root`): the source's own, unless
  * the instance overrides them under the source's key (V37-X1, M7 section 4.1); a flipped
  * instance's are mirrored (V67-E4), as they are drawn.
  */
@@ -642,6 +677,15 @@ export class ExpansionCache {
   private readonly entries = new Map<string, Entry>();
   private readonly measured = new WeakMap<Level, ContentLevels>();
   /**
+   * The plain and the laid-out result of each instance in the modes of its place, the last ones
+   * made (V138-B-X3), and the levels of the plain ones by their `content` (V138-B-X4).
+   */
+  private readonly placed = {
+    plain: new Map<string, Placed>(),
+    laid: new Map<string, Placed>(),
+  } as const;
+  private readonly placedLevels = new WeakMap<object, ContentLevels>();
+  /**
    * The layout step of plain subtrees by their `applied` copies, which an instance keeps when only
    * its size changes (V125-X8), and what the steps of a plain level come to.
    */
@@ -727,11 +771,18 @@ export class ExpansionCache {
   /**
    * The expansion of instance `id` in `document` as it is shown, or null when `id` is not an
    * instance: the laid-out result where something in it lays out again and that result is valid,
-   * else the plain one (V124-L7).
+   * else the plain one (V124-L7), in the variable modes of the place where it sits (V138-B-X1).
    */
   expand(document: DocumentV8, id: string): ExpansionResult | null {
     const entry = this.plain(document, id);
     if (entry === null) return null;
+    const result = this.laidOut(document, id, entry);
+    const slot = result === entry.result ? 'plain' : 'laid';
+    return this.inPlace(document, id, result, slot)?.result ?? result;
+  }
+
+  /** The laid-out or plain result that `expand` shows, with the values the component stores. */
+  private laidOut(document: DocumentV8, id: string, entry: Entry): ExpansionResult {
     if (!entry.result.ok) return entry.result;
     this.generation = this.text?.generation() ?? 0;
     if (entry.shown !== null && this.holds(entry.shown)) return entry.shown.result;
@@ -750,6 +801,26 @@ export class ExpansionCache {
     }
     this.entries.set(id, { ...entry, laid, shown: { result, generation: holdsFor } });
     return result;
+  }
+
+  /**
+   * `result` of instance `id` in the modes of its place (V138-B-X1), kept while neither it, the
+   * place mode nor the variables change; null where no value can differ.
+   */
+  private inPlace(
+    document: DocumentV8,
+    id: string,
+    result: ExpansionResult,
+    slot: 'plain' | 'laid',
+  ): Placed | null {
+    const { variables } = document;
+    if (variables === undefined || !result.ok) return null;
+    const instance = document.nodes[id] as InstanceNodeV8;
+    const place = documentModes(document)(id);
+    const known = this.placed[slot].get(id);
+    const placed = placedExpansion(document, variables, instance, place, result, known);
+    if (placed !== known) this.placed[slot].set(id, placed);
+    return placed;
   }
 
   /**
@@ -1211,12 +1282,37 @@ export class ExpansionCache {
   /**
    * What the content of instance `id` adds below it (V122-X3), with the components and overrides
    * its nested instances show, or null when `id` has no valid expansion. It does not depend on
-   * where the instance sits, and is kept while nothing it reaches changes. It is read from the
-   * plain expansion, as all validity is (V124-L7).
+   * where the instance sits but for the mode of its place, whose opacities count (V138-B-X4), and
+   * is kept while nothing it reaches changes. It is read from the plain expansion, as all
+   * validity is (V124-L7).
    */
   levels(document: DocumentV8, id: string): ContentLevels | null {
     const entry = this.plain(document, id);
-    return entry?.result.ok === true ? this.levelsOf(document, entry.level) : null;
+    if (entry?.result.ok !== true) return null;
+    const placed = this.inPlace(document, id, entry.result, 'plain');
+    return placed === null || placed.expansion === placed.raw
+      ? this.levelsOf(document, entry.level)
+      : this.placedLevelsOf(document, placed);
+  }
+
+  private placedLevelsOf(document: DocumentV8, placed: Placed): ContentLevels {
+    const known = this.placedLevels.get(placed.content);
+    if (known !== undefined) return known;
+    const { nodes } = placed.expansion;
+    const levels = contentLevels(
+      shownTree(
+        document,
+        (id) => nodes.get(id),
+        ({ id }) => placed.nested.get(id)?.root,
+      ),
+      placed.root.id,
+      (id) => {
+        const inner = placed.nested.get(id);
+        return inner && this.placedLevelsOf(document, inner);
+      },
+    );
+    this.placedLevels.set(placed.content, levels);
+    return levels;
   }
 
   private levelsOf(document: DocumentV8, level: Level): ContentLevels {
@@ -1320,6 +1416,9 @@ export class ExpansionCache {
       const node = Object.hasOwn(document.nodes, id) ? document.nodes[id]! : undefined;
       const hugs = node?.type === 'instance' && Object.values(layoutSizingOf(node)).includes('hug');
       if (!hugs) this.sizings.delete(id);
+    }
+    for (const placed of Object.values(this.placed)) {
+      for (const id of placed.keys()) if (!holds(id, 'instance')) placed.delete(id);
     }
     for (const id of this.sources.keys()) if (!holds(id, 'symbol')) this.sources.delete(id);
   }
@@ -1518,6 +1617,110 @@ function withSize(instance: InstanceNodeV8, hugs: Hugs, size: Size): InstanceNod
   return result.ok ? (deepFreeze(result.node) as InstanceNodeV8) : null;
 }
 
+/**
+ * `result`, of `instance` or of a nested instance, in the modes of the place mode `place`
+ * (V138-B-X1, X2, X6). Objects of `previous` are kept where they are equal, so that a reader that
+ * compares by identity sees only what changed.
+ */
+function placedExpansion(
+  document: DocumentV8,
+  variables: VariableSet,
+  instance: InstanceNodeV8,
+  place: string | undefined,
+  result: Extract<ExpansionResult, { ok: true }>,
+  previous: Placed | undefined,
+): Placed {
+  const raw = result.expansion;
+  // A valid expansion has a component.
+  const source = document.nodes[instance.symbol] as SymbolNodeV8;
+  const mode = rootMode(instance, source, place);
+  if (previous?.raw === raw && previous.variables === variables && previous.mode === mode) {
+    return previous;
+  }
+  const kept = <T extends NodeV8>(node: T, stored: T, last: T | undefined): T =>
+    node !== stored && last !== undefined && sameJson(node, last) ? last : node;
+  const root = kept(shownNode(source, variables, mode), source, previous?.root);
+  const modes = contentModes(raw.nodes, mode);
+  const nodes = new Map<string, NodeV8>();
+  const nested = new Map<string, Placed>();
+  let stored = root === source;
+  let sameContent = previous?.expansion.nodes.size === raw.nodes.size;
+  let sameNested = true;
+  for (const [id, node] of raw.nodes) {
+    let shown = node;
+    if (node.bindings !== undefined) {
+      const at = modes.get(id);
+      const words = own(instance.textOverrides, id);
+      if (node.type === 'text' && words !== undefined) {
+        const runs = followedRuns(node.runs, node, variables, at);
+        // Its opacity can be bound too; its words' colour is settled by B-X6 alone.
+        const { text: _text, ...bindings } = node.bindings;
+        void _text;
+        const rest = shownNode({ ...node, bindings }, variables, at, own(instance.overrides, id));
+        const { opacity } = rest;
+        if (runs !== node.runs || opacity !== node.opacity) {
+          shown = deepFreeze({ ...node, opacity, runs });
+        }
+      } else shown = shownNode(node, variables, at, own(instance.overrides, id));
+      shown = kept(shown, node, previous?.expansion.nodes.get(id));
+    }
+    nodes.set(id, shown);
+    if (shown !== node) stored = false;
+    if (shown !== previous?.expansion.nodes.get(id)) sameContent = false;
+    const inner = raw.nested.get(id);
+    if (inner === undefined) continue;
+    const last = previous?.nested.get(id);
+    const below = placedExpansion(
+      document,
+      variables,
+      node as InstanceNodeV8,
+      modes.get(id),
+      { ok: true, expansion: inner },
+      last,
+    );
+    nested.set(id, below);
+    if (below.expansion !== inner) stored = false;
+    if (below.expansion !== last?.expansion) sameNested = false;
+    if (below.content !== last?.content || below.root !== last.root) sameContent = false;
+  }
+  let expansion = raw;
+  if (!stored) {
+    const unchanged = previous?.raw === raw && sameContent && sameNested && root === previous.root;
+    expansion = unchanged
+      ? previous.expansion
+      : deepFreeze({
+          ...raw,
+          nodes,
+          nested:
+            nested.size === 0
+              ? NO_NESTED
+              : new Map([...nested].map(([id, below]) => [id, below.expansion])),
+          ...(root === source ? {} : { root }),
+        });
+  }
+  return {
+    raw,
+    variables,
+    mode,
+    expansion,
+    result:
+      expansion === raw
+        ? result
+        : expansion === previous?.expansion
+          ? previous.result
+          : deepFreeze({ ok: true, expansion }),
+    root,
+    nested,
+    content: sameContent ? previous!.content : {},
+  };
+}
+
+const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+
+function own<T>(record: Readonly<Record<string, T>> | undefined, key: string): T | undefined {
+  return record !== undefined && Object.hasOwn(record, key) ? record[key] : undefined;
+}
+
 /** The result of instance `id` for `level`. */
 function resultOf({ expansion }: Level, id: string): ExpansionResult {
   return deepFreeze(
@@ -1563,6 +1766,61 @@ function hasInstance(document: DocumentV8, change?: DocumentChange): boolean {
 
 /** A document's origin: the document an edit started from and every node the edit wrote. */
 export type DocumentChange = Readonly<{ base: DocumentV8; touched: Iterable<string> }>;
+
+const modeAt = ({ nodes }: DocumentV8, id: string): string | undefined =>
+  Object.hasOwn(nodes, id) ? ownMode(nodes[id]) : undefined;
+
+/** Documents found to hold a node with a variable mode or none, as `WITHOUT_INSTANCES`. */
+const HOLDING_MODES = new WeakMap<DocumentV8, boolean>();
+
+/** Whether a node of `document` sets a variable mode (V138-B-S1); `change` as for `hasInstance`. */
+function holdsModes(document: DocumentV8, change?: DocumentChange): boolean {
+  if (document.variables === undefined) return false;
+  let found = HOLDING_MODES.get(document);
+  if (found === undefined) {
+    const base = change === undefined ? undefined : HOLDING_MODES.get(change.base);
+    const touched = base === undefined ? [] : [...change!.touched];
+    // A base with modes still has them while no node lost its own.
+    const kept =
+      base === true &&
+      touched.every((id) => modeAt(change!.base, id) === undefined || modeAt(document, id));
+    const ids = base === false ? touched : Object.keys(document.nodes);
+    found = kept || ids.some((id) => modeAt(document, id) !== undefined);
+    HOLDING_MODES.set(document, found);
+  }
+  return found;
+}
+
+/**
+ * V138-B-X3: the instances of `document` that can show other variable values than in `base`
+ * although neither they nor a component they reach changed: every one when the variables changed,
+ * else those whose effective mode did. A superset; `touched` are the nodes that differ.
+ */
+export function modeChanges(
+  document: DocumentV8,
+  base: DocumentV8,
+  touched: readonly string[],
+): string[] {
+  if (document === base) return [];
+  if (document.variables === undefined && base.variables === undefined) return [];
+  const change = { base, touched };
+  if (!hasInstance(document, change)) return [];
+  const all = document.variables !== base.variables;
+  if (!all) {
+    if (!holdsModes(base) && !holdsModes(document, change)) return [];
+    // An effective mode changes only by a key or a move; a new instance is touched itself.
+    const moved = (id: string) =>
+      Object.hasOwn(document.nodes, id) &&
+      Object.hasOwn(base.nodes, id) &&
+      (document.nodes[id]!.parent !== base.nodes[id]!.parent ||
+        modeAt(document, id) !== modeAt(base, id));
+    if (!touched.some(moved)) return [];
+  }
+  const [now, before] = [documentModes(document), documentModes(base)];
+  return Object.keys(document.nodes).filter(
+    (id) => document.nodes[id]!.type === 'instance' && (all || now(id) !== before(id)),
+  );
+}
 
 /**
  * A cache for one command or check of a caller that has none of the editor's: it measures with
@@ -1616,11 +1874,14 @@ export function expansionFailure(
   if (instances.length === 0) return null;
   const crossing = cache.capCrossing(document, pages);
   const end = crossing?.index ?? instances.length;
+  // V138-B-X4: with a variable mode, what an instance shows and where it sits both count, so that
+  // no smaller set of instances is safe.
+  const modes = holdsModes(document, change);
   for (let i = 0; i < end; i += 1) {
     const result = cache.validity(document, instances[i]!);
     if (result !== null && !result.ok) return fail(result.code, result.path);
     // V122-X3: only a component or look shown through an override can pass the limits here.
-    if (!cache.reaching(document, instances[i]!)) continue;
+    if (!modes && !cache.reaching(document, instances[i]!)) continue;
     const deep = expansionDepthFailure(document, cache, [instances[i]!]);
     if (deep !== null) return deep;
   }
@@ -1638,7 +1899,7 @@ export function expansionDepthFailure(
   cache: ExpansionCache,
   instances: Iterable<string>,
 ): Failure | null {
-  const tree = shownTree(document);
+  const tree = shownTree(document, undefined, (node) => shownRoot(document, node));
   for (const id of instances) {
     const levels = cache.levels(document, id);
     if (levels === null) continue;

@@ -31,8 +31,9 @@ import {
   type EditResult,
 } from './edit-support.js';
 import { sourceAppearance, type Expansion, type ExpansionCache } from './expansion.js';
-import { nodesOf, withoutReferences } from './override-paths.js';
+import { inMode, nodesOf, withoutReferences } from './override-paths.js';
 import type { Size } from './resize.js';
+import { contentModes, documentModes, ownMode, rootMode } from './shown-modes.js';
 import { documentTree, isContainer, isOpen, nodePath, pageInstances, pageOf } from './tree.js';
 import type { DocumentCommand, IdSource } from './types.js';
 
@@ -52,19 +53,27 @@ import type { DocumentCommand, IdSource } from './types.js';
 // An instance of a component with auto layout becomes a frame that has it too (V-125 contract,
 // section 7): where the instance showed its laid-out content, the copies are the layout of that
 // frame, so laying it out moves none of them.
+//
+// The frame takes the variable mode the instance showed its component in, where the instance or the
+// component sets one, and the copies the values it showed (V138-B-X5), so nothing is rewritten and
+// a binding stays where it holds.
 
 /** An instance to detach: a document or fragment node, or a mapped copy inside an expansion. */
 export type Detachment = Readonly<{
   instance: InstanceNodeV8;
+  /** Its component as it shows the root (V138-B-X2). */
   source: SymbolNodeV8;
   expansion: Expansion;
+  /** The place modes of `expansion.nodes` (V138-B-X1). */
+  modes: ReadonlyMap<string, string | undefined>;
   /** The instances of `expansion.nodes` detached in turn, by ID. */
   nested: ReadonlyMap<string, Detachment>;
 }>;
 
 /**
  * The detachment of `instance` with its `expansion`: `sourceOf` gives a source by its ID, and a
- * nested instance is detached in turn when `inTurn` holds for its source. One level of recursion
+ * nested instance is detached in turn when `inTurn` holds for its source. `place` is the variable
+ * mode of the place where the instance sits, none for a clipboard fragment. One level of recursion
  * per nested level, which V122-S3 bounds.
  */
 export function detachment(
@@ -72,15 +81,19 @@ export function detachment(
   expansion: Expansion,
   sourceOf: (id: string) => SymbolNodeV8,
   inTurn: (source: string) => boolean,
+  place?: string,
 ): Detachment {
+  const source = expansion.root ?? sourceOf(instance.symbol);
+  const modes = contentModes(expansion.nodes, rootMode(instance, source, place));
   const nested = new Map<string, Detachment>();
   for (const [id, inner] of expansion.nested) {
     const node = expansion.nodes.get(id) as InstanceNodeV8;
     // V122-C3: a copy refers to no property.
     if (!inTurn(node.symbol)) continue;
-    nested.set(id, detachment(withRefs(node, undefined), inner, sourceOf, inTurn));
+    const copy = withRefs(node, undefined);
+    nested.set(id, detachment(copy, inner, sourceOf, inTurn, modes.get(id)));
   }
-  return { instance, source: sourceOf(instance.symbol), expansion, nested };
+  return { instance, source, expansion, modes, nested };
 }
 
 /**
@@ -100,7 +113,8 @@ export function detachedOriginals(planned: Detachment): string[] {
 /**
  * Writes the copies of `planned` into `draft`, their IDs from `next` in the order of
  * `detachedOriginals`, and returns the frame that takes the instance's place, with ID `id` in
- * `parent`. `link` gives a nested instance that stays one its place in the target document.
+ * `parent`. `link` gives a nested instance that stays one, in the place mode `mode`, its place in
+ * the target document.
  */
 export function detachInto(
   draft: Draft,
@@ -108,9 +122,9 @@ export function detachInto(
   id: string,
   parent: string,
   next: () => string,
-  link: (nested: InstanceNodeV8) => InstanceNodeV8 = (nested) => nested,
+  link: (nested: InstanceNodeV8, mode: string | undefined) => InstanceNodeV8 = (nested) => nested,
 ): NodeV8 {
-  const { instance, source, expansion, nested } = planned;
+  const { instance, source, expansion, modes, nested } = planned;
   const copyOf = new Map<string, string>();
   const frames = new Map<string, NodeV8>();
   // A container comes before its children, so every parent has its ID.
@@ -133,7 +147,7 @@ export function detachInto(
       continue;
     }
     const copy: Record<string, unknown> = {
-      ...withRefs(node.type === 'instance' ? link(node) : node, undefined),
+      ...withRefs(node.type === 'instance' ? link(node, modes.get(key)) : node, undefined),
       id: copyOf.get(key)!,
       parent: parentOf(node),
     };
@@ -180,6 +194,7 @@ export function detachedFrame(
   const limits =
     autoLayout === null ? layoutLimits : limitsMet(layoutLimits, placed, source.layoutLimits, hugs);
   const sizing = detachedSizing(instance, hugs);
+  const variableMode = instance.variableMode ?? ownMode(source);
   const frame: NodeV8 = {
     ...(autoLayout === null || flipped ? {} : { autoLayout }),
     ...(sizing === undefined ? {} : { layoutSizing: sizing }),
@@ -209,6 +224,7 @@ export function detachedFrame(
     ...(source.layoutGrids === undefined ? {} : { layoutGrids: source.layoutGrids }),
     // V84-E4: and whether its content shows outside.
     ...(isOpen(source) ? { clipContent: false as const } : {}),
+    ...(variableMode === undefined ? {} : { variableMode }),
     // V39-E4: the frame carries the source's paint bindings and the instance's own; the
     // draft drops those that no longer hold (an opacity binding unless the product equals it).
     ...detachedBindings(source, instance),
@@ -274,6 +290,7 @@ function plan(
         result.expansion,
         (source) => document.nodes[source] as SymbolNodeV8,
         (source) => gone.has(source),
+        documentModes(document)(id),
       ),
     );
   }
@@ -319,8 +336,8 @@ export function withDetach(
     for (const each of planned) {
       const { id, parent } = each.instance;
       // K5: a reference to a removed source that folding leaves in a copy is dropped (V122-C4).
-      const link = (nested: InstanceNodeV8) =>
-        withoutReferences(nodeAt, nested, (source) => gone.has(source));
+      const link = (nested: InstanceNodeV8, mode: string | undefined) =>
+        withoutReferences(inMode(nodeAt, mode), nested, (source) => gone.has(source));
       draft.setDetached(detachInto(draft, each, id, parent, () => drawn[at++]!, link));
     }
     // V122-C4: every other reference to a removed source goes too, on any instance.

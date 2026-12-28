@@ -2,6 +2,8 @@
 
 Status: DONE 2026-11-12 (#583, `4d631ac`); contract review r1 and r2 NOT READY, r3 READY WITH FOLLOW-UPS, all applied; APPROVED 2026-11-12 under the standing rule, Full tier (document schema, public commands, clipboard fragment, product behaviour). Visualization-track item [V-37](d9-visualization-track.md#status-index). Requested by the user on 2026-11-12 (item 7 of the Figma gap list: "1~10번까지 다 진행해줘"); the request lifts the [requirements](../requirements.md#symbols) deferral of variants and general property overrides, which this contract's PR changes. Questions V37-Q1 to V37-Q9 (section 9) are adopted as recommended under the user's standing instruction of 2026-10-24 (추천안 자동 채택, recommended option auto-adopted).
 
+Amended 2026-12-28 by [V-138](viz-v138-variable-aliases-frame-modes-grid-styles-contract.md), section 2.2: an override is dropped as equal to the layer's own value when it equals what the instance shows there, in the variable mode of its place, in `setInstanceOverride`, a variant switch and a swap.
+
 Owners: this file owns the `symbolSet` node, the symbol `variant` and instance `overrides` fields and their rules, the override step of the expansion, the variant and override commands and codes, the fragment rule for sets, the UI of section 6, criteria V37-A01 to V37-A14 and the units. The [M7 contract](mvp-m7-symbols-contract.md) and the [M6a text overrides](mvp-m6a-text-model-contract.md) (M7-T3) stay in force except as section 1.2 lists. Nested instances (an instance inside a source) stay deferred.
 
 ## 1. Scope
