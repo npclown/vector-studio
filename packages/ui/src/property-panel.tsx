@@ -127,8 +127,6 @@ import {
   ARROW_NAMES,
   CONSTRAINT_NAMES,
   CONSTRAINTS,
-  LETTER_SPACING_RANGE,
-  LINE_HEIGHT_RANGE,
   MAX_LINES_RANGE,
   maxLinesText,
   PARAGRAPH_SPACING_RANGE,
@@ -188,6 +186,7 @@ import { gradientEditTarget } from './gradient-model.js';
 import { PickerHost } from './picker-host.js';
 import { countRender } from './render-probe.js';
 import { ShapeSection } from './shape-section.js';
+import { SpacingField } from './spacing-field.js';
 import { strokesOf } from './stroke-model.js';
 import {
   addPropertyCommand,
@@ -754,6 +753,8 @@ function TextSection({
   const range = only === null ? null : textRange(only, runSelection);
   const runStyle = textRunStyle(texts, runSelection);
   const { family, size, color, paints, weight } = runStyle;
+  // V152-B3: the one size of all characters, which a spacing in px needs.
+  const wholeSize = choiceOf(textRunStyle(texts, null).size);
   // V85-U1: the runs' common paint kind, null when mixed.
   const paintType = choiceOf(commonOf(paints, paintKind));
   const lead = leadGradient(paints);
@@ -864,33 +865,27 @@ function TextSection({
         />
       </Row>
       <Row end>
-        <TextField
-          identity={fieldIdentity(texts)}
+        <SpacingField
+          kind="letterSpacing"
           label="Letter spacing"
-          number={NUMBERS.letterSpacing}
-          caption="Letter spacing"
-          width={NARROW_FIELD}
-          value={commonText(commonOf(texts, (node) => node.letterSpacing))}
-          disabled={only === null}
-          commit={(text) => {
-            const letterSpacing = parseNumber(text, ...LETTER_SPACING_RANGE);
-            if (letterSpacing === null || only === null) return false;
-            return run(textPropsCommand(only, { letterSpacing }));
-          }}
-        />
-        <TextField
           identity={fieldIdentity(texts)}
-          label="Line height"
-          number={NUMBERS.lineHeight}
-          caption="Line height"
+          stored={choiceOf(commonOf(texts, (node) => node.letterSpacing))}
+          size={wholeSize}
           width={NARROW_FIELD}
-          value={commonText(commonOf(texts, (node) => node.lineHeight))}
           disabled={only === null}
-          commit={(text) => {
-            const lineHeight = parseNumber(text, ...LINE_HEIGHT_RANGE);
-            if (lineHeight === null || only === null) return false;
-            return run(textPropsCommand(only, { lineHeight }));
-          }}
+          commit={(letterSpacing) =>
+            only !== null && run(textPropsCommand(only, { letterSpacing }))
+          }
+        />
+        <SpacingField
+          kind="lineHeight"
+          label="Line height"
+          identity={fieldIdentity(texts)}
+          stored={choiceOf(commonOf(texts, (node) => node.lineHeight))}
+          size={wholeSize}
+          width={NARROW_FIELD}
+          disabled={only === null}
+          commit={(lineHeight) => only !== null && run(textPropsCommand(only, { lineHeight }))}
         />
         {/* V115-U2: the space between paragraphs, in page units. */}
         <TextField

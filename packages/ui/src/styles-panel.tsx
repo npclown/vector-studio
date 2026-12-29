@@ -29,15 +29,9 @@ import { editedGrids } from './layout-grid-model.js';
 import { usePanelCommands } from './label-drag.js';
 import { NUMBERS } from './number-input.js';
 import { FontField } from './font-field.js';
-import {
-  LETTER_SPACING_RANGE,
-  LINE_HEIGHT_RANGE,
-  parseFontSize,
-  refusalText,
-  TEXT_WEIGHT_NAMES,
-  TEXT_WEIGHTS,
-} from './property-model.js';
+import { parseFontSize, refusalText, TEXT_WEIGHT_NAMES, TEXT_WEIGHTS } from './property-model.js';
 import { PickerHost } from './picker-host.js';
+import { SpacingField } from './spacing-field.js';
 import { BindingChip, BindMenu } from './style-controls.js';
 import {
   addEffectStyleCommand,
@@ -273,27 +267,21 @@ function TextStyleRow({
             </label>
           </Row>
           <Row end>
-            <TextField
-              identity={style.id}
+            <SpacingField
+              kind="letterSpacing"
               label={`${label} letter spacing`}
-              number={NUMBERS.letterSpacing}
-              caption="Letter spacing"
-              value={numberText(style.letterSpacing)}
-              commit={(text) => {
-                const letterSpacing = parseNumber(text, ...LETTER_SPACING_RANGE);
-                return letterSpacing !== null && set({ letterSpacing });
-              }}
-            />
-            <TextField
               identity={style.id}
+              stored={style.letterSpacing}
+              size={style.size}
+              commit={(letterSpacing) => set({ letterSpacing })}
+            />
+            <SpacingField
+              kind="lineHeight"
               label={`${label} line height`}
-              number={NUMBERS.lineHeight}
-              caption="Line height"
-              value={numberText(style.lineHeight)}
-              commit={(text) => {
-                const lineHeight = parseNumber(text, ...LINE_HEIGHT_RANGE);
-                return lineHeight !== null && set({ lineHeight });
-              }}
+              identity={style.id}
+              stored={style.lineHeight}
+              size={style.size}
+              commit={(lineHeight) => set({ lineHeight })}
             />
           </Row>
         </div>

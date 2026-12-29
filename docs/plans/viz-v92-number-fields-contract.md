@@ -20,8 +20,8 @@ Today a number field takes only a plain number: `100+20` in W is refused, and th
 | Corner radii, stroke width | value | 1 | 0 and up |
 | Miter limit | value | 1 | 1 and up |
 | Font size, of a text or a text style | value | 1 | above 0, to 4096 |
-| Letter spacing (em), of a text or a text style | factor | 0.01 | -1 to 10 |
-| Line height, of a text or a text style | factor | 0.1 | 0.1 to 10 |
+| Letter spacing, of a text or a text style, in percent or px since [V-152](viz-v152-text-spacing-units-contract.md) (B6) | percent; value in px | 1; 0.1 in px | -100 to 1000; in px -1 to 10 times the font size |
+| Line height, of a text or a text style, as above | percent; value in px | 1 | 10 to 1000; in px 0.1 to 10 times the font size |
 | Paragraph spacing ([V-115](viz-v115-text-case-spacing-contract.md)) | value | 1 | 0 to 4096 |
 | Max lines ([V-115](viz-v115-text-case-spacing-contract.md), V115-U3; integers only, a blank text clears it) | value | 1 | 1 to 1000 |
 | Fill, stroke, text colour and stop alpha | factor | 0.01 | 0 to 1 |
@@ -54,7 +54,7 @@ The dash pattern is a list, not a number, and stays as it is. So do the layer op
 | factor | `n / 100` | `n / 100` |
 | value | `n` percent of the field's shown value | `n` percent of the total so far |
 
-So in a W field that shows 200, `50%` is 100, `50%+10` is 110, `200+10%` is 220, `200*50%` is 100, `200+10%*2` is 240, `-10%` is -20, `200*-50%` is -100 and `200+-10%` is 180. In an opacity field `50%` is 50 and `80*50%` is 40. In a line height `120%` is 1.2. The canvas grid opacity, which refuses `50%` today, now takes it as the other opacities do.
+So in a W field that shows 200, `50%` is 100, `50%+10` is 110, `200+10%` is 220, `200*50%` is 100, `200+10%*2` is 240, `-10%` is -20, `200*-50%` is -100 and `200+-10%` is 180. In an opacity field `50%` is 50 and `80*50%` is 40. In a line height `120%` is 120 % of the font size, stored as 1.2. The canvas grid opacity, which refuses `50%` today, now takes it as the other opacities do.
 
 **V92-F4 arrow keys.** ArrowUp adds one step to the field's value and ArrowDown takes one away; Shift makes it ten steps. The start is the shown value, or the typed text when it has been changed. X, Y, W, H and rotation show two decimals, so a step from 33.3333 gives 34.33.
 
@@ -85,7 +85,7 @@ The rotation and the gradient angle are then shown as the document holds them, s
 
 ## 5. Out of scope
 
-Dragging a field's name to change its value (added on 2026-12-29 by [V-150](viz-v150-label-drag-contract.md)), units such as `px`, functions, a decimal comma, and Escape to take back a typed text.
+Dragging a field's name to change its value (added on 2026-12-29 by [V-150](viz-v150-label-drag-contract.md)), units such as `px` (since [V-152](viz-v152-text-spacing-units-contract.md) taken by letter spacing and line height, where a lone `120%` is also of the font size), functions, a decimal comma, and Escape to take back a typed text.
 
 ## 6. Acceptance
 

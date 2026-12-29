@@ -33,9 +33,11 @@ describe('M9-U1: TextField follows its value without an effect', () => {
     expect(FIELD).not.toMatch(/\buse(?:Layout)?Effect\b/u);
     expect(FIELDS).not.toMatch(/\buse(?:Layout)?Effect\b/u);
     // The previous value and identity are state, compared during render.
-    expect(FIELD).toContain('const [source, setSource] = useState({ shown, identity, owner });');
+    expect(FIELD).toContain('const [source, setSource] = useState({ stored, identity, owner });');
+    // V-152: the shown text, unless the field can show one value in several units.
+    expect(FIELD).toContain('const stored = reading?.stored ?? shown;');
     expect(FIELD).toMatch(
-      /if \(source\.shown !== shown \|\| source\.identity !== identity \|\| source\.owner !== owner\) \{\s*setSource\(\{ shown, identity, owner \}\);\s*setTyped\(null\);\s*setInvalid\(false\);/u,
+      /if \(source\.stored !== stored \|\| source\.identity !== identity \|\| source\.owner !== owner\) \{\s*setSource\(\{ stored, identity, owner \}\);\s*setTyped\(null\);\s*setInvalid\(false\);/u,
     );
   });
 
