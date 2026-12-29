@@ -55,6 +55,15 @@ function Rows({ rows, selection, tables, run }: Props & Pick<SelectionColors, 'r
 
   /** P4: held here for a whole drag in the picker, since the drag can move or join the row. */
   const held = useRef<Start | null>(null);
+  /**
+   * What a write at `place` starts from now. Read from the editor and not from the last render: a press
+   * in the picker first writes a typed text, and its drag starts from that colour.
+   */
+  const startAt = (place: ColorPlace): Start | null => {
+    const at = editor.query({ type: 'selectionColorAt', place });
+    const row = at === null ? undefined : editor.query({ type: 'selectionColors' })?.rows[at.row];
+    return row === undefined ? null : { from: row.ref ?? row.color, color: at!.color };
+  };
   const replace = ({ from }: Start, to: Color): Command => ({
     type: 'replaceColor',
     ids: [...selection],
@@ -79,14 +88,17 @@ function Rows({ rows, selection, tables, run }: Props & Pick<SelectionColors, 'r
           };
   };
   // P5: a write joined the row with an earlier one, whose same control takes the focus. React reports
-  // no blur for a control that it takes away.
+  // no blur for a control that it takes away. A row past the sixth goes with its picker, and the focus
+  // to the button that shows it again.
   useLayoutEffect(() => {
     if (focused.current === null || focused.current.element.isConnected) return;
     const { first, part } = focused.current;
     focused.current = null;
     const at = editor.query({ type: 'selectionColorAt', place: first });
     if (at === null) return;
-    list.current!.querySelector<HTMLElement>(`[data-testid="${rowId(at.row)}${part}"]`)?.focus();
+    const find = (testId: string) =>
+      list.current!.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+    (find(`${rowId(at.row)}${part}`) ?? find(ALL))?.focus();
   });
 
   return (
@@ -103,8 +115,8 @@ function Rows({ rows, selection, tables, run }: Props & Pick<SelectionColors, 'r
           const n = index + 1;
           const isOpen = index === openRow;
           const shown = isOpen ? open!.color : row.color;
-          const start = (color: Color): Start => ({ from: row.ref ?? row.color, color });
-          const write = (to: Color | null) => to !== null && run(replace(start(row.color), to));
+          const start: Start = { from: row.ref ?? row.color, color: row.color };
+          const write = (to: Color | null) => to !== null && run(replace(start, to));
           const uses = `${row.uses} ${row.uses === 1 ? 'place' : 'places'}`;
           return (
             <div
@@ -128,12 +140,12 @@ function Rows({ rows, selection, tables, run }: Props & Pick<SelectionColors, 'r
                 value={colorHex(shown)}
                 alpha={shown.a}
                 onOpen={() => {
-                  held.current = start(shown);
+                  held.current = startAt(isOpen ? place! : row.first);
                 }}
                 command={(change) => {
-                  const from = held.current ?? start(shown);
-                  const to = changedColour(change, from.color);
-                  return to === null ? null : replace(from, to);
+                  const from = held.current;
+                  const to = from === null ? null : changedColour(change, from.color);
+                  return to === null ? null : replace(from!, to);
                 }}
                 relative
                 run={run}
@@ -167,12 +179,7 @@ function Rows({ rows, selection, tables, run }: Props & Pick<SelectionColors, 'r
           );
         })}
         {rows.length > FIRST_ROWS && (
-          <button
-            type="button"
-            aria-expanded={all}
-            data-testid="selection-colours-all"
-            onClick={() => setAll(!all)}
-          >
+          <button type="button" aria-expanded={all} data-testid={ALL} onClick={() => setAll(!all)}>
             {all ? 'Show fewer' : `Show all ${rows.length} colours`}
           </button>
         )}
@@ -180,6 +187,9 @@ function Rows({ rows, selection, tables, run }: Props & Pick<SelectionColors, 'r
     </Section>
   );
 }
+
+/** The test ID of the button that shows every row. */
+const ALL = 'selection-colours-all';
 
 /** The test ID of the row at `index`, which numbers from 1. */
 const rowId = (index: number) => `selection-colour-${index + 1}`;

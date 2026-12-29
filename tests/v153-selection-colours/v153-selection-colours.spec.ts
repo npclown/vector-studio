@@ -249,6 +249,8 @@ test('V153-A08 an open picker keeps its row, also past the sixth', async ({ page
   await page.keyboard.press('Escape');
   await expect(anyPicker(page)).toHaveCount(0);
   await expect(rows(page)).toHaveCount(6);
+  // The seventh row went with its picker; the button that shows it has the focus.
+  await expect(page.getByTestId('selection-colours-all')).toBeFocused();
   expect(errors).toEqual([]);
 });
 
@@ -413,6 +415,34 @@ test('V153-A08 a drag through another row stays with its own places', async ({ p
   }
   expect(errors).toEqual([]);
 });
+
+for (const typed of ['hex', 'hex of the other row', 'alpha'] as const) {
+  test(`V153-A08 a drag right after a typed ${typed} starts from it`, async ({ page }) => {
+    const errors = await open(page);
+    for (const part of ['area', 'alphaBar'] as const) {
+      const ids = await rectangles(page, [RED, BLUE, RED]);
+      const start = await steps(page);
+      const parts = picker(page, 1);
+      await parts.well.click();
+      // Not entered: the press in the picker writes it.
+      if (typed === 'alpha') await parts.alpha.fill('50');
+      else await parts.hex.fill(typed === 'hex' ? '#00ff00' : '#0000ff');
+      await hold(page, parts[part], [0.9, 0.5], part === 'area' ? [0, 0] : [0.25, 0.5]);
+      await page.mouse.up();
+      const base = { hex: '#00ff00', 'hex of the other row': '#0000ff', alpha: '#ff0000' }[typed];
+      const alpha = typed === 'alpha' ? 0.5 : 1;
+      const wanted = part === 'area' ? `#ffffff ${alpha}` : `${base} 0.25`;
+      // Once joined, the two rows are changed together.
+      const other = typed === 'hex of the other row' ? wanted : '#0000ff 1';
+      expect(await fills(page, ids), part).toEqual([wanted, other, wanted]);
+      expect(await steps(page), part).toBe(start + 2);
+      await expect(parts.hex).toHaveValue(wanted.slice(0, 7));
+      await page.keyboard.press('Escape');
+      await ok(page, { type: 'deleteNodes', ids });
+    }
+    expect(errors).toEqual([]);
+  });
+}
 
 test('V153-A08 an alpha drag past a stored alpha of many decimals goes on', async ({ page }) => {
   const errors = await open(page);

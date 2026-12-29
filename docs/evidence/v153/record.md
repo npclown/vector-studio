@@ -29,7 +29,7 @@ The section "Selection colours" of the property panel. Linux container, no GPU: 
 | `v153-panel.test.ts` (12) | A07, markup | passed |
 | `v92-number-fields`, `v146-panel-order`, with their lists and `controls.json` changed as section 9 says | A07 | passed |
 | The whole unit suite, `vitest run`, before those lists were changed | CI | 11,733 passed, 20 skipped, 22 failed: only the two files above, on the new fields; both passed after the change |
-| `test:v153-selection-colours` | A07 (edits, drag of the name, refusals, seven colours), A08 | 13 passed |
+| `test:v153-selection-colours` | A07 (edits, drag of the name, refusals, seven colours), A08 | 13 passed; 16 after the review's fixes |
 | `test:v146-panel-layout` (base heights and limits untouched), `test:v149-colour-picker`, `test:v150-label-drag`, `test:v92-number-fields`, `test:m4-next-host`, `test:m8-next-host` | A08 | 28, 40 (1 skipped), 26, 10, 5 and 18 passed |
 | `test:v62-panel-names`, `test:v151-tidy-up`, `test:v77-no-colour` | panel | 6, 10 and 3 passed |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | A08 | passed |
@@ -45,4 +45,16 @@ The frame with auto layout and one rectangle has two colours, so its panel gets 
 
 ### Trial with 2,000 layers
 
-A script, not kept, selected a frame of 2,000 rectangles in three colours in the headless studio (its canvas drawn by SwiftShader, so slow) and dragged in the picker and then the frame on the canvas, 40 moves each. The canvas and the row followed the picker drag, and one undo put the 667 rectangles back. The time between frames of the canvas drag was about the same with the section and with its query switched off (median 150 to 167 ms against 133 to 150 ms). No limit is claimed.
+A08 asks for a trial by hand; the cloud has no screen, so it was done by a script, not kept, and the user's hand check covers the feel of a drag with a few layers only. The script selected a frame of 2,000 rectangles in three colours in the headless studio (its canvas drawn by SwiftShader, so slow) and dragged in the picker and then the frame on the canvas, 40 moves each. The canvas and the row followed the picker drag, and one undo put the 667 rectangles back. The time between frames of the canvas drag was about the same with the section and with its query switched off (median 150 to 167 ms against 133 to 150 ms). No limit is claimed.
+
+The section was looked at in pictures of the studio: with six rows and the button, beside an overlay and a 16 px scrollbar, with a bound row of a long name, and during a drag in the picker. Each row is one line. A long name of a style or variable is cut without an ellipsis, as every chip of the panel is; its tooltip has it whole.
+
+A script went once through the steps of the user's hand check in the headless studio, before the review's fixes, and is not kept. Each gave what the text says.
+
+**Owed for A08:** the suites of A08 in headed Chrome and Edge on the main PC. NOT RUN so far.
+
+### Review of U2, 2026-12-29 KST
+
+Independent reviewer at 78976ac0: NOT READY, one blocking defect, fixed: a value typed in the picker and not entered was written by the press that began a drag, and the drag then still started from the colour before it. That colour had no place any more, so the drag was lost without a message. The section now reads the row from the editor at the press. A new test (hex, the other row's hex and alpha, each followed by a drag in the area and on the alpha bar) failed before the fix and passes after it.
+
+Also applied: when the picker of a row past the sixth closes, the row goes and its focus went to the page; it now goes to "Show all", with a check that failed before. This record names what is owed and where the trial differs from A08. Two nits stay as they are: the ellipsis above, and that `to` takes its missing part from the colour of the press, as P4 says, where the reviewer found no case with another result.
