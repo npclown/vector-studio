@@ -233,11 +233,14 @@ Linux container, no GPU, Node 24.24.0, headless Chromium of Playwright, no geome
 | The studio with `?lang=ko` at 1280 x 720 and 1920 x 1080: the sections with a solid and a gradient fill, the picker and the styles | A03, informative | no text is cut |
 | `format:check`, `lint` (of `packages/ui`, `apps/next-host` and the changed tests; CI runs all), `typecheck`, `check:boundaries`, `build` | - | passed |
 | `git diff --name-only` against main | A07 | no file of `contracts`, `editor-core`, `model`, `persistence-idb` or a renderer; no `package.json` and no lock file |
-| Main PC, headed Chrome and Edge | A01, V162-L2 | requested in the pull request |
+| After the merge with main 1524bbac (T2, V-164), on the merged head 2867a514 in the cloud | A01 | `vitest run`: 12,564 passed, 20 skipped, 0 failed. v164 22 passed, v146 28 passed, v149 39 passed and 1 failed (it reads the canvas), v162 72 passed and 3 failed (the WebGPU guide) |
+| Main PC, headed Chrome and Edge, at 727c326d, 2026-12-30 07:41 to 08:08 KST, fresh clone, `pnpm build`, geometry WASM built, port 4196, `--trace off` | A01, V162-L2 | 434 of 434 at the first attempt, per browser: v39 14, v62 5, v68 1, v71 1, v77 3, v83 1, v85 3, v86 1, v87 8, v91 4, v99 3, v109 28, v133 4, v134 7, v146 14, v149 41, v150 26, v153 17, v162 31, m4 5 |
 
 ![The studio opened with ?lang=ko: the fill, stroke and corner sections and the colour picker are Korean](l5-korean-fill.png)
 
 ![The studio opened with ?lang=ko and nothing selected: the styles panel is Korean](l5-korean-styles.png)
+
+The headed head was on main 2336f7dc, so without T2 and V-164; the dark theme with these words is covered headed after L7. The clipboard suite `v122-nested-instances` was left out and goes with the owed clipboard runs: NOT RUN headed.
 
 The red line in the status bar and the shape without its fill are this container's: it has no geometry kernel.
 
