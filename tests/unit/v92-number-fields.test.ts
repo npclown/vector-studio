@@ -282,6 +282,13 @@ describe('V92-A3 the number fields', () => {
         ok(target, { type: 'createShape', frame: BOX, shape: { kind: 'polygon', sides: 5 } }),
       ),
     );
+    // V-151 (P2): two layers side by side, one of them also below.
+    add(
+      fields((target) => [
+        ...rect(target),
+        ...ok(target, { type: 'createRectangle', frame: { ...BOX, x: 100, y: 90 } }),
+      ]),
+    );
     const target = createEditor({
       ids: createCounterIdSource('n'),
       textLayout: createFakeTextLayout(),
@@ -332,6 +339,7 @@ describe('V92-A3 the number fields', () => {
         'percent 1 -100 100',
       ),
       ...names(['Effect 1 X', 'Effect 1 Y', 'Gap', 'Line gap'], OFFSET),
+      ...names(['Horizontal spacing', 'Vertical spacing'], OFFSET),
       'Effect 1 Blur': 'value 1 0 1000',
       'Effect 1 Spread': 'value 1 -1000 1000',
       ...names(

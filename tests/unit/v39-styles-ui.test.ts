@@ -17,7 +17,7 @@ import {
   nextModeName,
   nextStyleName,
   nextVariableName,
-  numberOptions,
+  variableOptions,
   paintCss,
   paintOptions,
   type StyleTables,
@@ -93,7 +93,7 @@ describe('V39-A07 the style menus and panel model', () => {
 
   it('lists number variables in range in every mode', () => {
     const names = (key: 'opacity' | 'strokeWidth') =>
-      numberOptions(tables, key).map((o) => o.label.name);
+      variableOptions(tables, key).map((o) => o.label.name);
     expect(names('opacity')).toEqual(['Half']);
     expect(names('strokeWidth')).toEqual(['Half', 'Gap']);
   });

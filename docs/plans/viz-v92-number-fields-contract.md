@@ -33,6 +33,7 @@ Today a number field takes only a plain number: `100+20` in W is refused, and th
 | Shadow offsets | value | 1 | -10,000 to 10,000 |
 | Shadow and blur radius | value | 1 | 0 to 1000 |
 | Auto layout gap and line gap | value | 1 | -10,000 to 10,000 |
+| Spacing between layers ([V-151](viz-v151-tidy-up-spacing-contract.md), P2) | value | 1 | -10,000 to 10,000 |
 | Auto layout padding | value | 1 | 0 to 10,000 |
 | Min width and height | value | 1 | 0 to 100,000 |
 | Max width and height | value | 1 | 1 to 100,000 |

@@ -173,7 +173,7 @@ test('V148-A07 a padding is dragged on the canvas', async ({ page }) => {
   await expect(label).toHaveText('80');
   await expect(bands).toHaveCount(1);
   await expect(bars).toHaveCount(5);
-  await expect(page.getByLabel('Padding left')).toHaveValue('80');
+  await expect(page.getByLabel('Padding left', { exact: true })).toHaveValue('80');
   await expect.poll(() => red(page, { x: 155, y: 150 }), { timeout: 60_000 }).toBe(false);
   await expect.poll(() => red(page, { x: 215, y: 150 })).toBe(true);
   await page.getByTestId('studio').screenshot({ path: test.info().outputPath('padding.png') });

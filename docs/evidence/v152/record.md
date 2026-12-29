@@ -17,6 +17,8 @@ Linux container, no GPU: Node 24.22.1, headless Chromium, SwiftShader for WebGPU
 | v39, v85, v92, m4-next-host | A08 | Final: 11, 3, 10 and 5 passed |
 | v49, v57, v62, v115, v150, m8-next-host | A08 | First: 6, 21, 6, 4, 26 and 18 passed. NOT RUN on the final code here; the headed run covers them |
 
+After main 308b8a2e (with #773 and #775) was merged in: `pnpm typecheck`, `pnpm lint`, `format:check`, `check:boundaries` and `pnpm build` passed; 883 unit tests of the panels passed; `v152-spacing-units` 6, `v151-tidy-up` 10 and `v146-panel-layout` 28 passed, the text panel still 811.36 px high.
+
 [The Text section with both fields in px](text-section.png).
 
 The code review found, and the final code fixes: a value typed in the other unit was dropped when its number looked like the shown one; the disabled unit button took the focus from a text being edited, and did not look disabled.

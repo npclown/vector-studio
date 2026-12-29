@@ -16,9 +16,9 @@ import {
   createStyleCommand,
   effectStyleOptions,
   gridStyleOptions,
-  numberOptions,
   paintOptions,
   textStyleOptions,
+  variableOptions,
   type BindOption,
   type BindingLabel,
   type BindingState,
@@ -104,6 +104,39 @@ export function BindingChip({ testId, state }: { testId: string; state: BindingS
       {state.state === 'one' && <Swatch css={state.label.swatch} />}
       {text}
     </span>
+  );
+}
+
+/**
+ * V147-U1: the chips of the bound fields of one line, on a line of their own below it, each after
+ * its field's visible name; nothing while none of the fields is bound.
+ */
+export function BindingLine({
+  fields,
+}: {
+  fields: readonly Readonly<{ name: string; testId: string; state: BindingState }>[];
+}) {
+  const bound = fields.filter(({ state }) => state.state !== 'none');
+  if (bound.length === 0) return null;
+  return (
+    <div
+      style={{
+        gridColumn: '1 / -1',
+        display: 'flex',
+        flexWrap: 'wrap',
+        gap: '4px 8px',
+        margin: '2px 0',
+      }}
+    >
+      {bound.map(({ name, testId, state }) => (
+        <span key={testId} style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0 }}>
+          <span aria-hidden="true" style={{ opacity: 0.6 }}>
+            {name}
+          </span>
+          <BindingChip testId={testId} state={state} />
+        </span>
+      ))}
+    </div>
   );
 }
 
@@ -431,6 +464,7 @@ export function RowBinding({
   bindingKey,
   label,
   testId,
+  buttonTestId = `${testId}-bind`,
   paint,
   onLeaveTextEdit,
   create: createCommand = paint == null ? null : createStyleCommand(binder.tables, paint),
@@ -443,6 +477,7 @@ export function RowBinding({
   bindingKey: BindingKey;
   label: string;
   testId: string;
+  buttonTestId?: string;
   paint?: Paint | null;
   onLeaveTextEdit?: () => void;
   create?: Command | null;
@@ -462,7 +497,7 @@ export function RowBinding({
     ? styleRow.options(tables)
     : paint !== undefined
       ? paintOptions(tables)
-      : numberOptions(tables, bindingKey);
+      : variableOptions(tables, bindingKey, nodes);
   const create =
     createCommand === null
       ? undefined
@@ -480,6 +515,7 @@ export function RowBinding({
       <BindMenu
         label={label}
         testId={testId}
+        buttonTestId={buttonTestId}
         options={options}
         {...(styleRow ? { empty: styleRow.empty } : {})}
         bound={state.state !== 'none'}

@@ -79,10 +79,39 @@ export const NEW_STYLE_PAINT: Color = Object.freeze({
 export const isPaintBinding = (key: BindingKey): boolean =>
   key === 'fill' || key === 'stroke' || key === 'text';
 
-/** The inclusive range of a number key (V39-S5). */
+/** The inclusive range of a number key (V39-S5, V147-S2), as `bindingRange` of the model has it. */
 export function bindingRangeOf(key: BindingKey): readonly [number, number] {
-  return key === 'opacity' ? [0, 1] : [0, Infinity];
+  switch (key) {
+    case 'opacity':
+      return [0, 1];
+    case 'gap':
+      return [-10000, 10000];
+    case 'paddingTop':
+    case 'paddingRight':
+    case 'paddingBottom':
+    case 'paddingLeft':
+      return [0, 10000];
+    case 'width':
+    case 'height':
+      return [Number.MIN_VALUE, Number.MAX_VALUE];
+    case 'fontSize':
+      return [0.5, 4096];
+    default:
+      return [0, Infinity];
+  }
 }
+
+/** Whether the size limits of `node` leave a bound width or height as it is (V147-S4). */
+function withinLimits(node: NodeV8, key: BindingKey, value: number): boolean {
+  if ((key !== 'width' && key !== 'height') || !('layoutLimits' in node)) return true;
+  const { minWidth, maxWidth, minHeight, maxHeight } = node.layoutLimits ?? {};
+  const [min = 0, max = Infinity] = key === 'width' ? [minWidth, maxWidth] : [minHeight, maxHeight];
+  return Math.max(min, Math.min(max, value)) === value;
+}
+
+/** Whether a variable can give `node` its width and height (V147-S2). */
+export const takesSizeVariable = (node: NodeV8): boolean =>
+  node.type === 'rectangle' || node.type === 'ellipse' || node.type === 'frame';
 
 const channel = (value: number) => Math.round(Math.min(1, Math.max(0, value)) * 255);
 
@@ -277,18 +306,27 @@ export function gridStyleOptions(tables: StyleTables): BindOption[] {
 }
 
 /**
- * The bind menu's choices for a number key (U3): the number variables whose value in every mode
- * resolves into the key's range (V39-S5), so a choice never fails on `binding-range`.
+ * The bind menu's choices for a key that takes no colour (U3, V147-U1): the variables of its type
+ * whose value in every mode resolves into the key's range (V39-S5) and, for a size, into the limits
+ * of every node of `nodes` (V147-S4), so a choice never fails on `binding-range`.
  */
-export function numberOptions(tables: StyleTables, key: BindingKey): BindOption[] {
+export function variableOptions(
+  tables: StyleTables,
+  key: BindingKey,
+  nodes: readonly NodeV8[] = [],
+): BindOption[] {
   const [min, max] = bindingRangeOf(key);
+  const type = key === 'characters' ? 'string' : key === 'visible' ? 'boolean' : 'number';
   return (tables.variables?.items ?? [])
     .filter(
       (variable) =>
-        variable.type === 'number' &&
+        variable.type === type &&
         Object.keys(variable.values).every((mode) => {
           const value = resolvedVariableValue(tables, variable.id, mode);
-          return typeof value === 'number' && value >= min && value <= max;
+          if (typeof value !== 'number') return typeof value === type;
+          return (
+            value >= min && value <= max && nodes.every((node) => withinLimits(node, key, value))
+          );
         }),
     )
     .map((variable) => ({
@@ -538,7 +576,7 @@ export function nextModeName(tables: StyleTables): string {
 
 const VARIABLE_NAMES = { color: 'Color', number: 'Number', string: 'Text', boolean: 'Boolean' };
 
-/** A new variable's name (U4), `Color <n>` or `Number <n>`, as `nextStyleName`. */
+/** A new variable's name (U4, V147-U2), such as `Color <n>` or `Text <n>`, as `nextStyleName`. */
 export function nextVariableName(tables: StyleTables, kind: Variable['type']): string {
   const prefix = VARIABLE_NAMES[kind];
   const names = new Set((tables.variables?.items ?? []).map((variable) => variable.name));
