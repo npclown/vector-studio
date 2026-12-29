@@ -796,6 +796,7 @@ test('V149-A04 a preview that is refused later leaves the write to the release',
           JSON.stringify(command).includes('"r":0.50196')
             ? ({ ok: false, code: 'editor.invalid-command', path: '' } as never)
             : gesture.update(command),
+        replace: (commands) => gesture.replace(commands),
         commit: () => gesture.commit(),
         cancel: () => gesture.cancel(),
       };

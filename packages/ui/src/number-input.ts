@@ -16,6 +16,8 @@ export type NumberRule = Readonly<{
   step: number;
   /** How many steps one press with Shift makes; 10 without it. */
   shiftSteps?: number;
+  /** How many px of a drag of the field's name make one step; 1 without it (V150-D3). */
+  dragPixels?: number;
   /** The lowest value an arrow press gives; `-Infinity` for none. */
   min: number;
   /** The highest value an arrow press gives; `Infinity` for none. */
@@ -32,6 +34,9 @@ const rule = (
   above = false,
 ): NumberRule => Object.freeze({ percent, step, min, max, ...(above ? { above: true } : {}) });
 
+/** `of` for a field whose one step is a large change (V150-Q1). */
+const slow = (of: NumberRule): NumberRule => Object.freeze({ ...of, dragPixels: 4 });
+
 /** The rules of F1's table. */
 export const NUMBERS = Object.freeze({
   any: rule('value', 1),
@@ -40,9 +45,9 @@ export const NUMBERS = Object.freeze({
   miterLimit: rule('value', 1, 1),
   fontSize: rule('value', 1, 0, 4096, true),
   letterSpacing: rule('factor', 0.01, -1, 10),
-  lineHeight: rule('factor', 0.1, 0.1, 10),
+  lineHeight: slow(rule('factor', 0.1, 0.1, 10)),
   paragraphSpacing: rule('value', 1, 0, 4096),
-  maxLines: rule('value', 1, 1, 1000),
+  maxLines: slow(rule('value', 1, 1, 1000)),
   alpha: rule('factor', 0.01, 0, 1),
   opacity: rule('percent', 1, 0, 100),
   channel: rule('value', 1, 0, 255),
@@ -59,9 +64,9 @@ export const NUMBERS = Object.freeze({
   maxSize: rule('value', 1, 1, 100_000),
   gridSize: rule('value', 1, 0, 10_000, true),
   bandSize: rule('value', 1, 0, 10_000_000, true),
-  gridCount: rule('value', 1, 1, 1000),
+  gridCount: slow(rule('value', 1, 1, 1000)),
   gridSpacing: rule('value', 1, 0, 10_000_000),
-  polygonSides: rule('value', 1, 3, 60),
+  polygonSides: slow(rule('value', 1, 3, 60)),
 });
 
 /** The rule of the offset of stop `index`, which stays between its neighbours. */
@@ -175,4 +180,21 @@ export function stepNumber(value: number, steps: number, limits: NumberRule): nu
   const next = rounded(value + steps * limits.step);
   if (limits.above === true && next <= limits.min) return null;
   return Math.min(limits.max, Math.max(limits.min, next));
+}
+
+/**
+ * V150-D3: `start` after a drag of `steps` whole steps, kept within the limits. Beyond an exclusive
+ * limit it is the last step before it; a start outside the limits never moves against the drag.
+ */
+export function dragNumber(start: number, steps: number, limits: NumberRule): number {
+  if (steps === 0) return start;
+  const { step, min } = limits;
+  let next = stepNumber(start, steps, limits);
+  if (next === null) {
+    if (start <= min) return start;
+    // The most steps down that stay above the limit; rounding can reach it one step early.
+    const most = Math.ceil((start - min) / step) - 1;
+    next = stepNumber(start, -most, limits) ?? stepNumber(start, 1 - most, limits) ?? start;
+  }
+  return Math.sign(next - start) === Math.sign(steps) ? next : start;
 }

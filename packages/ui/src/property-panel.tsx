@@ -2,7 +2,6 @@ import {
   splitOverridePath,
   useActivePage,
   useEditor,
-  useEditorCommands,
   useEditorQuery,
   useEditorSelector,
   useSelection,
@@ -118,6 +117,7 @@ import {
   Section,
   TextField,
 } from './fields.js';
+import { usePanelCommands } from './label-drag.js';
 import { NUMBERS } from './number-input.js';
 import { DefinitionsSection, ReferencesSection, ValuesSection } from './component-properties.js';
 import { FontField } from './font-field.js';
@@ -2184,7 +2184,7 @@ function PathSection({
  * of the appearance and the shape section between them.
  */
 function Sections({ appearance }: { appearance?: Appearance }) {
-  const execute = useEditorCommands();
+  const execute = usePanelCommands();
   const selection = useSelection();
   const document = useEditorSelector((snapshot) => snapshot.document);
   const keymap = useEditorSelector((snapshot) => snapshot.keymap);
