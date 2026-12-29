@@ -153,7 +153,7 @@ A unit that finds it needs a document key, an `editor-core` command, a database 
 - With 50 versions a restore of a state no version holds is refused until one is deleted.
 - Versions of files other than the one on screen are reached only by opening that file.
 - An image still being read when a restore runs may land in the restored document (V-51's disclosure).
-- Backlog: timed automatic versions (Q4 (b)); a read-only preview and a comparison of two versions (Q9 (b)); a file download that carries its versions (Q6 (b)); asking the browser to keep the site's storage (`navigator.storage.persist`); a shortcut.
+- Backlog: timed automatic versions (Q4 (b)); a read-only preview and a comparison of two versions (Q9 (b)); a file download that carries its versions (Q6 (b)); asking the browser to keep the site's storage (`navigator.storage.persist`); a shortcut; plainer words in place of the codes in the studio's storage messages.
 
 ## 9. Documents
 

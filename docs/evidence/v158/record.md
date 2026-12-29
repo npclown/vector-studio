@@ -121,4 +121,13 @@ After these the seven browser suites (58) and the 590 unit tests of the versions
 
 Not checked: IME input in the two name fields, a screen reader, a list of 50 rows and very large versions in the dialog, Firefox and Safari.
 
-Owed: the headed run in Chrome and Edge on the main PC, and after the merge the user's hand check.
+### Headed, U3, 2026-12-29 KST
+
+At 5868a6d25bab40d1bd52cc7c7853c2fda117fcb9 (main bdbb34e1, V-160, merged in) on the main PC, fresh clone, 22:29:57 to 22:35:44 KST, `--trace off`, PC locked: 116 of 116 passed the first time, 58 in each of Chrome and Edge. In each: `test:v158-versions` 18, `test:v43-autosave` 5, `test:v51-new-document` 6, `test:v66-stored-files` 14, `test:v121-newer-documents` 4, `test:m5-next-host` 5, `test:v106-command-search-studio` 6 (on port 4196 instead of 4194). Only documents changed after that commit.
+
+Seen there, no test fails on them, left as they are:
+
+- A version whose text is refused shows the code to the person ("This version cannot be read: envelope.unsupported-version /envelopeVersion"), as the contract asks and the studio's other storage messages do. Plainer words belong to all of them together: backlog.
+- The time of a version follows the browser's language, as in the Files dialog, so a Korean Edge shows Korean dates in the English window.
+
+Owed: the user's hand check, after the relaunch.
