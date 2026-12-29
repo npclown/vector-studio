@@ -421,6 +421,24 @@ export function laidOutCases(): LaidOutCase[] {
         three,
       ),
     ),
+    one(
+      'space between beside a fill with a maximum',
+      root(400, 60, layout({ primaryAlign: 'spaceBetween' })),
+      {
+        a: item(50, 30),
+        b: item(50, 30, { ...sizing('fill'), layoutLimits: { maxWidth: 100 } }),
+      },
+    ),
+    ...['center', 'end'].map((counterAlign) =>
+      one(
+        `a minimum above the room, ${counterAlign}`,
+        root(300, 146, layout({ padding: [3, 0, 12, 0], counterAlign })),
+        {
+          a: item(50, 30, { ...sizing('fixed', 'fill'), layoutLimits: { minHeight: 244 } }),
+          b: item(50, 30),
+        },
+      ),
+    ),
     one('more fills than room', root(156, 60, layout({ padding: [0, 15, 0, 2] })), {
       a: item(20, 20, sizing('fill')),
       b: item(20, 20, sizing('fill')),

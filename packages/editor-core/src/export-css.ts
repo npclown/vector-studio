@@ -666,6 +666,26 @@ function basisOf(sheet: Sheet, parent: Layer): number {
   return basis;
 }
 
+/** How high the content of `layer` makes it on a page, children that fill its height aside. */
+function contentHeight(layer: Layer): number {
+  const layout = autoLayoutOf(layer.root);
+  const { nodes, lines } = flowOf(layer);
+  if (layout === null || nodes.length === 0) return 0;
+  const { direction, gap, counterGap, padding } = layout;
+  const heights = (line: readonly NodeV8[]) =>
+    line.map((node) => (fillsAxis(layer, node, 'vertical') ? 0 : rotatedBounds(node).height));
+  const sum = (values: readonly number[], between: number) =>
+    values.reduce((total, value) => total + value, Math.max(0, between) * (values.length - 1));
+  const inner =
+    direction === 'vertical'
+      ? sum(heights(nodes), gap)
+      : sum(
+          lines.map((line) => Math.max(...heights(line))),
+          counterGap ?? gap,
+        );
+  return padding[0] + inner + padding[2];
+}
+
 function writeSize(sheet: Sheet, layer: Layer, parent: Layer | null, rule: Rule): void {
   const { node, root, size } = layer;
   const layout = autoLayoutOf(root);
@@ -691,8 +711,11 @@ function writeSize(sheet: Sheet, layer: Layer, parent: Layer | null, rule: Rule)
     if (filling && main) {
       rule.set('flex', `1 1 ${px(basisOf(sheet, parent))}`);
     } else if (filling) {
-      if (max !== undefined && !wraps(outer!)) rule.set(side, '100%');
+      if ((min !== undefined || max !== undefined) && !wraps(outer!)) rule.set(side, '100%');
       else rule.set('align-self', 'stretch');
+      if (axis === 'vertical' && wraps(outer!) && contentHeight(layer) > size.height + 1e-6) {
+        rule.note('the height of the line, which the content of this layer raises on a page');
+      }
     } else if (hug) {
       if (axis === 'horizontal') rule.set('width', 'fit-content');
     } else rule.set(side, bound(sheet, layer, side, size[side], px(size[side])));
@@ -736,15 +759,21 @@ function writeLayout(sheet: Sheet, layer: Layer, rule: Rule): void {
     rule.set('flex-wrap', 'wrap');
     rule.set('align-content', ALIGN[counterAlign]);
   }
+  const fillers = flow.filter((child) => fillsAxis(layer, child, direction));
+  // Beside a child that fills, the canvas keeps the gap, also where a maximum leaves room.
+  const spaced = primaryAlign === 'spaceBetween' && (wrapped || fillers.length === 0);
   rule.set(
     'justify-content',
-    primaryAlign === 'spaceBetween' ? 'space-between' : ALIGN[primaryAlign],
+    primaryAlign !== 'spaceBetween' ? ALIGN[primaryAlign] : spaced ? 'space-between' : ALIGN.start,
   );
   rule.set('align-items', ALIGN[counterAlign]);
-  const between =
-    primaryAlign === 'spaceBetween' &&
-    !wrapped &&
-    !flow.some((child) => fillsAxis(layer, child, direction));
+  const between = spaced && !wrapped;
+  if (
+    spaced &&
+    fillers.some((child) => 'layoutLimits' in child && child.layoutLimits?.maxWidth !== undefined)
+  ) {
+    rule.note('the gap beside a child that its maximum width holds');
+  }
   const [top, right, bottom, left] = padding;
   // The gaps count in a size that hugs, so they stay there; a maximum can leave less for them.
   const hugged = hugsOf(layer)[direction];
@@ -752,14 +781,17 @@ function writeLayout(sheet: Sheet, layer: Layer, rule: Rule): void {
     const used = flow.reduce((sum, child) => sum + rotatedBounds(child)[SIDE[direction]], 0);
     const room = layer.size[SIDE[direction]] - (column ? top + bottom : left + right);
     if (used > room + 1e-6) {
-      rule.note('children that overlap, since they are longer than the room');
+      rule.note('children that overlap');
     } else if (hugged && used + gap * (flow.length - 1) > room + 1e-6) {
       rule.note('children nearer than the gap, since the maximum size leaves less room');
     }
   }
   if (!between || hugged) {
     const lineGap = layout.counterGap ?? gap;
-    if ((gap < 0 && flow.length > lines.length) || (wrapped && lineGap < 0 && lines.length > 1)) {
+    if (
+      !between &&
+      ((gap < 0 && flow.length > lines.length) || (wrapped && lineGap < 0 && lines.length > 1))
+    ) {
       rule.note('the negative gap');
     }
     const gapText = gap < 0 ? '0' : bound(sheet, layer, 'gap', gap, px(gap));

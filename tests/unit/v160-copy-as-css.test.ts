@@ -371,9 +371,7 @@ describe('V160-A2 size, place and auto layout (P1 to P3)', () => {
     expect(rule(row(between)).css).not.toHaveProperty('gap');
     expect(rule(row(between, {}, [{}, sizing('fill')])).css.gap).toBe('10px');
     expect(rule(row(between)).notes).toEqual([]);
-    expect(rule(row(between, {}, [{}, {}, {}, {}])).notes).toEqual([
-      'children that overlap, since they are longer than the room',
-    ]);
+    expect(rule(row(between, {}, [{}, {}, {}, {}])).notes).toEqual(['children that overlap']);
   });
 
   it('keeps the gap of space between in a frame that hugs', () => {
@@ -385,6 +383,36 @@ describe('V160-A2 size, place and auto layout (P1 to P3)', () => {
     const held = { layoutLimits: { maxWidth: 65 }, frame: box(0, 0, 65, 50) };
     expect(rule(row(between, { ...sizing('hug'), ...held })).notes).toEqual([
       'children nearer than the gap, since the maximum size leaves less room',
+    ]);
+  });
+
+  it('starts at the edge beside a child that fills, as the canvas does', () => {
+    const between = { primaryAlign: 'spaceBetween' };
+    const held = { ...sizing('fill'), layoutLimits: { maxWidth: 40 } };
+    expect(rule(row(between, {}, [{}, held])).css['justify-content']).toBe('flex-start');
+    const wrapped = rule(row({ ...between, wrap: true }, {}, [{}, held]));
+    expect(wrapped.css['justify-content']).toBe('space-between');
+    expect(wrapped.notes).toEqual(['the gap beside a child that its maximum width holds']);
+  });
+
+  it('gives a negative gap of space between one note, and none where a minimum holds', () => {
+    const between = { primaryAlign: 'spaceBetween', gap: -10 };
+    const hugging = rule(row(between, { ...sizing('hug'), frame: box(0, 0, 50, 50) }));
+    expect(hugging.notes).toEqual(['children that overlap']);
+    const wide = { layoutLimits: { minWidth: 100 } };
+    expect(rule(row(between, { ...sizing('hug'), ...wide })).notes).toEqual([]);
+  });
+
+  it('notes a content that raises the line it should follow', () => {
+    const line = (height: number): Nodes => ({
+      row: frameOf(box(0, 0, 300, 200), ['a', 'b'], layout({ wrap: true })),
+      b: rectangle(box(0, 0, 50, 30)),
+      a: frameOf(box(60, 0, 100, 30), ['x'], { ...layout(), ...sizing('fixed', 'fill') }),
+      x: rectangle(box(0, 0, 40, height)),
+    });
+    expect(rule(line(30)).notes).toEqual([]);
+    expect(rule(line(60)).notes).toEqual([
+      'the height of the line, which the content of this layer raises on a page',
     ]);
   });
 
