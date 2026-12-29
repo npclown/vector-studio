@@ -12,7 +12,8 @@ import { toolbarTools } from './toolbar-model.js';
 // V-25 (editor UI usability, slice 1): the pure parts of `EditorToolbar` and `ZoomMenu`. Names,
 // shortcut hints and groups only; the commands and enable rules are toolbar-model.ts's.
 
-const TOOLS = [
+/** The built-in tools and the Star tool, in the order of the shortcut list. */
+export const NAMED_TOOLS = [
   'select',
   'scale',
   'hand',
@@ -28,9 +29,9 @@ const TOOLS = [
   'eyedropper',
 ] as const;
 
-/** The English display names of the built-in tools, for what V-162 has not converted yet. */
+/** The built-in tools' English names. */
 export const TOOL_NAMES: Readonly<Record<string, string>> = Object.freeze(
-  Object.fromEntries(TOOLS.map((tool) => [tool, EN_MESSAGES[`tool.${tool}`]])),
+  Object.fromEntries(NAMED_TOOLS.map((tool) => [tool, EN_MESSAGES[`tool.${tool}`]])),
 );
 
 /**
@@ -51,29 +52,6 @@ export function editorToolbarTools(extensions: readonly ExtensionSummary[]): rea
   const at = tools.indexOf('polygon') + 1;
   return [...tools.slice(0, at), 'star', ...tools.slice(at)];
 }
-
-const ACTIONS = [
-  'group',
-  'mask',
-  'ungroup',
-  'undo',
-  'redo',
-  'delete',
-  'toggle-closed',
-  'zoom-in',
-  'zoom-out',
-  'zoom-fit',
-  'zoom-selection',
-  'zoom-actual',
-  'create-symbol',
-  'create-instance',
-  'detach',
-] as const;
-
-/** The English display names of the action buttons, by test ID, as `TOOL_NAMES`. */
-export const ACTION_NAMES: Readonly<Record<string, string>> = Object.freeze(
-  Object.fromEntries(ACTIONS.map((id) => [id, EN_MESSAGES[`action.${id}`]])),
-);
 
 /** The keymap action each action button runs the same command as, by test ID. */
 export const ACTION_KEYS: Readonly<Record<string, string>> = Object.freeze({

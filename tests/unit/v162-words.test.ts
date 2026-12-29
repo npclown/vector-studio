@@ -7,7 +7,11 @@ import { describe, expect, it } from 'vitest';
 import type { Command, CommandResult, Editor } from '../../packages/editor-core/src/index.js';
 import type { NodeV8 } from '@vector-studio/model';
 import { booleanNotice, booleanSign } from '../../packages/ui/src/boolean-model.js';
-import { searchCommands, type CommandEntry } from '../../packages/ui/src/command-search-model.js';
+import {
+  commandEntries,
+  searchCommands,
+  type CommandEntry,
+} from '../../packages/ui/src/command-search-model.js';
 import {
   contextMenuItems,
   layerMenuItems,
@@ -24,6 +28,7 @@ import { ZoomMenuItems } from '../../packages/ui/src/editor-toolbar.js';
 import { Choice, TextField } from '../../packages/ui/src/fields.js';
 import {
   CanvasContextMenu,
+  CommandSearch,
   ComponentList,
   EN_MESSAGES,
   EditorProvider,
@@ -32,6 +37,7 @@ import {
   LOCALES,
   LayerTree,
   PageList,
+  ShortcutList,
   ToolbarPrimaryRow,
   ToolbarSecondaryRow,
   UiLocaleProvider,
@@ -51,6 +57,7 @@ import {
   layerTypeName,
 } from '../../packages/ui/src/layer-model.js';
 import { refusalText } from '../../packages/ui/src/property-model.js';
+import { shortcutGroups } from '../../packages/ui/src/shortcut-model.js';
 import { LetterSpacingField, LineHeightField } from '../../packages/ui/src/spacing-field.js';
 import { autoLayout, ok } from '../support/v78-layout-documents.js';
 import { editorOn } from '../support/v122-nested.js';
@@ -66,6 +73,8 @@ import { MARK, MARKED, heard, latinWords, placesOf, withDigits } from '../suppor
  * one of them needs its key in messages-en.ts and messages-ko.ts. A unit adds the files it converts.
  */
 const CONVERTED = [
+  'command-search-model.ts',
+  'command-search.tsx',
   'component-list.tsx',
   'component-model.ts',
   'context-menu-model.ts',
@@ -82,6 +91,8 @@ const CONVERTED = [
   'locale.tsx',
   'nested-layers.ts',
   'select-same-model.ts',
+  'shortcut-list.tsx',
+  'shortcut-model.ts',
   'spacing-field.tsx',
   'toolbar-model.ts',
   'toolbar.tsx',
@@ -204,6 +215,8 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
     ['the layer list', LayerListWithAll],
     ['the page list', PageList],
     ['the component list', ComponentList],
+    ['the shortcut list', ShortcutList as ComponentType],
+    ['the command search', () => createElement(CommandSearch, { onRun: () => undefined })],
     ['the canvas menu', () => createElement(CanvasContextMenu, { at: PRESS, onClose: () => {} })],
   ];
   const selections = [['button'], ['chips'], ['chipL'], ['one'], ['label'], ['button', 'star'], []];
@@ -252,6 +265,68 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
         }),
       ),
     );
+
+  it('in the shortcut list and the command search', () => {
+    const editor = editorOn(withDigits(base()));
+    const keymap = [
+      ...editor.query({ type: 'keymap' }),
+      { chord: 'F6', action: 'nudge', args: { dx: 3, dy: 0 } },
+      { chord: 'F8', action: '8' },
+      { chord: 'F9', action: 'setTool', args: { tool: '9' } },
+    ];
+    const snapshot = { ...editor.getSnapshot(), keymap };
+    const listIn = (messages: Messages) => shortcutGroups(keymap, true, true, messages);
+    const searchIn = (messages: Messages) =>
+      commandEntries(snapshot, true, true, [], true, messages);
+    const listed = (messages: Messages) =>
+      listIn(messages).flatMap(({ title, rows }) => [title, ...rows.map(({ label }) => label)]);
+    const searched = (messages: Messages) =>
+      searchIn(messages).flatMap(({ label, group }) => [label, group]);
+    // The actions without a name, which show their ID.
+    const own = ['8', '9'];
+    for (const word of [...listed(MARKED), ...searched(MARKED)]) {
+      if (own.includes(word)) continue;
+      expect(word).toContain(MARK);
+      expect(latinWords(word)).toEqual([]);
+    }
+    const chords = listIn(MARKED).flatMap(({ rows }) => rows.flatMap((row) => row.chords));
+    expect(chords.filter((chord) => chord.includes(MARK))).toHaveLength(1);
+    // Each word is its key: every key of the two is read, and nothing else is shown.
+    const KEYS = Object.fromEntries(
+      Object.keys(EN_MESSAGES).map((key) => [key, key]),
+    ) as unknown as Messages;
+    const html = drawn(editor, createElement(CommandSearch, { onRun: () => undefined }), KEYS);
+    const read = new Set([...listed(KEYS), ...searched(KEYS), ...heard(html), 'shortcut.digits']);
+    const keys = Object.keys(EN_MESSAGES).filter((key) =>
+      /^(?:shortcuts?|command|align|text)\./u.test(key),
+    );
+    // Said only when nothing matches, which the browser test looks at.
+    expect(keys.filter((key) => !read.has(key))).toEqual(['command.none']);
+    expect(
+      [...listed(KEYS), ...searched(KEYS)].filter(
+        (word) => !own.includes(word) && !Object.hasOwn(EN_MESSAGES, word),
+      ),
+    ).toEqual([]);
+
+    // The same rows and entries in both languages, and no two alike in Korean.
+    const shape = (messages: Messages) =>
+      listIn(messages).map(({ rows }) => rows.map((row) => row.chords.length));
+    expect(shape(KO_MESSAGES)).toEqual(shape(EN_MESSAGES));
+    const state = ({ id, shortcut, disabled }: CommandEntry) => [id, shortcut, disabled].join();
+    expect(searchIn(KO_MESSAGES).map(state)).toEqual(searchIn(EN_MESSAGES).map(state));
+    for (const { title, rows } of listIn(KO_MESSAGES)) {
+      expect(new Set(rows.map(({ label }) => label)).size, title).toBe(rows.length);
+    }
+    const labels = searchIn(KO_MESSAGES).map(({ label }) => label);
+    expect(labels.filter((label, at) => labels.indexOf(label) !== at)).toEqual([]);
+  });
+
+  it('two names a host writes alike stay two rows', () => {
+    const messages = { ...EN_MESSAGES, 'menu.copy': 'Take', 'menu.cut': 'Take' };
+    const groups = shortcutGroups(editorOn(base()).query({ type: 'keymap' }), true, true, messages);
+    const rows = groups.flatMap((group) => group.rows).filter(({ label }) => label === 'Take');
+    expect(rows.map(({ chords }) => chords)).toEqual([['Ctrl+C'], ['Ctrl+X']]);
+  });
 
   it('in the menus, for every selection of one or two layers', () => {
     // Each word is its key, so what a menu shows names the keys it reads.
@@ -529,5 +604,27 @@ describe('V162-L5 a command is found by its keywords', () => {
     expect(found('file')).toEqual(['a', 'b']);
     expect(found('열기 open')).toEqual(['b']);
     expect(found('nothing')).toEqual([]);
+  });
+
+  it('the package finds its own by the English name and group, in Korean', () => {
+    const snapshot = editorOn(base()).getSnapshot();
+    const entriesIn = (messages: Messages) =>
+      commandEntries(snapshot, true, true, [], true, messages);
+    const ids = (messages: Messages, query: string) =>
+      searchCommands(entriesIn(messages), query).map(({ id }) => id);
+    expect(entriesIn(EN_MESSAGES).filter(({ keywords }) => keywords !== undefined)).toEqual([]);
+    for (const { id, label, group } of entriesIn(EN_MESSAGES)) {
+      expect(ids(KO_MESSAGES, label), label).toContain(id);
+      expect(ids(KO_MESSAGES, group), group).toContain(id);
+    }
+    const aligned = ['left', 'hcenter', 'right', 'top', 'vcenter', 'bottom'].map(
+      (edge) => `align-${edge}`,
+    );
+    expect(ids(KO_MESSAGES, 'align')).toEqual(ids(EN_MESSAGES, 'align'));
+    expect(ids(KO_MESSAGES, 'align')).toEqual(aligned);
+    expect(ids(KO_MESSAGES, '정렬')).toEqual(aligned);
+    expect(ids(KO_MESSAGES, '왼쪽 정렬')).toEqual(['align-left']);
+    // A host's own word for one command keeps its English name.
+    expect(ids({ ...EN_MESSAGES, 'action.group': 'Bundle' }, 'group sel')).toContain('group');
   });
 });

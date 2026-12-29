@@ -7,15 +7,10 @@ import type {
 } from '@vector-studio/react';
 import { flattenAction } from './boolean-model.js';
 import { clipboardChord } from './context-menu-model.js';
-import {
-  ACTION_NAMES,
-  actionShortcut,
-  chordLabel,
-  macKeymap,
-  shortcutFor,
-} from './editor-toolbar-model.js';
+import { actionShortcut, chordLabel, macKeymap, shortcutFor } from './editor-toolbar-model.js';
 import { layerCommandsEnabled } from './layer-command-model.js';
-import { SAME_LABELS, SAME_PROPERTIES, selectSameActions } from './select-same-model.js';
+import { EN_MESSAGES, formatMessage, nameOf, type MessageKey, type Messages } from './messages.js';
+import { SAME_PROPERTIES, selectSameActions } from './select-same-model.js';
 import { NAMED_ACTIONS, isNamed, ownName } from './shortcut-model.js';
 import { runAction, symbolActions } from './toolbar-model.js';
 
@@ -129,12 +124,9 @@ export const NEEDS_SELECTION: ReadonlySet<string> = new Set([
   'stepTextSize',
 ]);
 
-/** The group of the shortcut list that the "Select same ..." entries join. */
-const SELECTION = 'Selection';
-
 // V106-U2: the menu's "Select same ..." items come after the last searched name of Selection.
 const LAST_SELECTION = NAMED_ACTIONS.filter(
-  ({ group, action }) => group === SELECTION && !NOT_SEARCHED.has(action),
+  ({ title, action }) => title === 'shortcuts.selection' && !NOT_SEARCHED.has(action),
 ).at(-1);
 
 const CLIPBOARD_KEYS: Readonly<Record<string, string>> = { copy: 'C', cut: 'X', paste: 'V' };
@@ -204,20 +196,35 @@ export function commandEntries(
   copyAsPng = true,
   host: readonly HostCommand[] = [],
   starTool = true,
+  messages: Messages = EN_MESSAGES,
 ): CommandEntry[] {
   const { keymap, selection, document } = input;
   const mac = macKeymap(keymap);
   const entries: CommandEntry[] = [];
+  /** An entry's words, with the English ones as `keywords` where they are others (V162-L5). */
+  const words = (label: string, title: MessageKey, english = label) => {
+    const group = messages[title];
+    const keywords = [
+      ...(english === label ? [] : [english]),
+      ...(EN_MESSAGES[title] === group ? [] : [EN_MESSAGES[title]]),
+    ];
+    return { label, group, ...(keywords.length === 0 ? {} : { keywords }) };
+  };
+  const named = (name: MessageKey, title: MessageKey, format = 'PNG') => {
+    const [label, english] = [messages, EN_MESSAGES].map((table) =>
+      formatMessage(table[name], { format }),
+    );
+    return words(label!, title, english);
+  };
   const sames = selectSameActions(document, input.activePage, selection);
-  for (const named of NAMED_ACTIONS) {
-    const { group, label, action, args } = named;
+  for (const entry of NAMED_ACTIONS) {
+    const { title, name, action, args } = entry;
     if (NOT_SEARCHED.has(action)) continue;
     if (!starTool && action === 'setTool' && args?.tool === 'star') continue;
     if (action === 'placeImage') {
       entries.push({
         id: action,
-        label,
-        group,
+        ...named(name, title),
         shortcut: placeImage ? chordLabel(`${mac ? 'Meta' : 'Ctrl'}+Shift+KeyK`, mac) : null,
         disabled: false,
         placeImage: true,
@@ -227,15 +234,14 @@ export function commandEntries(
     }
     if (action === 'copyAsPng') {
       const chord = copyAsPng ? chordLabel(`${mac ? 'Meta' : 'Ctrl'}+Shift+KeyC`, mac) : null;
-      for (const [format, name, shortcut] of [
-        ['png', label, chord],
-        ['svg', 'Copy as SVG', null],
-        ['css', 'Copy as CSS', null],
+      for (const [format, shortcut] of [
+        ['png', chord],
+        ['svg', null],
+        ['css', null],
       ] as const) {
         entries.push({
           id: { png: action, svg: 'copyAsSvg', css: 'copyAsCss' }[format],
-          label: name,
-          group,
+          ...named(name, title, format.toUpperCase()),
           shortcut,
           disabled: selection.length === 0,
           copyAs: format,
@@ -247,8 +253,7 @@ export function commandEntries(
     const key = CLIPBOARD_KEYS[action];
     entries.push({
       id: slug(action, args),
-      label,
-      group,
+      ...named(name, title),
       shortcut:
         key === undefined
           ? exactShortcut(input, action, args)
@@ -260,20 +265,18 @@ export function commandEntries(
     if (action === 'toggleLayoutGrids') {
       entries.push({
         id: 'setSnapping',
-        label: 'Snapping on or off',
-        group,
+        ...named('command.snapping', title),
         shortcut: null,
         disabled: false,
         run: (execute) => execute({ type: 'setSnapping', enabled: !input.snapping }),
       });
     }
-    if (named === LAST_SELECTION) {
+    if (entry === LAST_SELECTION) {
       for (const property of SAME_PROPERTIES) {
         const ids = sames.find((same) => same.property === property)?.ids ?? null;
         entries.push({
           id: `select-same-${property}`,
-          label: SAME_LABELS[property],
-          group,
+          ...named(`menu.selectSame.${property}`, title),
           shortcut: null,
           disabled: ids === null,
           run: (execute) => (ids === null ? null : execute({ type: 'setSelection', ids })),
@@ -285,8 +288,11 @@ export function commandEntries(
   for (const button of symbolActions(selection, types)) {
     entries.push({
       id: button.testId,
-      label: ACTION_NAMES[button.testId] ?? button.label,
-      group: 'Components',
+      ...words(
+        nameOf(messages, 'action', button.testId),
+        'shortcuts.components',
+        nameOf(EN_MESSAGES, 'action', button.testId),
+      ),
       shortcut: actionShortcut(button.testId, keymap),
       disabled: button.disabled,
       run: (execute) => runAction(execute, button),
@@ -294,8 +300,7 @@ export function commandEntries(
   }
   entries.push({
     id: 'goToMainComponent',
-    label: 'Go to main component',
-    group: 'Components',
+    ...named('menu.goToMain', 'shortcuts.components'),
     shortcut: exactShortcut(input, 'goToMainComponent'),
     disabled: disabled(input, 'goToMainComponent'),
     run: (execute) => execute({ type: 'runAction', action: 'goToMainComponent' }),
@@ -324,8 +329,7 @@ export function commandEntries(
         : { type: 'runCommand', id: action, ...(args === undefined ? {} : { args }) };
     entries.push({
       id: `other-${chord}`,
-      label: ownName(binding),
-      group: 'Other',
+      ...words(ownName(binding), 'shortcuts.unnamed'),
       shortcut: chordLabel(chord, mac),
       disabled: false,
       run: (execute) => execute(command),

@@ -1,5 +1,6 @@
 import { useEditorSelector } from '@vector-studio/react';
 import { useMemo } from 'react';
+import { useMessageTable } from './locale.js';
 import { shortcutGroups } from './shortcut-model.js';
 
 /** Props of `ShortcutList`. */
@@ -19,18 +20,20 @@ export function ShortcutList({
   copyAsPngShortcut = true,
 }: ShortcutListProps = {}) {
   const keymap = useEditorSelector((snapshot) => snapshot.keymap);
+  const messages = useMessageTable();
   const groups = useMemo(
-    () => shortcutGroups(keymap, placeImageShortcut, copyAsPngShortcut),
-    [keymap, placeImageShortcut, copyAsPngShortcut],
+    () => shortcutGroups(keymap, placeImageShortcut, copyAsPngShortcut, messages),
+    [keymap, placeImageShortcut, copyAsPngShortcut, messages],
   );
   return (
     <div className="vs-shortcuts" data-testid="shortcut-list">
-      {groups.map(({ title, rows }) => (
-        <section key={title} aria-label={title}>
+      {/* The keys are the places: a host may write two names alike. */}
+      {groups.map(({ title, rows }, group) => (
+        <section key={group} aria-label={title}>
           <h3>{title}</h3>
           <dl>
-            {rows.map(({ label, chords }) => (
-              <div key={label}>
+            {rows.map(({ label, chords }, row) => (
+              <div key={row}>
                 <dt>{label}</dt>
                 {chords.map((chord) => (
                   <dd key={chord}>
