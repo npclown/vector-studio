@@ -545,8 +545,8 @@ describe('V39-A03 detach on edit (E4)', () => {
 });
 
 describe('V39-A06 paste (E5)', () => {
-  // V-157: a paste into another document brings the style along, and until its U2 no variable.
-  it('keeps bindings within a document, and brings the style into one without it', () => {
+  // V-157: a paste into another document brings the style and the variables along.
+  it('keeps bindings within a document, and brings the tables into one without them', () => {
     const from = editor();
     const { a } = boundRect(from);
     ok(from, { type: 'copy', ids: [a] });
@@ -558,12 +558,18 @@ describe('V39-A06 paste (E5)', () => {
     const [other] = ok(into, { type: 'paste', text });
     const [brought] = doc(into).colorStyles!;
     expect(brought).toEqual({ ...doc(from).colorStyles![0], id: brought!.id });
+    const { modes, items } = doc(into).variables!;
+    expect(modes.map(({ name }) => name)).toEqual(['Mode 1']);
+    const [see, wide] = items;
+    expect([see!.values, wide!.values]).toEqual([{ [modes[0]!.id]: 0.5 }, { [modes[0]!.id]: 4 }]);
     expect(node(into, other!).bindings).toEqual({
       fill: { style: brought!.id },
       stroke: { style: brought!.id },
+      opacity: { variable: see!.id },
+      strokeWidth: { variable: wide!.id },
+      cornerRadius: { variable: wide!.id },
     });
     expect(node(into, other!)).toMatchObject({ fill: green, opacity: 0.5 });
-    expect(doc(into).variables).toBeUndefined();
   });
 
   it('does not take a style of the same ID and another paint for the copied one', () => {

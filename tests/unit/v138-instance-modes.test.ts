@@ -907,9 +907,17 @@ describe('V138-A14 the clipboard', () => {
       opacity: 1,
       fills: [{ paint: red }],
     });
-    for (const node of Object.values(documentOf(other).nodes)) {
-      expect(node, node.id).not.toHaveProperty('bindings');
-      expect(node, node.id).not.toHaveProperty('variableMode');
+    // V-157: the variables and their modes come along, so a binding is gone only where the stored
+    // value is not that of the place, and the frames keep their modes.
+    const { nodes, variables: set } = documentOf(other);
+    const [day, night] = set!.modes;
+    expect([day!.name, night!.name]).toEqual(['Light', 'Dark']);
+    expect(set!.mode).toBe(day!.id);
+    for (const node of Object.values(nodes)) {
+      const held = node.name === 'lit' || node.name === 'spot';
+      const own = { db: night!.id, lit: day!.id }[node.name];
+      expect('bindings' in node, node.name).toBe(held);
+      expect((node as { variableMode?: string }).variableMode, node.name).toBe(own);
       if (paintOf(node) !== undefined) expect(paintOf(node)).toEqual(red);
     }
   });

@@ -834,7 +834,11 @@ describe('V138-A06 pasted and duplicated layers (B-E3)', () => {
   it('a key the document does not know is removed before any mode is read', () => {
     const from = editorOf(pair());
     ok(from, { type: 'copy', ids: ['d'] });
-    const clip = from.query({ type: 'clipboard' })!;
+    // A fragment from before V-157, whose references nothing covers.
+    const [marker, body] = from.query({ type: 'clipboard' })!.split('\n');
+    const { tables: _tables, ...older } = JSON.parse(body!) as Record<string, unknown>;
+    void _tables;
+    const clip = `${marker}\n${JSON.stringify(older)}`;
     const bare = editorOf([], null as never);
     const plain = pasted(bare, { text: clip });
     expect('variableMode' in nodeOf(bare, plain)).toBe(false);
@@ -855,7 +859,7 @@ describe('V138-A06 pasted and duplicated layers (B-E3)', () => {
     expect(nodeOf(into, child).bindings).toEqual(ink);
   });
 
-  it('a component missing in the target comes detached, without an unknown key in it', () => {
+  it('a component missing in the target comes detached, with its variables and modes (V-157)', () => {
     const from = editorOf([
       { ...frame('s', 'p1', box(0, 0, 100, 100), ['h']), type: 'symbol' },
       frame('h', 's', box(0, 0, 50, 50), ['hn'], dark),
@@ -865,8 +869,17 @@ describe('V138-A06 pasted and duplicated layers (B-E3)', () => {
     ok(from, { type: 'copy', ids: ['i'] });
     const into = editorOf([], null as never);
     pasted(into, { text: from.query({ type: 'clipboard' })! });
-    expect(Object.values(doc(into).nodes).map(({ type }) => type)).toContain('rectangle');
-    expect(serializeDocument(doc(into))).not.toMatch(/variableMode|"ink"/u);
+    const { nodes, variables } = doc(into);
+    const night = variables!.modes[1]!;
+    expect(night.name).toBe('Dark');
+    // No ID of the source document is left.
+    expect(serializeDocument(doc(into))).not.toMatch(/"(?:ink|light|dark)"/u);
+    const inner = Object.values(nodes).find(({ name }) => name === 'hn')!;
+    expect(inner.bindings).toEqual({ fill: { variable: variables!.items[0]!.id } });
+    expect(fillOf(into, inner.id)).toEqual(blue);
+    const holders = Object.values(nodes).filter(({ type }) => type === 'frame');
+    expect(holders).toHaveLength(2);
+    for (const holder of holders) expect(holder).toMatchObject({ variableMode: night.id });
   });
 
   it('below schema v8 the key is unknown', () => {

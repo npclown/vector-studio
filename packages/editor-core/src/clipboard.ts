@@ -8,10 +8,12 @@ import {
   scanJson,
   serializeDocument,
   storedReferences,
+  tablesOf,
   TEXT_FLAGS,
   validateFragmentTree,
   validateNode,
   validateTables,
+  type BindingTables,
   type DocumentV8,
   type Frame,
   type ImageAsset,
@@ -21,19 +23,19 @@ import {
   type ValidateNodeOptions,
 } from '@vector-studio/model';
 import {
-  addStyles,
+  addEntries,
   drawPasteIds,
-  NO_STYLES,
-  planStyles,
-  renameStyles,
+  NO_TABLES,
+  planTables,
+  refsOf,
+  renameEntries,
   standInIds,
   STYLE_TABLES,
-  styleRefs,
-  usedStyles,
+  unnamedEntry,
+  usedTables,
   withoutUnusedStyles,
-  type StylePlan,
-  type StyleTables,
-} from './carried-styles.js';
+  type TablesPlan,
+} from './carried-tables.js';
 import { arranged, preorder, type Finish } from './arrange.js';
 import { autoLayoutOf, isAbsolute, layoutSizingOf } from './auto-layout.js';
 import { outsideSet, withRefs } from './component-properties.js';
@@ -57,7 +59,7 @@ import { deepFreeze } from './freeze.js';
 import {
   detachedFrame,
   detachedOriginals,
-  detachedStyleRefs,
+  detachedRefs,
   detachInto,
   detachment,
   orphanedInstances,
@@ -105,7 +107,7 @@ const FRAGMENT_KEYS_V1: readonly string[] = ['fragmentVersion', 'schemaVersion',
 const FRAGMENT_KEYS_V2: readonly string[] = [...FRAGMENT_KEYS_V1, 'sources', 'sourceNodes'];
 /** V-32 (V32-E3): the optional key of a version 2 fragment holding the image entries it names. */
 const FRAGMENT_KEY_IMAGES = 'images';
-/** V157-F1: the optional key of a version 2 fragment holding the styles its nodes use. */
+/** V157-F1: the optional key of a version 2 fragment holding the styles and variables its nodes use. */
 const FRAGMENT_KEY_TABLES = 'tables';
 const OPTIONAL_FRAGMENT_KEYS: readonly string[] = [FRAGMENT_KEY_IMAGES, FRAGMENT_KEY_TABLES];
 const START = { horizontal: 'start', vertical: 'start' } as const;
@@ -133,8 +135,8 @@ type Fragment = Readonly<{
   sourceHolder: string;
   /** V32-E3: the image entries the fragment carries (validated), absent without any. */
   images?: Readonly<Record<string, ImageAsset>>;
-  /** V157-F2: the styles the fragment carries (validated), absent without any. */
-  tables?: StyleTables;
+  /** V157-F2: the styles and variables the fragment carries (validated), absent without any. */
+  tables?: BindingTables;
 }>;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -173,18 +175,21 @@ function canonicalNodes(nodes: ReadonlyMap<string, NodeV8>): unknown {
   return (JSON.parse(text) as { nodes: unknown }).nodes;
 }
 
-/** The style tables `styles`, none empty, in `serializeDocument` key order. */
-function canonicalStyles(styles: StyleTables): unknown {
+/** The tables that a fragment can carry (V157-F1), in its order. */
+const CARRIED_TABLES: readonly string[] = [...STYLE_TABLES, 'variables'];
+
+/** The tables `tables`, none empty, in `serializeDocument` key order. */
+function canonicalTables(tables: BindingTables): unknown {
   const text = serializeDocument({
     schemaVersion: 8,
     id: 'fragment',
-    ...styles,
+    ...tables,
     pages: [],
     nodes: {},
   });
   const document = JSON.parse(text) as Record<string, unknown>;
   return Object.fromEntries(
-    STYLE_TABLES.filter((table) => Object.hasOwn(document, table)).map((table) => [
+    CARRIED_TABLES.filter((table) => Object.hasOwn(document, table)).map((table) => [
       table,
       document[table],
     ]),
@@ -266,10 +271,10 @@ export function copyFragment(
   const held = [...named].filter((key) => Object.hasOwn(table, key)).sort(byCodeUnits);
   const images =
     held.length === 0 ? {} : { images: Object.fromEntries(held.map((key) => [key, table[key]!])) };
-  // V157-F1: the styles their bindings name; absent without.
-  const styles = usedStyles(document, [...nodes.values(), ...carried.values()]);
+  // V157-F1: the styles and variables their bindings name; absent without.
+  const used = usedTables(tablesOf(document), [...nodes.values(), ...carried.values()]);
   const tables =
-    Object.keys(styles).length === 0 ? {} : { [FRAGMENT_KEY_TABLES]: canonicalStyles(styles) };
+    Object.keys(used).length === 0 ? {} : { [FRAGMENT_KEY_TABLES]: canonicalTables(used) };
   const body = JSON.stringify({
     fragmentVersion: FRAGMENT_VERSION,
     schemaVersion: 8,
@@ -917,9 +922,9 @@ export function parseFragment(text: string, custom: CustomRules): Fragment | Fai
       if (!named.has(key)) return fail('document.invalid-field', pointer(['images', key]));
     }
   }
-  let tables: StyleTables | undefined;
+  let tables: BindingTables | undefined;
   if (Object.hasOwn(value, FRAGMENT_KEY_TABLES)) {
-    const read = readStyles(value[FRAGMENT_KEY_TABLES], [validated.nodes, validatedSources.nodes]);
+    const read = readTables(value[FRAGMENT_KEY_TABLES], [validated.nodes, validatedSources.nodes]);
     if ('ok' in read) return read;
     tables = deepFreeze(read);
   }
@@ -946,20 +951,20 @@ export function parseFragment(text: string, custom: CustomRules): Fragment | Fai
 }
 
 /**
- * V157-F2: the `tables` of a fragment with the nodes `maps`: an object of one or more style tables
- * and nothing else, by the model's rules, where the nodes' IDs are taken, and no style that no
- * binding names.
+ * V157-F2: the `tables` of a fragment with the nodes `maps`: an object of one or more tables and
+ * nothing else, by the model's rules, where the nodes' IDs are taken, and no entry that nothing
+ * names.
  */
-function readStyles(
+function readTables(
   value: unknown,
   maps: readonly Readonly<Record<string, NodeV8>>[],
-): StyleTables | Failure {
+): BindingTables | Failure {
   const at = [FRAGMENT_KEY_TABLES];
   if (!isRecord(value) || Object.keys(value).length === 0) {
     return fail('editor.invalid-clipboard', pointer(at));
   }
   for (const key of Object.keys(value)) {
-    if (!(STYLE_TABLES as readonly string[]).includes(key)) {
+    if (!CARRIED_TABLES.includes(key)) {
       return fail('editor.invalid-clipboard', pointer([...at, key]));
     }
   }
@@ -968,15 +973,11 @@ function readStyles(
     maps.flatMap((nodes) => Object.keys(nodes)),
   );
   if (!read.ok) return fail(read.code, pointer(at) + read.path);
-  const used = usedStyles(
+  const lone = unnamedEntry(
     read.tables,
     maps.flatMap((nodes) => Object.values(nodes)),
   );
-  for (const table of STYLE_TABLES) {
-    const named = new Set((used[table] ?? []).map(({ id }) => id));
-    const lone = (read.tables[table] ?? []).findIndex(({ id }) => !named.has(id));
-    if (lone >= 0) return fail('document.invalid-field', pointer([...at, table, lone]));
-  }
+  if (lone !== null) return fail('document.invalid-field', pointer([...at, ...lone]));
   return read.tables;
 }
 
@@ -1310,13 +1311,14 @@ type Prepared = Readonly<{
   slots: readonly string[];
   /** The failure of the first detached instance with an invalid expansion (M7-X3), or null. */
   invalid: Failure | null;
-  /** What the carried styles become, once for all copies (V157-R3). */
-  styles: StylePlan;
+  /** What the carried styles and variables become, once for all copies (V157-R3 to R5). */
+  tables: TablesPlan;
 }>;
 
 /**
  * Resolves the instances of `fragment`, read from `source`, for `times` pastes into `document`, and
- * joins its images and styles to the document's; the nodes of `leaving` go with the same command.
+ * joins its images, styles and variables to the document's; the nodes of `leaving` go with the
+ * same command.
  */
 function prepare(
   document: DocumentV8,
@@ -1367,37 +1369,40 @@ function prepare(
     if (how.planned === null) invalid ??= fail('editor.invalid-expansion', mapPath('nodes', id));
     else for (const key of detachedOriginals(how.planned)) slots.push(mapPath('sourceNodes', key));
   }
-  // V157-R1: the own clipboard in its generation names the document's own styles. Else, by R2, the
-  // styles count that the nodes to be written name.
+  // V157-R1: the own clipboard in its generation names the document's own entries. Else, by R2,
+  // those count that the nodes to be written name.
   const inPlace = own && context.clipboardInPlace === true;
   const named = originals.flatMap((id) => {
     const how = resolved.get(id);
-    if (how?.kind !== 'detached') return styleRefs(fragment.nodes[id]!.bindings);
-    return how.planned === null ? [] : detachedStyleRefs(how.planned);
+    if (how?.kind !== 'detached') return refsOf(fragment.nodes[id]!.bindings);
+    return how.planned === null ? [] : detachedRefs(how.planned);
   });
-  const styles =
+  const tables =
     inPlace || fragment.tables === undefined
-      ? NO_STYLES
-      : planStyles(document, fragment.tables, new Set(named));
-  return { fragment, originals, choose, resolved, images, slots, invalid, styles };
+      ? NO_TABLES
+      : planTables(document, fragment.tables, named, [
+          ...Object.values(fragment.nodes),
+          ...Object.values(fragment.sourceNodes),
+        ]);
+  return { fragment, originals, choose, resolved, images, slots, invalid, tables };
 }
 
-/** Joins the images of `prepared`, and its styles under `styleIds`, to the tables of `draft`. */
-function addTables(draft: Draft, prepared: Prepared, styleIds: readonly string[]): void {
+/** Joins the images of `prepared`, and its new entries under `entryIds`, to those of `draft`. */
+function addTables(draft: Draft, prepared: Prepared, entryIds: readonly string[]): void {
   draft.setImages(prepared.images);
-  addStyles(draft, prepared.styles, styleIds);
+  addEntries(draft, prepared.tables, entryIds);
 }
 
 /**
  * Writes one copy of the fragment into `draft`, with `ids` in the order of `slots` and the added
- * styles under `styleIds`. `placed` gives a root's copy its place in `target`, whose list of
+ * entries under `entryIds`. `placed` gives a root's copy its place in `target`, whose list of
  * children the caller sets. Returns the copies of the roots.
  */
 function writeCopies(
   draft: Draft,
-  { fragment, originals, choose, resolved, styles }: Prepared,
+  { fragment, originals, choose, resolved, tables }: Prepared,
   ids: readonly string[],
-  styleIds: readonly string[],
+  entryIds: readonly string[],
   target: string,
   placed: (root: NodeV8) => NodeV8,
 ): readonly string[] {
@@ -1453,7 +1458,7 @@ function writeCopies(
     if (root) draft.set(placed(copy as NodeV8));
     else draft.setChecked(copy as NodeV8, true);
   }
-  renameStyles(draft, styles, styleIds, ids);
+  renameEntries(draft, tables, entryIds, ids);
   return fragment.roots.map((id) => copyOf.get(id)!);
 }
 
@@ -1488,7 +1493,7 @@ function placedIn(tree: TreeView, target: string, node: NodeV8, dx: number, dy: 
  * runs on a build with placeholder IDs first, so a failed paste draws no ID (S8); IDs are then
  * drawn root by root in paint order, each subtree in pre-order, a detached instance's copies
  * right after the instance in the source's pre-order, nested detached ones likewise (V122-C5), and
- * last those of the styles the paste adds (V157-R6).
+ * last those of the modes, styles and variables the paste adds (V157-R6).
  * Failures inside a pasted node are reported at its fragment path (a detached copy's at its carried node in `sourceNodes`).
  */
 export function paste(
@@ -1517,10 +1522,10 @@ export function paste(
     dy = at.y - (bounds.y + bounds.height / 2);
   }
   const siblings = childrenOf(tree, target);
-  const build = (ids: readonly string[], styleIds: readonly string[]): EditResult => {
+  const build = (ids: readonly string[], entryIds: readonly string[]): EditResult => {
     const draft = new Draft(document);
-    addTables(draft, prepared, styleIds);
-    const copies = writeCopies(draft, prepared, ids, styleIds, target, (root) =>
+    addTables(draft, prepared, entryIds);
+    const copies = writeCopies(draft, prepared, ids, entryIds, target, (root) =>
       placedIn(tree, target, root, dx, dy),
     );
     draft.setChildren(target, [...siblings, ...copies]);
@@ -1529,15 +1534,15 @@ export function paste(
     return success(withoutUnusedStyles(finish(draft), draft), draft, copies, copies);
   };
   const placeholders = placeholderIds(document, slots.length);
-  const standIns = standInIds(document, prepared.styles);
+  const standIns = standInIds(document, prepared.tables);
   const trial = build(placeholders, standIns);
   if (!trial.ok) return reportAt(trial, placeholders, slots);
   // An invalid expansion of a detached instance (M7-X3) fails after the paste's own checks, as
   // in the source deletion rule (section 5.4), at the instance's fragment path.
   if (prepared.invalid !== null) return prepared.invalid;
-  const { styles } = prepared;
-  const drawn = drawPasteIds(document, context.ids, slots.length, styles, standIns, trial.document);
-  return 'ok' in drawn ? drawn : build(drawn.nodes, drawn.styles);
+  const { tables } = prepared;
+  const drawn = drawPasteIds(document, context.ids, slots.length, tables, standIns, trial.document);
+  return 'ok' in drawn ? drawn : build(drawn.nodes, drawn.entries);
 }
 
 /** Whether a node of `type` may be a child of `parent`, by the rules `moveNodes` applies. */
@@ -1566,7 +1571,7 @@ function positionedAs(target: NodeV8, node: NodeV8): NodeV8 {
  * place among its siblings and the top left corner of its page box to a copy of the fragment, and
  * is removed as `deleteNodes` removes it, in one edit. As in `paste`, a trial with placeholder IDs
  * runs every check first; the IDs of the copies are drawn target by target in paint order, then
- * those of the instances that lose their component, then those of the styles that the command adds
+ * those of the instances that lose their component, then those of the entries that the command adds
  * once for all targets (V157-R6).
  */
 export function pasteReplace(
@@ -1616,9 +1621,9 @@ export function pasteReplace(
     gone,
     context.ids,
     expansions,
-    (draft, ids, styleIds) => {
+    (draft, ids, entryIds) => {
       copies.length = 0;
-      addTables(draft, prepared, styleIds);
+      addTables(draft, prepared, entryIds);
       const inPlaceOf = new Map<string, readonly string[]>();
       targets.forEach((id, index) => {
         const target = document.nodes[id]!;
@@ -1626,7 +1631,7 @@ export function pasteReplace(
         const { x, y } = boundsOf(document, [id])!;
         const flows = autoLayoutOf(tree.node(parent)) !== null;
         const own = ids.slice(index * count, (index + 1) * count);
-        const made = writeCopies(draft, prepared, own, styleIds, parent, (root) => {
+        const made = writeCopies(draft, prepared, own, entryIds, parent, (root) => {
           const placed = placedIn(tree, parent, root, x - box.x, y - box.y);
           return flows ? positionedAs(target, placed) : placed;
         });
@@ -1652,7 +1657,7 @@ export function pasteReplace(
     {
       slots: targets.flatMap(() => prepared.slots),
       invalid: prepared.invalid,
-      styles: prepared.styles,
+      tables: prepared.tables,
     },
   );
 }

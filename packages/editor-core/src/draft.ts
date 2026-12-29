@@ -804,20 +804,28 @@ export class Draft implements WritableTree {
   }
 
   /**
-   * V157-R6: the style bindings of `ids` under the names `nameOf` gives; undefined keeps one. Like
-   * `detachBindings`, it changes nothing else that the draft knows of a node.
+   * V157-R6: gives the bindings of `ids` the references of `refOf`, and their `variableMode` the
+   * mode of `modeOf`, where undefined removes it. Like `detachBindings`, it changes nothing else
+   * that the draft knows of a node.
    */
-  renameStyles(ids: Iterable<string>, nameOf: (style: string) => string | undefined): void {
+  renameEntries(
+    ids: Iterable<string>,
+    refOf: (ref: BindingRef) => BindingRef,
+    modeOf: (mode: string) => string | undefined,
+  ): void {
     for (const id of ids) {
-      const node = this.nodes.get(id);
-      if (node?.bindings === undefined) continue;
-      const bindings = Object.fromEntries(
-        Object.entries(node.bindings).map(([key, ref]) => {
-          const style = 'style' in ref ? nameOf(ref.style) : undefined;
-          return [key, style === undefined ? ref : { style }];
-        }),
-      ) as Bindings;
-      this.nodes.set(id, { ...node, bindings });
+      let node = this.nodes.get(id);
+      if (node === undefined) continue;
+      if (node.bindings !== undefined) {
+        const refs = Object.entries(node.bindings).map(([key, ref]) => [key, refOf(ref)]);
+        node = { ...node, bindings: Object.fromEntries(refs) as Bindings };
+      }
+      if (isModeHolder(node) && node.variableMode !== undefined) {
+        const { variableMode: old, ...rest } = node;
+        const mode = modeOf(old);
+        node = mode === undefined ? rest : { ...node, variableMode: mode };
+      }
+      this.nodes.set(id, node);
     }
   }
 

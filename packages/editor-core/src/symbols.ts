@@ -18,13 +18,7 @@ import {
   unhug,
   type Hugs,
 } from './auto-layout.js';
-import {
-  drawPasteIds,
-  NO_STYLES,
-  standInIds,
-  styleRefs,
-  type StylePlan,
-} from './carried-styles.js';
+import { drawPasteIds, NO_TABLES, refsOf, standInIds, type TablesPlan } from './carried-tables.js';
 import { filteredRefs, withRefs } from './component-properties.js';
 import { Draft, fail, type Failure } from './draft.js';
 import {
@@ -116,13 +110,13 @@ export function detachedOriginals(planned: Detachment): string[] {
   return out;
 }
 
-/** The IDs of the styles that the frame and the copies of `planned` name (V157-R2). */
-export function detachedStyleRefs(planned: Detachment): string[] {
+/** The references of the bindings of the frame and the copies of `planned` (V157-R2). */
+export function detachedRefs(planned: Detachment): BindingRef[] {
   const { instance, source, expansion, nested } = planned;
-  const out = styleRefs(detachedBindings(source, instance).bindings);
+  const out = refsOf(detachedBindings(source, instance).bindings);
   for (const [id, node] of expansion.nodes) {
     const inner = nested.get(id);
-    out.push(...(inner === undefined ? styleRefs(node.bindings) : detachedStyleRefs(inner)));
+    out.push(...(inner === undefined ? refsOf(node.bindings) : detachedRefs(inner)));
   }
   return out;
 }
@@ -339,7 +333,7 @@ function detachedBindings(
  * is built with placeholder IDs, and only then are IDs drawn (`editor.duplicate-id` last). `edit`
  * gets an ID for each of the `made` slots, drawn first; a failure inside such a copy is reported at
  * its slot's path, and `made.invalid` is what fails the command after its other checks. `edit` also
- * gets an ID for each style that `made.styles` adds, once for the command: they are drawn last
+ * gets an ID for each entry that `made.tables` adds, once for the command: they are drawn last
  * (V157-R6), after those of the detached layers.
  */
 export function withDetach(
@@ -348,21 +342,21 @@ export function withDetach(
   gone: ReadonlySet<string>,
   ids: IdSource,
   cache: ExpansionCache,
-  edit: (draft: Draft, made: readonly string[], styles: readonly string[]) => void,
+  edit: (draft: Draft, made: readonly string[], entries: readonly string[]) => void,
   complete: (draft: Draft) => EditResult,
-  made: Readonly<{ slots: readonly string[]; invalid: Failure | null; styles: StylePlan }> = {
+  made: Readonly<{ slots: readonly string[]; invalid: Failure | null; tables: TablesPlan }> = {
     slots: [],
     invalid: null,
-    styles: NO_STYLES,
+    tables: NO_TABLES,
   },
 ): EditResult {
   const nodeAt = nodesOf(document);
   const count = made.slots.length;
-  const standIns = standInIds(document, made.styles);
+  const standIns = standInIds(document, made.tables);
   const build = (
     planned: readonly Detachment[],
     drawn: readonly string[],
-    styles: readonly string[],
+    entries: readonly string[],
   ) => {
     const draft = new Draft(document);
     let at = count;
@@ -383,7 +377,7 @@ export function withDetach(
         if (next !== node) draft.setChecked(next, true);
       }
     }
-    edit(draft, drawn.slice(0, count), styles);
+    edit(draft, drawn.slice(0, count), entries);
     return complete(draft);
   };
   if (instances.length === 0 && count === 0) return build([], [], standIns);
@@ -400,9 +394,9 @@ export function withDetach(
   const trial = build(planned, placeholders, standIns);
   if (!trial.ok) return reportAt(trial, placeholders, paths);
   if (made.invalid !== null) return made.invalid;
-  const drawn = drawPasteIds(document, ids, paths.length, made.styles, standIns, trial.document);
+  const drawn = drawPasteIds(document, ids, paths.length, made.tables, standIns, trial.document);
   if ('ok' in drawn) return drawn;
-  return build(planned, drawn.nodes, drawn.styles);
+  return build(planned, drawn.nodes, drawn.entries);
 }
 
 /** The sources among the nodes of `removed`. */
