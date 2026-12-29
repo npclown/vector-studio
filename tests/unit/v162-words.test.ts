@@ -562,7 +562,7 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
         const point = { x: 5, y: 5 };
         const modifiers = { shift: false, alt: false, ctrl: false, meta: false };
         for (const kind of ['pointerdown', 'pointerup'] as const) {
-          target.execute({ type: 'input', event: { kind, point, modifiers } } as Command);
+          target.execute({ type: 'input', event: { kind, point, modifiers } });
         }
         expect(target.getSnapshot().textEdit?.pending).not.toBeNull();
         return target;
