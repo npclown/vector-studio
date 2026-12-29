@@ -476,6 +476,7 @@ function nodeV6(value: NodeV6 | SymbolSetNodeV6 | BooleanNodeV6): Ordered {
         align: value.align,
         letterSpacing: value.letterSpacing,
         lineHeight: value.lineHeight,
+        ...(value.lineHeightPx !== undefined && { lineHeightPx: value.lineHeightPx }),
         ...(value.verticalAlign !== undefined && { verticalAlign: value.verticalAlign }),
         ...(value.paragraphs !== undefined && {
           paragraphs: value.paragraphs.map(({ list, level }) =>
@@ -525,6 +526,7 @@ export function orderedDocument(
             ...(style.italic === undefined ? {} : { italic: style.italic }),
             letterSpacing: style.letterSpacing,
             lineHeight: style.lineHeight,
+            ...(style.lineHeightPx === undefined ? {} : { lineHeightPx: style.lineHeightPx }),
           })),
         }),
     ...(document.effectStyles === undefined
@@ -602,7 +604,7 @@ export function orderedDocument(
  * node's in the base order followed by `runs` (each `text`, `family`, `size`, `color`, then
  * `weight` unless 400, `italic`, `underline` and `strikethrough` where on, `case` unless as
  * typed, and `link` and `letterSpacing` where held), `sizing`, `align`, `letterSpacing`,
- * `lineHeight`, then `verticalAlign`, `paragraphs`, `paragraphSpacing`, `truncate` and `maxLines` where held. Every
+ * `lineHeight`, then `lineHeightPx`, `verticalAlign`, `paragraphs`, `paragraphSpacing`, `truncate` and `maxLines` where held. Every
  * node ends with `effects`, each effect in the E41-S2 key order, then its V-39 `bindings` if any. A v8 node holds `fills` (each `paint`,
  * `visible`, `opacity`, `blendMode`) where v7 held `fill`, and `blendMode` before `effects`
  * (V35-S2). The V-39, V-81, V-88 and V-138 `colorStyles`, `textStyles`, `effectStyles`,

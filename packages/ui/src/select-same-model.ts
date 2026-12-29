@@ -90,7 +90,7 @@ function fontKey(node: NodeV8): string | null {
 }
 
 /**
- * V102-P5: font, size, letter spacing and line height of a text whose runs agree in them, each run's
+ * V102-P5: font, size, letter spacing and both line heights (V161-H6) of a text whose runs agree in them, each run's
  * letter spacing being its own or the text's (V161-R7).
  */
 function textKey(node: NodeV8): string | null {
@@ -107,7 +107,7 @@ function textKey(node: NodeV8): string | null {
     ),
   );
   if (runs.size !== 1) return null;
-  return stable([[...runs][0], node.lineHeight]);
+  return stable([[...runs][0], node.lineHeight, node.lineHeightPx ?? null]);
 }
 
 /** V102-P6: the component of an instance. */

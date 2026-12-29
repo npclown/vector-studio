@@ -25,12 +25,12 @@ It amends the [M2 contract](mvp-m2-interaction-contract.md) (the default keymap 
 | Strokes (`stroke` and `moreStrokes`) | `width`, the dash `pattern` and `phase` |
 | Corners | the four `cornerRadii` of a rectangle, frame or component |
 | Effects | `offsetX`, `offsetY`, `radius` and a shadow's `spread` (V-109) of every effect, visible or not |
-| Text | the `size` of every run |
+| Text | the `size` of every run, and a line height in px (since [V-161](viz-v161-text-justify-links-spacing-contract.md)) |
 | Auto layout | `gap`, `counterGap`, the four `padding` values, and the `layoutLimits` |
 | Layout grids | `size`, `gutter` and `offset` |
 | Image fills | `scale`, which the `tile` mode uses |
 
-**V108-E4 what does not scale.** Values that are ratios or sit in the layer's unit box follow the box without a change: path and line points, gradients, an image's crop, a text's line height and letter spacing, and the miter limit. Opacity, colours, page guides, the page grid and a custom node's `data` stay.
+**V108-E4 what does not scale.** Values that are ratios or sit in the layer's unit box follow the box without a change: path and line points, gradients, an image's crop, a text's line height (a multiple) and letter spacing, and the miter limit. Opacity, colours, page guides, the page grid and a custom node's `data` stay.
 
 **V108-E5 ranges.** A scaled value that would leave its field's range in the model takes the nearest value in the range: a text size at most 4096, an effect radius at most 1000, its offsets within ±10,000 and a shadow's spread within ±1000, `gap` and `counterGap` within ±10,000, padding at most 10,000, a size limit at most 100,000 (a maximum at least 1), an image `scale` in 0.01 to 100, a uniform grid's `size` at most 10,000, and a band grid's `size`, `gutter` and `offset` at most 1e7. The model package exports the bounds it keeps private today. Adjacent runs of a text that become equal by this are merged (M6a-S2). A text size has no lower bound here: derived sizes may go below `MIN_AUTHORED_TEXT_SIZE`, as in a group resize. The layer's box still scales by `factor`, so beyond a range the picture is no longer exact. Values are not rounded.
 

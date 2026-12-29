@@ -13,7 +13,7 @@ import type { BindingKey, DocumentV8, Fill, FillPaint, NodeOverride, TextRun } f
  * before it would refuse (a new key, a new value, a wider range, a new node type) raises this by
  * one and adds its entry to `REVISION_RULES`, in the same change (V121-F4).
  */
-export const FORMAT_REVISION = 18;
+export const FORMAT_REVISION = 19;
 
 /** One addition to the format: its revision, its plan item, and whether a document uses it. */
 export type RevisionRule = Readonly<{
@@ -228,6 +228,17 @@ function holdsRunKey({ nodes }: DocumentV8, key: 'link' | 'letterSpacing'): bool
   return false;
 }
 
+/** V161-H7: whether a text or a text style holds a line height in page units. */
+function holdsLineHeightPx({ nodes, textStyles }: DocumentV8): boolean {
+  if (textStyles?.some(({ lineHeightPx }) => lineHeightPx !== undefined) === true) return true;
+  for (const id in nodes) {
+    if (!Object.hasOwn(nodes, id)) continue;
+    const node = nodes[id]!;
+    if (node.type === 'text' && node.lineHeightPx !== undefined) return true;
+  }
+  return false;
+}
+
 /** V121-F4: one entry per revision above 1, in order. */
 export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 2, item: 'V-122 nested instance', uses: holdsNestedInstance },
@@ -255,6 +266,7 @@ export const REVISION_RULES: readonly RevisionRule[] = [
     item: 'V-161 letter spacing of a run',
     uses: (document) => holdsRunKey(document, 'letterSpacing'),
   },
+  { revision: 19, item: 'V-161 line height in px', uses: holdsLineHeightPx },
 ];
 
 /** V121-F2: the lowest revision a reader needs for `document`; 1 when it uses no addition. */

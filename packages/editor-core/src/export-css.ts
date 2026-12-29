@@ -870,7 +870,8 @@ function writeText(sheet: Sheet, layer: Layer, node: TextNodeV8, rule: Rule): vo
   rule.set('font-size', bound(sheet, layer, 'fontSize', run.size, px(run.size)));
   rule.set('font-weight', String(run.weight ?? 400));
   if (run.italic === true) rule.set('font-style', 'italic');
-  rule.set('line-height', number(node.lineHeight));
+  const { lineHeightPx } = node;
+  rule.set('line-height', lineHeightPx === undefined ? number(node.lineHeight) : px(lineHeightPx));
   const letterSpacing = runLetterSpacing(node, run);
   if (letterSpacing !== 0) rule.set('letter-spacing', `${number(letterSpacing)}em`);
   if (node.align !== 'left') rule.set('text-align', node.align);
@@ -903,7 +904,12 @@ function writeText(sheet: Sheet, layer: Layer, node: TextNodeV8, rule: Rule): vo
   if (node.truncate === true) {
     const held =
       node.sizing === 'fixed'
-        ? Math.max(1, Math.floor((node.frame.height * (1 + 1e-6)) / (run.size * node.lineHeight)))
+        ? Math.max(
+            1,
+            Math.floor(
+              (node.frame.height * (1 + 1e-6)) / (lineHeightPx ?? run.size * node.lineHeight),
+            ),
+          )
         : Infinity;
     const count = Math.min(held, node.maxLines ?? Infinity);
     if (count !== Infinity) {

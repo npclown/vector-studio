@@ -407,8 +407,12 @@ export type TextStylePatch = Readonly<
   }
 >;
 
-/** A typography as a command takes it (V81-E1): `weight` 400 and `italic` `false` are dropped. */
-export type TypographyInput = Omit<Typography, 'italic'> & Readonly<{ italic?: boolean }>;
+/**
+ * A typography as a command takes it (V81-E1): `weight` 400 and `italic` `false` are dropped, and a
+ * `lineHeightPx` of `null`, or a `lineHeight` without one, removes the style's (V161-H2).
+ */
+export type TypographyInput = Omit<Typography, 'italic' | 'lineHeightPx'> &
+  Readonly<{ italic?: boolean; lineHeightPx?: number | null }>;
 
 /** A text node the text tool placed but nothing created yet (M6b contract, section 3.2). */
 export type TextEditPending = Readonly<{
@@ -1102,6 +1106,8 @@ export type DocumentCommand =
       align?: TextNodeV8['align'];
       letterSpacing?: number;
       lineHeight?: number;
+      /** V161-H4: the height of every line in page units, 0.1 to 40960, in place of `lineHeight`. */
+      lineHeightPx?: number;
       verticalAlign?: 'top' | NonNullable<TextNodeV8['verticalAlign']>;
       /** One entry per paragraph: the text split at LF (V70-S4). */
       paragraphs?: readonly TextParagraph[];
@@ -1148,7 +1154,13 @@ export type DocumentCommand =
       sizing?: TextNodeV8['sizing'];
       align?: TextNodeV8['align'];
       letterSpacing?: number;
+      /** Given without `lineHeightPx`, it removes that (V161-H4). */
       lineHeight?: number;
+      /**
+       * V161-H4: the height of every line in page units, 0.1 to 40960, in place of `lineHeight`;
+       * `null` removes it.
+       */
+      lineHeightPx?: number | null;
       /** Has an effect on a `fixed` text only (V70-L4). */
       verticalAlign?: 'top' | NonNullable<TextNodeV8['verticalAlign']>;
       /** V115-E2: page units between paragraphs, 0 to 4096; 0 clears it. */

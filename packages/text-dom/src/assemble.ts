@@ -224,7 +224,9 @@ export type AssembleInput = Readonly<{
  * k)`, applied to every cluster `x`. Line boxes: from the probes, a line's height reaching the next
  * line's top (the last the block's bottom); in the fallback, a line starts at the previous line's
  * bottom, is as tall as its tallest cluster rect (an empty line `lineHeight × size` of its run)
- * and has its baseline at `top + 0.8 × height`.
+ * and has its baseline at `top + 0.8 × height`. With the request's `lineHeightPx` every line is that
+ * high and starts where the one before it ends, and its baseline keeps its distance from the middle of
+ * the line found as above (V161-H3).
  */
 export function assembleLayout(input: AssembleInput): TextLayoutResult {
   const { request, graphemes, lines: slots, metrics } = input;
@@ -263,8 +265,15 @@ export function assembleLayout(input: AssembleInput): TextLayoutResult {
       height =
         slot.graphemes.length > 0
           ? tallest
-          : request.lineHeight * request.runs[runAt(request, slot.start)]!.size;
+          : (request.lineHeightPx ??
+            request.lineHeight * request.runs[runAt(request, slot.start)]!.size);
       baseline = top + 0.8 * height;
+    }
+    if (request.lineHeightPx !== undefined) {
+      const fromMiddle = baseline - (top + height / 2);
+      height = request.lineHeightPx;
+      top = lineIndex * height;
+      baseline = top + height / 2 + fromMiddle;
     }
     previousBottom = top + height;
     const width = widths[lineIndex]!;

@@ -440,6 +440,8 @@ export const TEXT_VERTICAL_ALIGN_NAMES: Readonly<Record<TextVerticalAlign, strin
 /** `letterSpacing` in em, `[-1, 10]`, and `lineHeight` as a multiple, `[0.1, 10]` (M6a-S1). */
 export const LETTER_SPACING_RANGE = Object.freeze([-1, 10] as const);
 export const LINE_HEIGHT_RANGE = Object.freeze([0.1, 10] as const);
+/** V161-H1: `lineHeightPx` in page units, `[0.1, 40960]`. */
+export const LINE_HEIGHT_PX_RANGE = Object.freeze([0.1, 40960] as const);
 /** V115-U2: `paragraphSpacing` in page units, `[0, 4096]`. */
 export const PARAGRAPH_SPACING_RANGE = Object.freeze([0, 4096] as const);
 /** V115-U3: `maxLines`, an integer in `[1, 1000]`. */
@@ -592,6 +594,26 @@ export function letterSpacingScope(
   };
 }
 
+/**
+ * V161-H5: what the Line height field shows of `texts`: px when each stores its line height in px,
+ * else percent, and mixed when only some do. `size` is the first run's, by which the unit button
+ * converts.
+ */
+export function lineHeightScope(
+  texts: readonly TextNodeV8[],
+): Readonly<{ unit: '%' | 'px'; value: Common<number>; size: number }> {
+  const inPx = commonOf(texts, (node) => node.lineHeightPx !== undefined);
+  const px = inPx.state === 'one' && inPx.value;
+  return {
+    unit: px ? 'px' : '%',
+    value:
+      inPx.state === 'mixed'
+        ? inPx
+        : commonOf(texts, (node) => (px ? node.lineHeightPx! : node.lineHeight)),
+    size: texts[0]!.runs[0]!.size,
+  };
+}
+
 /** V161-K6: what the Link field says of a text that is no address. */
 export const LINK_REFUSAL = 'Enter a web address or an email address.';
 
@@ -692,6 +714,8 @@ export function textStyleCommand(
 export type TextProps = Readonly<
   Partial<
     Pick<TextNodeV8, 'sizing' | 'align' | 'letterSpacing' | 'lineHeight' | 'paragraphSpacing'> & {
+      /** V161-H4: null, or a `lineHeight` alone, removes it. */
+      lineHeightPx: number | null;
       verticalAlign: TextVerticalAlign;
       /** V115-U3. */
       truncate: boolean;

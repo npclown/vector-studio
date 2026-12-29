@@ -127,6 +127,7 @@ export const EN_WORDS = {
   'spacing.percent': 'percent',
   'spacing.unitButton': '{field} unit: {unit}',
   'spacing.showIn': 'Show in {unit}',
+  'spacing.changeTo': 'Change to {unit}',
   'spacing.severalSizes': 'The text has several font sizes',
 
   // Import and export.

@@ -354,3 +354,42 @@ test('V161-A14 a justified text has its words where the editor has them', async 
     expect(Math.abs(x - wanted[k]!.x), `word ${k}`).toBeLessThanOrEqual(1);
   });
 });
+
+test('V161-A14 a line height in px has its lines where the editor has them', async ({ page }) => {
+  await studio(page);
+  const other = await blank(page);
+  const words =
+    'The quick brown fox jumps over the lazy dog while a slow cat sleeps in the warm sun';
+  const nodes = {
+    t: text(box(20, 30, 230, 200), [run(words, { family: 'Arial', size: 20 })], {
+      lineHeightPx: 37,
+    }),
+  };
+  await ok(page, { type: 'loadDocument', document: documentOf(nodes) });
+  const { text: css } = await readCss(page, ['t']);
+  const lines = await page.evaluate(() => {
+    const { editor } = (window as unknown as { __p5Host: Hook }).__p5Host;
+    const layout = editor.query({ type: 'textLayout', id: 't' })!;
+    return layout.lines.map(({ start, top, height }) => ({ start, middle: top + height / 2 }));
+  });
+  expect(lines.length).toBeGreaterThan(3);
+  await show(other, css, `<div class="t" id="t">${words}</div>`);
+  const found = await other.evaluate(
+    (starts) => {
+      const element = document.getElementById('t')!;
+      const { top } = element.getBoundingClientRect();
+      return starts.map((start) => {
+        const range = document.createRange();
+        range.setStart(element.firstChild!, start);
+        range.setEnd(element.firstChild!, start + 1);
+        // The box of the characters stands around the middle of their line.
+        const rect = range.getBoundingClientRect();
+        return (rect.top + rect.bottom) / 2 - top;
+      });
+    },
+    lines.map(({ start }) => start),
+  );
+  found.forEach((middle, k) => {
+    expect(Math.abs(middle - lines[k]!.middle), `line ${k}`).toBeLessThanOrEqual(1);
+  });
+});

@@ -37,8 +37,10 @@ describe('M9-U1: TextField follows its value without an effect', () => {
     // V-152: the shown text, unless the field can show one value in several units.
     expect(FIELD).toContain('const stored = reading?.stored ?? shown;');
     expect(FIELD).toMatch(
-      /if \(source\.stored !== stored \|\| source\.identity !== identity \|\| source\.owner !== owner\) \{\s*setSource\(\{ stored, identity, owner \}\);\s*setTyped\(null\);\s*setInvalid\(false\);/u,
+      /if \(source\.stored !== stored \|\| source\.identity !== identity \|\| source\.owner !== owner\) \{\s*const kept =[^;]*;\s*setSource\(\{ stored, identity, owner \}\);\s*if \(!kept\) \{\s*setTyped\(null\);\s*setInvalid\(false\);/u,
     );
+    // V161-H5: only a field that says so keeps its text, over the change its unit button made.
+    expect(FIELD).toContain('reading?.keeps?.(source.stored, stored) === true;');
   });
 
   it('renders the shown value, and a mixed value as empty with the placeholder', () => {

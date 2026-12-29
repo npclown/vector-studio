@@ -139,6 +139,7 @@ import {
   TEXT_WEIGHT_NAMES,
   TEXT_WEIGHTS,
   letterSpacingScope,
+  lineHeightScope,
   LINK_REFUSAL,
   textLength,
   typedLink,
@@ -192,7 +193,7 @@ import { PickerHost } from './picker-host.js';
 import { countRender } from './render-probe.js';
 import { SelectionColours } from './selection-colours.js';
 import { ShapeSection } from './shape-section.js';
-import { SpacingField } from './spacing-field.js';
+import { LetterSpacingField, LineHeightField } from './spacing-field.js';
 import { strokesOf } from './stroke-model.js';
 import {
   addPropertyCommand,
@@ -813,8 +814,7 @@ function TextSection({
   const runStyle = textRunStyle(texts, runSelection);
   const { family, size, color, paints, weight } = runStyle;
   const spacing = letterSpacingScope(texts, runSelection);
-  // V152-B3: the one size of all characters, which a line height in px needs.
-  const wholeSize = choiceOf(textRunStyle(texts, null).size);
+  const lineHeight = lineHeightScope(texts);
   // V85-U1: the runs' common paint kind, null when mixed.
   const paintType = choiceOf(commonOf(paints, paintKind));
   const lead = leadGradient(paints);
@@ -925,8 +925,7 @@ function TextSection({
         />
       </Row>
       <Row end>
-        <SpacingField
-          kind="letterSpacing"
+        <LetterSpacingField
           label="Letter spacing"
           identity={spacing.range === null ? fieldIdentity(texts) : runIdentity}
           stored={choiceOf(spacing.value)}
@@ -945,15 +944,15 @@ function TextSection({
             )
           }
         />
-        <SpacingField
-          kind="lineHeight"
+        <LineHeightField
           label="Line height"
           identity={fieldIdentity(texts)}
-          stored={choiceOf(commonOf(texts, (node) => node.lineHeight))}
-          size={wholeSize}
+          stored={choiceOf(lineHeight.value)}
+          unit={lineHeight.unit}
+          size={lineHeight.size}
           width={NARROW_FIELD}
           disabled={only === null}
-          commit={(lineHeight) => only !== null && run(textPropsCommand(only, { lineHeight }))}
+          commit={(patch) => only !== null && run(textPropsCommand(only, patch))}
         />
         {/* V115-U2: the space between paragraphs, in page units. */}
         <TextField

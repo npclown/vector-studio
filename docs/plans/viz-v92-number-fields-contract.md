@@ -21,7 +21,7 @@ Today a number field takes only a plain number: `100+20` in W is refused, and th
 | Miter limit | value | 1 | 1 and up |
 | Font size, of a text or a text style | value | 1 | above 0, to 4096 |
 | Letter spacing, of a text or a text style, in percent or px since [V-152](viz-v152-text-spacing-units-contract.md) (B6) | percent; value in px | 1; 0.1 in px | -100 to 1000; in px -1 to 10 times the font size |
-| Line height, of a text or a text style, as above | percent; value in px | 1 | 10 to 1000; in px 0.1 to 10 times the font size |
+| Line height, of a text or a text style, as above | percent; value in px | 1 | 10 to 1000; in px 0.1 to 40960 since [V-161](viz-v161-text-justify-links-spacing-contract.md) |
 | Paragraph spacing ([V-115](viz-v115-text-case-spacing-contract.md)) | value | 1 | 0 to 4096 |
 | Max lines ([V-115](viz-v115-text-case-spacing-contract.md), V115-U3; integers only, a blank text clears it) | value | 1 | 1 to 1000 |
 | Fill, stroke, text colour and stop alpha | factor | 0.01 | 0 to 1 |

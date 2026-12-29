@@ -55,6 +55,7 @@ const PROP_KEYS = [
   'align',
   'letterSpacing',
   'lineHeight',
+  'lineHeightPx',
   'verticalAlign',
   'paragraphSpacing',
   'truncate',
@@ -344,7 +345,7 @@ export function setTextProps(
   const node = textNodeOf(document, raw.id, '/id');
   if (isFailure(node)) return node;
   // V115-E6: `truncate: false` removes both keys, then `maxLines` is set, or removed by null.
-  const { truncate, maxLines, ...plain } = props;
+  const { truncate, maxLines, lineHeightPx, ...plain } = props;
   const merged: Record<string, unknown> = { ...node, ...plain };
   if (truncate === false) {
     delete merged.truncate;
@@ -352,6 +353,9 @@ export function setTextProps(
   } else if (truncate !== undefined) merged.truncate = truncate;
   if (maxLines === null) delete merged.maxLines;
   else if (maxLines !== undefined) merged.maxLines = maxLines;
+  // V161-H4: a multiple given alone takes the place of a height in page units, as null does.
+  if (lineHeightPx === null || plain.lineHeight !== undefined) delete merged.lineHeightPx;
+  if (lineHeightPx !== undefined && lineHeightPx !== null) merged.lineHeightPx = lineHeightPx;
   // V161-R5: the whole text takes the value, so no run keeps one of its own.
   if (plain.letterSpacing !== undefined) merged.runs = mapRuns(node.runs, withoutLetterSpacing);
   const next = validated(withTextSizing(merged as TextNodeV8, node));

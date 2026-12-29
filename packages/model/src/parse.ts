@@ -30,6 +30,7 @@ import {
   isTextLink,
   isTextWeight,
   LETTER_SPACING,
+  LINE_HEIGHT_PX_RANGE,
   MAX_PARAGRAPH_SPACING,
   MAX_TEXT_LINES,
   ownRunFields,
@@ -38,6 +39,7 @@ import {
   sameTextStyle,
   TEXT_FLAGS,
   textTraitsOf,
+  OPTIONAL_TYPOGRAPHY_KEYS,
   TYPOGRAPHY_KEYS,
 } from './text-style.js';
 import type {
@@ -1549,7 +1551,14 @@ function readTextLayoutStyles(
   record: Record<string, unknown>,
   runs: readonly TextRun[],
   path: Path,
-): Pick<TextNode, 'verticalAlign' | 'paragraphs' | 'paragraphSpacing' | 'truncate' | 'maxLines'> {
+): Pick<
+  TextNode,
+  'lineHeightPx' | 'verticalAlign' | 'paragraphs' | 'paragraphSpacing' | 'truncate' | 'maxLines'
+> {
+  // V161-H1.
+  const lineHeightPx = Object.hasOwn(record, 'lineHeightPx')
+    ? readNumber(record.lineHeightPx, [...path, 'lineHeightPx'], ...LINE_HEIGHT_PX_RANGE)
+    : undefined;
   const align = Object.hasOwn(record, 'verticalAlign')
     ? readEnum(record.verticalAlign, VERTICAL_ALIGNS, [...path, 'verticalAlign'])
     : 'top';
@@ -1597,6 +1606,7 @@ function readTextLayoutStyles(
     if (!truncate || !Number.isInteger(maxLines)) invalid(at);
   }
   return {
+    ...(lineHeightPx === undefined ? {} : { lineHeightPx }),
     ...(align === 'top' ? {} : { verticalAlign: align }),
     ...paragraphsField(paragraphs),
     ...(spacing === 0 ? {} : { paragraphSpacing: spacing }),
@@ -2428,6 +2438,8 @@ function readTypographyField(key: keyof Typography, value: unknown, path: Path):
       return readNumber(value, path, ...LETTER_SPACING);
     case 'lineHeight':
       return readNumber(value, path, ...LINE_HEIGHT);
+    case 'lineHeightPx':
+      return readNumber(value, path, ...LINE_HEIGHT_PX_RANGE);
   }
 }
 
@@ -2446,20 +2458,27 @@ function typographyFrom(fields: Readonly<Record<string, unknown>>): Typography {
 
 /**
  * V81-E1, E2: the typography `base` with the given fields of `style` over it, normalized, or the
- * first field, in key order, that is bad or that nothing gives. Unknown keys are not judged.
+ * first field, in key order, that is bad or that nothing gives. Unknown keys are not judged. A
+ * `lineHeightPx` of null, or a `lineHeight` without one, removes that of `base` (V161-H2, H4).
  */
 export function validateTypography(
   style: Readonly<Record<string, unknown>>,
   base: Typography | null,
 ): Typography | Readonly<{ bad: keyof Typography }> {
   const fields: Record<string, unknown> = { ...base };
+  if (style.lineHeight !== undefined) delete fields.lineHeightPx;
   for (const key of TYPOGRAPHY_KEYS) {
-    if (style[key] === undefined) {
-      if (fields[key] === undefined && key !== 'weight' && key !== 'italic') return { bad: key };
+    const value = style[key];
+    if (value === undefined) {
+      if (fields[key] === undefined && !OPTIONAL_TYPOGRAPHY_KEYS.has(key)) return { bad: key };
+      continue;
+    }
+    if (key === 'lineHeightPx' && value === null) {
+      delete fields[key];
       continue;
     }
     try {
-      fields[key] = readTypographyField(key, style[key], []);
+      fields[key] = readTypographyField(key, value, []);
     } catch (error) {
       if (error instanceof Failure) return { bad: key };
       throw error;
@@ -2476,8 +2495,7 @@ function readTextStyles(value: unknown, path: Path): NamedTextStyle[] {
   return readArray(value, path, (entry, entryPath) => {
     const keys = TYPOGRAPHY_KEYS.filter(
       (key) =>
-        (key !== 'weight' && key !== 'italic') ||
-        (isPlainObject(entry) && Object.hasOwn(entry, key)),
+        !OPTIONAL_TYPOGRAPHY_KEYS.has(key) || (isPlainObject(entry) && Object.hasOwn(entry, key)),
     );
     const record = readRecord(entry, ['id', 'name', ...keys], entryPath);
     const id = readIdV2(record.id, [...entryPath, 'id']);
@@ -2763,9 +2781,14 @@ function readNodeFields(
   // V70-S3 and S4: a text's optional keys, after `lineHeight`.
   if (schema.textStyles === 'read' && type === 'text') {
     keys.push(
-      ...['verticalAlign', 'paragraphs', 'paragraphSpacing', 'truncate', 'maxLines'].filter((key) =>
-        Object.hasOwn(value, key),
-      ),
+      ...[
+        'lineHeightPx',
+        'verticalAlign',
+        'paragraphs',
+        'paragraphSpacing',
+        'truncate',
+        'maxLines',
+      ].filter((key) => Object.hasOwn(value, key)),
     );
   }
   if (schema.effects === 'read') keys.push('effects');

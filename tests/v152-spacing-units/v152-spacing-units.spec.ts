@@ -11,10 +11,11 @@ import {
 } from '../v149-colour-picker/studio.js';
 
 // V-152 contract (docs/plans/viz-v152-text-spacing-units-contract.md), V152-A02 to A07: letter spacing
-// and line height in percent and px. Runs in playwright.v152-spacing-units.config.ts.
+// and line height in percent and px. Since V-161 U4 a line height is stored in the unit it shows
+// (V161-H5), so its button changes the document. Runs in playwright.v152-spacing-units.config.ts.
 
 const SHOTS = process.env.V152_SHOTS;
-type Kind = 'letterSpacing' | 'lineHeight';
+type Kind = 'letterSpacing' | 'lineHeight' | 'lineHeightPx';
 
 const createText = async (page: Page, sizes: readonly number[]) => {
   const runs = sizes.map((size, i) => ({ family: 'Arial', size, color: RED, text: `abc${i} ` }));
@@ -52,6 +53,11 @@ const refused = (page: Page, label: string, yes: boolean) =>
 const stored = async (page: Page, id: string, kind: Kind) =>
   (JSON.parse((await snapshot(page)).document) as { nodes: Record<string, Record<Kind, number>> })
     .nodes[id]![kind];
+/** The multiple and the px value of a text's line height. */
+const line = async (page: Page, id: string) => [
+  await stored(page, id, 'lineHeight'),
+  await stored(page, id, 'lineHeightPx'),
+];
 
 test('V152-A02 typed values and the unit', async ({ page }) => {
   const errors = await open(page);
@@ -67,24 +73,27 @@ test('V152-A02 typed values and the unit', async ({ page }) => {
   await shows(page, 'Letter spacing', '3', 'px');
   await shows(page, 'Line height', '120', '%');
   await type(page, 'Line height', '24px');
-  expect(await stored(page, id, 'lineHeight')).toBe(0.75);
+  expect(await line(page, id)).toEqual([1.2, 24]);
   await shows(page, 'Line height', '24', 'px');
   await type(page, 'Line height', '120%');
-  expect(await stored(page, id, 'lineHeight')).toBe(1.2);
+  expect(await line(page, id)).toEqual([1.2, undefined]);
   await shows(page, 'Line height', '120', '%');
   expect(await steps(page)).toBe(first + 4);
 
-  // The button shows the same value in the other unit and writes nothing.
-  const before = await snapshot(page);
+  // The button of a line height stores the same height in the other unit.
   await unit(page, 'Line height').click();
   await shows(page, 'Line height', '38.4', 'px');
+  expect(await line(page, id)).toEqual([1.2, 38.4]);
+  expect(await steps(page)).toBe(first + 5);
+  // That of letter spacing shows the same value in the other unit and writes nothing.
+  const before = await snapshot(page);
   await unit(page, 'Letter spacing').click();
   await shows(page, 'Letter spacing', '9.38', '%');
   // The same stored value: the unit changes alone.
   await type(page, 'Letter spacing', '3px');
   await shows(page, 'Letter spacing', '3', 'px');
   // A refused text changes neither.
-  for (const text of ['2000%', '500px', 'px', '24em']) {
+  for (const text of ['2000%', '50000px', 'px', '24em']) {
     await type(page, 'Line height', text);
     await refused(page, 'Line height', true);
     await expect(unit(page, 'Line height')).toHaveText('px');
@@ -113,52 +122,73 @@ test('V152-A02 typed values and the unit', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('V152-A03 px needs one font size', async ({ page }) => {
+test('V152-A03 the font sizes and px', async ({ page }) => {
   const errors = await open(page);
   const one = await selected(page);
   await unit(page, 'Line height').click();
   await shows(page, 'Line height', '38.4', 'px');
-  await expect(unit(page, 'Line height')).toHaveAttribute('title', 'Show in percent');
+  await expect(unit(page, 'Line height')).toHaveAttribute('title', 'Change to percent');
+  await unit(page, 'Letter spacing').click();
+  await shows(page, 'Letter spacing', '0', 'px');
+  await expect(unit(page, 'Letter spacing')).toHaveAttribute('title', 'Show in percent');
 
   const two = await createText(page, [20, 40]);
   await select(page, two);
-  await shows(page, 'Line height', '120', '%');
-  await expect(unit(page, 'Line height')).toBeDisabled();
-  await expect(unit(page, 'Line height')).toHaveAttribute(
+  await shows(page, 'Letter spacing', '0', '%');
+  await expect(unit(page, 'Letter spacing')).toBeDisabled();
+  await expect(unit(page, 'Letter spacing')).toHaveAttribute(
     'title',
     'The text has several font sizes',
   );
-  await type(page, 'Line height', '24px');
-  await refused(page, 'Line height', true);
-  expect(await stored(page, two, 'lineHeight')).toBe(1.2);
-  await type(page, 'Line height', '110');
-  expect(await stored(page, two, 'lineHeight')).toBe(1.1);
+  await type(page, 'Letter spacing', '3px');
+  await refused(page, 'Letter spacing', true);
+  expect(await stored(page, two, 'letterSpacing')).toBe(0);
+  await type(page, 'Letter spacing', '5');
+  expect(await stored(page, two, 'letterSpacing')).toBe(0.05);
+  // A line height is in px for several sizes too (V161-H5).
+  await shows(page, 'Line height', '120', '%');
+  await type(page, 'Line height', '50px');
+  expect(await line(page, two)).toEqual([1.2, 50]);
+  await type(page, 'Line height', '110%');
+  expect(await line(page, two)).toEqual([1.1, undefined]);
 
-  // Several texts: a disabled field, whose unit can change where all have one size.
+  // Several texts: disabled fields. The unit that letter spacing is shown in can change where all
+  // have one size; that of the line height, which is stored, cannot.
   const same = await createText(page, [32]);
+  await ok(page, { type: 'setTextProps', id: same, lineHeightPx: 38.4 });
   await select(page, one, same);
+  await shows(page, 'Letter spacing', '0', 'px');
+  await expect(field(page, 'Letter spacing')).toBeDisabled();
+  await unit(page, 'Letter spacing').click();
+  await shows(page, 'Letter spacing', '0', '%');
+  await unit(page, 'Letter spacing').click();
   await shows(page, 'Line height', '38.4', 'px');
   await expect(field(page, 'Line height')).toBeDisabled();
-  await unit(page, 'Line height').click();
-  await shows(page, 'Line height', '120', '%');
-  await unit(page, 'Line height').click();
-  await ok(page, { type: 'setTextProps', id: same, lineHeight: 2 });
+  await expect(unit(page, 'Line height')).toBeDisabled();
+  const before = await snapshot(page);
+  await unit(page, 'Line height').click({ force: true });
+  expect(await snapshot(page)).toEqual(before);
+  await ok(page, { type: 'setTextProps', id: same, letterSpacing: 2, lineHeight: 2 });
+  await expect(field(page, 'Letter spacing')).toHaveAttribute('data-mixed', 'true');
+  await expect(unit(page, 'Letter spacing')).toHaveText('px');
   await expect(field(page, 'Line height')).toHaveAttribute('data-mixed', 'true');
-  await expect(unit(page, 'Line height')).toHaveText('px');
+  await expect(unit(page, 'Line height')).toBeDisabled();
   const other = await createText(page, [16]);
   await select(page, one, other);
-  await shows(page, 'Line height', '120', '%');
-  await expect(unit(page, 'Line height')).toBeDisabled();
+  await shows(page, 'Letter spacing', '0', '%');
+  await expect(unit(page, 'Letter spacing')).toBeDisabled();
 
-  // A size that follows a variable: px follows its mode.
+  // A size that follows a variable: the px of letter spacing follow its mode, those stored do not.
   await select(page, one);
+  await ok(page, { type: 'setTextProps', id: one, letterSpacing: 0.1 });
   const [size] = await ok(page, { type: 'createVariable', name: 's', kind: 'number', value: 32 });
   await ok(page, { type: 'bindProperty', ids: [one], key: 'fontSize', ref: { variable: size! } });
   const [mode] = await ok(page, { type: 'addVariableMode', name: 'Large' });
   await ok(page, { type: 'updateVariable', id: size!, values: { [mode!]: 50 } });
-  await shows(page, 'Line height', '38.4', 'px');
+  await shows(page, 'Letter spacing', '3.2', 'px');
   await ok(page, { type: 'setVariableMode', id: mode! });
-  await shows(page, 'Line height', '60', 'px');
+  await shows(page, 'Letter spacing', '5', 'px');
+  await shows(page, 'Line height', '38.4', 'px');
   expect(errors).toEqual([]);
 });
 
@@ -237,39 +267,40 @@ test('V152-A05 the button, a typed text and the focus', async ({ page }) => {
   await field(page, 'Line height').fill('24');
   await unit(page, 'Line height').click();
   await shows(page, 'Line height', '24', 'px');
-  expect(await stored(page, id, 'lineHeight')).toBe(1.2);
+  expect(await line(page, id)).toEqual([1.2, 38.4]);
   await expect(field(page, 'Line height')).toBeFocused();
   await page.keyboard.press('Enter');
-  expect(await stored(page, id, 'lineHeight')).toBe(0.75);
+  expect(await line(page, id)).toEqual([1.2, 24]);
 
   // Also after a refusal: 5 % is too little, 5 px is not.
   await unit(page, 'Line height').click();
+  await shows(page, 'Line height', '75', '%');
   await type(page, 'Line height', '5');
   await refused(page, 'Line height', true);
   await unit(page, 'Line height').click();
   await shows(page, 'Line height', '5', 'px');
   await page.keyboard.press('Enter');
   await refused(page, 'Line height', false);
-  expect(await stored(page, id, 'lineHeight')).toBe(0.15625);
+  expect(await line(page, id)).toEqual([0.75, 5]);
 
   // A refused text of a field without the focus keeps its mark; an undo clears it.
-  await field(page, 'Line height').fill('5000');
+  await field(page, 'Line height').fill('50000');
   await page.keyboard.press('Tab');
   await refused(page, 'Line height', true);
   await expect(unit(page, 'Line height')).toBeFocused();
   await page.keyboard.press('Space');
-  await shows(page, 'Line height', '5000', '%');
+  await shows(page, 'Line height', '50000', '%');
   await refused(page, 'Line height', true);
   await undo(page);
-  await shows(page, 'Line height', '75', '%');
+  await shows(page, 'Line height', '5', 'px');
   await refused(page, 'Line height', false);
 
   // The shown number typed again is no typed text any more.
   await field(page, 'Line height').fill('7');
-  await field(page, 'Line height').fill('75');
+  await field(page, 'Line height').fill('5');
   await page.keyboard.press('Enter');
   await unit(page, 'Line height').click();
-  await shows(page, 'Line height', '24', 'px');
+  await shows(page, 'Line height', '15.63', '%');
 
   // After a press on the unit alone, the canvas has the keys.
   await page.getByTestId('property-panel').evaluate(() => {
@@ -293,11 +324,16 @@ test('V152-A05 the button, a typed text and the focus', async ({ page }) => {
   // So they do over a press on the button that a text of several sizes disables.
   const mixed = await createText(page, [20, 40]);
   await select(page, mixed);
-  await ok(page, { type: 'enterTextEdit', id: mixed, anchor: 1, focus: 3 });
+  await ok(page, { type: 'enterTextEdit', id: mixed, anchor: 1, focus: 7 });
   await expect.poll(() => focused(page)).toBe('Text input');
-  await unit(page, 'Line height').click({ force: true });
-  await expect(unit(page, 'Line height')).toHaveText('%');
-  expect((await snapshot(page)).textEdit).toEqual({ anchor: 1, focus: 3 });
+  await unit(page, 'Letter spacing').click({ force: true });
+  await expect(unit(page, 'Letter spacing')).toHaveText('%');
+  expect((await snapshot(page)).textEdit).toEqual({ anchor: 1, focus: 7 });
+  expect(await focused(page)).toBe('Text input');
+  // And over one that stores another unit.
+  await unit(page, 'Line height').click();
+  await shows(page, 'Line height', '24', 'px');
+  expect((await snapshot(page)).textEdit).toEqual({ anchor: 1, focus: 7 });
   expect(await focused(page)).toBe('Text input');
   expect(errors).toEqual([]);
 });
@@ -310,26 +346,26 @@ test('V152-A06 a text style', async ({ page }) => {
   await ok(page, { type: 'bindProperty', ids: [id], key: 'textStyle', ref: { style: ref! } });
   await select(page);
   await page.getByTestId('text-style-1-edit').click();
-  const [letter, line] = ['Text style 1 letter spacing', 'Text style 1 line height'];
+  const [letter, height] = ['Text style 1 letter spacing', 'Text style 1 line height'];
   await shows(page, letter, '0', '%');
-  await shows(page, line, '120', '%');
+  await shows(page, height, '120', '%');
   await type(page, letter, '5');
   expect(await stored(page, id, 'letterSpacing')).toBe(0.05);
-  await type(page, line, '30px');
-  await shows(page, line, '30', 'px');
-  expect(await stored(page, id, 'lineHeight')).toBe(1.5);
+  await type(page, height, '30px');
+  await shows(page, height, '30', 'px');
+  expect(await line(page, id)).toEqual([1.2, 30]);
   await type(page, 'Text style 1 size', '40');
-  await shows(page, line, '60', 'px');
-  expect(await stored(page, id, 'lineHeight')).toBe(1.5);
-  await unit(page, line).click();
-  await shows(page, line, '150', '%');
-  await unit(page, line).click();
+  await shows(page, height, '30', 'px');
+  await unit(page, height).click();
+  await shows(page, height, '75', '%');
+  expect(await line(page, id)).toEqual([0.75, undefined]);
+  await unit(page, height).click();
   if (SHOTS !== undefined) {
     await page.getByTestId('styles-panel').screenshot({ path: `${SHOTS}/style.png` });
   }
-  // The Text section shares the unit.
+  // The Text section shows what the text has from its style.
   await select(page, id);
-  await shows(page, 'Line height', '60', 'px');
+  await shows(page, 'Line height', '30', 'px');
   await shows(page, 'Letter spacing', '5', '%');
   expect(errors).toEqual([]);
 });
