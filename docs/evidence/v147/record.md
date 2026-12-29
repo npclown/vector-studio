@@ -126,6 +126,31 @@ Height of the panel against V-146's base (overlay scrollbar, nothing bound), the
 
 Tests of other items that changed, each for a reason a person can see: m8's "a text style over a text edit selection" presses Tab once more, since "Font size variable" stands between the size and the weight; the V-148 and V-49 specs look "Gap" and "Font size" up with an exact label; `v146-panel/controls.json` lists the new buttons.
 
-NOT RUN: the headed suites of A10 and A12 in Chrome and Edge, which the main PC runs after the review; V122-A16 headed, which needs the system clipboard and so an unlocked PC, as for U1 to U3.
+The headed suites of A10 and A12 are below.
 
 After the merge of main 899fc17 (V-149 U3, V-150, V-151 U1), whose only conflict was in `property-panel.tsx`: 11,641 unit tests passed, 20 skipped; `format:check`, `lint`, `typecheck`, `check:boundaries` and `pnpm build` passed; on the same source `test:v39-styles` 14, `test:v146-panel-layout` 28, `test:v62-panel-names` 6 and `test:v149-colour-picker` 40 (1 skipped) passed headless.
+
+## U4, main PC, headed Chrome and Edge, 2026-12-29 10:00 to 10:16 KST
+
+At dbaa6828, port 4196, 4 workers, `--trace off`, the usual `M8_N3_BASELINE`, `V149_SHOTS` set, the PC on the Windows lock screen; 332 of 334 passed. The commits after it change documents only.
+
+| Suite | Result |
+| --- | --- |
+| `test:v39-styles`, with the canvas probes of A10 | 28 passed |
+| `test:v146-panel-layout` | 28 passed |
+| `test:v62-panel-names` | 10 passed |
+| `test:m8-next-host` | 36 passed |
+| `test:v150-label-drag` | 52 passed |
+| `test:v149-colour-picker` | 82 passed |
+| `test:v34-next-host` | 2 passed |
+| `test:v122-component-properties` | 4 passed |
+| `test:v125-layout-components` | 6 passed |
+| `test:v148-spacing-handles` | 8 passed |
+| `test:v92-number-fields` | 20 passed |
+| `test:v49-text-styles` | 12 passed |
+| `test:v57-canvas-focus` | 42 passed |
+| `test:v122-nested-instances` | 2 passed, 2 FAILED, the same on a repeat |
+
+The failure is V122-A16 once per browser, the clipboard test of the runs of U1 to U3; it passed at the same commit in the cloud container. It is UNVERIFIED in headed Chrome and Edge; the one rerun on the unlocked PC covers the four units.
+
+Panel heights, the same in both browsers: rectangle 706 px (0.723 of the base), with a stroke 1,011 px (0.738), text 814 px (0.771), auto-layout frame 1,087 px (0.806), all inside V146-A10. The frame's panel is 10 px higher than in the run of V-149 U3 before this unit, where the cloud had measured no difference.
