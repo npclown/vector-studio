@@ -254,8 +254,13 @@ export function bindingState(
   if (first === null || refs.some((ref) => ref === null || !sameRef(ref, first))) {
     return { state: 'mixed' };
   }
-  const label = bindingLabel(tables, first);
-  return label === null ? { state: 'mixed' } : { state: 'one', ref: first, label };
+  return refState(tables, first);
+}
+
+/** The state of a row whose every place is bound to `ref`. */
+export function refState(tables: StyleTables, ref: BindingRef): BindingState {
+  const label = bindingLabel(tables, ref);
+  return label === null ? { state: 'mixed' } : { state: 'one', ref, label };
 }
 
 /**

@@ -185,6 +185,7 @@ import {
 import { gradientEditTarget } from './gradient-model.js';
 import { PickerHost } from './picker-host.js';
 import { countRender } from './render-probe.js';
+import { SelectionColours } from './selection-colours.js';
 import { ShapeSection } from './shape-section.js';
 import { SpacingField } from './spacing-field.js';
 import { strokesOf } from './stroke-model.js';
@@ -2475,6 +2476,7 @@ function Sections({ appearance }: { appearance?: Appearance }) {
             {errorOf('stroke')}
           </AppearanceLandmark>
         )}
+        <SelectionColours selection={selection} tables={tables} run={run} />
         <EffectsSection document={document} nodes={nodes} run={run} binder={binder} />
         {gridHolder !== null && <LayoutGridSection node={gridHolder} run={run} binder={binder} />}
         <BooleanSection document={document} selection={selection} keymap={keymap} run={run} />

@@ -18,6 +18,7 @@ Status: DONE 2026-12-24 (#635). Full tier (user-visible behaviour). Visualizatio
 | Align, several layers ([V-151](viz-v151-tidy-up-spacing-contract.md), P2) | Horizontal, Vertical |
 | Fill, stroke paint | Type, Colour, Alpha, Stop _n_ with Colour and Alpha, Angle, Spread, Scale mode, Tile scale; for an image also Exposure, Contrast, Saturation, Temperature, Tint, Highlights and Shadows ([V-134](viz-v134-image-adjustments-contract.md), P1); for a fill row also Opacity and Blend mode |
 | Stroke | Width, Cap, Join, Miter limit, Dash pattern, Dash phase |
+| Selection colours ([V-153](viz-v153-selection-colours-contract.md), P2) | Colour, Alpha |
 | Layer | Name, Opacity, Blend mode |
 | Corner radii | A corner mark each since V-146 U2 ([V146-R2](viz-v146-panel-order-contract.md#4-rows)); the words Top left, Top right, Bottom left and Bottom right are the tooltips |
 | Line, Constraints | Start arrow, End arrow; Horizontal, Vertical |

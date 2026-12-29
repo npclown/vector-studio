@@ -159,7 +159,9 @@
       "Layout grid 2 size": "Size",
       "Layout grid 2 gutter": "Gutter",
       "Layout grid 2 margin": "Margin",
-      "Layout grid 2 opacity": "Opacity"
+      "Layout grid 2 opacity": "Opacity",
+      "Alpha 1": "Alpha",
+      "Alpha 2": "Alpha"
     },
     "without": {}
   },
@@ -207,7 +209,8 @@
       "Corner radius bottom right": "",
       "Opacity value": "Opacity",
       "Fill opacity": "Opacity",
-      "Fill alpha": "Alpha"
+      "Fill alpha": "Alpha",
+      "Alpha 1": "Alpha"
     },
     "without": {}
   },

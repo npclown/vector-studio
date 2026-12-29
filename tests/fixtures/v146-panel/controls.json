@@ -287,6 +287,17 @@
       ]
     },
     {
+      "legend": "Selection colours",
+      "controls": [
+        "button \"Selection colour 1 picker\" #selection-colour-1-picker = \"#ff0000\"",
+        "textbox \"Colour 1\" #selection-colour-1 = \"#ff0000\"",
+        "textbox \"Alpha 1\" #selection-colour-1-alpha = \"100\"",
+        "button \"Selection colour 2 picker\" #selection-colour-2-picker = \"#2b8a3e\"",
+        "textbox \"Colour 2\" #selection-colour-2 = \"#2b8a3e\"",
+        "textbox \"Alpha 2\" #selection-colour-2-alpha = \"100\""
+      ]
+    },
+    {
       "legend": "Effects",
       "controls": [
         "button \"Effect style\" #effect-style-bind",
@@ -906,6 +917,17 @@
       ]
     },
     {
+      "legend": "Selection colours",
+      "controls": [
+        "button \"Selection colour 1 picker\" #selection-colour-1-picker = \"#ffffff\"",
+        "textbox \"Colour 1\" #selection-colour-1 = \"#ffffff\"",
+        "textbox \"Alpha 1\" #selection-colour-1-alpha = \"100\"",
+        "button \"Selection colour 2 picker\" #selection-colour-2-picker = \"#2b8a3e\"",
+        "textbox \"Colour 2\" #selection-colour-2 = \"#2b8a3e\"",
+        "textbox \"Alpha 2\" #selection-colour-2-alpha = \"100\""
+      ]
+    },
+    {
       "legend": "Effects",
       "controls": [
         "button \"Effect style\" #effect-style-bind",
@@ -1062,6 +1084,17 @@
       ]
     },
     {
+      "legend": "Selection colours",
+      "controls": [
+        "button \"Selection colour 1 picker\" #selection-colour-1-picker = \"#ffffff\"",
+        "textbox \"Colour 1\" #selection-colour-1 = \"#ffffff\"",
+        "textbox \"Alpha 1\" #selection-colour-1-alpha = \"100\"",
+        "button \"Selection colour 2 picker\" #selection-colour-2-picker = \"#2b8a3e\"",
+        "textbox \"Colour 2\" #selection-colour-2 = \"#2b8a3e\"",
+        "textbox \"Alpha 2\" #selection-colour-2-alpha = \"100\""
+      ]
+    },
+    {
       "legend": "Effects",
       "controls": [
         "button \"Effect style\" #effect-style-bind",
@@ -1184,6 +1217,17 @@
         "textbox \"Max width\" = \"\"",
         "textbox \"Min height\" = \"\"",
         "textbox \"Max height\" = \"\""
+      ]
+    },
+    {
+      "legend": "Selection colours",
+      "controls": [
+        "button \"Selection colour 1 picker\" #selection-colour-1-picker = \"#ffffff\"",
+        "textbox \"Colour 1\" #selection-colour-1 = \"#ffffff\"",
+        "textbox \"Alpha 1\" #selection-colour-1-alpha = \"100\"",
+        "button \"Selection colour 2 picker\" #selection-colour-2-picker = \"#2b8a3e\"",
+        "textbox \"Colour 2\" #selection-colour-2 = \"#2b8a3e\"",
+        "textbox \"Alpha 2\" #selection-colour-2-alpha = \"100\""
       ]
     },
     {
@@ -1960,6 +2004,20 @@
       ]
     },
     {
+      "legend": "Selection colours",
+      "controls": [
+        "button \"Selection colour 1 picker\" #selection-colour-1-picker = \"#0000ff\"",
+        "textbox \"Colour 1\" #selection-colour-1 = \"#0000ff\"",
+        "textbox \"Alpha 1\" #selection-colour-1-alpha = \"100\"",
+        "button \"Selection colour 2 picker\" #selection-colour-2-picker = \"#ff0000\"",
+        "textbox \"Colour 2\" #selection-colour-2 = \"#ff0000\"",
+        "textbox \"Alpha 2\" #selection-colour-2-alpha = \"100\"",
+        "button \"Selection colour 3 picker\" #selection-colour-3-picker = \"#000000\"",
+        "textbox \"Colour 3\" #selection-colour-3 = \"#000000\"",
+        "textbox \"Alpha 3\" #selection-colour-3-alpha = \"100\""
+      ]
+    },
+    {
       "legend": "Effects",
       "controls": [
         "button \"Effect style\" #effect-style-bind",
@@ -2062,6 +2120,17 @@
     {
       "legend": "Auto layout",
       "controls": ["button \"+ Auto layout\" #auto-layout-add"]
+    },
+    {
+      "legend": "Selection colours",
+      "controls": [
+        "button \"Selection colour 1 picker\" #selection-colour-1-picker = \"#ff0000\"",
+        "textbox \"Colour 1\" #selection-colour-1 = \"#ff0000\"",
+        "textbox \"Alpha 1\" #selection-colour-1-alpha = \"100\"",
+        "button \"Selection colour 2 picker\" #selection-colour-2-picker = \"#000000\"",
+        "textbox \"Colour 2\" #selection-colour-2 = \"#000000\"",
+        "textbox \"Alpha 2\" #selection-colour-2-alpha = \"100\""
+      ]
     },
     {
       "legend": "Effects",
@@ -2286,6 +2355,14 @@
       "controls": ["button \"+ Auto layout\" #auto-layout-add"]
     },
     {
+      "legend": "Selection colours",
+      "controls": [
+        "button \"Selection colour 1 picker\" #selection-colour-1-picker = \"#000000\"",
+        "textbox \"Colour 1\" #selection-colour-1 = \"#000000\"",
+        "textbox \"Alpha 1\" #selection-colour-1-alpha = \"100\""
+      ]
+    },
+    {
       "legend": "Effects",
       "controls": [
         "button \"Effect style\" #effect-style-bind",
@@ -2384,6 +2461,14 @@
         "textbox \"Name\" = \"chips\"",
         "checkbox \"Visible\" = true",
         "button \"Visible variable\" #bind-visible"
+      ]
+    },
+    {
+      "legend": "Selection colours",
+      "controls": [
+        "button \"Selection colour 1 picker\" #selection-colour-1-picker = \"#00ff00\"",
+        "textbox \"Colour 1\" #selection-colour-1 = \"#00ff00\"",
+        "textbox \"Alpha 1\" #selection-colour-1-alpha = \"100\""
       ]
     },
     {
@@ -3146,6 +3231,14 @@
       ]
     },
     {
+      "legend": "Selection colours",
+      "controls": [
+        "button \"Selection colour 1 picker\" #selection-colour-1-picker = \"#2b8a3e\"",
+        "textbox \"Colour 1\" #selection-colour-1 = \"#2b8a3e\"",
+        "textbox \"Alpha 1\" #selection-colour-1-alpha = \"100\""
+      ]
+    },
+    {
       "legend": "Effects",
       "controls": [
         "button \"Effect style\" #effect-style-bind",
@@ -3261,6 +3354,17 @@
         "button \"Text colour style\" #text-colour-bind",
         "textbox \"Text colour\" disabled = \"#ff0000\"",
         "button \"Text colour picker\" #text-colour-picker disabled = \"#ff0000\""
+      ]
+    },
+    {
+      "legend": "Selection colours",
+      "controls": [
+        "button \"Selection colour 1 picker\" #selection-colour-1-picker = \"#2b8a3e\"",
+        "textbox \"Colour 1\" #selection-colour-1 = \"#2b8a3e\"",
+        "textbox \"Alpha 1\" #selection-colour-1-alpha = \"100\"",
+        "button \"Selection colour 2 picker\" #selection-colour-2-picker = \"#ff0000\"",
+        "textbox \"Colour 2\" #selection-colour-2 = \"#ff0000\"",
+        "textbox \"Alpha 2\" #selection-colour-2-alpha = \"100\""
       ]
     },
     {

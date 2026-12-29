@@ -20,7 +20,7 @@ const COMPONENT = [
   ...['Layer overrides', 'Layer effects'],
 ];
 const PAINT = ['Text', 'Fill', 'Stroke'];
-const REST = ['Effects', 'Layout grid', 'Boolean', 'Path', 'Canvas'];
+const REST = ['Selection colours', 'Effects', 'Layout grid', 'Boolean', 'Path', 'Canvas'];
 const ORDER = [POSITION, LAYOUT, LAYER, COMPONENT, PAINT, REST];
 
 /**

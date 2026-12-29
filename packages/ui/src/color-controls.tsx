@@ -6,7 +6,7 @@ import { rgbOfHex } from './colour-math.js';
 import { FieldOwner, PlainFields } from './fields.js';
 import { percentText } from './fill-model.js';
 import { Icon } from './icons.js';
-import { useOpenPicker, type WellBinding } from './picker-host.js';
+import { useOpenPicker, useOpenWellKey, type WellBinding } from './picker-host.js';
 import { inTextEditFocus, type TextEditFocus } from './text-edit-focus.js';
 
 // V-25 colour controls, shared by the appearance panel's solid paints (slice 3) and the text
@@ -39,12 +39,19 @@ type ColorWellProps = Readonly<{
    * style's ID or a fill's place among the fills. An open picker closes when it changes.
    */
   target?: string;
+  /**
+   * Stands for the test ID in what the well writes to, where the number in the test ID can change
+   * under an open picker (V153-P5); `useOpenTarget` tells the open well's `target`.
+   */
+  identity?: string;
   disabled?: boolean;
   textEdit?: TextEditFocus;
   /** Called before a picker opens and before each of its writes, to capture its target. */
   onOpen?: () => void;
   /** Runs a command; false when the editor refused it. */
   run: (command: Command) => boolean;
+  /** The command is relative (V153-C3): a drag sends it to the gesture's `replace`. */
+  relative?: boolean;
   /** Lists the document's colour styles and variables in the picker (V149-D3). */
   binding?: WellBinding;
   /** False leaves out the screen eyedropper button beside the well (V149-W2, D5). */
@@ -91,6 +98,15 @@ export function ColorWell(props: ColorWellProps) {
   );
 }
 
+/** The `target` of the open picker's well among the wells of `identity`, else null. */
+export function useOpenTarget(identity: string): string | null {
+  const owner = useContext(FieldOwner);
+  const key = useOpenWellKey();
+  if (key === null) return null;
+  const [of, name, target] = JSON.parse(key) as readonly string[];
+  return of === owner && name === identity ? target! : null;
+}
+
 /** V149-P1: the button that opens the editor's own colour picker. */
 function PickerWell(props: ColorWellProps) {
   const {
@@ -99,16 +115,18 @@ function PickerWell(props: ColorWellProps) {
     value,
     alpha,
     target = '',
+    identity = testId,
     disabled = false,
     textEdit,
     onOpen,
     run,
+    relative = false,
     binding,
   } = props;
   const button = useRef<HTMLButtonElement>(null);
   const owner = useContext(FieldOwner);
   const { open, toggle } = useOpenPicker({
-    key: JSON.stringify([owner, testId, target]),
+    key: JSON.stringify([owner, identity, target]),
     label,
     testId,
     value,
@@ -119,6 +137,7 @@ function PickerWell(props: ColorWellProps) {
     onOpen,
     command: (change) => commandOf(props, change),
     run,
+    relative,
     binding,
   });
   const clear =

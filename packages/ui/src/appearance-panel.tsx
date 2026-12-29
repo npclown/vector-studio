@@ -352,7 +352,7 @@ const STOP_OFFSET = 44;
 const STOP_COLOUR = 64;
 
 /** V149-W4: an alpha in percent; the Appearance aside keeps its number from 0 to 1. */
-function AlphaField({
+export function AlphaField({
   value,
   commit,
   ...field
@@ -361,6 +361,7 @@ function AlphaField({
   /** Null when mixed. */
   value: number | null;
   commit: (alpha: number) => boolean;
+  testId?: string;
   identity?: string;
   disabled?: boolean;
   onLeaveTextEdit?: () => void;
