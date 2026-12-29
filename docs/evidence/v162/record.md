@@ -15,7 +15,7 @@ Linux container, no GPU, Node 24.22.1, headless Chromium of Playwright. The colo
 | Next-host suites v39, v42, v62, v69, v131, v146, v149, v150, v151, v153, v161, m4, m5 and m8, one headless project | A05 | 193 passed, 2 skipped, 0 failed |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | - | passed |
 | `git diff --name-only` against main | A07 | no file of `contracts`, `editor-core`, `model`, `persistence-idb` or a renderer; `package.json` gains one script and no dependency |
-| Headed Chrome and Edge, and M8-N3 against the main PC's baseline | A05 | NOT RUN: section 7 of the contract asks for the headed run after T2 and L7 |
+| Headed Chrome and Edge, and M8-N3 against the main PC's baseline | A05 | NOT RUN: section 7 of the contract asks for the headed run after T2 and L7, and the main PC was in use; `pnpm test:v162-theme` on Windows goes with T2's headed runs |
 
 ![The studio with the dark values set by hand on its root element: panels, menus and the colour picker are dark; the rulers are still light](t1-dark-preview.png)
 
