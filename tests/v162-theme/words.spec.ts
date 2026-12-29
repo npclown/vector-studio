@@ -9,8 +9,8 @@ const ENTRY = 'virtual:v162-words';
 const SOURCE = `
 import { raiseImageNotice } from '@vector-studio/react';
 import {
-  CanvasContextMenu, ComponentList, EditorProvider, EditorToolbar, LayerTree, PageList,
-  UiLocaleProvider, useMessages,
+  CanvasContextMenu, CommandSearch, ComponentList, EditorProvider, EditorToolbar, LayerTree,
+  PageList, ShortcutList, UiLocaleProvider, useMessages,
 } from '@vector-studio/ui';
 import { createElement as h, memo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -40,7 +40,8 @@ function Host() {
   const messages = own === undefined ? {} : { 'tool.select': own };
   return h(EditorProvider, { editor },
     h(UiLocaleProvider, { locale, messages }, probe, h(EditorToolbar), h(PageList),
-      h(LayerTree, { search: true, rowMenu: true }), h(ComponentList), h(CanvasMenu)));
+      h(LayerTree, { search: true, rowMenu: true }), h(ComponentList), h(CanvasMenu),
+      h(ShortcutList), h(CommandSearch, { onRun: () => undefined })));
 }
 createRoot(document.getElementById('root')).render(h(Host));
 `;
@@ -130,7 +131,8 @@ test('V162-L2 the lists, their menus and their refusals follow the language', as
   await expect(page.getByTestId('layer-search-count')).toHaveText('1 found');
   await row.click({ button: 'right' });
   const menu = page.getByTestId('layer-context-menu');
-  await page.getByTestId('context-sub-arrange').click();
+  // The pointer opens it; it can then cover the item, so a click could wait for ever.
+  await page.getByTestId('context-sub-arrange').hover();
   const submenu = page.getByTestId('context-sub-arrange-menu');
   await expect(menu.getByTestId('context-copy')).toContainText('Copy');
   await expect(submenu).toContainText('Bring to front');
@@ -148,6 +150,41 @@ test('V162-L2 the lists, their menus and their refusals follow the language', as
   await expect(submenu).toContainText('맨 앞으로 가져오기');
   // A name in the document is no word of the package.
   await expect(row).toHaveText('Component');
+});
+
+test('V162-L2, L5 the shortcut list and the command search follow the language', async ({
+  page,
+}) => {
+  await page.goto('about:blank');
+  await page.setContent('<div id="root"></div>');
+  await page.addScriptTag({ content: script });
+  const list = page.getByTestId('shortcut-list');
+  const search = page.getByTestId('command-search');
+  const field = search.getByRole('combobox');
+  const align = page.getByTestId('command-align-left');
+  await expect(list.locator('h3').first()).toHaveText('Tools');
+  await expect(list).toContainText('0 to 9');
+  await expect(field).toHaveAccessibleName('Search commands');
+  await field.fill('align left');
+  await expect(align).toContainText('Align left');
+  await expect(search.getByRole('option')).toHaveCount(1);
+
+  // The text in the field stays, and finds the command by its English name.
+  await setWords(page, { locale: 'ko' });
+  await expect(align).toContainText('왼쪽 정렬');
+  await expect(align).toContainText('배치');
+  await expect(search.getByRole('option')).toHaveCount(1);
+  await expect(field).toHaveAccessibleName('명령 검색');
+  await expect(field).toHaveAttribute('placeholder', '명령 검색');
+  await expect(search.getByRole('listbox')).toHaveAccessibleName('명령');
+  await expect(list.locator('h3').first()).toHaveText('도구');
+  await expect(list).toContainText('0부터 9까지');
+  await field.fill('왼쪽 정렬');
+  await expect(align).toHaveAttribute('aria-selected', 'true');
+  await field.fill('없는 명령');
+  await expect(search.getByRole('status')).toHaveText('일치하는 명령이 없습니다');
+  await setWords(page, { locale: 'en' });
+  await expect(search.getByRole('status')).toHaveText('No command matches');
 });
 
 for (const layout of ['studio', 'legacy'] as const) {
