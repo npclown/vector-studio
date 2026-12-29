@@ -69,9 +69,12 @@ const OWN_VALUES = [
   'resolvePanels',
   'selectForContextMenu',
   'setInstanceFocus',
+  // V-155 (a host's own buttons with a shortcut in the tooltip).
+  'shortcutFor',
   'stepNumber',
   'useInstanceFocus',
   'usePanelErrors',
+  'withShortcut',
 ];
 /** The type exports of `ui` beyond `react`'s. */
 const OWN_TYPES = [

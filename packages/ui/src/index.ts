@@ -392,6 +392,9 @@ export { ColourPicker, type ColourChange, type ColourPickerProps } from './colou
 // V-25 (editor UI usability): a one-row icon toolbar and a zoom menu for a full-window editor.
 export { EditorToolbar, ZoomMenu, type EditorToolbarProps } from './editor-toolbar.js';
 
+// V-155: an action's shortcut and a tooltip with it, for a host's own buttons.
+export { shortcutFor, withShortcut } from './editor-toolbar-model.js';
+
 // V-134: the filter that draws an image with its adjustments, for a host's own picture of it.
 export { ImageAdjustFilter } from './image-adjust.js';
 

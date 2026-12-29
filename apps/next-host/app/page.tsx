@@ -102,6 +102,8 @@ import { placePagePoint, useDistancePointer } from '../src/v100-distances';
 import { cornerCursorAt } from '../src/v107-corner-handles';
 import { spacingCursorAt, useSpacingPointer } from '../src/v148-spacing-handles';
 import { arcCursorAt } from '../src/v131-arc-handles';
+import { outlineColour, pageBackground } from '../src/v155-outline-model';
+import { OutlineView } from '../src/v155-outline-view';
 import { createWebGpuRenderer } from '../src/webgpu-renderer';
 import type { ClusterRead, ClusterRect, FrameCrop, TextScene } from '../src/m6c-text-probe';
 import type {
@@ -892,6 +894,10 @@ function Surface({
   // V-25 slice 7: the caret contrasts with what lies under it (the empty canvas is black).
   const studioCaretColour = () => {
     if (textEdit?.caret == null) return undefined;
+    // V155-H4: the outline view draws no fill that the caret could lie on.
+    if (snapshot.outlineView) {
+      return outlineColour(pageBackground(snapshot.document, snapshot.activePage));
+    }
     const { position, zoom } = snapshot.viewport;
     const { x1, y1, x2, y2 } = textEdit.caret;
     const point = {
@@ -1006,6 +1012,7 @@ function Surface({
         onCanvasDoubleClick={(point) => focusInstanceAt(editor, point)}
         style={{ border: '1px solid #ccc' }}
       >
+        {studio ? <OutlineView width={size.width} height={size.height} /> : null}
         {studio ? (
           <GridsAndGuides width={size.width} height={size.height} drag={guideDrag.drag} />
         ) : null}

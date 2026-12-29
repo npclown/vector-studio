@@ -671,6 +671,9 @@ const ONCE_PER_PRESS: ReadonlySet<string> = new Set([
   'enterScope',
   // V151-K1.
   'tidy',
+  // V155-C3; a held key would make the canvas flicker.
+  'toggleOutlineView',
+  'togglePixelGrid',
 ]);
 
 /**
@@ -3165,6 +3168,11 @@ class EditorCore implements Editor {
         return this.run({ type: 'setRulersVisible', visible: !this.rulersVisible });
       case 'toggleLayoutGrids':
         return this.run({ type: 'setLayoutGridsVisible', visible: !this.layoutGridsVisible });
+      // V155-C3.
+      case 'toggleOutlineView':
+        return this.run({ type: 'setOutlineView', enabled: !this.outlineView });
+      case 'togglePixelGrid':
+        return this.run({ type: 'setPixelGridVisible', visible: !this.pixelGridVisible });
       // The in-memory clipboard (section 6); the dispatch leaves an empty-selection copy or
       // cut unconsumed before it gets here.
       case 'copy':

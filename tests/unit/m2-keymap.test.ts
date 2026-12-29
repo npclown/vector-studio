@@ -257,7 +257,7 @@ describe('M2-A11 default bindings run their actions through input', () => {
     // and the bullet list, V-75 outline stroke, V-93 the parent, sibling and release-Tab keys,
     // V-94 align, rename, frame selection, swap and the shortcut list, V-108 the scale tool,
     // V-112 the numbered list, V-145 the hand tool, distribute, create component and text size,
-    // V-151 tidy up, V-154 find and replace text.
+    // V-151 tidy up, V-154 find and replace text, V-155 the outline view and the pixel grid.
     expect(chords).toEqual([
       '-',
       '=',
@@ -344,6 +344,7 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'KeyT',
       'KeyV',
       'Shift+!',
+      'Shift+"',
       'Shift+)',
       'Shift+@',
       'Shift+ArrowDown',
@@ -353,10 +354,12 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'Shift+Enter',
       'Shift+KeyA',
       'Shift+KeyH',
+      'Shift+KeyO',
       'Shift+KeyP',
       'Shift+KeyR',
       'Shift+KeyV',
       'Shift+KeyX',
+      'Shift+Quote',
       'Shift+Tab',
       'Tab',
     ]);
@@ -383,12 +386,12 @@ describe('M2-A11 Mod and key matching', () => {
     expect(() => editor({ platform: 'win' as never })).toThrow(/platform/u);
   });
 
-  it('the modifier set must equal the chord: Ctrl+Alt+Z and Shift+O do not match', () => {
+  it('the modifier set must equal the chord: Ctrl+Alt+Z and Shift+K do not match', () => {
     const target = editor();
     rect(target);
     expect(press(target, 'z', mods('ctrl', 'alt')).consumed).toBe(false);
-    // V-38 binds Shift+R (`toggleRulers`), so Shift+O stands for an unbound shifted letter.
-    expect(press(target, 'O', mods('shift')).consumed).toBe(false);
+    // V-155 binds Shift+O (`toggleOutlineView`), so Shift+K stands for an unbound shifted letter.
+    expect(press(target, 'K', mods('shift')).consumed).toBe(false);
     expect(target.query({ type: 'tool' })).toBe('select');
     expect(children(target)).toHaveLength(1);
   });
@@ -1139,6 +1142,25 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
       key: '$',
       modifiers: mods('ctrl', 'shift'),
       check: (s) => expect(s.target.query({ type: 'layoutGridsVisible' })).toBe(false),
+    },
+    // V-155 contract, V155-C3.
+    {
+      chord: 'Shift+O',
+      key: 'O',
+      modifiers: mods('shift'),
+      check: (s) => expect(s.target.query({ type: 'outlineView' })).toBe(true),
+    },
+    {
+      chord: 'Shift+"',
+      key: '"',
+      modifiers: mods('shift'),
+      check: (s) => expect(s.target.query({ type: 'pixelGridVisible' })).toBe(false),
+    },
+    {
+      chord: 'Shift+Quote',
+      key: 'Quote',
+      modifiers: mods('shift'),
+      check: (s) => expect(s.target.query({ type: 'pixelGridVisible' })).toBe(false),
     },
     // V-49 contract, V49-E3: a no-op without a selected text (tests/unit/v49-*.test.ts has the rest).
     { chord: 'Mod+B', key: 'b', modifiers: mods('ctrl'), check: order(['a', 'b', 'c']) },
