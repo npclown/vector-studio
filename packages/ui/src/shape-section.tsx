@@ -2,6 +2,7 @@ import { useEditorSelector, useSelection } from '@vector-studio/react';
 import { useState } from 'react';
 import { NARROW_FIELD, Row, Section, TextField } from './fields.js';
 import { usePanelCommands } from './label-drag.js';
+import { useMessageTable } from './locale.js';
 import { NUMBERS } from './number-input.js';
 import { fieldIdentity, refusalText, selectedNodes } from './property-model.js';
 import { ARC_FIELDS, arcFieldRule, arcFieldText, shapeEdit, shapeTarget } from './shape-model.js';
@@ -10,6 +11,7 @@ import { ARC_FIELDS, arcFieldRule, arcFieldText, shapeEdit, shapeTarget } from '
 export function ShapeSection() {
   const execute = usePanelCommands();
   const selection = useSelection();
+  const messages = useMessageTable();
   const document = useEditorSelector((snapshot) => snapshot.document);
   // A refusal lasts until the selection changes, cleared during render as in AlignSection.
   const key = JSON.stringify(selection);
@@ -22,7 +24,7 @@ export function ShapeSection() {
     const edit = shapeEdit(target, field, text);
     if (edit === null) return false;
     const result = edit === 'unchanged' ? null : execute(edit);
-    setRefusal({ selection: key, text: result === null ? '' : refusalText(result) });
+    setRefusal({ selection: key, text: result === null ? '' : refusalText(result, messages) });
     return result === null || result.ok;
   };
   const identity = fieldIdentity(nodes);

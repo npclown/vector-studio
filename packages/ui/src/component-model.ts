@@ -6,6 +6,7 @@ import type {
   NodeV8,
   SymbolNodeV8,
 } from '@vector-studio/react';
+import { EN_MESSAGES, type MessageKey, type Messages } from './messages.js';
 
 // V-101 contract, sections 3 and 4: the pure side of the component list and of the Instance
 // section's Component menu. A component is a symbol outside a set, or a set.
@@ -98,18 +99,22 @@ export function insertComponentCommand(
   };
 }
 
-const ITSELF = 'A component cannot contain itself.';
-const REFUSALS: Readonly<Partial<Record<EditorErrorCode, string>>> = {
-  'editor.symbol-cycle': ITSELF,
-  'document.symbol-cycle': ITSELF,
-  'editor.nested-symbol': 'A component cannot be inside another component. Use an instance of it.',
-  'editor.not-a-symbol': 'This needs a component.',
-  'document.invalid-symbol': 'A component in this content is not valid.',
+const REFUSALS: Readonly<Partial<Record<EditorErrorCode, MessageKey>>> = {
+  'editor.symbol-cycle': 'refusal.componentInItself',
+  'document.symbol-cycle': 'refusal.componentInItself',
+  'editor.nested-symbol': 'refusal.componentNested',
+  'editor.not-a-symbol': 'refusal.componentNeeded',
+  'document.invalid-symbol': 'refusal.componentInvalid',
 };
 
 /** V122-U1, V145-W3: the words of a refusal whose code names a symbol, else null. */
-export const componentNotice = (result: CommandResult | null): string | null =>
-  result !== null && !result.ok ? (REFUSALS[result.code] ?? null) : null;
+export function componentNotice(
+  result: CommandResult | null,
+  messages: Messages = EN_MESSAGES,
+): string | null {
+  const key = result === null || result.ok ? undefined : REFUSALS[result.code];
+  return key === undefined ? null : messages[key];
+}
 
 /** V101-S1: the component of instance `id`: its source's set, else its source; null for none. */
 export function componentOfInstance(document: DocumentV8, id: string): string | null {

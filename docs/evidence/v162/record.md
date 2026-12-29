@@ -68,3 +68,30 @@ WCAG 2 ratios of the values in `themes.ts`. A translucent colour is laid over `-
 ### Review
 
 Independent review of the code and the evidence at 71408264: READY WITH FOLLOW-UPS, no blocking finding. Applied: the guide says which seven properties the components read, what `VS_THEMES.light` changes and which pairs the contrast covers; the limits above; the image fill state, the font list and stricter unit tests. No review after these edits.
+
+## L1 (the words mechanism of `ui`), cloud, 2026-12-29 KST
+
+Linux container, no GPU, Node 24.22.1, headless Chromium of Playwright, no geometry WASM built. "The base" is main 72a367ff in a second work tree.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| Rendered markup of 17 components of `ui` without a provider (every node selection of the fixture, two tools), the menu, command and shortcut models, the notices, refusals and import lines: base against branch | A01 | about 5.1 MB compared, equal but for the new class name `vs-arrange`. A temporary test, removed from both trees |
+| `tests/unit/v162-words.test.ts` | A02 | passed: no bare word in a converted file, no English in the converted parts drawn in Korean, both catalogues complete with the same places |
+| `tests/unit/v162-preferences.test.ts` | A04 (the module) | passed |
+| `pnpm vitest run` | A01 | 12,417 passed, 20 skipped, 2 failed; both read next-host's source as text (the import list of `page.tsx`, the opening tag of the pages group). The code was changed to keep those texts, not the tests; then their files and the related ones (380 tests) passed. The whole suite was not run again here: CI runs it |
+| Next-host suites v33, v46, v55, v62, v96, v97, v98, v101, v104, v106, v146, v152 and m8, one headless project | A01 | 132 passed, 1 skipped, 0 failed |
+| `pnpm test:v162-theme` | A01 | 24 passed, 1 failed (the WebGPU guide); the same test fails in the same way on the base |
+| Suites v110 and v129, one headless project | A01 | 1 and 6 failed; the same tests fail with the same message on the base in this container, so they say nothing about this unit. They run on the main PC |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | - | passed |
+| `git diff --name-only` against main | A07 | no file of `contracts`, `editor-core`, `model`, `persistence-idb` or a renderer; no `package.json` and no lock file |
+| Headed Chrome and Edge | A01 | NOT RUN: section 7 of the contract asks for the headed run after T2 and L7, and this container has no GPU |
+
+![The studio opened with ?lang=ko: the zoom menu is Korean, the panels are still English](l1-korean-parts.png)
+
+The picture is the studio at `?lang=ko`. Without that parameter a browser in Korean still gets English until L7.
+
+### Limits
+
+- Until L7 `?lang=ko` shows a mix: the toolbars, the zoom menu, the shared fields and the refusals are Korean, the rest is English.
+- In the older layout (`?layout=legacy`) the narrow toolbar breaks Korean words inside a word ("선/택"). A03 is judged in L7, which may set `word-break: keep-all` there.
+- The Korean wording was not read by a second Korean reader; the user reads it after L7.

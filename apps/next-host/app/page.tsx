@@ -96,6 +96,7 @@ import {
   type FileChanges,
 } from '../src/v66-files';
 import { VersionHistory } from '../src/v158-version-history';
+import { PageLocale } from '../src/v162-locale';
 import {
   attachStoredFiles,
   downloadName,
@@ -1232,11 +1233,13 @@ function Host({ state, textFont }: { state: HostCompositionState; textFont: Test
   );
   return (
     <EditorProvider editor={editor}>
-      <PanelProvider contributions={contributions}>
-        <main>
-          <Surface persistence={persistence} testFont={state.testFont} textFont={textFont} />
-        </main>
-      </PanelProvider>
+      <PageLocale>
+        <PanelProvider contributions={contributions}>
+          <main>
+            <Surface persistence={persistence} testFont={state.testFont} textFont={textFont} />
+          </main>
+        </PanelProvider>
+      </PageLocale>
     </EditorProvider>
   );
 }

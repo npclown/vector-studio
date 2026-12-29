@@ -55,6 +55,7 @@ import {
   pageKeyStep,
   pageStepCommand,
 } from './page-drag.js';
+import { useMessageTable } from './locale.js';
 import { countRender } from './render-probe.js';
 import { runAction, type ActionButton } from './toolbar-model.js';
 import { useLayerDrag } from './use-layer-drag.js';
@@ -110,12 +111,15 @@ function useRefusal(): [
   string | null,
   (result: CommandResult | null, notice?: string | null) => void,
 ] {
+  const messages = useMessageTable();
   const [refusal, setRefusal] = useState<string | null>(null);
   return [
     refusal,
     (result, notice) =>
       setRefusal(
-        result !== null && !result.ok ? (notice ?? componentNotice(result) ?? result.code) : null,
+        result !== null && !result.ok
+          ? (notice ?? componentNotice(result, messages) ?? result.code)
+          : null,
       ),
   ];
 }
@@ -552,6 +556,7 @@ function LayerRowMenu({
   useEffect(() => {
     if (empty) latest.current.onClose();
   }, [empty]);
+  const messages = useMessageTable();
   const pick = (entry: ContextMenuItem) => {
     onClose();
     // Whether the row still had the focus when the command ran: only of use to "Paste to replace",
@@ -571,7 +576,7 @@ function LayerRowMenu({
     onDone(renamed.current);
     void running.then((result) => {
       if (onRow) onDone(false);
-      if (!renamed.current) report(result, refusalText(result));
+      if (!renamed.current) report(result, refusalText(result, messages));
     });
   };
   return (
@@ -847,7 +852,7 @@ export function LayerTree({
       data-testid="layers"
       style={{ display: 'flex', flexDirection: 'column', height, boxSizing: 'border-box' }}
     >
-      <div role="toolbar" aria-label="arrange" style={ROW}>
+      <div role="toolbar" aria-label="arrange" className="vs-arrange" style={ROW}>
         <Actions
           buttons={reorderActions(selection)}
           onRun={(button) => show(runAction(execute, button))}
