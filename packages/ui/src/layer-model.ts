@@ -288,7 +288,8 @@ export function ancestorIds(document: DocumentV8, id: string): readonly string[]
 /**
  * V-20 contract, lever L2: the rows of the last `layerRows` call that used this cache. A row whose
  * node object, depth, expandable, expanded, selected and inherited state and type name (V-162: the
- * language) are unchanged is returned as the same object, so a memoized row component skips its render. The walk itself runs on every call.
+ * language) are unchanged is returned as the same object, so a memoized row component skips its
+ * render. The walk itself runs on every call.
  */
 export type LayerRowCache = { entries: Map<string, Readonly<{ node: NodeV8; row: LayerRow }>> };
 

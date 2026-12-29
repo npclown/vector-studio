@@ -4,7 +4,8 @@ import { createElement, type ComponentType, type ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import type { CommandResult, Editor } from '../../packages/editor-core/src/index.js';
+import type { Command, CommandResult, Editor } from '../../packages/editor-core/src/index.js';
+import type { NodeV8 } from '@vector-studio/model';
 import { booleanNotice, booleanSign } from '../../packages/ui/src/boolean-model.js';
 import { searchCommands, type CommandEntry } from '../../packages/ui/src/command-search-model.js';
 import {
@@ -44,10 +45,14 @@ import {
   type Translate,
   type UiLocaleProviderProps,
 } from '../../packages/ui/src/index.js';
-import { createLayerRowCache, layerRows } from '../../packages/ui/src/layer-model.js';
+import {
+  createLayerRowCache,
+  layerRows,
+  layerTypeName,
+} from '../../packages/ui/src/layer-model.js';
 import { refusalText } from '../../packages/ui/src/property-model.js';
 import { SpacingField } from '../../packages/ui/src/spacing-field.js';
-import { ok } from '../support/v78-layout-documents.js';
+import { autoLayout, ok } from '../support/v78-layout-documents.js';
 import { editorOn } from '../support/v122-nested.js';
 import { base } from '../support/v122-properties.js';
 import { bool, box, documentWith, fill, pathSpec, stroke, two } from '../support/v129-documents.js';
@@ -235,20 +240,34 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
           union: two(),
           empty: bool({ gone: { visible: false } }, box(0, 100, 10, 10)),
           rect1: { ...box(300, 0, 40, 40), fills: [fill(1)], stroke: stroke(3), locked: true },
-          rect2: { ...box(320, 0, 40, 40), fills: [fill(1)], stroke: stroke(3) },
-          path: pathSpec({ ...box(400, 0, 40, 40), visible: false }),
+          rect2: { ...box(320, 0, 40, 40), fills: [fill(1)], stroke: stroke(3), visible: false },
+          path: pathSpec(box(400, 0, 40, 40)),
           frame: { type: 'frame', ...box(0, 400, 50, 50), children: { c: {} } },
+          auto: {
+            type: 'frame',
+            ...box(0, 500, 50, 50),
+            autoLayout: autoLayout(),
+            children: {},
+          },
         }),
       ),
     );
 
   it('in the menus, for every selection of one or two layers', () => {
-    const shown = new Set<string>();
+    // Each word is its key, so what a menu shows names the keys it reads.
+    const KEYS = Object.fromEntries(
+      Object.keys(EN_MESSAGES).map((key) => [key, key]),
+    ) as unknown as Messages;
+    const read = new Set<string>();
     for (const editor of [editorOn(withDigits(base())), layered()]) {
       const ids = Object.keys(editor.getSnapshot().document.nodes);
       const picks = [[], ...ids.map((id) => [id]), ...ids.slice(1).map((id, at) => [ids[at]!, id])];
-      for (const pick of picks) {
-        if (!editor.execute({ type: 'setSelection', ids: pick }).ok) continue;
+      for (const pick of [...picks, 'path']) {
+        const command: Command =
+          typeof pick === 'string'
+            ? { type: 'enterPathEdit', id: pick }
+            : { type: 'setSelection', ids: pick };
+        if (!editor.execute(command).ok) continue;
         const snapshot = editor.getSnapshot();
         const inWord = (messages: Messages) =>
           [
@@ -258,27 +277,36 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
         for (const { label, testId } of inWord(MARKED)) {
           expect(label, testId).toContain(MARK);
           expect(latinWords(label), testId).toEqual([]);
-          shown.add(testId.replace('context-', ''));
         }
+        for (const { label } of inWord(KEYS)) read.add(label);
         // The items, their order and what they do are the same in every language.
         const state = ({ testId, shortcut, disabled }: ReturnType<typeof inWord>[number]) =>
           [testId, shortcut, disabled].join();
         expect(inWord(KO_MESSAGES).map(state)).toEqual(inWord(EN_MESSAGES).map(state));
       }
     }
-    for (const id of [
-      ...['paste', 'select-all', 'zoom-actual', 'rename', 'copy-as-css', 'paste-replace'],
-      ...['select-same-fill', 'select-same-text', 'select-same-component', 'fit-frame', 'front'],
-      ...['flip-vertical', 'rotate-left', 'outline-stroke', 'simplify', 'boolean-union', 'flatten'],
-      ...['auto-layout-add', 'visibility', 'lock', 'combine-variants', 'go-to-main', 'sub-arrange'],
-    ]) {
-      expect([...shown], id).toContain(id);
-    }
+    // Every label is a key, none a word of its own, and every word of the menus was read. The two
+    // names of the menus themselves are in the components above.
+    expect([...read].filter((label) => !Object.hasOwn(EN_MESSAGES, label))).toEqual([]);
+    const words = Object.keys(EN_MESSAGES).filter((key) => key.startsWith('menu.'));
+    expect(words.filter((key) => !read.has(key))).toEqual(['menu.canvas', 'menu.layer']);
   });
 
   it('in the rows of the layer list, and why a boolean draws nothing', () => {
     const editor = layered();
     expect(heard(drawn(editor, createElement(LayerTree), MARKED)).flatMap(latinWords)).toEqual([]);
+    // Every kind, also those the fixture has no layer of.
+    const kind = (type: string, more: object = {}) =>
+      layerTypeName({ type, ...more } as unknown as NodeV8, MARKED);
+    for (const type of ['rectangle', 'ellipse', 'line', 'path', 'text', 'frame', 'group']) {
+      expect(kind(type), type).toBe(MARK);
+    }
+    for (const type of ['maskGroup', 'boolean', 'symbol', 'symbolSet', 'instance', 'custom']) {
+      expect(kind(type), type).toBe(MARK);
+    }
+    expect(kind('custom', { customType: 'ext.star' })).toBe(MARK);
+    expect(kind('path', { shape: { kind: 'polygon' } })).toBe(MARK);
+    expect(kind('path', { shape: { kind: 'arc' } })).toBe(MARK);
     for (const state of ['empty', 'failed', 'too-large'] as const) {
       expect(booleanSign(state, MARKED)).toBe(MARK);
       expect(booleanSign(state, KO_MESSAGES)).toMatch(/[가-힣]/u);

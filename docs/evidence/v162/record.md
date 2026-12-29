@@ -111,8 +111,8 @@ Linux container, no GPU, Node 24.24.0, headless Chromium of Playwright, no geome
 | Check | Criterion | Result |
 | --- | --- | --- |
 | Without a provider, for three documents, every page and every selection of none, one or two neighbouring layers: the flat and folded canvas and row menus, the command search entries, the rows of the layer list, and the markup of `LayerTree`, `PageList`, `ComponentList`, `CanvasContextMenu` and `PropertyPanel`: base against branch | A01 | 27 MB compared, byte for byte equal. A temporary test, removed |
-| `tests/unit/v162-words.test.ts` | A02 | 43 passed: the eight files are in the source list; the layer, page and component lists, the canvas menu and the menu models of both menus have no bare word, and the menus have the same items in both languages |
-| `pnpm exec vitest run` | A01 | 12,460 passed, 20 skipped, 1 failed: `p3-b0r-identity`, run on Node 22 by mistake; it passes on Node 24. After the merge with main 36fccc14 (V-161 U3), on Node 24: 12,485 passed, 20 skipped, 0 failed. No existing test file changed but `v162-words.test.ts` |
+| `tests/unit/v162-words.test.ts` | A02 | 43 passed: the eight files are in the source list; the layer, page and component lists, the canvas menu and the menu models of both menus have no bare word, every word of the menus and every kind of layer is read by a test, and the menus have the same items in both languages |
+| `pnpm exec vitest run` | A01 | 12,460 passed, 20 skipped, 1 failed: `p3-b0r-identity`, run on Node 22 by mistake; it passes on Node 24. After the merge with main 36fccc14 (V-161 U3), on Node 24: 12,485 passed, 20 skipped, 0 failed. The existing test files changed are V-162's own two, `v162-words.test.ts` and `words.spec.ts` |
 | `tests/v162-theme/words.spec.ts` | V162-L2 | 4 passed: the lists, an open menu with its submenu, the number found and the four refusal lines change with the language while mounted |
 | `pnpm test:v162-theme`, the colours | A01 | 24 passed, 1 failed (the WebGPU guide), as on main in this container (L1) |
 | Next-host suites v37, v46, v48, v54, v55, v58, v96, v97, v98, v101, v102, v104, v106, v145, v160 and m8, one headless project | A01 | 110 passed, 2 skipped, 0 failed |
@@ -131,3 +131,8 @@ Linux container, no GPU, Node 24.24.0, headless Chromium of Playwright, no geome
 - The headings "Layers", "Pages" and "Components" above the lists are the studio's own words and stay English until L7.
 - The command search shows the names of the menu's items in English until L3, and the panel's buttons that share a word with the menus (flip, booleans, "Combine as variants") until L4.
 - The Korean wording was not read by a second Korean reader; the user reads it after L7.
+- A menu that is open while the language changes is not placed again, so one at the edge of the window could reach over it until it is next opened.
+
+### Review
+
+Independent review of the diff at d2d9d86c: READY WITH FOLLOW-UPS, no blocking finding. The reviewer compared the English markup with main by an own script (equal) and made 15 changes to the code to see the tests fail; three words of the menus and the rows could go bare unseen. Applied: the tests read every word of the menus and every kind of layer; the two zoom terms, which could be read as resizing the layer; "이미지로 채워짐"; the terms, limits and wording of the documents. No review after these edits.
