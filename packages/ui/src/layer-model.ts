@@ -7,6 +7,7 @@ import type {
   PageV8,
   ReorderOp,
 } from '@vector-studio/react';
+import { EN_MESSAGES, type Messages } from './messages.js';
 import type { ActionButton } from './toolbar-model.js';
 
 // MVP M8 contract, section 7.2 (M8-L2 to L4): the layer panel's pure parts, internal to the
@@ -60,25 +61,29 @@ export function renamePageEdit(page: PageV8, name: string): FieldEdit {
  * and `remove-page` (`removePage` of the active page, disabled while it is the only page). None
  * sets the selection; `runPageAction` switches pages.
  */
-export function pageActions(pages: readonly PageV8[], active: string): readonly ActionButton[] {
+export function pageActions(
+  pages: readonly PageV8[],
+  active: string,
+  messages: Messages = EN_MESSAGES,
+): readonly ActionButton[] {
   return [
     {
       testId: 'add-page',
-      label: 'add page',
+      label: messages['pages.add'],
       disabled: false,
       command: { type: 'addPage' },
       selectAfter: null,
     },
     {
       testId: 'duplicate-page',
-      label: 'duplicate page',
+      label: messages['pages.duplicate'],
       disabled: false,
       command: { type: 'duplicatePage', id: active },
       selectAfter: null,
     },
     {
       testId: 'remove-page',
-      label: 'remove page',
+      label: messages['pages.remove'],
       disabled: pages.length < 2,
       command: pages.length < 2 ? null : { type: 'removePage', id: active },
       selectAfter: null,
@@ -135,13 +140,12 @@ export type LayerRow = Readonly<{
 }>;
 
 /** V-114, V131-L2, V145-W1: the word a layer row shows for the node's type, or for its shape. */
-export function layerTypeName(node: NodeV8): string {
+export function layerTypeName(node: NodeV8, messages: Messages = EN_MESSAGES): string {
   if (node.type === 'path' && node.shape !== undefined) {
-    return node.shape.kind === 'polygon' ? 'polygon' : 'ellipse';
+    return messages[node.shape.kind === 'polygon' ? 'layerType.polygon' : 'layerType.ellipse'];
   }
-  if (node.type === 'symbol') return 'component';
-  if (node.type === 'symbolSet') return 'component set';
-  return node.type === 'custom' && node.customType === 'ext.star' ? 'star' : node.type;
+  if (node.type === 'custom' && node.customType === 'ext.star') return messages['layerType.star'];
+  return messages[`layerType.${node.type}`];
 }
 
 function layerIcon(node: NodeV8): LayerRow['icon'] {
@@ -170,8 +174,9 @@ export function layerRows(
   expanded: ReadonlySet<string>,
   selection: readonly string[],
   cache: LayerRowCache | null = null,
+  messages: Messages = EN_MESSAGES,
 ): readonly LayerRow[] {
-  return walkRows(document, activePage, selection, cache, expanded, null);
+  return walkRows(document, activePage, selection, cache, expanded, null, messages);
 }
 
 /**
@@ -193,8 +198,9 @@ export function searchLayerRows(
   query: string,
   selection: readonly string[],
   cache: LayerRowCache | null = null,
+  messages: Messages = EN_MESSAGES,
 ): readonly LayerRow[] {
-  return walkRows(document, activePage, selection, cache, null, query);
+  return walkRows(document, activePage, selection, cache, null, query, messages);
 }
 
 /** The walk of `layerRows` (`expanded` set, `query` null) and of `searchLayerRows` (the reverse). */
@@ -205,6 +211,7 @@ function walkRows(
   cache: LayerRowCache | null,
   expanded: ReadonlySet<string> | null,
   query: string | null,
+  messages: Messages,
 ): readonly LayerRow[] {
   const page = document.pages.find((entry) => entry.id === activePage);
   if (page === undefined) return [];
@@ -222,6 +229,7 @@ function walkRows(
         const depth = query === null ? level : 0;
         const expandable = query === null && children !== null;
         const isSelected = selected.has(node.id);
+        const typeName = layerTypeName(node, messages);
         const previous = cache?.entries.get(node.id);
         const row =
           previous !== undefined &&
@@ -230,14 +238,15 @@ function walkRows(
           previous.row.expandable === expandable &&
           previous.row.expanded === open &&
           previous.row.selected === isSelected &&
-          previous.row.inherited === inherited
+          previous.row.inherited === inherited &&
+          previous.row.typeName === typeName
             ? previous.row
             : {
                 id: node.id,
                 testId: `layer-${node.id}`,
                 name: node.name,
                 type: node.type,
-                typeName: layerTypeName(node),
+                typeName,
                 depth,
                 expandable,
                 expanded: open,
@@ -278,8 +287,8 @@ export function ancestorIds(document: DocumentV8, id: string): readonly string[]
 
 /**
  * V-20 contract, lever L2: the rows of the last `layerRows` call that used this cache. A row whose
- * node object, depth, expandable, expanded, selected and inherited state are unchanged is returned as the same object,
- * so a memoized row component skips its render. The walk itself runs on every call.
+ * node object, depth, expandable, expanded, selected and inherited state and type name (V-162: the
+ * language) are unchanged is returned as the same object, so a memoized row component skips its render. The walk itself runs on every call.
  */
 export type LayerRowCache = { entries: Map<string, Readonly<{ node: NodeV8; row: LayerRow }>> };
 
@@ -363,22 +372,20 @@ export function renameNodeEdit(row: LayerRow, name: string): FieldEdit {
   return { invalid: false, command: { type: 'setNodeProps', id: row.id, props: { name } } };
 }
 
-const REORDER: readonly (readonly [ReorderOp, string])[] = [
-  ['forward', 'forward'],
-  ['backward', 'backward'],
-  ['front', 'front'],
-  ['back', 'back'],
-];
+const REORDER: readonly ReorderOp[] = ['forward', 'backward', 'front', 'back'];
 
 /**
  * The reorder buttons on the selection (M8-L4, M8-Q7 (a)): `reorder-forward`, `reorder-backward`,
  * `reorder-front` and `reorder-back`, each one `reorderNodes`, disabled with no selection. A
  * reorder that moves nothing records no step (editor-core).
  */
-export function reorderActions(selection: readonly string[]): readonly ActionButton[] {
-  return REORDER.map(([op, label]) => ({
+export function reorderActions(
+  selection: readonly string[],
+  messages: Messages = EN_MESSAGES,
+): readonly ActionButton[] {
+  return REORDER.map((op) => ({
     testId: `reorder-${op}`,
-    label,
+    label: messages[`layers.${op}`],
     disabled: selection.length === 0,
     command: selection.length === 0 ? null : { type: 'reorderNodes', ids: selection, op },
     selectAfter: null,

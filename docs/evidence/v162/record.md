@@ -103,3 +103,31 @@ The picture is the studio at `?lang=ko`. Without that parameter a browser in Kor
 ### Review
 
 Independent review of the code and the evidence at de98dae2: READY WITH FOLLOW-UPS, no blocking finding. The reviewer compared 14 components with the base by an own script: equal but for the new class name and the Link field that came with main. Applied: the wording of the A02 row; a source test that also finds words in conditions, templates and fallbacks, and a raw key on an element; the browser test of a language that changes; the limits above; a key that is not in the package answers itself; more compound particles. Not applied: a change of the stored choice between the first drawing and the subscription is seen at the next change only (L7 may read again). No review after these edits.
+
+## L2 (the lists and the context menus), cloud, 2026-12-30 KST
+
+Linux container, no GPU, Node 24.24.0, headless Chromium of Playwright, no geometry WASM built. "The base" is main 0f0d9344 in a second work tree.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| Without a provider, for three documents, every page and every selection of none, one or two neighbouring layers: the flat and folded canvas and row menus, the command search entries, the rows of the layer list, and the markup of `LayerTree`, `PageList`, `ComponentList`, `CanvasContextMenu` and `PropertyPanel`: base against branch | A01 | 27 MB compared, byte for byte equal. A temporary test, removed |
+| `tests/unit/v162-words.test.ts` | A02 | 43 passed: the eight files are in the source list; the layer, page and component lists, the canvas menu and the menu models of both menus have no bare word, and the menus have the same items in both languages |
+| `pnpm exec vitest run` | A01 | 12,460 passed, 20 skipped, 1 failed: `p3-b0r-identity`, run on Node 22 by mistake; it passes on Node 24. No existing test file changed but `v162-words.test.ts` |
+| `tests/v162-theme/words.spec.ts` | V162-L2 | 4 passed: the lists, an open menu with its submenu, the number found and the four refusal lines change with the language while mounted |
+| `pnpm test:v162-theme`, the colours | A01 | 24 passed, 1 failed (the WebGPU guide), as on main in this container (L1) |
+| Next-host suites v37, v46, v48, v54, v55, v58, v96, v97, v98, v101, v102, v104, v106, v145, v160 and m8, one headless project | A01 | 110 passed, 2 skipped, 0 failed |
+| Suites v156 and v146, headless | A01 | v156: 3 passed, 4 failed; v146: 24 passed, 4 failed; the same tests fail on the base in this container |
+| Suite v129 | A01 | NOT RUN to an end: it ran out of its time, and six of its tests fail here on main too (L1) |
+| `playwright.v20-count.config.ts` (how often the rows are drawn) | A01 | 5 passed, with the same counts as the base |
+| The studio with `?lang=ko` at 1280 x 720 and 1920 x 1080: the lists, the row menu and four of its submenus | A03, informative | no element is cut |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | - | passed |
+| `git diff --name-only` against main | A07 | no file of `contracts`, `editor-core`, `model`, `persistence-idb` or a renderer; no `package.json` and no lock file |
+| Headed Chrome and Edge | A01 | NOT RUN here |
+
+![The studio opened with ?lang=ko: the menu of a layer row and its Arrange submenu are Korean](l2-korean-menu.png)
+
+### Limits
+
+- The headings "Layers", "Pages" and "Components" above the lists are the studio's own words and stay English until L7.
+- The command search shows the names of the menu's items in English until L3, and the panel's buttons that share a word with the menus (flip, booleans, "Combine as variants") until L4.
+- The Korean wording was not read by a second Korean reader; the user reads it after L7.

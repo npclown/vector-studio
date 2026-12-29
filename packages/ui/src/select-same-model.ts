@@ -1,5 +1,6 @@
 import type { DocumentV8, NodeV8 } from '@vector-studio/react';
 import { strokeOf } from './appearance-model.js';
+import { EN_MESSAGES, type Messages } from './messages.js';
 
 // V-102 contract (docs/plans/viz-v102-select-same-contract.md), sections 2 and 3: the pure side of
 // the context menu's "Select same ..." items. It reads the document and names the layers to
@@ -17,15 +18,12 @@ export const SAME_PROPERTIES: readonly SameProperty[] = [
   'component',
 ];
 
-/** The items' names, as the menu and the command search show them. */
-export const SAME_LABELS: Readonly<Record<SameProperty, string>> = Object.freeze({
-  fill: 'Select same fill',
-  stroke: 'Select same stroke',
-  effect: 'Select same effects',
-  font: 'Select same font',
-  text: 'Select same text properties',
-  component: 'Select same component',
-});
+/** The items' English names, as the command search shows them. */
+export const SAME_LABELS = Object.freeze(
+  Object.fromEntries(
+    SAME_PROPERTIES.map((property) => [property, EN_MESSAGES[`menu.selectSame.${property}`]]),
+  ),
+) as Readonly<Record<SameProperty, string>>;
 
 /** One menu item: test ID `context-select-same-<property>`. */
 export type SelectSameAction = Readonly<{
@@ -153,6 +151,7 @@ export function selectSameActions(
   document: DocumentV8,
   activePage: string,
   selection: readonly string[],
+  messages: Messages = EN_MESSAGES,
 ): readonly SelectSameAction[] {
   if (selection.length !== 1) return [];
   const reference = document.nodes[selection[0]!];
@@ -184,7 +183,7 @@ export function selectSameActions(
     }
     actions.push({
       property,
-      label: SAME_LABELS[property],
+      label: messages[`menu.selectSame.${property}`],
       ids: taken.size === 0 ? null : [reference.id, ...taken],
     });
   }
