@@ -230,10 +230,12 @@ export type TextParagraph = Readonly<{ list?: TextListKind; level?: TextListLeve
 /**
  * A style run (M6a-S1 to S3): `size` in page units in `(0, 4096]`; `color` straight alpha, or since
  * v8 a gradient in the unit box of the node's frame (V85-S1). The node text is the concatenation of
- * its runs' `text`.
+ * its runs' `text`. `link`, read only at v8, is a web or email address as `isTextLink` says; the run
+ * of an empty text holds none (V161-K1).
  */
 export type TextRun = Readonly<{ text: string; family: string; size: number; color: Paint }> &
-  TextTraits;
+  TextTraits &
+  Readonly<{ link?: string }>;
 
 /**
  * A text leaf (M6a-S1 to S5): canonical runs (at least one; adjacent runs differ in style), at

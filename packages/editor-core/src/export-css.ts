@@ -843,8 +843,9 @@ function shorthand(sides: readonly string[]): string {
 
 // --- Text (V160-P9) ---
 
-const styleKey = ({ text: _text, ...style }: TextRun): string => {
-  void _text;
+/** V-161 contract, section 8: two runs that differ only in their link are one style. */
+const styleKey = ({ text: _text, link: _link, ...style }: TextRun): string => {
+  void [_text, _link];
   return JSON.stringify(style);
 };
 
@@ -857,6 +858,7 @@ function writeText(sheet: Sheet, layer: Layer, node: TextNodeV8, rule: Rule): vo
   const most = Math.max(...lengths.values());
   const run = node.runs.find((one) => lengths.get(styleKey(one)) === most)!;
   if (lengths.size > 1) rule.note('some of the text has another style');
+  if (node.runs.some(({ link }) => link !== undefined)) rule.note('links');
   const generic = GENERIC_FAMILIES.has(run.family.toLowerCase());
   const family = run.family.replace(/["\\]/gu, '\\$&').replace(/[\n\r\f]+/gu, ' ');
   rule.set('font-family', generic ? run.family : `"${family}"`);

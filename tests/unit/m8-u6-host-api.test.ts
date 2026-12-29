@@ -104,12 +104,13 @@ const AT_17A2B0A: Readonly<Record<'editor-core' | 'react' | 'ui', readonly strin
 /** The re-exports M8 added that carry a comment of their own at the re-export. */
 const REEXPORTS: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
   // V-122 (V122-U6): the keys of the override commands, from the model; V-138 (A-S2): the value of
-  // a variable.
-  'editor-core': ['overridePath', 'resolvedVariableValue', 'splitOverridePath'],
+  // a variable; V-161 (K1): the check of a link.
+  'editor-core': ['isTextLink', 'overridePath', 'resolvedVariableValue', 'splitOverridePath'],
   // V-134: the coefficients of the image adjustments, from the contracts.
   react: [
     'extensionCommand',
     'imageAdjustCoefficients',
+    'isTextLink',
     'overridePath',
     'resolvedVariableValue',
     'shownArc',
@@ -147,6 +148,9 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'SelectionColors',
     // V-154 adds the matches of the `findText` query.
     'TextMatch',
+    // V-161 (text links) adds the style of `setText` and `setTextStyle` and the check of a link.
+    'TextStylePatch',
+    'isTextLink',
     // V-155 adds the result of the `outlineScene` query.
     'OutlineItem',
     'OutlineScene',
@@ -239,6 +243,7 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'importSvgFiles',
     'isImageFile',
     'isSvgFile',
+    'isTextLink',
     'overridePath',
     'resolvedVariableValue',
     'shownArc',

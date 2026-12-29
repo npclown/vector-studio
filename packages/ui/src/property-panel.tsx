@@ -137,6 +137,9 @@ import {
   TEXT_FLAG_BUTTONS,
   TEXT_WEIGHT_NAMES,
   TEXT_WEIGHTS,
+  LINK_REFUSAL,
+  textLength,
+  typedLink,
   TEXT_SIZINGS,
   TEXT_SIZING_NAMES,
   TRANSFORM_FIELDS,
@@ -719,6 +722,59 @@ function TextStyleButtons({
   );
 }
 
+/**
+ * V161-K6: the web or email address of the characters the run fields work on, and a link that opens
+ * it in a new tab.
+ */
+function LinkRow({
+  link,
+  identity,
+  disabled,
+  commit,
+  onLeaveTextEdit,
+}: {
+  link: Common<string>;
+  identity: string;
+  disabled: boolean;
+  /** Writes an address, or null to remove the link. */
+  commit: (link: string | null) => boolean;
+  onLeaveTextEdit: () => void;
+}) {
+  const value = choiceOf(link);
+  return (
+    <Row end>
+      <TextField
+        identity={identity}
+        label="Link"
+        caption="Link"
+        testId="text-link"
+        value={value}
+        {...(value === null ? {} : { none: 'https://' })}
+        disabled={disabled}
+        onLeaveTextEdit={onLeaveTextEdit}
+        commit={(text) => {
+          const next = text.trim() === '' ? '' : typedLink(text);
+          if (next === null) return false;
+          return next === value || commit(next === '' ? null : next);
+        }}
+        refusal={(text) => (text.trim() === '' || typedLink(text) !== null ? null : LINK_REFUSAL)}
+      />
+      {value !== null && value !== '' && (
+        <a
+          href={value}
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Open the link in a new tab"
+          data-testid="text-link-open"
+          {...textEditButton(onLeaveTextEdit)}
+        >
+          Open
+        </a>
+      )}
+    </Row>
+  );
+}
+
 /** V85-U1: the types of a text's paint. */
 const TEXT_PAINT_KINDS: readonly PaintKind[] = ['solid', ...GRADIENT_KINDS];
 
@@ -949,6 +1005,21 @@ function TextSection({
           onLeaveTextEdit={exitTextEdit}
         />
       </Row>
+      <LinkRow
+        link={runStyle.link}
+        identity={runIdentity}
+        disabled={runsDisabled || textLength(only) === 0 || lockedInTree(document, only.id)}
+        // A first link brings an underline; removing a link leaves it.
+        commit={(link) =>
+          setStyle({
+            link,
+            ...(link !== null && runStyle.link.state === 'one' && runStyle.link.value === ''
+              ? { underline: true }
+              : {}),
+          })
+        }
+        onLeaveTextEdit={exitTextEdit}
+      />
       <Row end>
         <FontField
           identity={runIdentity}

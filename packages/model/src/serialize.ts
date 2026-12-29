@@ -2,7 +2,7 @@ import { BINDING_KEYS, isModeHolder, isVariableAlias } from './bindings.js';
 import { REVISION_RULES, requiredRevision, type RevisionRule } from './format-revision.js';
 import { storedAdjust } from './image-adjust.js';
 import { LIMIT_KEYS } from './layout-limits.js';
-import { textTraitsOf } from './text-style.js';
+import { linkField, textTraitsOf } from './text-style.js';
 import type {
   BooleanNodeV6,
   VariableSet,
@@ -151,6 +151,7 @@ function runs(value: readonly TextRun[]): Ordered[] {
     size: run.size,
     color: paint(run.color),
     ...textTraitsOf(run),
+    ...linkField(run.link),
   }));
 }
 
@@ -599,10 +600,10 @@ export function orderedDocument(
  * symbol's keys are in a frame's order, an instance's in the base order followed by `symbol` and
  * `textOverrides` (its keys in code unit order, each value `{ runs }`), a text
  * node's in the base order followed by `runs` (each `text`, `family`, `size`, `color`, then
- * `weight` unless 400, `italic`, `underline` and `strikethrough` where on, and `case` unless as
- * typed), `sizing`, `align`, `letterSpacing`, `lineHeight`, then `verticalAlign`, `paragraphs`,
- * `paragraphSpacing`, `truncate` and `maxLines` where held. Every node ends with `effects`, each effect in
- * the E41-S2 key order, then its V-39 `bindings` if any. A v8 node holds `fills` (each `paint`,
+ * `weight` unless 400, `italic`, `underline` and `strikethrough` where on, `case` unless as
+ * typed, and `link` where held), `sizing`, `align`, `letterSpacing`, `lineHeight`, then
+ * `verticalAlign`, `paragraphs`, `paragraphSpacing`, `truncate` and `maxLines` where held. Every
+ * node ends with `effects`, each effect in the E41-S2 key order, then its V-39 `bindings` if any. A v8 node holds `fills` (each `paint`,
  * `visible`, `opacity`, `blendMode`) where v7 held `fill`, and `blendMode` before `effects`
  * (V35-S2). The V-39, V-81, V-88 and V-138 `colorStyles`, `textStyles`, `effectStyles`,
  * `gridStyles` and `variables` follow the document `id` when present (V39-S7). `formatRevision` follows `schemaVersion` when

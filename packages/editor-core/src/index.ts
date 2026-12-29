@@ -26,6 +26,8 @@ export { extensionCommand, type ExtensionCommandBuilder } from './extension-comm
 export { overridePath, splitOverridePath } from '@vector-studio/model';
 // V-138 contract, V138-A-S2: a variable's value with its aliases followed.
 export { resolvedVariableValue } from '@vector-studio/model';
+// V-161 contract, V161-K1: whether a run can hold an address as its `link`.
+export { isTextLink } from '@vector-studio/model';
 export {
   isSvgText,
   svgToFragment,

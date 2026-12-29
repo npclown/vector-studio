@@ -374,6 +374,7 @@ describe('V92-A3 the number fields', () => {
       'Layer stroke colour',
       'Layout grid 1 colour',
       'Layout grid 2 colour',
+      'Link',
       'Mode name',
       'Name',
       'Stroke colour',

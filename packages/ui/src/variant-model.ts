@@ -27,7 +27,7 @@ import {
 import { editedEffects } from './effects-model.js';
 import { chooseImageAsset } from './image-choice.js';
 import { sourceOf } from './instance-focus.js';
-import { MAX_KEY_IDS, nestedLayer, nestedRuns } from './nested-layers.js';
+import { MAX_KEY_IDS, nestedLayer, nestedRuns, withWords } from './nested-layers.js';
 import type { PropertyAction } from './property-model.js';
 
 // V-37 contract, sections 6.1 and 6.2 (U4): the pure side of the variant and instance panels.
@@ -429,7 +429,7 @@ export function layerTextCommand(
 ): Command | null {
   const runs = nestedRuns(document, id, layer);
   if (runs === null || runs.length === 0 || layerText(document, id, layer) === text) return null;
-  return { type: 'setInstanceText', id, node: layer, runs: [{ ...runs[0]!, text }] };
+  return { type: 'setInstanceText', id, node: layer, runs: [withWords(runs[0]!, text)] };
 }
 
 /** `setInstanceOverride` of one or more fields of `layer`. */
