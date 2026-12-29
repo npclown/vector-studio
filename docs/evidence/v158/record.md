@@ -43,7 +43,7 @@ The [case table of the restore](u2-restore-cases.md) was written first and read 
 
 | Check | Criterion | Result |
 | --- | --- | --- |
-| `v158-file-versions.test.ts`, `v158-file-removal.test.ts` (101) | A05, A06, A08, A09 | passed; of the first 95, 84 failed before the code, for the missing API, and 11 passed: the paths without versions, which do not change |
+| `v158-file-versions.test.ts`, `v158-file-removal.test.ts` (100) | A05, A06, A08, A09 | passed; of the first 95, 84 failed before the code, for the missing API, and 11 passed: the paths without versions, which do not change |
 | `v158-random-versions.test.ts` (4 groups of 50 sequences of 30 steps, about 14 s) | A07 | passed; every group reached a restore that kept a version, the limit of 50, a file without an entry, "Save this version", and a delete by the other tab with its Undo |
 | Whole unit suite, three shards at once | A12 | 12,248 passed, 20 skipped, 2 timed out at 5 s under that load (`v154-find-replace`, `v156-fit-frames`, neither touched here); run alone both files pass (57) |
 | `test:v43-autosave` 5, `test:v51-new-document` 6, `test:v66-stored-files` 14, `test:v121-newer-documents` 4, `test:m5-next-host` 5, `test:v106-command-search-studio` 6, headless Chromium | A12 | 40 passed |
@@ -52,7 +52,7 @@ The [case table of the restore](u2-restore-cases.md) was written first and read 
 
 - **At every moment.** The tests of a restore run an edit, a drag, a due autosave, a dispose and another tab's delete after 0, 1, 2 and so on turns of the event loop until the restore is over, and an edit after each of 24 microtasks around its last answer. Each time either the canvas has the edit and the restore stopped, or the version was loaded first and the state before it is held by a version.
 - **In a real browser** (headless Chromium, the built studio, a scratch script): "Discard stored document" on a damaged entry with a version left an entry that opens after a reload, and the version; the Files dialog asked "Delete “Untitled” and its 2 versions?", the delete took all five values and Undo brought all five back.
-- **Rules taken out one at a time**, 36 changes to the code: 28 failed a test at once. Of the other eight, four got the tests that now fail without them, three were checks another rule already makes and were removed, and one (a record is not begun before a file's first save) got its test afterwards.
+- **Rules taken out one at a time**, 30 changes to the code: 22 failed a test at once. Of the other eight, six got a test that now fails without them, and two were checks another rule already makes and were removed.
 
 Choices where the contract leaves room:
 

@@ -924,6 +924,11 @@ export type DocumentCommand =
    */
   | Readonly<{ type: 'removeComponentProperty'; id: string; property: string }>
   /**
+   * V-159: moves `property` of the component `id` to `index` of its list without the property.
+   * Returns empty `ids`.
+   */
+  | Readonly<{ type: 'moveComponentProperty'; id: string; property: string; index: number }>
+  /**
    * Makes `field` of the layer `node`, inside a component, follow `property` of that component:
    * `text` a text property, `visible` a boolean, `symbol` of an instance an instance swap. `null`
    * removes the reference. Returns empty `ids`.
