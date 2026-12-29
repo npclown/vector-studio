@@ -441,3 +441,12 @@ export { StylesPanel } from './styles-panel.js';
 
 // V-101 (component list and instance swap): the document's components, each placing an instance.
 export { ComponentList } from './component-list.js';
+
+// V-162 (themes): the custom properties that colour the components, and a light and a dark set.
+export {
+  VS_THEMES,
+  VS_THEME_TOKENS,
+  type ThemeName,
+  type ThemeToken,
+  type ThemeValues,
+} from './themes.js';

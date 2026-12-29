@@ -58,6 +58,9 @@ const OWN_VALUES = [
   'StylesPanel',
   'ToolbarPrimaryRow',
   'ToolbarSecondaryRow',
+  // V-162 (themes).
+  'VS_THEMES',
+  'VS_THEME_TOKENS',
   'ZoomMenu',
   // V-37 (variants and overrides): the focused layer of an instance.
   'clearInstanceFocus',
@@ -105,6 +108,10 @@ const OWN_TYPES = [
   'ResolvedPanel',
   // V-94 (the shortcut list).
   'ShortcutListProps',
+  // V-162 (themes).
+  'ThemeName',
+  'ThemeToken',
+  'ThemeValues',
   'ToolbarRowProps',
   'UiExtension',
 ];

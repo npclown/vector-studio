@@ -162,6 +162,12 @@ The studio calls them components everywhere (since 2026-12-28; [V-145 contract](
 
 All persistent changes occur through commands and transactions. Continuous pointer movement and text input are merged into useful history steps. Selection, hover, viewport, and panel state are not document history.
 
+## Interface language and theme
+
+- The UI package shows its words in English or Korean, or in words the host supplies, as the host chooses (approved 2026-12-29; [V-162 contract](plans/viz-v162-korean-ui-dark-theme-contract.md)).
+- Its interface colours are custom properties with a light and a dark set of values.
+- The document, the commands and every export are the same in every language and theme.
+
 ## Persistence
 
 - JSON serialization and deserialization

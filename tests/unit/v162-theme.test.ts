@@ -1,0 +1,228 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import ts from 'typescript';
+import { describe, expect, it } from 'vitest';
+import {
+  VS_THEME_TOKENS,
+  VS_THEMES,
+  type ThemeToken,
+  type ThemeValues,
+} from '../../packages/ui/src/index.js';
+import { contrast, over, rgbaOf } from '../support/v162-colours.js';
+
+// V-162 contract (docs/plans/viz-v162-korean-ui-dark-theme-contract.md), unit T1: the fallbacks and the
+// light values (V162-A05), the contrast of the dark values and the literals left in `ui` (A06).
+
+/** Today's light look, written out apart from the package. */
+const LIGHT: ThemeValues = {
+  '--vs-bg': '#ffffff',
+  '--vs-canvas-bg': '#e8e8e8',
+  '--vs-border': '#e2e2e2',
+  '--vs-text': '#1e1e1e',
+  '--vs-muted': '#737373',
+  '--vs-hover': '#f0f0f0',
+  '--vs-accent': '#0d99ff',
+  '--vs-accent-soft': '#e5f4ff',
+  '--vs-danger': '#c4302b',
+  '--vs-disabled': '#c4c4c4',
+  '--vs-border-strong': '#c4c4c4',
+  '--vs-edge': 'rgba(128, 128, 128, 0.6)',
+  '--vs-selected': 'rgba(13, 153, 255, 0.12)',
+  '--vs-menu-bg': '#1e1e1e',
+  '--vs-menu-text': '#ffffff',
+  '--vs-menu-muted': '#6b6b6b',
+  '--vs-menu-border': '#3a3a3a',
+  '--vs-on-accent': '#ffffff',
+  '--vs-on-danger': '#ffffff',
+  '--vs-danger-hover': '#a32420',
+  '--vs-inverse-bg': '#1e1e1e',
+  '--vs-inverse-text': '#ffffff',
+  '--vs-inverse-hover': '#444444',
+  '--vs-backdrop': 'rgba(0, 0, 0, 0.32)',
+  '--vs-shadow': 'rgba(0, 0, 0, 0.2)',
+  '--vs-ruler-bg': '#f5f5f5',
+  '--vs-ruler-shade': 'rgba(13, 153, 255, 0.18)',
+};
+
+const UI = path.resolve(import.meta.dirname, '../../packages/ui/src');
+/** Every string of `ui`'s code with its file; the values of the themes themselves are left out. */
+const strings = readdirSync(UI)
+  .filter((file) => /\.tsx?$/u.test(file) && file !== 'themes.ts')
+  .flatMap((file) => {
+    const found: { file: string; text: string }[] = [];
+    const visit = (node: ts.Node) => {
+      if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node)) {
+        found.push({ file, text: node.text });
+      } else if (ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) {
+        found.push({ file, text: node.text });
+      } else if (ts.isJsxText(node)) return;
+      ts.forEachChild(node, visit);
+    };
+    const kind = file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+    const source = readFileSync(path.join(UI, file), 'utf8');
+    visit(ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, kind));
+    return found;
+  });
+
+/** The `var(--vs-…)` uses of `text`, and `text` without them. A fallback may hold one function. */
+function split(text: string) {
+  const uses: { token: string; fallback: string | null }[] = [];
+  const rest = text.replace(
+    /var\((--vs-[\w-]*)(?:,\s*((?:[^()]|\([^()]*\))+))?\)/gu,
+    (_, token: string, fallback: string | undefined) => {
+      uses.push({ token, fallback: fallback?.trim() ?? null });
+      return '';
+    },
+  );
+  return { uses, rest };
+}
+
+describe('V162-A05 the light theme', () => {
+  it('has the 27 names, and exactly the values of today', () => {
+    expect(VS_THEME_TOKENS).toHaveLength(27);
+    expect(VS_THEME_TOKENS).toEqual(Object.keys(LIGHT));
+    expect(VS_THEMES.light).toEqual(LIGHT);
+    expect(Object.keys(VS_THEMES)).toEqual(['light', 'dark']);
+    expect(Object.keys(VS_THEMES.dark)).toEqual(Object.keys(LIGHT));
+    for (const part of [VS_THEME_TOKENS, VS_THEMES, VS_THEMES.light, VS_THEMES.dark]) {
+      expect(Object.isFrozen(part)).toBe(true);
+    }
+  });
+
+  it('is the fallback of every use in ui, but for the literals that V162-T3 names', () => {
+    // A use whose fallback is another colour than the light value: what stood there before.
+    const others: string[] = [];
+    let uses = 0;
+    for (const { file, text } of strings) {
+      for (const { token, fallback } of split(text).uses) {
+        uses += 1;
+        expect(VS_THEME_TOKENS, file).toContain(token);
+        const light = rgbaOf(LIGHT[token as ThemeToken]);
+        const same =
+          fallback !== null &&
+          fallback !== 'Highlight' &&
+          rgbaOf(fallback).every((value, at) => value === light[at]);
+        if (!same) others.push(`${file} ${token} ${fallback}`);
+      }
+      // No use escapes the pattern above.
+      expect(split(text).rest, file).not.toContain('--vs-');
+    }
+    expect(uses).toBeGreaterThan(15);
+    expect(others.sort()).toEqual([
+      'align-section.tsx --vs-danger #b00',
+      'appearance-panel.tsx --vs-danger #b00',
+      'color-controls.tsx --vs-edge #767676',
+      'font-field.tsx --vs-edge rgba(128, 128, 128, 0.5)',
+      'page-drag.ts --vs-accent Highlight',
+      'property-panel.tsx --vs-danger #b00',
+      'shape-section.tsx --vs-danger #b00',
+      'style-controls.tsx --vs-edge rgba(128, 128, 128, 0.5)',
+      'styles-panel.tsx --vs-danger #b00',
+    ]);
+  });
+});
+
+describe('V162-A06 the dark theme', () => {
+  const of = (token: ThemeToken) => rgbaOf(VS_THEMES.dark[token]);
+  const bg = of('--vs-bg');
+  const on = (token: ThemeToken, below = bg) => over(of(token), below);
+  const shade = on('--vs-ruler-shade', of('--vs-ruler-bg'));
+
+  const PAIRS: readonly (readonly [string, number, number])[] = [
+    ...(['--vs-text', '--vs-muted'] as const).flatMap((text) =>
+      (
+        ['--vs-bg', '--vs-hover', '--vs-accent-soft', '--vs-selected', '--vs-ruler-bg'] as const
+      ).map((back) => [`${text} on ${back}`, contrast(of(text), on(back)), 4.5] as const),
+    ),
+    ...(['--vs-bg', '--vs-hover', '--vs-accent-soft'] as const).map(
+      (back) => [`--vs-accent on ${back}`, contrast(of('--vs-accent'), on(back)), 4.5] as const,
+    ),
+    ['--vs-accent on --vs-ruler-shade', contrast(of('--vs-accent'), shade), 4.5],
+    ...(
+      [
+        ['--vs-on-accent', '--vs-accent'],
+        ['--vs-menu-text', '--vs-menu-bg'],
+      ] as const
+    ).flatMap(([text, back]) =>
+      [1, 0.6].map(
+        (opacity) =>
+          [
+            `${text} at ${opacity} on ${back}`,
+            contrast(over(of(text), of(back), opacity), of(back)),
+            4.5,
+          ] as const,
+      ),
+    ),
+    ...(
+      [
+        ['--vs-danger', '--vs-bg', 4.5],
+        ['--vs-on-danger', '--vs-danger', 4.5],
+        ['--vs-on-danger', '--vs-danger-hover', 4.5],
+        ['--vs-inverse-text', '--vs-inverse-bg', 4.5],
+        ['--vs-inverse-text', '--vs-inverse-hover', 4.5],
+        ['--vs-border', '--vs-bg', 1.3],
+        ['--vs-disabled', '--vs-bg', 2],
+        ['--vs-menu-muted', '--vs-menu-bg', 2],
+      ] as const
+    ).map(
+      ([text, back, least]) => [`${text} on ${back}`, contrast(of(text), of(back)), least] as const,
+    ),
+  ];
+
+  it.each(PAIRS)('%s has a contrast of %f, at least %f', (_, ratio, least) => {
+    expect(ratio).toBeGreaterThanOrEqual(least);
+  });
+
+  it('measures contrast as WCAG 2 does', () => {
+    expect(contrast(rgbaOf('#000'), rgbaOf('#ffffff'))).toBe(21);
+    expect(contrast(rgbaOf('#767676'), rgbaOf('#fff'))).toBeCloseTo(4.54, 2);
+    expect(over(rgbaOf('rgba(0, 0, 0, 0.5)'), rgbaOf('#fff'))).toEqual([127.5, 127.5, 127.5, 1]);
+  });
+
+  it('no colour of ui stands outside a theme property, but for colours shown as data', () => {
+    // V162-T2: swatches, the checkerboard, the bars, the palette, the cover of a well without one
+    // colour and the backdrop of an image thumbnail.
+    const DATA: Readonly<Record<string, readonly string[]>> = {
+      'appearance-model.ts': [
+        ...['#000000', '#ffffff', '#757575', '#d9d9d9', '#f24822', '#ff8a00'],
+        ...['#ffcd29', '#14ae5c', '#0fa5a0', '#0d99ff', '#9747ff', '#ff24bd'],
+      ],
+      'appearance-panel.tsx': ['#8883'],
+      'color-controls.tsx': ['#000000', 'rgb(', '#767676', '#767676', '#fff'],
+      'colour-picker.tsx': [
+        ...['#ccc', '#fff', '#000', '#fff', 'hsl('],
+        ...['#f00', '#ff0', '#0f0', '#0ff', '#00f', '#f0f', '#f00'],
+      ],
+      'styles-model.ts': ['rgba('],
+    };
+    const COLOUR =
+      /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark)\(/giu;
+    const found: Record<string, string[]> = {};
+    for (const { file, text } of strings) {
+      for (const [colour] of split(text).rest.matchAll(COLOUR)) (found[file] ??= []).push(colour);
+    }
+    expect(found).toEqual(DATA);
+  });
+
+  it('no style of ui names a colour by a word', () => {
+    const PROPERTY = /^(?:.*color|background|border.*|outline|boxShadow|textShadow|fill|stroke)$/iu;
+    const WORDS =
+      /\b(?:white|black|gr[ae]y|silver|red|green|blue|yellow|orange|purple|pink|canvas|canvastext|buttonface|buttontext|field|fieldtext|graytext|highlight|highlighttext|mark|linktext)\b/iu;
+    const named: string[] = [];
+    for (const file of readdirSync(UI).filter((name) => name.endsWith('.tsx'))) {
+      const source = readFileSync(path.join(UI, file), 'utf8');
+      const visit = (node: ts.Node) => {
+        const value = ts.isPropertyAssignment(node) || ts.isJsxAttribute(node) ? node : null;
+        const text = value?.initializer?.getText();
+        if (value !== null && text !== undefined && PROPERTY.test(value.name.getText())) {
+          for (const [, words] of text.matchAll(/(['"`][^'"`]*['"`])/gu)) {
+            if (WORDS.test(words!)) named.push(`${file} ${text}`);
+          }
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
+    }
+    expect(named).toEqual([]);
+  });
+});
