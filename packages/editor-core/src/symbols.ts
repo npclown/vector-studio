@@ -24,7 +24,7 @@ import {
   drawIds,
   nodeOf,
   placeholderIds,
-  remapFailure,
+  reportAt,
   success,
   uniqueIds,
   type EditContext,
@@ -319,7 +319,9 @@ function detachedBindings(
  * the rest of the command to the draft and `complete` finishes and checks it. With instances to
  * detach, the expansions are read first (M7-X3: an invalid one fails the command, after any
  * failure of the edit without the detach, so the section 5.5 order holds), then the whole command
- * is built with placeholder IDs, and only then are IDs drawn (`editor.duplicate-id` last).
+ * is built with placeholder IDs, and only then are IDs drawn (`editor.duplicate-id` last). `edit`
+ * gets an ID for each of the `made` slots, drawn first; a failure inside such a copy is reported at
+ * its slot's path, and `made.invalid` is what fails the command after its other checks.
  */
 export function withDetach(
   document: DocumentV8,
@@ -327,13 +329,18 @@ export function withDetach(
   gone: ReadonlySet<string>,
   ids: IdSource,
   cache: ExpansionCache,
-  edit: (draft: Draft) => void,
+  edit: (draft: Draft, made: readonly string[]) => void,
   complete: (draft: Draft) => EditResult,
+  made: Readonly<{ slots: readonly string[]; invalid: Failure | null }> = {
+    slots: [],
+    invalid: null,
+  },
 ): EditResult {
   const nodeAt = nodesOf(document);
+  const count = made.slots.length;
   const build = (planned: readonly Detachment[], drawn: readonly string[]) => {
     const draft = new Draft(document);
-    let at = 0;
+    let at = count;
     for (const each of planned) {
       const { id, parent } = each.instance;
       // K5: a reference to a removed source that folding leaves in a copy is dropped (V122-C4).
@@ -351,21 +358,24 @@ export function withDetach(
         if (next !== node) draft.setChecked(next, true);
       }
     }
-    edit(draft);
+    edit(draft, drawn.slice(0, count));
     return complete(draft);
   };
-  if (instances.length === 0) return build([], []);
+  if (instances.length === 0 && count === 0) return build([], []);
   const planned = plan(document, instances, gone, cache);
   if ('ok' in planned) {
-    const alone = build([], []);
-    return alone.ok ? planned : alone;
+    const placeholders = placeholderIds(document, count);
+    const alone = build([], placeholders);
+    return alone.ok ? planned : reportAt(alone, placeholders, made.slots);
   }
-  const originals = planned.flatMap(detachedOriginals);
-  const placeholders = placeholderIds(document, originals.length);
-  const trial = build(planned, placeholders);
   // A failure in a copy is reported at its source node, as `duplicateNodes` reports originals.
-  if (!trial.ok) return remapFailure(trial, placeholders, originals);
-  const drawn = drawIds(document, ids, originals.length);
+  const originals = planned.flatMap(detachedOriginals);
+  const paths = [...made.slots, ...originals.map((id) => nodePath(id))];
+  const placeholders = placeholderIds(document, paths.length);
+  const trial = build(planned, placeholders);
+  if (!trial.ok) return reportAt(trial, placeholders, paths);
+  if (made.invalid !== null) return made.invalid;
+  const drawn = drawIds(document, ids, paths.length);
   if (drawn === null) return fail('editor.duplicate-id');
   return build(planned, drawn);
 }

@@ -1,7 +1,7 @@
 import type { EditorSnapshot } from '@vector-studio/react';
 
-// V-156 contract, K3 and M1: when the quarter turns, "Resize to fit" and "Go to main component"
-// do something, for the context menus and the command search.
+// V-156 contract, K3 and M1: when "Paste to replace", the quarter turns, "Resize to fit" and "Go to
+// main component" do something, for the context menus and the command search.
 
 type Document = EditorSnapshot['document'];
 
@@ -51,14 +51,16 @@ export function isFittingFrame(document: Document, id: string): boolean {
 /** Which of the commands do something with the selection (V156-K3). */
 export function layerCommandsEnabled(
   input: LayerCommandInput,
-): Readonly<{ rotate: boolean; fit: boolean; goToMain: boolean }> {
+): Readonly<{ replace: boolean; rotate: boolean; fit: boolean; goToMain: boolean }> {
   const { document, selection, pathEdit, imageCrop, gradientEdit } = input;
   if (pathEdit !== null || imageCrop !== null || gradientEdit !== null) {
-    return { rotate: false, fit: false, goToMain: false };
+    return { replace: false, rotate: false, fit: false, goToMain: false };
   }
   const free = selection.filter((id) => !lockedInTree(document, id));
   const only = selection.length === 1 ? document.nodes[selection[0]!] : undefined;
   return {
+    // Whether anything was copied is not known here.
+    replace: free.length > 0,
     rotate: free.length > 0,
     fit: free.some((id) => isFittingFrame(document, id)),
     goToMain: only?.type === 'instance' && document.nodes[only.symbol]?.type === 'symbol',

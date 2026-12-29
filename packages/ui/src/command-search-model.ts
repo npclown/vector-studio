@@ -93,6 +93,7 @@ export const NEEDS_SELECTION: ReadonlySet<string> = new Set([
   'delete',
   'copyStyle',
   'pasteStyle',
+  'pasteReplace',
   'rename',
   'toggleVisible',
   'toggleLocked',
@@ -146,6 +147,8 @@ function disabled(input: CommandSearchInput, action: string): boolean {
       // V129-L4.
       return flattenAction(input.document, input.selection, input.keymap) === null;
     // V156-K3.
+    case 'pasteReplace':
+      return !layerCommandsEnabled(input).replace;
     case 'rotate90':
       return !layerCommandsEnabled(input).rotate;
     case 'fitFrame':

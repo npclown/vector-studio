@@ -432,7 +432,7 @@ test('V117-A04 the submenus work by keyboard, in the layer menu and the canvas m
   await page.keyboard.press('ArrowRight');
   const copyAs = page.getByTestId('context-sub-copy-paste-as-menu');
   await expect(copyAs.getByTestId('context-copy-as-png')).toBeFocused();
-  await expect(copyAs.getByRole('menuitem')).toHaveCount(4);
+  await expect(copyAs.getByRole('menuitem')).toHaveCount(5);
   await fits(page, copyAs);
   await expect(canvasMenu.getByTestId('context-sub-copy-paste-as')).toHaveAttribute(
     'aria-controls',

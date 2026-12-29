@@ -38,6 +38,11 @@ export type ContextMenuItem = Readonly<{
   /** Runs the item; null for a disabled item (nothing is sent) and for a submenu's item. */
   run: ((execute: (command: Command) => CommandResult) => CommandResult | null) | null;
   /**
+   * V156-M1: set for "Paste to replace" to the layers it replaces: the component reads the system
+   * clipboard's text for it first.
+   */
+  replaces?: readonly string[];
+  /**
    * V117-S1: set for an item that opens a submenu of these items instead of running anything.
    * It is disabled when every one of them is.
    */
@@ -153,8 +158,8 @@ function pasteItem(keymap: readonly KeyBinding[], point: PagePoint): ContextMenu
 /**
  * The menu for the editor state (V-25 slice 10). With a selection: clipboard and edit items
  * (copy, cut, paste here, duplicate, delete), copy as PNG and as SVG (V-104), copy and paste
- * style (V-54), select same fill, stroke, effects, font, text properties or component (V-102,
- * for one selected layer), arrange (bring to
+ * style (V-54), paste to replace (V-156), select same fill, stroke, effects, font, text
+ * properties or component (V-102, for one selected layer), arrange (bring to
  * front, forward, send backward, to back), flip horizontal and vertical (V-53), quarter turns and resize to fit (V-156), outline
  * stroke and simplify path (V-75, only for a stroke or a path), grouping (group,
  * frame, ungroup for one selected group, mask group or boolean, mask for two or
@@ -212,6 +217,7 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
   const reorder = (id: string, label: string, op: 'front' | 'forward' | 'backward' | 'back') =>
     item(id, label, shortcut('reorder', { op }), single({ type: 'reorderNodes', ids, op }));
   const able = layerCommandsEnabled(snapshot);
+  const unlocked = ids.filter((id) => !lockedInTree(document, id));
   /** An item that runs a keymap action, disabled where that does nothing. */
   const actionItem = (
     id: string,
@@ -287,10 +293,18 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
         'paste-style',
         'Paste style',
         shortcut('pasteStyle'),
-        snapshot.hasCopiedStyle && ids.some((id) => !lockedInTree(document, id))
-          ? single({ type: 'pasteStyle' })
-          : null,
+        snapshot.hasCopiedStyle && unlocked.length > 0 ? single({ type: 'pasteStyle' }) : null,
       ),
+      // V-156 contract, V156-M1.
+      {
+        ...item(
+          'paste-replace',
+          'Paste to replace',
+          shortcut('pasteReplace'),
+          able.replace ? single({ type: 'pasteReplace', ids: unlocked }) : null,
+        ),
+        replaces: unlocked,
+      },
     ],
     // V-102 contract, V102-M1: one item for each property the one selected layer has.
     ...(sames.length === 0
@@ -483,7 +497,7 @@ const SUBMENUS: readonly Readonly<{ id: string; label: string; match: RegExp }>[
   {
     id: 'copy-paste-as',
     label: 'Copy/Paste as',
-    match: /^context-(?:copy-as-.+|copy-style|paste-style)$/u,
+    match: /^context-(?:copy-as-.+|copy-style|paste-style|paste-replace)$/u,
   },
   { id: 'select-same', label: 'Select same', match: /^context-select-same-.+$/u },
   {

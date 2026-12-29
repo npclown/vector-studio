@@ -102,6 +102,8 @@ export type EditContext = Readonly<{
    * the command has no `text`, and the scope and selection that pick its target parent.
    */
   clipboard?: string | null;
+  /** Whether `clipboard` is the plain text of a text edit mode copy, which is no fragment. */
+  clipboardPlain?: boolean;
   /**
    * The carried source IDs by which `paste` may link an instance of `clipboard` alone (M7
    * contract, section 6, rule (1)): those of the clipboard's fragment while it was copied in the
@@ -368,11 +370,8 @@ export function placeholderIds(document: DocumentV8, count: number): string[] {
   return placeholders;
 }
 
-/**
- * A trial failure whose path lies inside node `from[i]` reported at node `to[i]` instead, the
- * rest of the path kept; any other failure is returned as is.
- */
-export function remapFailure(
+/** A trial failure inside the copy `from[i]` reported at the fragment path `to[i]`. */
+export function reportAt(
   failure: Failure,
   from: readonly string[],
   to: readonly string[],
@@ -381,10 +380,23 @@ export function remapFailure(
   for (let i = 0; path !== undefined && i < from.length; i += 1) {
     const prefix = nodePath(from[i]!);
     if (path === prefix || path.startsWith(`${prefix}/`)) {
-      return fail(failure.code, nodePath(to[i]!) + path.slice(prefix.length));
+      return fail(failure.code, to[i]! + path.slice(prefix.length));
     }
   }
   return failure;
+}
+
+/** As `reportAt`, for a failure reported at node `to[i]` instead. */
+export function remapFailure(
+  failure: Failure,
+  from: readonly string[],
+  to: readonly string[],
+): Failure {
+  return reportAt(
+    failure,
+    from,
+    to.map((id) => nodePath(id)),
+  );
 }
 
 /**

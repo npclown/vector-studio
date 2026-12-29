@@ -70,6 +70,7 @@ const GROUPS: readonly (readonly [title: string, entries: readonly Entry[]])[] =
       ['Copy', 'copy'],
       ['Cut', 'cut'],
       ['Paste', 'paste'],
+      ['Paste to replace', 'pasteReplace'],
       ['Duplicate', 'duplicate'],
       [ACTION_NAMES.delete!, 'delete'],
       ['Copy as PNG', 'copyAsPng'],

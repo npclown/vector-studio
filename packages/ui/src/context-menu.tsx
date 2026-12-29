@@ -76,12 +76,21 @@ function systemClipboard(): Clipboard | undefined {
   return typeof navigator === 'undefined' ? undefined : navigator.clipboard;
 }
 
+/** The system clipboard's text, or null when it is empty or cannot be read. */
+async function systemText(): Promise<string | null> {
+  try {
+    return (await systemClipboard()?.readText()) || null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Runs an item. Copy and cut also write the in-memory text to the system clipboard; paste reads
  * the system clipboard's text first (as a Ctrl+V on the canvas pastes it) and falls back to the
- * in-memory clipboard when it cannot be read (no permission, or not a secure page). Both are
- * best effort. A "Copy as" item (V104-M1) sends no command: it copies the selection's export
- * with `copyAs`, whose outcome goes to the subscribers of `subscribeCopyAsNotices`.
+ * in-memory clipboard when it cannot be read (no permission, or not a secure page), and "Paste to
+ * replace" (V156-M1) likewise. All are best effort. A "Copy as" item (V104-M1) sends no command:
+ * it copies the selection's export with `copyAs`, whose outcome goes to the subscribers of `subscribeCopyAsNotices`.
  */
 export async function runItem(
   editor: Editor,
@@ -95,16 +104,16 @@ export async function runItem(
     return null;
   }
   if (entry.clipboard === 'paste') {
-    let text: string | null;
-    try {
-      text = (await systemClipboard()?.readText()) ?? null;
-    } catch {
-      text = null;
-    }
-    if (text !== null && text !== '') {
-      return execute({ type: 'paste', text, at: point, pointer: point });
-    }
-    return entry.run(execute);
+    const text = await systemText();
+    return text === null
+      ? entry.run(execute)
+      : execute({ type: 'paste', text, at: point, pointer: point });
+  }
+  if (entry.replaces !== undefined) {
+    const text = await systemText();
+    return text === null
+      ? entry.run(execute)
+      : execute({ type: 'pasteReplace', ids: entry.replaces, text });
   }
   const result = entry.run(execute);
   if (entry.clipboard !== undefined && result?.ok === true && result.ids.length > 0) {

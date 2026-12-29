@@ -97,6 +97,7 @@ describe('V117-A01 the flat menu folds into submenus', () => {
       'context-copy-as-svg',
       'context-copy-style',
       'context-paste-style',
+      'context-paste-replace',
     ]);
     expect(children('arrange')).toEqual([
       'context-front',

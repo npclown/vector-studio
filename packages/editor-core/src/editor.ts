@@ -566,6 +566,7 @@ const DOCUMENT_COMMANDS = new Set([
   'nudgeNodes',
   'duplicateNodes',
   'paste',
+  'pasteReplace',
   'movePathAnchors',
   'setPathHandle',
   'insertPathAnchor',
@@ -649,6 +650,7 @@ const LAYER_ACTIONS: ReadonlySet<string> = new Set([
   // V151-K1.
   'tidy',
   // V156-K1.
+  'pasteReplace',
   'rotate90',
   'fitFrame',
   'goToMainComponent',
@@ -679,6 +681,7 @@ const ONCE_PER_PRESS: ReadonlySet<string> = new Set([
   // V151-K1.
   'tidy',
   // V156-K1.
+  'pasteReplace',
   'rotate90',
   'fitFrame',
   'goToMainComponent',
@@ -1779,12 +1782,14 @@ class EditorCore implements Editor {
       // restores the one before. A result on another page than the active one is not selectable
       // (`normalizeSelection`).
       // V32-E2: the inserted rectangles become the selection, and undo restores the old one.
+      // V156-C2: so do the copies that replaced layers.
       // V75-O6: the listed layers stay selected, the replaced ones as their replacements.
       const selects =
         command.type === 'booleanNodes' ||
         command.type === 'flattenNodes' ||
         command.type === 'insertImages' ||
-        command.type === 'outlineStrokes';
+        command.type === 'outlineStrokes' ||
+        command.type === 'pasteReplace';
       const selected = selects
         ? (normalizeSelection(result.document, this.activePage, result.ids ?? result.created) ?? [])
         : result.created;
@@ -2311,6 +2316,7 @@ class EditorCore implements Editor {
       activePage: this.activePage,
       refit,
       clipboard: this.clipboard,
+      clipboardPlain: this.clipboardPlain,
       copiedStyle: this.copiedStyle,
       clipboardLinks:
         this.clipboardCopiedIn === this.clipboardGenerationValue ? this.clipboardLinks : NO_LINKS,
@@ -3164,8 +3170,12 @@ class EditorCore implements Editor {
         const { axis } = binding.args as { axis: 'horizontal' | 'vertical' };
         return this.run({ type: 'flipNodes', ids: selection, axis });
       }
+      case 'pasteReplace': {
+        // V156-K1, and the next two: locked layers stay as they are.
+        const ids = this.unlockedSelection();
+        return ids.length === 0 ? nothing : this.run({ type: 'pasteReplace', ids });
+      }
       case 'rotate90': {
-        // V156-K1, and `fitFrame` below: locked layers stay as they are.
         const ids = this.unlockedSelection();
         if (ids.length === 0) return nothing;
         const { direction } = binding.args as { direction: 'right' | 'left' };

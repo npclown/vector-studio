@@ -2,6 +2,7 @@ import { imageKeys } from './fills.js';
 import {
   MAX_TREE_DEPTH,
   cyclicReference,
+  isBooleanSource,
   isOverridePath,
   isValidId,
   scanJson,
@@ -11,6 +12,7 @@ import {
   validateFragmentTree,
   validateNode,
   type DocumentV8,
+  type Frame,
   type ImageAsset,
   type InstanceNodeV8,
   type NodeV8,
@@ -18,12 +20,14 @@ import {
   type ValidateNodeOptions,
 } from '@vector-studio/model';
 import { arranged, preorder, type Finish } from './arrange.js';
+import { autoLayoutOf, isAbsolute, layoutSizingOf } from './auto-layout.js';
 import { outsideSet, withRefs } from './component-properties.js';
-import { Draft, fail, type Failure } from './draft.js';
+import { Draft, fail, withPosition, withSizing, type Failure } from './draft.js';
 import {
   drawIds,
   isPoint,
   placeholderIds,
+  reportAt,
   success,
   type CustomRules,
   type EditContext,
@@ -41,11 +45,15 @@ import {
   detachedOriginals,
   detachInto,
   detachment,
+  orphanedInstances,
+  removedSources,
+  withDetach,
   type Detachment,
 } from './symbols.js';
 import { renamedReferences, withoutReferences, type NodeAt } from './override-paths.js';
 import { contentCorners } from './content-box.js';
 import { boundsOfPoints, IDENTITY, relocate } from './geometry.js';
+import { boundsOf } from './hit-test.js';
 import { overrideNeeds } from './strokes.js';
 import {
   childrenOf,
@@ -988,12 +996,14 @@ type SourceChoice = Resolution['kind'];
  * source's ID and either rule (1) holds for that ID (`links`: this editor's own clipboard, same
  * generation, default ID source, and no command has drawn the ID since the copy) or rule (2)
  * does: its content, and that of every source it reaches in the fragment, serializes equal to the
- * document's symbol of the same ID; else `detached`.
+ * document's symbol of the same ID; else `detached`. A symbol of `leaving`, which the command
+ * removes, counts as absent (V156-C2).
  */
 function sourceChoices(
   document: DocumentV8,
   fragment: Fragment,
   links: ReadonlySet<string>,
+  leaving: ReadonlySet<string>,
 ): (symbol: string) => SourceChoice {
   const tree = documentTree(document);
   const choices = new Map<string, SourceChoice>();
@@ -1027,7 +1037,7 @@ function sourceChoices(
     let choice = choices.get(symbol);
     if (choice === undefined) {
       if (Object.hasOwn(fragment.nodes, symbol)) choice = 'copied';
-      else if (tree.node(symbol)?.type !== 'symbol') choice = 'detached';
+      else if (tree.node(symbol)?.type !== 'symbol' || leaving.has(symbol)) choice = 'detached';
       else choice = links.has(symbol) || matches(symbol) ? 'linked' : 'detached';
       choices.set(symbol, choice);
     }
@@ -1081,7 +1091,8 @@ function fragmentSources(fragment: Fragment): DocumentV8 {
  * 4.1, on top of the target page's and the document's instances: the first that crosses one fails
  * the paste with `editor.expansion-limit` at its fragment path, and the instances after it are not
  * resolved further. One whose content alone passes the tree depth fails before it is expanded too,
- * since the expansion recurses once per nested level (V122-S3).
+ * since the expansion recurses once per nested level (V122-S3). The fragment is pasted `times`
+ * times, which the counts hold together (V156-C2).
  */
 function resolveInstances(
   document: DocumentV8,
@@ -1090,6 +1101,7 @@ function resolveInstances(
   choose: (symbol: string) => SourceChoice,
   context: EditContext,
   custom: CustomRules,
+  times: number,
 ): Map<string, Resolution> | Failure {
   const resolved = new Map<string, Resolution>();
   const check = (n: NodeV8) => custom.check(n);
@@ -1116,7 +1128,7 @@ function resolveInstances(
       context.activePage,
       context.expansions ?? commandExpansions(check, context.layout),
     );
-    const added = cache.count(holder, node.symbol, node);
+    const added = times * cache.count(holder, node.symbol, node);
     counts.page += added;
     counts.total += added;
     if (counts.page > MAX_EXPANDED_NODES || counts.total > MAX_EXPANDED_NODES_TOTAL) {
@@ -1198,6 +1210,169 @@ export function pasteTargetOf(document: DocumentV8, context: EditContext): strin
   return pasteTarget(documentTree(document), context);
 }
 
+/** A fragment made ready to be pasted into a document, once or several times. */
+type Prepared = Readonly<{
+  fragment: Fragment;
+  /** The nodes of the fragment, root by root, each subtree in pre-order. */
+  originals: readonly string[];
+  choose: (symbol: string) => SourceChoice;
+  resolved: ReadonlyMap<string, Resolution>;
+  /** The document's image table with the fragment's entries. */
+  images: DocumentV8['images'];
+  /**
+   * The fragment path at which a failure inside each copy is reported, in the order the copies' IDs
+   * are drawn: each root in pre-order, a detached instance followed by its copies in the order of
+   * `detachedOriginals`.
+   */
+  slots: readonly string[];
+  /** The failure of the first detached instance with an invalid expansion (M7-X3), or null. */
+  invalid: Failure | null;
+}>;
+
+/**
+ * Resolves the instances of `fragment`, read from `source`, for `times` pastes into `document`, and
+ * joins its images to the document's; the nodes of `leaving` go with the same command.
+ */
+function prepare(
+  document: DocumentV8,
+  fragment: Fragment,
+  source: string,
+  context: EditContext,
+  custom: CustomRules,
+  times = 1,
+  leaving: ReadonlySet<string> = new Set(),
+): Prepared | Failure {
+  const fragmentTree = documentTree({
+    schemaVersion: 8,
+    id: '',
+    pages: [],
+    nodes: fragment.nodes,
+  });
+  const originals = fragment.roots.flatMap((root) => subtree(fragmentTree, root));
+  // Rule (1) of section 6: this editor's own clipboard text, in the generation it was copied in,
+  // for the carried IDs no command has drawn since the copy.
+  const own = typeof context.clipboard === 'string' && source === context.clipboard;
+  const links = (own ? context.clipboardLinks : undefined) ?? new Set<string>();
+  const choose = sourceChoices(document, fragment, links, leaving);
+  const resolved = resolveInstances(document, fragment, originals, choose, context, custom, times);
+  if ('ok' in resolved) return resolved;
+
+  // V32-E3: the fragment's image entries join the table; an entry under a key the document holds
+  // with other content is `editor.image-invalid` (at the fragment's entry), and the table's size
+  // is checked by `finish` (`editor.image-too-large`).
+  // The table is copied once and keys are added to the copy (never a spread per entry).
+  let images = document.images;
+  let copy: Record<string, ImageAsset> | undefined;
+  for (const [key, asset] of Object.entries(fragment.images ?? {})) {
+    const held = images !== undefined && Object.hasOwn(images, key) ? images[key] : undefined;
+    if (held === undefined) {
+      copy ??= { ...images };
+      copy[key] = asset;
+      images = copy;
+    } else if (JSON.stringify(held) !== JSON.stringify(asset)) {
+      return fail('editor.image-invalid', pointer(['images', key]));
+    }
+  }
+  const slots: string[] = [];
+  let invalid: Failure | null = null;
+  for (const id of originals) {
+    slots.push(mapPath('nodes', id));
+    const how = resolved.get(id);
+    if (how?.kind !== 'detached') continue;
+    if (how.planned === null) invalid ??= fail('editor.invalid-expansion', mapPath('nodes', id));
+    else for (const key of detachedOriginals(how.planned)) slots.push(mapPath('sourceNodes', key));
+  }
+  return { fragment, originals, choose, resolved, images, slots, invalid };
+}
+
+/**
+ * Writes one copy of the fragment into `draft`, with `ids` in the order of `slots`. `placed` gives a
+ * root's copy its place in `target`, whose list of children the caller sets. Returns the copies of
+ * the roots.
+ */
+function writeCopies(
+  draft: Draft,
+  { fragment, originals, choose, resolved }: Prepared,
+  ids: readonly string[],
+  target: string,
+  placed: (root: NodeV8) => NodeV8,
+): readonly string[] {
+  const rootSet = new Set(fragment.roots);
+  const nodeAt = fragmentNodes(fragment);
+  const copyOf = new Map<string, string>();
+  const firstSlot = new Map<string, number>();
+  let next = 0;
+  for (const id of originals) {
+    copyOf.set(id, ids[next++]!);
+    firstSlot.set(id, next);
+    const how = resolved.get(id);
+    if (how?.kind === 'detached' && how.planned !== null) {
+      next += detachedOriginals(how.planned).length;
+    }
+  }
+  // With its source copied, an instance refers to the copy, and its overrides name the copies of
+  // the source's nodes; a linked one keeps its source and keys (M6a contract, section 9, M7-T3).
+  // So does each level its keys go through, and an override that shows a component which is
+  // neither copied nor linked is removed (V122-C5).
+  const link = (node: InstanceNodeV8): InstanceNodeV8 =>
+    renamedReferences(
+      nodeAt,
+      withoutReferences(nodeAt, node, (symbol) => choose(symbol) === 'detached'),
+      copyOf,
+    );
+  for (const id of originals) {
+    const node = fragment.nodes[id]!;
+    const root = rootSet.has(id);
+    const own = copyOf.get(id)!;
+    const parent = root ? target : copyOf.get(node.parent)!;
+    const how = resolved.get(id);
+    if (how?.kind === 'detached') {
+      // A frame as `detachInstances` makes one (section 5.2), from the carried subtree; with
+      // an invalid expansion the trial builds it empty, and the paste fails after it.
+      let slot = firstSlot.get(id)!;
+      const frame =
+        how.planned === null
+          ? detachedFrame(node as InstanceNodeV8, how.source, own, parent, [])
+          : detachInto(draft, how.planned, own, parent, () => ids[slot++]!, link);
+      // The frame's own size: that of its content where the instance hugs (V125-D1).
+      draft.setDetached(root ? placed(frame) : frame);
+      continue;
+    }
+    const copy: Record<string, unknown> = {
+      ...(node.type === 'instance' ? link(node) : node),
+      id: own,
+      parent,
+    };
+    if (isContainer(node)) copy.children = node.children.map((child) => copyOf.get(child)!);
+    draft.markCopied(own);
+    // A root's mapped placement is validated again; the rest is as the fragment checks left it.
+    if (root) draft.set(placed(copy as NodeV8));
+    else draft.setChecked(copy as NodeV8, true);
+  }
+  return fragment.roots.map((id) => copyOf.get(id)!);
+}
+
+/** The joint page box of the fragment's roots, a path by its curve, not its handles (V-26). */
+function rootsBox({ roots, nodes }: Fragment): Frame {
+  return boundsOfPoints(
+    roots.flatMap((id) => contentCorners(nodes[id]!, (child) => nodes[child])),
+  )!;
+}
+
+/** `node` from the page, moved by the page vector `(dx, dy)`, in the space of `target`. */
+function placedIn(tree: TreeView, target: string, node: NodeV8, dx: number, dy: number): NodeV8 {
+  const frame =
+    dx === 0 && dy === 0
+      ? node.frame
+      : { ...node.frame, x: node.frame.x + dx, y: node.frame.y + dy };
+  if (tree.page(target) !== undefined) return { ...node, frame };
+  const space = spaceOf(tree, target);
+  return {
+    ...node,
+    ...relocate(frame, node.rotation, IDENTITY, 0, space.matrix, space.rotation),
+  };
+}
+
 /**
  * `paste` (section 6): the fragment from `text`, else the in-memory clipboard. Its roots go on
  * top of the target in fragment order, each at its page placement mapped into the target's
@@ -1207,8 +1382,8 @@ export function pasteTargetOf(document: DocumentV8, context: EditContext): strin
  * (M7-Q9 (a), M7 contract, section 6). Every check, the target's tree and clip depth included,
  * runs on a build with placeholder IDs first, so a failed paste draws no ID (S8); IDs are then
  * drawn root by root in paint order, each subtree in pre-order, a detached instance's copies
- * right after the instance in the source's pre-order, nested detached ones likewise (V122-C5). Failures inside a pasted node are
- * reported at its fragment path (a detached copy's at its carried node in `sourceNodes`).
+ * right after the instance in the source's pre-order, nested detached ones likewise (V122-C5).
+ * Failures inside a pasted node are reported at its fragment path (a detached copy's at its carried node in `sourceNodes`).
  */
 export function paste(
   document: DocumentV8,
@@ -1222,129 +1397,26 @@ export function paste(
   const { at } = command;
   const fragment = parseFragment(source, custom);
   if ('ok' in fragment) return fragment;
-  const fragmentTree = documentTree({
-    schemaVersion: 8,
-    id: '',
-    pages: [],
-    nodes: fragment.nodes,
-  });
-  const rootSet = new Set(fragment.roots);
-  const originals = fragment.roots.flatMap((root) => subtree(fragmentTree, root));
-  // Rule (1) of section 6: this editor's own clipboard text, in the generation it was copied in,
-  // for the carried IDs no command has drawn since the copy.
-  const own = typeof context.clipboard === 'string' && source === context.clipboard;
-  const links = (own ? context.clipboardLinks : undefined) ?? new Set<string>();
-  const choose = sourceChoices(document, fragment, links);
-  const resolved = resolveInstances(document, fragment, originals, choose, context, custom);
-  if ('ok' in resolved) return resolved;
-
-  // V32-E3: the fragment's image entries join the table; an entry under a key the document holds
-  // with other content is `editor.image-invalid` (at the fragment's entry), and the table's size
-  // is checked by `finish` (`editor.image-too-large`).
-  // The table is copied once and keys are added to the copy (never a spread per entry).
-  let merged = document.images;
-  let copy: Record<string, ImageAsset> | undefined;
-  for (const [key, asset] of Object.entries(fragment.images ?? {})) {
-    const held = merged !== undefined && Object.hasOwn(merged, key) ? merged[key] : undefined;
-    if (held === undefined) {
-      copy ??= { ...merged };
-      copy[key] = asset;
-      merged = copy;
-    } else if (JSON.stringify(held) !== JSON.stringify(asset)) {
-      return fail('editor.image-invalid', pointer(['images', key]));
-    }
-  }
+  const prepared = prepare(document, fragment, source, context, custom);
+  if ('ok' in prepared) return prepared;
+  const { slots } = prepared;
   const tree = documentTree(document);
   const symbolsOnly = fragment.roots.every((root) => fragment.nodes[root]!.type === 'symbol');
   const target = pasteTarget(tree, context, symbolsOnly);
-  const onPage = tree.page(target) !== undefined;
-  const space = spaceOf(tree, target);
   let dx = 0;
   let dy = 0;
   if (at !== undefined) {
-    const points = fragment.roots.flatMap((id) => {
-      // The content box: a path's curve, not its handles (V-26).
-      return contentCorners(fragment.nodes[id]!, (child) => fragment.nodes[child]);
-    });
-    const bounds = boundsOfPoints(points)!;
+    const bounds = rootsBox(fragment);
     dx = at.x - (bounds.x + bounds.width / 2);
     dy = at.y - (bounds.y + bounds.height / 2);
   }
-  const place = (node: NodeV8) => {
-    const frame =
-      at === undefined ? node.frame : { ...node.frame, x: node.frame.x + dx, y: node.frame.y + dy };
-    return onPage
-      ? { frame, rotation: node.rotation }
-      : relocate(frame, node.rotation, IDENTITY, 0, space.matrix, space.rotation);
-  };
-
-  const plannedOf = (id: string): Detachment | null => {
-    const how = resolved.get(id);
-    return how?.kind === 'detached' ? how.planned : null;
-  };
-  // The ID order, as the fragment path a failure inside each copy is reported at: each root in
-  // pre-order, a detached instance followed by its copies in the order of `detachedOriginals`.
-  const slots: string[] = [];
-  for (const id of originals) {
-    slots.push(mapPath('nodes', id));
-    const planned = plannedOf(id);
-    if (planned === null) continue;
-    for (const key of detachedOriginals(planned)) slots.push(mapPath('sourceNodes', key));
-  }
   const siblings = childrenOf(tree, target);
-  const nodeAt = fragmentNodes(fragment);
   const build = (ids: readonly string[]): EditResult => {
-    const copyOf = new Map<string, string>();
-    const firstSlot = new Map<string, number>();
-    let next = 0;
-    for (const id of originals) {
-      copyOf.set(id, ids[next++]!);
-      firstSlot.set(id, next);
-      const planned = plannedOf(id);
-      if (planned !== null) next += detachedOriginals(planned).length;
-    }
-    // With its source copied, an instance refers to the copy, and its overrides name the copies of
-    // the source's nodes; a linked one keeps its source and keys (M6a contract, section 9, M7-T3).
-    // So does each level its keys go through, and an override that shows a component which is
-    // neither copied nor linked is removed (V122-C5).
-    const link = (node: InstanceNodeV8): InstanceNodeV8 =>
-      renamedReferences(
-        nodeAt,
-        withoutReferences(nodeAt, node, (symbol) => choose(symbol) === 'detached'),
-        copyOf,
-      );
     const draft = new Draft(document);
-    draft.setImages(merged);
-    for (const id of originals) {
-      const node = fragment.nodes[id]!;
-      const root = rootSet.has(id);
-      const own = copyOf.get(id)!;
-      const parent = root ? target : copyOf.get(node.parent)!;
-      const how = resolved.get(id);
-      if (how?.kind === 'detached') {
-        // A frame as `detachInstances` makes one (section 5.2), from the carried subtree; with
-        // an invalid expansion the trial builds it empty, and the paste fails after it.
-        let slot = firstSlot.get(id)!;
-        const frame =
-          how.planned === null
-            ? detachedFrame(node as InstanceNodeV8, how.source, own, parent, [])
-            : detachInto(draft, how.planned, own, parent, () => ids[slot++]!, link);
-        // The frame's own size: that of its content where the instance hugs (V125-D1).
-        draft.setDetached(root ? { ...frame, ...place(frame) } : frame);
-        continue;
-      }
-      const copy: Record<string, unknown> = {
-        ...(node.type === 'instance' ? link(node) : node),
-        id: own,
-        parent,
-      };
-      if (isContainer(node)) copy.children = node.children.map((child) => copyOf.get(child)!);
-      draft.markCopied(own);
-      // A root's mapped placement is validated again; the rest is as the fragment checks left it.
-      if (root) draft.set({ ...copy, ...place(node) } as NodeV8);
-      else draft.setChecked(copy as NodeV8, true);
-    }
-    const copies = fragment.roots.map((id) => copyOf.get(id)!);
+    draft.setImages(prepared.images);
+    const copies = writeCopies(draft, prepared, ids, target, (root) =>
+      placedIn(tree, target, root, dx, dy),
+    );
     draft.setChildren(target, [...siblings, ...copies]);
     const deep = treeDepthViolation(draft, copies);
     if (deep !== null) return fail('document.invalid-field', nodePath(deep, '/parent'));
@@ -1355,25 +1427,120 @@ export function paste(
   if (!trial.ok) return reportAt(trial, placeholders, slots);
   // An invalid expansion of a detached instance (M7-X3) fails after the paste's own checks, as
   // in the source deletion rule (section 5.4), at the instance's fragment path.
-  for (const id of originals) {
-    const how = resolved.get(id);
-    if (how?.kind === 'detached' && how.planned === null) {
-      return fail('editor.invalid-expansion', mapPath('nodes', id));
-    }
-  }
+  if (prepared.invalid !== null) return prepared.invalid;
   const ids = drawIds(document, context.ids, slots.length);
   if (ids === null) return fail('editor.duplicate-id');
   return build(ids);
 }
 
-/** A trial failure inside the copy `from[i]` reported at the fragment path `to[i]`. */
-function reportAt(failure: Failure, from: readonly string[], to: readonly string[]): Failure {
-  const path = failure.path;
-  for (let i = 0; path !== undefined && i < from.length; i += 1) {
-    const prefix = nodePath(from[i]!);
-    if (path === prefix || path.startsWith(`${prefix}/`)) {
-      return fail(failure.code, to[i]! + path.slice(prefix.length));
-    }
+/** Whether a node of `type` may be a child of `parent`, by the rules `moveNodes` applies. */
+const takes = (parent: NodeV8 | undefined, type: NodeV8['type']): boolean =>
+  parent?.type === 'symbolSet'
+    ? type === 'symbol'
+    : parent?.type !== 'boolean' || isBooleanSource(type);
+
+/**
+ * The copy `node` of a root in the place of `target`, a child of an auto-layout frame (V156-C2): it
+ * takes the target's `layoutPosition`, and out of the flow no axis fills (V78-E7).
+ */
+function positionedAs(target: NodeV8, node: NodeV8): NodeV8 {
+  const absolute = isAbsolute(target);
+  if (!absolute) return withPosition(node, false);
+  const { horizontal, vertical } = layoutSizingOf(node);
+  const sized = withSizing(node, {
+    horizontal: horizontal === 'fill' ? 'fixed' : horizontal,
+    vertical: vertical === 'fill' ? 'fixed' : vertical,
+  });
+  return withPosition(sized, true);
+}
+
+/**
+ * `pasteReplace` (V-156 contract, C1 to C3): each listed node without a listed ancestor gives its
+ * place among its siblings and the top left corner of its page box to a copy of the fragment, and
+ * is removed as `deleteNodes` removes it, in one edit. As in `paste`, a trial with placeholder IDs
+ * runs every check first; the IDs of the copies are drawn target by target in paint order, then
+ * those of the instances that lose their component.
+ */
+export function pasteReplace(
+  document: DocumentV8,
+  command: Extract<DocumentCommand, { type: 'pasteReplace' }>,
+  context: EditContext,
+  custom: CustomRules,
+  expansions: ExpansionCache,
+  finish: Finish,
+): EditResult {
+  const checked = arranged(document, command.ids, context, () => null);
+  if ('ok' in checked) return checked;
+  const { text } = command as { text?: unknown };
+  if (text !== undefined && typeof text !== 'string') {
+    return fail('editor.invalid-command', '/text');
   }
-  return failure;
+  const source = text ?? context.clipboard ?? null;
+  if (source === null) return fail('editor.empty-clipboard');
+  // The plain text of a text edit mode copy is no fragment, whatever it starts with.
+  if (text === undefined && context.clipboardPlain === true) {
+    return fail('editor.unsupported-clipboard');
+  }
+  const fragment = parseFragment(source, custom);
+  if ('ok' in fragment) return fragment;
+  const { tree } = checked;
+  const refused = command.ids.findIndex(
+    (id) =>
+      checked.roots.includes(id) &&
+      fragment.roots.some(
+        (root) => !takes(tree.node(tree.node(id)!.parent), fragment.nodes[root]!.type),
+      ),
+  );
+  if (refused >= 0) return fail('editor.invalid-parent', `/ids/${refused}`);
+
+  const order = preorder(document, tree, context.activePage);
+  const targets = [...checked.roots].sort((a, b) => order.get(a)! - order.get(b)!);
+  const removed = new Set(targets.flatMap((id) => subtree(tree, id)));
+  const gone = removedSources(document, removed);
+  const prepared = prepare(document, fragment, source, context, custom, targets.length, gone);
+  if ('ok' in prepared) return prepared;
+  const box = rootsBox(fragment);
+  const count = prepared.slots.length;
+  const copies: string[] = [];
+  return withDetach(
+    document,
+    orphanedInstances(document, removed),
+    gone,
+    context.ids,
+    expansions,
+    (draft, ids) => {
+      copies.length = 0;
+      draft.setImages(prepared.images);
+      const inPlaceOf = new Map<string, readonly string[]>();
+      targets.forEach((id, index) => {
+        const target = document.nodes[id]!;
+        const { parent } = target;
+        const { x, y } = boundsOf(document, [id])!;
+        const flows = autoLayoutOf(tree.node(parent)) !== null;
+        const own = ids.slice(index * count, (index + 1) * count);
+        const made = writeCopies(draft, prepared, own, parent, (root) => {
+          const placed = placedIn(tree, parent, root, x - box.x, y - box.y);
+          return flows ? positionedAs(target, placed) : placed;
+        });
+        // The slot is the copies', whatever their size (V48-E1).
+        for (const copy of made) draft.keepIndex(copy, true);
+        inPlaceOf.set(id, made);
+        copies.push(...made);
+      });
+      for (const parent of new Set(targets.map((id) => document.nodes[id]!.parent))) {
+        const children = childrenOf(tree, parent);
+        draft.setChildren(
+          parent,
+          children.flatMap((child) => inPlaceOf.get(child) ?? [child]),
+        );
+      }
+      for (const id of removed) draft.remove(id);
+    },
+    (draft) => {
+      const deep = treeDepthViolation(draft, copies);
+      if (deep !== null) return fail('document.invalid-field', nodePath(deep, '/parent'));
+      return success(finish(draft), draft, [...copies], copies);
+    },
+    { slots: targets.flatMap(() => prepared.slots), invalid: prepared.invalid },
+  );
 }

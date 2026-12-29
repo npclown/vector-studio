@@ -43,3 +43,24 @@ At f691202c, a fresh clone with the geometry WASM, reported by the session that 
 Each browser: `v156-layer-commands` 5, `v96-layer-search-menu` 9, `v98-command-search` 10, `v94-shortcuts` 6, `v53-flip` 5, `v54-copy-style` 1, `m2-next-host` 5 of 6, `m8-next-host` 18. The chord test of m2, which presses `Ctrl+Alt+Shift+F`, passed in both. The failure in each browser, the same when repeated once, is "M2-A13: copy, cut and paste through the system clipboard, also in a second tab", where the clipboard stayed empty. It failed the same way in earlier runs on the locked PC and passes headless in the cloud; it was not run on the base. **Owed:** that test headed on the unlocked PC.
 
 [The "Arrange" submenu in a 720 px high window](arrange-menu.png), Chrome. With this A07 is met, and A09 but for the owed test and the user's hand check.
+
+## U2, cloud, 2026-12-29 KST
+
+"Paste to replace". The same kind of container as U1's, branched from main 0183e62e (V-156 U1).
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `v156-paste-replace.test.ts` (26) | A01, A02, A03 (300 random documents) | passed; failed before the command existed (27 of 27 then, one meaningless case dropped since) |
+| `v156-layer-actions.test.ts` (35, 12 of them new) | A06, the unit part of A08 | passed |
+| `pnpm test:unit`, whole suite | CI | 11,961 passed, 20 skipped |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | CI | passed |
+| `test:v156-layer-commands` | A08 | 7 passed, two of them new, and the 1280 × 720 check now opens "Copy/Paste as" too |
+| `test:v96-layer-search-menu`, `test:v98-command-search`, `test:v94-shortcuts`, `test:v53-flip`, `test:v54-copy-style`, `test:m2-next-host`, `test:m8-next-host` | A09 | 9, 10, 6, 5, 1, 6 and 18 passed |
+| `git diff origin/main --name-only` | A09 | nothing under `contracts`, `model`, `renderer-*`, `webgpu-host`, `geometry-*` or `persistence-idb` |
+| The headed suites in Chrome and Edge | A08, A09 | NOT RUN yet: the main PC runs them |
+
+[The "Copy/Paste as" submenu in a 720 px high window](paste-replace-menu.png), headless Chromium.
+
+- A03's generator makes groups whose stored frames do not fit their children. Any edit under such a group refits it, so the test refits them first and compares from there.
+- One browser test (`"Paste to replace" puts the copied ellipse in the place of a rectangle`) writes the system clipboard, by `Ctrl+C`, so it runs with `clipboard-keeper` and the suite has one worker and no trace. The others copy with the command and leave the system clipboard alone. On a locked PC the system clipboard stays empty and the menu item falls back to the editor's own, so the reading of the system clipboard counts as checked headed only on the unlocked PC.
+- Lists that hold the new entry: the tests of V-25, V-54, V-96, V-102, V-117 and V-131, and the browser spec of V-117 ("Copy/Paste as" has five items).
