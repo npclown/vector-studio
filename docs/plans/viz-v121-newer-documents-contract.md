@@ -80,7 +80,7 @@ Everything else keeps its behavior: a damaged entry still shows its code and sti
 
 ## 5. Packages
 
-- `@vector-studio/model`: `FORMAT_REVISION`; the codes `document.newer-version` (in `DOCUMENT_ERROR_CODES`, a `ModelErrorCode`) and `envelope.newer-version` (in `ENVELOPE_ERROR_CODES`); F2 in the serializers; F3 in the readers. The revision list is internal.
+- `@vector-studio/model`: `FORMAT_REVISION`; the codes `document.newer-version` (in `DOCUMENT_ERROR_CODES`, a `ModelErrorCode`) and `envelope.newer-version` (in `ENVELOPE_ERROR_CODES`); F2 in the serializers; F3 in the readers. The revision list is internal. *V-158 (2026-12-29, [contract](viz-v158-named-versions-contract.md), S2):* `requiredRevision` is exported, for the info of a stored version; the list stays internal.
 - `@vector-studio/model` also exports `newerFormat`.
 - `@vector-studio/editor-core`: `loadDocument` and the constructor pass the new code through `validateAnyDocument`; no other change.
 - `@vector-studio/persistence-idb`: F5. `write` and `clear` may now answer the two newer codes (`StoreFailure` already allows model codes).

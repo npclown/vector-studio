@@ -8,6 +8,14 @@ export const PERSISTENCE_ERROR_CODES = [
   'persistence.read-failed',
   'persistence.write-failed',
   'persistence.conflict',
+  // V-158 contract, section 3: named versions of a file.
+  'persistence.no-entry',
+  'persistence.no-room',
+  'persistence.version-limit',
+  'persistence.version-missing',
+  'persistence.version-newer',
+  'persistence.version-damaged',
+  'persistence.versions-changed',
 ] as const;
 
 export type PersistenceErrorCode = (typeof PERSISTENCE_ERROR_CODES)[number];
@@ -18,3 +26,7 @@ export type StoreFailure = Readonly<{
   code: PersistenceErrorCode | EnvelopeErrorCode | ModelErrorCode;
   path: string;
 }>;
+
+export function fail(code: PersistenceErrorCode): StoreFailure {
+  return { ok: false, code, path: '' };
+}

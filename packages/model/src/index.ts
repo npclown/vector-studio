@@ -157,7 +157,7 @@ export {
 } from './bindings.js';
 export type * from './types.js';
 export { isColor, samePaint } from './paint.js';
-export { FORMAT_REVISION } from './format-revision.js';
+export { FORMAT_REVISION, requiredRevision } from './format-revision.js';
 // For `editor-core` only, which shares the search (V122-S2); a host reads the codes instead.
 export {
   cyclicReference,
