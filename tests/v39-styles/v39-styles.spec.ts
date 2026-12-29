@@ -182,11 +182,13 @@ test('V39-A07 styles and variables: panel, style menu, bind buttons, modes', asy
   await expect(page.getByTestId('fill-binding')).toHaveCount(0);
   expect((await node(page, rect!)).bindings).toEqual({ opacity: { variable: expect.any(String) } });
 
-  // Editing a bound value detaches it (E4): a swatch click on the fill.
+  // Editing a bound value detaches it (E4): a click on the palette in the fill's picker.
   await page.getByTestId('fill-bind').click();
   await page.getByTestId('fill-option-1').click();
-  await page.getByTestId('fill-swatch-ff8a00').click();
+  await page.getByTestId('fill-colour-picker').click();
+  await page.getByTestId('fill-colour-picker-dialog-swatch-ff8a00').click();
   await expect(page.getByTestId('fill-binding')).toHaveCount(0);
+  await page.keyboard.press('Escape');
 
   // U2 on text: the text colour's Style menu.
   const [text] = await ok(page, {

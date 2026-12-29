@@ -98,6 +98,14 @@ const LIMITS: Readonly<Record<string, number>> = {
   'frame with auto layout': 0.85,
 };
 
+/** V149-A08: the ratios that V-146 left, the greatest over the browsers and scrollbars of its record. */
+const MERGED: Readonly<Record<string, number>> = {
+  rectangle: 0.743,
+  'rectangle with a stroke': 0.7695,
+  text: 0.7905,
+  'frame with auto layout': 0.821,
+};
+
 test('V146-A10 the heights of the four panels, beside those at the base', async ({
   page,
 }, testInfo) => {
@@ -127,6 +135,7 @@ test('V146-A10 the heights of the four panels, beside those at the base', async 
     const ratio = panel / base[name]!.panel;
     console.log(`V146 ${testInfo.project.name} ${name}: ${panel} px, ratio ${ratio.toFixed(3)}`);
     expect(ratio, name).toBeLessThanOrEqual(LIMITS[name]!);
+    expect(ratio, `V149-A08 ${name}`).toBeLessThanOrEqual(MERGED[name]!);
   }
 });
 
@@ -329,24 +338,19 @@ test('V146-R4 and R5 the lines of a fill and of a stroke', async ({ page }) => {
       last = Math.max(...found);
     }
   };
-  const swatches = (row: string) =>
-    ['000000', '757575', 'ff24bd'].map((hex) => `${row}-swatch-${hex}`);
+  // V149-D5: the palette and the screen eyedropper are in the picker.
   const colour = (name: string) =>
-    ['colour picker', 'colour picker: pick from screen', 'colour', 'alpha'].map(
-      (part) => `${name} ${part}`,
-    );
+    ['colour picker', 'colour', 'alpha'].map((part) => `${name} ${part}`);
   const fill = [
     ['Add fill'],
     ['Fill visible', 'Fill opacity', 'Fill blend mode'],
     ['Fill type', 'Fill style', 'Remove fill'],
     colour('Fill'),
-    swatches('fill'),
   ];
   const stroke = [
     ['Stroke', 'Add stroke'],
     ['Stroke type', 'Stroke style'],
     colour('Stroke'),
-    swatches('stroke'),
     ['Stroke width', 'stroke-width-bind', 'Stroke position'],
     ['Stroke cap', 'Stroke join'],
     ['Miter limit', 'Dash pattern', 'Dash phase'],
@@ -364,7 +368,7 @@ test('V146-R4 and R5 the lines of a fill and of a stroke', async ({ page }) => {
   await expect(page.getByTestId('stroke-width-binding')).toHaveText('W = 3');
   await expect(button).toBeFocused();
   expect(await button.boundingBox()).toEqual(before);
-  await lines([...stroke.slice(0, 5), ['stroke-width-binding'], ...stroke.slice(5)]);
+  await lines([...stroke.slice(0, 4), ['stroke-width-binding'], ...stroke.slice(4)]);
 
   // The style and remove buttons of a single bound fill stay beside its chip, on the "Type" line or
   // the next, for chips of several widths; the style button keeps the focus.

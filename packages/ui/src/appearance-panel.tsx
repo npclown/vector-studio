@@ -139,7 +139,13 @@ import {
   strokePrefix,
   strokeView,
 } from './stroke-model.js';
-import { BindingChip, RowBinding, type Binder, type BindRun } from './style-controls.js';
+import {
+  BindingChip,
+  RowBinding,
+  wellBinding,
+  type Binder,
+  type BindRun,
+} from './style-controls.js';
 import { bindingState, tablesOfDocument, type BindingState } from './styles-model.js';
 
 // MVP M8 contract, M8-R1 (M8-U5): the M4 appearance panel, moved from next-host's
@@ -282,6 +288,8 @@ function PaintControls({
               return color === null ? null : command(color);
             }}
             run={run}
+            {...(binder === undefined ? {} : { binding: wellBinding(binder, nodes, bindingKey) })}
+            screenPick={plain}
           />
           {!bound && (
             <>
@@ -310,7 +318,8 @@ function PaintControls({
           )}
         </Row>
       )}
-      {!paints.some(isGradient) && (
+      {/* V149-D5: beside a well the palette is in its picker. */}
+      {(plain || kind !== 'solid') && !paints.some(isGradient) && (
         <Swatches
           name={prefix}
           testId={lower}

@@ -101,7 +101,7 @@ import { FLIP_NOTE, flipActions, keepsDirection } from './flip-model.js';
 import { Icon } from './icons.js';
 import { pathActions, SIMPLIFY_NOTE } from './path-model.js';
 import { CanvasSection } from './canvas-panel.js';
-import { ColorWell, Swatches, textEditButton } from './color-controls.js';
+import { ColorWell, textEditButton } from './color-controls.js';
 import {
   Captioned,
   Choice,
@@ -228,9 +228,8 @@ import {
 } from './component-model.js';
 import { variableModeCommand, variableModeRow, type VariableModeRow } from './mode-model.js';
 import { keysAbove, shownPaint } from './nested-layers.js';
-import { RowBinding, type Binder, type BindRun } from './style-controls.js';
+import { RowBinding, wellBinding, type Binder, type BindRun } from './style-controls.js';
 import {
-  bindingState,
   createGridStyleCommand,
   effectStyleActions,
   tablesOfDocument,
@@ -670,12 +669,13 @@ function TextSection({
   const runIdentity = `${fieldIdentity(texts)} ${runSelection?.anchor ?? ''}-${runSelection?.focus ?? ''}`;
   const setStyle = (style: Parameters<typeof textStyleCommand>[2]) =>
     only !== null && range !== null && run(textStyleCommand(only, range, style));
-  // V-25 slice 5: the hex field, the colour picker and the swatches write the run colour with
+  // V-25 slice 5: the hex field and the colour picker write the run colour with
   // the shown colour's alpha (opaque when colour or alpha differ), one `setTextStyle` each.
   const colorValue = choiceOf(runStyle.hex);
   // V-39 U2: the text colour row's binding; bound to one style or variable, the chip replaces
   // the hex field.
-  const colorBound = bindingState(tables, texts, 'text').state === 'one';
+  const colorBinding = wellBinding({ tables, run: bindRun }, texts, 'text');
+  const colorBound = colorBinding.bound !== null;
   const setColor = (hex: string) => {
     const value = runColor(hex, color);
     return value !== null && setStyle({ color: value });
@@ -928,18 +928,17 @@ function TextSection({
               picked.current === null ? null : pickedColorCommand(picked.current, hex)
             }
             run={run}
+            binding={{
+              ...colorBinding,
+              // A binding is for the whole text, so the text edit ends first, as for the row's menu.
+              bind: (ref) => {
+                exitTextEdit();
+                colorBinding.bind(ref);
+              },
+            }}
+            screenPick={false}
           />
         </Row>
-      )}
-      {paintType === 'solid' && (
-        <Swatches
-          name="Text"
-          testId="text"
-          current={colorValue}
-          disabled={runsDisabled}
-          textEdit={{ onLeave: exitTextEdit }}
-          pick={(hex) => void setColor(hex)}
-        />
       )}
       {lead !== null && paintType === lead.kind && !colorBound && (
         <GradientControls
