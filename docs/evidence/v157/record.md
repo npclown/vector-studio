@@ -63,9 +63,9 @@ Variables and modes in `tables`, R4 to R6. The same container kind as U1, branch
 | `test:v157-paste-tables` | A08, and the two-tab run of A10 headless | 3 passed |
 | `test:v39-styles`, `test:m7-next-host`, `test:v54-copy-style`, `test:v66-stored-files`, `test:v156-layer-commands`, `test:m2-next-host`, `test:m8-next-host` | A10 headless | 14, 2, 1, 14, 7, 6 and 18 passed, on the code after the review |
 | `git diff origin/main --name-only` | A10 | nothing under `contracts`, `model`, `renderer-*`, `webgpu-host`, `geometry-*` or `persistence-idb`; `FORMAT_REVISION` is 15 |
-| The headed suites in Chrome and Edge on the main PC | A08, A10 | not run yet |
+| The headed suites in Chrome and Edge | A08, A10 | 124 of 124 that ran; three clipboard tests owed, see below |
 
-[The pasted frame after the new file was switched to "Night"](night.png), headless Chromium in the cloud.
+[The pasted frame after the new file was switched to "Night"](night.png), Chrome on the main PC; the text is black on the black page, so the picture does not show how it is drawn.
 
 Existing tests that expected no variable in another document, changed to the new rule:
 
@@ -88,3 +88,11 @@ Independent reviewer at 6b59316: READY WITH FOLLOW-UPS, no wrong result found. I
 Kept: the comparison of types, which no test can fail, since values of two types are never equal; and the cost of an extreme case, about 4 s for 1,000 variables of one name on both sides that differ only in the last of 16 modes. Not covered by the random runs: component properties, variant sets, component swaps and custom layers.
 
 No review ran after these last edits. After them the four V-157 unit files, `typecheck`, `check:boundaries`, `build` and the browser suites above ran; CI runs the whole unit suite on the final code.
+
+### Main PC, headed, U2, 2026-12-29 19:02 to 19:10 KST
+
+At fa4d27d3, a fresh clone with the geometry WASM, reported by the session that ran it: all 124 tests that ran passed at the first try in headed Chrome and Edge. Port 4196 where the suites use 4194, 4 workers, `--trace off`, the PC on the Windows lock screen. The commits after fa4d27d3 change documents and this record's picture only.
+
+Each browser: `v157-paste-tables` 2 of 3, `v39-styles` 14, `m7-next-host` 2, `v54-copy-style` 1, `v66-stored-files` 14, `v156-layer-commands` 6 of 7, `m2-next-host` 5 of 6, `m8-next-host` 18.
+
+**NOT RUN, owed on the unlocked PC, both browsers**: the same three system clipboard tests as in U1, of which the V-157 one is now named "Ctrl+C and Ctrl+V take the styles and variables to another tab". One run on the unlocked PC settles them for both units. They pass headless in the cloud. With this A08 is met, and A10 but for these three and the user's hand check.
