@@ -207,6 +207,7 @@ test('V164-A2 the keys stay with a typed text', async ({ page }) => {
   await page.keyboard.type('45');
   await page.keyboard.down('Control');
   await page.keyboard.down('z');
+  await expect(size(page)).toHaveValue('30');
   for (let i = 0; i < 6; i += 1) await page.keyboard.down('z');
   expect(await state(page)).toEqual(before);
   await page.keyboard.up('z');
@@ -224,6 +225,22 @@ test('V164-A2 the keys stay with a typed text', async ({ page }) => {
   await page.keyboard.press('Control+z');
   expect(await steps(page)).toBe(before.steps - 1);
   await expectClean(size(page), '60');
+});
+
+test('V164-A2 a held letter that becomes the undo key is typed text', async ({ page }) => {
+  await open(page);
+  await selected(page);
+  for (const value of ['30', '31']) await enter(page, size(page), value);
+  await page.keyboard.press('Control+z');
+  const before = await state(page);
+  await page.keyboard.press('End');
+  await page.keyboard.down('z');
+  await expect(size(page)).toHaveValue('30z');
+  await page.keyboard.down('Control');
+  await page.keyboard.down('z');
+  await page.keyboard.up('z');
+  await page.keyboard.up('Control');
+  expect(await state(page)).toEqual(before);
 });
 
 test('V164-A2 a refused text that is not typed over keeps the keys', async ({ page }) => {
@@ -418,7 +435,8 @@ test('V164-A6 an undo that disables the field', async ({ page }) => {
   expect(await steps(page)).toBe(before - 1);
 });
 
-test('V164-A7 the font field', async ({ page }) => {
+/** The studio with one selected text and the test font. */
+async function openFont(page: Page): Promise<string> {
   await open(page);
   expect(
     await page.evaluate(
@@ -426,8 +444,27 @@ test('V164-A7 the font field', async ({ page }) => {
       FAMILY,
     ),
   ).toBe('loaded');
+  return selected(page);
+}
+
+test('V164-A6 the host moves the focus when its field goes', async ({ page }) => {
+  await open(page);
   const id = await selected(page);
-  const before = await steps(page);
+  await run(page, { type: 'setTextStyle', id, start: 0, end: 4, style: { link: ADDRESS } });
+  await link(page).focus();
+  await page.evaluate(() => {
+    const { editor } = (window as unknown as { __p5Host: Hook }).__p5Host;
+    editor.subscribe(() =>
+      document.querySelector<HTMLElement>('[data-testid="add-page"]')!.focus(),
+    );
+  });
+  await page.keyboard.press('Control+z');
+  await expect(link(page)).toHaveCount(0);
+  await expect(page.getByTestId('add-page')).toBeFocused();
+});
+
+test('V164-A7 Escape in the font field', async ({ page }) => {
+  const id = await openFont(page);
   const list = page.getByTestId('font-list');
   await font(page).focus();
   await page.keyboard.press('ArrowDown');
@@ -445,6 +482,20 @@ test('V164-A7 the font field', async ({ page }) => {
   await expectClean(font(page), 'Arial');
   await expect(font(page)).toBeFocused();
 
+  // A refused text: the emptied field.
+  await font(page).selectText();
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Enter');
+  await expect(font(page)).toHaveAttribute('aria-invalid', 'true');
+  await page.keyboard.press('Escape');
+  await expectClean(font(page), 'Arial');
+  await expect(font(page)).toBeFocused();
+});
+
+test('V164-A7 undo and redo of a font', async ({ page }) => {
+  const id = await openFont(page);
+  const before = await steps(page);
+  const list = page.getByTestId('font-list');
   await enter(page, font(page), FAMILY.toLowerCase());
   await expectClean(font(page), FAMILY);
   expect((await runsOf(page, id)).family).toBe(FAMILY);

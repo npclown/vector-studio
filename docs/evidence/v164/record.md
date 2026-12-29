@@ -18,4 +18,6 @@ Linux container without a GPU, Node 24.22.1, headless Chromium 1243 (the `smoke`
 | `v122-component-properties`, `v131-shapes`, `v134-image-adjust` | A12 | not judged here: their tests read the drawn canvas early and stop there, on 2336f7dc too. Left to the main PC |
 | `v162-theme` 29 of 30, `v148-spacing-handles` 0 of 4 | beyond A12 | the WebGPU guide test fails on 2336f7dc too; `v148` waits for the WebGPU renderer, which this container never starts |
 
+After the evidence review ([contract, section 8](../../plans/viz-v164-field-keys-contract.md#8-record)) the suite has 22 tests: a held letter that becomes the undo key (failed at aa9e8f2e, passes with the correction), a host that moves the focus when an undo takes its field away, and the undo of a font on its own, which fails on 2336f7dc. All 22 passed on the corrected build, and so did the unit tests of the panel fields, the picker and V-164.
+
 NOT RUN here: headed Chrome and Edge, a real input method, and real keys of a person.

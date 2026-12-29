@@ -93,7 +93,7 @@ export function useFieldKeys(): Readonly<{
     { unaccepted }: FieldText,
   ): boolean => {
     const run = history[key];
-    if (!event.repeat) taken.current = unaccepted || run === undefined ? null : event.code;
+    if (!event.repeat && !unaccepted && run !== undefined) taken.current = event.code;
     if (run === undefined || taken.current !== event.code) return false;
     event.preventDefault();
     const input = event.currentTarget;
@@ -118,8 +118,9 @@ export function useFieldKeys(): Readonly<{
     if (inDialog(input)) return false;
     if (!event.repeat) {
       if (droppable) drop();
-      else if (focusCanvas(input)) holdEscape(input.ownerDocument.defaultView!);
-      else return false;
+      else if (focusCanvas(input) && input.ownerDocument.activeElement !== input) {
+        holdEscape(input.ownerDocument.defaultView!);
+      } else return false;
     }
     event.preventDefault();
     event.stopPropagation();
@@ -128,6 +129,8 @@ export function useFieldKeys(): Readonly<{
 
   return {
     keyDown: (event, text) => {
+      // Any new press of the key, such as of its letter alone, ends what its last one settled.
+      if (!event.repeat && event.code === taken.current) taken.current = null;
       if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return false;
       if (event.key === 'Escape') return escape(event, text);
       const key = historyKey(event);
