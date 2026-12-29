@@ -60,3 +60,21 @@ The field shows "mixed" in lower case for characters with different links, the w
 NOT RUN: headed Chrome and Edge, and following a link from "Open" (the spec reads its attributes; the user's hand check opens one).
 
 Independent code review at 55c2e0ef: READY WITH FOLLOW-UPS, applied (contract, section 12). After the fixes: `tests/unit` files of V-161, V-152, V-92, V-146, V-122 (nested), V-49, V-70, V-115, M8 and M6a, 1,260 passed; `test:v161-text` 6 and `test:v152-spacing-units` 6 passed; `lint`, `format:check`, `typecheck`, `build` passed. The whole unit suite then ran in CI only.
+
+## U2 (links), main PC, headed Chrome and Edge, 2026-12-30 KST
+
+At fd9cbf25, 00:29:33 to 00:38:46 KST, on a fresh clone with a frozen install and `pnpm build`, as reported by the main PC's session: 122 passed, 0 failed, first attempt. Differences from the commit: port 4196 instead of 4194 (m6b keeps 4189), `--trace off`, `M8_N3_BASELINE` set, `--grep-invert` for the clipboard tests below.
+
+| Check | Chrome / Edge |
+| --- | --- |
+| `pnpm test:v161-text` | 6 / 6 |
+| `pnpm test:m6b-next-host` | 17 / 17 |
+| `pnpm test:m8-next-host` | 18 / 18 |
+| `pnpm test:v70-text-formatting` | 6 / 6 |
+| `pnpm test:v115-text-case-spacing` | 4 / 4 |
+| `pnpm test:v152-spacing-units` | 6 / 6 |
+| `pnpm test:v160-copy-as-css` | 4 / 4 |
+
+In the pictures of a refused text the panel's right edge is cut by about a scrollbar's width. That is the picture, not the page: measured with visible scrollbars in headless Chromium, the panel has no overflow and the field and "Open" keep their places when the sentence appears.
+
+NOT RUN, owed on the unlocked PC, since they use the system clipboard: the same two M6b-A13 tests and V160-A6 as for U1. Also owed: the user's hand check.
