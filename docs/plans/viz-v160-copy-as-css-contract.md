@@ -1,0 +1,102 @@
+# V-160 contract: copy layers as CSS
+
+Status: contract in review (2026-12-29 KST). Full tier (a public query, a new value of a public type and user-visible behavior). Visualization-track item [V-160](d9-visualization-track.md#status-index), item 16 of the ranked gap audit of 2026-12-28, picked by the coordinator under the user's standing instruction of 2026-12-25 to keep going with the next step. The questions of section 6 take the recommended option (추천안 자동 채택, recommended option auto-adopted, 2026-12-29).
+
+## 1. Need
+
+A person who builds a page from a drawing needs sizes, colours, type and spacing as CSS. Today they read each value off the property panel, or copy the layer as a picture or as SVG ([V-104](viz-v104-copy-as-contract.md)), which holds no layout and no text styles. Figma has "Copy as CSS".
+
+Nothing here changes a document, a command or the stored format; `FORMAT_REVISION` stays.
+
+## 2. Behavior
+
+**V160-Q query.** `exportCss { ids }` answers `CssExport | null`: `text`, a style sheet, and `notes`, how many of its comments name something the rules leave out or only come near ("notes" below). `ids` are nodes of the active page; unknown IDs and those of other pages are left out, and null is returned when none is left or `ids` is no array. It reads the document and raises no event.
+
+**V160-C copy.** `copyAs(editor, 'css', { ids })` writes `text` to the system clipboard as plain text, under V104-C3 and C4: `empty` when the query is null, `failed` with the reason, and `CopyAsNotice` carries `notes` when above 0. Unlike PNG and SVG, a layer that draws nothing is copied, since its sizes and layout are still of use.
+
+**V160-U places.** "Copy as CSS" (`context-copy-as-css`) follows "Copy as SVG" in the "Copy/Paste as" submenu of the canvas and of a layer row, and in the Edit group of the command search (`copyAsCss`), greyed there without a selection. It has no key. The toolbar's notice says `Copied as CSS`, or `Copied as CSS. 1 note in the text says what CSS cannot show` (`2 notes in the text say …`), or `Nothing to copy as CSS`, or `Not copied as CSS: <reason>`.
+
+### 2.1 The text
+
+**V160-T1 one rule per layer.** Each layer gives one rule, `.name { … }`, with one declaration a line, two spaces in, and an empty line between rules, in the order of the layer tree. Only the given layers are written: a frame's content needs to be selected too. The class is the layer's name in lower case, with every run of characters other than letters and digits of any script, `_` and `-` turned into one `-`, trimmed of `-`; `layer` when nothing is left, and `layer-` before one that starts with a digit. A class that is already used gets `-2`, `-3` and so on.
+
+**V160-T2 numbers and colours.** Lengths are in `px`, numbers have at most 4 decimals, as in the SVG export. An opaque colour is `#rrggbb`, another `rgba(r, g, b, a)` with `a` at 4 decimals.
+
+**V160-T3 comments.** A rule begins with its comments, one a line: `/* Hidden layer */` for a layer that is itself hidden, the names of styles (`/* Fill style: Brand/Primary */`, also `Stroke`, `Text`, `Effect`), and the notes, `/* Not in CSS: … */`. The first two are not counted in `notes`. `*/` inside a name is written `* /`, and line breaks are spaces, so a name never ends a comment.
+
+**V160-T4 variables.** Where a declaration's value is exactly that of a variable bound to it, it is written `var(--name, value)`: the name made as a class is, but without the prefix rules, and `variable` when nothing is left; two variables of one name are told apart by `-2` in panel order. The value is the one the layer has now, so the text works with or without the variables defined. It is used for the colour of a solid fill, of a stroke and of a text with one colour, the stroke's width, opacity, corner radius, gap, paddings, width, height and font size. A fill with an opacity of its own, and the text, visibility and style keys, are not written by variable.
+
+### 2.2 What each property gives
+
+**V160-P1 size.** `width` and `height` from the frame, as drawn. An axis that hugs in effect (an auto-layout frame, component or instance, or an automatic text) is `width: fit-content`, and no `height`. An axis that fills in effect is P3's. Size limits that hold give `min-width`, `max-width`, `min-height` and `max-height`. `box-sizing: border-box` stands with a padding.
+
+**V160-P2 place.** A layer directly on a page has no position: the page is an endless canvas. A layer inside a container that does not lay it out has `position: absolute; left; top` of its frame in that container. Any other container with children has `position: relative`. A rotation is `transform: rotate(…deg)`, about the centre as on the canvas.
+
+**V160-P3 auto layout.** A frame or component with auto layout, and an instance of one, gives `display: flex`, `flex-direction: column` when vertical, `flex-wrap: wrap` with `align-content`, `justify-content` and `align-items` (always written, since CSS would stretch), `gap` (row then column gap where the two differ) and `padding`. With "space between" the gap is left out unless a child fills that axis, as the canvas does. A participant that fills the main axis has `flex: 1 1 0` and a minimum of 0 or its own; one that fills the other axis has `align-self: stretch`; any other has `flex-shrink: 0`. Notes: a negative gap, and a rotated participant, whose rotated box CSS does not lay out.
+
+**V160-P4 corners and clipping.** `border-radius` from the stored radii (CSS shrinks radii that do not fit by the canvas's rule), one value or four; `50%` for an ellipse. A frame, component, set or instance with children that clips has `overflow: hidden`.
+
+**V160-P5 fills.** The fills that draw, the top one first, are one `background`. A lone colour is `background: <colour>`; a colour over another fill is a one-colour gradient. A fill's opacity goes into its colours. Blend modes of fills over another are `background-blend-mode`; the bottom fill's is a note.
+- Linear gradient: the angle and the stop positions that give the same colour at every point of the box, also for a turned and squashed gradient. `repeat` is `repeating-linear-gradient`, `reflect` the same with the stops there and back.
+- Radial: `radial-gradient(<rx> <ry> at <x> <y>, …)`; exact unless its ellipse is tilted, which is a note.
+- Angular: `conic-gradient(from <angle> at <x> <y>, …)`; exact when it is neither squashed nor skewed, else a note.
+- Diamond: a radial gradient that reaches as far, with a note.
+- Image: `url("image.png")` (`.jpg`, `.webp`, `.gif` by its type; the picture itself is not in the text), placed as its mode and crop say. That the picture is to be saved beside the page is a note; so are its opacity, its mirror and its adjustments.
+
+**V160-P6 strokes.** The visible top stroke of a box is `outline: <width> solid|dashed <colour>` with `outline-offset` of minus the width inside, minus half of it centred and 0 outside, which draws it where the canvas does, over the content, and moves nothing. Notes: a dashed stroke's own pattern, a gradient (the first stop's colour is used), and further strokes.
+
+**V160-P7 effects.** Visible shadows of a box whose fills are opaque are `box-shadow`, the first over the last, with `inset` for an inner one, blur equal to the radius, and the spread. Without an opaque fill, and on a group or a text, a drop shadow is `filter: drop-shadow(…)` with half the radius (its number is the deviation). An inner shadow there, and a spread there, are notes. A layer blur is `filter: blur(<radius / 2>)`, last; a background blur is `backdrop-filter: blur(<radius / 2>)`. An instance without effects has those of its component. An opaque fill is a colour or a gradient of alpha 1 at opacity 1, or a JPEG at opacity 1 that covers the box.
+
+**V160-P8 opacity and blending.** `opacity` below 1; `mix-blend-mode` for a mode other than normal; `isolation: isolate` for a container set to Normal.
+
+**V160-P9 text.** `font-family` (a quoted family, a generic one bare), `font-size`, `font-weight`, `font-style: italic`, `line-height` as a plain number, `letter-spacing` in `em` when not 0, `text-align` when not left, `text-decoration`, `text-transform`, `color`. `white-space` is `pre` for a text that sizes its width and `pre-wrap` otherwise, so that its lines and spaces stay. Vertical alignment in a fixed box is a column flex box with `justify-content`. A truncated text is a `-webkit-line-clamp` of its most lines, or of the lines its fixed box holds. A gradient colour is a `background` clipped to the text. When runs differ, each property is that of the style that covers the most characters, the first of equals, and a note says that some of the text has another style. Notes: lists, paragraph spacing, a mirrored text, and vertical alignment together with truncation. The words themselves are not in the text.
+
+**V160-P10 shapes.** A path, boolean, polygon, star, arc or custom shape is a box with its fills and `clip-path: path("…")` in px (`path(evenodd, "…")` by its rule), exact for the fills. Notes, each once: its strokes, and its shadows, which the clip would cut; each says that "Copy as SVG" keeps them. A shape without a visible fill has no `clip-path`. A boolean without a result is a box with a note.
+
+**V160-P11 lines.** A line is a box as long as the line and as high as its stroke, in the stroke's colour, turned by the line's angle about its middle; round ends are a `border-radius`, round and square ends make it longer by the width. Notes: arrowheads, dashes, a gradient, further strokes. A line without a stroke is a box with no background.
+
+**V160-P12 instances.** An instance gives what its component's own box gives, with the instance's overrides, mirror and variable mode as drawn, and its own frame, opacity, blend mode and place. A mirrored content is a note.
+
+**V160-P13 groups.** A group gives size, place, opacity, blend mode and effects; a mask group has a note.
+
+Layout grids, guides, locks, constraints and extension data are not written and have no note: nothing of them is drawn at the present size.
+
+## 3. Acceptance criteria
+
+| ID | Criterion | Evidence |
+| -- | -- | -- |
+| V160-A1 | Q and T1 to T4: the exact text for a rectangle, two layers, a nested pair, names with a digit first, Korean, symbols only, `*/`, a line break and doubles; order; unknown IDs and those of another page; null; bound variables of every key of T4, a changed mode, two variables of one name, a fill with an opacity; the document, history and revision unchanged | Unit |
+| V160-A2 | P1 to P13: for each sentence of 2.2 a layer that shows it, with the declarations and notes expected, `notes` equal to the number of `Not in CSS` comments | Unit |
+| V160-A3 | A browser's own CSS parser keeps every declaration of a style sheet made from one layer of each kind and option: none is dropped as invalid | Browser |
+| V160-A4 | Drawn alike: in Chromium an element with the copied rule and the layer's `exportPng` image, both at 1x over white, differ by at most 3/255 in every channel of every pixel, leaving out pixels within 2 px of an edge of the shape or its stroke, for: solid and half-transparent fill; two fills; linear gradients at an angle in a wide box with `pad`, `repeat` and `reflect`; radial; angular in a square; a star and an even-odd path; ellipse; four radii; strokes inside, centred and outside; a turned line with round ends. A drop and an inner shadow, with and without spread, differ by at most 8/255 | Browser |
+| V160-A5 | Laid out alike: elements built from the rules of an auto-layout frame and its children (row, column, wrap, space between, fills on both axes, hug, padding, limits, an absolute child) have boxes within 0.5 px of the layers' frames | Browser |
+| V160-A6 | Studio: "Copy as CSS" from the canvas menu, a layer row and the command search puts the query's `text` on the system clipboard and shows its notice, with and without notes; a hidden layer is copied; the document, undo depth and the editor's own clipboard are unchanged and a canvas key works afterwards. The tests keep the clipboard by `tests/support/clipboard-keeper.ts` (V104-T1) | Browser |
+| V160-A7 | `copyAs`: writes once, `empty`, a refused write, a missing clipboard, `notes`; the menu item, the search entry and the notice texts | Unit |
+| V160-A8 | `pnpm check` passes. Headless in the cloud and headed in Chrome and Edge on the main PC: `test:v160-copy-as-css`, `test:v104-copy-as`, `test:v96-layer-search-menu`, `test:v98-command-search`. A6 and `test:v104-copy-as` need the PC unlocked | Runs |
+
+## 4. Limits
+
+- Each rule describes one layer; the HTML is the reader's work. Classes come from layer names, so two copies can use one class for different layers.
+- Positions are those of the present size: constraints (right, centre, stretch) are not turned into `right` or percentages.
+- `outline` is used where a developer may expect `border`: a border would take room and move the background. A focus style of the page that sets `outline` replaces it.
+- The shadow of a box does not include its stroke outside the edge, and several `drop-shadow` filters each also shadow the one before.
+- Colours between stops are mixed premultiplied, as on the canvas; the PNG and SVG exports mix them otherwise (V-30 section 6), so A4's gradients are opaque.
+- CSS draws text with the page's fonts, which must be loaded there; A4 does not compare text.
+- `text-transform: capitalize` stands for the title case and may differ after punctuation.
+- Not checked: browsers other than Chromium, and pasting into other applications.
+
+## 5. Documents
+
+This item updates `docs/requirements.md` (export), `docs/host-api.md` (the query, `copyAs`, the UI list), V-104 with a pointer here, and the V-160 track row. The user's hand check, in Korean, goes to the project files.
+
+## 6. Questions (recommended option adopted, 2026-12-29)
+
+- **V160-Q1 rules or bare declarations.** (a) a rule with a class per layer (recommended: the text can be pasted into a style sheet as it is, and several layers stay apart). (b) Figma's comment with bare declarations. Adopted (a).
+- **V160-Q2 variables and styles.** (a) a variable as `var(--name, value)` and a style as a comment beside its value (recommended: both the name and the value are there, and the text works without either defined). (b) values only. (c) names only. Adopted (a).
+- **V160-Q3 what CSS cannot say.** (a) the nearest declaration, or none, with a comment, and their number in the notice (recommended: nothing is lost silently). (b) refuse such layers. (c) leave it out silently. Adopted (a).
+- **V160-Q4 strokes.** (a) `outline` (recommended: exact on every side, no change of layout). (b) `border`. Adopted (a).
+- **V160-Q5 the content of a frame.** (a) only the selected layers (recommended: as Figma's "Copy as CSS"; the content can be selected as well). (b) the whole subtree. Adopted (a).
+- **V160-Q6 pictures.** (a) a file name as a placeholder with a note (recommended: a picture can be 10 MB of text). (b) the picture as a data URL. Adopted (a).
+
+## 7. Record
+
