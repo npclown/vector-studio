@@ -145,6 +145,8 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     // V-153 adds the result of the `selectionColors` query and the name of one colour of a layer.
     'ColorPlace',
     'SelectionColors',
+    // V-154 adds the matches of the `findText` query.
+    'TextMatch',
     // V-30 (export) adds the export scene types of the `exportScene` query.
     'ExportNode',
     // V-100 (distances with Alt) adds the result of the `distances` query.
@@ -279,6 +281,9 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'EditorToolbarProps',
     // V-30 (export).
     'ExportPanel',
+    // V-154 (find and replace text).
+    'FindReplace',
+    'FindReplaceProps',
     // V-134 (image adjustments).
     'ImageAdjustFilter',
     // V-106 (the host's commands in the command search).

@@ -98,9 +98,11 @@ async function hold(
   from: readonly [number, number],
   to: readonly [number, number],
 ) {
-  await page.mouse.move(...(await at(part, ...from)));
+  // Both before the press, which can move the row and so rename the part.
+  const [start, end] = [await at(part, ...from), await at(part, ...to)];
+  await page.mouse.move(...start);
   await page.mouse.down();
-  await page.mouse.move(...(await at(part, ...to)), { steps: 4 });
+  await page.mouse.move(...end, { steps: 4 });
 }
 const move = async (page: Page, part: Locator, x: number, y: number) =>
   page.mouse.move(...(await at(part, x, y)), { steps: 4 });

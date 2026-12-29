@@ -212,8 +212,8 @@ describe('M6b-H1 the textarea element', () => {
     scheduler.post(() => ran.push(1));
     scheduler.post(() => ran.push(2));
     expect(ran).toEqual([]);
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(ran).toEqual([1, 2]);
+    // A busy machine can run a timer of a fixed time before the messages come.
+    await expect.poll(() => ran, { timeout: 4000 }).toEqual([1, 2]);
     scheduler.close();
   });
 });

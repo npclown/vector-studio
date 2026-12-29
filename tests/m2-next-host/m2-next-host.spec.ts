@@ -487,6 +487,8 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
   // V-98: nor a command search.
   await step('Mod+/');
   await step('Mod+Slash');
+  // V-154: nor a find panel.
+  await step('Mod+F');
 
   // V-73: each digit sets the opacity of `a`; the undo between them keeps them single.
   const opacityOf = async (id: string) => (await readDocument(page)).nodes[id]!.opacity;

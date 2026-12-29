@@ -77,6 +77,7 @@ const GROUPS: readonly (readonly [title: string, entries: readonly Entry[]])[] =
       ['Show or hide', 'toggleVisible'],
       ['Lock or unlock', 'toggleLocked'],
       ['Place image', 'placeImage'],
+      ['Find and replace text', 'showFind'],
     ],
   ],
   [

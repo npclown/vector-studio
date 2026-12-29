@@ -4,6 +4,10 @@ import type { ReactNode } from 'react';
 // them. Decorative: each button names itself with `aria-label`.
 
 const PATHS: Readonly<Record<string, ReactNode>> = {
+  // V-154: the find panel's buttons.
+  'chevron-up': <path d="M4 10 L8 6 L12 10" />,
+  'chevron-down': <path d="M4 6 L8 10 L12 6" />,
+  close: <path d="M4 4 L12 12 M12 4 L4 12" />,
   select: <path d="M3.5 2.5 L12.5 8 L8.4 9 L10.6 13.3 L9 14 L6.9 9.8 L3.5 12.5 Z" />,
   // V-108: a small box growing into a large one along an arrow.
   scale: (
