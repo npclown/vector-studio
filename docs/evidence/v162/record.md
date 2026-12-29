@@ -40,7 +40,8 @@ WCAG 2 ratios of the values in `themes.ts`. A translucent colour is laid over `-
 | `--vs-accent` on `--vs-bg` | 4.5 | 8.81 | 2.99 |
 | `--vs-accent` on `--vs-hover` | 4.5 | 7.26 | 2.63 |
 | `--vs-accent` on `--vs-accent-soft` | 4.5 | 6.91 | 2.67 |
-| `--vs-accent` on `--vs-ruler-shade` | 4.5 | 5.47 | 2.28 |
+| `--vs-accent` on `--vs-ruler-shade` (since T2) | 4.5 | 6.01 | 2.28 |
+| `--vs-muted` on `--vs-ruler-shade` (since T2) | 4.5 | 4.72 | 3.62 |
 | `--vs-on-accent` on `--vs-accent` | 4.5 | 11.23 | 2.99 |
 | `--vs-on-accent` at 0.6 on `--vs-accent` | 4.5 | 4.62 | 1.93 |
 | `--vs-menu-text` on `--vs-menu-bg` | 4.5 | 14.16 | 16.67 |
@@ -103,6 +104,54 @@ The picture is the studio at `?lang=ko`. Without that parameter a browser in Kor
 ### Review
 
 Independent review of the code and the evidence at de98dae2: READY WITH FOLLOW-UPS, no blocking finding. The reviewer compared 14 components with the base by an own script: equal but for the new class name and the Link field that came with main. Applied: the wording of the A02 row; a source test that also finds words in conditions, templates and fallbacks, and a raw key on an element; the browser test of a language that changes; the limits above; a key that is not in the package answers itself; more compound particles. Not applied: a change of the stored choice between the first drawing and the subscription is seen at the next change only (L7 may read again). No review after these edits.
+
+## T2 (the dark studio), cloud, 2026-12-29 KST
+
+Linux container, no GPU, headless Chromium of Playwright, geometry WASM built in the container; main 0f0d9344 is "the base". The pictures are drawn with SwiftShader. After the merge with main 36fccc11 (V-161 U3) and the second review's fix, the build, `typecheck`, `format:check`, the lint of the changed code, the 72 browser tests of `pnpm test:v162-theme` and the 78 unit tests of V-162 ran again and passed; the full unit suite of the merged code is CI's, and the next-host suites are the headed run's. After the later merge with main 54af93f2 (V-162 L2 and V-161 U4), whose conflicts were in four documents only, the build, `typecheck`, the format check and lint of the changed files, the 73 browser tests of `pnpm test:v162-theme` and the 92 unit tests of V-162 passed. After the merge with main 2336f7dc (V-162 L3, V-163 and the V-164 contract), again with conflicts in documents only, the build, `typecheck`, lint, 74 browser tests and 101 unit tests passed. The state of a text with a link now opens the row by V-163's link button and checks that the button's icon has the colours of its neighbours in the dark set (`#ececec`, no background of its own).
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/v162-theme/dark.spec.ts` | A06 | 38 passed: the 25 states of the light list with `?theme=dark`, and the Preferences dialog, hidden and locked rows (one selected, one hovered, one at rest), a text with a link, a disabled command, the sample Star panel with its refusal, an instance with the Components section, the outline view and a toolbar refusal, a refusal of the canvas's context menu, a component, a layer being renamed, and a hovered danger button and guide button; then the same check on the light studio, which finds faults there, and the marks and the artboard labels, equal in both themes |
+| `tests/v162-theme/light-colours.spec.ts` | A05 | 25 passed: beside T1's refusal lines only T3's edges (colour wells, the font list, the style menu) and shadows (dialogs, the find box) differ from the list, which is as T1 left it |
+| `tests/v162-theme/preferences.spec.ts` | A04 (the theme), S1 to S4 | 6 passed, five of them with `navigator.webdriver` overridden to false |
+| `tests/unit/v162-theme.test.ts`, `tests/unit/v162-preferences.test.ts` | A04, A05, A06 (static test of next-host's files) | 36 and 13 passed |
+| `pnpm test:unit` | A05 | 12,453 passed, 20 skipped, 1 failed: the pinned hash of `p3-b0r-identity.test.ts`, which fails on the base in this container too, whose Node is 22.24.0 and not the pinned 24.22.1; CI runs the pinned one |
+| Next-host suites v38, v39, v43, v46, v50, v51, v57, v62, v66, v69, v94, v96, v98, v106, v110, v145, v146, v148, v149, v150, v153, v154, v155, v158, v161, m1, m2, m5 and m8, headless | A05 | passed, but for five tests that fail on the base in this container too: four heights of the Text section in v146 (the Link row of #801 adds 47.58 px), and the canvas read-back of v38, which has no GPU here. Most ran before the review's changes, which are a colour value and a focus ring; v38 and v155 ran again after them |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | - | passed |
+| `git diff --name-only` against main | A07 | in `packages/` only `ui/src/themes.ts`; no `package.json` and no lock file |
+| Main PC, headed Chrome and Edge, at 866fd9d6, 2026-12-30 03:01 to 03:21 KST: `test:v162-theme` and 16 next-host suites (v38, v46, v50, v57, v62, v66, v94, v96, v98, v106, v146, v149, v154, v155, v158, v161) | A05, A06 | 564 passed, 4 failed. v162-theme 72 of 72 in each browser, so the light list recorded on Linux holds. The four are V146-A9 and V146-A10 in both browsers, which fail on main 36fccc11 on that PC with the same heights: the Link row of #801, not this unit. V50-A03 and V50-A04 use the system clipboard and were NOT RUN. Windows was in light mode: nothing ran with Windows itself in dark mode |
+| `pnpm test:headed --tier 2` on the main PC, the gpu stage, at 866fd9d6, Chrome only, 4 workers, 2026-12-30 04:06 to 04:29 KST | A05 | 150 passed, 1 failed of 151: `webgpu-recovery.spec.ts:13`. Its recovery assertions had passed; the canvas screenshot at its end reached the test's limit of 30 s. Repeated alone on one worker it passed 3 of 3. The load of the parallel windows is the likely cause, which is not proved, and the stage was not run on main |
+| The 11 next-host suites of tier 2 (p5, m1 to m5, m6a, m6b, m6c, m7, m8), on the main PC, headed Chrome and Edge, at 866fd9d6 | A05 | 246 passed, 0 failed |
+| The other 66 next-host suites (v30 to v160), the same way | A05 | 920 passed, 2 failed: `v156-layer-commands.spec.ts:336` in both browsers, which expected five items in a submenu that has had six since #795; main repaired it in 2c634614 (see L2) |
+| `test:v162-theme` on the main PC, headed Chrome and Edge, at fba5cdf5 (after the merges with main), a fresh clone, 2026-12-30 07:01 to 07:05 KST | A05, A06 | 148 passed, 74 in each browser |
+| Not run on the main PC | A05 | NOT RUN: the clipboard tests, which are owed (M2-A13, the two of M6b-A13, V50-A03, V50-A04, V122-A16, "puts the copied ellipse" of v156, the v157 test that copies to another tab, V160-A6 and all of v104); v20-count and v21-count, which are headless only; the SwiftShader configurations; anything with Windows itself in dark mode; v146 again after #808, which repairs V146-A9 and A10 |
+
+![The dark studio with the colour picker open: panels, rulers and the picker are dark, the page and its marks are as in the light look](t2-dark-studio.png)
+
+![The Preferences dialog with the theme's three choices, on a page whose address sets the theme](t2-preferences.png)
+
+### What the screen showed (A06)
+
+The measurement found one fault that T4's pairs do not hold: placeholders, which had 3.58 in the browser's own dark colour and now take `--vs-muted`. The review found another that the measurement cannot see: the ruler's ordinary numbers (`--vs-muted`) on the span of the selection had 4.31. The dark `--vs-ruler-shade` went from an alpha of 0.18 to 0.14, which gives them 4.72, and the pair is in the unit test. The row of a hidden layer and the link "Open" were known before ([choices](../../plans/viz-v162-korean-ui-dark-theme-contract.md#11-record)).
+
+### Limits
+
+- The check composites each text over the backgrounds and opacities of its ancestors. A shape beside it is not seen: the two pairs of the ruler's numbers and the selection's shade are held by the unit test instead. Nor is the page: what lies on the canvas is judged against the pasteboard. Beside the find box and the WebGPU guide, which are opaque, three things of the interface lie there: the refusal of the canvas's context menu, which has an opaque box in the dark studio, the field that renames an artboard, which has one in both looks, and the artboard labels, which T5 keeps out of the theme.
+- Not on any measured state: the menu that a layer's variant opens, a page or an artboard being renamed, a failed panel's line in the status bar, and the rows of layers, pages and component properties while they are dragged, whose half opacity makes them faint for that moment in both looks (a selected layer's name has 4.04 and its kind 2.48 in the dark one). A light background is found only as one of the three values A06 names.
+- The static test leaves out the eleven files that draw over the page as whole files.
+- Icons are not measured, only text; most take the text's colour. The icon buttons of a layer row show on hover and are read only there.
+- The dark set has no picture of every surface; a person's look at it is the hand check.
+- A choice made in another tab before the page's first drawing has subscribed is seen at the next change (L1's limit).
+- The older layout (`?layout=legacy`, `?test=1`) has no theme, and its colours are unchanged.
+- In the light studio "Open" beside a text's link and the placeholders keep the browser's colours.
+
+### Review
+
+Independent review of the code and the evidence at ac4a933e: NOT READY, one blocking finding (the ruler's numbers on the selection's span, above). Applied: that value with its pair, the search for named colours in next-host's inline styles, the literals of `page.tsx`, five more measured states, a focus ring on the dialog's radio buttons, and the limits above. Not applied: `color-scheme` on the document stays as the page was opened, which nothing shows, since the studio covers the window and sets its own.
+
+Second review at f61b7e00, by a fresh reviewer who ran the 71 browser tests and the 49 unit tests: NOT READY, one blocking finding: a refusal of the canvas's context menu was the dark set's light red directly on the page, 2.21 on a white one. It has a box of its own in the dark studio now, as the other notices have in both looks, and a measured state. Also applied: the pair of the ruler's numbers in T4's list, and the limits about the page and the dragged rows.
+
+Third review at 1f4278db, by another fresh reviewer: READY WITH FOLLOW-UPS, no blocking finding. Applied: the two sentences of this record. Not applied: in a narrow window a long refusal of the canvas's context menu is cut at the canvas's edge, as before this unit. No review after these edits, which are in this record only.
 
 ## L2 (the lists and the context menus), cloud, 2026-12-30 KST
 
