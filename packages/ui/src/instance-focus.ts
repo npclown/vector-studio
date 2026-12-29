@@ -6,6 +6,7 @@ import {
   type NodeV8,
   type PagePoint,
 } from '@vector-studio/react';
+import { isHeldEscape } from './field-keys.js';
 import { nameDragRuns } from './label-drag.js';
 import { nestedLayer } from './nested-layers.js';
 
@@ -213,6 +214,8 @@ export function focusKeyListener(editor: Editor): (event: KeyboardEvent) => void
   return (event) => {
     // The drag of a field's name takes every key, though its listener comes after this one (V-150).
     if (nameDragRuns()) return;
+    // So does the hold of an Escape that left a field (V164-K6).
+    if (isHeldEscape(event)) return;
     if (event.key !== 'Escape' || isField(event.target) || inDialog(event.target)) return;
     event.preventDefault();
     event.stopPropagation();

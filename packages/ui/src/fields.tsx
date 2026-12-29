@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import { useFieldKeys } from './field-keys.js';
 import { useNameDrag } from './label-drag.js';
 import { useMessages } from './locale.js';
 import { readNumberText, ruleText, stepNumber, type NumberRule } from './number-input.js';
@@ -257,8 +258,8 @@ export function TextField({
     if (number === undefined || draft.trim() === '') {
       const ok = commit(draft);
       setInvalid(!ok);
-      // A refusing field shows what was stored, also where that is what it showed before.
-      if (ok && refusal !== undefined) setTyped(null);
+      // The field shows what was stored, also where that is what it showed before (V164-U2).
+      if (ok) setTyped(null);
     } else {
       const sent = reading?.send?.(draft) ?? null;
       if (sent !== null) {
@@ -291,7 +292,22 @@ export function TextField({
     const next = stepNumber(start, steps, rule);
     if (next !== null) sendNumber(next);
   };
+  // V164-U1: a mixed field that was typed in and emptied again holds a text too.
+  const mixed = value === null && none === undefined;
+  const unaccepted = draft !== shown || invalid || (mixed && typed === '');
+  const keys = useFieldKeys();
+  const onChange = (text: string) => {
+    // V164-U3: the document's own text again is no typed text, and has no mark.
+    const back = text === shown;
+    setTyped(back && !mixed ? null : text);
+    if (back) setInvalid(false);
+  };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    const drop = () => {
+      setTyped(null);
+      setInvalid(false);
+    };
+    if (keys.keyDown(event, { unaccepted, droppable: unaccepted, drop })) return;
     // V122-U5: the Enter that ends an input method's composition commits nothing; Safari marks it by
     // its key code alone.
     const composing = event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229;
@@ -303,6 +319,7 @@ export function TextField({
     step(number, (up ? 1 : -1) * (event.shiftKey ? (number.shiftSteps ?? 10) : 1));
   };
   const onBlur = (event: FocusEvent<HTMLInputElement>) => {
+    keys.blur();
     send();
     if (onLeaveTextEdit !== undefined && !inTextEditFocus(event.relatedTarget)) onLeaveTextEdit();
   };
@@ -327,13 +344,13 @@ export function TextField({
       aria-label={label}
       aria-invalid={invalid}
       data-number={number === undefined || plain ? undefined : ruleText(number)}
-      data-mixed={value === null && none === undefined ? 'true' : undefined}
+      data-mixed={mixed ? 'true' : undefined}
       placeholder={none ?? (value === null ? t('field.mixed') : undefined)}
       value={draft}
       disabled={disabled}
       size={8}
       style={inputStyle ?? (caption === undefined || plain ? undefined : FILL)}
-      onChange={(event) => setTyped(event.currentTarget.value)}
+      onChange={(event) => onChange(event.currentTarget.value)}
       onKeyDown={onKeyDown}
       onBlur={onBlur}
       data-text-edit-focus={onLeaveTextEdit === undefined ? undefined : ''}

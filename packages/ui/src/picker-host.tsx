@@ -23,7 +23,8 @@ import {
 } from 'react';
 import { PANEL_SWATCHES } from './appearance-model.js';
 import { bindableColours, bindingOf, boundEntry, pageColours } from './colour-lists.js';
-import { historyKey, Picker, type ColourChange } from './colour-picker.js';
+import { Picker, type ColourChange } from './colour-picker.js';
+import { historyKey } from './field-keys.js';
 import { LabelDragHost } from './label-drag.js';
 import type { StyleTables } from './styles-model.js';
 import { focusCanvas, inTextEditFocus, type TextEditFocus } from './text-edit-focus.js';
