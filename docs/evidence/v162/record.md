@@ -153,7 +153,7 @@ Linux container, no GPU, Node 24.24.0, headless Chromium of Playwright, no geome
 | The studio with `?lang=ko` at 1280 x 720 and 1920 x 1080: the two dialogs | A03, informative | no element is cut |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | - | passed |
 | `git diff --name-only` against main | A07 | no file of `contracts`, `editor-core`, `model`, `persistence-idb` or a renderer; no `package.json` and no lock file |
-| Headed Chrome and Edge on the main PC | A01 | NOT RUN yet |
+| Main PC, headed Chrome and Edge, at 45dbda9d, 2026-12-30 04:57 to 05:00 KST, fresh clone, `pnpm build`, geometry WASM built | A01, V162-L2, L5, S2 | 114 of 114 at the first attempt, per browser: `test:v162-theme` 30 with the WebGPU guide and `words.spec.ts`, v94 6, v98 10, v106 6, v145 5 (on port 4196). v104, which writes to the system clipboard: NOT RUN headed, it goes with the owed clipboard runs; headless it passes (above) |
 
 L2's test of the lists and menus could run out of its time on a slow machine: it clicked the item that opens a submenu, which the submenu, open since the pointer came, can cover. It hovers now.
 
