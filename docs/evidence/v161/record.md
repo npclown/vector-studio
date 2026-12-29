@@ -78,3 +78,5 @@ At fd9cbf25, 00:29:33 to 00:38:46 KST, on a fresh clone with a frozen install an
 In the pictures of a refused text the panel's right edge is cut by about a scrollbar's width. That is the picture, not the page: measured with visible scrollbars in headless Chromium, the panel has no overflow and the field and "Open" keep their places when the sentence appears.
 
 NOT RUN, owed on the unlocked PC, since they use the system clipboard: the same two M6b-A13 tests and V160-A6 as for U1. Also owed: the user's hand check.
+
+The run was at fd9cbf25. The branch then joined main 72a367ff (V-162 T1) at 23df929c, where the only product line of U2 that changed is the colour of the sentence under a refused link (`#b00` to `var(--vs-danger, #c4302b)`), so the coordinator took the run as covering it. In headless Chromium at 23df929c `test:v162-theme` 25 and `test:v161-text` 6 passed. NOT RUN: `test:v162-theme` on Windows with the Link row; it runs with V-162 T2.
