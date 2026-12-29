@@ -149,7 +149,7 @@ describe('V146-A4 the public pieces', () => {
       .filter(({ legend }) => !others.includes(legend))
       .map((section) =>
         section.legend === 'Layer'
-          ? { ...section, controls: section.controls.slice(0, 2) }
+          ? { ...section, controls: section.controls.slice(0, 3) }
           : section,
       );
     expect(alone).toEqual(wanted);

@@ -4,7 +4,7 @@ Status: APPROVED 2026-12-27 (KST) under the standing rule (independent reviews r
 
 Amended 2026-12-28 by [V-147](viz-v147-variables-sizes-text-contract.md), unit U1: the follow pass runs before the text refit and the layout, and V39-E4 stays after them (B-E2, B-E3); an instance shows the layout keys as stored until V-147's U3 (B-X1).
 
-Amended 2026-12-28 by [V-147](viz-v147-variables-sizes-text-contract.md), unit U2: a resolved value can also be a string or a boolean, an alias of one names a variable of its type (A-S1), and a failed outcome is an object, no longer a string (A-S2). The link button is not on such values until V-147's U4 (A-U1).
+Amended 2026-12-28 by [V-147](viz-v147-variables-sizes-text-contract.md), unit U2: a resolved value can also be a string or a boolean, an alias of one names a variable of its type (A-S1), and a failed outcome is an object, no longer a string (A-S2). Since V-147's U4 such values have the link button too (A-U1).
 
 Amended 2026-12-29 by [V-147](viz-v147-variables-sizes-text-contract.md), unit U3: the values of the layout keys are written into the component before an instance is expanded and laid out (B-X1, B-X3); an override of words or visibility is compared with what then shows, and changed words follow a font size as they follow a colour (B-X6).
 

@@ -13,7 +13,7 @@ import {
   linkCommand,
   linkOptions,
   linkState,
-  numberOptions,
+  variableOptions,
   paintOptions,
   type StyleTables,
 } from '../../packages/ui/src/styles-model.js';
@@ -98,7 +98,7 @@ describe('V138-A03 the link menu and the chip', () => {
       label: { name: 'Gap', value: '0.5' },
     });
     const names = (key: 'opacity' | 'strokeWidth') =>
-      numberOptions(tables, key).map(({ label }) => label.name);
+      variableOptions(tables, key).map(({ label }) => label.name);
     // 8 is out of range in Light, though the Dark value is not.
     expect(names('opacity')).toEqual(['Half']);
     expect(names('strokeWidth')).toEqual(['Gap', 'Half']);

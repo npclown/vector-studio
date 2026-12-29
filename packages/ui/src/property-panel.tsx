@@ -6,6 +6,7 @@ import {
   useEditorSelector,
   useSelection,
   type AutoLayout,
+  type BindingKey,
   type BooleanOp,
   type Command,
   type CommandResult,
@@ -228,13 +229,20 @@ import {
 } from './component-model.js';
 import { variableModeCommand, variableModeRow, type VariableModeRow } from './mode-model.js';
 import { keysAbove, shownPaint } from './nested-layers.js';
-import { RowBinding, wellBinding, type Binder, type BindRun } from './style-controls.js';
 import {
+  BindingLine,
+  RowBinding,
+  wellBinding,
+  type Binder,
+  type BindRun,
+} from './style-controls.js';
+import {
+  bindingState,
   createGridStyleCommand,
   effectStyleActions,
   tablesOfDocument,
+  takesSizeVariable,
   textStyleActions,
-  type StyleTables,
 } from './styles-model.js';
 
 // MVP M8 contract, section 7.3 (M8-R1 to M8-R5, M8-U5): the property panel. Under the moved M4
@@ -268,6 +276,80 @@ const FLIP_BUTTON = {
   flex: 'none',
 } as const;
 
+/** What a field needs for its variable button (V147-U1); the button's test ID names the chip too. */
+type BoundField = Readonly<{ bindingKey: BindingKey; label: string; testId: string; name: string }>;
+
+/** V147-U1: the button at the end of a field that binds it to a variable. */
+const VariableButton = ({
+  field: { bindingKey, label, testId },
+  ...rest
+}: {
+  field: BoundField;
+  binder: Binder;
+  nodes: readonly NodeV8[];
+  onLeaveTextEdit?: () => void;
+}) => (
+  <RowBinding
+    {...rest}
+    bindingKey={bindingKey}
+    label={label}
+    testId={testId}
+    buttonTestId={testId}
+    chip={false}
+  />
+);
+
+/** The chips of those of `fields` that a variable gives a value, below their line. */
+const VariableChips = ({
+  fields,
+  binder,
+  nodes,
+}: {
+  fields: readonly BoundField[];
+  binder: Binder;
+  nodes: readonly NodeV8[];
+}) => (
+  <BindingLine
+    fields={fields.map(({ bindingKey, testId, name }) => ({
+      name,
+      testId,
+      state: bindingState(binder.tables, nodes, bindingKey),
+    }))}
+  />
+);
+
+const SIZE_VARIABLES: Readonly<Partial<Record<TransformKey, BoundField>>> = {
+  width: { bindingKey: 'width', label: 'Width variable', testId: 'bind-width', name: 'W' },
+  height: { bindingKey: 'height', label: 'Height variable', testId: 'bind-height', name: 'H' },
+};
+const GAP_VARIABLE: BoundField = {
+  bindingKey: 'gap',
+  label: 'Gap variable',
+  testId: 'bind-gap',
+  name: 'Gap',
+};
+const PADDING_VARIABLES = PADDING_SIDES.map((side): BoundField => {
+  const name = `${side[0]!.toUpperCase()}${side.slice(1)}` as Capitalize<typeof side>;
+  return {
+    bindingKey: `padding${name}`,
+    label: `Padding ${side} variable`,
+    testId: `bind-padding-${side}`,
+    name: name[0]!,
+  };
+});
+const FONT_SIZE_VARIABLE: BoundField = {
+  bindingKey: 'fontSize',
+  label: 'Font size variable',
+  testId: 'bind-font-size',
+  name: 'Size',
+};
+const VISIBLE_VARIABLE: BoundField = {
+  bindingKey: 'visible',
+  label: 'Visible variable',
+  testId: 'bind-visible',
+  name: 'visible',
+};
+
 function TransformSection({
   document,
   selection,
@@ -275,6 +357,7 @@ function TransformSection({
   nodes,
   target,
   run,
+  binder,
   laidOut = false,
 }: {
   document: DocumentV8;
@@ -283,6 +366,7 @@ function TransformSection({
   nodes: readonly NodeV8[];
   target: TransformTarget | null;
   run: Run;
+  binder: Binder;
   /** V-34 section 6: a selected node is placed by auto layout, so X and Y are read-only. */
   laidOut?: boolean;
 }) {
@@ -293,38 +377,58 @@ function TransformSection({
   const [note, setNote] = useState({ selection: key, shown: false });
   if (note.selection !== key) setNote({ selection: key, shown: false });
   const clip = clipSection(nodes);
+  const sized = nodes.every(takesSizeVariable);
   return (
     <Section legend="Transform">
       <div data-testid="transform-grid" style={GRID_STYLE}>
-        {TRANSFORM_FIELDS.map(({ key, label }) => (
-          <label
-            key={key}
-            style={GRID_CELL}
-            title={label === 'Rotation' ? 'Rotation (degrees)' : label}
-          >
-            <span aria-hidden="true" style={{ width: 12, opacity: 0.6, textAlign: 'center' }}>
-              {TRANSFORM_PREFIX[key]}
-            </span>
-            <TextField
-              identity={fieldIdentity(nodes)}
-              label={label}
-              number={key === 'width' || key === 'height' ? NUMBERS.size : NUMBERS.any}
-              value={target === null ? null : targetText(target, key)}
-              disabled={
-                target === null ||
-                !targetEditable(target, key) ||
-                (laidOut && (key === 'x' || key === 'y'))
-              }
-              inputStyle={GRID_INPUT}
-              commit={(text) => {
-                const value = parseTransform(key, text);
-                const command =
-                  value === null || target === null ? null : targetCommand(target, key, value);
-                return command !== null && run(command);
-              }}
-            />
-          </label>
-        ))}
+        {TRANSFORM_FIELDS.map(({ key, label }) => {
+          const field = (
+            <label
+              style={{ ...GRID_CELL, flex: 1 }}
+              title={label === 'Rotation' ? 'Rotation (degrees)' : label}
+            >
+              <span aria-hidden="true" style={{ width: 12, opacity: 0.6, textAlign: 'center' }}>
+                {TRANSFORM_PREFIX[key]}
+              </span>
+              <TextField
+                identity={fieldIdentity(nodes)}
+                label={label}
+                number={key === 'width' || key === 'height' ? NUMBERS.size : NUMBERS.any}
+                value={target === null ? null : targetText(target, key)}
+                disabled={
+                  target === null ||
+                  !targetEditable(target, key) ||
+                  (laidOut && (key === 'x' || key === 'y'))
+                }
+                inputStyle={GRID_INPUT}
+                commit={(text) => {
+                  const value = parseTransform(key, text);
+                  const command =
+                    value === null || target === null ? null : targetCommand(target, key, value);
+                  return command !== null && run(command);
+                }}
+              />
+            </label>
+          );
+          const variable = sized ? SIZE_VARIABLES[key] : undefined;
+          return (
+            <Fragment key={key}>
+              <div style={GRID_CELL}>
+                {field}
+                {variable !== undefined && (
+                  <VariableButton field={variable} binder={binder} nodes={nodes} />
+                )}
+              </div>
+              {key === 'height' && sized && (
+                <VariableChips
+                  fields={[SIZE_VARIABLES.width!, SIZE_VARIABLES.height!]}
+                  binder={binder}
+                  nodes={nodes}
+                />
+              )}
+            </Fragment>
+          );
+        })}
         <div data-testid="flip-buttons" style={{ display: 'flex', gap: 2 }}>
           {flipActions(selection, keymap).map(({ id, label, shortcut, command }) => (
             <button
@@ -370,7 +474,7 @@ function TransformSection({
 }
 
 /** The first line of the section "Layer" (V146-O2). */
-function NameRow({ nodes, run }: { nodes: readonly NodeV8[]; run: Run }) {
+function NameRow({ nodes, run, binder }: { nodes: readonly NodeV8[]; run: Run; binder: Binder }) {
   const only = nodes.length === 1 ? nodes[0]! : null;
   const name = commonOf(nodes, (node) => node.name);
   const visible = commonOf(nodes, (node) => node.visible);
@@ -379,32 +483,36 @@ function NameRow({ nodes, run }: { nodes: readonly NodeV8[]; run: Run }) {
     if (box.current !== null) box.current.indeterminate = visible.state === 'mixed';
   }, [visible.state]);
   return (
-    <Row beside>
-      <TextField
-        identity={fieldIdentity(nodes)}
-        label="Name"
-        caption="Name"
-        beside
-        value={name.state === 'one' ? name.value : null}
-        disabled={only === null}
-        commit={(text) => only !== null && run(nameCommand(only, text))}
-      />
-      <label>
-        <input
-          ref={box}
-          type="checkbox"
-          aria-label="Visible"
-          checked={visible.state === 'one' && visible.value}
+    <>
+      <Row beside>
+        <TextField
+          identity={fieldIdentity(nodes)}
+          label="Name"
+          caption="Name"
+          beside
+          value={name.state === 'one' ? name.value : null}
           disabled={only === null}
-          onChange={() => {
-            if (only !== null) {
-              void run(visibleCommand(only));
-            }
-          }}
-        />{' '}
-        visible
-      </label>
-    </Row>
+          commit={(text) => only !== null && run(nameCommand(only, text))}
+        />
+        <label>
+          <input
+            ref={box}
+            type="checkbox"
+            aria-label="Visible"
+            checked={visible.state === 'one' && visible.value}
+            disabled={only === null}
+            onChange={() => {
+              if (only !== null) {
+                void run(visibleCommand(only));
+              }
+            }}
+          />{' '}
+          visible
+        </label>
+        <VariableButton field={VISIBLE_VARIABLE} binder={binder} nodes={nodes} />
+      </Row>
+      <VariableChips fields={[VISIBLE_VARIABLE]} binder={binder} nodes={nodes} />
+    </>
   );
 }
 
@@ -621,13 +729,11 @@ function TextSection({
   run,
   exitTextEdit,
   document,
-  tables,
-  bindRun,
+  binder,
 }: {
   document: DocumentV8;
-  /** What the text colour's Style menu lists (V-39 U2). */
-  tables: StyleTables;
-  bindRun: BindRun;
+  /** What the menus of styles and variables list (V-39 U2). */
+  binder: Binder;
   texts: readonly TextNodeV8[];
   /** One node is selected, and it is this text node. */
   editable: boolean;
@@ -674,7 +780,7 @@ function TextSection({
   const colorValue = choiceOf(runStyle.hex);
   // V-39 U2: the text colour row's binding; bound to one style or variable, the chip replaces
   // the hex field.
-  const colorBinding = wellBinding({ tables, run: bindRun }, texts, 'text');
+  const colorBinding = wellBinding(binder, texts, 'text');
   const colorBound = colorBinding.bound !== null;
   const setColor = (hex: string) => {
     const value = runColor(hex, color);
@@ -695,13 +801,27 @@ function TextSection({
           Text style
         </span>
         <RowBinding
-          binder={{ tables, run: bindRun }}
+          binder={binder}
           nodes={texts}
           bindingKey="textStyle"
           label="Text style"
           testId="text-style"
-          {...textStyleActions(tables, texts)}
+          {...textStyleActions(binder.tables, texts)}
         />
+        {/* V147-U1: the variable that gives the words, on the same line while both fit it. */}
+        <span style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 'auto' }}>
+          <span aria-hidden="true" style={{ fontSize: 11, opacity: 0.7, whiteSpace: 'nowrap' }}>
+            Text variable
+          </span>
+          <RowBinding
+            binder={binder}
+            nodes={texts}
+            bindingKey="characters"
+            label="Text variable"
+            testId="bind-characters"
+            buttonTestId="bind-characters"
+          />
+        </span>
       </Row>
       {/* V146-R6: one line, of uneven widths, while the chosen options fit it. */}
       <Row end>
@@ -857,7 +977,14 @@ function TextSection({
             return value !== null && setStyle({ size: value });
           }}
         />
+        <VariableButton
+          field={FONT_SIZE_VARIABLE}
+          binder={binder}
+          nodes={texts}
+          onLeaveTextEdit={exitTextEdit}
+        />
       </Row>
+      <VariableChips fields={[FONT_SIZE_VARIABLE]} binder={binder} nodes={texts} />
       <Row end>
         <Choice
           label="Font weight"
@@ -894,7 +1021,7 @@ function TextSection({
           }}
         />
         <RowBinding
-          binder={{ tables, run: bindRun }}
+          binder={binder}
           nodes={texts}
           bindingKey="text"
           label="Text colour style"
@@ -1164,11 +1291,13 @@ function AutoLayoutSection({
   state,
   keymap,
   run,
+  binder,
   execute,
 }: {
   state: AutoLayoutState;
   keymap: readonly KeyBinding[];
   run: Run;
+  binder: Binder;
   execute: (command: Command) => CommandResult;
 }) {
   const identity = fieldIdentity(state.holders);
@@ -1230,7 +1359,7 @@ function AutoLayoutSection({
           ]}
           run={(direction) => void run(layoutPatchCommand(state, { direction }))}
         />
-        <label style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+        <label style={{ ...GRID_CELL, flex: 1 }}>
           <span aria-hidden="true" style={{ opacity: 0.6 }}>
             Gap
           </span>
@@ -1239,12 +1368,14 @@ function AutoLayoutSection({
             label="Gap"
             number={NUMBERS.gap}
             value={commonText(state.gap)}
+            inputStyle={GRID_INPUT}
             commit={(text) => {
               const command = gapCommand(state, text);
               return command !== null && run(command);
             }}
           />
         </label>
+        <VariableButton field={GAP_VARIABLE} binder={binder} nodes={state.holders} />
         <button
           type="button"
           data-testid="auto-layout-remove"
@@ -1257,6 +1388,7 @@ function AutoLayoutSection({
           −
         </button>
       </Row>
+      <VariableChips fields={[GAP_VARIABLE]} binder={binder} nodes={state.holders} />
       {state.wrap !== null && (
         <Row>
           <label>
@@ -1294,25 +1426,42 @@ function AutoLayoutSection({
           )}
         </Row>
       )}
-      <Row>
+      <div data-testid="padding-grid" style={{ ...GRID_STYLE, margin: '4px 0' }}>
         {PADDING_SIDES.map((side, index) => (
-          <label key={side} style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-            <span aria-hidden="true" style={{ opacity: 0.6 }}>
-              {side[0]!.toUpperCase()}
-            </span>
-            <TextField
-              identity={identity}
-              label={`Padding ${side}`}
-              number={NUMBERS.padding}
-              value={commonText(state.padding[index]!)}
-              commit={(text) => {
-                const command = paddingCommand(state, index, text);
-                return command !== null && run(command);
-              }}
-            />
-          </label>
+          <Fragment key={side}>
+            <div style={GRID_CELL}>
+              <label style={{ ...GRID_CELL, flex: 1 }}>
+                <span aria-hidden="true" style={{ width: 12, opacity: 0.6, textAlign: 'center' }}>
+                  {side[0]!.toUpperCase()}
+                </span>
+                <TextField
+                  identity={identity}
+                  label={`Padding ${side}`}
+                  number={NUMBERS.padding}
+                  inputStyle={GRID_INPUT}
+                  value={commonText(state.padding[index]!)}
+                  commit={(text) => {
+                    const command = paddingCommand(state, index, text);
+                    return command !== null && run(command);
+                  }}
+                />
+              </label>
+              <VariableButton
+                field={PADDING_VARIABLES[index]!}
+                binder={binder}
+                nodes={state.holders}
+              />
+            </div>
+            {index % 2 === 1 && (
+              <VariableChips
+                fields={PADDING_VARIABLES.slice(index - 1, index + 1)}
+                binder={binder}
+                nodes={state.holders}
+              />
+            )}
+          </Fragment>
         ))}
-      </Row>
+      </div>
       <Row>
         {select(
           'Main alignment',
@@ -2252,6 +2401,7 @@ function Sections({ appearance }: { appearance?: Appearance }) {
   const gridHolder = layoutGridTarget(nodes);
   const modeRow = variableModeRow(document, nodes);
   const tables = tablesOfDocument(document, nodes[0]);
+  const binder: Binder = { tables, run: bindRun };
   const runAction = (action: PropertyAction) =>
     setStatus(refusalText(runPropertyAction(execute, action)));
   const parts = appearance?.parts;
@@ -2271,6 +2421,7 @@ function Sections({ appearance }: { appearance?: Appearance }) {
           nodes={nodes}
           target={transformTarget(nodes, handles, page)}
           run={run}
+          binder={binder}
           laidOut={laidOut}
         />
         {parts?.radii}
@@ -2281,7 +2432,13 @@ function Sections({ appearance }: { appearance?: Appearance }) {
           <ConstraintSection nodes={constrained} editable={nodes.length === 1} run={run} />
         )}
         {autoLayout !== null && (
-          <AutoLayoutSection state={autoLayout} keymap={keymap} run={run} execute={execute} />
+          <AutoLayoutSection
+            state={autoLayout}
+            keymap={keymap}
+            run={run}
+            binder={binder}
+            execute={execute}
+          />
         )}
         {placement !== null && <PlacementSection nodes={nodes} value={placement} run={run} />}
         {(resizing !== null || limits !== null) && (
@@ -2291,7 +2448,7 @@ function Sections({ appearance }: { appearance?: Appearance }) {
           </Section>
         )}
         <Section legend="Layer">
-          <NameRow nodes={nodes} run={run} />
+          <NameRow nodes={nodes} run={run} binder={binder} />
           {parts?.layer}
         </Section>
         {errorOf('layer')}
@@ -2312,8 +2469,7 @@ function Sections({ appearance }: { appearance?: Appearance }) {
             run={run}
             exitTextEdit={exitTextEdit}
             document={document}
-            tables={tables}
-            bindRun={bindRun}
+            binder={binder}
           />
         )}
         {parts !== undefined && (parts.fill !== null || parts.stroke !== null) && (
@@ -2324,15 +2480,8 @@ function Sections({ appearance }: { appearance?: Appearance }) {
             {errorOf('stroke')}
           </AppearanceLandmark>
         )}
-        <EffectsSection
-          document={document}
-          nodes={nodes}
-          run={run}
-          binder={{ tables, run: bindRun }}
-        />
-        {gridHolder !== null && (
-          <LayoutGridSection node={gridHolder} run={run} binder={{ tables, run: bindRun }} />
-        )}
+        <EffectsSection document={document} nodes={nodes} run={run} binder={binder} />
+        {gridHolder !== null && <LayoutGridSection node={gridHolder} run={run} binder={binder} />}
         <BooleanSection document={document} selection={selection} keymap={keymap} run={run} />
         <PathSection document={document} selection={selection} keymap={keymap} bindRun={bindRun} />
         {status !== '' && (
