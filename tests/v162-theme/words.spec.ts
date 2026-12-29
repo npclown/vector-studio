@@ -26,11 +26,15 @@ editor.execute({ type: 'createColorStyle', name: '1', paint: { r: 1, g: 0, b: 0,
 const execute = editor.execute;
 window.selectShape = () => execute.call(editor, { type: 'setSelection', ids });
 // From here every command is refused with a sentence.
-editor.execute = () => ({ ok: false, code: 'editor.symbol-cycle' });
-// An SVG export fails.
+editor.execute = () => window.answer ?? { ok: false, code: 'editor.symbol-cycle' };
+// An SVG export fails, until the test gives its text; it leaves out one blur.
 const query = editor.query;
 editor.query = (asked) => {
-  if (asked.type === 'exportSvg') throw new Error('1');
+  if (asked.type === 'exportSvg') {
+    if (window.svg === undefined) throw new Error('1');
+    return window.svg;
+  }
+  if (asked.type === 'exportSvgOmissions') return ['x'];
   return query.call(editor, asked);
 };
 window.setText = () => {
@@ -85,6 +89,8 @@ type Scope = {
   setText: () => void;
   selectShape: () => void;
   showProperties: () => void;
+  answer?: object;
+  svg?: string | null;
   setWords: (words: Words) => void;
 };
 
@@ -308,6 +314,26 @@ test('V162-L2 the property panel, Export and Import follow the language', async 
   await setWords(page, { locale: 'en' });
   await expect(refusals).toHaveCount(3);
   await expect(said).toHaveText('Export failed: 1');
+
+  // Nothing to export, an export without its blur, and a path with nothing to simplify.
+  const note = panel.getByTestId('path-note');
+  await page.evaluate(() => {
+    const scope = window as unknown as Scope;
+    scope.answer = { ok: true, ids: [] };
+    scope.svg = null;
+  });
+  await panel.getByTestId('path-simplify').click();
+  await expect(note).toHaveText('No points to remove at this zoom');
+  await exporter.getByRole('button').click();
+  await expect(said).toHaveText('Nothing to export');
+  await setWords(page, { locale: 'ko' });
+  await expect(note).toHaveText('이 확대 비율에서는 제거할 점이 없습니다');
+  await expect(said).toHaveText('내보낼 내용이 없습니다');
+  await page.evaluate(() => ((window as unknown as Scope).svg = '<svg/>'));
+  await exporter.getByRole('button').click();
+  await expect(said).toHaveText(/^SVG에는 배경 흐림이 포함되지 않습니다/u);
+  await setWords(page, { locale: 'en' });
+  await expect(said).not.toHaveText(/[가-힣]/u);
 });
 
 test('V162-L2 the list of fonts and the find panel follow the language', async ({ page }) => {

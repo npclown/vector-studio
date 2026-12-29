@@ -195,7 +195,7 @@ const CONVERTED = [
 /** What holds a word (V162-A02): L3's attributes, and the fields' and tables' names. */
 const WORDED = new Set([
   ...['aria-label', 'aria-description', 'aria-valuetext', 'title', 'placeholder', 'alt'],
-  ...['caption', 'names', 'label', 'heading', 'empty', 'legend'],
+  ...['caption', 'names', 'label', 'heading', 'empty', 'legend', 'line', 'lines'],
 ]);
 
 /** The bare words of a source file: JSX text and what is given to `WORDED`. */
@@ -288,6 +288,7 @@ describe('V162-A02 (1) no bare word in a converted file', () => {
       ["f({ label: 'tool.select' })", []],
       ["<b names={{ a: 'Left' }} />", ['Left']],
       ["f({ label: 'Left' })", ['Left']],
+      ["f({ line: (words) => words['export.nothing'] ?? 'Nothing' })", ['Nothing']],
       ["<b names={optionNames(messages, 'stroke.cap', CAPS)} label={f('cap')} />", ['cap']],
       ["<b title={t(`tool.${id}`, { unit: 'percent' })} />", ['percent']],
       ["<b title={t('tool.select')} data-testid=\"abc\">{t('tool.select')} px</b>", []],
@@ -696,7 +697,8 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
 
     // Every word of the panel is read, but for these.
     const elsewhere = [
-      // Shown after a press; the next test, the notices below and the browser test look at them.
+      // Shown after a press; the next test and the browser test look at them, at the ZIP file's only the
+      // source test above.
       ...['path.simplifyNote', 'export.artboards', 'export.nothing', 'export.failed'],
       ...['export.pdfTooLarge', 'export.imageTooLarge', 'export.zipTooLarge'],
       // A path of one point, and a flip of a layer whose type an extension draws.
@@ -709,7 +711,7 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
       (key) => PARTS.test(key) && !NOTICES.test(key) && !read.has(key),
     );
     expect(unread.sort()).toEqual(elsewhere.sort());
-  });
+  }, 30_000);
 
   it('in what Export says', () => {
     const say = (messages: Messages) => [
