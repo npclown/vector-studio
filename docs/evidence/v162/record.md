@@ -107,7 +107,7 @@ Independent review of the code and the evidence at de98dae2: READY WITH FOLLOW-U
 
 ## T2 (the dark studio), cloud, 2026-12-29 KST
 
-Linux container, no GPU, headless Chromium of Playwright, geometry WASM built in the container; main 0f0d9344 is "the base". The pictures are drawn with SwiftShader.
+Linux container, no GPU, headless Chromium of Playwright, geometry WASM built in the container; main 0f0d9344 is "the base". The pictures are drawn with SwiftShader. After the merge with main 36fccc11 (V-161 U3) and the second review's fix, the build, `typecheck`, `format:check`, the lint of the changed code, the 72 browser tests of `pnpm test:v162-theme` and the 78 unit tests of V-162 ran again and passed; the full unit suite of the merged code is CI's, and the next-host suites are the headed run's.
 
 | Check | Criterion | Result |
 | --- | --- | --- |
@@ -131,7 +131,7 @@ The measurement found one fault that T4's pairs do not hold: placeholders, which
 
 ### Limits
 
-- The check composites each text over the backgrounds and opacities of its ancestors. A shape beside it is not seen: the two pairs of the ruler's numbers and the selection's shade are held by the unit test instead. Nor is the page: what lies on the canvas is judged against the pasteboard. Three things of the interface lie there: the refusal of the canvas's context menu, which has an opaque box in the dark studio, the field that renames an artboard, which has one in both looks, and the artboard labels, which T5 keeps out of the theme.
+- The check composites each text over the backgrounds and opacities of its ancestors. A shape beside it is not seen: the two pairs of the ruler's numbers and the selection's shade are held by the unit test instead. Nor is the page: what lies on the canvas is judged against the pasteboard. Beside the find box and the WebGPU guide, which are opaque, three things of the interface lie there: the refusal of the canvas's context menu, which has an opaque box in the dark studio, the field that renames an artboard, which has one in both looks, and the artboard labels, which T5 keeps out of the theme.
 - Not on any measured state: the menu that a layer's variant opens, a page or an artboard being renamed, a failed panel's line in the status bar, and the rows of layers, pages and component properties while they are dragged, whose half opacity makes them faint for that moment in both looks (a selected layer's name has 4.04 and its kind 2.48 in the dark one). A light background is found only as one of the three values A06 names.
 - The static test leaves out the eleven files that draw over the page as whole files.
 - Icons are not measured, only text; most take the text's colour. The icon buttons of a layer row show on hover and are read only there.
@@ -145,3 +145,5 @@ The measurement found one fault that T4's pairs do not hold: placeholders, which
 Independent review of the code and the evidence at ac4a933e: NOT READY, one blocking finding (the ruler's numbers on the selection's span, above). Applied: that value with its pair, the search for named colours in next-host's inline styles, the literals of `page.tsx`, five more measured states, a focus ring on the dialog's radio buttons, and the limits above. Not applied: `color-scheme` on the document stays as the page was opened, which nothing shows, since the studio covers the window and sets its own.
 
 Second review at f61b7e00, by a fresh reviewer who ran the 71 browser tests and the 49 unit tests: NOT READY, one blocking finding: a refusal of the canvas's context menu was the dark set's light red directly on the page, 2.21 on a white one. It has a box of its own in the dark studio now, as the other notices have in both looks, and a measured state. Also applied: the pair of the ruler's numbers in T4's list, and the limits about the page and the dragged rows.
+
+Third review at 1f4278db, by another fresh reviewer: READY WITH FOLLOW-UPS, no blocking finding. Applied: the two sentences of this record. Not applied: in a narrow window a long refusal of the canvas's context menu is cut at the canvas's edge, as before this unit. No review after these edits, which are in this record only.
