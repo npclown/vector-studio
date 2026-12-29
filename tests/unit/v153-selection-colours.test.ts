@@ -5,7 +5,6 @@ import { drawn } from '../support/v122-properties.js';
 import { instance, symbol } from '../support/v122-nested.js';
 import { bool, box, pathSpec } from '../support/v129-documents.js';
 import { color } from '../support/v133-gradients.js';
-import { makeAsset } from '../support/v32-images.js';
 import {
   BLUE,
   blend,
@@ -16,6 +15,7 @@ import {
   FRESH,
   GREEN,
   GREY,
+  IMAGE,
   line,
   paint,
   placesOf,
@@ -80,12 +80,12 @@ const CASES: Readonly<Record<string, Case>> = {
     ],
     layers: 2,
   },
-  'several fills, one hidden': {
-    page: { a: rect(RED, { fills: [paint(RED), paint(BLUE, { visible: false }), paint(RED)] }) },
+  'three fills, one an image and one hidden': {
+    page: { a: rect(RED, { fills: [paint(RED), paint(IMAGE), paint(BLUE, { visible: false })] }) },
     select: ['a'],
     rows: [
-      [RED, 2, first('a', { fill: 0 })],
-      [BLUE, 1, first('a', { fill: 1 })],
+      [RED, 1, first('a', { fill: 0 })],
+      [BLUE, 1, first('a', { fill: 2 })],
     ],
     layers: 1,
   },
@@ -267,19 +267,6 @@ describe('V153-A01 selectionColors and selectionColorAt (T1 to T3, Q0)', () => {
     });
   });
 
-  it('counts no place of an image', () => {
-    const editor = editorOn(documentWith({ a: rect(RED), b: rect(BLUE) }));
-    execute(editor, { type: 'addFill', ids: ['a'] });
-    execute(editor, { type: 'setImageFill', ids: ['a'], asset: makeAsset(1) });
-    execute(editor, { type: 'setSelection', ids: ['a', 'b'] });
-    const fills = documentOf(editor).nodes.a as unknown as { fills: { paint: object }[] };
-    const images = fills.fills.filter((entry) => 'image' in entry.paint);
-    expect(images.length).toBeGreaterThan(0);
-    const total = colours(editor)!.rows.reduce((sum, { uses }) => sum + uses, 0);
-    expect(total).toBe(fills.fills.length - images.length + 1);
-    expect(at(editor, first('a', { fill: fills.fills.indexOf(images[0]!) }))).toBeNull();
-  });
-
   it('finds a text place at any offset of its run, also after a join', () => {
     const editor = editorOn(
       documentWith({ t: text([run('one', RED), run('two', BLUE), run('six', RED)]) }),
@@ -301,6 +288,7 @@ describe('V153-A01 selectionColors and selectionColorAt (T1 to T3, Q0)', () => {
       a: rect(RED, { stroke: line(RED) }),
       b: rect(RED),
       g: rect(blend(RED, BLUE)),
+      i: rect(IMAGE),
       e: text([run('', RED)]),
       u: bool({ s: rect(RED) }, box(0, 0, 40, 40)),
       s2: rect(null, {
@@ -308,15 +296,17 @@ describe('V153-A01 selectionColors and selectionColorAt (T1 to T3, Q0)', () => {
         bindings: { fill: { style: 'fade' } },
       }),
     };
-    const editor = editorOn(documentWith(page), 'a', 'g', 'e', 'u', 's2');
+    const editor = editorOn(documentWith(page), 'a', 'g', 'i', 'e', 'u', 's2');
     const none = [
       ...[first('b', { fill: 0 }), first('s', { fill: 0 }), first('none', { fill: 0 })],
       ...[first('__proto__', { fill: 0 }), first('a', { fill: 1 }), first('a', { stroke: 1 })],
       ...[first('a', { text: 0 }), first('a', { fill: 0 }, 0), first('g', { fill: 0 })],
       ...[first('g', { fill: 0 }, 2), first('e', { text: 1 }), first('s2', { fill: 0 }, 0)],
+      first('i', { fill: 0 }),
     ];
     const malformed = [
       ...[undefined, null, 'a', [], {}, { node: 'a' }, { node: 1, slot: { fill: 0 } }],
+      { node: 'a', slot: { fill: 0 }, other: 0 },
       ...[
         {},
         { fill: -1 },

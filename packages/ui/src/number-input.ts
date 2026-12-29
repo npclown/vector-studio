@@ -44,8 +44,6 @@ export const NUMBERS = Object.freeze({
   length: rule('value', 1, 0),
   miterLimit: rule('value', 1, 1),
   fontSize: rule('value', 1, 0, 4096, true),
-  letterSpacing: rule('factor', 0.01, -1, 10),
-  lineHeight: slow(rule('factor', 0.1, 0.1, 10)),
   paragraphSpacing: rule('value', 1, 0, 4096),
   maxLines: slow(rule('value', 1, 1, 1000)),
   alpha: rule('factor', 0.01, 0, 1),

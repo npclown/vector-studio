@@ -14,6 +14,7 @@ import {
 } from '../../packages/editor-core/src/index.js';
 import { createFakeTextLayout } from './fake-text-layout.js';
 import { build } from './v122-nested.js';
+import { makeAsset } from './v32-images.js';
 import { box, fill, stroke, valid } from './v129-documents.js';
 import { color, gradient } from './v133-gradients.js';
 
@@ -79,6 +80,10 @@ export const TABLES = {
   },
 };
 
+const { key: IMAGE_KEY, ...ASSET } = makeAsset(1);
+/** An image paint, whose image `documentWith` adds. */
+export const IMAGE = { kind: 'image', image: IMAGE_KEY, scaleMode: 'fill', scale: 1 };
+
 /** The document of `pages` with the tables; a text and a line have no fills, a text no stroke. */
 export function documentWith(...pages: Record<string, Spec>[]): DocumentV8 {
   const document = build(...pages);
@@ -93,6 +98,7 @@ export function documentWith(...pages: Record<string, Spec>[]): DocumentV8 {
   return valid({
     ...document,
     ...TABLES,
+    ...(JSON.stringify(nodes).includes(IMAGE_KEY) ? { images: { [IMAGE_KEY]: ASSET } } : {}),
     nodes: Object.fromEntries(nodes) as DocumentV8['nodes'],
   } as DocumentV8);
 }

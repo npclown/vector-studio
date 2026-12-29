@@ -156,9 +156,11 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const isIndex = (value: unknown): value is number => Number.isInteger(value) && Number(value) >= 0;
 
+const PLACE_KEYS = ['node', 'slot', 'stop'];
 const SLOTS = ['fill', 'stroke', 'text'];
 
 function isPlace(value: unknown): value is ColorPlace {
+  if (isRecord(value) && Object.keys(value).some((key) => !PLACE_KEYS.includes(key))) return false;
   if (!isRecord(value) || typeof value.node !== 'string' || !isRecord(value.slot)) return false;
   const [slot, ...others] = Object.entries(value.slot);
   if (slot === undefined || others.length > 0) return false;
