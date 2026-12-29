@@ -7,6 +7,14 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
   // V-154: the find panel's buttons.
   'chevron-up': <path d="M4 10 L8 6 L12 10" />,
   'chevron-down': <path d="M4 6 L8 10 L12 6" />,
+  // V-159: the handle of a row that can be dragged, two columns of dots.
+  grip: (
+    <g fill="currentColor" stroke="none">
+      {[5.5, 10.5].flatMap((x) =>
+        [3, 8, 13].map((y) => <circle key={`${x} ${y}`} cx={x} cy={y} r="1.5" />),
+      )}
+    </g>
+  ),
   close: <path d="M4 4 L12 12 M12 4 L4 12" />,
   select: <path d="M3.5 2.5 L12.5 8 L8.4 9 L10.6 13.3 L9 14 L6.9 9.8 L3.5 12.5 Z" />,
   // V-108: a small box growing into a large one along an arrow.

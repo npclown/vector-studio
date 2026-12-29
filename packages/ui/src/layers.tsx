@@ -47,7 +47,14 @@ import {
 } from './layer-model.js';
 import { Icon } from './icons.js';
 import { INDENT, insideAny } from './layer-drag.js';
-import { pageKeyStep, pageStepCommand } from './page-drag.js';
+import {
+  DROP_COLOR,
+  DROP_LINE_PX,
+  dropEdge,
+  pageDropCommand,
+  pageKeyStep,
+  pageStepCommand,
+} from './page-drag.js';
 import { countRender } from './render-probe.js';
 import { runAction, type ActionButton } from './toolbar-model.js';
 import { useLayerDrag } from './use-layer-drag.js';
@@ -77,9 +84,6 @@ const LIST = {
 } as const;
 const LIST_ROWS = { margin: 0, padding: 0 } as const;
 const SEARCH_INPUT = { flex: 1, minWidth: 0 } as const;
-// V48-D4: the host's accent colour, or the system's.
-const DROP_COLOR = 'var(--vs-accent, Highlight)';
-const DROP_LINE_PX = 2;
 
 /**
  * V97-D2: the marks of entry `index` of the page list during a drag: the dragged page's button at
@@ -88,8 +92,7 @@ const DROP_LINE_PX = 2;
  */
 function pageDragMarks(view: PageDragView | null, id: string, index: number, count: number) {
   if (view === null) return {};
-  const edge =
-    view.gap === index ? 'before' : view.gap === count && index === count - 1 ? 'after' : null;
+  const edge = dropEdge(view.gap, index, count);
   if (edge === null)
     return view.id === id ? { 'data-page-dragged': '', style: { opacity: 0.5 } } : {};
   const sign = edge === 'before' ? 1 : -1;
@@ -269,7 +272,10 @@ export function PageList() {
   const drag = usePageDrag({
     nav,
     pages,
-    send: (command) => show(execute(command)),
+    drop: (id, gap) => {
+      const command = pageDropCommand(pages, id, gap);
+      if (command !== null) show(execute(command));
+    },
     onStart: () => {
       clicked.current = null;
       fresh.current = true;

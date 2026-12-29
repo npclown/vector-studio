@@ -276,6 +276,33 @@ export function removeComponentProperty(
 }
 
 /**
+ * `moveComponentProperty { id, property, index }` (V159-C1): the checks of a removal, then
+ * `editor.invalid-index`. The index is into the list without the property. The place it has
+ * records no step.
+ */
+export function moveComponentProperty(
+  document: DocumentV8,
+  command: Of<'moveComponentProperty'>,
+  finish: Finish,
+): EditResult {
+  const { id, property, index: to } = command;
+  const shape = notString(command, ['id', 'property']);
+  if (shape !== null) return shape;
+  const found = definitionAt(document, id, property);
+  if ('ok' in found) return found;
+  const { component, index } = found;
+  const properties = [...ownDefinitions(component)];
+  if (!Number.isInteger(to) || to < 0 || to >= properties.length) {
+    return fail('editor.invalid-index');
+  }
+  if (to === index) return unchanged(document);
+  properties.splice(to, 0, ...properties.splice(index, 1));
+  const draft = new Draft(document);
+  draft.set(withDefinitions(component, properties));
+  return success(finish(draft), draft, []);
+}
+
+/**
  * `setPropertyRef { node, field, property }` (V122-P6): the checks in order are the shape
  * (`editor.invalid-command` at `/node`, `/field` or `/property`), `editor.unknown-node` (also off
  * the active page), then `editor.invalid-property`: a node outside every component or a component
