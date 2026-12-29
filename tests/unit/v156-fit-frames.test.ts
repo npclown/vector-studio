@@ -610,6 +610,66 @@ describe('V156-C5 hidden frames, absolute children and many frames', () => {
     }
   });
 
+  it('keeps the starts of absolute children as the same resize by setFrames does', () => {
+    const stretch = { constraints: { horizontal: 'startEnd', vertical: 'start' } };
+    const end = { constraints: { horizontal: 'end', vertical: 'start' } };
+    const hugs = { layoutSizing: sizing('hug', 'hug') };
+    const scene = () => [
+      frame('row', 'p1', box(0, 0, 300, 50), ['b', 'c', 'x'], HUG),
+      frame('b', 'row', box(0, 0, 200, 50), ['k']),
+      rect('k', 'b', box(0, 0, 10, 50)),
+      rect('c', 'row', box(200, 0, 100, 50)),
+      frame('x', 'row', box(50, 0, 100, 50), ['r', 'q', 'i'], {
+        layoutPosition: 'absolute',
+        ...stretch,
+      }),
+      rect('r', 'x', box(10, 0, 80, 10), stretch),
+      rect('q', 'x', box(0, 20, 10, 10)),
+      copyOf('i', 'x', 's', box(60, 30, 40, 10), { ...hugs, ...end }),
+      { ...frame('s', 'p1', box(0, 900, 40, 10), ['s1'], HUG), type: 'symbol' },
+      rect('s1', 's', box(0, 0, 40, 10)),
+    ];
+    const size = (id: string, width: number) =>
+      ({ type: 'setFrames', frames: [{ id, frame: box(0, 0, width, 50) }] }) as const;
+    const move = { type: 'setFrames', frames: [{ id: 'q', frame: box(55, 20, 10, 10) }] } as const;
+    const fitB = { type: 'fitFrames', ids: ['b'] } as const;
+    for (const before of [[], [size('c', 20)], [size('c', 20), move], [move]]) {
+      const [made, wanted] = [fitB, size('b', 10)].map((change) => {
+        const target = editorOf(scene());
+        const gesture = target.beginGesture()!;
+        expect(gesture.replace([...before, change]).ok).toBe(true);
+        expect(gesture.update(size('c', 290)).ok).toBe(true);
+        gesture.commit();
+        return target;
+      });
+      for (const id of ['row', 'x', 'r', 'q', 'i']) {
+        expect(edges(frameIn(made!, id)), id).toEqual(edges(frameIn(wanted!, id)));
+      }
+      expect(frameIn(made!, 'x').width).toBe(100);
+      expect(frameIn(made!, 'r').width).toBe(80);
+    }
+  });
+
+  it('starts a child with a fitted frame in it from the fit, also when it was mapped before', () => {
+    const scale = { constraints: { horizontal: 'scale', vertical: 'start' } };
+    const target = editorOf([
+      frame('R', 'p1', box(0, 0, 300, 50), ['b', 'c', 'X'], HUG),
+      rect('b', 'R', box(0, 0, 200, 50)),
+      rect('c', 'R', box(200, 0, 100, 50)),
+      frame('X', 'R', box(0, 0, 300, 50), ['B'], { layoutPosition: 'absolute', ...scale }),
+      frame('B', 'X', box(0, 0, 120, 50), ['k'], scale),
+      rect('k', 'B', box(0, 0, 60, 50), scale),
+    ]);
+    const size = (width: number) =>
+      ({ type: 'setFrames', frames: [{ id: 'c', frame: box(200, 0, width, 50) }] }) as const;
+    const gesture = target.beginGesture()!;
+    expect(gesture.replace([size(40), { type: 'fitFrames', ids: ['B'] }, size(100)]).ok).toBe(true);
+    gesture.commit();
+    expect(frameIn(target, 'X').width).toBeCloseTo(300, 9);
+    expect(frameIn(target, 'B').width).toBeCloseTo(60, 9);
+    expect(frameIn(target, 'k').width).toBeCloseTo(60, 9);
+  });
+
   it('is the same in a gesture for random auto layouts, and keeps their instances right', () => {
     let absolute = 0;
     for (let seed = 1; seed <= 150; seed += 1) {

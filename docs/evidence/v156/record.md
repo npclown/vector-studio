@@ -8,7 +8,7 @@ Quarter turns, "Resize to fit" and "Go to main component". Linux container, no G
 
 | Check | Criterion | Result |
 | --- | --- | --- |
-| `v156-fit-frames.test.ts` (29) | A04; also 120 random documents of `v155-random-documents.ts` with every fitting frame listed (descendants keep their page corners, a second fit changes nothing), and that the menus' rule for a fitting frame is the command's | passed |
+| `v156-fit-frames.test.ts` (31) | A04; also 120 random documents of `v155-random-documents.ts` with every fitting frame listed (descendants keep their page corners, a second fit changes nothing), and that the menus' rule for a fitting frame is the command's | passed |
 | `v156-layer-actions.test.ts` (23) | A05, the unit part of A07 | passed |
 | `pnpm test:unit`, whole suite | CI | 11,914 passed, 20 skipped |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | CI | passed |
@@ -30,6 +30,8 @@ Independent reviewer at f90b5649: READY WITH FOLLOW-UPS, no blocking finding. On
 - A broken link in the M2 contract; tests for hidden frames in auto layout and for the code of a layer on another page.
 
 Not applied: a test for "no change at all when a stage fails", which the reviewer confirmed by reading; and a commit of a gesture can move a coordinate by its last binary digit, because the commit lays out again. 
-A second review of that fix at c664f07e: NOT READY. The shared pass held up (about 3,700 random cases), but the first fix also gave the passes a gesture's origin outside a gesture, which mapped a listed frame inside an absolute child twice and put a hugging instance there back to its component's old size. The passes now run without an origin, as in the first version, and what a gesture keeps is worked out from the document before and after; an absolute child that holds a listed frame or an instance that followed its component keeps nothing, so a later change in the same gesture starts from its fitted state. Both reproductions are tests, with 150 random auto layouts (nested, absolute children, hugging instances) in which a gesture gives what the direct command gives and every instance has its component's size. In 1,500 such layouts a pass per parent and a pass per frame gave the same frames (a comparison run once, not kept).
+A second review of that fix at c664f07e: NOT READY. The shared pass held up (about 3,700 random cases), but the first fix also gave the passes a gesture's origin outside a gesture, which mapped a listed frame inside an absolute child twice and put a hugging instance there back to its component's old size. The passes now run without an origin, as in the first version, and what a gesture keeps is worked out from the document before and after. Both reproductions are tests, with 150 random auto layouts (nested, absolute children, hugging instances) in which a gesture gives what the direct command gives and every instance has its component's size. In 1,500 such layouts a pass per parent and a pass per frame gave the same frames (a comparison run once, not kept).
 
-No review ran after this last fix. After it these ran: LATER.
+A third review at a37021d9: READY WITH FOLLOW-UPS, both defects confirmed gone, no wrong result for the direct command. It found three more cases of a host's gesture that mixes the command with others: an instance that only moved, a layer edited after an earlier update, and an entry of an earlier update that stayed behind a fitted frame. All three are fixed and tested; the test compares the fit with the same resize by `setFrames`. Its corrections of the contract and of this record are applied.
+
+No review ran after these last edits. After them these ran in the cloud: the two V-156 unit files (54), `lint`, `format:check`, `typecheck`, `check:boundaries`, `build`, and the eight browser suites of the table with the counts given there. The whole unit suite passed at a37021d9 (11,921 passed, 20 skipped); CI runs it on the final code.

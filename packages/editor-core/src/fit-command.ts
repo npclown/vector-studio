@@ -1,10 +1,10 @@
-import type { DocumentV8, Frame, LayoutSizing, NodeV8 } from '@vector-studio/model';
+import type { DocumentV8, Frame, NodeV8 } from '@vector-studio/model';
 import { arranged, preorder, unchangedResult, type Finish } from './arrange.js';
 import { autoLayoutOf, isAbsolute, layoutSizingOf, takesLimits } from './auto-layout.js';
 import { Draft, withSizing, type AbsoluteStart } from './draft.js';
 import { success, type EditContext, type EditResult } from './edit-support.js';
 import { boundsOfChildren, refitContainer } from './resize.js';
-import { documentTree, isFrameLike, subtree, treeDepth } from './tree.js';
+import { ancestors, documentTree, isFrameLike, subtree, treeDepth } from './tree.js';
 import type { DocumentCommand } from './types.js';
 
 // Resize to fit (V-156 contract, C4 to C6): a frame's box becomes the box of its children.
@@ -68,6 +68,16 @@ function withoutDetached(node: NodeV8, now: NodeV8): NodeV8 {
   return kept.length === 0 ? rest : { ...rest, bindings: Object.fromEntries(kept) };
 }
 
+/** Whether an instance took another size of its component from `before` to `after`. */
+function followed(before: NodeV8, after: NodeV8): boolean {
+  if (before.type !== 'instance') return false;
+  const { horizontal, vertical } = layoutSizingOf(before);
+  return (
+    (horizontal === 'hug' && before.frame.width !== after.frame.width) ||
+    (vertical === 'hug' && before.frame.height !== after.frame.height)
+  );
+}
+
 /**
  * What a gesture keeps of the absolute children that the layouts mapped from `before` to `after`
  * (V78-P2), so that its next update maps them from here and not from a squashed state. One that
@@ -78,32 +88,35 @@ function absoluteStarts(
   after: DocumentV8,
   touched: ReadonlySet<string>,
   fitted: ReadonlySet<string>,
-  earlier: ReadonlyMap<string, AbsoluteStart> | undefined,
+  earlier: ReadonlyMap<string, AbsoluteStart>,
 ): ReadonlyMap<string, AbsoluteStart> {
   const starts = new Map<string, AbsoluteStart>();
-  for (const id of touched) {
-    const node = before.nodes[id]!;
-    const owner = before.nodes[node.parent];
-    if (owner === undefined || autoLayoutOf(owner) === null || !isAbsolute(node)) continue;
-    const members = subtree(documentTree(before), id);
-    const changed = (member: string) => before.nodes[member] !== after.nodes[member];
-    if (!members.some(changed)) continue;
-    const hugs = ({ type, layoutSizing }: NodeV8 & { layoutSizing?: LayoutSizing }) =>
-      type === 'instance' &&
-      (layoutSizing?.horizontal === 'hug' || layoutSizing?.vertical === 'hug');
-    if (members.some((m) => fitted.has(m) || (changed(m) && hugs(before.nodes[m]!)))) continue;
+  const tree = documentTree(before);
+  const around = new Set(
+    [...touched].flatMap((id) => [id, ...ancestors(tree, id).map((n) => n.id)]),
+  );
+  for (const id of around) {
+    const { parent } = before.nodes[id]!;
+    if (autoLayoutOf(before.nodes[parent]) === null || !isAbsolute(before.nodes[id])) continue;
+    const members = subtree(tree, id);
+    const now = members.map((member) => before.nodes[member]!);
     const result = members.map((member) => after.nodes[member]!);
-    // An earlier update of the gesture mapped it already, and nothing changed it since.
-    const last = earlier?.get(id);
-    const same =
-      last !== undefined &&
-      last.result.length === members.length &&
-      last.result.every((held, at) => held === before.nodes[members[at]!]);
-    const { width, height } = owner.frame;
-    const from = same ? last.nodes : members.map((member) => before.nodes[member]!);
+    if (now.every((node, at) => node === result[at])) continue;
+    const sizeIn = (document: DocumentV8) => {
+      const { width, height } = document.nodes[parent]!.frame;
+      return { width, height };
+    };
+    if (now.some((node, at) => fitted.has(node.id) || followed(node, result[at]!))) {
+      starts.set(id, { size: sizeIn(after), nodes: result, result });
+      continue;
+    }
+    // Where an earlier update of the gesture mapped it, a layer not changed since starts there.
+    const last = earlier.get(id);
+    const mapped = last !== undefined && last.result[0] === now[0];
+    const first = new Map(mapped ? last.result.map((node, at) => [node, last.nodes[at]!]) : []);
     starts.set(id, {
-      size: same ? last.size : { width, height },
-      nodes: from.map((held, at) => withoutDetached(held, result[at]!)),
+      size: mapped ? last.size : sizeIn(before),
+      nodes: now.map((node, at) => withoutDetached(first.get(node) ?? node, result[at]!)),
       result,
     });
   }
