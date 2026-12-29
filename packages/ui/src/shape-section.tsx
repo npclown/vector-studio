@@ -56,7 +56,7 @@ export function ShapeSection() {
           )}
         </Row>
         {refusal.text !== '' && (
-          <p data-testid="shape-refusal" role="status" style={{ color: '#b00' }}>
+          <p data-testid="shape-refusal" role="status" style={{ color: 'var(--vs-danger, #b00)' }}>
             {refusal.text}
           </p>
         )}

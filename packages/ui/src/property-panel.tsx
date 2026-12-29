@@ -2553,7 +2553,11 @@ function Sections({ appearance }: { appearance?: Appearance }) {
         <BooleanSection document={document} selection={selection} keymap={keymap} run={run} />
         <PathSection document={document} selection={selection} keymap={keymap} bindRun={bindRun} />
         {status !== '' && (
-          <p data-testid="property-refusal" role="status" style={{ color: '#b00' }}>
+          <p
+            data-testid="property-refusal"
+            role="status"
+            style={{ color: 'var(--vs-danger, #b00)' }}
+          >
             {status}
           </p>
         )}

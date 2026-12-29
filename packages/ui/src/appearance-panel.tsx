@@ -1710,7 +1710,7 @@ export type Appearance = Readonly<{
 
 /** The code of a refused appearance command. */
 export const AppearanceError = ({ text }: { text: string }) => (
-  <p data-testid="appearance-error" role="status" style={{ color: '#b00' }}>
+  <p data-testid="appearance-error" role="status" style={{ color: 'var(--vs-danger, #b00)' }}>
     {text}
   </p>
 );

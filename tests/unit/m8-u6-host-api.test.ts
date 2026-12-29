@@ -323,6 +323,12 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     // V-94 (the shortcut list).
     'ShortcutList',
     'ShortcutListProps',
+    // V-162 (themes).
+    'ThemeName',
+    'ThemeToken',
+    'ThemeValues',
+    'VS_THEMES',
+    'VS_THEME_TOKENS',
     'StylesPanel',
     'ToolbarPrimaryRow',
     'ToolbarRowProps',

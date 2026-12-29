@@ -133,7 +133,12 @@ export function Captioned({
 }
 
 /** A field's refusal takes the line under its row. */
-const REFUSAL_STYLE = { order: 1, flex: '1 0 100%', margin: 0, color: '#b00' } as const;
+const REFUSAL_STYLE = {
+  order: 1,
+  flex: '1 0 100%',
+  margin: 0,
+  color: 'var(--vs-danger, #c4302b)',
+} as const;
 
 /** V-152: how a field with several units reads its text. */
 export type FieldReading = Readonly<{

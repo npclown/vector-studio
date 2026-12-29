@@ -447,9 +447,9 @@ export function FontField({
               overscrollBehavior: 'contain',
               padding: '4px 0',
               background: 'var(--vs-bg, #fff)',
-              border: '1px solid rgba(128, 128, 128, 0.5)',
+              border: '1px solid var(--vs-edge, rgba(128, 128, 128, 0.5))',
               borderRadius: 6,
-              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.2)',
+              boxShadow: '0 4px 12px var(--vs-shadow, rgba(0, 0, 0, 0.2))',
             }}
           >
             <div role="listbox" id={`${id}-list`} aria-label="Fonts">

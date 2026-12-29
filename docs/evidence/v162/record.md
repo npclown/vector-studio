@@ -1,0 +1,70 @@
+# V-162 record: Korean screens and a dark theme
+
+Contract: [V-162](../../plans/viz-v162-korean-ui-dark-theme-contract.md).
+
+## T1 (the theme properties of `ui`), cloud, 2026-12-29 KST
+
+Linux container, no GPU, Node 24.22.1, headless Chromium of Playwright. The colour list was recorded on main 924a40d0, before any change of `ui`; the results below are of the unit merged with main 74dde1c3.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `pnpm test:v162-theme` before the change, `V162_RECORD=1` | A05 | 24 states recorded; a second run against the same build passed for 19 and failed for the five refusal lines, whose new colour the spec expects. After the review one state was added (an image fill, with the inline swatches) and the font list was cut to its box, whose rows depend on the machine's fonts; both were recorded on a build with the `ui` source of main 74dde1c3 |
+| `pnpm test:v162-theme` after the change | A05 | 25 passed: only the five refusal lines changed, from `#b00` to `#c4302b` (V162-T3) |
+| `tests/unit/v162-theme.test.ts` | A05 (fallbacks, light values), A06 (ratios, static test of `ui`) | 31 passed |
+| `pnpm test:unit` | A05 | 12,379 passed, 20 skipped, 0 failed |
+| Next-host suites v39, v42, v62, v69, v131, v146, v149, v150, v151, v153, v161, m4, m5 and m8, one headless project | A05 | 193 passed, 2 skipped, 0 failed |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | - | passed |
+| `git diff --name-only` against main | A07 | no file of `contracts`, `editor-core`, `model`, `persistence-idb` or a renderer; `package.json` gains one script and no dependency |
+| Headed Chrome and Edge, and M8-N3 against the main PC's baseline | A05 | NOT RUN: section 7 of the contract asks for the headed run after T2 and L7, and the main PC was in use; `pnpm test:v162-theme` on Windows goes with T2's headed runs |
+
+![The studio with the dark values set by hand on its root element: panels, menus and the colour picker are dark; the rulers are still light](t1-dark-preview.png)
+
+The picture is a preview only: the studio sets no dark value before T2, which also turns the rulers.
+
+### Contrast (V162-T4, Q9)
+
+WCAG 2 ratios of the values in `themes.ts`. A translucent colour is laid over `--vs-bg` first, the ruler's shade over `--vs-ruler-bg`. The least value holds for the dark set only; the light set is today's look and is recorded, not judged.
+
+| Pair | Least | Dark | Light |
+| --- | --- | --- | --- |
+| `--vs-text` on `--vs-bg` | 4.5 | 13.95 | 16.67 |
+| `--vs-text` on `--vs-hover` | 4.5 | 11.49 | 14.63 |
+| `--vs-text` on `--vs-accent-soft` | 4.5 | 10.95 | 14.86 |
+| `--vs-text` on `--vs-selected` | 4.5 | 9.47 | 14.66 |
+| `--vs-text` on `--vs-ruler-bg` | 4.5 | 12.81 | 15.29 |
+| `--vs-muted` on `--vs-bg` | 4.5 | 6.93 | 4.74 |
+| `--vs-muted` on `--vs-hover` | 4.5 | 5.71 | 4.16 |
+| `--vs-muted` on `--vs-accent-soft` | 4.5 | 5.44 | 4.23 |
+| `--vs-muted` on `--vs-selected` | 4.5 | 4.70 | 4.17 |
+| `--vs-muted` on `--vs-ruler-bg` | 4.5 | 6.36 | 4.35 |
+| `--vs-accent` on `--vs-bg` | 4.5 | 8.81 | 2.99 |
+| `--vs-accent` on `--vs-hover` | 4.5 | 7.26 | 2.63 |
+| `--vs-accent` on `--vs-accent-soft` | 4.5 | 6.91 | 2.67 |
+| `--vs-accent` on `--vs-ruler-shade` | 4.5 | 5.47 | 2.28 |
+| `--vs-on-accent` on `--vs-accent` | 4.5 | 11.23 | 2.99 |
+| `--vs-on-accent` at 0.6 on `--vs-accent` | 4.5 | 4.62 | 1.93 |
+| `--vs-menu-text` on `--vs-menu-bg` | 4.5 | 14.16 | 16.67 |
+| `--vs-menu-text` at 0.6 on `--vs-menu-bg` | 4.5 | 6.11 | 6.77 |
+| `--vs-danger` on `--vs-bg` | 4.5 | 7.47 | 5.52 |
+| `--vs-on-danger` on `--vs-danger` | 4.5 | 7.47 | 5.52 |
+| `--vs-on-danger` on `--vs-danger-hover` | 4.5 | 9.25 | 7.42 |
+| `--vs-inverse-text` on `--vs-inverse-bg` | 4.5 | 14.11 | 16.67 |
+| `--vs-inverse-text` on `--vs-inverse-hover` | 4.5 | 10.70 | 9.74 |
+| `--vs-border` on `--vs-bg` | 1.3 | 1.52 | 1.30 |
+| `--vs-disabled` on `--vs-bg` | 2 | 3.23 | 1.74 |
+| `--vs-menu-muted` on `--vs-menu-bg` | 2 | 3.44 | 3.13 |
+
+### What the colour list covers
+
+`tests/v162-theme/light-colours.json` holds the computed colours of the elements of 25 states of the light studio: the empty studio, eight selections and tool states, the zoom, context and style menus, the font list, the colour picker, the shortcut, command, file and version history dialogs, the find panel, the WebGPU guide, and each of the five refusal lines of the panels. An element that is new since the list was written is left out; one that is gone fails. A later unit that changes the light look on purpose adds the change to `CHANGES` in the spec; a change of the panels' structure writes the list again from the commit before it (`V162_RECORD=1`).
+
+### Limits
+
+- The dark values are measured pair by pair, not on the screen; T2 measures the screen (A06) and may change a value. Text that `ui` dims by opacity is not among the pairs: in the row of a hidden layer (opacity 0.5) `--vs-text` has about 4.1 on `--vs-hover` and 3.9 on `--vs-accent-soft`, and `--vs-muted` about 2.8 on `--vs-bg`, so T2 has to settle that row.
+- Of the light changes of V162-T3, only the refusal lines change with T1. The edges and the shadows follow when T2 sets `--vs-edge` and `--vs-shadow` in the studio, as does the refusal line of the sample Star panel, which is next-host's.
+- The colour list was recorded in headless Chromium on Linux. Chrome and Edge on Windows may give the browser's own controls other colours; the first headed run shows whether the list needs one per system. `pnpm test:headed --tier 2` does not include `pnpm test:v162-theme`, so T2 runs it by name.
+- `VS_THEMES` is a value of a client module: a Server Component gets a reference, not the object.
+
+### Review
+
+Independent review of the code and the evidence at 71408264: READY WITH FOLLOW-UPS, no blocking finding. Applied: the guide says which seven properties the components read, what `VS_THEMES.light` changes and which pairs the contrast covers; the limits above; the image fill state, the font list and stricter unit tests. No review after these edits.

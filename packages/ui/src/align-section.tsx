@@ -195,7 +195,7 @@ export function AlignSection() {
         </FieldOwner>
       )}
       {refusal.text !== '' && (
-        <p data-testid="align-refusal" role="status" style={{ color: '#b00' }}>
+        <p data-testid="align-refusal" role="status" style={{ color: 'var(--vs-danger, #b00)' }}>
           {refusal.text}
         </p>
       )}

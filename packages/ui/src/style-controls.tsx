@@ -37,7 +37,7 @@ const SWATCH_STYLE = {
   width: 14,
   height: 14,
   borderRadius: 3,
-  border: '1px solid rgba(128, 128, 128, 0.6)',
+  border: '1px solid var(--vs-edge, rgba(128, 128, 128, 0.6))',
   flex: 'none',
 } as const;
 
@@ -103,7 +103,7 @@ export function BindingChip({
         gap: 4,
         padding: '1px 6px',
         borderRadius: 4,
-        background: 'rgba(13, 153, 255, 0.12)',
+        background: 'var(--vs-selected, rgba(13, 153, 255, 0.12))',
         maxWidth: 160,
         overflow: 'hidden',
         whiteSpace: 'nowrap',
@@ -343,9 +343,9 @@ export function BindMenu({
             padding: 4,
             background: 'var(--vs-bg, #fff)',
             color: 'inherit',
-            border: '1px solid rgba(128, 128, 128, 0.5)',
+            border: '1px solid var(--vs-edge, rgba(128, 128, 128, 0.5))',
             borderRadius: 6,
-            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.2)',
+            boxShadow: '0 4px 12px var(--vs-shadow, rgba(0, 0, 0, 0.2))',
           }}
         >
           {title !== undefined && (
