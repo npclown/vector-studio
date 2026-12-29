@@ -169,6 +169,10 @@ test('V159-A5 drags that change nothing', async ({ page }) => {
   await expect(dragged(page)).toHaveCount(1);
   await expect(mark(page)).toHaveCount(0);
   await unchanged();
+  await drag(page, 'B', await edge(page, 'A', 'bottom'));
+  await expect(dragged(page)).toHaveCount(1);
+  await expect(mark(page)).toHaveCount(0);
+  await unchanged();
   await drag(page, 'C', top);
   await expect(mark(page)).toHaveCount(1);
   await page.mouse.move(500, 500, { steps: 3 });
@@ -277,7 +281,7 @@ test('V159-A7 the rows with and without handles', async ({ page }) => {
   const plain = (await row(page, 'A').boundingBox())!.height;
 
   await open(page);
-  for (const scrollbar of [0, 16]) {
+  for (const scrollbar of [0, 17]) {
     // A scrollbar that takes its own width, as V-149's check has it.
     await page.locator('.vs-right').evaluate((column: HTMLElement, px) => {
       const bar = column.offsetWidth - column.clientWidth;
