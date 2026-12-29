@@ -362,7 +362,7 @@ export function withDetach(
   const build = (
     planned: readonly Detachment[],
     drawn: readonly string[],
-    styles: readonly string[] = standIns,
+    styles: readonly string[],
   ) => {
     const draft = new Draft(document);
     let at = count;
@@ -386,18 +386,18 @@ export function withDetach(
     edit(draft, drawn.slice(0, count), styles);
     return complete(draft);
   };
-  if (instances.length === 0 && count === 0) return build([], []);
+  if (instances.length === 0 && count === 0) return build([], [], standIns);
   const planned = plan(document, instances, gone, cache);
   if ('ok' in planned) {
     const placeholders = placeholderIds(document, count);
-    const alone = build([], placeholders);
+    const alone = build([], placeholders, standIns);
     return alone.ok ? planned : reportAt(alone, placeholders, made.slots);
   }
   // A failure in a copy is reported at its source node, as `duplicateNodes` reports originals.
   const originals = planned.flatMap(detachedOriginals);
   const paths = [...made.slots, ...originals.map((id) => nodePath(id))];
   const placeholders = placeholderIds(document, paths.length);
-  const trial = build(planned, placeholders);
+  const trial = build(planned, placeholders, standIns);
   if (!trial.ok) return reportAt(trial, placeholders, paths);
   if (made.invalid !== null) return made.invalid;
   const drawn = drawPasteIds(document, ids, paths.length, made.styles, standIns, trial.document);

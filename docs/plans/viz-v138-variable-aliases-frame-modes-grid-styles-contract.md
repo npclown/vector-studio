@@ -121,7 +121,7 @@ Headed runs are the area tier on the main PC through the coordinator; the cloud 
 - A layer whose stored opacity is see-through at the nesting limit is refused even where its mode would show it opaque.
 - A pasted or duplicated layer whose value matches the variable in some mode takes the mode of the place it lands in, even if the match is a coincidence; a value that matches no mode detaches. This also holds after a switch of the document's mode between copy and paste.
 - A mode in which a bound opacity would pass the nesting limit of see-through layers is refused for that place.
-- Pasting into another document keeps the look and drops variables, modes and styles, as today. An instance shown in another mode than its component stores arrives with the component's stored colours, whether its component is pasted along or missing, since the mode does not travel.
+- Pasting into another document keeps the look and drops variables, modes and styles, as today (since 2026-12-29 variables and modes only: styles come along, [V-157](viz-v157-paste-styles-across-files-contract.md), U1). An instance shown in another mode than its component stores arrives with the component's stored colours, whether its component is pasted along or missing, since the mode does not travel.
 - A grid style is the whole grid list of a frame. "Update a style" is not offered for grid styles, grid numbers cannot use variables, and copy style does not carry grids.
 - Builds before each unit refuse a document that uses its addition and keep it (V-121).
 - Backlog: collections and other variable types; modes on pages; a mode marker in the layer list; "Update a style" for grids; variables in styles.

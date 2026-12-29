@@ -1390,9 +1390,8 @@ function addTables(draft: Draft, prepared: Prepared, styleIds: readonly string[]
 
 /**
  * Writes one copy of the fragment into `draft`, with `ids` in the order of `slots` and the added
- * styles under `styleIds`. `placed` gives a
- * root's copy its place in `target`, whose list of children the caller sets. Returns the copies of
- * the roots.
+ * styles under `styleIds`. `placed` gives a root's copy its place in `target`, whose list of
+ * children the caller sets. Returns the copies of the roots.
  */
 function writeCopies(
   draft: Draft,

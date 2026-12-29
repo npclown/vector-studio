@@ -114,7 +114,10 @@ export function planStyles(
   return { names, added, written: counted };
 }
 
-/** IDs for the entries a plan adds until theirs are drawn: none is in use, written or in `more`. */
+/**
+ * IDs for the entries a plan adds until theirs are drawn: none is an ID of the tables of `document`,
+ * written by the fragment or in `more`.
+ */
 export function standInIds(
   document: DocumentV8,
   { added, written }: StylePlan,

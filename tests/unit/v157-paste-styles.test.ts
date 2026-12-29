@@ -364,19 +364,19 @@ describe('V157-A03 a paste into another document', () => {
   });
 });
 
-describe('V157-A03 instances', () => {
-  const component = (more: object = {}): Page => ({
-    s: symbol(
-      { in: bound('brand'), deep: frame({ low: glowing() }) },
-      {
-        ...box(0, 0, 100, 100),
-        layoutGrids: [COLUMNS],
-        bindings: { gridStyle: { style: 'cols' } },
-      },
-    ),
-    i: instance('s', { ...box(0, 0, 100, 100), ...more }),
-  });
+const component = (more: object = {}): Page => ({
+  s: symbol(
+    { in: bound('brand'), deep: frame({ low: glowing() }) },
+    {
+      ...box(0, 0, 100, 100),
+      layoutGrids: [COLUMNS],
+      bindings: { gridStyle: { style: 'cols' } },
+    },
+  ),
+  i: instance('s', { ...box(0, 0, 100, 100), ...more }),
+});
 
+describe('V157-A03 instances', () => {
   it('brings nothing for a component the instance is linked to', () => {
     const { colorStyles, ...rest } = STYLES;
     const target = editorOn(
@@ -421,12 +421,13 @@ describe('V157-A03 instances', () => {
 
   it('leaves a style out that an override replaced, and keeps one the override equals', () => {
     const over = (paint: object) => {
-      const target = editorOn(EMPTY());
+      const target = editorOn(EMPTY({ variables: TABLES.variables } as Tables));
       const fills = [{ ...fill(0), paint }];
       const page = component({ overrides: { in: { fills } } });
       paste(target, copied(styled(STYLES, page), 'i'));
       const layer = Object.values(documentOf(target).nodes).find(({ name }) => name === 'in')!;
       expect(layer).toMatchObject({ fills });
+      expect(documentOf(target).variables).toEqual(TABLES.variables);
       return { target, styles: documentOf(target).colorStyles, layer };
     };
     const other = over(BLUE);
@@ -436,6 +437,27 @@ describe('V157-A03 instances', () => {
     expect(other.target.drawn()).toBe(6);
     const equal = over(RED);
     expect(refs(equal.layer).fill).toEqual({ style: equal.styles![0]!.id });
+  });
+
+  it('keeps a style whose drawn ID is one that a paste uses for its trial', () => {
+    const page = component({ overrides: { in: { fills: [{ ...fill(0), paint: BLUE }] } } });
+    const source = copied(styled(STYLES, page), 'i');
+    // Four layers, then the effect style and the grid style.
+    const drawn = ['n1', 'n2', 'n3', 'n4', 'pending-style-1', 'n6'];
+    const target = createEditor({ document: EMPTY(), ids: () => drawn.shift()! });
+    paste(target, source);
+    const { colorStyles, effectStyles } = documentOf(target);
+    expect(colorStyles).toBeUndefined();
+    expect(effectStyles).toEqual([{ id: 'pending-style-1', name: 'Glow', effects: [GLOW] }]);
+  });
+
+  it('draws no ID for a left-out style where the target has the ID of the trial', () => {
+    const page = component({ overrides: { in: { fills: [{ ...fill(0), paint: BLUE }] } } });
+    const mine = brand(BLUE, 'Mine', 'pending-style-1');
+    const target = editorOn(EMPTY(mine));
+    paste(target, copied(styled(STYLES, page), 'i'));
+    expect(documentOf(target).colorStyles).toEqual(mine.colorStyles);
+    expect(target.drawn()).toBe(6);
   });
 });
 
@@ -644,6 +666,17 @@ describe('V157-A09 paste to replace', () => {
       '/tables/colorStyles',
     );
     expect(full.drawn()).toBe(0);
+  });
+
+  it('leaves a style out that an override replaced', () => {
+    const page = component({ overrides: { in: { fills: [{ ...fill(0), paint: BLUE }] } } });
+    const target = editorOn(styled({}, { a: rect(GREEN) }));
+    const text = copied(styled(STYLES, page), 'i');
+    oneStep(target, { type: 'pasteReplace', ids: ['a'], text });
+    valid(documentOf(target));
+    expect(documentOf(target).colorStyles).toBeUndefined();
+    expect(documentOf(target).effectStyles).toHaveLength(1);
+    expect(target.drawn()).toBe(6);
   });
 
   it('trusts the IDs of the own clipboard', () => {
