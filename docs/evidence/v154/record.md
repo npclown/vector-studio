@@ -15,7 +15,7 @@ Linux container, no GPU, Node 24.22.1, headless Chromium with SwiftShader for We
 | `test:v57-canvas-focus`, `test:v94-shortcuts`, `test:v96-layer-search-menu`, `test:v98-command-search`, `test:v106-command-search-studio` | A07 | 21, 6, 9, 10 and 6 passed |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | A07 | passed |
 
-[The panel in the studio](find-replace.png), with the first of two matches shown.
+[The panel in the studio](find-replace.png), with the first of three matches shown: from a script that went once through the steps of the user's hand check with mouse and keys, and is not kept (three texts typed after "New file", find, Match case, Replace, Replace all, `Ctrl+Z` twice, Escape). Each step gave what the hand check says.
 
 Found on the way and left alone: `setText` with an empty `text` and a `style`, on a text of several pieces that has a paragraph list, is refused with `document.invalid-field` at `/paragraphs`, on main too. The comparison of A02 gives no style there. `replaceText` does not go that way.
 
