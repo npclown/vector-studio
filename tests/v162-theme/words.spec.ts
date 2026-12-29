@@ -30,9 +30,9 @@ window.setText = () => {
   editor.execute = execute;
   const style = { family: 'Arial', size: 16, letterSpacing: 0, lineHeight: 1.2 };
   editor.execute({ type: 'createTextStyle', name: '2', style });
-  const run = { text: 'ab ab', family: 'Arial', size: 16, color: { r: 1, g: 0, b: 0, a: 1 } };
+  const run = { text: 'ab', family: 'Arial', size: 16, color: { r: 1, g: 0, b: 0, a: 1 } };
   const frame = { x: 0, y: 50, width: 60, height: 20 };
-  const made = editor.execute({ type: 'createText', frame, runs: [run] });
+  const made = editor.execute({ type: 'createText', frame, runs: [run, { ...run, text: ' ab', family: 'No such font' }] });
   if (!made.ok) throw new Error(made.code + ' ' + made.path);
 };
 window.raiseNotice = () => raiseImageNotice(editor, ['1.txt']);
@@ -263,6 +263,7 @@ test('V162-L2 the list of fonts and the find panel follow the language', async (
   await expect(fonts.getByRole('listbox')).toHaveAccessibleName('글꼴 목록');
   await expect(used).toHaveAccessibleName('이 문서에서 사용');
   await expect(used).toContainText('Arial');
+  await expect(used.locator('[data-family="No such font"]')).toContainText('사용할 수 없음');
   // The highlighted row stays when the words change, since a row is not known by them.
   await page.keyboard.press('ArrowDown');
   const active = fonts.locator('[data-active]');

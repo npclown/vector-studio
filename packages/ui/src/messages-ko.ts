@@ -668,7 +668,7 @@ export const KO_WORDS: Readonly<Record<keyof typeof EN_WORDS, string>> = {
   'textPanel.case.none': '입력한 대로',
   'textPanel.case.upper': '모두 대문자',
   'textPanel.case.lower': '모두 소문자',
-  'textPanel.case.title': '첫 글자 대문자',
+  'textPanel.case.title': '단어 첫 자 대문자',
   'textPanel.colourStyle': '텍스트 색상 스타일',
   'link.field': '링크',
   'link.open': '열기',
@@ -682,7 +682,7 @@ export const KO_WORDS: Readonly<Record<keyof typeof EN_WORDS, string>> = {
   'font.all': '모든 글꼴',
   'font.use': '“{family}” 사용',
   'font.installed': '설치된 글꼴 모두 보기',
-  'font.missing': '없음',
+  'font.missing': '사용할 수 없음',
   'font.blocked': '이 사이트에서 글꼴 접근이 차단되어 있습니다. 사이트 설정에서 허용하세요.',
   'font.failed': '브라우저에서 글꼴 목록을 가져오지 못했습니다.',
 
@@ -692,7 +692,7 @@ export const KO_WORDS: Readonly<Record<keyof typeof EN_WORDS, string>> = {
   'find.previous': '이전 일치 항목',
   'find.next': '다음 일치 항목',
   'find.close': '닫기',
-  'find.replaceWith': '다음으로 바꾸기',
+  'find.replaceWith': '바꿀 내용',
   'find.replace': '바꾸기',
   'find.replaceAll': '모두 바꾸기',
   'find.matchCase': '대소문자 구분',
@@ -712,5 +712,5 @@ export const KO_WORDS: Readonly<Record<keyof typeof EN_WORDS, string>> = {
   'find.notReplaced': '{done}. {count}개는 잠겼거나 변수에서 온 텍스트라 바꾸지 않았습니다',
   'find.hidden': '숨김',
   'find.locked': '잠김',
-  'find.fromVariable': '변수에서 옴',
+  'find.fromVariable': '변수 텍스트',
 };

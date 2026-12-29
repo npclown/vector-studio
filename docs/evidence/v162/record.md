@@ -277,5 +277,9 @@ The red line in the status bar and the text that is not drawn are this container
 ### Limits
 
 - The name of the font size's variable button and of its chip stay English until L4, which changes the type that all variable buttons share. `property-panel.tsx` joins the source list, and `PropertyPanel` the render test, with the later of L4 and L6.
-- What `font.blocked` and `font.failed` say was not seen in a browser: a headless browser does not ask for the permission. The catalogue test covers their words.
+- What `font.installed`, `font.blocked` and `font.failed` say was not seen in a browser: a headless browser does not ask for the permission. The catalogue test covers their words.
 - The Korean wording was not read by a second Korean reader; the user reads it after L7.
+
+### Review
+
+Independent review of the diff at 8eab9283: READY WITH FOLLOW-UPS, five small notes, no blocking finding. The reviewer compared the English markup with the base by an own script (equal). Applied: clearer Korean for a missing font, "Replace with", "From a variable" and "Title Case", a check of the word of a missing font, the exception in the guide and more terms in the contract's record. The tests of the words, the Korean screen and v69 and v154 were run again after these edits; no review after them.
