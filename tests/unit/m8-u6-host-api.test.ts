@@ -155,6 +155,8 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     // V-100 (distances with Alt) adds the result of the `distances` query.
     'DistanceLine',
     'DistanceOverlay',
+    // V-160 adds the result of the `exportCss` query.
+    'CssExport',
     // V-45 adds the omissions of the `exportSvgOmissions` query.
     'ExportOmission',
     'ExportScene',

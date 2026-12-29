@@ -99,7 +99,8 @@ export const MAX_SVG_POINTS = 1_000_000;
 export const MAX_SVG_TEXT = 1_000_000;
 const TEXT_LINE_HEIGHT = 1.2;
 const MAX_TEXT_SIZE = 4096;
-const GENERIC_FAMILIES: ReadonlySet<string> = new Set([
+/** The generic font families of CSS, written without quotes. */
+export const GENERIC_FAMILIES: ReadonlySet<string> = new Set([
   'serif',
   'sans-serif',
   'monospace',

@@ -294,13 +294,24 @@ export function imageNoticeText(files: readonly string[], reason?: string): stri
 }
 
 /**
- * V104-N1: the toolbar's line for the outcome of a copy as PNG or SVG, with the SVG export's note
- * on a background blur it leaves out.
+ * V104-N1: the toolbar's line for the outcome of a copy as PNG, SVG or CSS (V160-U), with the
+ * SVG export's note on a background blur it leaves out.
  */
-export function copyAsNoticeText({ format, outcome, reason, omitted }: CopyAsNotice): string {
-  const name = format === 'png' ? 'PNG' : 'SVG';
+export function copyAsNoticeText({
+  format,
+  outcome,
+  reason,
+  omitted,
+  notes = 0,
+}: CopyAsNotice): string {
+  const name = format.toUpperCase();
+  if (outcome === 'empty' && format === 'css') return 'Nothing to copy as CSS';
   if (outcome === 'empty') return `Nothing to copy as ${name}: the selection draws nothing`;
   if (outcome === 'failed') return `Not copied as ${name}: ${reason ?? 'unknown error'}`;
+  if (notes > 0) {
+    const said = notes === 1 ? '1 note in the text says' : `${notes} notes in the text say`;
+    return `Copied as CSS. ${said} what CSS cannot show`;
+  }
   const note = svgOmissionNote(omitted ?? 0);
   return note === null ? `Copied as ${name}` : `Copied as ${name}. ${note}`;
 }

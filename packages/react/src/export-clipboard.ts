@@ -6,8 +6,8 @@ import { exportPng } from './export-image.js';
 // notice to the subscribers of the editor, so one place of a host shows it whatever started the
 // copy (a menu, the canvas's key).
 
-/** What `copyAs` writes: a PNG image, or the SVG markup as plain text. */
-export type CopyAsFormat = 'png' | 'svg';
+/** What `copyAs` writes: a PNG image, or the SVG markup or a style sheet as plain text. */
+export type CopyAsFormat = 'png' | 'svg' | 'css';
 
 /** What `copyAs` copies. */
 export type CopyAsOptions = Readonly<{
@@ -19,15 +19,17 @@ export type CopyAsOptions = Readonly<{
 
 /**
  * The outcome of one `copyAs` (V104-C4): `copied`; `empty` when the layers draw nothing (nothing
- * was written); `failed` with the error's message as `reason` (the clipboard keeps what it
- * had, as far as the browser tells). `omitted` counts the layers whose background blur the SVG
- * leaves out (the `exportSvgOmissions` query), and is present only when above 0.
+ * was written; as `css`, only without a layer); `failed` with the error's message as `reason` (the
+ * clipboard keeps what it had, as far as the browser tells). `omitted` counts the layers whose
+ * background blur the SVG leaves out (the `exportSvgOmissions` query), and `notes` the comments of
+ * the CSS that name what it cannot show (`CssExport`); each is present only when above 0.
  */
 export type CopyAsNotice = Readonly<{
   format: CopyAsFormat;
   outcome: 'copied' | 'empty' | 'failed';
   reason?: string;
   omitted?: number;
+  notes?: number;
 }>;
 
 const listeners = new WeakMap<Editor, Set<(notice: CopyAsNotice) => void>>();
@@ -90,14 +92,22 @@ async function writePng(editor: Editor, ids: readonly string[], scale: number): 
   }
 }
 
+async function writeText(text: string): Promise<void> {
+  const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard;
+  if (typeof clipboard?.writeText !== 'function') {
+    throw new Error('this page cannot write to the clipboard');
+  }
+  await clipboard.writeText(text);
+}
+
 /**
  * Copies the export of `options.ids` (default: the selection) to the system clipboard (V-104
  * contract, section 2): as `png`, the image `exportPng` paints at `options.scale`, as one
- * `image/png` item; as `svg`, the text of the `exportSvg` query as plain text. It never
- * rejects: the outcome resolves as a `CopyAsNotice`, which the subscribers of
- * `subscribeCopyAsNotices` get first. The editor's own clipboard and the document do not
- * change. Call it from a key or click handler in a secure page; a browser may refuse a write
- * that no user action started.
+ * `image/png` item; as `svg`, the text of the `exportSvg` query as plain text; as `css` (V-160),
+ * that of the `exportCss` query, for hidden layers too. It never rejects: the outcome resolves as
+ * a `CopyAsNotice`, which the subscribers of `subscribeCopyAsNotices` get first. The editor's own
+ * clipboard and the document do not change. Call it from a key or click handler in a secure page;
+ * a browser may refuse a write that no user action started.
  */
 export async function copyAs(
   editor: Editor,
@@ -106,6 +116,13 @@ export async function copyAs(
 ): Promise<CopyAsNotice> {
   try {
     const ids = options.ids ?? editor.getSnapshot().selection;
+    if (format === 'css') {
+      const css = editor.query({ type: 'exportCss', ids });
+      if (css === null) return raise(editor, { format, outcome: 'empty' });
+      await writeText(css.text);
+      const { notes } = css;
+      return raise(editor, { format, outcome: 'copied', ...(notes > 0 ? { notes } : {}) });
+    }
     if (ids.length === 0 || editor.query({ type: 'exportScene', ids }) === null) {
       return raise(editor, { format, outcome: 'empty' });
     }
@@ -115,11 +132,7 @@ export async function copyAs(
     }
     const svg = editor.query({ type: 'exportSvg', ids });
     if (svg === null) return raise(editor, { format, outcome: 'empty' });
-    const clipboard = typeof navigator === 'undefined' ? undefined : navigator.clipboard;
-    if (typeof clipboard?.writeText !== 'function') {
-      throw new Error('this page cannot write to the clipboard');
-    }
-    await clipboard.writeText(svg);
+    await writeText(svg);
     const omitted = editor.query({ type: 'exportSvgOmissions', ids }).length;
     return raise(editor, { format, outcome: 'copied', ...(omitted > 0 ? { omitted } : {}) });
   } catch (error) {
