@@ -365,7 +365,7 @@ test.describe('in a window 720 px high', () => {
       expect((await state(page)).selection).toEqual([frame, instance]);
       within((await menu.boundingBox())!, window);
       for (const [id, count] of [
-        ['copy-paste-as', 5],
+        ['copy-paste-as', 6],
         ['component', 5],
         ['arrange', 9],
       ] as const) {
