@@ -8,7 +8,7 @@ export const COLOUR_PICKER_CSS = `
   color: var(--vs-text, #1e1e1e);
   border: 1px solid var(--vs-border, #e2e2e2);
   border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 4px 16px var(--vs-shadow, rgba(0, 0, 0, 0.2));
   font-size: 12px;
 }
 .vs-colour-dialog:focus-visible { outline: none; }
@@ -27,11 +27,11 @@ export const COLOUR_PICKER_CSS = `
 .vs-colour-lists > * + * { margin-top: 8px; }
 .vs-colour-heading { font-size: 11px; opacity: 0.7; }
 .vs-colour-list { gap: 4px; padding: 2px; }
-.vs-colour-dialog .vs-colour-swatch { border: 1px solid rgba(128, 128, 128, 0.6); border-radius: 3px; }
+.vs-colour-dialog .vs-colour-swatch { border: 1px solid var(--vs-edge, rgba(128, 128, 128, 0.6)); border-radius: 3px; }
 .vs-colour-list .vs-colour-swatch[aria-pressed='true'] { outline: 2px solid var(--vs-accent, #0d99ff); }
 .vs-colour-list .vs-colour-swatch:focus-visible { outline: 2px solid var(--vs-text, #1e1e1e); outline-offset: 1px; }
 .vs-colour-list .vs-colour-entry { gap: 6px; height: 26px; padding: 0 4px; border: 0; border-radius: 4px; background: none; color: inherit; text-align: left; }
 .vs-colour-list .vs-colour-entry:hover { background: var(--vs-hover, #f0f0f0); }
-.vs-colour-list .vs-colour-entry[aria-pressed='true'] { background: rgba(13, 153, 255, 0.12); }
+.vs-colour-list .vs-colour-entry[aria-pressed='true'] { background: var(--vs-selected, rgba(13, 153, 255, 0.12)); }
 .vs-colour-list .vs-colour-entry:focus-visible { outline: 2px solid var(--vs-text, #1e1e1e); outline-offset: -2px; }
 `;

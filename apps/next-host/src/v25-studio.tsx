@@ -9,12 +9,14 @@ import {
   PageList,
   PropertyPanel,
   StylesPanel,
+  VS_THEMES,
   ZoomMenu,
   shortcutFor,
   useEditorCommands,
   useEditorSelector,
   usePanelErrors,
   withShortcut,
+  type ThemeName,
 } from '@vector-studio/ui';
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { ArtboardLabels, ArtboardList, ArtboardPresets } from './v25-artboards';
@@ -29,6 +31,7 @@ import { useCommandSearchDialog } from './v98-command-search';
 import { COLOUR_PICKER_CSS } from './v149-colour-picker-css';
 import { useFindReplace } from './v154-find-replace';
 import { useShownPreferences } from './v162-preferences';
+import { usePreferencesDialog } from './v162-preferences-dialog';
 
 export { studioLayout } from './v25-layout';
 
@@ -104,11 +107,13 @@ function StudioStatus({
   file,
   onShortcuts,
   onCommands,
+  onPreferences,
   onOutlineOff,
 }: StudioStatusProps &
   Readonly<{
     onShortcuts: (event: MouseEvent) => void;
     onCommands: (event: MouseEvent) => void;
+    onPreferences: (event: MouseEvent) => void;
     onOutlineOff: () => void;
   }>) {
   const count = useEditorSelector(
@@ -166,6 +171,14 @@ function StudioStatus({
       <button type="button" data-testid="shortcuts" aria-haspopup="dialog" onClick={onShortcuts}>
         Shortcuts
       </button>
+      <button
+        type="button"
+        data-testid="studio-preferences"
+        aria-haspopup="dialog"
+        onClick={onPreferences}
+      >
+        Preferences
+      </button>
     </footer>
   );
 }
@@ -219,6 +232,7 @@ export function StudioShell({
   useCanvasFocusOnOpen(root, size !== null && !opening);
   const shortcuts = useShortcutsDialog();
   const commands = useCommandSearchDialog();
+  const preferences = usePreferencesDialog();
   const findReplace = useFindReplace(root);
   const execute = useEditorCommands();
   const focusCanvas = () =>
@@ -244,9 +258,9 @@ export function StudioShell({
   );
   // V101-L3: the Components section shows while the document has a symbol or a set.
   const hasComponents = useEditorSelector(({ document }) => holdsComponent(document));
-  const { locale } = useShownPreferences();
+  const { locale, theme } = useShownPreferences();
   return (
-    <div ref={root} className="vs-studio" data-testid="studio" lang={locale}>
+    <div ref={root} className="vs-studio" data-testid="studio" data-theme={theme} lang={locale}>
       <style>{STUDIO_CSS + COLOUR_PICKER_CSS}</style>
       <header className="vs-topbar">
         <div className="vs-topbar-start">
@@ -299,28 +313,31 @@ export function StudioShell({
         {...status}
         onShortcuts={opens(shortcuts.show)}
         onCommands={opens(commands.show)}
+        onPreferences={opens(preferences.show)}
         onOutlineOff={outlineOff}
       />
       {shortcuts.dialog}
       {commands.dialog}
+      {preferences.dialog}
     </div>
   );
 }
 
 // The studio's styles, scoped under `.vs-studio`. The UI package's components carry inline
 // layout styles only, so these give them the studio's look: flat controls, one accent colour,
-// compact rows. Light theme only in this slice.
+// compact rows. V-162: every interface colour is a theme property; what stays a literal lies on the
+// page's own colours (V162-T5).
+
+/** The declarations of a theme (V162-S3). */
+const themeCss = (theme: ThemeName) =>
+  [
+    `color-scheme: ${theme};`,
+    ...Object.entries(VS_THEMES[theme]).map(([name, value]) => `${name}: ${value};`),
+  ].join('\n  ');
+
 const STUDIO_CSS = `
 .vs-studio {
-  --vs-bg: #ffffff;
-  --vs-canvas-bg: #e8e8e8;
-  --vs-border: #e2e2e2;
-  --vs-text: #1e1e1e;
-  --vs-muted: #737373;
-  --vs-hover: #f0f0f0;
-  --vs-accent: #0d99ff;
-  --vs-accent-soft: #e5f4ff;
-  --vs-danger: #c4302b;
+  ${themeCss('light')}
   position: fixed;
   inset: 0;
   display: grid;
@@ -331,6 +348,12 @@ const STUDIO_CSS = `
   color: var(--vs-text);
   font: 12px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
+.vs-studio[data-theme='dark'] {
+  ${themeCss('dark')}
+}
+/* The light look keeps the browser's own colours for these two (V162-T3); on dark they are faint. */
+.vs-studio[data-theme='dark'] a { color: var(--vs-accent); }
+.vs-studio[data-theme='dark'] ::placeholder { color: var(--vs-muted); }
 .vs-studio button {
   font: inherit;
   color: inherit;
@@ -341,7 +364,7 @@ const STUDIO_CSS = `
   cursor: pointer;
 }
 .vs-studio button:hover:not(:disabled) { background: var(--vs-hover); }
-.vs-studio button:disabled { color: #c4c4c4; cursor: default; }
+.vs-studio button:disabled { color: var(--vs-disabled); cursor: default; }
 .vs-studio button[aria-pressed='true'] { background: var(--vs-accent-soft); color: var(--vs-accent); }
 .vs-studio button:focus-visible { outline: 2px solid var(--vs-accent); outline-offset: -2px; }
 .vs-studio input, .vs-studio select {
@@ -353,7 +376,7 @@ const STUDIO_CSS = `
   background: var(--vs-bg);
   min-width: 0;
 }
-.vs-studio input:hover, .vs-studio select:hover { border-color: #c4c4c4; }
+.vs-studio input:hover, .vs-studio select:hover { border-color: var(--vs-border-strong); }
 .vs-studio input:focus, .vs-studio select:focus { outline: none; border-color: var(--vs-accent); }
 .vs-studio input[aria-invalid='true'] { border-color: var(--vs-danger); }
 .vs-studio fieldset { border: 0; border-top: 1px solid var(--vs-border); margin: 0; padding: 8px 12px; }
@@ -431,16 +454,16 @@ const STUDIO_CSS = `
   min-width: 200px;
   margin-top: 4px;
   padding: 4px;
-  background: #1e1e1e;
-  color: #fff;
+  background: var(--vs-menu-bg);
+  color: var(--vs-menu-text);
   border-radius: 6px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 4px 16px var(--vs-shadow);
 }
 .vs-menu .vs-menu-item { display: flex; justify-content: space-between; gap: 16px; padding: 6px 8px; text-align: left; }
-.vs-menu .vs-menu-item:hover:not(:disabled) { background: var(--vs-accent); }
-.vs-menu .vs-menu-item:disabled { color: #6b6b6b; }
+.vs-menu .vs-menu-item:hover:not(:disabled) { background: var(--vs-accent); color: var(--vs-on-accent); }
+.vs-menu .vs-menu-item:disabled { color: var(--vs-menu-muted); }
 .vs-menu-shortcut { opacity: 0.6; }
-.vs-menu-separator { height: 1px; margin: 4px 0; background: #3a3a3a; }
+.vs-menu-separator { height: 1px; margin: 4px 0; background: var(--vs-menu-border); }
 .vs-context-menu { min-width: 220px; }
 
 .vs-left, .vs-right { min-height: 0; overflow-y: auto; background: var(--vs-bg); }
@@ -485,9 +508,10 @@ const STUDIO_CSS = `
 .vs-components output:empty { display: none; }
 .vs-presets .vs-heading { padding-left: 8px; padding-right: 8px; }
 .vs-presets .vs-hint { padding: 0 8px 4px; }
+/* The labels lie on the page's colours, so they are the same in every theme (V162-T5). */
 .vs-artboard-label {
   font-size: 11px !important;
-  color: var(--vs-muted) !important;
+  color: #737373 !important;
   background: transparent !important;
   padding: 0 0 2px !important;
   border: 0 !important;
@@ -495,7 +519,8 @@ const STUDIO_CSS = `
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.vs-artboard-label:hover, .vs-artboard-label[aria-pressed='true'] { color: var(--vs-accent) !important; }
+.vs-artboard-label:hover, .vs-artboard-label[aria-pressed='true'] { color: #0d99ff !important; }
+.vs-studio .vs-artboard-label:focus-visible { outline-color: #0d99ff; }
 .vs-artboard-input { font-size: 11px !important; padding: 0 2px !important; }
 .vs-layers { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .vs-layers > [data-testid='layers'] { flex: 1; min-height: 0; }
@@ -535,6 +560,12 @@ const STUDIO_CSS = `
 .vs-layers li > button[data-layer-flag][data-active='true'] { opacity: 1; }
 .vs-layers li > button[data-layer-flag]:hover { color: inherit; }
 .vs-layers li > input { flex: 1; width: auto !important; }
+/* A hidden layer's row is half transparent in the light look; on dark that is too faint to read, so
+   its name takes the muted colour instead. */
+.vs-studio[data-theme='dark'] .vs-layers li:is([data-hidden='true'], [data-inherited]):not([data-dragging]) {
+  opacity: 1 !important;
+  color: var(--vs-muted);
+}
 
 .vs-right [data-testid='appearance-panel'] > p, .vs-right [data-testid='appearance-error'] { padding: 12px; color: var(--vs-muted); margin: 0; }
 .vs-right section[data-panel] button { text-align: left; }
@@ -583,8 +614,8 @@ const STUDIO_CSS = `
   user-select: all;
   overflow-wrap: anywhere;
 }
-.vs-studio .vs-guide-address button { padding: 4px 12px; background: var(--vs-text); color: #fff; }
-.vs-studio .vs-guide-address button:hover { background: #444; }
+.vs-studio .vs-guide-address button { padding: 4px 12px; background: var(--vs-inverse-bg); color: var(--vs-inverse-text); }
+.vs-studio .vs-guide-address button:hover { background: var(--vs-inverse-hover); }
 .vs-guide-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .vs-guide-card .vs-guide-detail { margin: 0; color: var(--vs-muted); font-size: 11px; overflow-wrap: anywhere; }
 
@@ -596,16 +627,17 @@ const STUDIO_CSS = `
   border-radius: 8px;
   background: var(--vs-bg);
   color: var(--vs-text);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.24);
+  box-shadow: 0 8px 32px var(--vs-shadow);
 }
-.vs-dialog::backdrop { background: rgba(0, 0, 0, 0.32); }
+/* The fallback is for a browser whose backdrops inherit no properties (Chrome before 122). */
+.vs-dialog::backdrop { background: var(--vs-backdrop, rgba(0, 0, 0, 0.32)); }
 .vs-dialog h2 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
 .vs-dialog p { margin: 0 0 8px; }
 .vs-dialog-actions { display: flex; gap: 8px; margin-top: 16px; }
 .vs-dialog-actions button { padding: 5px 12px; border-color: var(--vs-border); }
 .vs-dialog-actions button:first-child { margin-right: auto; }
-.vs-studio .vs-dialog-danger { background: var(--vs-danger); border-color: var(--vs-danger); color: #fff; }
-.vs-studio .vs-dialog-danger:hover:not(:disabled) { background: #a32420; }
+.vs-studio .vs-dialog-danger { background: var(--vs-danger); border-color: var(--vs-danger); color: var(--vs-on-danger); }
+.vs-studio .vs-dialog-danger:hover:not(:disabled) { background: var(--vs-danger-hover); }
 
 .vs-files { border-bottom: 1px solid var(--vs-border); padding: 0 4px 6px; }
 .vs-files > .vs-heading { padding-left: 8px; }
@@ -649,18 +681,23 @@ const STUDIO_CSS = `
 .vs-command-empty { margin: 8px 10px 4px; color: var(--vs-muted); }
 .vs-command-empty:empty { margin: 0; }
 /* V-154: over the canvas and its labels, at its top right. */
-.vs-find-box { grid-area: canvas; justify-self: end; align-self: start; z-index: 4; box-sizing: border-box; width: 340px; max-width: calc(100% - 16px); margin: 8px; padding: 8px; background: var(--vs-bg); border: 1px solid var(--vs-border); border-radius: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16); }
+.vs-find-box { grid-area: canvas; justify-self: end; align-self: start; z-index: 4; box-sizing: border-box; width: 340px; max-width: calc(100% - 16px); margin: 8px; padding: 8px; background: var(--vs-bg); border: 1px solid var(--vs-border); border-radius: 8px; box-shadow: 0 4px 16px var(--vs-shadow); }
 .vs-find-row { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
 .vs-find-row input[type='text'] { flex: 1; padding: 4px 6px; }
 .vs-find-row button { flex: none; padding: 4px 6px; }
 .vs-find-row button > svg { display: block; }
-.vs-studio .vs-find button[aria-disabled='true'] { color: #c4c4c4; cursor: default; background: transparent; }
+.vs-studio .vs-find button[aria-disabled='true'] { color: var(--vs-disabled); cursor: default; background: transparent; }
 .vs-find-row label { flex: 1; display: flex; align-items: center; gap: 4px; }
 .vs-find-status { margin: 0; min-height: 17px; color: var(--vs-muted); }
 .vs-find-current { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 4px 0 0; overflow-wrap: anywhere; }
 .vs-find-layer { color: var(--vs-muted); }
 .vs-find-current mark { background: var(--vs-accent-soft); color: inherit; font-weight: 600; }
 .vs-find-mark { padding: 0 4px; border: 1px solid var(--vs-border); border-radius: 4px; color: var(--vs-muted); font-size: 11px; }
+.vs-preferences-dialog fieldset { display: flex; flex-direction: column; gap: 6px; padding: 8px 0 0; border: 0; }
+.vs-preferences-dialog legend { margin-bottom: 2px; }
+.vs-preferences-dialog label { display: flex; align-items: center; gap: 6px; }
+.vs-preferences-dialog input { margin: 0; }
+.vs-preferences-dialog p { margin: 12px 0 0; color: var(--vs-muted); }
 .vs-shortcuts-dialog { width: min(760px, calc(100vw - 32px)); }
 .vs-shortcuts-scroll { max-height: calc(100vh - 160px); overflow-y: auto; }
 .vs-shortcuts-scroll:focus-visible { outline: 2px solid var(--vs-accent); outline-offset: 2px; }

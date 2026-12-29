@@ -11,7 +11,8 @@ import {
 import { contrast, over, rgbaOf } from '../support/v162-colours.js';
 
 // V-162 contract (docs/plans/viz-v162-korean-ui-dark-theme-contract.md), unit T1: the fallbacks and the
-// light values (V162-A05), the contrast of the dark values and the literals left in `ui` (A06).
+// light values (V162-A05), the contrast of the dark values and the literals left in `ui` (A06). Unit T2:
+// the same for the studio of next-host.
 
 /** Today's light look, written out apart from the package. */
 const LIGHT: ThemeValues = {
@@ -45,24 +46,40 @@ const LIGHT: ThemeValues = {
 };
 
 const UI = path.resolve(import.meta.dirname, '../../packages/ui/src');
-/** Every string of `ui`'s code with its file; the values of the themes themselves are left out. */
-const strings = readdirSync(UI)
-  .filter((file) => /\.tsx?$/u.test(file) && file !== 'themes.ts')
-  .flatMap((file) => {
-    const found: { file: string; text: string }[] = [];
-    const visit = (node: ts.Node) => {
-      if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node)) {
-        found.push({ file, text: node.text });
-      } else if (ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) {
-        found.push({ file, text: node.text });
-      } else if (ts.isJsxText(node)) return;
-      ts.forEachChild(node, visit);
-    };
-    const kind = file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
-    const source = readFileSync(path.join(UI, file), 'utf8');
-    visit(ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, kind));
-    return found;
-  });
+const HOST = path.resolve(import.meta.dirname, '../../apps/next-host/src');
+/** Every string of the code in `folder` with its file. */
+const stringsOf = (folder: string) =>
+  readdirSync(folder)
+    .filter((file) => /\.tsx?$/u.test(file))
+    .flatMap((file) => {
+      const found: { file: string; text: string }[] = [];
+      const visit = (node: ts.Node) => {
+        if (ts.isStringLiteralLike(node) || ts.isTemplateHead(node)) {
+          found.push({ file, text: node.text });
+        } else if (ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) {
+          found.push({ file, text: node.text });
+        } else if (ts.isJsxText(node)) return;
+        ts.forEachChild(node, visit);
+      };
+      const kind = file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+      const source = readFileSync(path.join(folder, file), 'utf8');
+      visit(ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, kind));
+      return found;
+    });
+/** Those of `ui`; the values of the themes themselves are left out. */
+const strings = stringsOf(UI).filter(({ file }) => file !== 'themes.ts');
+const hostStrings = stringsOf(HOST);
+
+/** The colours that `texts` write outside a theme property, by file. */
+function literals(texts: typeof strings): Record<string, string[]> {
+  const COLOUR =
+    /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark)\(/giu;
+  const found: Record<string, string[]> = {};
+  for (const { file, text } of texts) {
+    for (const [colour] of split(text).rest.matchAll(COLOUR)) (found[file] ??= []).push(colour);
+  }
+  return found;
+}
 
 /** The `var(--vs-…)` uses of `text`, and `text` without them. A fallback may hold one function. */
 function split(text: string) {
@@ -200,13 +217,7 @@ describe('V162-A06 the dark theme', () => {
       ],
       'styles-model.ts': ['rgba('],
     };
-    const COLOUR =
-      /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix|light-dark)\(/giu;
-    const found: Record<string, string[]> = {};
-    for (const { file, text } of strings) {
-      for (const [colour] of split(text).rest.matchAll(COLOUR)) (found[file] ??= []).push(colour);
-    }
-    expect(found).toEqual(DATA);
+    expect(literals(strings)).toEqual(DATA);
   });
 
   it('no style of ui names a colour by a word', () => {
@@ -237,5 +248,54 @@ describe('V162-A06 the dark theme', () => {
       );
     }
     expect(named).toEqual([]);
+  });
+});
+
+describe('V162-A06 the studio of next-host', () => {
+  it('reads only the theme, each fallback being the light value', () => {
+    const others: string[] = [];
+    for (const { file, text } of hostStrings) {
+      const { uses, rest } = split(text);
+      for (const { token, fallback } of uses) {
+        expect(VS_THEME_TOKENS, file).toContain(token);
+        // The studio sets every property, so most uses need no fallback.
+        if (fallback === null) continue;
+        const light = rgbaOf(LIGHT[token as ThemeToken]);
+        if (rgbaOf(fallback).some((value, at) => value !== light[at])) {
+          others.push(`${file} ${token} ${fallback}`);
+        }
+      }
+      expect(rest, file).not.toContain('--vs-');
+    }
+    expect(others).toEqual(['m8-star-panel.tsx --vs-danger #b00']);
+  });
+
+  it('no interface colour stands outside a theme property', () => {
+    // V162-T5: the marks over the page and the cursors, and what draws or measures the page itself.
+    const PAGE = [
+      ...['overlay.tsx', 'v28-handle-cursor.ts', 'v83-image-crop.tsx', 'v91-gradient-handles.tsx'],
+      ...['v100-distances.tsx', 'v107-corner-handles.tsx', 'v131-arc-handles.tsx'],
+      ...['v148-spacing-handles.tsx', 'v155-outline-model.ts', 'v155-outline-view.tsx'],
+      ...['v25-text-colour-default.ts', 'm6c-text-reference.ts'],
+    ];
+    const found = Object.entries(literals(hostStrings)).filter(([file]) => !PAGE.includes(file));
+    expect(Object.fromEntries(found)).toEqual({
+      // The picker's thumb ring is data (V162-T2).
+      'v149-colour-picker-css.ts': ['#fff', 'rgba('],
+      // The artboard labels lie on the page's colours.
+      'v25-studio.tsx': ['#737373', '#0d99ff', '#0d99ff'],
+      // The guides, the canvas grid and the layout grids lie on the page.
+      'v38-rulers.tsx': ['#ff5a36', 'rgba(', 'rgba(', 'rgba(', 'rgba('],
+    });
+  });
+
+  it('no rule of its stylesheets names a colour by a word', () => {
+    const RULE =
+      /(?:^|[{;\s])(?:[\w-]*color|background|border[\w-]*|outline|box-shadow|fill|stroke):[^;}]*\b(?:white|black|gr[ae]y|silver|red|green|blue|canvas|canvastext|buttonface|field|graytext|highlight|mark|linktext)\b/iu;
+    for (const { file, text } of hostStrings) {
+      if (['v25-studio.tsx', 'v149-colour-picker-css.ts'].includes(file)) {
+        expect(split(text).rest).not.toMatch(RULE);
+      }
+    }
   });
 });

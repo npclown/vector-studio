@@ -103,3 +103,36 @@ The picture is the studio at `?lang=ko`. Without that parameter a browser in Kor
 ### Review
 
 Independent review of the code and the evidence at de98dae2: READY WITH FOLLOW-UPS, no blocking finding. The reviewer compared 14 components with the base by an own script: equal but for the new class name and the Link field that came with main. Applied: the wording of the A02 row; a source test that also finds words in conditions, templates and fallbacks, and a raw key on an element; the browser test of a language that changes; the limits above; a key that is not in the package answers itself; more compound particles. Not applied: a change of the stored choice between the first drawing and the subscription is seen at the next change only (L7 may read again). No review after these edits.
+
+## T2 (the dark studio), cloud, 2026-12-29 KST
+
+Linux container, no GPU, headless Chromium of Playwright, geometry WASM built in the container; main 0f0d9344 is "the base". The pictures are drawn with SwiftShader.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/v162-theme/dark.spec.ts` | A06 | 32 passed: the 25 states of the light list with `?theme=dark`, and the Preferences dialog, hidden and locked rows (one selected, one hovered, one at rest), a text with a link, a disabled command, and the sample Star panel with its refusal; then the same check on the light studio, which finds faults there, and the marks and the artboard labels, equal in both themes |
+| `tests/v162-theme/light-colours.spec.ts` | A05 | 25 passed: beside T1's refusal lines only T3's edges (colour wells, the font list, the style menu) and shadows (dialogs, the find box) differ from the list, which is as T1 left it |
+| `tests/v162-theme/preferences.spec.ts` | A04 (the theme), S1 to S4 | 6 passed, five of them with `navigator.webdriver` overridden to false |
+| `tests/unit/v162-theme.test.ts`, `tests/unit/v162-preferences.test.ts` | A04, A05, A06 (static test of next-host's files) | UNITS |
+| `pnpm test:unit` | A05 | FULLUNIT |
+| Next-host suites SUITES | A05 | SUITERESULT |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | - | passed |
+| `git diff --name-only` against main | A07 | no file of `packages/`, no `package.json` and no lock file |
+| `pnpm test:headed --tier 2`, and `pnpm test:v162-theme` by name, on the main PC | A05, A06 | NOT RUN yet: it follows the review |
+
+![The dark studio with the colour picker open: panels, rulers and the picker are dark, the page and its marks are as in the light look](t2-dark-studio.png)
+
+![The Preferences dialog with the theme's three choices, on a page whose address sets the theme](t2-preferences.png)
+
+### What the screen showed (A06)
+
+No value of `VS_THEMES.dark` had to change. The measurement found one fault that T4's pairs do not hold: placeholders, which had 3.58 in the browser's own dark colour and now take `--vs-muted`. The row of a hidden layer and the link "Open" were known before ([choices](../../plans/viz-v162-korean-ui-dark-theme-contract.md#11-record)).
+
+### Limits
+
+- The check composites each text over the backgrounds and opacities of its ancestors. A shape beside it is not seen: the ruler's numbers over the selection's shade are held by the unit test of the pair.
+- Icons are not measured, only text; most take the text's colour. The icon buttons of a layer row show on hover and are read only there.
+- The dark set has no picture of every surface; a person's look at it is the hand check.
+- A choice made in another tab before the page's first drawing has subscribed is seen at the next change (L1's limit).
+- The older layout (`?layout=legacy`, `?test=1`) has no theme, and its colours are unchanged.
+- In the light studio "Open" beside a text's link and the placeholders keep the browser's colours.
