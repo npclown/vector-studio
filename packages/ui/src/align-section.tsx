@@ -62,30 +62,31 @@ function SpacingField({
   tidy: RefObject<HTMLButtonElement | null>;
 }) {
   const { caption, label } = SPACINGS[axis];
-  const testId = `spacing-${axis}`;
+  const box = useRef<HTMLSpanElement>(null);
   // V151-P1: an edit can make the columns or rows one, which takes this field away. A held arrow key
   // must not go on to the canvas then, so the focus goes to "Tidy up" while the input still has it.
-  useLayoutEffect(
-    () => () => {
-      const button = tidy.current;
-      const focused = button?.ownerDocument.activeElement;
-      if (focused?.getAttribute('data-testid') === testId) button?.focus();
-    },
-    [tidy, testId],
-  );
+  useLayoutEffect(() => {
+    const field = box.current!;
+    return () => {
+      const { activeElement } = field.getRootNode() as Document | ShadowRoot;
+      if (field.contains(activeElement)) tidy.current?.focus();
+    };
+  }, [tidy]);
   return (
-    <TextField
-      label={label}
-      caption={caption}
-      width={SPACING_WIDTH}
-      testId={testId}
-      number={NUMBERS.gap}
-      value={value === null ? null : numberText(value)}
-      commit={(text) => {
-        const command = spacingCommand(selection, axis, text);
-        return command !== null && run(command);
-      }}
-    />
+    <span ref={box} style={{ display: 'contents' }}>
+      <TextField
+        label={label}
+        caption={caption}
+        width={SPACING_WIDTH}
+        testId={`spacing-${axis}`}
+        number={NUMBERS.gap}
+        value={value === null ? null : numberText(value)}
+        commit={(text) => {
+          const command = spacingCommand(selection, axis, text);
+          return command !== null && run(command);
+        }}
+      />
+    </span>
   );
 }
 
@@ -108,6 +109,10 @@ function TidyLine({
     <div
       data-testid="tidy-row"
       style={{ display: 'flex', gap: 4, alignItems: 'flex-end', marginTop: 6 }}
+      onKeyDown={(event) => {
+        // The Enter that takes its field away would go on to press "Tidy up", which has the focus now.
+        if (event.key === 'Enter' && event.target !== tidy.current) event.preventDefault();
+      }}
     >
       <ActionButton button={button} run={run} ref={tidy} />
       {spacing !== null && spacing.columns > 1 && field('horizontal', spacing.horizontal)}

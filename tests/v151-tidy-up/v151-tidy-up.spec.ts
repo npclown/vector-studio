@@ -231,6 +231,56 @@ test('V151-A07 a drag of the name past the place where its field goes away', asy
   expect(errors).toEqual([]);
 });
 
+for (const [axis, name] of [
+  ['horizontal', 'Horizontal'],
+  ['vertical', 'Vertical'],
+] as const) {
+  test(`V151-A07 Enter in ${name} runs the one edit that takes the field away`, async ({
+    page,
+  }) => {
+    const errors = await open(page);
+    // At the crossing axis the layers stand apart, so a tidy that ran as well would move one.
+    const turn = ([x, y]: Place): Place => (axis === 'horizontal' ? [x, y] : [y, x]);
+    const start: readonly Place[] = [
+      [100, 100],
+      [111, 150],
+    ];
+    const ids = await layers(page, start.map(turn));
+    const sent = await recorded(page);
+    const before = await steps(page);
+    const [input, other] =
+      axis === 'horizontal'
+        ? [horizontal(page), vertical(page)]
+        : [vertical(page), horizontal(page)];
+    await expect(input).toHaveValue('-9');
+    await input.fill('-10');
+    // Held long enough to repeat.
+    await page.keyboard.down('Enter');
+    await expect(input).toHaveCount(0);
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(other).toHaveValue('30');
+    await expect(button(page)).toBeFocused();
+    expect(await sent()).toEqual([{ type: 'spaceNodes', ids, axis, spacing: -10 }]);
+    expect(await places(page, ids)).toEqual([turn([100, 100]), turn([110, 150])]);
+    expect(await steps(page)).toBe(before + 1);
+    // On the button, Enter is a tidy.
+    await page.keyboard.press('Enter');
+    expect(await sent()).toEqual([{ type: 'tidyNodes', ids }]);
+    expect(await places(page, ids)).toEqual([turn([100, 100]), turn([100, 150])]);
+
+    // Tab goes on to the control that follows, and the other field stays.
+    await ok(page, { type: 'undo' });
+    await ok(page, { type: 'undo' });
+    await input.fill('-10');
+    await input.press('Tab');
+    await expect(input).toHaveCount(0);
+    await expect(axis === 'horizontal' ? other : field(page, 'X')).toBeFocused();
+    expect(await steps(page)).toBe(before + 1);
+    expect(errors).toEqual([]);
+  });
+}
+
 /** The colours of the canvas at these points of the page. */
 async function pixels(page: Page, points: readonly Place[]) {
   const box = (await canvas(page).boundingBox())!;
