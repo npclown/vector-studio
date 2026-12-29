@@ -13,6 +13,7 @@ import {
 } from 'react';
 import { useFieldKeys } from './field-keys.js';
 import { Captioned, FieldOwner } from './fields.js';
+import { useMessages } from './locale.js';
 import {
   canListInstalled,
   createCanDraw,
@@ -45,15 +46,14 @@ type Option =
   | Readonly<{ kind: 'use'; family: string }>
   | Readonly<{ kind: 'installed' }>;
 
-type Group = Readonly<{ label: string | null; options: readonly Option[] }>;
+/** `used` and `all` have a heading; `rows` are the matches of a typed text, or the last row alone. */
+type Group = Readonly<{ kind: 'used' | 'all' | 'rows'; options: readonly Option[] }>;
 
 const fonts = (entries: readonly FontEntry[]): Option[] =>
   entries.map((entry) => ({ kind: 'font', entry }));
 
-const NOTES = {
-  blocked: 'Fonts are blocked for this site. Allow them in the site settings.',
-  failed: 'The browser did not list the fonts.',
-} as const;
+/** Letters drawn in a font to show how it looks, the same in every language. */
+const FONT_SAMPLE = 'Aa가';
 
 const ROW_STYLE: CSSProperties = {
   display: 'flex',
@@ -72,9 +72,7 @@ const ROW_STYLE: CSSProperties = {
 const NO_ROW = '';
 
 const rowKey = (group: Group, option: Option): string =>
-  option.kind === 'font'
-    ? `${group.label ?? ''} ${foldName(option.entry.family)}`
-    : `# ${option.kind}`;
+  option.kind === 'font' ? `${group.kind} ${foldName(option.entry.family)}` : `# ${option.kind}`;
 
 /** What the browser and the document offered when the list opened (V69-F2). */
 type Offer = Readonly<{
@@ -107,6 +105,7 @@ export function FontField({
   /** M8-R4: called when focus leaves the field and its button for outside the text edit target. */
   onLeaveTextEdit: () => void;
 }) {
+  const t = useMessages();
   const shown = value ?? '';
   // The typed text, or null for the document's value, as `TextField`'s.
   const [own, setOwn] = useState<string | null>(null);
@@ -118,7 +117,7 @@ export function FontField({
    * the list was read again (`NO_ROW` when it had no highlight then). Null: the text's own row.
    */
   const [moved, setMoved] = useState<string | null>(null);
-  const [note, setNote] = useState<keyof typeof NOTES | null>(null);
+  const [note, setNote] = useState<'blocked' | 'failed' | null>(null);
   const [place, setPlace] = useState<CSSProperties | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -152,14 +151,14 @@ export function FontField({
     const installed: Option[] = askable ? [{ kind: 'installed' }] : [];
     if (!filtering) {
       return [
-        { label: 'In this document', options: fonts(list.used) },
-        { label: 'All fonts', options: fonts(list.all) },
-        { label: null, options: installed },
+        { kind: 'used' as const, options: fonts(list.used) },
+        { kind: 'all' as const, options: fonts(list.all) },
+        { kind: 'rows' as const, options: installed },
       ].filter((group) => group.options.length > 0);
     }
     const typed = typedFont(text, list, canDraw);
     const use: Option[] = typed.kind === 'search' ? [{ kind: 'use', family: text }] : [];
-    return [{ label: null, options: [...fonts(matchFonts(list, text)), ...use, ...installed] }];
+    return [{ kind: 'rows', options: [...fonts(matchFonts(list, text)), ...use, ...installed] }];
   }, [offer, filtering, text]);
   const options = groups.flatMap((group) => group.options);
   // Rows by key, so a list that is read again keeps the highlight on the same row.
@@ -394,7 +393,7 @@ export function FontField({
           autoComplete="off"
           spellCheck={false}
           data-mixed={mixed ? 'true' : undefined}
-          placeholder={mixed ? 'mixed' : undefined}
+          placeholder={mixed ? t('field.mixed') : undefined}
           value={draft}
           disabled={disabled}
           size={8}
@@ -415,8 +414,8 @@ export function FontField({
           ref={trigger}
           type="button"
           tabIndex={-1}
-          aria-label="Show fonts"
-          title="Show fonts"
+          aria-label={t('font.show')}
+          title={t('font.show')}
           aria-expanded={open}
           aria-controls={`${id}-list`}
           data-testid="font-list-button"
@@ -472,16 +471,16 @@ export function FontField({
               boxShadow: '0 4px 12px var(--vs-shadow, rgba(0, 0, 0, 0.2))',
             }}
           >
-            <div role="listbox" id={`${id}-list`} aria-label="Fonts">
+            <div role="listbox" id={`${id}-list`} aria-label={t('font.list')}>
               {groups.map((group) => (
                 <div
-                  key={group.label ?? 'rows'}
-                  role={group.label === null ? 'presentation' : 'group'}
-                  aria-label={group.label ?? undefined}
+                  key={group.kind}
+                  role={group.kind === 'rows' ? 'presentation' : 'group'}
+                  aria-label={group.kind === 'rows' ? undefined : t(`font.${group.kind}`)}
                 >
-                  {group.label !== null && (
+                  {group.kind !== 'rows' && (
                     <div aria-hidden="true" style={{ padding: '4px 8px', opacity: 0.7 }}>
-                      {group.label}
+                      {t(`font.${group.kind}`)}
                     </div>
                   )}
                   {group.options.map((option) => {
@@ -520,7 +519,7 @@ export function FontField({
               data-testid="font-note"
               style={{ margin: 0, padding: note === null ? 0 : '4px 8px' }}
             >
-              {note === null ? '' : NOTES[note]}
+              {note === null ? '' : t(`font.${note}`)}
             </p>
           </div>
         )}
@@ -530,8 +529,9 @@ export function FontField({
 }
 
 function OptionText({ option }: { option: Option }) {
-  if (option.kind === 'use') return <span>Use &quot;{option.family}&quot;</span>;
-  if (option.kind === 'installed') return <span>Show all installed fonts</span>;
+  const t = useMessages();
+  if (option.kind === 'use') return <span>{t('font.use', { family: option.family })}</span>;
+  if (option.kind === 'installed') return <span>{t('font.installed')}</span>;
   const { family, missing } = option.entry;
   return (
     <>
@@ -539,7 +539,7 @@ function OptionText({ option }: { option: Option }) {
         {family}
       </span>
       {missing ? (
-        <span style={{ opacity: 0.7, fontWeight: 400 }}>Missing</span>
+        <span style={{ opacity: 0.7, fontWeight: 400 }}>{t('font.missing')}</span>
       ) : (
         <span
           aria-hidden="true"
@@ -549,7 +549,7 @@ function OptionText({ option }: { option: Option }) {
             fontWeight: 400,
           }}
         >
-          Aa가
+          {FONT_SAMPLE}
         </span>
       )}
     </>

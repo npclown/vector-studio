@@ -28,6 +28,8 @@ import {
   wordsAround,
 } from './find-model.js';
 import { Icon } from './icons.js';
+import { useMessages, useMessageTable } from './locale.js';
+import type { Messages } from './messages.js';
 
 /** Props of `FindReplace`. */
 export type FindReplaceProps = Readonly<{
@@ -36,7 +38,7 @@ export type FindReplaceProps = Readonly<{
 }>;
 
 /** What the last replacement said, shown while the document is the one it left (V154-U6). */
-type Notice = Readonly<{ text: string; document: DocumentV8 }>;
+type Notice = Readonly<{ text: (messages: Messages) => string; document: DocumentV8 }>;
 
 const NO_NOTICE: Notice | null = null;
 
@@ -48,6 +50,8 @@ const NO_NOTICE: Notice | null = null;
 export function FindReplace({ onClose }: FindReplaceProps) {
   const editor = useEditor();
   const page = useActivePage();
+  const t = useMessages();
+  const messages = useMessageTable();
   const document = useEditorSelector((snapshot) => snapshot.document);
   const keymap = useEditorSelector((snapshot) => snapshot.keymap);
   const [find, setFind] = useState('');
@@ -77,7 +81,8 @@ export function FindReplace({ onClose }: FindReplaceProps) {
     setLast(0);
     setNotice(null);
   };
-  const say = (text: string) => setNotice({ text, document: editor.getSnapshot().document });
+  const say = (text: Notice['text']) =>
+    setNotice({ text, document: editor.getSnapshot().document });
 
   const goTo = (list: readonly TextMatch[], to: number) => {
     const match = list[to];
@@ -113,7 +118,7 @@ export function FindReplace({ onClose }: FindReplaceProps) {
       ...(match === null ? {} : { match }),
     });
     if (!result.ok) {
-      say(`${result.code} ${result.path ?? ''}`.trimEnd());
+      say(() => `${result.code} ${result.path ?? ''}`.trimEnd());
       return false;
     }
     const after = editor.getSnapshot().document;
@@ -132,13 +137,13 @@ export function FindReplace({ onClose }: FindReplaceProps) {
     const next = matchBehind(list, match, left);
     if (next >= 0) return goTo(left, next);
     forget();
-    say(endText(left.length));
+    say((words) => endText(left.length, words));
   };
   const replaceAll = () => {
     const list = latest();
     if (firstReplaceable(list) < 0 || !replace(null)) return;
     forget();
-    say(replacedText(list, replacement));
+    say((words) => replacedText(list, replacement, words));
   };
 
   const typed = (set: (value: string) => void) => (event: ChangeEvent<HTMLInputElement>) => {
@@ -198,13 +203,13 @@ export function FindReplace({ onClose }: FindReplaceProps) {
     if (event.detail > 0 && !isField(event.target)) field.current?.focus();
   };
 
-  const status = notice?.text ?? countText(find, matches.length, index);
+  const status = notice?.text(messages) ?? countText(find, matches.length, index, messages);
   const around = shown === null ? null : wordsAround(shown);
   return (
     <div
       className="vs-find"
       role="search"
-      aria-label="Find and replace"
+      aria-label={t('find.title')}
       data-testid="find-replace"
       onKeyDown={onKeyDown}
       onPointerDown={() => (pointer.current = true)}
@@ -216,8 +221,8 @@ export function FindReplace({ onClose }: FindReplaceProps) {
           ref={field}
           type="text"
           data-testid="find-text"
-          aria-label="Find"
-          placeholder="Find"
+          aria-label={t('find.find')}
+          placeholder={t('find.find')}
           autoComplete="off"
           spellCheck={false}
           value={find}
@@ -229,8 +234,8 @@ export function FindReplace({ onClose }: FindReplaceProps) {
         <button
           type="button"
           data-testid="find-previous"
-          aria-label="Previous match"
-          title="Previous match (Shift+Enter)"
+          aria-label={t('find.previous')}
+          title={`${t('find.previous')} (Shift+Enter)`}
           aria-disabled={matches.length === 0}
           onClick={() => step(-1)}
         >
@@ -239,8 +244,8 @@ export function FindReplace({ onClose }: FindReplaceProps) {
         <button
           type="button"
           data-testid="find-next"
-          aria-label="Next match"
-          title="Next match (Enter)"
+          aria-label={t('find.next')}
+          title={`${t('find.next')} (Enter)`}
           aria-disabled={matches.length === 0}
           onClick={() => step(1)}
         >
@@ -249,8 +254,8 @@ export function FindReplace({ onClose }: FindReplaceProps) {
         <button
           type="button"
           data-testid="find-close"
-          aria-label="Close"
-          title="Close (Esc)"
+          aria-label={t('find.close')}
+          title={`${t('find.close')} (Esc)`}
           onClick={(event) => {
             // The host moves the focus; the panel's own press rule would take it back.
             event.stopPropagation();
@@ -264,8 +269,8 @@ export function FindReplace({ onClose }: FindReplaceProps) {
         <input
           type="text"
           data-testid="find-replacement"
-          aria-label="Replace with"
-          placeholder="Replace with"
+          aria-label={t('find.replaceWith')}
+          placeholder={t('find.replaceWith')}
           autoComplete="off"
           spellCheck={false}
           value={replacement}
@@ -280,7 +285,7 @@ export function FindReplace({ onClose }: FindReplaceProps) {
           aria-disabled={!canReplace}
           onClick={() => canReplace && replaceOne()}
         >
-          Replace
+          {t('find.replace')}
         </button>
         <button
           type="button"
@@ -288,7 +293,7 @@ export function FindReplace({ onClose }: FindReplaceProps) {
           aria-disabled={!canReplaceAll}
           onClick={replaceAll}
         >
-          Replace all
+          {t('find.replaceAll')}
         </button>
       </div>
       <div className="vs-find-row">
@@ -302,11 +307,11 @@ export function FindReplace({ onClose }: FindReplaceProps) {
               forget();
             }}
           />
-          Match case
+          {t('find.matchCase')}
         </label>
         <select
           data-testid="find-where"
-          aria-label="Where"
+          aria-label={t('find.where')}
           value={everywhere ? 'all' : 'page'}
           onChange={(event) => {
             setEverywhere(event.target.value === 'all');
@@ -314,8 +319,8 @@ export function FindReplace({ onClose }: FindReplaceProps) {
             if (pointer.current) field.current?.focus();
           }}
         >
-          <option value="page">This page</option>
-          <option value="all">All pages</option>
+          <option value="page">{t('find.thisPage')}</option>
+          <option value="all">{t('find.allPages')}</option>
         </select>
       </div>
       {/* Always there, so that a screen reader says the text when it comes. */}
@@ -330,8 +335,8 @@ export function FindReplace({ onClose }: FindReplaceProps) {
             <mark>{around.match}</mark>
             {around.after}
           </span>
-          {matchMarks(shown).map((mark) => (
-            <span key={mark} className="vs-find-mark">
+          {matchMarks(shown, messages).map((mark, at) => (
+            <span key={at} className="vs-find-mark">
               {mark}
             </span>
           ))}

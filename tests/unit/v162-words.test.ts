@@ -12,6 +12,7 @@ import {
   type Editor,
 } from '../../packages/editor-core/src/index.js';
 import type { NodeV8 } from '@vector-studio/model';
+import type { TextMatch } from '@vector-studio/react';
 import { booleanNotice, booleanSign } from '../../packages/ui/src/boolean-model.js';
 import {
   commandEntries,
@@ -32,6 +33,7 @@ import {
 } from '../../packages/ui/src/editor-toolbar-model.js';
 import { ZoomMenuItems } from '../../packages/ui/src/editor-toolbar.js';
 import { Choice, TextField } from '../../packages/ui/src/fields.js';
+import { countText, endText, matchMarks, replacedText } from '../../packages/ui/src/find-model.js';
 import {
   AppearancePanel,
   CanvasContextMenu,
@@ -41,10 +43,12 @@ import {
   EN_MESSAGES,
   EditorProvider,
   EditorToolbar,
+  FindReplace,
   KO_MESSAGES,
   LOCALES,
   LayerTree,
   PageList,
+  PropertyPanel,
   ShortcutList,
   StylesPanel,
   ToolbarPrimaryRow,
@@ -78,7 +82,7 @@ import {
   tablesOfDocument,
   typographyText,
 } from '../../packages/ui/src/styles-model.js';
-import { PANEL_CASES } from '../support/v62-panel-cases.js';
+import { PANEL_CASES, shown } from '../support/v62-panel-cases.js';
 import { autoLayout, ok } from '../support/v78-layout-documents.js';
 import { editorOn } from '../support/v122-nested.js';
 import { base } from '../support/v122-properties.js';
@@ -117,6 +121,11 @@ const CONVERTED = [
   'editor-toolbar-model.ts',
   'editor-toolbar.tsx',
   'fields.tsx',
+  'find-model.ts',
+  'find-replace.tsx',
+  'font-access.ts',
+  'font-field.tsx',
+  'font-model.ts',
   'icons.tsx',
   'import-model.ts',
   'label-drag.tsx',
@@ -129,6 +138,7 @@ const CONVERTED = [
   'shortcut-list.tsx',
   'shortcut-model.ts',
   'spacing-field.tsx',
+  'spacing-units.ts',
   'toolbar-model.ts',
   'toolbar.tsx',
 ];
@@ -268,6 +278,7 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
     ['the component list', ComponentList],
     ['the shortcut list', ShortcutList as ComponentType],
     ['the command search', () => createElement(CommandSearch, { onRun: () => undefined })],
+    ['the find panel', () => createElement(FindReplace, { onClose: () => undefined })],
     ['the canvas menu', () => createElement(CanvasContextMenu, { at: PRESS, onClose: () => {} })],
   ];
   const selections = [['button'], ['chips'], ['chipL'], ['one'], ['label'], ['button', 'star'], []];
@@ -502,6 +513,107 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
       }
     }
     expect(heard(twoFills)).toEqual(expect.arrayContaining(['채우기', '채우기 2', '혼합 모드']));
+  });
+
+  /** The Text section of the panel, whose other sections are L4's. */
+  const textSection = (editor: Editor, messages: Messages = EN_MESSAGES) => {
+    const html = drawn(editor, createElement(PropertyPanel), messages);
+    const start = html.indexOf(`<legend>${messages['textPanel.title']}</legend>`);
+    expect(start).toBeGreaterThan(0);
+    return html.slice(start, html.indexOf('</fieldset>', start));
+  };
+  // V162-L3: font families and weights keep their names. The variable button of the size is L4's.
+  const KEPT =
+    /\bInter\b|\b(?:Thin|(?:Extra )?[Ll]ight|Regular|Medium|Semibold|(?:Extra )?[Bb]old|Black) [1-9]00\b|^Font size variable$/gu;
+
+  it('in the Text section, for one text, several and one not yet made', () => {
+    const RED = { r: 1, g: 0, b: 0, a: 1 };
+    const run = { text: '123', family: 'Inter', size: 16, color: RED };
+    const text = (target: Editor, more: object = {}, props: object = { align: 'left' }) => {
+      const frame = { x: 0, y: 0, width: 60, height: 40 };
+      const ids = ok(target, { type: 'createText', frame, runs: [{ ...run, ...more }] });
+      ok(target, { type: 'setTextProps', id: ids[0]!, ...props } as unknown as Command);
+      return ids;
+    };
+    const stop = (offset: number) => ({ offset, color: RED });
+    const gradient = {
+      ...{ kind: 'linear', stops: [stop(0), stop(1)], spread: 'pad' },
+      transform: [1, 0, 0, 1, 0, 0],
+    };
+    const cases: Readonly<Record<string, () => Editor>> = {
+      one: () => shown((target) => text(target)),
+      'a link in a box of a fixed size': () =>
+        shown((target) =>
+          text(
+            target,
+            { link: 'https://1.2/', underline: true },
+            { sizing: 'fixed', truncate: true, align: 'justify', lineHeightPx: 20 },
+          ),
+        ),
+      'a gradient': () => shown((target) => text(target, { color: gradient })),
+      several: () =>
+        shown((target) => [
+          ...text(target),
+          ...text(target, { size: 20, case: 'upper', color: gradient }, { align: 'right' }),
+        ]),
+      'one not yet made': () => {
+        const target = shown(() => []);
+        ok(target, { type: 'setTool', tool: 'text' });
+        const point = { x: 5, y: 5 };
+        const modifiers = { shift: false, alt: false, ctrl: false, meta: false };
+        for (const kind of ['pointerdown', 'pointerup'] as const) {
+          target.execute({ type: 'input', event: { kind, point, modifiers } });
+        }
+        expect(target.getSnapshot().textEdit?.pending).not.toBeNull();
+        return target;
+      },
+    };
+    for (const [name, make] of Object.entries(cases)) {
+      const editor = make();
+      const words = heard(textSection(editor, MARKED)).map((word) =>
+        word
+          .replace(HEX, '')
+          .replace(/https:\/\/\S*/gu, '')
+          .replace(KEPT, ''),
+      );
+      expect(words.length, name).toBeGreaterThan(5);
+      expect(
+        words.filter((word) => latinWords(word).length > 0),
+        name,
+      ).toEqual([]);
+      expect(structure(textSection(editor, KO_MESSAGES)), name).toEqual(
+        structure(textSection(editor)),
+      );
+    }
+    // The letters on the buttons are signs, not the first letters of the words.
+    const korean = textSection(cases['one']!(), KO_MESSAGES);
+    expect(korean).toMatch(/aria-label="굵게"[^>]*>B</u);
+    expect(korean).toMatch(/aria-label="취소선"[^>]*>S</u);
+  });
+
+  it('in the lines of the find panel', () => {
+    const match = (text: string, blocked: 'locked' | 'variable' | null = null) =>
+      ({ text, start: 0, end: 1, hidden: true, blocked }) as TextMatch;
+    const free = [match('1'), match('2')];
+    const held = [match('3', 'locked'), match('4', 'variable')];
+    const lines = (messages: Messages) => [
+      ...[0, 1, 2].map((count) => countText('1', count, -1, messages)),
+      countText('1', 7, 2, messages),
+      ...[0, 1, 2].map((left) => endText(left, messages)),
+      ...[free, free.slice(1), [...free, ...held], held].map((list) =>
+        replacedText(list, '5', messages),
+      ),
+      ...held.flatMap((one) => matchMarks(one, messages)),
+    ];
+    for (const line of lines(MARKED)) {
+      expect(line).toContain(MARK);
+      expect(latinWords(line)).toEqual([]);
+    }
+    for (const line of lines(KO_MESSAGES)) expect(line).toMatch(/[가-힣]/u);
+    expect(countText('1', 7, 2, KO_MESSAGES)).toBe('7개 중 3번째');
+    expect(replacedText([...free, ...held], '5', KO_MESSAGES)).toBe(
+      '2개를 바꿨습니다. 2개는 잠겼거나 변수에서 온 텍스트라 바꾸지 않았습니다',
+    );
   });
 
   it('in the styles, the colours of a selection and the colour picker', () => {

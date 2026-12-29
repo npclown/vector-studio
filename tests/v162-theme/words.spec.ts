@@ -10,12 +10,13 @@ const SOURCE = `
 import { raiseImageNotice } from '@vector-studio/react';
 import {
   AppearancePanel, CanvasContextMenu, CommandSearch, ComponentList, EditorProvider, EditorToolbar,
-  LayerTree, PageList, ShortcutList, StylesPanel, UiLocaleProvider, useMessages,
+  FindReplace, LayerTree, PageList, ShortcutList, StylesPanel, UiLocaleProvider, useMessages,
 } from '@vector-studio/ui';
+import { createTextDom } from ${JSON.stringify(path.resolve('packages/text-dom/src/index.ts'))};
 import { createElement as h, memo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createEditor } from ${JSON.stringify(path.resolve('packages/editor-core/src/index.ts'))};
-const editor = createEditor();
+const editor = createEditor({ textLayout: createTextDom({ document }) });
 const box = { type: 'createShape', frame: { x: 0, y: 0, width: 10, height: 10 } };
 const { ids } = editor.execute({ ...box, shape: { kind: 'polygon', sides: 5 } });
 const [component] = editor.execute({ type: 'createSymbol', ids }).ids;
@@ -25,6 +26,15 @@ const execute = editor.execute;
 window.selectShape = () => execute.call(editor, { type: 'setSelection', ids });
 // From here every command is refused with a sentence.
 editor.execute = () => ({ ok: false, code: 'editor.symbol-cycle' });
+window.setText = () => {
+  editor.execute = execute;
+  const style = { family: 'Arial', size: 16, letterSpacing: 0, lineHeight: 1.2 };
+  editor.execute({ type: 'createTextStyle', name: '2', style });
+  const run = { text: 'ab', family: 'Arial', size: 16, color: { r: 1, g: 0, b: 0, a: 1 } };
+  const frame = { x: 0, y: 50, width: 60, height: 20 };
+  const made = editor.execute({ type: 'createText', frame, runs: [run, { ...run, text: ' ab', family: 'No such font' }] });
+  if (!made.ok) throw new Error(made.code + ' ' + made.path);
+};
 window.raiseNotice = () => raiseImageNotice(editor, ['1.txt']);
 window.seen = [];
 const Probe = memo(() => { window.seen.push(useMessages()('tool.select')); return null; });
@@ -33,6 +43,11 @@ function CanvasMenu() {
   const [at, setAt] = useState(null);
   window.openMenu = () => setAt({ left: 0, top: 0, point: { x: 0, y: 0 } });
   return h(CanvasContextMenu, { at, onClose: () => setAt(null) });
+}
+function FindPanel() {
+  const [open, setOpen] = useState(false);
+  window.openFind = () => setOpen(true);
+  return open ? h(FindReplace, { onClose: () => setOpen(false) }) : null;
 }
 function Host() {
   const [{ locale, own }, setWords] = useState({ locale: 'en' });
@@ -43,7 +58,7 @@ function Host() {
     h(UiLocaleProvider, { locale, messages }, probe, h(EditorToolbar), h(PageList),
       h(LayerTree, { search: true, rowMenu: true }), h(ComponentList), h(CanvasMenu),
       h(ShortcutList), h(CommandSearch, { onRun: () => undefined }),
-      h(AppearancePanel, { layout: 'section' }), h(StylesPanel)));
+      h(AppearancePanel, { layout: 'section' }), h(StylesPanel), h(FindPanel)));
 }
 createRoot(document.getElementById('root')).render(h(Host));
 `;
@@ -53,6 +68,8 @@ type Scope = {
   seen: string[];
   raiseNotice: () => void;
   openMenu: () => void;
+  openFind: () => void;
+  setText: () => void;
   selectShape: () => void;
   setWords: (words: Words) => void;
 };
@@ -229,6 +246,52 @@ test('V162-L2 the appearance sections, the colour picker and the styles follow t
   await expect(menu).toContainText('Create style');
   await expect(menu.getByTestId('fill-option-1')).toContainText('1');
   await expect(refusal).toHaveText('A component cannot contain itself.');
+});
+
+test('V162-L2 the list of fonts and the find panel follow the language', async ({ page }) => {
+  await page.goto('about:blank');
+  await page.setContent('<div id="root"></div>');
+  await page.addScriptTag({ content: script });
+  await page.evaluate(() => (window as unknown as Scope).setText());
+  await page.getByRole('button', { name: 'Edit text style 1' }).click();
+  await page.getByRole('button', { name: 'Show fonts' }).click();
+  const fonts = page.getByTestId('font-list');
+  const used = fonts.getByRole('group').first();
+  await expect(fonts.getByRole('listbox')).toHaveAccessibleName('Fonts');
+  await expect(used).toHaveAccessibleName('In this document');
+  await setWords(page, { locale: 'ko' });
+  await expect(fonts.getByRole('listbox')).toHaveAccessibleName('글꼴 목록');
+  await expect(used).toHaveAccessibleName('이 문서에서 사용');
+  await expect(used).toContainText('Arial');
+  await expect(used.locator('[data-family="No such font"]')).toContainText('사용할 수 없음');
+  // The highlighted row stays when the words change, since a row is not known by them.
+  await page.keyboard.press('ArrowDown');
+  const active = fonts.locator('[data-active]');
+  const index = await active.getAttribute('data-index');
+  await setWords(page, { locale: 'en' });
+  await expect(fonts).toContainText('All fonts');
+  await expect(active).toHaveAttribute('data-index', index!);
+  // Part of a listed name offers itself too.
+  await page.keyboard.type('Aria');
+  await expect(fonts.getByTestId('font-use')).toHaveText('Use "Aria"');
+  await setWords(page, { locale: 'ko' });
+  await expect(fonts.getByTestId('font-use')).toHaveText('“Aria” 사용');
+  await page.keyboard.press('Escape');
+
+  await page.evaluate(() => (window as unknown as Scope).openFind());
+  const status = page.getByTestId('find-status');
+  await expect(page.getByTestId('find-replace')).toHaveAccessibleName('찾기 및 바꾸기');
+  await page.getByTestId('find-text').fill('ab');
+  await expect(status).toHaveText('일치 항목 2개');
+  await page.getByTestId('find-next').click();
+  await expect(status).toHaveText('2개 중 1번째');
+  await page.getByTestId('find-replacement').fill('c');
+  await page.getByTestId('find-replace-all').click();
+  // What a replacement said is written again in the other language.
+  await expect(status).toHaveText('2개를 바꿨습니다');
+  await setWords(page, { locale: 'en' });
+  await expect(status).toHaveText('Replaced 2 matches');
+  await expect(page.getByTestId('find-text')).toHaveAttribute('placeholder', 'Find');
 });
 
 for (const layout of ['studio', 'legacy'] as const) {

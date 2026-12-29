@@ -253,3 +253,36 @@ The red line in the status bar and the shape without its fill are this container
 ### Review
 
 Independent review of the diff at dba7e298: READY WITH FOLLOW-UPS, no blocking finding. The reviewer compared the English markup with the base by an own script (equal). Applied: the names of the buttons that move a row ("위로 이동: 채우기 2", which had read as moving above it), "모드 삭제", the three names the source test did not look at, five menus instead of three in the contract's record, more terms there, and the exact reach of the styles panel in the guide. The unit test of the words was run again after these edits; no review after them.
+
+## L6 (the Text section, the font list and the find panel), cloud, 2026-12-30 KST
+
+Linux container, no GPU, Node 24.24.0, headless Chromium of Playwright, no geometry WASM built. "The base" is main 1524bbac in a second work tree; the branch also holds L5 (#811).
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| Without a provider, the markup of `PropertyPanel`, `PropertySections`, `StylesPanel` and `FindReplace` for the selections of V-62 and seven text selections (a link in a truncated box, a gradient, three letter cases, two different texts, a text not yet made): base against branch | A01 | equal but for React's own empty comments between two texts, which nobody sees. A temporary test, removed |
+| `tests/unit/v162-words.test.ts` | A02 | passed: the six files `font-*`, `find-*` and `spacing-units.ts` are in the source list; the Text section for five selections, the find panel and its lines have no bare word, and the section keeps its test IDs and values in Korean |
+| `pnpm exec vitest run` | A01 | 12,573 passed, 20 skipped, 0 failed. The test files changed are V-162's own two |
+| `tests/v162-theme/words.spec.ts` | V162-L2 | 7 passed: an open font list, its highlighted row, the find panel and what a replacement said follow the language |
+| Next-host suites, one headless project: v39, v62, v69, v70, v77, v85, v99, v112, v115, v146, v152, v154, v161, v164, m6b | A01 | 172 passed, 3 skipped, 0 failed |
+| The whole of `v162-theme` | A01 | 73 passed, 3 failed: the three tests of the WebGPU guide, which fail on the base in this container too |
+| The studio with `?lang=ko` at 1280 x 720 and 1920 x 1080: a text in a box of a fixed size, truncated, justified, with a link; the open font list; the find panel | A03, informative | no text or chosen option of these is cut |
+| `format:check`, `lint` (of `packages/ui` and the changed tests; CI runs all), `typecheck`, `check:boundaries`, `build` | - | passed |
+| `git diff --name-only` against main | A07 | no file of `contracts`, `editor-core`, `model`, `persistence-idb` or a renderer; no `package.json` and no lock file |
+| Main PC, headed Chrome and Edge | A01, V162-L2 | requested in the pull request |
+
+![The studio opened with ?lang=ko and a text selected: the Text section is Korean](l6-korean-text.png)
+
+![The studio opened with ?lang=ko: the font list and the find panel are Korean](l6-korean-fonts-find.png)
+
+The red line in the status bar and the text that is not drawn are this container's: it has no geometry kernel.
+
+### Limits
+
+- The name of the font size's variable button and of its chip stay English until L4, which changes the type that all variable buttons share. `property-panel.tsx` joins the source list, and `PropertyPanel` the render test, with the later of L4 and L6.
+- What `font.installed`, `font.blocked` and `font.failed` say was not seen in a browser: a headless browser does not ask for the permission. The catalogue test covers their words.
+- The Korean wording was not read by a second Korean reader; the user reads it after L7.
+
+### Review
+
+Independent review of the diff at 8eab9283: READY WITH FOLLOW-UPS, five small notes, no blocking finding. The reviewer compared the English markup with the base by an own script (equal). Applied: clearer Korean for a missing font, "Replace with", "From a variable" and "Title Case", a check of the word of a missing font, the exception in the guide and more terms in the contract's record. The tests of the words, the Korean screen and v69 and v154 were run again after these edits; no review after them.

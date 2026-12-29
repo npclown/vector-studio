@@ -1,4 +1,5 @@
 import type { TextMatch } from '@vector-studio/react';
+import { EN_MESSAGES, translateWith, type Messages } from './messages.js';
 
 // V-154 contract (docs/plans/viz-v154-find-replace-text-contract.md), section 4: the pure side of
 // the find and replace panel, over the matches of the `findText` query.
@@ -55,26 +56,43 @@ export function matchBehind(
   );
 }
 
-const counted = (count: number) => `${count} ${count === 1 ? 'match' : 'matches'}`;
-
 /** V154-U2: the status line without a result to show. */
-export function countText(find: string, count: number, index: number): string {
+export function countText(
+  find: string,
+  count: number,
+  index: number,
+  messages: Messages = EN_MESSAGES,
+): string {
+  const t = translateWith(messages);
   if (find === '') return '';
-  if (count === 0) return 'No matches';
-  return index < 0 ? counted(count) : `${index + 1} of ${count}`;
+  if (count === 0) return t('find.none');
+  if (index >= 0) return t('find.place', { n: index + 1, count });
+  return t(count === 1 ? 'find.count.one' : 'find.count.other', { count });
 }
 
 /** V154-U5: the status line when no match is left behind the new words. */
-export const endText = (left: number): string =>
-  left === 0 ? 'Reached the end' : `Reached the end, ${counted(left)} left`;
+export const endText = (left: number, messages: Messages = EN_MESSAGES): string =>
+  translateWith(messages)(
+    left === 0 ? 'find.end' : left === 1 ? 'find.endLeft.one' : 'find.endLeft.other',
+    { count: left },
+  );
 
 /** V154-U6: the status line after "Replace all" with the words `replacement`. */
-export function replacedText(matches: readonly TextMatch[], replacement: string): string {
+export function replacedText(
+  matches: readonly TextMatch[],
+  replacement: string,
+  messages: Messages = EN_MESSAGES,
+): string {
+  const t = translateWith(messages);
   const free = matches.filter(({ blocked }) => blocked === null);
   const changed = free.filter(({ text, start, end }) => text.slice(start, end) !== replacement);
   const left = matches.length - free.length;
-  const done = changed.length === 0 ? 'Nothing to change' : `Replaced ${counted(changed.length)}`;
-  return left === 0 ? done : `${done}, ${left} not replaced: locked or from a variable`;
+  const count = changed.length;
+  const done =
+    count === 0
+      ? t('find.unchanged')
+      : t(count === 1 ? 'find.replaced.one' : 'find.replaced.other', { count });
+  return left === 0 ? done : t('find.notReplaced', { done, count: left });
 }
 
 /** The most characters of the text shown on each side of a match (V154-U4). */
@@ -98,9 +116,13 @@ export function wordsAround({ text, start, end }: TextMatch): Readonly<{
 }
 
 /** V154-U4: what the user should know about the match's layer. */
-export const matchMarks = ({ hidden, blocked }: TextMatch): readonly string[] => [
-  ...(hidden ? ['Hidden'] : []),
-  ...(blocked === 'locked' ? ['Locked'] : blocked === 'variable' ? ['From a variable'] : []),
+export const matchMarks = (
+  { hidden, blocked }: TextMatch,
+  messages: Messages = EN_MESSAGES,
+): readonly string[] => [
+  ...(hidden ? [messages['find.hidden']] : []),
+  ...(blocked === 'locked' ? [messages['find.locked']] : []),
+  ...(blocked === 'variable' ? [messages['find.fromVariable']] : []),
 ];
 
 /** V154-S2: the words of a field as the editor takes them: a pasted tab is a space. */
