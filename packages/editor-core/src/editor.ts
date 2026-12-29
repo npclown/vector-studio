@@ -34,6 +34,7 @@ import {
   pasteTargetOf,
 } from './clipboard.js';
 import { copiedStyle, type CopiedStyle } from './copy-style.js';
+import { OutlineSceneReader } from './outline-scene.js';
 import { buildExportScene, exportSceneToSvg, svgOmissions } from './export.js';
 import { isSvgText, svgToFragment, type SvgTextRun } from './svg-import.js';
 import { ExpansionCache, expansionFailure, modeChanges } from './expansion.js';
@@ -1072,6 +1073,10 @@ class EditorCore implements Editor {
   /** V-38 contract, V38-C3: the host's rulers and guides, and layout grids. */
   private rulersVisible = false;
   private layoutGridsVisible = true;
+  /** V-155 contract, V155-C1: the host's outline view and pixel grid. */
+  private outlineView = false;
+  private pixelGridVisible = true;
+  private readonly outlines: OutlineSceneReader;
   /** The entered container of the active page (M2 contract, section 5), or null. */
   private scope: string | null = null;
   /**
@@ -1190,6 +1195,8 @@ class EditorCore implements Editor {
    */
   readonly textLayouts: TextLayoutCache | null;
   private readonly layout: TextLayouter | undefined;
+  /** `layout`, but the truncated text in text edit mode whole, as the canvas draws it. */
+  private readonly canvasLayout: TextLayouter | undefined;
   /** E41-S6: whether the projector emits node effects (`EditorOptions.projectEffects`). */
   private readonly projectEffects: EffectProjection;
   /** V35-P4: whether the projector emits blend modes (`EditorOptions.projectBlend`). */
@@ -1291,6 +1298,24 @@ class EditorCore implements Editor {
         ? undefined
         : { layout, generation: () => cache.port.generation },
     );
+    // V115-T5: the canvas draws the edited truncated text whole.
+    this.canvasLayout =
+      cache === null
+        ? undefined
+        : (node) =>
+            // The node object itself: an instance's copy with other runs or sizes stays cut.
+            node.truncate === true &&
+            this.textEdit?.id === node.id &&
+            this.document.nodes[node.id] === node
+              ? cache.whole(node)
+              : cache.layout(node);
+    this.outlines = new OutlineSceneReader({
+      custom: (node) => this.extensions.geometry(node),
+      expansions: this.expansions,
+      results: this.booleans,
+      layout: this.canvasLayout,
+      generation: () => cache?.port.generation ?? 0,
+    });
     const style = checkTextStyle(options.textStyle ?? DEFAULT_TEXT_STYLE);
     if ('ok' in style)
       throw new Error(`createEditor: ${style.code} at /textStyle${style.path.slice(6)}`);
@@ -1969,6 +1994,26 @@ class EditorCore implements Editor {
         }
         return { ok: true, ids: [] };
       }
+      case 'setPixelGridVisible': {
+        if (typeof command.visible !== 'boolean') {
+          return failure('editor.invalid-command', '/visible');
+        }
+        if (command.visible !== this.pixelGridVisible) {
+          this.pixelGridVisible = command.visible;
+          this.refresh({ type: 'session', field: 'pixelGridVisible' });
+        }
+        return { ok: true, ids: [] };
+      }
+      case 'setOutlineView': {
+        if (typeof command.enabled !== 'boolean') {
+          return failure('editor.invalid-command', '/enabled');
+        }
+        if (command.enabled !== this.outlineView) {
+          this.outlineView = command.enabled;
+          this.refresh({ type: 'session', field: 'outlineView' });
+        }
+        return { ok: true, ids: [] };
+      }
       case 'setSnapping': {
         if (typeof command.enabled !== 'boolean') {
           return failure('editor.invalid-command', '/enabled');
@@ -2327,6 +2372,12 @@ class EditorCore implements Editor {
           return this.rulersVisible;
         case 'layoutGridsVisible':
           return this.layoutGridsVisible;
+        case 'outlineView':
+          return this.outlineView;
+        case 'pixelGridVisible':
+          return this.pixelGridVisible;
+        case 'outlineScene':
+          return this.outlines.read(this.document, this.activePage, this.textEdit?.id ?? null);
         case 'hasCopiedStyle':
           return this.copiedStyle !== null;
         case 'effectKinds':
@@ -2496,23 +2547,13 @@ class EditorCore implements Editor {
   }
 
   attachRenderer(renderer: RendererSceneSynchronization): () => void {
-    const cache = this.textLayouts;
     const projector = new SceneProjector(
       renderer,
       (node) => this.extensions.geometry(node),
       (event) => (this.reportTo ?? this.pending).push(event),
       this.expansions,
       // The editor's layout cache (M6c-Q2 (a)); without a port text projects nothing (M6c-P3).
-      // V115-T5: the canvas draws the edited truncated text whole.
-      cache === null
-        ? undefined
-        : (node) =>
-            // The node object itself: an instance's copy with other runs or sizes stays cut.
-            node.truncate === true &&
-            this.textEdit?.id === node.id &&
-            this.document.nodes[node.id] === node
-              ? cache.whole(node)
-              : cache.layout(node),
+      this.canvasLayout,
       this.projectEffects,
       this.projectBlend,
       this.projectImages,
@@ -5406,6 +5447,8 @@ class EditorCore implements Editor {
       snapping: this.snapping,
       rulersVisible: this.rulersVisible,
       layoutGridsVisible: this.layoutGridsVisible,
+      outlineView: this.outlineView,
+      pixelGridVisible: this.pixelGridVisible,
       hasCopiedStyle: this.copiedStyle !== null,
       scope: this.scope,
       pathEdit: this.pathEdit,

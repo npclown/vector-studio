@@ -1320,6 +1320,10 @@ export type SessionCommand =
   | Readonly<{ type: 'setRulersVisible'; visible: boolean }>
   /** Shows or hides layout grids, and with them snapping to grid lines (V38-C3, V38-N1). */
   | Readonly<{ type: 'setLayoutGridsVisible'; visible: boolean }>
+  /** Turns the host's outline view on or off (V-155 contract, V155-C2). */
+  | Readonly<{ type: 'setOutlineView'; enabled: boolean }>
+  /** Shows or hides the host's pixel grid (V155-C2). */
+  | Readonly<{ type: 'setPixelGridVisible'; visible: boolean }>
   /**
    * Enters a container (group, mask group or frame) of the active page, or leaves every scope
    * with null (M2 contract, section 5).
@@ -1559,6 +1563,10 @@ export type EditorSnapshot = Readonly<{
   rulersVisible: boolean;
   /** Whether layout grids show and snap (V38-C3, V38-N1); true by default. */
   layoutGridsVisible: boolean;
+  /** Whether the host shows the outline view (V-155 contract, V155-C1); false by default. */
+  outlineView: boolean;
+  /** Whether the host shows the pixel grid at high zoom (V155-C1); true by default. */
+  pixelGridVisible: boolean;
   /** Whether `copyStyle` has kept a style for `pasteStyle` (V-54 contract, V54-E3). */
   hasCopiedStyle: boolean;
   /** The entered container of the active page (M2 contract, section 5), or null. */
@@ -1606,6 +1614,14 @@ export type Query =
   /** V-38 contract, V38-C3. */
   | Readonly<{ type: 'rulersVisible' }>
   | Readonly<{ type: 'layoutGridsVisible' }>
+  /** V-155 contract, V155-C1. */
+  | Readonly<{ type: 'outlineView' }>
+  | Readonly<{ type: 'pixelGridVisible' }>
+  /**
+   * The outlines of every layer of the active page that shows (V155-S1 to S4). The same object is
+   * returned until the document, the page, a text layout or the text in edit mode changes.
+   */
+  | Readonly<{ type: 'outlineScene' }>
   /** Whether there is a copied style (V54-E3). */
   | Readonly<{ type: 'hasCopiedStyle' }>
   /** The entered container, or null. */
@@ -1825,6 +1841,20 @@ export type ExportScene = Readonly<{
   images?: Readonly<Record<string, ImageAsset>>;
 }>;
 
+/**
+ * One layer in the outline view (V-155 contract, V155-S1, S2): the path its fills cover, a line's
+ * bare segment, the box of a frame, component, set or instance, or the runs of a text. `id` is the
+ * node's, or the scene ID of its copy inside an instance; `transform` maps to page space.
+ */
+export type OutlineItem = Readonly<{ id: string; transform: SceneAffine }> &
+  (
+    | Readonly<{ kind: 'path'; geometry: ScenePathGeometry }>
+    | Readonly<{ kind: 'text'; lang: string; runs: readonly SceneTextRun[] }>
+  );
+
+/** The layers of a page as outlines, in paint order, back to front (V155-S1). */
+export type OutlineScene = Readonly<{ items: readonly OutlineItem[] }>;
+
 /** V72-G3: an effect that the SVG export leaves out; `id` is the export scene node's. */
 export type ExportOmission = Readonly<{ id: string; effect: 'backgroundBlur' }>;
 
@@ -1859,6 +1889,8 @@ export type QueryResult<Q extends Query> = Q extends { type: 'document' | 'commi
                                   | 'snapping'
                                   | 'rulersVisible'
                                   | 'layoutGridsVisible'
+                                  | 'outlineView'
+                                  | 'pixelGridVisible'
                                   | 'hasCopiedStyle';
                               }
                             ? boolean
@@ -1900,36 +1932,42 @@ export type QueryResult<Q extends Query> = Q extends { type: 'document' | 'commi
                                                                 ? readonly ExtensionSummary[]
                                                                 : Q extends { type: 'exportScene' }
                                                                   ? ExportScene | null
-                                                                  : Q extends { type: 'exportSvg' }
-                                                                    ? string | null
+                                                                  : Q extends {
+                                                                        type: 'outlineScene';
+                                                                      }
+                                                                    ? OutlineScene
                                                                     : Q extends {
-                                                                          type: 'exportSvgOmissions';
+                                                                          type: 'exportSvg';
                                                                         }
-                                                                      ? readonly ExportOmission[]
+                                                                      ? string | null
                                                                       : Q extends {
-                                                                            type:
-                                                                              | 'sampleColor'
-                                                                              | 'pickedColor';
+                                                                            type: 'exportSvgOmissions';
                                                                           }
-                                                                        ? Color | null
+                                                                        ? readonly ExportOmission[]
                                                                         : Q extends {
-                                                                              type: 'distances';
+                                                                              type:
+                                                                                | 'sampleColor'
+                                                                                | 'pickedColor';
                                                                             }
-                                                                          ? DistanceOverlay | null
+                                                                          ? Color | null
                                                                           : Q extends {
-                                                                                type: 'effectKinds';
+                                                                                type: 'distances';
                                                                               }
-                                                                            ? readonly Effect['kind'][]
+                                                                            ? DistanceOverlay | null
                                                                             : Q extends {
-                                                                                  type: 'instanceLayerAt';
+                                                                                  type: 'effectKinds';
                                                                                 }
-                                                                              ? string | null
+                                                                              ? readonly Effect['kind'][]
                                                                               : Q extends {
-                                                                                    type: 'instanceLayerCorners';
+                                                                                    type: 'instanceLayerAt';
                                                                                   }
-                                                                                ? | readonly PagePoint[]
-                                                                                  | null
-                                                                                : number;
+                                                                                ? string | null
+                                                                                : Q extends {
+                                                                                      type: 'instanceLayerCorners';
+                                                                                    }
+                                                                                  ? | readonly PagePoint[]
+                                                                                    | null
+                                                                                  : number;
 
 export type DocumentChangeCause =
   'command' | 'gesture-update' | 'gesture-commit' | 'gesture-cancel' | 'undo' | 'redo' | 'load';
@@ -1957,6 +1995,9 @@ export type EditorEvent =
         /** V-38 contract, V38-C3. */
         | 'rulersVisible'
         | 'layoutGridsVisible'
+        /** V-155 contract, V155-C1. */
+        | 'outlineView'
+        | 'pixelGridVisible'
         /** V-54 contract, V54-E3. */
         | 'hasCopiedStyle'
         | 'scope'

@@ -303,7 +303,7 @@ function composeImagePaint(
 }
 
 /** V67-S1: the mirror of a `width` by `height` box by `flip`, in the box's own axes. */
-function flipTransform(flip: ContentFlip, width: number, height: number): Matrix {
+export function flipTransform(flip: ContentFlip, width: number, height: number): Matrix {
   const x = flip.flipX === true;
   const y = flip.flipY === true;
   return [x ? -1 : 1, 0, 0, y ? -1 : 1, x ? width : 0, y ? height : 0];
