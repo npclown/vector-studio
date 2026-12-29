@@ -152,7 +152,15 @@ describe('M5-A09 persistence-idb boundary policy', () => {
     ]);
     const dir = path.join(root, 'packages/persistence-idb/src');
     const files = (await readdir(dir)).filter((file) => file.endsWith('.ts')).sort();
-    expect(files).toEqual(['autosave.ts', 'codes.ts', 'index.ts', 'store.ts']);
+    expect(files).toEqual([
+      'autosave.ts',
+      'codes.ts',
+      'index.ts',
+      'store.ts',
+      // V-158: named versions.
+      'version-layout.ts',
+      'versions.ts',
+    ]);
     const sources = await Promise.all(
       files.map(async (file) => ({
         path: path.join(dir, file),

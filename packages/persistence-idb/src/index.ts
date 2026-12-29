@@ -15,6 +15,25 @@ export {
   type WriteResult,
 } from './store.js';
 export {
+  openVersionStore,
+  type AddVersionResult,
+  type NewVersion,
+  type OpenVersionsResult,
+  type ReadVersionResult,
+  type SameVersionResult,
+  type VersionsResult,
+  type VersionStore,
+  type VersionStoreOptions,
+  type VersionTextResult,
+} from './versions.js';
+export {
+  MAX_VERSION_NAME_LENGTH,
+  MAX_VERSIONS,
+  type ClearOptions,
+  type TakenVersions,
+  type VersionInfo,
+} from './version-layout.js';
+export {
   createAutosave,
   DEFAULT_DELAY_MS,
   DEFAULT_MAX_WAIT_MS,

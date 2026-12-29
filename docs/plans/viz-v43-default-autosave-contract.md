@@ -49,6 +49,8 @@ Otherwise there is no prompt: not after a failed restore without an edit, and no
 
 A failed write keeps the known entry (an aborted transaction changes nothing). Two entries that are not strings count as equal. The skip without a transaction (M5 section 4.2) does not apply, since another tab may have written.
 
+*V-158 (2026-12-29, [contract](viz-v158-named-versions-contract.md), P6):* `clear` takes an optional argument that says what becomes of the file's named versions. It is looked at only when the comparison above lets the clear run; a clear it refuses (`persistence.version-newer`, `persistence.versions-changed`) changes nothing and keeps the known entry. The bench's wrapper of `clear` (`e26-bench.ts`) passes no argument, and the bench gives none.
+
 **V43-S2** `PERSISTENCE_ERROR_CODES` gains `'persistence.conflict'`, last.
 
 The session (`apps/next-host/src/m5-persistence.ts`) turns `detectConflicts` on, except in the bench, whose write measurements (E26, M9) keep the M5 path. It gains `unsaved(): boolean` (H2) and `overwrite(): Promise<void>` (H3; does nothing unless the status is a conflict).
