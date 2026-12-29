@@ -213,7 +213,7 @@ const NAMES = JSON.parse(readFileSync('tests/fixtures/v150-names.json', 'utf8'))
 >;
 
 /** The names that take 4 pixels to a step. */
-const SLOW = /line height|max lines|^sides$| count$/iu;
+const SLOW = /max lines|^sides$| count$/iu;
 
 for (const [setup, build] of Object.entries(SETUPS)) {
   test(`V150-A03 and A04 every name: ${setup}`, async ({ page }) => {

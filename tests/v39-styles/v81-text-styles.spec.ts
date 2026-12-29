@@ -150,13 +150,13 @@ test('V81-A9 a text style is created, applied, edited, detached and deleted', as
   await panel.getByTestId('text-style-1-edit').click();
   await step(() => field('weight').selectOption('700'));
   await step(() => field('italic').check());
-  await enter('letter spacing', '0.1');
-  await enter('line height', '2');
+  await enter('letter spacing', '10');
+  await enter('line height', '200');
   // Out of the field's range: refused, nothing changes.
-  await field('line height').fill('99');
+  await field('line height').fill('9900');
   await field('line height').press('Enter');
   await expect(field('line height')).toHaveAttribute('aria-invalid', 'true');
-  await field('line height').fill('2');
+  await field('line height').fill('200');
   await field('line height').press('Enter');
   await expect(field('line height')).toHaveAttribute('aria-invalid', 'false');
   const typography = {

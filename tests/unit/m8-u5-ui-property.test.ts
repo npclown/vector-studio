@@ -623,7 +623,7 @@ describe('M8-A11 markup: one node editable, several read-only (V-25: transform a
     expect(control(html, 'Font size')).toContain('value="16"');
     expect(control(html, 'Text align')).not.toContain('disabled');
     expect(control(html, 'Letter spacing')).toContain('value="0"');
-    expect(control(html, 'Line height')).toContain('value="1.2"');
+    expect(control(html, 'Line height')).toContain('value="120"');
     target.execute({ type: 'setTextSelection', anchor: 3, focus: 9 });
     html = markup(target, PropertySections);
     expect(control(html, 'Font size')).not.toContain('disabled');

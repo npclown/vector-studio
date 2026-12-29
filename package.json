@@ -95,6 +95,7 @@
     "test:v146-panel-layout": "playwright test --config playwright.v146-panel-layout.config.ts",
     "test:v149-colour-picker": "playwright test --config playwright.v149-colour-picker.config.ts",
     "test:v150-label-drag": "playwright test --config playwright.v150-label-drag.config.ts",
+    "test:v152-spacing-units": "playwright test --config playwright.v152-spacing-units.config.ts",
     "test:v131-shapes": "playwright test --config playwright.v131-shapes.config.ts",
     "test:v93-select-inner": "playwright test --config playwright.v93-select-inner.config.ts",
     "test:v94-shortcuts": "playwright test --config playwright.v94-shortcuts.config.ts",
