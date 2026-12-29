@@ -136,7 +136,7 @@ const CONVERTED = [
 /** What holds a word (V162-A02): L3's attributes, and the fields' and tables' names. */
 const WORDED = new Set([
   ...['aria-label', 'aria-description', 'aria-valuetext', 'title', 'placeholder', 'alt'],
-  ...['caption', 'names', 'label'],
+  ...['caption', 'names', 'label', 'heading', 'empty', 'legend'],
 ]);
 
 /** The bare words of a source file: JSX text and what is given to `WORDED`. */
