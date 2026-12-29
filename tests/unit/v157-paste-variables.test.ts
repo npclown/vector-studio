@@ -601,6 +601,21 @@ describe('V157-A06 the layers that a paste writes', () => {
       expect(shown(changed, 'i')).toEqual({ type, look, keys: [[], []], view: VIEW });
       expect(shown(changed, 'f')).toEqual({ type, look, keys: HELD, view: VIEW });
     });
+
+    it('bring what the instance itself is bound to, and nothing its frame does not take', () => {
+      const own = set('v', LD, { N: '0.5 0.25', On: 'yes no' });
+      const page: Page = {
+        s: symbol({}, { ...box(0, 0, 50, 50), bindings: { visible: { variable: 'vOn' } } }),
+        i: instance('s', {
+          ...{ ...box(0, 0, 50, 50), opacity: 0.5 },
+          bindings: { opacity: { variable: 'vN' } },
+        }),
+      };
+      const target = onto();
+      const [id] = paste(target, copied(own, page, 'i'));
+      expect(places(target, id!)).toEqual({ opacity: 0 });
+      expect(view(variablesOf(target))).toEqual([LD, 'N 0.5 0.25']);
+    });
   });
 
   it('a copied component and its instance use the same variables, and the instance its mode', () => {
@@ -637,8 +652,10 @@ describe('V157-A06 the layers that a paste writes', () => {
     // A style reference never names a variable, whatever its ID.
     const style = read(copied(from, { a: inked('vV'), b: inked('vV') }));
     style.nodes.b!.bindings = { fill: { style: 'vV' } };
-    const [, b] = paste(onto(), write(style));
-    expect(b).toBeDefined();
+    const other = onto();
+    const [, b] = paste(other, write(style));
+    expect(nodeOf(other, b!)).not.toHaveProperty('bindings');
+    expect(view(variablesOf(other))).toEqual([LD, 'V red blue']);
   });
 
   it('i: trusts the IDs in place, whatever was renamed, and compares after a load', () => {

@@ -1317,7 +1317,8 @@ type Prepared = Readonly<{
 
 /**
  * Resolves the instances of `fragment`, read from `source`, for `times` pastes into `document`, and
- * joins its images, styles and variables to the document's; the nodes of `leaving` go with the same command.
+ * joins its images, styles and variables to the document's; the nodes of `leaving` go with the
+ * same command.
  */
 function prepare(
   document: DocumentV8,
