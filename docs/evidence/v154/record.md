@@ -45,3 +45,7 @@ Three tests failed in both browsers, on both tries, each where it reads or paste
 **Owed:** these three headed at main on the unlocked PC. Until then A07 is not fully met; A06 is met.
 
 After that run main 2fb93ce9 (V-153 U1) was merged in. It added code beside this one's in `editor.ts` and `types.ts` and in three lists; both sides were kept. In the cloud the unit files of V-153 and V-154 and the lists of exports, chords and commands (433 tests), `test:v154-find-replace` (18), `format:check`, `lint`, `typecheck` and `pnpm build` passed after it. The headed run was not repeated.
+
+## CI
+
+At bb301c53 one unit test failed, "createMessageScheduler runs posted tasks in order on a MessageChannel message" of `m6b-u7-text-host.test.ts`, which this item does not touch; the other 11,782 passed. It gave the messages a fixed 20 ms. On a busy event loop the timer can fire first: a script outside the repository saw it 1 time in 200 with a busy loop and never in an idle one. The test now waits for the tasks and checks their order as before.
