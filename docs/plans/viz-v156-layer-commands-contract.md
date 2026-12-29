@@ -107,7 +107,7 @@ None of these is hard to undo, and nothing is stored. No format revision is take
 
 ## 7. Units
 
-One thread and one pull request each, in order (both add to the same fixed lists of actions, names and menu patterns). Each can be merged alone.
+One thread and one pull request each, in order (both add to the same fixed lists of actions, names and menu patterns). Each can be merged alone. U2 and the units of [V-157](viz-v157-paste-styles-across-files-contract.md) change the same paste code and are not built at the same time; whichever merges second writes the joint case of V-157, section 4.
 
 - **U1 quarter turns, resize to fit, go to main component** (`editor-core`, `react` exports, `ui`, `next-host` tests): C4 to C6; the actions `rotate90`, `fitFrame`, `goToMainComponent` with K1 to K3 for them, the chord `Mod+Alt+Shift+F` and its press in `tests/m2-next-host`; the four menu items and the `SUBMENUS` patterns; `host-api.md` and the M2 contract's lists; A04, A05, A07 and A09, with the new `test:v156-layer-commands`; one sentence for the three in [requirements.md](../requirements.md) beside the align and flip commands; the track row; then the relaunch of the studio and the hand check.
 - **U2 paste to replace** (the same packages): C1 to C3; the action `pasteReplace`, its name and search entry; the menu item, its pattern and its branch in `runItem`; `host-api.md` and the M2 contract's list; A01 to A03, A06, A08 and A09 for its own diff; the requirements sentence; the track row; then the relaunch and the hand check.
