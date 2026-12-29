@@ -6,11 +6,9 @@ import {
   layerReferences,
   moveDefinitionCommand,
   newReferenceCommand,
-  PROPERTY_TYPE_NAMES,
   PROPERTY_TYPES,
   propertyControls,
   propertyValueCommand,
-  REFERENCE_NAMES,
   referenceCommand,
   removeDefinitionCommand,
   renameDefinitionCommand,
@@ -19,6 +17,8 @@ import {
 } from './component-property-model.js';
 import { Captioned, Choice, FIELDS_STYLE, MENU_STYLE, Row, Section, TextField } from './fields.js';
 import { Icon } from './icons.js';
+import { useMessages, useMessageTable } from './locale.js';
+import { optionNames } from './messages.js';
 import {
   DROP_COLOR,
   DROP_LINE_PX,
@@ -91,6 +91,8 @@ function Definitions({
   component: NonNullable<ReturnType<typeof selectedComponent>>;
   run: Run;
 }>) {
+  const t = useMessages();
+  const types = optionNames(useMessageTable(), 'property.type', PROPERTY_TYPES);
   const properties = component.properties ?? [];
   const movable = properties.length > 1;
   const rows = useRef<HTMLDivElement | null>(null);
@@ -104,7 +106,7 @@ function Definitions({
     drop: (id, gap) => move(id, dropIndex(properties, id, gap)),
   });
   return (
-    <Section legend="Component">
+    <Section legend={t('panel.component')}>
       <div ref={rows} data-testid="component-property-list" style={LIST_STYLE}>
         {properties.map((property, index) => {
           const { marks, style } = dragMarks(drag.view, property.id, index, properties.length);
@@ -112,15 +114,15 @@ function Definitions({
             <div
               key={property.id}
               role="group"
-              aria-label={`Component property ${property.name}`}
+              aria-label={t('property.of', { name: property.name })}
               {...marks}
               style={{ ...(movable ? HANDLED_STYLE : DEFINITION_STYLE), ...style }}
             >
               {movable && (
                 <button
                   type="button"
-                  aria-label={`Move component property ${property.name}`}
-                  title="Drag to reorder, or press Alt+Up or Alt+Down"
+                  aria-label={t('property.move', { name: property.name })}
+                  title={t('property.moveTitle')}
                   style={HANDLE_STYLE}
                   onPointerDown={(event) => drag.onPointerDown(event, property.id)}
                   onKeyDown={(event) => {
@@ -137,8 +139,8 @@ function Definitions({
               )}
               <TextField
                 identity={`${component.id} ${property.id}`}
-                label={`Component property ${index + 1} name`}
-                caption="Name"
+                label={t('property.nameOf', { n: index + 1 })}
+                caption={t('field.name')}
                 value={property.name}
                 commit={(text) => {
                   const command = renameDefinitionCommand(document, component, property.id, text);
@@ -146,11 +148,11 @@ function Definitions({
                 }}
               />
               <span data-testid={`component-property-type-${index}`} style={TYPE_STYLE}>
-                {PROPERTY_TYPE_NAMES[property.type]}
+                {types[property.type]}
               </span>
               <button
                 type="button"
-                aria-label={`Remove component property ${property.name}`}
+                aria-label={t('property.remove', { name: property.name })}
                 onClick={() => void run(removeDefinitionCommand(component, property.id))}
               >
                 −
@@ -160,9 +162,9 @@ function Definitions({
         })}
       </div>
       <Row>
-        <Captioned caption="Add property">
+        <Captioned caption={t('property.add')}>
           <select
-            aria-label="Add property"
+            aria-label={t('property.add')}
             value=""
             style={MENU_STYLE}
             onChange={(event) => {
@@ -171,11 +173,11 @@ function Definitions({
             }}
           >
             <option value="" disabled>
-              Choose a type
+              {t('property.chooseType')}
             </option>
             {PROPERTY_TYPES.map((type) => (
               <option key={type} value={type}>
-                {PROPERTY_TYPE_NAMES[type]}
+                {types[type]}
               </option>
             ))}
           </select>
@@ -192,23 +194,24 @@ const optionOf = (property: string) => `id:${property}`;
 
 /** V122-U4: the properties that a selected layer of a component follows. */
 export function ReferencesSection({ document, selection, run }: Props) {
+  const t = useMessages();
   const found = layerReferences(document, selection);
   if (found === null) return null;
   const { layer, component, fields } = found;
   return (
-    <Section legend="Component properties">
+    <Section legend={t('panel.componentProperties')}>
       <Row>
         {fields.map(({ field, property, options }) => {
           const names: Record<string, string> = {
-            [NO_PROPERTY]: 'None',
+            [NO_PROPERTY]: t('field.none'),
             ...Object.fromEntries(options.map(({ id, name }) => [optionOf(id), name])),
-            [NEW_PROPERTY]: 'New property',
+            [NEW_PROPERTY]: t('property.new'),
           };
           return (
             <Choice
               key={field}
-              label={REFERENCE_NAMES[field]}
-              caption={REFERENCE_NAMES[field]}
+              label={t(`property.ref.${field}`)}
+              caption={t(`property.ref.${field}`)}
               value={property === null ? NO_PROPERTY : optionOf(property)}
               options={[NO_PROPERTY, ...options.map(({ id }) => optionOf(id)), NEW_PROPERTY]}
               names={names}
@@ -244,11 +247,12 @@ export function ValuesSection({
   layer?: string;
   run: Run;
 }) {
+  const t = useMessages();
   const controls = propertyControls(document, id, layer);
   if (controls.length === 0) return null;
   const nested = layer !== undefined;
   return (
-    <Section legend={nested ? 'Layer properties' : 'Properties'}>
+    <Section legend={t(nested ? 'panel.layerProperties' : 'panel.properties')}>
       {controls.map((control) => {
         const set = (value: Parameters<typeof propertyValueCommand>[3]) =>
           run(propertyValueCommand(id, layer, control.id, value));
@@ -257,17 +261,19 @@ export function ValuesSection({
             <ValueControl
               document={document}
               control={control}
-              label={`${nested ? 'Layer property' : 'Property'} ${control.name}`}
+              label={t(nested ? 'property.layerValue' : 'property.value', { name: control.name })}
               identity={`${id} ${layer ?? ''} ${control.id} ${control.set}`}
               set={set}
             />
             {control.set && (
               <button
                 type="button"
-                aria-label={`Reset ${nested ? 'layer property' : 'property'} ${control.name}`}
+                aria-label={t(nested ? 'property.layerReset' : 'property.reset', {
+                  name: control.name,
+                })}
                 onClick={() => void set(null)}
               >
-                Reset
+                {t('field.reset')}
               </button>
             )}
           </Row>
@@ -290,6 +296,7 @@ function ValueControl({
   identity: string;
   set: (value: string | boolean | { symbol: string }) => boolean;
 }) {
+  const t = useMessages();
   const activePage = useActivePage();
   const components = useMemo(() => componentRows(document, activePage), [document, activePage]);
   if (control.type === 'text') {
@@ -323,7 +330,7 @@ function ValueControl({
       label={label}
       caption={control.name}
       value={control.value}
-      none="None"
+      none={t('field.none')}
       options={components.map((row) => row.id)}
       names={Object.fromEntries(components.map((row) => [row.id, row.label]))}
       onChange={(symbol) => void set({ symbol })}

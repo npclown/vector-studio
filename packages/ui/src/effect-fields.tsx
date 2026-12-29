@@ -25,6 +25,8 @@ import {
   Row,
   TextField,
 } from './fields.js';
+import { useMessages, useMessageTable } from './locale.js';
+import type { MessageKey } from './messages.js';
 import { NUMBERS } from './number-input.js';
 import { choiceOf, commonText } from './property-model.js';
 
@@ -38,14 +40,17 @@ type Run = (command: Command) => boolean;
 /** V88-U2: the style whose effects the controls edit; without one, they are the selected layers'. */
 export type EffectOwner = Readonly<{ label: string; testId: string }>;
 
-const EFFECT_FIELDS: readonly Readonly<{ key: EffectNumberKey; label: string; shadow: boolean }>[] =
-  [
-    { key: 'offsetX', label: 'X', shadow: true },
-    { key: 'offsetY', label: 'Y', shadow: true },
-    { key: 'radius', label: 'Blur', shadow: false },
-    // V109-C2.
-    { key: 'spread', label: 'Spread', shadow: true },
-  ];
+const EFFECT_FIELDS: readonly Readonly<{
+  key: EffectNumberKey;
+  label: MessageKey;
+  shadow: boolean;
+}>[] = [
+  { key: 'offsetX', label: 'transform.x', shadow: true },
+  { key: 'offsetY', label: 'transform.y', shadow: true },
+  { key: 'radius', label: 'effects.blur', shadow: false },
+  // V109-C2.
+  { key: 'spread', label: 'effects.spread', shadow: true },
+];
 
 /** The prefix of the test IDs of an owner's effects. */
 const prefixOf = (owner: EffectOwner | undefined) =>
@@ -77,7 +82,13 @@ export function EffectRowFields({
     const own = through === undefined ? command : through(command);
     return own !== null && send(own);
   };
-  const name = `${owner === undefined ? 'Effect' : `${owner.label} effect`} ${row.index + 1}`;
+  const t = useMessages();
+  const messages = useMessageTable();
+  const n = row.index + 1;
+  const name =
+    owner === undefined
+      ? t('effects.nameOf', { n })
+      : t('effects.styleNameOf', { name: owner.label, n });
   const testId = `${prefixOf(owner)}effect-${row.index}`;
   const kinds = kindOptions(row, offered);
   const box = useRef<HTMLInputElement>(null);
@@ -101,7 +112,7 @@ export function EffectRowFields({
   return (
     <div
       role="group"
-      aria-label={`${name} ${effectLabel(row.kind)}`}
+      aria-label={`${name} ${effectLabel(row.kind, messages)}`}
       data-testid={testId}
       data-kind={row.kind}
       style={FIELDS_STYLE}
@@ -109,25 +120,25 @@ export function EffectRowFields({
       <input
         ref={box}
         type="checkbox"
-        aria-label={`${name} visible`}
+        aria-label={t('paint.visibleOf', { name })}
         data-testid={`${testId}-visible`}
         checked={row.visible.state === 'one' && row.visible.value}
         disabled={disabled}
         onChange={() => void run(toggleEffectCommand(nodes, row))}
       />
-      <Captioned caption="Kind" width={170}>
+      <Captioned caption={t('field.kind')} width={170}>
         <select
           style={MENU_STYLE}
-          aria-label={`${name} kind`}
+          aria-label={t('effects.kindOf', { name })}
           data-testid={`${testId}-kind`}
           value={row.kind}
           disabled={disabled || kinds.length < 2}
           onChange={(event) => void run(effectKindCommand(nodes, row, event.target.value as Kind))}
         >
-          {row.kind === 'mixed' && <option value="mixed">{effectLabel('mixed')}</option>}
+          {row.kind === 'mixed' && <option value="mixed">{effectLabel('mixed', messages)}</option>}
           {(kinds.length === 0 && row.kind !== 'mixed' ? [row.kind] : kinds).map((kind) => (
             <option key={kind} value={kind}>
-              {effectLabel(kind)}
+              {effectLabel(kind, messages)}
             </option>
           ))}
         </select>
@@ -137,16 +148,16 @@ export function EffectRowFields({
           <ColourPair>
             <TextField
               identity={identity}
-              label={`${name} colour`}
-              caption="Colour"
+              label={t('paint.colourOf', { name })}
+              caption={t('field.colour')}
               width={72}
               value={colorValue}
               disabled={disabled}
               commit={setColor}
             />
             <ColorWell
-              label={`${name} colour picker`}
-              name={`${name} colour`}
+              label={t('paint.pickerOf', { name })}
+              name={t('paint.colourOf', { name })}
               testId={`${testId}-colour-picker`}
               target={place}
               value={colorValue}
@@ -160,9 +171,9 @@ export function EffectRowFields({
           </ColourPair>
           <TextField
             identity={identity}
-            label={`${name} opacity`}
+            label={t('paint.opacityOf', { name })}
             number={NUMBERS.opacity}
-            caption="Opacity"
+            caption={t('field.opacity')}
             suffix="%"
             width={NARROW_FIELD}
             value={opacityText(row.alpha)}
@@ -177,11 +188,11 @@ export function EffectRowFields({
       {EFFECT_FIELDS.filter((field) => row.shadow || !field.shadow).map(({ key, label }) => (
         <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
           <span aria-hidden="true" style={{ opacity: 0.6 }}>
-            {label}
+            {t(label)}
           </span>
           <TextField
             identity={identity}
-            label={`${name} ${label}`}
+            label={`${name} ${t(label)}`}
             number={
               key === 'radius'
                 ? NUMBERS.effectRadius
@@ -200,8 +211,8 @@ export function EffectRowFields({
       ))}
       <button
         type="button"
-        aria-label={`Remove ${name}`}
-        title={`Remove ${name.toLowerCase()}`}
+        aria-label={t('paint.remove', { name })}
+        title={t('paint.remove', { name: name.toLowerCase() })}
         data-testid={`${testId}-remove`}
         disabled={disabled || !removable}
         onClick={() => void run(removeEffectCommand(nodes, row.index))}
@@ -234,6 +245,8 @@ export function EffectAddButtons({
   owner?: EffectOwner | undefined;
   run: Run;
 }) {
+  const t = useMessages();
+  const messages = useMessageTable();
   return (
     <Row>
       {offered.map((kind) => (
@@ -242,12 +255,17 @@ export function EffectAddButtons({
           type="button"
           {...(owner === undefined
             ? {}
-            : { 'aria-label': `Add ${effectLabel(kind).toLowerCase()} to ${owner.label}` })}
+            : {
+                'aria-label': t('field.addTo', {
+                  kind: effectLabel(kind, messages).toLowerCase(),
+                  name: owner.label,
+                }),
+              })}
           data-testid={`${owner?.testId ?? 'effects'}-${ADD_TEST_IDS[kind]}`}
           disabled={disabled}
           onClick={() => void run(addEffectCommand(nodes, kind))}
         >
-          + {effectLabel(kind)}
+          + {effectLabel(kind, messages)}
         </button>
       ))}
     </Row>

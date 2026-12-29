@@ -14,8 +14,8 @@ export type PathActions = Readonly<{
   simplify: Readonly<{ shortcut: string | null; command: Command }> | null;
 }>;
 
-/** V75-U2: shown after a Simplify that changed nothing. */
-export const SIMPLIFY_NOTE = 'No points to remove at this zoom';
+/** V75-U2: shown after a Simplify that changed nothing; in English, for the tests. */
+export const SIMPLIFY_NOTE = EN_MESSAGES['path.simplifyNote'];
 
 const STROKED: ReadonlySet<string> = new Set(['rectangle', 'ellipse', 'line', 'path', 'custom']);
 

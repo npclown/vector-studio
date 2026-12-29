@@ -10,7 +10,7 @@ import type {
   NodeV8,
 } from '@vector-studio/react';
 import { parseNumber, type Common } from './appearance-model.js';
-import { EN_MESSAGES, type Messages } from './messages.js';
+import { EN_MESSAGES, type MessageKey, type Messages } from './messages.js';
 
 // V-34 U3 (docs/plans/viz-v34-auto-layout-contract.md, section 6): the property panel's "Auto
 // layout" section and "Resizing" selects, and the context menu's add or remove item. Every edit
@@ -116,13 +116,6 @@ export const COUNTER_ALIGNS: readonly AutoLayout['counterAlign'][] = Object.free
   'end',
 ]);
 export const PADDING_SIDES = Object.freeze(['top', 'right', 'bottom', 'left'] as const);
-export const ALIGN_LABELS: Readonly<Record<string, string>> = {
-  start: 'Start',
-  center: 'Centre',
-  end: 'End',
-  spaceBetween: 'Space between',
-};
-
 /** `setLayout` of an auto layout patch on the frames that have it. */
 export function layoutPatchCommand(section: AutoLayoutSection, patch: AutoLayoutPatch): Command {
   return { type: 'setLayout', ids: section.holders.map((n) => n.id), autoLayout: patch };
@@ -245,20 +238,9 @@ export function placementOf(
   return commonOf(nodes, (node) => (inAutoLayout(document, node) ? 'auto' : 'absolute'));
 }
 
-export const PLACEMENT_LABELS: Readonly<Record<Placement, string>> = {
-  auto: 'In layout',
-  absolute: 'Absolute',
-};
-
 export function placementCommand(nodes: readonly NodeV8[], value: Placement): Command {
   return { type: 'setLayout', ids: nodes.map((n) => n.id), layoutPosition: value };
 }
-
-export const SIZING_LABELS: Readonly<Record<AxisSizing, string>> = {
-  fixed: 'Fixed',
-  hug: 'Hug',
-  fill: 'Fill',
-};
 
 export function sizingCommand(
   nodes: readonly NodeV8[],
@@ -270,11 +252,11 @@ export function sizingCommand(
 
 /** The size limit fields of the "Resizing" section (V-78, section 5), in their order. */
 export const LIMITS = Object.freeze([
-  { key: 'minWidth', axis: 'horizontal', label: 'Min width' },
-  { key: 'maxWidth', axis: 'horizontal', label: 'Max width' },
-  { key: 'minHeight', axis: 'vertical', label: 'Min height' },
-  { key: 'maxHeight', axis: 'vertical', label: 'Max height' },
-] as const);
+  { key: 'minWidth', axis: 'horizontal', label: 'sizing.minWidth' },
+  { key: 'maxWidth', axis: 'horizontal', label: 'sizing.maxWidth' },
+  { key: 'minHeight', axis: 'vertical', label: 'sizing.minHeight' },
+  { key: 'maxHeight', axis: 'vertical', label: 'sizing.maxHeight' },
+] as const satisfies readonly Readonly<{ key: string; axis: string; label: MessageKey }>[]);
 
 export type LimitKey = (typeof LIMITS)[number]['key'];
 
@@ -306,13 +288,14 @@ function limitsHold(document: DocumentV8, node: NodeV8, axis: 'horizontal' | 've
 export function limitFields(
   document: DocumentV8,
   nodes: readonly NodeV8[],
+  messages: Messages = EN_MESSAGES,
 ): readonly LimitField[] | null {
   const offered = (node: NodeV8) =>
     autoLayoutOf(node) !== null || (inAutoLayout(document, node) && !isGroupLike(node));
   if (nodes.length === 0 || !nodes.every(offered)) return null;
   return LIMITS.map(({ key, axis, label }) => ({
     key,
-    label,
+    label: messages[label],
     value: commonOf(nodes, (node) => (node as LayoutNode).layoutLimits?.[key] ?? null),
     enabled: nodes.every((node) => limitsHold(document, node, axis)),
   }));

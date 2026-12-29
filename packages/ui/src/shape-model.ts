@@ -8,6 +8,7 @@ import {
   type ShapeRecipe,
 } from '@vector-studio/react';
 import { parseNumber } from './appearance-model.js';
+import type { MessageKey } from './messages.js';
 import { NUMBERS, type NumberRule } from './number-input.js';
 
 // V-131 contract (docs/plans/viz-v131-editable-polygons-arcs-contract.md), L1: the fields of a
@@ -36,12 +37,12 @@ export function shapeTarget(nodes: readonly NodeV8[]): ShapeTarget | null {
 
 export type ArcField = keyof ArcValues;
 
-/** The fields of an arc: their names and units. The ratio is in percent, as the star's (V-114). */
+/** The fields of an arc: the keys of their names, and their units. The ratio is in percent, as the star's (V-114). */
 export const ARC_FIELDS = [
-  { field: 'start', label: 'Start', suffix: '°' },
-  { field: 'sweep', label: 'Sweep', suffix: '°' },
-  { field: 'ratio', label: 'Ratio', suffix: '%' },
-] as const satisfies readonly Readonly<{ field: ArcField; label: string; suffix: string }>[];
+  { field: 'start', label: 'arc.start', suffix: '°' },
+  { field: 'sweep', label: 'arc.sweep', suffix: '°' },
+  { field: 'ratio', label: 'arc.ratio', suffix: '%' },
+] as const satisfies readonly Readonly<{ field: ArcField; label: MessageKey; suffix: string }>[];
 
 /** Without the noise of binary fractions: 12 significant digits. */
 const rounded = (value: number): number => Number(value.toPrecision(12)) + 0;

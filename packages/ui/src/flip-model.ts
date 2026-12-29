@@ -26,8 +26,8 @@ export function flipActions(
   }));
 }
 
-/** Shown after a flip of content the document cannot mirror (V67-U1). */
-export const FLIP_NOTE = 'Custom shapes keep their direction.';
+/** Shown after a flip of content the document cannot mirror (V67-U1); in English, for the tests. */
+export const FLIP_NOTE = EN_MESSAGES['transform.flipNote'];
 
 /** Whether a flip of `ids` leaves a custom node, at any depth, unmirrored (V67-E5). */
 export function keepsDirection(document: DocumentV8, ids: readonly string[]): boolean {

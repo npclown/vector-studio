@@ -1,8 +1,8 @@
-import { useEditorSelector, useSelection } from '@vector-studio/react';
+import { useEditorSelector, useSelection, type CommandResult } from '@vector-studio/react';
 import { useState } from 'react';
 import { NARROW_FIELD, Row, Section, TextField } from './fields.js';
 import { usePanelCommands } from './label-drag.js';
-import { useMessageTable } from './locale.js';
+import { useMessages, useMessageTable } from './locale.js';
 import { NUMBERS } from './number-input.js';
 import { fieldIdentity, refusalText, selectedNodes } from './property-model.js';
 import { ARC_FIELDS, arcFieldRule, arcFieldText, shapeEdit, shapeTarget } from './shape-model.js';
@@ -11,12 +11,16 @@ import { ARC_FIELDS, arcFieldRule, arcFieldText, shapeEdit, shapeTarget } from '
 export function ShapeSection() {
   const execute = usePanelCommands();
   const selection = useSelection();
+  const t = useMessages();
   const messages = useMessageTable();
   const document = useEditorSelector((snapshot) => snapshot.document);
   // A refusal lasts until the selection changes, cleared during render as in AlignSection.
   const key = JSON.stringify(selection);
-  const [refusal, setRefusal] = useState({ selection: key, text: '' });
-  if (refusal.selection !== key) setRefusal({ selection: key, text: '' });
+  const [last, setLast] = useState<{ selection: string; result: CommandResult | null }>({
+    selection: key,
+    result: null,
+  });
+  if (last.selection !== key) setLast({ selection: key, result: null });
   const nodes = selectedNodes(document, selection);
   const target = shapeTarget(nodes);
   if (target === null) return null;
@@ -24,19 +28,20 @@ export function ShapeSection() {
     const edit = shapeEdit(target, field, text);
     if (edit === null) return false;
     const result = edit === 'unchanged' ? null : execute(edit);
-    setRefusal({ selection: key, text: result === null ? '' : refusalText(result, messages) });
+    setLast({ selection: key, result });
     return result === null || result.ok;
   };
+  const refusal = last.result === null ? '' : refusalText(last.result, messages);
   const identity = fieldIdentity(nodes);
   return (
     <div style={{ fontSize: 13 }}>
-      <Section legend={target.kind === 'polygon' ? 'Polygon' : 'Arc'}>
+      <Section legend={t(`panel.${target.kind}`)}>
         <Row end>
           {target.kind === 'polygon' ? (
             <TextField
               identity={identity}
-              label="Sides"
-              caption="Sides"
+              label={t('toolbar.sides')}
+              caption={t('toolbar.sides')}
               number={NUMBERS.polygonSides}
               value={String(target.shape.sides)}
               commit={(text) => commit('sides', text)}
@@ -46,8 +51,8 @@ export function ShapeSection() {
               <TextField
                 key={field}
                 identity={identity}
-                label={label}
-                caption={label}
+                label={t(label)}
+                caption={t(label)}
                 width={NARROW_FIELD}
                 suffix={suffix}
                 number={arcFieldRule(target.shown, field)}
@@ -57,9 +62,9 @@ export function ShapeSection() {
             ))
           )}
         </Row>
-        {refusal.text !== '' && (
+        {refusal !== '' && (
           <p data-testid="shape-refusal" role="status" style={{ color: 'var(--vs-danger, #b00)' }}>
-            {refusal.text}
+            {refusal}
           </p>
         )}
       </Section>

@@ -28,13 +28,12 @@ const nodeAt = (document: DocumentV8, id: string): NodeV8 | undefined =>
 
 const NONE: readonly ComponentProperty[] = [];
 
-/** The words of the property types. */
-export const PROPERTY_TYPE_NAMES: Readonly<Record<ComponentPropertyType, string>> = {
-  text: 'Text',
-  boolean: 'Boolean',
-  instanceSwap: 'Instance swap',
-};
-export const PROPERTY_TYPES = Object.keys(PROPERTY_TYPE_NAMES) as ComponentPropertyType[];
+/** The property types, in the order of the menu. */
+export const PROPERTY_TYPES = [
+  'text',
+  'boolean',
+  'instanceSwap',
+] as const satisfies readonly ComponentPropertyType[];
 
 // ---------------------------------------------------------------------------------------------
 // U3: the definitions of a selected component
@@ -109,13 +108,6 @@ export const moveDefinitionCommand = (
 
 // ---------------------------------------------------------------------------------------------
 // U4: the references of a selected layer of a component
-
-/** The visible names of a layer's reference menus. */
-export const REFERENCE_NAMES: Readonly<Record<keyof PropertyRefs, string>> = {
-  text: 'Text property',
-  visible: 'Visible property',
-  symbol: 'Swap property',
-};
 
 /** One reference menu of a layer. */
 export type ReferenceField = Readonly<{

@@ -25,14 +25,11 @@ export type BooleanAction = Readonly<{
 }>;
 
 /** The operations with their names. */
-const booleanOps = (messages: Messages): readonly (readonly [BooleanOp, string])[] =>
+export const booleanOps = (messages: Messages): readonly (readonly [BooleanOp, string])[] =>
   (['union', 'subtract', 'intersect', 'exclude'] as const).map((op) => [
     op,
     messages[`menu.${op}`],
   ]);
-
-/** The operations with their English names. */
-export const BOOLEAN_OPS = booleanOps(EN_MESSAGES);
 
 const SOURCE_TYPES: ReadonlySet<NodeV8['type']> = new Set([
   'rectangle',

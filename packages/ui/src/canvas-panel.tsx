@@ -9,6 +9,7 @@ import {
 import { ColorWell } from './color-controls.js';
 import { Row, TextField } from './fields.js';
 import { usePanelCommands } from './label-drag.js';
+import { useMessages } from './locale.js';
 import { NUMBERS } from './number-input.js';
 import { PickerHost } from './picker-host.js';
 
@@ -27,6 +28,7 @@ export function CanvasSection() {
 }
 
 function CanvasFields() {
+  const t = useMessages();
   const execute = usePanelCommands();
   const selection = useSelection();
   const activePage = useActivePage();
@@ -38,18 +40,18 @@ function CanvasFields() {
   const run = (command: Command | null) => command !== null && execute(command).ok;
   return (
     <fieldset data-testid="canvas-panel">
-      <legend>Canvas</legend>
+      <legend>{t('panel.canvas')}</legend>
       <Row end>
         <TextField
           identity={page.id}
-          label="Canvas background"
-          caption="Background"
+          label={t('canvas.backgroundOf')}
+          caption={t('canvas.background')}
           value={fields.background}
           commit={(text) => run(backgroundCommand(page, text))}
         />
         <ColorWell
-          label="Canvas background picker"
-          name="Canvas background"
+          label={t('canvas.backgroundPicker')}
+          name={t('canvas.backgroundOf')}
           testId="canvas-background-picker"
           target={page.id}
           value={fields.background}
@@ -60,14 +62,14 @@ function CanvasFields() {
       <Row end>
         <TextField
           identity={page.id}
-          label="Canvas grid colour"
-          caption="Grid colour"
+          label={t('canvas.gridColourOf')}
+          caption={t('canvas.gridColour')}
           value={fields.gridColor}
           commit={(text) => run(gridColorCommand(page, text))}
         />
         <ColorWell
-          label="Canvas grid colour picker"
-          name="Canvas grid colour"
+          label={t('canvas.gridColourPicker')}
+          name={t('canvas.gridColourOf')}
           testId="canvas-grid-colour-picker"
           target={page.id}
           value={fields.gridColor}
@@ -76,9 +78,9 @@ function CanvasFields() {
         />
         <TextField
           identity={page.id}
-          label="Canvas grid opacity"
+          label={t('canvas.gridOpacityOf')}
           number={NUMBERS.opacity}
-          caption="Grid opacity"
+          caption={t('canvas.gridOpacity')}
           suffix="%"
           value={fields.gridOpacity}
           commit={(text) => run(gridOpacityCommand(page, text))}
@@ -87,9 +89,9 @@ function CanvasFields() {
       <Row end>
         <TextField
           identity={page.id}
-          label="Canvas grid size"
+          label={t('canvas.gridSizeOf')}
           number={NUMBERS.gridSize}
-          caption="Grid size"
+          caption={t('canvas.gridSize')}
           value={fields.gridSize}
           commit={(text) => run(gridSizeCommand(page, text))}
         />

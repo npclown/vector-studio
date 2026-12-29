@@ -167,11 +167,12 @@ export function addVariantAction(
   document: DocumentV8,
   set: SymbolSetNode,
   selected: string | null = null,
+  messages: Messages = EN_MESSAGES,
 ): PropertyAction | null {
   const target = selected !== null && set.children.includes(selected) ? selected : set.children[0];
   if (target === undefined || symbolsOf(document, set).length === 0) return null;
   return {
-    label: 'Add variant',
+    label: messages['variant.add'],
     command: { type: 'duplicateNodes', ids: [target] },
     selectResult: true,
   };
@@ -624,15 +625,19 @@ export function effectOverrideCommand(
 }
 
 /** "Reset" of the focused layer: `resetInstanceOverrides` of its node. */
-export const resetLayerAction = (id: string, layer: string): PropertyAction => ({
-  label: 'Reset',
+export const resetLayerAction = (
+  id: string,
+  layer: string,
+  messages: Messages = EN_MESSAGES,
+): PropertyAction => ({
+  label: messages['field.reset'],
   command: { type: 'resetInstanceOverrides', id, node: layer },
   selectResult: false,
 });
 
 /** "Reset all overrides", next to "Detach instance". */
-export const resetAllAction = (id: string): PropertyAction => ({
-  label: 'Reset all overrides',
+export const resetAllAction = (id: string, messages: Messages = EN_MESSAGES): PropertyAction => ({
+  label: messages['instance.resetAll'],
   command: { type: 'resetInstanceOverrides', id },
   selectResult: false,
 });

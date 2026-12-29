@@ -1,4 +1,5 @@
 import type { Command, DocumentV8, NodeV8 } from '@vector-studio/react';
+import { EN_MESSAGES, formatMessage, type Messages } from './messages.js';
 
 // V-138 contract (docs/plans/viz-v138-variable-aliases-frame-modes-grid-styles-contract.md),
 // V138-B-U1: the pure side of the "Variable mode" row, and the mode in which a node shows its
@@ -53,6 +54,7 @@ export type VariableModeRow = Readonly<{
 export function variableModeRow(
   document: DocumentV8,
   nodes: readonly NodeV8[],
+  messages: Messages = EN_MESSAGES,
 ): VariableModeRow | null {
   const first = nodes[0];
   const modes = document.variables?.modes ?? [];
@@ -65,7 +67,9 @@ export function variableModeRow(
     value: nodes.every((node) => ownMode(node) === own)
       ? { state: 'one', mode: own ?? null }
       : { state: 'mixed' },
-    auto: `Auto (${modes.find((mode) => mode.id === followed)?.name ?? ''})`,
+    auto: formatMessage(messages['mode.auto'], {
+      name: modes.find((mode) => mode.id === followed)?.name ?? '',
+    }),
     modes,
   };
 }

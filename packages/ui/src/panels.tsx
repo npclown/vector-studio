@@ -157,6 +157,9 @@ export function usePanelErrors(): readonly PanelError[] {
   return usePanelContext('usePanelErrors').errors;
 }
 
+/** The code of a panel that threw, which its notice shows: no sentence, so no word to translate. */
+const PANEL_FAILED = 'ui.panel-failed';
+
 /** Props of `PanelBoundary` (MVP M8 contract, M8-P3). */
 export type PanelBoundaryProps = Readonly<{
   /** The ID of the panel inside, named in its `ui.panel-failed` error. */
@@ -187,15 +190,15 @@ export class PanelBoundary extends Component<PanelBoundaryProps, PanelBoundarySt
 
   /** Reports the failure to `onPanelError`. */
   override componentDidCatch(): void {
-    this.props.onPanelError?.({ code: 'ui.panel-failed', panel: this.props.panel });
+    this.props.onPanelError?.({ code: PANEL_FAILED, panel: this.props.panel });
   }
 
   /** The panel, or the `ui.panel-failed` notice once it failed. */
   override render(): ReactNode {
     if (this.state.failed) {
       return (
-        <p role="alert" data-panel-error="ui.panel-failed">
-          ui.panel-failed
+        <p role="alert" data-panel-error={PANEL_FAILED}>
+          {PANEL_FAILED}
         </p>
       );
     }
