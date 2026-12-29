@@ -1,5 +1,7 @@
 # V-115 contract: letter case, paragraph spacing and truncation of text
 
+Amended 2026-12-29 by [V-161](viz-v161-text-justify-links-spacing-contract.md) (J2): the lines of a justified text are stretched after the cut of V115-T1 and before the vertical alignment.
+
 Status: stage 1 (letter case, paragraph spacing) DONE 2026-12-25 (#687); stage 2 (truncation) DONE 2026-12-25 (#689). Full tier (two optional keys of schema v8's text runs and text nodes, document commands, product behavior). Visualization-track item [V-115](d9-visualization-track.md#status-index), the coordinator's pick from the ranked gap list under the user's instruction of 2026-12-25 to keep going overnight. It uses the room [V-112](viz-v112-list-levels-contract.md) left in V112-S3. Questions V115-Q1 to Q7 (section 8) take the recommended option under the user's standing rule of 2026-10-24 (추천안 자동 채택).
 
 The item ships in two pull requests. Stage 1 is sections 1 to 6 as written. Stage 2 adds truncation with an ellipsis and a maximum number of lines; its rules are section 7, added and reviewed after stage 1 merged.

@@ -19,4 +19,6 @@ Linux container, no GPU, Node 24.22.1, on main 1addbae5.
 
 ![Three justified paragraphs in the studio: the wrapped lines reach both edges of the box, the last line of each paragraph does not](u1-justified.png)
 
-NOT RUN here: the headed Chrome and Edge suites of A16 (main PC).
+Independent code review at 5b431454: READY WITH FOLLOW-UPS, applied.
+
+NOT RUN here: the headed Chrome and Edge suites of A16 (main PC). Owed: the user's hand check.

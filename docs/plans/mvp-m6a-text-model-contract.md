@@ -1,5 +1,7 @@
 # MVP M6a contract: text model and layout port
 
+Amended 2026-12-29 by [V-161](viz-v161-text-justify-links-spacing-contract.md) U1: a text node's `align` may be `justify` (M6a-S1); the port is asked with `left` and the editor stretches the placed layout (V161-J1 to J3).
+
 Amended 2026-12-28 by [V-147](viz-v147-variables-sizes-text-contract.md) (S3): in a frame resize, `scale` acts as `start` for a text whose font size a variable gives (section 6.3).
 
 Amended 2026-12-23 by [V-49](viz-v49-text-styles-contract.md) (bold, italic and underline): the run fields and equality (M6a-S2), the layout request (M6a-L1) and the text commands (section 6.1).

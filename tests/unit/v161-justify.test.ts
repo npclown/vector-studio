@@ -271,17 +271,25 @@ describe('V161-A05 justify with the other steps', () => {
   });
 
   it('leaves the cut line of a truncated text, and stretches its whole layout', () => {
-    const words = 'aa bb cc dd ee ff gg hh ii';
-    const cache = new TextLayoutCache(createFakeTextLayout());
-    const text = node(words, { truncate: true, maxLines: 2 });
-    const [cut, plain] = [cache.layout(text), cache.layout(left(text))];
-    expect(cut.lines).toHaveLength(2);
-    expect(cut.lines[0]!.width).toBe(40);
-    expect(cut.lines[1]).toEqual(plain.lines[1]);
-    expect(xs(cut, 1)).toEqual(xs(plain, 1));
-    expect(layoutMarkers(cut)).toEqual(layoutMarkers(plain));
-    expect(widths(cache.whole(text))).toEqual([40, 40, 35]);
-    expect(widths(cache.whole(left(text)))).toEqual([35, 35, 35]);
+    // 42 wide: "aa bb cc " (35), then "dd ee ff…" (40), which has room of 2 left.
+    for (const list of [{}, { ...box(57), paragraphs: [B] }]) {
+      const cache = new TextLayoutCache(createFakeTextLayout());
+      const text = node('aa bb cc dd ee ff gg hh ii', {
+        ...box(42),
+        ...list,
+        truncate: true,
+        maxLines: 2,
+      });
+      // The left one first, so that a key without the alignment would give its layouts.
+      const [plain, cut] = [cache.layout(left(text)), cache.layout(text)];
+      expect(widths(plain)).toEqual([35, 40]);
+      expect(widths(cut)).toEqual([42, 40]);
+      expect(cut.lines[1]).toEqual(plain.lines[1]);
+      expect(xs(cut, 1)).toEqual(xs(plain, 1));
+      expect(layoutMarkers(cut)).toEqual(layoutMarkers(plain));
+      expect(widths(cache.whole(left(text)))).toEqual([35, 35, 35]);
+      expect(widths(cache.whole(text))).toEqual([42, 42, 35]);
+    }
   });
 
   it('takes the content of a line as the port measures it', () => {
