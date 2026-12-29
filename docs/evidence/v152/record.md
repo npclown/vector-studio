@@ -27,4 +27,24 @@ Not covered by a test: assistive technology, and Safari and Firefox.
 
 ## Headed, main PC
 
-NOT RUN yet: needs Chrome and Edge on the main PC.
+79a8872a8fc8f835e0833f33e632209aa0989e5f (main 308b8a2e merged in), 2026-12-29 11:15 to 11:27 KST, headed Chrome and Edge, fresh clone, `pnpm install` and `pnpm build`, PC on the lock screen: **284 of 284 passed** at the first run, none skipped. Run and reported by the main PC session.
+
+| Suite | Chrome | Edge |
+| --- | --- | --- |
+| v152-spacing-units | 6 | 6 |
+| v146-panel-layout | 14 | 14 |
+| v150-label-drag | 26 | 26 |
+| v92-number-fields | 10 | 10 |
+| v39-styles | 14 | 14 |
+| v49-text-styles | 6 | 6 |
+| v57-canvas-focus | 21 | 21 |
+| v62-panel-names | 5 | 5 |
+| v85-text-gradient | 3 | 3 |
+| v115-text-case-spacing | 4 | 4 |
+| m4-next-host | 5 | 5 |
+| m8-next-host | 18 | 18 |
+| v151-tidy-up | 10 | 10 |
+
+The text panel is 814.14 px high in both browsers (0.771 of the base, limit 0.7905) and Text 0.748 (limit 0.82). Differences from the committed configurations: port 4196, 4 workers, `--trace off`, and the variables `M8_N3_BASELINE`, `V152_SHOTS` and `V151_SHOTS`.
+
+The pictures of the Text section at the narrow width, in percent and in px, and of the style editor were looked at: no value or unit is cut.
