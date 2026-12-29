@@ -1,6 +1,5 @@
 import {
   useEditor,
-  useEditorCommands,
   useEditorSelector,
   type FillPaint,
   type ImageAdjust,
@@ -101,6 +100,7 @@ import {
   Section,
   TextField,
 } from './fields.js';
+import { usePanelCommands } from './label-drag.js';
 import { NUMBERS, stopOffsetRule } from './number-input.js';
 import { ImageAdjustFilter } from './image-adjust.js';
 import { chooseImageAsset } from './image-choice.js';
@@ -139,7 +139,13 @@ import {
   strokePrefix,
   strokeView,
 } from './stroke-model.js';
-import { BindingChip, RowBinding, type Binder, type BindRun } from './style-controls.js';
+import {
+  BindingChip,
+  RowBinding,
+  wellBinding,
+  type Binder,
+  type BindRun,
+} from './style-controls.js';
 import { bindingState, tablesOfDocument, type BindingState } from './styles-model.js';
 
 // MVP M8 contract, M8-R1 (M8-U5): the M4 appearance panel, moved from next-host's
@@ -282,6 +288,8 @@ function PaintControls({
               return color === null ? null : command(color);
             }}
             run={run}
+            {...(binder === undefined ? {} : { binding: wellBinding(binder, nodes, bindingKey) })}
+            screenPick={plain}
           />
           {!bound && (
             <>
@@ -310,7 +318,8 @@ function PaintControls({
           )}
         </Row>
       )}
-      {!paints.some(isGradient) && (
+      {/* V149-D5: beside a well the palette is in its picker. */}
+      {(plain || kind !== 'solid') && !paints.some(isGradient) && (
         <Swatches
           name={prefix}
           testId={lower}
@@ -1716,7 +1725,7 @@ export const AppearanceLandmark = ({ children }: { children: ReactNode }) => (
 export function useAppearance(layout: 'aside' | 'section'): Appearance {
   countRender(layout === 'aside' ? 'aside' : 'appearance');
   const editor = useEditor();
-  const execute = useEditorCommands();
+  const execute = usePanelCommands();
   const selection = useEditorSelector((snapshot) => snapshot.selection);
   const content = useEditorSelector((snapshot) => snapshot.document);
   const cropped = useEditorSelector((snapshot) => snapshot.imageCrop?.id ?? null);
@@ -1856,30 +1865,37 @@ export function useAppearance(layout: 'aside' | 'section'): Appearance {
  * shows its code (`appearance-error`).
  */
 export function AppearancePanel({ layout = 'aside' }: AppearancePanelProps) {
-  const { owner, empty, parts, error } = useAppearance(layout);
   return (
     <PlainFields value={layout === 'aside'}>
-      <FieldOwner value={owner}>
-        <PickerHost>
-          <aside
-            aria-label="Appearance"
-            data-testid="appearance-panel"
-            style={layout === 'aside' ? ASIDE_STYLE : SECTION_STYLE}
-          >
-            {empty ? (
-              <p>no selection</p>
-            ) : (
-              <>
-                {parts.fill}
-                {parts.stroke}
-                <Section legend="Layer">{parts.layer}</Section>
-                {parts.radii}
-              </>
-            )}
-            {error.text !== '' && <AppearanceError text={error.text} />}
-          </aside>
-        </PickerHost>
-      </FieldOwner>
+      <PickerHost>
+        <AppearanceAside layout={layout} />
+      </PickerHost>
     </PlainFields>
+  );
+}
+
+/** The panel within its `PickerHost`, through which its commands go (V-150). */
+function AppearanceAside({ layout }: { layout: 'aside' | 'section' }) {
+  const { owner, empty, parts, error } = useAppearance(layout);
+  return (
+    <FieldOwner value={owner}>
+      <aside
+        aria-label="Appearance"
+        data-testid="appearance-panel"
+        style={layout === 'aside' ? ASIDE_STYLE : SECTION_STYLE}
+      >
+        {empty ? (
+          <p>no selection</p>
+        ) : (
+          <>
+            {parts.fill}
+            {parts.stroke}
+            <Section legend="Layer">{parts.layer}</Section>
+            {parts.radii}
+          </>
+        )}
+        {error.text !== '' && <AppearanceError text={error.text} />}
+      </aside>
+    </FieldOwner>
   );
 }

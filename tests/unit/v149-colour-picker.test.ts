@@ -1,11 +1,23 @@
 // V-149 contract (docs/plans/viz-v149-colour-picker-contract.md): V149-A01 (the arithmetic), A02
 // (the wells and the server markup), A03's placement rule and A10 (the look is the host's). What
 // needs a pointer, a key or focus is in tests/v149-colour-picker.
-import { AppearancePanel, ColourPicker, PropertyPanel, StylesPanel } from '@vector-studio/ui';
+import {
+  createCounterIdSource,
+  createEditor,
+  type Color,
+  type Command,
+} from '@vector-studio/editor-core';
+import {
+  AppearancePanel,
+  ColourPicker,
+  PropertyPanel,
+  StylesPanel,
+  type ColourPickerProps,
+} from '@vector-studio/ui';
 import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { changedColour, PANEL_SWATCHES } from '../../packages/ui/src/appearance-model.js';
+import { changedColour, colorHex, PANEL_SWATCHES } from '../../packages/ui/src/appearance-model.js';
 import {
   hexOfHsv,
   hexOfRgb,
@@ -17,9 +29,12 @@ import {
   roundAlpha,
   type Rgb,
 } from '../../packages/ui/src/colour-math.js';
+import { bindableColours, pageColours } from '../../packages/ui/src/colour-lists.js';
 import { parsePercent } from '../../packages/ui/src/fill-model.js';
 import { NUMBERS, stepNumber } from '../../packages/ui/src/number-input.js';
 import { pickerPlacement } from '../../packages/ui/src/picker-host.js';
+import { tablesOfDocument } from '../../packages/ui/src/styles-model.js';
+import { createFakeTextLayout } from '../support/fake-text-layout.js';
 import { markupOf, ORDER_CASES } from '../support/v146-panel.js';
 
 const GREYS = ['#000000', '#010101', '#7f7f7f', '#808080', '#fefefe', '#ffffff'];
@@ -266,5 +281,203 @@ describe('V149-A10 ColourPicker alone', () => {
     expect(markup).toMatch(/aria-valuetext="No single colour"/u);
     expect(markup).toMatch(/aria-label="Hex"[^>]*value=""/u);
     expect(markup).not.toContain('aria-pressed="true"');
+  });
+});
+
+describe('V149-A07 the lists', () => {
+  const BOX = { x: 0, y: 0, width: 60, height: 40 };
+  const RED = { r: 1, g: 0, b: 0, a: 1 };
+  const BLUE = { r: 0, g: 0, b: 1, a: 1 };
+  const GREEN = { r: 0, g: 1, b: 0, a: 1 };
+  const FADE = {
+    kind: 'linear',
+    spread: 'pad',
+    transform: [1, 0, 0, 1, 0, 0],
+    stops: [
+      { offset: 0, color: { r: 1, g: 1, b: 0, a: 1 } },
+      { offset: 1, color: { r: 0, g: 1, b: 1, a: 1 } },
+    ],
+  } as const;
+
+  function studio() {
+    const editor = createEditor({
+      document: {
+        schemaVersion: 6,
+        id: 'doc',
+        pages: [
+          { id: 'p1', name: 'Page 1', children: [] },
+          { id: 'p2', name: 'Page 2', children: [] },
+        ],
+        nodes: {},
+      },
+      ids: createCounterIdSource('n'),
+      textLayout: createFakeTextLayout(),
+    });
+    const run = (command: Command) => {
+      const result = editor.execute(command);
+      if (!result.ok) throw new Error(`${command.type}: ${result.code}`);
+      return result.ids;
+    };
+    const box = (fill: Color | typeof FADE | null, parent?: string) => {
+      const [id] = run({
+        type: 'createRectangle',
+        frame: BOX,
+        ...(parent === undefined ? {} : { parent }),
+      });
+      run({ type: 'setStyle', ids: [id!], style: { fill } });
+      return id!;
+    };
+    const listed = (withAlpha = true) => {
+      const { document, activePage } = editor.getSnapshot();
+      return pageColours(document, activePage, withAlpha).map(
+        (color) => `${colorHex(color)} ${color.a}`,
+      );
+    };
+    return { editor, run, box, listed };
+  }
+
+  it('repeated, hidden, nested, stroke and text colours of the page, by use, then by place', () => {
+    const { run, box, listed } = studio();
+    expect(listed()).toEqual([]);
+    box(GREEN);
+    box(BLUE);
+    const [frame] = run({ type: 'createFrame', frame: { ...BOX, x: 100 } });
+    run({ type: 'setStyle', ids: [frame!], style: { fill: null } });
+    const inner = box(RED, frame);
+    run({ type: 'setStyle', ids: [inner], style: { stroke: { color: BLUE, width: 1 } } });
+    const hidden = box({ ...RED, a: 0.5 });
+    run({ type: 'setNodeProps', id: hidden, props: { visible: false } });
+    const run1 = { family: 'Inter', size: 16 };
+    run({
+      type: 'createText',
+      frame: BOX,
+      runs: [
+        { ...run1, text: 'a', color: { r: 0.2, g: 0.2, b: 0.2, a: 1 } },
+        { ...run1, text: 'b', color: BLUE },
+      ],
+    });
+    box(FADE);
+    box(null);
+    run({ type: 'setActivePage', id: 'p2' });
+    box({ r: 1, g: 0, b: 1, a: 1 });
+    expect(listed()).toEqual(['#ff00ff 1']);
+    run({ type: 'setActivePage', id: 'p1' });
+    const rest = ['#00ff00 1', '#ff0000 1', '#ff0000 0.5', '#333333 1'];
+    expect(listed()).toEqual(['#0000ff 1', ...rest]);
+    // Without an alpha the two reds are one, used twice.
+    expect(listed(false)).toEqual(['#0000ff 1', '#ff0000 1', '#00ff00 1', '#333333 1']);
+  });
+
+  it('at most 24', () => {
+    const { box, listed } = studio();
+    for (let i = 0; i < 26; i += 1) box({ r: i / 255, g: 0, b: 0, a: 1 });
+    box({ r: 25 / 255, g: 0, b: 0, a: 1 });
+    const names = listed();
+    expect(names).toHaveLength(24);
+    expect(names.slice(0, 2)).toEqual(['#190000 1', '#000000 1']);
+    expect(names.at(-1)).toBe('#160000 1');
+  });
+
+  it("the document's styles, and its colour variables in the mode of the target", () => {
+    const { editor, run, box } = studio();
+    expect(bindableColours(tablesOfDocument(editor.getSnapshot().document))).toEqual({
+      styles: [],
+      variables: [],
+    });
+    run({ type: 'createColorStyle', name: 'Sky', paint: FADE });
+    run({ type: 'createVariable', name: 'Gap', kind: 'number', value: 8 });
+    const [accent] = run({ type: 'createVariable', name: 'Accent', kind: 'color', value: RED });
+    const [mode] = run({ type: 'addVariableMode', name: 'Dark' });
+    run({ type: 'updateVariable', id: accent!, values: { [mode!]: BLUE } });
+    const [frame] = run({ type: 'createFrame', frame: BOX });
+    const inner = box(GREEN, frame);
+    const shown = () => {
+      const { document } = editor.getSnapshot();
+      return bindableColours(tablesOfDocument(document, document.nodes[inner]));
+    };
+    expect(shown().styles.map(({ name, paint }) => [name, paint])).toEqual([['Sky', FADE]]);
+    expect(shown().variables).toEqual([{ id: accent, name: 'Accent', color: RED }]);
+    run({ type: 'setNodeVariableMode', ids: [frame!], mode: mode! });
+    expect(shown().variables).toEqual([{ id: accent, name: 'Accent', color: BLUE }]);
+  });
+
+  const half = { ...RED, a: 0.5 };
+  const lists: NonNullable<ColourPickerProps['lists']> = {
+    page: [RED, half, BLUE],
+    palette: ['#FF0000'],
+    styles: [
+      { id: 's1', name: 'Brand', paint: RED },
+      { id: 's2', name: 'Sky', paint: FADE },
+    ],
+    variables: [{ id: 'v1', name: 'Accent', color: BLUE }],
+    bound: { kind: 'style', id: 's1' },
+  };
+  const render = (props: Partial<ColourPickerProps>) =>
+    renderToString(
+      createElement(ColourPicker, {
+        value: { hex: '#ff0000' },
+        onCommit: () => undefined,
+        lists,
+        testId: 'own',
+        ...props,
+      }),
+    );
+  /** Name, whether pressed and test ID of each entry of `html`. */
+  const entries = (html: string) =>
+    [...html.matchAll(/<button[^>]*aria-pressed[^>]*>/gu)].map(([tag]) => {
+      const read = (name: string) => new RegExp(` ${name}="([^"]*)"`, 'u').exec(tag)![1];
+      return [read('title'), read('aria-pressed'), read('data-testid')];
+    });
+
+  it('each entry has its name, its state and a test ID; one Tab stop for each list', () => {
+    const html = render({ alpha: true, value: { hex: '#ff0000', alpha: 0.5 }, onBind: () => {} });
+    expect(entries(html)).toEqual([
+      ['#ff0000', 'false', 'own-dialog-page-1'],
+      ['#ff0000, alpha 50 %', 'true', 'own-dialog-page-2'],
+      ['#0000ff', 'false', 'own-dialog-page-3'],
+      ['#ff0000', 'true', 'own-dialog-swatch-ff0000'],
+      ['Brand', 'true', 'own-dialog-style-1'],
+      ['Sky', 'false', 'own-dialog-style-2'],
+      ['Accent', 'false', 'own-dialog-variable-1'],
+    ]);
+    expect(html.match(/<button[^>]*aria-pressed[^>]*tabindex="0"/gu)).toHaveLength(4);
+    for (const name of ['On this page', 'Palette', 'Colour styles', 'Colour variables']) {
+      expect(html).toContain(`class="vs-colour-heading">${name}<`);
+    }
+    for (const [, style] of html.matchAll(/ style="([^"]*)"/gu)) {
+      expect(style).not.toMatch(/(?:^|;)(?:border|box-shadow|font|color|opacity)/u);
+    }
+  });
+
+  it('without an alpha colours that differ in it alone are one', () => {
+    expect(entries(render({})).slice(0, 2)).toEqual([
+      ['#ff0000', 'true', 'own-dialog-page-1'],
+      ['#0000ff', 'false', 'own-dialog-page-2'],
+    ]);
+  });
+
+  it('an empty list is not shown, nor styles and variables that nothing takes', () => {
+    const html = render({ lists: { ...lists, page: [] } });
+    expect(html).toContain('Palette');
+    for (const name of ['On this page', 'Colour styles', 'Colour variables']) {
+      expect(html).not.toContain(name);
+    }
+    expect(render({ lists: {} })).not.toContain('vs-colour-list');
+  });
+});
+
+describe('V149-A08 the rows', () => {
+  it.each(Object.keys(ORDER_CASES))('%s: a palette only on a row without a well', (name) => {
+    const html = markupOf(ORDER_CASES[name]!(), PropertyPanel);
+    const palettes = [...html.matchAll(/data-testid="([a-z0-9-]+)-swatches"/gu)].map((m) => m[1]);
+    for (const row of palettes) expect(html).not.toContain(`"${row}-colour-picker"`);
+  });
+
+  it('a rectangle without a fill has one', () => {
+    const target = ORDER_CASES['a rectangle']!();
+    const ids = target.getSnapshot().selection;
+    expect(markupOf(target, PropertyPanel)).not.toContain('"fill-swatches"');
+    expect(target.execute({ type: 'setStyle', ids, style: { fill: null } }).ok).toBe(true);
+    expect(markupOf(target, PropertyPanel)).toContain('"fill-swatches"');
   });
 });

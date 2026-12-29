@@ -2,7 +2,6 @@ import {
   splitOverridePath,
   useActivePage,
   useEditor,
-  useEditorCommands,
   useEditorQuery,
   useEditorSelector,
   useSelection,
@@ -103,7 +102,7 @@ import { FLIP_NOTE, flipActions, keepsDirection } from './flip-model.js';
 import { Icon } from './icons.js';
 import { pathActions, SIMPLIFY_NOTE } from './path-model.js';
 import { CanvasSection } from './canvas-panel.js';
-import { ColorWell, Swatches, textEditButton } from './color-controls.js';
+import { ColorWell, textEditButton } from './color-controls.js';
 import {
   Captioned,
   Choice,
@@ -119,6 +118,7 @@ import {
   Section,
   TextField,
 } from './fields.js';
+import { usePanelCommands } from './label-drag.js';
 import { NUMBERS } from './number-input.js';
 import { DefinitionsSection, ReferencesSection, ValuesSection } from './component-properties.js';
 import { FontField } from './font-field.js';
@@ -229,7 +229,13 @@ import {
 } from './component-model.js';
 import { variableModeCommand, variableModeRow, type VariableModeRow } from './mode-model.js';
 import { keysAbove, shownPaint } from './nested-layers.js';
-import { BindingLine, RowBinding, type Binder, type BindRun } from './style-controls.js';
+import {
+  BindingLine,
+  RowBinding,
+  wellBinding,
+  type Binder,
+  type BindRun,
+} from './style-controls.js';
 import {
   bindingState,
   createGridStyleCommand,
@@ -769,13 +775,13 @@ function TextSection({
   const runIdentity = `${fieldIdentity(texts)} ${runSelection?.anchor ?? ''}-${runSelection?.focus ?? ''}`;
   const setStyle = (style: Parameters<typeof textStyleCommand>[2]) =>
     only !== null && range !== null && run(textStyleCommand(only, range, style));
-  // V-25 slice 5: the hex field, the colour picker and the swatches write the run colour with
+  // V-25 slice 5: the hex field and the colour picker write the run colour with
   // the shown colour's alpha (opaque when colour or alpha differ), one `setTextStyle` each.
   const colorValue = choiceOf(runStyle.hex);
   // V-39 U2: the text colour row's binding; bound to one style or variable, the chip replaces
   // the hex field.
-  const { tables } = binder;
-  const colorBound = bindingState(tables, texts, 'text').state === 'one';
+  const colorBinding = wellBinding(binder, texts, 'text');
+  const colorBound = colorBinding.bound !== null;
   const setColor = (hex: string) => {
     const value = runColor(hex, color);
     return value !== null && setStyle({ color: value });
@@ -800,7 +806,7 @@ function TextSection({
           bindingKey="textStyle"
           label="Text style"
           testId="text-style"
-          {...textStyleActions(tables, texts)}
+          {...textStyleActions(binder.tables, texts)}
         />
         {/* V147-U1: the variable that gives the words, on the same line while both fit it. */}
         <span style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 'auto' }}>
@@ -1049,18 +1055,17 @@ function TextSection({
               picked.current === null ? null : pickedColorCommand(picked.current, hex)
             }
             run={run}
+            binding={{
+              ...colorBinding,
+              // A binding is for the whole text, so the text edit ends first, as for the row's menu.
+              bind: (ref) => {
+                exitTextEdit();
+                colorBinding.bind(ref);
+              },
+            }}
+            screenPick={false}
           />
         </Row>
-      )}
-      {paintType === 'solid' && (
-        <Swatches
-          name="Text"
-          testId="text"
-          current={colorValue}
-          disabled={runsDisabled}
-          textEdit={{ onLeave: exitTextEdit }}
-          pick={(hex) => void setColor(hex)}
-        />
       )}
       {lead !== null && paintType === lead.kind && !colorBound && (
         <GradientControls
@@ -2327,7 +2332,7 @@ function PathSection({
  * of the appearance and the shape section between them.
  */
 function Sections({ appearance }: { appearance?: Appearance }) {
-  const execute = useEditorCommands();
+  const execute = usePanelCommands();
   const selection = useSelection();
   const document = useEditorSelector((snapshot) => snapshot.document);
   const keymap = useEditorSelector((snapshot) => snapshot.keymap);

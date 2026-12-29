@@ -1,5 +1,4 @@
 import {
-  useEditorCommands,
   useEditorQuery,
   useEditorSelector,
   type Color,
@@ -27,6 +26,7 @@ import { editedEffects, effectRows } from './effects-model.js';
 import { Choice, Row, TextField } from './fields.js';
 import { GridAddButtons, GridRowFields } from './layout-grid-fields.js';
 import { editedGrids } from './layout-grid-model.js';
+import { usePanelCommands } from './label-drag.js';
 import { NUMBERS } from './number-input.js';
 import { FontField } from './font-field.js';
 import {
@@ -469,7 +469,7 @@ export function StylesPanel() {
 }
 
 function LocalStyles() {
-  const execute = useEditorCommands();
+  const execute = usePanelCommands();
   const document = useEditorSelector((snapshot) => snapshot.document);
   const textStyle = useEditorSelector((snapshot) => snapshot.textStyle);
   const textEdit = useEditorSelector((snapshot) => snapshot.textEdit);

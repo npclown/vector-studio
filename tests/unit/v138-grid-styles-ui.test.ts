@@ -171,14 +171,17 @@ describe('V138-A12 markup', () => {
     const run = () => true;
     const row = (removable: boolean) =>
       renderToString(
-        createElement(PickerHost, {
-          children: createElement(GridRowFields, {
-            node,
-            grid: COLUMNS,
-            index: 0,
-            removable,
-            owner,
-            run,
+        createElement(EditorProvider, {
+          editor: createEditor(),
+          children: createElement(PickerHost, {
+            children: createElement(GridRowFields, {
+              node,
+              grid: COLUMNS,
+              index: 0,
+              removable,
+              owner,
+              run,
+            }),
           }),
         }),
       );

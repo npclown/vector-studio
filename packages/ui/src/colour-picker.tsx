@@ -1,5 +1,7 @@
+import type { Color, Paint } from '@vector-studio/react';
 import {
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -7,6 +9,7 @@ import {
   type KeyboardEvent,
   type PointerEvent,
 } from 'react';
+import { colorHex, isGradient } from './appearance-model.js';
 import {
   clamp,
   hexOfHsv,
@@ -15,6 +18,7 @@ import {
   hsvOfHsl,
   hsvOfRgb,
   readHex,
+  rgbOfHex,
   rgbOfHsv,
   roundAlpha,
   WHITE,
@@ -25,6 +29,7 @@ import { TextField } from './fields.js';
 import { parsePercent, percentText } from './fill-model.js';
 import { Icon } from './icons.js';
 import { NUMBERS, type NumberRule } from './number-input.js';
+import { paintCss } from './styles-model.js';
 
 // V-149 contract (docs/plans/viz-v149-colour-picker-contract.md), P2 to P5 and P7: the colour picker
 // itself, which knows no editor. Its inline styles carry only what it needs to work; the look is
@@ -59,11 +64,20 @@ export type ColourPickerProps = Readonly<{
   onCommit: (change: ColourChange) => boolean | void;
   /** A drag or a held key ended without a change to write, also by the picker's unmount. */
   onCancel?: () => void;
-  /** Colours to pick with one click. */
+  /** Colours to pick with one click; an empty list is not shown. */
   lists?: Readonly<{
-    /** Colours as `#rrggbb`. */
+    /** "On this page": colours with their alpha, which a click gives too in a picker with `alpha`. */
+    page?: readonly Color[];
+    /** Colours as `#rrggbb`; a click leaves the alpha. */
     palette?: readonly string[];
+    /** Colour styles and variables, which a click gives to `onBind`; shown only with it. */
+    styles?: readonly Readonly<{ id: string; name: string; paint: Paint }>[];
+    variables?: readonly Readonly<{ id: string; name: string; color: Color }>[];
+    /** The style or variable that the colour is bound to. */
+    bound?: Readonly<{ kind: 'style' | 'variable'; id: string }> | null;
   }>;
+  /** A click on a style or a variable of `lists`. */
+  onBind?: (kind: 'style' | 'variable', id: string) => void;
   /** Undo and redo keys pressed in the picker outside its text fields. */
   onUndo?: () => void;
   onRedo?: () => void;
@@ -278,7 +292,7 @@ type Draft = Shade &
 
 /**
  * V-149: a colour picker: an area of saturation and brightness, a hue bar, an alpha bar, the colour
- * as Hex, RGB, HSL or HSB, the browser's screen eyedropper and a palette. It is controlled: it shows
+ * as Hex, RGB, HSL or HSB, the browser's screen eyedropper and lists of colours. It is controlled: it shows
  * `value` and reports what the user makes of it. It has no box of its own.
  */
 export function ColourPicker(props: ColourPickerProps) {
@@ -293,6 +307,7 @@ export function Picker({
   onCommit,
   onCancel,
   lists,
+  onBind,
   onUndo,
   onRedo,
   screenPick = true,
@@ -506,8 +521,61 @@ export function Picker({
   const { hsv } = shown;
   const s = Math.round(hsv.s * 100);
   const v = Math.round(hsv.v * 100);
-  const palette = (lists?.palette ?? []).map((colour) => colour.toLowerCase());
   const part = (name: string) => `${testId}-dialog-${name}`;
+  /** What the lists show as the current colour; without an alpha to change it is the hex alone. */
+  const current = empty ? null : hexOfHsv(hsv);
+  const shownName =
+    current === null || (withAlpha && shown.alpha === null)
+      ? null
+      : colourName(current, shown.alpha ?? 1);
+  // By name, so colours that differ only in an alpha that cannot be changed are one (D1).
+  const pageColours = new Map<string, Color>();
+  for (const color of lists?.page ?? []) {
+    const name = colourName(colorHex(color), withAlpha ? color.a : 1);
+    if (!pageColours.has(name)) pageColours.set(name, color);
+  }
+  const page = [...pageColours].map(([name, color], index): Entry => {
+    const to = colorHex(color);
+    return {
+      key: name,
+      name,
+      paint: withAlpha ? color : { ...color, a: 1 },
+      current: name === shownName,
+      testId: part(`page-${index + 1}`),
+      pick: () => void writeColour(hsvOfHex(to, base), withAlpha ? color.a : undefined),
+    };
+  });
+  const palette = (lists?.palette ?? []).map((colour): Entry => {
+    const to = colour.toLowerCase();
+    const [r, g, b] = rgbOfHex(to);
+    return {
+      key: to,
+      name: to,
+      paint: { r: r / 255, g: g / 255, b: b / 255, a: 1 },
+      current: to === current,
+      testId: part(`swatch-${to.slice(1)}`),
+      pick: () => void writeHex(to),
+    };
+  });
+  const bindable = (
+    kind: 'style' | 'variable',
+    items: readonly Readonly<{ id: string; name: string; paint: Paint }>[] = [],
+  ) =>
+    onBind === undefined
+      ? []
+      : items.map(({ id, name, paint }, index): Entry => ({
+          key: id,
+          name,
+          paint,
+          current: lists?.bound?.kind === kind && lists.bound.id === id,
+          testId: part(`${kind}-${index + 1}`),
+          pick: () => onBind(kind, id),
+        }));
+  const styles = bindable('style', lists?.styles);
+  const variables = bindable(
+    'variable',
+    lists?.variables?.map(({ id, name, color }) => ({ id, name, paint: color })),
+  );
   const alphaText = shown.alpha === null ? null : percentText(roundAlpha(shown.alpha));
   const alphaField = withAlpha && (
     <label style={{ flex: model === 'hex' ? '0 1 48px' : '1 1 0', minWidth: 0 }}>
@@ -528,7 +596,11 @@ export function Picker({
     </label>
   );
   return (
-    <div className="vs-colour-picker" onKeyDown={onKeyDown}>
+    <div
+      className="vs-colour-picker"
+      style={{ display: 'flex', flexDirection: 'column', minHeight: 0, maxHeight: 420 }}
+      onKeyDown={onKeyDown}
+    >
       <div
         className="vs-colour-area"
         role="slider"
@@ -542,6 +614,7 @@ export function Picker({
         {...thumbHandlers('area')}
         style={{
           position: 'relative',
+          flex: 'none',
           height: 140,
           touchAction: 'none',
           background: `linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent), hsl(${hsv.h} 100% 50%)`,
@@ -563,6 +636,7 @@ export function Picker({
         {...thumbHandlers('hue')}
         style={{
           position: 'relative',
+          flex: 'none',
           height: 12,
           touchAction: 'none',
           background: 'linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)',
@@ -587,6 +661,7 @@ export function Picker({
           {...(empty ? {} : thumbHandlers('alpha'))}
           style={{
             position: 'relative',
+            flex: 'none',
             height: 12,
             touchAction: 'none',
             background: `linear-gradient(to right, transparent, ${hexOfHsv(hsv)}), ${CHECKERS}`,
@@ -599,7 +674,7 @@ export function Picker({
       )}
       <div
         className="vs-colour-fields"
-        style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end' }}
+        style={{ display: 'flex', flex: 'none', flexWrap: 'wrap', alignItems: 'flex-end' }}
       >
         {screenPick && pickFromScreen !== null && (
           <button
@@ -670,65 +745,122 @@ export function Picker({
           </div>
         )}
       </div>
-      {palette.length > 0 && (
-        <Palette
-          colours={palette}
-          current={empty ? null : hexOfHsv(hsv)}
-          testId={part('swatch')}
-          pick={(to) => void writeHex(to)}
-        />
+      {page.length + palette.length + styles.length + variables.length > 0 && (
+        <div className="vs-colour-lists" style={{ overflowY: 'auto', minHeight: 80 }}>
+          <ColourList label="On this page" entries={page} />
+          <ColourList label="Palette" entries={palette} />
+          <ColourList label="Colour styles" entries={styles} rows />
+          <ColourList label="Colour variables" entries={variables} rows />
+        </div>
       )}
     </div>
   );
 }
 
-/** V149-D2: one-click colours, one Tab stop whose arrow keys move between them (V149-D4). */
-function Palette({
-  colours,
-  current,
-  testId,
-  pick,
-}: {
-  /** `#rrggbb` each. */
-  colours: readonly string[];
-  current: string | null;
+/** A colour, style or variable to pick with one click. */
+type Entry = Readonly<{
+  key: string;
+  /** What it is called: its accessible name, and the text of a style's or variable's row. */
+  name: string;
+  paint: Paint;
+  current: boolean;
   testId: string;
-  pick: (hex: string) => void;
+  pick: () => void;
+}>;
+
+/** V149-D1: the name of a colour, with its alpha when that is not whole. */
+const colourName = (hex: string, alpha = 1) =>
+  alpha === 1 ? hex : `${hex}, alpha ${percentText(alpha)} %`;
+
+/** A paint as a CSS background over checkers, which show through its alpha. */
+function paintOverCheckers(paint: Paint): string {
+  const css = paintCss(paint);
+  return `${isGradient(paint) ? css : `linear-gradient(${css}, ${css})`}, ${CHECKERS}`;
+}
+
+/**
+ * A list of the picker: squares, or with `rows` a square and its name each. It is one Tab stop whose
+ * arrow keys move between the entries (V149-D4).
+ */
+function ColourList({
+  label,
+  entries,
+  rows = false,
+}: {
+  label: string;
+  entries: readonly Entry[];
+  rows?: boolean;
 }) {
-  const pressed = Math.max(0, colours.indexOf(current ?? ''));
-  const [focused, setFocused] = useState<number | null>(null);
-  const stop = focused !== null && focused < colours.length ? focused : pressed;
+  const [focused, setFocused] = useState<string | null>(null);
+  const heading = useId();
+  if (entries.length === 0) return null;
+  const find = (test: (entry: Entry) => boolean) => entries.findIndex(test);
+  const last = find(({ key }) => key === focused);
+  const stop =
+    last >= 0
+      ? last
+      : Math.max(
+          0,
+          find(({ current }) => current),
+        );
   return (
-    <div
-      className="vs-colour-list"
-      role="group"
-      aria-label="Palette"
-      style={{ display: 'flex', flexWrap: 'wrap', overflowY: 'auto', minHeight: 0 }}
-      onBlur={() => setFocused(null)}
-      onKeyDown={(event) => {
-        const arrow = Object.hasOwn(ARROWS, event.key) ? ARROWS[event.key]! : null;
-        if (arrow === null || event.ctrlKey || event.altKey || event.metaKey) return;
-        event.preventDefault();
-        const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
-        const buttons = event.currentTarget.querySelectorAll('button');
-        buttons[(stop + step + buttons.length) % buttons.length]!.focus();
-      }}
-    >
-      {colours.map((hex, index) => (
-        <button
-          key={hex}
-          type="button"
-          className="vs-colour-swatch"
-          aria-label={hex}
-          title={hex}
-          aria-pressed={hex === current}
-          data-testid={`${testId}-${hex.slice(1)}`}
-          tabIndex={index === stop ? 0 : -1}
-          onFocus={() => setFocused(index)}
-          onClick={() => pick(hex)}
-          style={{ width: 20, height: 20, padding: 0, background: hex }}
-        />
-      ))}
+    <div role="group" aria-labelledby={heading}>
+      <span id={heading} className="vs-colour-heading">
+        {label}
+      </span>
+      <div
+        className="vs-colour-list"
+        style={rows ? {} : { display: 'flex', flexWrap: 'wrap' }}
+        onBlur={() => setFocused(null)}
+        onKeyDown={(event) => {
+          const arrow = Object.hasOwn(ARROWS, event.key) ? ARROWS[event.key]! : null;
+          if (arrow === null || event.ctrlKey || event.altKey || event.metaKey) return;
+          event.preventDefault();
+          const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
+          const buttons = event.currentTarget.querySelectorAll('button');
+          buttons[(stop + step + buttons.length) % buttons.length]!.focus();
+        }}
+      >
+        {entries.map(({ key, name, paint, current, testId, pick }, index) => {
+          const look = { width: 20, height: 20, background: paintOverCheckers(paint) };
+          const button = {
+            type: 'button',
+            title: name,
+            'aria-pressed': current,
+            'data-testid': testId,
+            tabIndex: index === stop ? 0 : -1,
+            onFocus: () => setFocused(key),
+            onClick: pick,
+          } as const;
+          return rows ? (
+            <button key={key} {...button} className="vs-colour-entry" style={ENTRY_ROW}>
+              <span
+                aria-hidden="true"
+                className="vs-colour-swatch"
+                style={{ ...look, flex: 'none', boxSizing: 'border-box' }}
+              />
+              <span style={ENTRY_NAME}>{name}</span>
+            </button>
+          ) : (
+            <button
+              key={key}
+              {...button}
+              className="vs-colour-swatch"
+              aria-label={name}
+              style={{ ...look, padding: 0 }}
+            />
+          );
+        })}
+      </div>
     </div>
   );
 }
+
+const ENTRY_ROW = { display: 'flex', alignItems: 'center', width: '100%' } as const;
+/** A long name ends in an ellipsis; the button's title has it whole. */
+const ENTRY_NAME = {
+  minWidth: 0,
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+} as const;

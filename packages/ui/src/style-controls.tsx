@@ -9,6 +9,7 @@ import {
   type FocusEvent,
 } from 'react';
 import { textEditButton } from './color-controls.js';
+import type { WellBinding } from './picker-host.js';
 import {
   bindCommand,
   bindingState,
@@ -422,6 +423,27 @@ export type BindRun = (command: Command) => Readonly<{ ok: boolean; ids: readonl
 
 /** What a row needs to bind (U2, U3): the tables and a command runner. */
 export type Binder = Readonly<{ tables: StyleTables; run: BindRun }>;
+
+/** V149-D3: what the colour well of the row `key` over `nodes` binds, as the row's own menu does. */
+export function wellBinding(
+  { tables, run }: Binder,
+  nodes: readonly NodeV8[],
+  key: BindingKey,
+): WellBinding {
+  const state = bindingState(tables, nodes, key);
+  return {
+    tables,
+    bound: state.state === 'one' ? state.ref : null,
+    bind: (ref) =>
+      void run(
+        bindCommand(
+          nodes.map((node) => node.id),
+          key,
+          ref,
+        ),
+      ),
+  };
+}
 
 /** The keys whose menu lists a table of whole styles, and what an empty menu says. */
 const STYLE_ROWS = {

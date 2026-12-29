@@ -372,6 +372,11 @@ function commands(next: () => number, editor: Editor): Record<Type, () => Loose>
       ids: [...document().pages[0]!.children].slice(0, 4),
       axis: pick(['horizontal', 'vertical']),
     }),
+    tidyNodes: () => ({ ids: [...document().pages[0]!.children].slice(0, whole(2, 6)) }),
+    spaceNodes: () => ({
+      ids: [...document().pages[0]!.children].slice(0, whole(2, 6)),
+      ...{ axis: pick(['horizontal', 'vertical']), spacing: between(-20, 60) },
+    }),
     flipNodes: () => ({ ids: ids(), axis: pick(['horizontal', 'vertical']) }),
     scaleNodes: () => ({ ids: ids(), factor: between(0.3, 3) }),
     reorderNodes: () => ({ ids: ids(), op: pick(['forward', 'backward', 'front', 'back']) }),

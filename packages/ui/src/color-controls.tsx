@@ -6,11 +6,11 @@ import { rgbOfHex } from './colour-math.js';
 import { FieldOwner, PlainFields } from './fields.js';
 import { percentText } from './fill-model.js';
 import { Icon } from './icons.js';
-import { useOpenPicker } from './picker-host.js';
+import { useOpenPicker, type WellBinding } from './picker-host.js';
 import { inTextEditFocus, type TextEditFocus } from './text-edit-focus.js';
 
 // V-25 colour controls, shared by the appearance panel's solid paints (slice 3) and the text
-// section's run colour (slice 5): the browser colour picker and the one-click swatches.
+// section's run colour (slice 5): the colour well and the one-click swatches.
 
 /**
  * The attributes of a button in the canvas's text edit focus target: a press keeps the canvas's
@@ -45,7 +45,9 @@ type ColorWellProps = Readonly<{
   onOpen?: () => void;
   /** Runs a command; false when the editor refused it. */
   run: (command: Command) => boolean;
-  /** False leaves out the screen eyedropper button beside the well (V149-W2). */
+  /** Lists the document's colour styles and variables in the picker (V149-D3). */
+  binding?: WellBinding;
+  /** False leaves out the screen eyedropper button beside the well (V149-W2, D5). */
   screenPick?: boolean;
 }> &
   (
@@ -101,6 +103,7 @@ function PickerWell(props: ColorWellProps) {
     textEdit,
     onOpen,
     run,
+    binding,
   } = props;
   const button = useRef<HTMLButtonElement>(null);
   const owner = useContext(FieldOwner);
@@ -116,6 +119,7 @@ function PickerWell(props: ColorWellProps) {
     onOpen,
     command: (change) => commandOf(props, change),
     run,
+    binding,
   });
   const clear =
     alpha === undefined || alpha === 1
@@ -306,14 +310,12 @@ const COVER = {
 
 /**
  * One-click colours (`PANEL_SWATCHES`): a click calls `pick` with the swatch's `#rrggbb`. A press
- * never takes focus, so the canvas keeps it (and a text edit selection stays as it is).
+ * never takes focus, so the canvas keeps it.
  */
 export function Swatches({
   name,
   testId,
   current,
-  disabled = false,
-  textEdit,
   pick,
 }: {
   /** The group's name prefix, as "Fill" in "Fill swatches" and "Fill swatch #000000". */
@@ -322,9 +324,6 @@ export function Swatches({
   testId: string;
   /** The shared colour, or null when there is none. */
   current: string | null;
-  disabled?: boolean;
-  /** Text run swatches: in the text edit focus target, so keyboard focus keeps edit mode. */
-  textEdit?: TextEditFocus;
   pick: (hex: string) => void;
 }) {
   // V146-R4: twelve colours fit the studio column's 239 px; the Appearance aside keeps its size.
@@ -345,13 +344,8 @@ export function Swatches({
           aria-pressed={current === hex}
           data-testid={`${testId}-swatch-${hex.slice(1)}`}
           title={hex}
-          disabled={disabled}
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => pick(hex)}
-          onBlur={(event: FocusEvent<HTMLButtonElement>) => {
-            if (textEdit !== undefined && !inTextEditFocus(event.relatedTarget)) textEdit.onLeave();
-          }}
-          data-text-edit-focus={textEdit === undefined ? undefined : ''}
           style={{
             width: size,
             height: size,
@@ -359,8 +353,8 @@ export function Swatches({
             borderRadius: 3,
             border: current === hex ? '2px solid #0d99ff' : '1px solid rgba(128, 128, 128, 0.6)',
             background: hex,
-            cursor: disabled ? 'default' : 'pointer',
-            opacity: disabled ? 0.4 : 1,
+            cursor: 'pointer',
+            opacity: 1,
           }}
         />
       ))}

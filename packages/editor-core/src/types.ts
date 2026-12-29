@@ -326,6 +326,18 @@ export type SpacingHandles = Readonly<{
   drag: SpacingDrag | null;
 }>;
 
+/**
+ * The `selectionSpacing` query (V151-Q0): how many columns and rows the selected layers stand in,
+ * and the space between the columns (`horizontal`) and between the rows (`vertical`) in page units,
+ * negative where they overlap. A space is null with one column or row, and when the spaces differ.
+ */
+export type SelectionSpacing = Readonly<{
+  columns: number;
+  rows: number;
+  horizontal: number | null;
+  vertical: number | null;
+}>;
+
 /** Which line a caret at a soft wrap is drawn on (MVP M6b contract, section 2). */
 export type TextAffinity = 'downstream' | 'upstream';
 
@@ -894,6 +906,21 @@ export type DocumentCommand =
   | Readonly<{ type: 'alignNodes'; ids: readonly string[]; edge: AlignEdge }>
   /** Spaces at least 3 boxes evenly between the outer two, which stay. */
   | Readonly<{ type: 'distributeNodes'; ids: readonly string[]; axis: DistributeAxis }>
+  /**
+   * Puts at least 2 boxes into even columns and rows (V151-C2): each at the left of its column and
+   * the top of its row, boxes that lie on each other together. Relative, as `distributeNodes`.
+   */
+  | Readonly<{ type: 'tidyNodes'; ids: readonly string[] }>
+  /**
+   * Sets the space between the columns (`horizontal`) or the rows (`vertical`) that at least 2
+   * boxes stand in (V151-C1), from -10,000 to 10,000. The first one stays. Relative likewise.
+   */
+  | Readonly<{
+      type: 'spaceNodes';
+      ids: readonly string[];
+      axis: DistributeAxis;
+      spacing: number;
+    }>
   /**
    * Mirrors the nodes in place about the centre of their boxes (V-53): `horizontal` swaps left and
    * right. Images, text and instance content mirror too (V-67); only custom nodes keep their
@@ -1581,6 +1608,12 @@ export type Query =
    */
   | Readonly<{ type: 'spacingHandles' }>
   /**
+   * The columns and rows that the selected layers stand in and the space between them (V-151
+   * contract, V151-Q0), or null: for fewer than two layers, for layers that auto layout places,
+   * and above 500 layers.
+   */
+  | Readonly<{ type: 'selectionSpacing' }>
+  /**
    * The arc handles of the selection (V-131 contract, V131-H1), or null: with another tool than
    * `select`, without exactly one ellipse or arc selected, for one that is locked or hidden, itself
    * or by a layer around it, or under 64 screen pixels on a side, and in path edit, text edit, crop
@@ -1804,48 +1837,52 @@ export type QueryResult<Q extends Query> = Q extends { type: 'document' | 'commi
                                             ? CornerHandles | null
                                             : Q extends { type: 'spacingHandles' }
                                               ? SpacingHandles | null
-                                              : Q extends { type: 'arcHandles' }
-                                                ? ArcHandles | null
-                                                : Q extends { type: 'pathOverlay' }
-                                                  ? PathEditOverlay | null
-                                                  : Q extends { type: 'textLayout' }
-                                                    ? TextLayoutResult | null
-                                                    : Q extends { type: 'textEdit' }
-                                                      ? TextEditState | null
-                                                      : Q extends { type: 'textEditOverlay' }
-                                                        ? TextEditOverlay | null
-                                                        : Q extends { type: 'extensions' }
-                                                          ? readonly ExtensionSummary[]
-                                                          : Q extends { type: 'exportScene' }
-                                                            ? ExportScene | null
-                                                            : Q extends { type: 'exportSvg' }
-                                                              ? string | null
-                                                              : Q extends {
-                                                                    type: 'exportSvgOmissions';
-                                                                  }
-                                                                ? readonly ExportOmission[]
+                                              : Q extends { type: 'selectionSpacing' }
+                                                ? SelectionSpacing | null
+                                                : Q extends { type: 'arcHandles' }
+                                                  ? ArcHandles | null
+                                                  : Q extends { type: 'pathOverlay' }
+                                                    ? PathEditOverlay | null
+                                                    : Q extends { type: 'textLayout' }
+                                                      ? TextLayoutResult | null
+                                                      : Q extends { type: 'textEdit' }
+                                                        ? TextEditState | null
+                                                        : Q extends { type: 'textEditOverlay' }
+                                                          ? TextEditOverlay | null
+                                                          : Q extends { type: 'extensions' }
+                                                            ? readonly ExtensionSummary[]
+                                                            : Q extends { type: 'exportScene' }
+                                                              ? ExportScene | null
+                                                              : Q extends { type: 'exportSvg' }
+                                                                ? string | null
                                                                 : Q extends {
-                                                                      type:
-                                                                        | 'sampleColor'
-                                                                        | 'pickedColor';
+                                                                      type: 'exportSvgOmissions';
                                                                     }
-                                                                  ? Color | null
-                                                                  : Q extends { type: 'distances' }
-                                                                    ? DistanceOverlay | null
+                                                                  ? readonly ExportOmission[]
+                                                                  : Q extends {
+                                                                        type:
+                                                                          | 'sampleColor'
+                                                                          | 'pickedColor';
+                                                                      }
+                                                                    ? Color | null
                                                                     : Q extends {
-                                                                          type: 'effectKinds';
+                                                                          type: 'distances';
                                                                         }
-                                                                      ? readonly Effect['kind'][]
+                                                                      ? DistanceOverlay | null
                                                                       : Q extends {
-                                                                            type: 'instanceLayerAt';
+                                                                            type: 'effectKinds';
                                                                           }
-                                                                        ? string | null
+                                                                        ? readonly Effect['kind'][]
                                                                         : Q extends {
-                                                                              type: 'instanceLayerCorners';
+                                                                              type: 'instanceLayerAt';
                                                                             }
-                                                                          ? | readonly PagePoint[]
-                                                                            | null
-                                                                          : number;
+                                                                          ? string | null
+                                                                          : Q extends {
+                                                                                type: 'instanceLayerCorners';
+                                                                              }
+                                                                            ? | readonly PagePoint[]
+                                                                              | null
+                                                                            : number;
 
 export type DocumentChangeCause =
   'command' | 'gesture-update' | 'gesture-commit' | 'gesture-cancel' | 'undo' | 'redo' | 'load';
@@ -1974,6 +2011,12 @@ export type EditorGesture = Readonly<{
   active: boolean;
   /** Fails with `editor.invalid-command` for a relative command and once the gesture has ended. */
   update(command: DocumentCommand): CommandResult;
+  /**
+   * Applies `commands` in order to the document from before the gesture, in place of every earlier
+   * `update` and `replace` (V-150 contract, section 3); it also takes relative commands. A refused
+   * command leaves the live document as it was. Fails like `update` once the gesture has ended.
+   */
+  replace(commands: readonly DocumentCommand[]): CommandResult;
   commit(): void;
   cancel(): void;
 }>;

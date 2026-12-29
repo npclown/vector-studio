@@ -42,6 +42,8 @@ export const BUILTIN_ACTIONS: ReadonlySet<string> = new Set([
   'reorder',
   'align',
   'distribute',
+  // V-151 contract, V151-K1.
+  'tidy',
   // V-53 contract, V53-K1: `flip { axis }`.
   'flip',
   'zoomIn',
@@ -192,6 +194,8 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = deepFreeze([
   // V-145 contract, section 3 (Figma); the text size also by its key under an input method.
   { chord: 'Alt+Shift+H', action: 'distribute', args: { axis: 'horizontal' } },
   { chord: 'Alt+Shift+V', action: 'distribute', args: { axis: 'vertical' } },
+  // V-151 contract, V151-K1.
+  { chord: 'Mod+Alt+Shift+T', action: 'tidy' },
   { chord: 'Mod+Alt+K', action: 'createComponent' },
   { chord: 'Mod+Shift+>', action: 'stepTextSize', args: { by: 1 } },
   { chord: 'Mod+Shift+Period', action: 'stepTextSize', args: { by: 1 } },

@@ -1,6 +1,7 @@
 import {
   useEditor,
   useEditorCommands,
+  type BindingRef,
   type Command,
   type DocumentCommand,
   type Editor,
@@ -11,6 +12,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -20,12 +22,23 @@ import {
   type RefObject,
 } from 'react';
 import { PANEL_SWATCHES } from './appearance-model.js';
+import { bindableColours, bindingOf, boundEntry, pageColours } from './colour-lists.js';
 import { historyKey, Picker, type ColourChange } from './colour-picker.js';
-import { inTextEditFocus, type TextEditFocus } from './text-edit-focus.js';
+import { LabelDragHost } from './label-drag.js';
+import type { StyleTables } from './styles-model.js';
+import { focusCanvas, inTextEditFocus, type TextEditFocus } from './text-edit-focus.js';
 
 // V-149 contract (docs/plans/viz-v149-colour-picker-contract.md), P1, P1b and P6: the one open colour
 // picker of a panel. It is drawn here, above the wells, because it belongs to what a well writes
 // to and not to the well: a write can make the panel draw the same row by another component.
+
+/** What a well binds to a colour style or a colour variable (V149-D3). */
+export type WellBinding = Readonly<{
+  tables: StyleTables;
+  /** What it is bound to; null for nothing, or when its layers differ in it. */
+  bound: BindingRef | null;
+  bind: (ref: BindingRef) => void;
+}>;
 
 /** A colour well as the open picker needs it. */
 type Well = Readonly<{
@@ -45,6 +58,8 @@ type Well = Readonly<{
   command: (change: ColourChange) => Command | null;
   /** Runs a command; false when the editor refused it. */
   run: (command: Command) => boolean;
+  /** Absent for a colour that takes no binding. */
+  binding: WellBinding | undefined;
 }>;
 
 function createPickerStore() {
@@ -86,7 +101,8 @@ type PickerStore = ReturnType<typeof createPickerStore>;
 const PickerContext = createContext<PickerStore | null>(null);
 
 /**
- * Holds the open picker of the wells in `children`; inside another host it adds nothing. `live`: the
+ * Holds the open picker of the wells in `children`; inside another host it adds nothing. It
+ * also lets the number fields there be dragged by their names (V-150). `live`: the
  * canvas follows a drag in it (V149-L1). Not for the values of styles and variables: a gesture's
  * commit would put back one that no layer uses (V149-L2).
  */
@@ -96,7 +112,8 @@ export function PickerHost({ live = true, children }: { live?: boolean; children
   if (outer !== null) return children;
   return (
     <PickerContext value={store}>
-      {children}
+      {/* The picker below is outside it: its fields have no names to drag (V150-D1). */}
+      <LabelDragHost>{children}</LabelDragHost>
       <OpenPicker store={store} live={live} />
     </PickerContext>
   );
@@ -292,16 +309,6 @@ function createWrites(
   };
 }
 
-/** V149-P6: gives the canvas the focus of a picker that closes with it, so the undo keys go on. */
-function focusCanvas(from: Element): void {
-  for (let at = from.parentElement; at !== null; at = at.parentElement) {
-    const canvas = at.querySelector<HTMLElement>('canvas[data-text-edit-focus]');
-    if (canvas === null) continue;
-    canvas.focus({ preventScroll: true });
-    return;
-  }
-}
-
 function PickerDialog({ well, live, close }: { well: Well; live: boolean; close: () => void }) {
   const editor = useEditor();
   const execute = useEditorCommands();
@@ -412,7 +419,49 @@ function PickerDialog({ well, live, close }: { well: Well; live: boolean; close:
       void execute({ type: key });
     }
   };
-  const { textEdit } = well;
+  const { textEdit, binding } = well;
+  const withAlpha = well.alpha !== undefined;
+  // D1: read when the picker opens and after each of its own writes, not on every change.
+  const readPage = () => {
+    const { document, activePage } = editor.getSnapshot();
+    return pageColours(document, activePage, withAlpha);
+  };
+  const [page, setPage] = useState(readPage);
+  // A press can write a typed text by the blur it causes. Until its click is done the list stays as it
+  // is, or the pressed entry would go from under the pointer.
+  const pressing = useRef(false);
+  const stale = useRef(false);
+  const refreshPage = () => {
+    stale.current = pressing.current;
+    if (!pressing.current) setPage(readPage());
+  };
+  const latestRefresh = useRef(refreshPage);
+  useLayoutEffect(() => {
+    latestRefresh.current = refreshPage;
+  });
+  useEffect(() => {
+    const box = dialog.current!;
+    const down = () => void (pressing.current = true);
+    // After the click, which follows the release at once.
+    const up = () =>
+      void setTimeout(() => {
+        pressing.current = false;
+        if (stale.current) latestRefresh.current();
+      });
+    // A tap's mouse events come after its pointer events.
+    for (const type of ['pointerdown', 'mousedown']) box.addEventListener(type, down, true);
+    const ends = ['pointerup', 'pointercancel', 'mouseup'];
+    for (const type of ends) window.addEventListener(type, up, true);
+    return () => {
+      for (const type of ['pointerdown', 'mousedown']) box.removeEventListener(type, down, true);
+      for (const type of ends) window.removeEventListener(type, up, true);
+    };
+  }, []);
+  const tables = binding?.tables;
+  const bindable = useMemo(
+    () => (tables === undefined ? undefined : bindableColours(tables)),
+    [tables],
+  );
   return (
     <div
       ref={dialog}
@@ -433,16 +482,36 @@ function PickerDialog({ well, live, close }: { well: Well; live: boolean; close:
         width: 240,
         maxHeight: `min(420px, calc(100vh - ${2 * GAP}px))`,
         overflowY: 'auto',
+        display: 'flex',
+        flexDirection: 'column',
       }}
     >
       <Picker
         value={{ hex: well.value, alpha: well.alpha ?? null }}
-        alpha={well.alpha !== undefined}
+        alpha={withAlpha}
         onPreview={writes.preview}
-        onCommit={(change) => dropped.current || writes.commit(change)}
+        onCommit={(change) => {
+          if (dropped.current) return true;
+          const written = writes.commit(change);
+          if (written) refreshPage();
+          return written;
+        }}
         onCancel={writes.cancel}
         ended={lost}
-        lists={{ palette: PANEL_SWATCHES }}
+        lists={{
+          page,
+          palette: PANEL_SWATCHES,
+          ...bindable,
+          bound: binding == null || binding.bound === null ? null : boundEntry(binding.bound),
+        }}
+        {...(binding === undefined
+          ? {}
+          : {
+              onBind: (kind, id) => {
+                binding.bind(bindingOf(kind, id));
+                refreshPage();
+              },
+            })}
         onUndo={() => void execute({ type: 'undo' })}
         onRedo={() => void execute({ type: 'redo' })}
         testId={well.testId}

@@ -127,3 +127,5 @@ Height of the panel against V-146's base (overlay scrollbar, nothing bound), the
 Tests of other items that changed, each for a reason a person can see: m8's "a text style over a text edit selection" presses Tab once more, since "Font size variable" stands between the size and the weight; the V-148 and V-49 specs look "Gap" and "Font size" up with an exact label; `v146-panel/controls.json` lists the new buttons.
 
 NOT RUN: the headed suites of A10 and A12 in Chrome and Edge, which the main PC runs after the review; V122-A16 headed, which needs the system clipboard and so an unlocked PC, as for U1 to U3.
+
+After the merge of main 899fc17 (V-149 U3, V-150, V-151 U1), whose only conflict was in `property-panel.tsx`: 11,641 unit tests passed, 20 skipped; `format:check`, `lint`, `typecheck`, `check:boundaries` and `pnpm build` passed; on the same source `test:v39-styles` 14, `test:v146-panel-layout` 28, `test:v62-panel-names` 6 and `test:v149-colour-picker` 40 (1 skipped) passed headless.
