@@ -30,4 +30,18 @@ Independent reviewer at 558498f5: READY WITH FOLLOW-UPS, no blocking finding. Al
 
 After these changes `v154-find-replace.test.ts` (26), `test:v154-find-replace` (18, two new), `format:check`, `lint`, `typecheck` and `pnpm build` passed in the cloud. The other suites did not run again there, since the changes are inside the new panel; CI runs the unit suite.
 
-Headed Chrome and Edge on the main PC: NOT RUN yet.
+## Main PC, headed, 2026-12-29 12:06 to 12:16 KST
+
+At 720157e3 (main 8e561790 merged in), a fresh clone, reported by the session that ran it: 220 of 226 passed. Port 4196, 4 workers, `--trace off`, the PC on the Windows lock screen.
+
+Each browser, Chrome and Edge alike: `v154-find-replace` 18 of 18, `m2-next-host` 5 of 6, `m6b-next-host` 17 of 19, `m8-next-host` 18, `v57-canvas-focus` 21, `v94-shortcuts` 6, `v96-layer-search-menu` 9, `v98-command-search` 10, `v106-command-search-studio` 6.
+
+Three tests failed in both browsers, on both tries, each where it reads or pastes from the system clipboard, which was empty or gave nothing. They passed headless in the cloud, and this change does not touch clipboard code:
+
+- `m2-next-host`: "M2-A13: copy, cut and paste through the system clipboard, also in a second tab";
+- `m6b-next-host`: "M6b-A13: real keys follow rules 1 to 6, Tab keeps focus, the clipboard chords run";
+- `m6b-next-host`: "M6b-A13: a DOM paste of text/plain with HTML reads the plain text, in and outside edit mode".
+
+**Owed:** these three headed at main on the unlocked PC. Until then A07 is not fully met; A06 is met.
+
+After that run main 2fb93ce9 (V-153 U1) was merged in. It added code beside this one's in `editor.ts` and `types.ts` and in three lists; both sides were kept. In the cloud the unit files of V-153 and V-154 and the lists of exports, chords and commands (433 tests), `test:v154-find-replace` (18), `format:check`, `lint`, `typecheck` and `pnpm build` passed after it. The headed run was not repeated.
