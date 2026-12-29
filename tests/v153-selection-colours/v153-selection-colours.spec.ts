@@ -444,6 +444,25 @@ for (const typed of ['hex', 'hex of the other row', 'alpha'] as const) {
   });
 }
 
+test('V153-A08 a drag right after a typed hex, on a bound row that moves', async ({ page }) => {
+  const errors = await open(page);
+  const ids = await rectangles(page, [BLUE, GREEN, RED]);
+  const [style] = await ok(page, { type: 'createColorStyle', name: 'Brand', paint: RED });
+  const ref = { style: style! };
+  await ok(page, { type: 'bindProperty', ids: ids.slice(2), key: 'fill', ref });
+  await expect(page.getByTestId('selection-colour-3-binding')).toHaveText('Brand');
+  const start = await steps(page);
+  await picker(page, 3).well.click();
+  // The press writes the first row's colour: the row is plain and joins it.
+  await picker(page, 3).hex.fill('#0000ff');
+  await hold(page, picker(page, 3).area, [0.9, 0.5], [0, 0]);
+  await page.mouse.up();
+  expect(await fills(page, ids)).toEqual(['#ffffff 1', '#00ff00 1', '#ffffff 1']);
+  expect(await steps(page)).toBe(start + 2);
+  await expect(picker(page, 1).dialog).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('V153-A08 an alpha drag past a stored alpha of many decimals goes on', async ({ page }) => {
   const errors = await open(page);
   const ids = await rectangles(page, [{ ...RED, a: 0.500004 }, RED]);

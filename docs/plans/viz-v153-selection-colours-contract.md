@@ -104,6 +104,8 @@ One thread and one pull request each, in order. No format revision is taken.
 - A row cannot be bound to a style or variable from this section, and no button selects its layers (Q5, Q9; backlog).
 - Two colours that are made equal become one row; only undo parts them. This also happens on the way: an arrow key that steps a row's alpha or a typed hex onto another row's value joins them at that step.
 - A typed value that is not yet committed is committed when another row's control is pressed; if that joins two rows, the rows move between the press and its click, and the click can land on another row.
+- A typed hex that is not yet committed and that joins its row with another is written by a drag of that row's name "Alpha"; the drag itself then does nothing, since its field is gone.
+- With the picker open on a row past the sixth, a press on that row's fields or on "Show all" closes the picker and with it the row, so the click needs to be made again.
 - Joining two runs of a text keeps its stored frame, but the letters at the old boundary can then be shaped together (kerning, ligatures), so glyphs there may move slightly.
 - A row holds colours that agree to 1/255 per channel and 0.01 % of alpha; after a change they all hold exactly the new colour, so differences below that are lost, and an alpha-only change gives every place the first place's channels.
 - Changing a bound row detaches every place of it in the selection. The style or variable itself is not changed; that is done in the Local styles panel.

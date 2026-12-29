@@ -29,7 +29,7 @@ The section "Selection colours" of the property panel. Linux container, no GPU: 
 | `v153-panel.test.ts` (12) | A07, markup | passed |
 | `v92-number-fields`, `v146-panel-order`, with their lists and `controls.json` changed as section 9 says | A07 | passed |
 | The whole unit suite, `vitest run`, before those lists were changed | CI | 11,733 passed, 20 skipped, 22 failed: only the two files above, on the new fields; both passed after the change |
-| `test:v153-selection-colours` | A07 (edits, drag of the name, refusals, seven colours), A08 | 13 passed; 16 after the review's fixes |
+| `test:v153-selection-colours` | A07 (edits, drag of the name, refusals, seven colours), A08 | 13 passed; 16 after the review's fixes; 17 after the merge below |
 | `test:v146-panel-layout` (base heights and limits untouched), `test:v149-colour-picker`, `test:v150-label-drag`, `test:v92-number-fields`, `test:m4-next-host`, `test:m8-next-host` | A08 | 28, 40 (1 skipped), 26, 10, 5 and 18 passed |
 | `test:v62-panel-names`, `test:v151-tidy-up`, `test:v77-no-colour` | panel | 6, 10 and 3 passed |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | A08 | passed |
@@ -55,6 +55,10 @@ A script went once through the steps of the user's hand check in the headless st
 
 ### Review of U2, 2026-12-29 KST
 
-Independent reviewer at 78976ac0: NOT READY, one blocking defect, fixed: a value typed in the picker and not entered was written by the press that began a drag, and the drag then still started from the colour before it. That colour had no place any more, so the drag was lost without a message. The section now reads the row from the editor at the press. A new test (hex, the other row's hex and alpha, each followed by a drag in the area and on the alpha bar) failed before the fix and passes after it.
+Independent reviewer at 78976ac0: NOT READY, one blocking defect, fixed: a value typed in the picker and not entered was written by the press that began a drag, and the drag then still started from the colour before it. That colour had no place any more, so the drag was lost without a message. The section now reads the row from the editor at the press. A new test (hex, the other row's hex and alpha, each followed by a drag in the area and on the alpha bar) failed before the fix, at its first part, the area, and passes after it.
 
 Also applied: when the picker of a row past the sixth closes, the row goes and its focus went to the page; it now goes to "Show all", with a check that failed before. This record names what is owed and where the trial differs from A08. Two nits stay as they are: the ellipsis above, and that `to` takes its missing part from the colour of the press, as P4 says, where the reviewer found no case with another result.
+
+A second review of the fix at a58c429e: READY. Its own probes with real input (bound rows, rows that join on the press, held keys, the eyedropper, undo) found no further defect. Of its nits applied: a test with a bound row that moves on the press, two limits in section 10 of the contract, and this record's wording. No review ran after these last edits.
+
+The other browser suites of the table ran before the review's fixes, which are inside the new section. After them the branch took main 2a436056 (V-154, V-155's contract); there `test:v153-selection-colours` (17), `test:v146-panel-layout` (28), the unit files of v62, v92, v146 and v153, `format:check`, `lint`, `typecheck`, `check:boundaries` and `pnpm build` passed.
