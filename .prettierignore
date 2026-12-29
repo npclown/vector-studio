@@ -129,3 +129,5 @@ tests/fixtures/v62-panel/*.html
 docs/evidence/v112/main-f03f5c8a-bullets.json
 # Preserve the V-115 text fixture written by main at d4c5d834 byte-for-byte.
 docs/evidence/v115/main-d4c5d834-texts.json
+# Preserve the V-161 text fixture written by main at 1addbae5 byte-for-byte.
+docs/evidence/v161/main-1addbae5-texts.json

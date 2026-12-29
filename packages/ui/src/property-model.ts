@@ -414,6 +414,7 @@ export const TEXT_ALIGNS: readonly TextNodeV8['align'][] = Object.freeze([
   'left',
   'center',
   'right',
+  'justify',
 ]);
 /** V62-N2: the text sizing menu's words. */
 export const TEXT_SIZING_NAMES: Readonly<Record<TextNodeV8['sizing'], string>> = Object.freeze({
@@ -426,6 +427,7 @@ export const TEXT_ALIGN_NAMES: Readonly<Record<TextNodeV8['align'], string>> = O
   left: 'Left',
   center: 'Centre',
   right: 'Right',
+  justify: 'Justify',
 });
 /** V70-U2: the vertical alignments, top being the absent field, and their menu's words. */
 export const TEXT_VERTICAL_ALIGNS = ['top', 'middle', 'bottom'] as const;

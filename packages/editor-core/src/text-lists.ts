@@ -142,7 +142,8 @@ type Segment = Readonly<{
   }> | null;
 }>;
 
-const ANCHOR = { left: 0, center: 0.5, right: 1 } as const;
+/** V161-J3: a justified text is placed as a left one. */
+export const ANCHOR = { left: 0, center: 0.5, right: 1, justify: 0 } as const;
 
 const markersOf = new WeakMap<TextLayoutResult, readonly TextMarker[]>();
 
@@ -389,6 +390,54 @@ export function cutLines(
       dots,
     ],
   };
+}
+
+/**
+ * V161-J2: `placed` with each line that ends by a wrap, but the cut one, stretched to the layout's
+ * right edge: the room left goes in equal parts to the spaces of the line's content (U+0020 and
+ * U+00A0, not its last cluster). The content ends before the spaces that the port hangs. `text`
+ * is the node's text; `placed` itself when no line changes.
+ */
+export function justifiedLines(placed: Placed, text: string): Placed {
+  const { layout, markers } = placed;
+  const cutLine = markers.find((marker) => marker.after === true)?.line;
+  const own: number[][] = layout.lines.map(() => []);
+  layout.clusters.forEach((cluster, index) => own[cluster.line]!.push(index));
+  const textOf = (index: number) => {
+    const { start, end } = layout.clusters[index]!;
+    return text.slice(start, end);
+  };
+  const clusters = [...layout.clusters];
+  let changed = false;
+  const lines = layout.lines.map((line, k) => {
+    if (k === cutLine || line.end >= text.length || text.charCodeAt(line.end) === 10) return line;
+    const members = own[k]!;
+    let last = members.length - 1;
+    while (last >= 0 && [' ', '\u3000'].includes(textOf(members[last]!))) last -= 1;
+    const points = new Set(
+      members
+        .slice(0, Math.max(0, last))
+        .filter((index) => [' ', '\u00a0'].includes(textOf(index))),
+    );
+    const room = layout.width - line.left;
+    const extra = room - line.width;
+    if (!(extra > 0) || points.size === 0) return line;
+    changed = true;
+    const step = extra / points.size;
+    let before = 0;
+    for (const index of members) {
+      const { x, advance, ...rest } = layout.clusters[index]!;
+      const grows = points.has(index);
+      clusters[index] = {
+        ...rest,
+        x: x + before * step,
+        advance: grows ? advance + step : advance,
+      };
+      if (grows) before += 1;
+    }
+    return { ...line, width: room };
+  });
+  return changed ? { ...placed, layout: { ...layout, lines, clusters } } : placed;
 }
 
 /** V70-L3: the segments' layouts stacked into one of the node, and its markers. */

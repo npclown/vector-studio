@@ -1,0 +1,40 @@
+# V-161 record: justified text, links, run letter spacing, px line height
+
+Contract: [V-161](../../plans/viz-v161-text-justify-links-spacing-contract.md).
+
+## U1 (justify), cloud, 2026-12-29 KST
+
+Linux container, no GPU, on main 1addbae5. The browser suites were run with Node 22.24.0; the unit suite and the last run of `test:v161-text` with the pinned 24.22.1, after main cf7130ca was merged.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/unit/v161-main-texts.test.ts` | A01 | 40 texts of the M6a, V-70, V-112 and V-115 unit tests: bytes, port requests, placed layouts and SVG equal those written on main 1addbae5 before the change (`main-1addbae5-texts.json`) |
+| `tests/unit/v161-justify.test.ts` | A02, A03, A05, A14 (the declaration) | 17 passed; A03 runs 200 seeded texts |
+| `pnpm test:v161-text`, headless project (the export is read, the canvas is not) | A04 | 1 passed |
+| The same spec on SwiftShader, which draws the canvas (temporary config, not committed) | A04 with the canvas | 1 passed; the picture below |
+| `pnpm test:v160-copy-as-css v160-drawn`, headless | A14 (the words in Chromium), V160-A3 to A5 | 4 passed |
+| `pnpm test:v115-text-case-spacing`, `test:v70-text-formatting`, `test:v152-spacing-units`, headless | A16 | 4, 6 and 6 passed |
+| `pnpm run test:unit` (`vitest run`) | A16 | 12,348 passed, 20 skipped, 0 failed (with Node 22 one pinned hash, `p3-b0r-identity.test.ts`, differs, on main too) |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A16 | passed |
+
+![Three justified paragraphs in the studio: the wrapped lines reach both edges of the box, the last line of each paragraph does not](u1-justified.png)
+
+Independent code review at 5b431454: READY WITH FOLLOW-UPS, applied.
+
+## U1 (justify), main PC, headed Chrome and Edge, 2026-12-29 KST
+
+At 48dfbbc4, 23:20:12 to 23:29:21 KST, on a fresh clone, as reported by the main PC's session: 112 passed, 0 failed, no repeats. The PC was locked. Differences from the commit: port 4196 instead of 4194 (m6b keeps 4189), `--trace off`, `--grep-invert` for the clipboard tests below.
+
+| Check | Chrome / Edge |
+| --- | --- |
+| `pnpm test:v161-text` | 1 / 1 |
+| `pnpm test:m6b-next-host` | 17 / 17 |
+| `pnpm test:m8-next-host`, with `M8_N3_BASELINE` | 18 / 18 |
+| `pnpm test:v70-text-formatting` | 6 / 6 |
+| `pnpm test:v115-text-case-spacing` | 4 / 4 |
+| `pnpm test:v152-spacing-units` | 6 / 6 |
+| `pnpm test:v160-copy-as-css` | 4 / 4 |
+
+V161-A04 compared both the canvas and the exported picture in these runs. Its loop passes over a missing picture, but `canvasPixels` (`tests/support/text-style-page.ts`) gives none only in the headless project named `smoke`; in the projects `chrome` and `edge` a canvas that cannot be read throws, and the export always gives a picture or throws.
+
+NOT RUN, owed on the unlocked PC, since they use the system clipboard: "M6b-A13: real keys follow rules 1 to 6, Tab keeps focus, the clipboard chords run", "M6b-A13: a DOM paste of text/plain with HTML reads the plain text, in and outside edit mode" and "V160-A6 the canvas menu, a layer row and the search copy layers as CSS". Also owed: the user's hand check.

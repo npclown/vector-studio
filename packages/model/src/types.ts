@@ -245,7 +245,8 @@ export type TextNode = NodeBaseV2 &
     type: 'text';
     runs: readonly TextRun[];
     sizing: 'autoWidth' | 'autoHeight' | 'fixed';
-    align: 'left' | 'center' | 'right';
+    /** V161-J1: `justify` stretches the spaces of each wrapped line; the editor lays it out. */
+    align: 'left' | 'center' | 'right' | 'justify';
     /** In em of each run's size. */
     letterSpacing: number;
     /** A multiple of each run's size (CSS unitless). */
