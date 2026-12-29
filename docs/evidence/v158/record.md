@@ -77,3 +77,31 @@ An earlier commit of this record gave 36 changes for the rules taken out; that c
 After these, 562 unit tests of the versions, the stored files, autosave, the newer documents and M5 pass, and the five browser suites that touch files pass again in headless Chromium (34).
 
 Left as it is: the cut at 100 characters can split an emoji in the name of an automatic version.
+
+### Headed, U2, 2026-12-29 KST
+
+At 405f544fcceea1309ce3095bd81d71821324f534 on the main PC, fresh clone, frozen install and build, 21:36:01 to 21:40:11 KST, four workers, `--trace off`, PC locked: 80 of 80 passed the first time. In each of Chrome and Edge: `test:v43-autosave` 5, `test:v51-new-document` 6, `test:v66-stored-files` 14, `test:v121-newer-documents` 4, `test:m5-next-host` 5, `test:v106-command-search-studio` 6 (on port 4196 instead of 4194). No test there covers the version functions by name.
+
+## U3, cloud, 2026-12-29 KST
+
+The dialog `apps/next-host/src/v158-version-history.tsx`, its button in the "File" section, the entry of the command search, and "That copy was kept." in the Files dialog. Linux container, no GPU, Node 24.22.1, branched from main f0b673c1.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `test:v158-versions` (13), headless Chromium | A10, A11 | passed |
+| `test:v43-autosave` 5, `test:v51-new-document` 6, `test:v66-stored-files` 14, `test:v121-newer-documents` 4, `test:m5-next-host` 5, `test:v106-command-search-studio` 6, headless Chromium | A12 | 40 passed |
+| Whole unit suite, three shards at once | A12 | 12,287 passed, 20 skipped |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | CI | passed |
+| `git diff origin/main --name-only` | A12 | nothing under `packages`; the three version numbers are as before |
+
+Screenshots (drawn with SwiftShader): [the section](section.png), [the dialog after a restore](dialog.png), [versions that cannot be read](unreadable.png).
+
+- **A full disk with the studio.** Headless Chromium with its profile on a memory disk of 90 MB, a file of 900 layers and about 6 MB of text. Nine versions were stored; the tenth answered H10's sentence through the store's own `persistence.no-room`, since the browser's estimate still promised 1.1 GB. An edit then ended in "Not saved: persistence.write-failed", as section 8 says, and a restore stopped with H10's sentence and all 901 layers on the canvas. After three versions were deleted in the dialog the same restore worked, kept the canvas as an automatic version, and autosave stored the file again. The suite has the same case with a transaction that the test aborts, so it never fills a real disk.
+- **Sizes.** The dialog counts two bytes a character, as H1 says. Chromium stored that file's plain Latin text in one, so there it said 112 MB for the versions while the browser reported 56 MB for the whole site.
+
+Choices where the contract leaves room:
+
+- The size and room are said as "These versions use 13 kB in this browser. A file keeps at most 50. This site uses 82 kB of the 10.7 GB the browser gives it."
+- A version whose text the parser refuses keeps its name in the row, beside "This version cannot be read", until the dialog closes. A document the editor itself refuses (an extension it does not have) stays a readable version, and only the code is shown.
+- Something that fails after the dialog was closed is said in the status bar.
+- The versions' list failure reads "The versions of this file cannot be read: `code`".

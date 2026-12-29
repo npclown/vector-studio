@@ -22,6 +22,7 @@ No change to the editor (`editor-core`), the document format, the keymap, the re
   | Save file | File | `save-file` |
   | Open file… | File | `open-file-button` |
   | Show all files | File | `files` |
+  | Version history (since 2026-12-29, [V-158](viz-v158-named-versions-contract.md)) | File | `version-history` |
   | Import SVG… | File | `import-button` |
   | the export button's own text, such as "Export page Page 1" | File | `export-button` |
   | Add page | Pages | `add-page` |

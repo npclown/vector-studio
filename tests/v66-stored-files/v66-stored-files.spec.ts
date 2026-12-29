@@ -352,7 +352,7 @@ test('V76-A3: an undo that fails says so, and stays while it can work', async ({
   await expect(undo).toBeFocused();
   await store(page, 'not json');
   await undo.click();
-  await expect(status).toHaveText('Another tab has stored this file again. That version was kept.');
+  await expect(status).toHaveText('Another tab has stored this file again. That copy was kept.');
   await expect(undo).toHaveCount(0);
   await expect(remove).toBeFocused();
   // That one cannot be read, so its delete is final.

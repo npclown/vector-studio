@@ -33,7 +33,7 @@ import {
 // saving, naming and deleting versions (A08). Deleting files and discarding entries (A09) are in
 // v158-file-removal.test.ts, random sequences (A07) in v158-random-versions.test.ts.
 
-const { versionFailureText } = filesModule;
+const { sizeText, textRefusal, versionFailureText, versionsRoomText } = filesModule;
 const failed = (code: string) => expect.objectContaining({ ok: false, code }) as unknown;
 const sentence = (result: { ok: boolean }) =>
   versionFailureText(result as unknown as Parameters<typeof versionFailureText>[0]);
@@ -241,6 +241,19 @@ describe('V158-A05 adding a version', () => {
       const { tab } = await withFile(1, { estimate });
       expect(await tab.files.versions.add('Room')).toEqual({ ok: true });
     });
+  });
+
+  it("gives the dialog the browser's estimate, and nothing when there is none in time", async () => {
+    const known = { usage: 5, quota: 10 };
+    const { tab } = await withFile(1, { estimate: () => Promise.resolve(known) });
+    expect(await tab.files.versions.room()).toEqual(known);
+    for (const estimate of [() => undefined, () => Promise.reject(new Error('no'))]) {
+      expect(await (await withFile(1, { estimate })).tab.files.versions.room()).toEqual({});
+    }
+    const late = (await withFile(1, { estimate: () => new Promise(() => undefined) })).tab;
+    const asked = late.files.versions.room();
+    await late.timers.run();
+    expect(await asked).toEqual({});
   });
 
   it('waits for the estimate a moment only, so nothing else stays locked', async () => {
@@ -940,5 +953,45 @@ describe('V158-A08 opening, saving, naming and deleting versions', () => {
     expect(await files.versions.list()).toEqual(failed('persistence.unavailable'));
     expect(files.versions.available()).toBe(false);
     files.dispose();
+  });
+});
+
+describe('V158-H1 what the dialog shows', () => {
+  it.each([
+    [0, '0 kB'],
+    [1, '1 kB'],
+    [1001, '2 kB'],
+    [999_000, '999 kB'],
+    [999_500, '1.0 MB'],
+    [20_400_000, '20.4 MB'],
+    [999_949_999, '999.9 MB'],
+    [2_500_000_000, '2.5 GB'],
+  ])('writes %i bytes as %s', (bytes, text) => {
+    expect(sizeText(bytes)).toBe(text);
+  });
+
+  it('counts two bytes a code unit, and names the room when the browser does', () => {
+    const rows = [{ bytes: 3000 }, { bytes: 4000 }];
+    const own = 'These versions use 14 kB in this browser. A file keeps at most 50.';
+    expect(versionsRoomText(rows, {})).toBe(own);
+    expect(versionsRoomText(rows, { usage: 3 })).toBe(own);
+    expect(versionsRoomText(rows, { usage: 3_000_000, quota: 2_000_000_000 })).toBe(
+      `${own} This site uses 3.0 MB of the 2.0 GB the browser gives it.`,
+    );
+  });
+
+  it.each([
+    ['document.newer-version', 'newer', 'Saved by a newer version of Vector Studio'],
+    ['envelope.newer-version', 'newer', 'Saved by a newer version of Vector Studio'],
+    ['persistence.version-damaged', 'damaged', 'This version cannot be read'],
+    ['envelope.malformed-json', 'damaged', 'This version cannot be read: envelope.malformed-json'],
+    // The editor's own refusal: the version itself can be read.
+    ['document.unknown-custom-type', null, 'That did not work: document.unknown-custom-type'],
+    ['document.invalid-custom-data', null, 'That did not work: document.invalid-custom-data'],
+    ['persistence.read-failed', null, 'That did not work: persistence.read-failed'],
+    ['persistence.version-missing', null, 'This version is no longer in this browser.'],
+  ])('tells a refused text from another failure: %s', (code, state, text) => {
+    expect(textRefusal(code)).toBe(state);
+    expect(sentence({ ok: false, code, path: '' } as { ok: boolean })).toBe(text);
   });
 });

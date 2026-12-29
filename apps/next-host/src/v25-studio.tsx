@@ -618,6 +618,20 @@ const STUDIO_CSS = `
 .vs-files-dialog li > .vs-file-name { flex: 1; padding-left: 8px; }
 .vs-files-dialog li > input { flex: 1; margin-left: 4px; }
 .vs-file-open { flex: 1; min-width: 0; }
+/* V-158: a row holds the version's name, when and how large it is, and its buttons below. */
+.vs-studio .vs-versions-dialog { width: min(560px, calc(100vw - 32px)); }
+.vs-versions-dialog h2 + p { overflow-wrap: anywhere; }
+.vs-versions-add { display: flex; gap: 8px; margin-bottom: 8px; }
+.vs-versions-add input { flex: 1; padding: 5px 8px; }
+.vs-studio .vs-versions-dialog form button, .vs-studio .vs-version-actions button:not(.vs-dialog-danger) { border-color: var(--vs-border); }
+.vs-versions-dialog ul { list-style: none; margin: 0 0 8px; padding: 0; max-height: 45vh; overflow-y: auto; border-block: 1px solid var(--vs-border); }
+.vs-versions-dialog li { padding: 8px; }
+.vs-versions-dialog li + li { border-top: 1px solid var(--vs-border); }
+.vs-version-head { display: flex; align-items: center; gap: 8px; min-height: 24px; }
+.vs-version-head > input, .vs-version-head > .vs-file-name { flex: 1; }
+.vs-version-head > .vs-muted { flex: none; }
+.vs-version-question { margin: 0; overflow-wrap: anywhere; }
+.vs-version-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 
 .vs-studio .vs-command-dialog { width: min(520px, calc(100vw - 32px)); margin-top: 12vh; padding: 8px; }
 .vs-command-search input { box-sizing: border-box; width: 100%; padding: 7px 10px; border: 1px solid var(--vs-border); border-radius: 6px; font: inherit; font-size: 13px; color: inherit; background: var(--vs-bg); }

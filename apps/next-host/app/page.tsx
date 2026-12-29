@@ -88,7 +88,14 @@ import {
 import { textEditBox } from '../src/v25-text-box';
 import { NewFileButton } from '../src/v51-new-file-button';
 import { browserFileRecords } from '../src/v66-file-records';
-import { FileSection, useFileChanges, type FileChanges } from '../src/v66-files';
+import {
+  downloadText,
+  FileSection,
+  ranChange,
+  useFileChanges,
+  type FileChanges,
+} from '../src/v66-files';
+import { VersionHistory } from '../src/v158-version-history';
 import {
   attachStoredFiles,
   downloadName,
@@ -426,14 +433,7 @@ function RowHeightStrut() {
 
 /** Downloads the envelope text of the committed document and the active page. */
 function downloadFile(editor: Editor, fileName: string, onFileStatus: (status: string) => void) {
-  const blob = new Blob([saveFileText(editor)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = fileName;
-  link.click();
-  // Revoke well after the click has started the download.
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadText(saveFileText(editor), fileName);
   onFileStatus('saved');
 }
 
@@ -465,7 +465,7 @@ function FileControls({
   const files = studio?.files ?? null;
   const create = async () => {
     const result = await studio?.changes.run((leaving) => files!.create(leaving));
-    if (result == null) return;
+    if (result === undefined || !ranChange(result)) return;
     onFileStatus(fileStatusText(result));
   };
   const open = async (file: File) => {
@@ -481,7 +481,7 @@ function FileControls({
       files === null || studio === undefined
         ? restoreEnvelope(editor, text)
         : await studio.changes.run((leaving) => files.openText(text, file.name, leaving));
-    if (result === null) return;
+    if (!ranChange(result)) return;
     onFileStatus(fileStatusText(result, 'opened'));
   };
   return (
@@ -1065,7 +1065,15 @@ function Surface({
                 opening={opening}
                 changes={fileChanges}
                 onFileStatus={setFile}
-              />
+              >
+                <VersionHistory
+                  versions={files.stored.versions}
+                  fileName={files.name}
+                  opening={opening}
+                  changes={fileChanges}
+                  onFileStatus={setFile}
+                />
+              </FileSection>
               {fileChanges.question}
             </>
           )
