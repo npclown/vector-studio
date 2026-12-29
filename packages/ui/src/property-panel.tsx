@@ -97,7 +97,7 @@ import {
   type ImageSupport,
 } from './appearance-panel.js';
 import { AlignSection } from './align-section.js';
-import { lockedInTree } from './context-menu-model.js';
+import { lockedInTree } from './layer-command-model.js';
 import { FLIP_NOTE, flipActions, keepsDirection } from './flip-model.js';
 import { Icon } from './icons.js';
 import { pathActions, SIMPLIFY_NOTE } from './path-model.js';

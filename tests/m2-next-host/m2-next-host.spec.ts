@@ -466,6 +466,20 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
     type: 'frame',
     children: expect.arrayContaining([ids.a, anchor]),
   });
+  // V-156: a frame around layers fits them already, so it is made larger first.
+  const around = (await frameOf(page, framed!))!;
+  await page.evaluate(
+    ([id, frame]) => {
+      const { x, y, width, height } = frame;
+      const larger = { x, y, width: width + 50, height: height + 50 };
+      window.__p5Host!.editor.execute({ type: 'setFrames', frames: [{ id, frame: larger }] });
+    },
+    [framed!, around] as const,
+  );
+  await step('Mod+Alt+Shift+F');
+  expect(await frameOf(page, framed!)).toEqual(around);
+  await press(page, 'Mod+Z');
+  await press(page, 'Mod+Z');
   await press(page, 'Mod+Z');
   await select([ids.a]);
   await step('Shift+X');

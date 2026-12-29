@@ -10,6 +10,7 @@ import type {
 import { booleanActions, flattenAction } from './boolean-model.js';
 import { actionShortcut, chordLabel, macKeymap, shortcutFor } from './editor-toolbar-model.js';
 import { flipActions } from './flip-model.js';
+import { isFrameNode, layerCommandsEnabled, lockedInTree } from './layer-command-model.js';
 import { pathActions } from './path-model.js';
 import { selectSameActions } from './select-same-model.js';
 import { combineAction } from './variant-model.js';
@@ -109,14 +110,6 @@ function thenSelect(command: Command): NonNullable<ContextMenuItem['run']> {
   };
 }
 
-/** Whether the node `id` is locked, by itself or by an ancestor (V31-E2). */
-export function lockedInTree(document: EditorSnapshot['document'], id: string): boolean {
-  for (let node = document.nodes[id]; node !== undefined; node = document.nodes[node.parent]) {
-    if (node.locked === true) return true;
-  }
-  return false;
-}
-
 /**
  * The delete item. In path edit mode it removes the selected anchors, as the Delete key does
  * there (removing every anchor deletes the path, M3-Q4), and is disabled with none selected;
@@ -162,14 +155,14 @@ function pasteItem(keymap: readonly KeyBinding[], point: PagePoint): ContextMenu
  * (copy, cut, paste here, duplicate, delete), copy as PNG and as SVG (V-104), copy and paste
  * style (V-54), select same fill, stroke, effects, font, text properties or component (V-102,
  * for one selected layer), arrange (bring to
- * front, forward, send backward, to back), flip horizontal and vertical (V-53), outline
+ * front, forward, send backward, to back), flip horizontal and vertical (V-53), quarter turns and resize to fit (V-156), outline
  * stroke and simplify path (V-75, only for a stroke or a path), grouping (group,
  * frame, ungroup for one selected group, mask group or boolean, mask for two or
  * more), booleans (union, subtract, intersect, exclude, only when the selection qualifies or is
  * one boolean, E41, V-129) and flatten (only with a selected boolean), show or hide (hide when any
  * selected node is visible) and lock or unlock (lock when any
  * selected node is unlocked, V31-U2), symbols (the toolbar's symbol,
- * instance and detach rules, and V-37's "Combine as variants") and zoom to selection. Without one (empty canvas): paste here,
+ * instance and detach rules, V-37's "Combine as variants" and V-156's "Go to main component") and zoom to selection. Without one (empty canvas): paste here,
  * select all (the scope's visible unlocked children, else the page's), zoom to fit and zoom to 100%.
  */
 export function contextMenuItems({ snapshot, point }: ContextMenuInput): ContextMenuModel {
@@ -218,6 +211,27 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
   const types = nodes.map((node) => node?.type ?? '');
   const reorder = (id: string, label: string, op: 'front' | 'forward' | 'backward' | 'back') =>
     item(id, label, shortcut('reorder', { op }), single({ type: 'reorderNodes', ids, op }));
+  const able = layerCommandsEnabled(snapshot);
+  /** An item that runs a keymap action, disabled where that does nothing. */
+  const actionItem = (
+    id: string,
+    label: string,
+    action: string,
+    enabled: boolean,
+    args?: Readonly<Record<string, string>>,
+  ) =>
+    item(
+      id,
+      label,
+      shortcut(action, args),
+      enabled
+        ? single({ type: 'runAction', action, ...(args === undefined ? {} : { args }) })
+        : null,
+    );
+  const rotate = (direction: 'right' | 'left') =>
+    actionItem(`rotate-${direction}`, `Rotate 90° ${direction}`, 'rotate90', able.rotate, {
+      direction,
+    });
   const group =
     first !== undefined &&
     (first.type === 'group' || first.type === 'maskGroup' || first.type === 'boolean');
@@ -298,9 +312,17 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
       reorder('back', 'Send to back', 'back'),
     ],
     // V-53 contract, V53-U3.
-    flipActions(ids, keymap).map((flip) =>
-      item(flip.id, flip.label, flip.shortcut, single(flip.command)),
-    ),
+    [
+      ...flipActions(ids, keymap).map((flip) =>
+        item(flip.id, flip.label, flip.shortcut, single(flip.command)),
+      ),
+      // V-156 contract, V156-M1.
+      rotate('right'),
+      rotate('left'),
+      ...(ids.some((id) => isFrameNode(document, id))
+        ? [actionItem('fit-frame', 'Resize to fit', 'fitFrame', able.fit)]
+        : []),
+    ],
     // V-75 contract, V75-U1: each only when the selection holds a layer it takes.
     ...(outline === null && simplify === null
       ? []
@@ -407,6 +429,9 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
         null,
         combine === null ? null : thenSelect(combine.command),
       ),
+      ...(types.includes('instance')
+        ? [actionItem('go-to-main', 'Go to main component', 'goToMainComponent', able.goToMain)]
+        : []),
     ],
     [
       item(
@@ -464,13 +489,14 @@ const SUBMENUS: readonly Readonly<{ id: string; label: string; match: RegExp }>[
   {
     id: 'arrange',
     label: 'Arrange',
-    match: /^context-(?:front|forward|backward|back|flip-horizontal|flip-vertical)$/u,
+    match:
+      /^context-(?:front|forward|backward|back|flip-horizontal|flip-vertical|rotate-right|rotate-left|fit-frame)$/u,
   },
   { id: 'path', label: 'Path', match: /^context-(?:outline-stroke|simplify|flatten|boolean-.+)$/u },
   {
     id: 'component',
     label: 'Component',
-    match: /^context-(?:create-symbol|create-instance|detach|combine-variants)$/u,
+    match: /^context-(?:create-symbol|create-instance|detach|combine-variants|go-to-main)$/u,
   },
 ];
 

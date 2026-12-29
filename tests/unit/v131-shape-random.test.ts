@@ -378,6 +378,7 @@ function commands(next: () => number, editor: Editor): Record<Type, () => Loose>
       ids: [...document().pages[0]!.children].slice(0, 4),
       axis: pick(['horizontal', 'vertical']),
     }),
+    fitFrames: () => ({ ids: ids() }),
     tidyNodes: () => ({ ids: [...document().pages[0]!.children].slice(0, whole(2, 6)) }),
     spaceNodes: () => ({
       ids: [...document().pages[0]!.children].slice(0, whole(2, 6)),

@@ -103,6 +103,10 @@ export const BUILTIN_ACTIONS: ReadonlySet<string> = new Set([
   // V-145 contract, section 3: `stepTextSize { by }`.
   'createComponent',
   'stepTextSize',
+  // V-156 contract, V156-K1: `rotate90 { direction }`.
+  'rotate90',
+  'fitFrame',
+  'goToMainComponent',
 ]);
 
 /**
@@ -205,6 +209,8 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = deepFreeze([
   { chord: 'Alt+Shift+V', action: 'distribute', args: { axis: 'vertical' } },
   // V-151 contract, V151-K1.
   { chord: 'Mod+Alt+Shift+T', action: 'tidy' },
+  // V-156 contract, V156-K1.
+  { chord: 'Mod+Alt+Shift+F', action: 'fitFrame' },
   { chord: 'Mod+Alt+K', action: 'createComponent' },
   { chord: 'Mod+Shift+>', action: 'stepTextSize', args: { by: 1 } },
   { chord: 'Mod+Shift+Period', action: 'stepTextSize', args: { by: 1 } },
@@ -404,7 +410,8 @@ const isFiniteNumber = (value: unknown) => typeof value === 'number' && Number.i
  * `nudge { dx, dy }` (finite page units), `reorder { op }`, `align { edge }`,
  * `distribute { axis }`, `flip { axis }` (V-53), `boolean { op }` (E41) and `duplicate { offset? }` with a finite page
  * vector, `toggleTextStyle { key }` (V49-E3), `toggleTextList { list }` (V70-E5), `shiftTextListLevel { by }` (V112-E4),
- * `stepTextSize { by }` (V145-K3), `opacityDigit { digit }` (V73-K1), `selectSibling { direction }` (V93-K2). Other actions take any JSON `args` (an extension
+ * `stepTextSize { by }` (V145-K3), `opacityDigit { digit }` (V73-K1), `selectSibling { direction }` (V93-K2),
+ * `rotate90 { direction }` (V156-K1). Other actions take any JSON `args` (an extension
  * command validates its own).
  */
 function argsValid(
@@ -436,6 +443,8 @@ function argsValid(
       return record !== null && (record.axis === 'horizontal' || record.axis === 'vertical');
     case 'selectSibling':
       return record !== null && (record.direction === 'next' || record.direction === 'previous');
+    case 'rotate90':
+      return record !== null && (record.direction === 'right' || record.direction === 'left');
     case 'boolean':
       return (
         record !== null &&

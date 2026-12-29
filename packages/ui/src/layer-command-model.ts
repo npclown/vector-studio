@@ -1,0 +1,66 @@
+import type { EditorSnapshot } from '@vector-studio/react';
+
+// V-156 contract, K3 and M1: when the quarter turns, "Resize to fit" and "Go to main component"
+// do something, for the context menus and the command search.
+
+type Document = EditorSnapshot['document'];
+
+/** The editor state the rules read. */
+export type LayerCommandInput = Pick<
+  EditorSnapshot,
+  'document' | 'selection' | 'pathEdit' | 'imageCrop' | 'gradientEdit'
+>;
+
+/** Whether the node `id` is locked, by itself or by an ancestor (V31-E2). */
+export function lockedInTree(document: Document, id: string): boolean {
+  for (let node = document.nodes[id]; node !== undefined; node = document.nodes[node.parent]) {
+    if (node.locked === true) return true;
+  }
+  return false;
+}
+
+/** Whether `id` is a frame, a component or a component set. */
+export function isFrameNode(document: Document, id: string): boolean {
+  const type = document.nodes[id]?.type;
+  return type === 'frame' || type === 'symbol' || type === 'symbolSet';
+}
+
+/**
+ * Whether `fitFrames` changes frames such as `id`: the rule of `isFittingFrame` in
+ * `packages/editor-core/src/fit-command.ts` (V156-C4).
+ */
+export function isFittingFrame(document: Document, id: string): boolean {
+  const node = document.nodes[id];
+  if (node?.type !== 'frame' && node?.type !== 'symbol' && node?.type !== 'symbolSet') return false;
+  if (node.children.length === 0 || ('autoLayout' in node && node.autoLayout !== undefined)) {
+    return false;
+  }
+  const { layoutLimits, layoutPosition } = node as {
+    layoutLimits?: unknown;
+    layoutPosition?: string;
+  };
+  if (layoutLimits === undefined || layoutPosition === 'absolute') return true;
+  const parent = document.nodes[node.parent];
+  if (parent === undefined || !('autoLayout' in parent) || parent.autoLayout === undefined) {
+    return true;
+  }
+  // Limits hold only while the frame's axes are its parent's.
+  return node.rotation !== 0 && Math.abs(node.rotation) !== Math.PI;
+}
+
+/** Which of the commands do something with the selection (V156-K3). */
+export function layerCommandsEnabled(
+  input: LayerCommandInput,
+): Readonly<{ rotate: boolean; fit: boolean; goToMain: boolean }> {
+  const { document, selection, pathEdit, imageCrop, gradientEdit } = input;
+  if (pathEdit !== null || imageCrop !== null || gradientEdit !== null) {
+    return { rotate: false, fit: false, goToMain: false };
+  }
+  const free = selection.filter((id) => !lockedInTree(document, id));
+  const only = selection.length === 1 ? document.nodes[selection[0]!] : undefined;
+  return {
+    rotate: free.length > 0,
+    fit: free.some((id) => isFittingFrame(document, id)),
+    goToMain: only?.type === 'instance' && document.nodes[only.symbol]?.type === 'symbol',
+  };
+}

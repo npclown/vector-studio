@@ -14,6 +14,7 @@ import {
   macKeymap,
   shortcutFor,
 } from './editor-toolbar-model.js';
+import { layerCommandsEnabled } from './layer-command-model.js';
 import { SAME_LABELS, SAME_PROPERTIES, selectSameActions } from './select-same-model.js';
 import { NAMED_ACTIONS, isNamed, ownName } from './shortcut-model.js';
 import { runAction, symbolActions } from './toolbar-model.js';
@@ -62,6 +63,8 @@ export type CommandSearchInput = Pick<
   | 'keymap'
   | 'history'
   | 'pathEdit'
+  | 'imageCrop'
+  | 'gradientEdit'
   | 'hasCopiedStyle'
   | 'snapping'
 >;
@@ -73,8 +76,9 @@ export const NOT_SEARCHED: ReadonlySet<string> = new Set([
   'opacityDigit',
   'releaseTab',
   'showCommands',
-  // V145-K4: listed with the component commands.
+  // V145-K4 and V156-K3: listed with the component commands.
   'createComponent',
+  'goToMainComponent',
 ]);
 
 /** V98-U2: the actions that do nothing without a selected layer. */
@@ -97,6 +101,9 @@ export const NEEDS_SELECTION: ReadonlySet<string> = new Set([
   'distribute',
   'tidy',
   'flip',
+  'rotate90',
+  'fitFrame',
+  'goToMainComponent',
   'group',
   'ungroup',
   'frameSelection',
@@ -138,6 +145,13 @@ function disabled(input: CommandSearchInput, action: string): boolean {
     case 'flatten':
       // V129-L4.
       return flattenAction(input.document, input.selection, input.keymap) === null;
+    // V156-K3.
+    case 'rotate90':
+      return !layerCommandsEnabled(input).rotate;
+    case 'fitFrame':
+      return !layerCommandsEnabled(input).fit;
+    case 'goToMainComponent':
+      return !layerCommandsEnabled(input).goToMain;
     default:
       return false;
   }
@@ -267,6 +281,14 @@ export function commandEntries(
       run: (execute) => runAction(execute, button),
     });
   }
+  entries.push({
+    id: 'goToMainComponent',
+    label: 'Go to main component',
+    group: 'Components',
+    shortcut: exactShortcut(input, 'goToMainComponent'),
+    disabled: disabled(input, 'goToMainComponent'),
+    run: (execute) => execute({ type: 'runAction', action: 'goToMainComponent' }),
+  });
   for (const command of host) {
     entries.push({
       id: `host-${command.id}`,

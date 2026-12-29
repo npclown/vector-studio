@@ -105,6 +105,8 @@ describe('V117-A01 the flat menu folds into submenus', () => {
       'context-back',
       'context-flip-horizontal',
       'context-flip-vertical',
+      'context-rotate-right',
+      'context-rotate-left',
     ]);
     expect(children('path')).toEqual([
       'context-outline-stroke',

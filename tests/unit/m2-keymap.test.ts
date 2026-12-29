@@ -286,6 +286,7 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'Ctrl+Alt+KeyU',
       'Ctrl+Alt+KeyV',
       'Ctrl+Alt+KeyX',
+      'Ctrl+Alt+Shift+KeyF',
       'Ctrl+Alt+Shift+KeyT',
       'Ctrl+KeyA',
       'Ctrl+KeyB',
@@ -1247,6 +1248,22 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
       modifiers: mods('ctrl', 'alt', 'shift'),
       before: (s) => ok(s.target, { type: 'setSelection', ids: [s.a, s.b, s.c] }),
       check: (s) => expect(frameOf(s.target, s.b)).toMatchObject({ x: 25, y: 0 }),
+    },
+    // V-156 contract, V156-K1: a frame of 100 around a child of 10 at 30.
+    {
+      chord: 'Mod+Alt+Shift+F',
+      key: 'F',
+      modifiers: mods('ctrl', 'alt', 'shift'),
+      before: (s) => {
+        const frame = { x: 0, y: 0, width: 100, height: 100 };
+        const [id] = ok(s.target, { type: 'createFrame', frame });
+        ok(s.target, { type: 'moveNodes', ids: [s.b], parent: id!, index: 0 });
+        ok(s.target, { type: 'setSelection', ids: [id!] });
+      },
+      check: (s) => {
+        const [id] = s.target.query({ type: 'selection' });
+        expect(frameOf(s.target, id!)).toMatchObject({ x: 20, y: 0, width: 10, height: 10 });
+      },
     },
     {
       chord: 'Mod+Alt+K',

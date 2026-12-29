@@ -109,6 +109,7 @@
     "test:v145-component-keys": "playwright test --config playwright.v145-component-keys.config.ts",
     "test:v155-outline-view": "playwright test --config playwright.v155-outline-view.config.ts",
     "test:v154-find-replace": "playwright test --config playwright.v154-find-replace.config.ts",
+    "test:v156-layer-commands": "playwright test --config playwright.v156-layer-commands.config.ts",
     "test:v98-command-search": "playwright test --config playwright.v98-command-search.config.ts",
     "test:v106-command-search-studio": "playwright test --config playwright.v106-command-search-studio.config.ts",
     "test:v103-pinch-zoom": "playwright test --config playwright.v103-pinch-zoom.config.ts",

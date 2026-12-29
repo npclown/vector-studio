@@ -103,6 +103,9 @@ const GROUPS: readonly (readonly [title: string, entries: readonly Entry[]])[] =
       ['Tidy up', 'tidy'],
       ['Flip horizontal', 'flip', { axis: 'horizontal' }],
       ['Flip vertical', 'flip', { axis: 'vertical' }],
+      ['Rotate 90° right', 'rotate90', { direction: 'right' }],
+      ['Rotate 90° left', 'rotate90', { direction: 'left' }],
+      ['Resize to fit', 'fitFrame'],
     ],
   ],
   [
@@ -115,6 +118,7 @@ const GROUPS: readonly (readonly [title: string, entries: readonly Entry[]])[] =
       ['Add auto layout', 'addAutoLayout'],
       ['Remove auto layout', 'removeAutoLayout'],
       [ACTION_NAMES['create-symbol']!, 'createComponent'],
+      ['Go to main component', 'goToMainComponent'],
     ],
   ],
   [

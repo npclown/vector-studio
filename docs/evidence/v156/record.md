@@ -1,0 +1,45 @@
+# V-156 record: layer commands
+
+Contract: [V-156](../../plans/viz-v156-layer-commands-contract.md).
+
+## U1, cloud, 2026-12-29 KST
+
+Quarter turns, "Resize to fit" and "Go to main component". Linux container, no GPU, Node 24.22.1, headless Chromium with SwiftShader for WebGPU and a geometry WASM built in the container, main 3e96167c (V-155 U2) merged in.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `v156-fit-frames.test.ts` (31) | A04; also 120 random documents of `v155-random-documents.ts` with every fitting frame listed (descendants keep their page corners, a second fit changes nothing), and that the menus' rule for a fitting frame is the command's | passed |
+| `v156-layer-actions.test.ts` (23) | A05, the unit part of A07 | passed |
+| `pnpm test:unit`, whole suite | CI | 11,914 passed, 20 skipped |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | CI | passed |
+| `test:v156-layer-commands` | A07 | 5 passed |
+| `test:v96-layer-search-menu`, `test:v98-command-search`, `test:v94-shortcuts`, `test:v53-flip`, `test:v54-copy-style`, `test:m2-next-host`, `test:m8-next-host` | A09 | 9, 10, 6, 5, 1, 6 and 18 passed; m2 presses `Ctrl+Alt+Shift+F` |
+| `git diff origin/main --name-only` | A09 | nothing under `contracts`, `model`, `renderer-*`, `webgpu-host`, `geometry-*` or `persistence-idb` |
+| The headed suites in Chrome and Edge | A07, A09 | 118 of 120, see below |
+
+Lists that hold the new entries: the tests of V-25, V-53, V-94, V-96, V-98, V-117, V-131 and the default keymap, and the browser spec of V-117 ("Arrange" now ends with "Rotate 90° left" for a rectangle).
+
+Choice the contract leaves open: a frame counts as fitting already when its box and its children's agree within 1e-9 × (1 + the largest number), so that a second fit of a rotated frame records no step.
+
+### Review, 2026-12-29 KST
+
+Independent reviewer at f90b5649: READY WITH FOLLOW-UPS, no blocking finding. On 1,478 random documents of its own generator (nested auto layout, absolute children, size limits, rotation, hugging instances) no command failed, no document was invalid, the change event and the caches were right, undo was exact, and the menus' rule agreed with the command's. Applied:
+
+- In a gesture of a host that mixes `fitFrames` with other commands, an absolute child with stretching constraints could stay squashed, because the command dropped what the gesture keeps about such children. It now returns it; the reviewer's case is a test.
+- 300 frames in one auto layout row took 951 ms in the reviewer's run, one pass each. Consecutive frames of one parent now share a pass; a test counts one pass for 200 frames. Other frames still take a pass each (contract, C5 and section 8).
+- A broken link in the M2 contract; tests for hidden frames in auto layout and for the code of a layer on another page.
+
+Not applied: a test for "no change at all when a stage fails", which the reviewer confirmed by reading; and a commit of a gesture can move a coordinate by its last binary digit, because the commit lays out again. 
+A second review of that fix at c664f07e: NOT READY. The shared pass held up (about 3,700 random cases), but the first fix also gave the passes a gesture's origin outside a gesture, which mapped a listed frame inside an absolute child twice and put a hugging instance there back to its component's old size. The passes now run without an origin, as in the first version, and what a gesture keeps is worked out from the document before and after. Both reproductions are tests, with 150 random auto layouts (nested, absolute children, hugging instances) in which a gesture gives what the direct command gives and every instance has its component's size. In 1,500 such layouts a pass per parent and a pass per frame gave the same frames (a comparison run once, not kept).
+
+A third review at a37021d9: READY WITH FOLLOW-UPS, both defects confirmed gone, no wrong result for the direct command. It found three more cases of a host's gesture that mixes the command with others: an instance that only moved, a layer edited after an earlier update, and an entry of an earlier update that stayed behind a fitted frame. All three are fixed and tested; the test compares the fit with the same resize by `setFrames`. Its corrections of the contract and of this record are applied.
+
+No review ran after these last edits. After them these ran in the cloud: the two V-156 unit files (54), `lint`, `format:check`, `typecheck`, `check:boundaries`, `build`, and the eight browser suites of the table with the counts given there. The whole unit suite passed at a37021d9 (11,921 passed, 20 skipped); CI runs it on the final code.
+
+### Main PC, headed, U1, 2026-12-29 15:22 to 15:29 KST
+
+At f691202c, a fresh clone with the geometry WASM, reported by the session that ran it: 118 of 120 passed in headed Chrome and Edge. Port 4196, 4 workers, `--trace off`, the PC on the Windows lock screen.
+
+Each browser: `v156-layer-commands` 5, `v96-layer-search-menu` 9, `v98-command-search` 10, `v94-shortcuts` 6, `v53-flip` 5, `v54-copy-style` 1, `m2-next-host` 5 of 6, `m8-next-host` 18. The chord test of m2, which presses `Ctrl+Alt+Shift+F`, passed in both. The failure in each browser, the same when repeated once, is "M2-A13: copy, cut and paste through the system clipboard, also in a second tab", where the clipboard stayed empty. It failed the same way in earlier runs on the locked PC and passes headless in the cloud; it was not run on the base. **Owed:** that test headed on the unlocked PC.
+
+[The "Arrange" submenu in a 720 px high window](arrange-menu.png), Chrome. With this A07 is met, and A09 but for the owed test and the user's hand check.

@@ -113,6 +113,8 @@ test('V117-A03 the layer menu fits a 720 px window and its submenus work by poin
     /^Send to back/u,
     /^Flip horizontal/u,
     /^Flip vertical/u,
+    /^Rotate 90° right/u,
+    /^Rotate 90° left/u,
   ]);
   await page.screenshot({ path: test.info().outputPath('layer-submenu.png') });
 
@@ -363,7 +365,7 @@ test('V117-A04 the submenus work by keyboard, in the layer menu and the canvas m
   const submenu = page.getByTestId('context-sub-arrange-menu');
   await expect(submenu.getByTestId('context-front')).toBeFocused();
   await page.keyboard.press('End');
-  await expect(submenu.getByTestId('context-flip-vertical')).toBeFocused();
+  await expect(submenu.getByTestId('context-rotate-left')).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(submenu.getByTestId('context-front')).toBeFocused();
 
