@@ -38,8 +38,8 @@ The button "Tidy up" and the fields "Horizontal" and "Vertical" of the property 
 | --- | --- | --- |
 | `v151-panel.test.ts` (16) | A07, markup and commands | passed |
 | `v42-align-buttons`, `v129-boolean-ui`, `v92-number-fields`, `v146-panel-order`, `v62-panel-names`, with their lists changed as section 9 says | A07 | passed |
-| `pnpm test:unit`, whole suite | CI | 11,653 passed, 20 skipped |
-| `pnpm test:v151-tidy-up` | A07 (edits, refusals, focus), A08 | 9 passed, after the review's fix |
+| `pnpm test:unit`, whole suite | CI | 11,653 passed, 20 skipped, at 02eb8621, before the review's fix; CI runs it on the final code |
+| `pnpm test:v151-tidy-up` | A07 (edits, refusals, focus), A08 | 10 passed, on the final code |
 | `test:v42-align`, `test:v146-panel-layout` (base heights untouched), `test:v92-number-fields`, `test:v94-shortcuts`, `test:v98-command-search`, `test:v62-panel-names`, `test:v150-label-drag`, `test:m8-next-host` | A08 | 2, 28, 10, 6, 10, 6, 26 and 18 passed |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | A08 | passed |
 
@@ -51,6 +51,8 @@ A script went once through the steps of the user's hand check in the headless st
 
 ### Review of U2, 2026-12-29 KST
 
-Independent reviewer at 02eb8621: NOT READY, one blocking defect, fixed: when a value typed with Enter took its own field away, the focus moved to "Tidy up" during the same key press, so the browser pressed that button too and a second, unasked step tidied the layers. The first version of the suite missed it because its two layers stood in one row, where a tidy moves nothing. The Align section now ends the key press at the field; two new tests (Horizontal and Vertical, layers that stand apart on the other axis, a held Enter) read the commands sent, the positions and the steps, and failed before the fix. They also cover a field that goes while the other stays, by Enter and by Tab.
+Independent reviewer at 02eb8621: NOT READY, one blocking defect, fixed: when a value typed with Enter took its own field away, the focus moved to "Tidy up" during the same key press, so the browser pressed that button too and a second, unasked step tidied the layers. The first version of the suite missed it because its two layers stood in one row, where a tidy moves nothing. The spacing line now cancels that key press; new tests (Horizontal and Vertical, layers that stand apart on the other axis, a held Enter) read the commands sent, the positions and the steps, and failed before the fix. They also cover a field that goes while the other stays, by Enter and by Tab.
 
-Also applied: the focus is matched by the element and not by its test ID, and four corrections of documents. After the fix `test:v151-tidy-up` (9), the unit files of v42, v62, v92, v146 and v151 (297), `lint`, `typecheck` and `build` passed; the other browser suites did not run again in the cloud, since the change is inside the new line.
+Also applied: the focus is matched by the element and not by its test ID, and four corrections of documents. After the fix `test:v151-tidy-up`, the unit files of v42, v62, v92, v146 and v151 (297), `lint`, `typecheck` and `build` passed; the other browser suites did not run again in the cloud, since the change is inside the new line.
+
+A second review of the fix at 4990a69e: READY WITH FOLLOW-UPS. Outside the studio, whose host stops repeated keys itself, a held Enter still pressed "Tidy up" by its repeats. Fixed: the line cancels repeated Enters too, and a third case of the new test runs in the page without the studio layout, where it failed before. Three nits on wording applied. No review ran after these last edits.

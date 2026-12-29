@@ -231,14 +231,16 @@ test('V151-A07 a drag of the name past the place where its field goes away', asy
   expect(errors).toEqual([]);
 });
 
-for (const [axis, name] of [
-  ['horizontal', 'Horizontal'],
-  ['vertical', 'Vertical'],
+for (const [axis, layout] of [
+  ['horizontal', 'studio'],
+  ['vertical', 'studio'],
+  // Without the studio, whose host stops the repeats of a key itself.
+  ['horizontal', 'default'],
 ] as const) {
-  test(`V151-A07 Enter in ${name} runs the one edit that takes the field away`, async ({
+  test(`V151-A07 Enter runs one edit that takes its field away: ${axis}, ${layout}`, async ({
     page,
   }) => {
-    const errors = await open(page);
+    const errors = await open(page, layout === 'studio' ? undefined : '?test=1');
     // At the crossing axis the layers stand apart, so a tidy that ran as well would move one.
     const turn = ([x, y]: Place): Place => (axis === 'horizontal' ? [x, y] : [y, x]);
     const start: readonly Place[] = [

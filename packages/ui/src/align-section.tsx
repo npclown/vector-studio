@@ -110,8 +110,11 @@ function TidyLine({
       data-testid="tidy-row"
       style={{ display: 'flex', gap: 4, alignItems: 'flex-end', marginTop: 6 }}
       onKeyDown={(event) => {
-        // The Enter that takes its field away would go on to press "Tidy up", which has the focus now.
-        if (event.key === 'Enter' && event.target !== tidy.current) event.preventDefault();
+        // The Enter that takes its field away, and its repeats while it is held, would go on to press
+        // "Tidy up", which has the focus now.
+        if (event.key === 'Enter' && (event.repeat || event.target !== tidy.current)) {
+          event.preventDefault();
+        }
       }}
     >
       <ActionButton button={button} run={run} ref={tidy} />
