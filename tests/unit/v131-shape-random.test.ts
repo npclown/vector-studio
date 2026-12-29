@@ -395,6 +395,11 @@ function commands(next: () => number, editor: Editor): Record<Type, () => Loose>
       // Pasted by its text, the source of an instance can differ, so that it comes in detached.
       return chance(0.5) || held === null ? {} : { text: held };
     },
+    pasteReplace: () => {
+      editor.execute({ type: 'copy', ids: ids() });
+      const held = editor.query({ type: 'clipboard' });
+      return { ids: ids(), ...(chance(0.5) || held === null ? {} : { text: held }) };
+    },
     movePathAnchors: () => ({
       ...{ id: path(), anchors: [anchor()] },
       ...(chance(0.3) ? { dx: 0, dy: 0 } : { dx: between(-9, 9), dy: between(-9, 9) }),

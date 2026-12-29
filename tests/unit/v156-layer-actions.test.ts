@@ -1,11 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createCounterIdSource,
   createEditor,
+  DEFAULT_KEYMAP,
   type Command,
   type Editor,
 } from '../../packages/editor-core/src/index.js';
 import { commandEntries } from '../../packages/ui/src/command-search-model.js';
+import { runItem } from '../../packages/ui/src/context-menu.js';
 import {
   contextMenuItems,
   layerMenuItems,
@@ -30,7 +32,8 @@ import {
 import { autoLayout, box, ok } from '../support/v78-layout-documents.js';
 
 // V-156 contract (docs/plans/viz-v156-layer-commands-contract.md), V156-A05 and the unit part of
-// A07: the actions `rotate90`, `fitFrame` and `goToMainComponent`, and their entries.
+// A07: the actions `rotate90`, `fitFrame` and `goToMainComponent`, and their entries; V156-A06 and
+// the unit part of A08: the same for `pasteReplace`.
 
 type Page = Parameters<typeof documentWith>[0];
 type Spec = Page[string];
@@ -615,6 +618,269 @@ describe('V156-A07 the menu items (M1)', () => {
       const top = withSubmenus(contextMenuItems({ snapshot: target.getSnapshot(), point })).flat();
       expect(top.length, ids.join()).toBeLessThanOrEqual(18);
       expect(top.map(({ testId }) => testId).filter((id) => IDS.includes(id))).toEqual([]);
+    }
+  });
+});
+
+const REPLACE = 'context-paste-replace';
+const point = { x: 0, y: 0 };
+const page1 = (target: Editor) => target.getSnapshot().document.pages[0]!.children;
+/** Copies the ellipse `e`, 30 by 20, of a page with the rectangles `a`, `b` and the locked `l`. */
+function copied(platform: 'mac' | 'other' = 'other'): Editor {
+  const target = editor(
+    {
+      e: r(500, 500, 30, 20, { type: 'ellipse' }),
+      a: r(0, 0, 200, 100),
+      l: r(0, 200, 10, 10, { locked: true }),
+      b: r(300, 40, 50, 50),
+      g: f({ in: r(1, 1, 5, 5) }, box(700, 0, 50, 50), { locked: true }),
+    },
+    { platform },
+  );
+  ok(target, { type: 'copy', ids: ['e'] });
+  return target;
+}
+/** The copy of `e` that stands at `index` of the page now. */
+const copyAt = (target: Editor, index: number) => {
+  const id = page1(target)[index]!;
+  expect(['e', 'a', 'l', 'b', 'g']).not.toContain(id);
+  expect(nodeOf(target, id)).toMatchObject({ type: 'ellipse' });
+  return id;
+};
+
+describe('V156-A06 pasteReplace', () => {
+  it('replaces the selection by what was copied, in one step', () => {
+    const target = copied();
+    select(target, 'a', 'b');
+    const result = act(target, 'pasteReplace');
+    const [first, second] = [copyAt(target, 1), copyAt(target, 3)];
+    expect(result).toEqual({ ok: true, ids: [first, second] });
+    expect(page1(target)).toEqual(['e', first, 'l', second, 'g']);
+    expect(nodeOf(target, second).frame).toEqual(box(300, 40, 30, 20));
+    expect(selection(target)).toEqual([first, second]);
+    expect(depths(target)).toEqual([1, 0]);
+  });
+
+  it('gives the failure of the command with nothing copied and with plain text', () => {
+    const run = { text: 'ab', family: 'Inter', size: 20, color: RED };
+    const target = editor({ a: r(0, 0, 10, 10) });
+    const [t] = ok(target, { type: 'createText', frame: box(50, 0, 40, 20), runs: [run] });
+    select(target, 'a');
+    idle(target, () =>
+      expect(act(target, 'pasteReplace')).toMatchObject({
+        ...{ ok: false, code: 'editor.empty-clipboard' },
+      }),
+    );
+    ok(target, { type: 'enterTextEdit', id: t! });
+    ok(target, { type: 'setTextSelection', anchor: 0, focus: 2 });
+    ok(target, { type: 'copy' });
+    ok(target, { type: 'exitTextEdit' });
+    select(target, 'a');
+    idle(target, () =>
+      expect(act(target, 'pasteReplace')).toMatchObject({
+        ...{ ok: false, code: 'editor.unsupported-clipboard' },
+      }),
+    );
+  });
+
+  it('leaves locked layers out, and does nothing with locked ones only', () => {
+    const target = copied();
+    select(target, 'l', 'b');
+    ok(target, { type: 'runAction', action: 'pasteReplace' });
+    expect(page1(target)).toEqual(['e', 'a', 'l', copyAt(target, 3), 'g']);
+    for (const only of ['l', 'in']) {
+      select(target, only);
+      idle(target, () => expect(act(target, 'pasteReplace')).toEqual(nothing));
+    }
+  });
+
+  const bindings = [{ chord: 'Mod+KeyJ', action: 'pasteReplace' }];
+  const J = { key: 'j', code: 'KeyJ' };
+
+  it('does nothing with nothing selected and in path, crop and gradient edit mode', () => {
+    for (const target of [copied(), ...modes()]) {
+      ok(target, { type: 'setKeymap', bindings });
+      idle(target, () => {
+        expect(act(target, 'pasteReplace')).toEqual(nothing);
+        expect(press(target, J, 'ctrl')).toEqual(noop);
+      });
+    }
+  });
+
+  it('has no default chord, and runs once by the binding of a host', () => {
+    expect(DEFAULT_KEYMAP.filter(({ action }) => action === 'pasteReplace')).toEqual([]);
+    for (const [platform, key] of [
+      ['other', 'ctrl'],
+      ['mac', 'meta'],
+    ] as const) {
+      const target = copied(platform);
+      ok(target, { type: 'setKeymap', bindings });
+      select(target, 'a');
+      expect(press(target, J, key)).toMatchObject({ ok: true, consumed: true });
+      const id = copyAt(target, 1);
+      expect(press(target, { ...J, repeat: true }, key)).toEqual(noop);
+      expect(page1(target)[1]).toBe(id);
+      expect(depths(target)).toEqual([1, 0]);
+    }
+  });
+
+  it('not by its key in text edit mode or during a drag; runAction runs in the first', () => {
+    const target = copied();
+    ok(target, { type: 'setKeymap', bindings });
+    ok(target, { type: 'setSnapping', enabled: false });
+    select(target, 'a');
+    send(target, 'pointerdown', at(100, 50));
+    const failed = { ok: false, code: 'editor.gesture-active' };
+    idle(target, () => expect(act(target, 'pasteReplace')).toEqual(failed));
+    send(target, 'pointermove', at(150, 50));
+    idle(target, () => {
+      expect(act(target, 'pasteReplace')).toEqual(failed);
+      press(target, J, 'ctrl');
+    });
+    send(target, 'pointerup', at(150, 50));
+    expect(page1(target)).toContain('a');
+
+    const run = { text: 'ab', family: 'Inter', size: 20, color: RED };
+    const [t] = ok(target, { type: 'createText', frame: box(0, 600, 40, 20), runs: [run] });
+    ok(target, { type: 'enterTextEdit', id: t! });
+    press(target, J, 'ctrl');
+    expect(target.getSnapshot().textEdit?.id).toBe(t);
+    expect(page1(target)).toContain(t);
+    ok(target, { type: 'runAction', action: 'pasteReplace' });
+    expect(target.getSnapshot().textEdit).toBeNull();
+    expect(page1(target)).not.toContain(t);
+    copyAt(target, 5);
+  });
+
+  const entry = (target: Editor) => {
+    const found = commandEntries(target.getSnapshot()).filter(
+      ({ label }) => label === 'Paste to replace',
+    );
+    expect(found).toHaveLength(1);
+    return found[0]!;
+  };
+
+  it('is named after Paste, and greyed in the search by the selection, locks and modes', () => {
+    const target = copied();
+    ok(target, { type: 'setKeymap', bindings });
+    const named = shortcutGroups(target.query({ type: 'keymap' })).flatMap(({ title, rows }) =>
+      rows.map(({ label, chords }) => [title, label, ...chords]),
+    );
+    expect(named).toContainEqual(['Edit', 'Paste to replace', 'Ctrl+J']);
+    for (const [ids, off] of [
+      [[], true],
+      [['a'], false],
+      [['l'], true],
+      [['in'], true],
+      [['a', 'l'], false],
+    ] as const) {
+      select(target, ...ids);
+      expect(entry(target).disabled, ids.join()).toBe(off);
+    }
+    for (const mode of modes()) expect(entry(mode).disabled).toBe(true);
+    select(target, 'a');
+    entry(target).run((command) => target.execute(command));
+    copyAt(target, 1);
+  });
+});
+
+describe('V156-A08 the menu item (M1)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const itemOf = (target: Editor) =>
+    contextMenuItems({ snapshot: target.getSnapshot(), point })
+      .flat()
+      .find(({ testId }) => testId === REPLACE);
+
+  it('is there with a selection, enabled when a layer is not locked', () => {
+    const target = editor(PAGE());
+    for (const [ids, enabled] of [
+      [[], undefined],
+      [['x'], true],
+      [['lx'], false],
+      [['x', 'lx'], true],
+      [['a'], true],
+      [['empty'], true],
+      [['row'], true],
+      [['m'], true],
+      [['i'], true],
+    ] as const) {
+      select(target, ...ids);
+      const found = itemOf(target);
+      expect(found && !found.disabled, ids.join()).toBe(enabled);
+      if (ids.length === 0) continue;
+      const layer = layerMenuItems(target.getSnapshot(), () => {}).flat();
+      expect(layer.filter(({ testId }) => testId === REPLACE).map((e) => !e.disabled)).toEqual([
+        enabled,
+      ]);
+    }
+    for (const mode of modes()) expect(itemOf(mode)?.disabled).toBe(true);
+  });
+
+  it('stands under "Copy/Paste as" after "Paste style", with the chord of a host', () => {
+    const target = editor(PAGE());
+    select(target, 'x');
+    const under = () =>
+      withSubmenus(contextMenuItems({ snapshot: target.getSnapshot(), point }))
+        .flat()
+        .find(({ label }) => label === 'Copy/Paste as')!
+        .children!.map(({ label, shortcut }) => [label, shortcut]);
+    expect(under().slice(-2)).toEqual([
+      ['Paste style', 'Ctrl+Alt+V'],
+      ['Paste to replace', null],
+    ]);
+    const bindings = [{ chord: 'Mod+KeyJ', action: 'pasteReplace' }];
+    ok(target, { type: 'setKeymap', bindings });
+    expect(under().at(-1)).toEqual(['Paste to replace', 'Ctrl+J']);
+  });
+
+  /** Runs the item with `a`, `b` and the locked `l` selected and returns what was sent. */
+  async function sent(readText: (() => Promise<string>) | undefined, target = copied()) {
+    vi.stubGlobal('navigator', readText === undefined ? {} : { clipboard: { readText } });
+    select(target, 'a', 'l', 'b');
+    const commands: Command[] = [];
+    const result = await runItem(
+      target,
+      (command) => {
+        commands.push(command);
+        return target.execute(command);
+      },
+      itemOf(target)!,
+      point,
+    );
+    return { commands, result, target };
+  }
+
+  it('sends the text of the system clipboard with the unlocked layers', async () => {
+    // A copy made in another tab: this editor's own clipboard holds the ellipse.
+    const other = editor({ z: r(0, 0, 7, 9) });
+    ok(other, { type: 'copy', ids: ['z'] });
+    const text = other.query({ type: 'clipboard' })!;
+    const { commands, target } = await sent(() => Promise.resolve(text));
+    expect(commands).toEqual([{ type: 'pasteReplace', ids: ['a', 'b'], text }]);
+    expect(nodeOf(target, page1(target)[1]!)).toMatchObject({
+      ...{ type: 'rectangle', frame: box(0, 0, 7, 9) },
+    });
+    expect(page1(target)[2]).toBe('l');
+  });
+
+  it('gives the refusal of a text that is no copy, and changes nothing', async () => {
+    const target = copied();
+    const before = target.getSnapshot().document;
+    const { result } = await sent(() => Promise.resolve('hello'), target);
+    expect(result).toMatchObject({ ok: false, code: 'editor.unsupported-clipboard' });
+    expect(target.getSnapshot().document).toBe(before);
+  });
+
+  it('uses the editor clipboard when the system one is empty, unreadable or missing', async () => {
+    for (const readText of [
+      () => Promise.resolve(''),
+      () => Promise.reject(new Error('denied')),
+      undefined,
+    ]) {
+      const { commands, target } = await sent(readText);
+      expect(commands).toEqual([{ type: 'pasteReplace', ids: ['a', 'b'] }]);
+      copyAt(target, 1);
+      copyAt(target, 3);
     }
   });
 });

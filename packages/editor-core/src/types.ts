@@ -1020,6 +1020,15 @@ export type DocumentCommand =
    * `pointer` are not used) and returns the edited node's ID.
    */
   | Readonly<{ type: 'paste'; text?: string; at?: PagePoint; pointer?: PagePoint }>
+  /**
+   * Replaces each listed node with a copy of the fragment of `text`, else of the in-memory
+   * clipboard (V156-C1): the copies take its place in the layer order, with the top left corner of
+   * their box where its was, and keep their own size and rotation. A listed descendant of a listed
+   * node is left out. The replaced nodes are removed as `deleteNodes` removes them. Returns the
+   * copies' roots in paint order and selects them. Text that is no fragment is
+   * `editor.unsupported-clipboard`. A creating command, as `paste`.
+   */
+  | Readonly<{ type: 'pasteReplace'; ids: readonly string[]; text?: string }>
   // Path commands (MVP M3 contract, section 3) on one `path` node of the active page at any
   // depth; re-normalized after the edit (section 3.1). Relative commands: inside a gesture they
   // go through `replace`, never `update`.

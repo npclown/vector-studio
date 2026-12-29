@@ -1,14 +1,17 @@
 import type { Command, Editor } from '@vector-studio/editor-core';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { test as clipboardTest } from '../support/clipboard-keeper.js';
 
-// V-156 contract (docs/plans/viz-v156-layer-commands-contract.md), V156-A07: the quarter turns,
-// "Resize to fit" and "Go to main component" on the next-host studio page, with the real mouse and
-// keyboard. Runs in playwright.v156-layer-commands.config.ts.
+// V-156 contract (docs/plans/viz-v156-layer-commands-contract.md), V156-A07 and A08: the
+// quarter turns, "Resize to fit", "Go to main component" and "Paste to replace" on the next-host
+// studio page, with the real mouse and keyboard. One test writes the system clipboard, which
+// `clipboard-keeper` puts back (V104-T1). Runs in playwright.v156-layer-commands.config.ts.
 
 type Hook = Readonly<{ editor: Editor }>;
 type Box = Readonly<{ x: number; y: number; width: number; height: number }>;
 
 const RED = { r: 1, g: 0, b: 0, a: 1 };
+const BLUE = { r: 0, g: 0, b: 1, a: 1 };
 const box = (x: number, y: number, width: number, height: number): Box => ({ x, y, width, height });
 
 async function open(page: Page): Promise<string[]> {
@@ -208,19 +211,22 @@ test('"Go to main component" opens the page of the component and shows it', asyn
   expect(errors).toEqual([]);
 });
 
+/** Runs the one entry of the command search called `name`. */
+async function search(page: Page, name: string) {
+  await canvas(page).focus();
+  await page.keyboard.press('ControlOrMeta+/');
+  await expect(page.getByRole('combobox', { name: 'Search commands' })).toBeFocused();
+  await page.keyboard.type(name);
+  const option = page.getByTestId('command-dialog').getByRole('option');
+  await expect(option).toHaveCount(1);
+  await expect(option).toContainText(name);
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('command-dialog')).toBeHidden();
+}
+
 test('the command search runs the four', async ({ page }) => {
   const errors = await open(page);
-  const run = async (name: string) => {
-    await canvas(page).focus();
-    await page.keyboard.press('ControlOrMeta+/');
-    await expect(page.getByRole('combobox', { name: 'Search commands' })).toBeFocused();
-    await page.keyboard.type(name);
-    const option = page.getByTestId('command-dialog').getByRole('option');
-    await expect(option).toHaveCount(1);
-    await expect(option).toContainText(name);
-    await page.keyboard.press('Enter');
-    await expect(page.getByTestId('command-dialog')).toBeHidden();
-  };
+  const run = (name: string) => search(page, name);
   const { frame } = await framed(page);
   await select(page, frame);
   await run('Resize to fit');
@@ -235,10 +241,99 @@ test('the command search runs the four', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+/** A blue rectangle between two small ones, and a red ellipse on top, apart from it. */
+async function shapes(page: Page) {
+  const small = { fill: BLUE };
+  const below = await rectangle(page, box(60, 400, 20, 20), small);
+  const blue = await rectangle(page, box(60, 60, 200, 100), small);
+  const above = await rectangle(page, box(100, 400, 20, 20), small);
+  const ellipse = await ok(page, {
+    type: 'createEllipse',
+    frame: box(400, 60, 180, 120),
+    fill: RED,
+    stroke: null,
+  });
+  return { below, blue, above, ellipse };
+}
+/** The names of the layer list's rows, from the top, by the IDs in their test IDs. */
+const rows = (page: Page) =>
+  page
+    .getByTestId('layers')
+    .locator('[data-testid^="layer-name-"]')
+    .evaluateAll((names) =>
+      names.map((name) => name.getAttribute('data-testid')!.slice('layer-name-'.length)),
+    );
+/** Around the middle of the blue rectangle. */
+const MIDDLE = box(150, 100, 20, 20);
+
+/** The blue rectangle's row, slot and corner are the copy's; the undo gives the rectangle back. */
+async function expectReplaced(page: Page, made: Awaited<ReturnType<typeof shapes>>, undo: number) {
+  const { below, blue, above, ellipse } = made;
+  const now = await state(page);
+  expect(now.undo).toBe(undo + 1);
+  const [copy] = now.selection;
+  expect(now.selection).toHaveLength(1);
+  expect([below, blue, above, ellipse]).not.toContain(copy);
+  expect(await rows(page)).toEqual([ellipse, above, copy, below]);
+  await expect(page.getByTestId(`layer-name-${copy!}`)).toContainText(/ellipse/iu);
+  expect(await frameOf(page, copy!)).toEqual(box(60, 60, 180, 120));
+  await select(page);
+  await expect.poll(() => red(page, MIDDLE)).toBe(true);
+  await canvas(page).focus();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => rows(page)).toEqual([ellipse, above, blue, below]);
+  await expect.poll(() => red(page, MIDDLE)).toBe(false);
+}
+
+clipboardTest(
+  '"Paste to replace" puts the copied ellipse in the place of a rectangle',
+  async ({ page }) => {
+    const errors = await open(page);
+    const made = await shapes(page);
+    // The first drawing takes long where the processor draws.
+    await expect.poll(() => red(page, box(480, 110, 20, 20)), { timeout: 45_000 }).toBe(true);
+    expect(await red(page, MIDDLE)).toBe(false);
+    await select(page, made.ellipse);
+    await canvas(page).focus();
+    await page.keyboard.press('ControlOrMeta+c');
+    await select(page, made.blue);
+    const { undo } = await state(page);
+    await pick(page, 160, 110, 'copy-paste-as', 'paste-replace');
+    await expect.poll(async () => (await state(page)).undo).toBe(undo + 1);
+    await expectReplaced(page, made, undo);
+
+    // By keyboard from the menu of the layer's row: the row goes, and the focus is on the copy's
+    // (V96-M4). After the mouse it is on the canvas (V57-F1).
+    await page.getByTestId(`layer-name-${made.blue}`).focus();
+    await page.keyboard.press('Shift+F10');
+    await page.getByTestId('layer-context-menu').getByTestId('context-sub-copy-paste-as').focus();
+    await page.keyboard.press('ArrowRight');
+    await page.getByTestId('context-paste-replace').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId(`layer-name-${made.blue}`)).toHaveCount(0);
+    const [copy] = (await state(page)).selection;
+    await expect(page.getByTestId(`layer-name-${copy!}`)).toBeFocused();
+    expect(errors).toEqual([]);
+  },
+);
+
+test('the command search replaces by what was copied in the editor', async ({ page }) => {
+  const errors = await open(page);
+  const made = await shapes(page);
+  await expect.poll(() => red(page, box(480, 110, 20, 20)), { timeout: 45_000 }).toBe(true);
+  // By the command, which leaves the system clipboard alone.
+  await ok(page, { type: 'copy', ids: [made.ellipse] });
+  await select(page, made.blue);
+  const { undo } = await state(page);
+  await search(page, 'Paste to replace');
+  await expectReplaced(page, made, undo);
+  expect(errors).toEqual([]);
+});
+
 test.describe('in a window 720 px high', () => {
   test.use({ viewport: { width: 1280, height: 720 } });
 
-  test('both menus and "Arrange" with all its items lie in the window', async ({ page }, info) => {
+  test('both menus and their submenus with all items lie in the window', async ({ page }, info) => {
     await open(page);
     // A frame and an instance: the menus hold all four items.
     const { frame } = await framed(page);
@@ -270,6 +365,7 @@ test.describe('in a window 720 px high', () => {
       expect((await state(page)).selection).toEqual([frame, instance]);
       within((await menu.boundingBox())!, window);
       for (const [id, count] of [
+        ['copy-paste-as', 5],
         ['component', 5],
         ['arrange', 9],
       ] as const) {

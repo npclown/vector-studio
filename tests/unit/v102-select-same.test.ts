@@ -332,6 +332,7 @@ describe('V102-A03 the menus (V102-M1)', () => {
     expect(groups[2]!.map((entry) => entry.testId)).toEqual([
       'context-copy-style',
       'context-paste-style',
+      'context-paste-replace',
     ]);
     expect(
       groups[3]!.map(({ testId, label, shortcut, disabled }) => [

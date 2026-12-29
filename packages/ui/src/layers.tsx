@@ -548,10 +548,23 @@ function LayerRowMenu({
   }, [empty]);
   const pick = (entry: ContextMenuItem) => {
     onClose();
-    // A command runs before the first pause of `runItem`, so `onDone` sees its result.
-    const running = runItem(editor, execute, entry, { x: 0, y: 0 });
+    // Whether the row still had the focus when the command ran: only of use to "Paste to replace",
+    // which waits for the clipboard first and then takes the row, with its focus, away.
+    let onRow = false;
+    const running = runItem(
+      editor,
+      (command) => {
+        const active = document.activeElement?.getAttribute('data-testid');
+        onRow = active === `layer-name-${at.id}`;
+        return execute(command);
+      },
+      entry,
+      { x: 0, y: 0 },
+    );
+    // Any other command runs before the first pause of `runItem`, so `onDone` sees its result.
     onDone(renamed.current);
     void running.then((result) => {
+      if (onRow) onDone(false);
       if (!renamed.current) report(result, refusalText(result));
     });
   };

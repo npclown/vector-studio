@@ -43,3 +43,44 @@ At f691202c, a fresh clone with the geometry WASM, reported by the session that 
 Each browser: `v156-layer-commands` 5, `v96-layer-search-menu` 9, `v98-command-search` 10, `v94-shortcuts` 6, `v53-flip` 5, `v54-copy-style` 1, `m2-next-host` 5 of 6, `m8-next-host` 18. The chord test of m2, which presses `Ctrl+Alt+Shift+F`, passed in both. The failure in each browser, the same when repeated once, is "M2-A13: copy, cut and paste through the system clipboard, also in a second tab", where the clipboard stayed empty. It failed the same way in earlier runs on the locked PC and passes headless in the cloud; it was not run on the base. **Owed:** that test headed on the unlocked PC.
 
 [The "Arrange" submenu in a 720 px high window](arrange-menu.png), Chrome. With this A07 is met, and A09 but for the owed test and the user's hand check.
+
+## U2, cloud, 2026-12-29 KST
+
+"Paste to replace". The same kind of container as U1's, branched from main 0183e62e (V-156 U1).
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `v156-paste-replace.test.ts` (30) | A01, A02, A03 (300 random documents) | passed; failed before the command existed (27 of 27 then, one meaningless case dropped since) |
+| `v156-layer-actions.test.ts` (35, 12 of them new) | A06, the unit part of A08 | passed |
+| `pnpm test:unit`, whole suite | CI | 11,961 passed, 20 skipped |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | CI | passed |
+| `test:v156-layer-commands` | A08 | 7 passed, two of them new, and the 1280 × 720 check now opens "Copy/Paste as" too |
+| `test:v96-layer-search-menu`, `test:v98-command-search`, `test:v94-shortcuts`, `test:v53-flip`, `test:v54-copy-style`, `test:m2-next-host`, `test:m8-next-host` | A09 | 9, 10, 6, 5, 1, 6 and 18 passed |
+| `git diff origin/main --name-only` | A09 | nothing under `contracts`, `model`, `renderer-*`, `webgpu-host`, `geometry-*` or `persistence-idb` |
+| The headed suites in Chrome and Edge | A08, A09 | 122 of 124, see below |
+
+[The "Copy/Paste as" submenu in a 720 px high window](paste-replace-menu.png), Chrome on the main PC.
+
+- A03's generator makes groups whose stored frames do not fit their children. Any edit under such a group refits it, so the test refits them first and compares from there.
+- One browser test (`"Paste to replace" puts the copied ellipse in the place of a rectangle`) writes the system clipboard, by `Ctrl+C`, so it runs with `clipboard-keeper` and the suite has one worker and no trace. The others copy with the command and leave the system clipboard alone. On a locked PC the system clipboard stays empty and the menu item falls back to the editor's own, so the reading of the system clipboard counts as checked headed only on the unlocked PC.
+- Lists that hold the new entry: the tests of V-25, V-54, V-96, V-102, V-117 and V-131, and the browser spec of V-117 ("Copy/Paste as" has five items).
+
+### Review, U2, 2026-12-29 KST
+
+Independent reviewer at 15265d80: READY WITH FOLLOW-UPS, no blocking finding. On its own random documents (nested auto layout, absolute children, masks, booleans, variant sets, hugging and nested instances, bindings) `paste` and `deleteNodes` gave the same results, IDs and failures before and after the change in about 11,000 operations, and about 4,900 successful and 1,700 refused `pasteReplace` runs broke no rule. Applied:
+
+- From the menu of a layer's row the focus was lost, because the item waits for the system clipboard and then takes the focused row away. Picked by keyboard, the focus now goes to the row of the copy, as V96-M4 says, and after the mouse to the canvas (V57-F1); the browser test covers the keyboard and fails without the fix.
+- Four rules of C2 and C3 had no test that failed without them: the limit over all targets, instances of the target inside other components and in overrides, images from another file, an invalid expansion. Each has one now, seen to fail with its line of code taken out.
+- The contract's words on how the limits count and on the selection inside a gesture, one limit in its section 8, a doubled "and" in host-api.md, a comment in the keymap.
+
+No review ran after these last edits. After them these ran in the cloud: the unit files of V-156, V-94, V-96, V-98 and the M2 keymap (453), `lint`, `format:check`, `typecheck`, `check:boundaries`, `build`, `test:v156-layer-commands` (7) and `test:v96-layer-search-menu` (9). The other browser suites ran at 15265d80; CI runs the whole unit suite on the final code.
+
+### Main PC, headed, U2, 2026-12-29 16:45 to 16:53 KST
+
+At 2cd4ccb9, a fresh clone with the geometry WASM, reported by the session that ran it: 122 of 124 passed in headed Chrome and Edge. Port 4196, 4 workers (each suite's own config still sets one where it is serial), `--trace off`, the PC on the Windows lock screen.
+
+Each browser: `v156-layer-commands` 7, `v96-layer-search-menu` 9, `v98-command-search` 10, `v94-shortcuts` 6, `v53-flip` 5, `v54-copy-style` 1, `m2-next-host` 5 of 6, `m8-next-host` 18. The failure in each, the same when repeated once, is again M2-A13, where the clipboard stayed empty.
+
+**Owed on the unlocked PC, both browsers:** M2-A13, and `"Paste to replace" puts the copied ellipse in the place of a rectangle`. The second passed, but the clipboard read as empty before it, so the item most likely used the editor's own clipboard; the reading of the system clipboard is shown only headless in the cloud. With this A08 is met but for that, and A09 but for M2-A13 and the user's hand check.
+
+The run showed a fault of `tests/support/clipboard-keeper.ts`: a clipboard that reads as empty, as on the lock screen, was "restored" as empty text, which could wipe what the owner copied before. It now writes nothing back then (V104-T1 amended); `clipboard-keeper.spec.ts` covers it and failed before the fix. Run in the cloud only: `test:v104-copy-as`, `test:v156-layer-commands` and `test:v122-nested-instances`, the suites that use it: 3, 7 and 2 passed.

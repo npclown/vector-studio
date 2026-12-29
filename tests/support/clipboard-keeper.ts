@@ -21,7 +21,7 @@ type KeeperWindow = Window & { __keptClipboard?: Record<string, Blob>[] };
 
 /**
  * Reads the clipboard into a variable of `page` and returns the kept types with their sizes,
- * such as `text/plain (12 bytes)`. Types the web API cannot read are left out.
+ * such as `text/plain (12 bytes)`. Types the web API cannot read, or reads as empty, are left out.
  */
 export async function keepClipboard(page: Page): Promise<readonly string[]> {
   return page.evaluate(async (limit) => {
@@ -34,9 +34,13 @@ export async function keepClipboard(page: Page): Promise<readonly string[]> {
         const entry: Record<string, Blob> = {};
         for (const type of item.types) {
           if (!ClipboardItem.supports(type)) continue;
-          entry[type] = await item.getType(type);
-          hollow ||= entry[type].size === 0;
-          summary.push(`${type} (${entry[type].size} bytes)`);
+          const blob = await item.getType(type);
+          if (blob.size === 0) {
+            hollow = true;
+            continue;
+          }
+          entry[type] = blob;
+          summary.push(`${type} (${blob.size} bytes)`);
         }
         if (Object.keys(entry).length > 0) kept.push(entry);
       }
@@ -53,17 +57,19 @@ export async function keepClipboard(page: Page): Promise<readonly string[]> {
 
 /**
  * Writes back what `keepClipboard` read in `page`, trying again for up to 10 s when the
- * clipboard refuses; a clipboard with nothing readable is restored as empty text.
+ * clipboard refuses. When nothing was kept it writes nothing: on a locked Windows screen a full
+ * clipboard reads as empty too, and an empty text would then wipe what its owner copied. What the
+ * test copied can stay on the clipboard in that case.
  */
 export async function restoreClipboard(page: Page): Promise<void> {
   await page.evaluate(async (limit) => {
     const kept = (window as KeeperWindow).__keptClipboard;
     if (kept === undefined) throw new Error('the clipboard was not kept in this page');
+    if (kept.length === 0) return;
     const end = performance.now() + limit;
     for (;;) {
       try {
-        if (kept.length === 0) await navigator.clipboard.writeText('');
-        else await navigator.clipboard.write(kept.map((entry) => new ClipboardItem(entry)));
+        await navigator.clipboard.write(kept.map((entry) => new ClipboardItem(entry)));
         return;
       } catch (error) {
         if (performance.now() > end) throw error;

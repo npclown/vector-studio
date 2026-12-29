@@ -55,10 +55,18 @@ test('V104-T1 the keeper restores text, HTML and an image', async ({ page, conte
   });
   expect(size).toEqual([3, 2]);
 
-  // A clipboard with nothing readable comes back as empty text.
-  await page.evaluate(() => {
-    (window as Window & { __keptClipboard?: unknown[] }).__keptClipboard = [];
-  });
-  await restoreClipboard(page);
-  expect(await text()).toBe('');
+  // After a first read that found nothing or only empty text, as on a locked Windows screen, the
+  // clipboard is left alone: what it holds by then may be its owner's.
+  for (const found of [[], ['']]) {
+    await page.evaluate((texts) => {
+      navigator.clipboard.read = () =>
+        Promise.resolve(
+          texts.map((value) => new ClipboardItem({ 'text/plain': new Blob([value]) })),
+        );
+    }, found);
+    expect(await keepClipboard(page)).toEqual([]);
+    await page.evaluate(() => navigator.clipboard.writeText('copied since'));
+    await restoreClipboard(page);
+    expect(await text()).toBe('copied since');
+  }
 });

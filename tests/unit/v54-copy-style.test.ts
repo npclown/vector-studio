@@ -764,7 +764,10 @@ describe('V54-A06 context menu', () => {
     contextMenuItems({ snapshot: target.getSnapshot(), point: { x: 0, y: 0 } }).find(
       ([entry]) => entry!.testId === 'context-copy-style',
     )!;
-  const enabled = (target: Editor) => group(target).map((entry) => !entry.disabled);
+  const enabled = (target: Editor) =>
+    group(target)
+      .filter((entry) => entry.testId !== 'context-paste-replace')
+      .map((entry) => !entry.disabled);
 
   it('offers both in their own group, with shortcuts and commands', () => {
     const target = editor();
@@ -774,6 +777,8 @@ describe('V54-A06 context menu', () => {
     expect(group(target).map(({ testId, label, shortcut }) => [testId, label, shortcut])).toEqual([
       ['context-copy-style', 'Copy style', 'Ctrl+Alt+C'],
       ['context-paste-style', 'Paste style', 'Ctrl+Alt+V'],
+      // V-156 contract, V156-M1: next to it, and without a shortcut.
+      ['context-paste-replace', 'Paste to replace', null],
     ]);
     expect(enabled(target)).toEqual([true, false]);
     const execute = (command: Command) => target.execute(command);

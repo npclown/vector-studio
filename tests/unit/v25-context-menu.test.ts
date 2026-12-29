@@ -89,6 +89,8 @@ describe('V-25 slice 10: the context menu items', () => {
       // V-54 contract, V54-U1.
       'context-copy-style',
       'context-paste-style',
+      // V-156 contract, V156-M1.
+      'context-paste-replace',
       // V-102 contract, V102-M1: the rectangle has a fill.
       'context-select-same-fill',
       'context-front',

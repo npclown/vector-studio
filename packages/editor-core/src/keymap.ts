@@ -107,6 +107,7 @@ export const BUILTIN_ACTIONS: ReadonlySet<string> = new Set([
   'rotate90',
   'fitFrame',
   'goToMainComponent',
+  'pasteReplace',
 ]);
 
 /**

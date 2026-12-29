@@ -1,8 +1,8 @@
 import { defineConfig, devices, type Project } from '@playwright/test';
 import { headedReporter, headedWorkers } from './tooling/headed-run.mjs';
 
-// V-156 contract (docs/plans/viz-v156-layer-commands-contract.md), V156-A07: the quarter turns, "Resize to fit"
-// and "Go to main component" in the studio, in headed Chrome and Edge at 1280 x 900. Needs `pnpm build`.
+// V-156 contract (docs/plans/viz-v156-layer-commands-contract.md), V156-A07 and A08: the quarter
+// turns, "Resize to fit", "Go to main component" and "Paste to replace" in the studio, in headed Chrome and Edge at 1280 x 900. Needs `pnpm build`.
 // M8_NEXT_HOST_CHROMIUM names a Chromium executable for one headless smoke project.
 const viewport = { width: 1280, height: 900 };
 const chromium = process.env.M8_NEXT_HOST_CHROMIUM;
@@ -57,13 +57,15 @@ export default defineConfig({
   outputDir: './test-results/v156-layer-commands',
   globalSetup: './tests/support/headed-wasm-setup.ts',
   fullyParallel: false,
-  workers: headedWorkers(),
+  // One worker: Chrome and Edge share the one system clipboard that one test keeps and restores.
+  workers: headedWorkers({ serial: true }),
   retries: 0,
   reporter: headedReporter,
   timeout: 90_000,
   use: {
     baseURL: 'http://127.0.0.1:4194',
-    trace: 'retain-on-failure',
+    // No trace: it would record what that test reads from the machine owner's clipboard.
+    trace: 'off',
   },
   projects: chromium === undefined ? headed : smoke,
   webServer: {

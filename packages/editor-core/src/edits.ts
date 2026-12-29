@@ -41,7 +41,7 @@ import {
   setPropertyRef,
 } from './property-commands.js';
 import { BOOLEAN_NAMES, booleanContainer, booleanInputs } from './boolean-command.js';
-import { paste } from './clipboard.js';
+import { paste, pasteReplace } from './clipboard.js';
 import { pasteStyle } from './copy-style.js';
 import { addEffect, removeEffect, setEffect } from './effect-commands.js';
 import { addFill, moveFill, removeFill, setFill } from './fill-commands.js';
@@ -746,6 +746,8 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
       return duplicateNodes(document, command, context, finish);
     case 'paste':
       return paste(document, command, context, custom, finish);
+    case 'pasteReplace':
+      return pasteReplace(document, command, context, custom, expansions, finish);
     case 'movePathAnchors':
       return movePathAnchors(document, command, context, finish);
     case 'setPathHandle':
