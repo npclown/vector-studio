@@ -24,4 +24,10 @@ The second review (READY WITH FOLLOW-UPS, no blocking finding) asked for more fi
 
 ## Headed, main PC
 
-NOT RUN yet: it follows the code review.
+2026-12-29, 08:46 to 09:10 KST, at c1cd9de0, Chrome and Edge, 4 workers, port 4196, `--trace off`, the PC on its lock screen: 478 of 478 passed the first time, nothing skipped or repeated. Reported by the PC's session.
+
+Each browser: v150-label-drag 26, v34 1, v35 3, v38 7 (its Canvas background test, which the cloud cannot run, included), v39 11, v49 6, v57 21, v62 5, v77 3, v78 3, v83 1, v85 3, v86 1, v87 8, v92 10, v99 3, v109 28, v115 4, v131 5, v134 7, v146-panel-layout 14, v148 4, v149 34, e41 8, m4-next-host 5, m8-next-host 18.
+
+After it, main 69d08e99 (V-151 U1, engine commands) was merged in; the only conflict was a row of the track table. On the merged tree `pnpm typecheck` passed and the unit files of v92, v138, v149, v150, v151, m8-u6 and m9-u1 312 of 312; CI runs the rest. The browser suites did not run again.
+
+Open: the user's hand check of the speed and feel of a drag with a real mouse.
