@@ -21,6 +21,7 @@ import type {
   TextRun,
   TextStylePatch,
 } from '@vector-studio/react';
+import { EN_MESSAGES, type Messages } from './messages.js';
 import { outlineNotice } from './path-model.js';
 import { booleanNotice } from './boolean-model.js';
 import { componentNotice } from './component-model.js';
@@ -759,13 +760,13 @@ export function runPropertyAction(
  * shows its notice (E41-U3b), and so do a refused effect add past the limits (E41-U7), a refused
  * outline (V75-U2) and a component put into itself (V122-U1).
  */
-export const refusalText = (result: CommandResult): string =>
+export const refusalText = (result: CommandResult, messages: Messages = EN_MESSAGES): string =>
   result.ok
     ? ''
-    : (booleanNotice(result) ??
-      componentNotice(result) ??
-      effectNotice(result) ??
-      outlineNotice(result) ??
+    : (booleanNotice(result, messages) ??
+      componentNotice(result, messages) ??
+      effectNotice(result, messages) ??
+      outlineNotice(result, messages) ??
       `${result.code} ${result.path ?? ''}`.trimEnd());
 
 /**

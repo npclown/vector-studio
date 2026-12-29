@@ -29,6 +29,7 @@ import { editedGrids } from './layout-grid-model.js';
 import { usePanelCommands } from './label-drag.js';
 import { NUMBERS } from './number-input.js';
 import { FontField } from './font-field.js';
+import { useMessageTable } from './locale.js';
 import { parseFontSize, refusalText, TEXT_WEIGHT_NAMES, TEXT_WEIGHTS } from './property-model.js';
 import { PickerHost } from './picker-host.js';
 import { SpacingField } from './spacing-field.js';
@@ -464,10 +465,11 @@ function LocalStyles() {
   const tables = useMemo(() => tablesOfDocument(document), [document]);
   // The kinds the host projects (V-36 contract, section 6).
   const offered = useEditorQuery({ type: 'effectKinds' });
+  const messages = useMessageTable();
   const [status, setStatus] = useState('');
   const run = (command: Command): boolean => {
     const result = execute(command);
-    setStatus(refusalText(result));
+    setStatus(refusalText(result, messages));
     return result.ok;
   };
   const exitTextEdit = () => {

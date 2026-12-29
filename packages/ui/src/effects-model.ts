@@ -7,6 +7,7 @@ import type {
   Fill,
   NodeV8,
 } from '@vector-studio/react';
+import { EN_MESSAGES, type Messages } from './messages.js';
 import { colorHex, numberText, parseHex, parseNumber, type Common } from './appearance-model.js';
 
 // E41-U7 (E41 contract, section 6): the property panel's "Effects" section. Each row is one
@@ -380,8 +381,11 @@ export function editedEffects(
 }
 
 /** The notice for `editor.effect-limit`, or null for any other result. */
-export function effectNotice(result: CommandResult | null): string | null {
+export function effectNotice(
+  result: CommandResult | null,
+  messages: Messages = EN_MESSAGES,
+): string | null {
   return result !== null && !result.ok && result.code === 'editor.effect-limit'
-    ? 'A layer takes at most 8 effects, at most one layer blur and one background blur'
+    ? messages['refusal.effectLimit']
     : null;
 }

@@ -8,6 +8,7 @@ import type {
   ToolId,
   ToolName,
 } from '@vector-studio/react';
+import { EN_MESSAGES, nameOf, type MessageKey, type Messages } from './messages.js';
 
 // MVP M8 contract, section 7.1 (M8-L1): the toolbar's pure parts, internal to the package and
 // unit-tested as functions (M8-Q3 (a)). The components in toolbar.tsx render these models.
@@ -35,22 +36,24 @@ export function toolbarTools(extensions: readonly ExtensionSummary[]): readonly 
 
 /**
  * The tools of the M8 row 1: `toolbarTools` without `scale` (V108-U1) and `hand` (V145-T2), since the row has
- * no room for another built-in tool (see `TOOL_LABELS`). The studio toolbar lists every tool.
+ * no room for another built-in tool (see `rowToolLabel`). The studio toolbar lists every tool.
  */
 export function rowTools(extensions: readonly ExtensionSummary[]): readonly ToolId[] {
   return toolbarTools(extensions).filter((tool) => tool !== 'scale' && tool !== 'hand');
 }
 
 /**
- * Row 1 labels that differ from the tool ID. M8-N3 bounds row 1 by the 17a2b0a canvas row's
+ * A tool's label in row 1; the English ones are the tool IDs but for one, and an extension tool
+ * shows its ID. M8-N3 bounds row 1 by the 17a2b0a canvas row's
  * width (1265 px at 1280 x 720 headed, 1268 px at 1280 x 900); the full word `eyedropper`
  * (V-39) took the row to 1272 px, so the M8 row names it `dropper` (row 1 then ends near
  * 1258 px). About 10 px remain: another built-in row 1 tool needs a layout change, not another
  * short label. The studio toolbar keeps `Eyedropper`.
  */
-const TOOL_LABELS: Readonly<Partial<Record<ToolId, string>>> = { eyedropper: 'dropper' };
+const rowToolLabel = (tool: ToolId, messages: Messages): string =>
+  nameOf(messages, 'row.tool', tool);
 
-/** One tool button: test ID `tool-<id>`, its label (`TOOL_LABELS` or the ID), pressed if active. */
+/** One tool button: test ID `tool-<id>`, its label (`rowToolLabel`), pressed if active. */
 export type ToolButton = Readonly<{
   testId: string;
   label: string;
@@ -59,10 +62,14 @@ export type ToolButton = Readonly<{
 }>;
 
 /** The tool buttons of row 1. */
-export function toolButtons(tools: readonly ToolId[], active: ToolId): readonly ToolButton[] {
+export function toolButtons(
+  tools: readonly ToolId[],
+  active: ToolId,
+  messages: Messages = EN_MESSAGES,
+): readonly ToolButton[] {
   return tools.map((tool) => ({
     testId: `tool-${tool}`,
-    label: TOOL_LABELS[tool] ?? tool,
+    label: rowToolLabel(tool, messages),
     pressed: tool === active,
     command: { type: 'setTool', tool },
   }));
@@ -83,14 +90,22 @@ export type ActionButton = Readonly<{
   selectAfter: SelectAfter;
 }>;
 
-function action(
-  testId: string,
-  label: string,
-  command: Command | null,
-  selectAfter: SelectAfter = null,
-): ActionButton {
-  return { testId, label, disabled: command === null, command, selectAfter };
-}
+/** The keys of the rows' action labels, which end in the test ID of the button. */
+type RowAction =
+  Exclude<Extract<MessageKey, `row.${string}`>, `row.tool.${string}`> extends `row.${infer Id}`
+    ? Id
+    : never;
+
+/** Makes action buttons with their labels in `messages`. */
+const actionsIn =
+  (messages: Messages) =>
+  (testId: RowAction, command: Command | null, selectAfter: SelectAfter = null): ActionButton => ({
+    testId,
+    label: messages[`row.${testId}`],
+    disabled: command === null,
+    command,
+    selectAfter,
+  });
 
 /** The editor state row 1's action buttons depend on. */
 export type EditActionInput = Readonly<{
@@ -108,33 +123,30 @@ export type EditActionInput = Readonly<{
  * the `ungroup` action does), undo and redo (a non-zero depth), delete (one or more) and toggle
  * closed (`toggleClosedCommand`).
  */
-export function editActions(input: EditActionInput): readonly ActionButton[] {
+export function editActions(
+  input: EditActionInput,
+  messages: Messages = EN_MESSAGES,
+): readonly ActionButton[] {
+  const action = actionsIn(messages);
   const { selection, history, first, pathOverlay } = input;
   const some = selection.length > 0;
   const released = first !== null && 'children' in first ? first.children : [];
   return [
+    action('group', some ? { type: 'groupNodes', ids: selection, kind: 'group' } : null, 'result'),
     action(
-      'group',
-      'group',
-      some ? { type: 'groupNodes', ids: selection, kind: 'group' } : null,
-      'result',
-    ),
-    action(
-      'mask',
       'mask',
       selection.length >= 2 ? { type: 'groupNodes', ids: selection, kind: 'maskGroup' } : null,
       'result',
     ),
     action(
       'ungroup',
-      'ungroup',
       selection.length === 1 ? { type: 'ungroupNodes', id: selection[0]! } : null,
       released,
     ),
-    action('undo', 'undo', history.undoDepth > 0 ? { type: 'undo' } : null),
-    action('redo', 'redo', history.redoDepth > 0 ? { type: 'redo' } : null),
-    action('delete', 'delete', some ? { type: 'deleteNodes', ids: selection } : null),
-    action('toggle-closed', 'toggle closed', toggleClosedCommand(pathOverlay)),
+    action('undo', history.undoDepth > 0 ? { type: 'undo' } : null),
+    action('redo', history.redoDepth > 0 ? { type: 'redo' } : null),
+    action('delete', some ? { type: 'deleteNodes', ids: selection } : null),
+    action('toggle-closed', toggleClosedCommand(pathOverlay)),
   ];
 }
 
@@ -142,17 +154,17 @@ export function editActions(input: EditActionInput): readonly ActionButton[] {
  * Row 2's zoom buttons (M2 contract, section 3): zoom in and out by 2, fit, selection (one or
  * more selected) and 100%.
  */
-export function zoomActions(selected: number): readonly ActionButton[] {
+export function zoomActions(
+  selected: number,
+  messages: Messages = EN_MESSAGES,
+): readonly ActionButton[] {
+  const action = actionsIn(messages);
   return [
-    action('zoom-in', 'zoom in', { type: 'zoomBy', factor: 2 }),
-    action('zoom-out', 'zoom out', { type: 'zoomBy', factor: 0.5 }),
-    action('zoom-fit', 'fit', { type: 'zoomTo', target: 'fit' }),
-    action(
-      'zoom-selection',
-      'selection',
-      selected > 0 ? { type: 'zoomTo', target: 'selection' } : null,
-    ),
-    action('zoom-actual', '100%', { type: 'zoomTo', target: 'actual' }),
+    action('zoom-in', { type: 'zoomBy', factor: 2 }),
+    action('zoom-out', { type: 'zoomBy', factor: 0.5 }),
+    action('zoom-fit', { type: 'zoomTo', target: 'fit' }),
+    action('zoom-selection', selected > 0 ? { type: 'zoomTo', target: 'selection' } : null),
+    action('zoom-actual', { type: 'zoomTo', target: 'actual' }),
   ];
 }
 
@@ -172,25 +184,20 @@ export function zoomLabel(zoom: number): string {
 export function symbolActions(
   selection: readonly string[],
   types: readonly string[],
+  messages: Messages = EN_MESSAGES,
 ): readonly ActionButton[] {
+  const action = actionsIn(messages);
   const some = selection.length > 0;
   return [
-    action(
-      'create-symbol',
-      'component',
-      some ? { type: 'createSymbol', ids: selection } : null,
-      'result',
-    ),
+    action('create-symbol', some ? { type: 'createSymbol', ids: selection } : null, 'result'),
     action(
       'create-instance',
-      'instance',
       selection.length === 1 && types[0] === 'symbol'
         ? { type: 'createInstance', symbol: selection[0]! }
         : null,
       'result',
     ),
     action(
-      'detach',
       'detach',
       some && types.every((type) => type === 'instance')
         ? { type: 'detachInstances', ids: selection }

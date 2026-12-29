@@ -6,27 +6,32 @@ import type {
   ToolId,
 } from '@vector-studio/react';
 import { svgOmissionNote } from './export-model.js';
+import { EN_MESSAGES, formatMessage, nameOf, type MessageKey, type Messages } from './messages.js';
 import { toolbarTools } from './toolbar-model.js';
 
 // V-25 (editor UI usability, slice 1): the pure parts of `EditorToolbar` and `ZoomMenu`. Names,
 // shortcut hints and groups only; the commands and enable rules are toolbar-model.ts's.
 
-/** The display names of the built-in tools; an extension tool shows its ID. */
-export const TOOL_NAMES: Readonly<Record<string, string>> = Object.freeze({
-  select: 'Select',
-  scale: 'Scale',
-  hand: 'Hand',
-  rectangle: 'Rectangle',
-  ellipse: 'Ellipse',
-  line: 'Line',
-  frame: 'Frame',
-  path: 'Pen',
-  text: 'Text',
-  pencil: 'Pencil',
-  polygon: 'Polygon',
-  star: 'Star',
-  eyedropper: 'Eyedropper',
-});
+const TOOLS = [
+  'select',
+  'scale',
+  'hand',
+  'rectangle',
+  'ellipse',
+  'line',
+  'frame',
+  'path',
+  'text',
+  'pencil',
+  'polygon',
+  'star',
+  'eyedropper',
+] as const;
+
+/** The English display names of the built-in tools, for what V-162 has not converted yet. */
+export const TOOL_NAMES: Readonly<Record<string, string>> = Object.freeze(
+  Object.fromEntries(TOOLS.map((tool) => [tool, EN_MESSAGES[`tool.${tool}`]])),
+);
 
 /**
  * V-110: whether the editor has the `star` tool, which exists when an extension registered the
@@ -47,24 +52,28 @@ export function editorToolbarTools(extensions: readonly ExtensionSummary[]): rea
   return [...tools.slice(0, at), 'star', ...tools.slice(at)];
 }
 
-/** The display names of the action buttons, by test ID. */
-export const ACTION_NAMES: Readonly<Record<string, string>> = Object.freeze({
-  group: 'Group selection',
-  mask: 'Use as mask',
-  ungroup: 'Ungroup',
-  undo: 'Undo',
-  redo: 'Redo',
-  delete: 'Delete',
-  'toggle-closed': 'Open or close path',
-  'zoom-in': 'Zoom in',
-  'zoom-out': 'Zoom out',
-  'zoom-fit': 'Zoom to fit',
-  'zoom-selection': 'Zoom to selection',
-  'zoom-actual': 'Zoom to 100%',
-  'create-symbol': 'Create component',
-  'create-instance': 'Create instance',
-  detach: 'Detach instance',
-});
+const ACTIONS = [
+  'group',
+  'mask',
+  'ungroup',
+  'undo',
+  'redo',
+  'delete',
+  'toggle-closed',
+  'zoom-in',
+  'zoom-out',
+  'zoom-fit',
+  'zoom-selection',
+  'zoom-actual',
+  'create-symbol',
+  'create-instance',
+  'detach',
+] as const;
+
+/** The English display names of the action buttons, by test ID, as `TOOL_NAMES`. */
+export const ACTION_NAMES: Readonly<Record<string, string>> = Object.freeze(
+  Object.fromEntries(ACTIONS.map((id) => [id, EN_MESSAGES[`action.${id}`]])),
+);
 
 /** The keymap action each action button runs the same command as, by test ID. */
 export const ACTION_KEYS: Readonly<Record<string, string>> = Object.freeze({
@@ -207,13 +216,18 @@ export function withShortcut(name: string, shortcut: string | null): string {
 }
 
 /** A tool's tooltip: its name (an extension tool its ID) and its `setTool` chord. */
-export function toolTitle(tool: ToolId, bindings: readonly KeyBinding[]): string {
-  return withShortcut(TOOL_NAMES[tool] ?? tool, shortcutFor(bindings, 'setTool', { tool }));
+export function toolTitle(
+  tool: ToolId,
+  bindings: readonly KeyBinding[],
+  messages: Messages = EN_MESSAGES,
+): string {
+  const name = nameOf(messages, 'tool', tool);
+  return withShortcut(name, shortcutFor(bindings, 'setTool', { tool }));
 }
 
 /** An action button's name, by test ID (the test ID when it has none). */
-export function actionName(testId: string): string {
-  return ACTION_NAMES[testId] ?? testId;
+export function actionName(testId: string, messages: Messages = EN_MESSAGES): string {
+  return nameOf(messages, 'action', testId);
 }
 
 /** The chord of the keymap action an action button mirrors, as a label, or null. */
@@ -223,8 +237,12 @@ export function actionShortcut(testId: string, bindings: readonly KeyBinding[]):
 }
 
 /** An action button's tooltip: its name and the chord of the keymap action it mirrors. */
-export function actionTitle(testId: string, bindings: readonly KeyBinding[]): string {
-  return withShortcut(actionName(testId), actionShortcut(testId, bindings));
+export function actionTitle(
+  testId: string,
+  bindings: readonly KeyBinding[],
+  messages: Messages = EN_MESSAGES,
+): string {
+  return withShortcut(actionName(testId, messages), actionShortcut(testId, bindings));
 }
 
 /** The zoom as a whole percentage, for the zoom menu's button (`zoomLabel` keeps decimals). */
@@ -282,36 +300,42 @@ export function polygonSidesStep(sides: number, key: string): number | null {
  * V32-H3: the Place image button's tooltip: its name and the shortcut the canvas handles from its
  * keydown (Ctrl or Cmd+Shift+K, not an editor keymap action), `⌘+Shift+K` on a Mac keymap.
  */
-export function placeImageTitle(mac: boolean): string {
-  return withShortcut('Place image', mac ? '⌘+Shift+K' : 'Ctrl+Shift+K');
+export function placeImageTitle(mac: boolean, messages: Messages = EN_MESSAGES): string {
+  return withShortcut(messages['toolbar.placeImage'], mac ? '⌘+Shift+K' : 'Ctrl+Shift+K');
 }
 
 /** V32-H2: the toolbar's line for skipped image files (`editor.image-unsupported-file`). */
-export function imageNoticeText(files: readonly string[], reason?: string): string {
+export function imageNoticeText(
+  files: readonly string[],
+  reason?: string,
+  messages: Messages = EN_MESSAGES,
+): string {
+  const names = files.join(', ');
   return reason === undefined
-    ? `Skipped: ${files.join(', ')}`
-    : `Not placed (${reason}): ${files.join(', ')}`;
+    ? formatMessage(messages['notice.filesSkipped'], { files: names })
+    : formatMessage(messages['notice.filesNotPlaced'], { reason, files: names });
 }
 
 /**
  * V104-N1: the toolbar's line for the outcome of a copy as PNG, SVG or CSS (V160-U), with the
  * SVG export's note on a background blur it leaves out.
  */
-export function copyAsNoticeText({
-  format,
-  outcome,
-  reason,
-  omitted,
-  notes = 0,
-}: CopyAsNotice): string {
-  const name = format.toUpperCase();
-  if (outcome === 'empty' && format === 'css') return 'Nothing to copy as CSS';
-  if (outcome === 'empty') return `Nothing to copy as ${name}: the selection draws nothing`;
-  if (outcome === 'failed') return `Not copied as ${name}: ${reason ?? 'unknown error'}`;
-  if (notes > 0) {
-    const said = notes === 1 ? '1 note in the text says' : `${notes} notes in the text say`;
-    return `Copied as CSS. ${said} what CSS cannot show`;
+export function copyAsNoticeText(
+  { format, outcome, reason, omitted, notes = 0 }: CopyAsNotice,
+  messages: Messages = EN_MESSAGES,
+): string {
+  const say = (key: MessageKey, values = {}) =>
+    formatMessage(messages[key], { format: format.toUpperCase(), ...values });
+  if (outcome === 'empty') {
+    return say(format === 'css' ? 'notice.copyCssEmpty' : 'notice.copyEmpty');
   }
-  const note = svgOmissionNote(omitted ?? 0);
-  return note === null ? `Copied as ${name}` : `Copied as ${name}. ${note}`;
+  if (outcome === 'failed') {
+    return say('notice.copyFailed', { reason: reason ?? messages['notice.unknownError'] });
+  }
+  if (notes > 0) {
+    const key = notes === 1 ? 'notice.copiedCssNotes.one' : 'notice.copiedCssNotes.other';
+    return say(key, { count: notes });
+  }
+  const note = svgOmissionNote(omitted ?? 0, messages);
+  return note === null ? say('notice.copied') : say('notice.copiedWithNote', { note });
 }

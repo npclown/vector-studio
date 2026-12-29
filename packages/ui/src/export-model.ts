@@ -1,3 +1,5 @@
+import { EN_MESSAGES, formatMessage, type Messages } from './messages.js';
+
 // V-30 export contract (docs/plans/viz-v30-export-contract.md), sections 1 and 4: the export
 // panel's choices and file names, without React.
 
@@ -46,10 +48,10 @@ export function exportTargetName(
 }
 
 /** V45-U1: the note after an SVG that leaves out the background blur of `count` layers, or null. */
-export function svgOmissionNote(count: number): string | null {
+export function svgOmissionNote(count: number, messages: Messages = EN_MESSAGES): string | null {
   if (count === 0) return null;
-  const layers = count === 1 ? '1 layer' : `${count} layers`;
-  return `Background blur is left out of SVG (${layers}). Use PNG to keep it.`;
+  const key = count === 1 ? 'export.svgWithoutBlur.one' : 'export.svgWithoutBlur.other';
+  return formatMessage(messages[key], { count });
 }
 
 /** The button text: what is exported. */

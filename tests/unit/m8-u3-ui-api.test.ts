@@ -36,6 +36,8 @@ const OWN_VALUES = [
   'CommandSearch',
   // V-101 (component list).
   'ComponentList',
+  // V-162 (Korean screens).
+  'EN_MESSAGES',
   'EditorPanels',
   'EditorToolbar',
   // V-30 (export).
@@ -46,6 +48,9 @@ const OWN_VALUES = [
   'ImageAdjustFilter',
   // V-33 (SVG import).
   'ImportPanel',
+  // V-162 (Korean screens).
+  'KO_MESSAGES',
+  'LOCALES',
   'LayerTree',
   'PageList',
   'PanelBoundary',
@@ -58,6 +63,8 @@ const OWN_VALUES = [
   'StylesPanel',
   'ToolbarPrimaryRow',
   'ToolbarSecondaryRow',
+  // V-162 (Korean screens).
+  'UiLocaleProvider',
   // V-162 (themes).
   'VS_THEMES',
   'VS_THEME_TOKENS',
@@ -65,6 +72,8 @@ const OWN_VALUES = [
   // V-37 (variants and overrides): the focused layer of an instance.
   'clearInstanceFocus',
   'focusInstanceAt',
+  // V-162 (Korean screens).
+  'formatMessage',
   'getInstanceFocus',
   'importMessages',
   // V-114 (a host's own number fields).
@@ -76,6 +85,8 @@ const OWN_VALUES = [
   'shortcutFor',
   'stepNumber',
   'useInstanceFocus',
+  // V-162 (Korean screens).
+  'useMessages',
   'usePanelErrors',
   'withShortcut',
 ];
@@ -96,6 +107,10 @@ const OWN_TYPES = [
   'HostCommand',
   'InstanceFocus',
   'LayerTreeProps',
+  // V-162 (Korean screens).
+  'Locale',
+  'MessageKey',
+  'Messages',
   'NumberRule',
   'PanelBoundaryProps',
   'PanelBoundaryState',
@@ -113,7 +128,11 @@ const OWN_TYPES = [
   'ThemeToken',
   'ThemeValues',
   'ToolbarRowProps',
+  // V-162 (Korean screens).
+  'Translate',
   'UiExtension',
+  // V-162 (Korean screens).
+  'UiLocaleProviderProps',
 ];
 
 describe('M8-A02 ui re-exports react and adds sections 6 and 7 (M8-T2, T3)', () => {

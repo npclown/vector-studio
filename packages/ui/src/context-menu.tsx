@@ -29,6 +29,8 @@ import {
 import { nextMenuIndex } from './editor-toolbar-model.js';
 import { booleanNotice } from './boolean-model.js';
 import { componentNotice } from './component-model.js';
+import { useMessageTable } from './locale.js';
+import { EN_MESSAGES, type Messages } from './messages.js';
 import { outlineNotice } from './path-model.js';
 
 // V-25 slice 10 (editor UI usability): the canvas's right click menu (Figma). The host opens it
@@ -598,9 +600,15 @@ export function ContextMenuView({
 }
 
 /** What a refused menu command shows: a boolean's, an outline's or a cycle's notice, else its code. */
-export function refusalText(result: CommandResult | null): string | null {
+export function refusalText(
+  result: CommandResult | null,
+  messages: Messages = EN_MESSAGES,
+): string | null {
   return result !== null && !result.ok
-    ? (booleanNotice(result) ?? outlineNotice(result) ?? componentNotice(result) ?? result.code)
+    ? (booleanNotice(result, messages) ??
+        outlineNotice(result, messages) ??
+        componentNotice(result, messages) ??
+        result.code)
     : null;
 }
 
@@ -622,6 +630,7 @@ export function CanvasContextMenu({ at, onClose }: CanvasContextMenuProps) {
   const editor = useEditor();
   const execute = useEditorCommands();
   const snapshot = useEditorSelector((value) => value);
+  const messages = useMessageTable();
   const [refusal, setRefusal] = useState<string | null>(null);
   const groups = at === null ? [] : contextMenuItems({ snapshot, point: at.point });
   // A new opening clears the last refusal.
@@ -632,7 +641,9 @@ export function CanvasContextMenu({ at, onClose }: CanvasContextMenuProps) {
     if (at === null) return;
     const point = at.point;
     onClose(true);
-    void runItem(editor, execute, entry, point).then((result) => setRefusal(refusalText(result)));
+    void runItem(editor, execute, entry, point).then((result) =>
+      setRefusal(refusalText(result, messages)),
+    );
   };
   return (
     <>

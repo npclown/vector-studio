@@ -1,5 +1,6 @@
 import type { Command, CommandResult, DocumentV8, KeyBinding } from '@vector-studio/react';
 import { shortcutFor } from './editor-toolbar-model.js';
+import { EN_MESSAGES, type MessageKey, type Messages } from './messages.js';
 import { strokesOf } from './stroke-model.js';
 
 // V-75 contract (docs/plans/viz-v75-outline-simplify-contract.md), section 4: "Outline stroke" and
@@ -88,13 +89,17 @@ export function pathActions(
   };
 }
 
-const NOTICES: Readonly<Record<string, string>> = {
-  'editor.no-stroke': 'This layer has no stroke to outline',
-  'editor.outline-too-large': 'This stroke is too complex to outline',
-  'editor.outline-failed': 'This stroke could not be outlined, so nothing changed',
+const NOTICES: Readonly<Record<string, MessageKey>> = {
+  'editor.no-stroke': 'refusal.outlineNoStroke',
+  'editor.outline-too-large': 'refusal.outlineTooLarge',
+  'editor.outline-failed': 'refusal.outlineFailed',
 };
 
 /** The sentence for a refused outline, or null for any other result. */
-export function outlineNotice(result: CommandResult): string | null {
-  return result.ok ? null : (NOTICES[result.code] ?? null);
+export function outlineNotice(
+  result: CommandResult,
+  messages: Messages = EN_MESSAGES,
+): string | null {
+  const key = result.ok ? undefined : NOTICES[result.code];
+  return key === undefined ? null : messages[key];
 }
