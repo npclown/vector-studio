@@ -10,6 +10,7 @@ import type {
   NodeV8,
 } from '@vector-studio/react';
 import { parseNumber, type Common } from './appearance-model.js';
+import { EN_MESSAGES, type Messages } from './messages.js';
 
 // V-34 U3 (docs/plans/viz-v34-auto-layout-contract.md, section 6): the property panel's "Auto
 // layout" section and "Resizing" selects, and the context menu's add or remove item. Every edit
@@ -331,10 +332,11 @@ export function limitCommand(
 /** The context menu's auto layout item: remove when a selected frame has it, else add. */
 export function autoLayoutMenuAction(
   nodes: readonly (NodeV8 | undefined)[],
+  messages: Messages = EN_MESSAGES,
 ): Readonly<{ kind: 'add' | 'remove'; label: string; action: string }> {
   return nodes.some((node) => autoLayoutOf(node) !== null)
-    ? { kind: 'remove', label: 'Remove auto layout', action: 'removeAutoLayout' }
-    : { kind: 'add', label: 'Add auto layout', action: 'addAutoLayout' };
+    ? { kind: 'remove', label: messages['menu.removeAutoLayout'], action: 'removeAutoLayout' }
+    : { kind: 'add', label: messages['menu.addAutoLayout'], action: 'addAutoLayout' };
 }
 
 /** `addAutoLayout`, then the selection of a wrapping frame (section 5, rule 2). */
