@@ -17,6 +17,7 @@ import {
   type TypographyInput,
 } from '../../packages/editor-core/src/index.js';
 import { REVISION_RULES, requiredRevision } from '../../packages/model/src/format-revision.js';
+import { parseDocumentAt } from '../../packages/model/src/parse.js';
 import { assembleLayout } from '../../packages/text-dom/src/assemble.js';
 import {
   extentBound,
@@ -114,6 +115,9 @@ describe('V161-A02 the key `lineHeightPx`', () => {
     for (const plain of [docOf(), styled({ t: text([run('ab')], bound) })]) {
       expect(serializeDocument(plain)).not.toContain('formatRevision');
     }
+    // A build whose highest revision is one lower.
+    const older = parseDocumentAt(serializeDocument(docOf(PX)), rule.revision - 1);
+    expect(older).toMatchObject({ ok: false, code: 'document.newer-version' });
     const newer = JSON.stringify({ ...docOf(PX), formatRevision: FORMAT_REVISION + 1 });
     expect(parseDocument(newer)).toMatchObject({ ok: false, code: 'document.newer-version' });
   });

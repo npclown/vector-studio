@@ -137,7 +137,7 @@ Linux container, no GPU, Node 24.22.1, on main 36fccc11. Browser suites ran head
 | `tests/unit/v161-line-height-px.test.ts` | A02, A11 (without probes, extent bound), A12, A14, A15, H3, H5 | 24 passed |
 | `pnpm test:v161-text`, headless project | A11 (the port, device pixel ratios 1 and 2), A13 | 14 passed, 2 skipped (the flowed DOM references need a drawn canvas) |
 | The same specs on SwiftShader, which draws the canvas (temporary config, not committed) | A11, A13 | 16 passed; at 24 px text in 41 px lines the clusters differ from the flowed DOM by at most 0.02 px in x and 0.19 px in the baseline, on 4 lines |
-| `test:v160-copy-as-css`, headless, with the new case of line tops | A14, A16 | 6 passed |
+| `test:v160-copy-as-css`, headless, with the new case of the lines' places (their middles, equal to tops for one size) | A14, A16 | 6 passed |
 | `test:m6c-next-host` on SwiftShader (temporary flags): the DOM reference this unit changed | A16 | 27 passed |
 | `test:m6a-next-host`, `test:m6b-next-host`, `test:m8-next-host`, `test:v70-text-formatting`, `test:v115-text-case-spacing`, `test:v152-spacing-units`, headless | A16 | 11 (2 skipped), 19, 18, 6, 4 and 6 passed |
 | `test:v92-number-fields`, `test:v39-styles`, `test:v150-label-drag`, `test:v157-paste-tables`, `test:v162-theme`, headless | | 10, 14, 26, 3 and 28 passed |
@@ -150,3 +150,5 @@ Linux container, no GPU, Node 24.22.1, on main 36fccc11. Browser suites ran head
 The limit of section 10 on close lines is confirmed with the real port: a 48 px text with an empty line and wrapped lines keeps the same line breaks and distinct lines at 30, 10, 1 and 0.1 px a line. The baselines of a line that mixes sizes are compared with a value computed from the font's ascent and descent alone.
 
 NOT RUN: headed Chrome and Edge.
+
+Independent code review at 3a4175cc: READY WITH FOLLOW-UPS, nits only, applied (contract, section 12). They changed one test and documents, no product code; `v161-line-height-px` 24 passed after them. The fixes were not reviewed again.
