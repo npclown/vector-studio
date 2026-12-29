@@ -27,6 +27,8 @@ export type CommandEntry = Readonly<{
   disabled: boolean;
   /** Other names it is found by, which are not shown (V162-L5). */
   keywords?: readonly string[];
+  /** Its group in English where another is shown; found last, as a group is no name (V162-L5). */
+  englishGroup?: string;
   /** Set for Place image, which opens a file picker in place of a command. */
   placeImage?: true;
   /** V-104: set for the "Copy as" entries, which copy the selection's export, no command. */
@@ -201,14 +203,16 @@ export function commandEntries(
   const { keymap, selection, document } = input;
   const mac = macKeymap(keymap);
   const entries: CommandEntry[] = [];
-  /** An entry's words, with the English ones as `keywords` where they are others (V162-L5). */
+  /** An entry's words, with the English ones to find it by where they are others (V162-L5). */
   const words = (label: string, title: MessageKey, english = label) => {
     const group = messages[title];
-    const keywords = [
-      ...(english === label ? [] : [english]),
-      ...(EN_MESSAGES[title] === group ? [] : [EN_MESSAGES[title]]),
-    ];
-    return { label, group, ...(keywords.length === 0 ? {} : { keywords }) };
+    const englishGroup = EN_MESSAGES[title];
+    return {
+      label,
+      group,
+      ...(english === label ? {} : { keywords: [english] }),
+      ...(englishGroup === group ? {} : { englishGroup }),
+    };
   };
   const named = (name: MessageKey, title: MessageKey, format = 'PNG') => {
     const [label, english] = [messages, EN_MESSAGES].map((table) =>
@@ -357,10 +361,11 @@ function matchClass(entry: CommandEntry, words: readonly string[]): number | nul
   const spread = (names: readonly string[]) =>
     words.every((word) => names.some((name) => name.toLowerCase().includes(word)));
   if (spread([entry.label, entry.group])) return 3;
-  const { keywords = [] } = entry;
+  const { keywords = [], englishGroup } = entry;
   const classes = keywords.map((name) => nameClass(name, words)).filter((rank) => rank !== null);
   if (classes.length > 0) return 4 + Math.min(...classes);
-  return keywords.length > 0 && spread([entry.label, entry.group, ...keywords]) ? 7 : null;
+  const others = englishGroup === undefined ? keywords : [...keywords, englishGroup];
+  return others.length > 0 && spread([entry.label, entry.group, ...others]) ? 7 : null;
 }
 
 /** The entries that match `query`, best first (V98-U3); all of them for an empty query. */

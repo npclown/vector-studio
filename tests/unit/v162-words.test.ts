@@ -622,6 +622,10 @@ describe('V162-L5 a command is found by its keywords', () => {
     );
     expect(ids(KO_MESSAGES, 'align')).toEqual(ids(EN_MESSAGES, 'align'));
     expect(ids(KO_MESSAGES, 'align')).toEqual(aligned);
+    // A match by the English group comes after those by the English name.
+    for (const query of ['layout', 'text', 'select', 'edit']) {
+      expect(ids(KO_MESSAGES, query), query).toEqual(ids(EN_MESSAGES, query));
+    }
     expect(ids(KO_MESSAGES, '정렬')).toEqual(aligned);
     expect(ids(KO_MESSAGES, '왼쪽 정렬')).toEqual(['align-left']);
     // A host's own word for one command keeps its English name.

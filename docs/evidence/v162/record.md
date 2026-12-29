@@ -164,3 +164,7 @@ L2's test of the lists and menus could run out of its time on a slow machine: it
 - The headings and the Close button of the two dialogs, the buttons "Commands" and "Shortcuts", and the studio's own commands in the search are next-host's words and stay English until L7.
 - While a syllable is being typed, the search compares the unfinished one, so the list can be empty for a moment.
 - The Korean wording was not read by a second Korean reader; the user reads it after L7.
+
+### Review
+
+Independent review of the diff at b1435a33: READY WITH FOLLOW-UPS, no blocking finding. The reviewer compared the English models with main by an own script (equal) and made six changes to the code; the tests saw five, and a wrong but unique Korean word passes, as section 10 of the contract accepts. Applied: a match by the English group ranks after those by the English name, and the test compares the order of four more searches with English; two Korean names that read as if the key itself left the canvas; the wording of the contract's record and the guide. The unit test, the browser tests of the words and suites v98 and v106 were run again after these edits; no review after them.
