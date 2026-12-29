@@ -183,6 +183,22 @@ const methods = IDBObjectStore.prototype as unknown as Record<
   (this: IDBObjectStore, ...args: unknown[]) => IDBRequest
 >;
 type Method = 'get' | 'getAllKeys' | 'count' | 'put' | 'delete';
+/**
+ * Aborts a transaction as the browser does: its `error` is still null in the `error` events of its
+ * requests and set by the `abort` event, where fake-indexeddb sets it at once.
+ */
+function abortWith(transaction: IDBTransaction, name: string): void {
+  const fake = transaction as unknown as {
+    error: DOMException | null;
+    _abort(name: string): void;
+    addEventListener(type: 'abort', listener: () => void): void;
+  };
+  fake._abort(name);
+  const { error } = fake;
+  fake.error = null;
+  fake.addEventListener('abort', () => (fake.error = error));
+}
+
 /** Aborts the transaction of the next `method` request as the browser does, with `name`. */
 function abortNext(method: Method, name: string): void {
   const original = methods[method];
@@ -191,7 +207,7 @@ function abortNext(method: Method, name: string): void {
     ...args: unknown[]
   ) {
     const request = original.apply(this, args);
-    (this.transaction as unknown as { _abort(name: string): void })._abort(name);
+    abortWith(this.transaction, name);
     return request;
   });
 }
@@ -335,6 +351,17 @@ describe('V158-A02 add (P3)', () => {
     expect((await page.dump()).size).toBe(1);
   });
 
+  it('answers no entry before it looks for an equal version', async () => {
+    const page = browser();
+    const store = await page.versions();
+    const held = envelope(1);
+    await page.putVersion('left', info({ bytes: textOf(held).length }), textOf(held));
+    expect(await store.same(held)).toMatchObject({ info: { id: 'left' } });
+    expect(await store.add(version('a', { envelope: held, unlessSame: true }))).toEqual(
+      failed('persistence.no-entry'),
+    );
+  });
+
   it('keeps versions beside an entry that cannot be read', async () => {
     const page = browser();
     await page.put(null, FILE);
@@ -353,6 +380,8 @@ describe('V158-A02 add (P3)', () => {
     expect(await store.add(version('last', { automatic: true }))).toMatchObject({ written: true });
     const before = await dump();
     expect(await store.add(version('more'))).toEqual(failed('persistence.version-limit'));
+    // The limit is told before an id that exists.
+    expect(await store.add(version('last'))).toEqual(failed('persistence.version-limit'));
     expect(await dump()).toEqual(before);
   });
 
@@ -425,9 +454,7 @@ describe('V158-A02 add (P3)', () => {
       // The first put is the info's or the text's; the transaction ends at either.
       vi.spyOn(methods, 'put').mockImplementation(function (this: IDBObjectStore, ...args) {
         const request = put.apply(this, args);
-        if (calls === passed) {
-          (this.transaction as unknown as { _abort(name: string): void })._abort(name);
-        }
+        if (calls === passed) abortWith(this.transaction, name);
         calls += 1;
         return request;
       });
