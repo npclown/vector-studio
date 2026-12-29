@@ -10,9 +10,11 @@ import {
   expandedId,
   rectangleOutline,
 } from '../../packages/editor-core/src/projector.js';
+import { TEXT_LAYOUT_CACHE_SIZE } from '../../packages/editor-core/src/text.js';
 import { createFakeTextLayout } from '../support/fake-text-layout.js';
 import { instance, symbol } from '../support/v122-nested.js';
 import { bool, box, PATH, stroke } from '../support/v129-documents.js';
+import { base as modes } from '../support/v138-instances.js';
 import { arc, polygon, shaped } from '../support/v131-shapes.js';
 import {
   BLUE,
@@ -251,6 +253,24 @@ describe('V155-A02 texts', () => {
     expect(after).toEqual(before);
   });
 
+  it('gives an edited text whole in the instances that show it unchanged', () => {
+    const editor = outlineEditor(
+      documentWith({
+        card: symbol({ t: cut }, box(0, 0, 100, 60)),
+        same: instance('card', box(0, 100, 100, 60)),
+        other: instance('card', {
+          ...box(0, 200, 100, 60),
+          textOverrides: { t: { runs: [run('eee fff ggg hhh', RED, { size: 10 })] } },
+        }),
+      }),
+    );
+    ok(editor, { type: 'enterTextEdit', id: 't', anchor: 0 });
+    const items = itemsOf(editor);
+    expect(words(items, 't').replaceAll('|', '')).toBe(FOUR);
+    expect(words(items, expandedId('same', 't')).replaceAll('|', '')).toBe(FOUR);
+    expect(words(items, expandedId('other', 't'))).toContain('…');
+  });
+
   it('gives none without a text layouter', () => {
     const editor = outlineEditor(documentWith({ t: cut, r: rect() }), null);
     expect(ids(itemsOf(editor))).toEqual(['r']);
@@ -294,6 +314,13 @@ describe('V155-A02 instances', () => {
     const inner = expandedId('outer', 'inner');
     expect(item(items, expandedId(inner, 'in')).transform).toEqual(at(311, 211));
     expect(new Set(ids(items)).size).toBe(items.length);
+  });
+
+  it('rounds the box of an instance by the variable mode of its place', () => {
+    const items = itemsOf(outlineEditor(modes({ button: { cornerRadii: [0, 0, 0, 0] } })));
+    // `round` is 0 in Light and 8 in Dark; `lb` lies in a Light frame and `db` in a Dark one.
+    expect(path(items, 'lb').geometry).toEqual(square(100, 40));
+    expect(path(items, 'db').geometry).toEqual(rectangleOutline(100, 40, [8, 8, 8, 8]));
   });
 
   /** The reader on its own, for what no loaded document can hold. */
@@ -456,6 +483,36 @@ describe('V155-A04 kept results', () => {
     port.bump();
     expect(geometryOf(item(itemsOf(editor), 't'))).not.toBe(geometryOf(item(before.items, 't')));
   });
+
+  it('gives the same object after a font answer that changes no text of the page', () => {
+    const port = createFakeTextLayout({ changedSince: true });
+    const document = documentWith({
+      card: symbol({ t: text([run('ab', RED)]) }, box(0, 0, 100, 60)),
+      i: instance('card', box(0, 100, 100, 60)),
+      r: rect(),
+    });
+    const editor = outlineEditor(document, port);
+    const before = editor.query({ type: 'outlineScene' });
+    port.bump(['Nope']);
+    expect(editor.query({ type: 'outlineScene' })).toBe(before);
+    // The letters can look different at the same places, so a host has to draw again.
+    port.bump(['Arial']);
+    const after = editor.query({ type: 'outlineScene' });
+    expect(after).toEqual(before);
+    expect(after).not.toBe(before);
+  });
+
+  it('keeps the runs of more texts than the layout cache holds', () => {
+    const count = TEXT_LAYOUT_CACHE_SIZE + 50;
+    const page: Record<string, Spec> = { r: rect() };
+    for (let index = 0; index < count; index += 1) page[`t${index}`] = text([run(`${index}`, RED)]);
+    const editor = outlineEditor(documentWith(page));
+    const before = itemsOf(editor);
+    ok(editor, { type: 'nudgeNodes', ids: ['r'], dx: 1, dy: 0 });
+    const after = itemsOf(editor);
+    const kept = after.filter((held, index) => geometryOf(held) === geometryOf(before[index]!));
+    expect(kept.length).toBeGreaterThanOrEqual(count);
+  }, 30_000);
 
   it('gives the other page after a page change', () => {
     const editor = outlineEditor(documentWith({ a: rect() }, { b: rect() }));

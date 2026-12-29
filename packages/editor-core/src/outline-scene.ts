@@ -57,6 +57,19 @@ function pathShape(geometry: ScenePathGeometry): Shape | null {
   return verbs.includes('line') || verbs.includes('cubic') ? { kind: 'path', geometry } : null;
 }
 
+/**
+ * Whether two items at one place in the lists of one document draw the same. The runs of a text are
+ * the same object or new ones: its letters can change with their font at the same places.
+ */
+function sameItem(a: OutlineItem, b: OutlineItem): boolean {
+  if (a.id !== b.id || !a.transform.every((value, lane) => value === b.transform[lane])) {
+    return false;
+  }
+  if (a.kind === 'text') return b.kind === 'text' && a.runs === b.runs;
+  if (b.kind !== 'path') return false;
+  return a.geometry === b.geometry || JSON.stringify(a.geometry) === JSON.stringify(b.geometry);
+}
+
 /** Reads outline scenes, keeping the last one and the shape of every node object (V155-S4). */
 export class OutlineSceneReader {
   private last: Readonly<{
@@ -67,7 +80,15 @@ export class OutlineSceneReader {
     scene: OutlineScene;
   }> | null = null;
   /** `from` is what a shape comes from beside its node: a boolean's result, a text's layout. */
-  private readonly held = new WeakMap<NodeV8, Readonly<{ from: unknown; drawn: Drawn }>>();
+  private readonly held = new WeakMap<
+    NodeV8,
+    Readonly<{ from: unknown; drawn: Drawn; edited: boolean; generation: number }>
+  >();
+  /** What the read under way is for. */
+  private now: Readonly<{ edited: string | null; generation: number }> = {
+    edited: null,
+    generation: 0,
+  };
 
   constructor(private readonly sources: OutlineSources) {}
 
@@ -86,9 +107,18 @@ export class OutlineSceneReader {
       return last.scene;
     }
     const items: OutlineItem[] = [];
+    this.now = { edited, generation };
     const roots = document.pages.find(({ id }) => id === page)?.children ?? [];
     this.walk(document, roots, IDENTITY, this.pageSpace(document), items);
-    const scene = deepFreeze({ items });
+    // A font answer that no text of the page reads leaves the scene as it is.
+    const unchanged =
+      last !== null &&
+      last.document === document &&
+      last.page === page &&
+      last.edited === edited &&
+      last.scene.items.length === items.length &&
+      items.every((item, at) => sameItem(item, last.scene.items[at]!));
+    const scene = unchanged ? last.scene : deepFreeze({ items });
     this.last = { document, page, edited, generation, scene };
     return scene;
   }
@@ -178,14 +208,20 @@ export class OutlineSceneReader {
    */
   private drawn(node: NodeV8, space: Space): Drawn {
     const { results, layout } = this.sources;
+    const { generation } = this.now;
+    const edited = this.now.edited === node.id;
+    const held = this.held.get(node);
+    // The layout cache holds a limited number of texts, so it is not asked for what it gave.
+    if (node.type === 'text' && held?.generation === generation && held.edited === edited) {
+      return held.drawn;
+    }
     let from: unknown = null;
     if (node.type === 'boolean') from = results.result(node, space.node);
     else if (node.type === 'text') from = layout?.(node) ?? null;
-    const held = this.held.get(node);
-    if (held !== undefined && held.from === from) return held.drawn;
-    const drawn = this.draw(node, from);
-    deepFreeze(drawn.shape);
-    if (space.own || node.type !== 'boolean') this.held.set(node, { from, drawn });
+    const drawn = held !== undefined && held.from === from ? held.drawn : this.draw(node, from);
+    if (space.own || node.type !== 'boolean') {
+      this.held.set(node, { from, drawn, edited, generation });
+    }
     return drawn;
   }
 

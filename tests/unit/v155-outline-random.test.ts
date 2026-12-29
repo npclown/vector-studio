@@ -123,6 +123,8 @@ function check(document: DocumentV8, seen: Seen): void {
       expect(item.transform, `transform of ${item.id}`).toEqual(transforms.get(at));
     }
   };
+  // S3 from the other side: every fill path of a layer that shows is one compared below.
+  const compared = new Set<string>();
   for (const { id, node, box } of layers) {
     const item = byId.get(id);
     const inside = id === node.id ? '' : 'copied ';
@@ -159,6 +161,7 @@ function check(document: DocumentV8, seen: Seen): void {
       const paths = [id, ...Array.from({ length: 16 }, (_, at) => fillLeafId(id, at))];
       for (const path of paths) {
         const drawn = scene.nodes.get(path);
+        compared.add(path);
         if (drawn?.kind !== 'path' || drawn.fill === null) continue;
         if (drawn.geometry.verbs.every((verb) => verb === 'move' || verb === 'close')) {
           note('flat path');
@@ -170,6 +173,21 @@ function check(document: DocumentV8, seen: Seen): void {
         note(`${inside}${node.type}`);
       }
     }
+  }
+  const shapes = new Map(layers.map(({ id, node }) => [id, node.type]));
+  for (const [id, drawn] of scene.nodes) {
+    if (drawn.kind !== 'path' || drawn.fill === null || compared.has(id)) continue;
+    // Backgrounds, spread shadows and the filled heads of lines are no fill paths.
+    const parts = id.split('\u0000');
+    const role = parts.length > 1 && !parts.at(-1)!.startsWith('@') ? parts.pop()! : null;
+    if (role !== null && !role.startsWith('fill')) continue;
+    const owner = parts.join('\u0000');
+    if (shapes.get(owner) === 'line') continue;
+    // The one fill path of a layer that does not show: a hidden mask source, which still clips.
+    expect(shapes.get(owner), `fill path ${id}`).toBeUndefined();
+    const layer = document.nodes[parts.at(-1)!.replace('@', '')]!;
+    expect(layer.visible, `fill path ${id}`).toBe(false);
+    expect(document.nodes[layer.parent]?.type).toBe('maskGroup');
   }
 }
 
