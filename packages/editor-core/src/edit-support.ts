@@ -111,6 +111,11 @@ export type EditContext = Readonly<{
    * has drawn since the copy. Absent or empty: rule (1) links nothing.
    */
   clipboardLinks?: ReadonlySet<string>;
+  /**
+   * V157-R1: whether `clipboard` is a fragment copied in the editor's current clipboard
+   * generation, whatever the ID source, so that a paste of it can trust the IDs of its styles.
+   */
+  clipboardInPlace?: boolean;
   /** The style `pasteStyle` applies (V54-E3), or null. */
   copiedStyle?: CopiedStyle | null;
   scope?: string | null;

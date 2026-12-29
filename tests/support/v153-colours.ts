@@ -84,8 +84,8 @@ const { key: IMAGE_KEY, ...ASSET } = makeAsset(1);
 /** An image paint, whose image `documentWith` adds. */
 export const IMAGE = { kind: 'image', image: IMAGE_KEY, scaleMode: 'fill', scale: 1 };
 
-/** The document of `pages` with the tables; a text and a line have no fills, a text no stroke. */
-export function documentWith(...pages: Record<string, Spec>[]): DocumentV8 {
+/** `build` with the fields each type has: a text and a line have no fills, a text no stroke. */
+export function plainDocument(...pages: Record<string, Spec>[]): DocumentV8 {
   const document = build(...pages);
   const nodes = Object.entries(document.nodes).map(([id, node]) => {
     const { fills: _fills, ...rest } = node as unknown as Record<string, unknown>;
@@ -95,13 +95,16 @@ export function documentWith(...pages: Record<string, Spec>[]): DocumentV8 {
     delete rest.stroke;
     return [id, rest];
   });
-  return valid({
+  return {
     ...document,
-    ...TABLES,
     ...(JSON.stringify(nodes).includes(IMAGE_KEY) ? { images: { [IMAGE_KEY]: ASSET } } : {}),
     nodes: Object.fromEntries(nodes) as DocumentV8['nodes'],
-  } as DocumentV8);
+  };
 }
+
+/** The document of `pages` with the tables. */
+export const documentWith = (...pages: Record<string, Spec>[]): DocumentV8 =>
+  valid({ ...plainDocument(...pages), ...TABLES } as DocumentV8);
 
 export function editorOn(document: DocumentV8, ...selection: readonly string[]): Editor {
   let count = 0;

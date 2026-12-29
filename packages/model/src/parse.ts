@@ -3482,18 +3482,11 @@ function sourceHeights(
 }
 
 /**
- * V39-S6's document checks after every node and tree rule: (1) the tables' shapes; (2) ID
- * uniqueness across the document, pages, nodes and tables; (3) the active mode, then the aliases of
- * the variables (V138-A-S1), then the modes that nodes name (V138-B-S1); (4) each node's
- * bindings in code-unit ID order and S4 key order: a missing target, then the kind, type, null
- * field, value and range (V39-S5), the value in the node's effective mode (V138-B-S3).
+ * The tables of `record` by V39-S6's rules (1) to (3), without what the nodes name: the shapes of
+ * the present ones, then the IDs, none of which `taken` may hold, then the active mode and the
+ * aliases. The IDs join `taken`.
  */
-function readTables(
-  record: Record<string, unknown>,
-  id: string,
-  pages: readonly PageV8[],
-  nodes: Readonly<Record<string, NodeV8>>,
-): BindingTables {
+function readTableEntries(record: Record<string, unknown>, taken: Set<string>): BindingTables {
   const colorStyles = Object.hasOwn(record, 'colorStyles')
     ? readColorStyles(record.colorStyles, ['colorStyles'])
     : undefined;
@@ -3509,9 +3502,6 @@ function readTables(
   const variables = Object.hasOwn(record, 'variables')
     ? readVariables(record.variables, ['variables'])
     : undefined;
-  // The document ID is not in the set: an older document may share it with a node.
-  void id;
-  const taken = new Set<string>([...pages.map((page) => page.id), ...Object.keys(nodes)]);
   const claim = (key: string, path: Path) => {
     if (taken.has(key)) throw new Failure('document.duplicate-id', path);
     taken.add(key);
@@ -3533,6 +3523,49 @@ function readTables(
     ...(gridStyles === undefined ? {} : { gridStyles }),
     ...(variables === undefined ? {} : { variables }),
   };
+  return tables;
+}
+
+/** The result of `validateTables`: the tables, normalized. */
+export type TablesResult = Readonly<{ ok: true; tables: BindingTables }> | ModelFailure;
+
+/**
+ * The document's rules for the style and variable tables on the tables of a clipboard fragment
+ * (V157-F2): their shapes, then the IDs against each other and `taken`, then the active mode and
+ * the aliases. Paths are into `value`. Another key of `value` is not judged.
+ */
+export function validateTables(
+  value: Readonly<Record<string, unknown>>,
+  taken: Iterable<string>,
+): TablesResult {
+  try {
+    return { ok: true, tables: readTableEntries(value, new Set(taken)) };
+  } catch (error) {
+    if (error instanceof Failure) return { ok: false, code: error.code, path: pointer(error.path) };
+    throw error;
+  }
+}
+
+/**
+ * V39-S6's document checks after every node and tree rule: (1) the tables' shapes; (2) ID
+ * uniqueness across the document, pages, nodes and tables; (3) the active mode, then the aliases of
+ * the variables (V138-A-S1), then the modes that nodes name (V138-B-S1); (4) each node's
+ * bindings in code-unit ID order and S4 key order: a missing target, then the kind, type, null
+ * field, value and range (V39-S5), the value in the node's effective mode (V138-B-S3).
+ */
+function readTables(
+  record: Record<string, unknown>,
+  id: string,
+  pages: readonly PageV8[],
+  nodes: Readonly<Record<string, NodeV8>>,
+): BindingTables {
+  // The document ID is not in the set: an older document may share it with a node.
+  void id;
+  const tables = readTableEntries(
+    record,
+    new Set([...pages.map((page) => page.id), ...Object.keys(nodes)]),
+  );
+  const { variables } = tables;
   const keys = Object.keys(nodes).sort(compareUnits);
   for (const key of keys) {
     const node = nodes[key]!;

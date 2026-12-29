@@ -34,7 +34,7 @@ Each field has the rules, range and default dropping of the text field it names:
 
 **V81-S3 validation.** V39-S6 with the new table: its shape is checked after `colorStyles`; IDs are claimed in the order colour styles, text styles, variables, modes; the node rule stays V39-S6's, `{ style }` or `{ variable }` under any key. In the document check, a `{ style }` that names neither a colour style nor a text style, or a `{ variable }` that names no variable, is `document.dangling-reference`. An existing target of a kind the key does not take (only `textStyle` takes a text style, and it takes nothing else), or a value that differs, is `document.invalid-field` at the binding.
 
-**V81-S4 serialization.** `textStyles` follows `colorStyles` and precedes `variables`. An entry's keys are `id`, `name`, `family`, `size`, `weight`, `italic`, `letterSpacing`, `lineHeight`. Documents without the field do not change bytes. It is read only at v8, and clipboard fragments carry no table (V39-S8).
+**V81-S4 serialization.** `textStyles` follows `colorStyles` and precedes `variables`. An entry's keys are `id`, `name`, `family`, `size`, `weight`, `italic`, `letterSpacing`, `lineHeight`. Documents without the field do not change bytes. It is read only at v8, and clipboard fragments carry no `textStyles` key of their own (V39-S8); since [V-157](viz-v157-paste-styles-across-files-contract.md) the used styles are in their `tables` key.
 
 ## 3. Editor (`editor-core`)
 
@@ -87,7 +87,7 @@ Labels and captions follow V-62, and test IDs follow the colour style rows: `tex
 - An instance text with its own words follows the text style of its source but not its colour style, which V-39 leaves out.
 - After a variant switch, a carried text follows the new variant's style only if it already looks like it.
 - A host that applies a style in text edit mode leaves an armed typing style (V49-E2) as it is, so the next typed character can detach the text.
-- Pasting into another document detaches (V39-Q6).
+- Pasting into another document detached (V39-Q6) until 2026-12-29; since then the text style comes along ([V-157](viz-v157-paste-styles-across-files-contract.md)).
 - Line height and letter spacing are relative to the font size here, so a style's values scale with it.
 - Styles cannot be reordered or grouped, and a style's field cannot be bound to a variable.
 - The font list's `In this document` group names the fonts of texts, as V69-F2 says; a font only a text style uses is not in it until a text follows the style.

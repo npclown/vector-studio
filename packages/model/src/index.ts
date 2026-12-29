@@ -60,6 +60,7 @@ export {
   validateShapeRecipe,
   validateStyleEffects,
   validateStyleGrids,
+  validateTables,
   validateTypography,
   type DocumentErrorCode,
   type FragmentTreeResult,
@@ -75,6 +76,7 @@ export {
   type ParseResultV5,
   type ParseResultV6,
   type ParseResultV7,
+  type TablesResult,
   type ValidateNodeOptions,
 } from './parse.js';
 export {

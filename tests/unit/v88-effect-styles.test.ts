@@ -622,7 +622,7 @@ describe('V88-A4 instances', () => {
 });
 
 describe('V88-A5 copies', () => {
-  it('duplicate, paste and a boolean result keep it, another document drops it', () => {
+  it('duplicate, paste and a boolean result keep it, a paste into another document brings the style (V-157)', () => {
     const { target, id, styleId } = bound();
     const twin = ok(target, { type: 'duplicateNodes', ids: [id] })[0]!;
     ok(target, { type: 'copy', ids: [id] });
@@ -634,7 +634,7 @@ describe('V88-A5 copies', () => {
     }
     const other = editor();
     const moved = ok(other, { type: 'paste', text: target.query({ type: 'clipboard' })! })[0]!;
-    expect(refOf(other, moved)).toBeUndefined();
+    expect(refOf(other, moved)).toEqual({ style: doc(other).effectStyles![0]!.id });
     expect(effects(other, moved)).toEqual(LOOK);
   });
 
