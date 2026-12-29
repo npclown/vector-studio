@@ -149,9 +149,12 @@ One unit at a time, in this order, each in a thread of its own with a code revie
 - **V161-Q9 letter spacing in px.** (a) Not stored now (backlog): a run's spacing in em times its size is the px value until the size changes. (b) Stored too: a third port field and a unit per run.
 - **V161-Q10 revisions.** (a) One per unit, four in all, so each unit can merge and be used alone. (b) One for all: no unit could merge before the last.
 - **V161-Q11 links in PDF.** (a) Not now: a PDF holds text as a picture, and a link needs annotation objects the writer does not have. (b) In U2.
+- **V161-Q12 lines of one height.** (a) The port sets each line's top and height itself and centres the measured line in it (H3): one height whatever the sizes. (b) What CSS gives for px on every span: a line with a larger run is taller, which is not what the field says.
+- **V161-Q13 how a link reaches the SVG.** (a) An optional `links` list on the text export node, filled in the editor (K7). (b) A field of `SceneTextRun`: a change of the scene contract and of the renderer's validation for something the renderer never draws.
 
 Hard to undo once documents are saved: the key and value names, the address rule of K1, and the split into four revisions.
 
 ## 12. Record
 
 - 2026-12-29 (KST): written from main bdbb34e1; no code and no run.
+- 2026-12-29 (KST): independent contract review r1 at 4c7524a, NOT READY: three blocking findings (px line height on spans does not give lines of one height; no path for a link to the SVG writer; "Select same font" described wrongly) and 17 follow-ups. All applied: H3 and Q12, K7 and Q13, R7 and H6, and the follow-ups in sections 2 to 10. The reviewer ran no repository test; its line-height figures came from a small page in headless Chrome.
