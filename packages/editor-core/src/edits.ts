@@ -35,6 +35,7 @@ import {
 import { spaceNodes, tidyNodes } from './tidy.js';
 import {
   addComponentProperty,
+  moveComponentProperty,
   removeComponentProperty,
   renameComponentProperty,
   setInstanceProperty,
@@ -677,6 +678,8 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
       return renameComponentProperty(document, command, finish);
     case 'removeComponentProperty':
       return removeComponentProperty(document, command, finish);
+    case 'moveComponentProperty':
+      return moveComponentProperty(document, command, finish);
     case 'setPropertyRef':
       return setPropertyRef(document, command, context, finish);
     case 'setInstanceProperty':

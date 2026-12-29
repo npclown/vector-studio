@@ -99,6 +99,14 @@ export const removeDefinitionCommand = (component: Component, property: string):
   property,
 });
 
+/** V-159: `property` at `index` of the list without it; null stays null, for no move. */
+export const moveDefinitionCommand = (
+  component: Component,
+  property: string,
+  index: number | null,
+): Command | null =>
+  index === null ? null : { type: 'moveComponentProperty', id: component.id, property, index };
+
 // ---------------------------------------------------------------------------------------------
 // U4: the references of a selected layer of a component
 

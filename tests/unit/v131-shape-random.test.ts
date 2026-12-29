@@ -364,6 +364,10 @@ function commands(next: () => number, editor: Editor): Record<Type, () => Loose>
       const { owner, property: key } = property();
       return { id: owner, property: key };
     },
+    moveComponentProperty: () => {
+      const { owner, property: key } = property();
+      return { id: owner, property: key, index: whole(0, 2) };
+    },
     setPropertyRef: () => {
       const key = chance(0.7) ? 'cardArc' : inside();
       return { node: key, field: 'visible', property: chance(0.6) ? property().property : null };

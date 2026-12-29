@@ -1,4 +1,3 @@
-import type { Command } from '@vector-studio/react';
 import {
   useCallback,
   useEffect,
@@ -8,10 +7,11 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from 'react';
-import { pageDropCommand, pageGapAt } from './page-drag.js';
+import { pageGapAt } from './page-drag.js';
 import { primaryHeld, swallowClick, swallowRelease } from './use-layer-drag.js';
 
-// V-97 contract, V97-D1 to D3: the pointer half of dragging a page's button along the page list.
+// V-97 contract, V97-D1 to D3: the pointer half of dragging a page's button along the page list, and
+// (V159-U2) a component property's handle along the rows of its list, whose entries are `pages`.
 // The listeners sit on the window, as in use-layer-drag.ts.
 
 /** Movement that turns a press into a drag, CSS px. */
@@ -31,10 +31,10 @@ type List = Readonly<{
   /** The `pages` element; its element children are the entries, in page order. */
   nav: RefObject<HTMLElement | null>;
   pages: readonly Readonly<{ id: string }>[];
-  /** Sends the drop's command and shows a refusal. */
-  send: (command: Command) => void;
+  /** The entry was released over `gap`: sends the command and shows a refusal. */
+  drop: (id: string, gap: number) => void;
   /** A press became a drag: the click series it belongs to is over. */
-  onStart: () => void;
+  onStart?: () => void;
 }>;
 
 /** Whether the list lays its entries out in a column. */
@@ -156,7 +156,7 @@ export function usePageDrag(list: List): Readonly<{
       if (!dragging) {
         if (Math.hypot(x - startX, y - startY) < START_PX) return;
         dragging = true;
-        latest.current.onStart();
+        latest.current.onStart?.();
         setView({ id, gap, column });
         window.addEventListener('keydown', key, true);
         window.addEventListener('scroll', resolve, true);
@@ -178,9 +178,7 @@ export function usePageDrag(list: List): Readonly<{
       if (!dragged) return;
       event.stopPropagation();
       swallowClick();
-      if (target === null) return;
-      const command = pageDropCommand(latest.current.pages, id, target);
-      if (command !== null) latest.current.send(command);
+      if (target !== null) latest.current.drop(id, target);
     };
     const cancelled = (event: PointerEvent) => {
       if (event.pointerId === pointerId) end();
