@@ -115,6 +115,7 @@
     "test:v161-text": "playwright test --config playwright.v161-text.config.ts",
     "test:v157-paste-tables": "playwright test --config playwright.v157-paste-tables.config.ts",
     "test:v158-versions": "playwright test --config playwright.v158-versions.config.ts",
+    "test:v162-theme": "playwright test --config playwright.v162-theme.config.ts",
     "test:v98-command-search": "playwright test --config playwright.v98-command-search.config.ts",
     "test:v106-command-search-studio": "playwright test --config playwright.v106-command-search-studio.config.ts",
     "test:v103-pinch-zoom": "playwright test --config playwright.v103-pinch-zoom.config.ts",

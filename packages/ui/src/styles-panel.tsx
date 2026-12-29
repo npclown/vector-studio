@@ -62,7 +62,7 @@ const SWATCH = {
   width: 18,
   height: 18,
   borderRadius: 3,
-  border: '1px solid rgba(128, 128, 128, 0.6)',
+  border: '1px solid var(--vs-edge, rgba(128, 128, 128, 0.6))',
   flex: 'none',
 } as const;
 
@@ -752,7 +752,7 @@ function LocalStyles() {
         </Row>
       </fieldset>
       {status !== '' && (
-        <p data-testid="styles-error" role="status" style={{ color: '#b00' }}>
+        <p data-testid="styles-error" role="status" style={{ color: 'var(--vs-danger, #b00)' }}>
           {status}
         </p>
       )}

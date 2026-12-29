@@ -308,7 +308,7 @@ const WELL = {
   position: 'absolute',
   inset: '4px 2px',
   boxSizing: 'border-box',
-  border: '1px solid #767676',
+  border: '1px solid var(--vs-edge, #767676)',
 } as const;
 
 /** The background of a well: its colour, over checkers where they show through (V149-P1). */
@@ -370,7 +370,10 @@ export function Swatches({
             height: size,
             padding: 0,
             borderRadius: 3,
-            border: current === hex ? '2px solid #0d99ff' : '1px solid rgba(128, 128, 128, 0.6)',
+            border:
+              current === hex
+                ? '2px solid var(--vs-accent, #0d99ff)'
+                : '1px solid var(--vs-edge, rgba(128, 128, 128, 0.6))',
             background: hex,
             cursor: 'pointer',
             opacity: 1,
