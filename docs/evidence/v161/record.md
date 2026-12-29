@@ -141,7 +141,7 @@ Linux container, no GPU, Node 24.22.1, on main 36fccc11. Browser suites ran head
 | `test:m6c-next-host` on SwiftShader (temporary flags): the DOM reference this unit changed | A16 | 27 passed |
 | `test:m6a-next-host`, `test:m6b-next-host`, `test:m8-next-host`, `test:v70-text-formatting`, `test:v115-text-case-spacing`, `test:v152-spacing-units`, headless | A16 | 11 (2 skipped), 19, 18, 6, 4 and 6 passed |
 | `test:v92-number-fields`, `test:v39-styles`, `test:v150-label-drag`, `test:v157-paste-tables`, `test:v162-theme`, headless | | 10, 14, 26, 3 and 28 passed |
-| `test:v146-panel-layout`, headless | | 24 of 28 passed; the other 4 (V146-A9 and A10, two scrollbar kinds) fail with the same heights on main 36fccc11, so not by this unit: the text panel is 858.94 px high, ratio 0.816 against 0.7905, and its Text section 0.834 against 0.82. The Link row of U2 is the likely cause (not checked) |
+| `test:v146-panel-layout`, headless | | 24 of 28 passed; the other 4 (V146-A9 and A10, two scrollbar kinds) fail with the same heights on main 36fccc11, so not by this unit: the text panel is 858.94 px high, ratio 0.816 against 0.7905, and its Text section 0.834 against 0.82. A known failure on main since the Link row of U2 (#801), confirmed headed on the main PC, as its session reported: the Text section grew from 415.25 to 462.83 px (limit 455.3), the panel from 814.14 to 861.72 px (limit 834.6). V-163 mends it after this unit |
 | `pnpm run test:unit` | A16 | 12,498 passed, 20 skipped, 1 failed: the source check `m9-u1-text-field` named the lines of `TextField` this unit changed; updated, after which the file passed |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A16 | passed |
 
