@@ -2,6 +2,7 @@ import type { Editor } from '@vector-studio/editor-core';
 import { serializeEnvelope, type PersistenceEnvelope } from '@vector-studio/model';
 import {
   MAX_VERSION_NAME_LENGTH,
+  MAX_VERSIONS,
   type AutosaveTimers,
   type VersionInfo,
   type VersionStore,
@@ -37,6 +38,8 @@ export type VersionDownload = Readonly<{ ok: true; text: string; fileName: strin
  * another of them or a change of file runs (V158-H11).
  */
 export type FileVersions = Readonly<{
+  /** The key of the file on screen, whose versions these are. */
+  file(): string;
   /** V158-H2: whether versions can be added and restored: the file is being saved here. */
   available(): boolean;
   /** Newest first. */
@@ -52,6 +55,8 @@ export type FileVersions = Readonly<{
   /** V158-H7: an empty name changes nothing. */
   rename(id: string, name: string): Promise<FileResult>;
   remove(id: string): Promise<FileResult>;
+  /** V158-H1: what the browser says about its room; empty when it says nothing. */
+  room(): Promise<StorageRoom>;
 }>;
 
 /** What the versions need of the stored files they belong to (v66-stored-files.ts). */
@@ -96,14 +101,16 @@ export function createFileVersions(editor: Editor, host: FileVersionsHost): File
         ? null
         : fail('version.not-saving');
 
-  /** The browser's estimate, or nothing when it does not come in time. */
-  const estimated = async (): Promise<StorageRoom | undefined> => {
+  /** The browser's estimate; empty when there is none or it does not come in time. */
+  const room = async (): Promise<StorageRoom> => {
     let timer: unknown;
     const late = new Promise<undefined>((resolve) => {
       timer = host.timers.set(() => resolve(undefined), ESTIMATE_WAIT_MS);
     });
     try {
-      return await Promise.race([host.estimate(), late]);
+      return (await Promise.race([host.estimate(), late])) ?? {};
+    } catch {
+      return {};
     } finally {
       host.timers.clear(timer);
     }
@@ -111,16 +118,16 @@ export function createFileVersions(editor: Editor, host: FileVersionsHost): File
 
   /** V158-H10: whether the version and the next autosave would fit, as far as the browser says. */
   const checkRoom = async (envelope: PersistenceEnvelope): Promise<FileResult> => {
-    let fits = true;
+    const { usage, quota } = await room();
+    // Without an estimate the add is tried.
+    if (usage === undefined || quota === undefined) return DONE;
+    let units = 0;
     try {
-      const { usage, quota } = (await estimated()) ?? {};
-      if (usage !== undefined && quota !== undefined) {
-        fits = usage + 4 * serializeEnvelope(envelope).length <= quota;
-      }
+      units = serializeEnvelope(envelope).length;
     } catch {
-      // Without an estimate the add is tried; it also reports a document it cannot write.
+      // The add reports a document it cannot write.
     }
-    return fits ? DONE : fail('persistence.no-room');
+    return usage + 4 * units <= quota ? DONE : fail('persistence.no-room');
   };
 
   const newVersion = (name: string, automatic: boolean, envelope: PersistenceEnvelope) => ({
@@ -132,6 +139,8 @@ export function createFileVersions(editor: Editor, host: FileVersionsHost): File
   });
 
   return {
+    file: () => host.file().key,
+
     available: () => stopped() === null,
 
     list: () => withStore(host.file().key, (store) => store.list()),
@@ -147,8 +156,8 @@ export function createFileVersions(editor: Editor, host: FileVersionsHost): File
         await host.session()?.flush();
         const ended = stopped();
         if (ended !== null) return ended;
-        const room = await checkRoom(envelope);
-        if (!room.ok) return room;
+        const fits = await checkRoom(envelope);
+        if (!fits.ok) return fits;
         const version = newVersion(host.cleanName(name) || UNTITLED_VERSION, false, envelope);
         const added = await withStore(key, (store) => store.add(version));
         return added.ok ? DONE : added;
@@ -177,8 +186,8 @@ export function createFileVersions(editor: Editor, host: FileVersionsHost): File
           const same = await step(store.same(held));
           if (!same.ok) return same;
           if (same.info !== null) return DONE;
-          const room = await step(checkRoom(held));
-          if (!room.ok) return room;
+          const fits = await step(checkRoom(held));
+          if (!fits.ok) return fits;
           const name = `Before restoring “${version.name}”`.slice(0, MAX_VERSION_NAME_LENGTH);
           return step(store.add({ ...newVersion(name, true, held), unlessSame: true }));
         };
@@ -231,6 +240,8 @@ export function createFileVersions(editor: Editor, host: FileVersionsHost): File
 
     // One of the requests, since the version may be the one that holds the canvas for a restore.
     remove: (id) => host.exclusive(() => withStore(host.file().key, (store) => store.remove(id))),
+
+    room,
   };
 }
 
@@ -250,8 +261,39 @@ const SENTENCES: Readonly<Partial<Record<Failure['code'], string>>> = {
   'persistence.version-damaged': 'This version cannot be read',
 };
 
+/**
+ * V158-S4: what the dialog shows a version as once its text was refused on a read; null for any
+ * other failure. The last two codes are the editor's own, about a document the parser took.
+ */
+export function textRefusal(code: string): 'newer' | 'damaged' | null {
+  if (isNewerCode(code)) return 'newer';
+  if (code === 'persistence.version-damaged' || code.startsWith('envelope.')) return 'damaged';
+  const editors = ['document.unknown-custom-type', 'document.invalid-custom-data'];
+  return code.startsWith('document.') && !editors.includes(code) ? 'damaged' : null;
+}
+
 /** The Version history dialog's sentence for a failure. */
 export function versionFailureText({ code, path }: Failure): string {
   if (isNewerCode(code)) return SENTENCES['persistence.version-newer']!;
-  return SENTENCES[code] ?? `That did not work: ${code} ${path}`.trimEnd();
+  const what =
+    textRefusal(code) === 'damaged' ? 'This version cannot be read' : 'That did not work';
+  return SENTENCES[code] ?? `${what}: ${code} ${path}`.trimEnd();
+}
+
+/** V158-H1: a number of bytes in whole kB, or in MB or GB with one decimal. */
+export function sizeText(bytes: number): string {
+  if (bytes < 999_500) return `${Math.ceil(bytes / 1000)} kB`;
+  return bytes < 999_950_000 ? `${(bytes / 1e6).toFixed(1)} MB` : `${(bytes / 1e9).toFixed(1)} GB`;
+}
+
+/** V158-H1: what the versions take, at two bytes a UTF-16 code unit, and the room there is. */
+export function versionsRoomText(
+  versions: readonly Pick<VersionInfo, 'bytes'>[],
+  { usage, quota }: StorageRoom,
+): string {
+  const units = versions.reduce((sum, { bytes }) => sum + bytes, 0);
+  const own = `These versions use ${sizeText(2 * units)} in this browser. A file keeps at most ${MAX_VERSIONS}.`;
+  return usage === undefined || quota === undefined
+    ? own
+    : `${own} This site uses ${sizeText(usage)} of the ${sizeText(quota)} the browser gives it.`;
 }

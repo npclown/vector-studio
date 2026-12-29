@@ -24,12 +24,30 @@ import {
 type FileChange = (leaving?: DocumentV8) => Promise<LeaveResult>;
 
 export type FileChanges = Readonly<{
-  /** Runs a change; null when it asks instead, or another change is still running. */
-  run(change: FileChange): Promise<Exclude<LeaveResult, { code: 'file.unsaved' }> | null>;
+  /**
+   * Runs a change. It answers `file.unsaved` when the question is now shown instead; `onLeft` then
+   * gets the answer of the change that "Leave" runs, which is the file status's otherwise.
+   */
+  run(change: FileChange, onLeft?: (result: FileResult) => void): Promise<LeaveResult>;
   question: ReactNode;
 }>;
 
-const focusCanvas = () =>
+/** Whether a change ran: it neither asks first nor met another one still running. */
+export const ranChange = (result: LeaveResult): result is FileResult =>
+  result.ok || (result.code !== 'file.unsaved' && result.code !== 'file.busy');
+
+/** Downloads `text` as the file `fileName`. */
+export function downloadText(text: string, fileName: string): void {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  link.click();
+  // Revoke well after the click has started the download.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export const focusCanvas = () =>
   document
     .querySelector<HTMLElement>('.vs-studio .vs-canvas canvas')
     ?.focus({ preventScroll: true });
@@ -46,32 +64,45 @@ export function useFileChanges({
   onFileStatus: (status: string) => void;
 }): FileChanges {
   const dialog = useRef<HTMLDialogElement>(null);
-  const [asked, setAsked] = useState<{ change: FileChange; document: DocumentV8 } | null>(null);
+  const [asked, setAsked] = useState<{
+    change: FileChange;
+    onLeft: ((result: FileResult) => void) | undefined;
+    document: DocumentV8;
+  } | null>(null);
   const [downloaded, setDownloaded] = useState(false);
   const title = useId();
   const text = useId();
   useEffect(() => {
     if (asked !== null && dialog.current?.open === false) dialog.current.showModal();
   }, [asked]);
-  const run = async (change: FileChange, leaving?: DocumentV8) => {
+  const run = async (
+    change: FileChange,
+    onLeft: ((result: FileResult) => void) | undefined,
+    leaving?: DocumentV8,
+  ) => {
     const result = await change(leaving);
-    if (result.ok) return result;
-    if (result.code === 'file.busy') return null;
-    if (result.code !== 'file.unsaved') return result;
-    setDownloaded(false);
-    setAsked({ change, document: result.document });
-    return null;
+    if (!result.ok && result.code === 'file.unsaved') {
+      setDownloaded(false);
+      setAsked({ change, onLeft, document: result.document });
+    }
+    return result;
   };
   const leave = async () => {
     if (asked === null) return;
     dialog.current?.close();
-    const result = await run(asked.change, asked.document);
-    if (result === null) return;
+    const { change, onLeft, document } = asked;
+    const result = await run(change, onLeft, document);
+    if (!result.ok && result.code === 'file.unsaved') return;
+    if (onLeft !== undefined) {
+      onLeft(result);
+      return;
+    }
+    if (!ranChange(result)) return;
     onFileStatus(fileStatusText(result));
     if (result.ok) focusCanvas();
   };
   return {
-    run: (change) => run(change),
+    run: (change, onLeft) => run(change, onLeft),
     question: (
       <dialog
         ref={dialog}
@@ -115,7 +146,7 @@ export function useFileChanges({
   };
 }
 
-const usedText = (used: number | null): string =>
+export const usedText = (used: number | null): string =>
   used === null
     ? ''
     : new Date(used).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -128,27 +159,30 @@ type RowMode =
 /** A deleted file and how to bring it back. */
 type Deleted = Readonly<{ file: StoredFile; undo: () => Promise<FileResult> }>;
 
-function RenameField({
-  file,
+export function RenameField({
+  label,
+  name,
   onDone,
 }: {
-  file: StoredFile;
-  onDone: (name: string | null) => void;
+  label: string;
+  name: string;
+  /** `moved`: another control has taken the focus. */
+  onDone: (name: string | null, moved: boolean) => void;
 }) {
   const done = useRef(false);
-  const finish = (name: string | null) => {
+  const finish = (name: string | null, moved = false) => {
     if (done.current) return;
     done.current = true;
-    onDone(name);
+    onDone(name, moved);
   };
   return (
     <input
       autoFocus
-      aria-label="file name"
-      defaultValue={file.name}
+      aria-label={label}
+      defaultValue={name}
       maxLength={MAX_NAME_LENGTH}
       onFocus={(event) => event.currentTarget.select()}
-      onBlur={(event) => finish(event.currentTarget.value)}
+      onBlur={(event) => finish(event.currentTarget.value, event.relatedTarget !== null)}
       onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
         if (event.nativeEvent.isComposing) return;
         if (event.key !== 'Enter' && event.key !== 'Escape') return;
@@ -167,6 +201,7 @@ export function FileSection({
   opening,
   changes,
   onFileStatus,
+  children,
 }: {
   files: StoredFiles;
   name: string;
@@ -174,6 +209,8 @@ export function FileSection({
   opening: boolean;
   changes: FileChanges;
   onFileStatus: (status: string) => void;
+  /** What the section holds below the file's name. */
+  children?: ReactNode;
 }) {
   const editor = useEditor();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -223,17 +260,10 @@ export function FileSection({
   const choose = async (file: StoredFile) => {
     if (!file.current) {
       setMessage('');
-      let asks = true;
-      const result = await changes.run(async (leaving) => {
-        const answer = await files.open(file.key, leaving);
-        asks = !answer.ok && answer.code === 'file.unsaved';
-        return answer;
-      });
-      if (result === null) {
-        // The question takes this dialog's place.
-        if (asks) dialog.current?.close();
-        return;
-      }
+      const result = await changes.run((leaving) => files.open(file.key, leaving));
+      // The question takes this dialog's place.
+      if (!result.ok && result.code === 'file.unsaved') dialog.current?.close();
+      if (!ranChange(result)) return;
       if (!result.ok) {
         setMessage(failureText(result));
         await refresh();
@@ -309,7 +339,7 @@ export function FileSection({
       newer
         ? failureText(result)
         : taken
-          ? 'Another tab has stored this file again. That version was kept.'
+          ? 'Another tab has stored this file again. That copy was kept.'
           : unnamed
             ? `The file is back as “${UNTITLED}”. The browser did not store its name.`
             : !result.ok
@@ -353,7 +383,11 @@ export function FileSection({
           {list.map((file) => (
             <li key={file.key} data-file={file.key} data-current={file.current}>
               {mode?.key === file.key && mode.kind === 'rename' ? (
-                <RenameField file={file} onDone={(wanted) => void rename(file, wanted)} />
+                <RenameField
+                  label="file name"
+                  name={file.name}
+                  onDone={(wanted) => void rename(file, wanted)}
+                />
               ) : mode?.key === file.key && mode.kind === 'delete' ? (
                 <>
                   <span className="vs-file-name">{removalQuestion(file.name, mode.removal)}</span>
@@ -442,6 +476,7 @@ export function FileSection({
           </button>
         </div>
       </dialog>
+      {children}
     </section>
   );
 }

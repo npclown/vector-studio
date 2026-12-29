@@ -22,6 +22,7 @@ No change to the editor (`editor-core`), the document format, the keymap, the re
   | Save file | File | `save-file` |
   | Open file… | File | `open-file-button` |
   | Show all files | File | `files` |
+  | Version history (since 2026-12-29, [V-158](viz-v158-named-versions-contract.md)) | File | `version-history` |
   | Import SVG… | File | `import-button` |
   | the export button's own text, such as "Export page Page 1" | File | `export-button` |
   | Add page | Pages | `add-page` |
@@ -37,7 +38,7 @@ No change to the editor (`editor-core`), the document format, the keymap, the re
 | --- | --- | --- |
 | V106-A01 | U1: host commands are in the list after the named entries and before Other, in order; found by name and by group; a disabled one is greyed and skipped by the arrow keys; the given shortcut shows; without the prop the list has no host entry and is the same list without them | Unit |
 | V106-A02 | U2: six entries in the menu's order with its labels; disabled with none or two layers selected, for a property the layer does not have and when no other layer matches; running one selects what the menu's item selects | Unit |
-| V106-A03 | U3: the studio's list from a document fragment: the nine entries with their groups; the export entry carries the button's text; a disabled control gives a greyed entry; a missing control gives none; running presses the control once and does nothing when it has gone or is disabled | Unit |
+| V106-A03 | U3: the studio's list from a document fragment: the nine entries (ten since V-158) with their groups; the export entry carries the button's text; a disabled control gives a greyed entry; a missing control gives none; running presses the control once and does nothing when it has gone or is disabled | Unit |
 | V106-A04 | In the studio with real keys: "new file" and Enter on a document with a layer opens the question, and Cancel gives the keys back to the canvas; "save" downloads the file; "open file" and "import" open a file picker; "export" downloads with the panel's format; "add page" adds a page and "remove page" is greyed with one page; "same fill" selects the two layers of one fill; the file list and the New file question give the focus back to the canvas; the V-98 suite passes unchanged | Browser, `test:v106-command-search-studio` and `test:v98-command-search`; headed in Chrome and Edge |
 | V106-A05 | `pnpm check`, `pnpm build`; the m8, v51, v66 and v102 browser suites | As named |
 
