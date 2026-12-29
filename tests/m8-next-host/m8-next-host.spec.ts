@@ -590,8 +590,11 @@ test('M8-A14: a text style over a text edit selection', async ({ page }) => {
   await textbox(panel, 'Link').press('Tab');
   await expect(panel.getByLabel('Font family', { exact: true })).toBeFocused();
   expect(await textEditOf(), 'text edit state after a Tab from the link field').not.toBe('null');
-  // Leaving the run field for a field outside the text edit focus target exits edit mode.
+  // V-161 made the letter spacing a run field too.
   await textbox(panel, 'Letter spacing').focus();
+  expect(await textEditOf(), 'text edit state on the letter spacing').not.toBe('null');
+  // Leaving the run field for a field outside the text edit focus target exits edit mode.
+  await textbox(panel, 'Line height').focus();
   expect(await textEditOf(), 'text edit state after leaving the run fields').toBe('null');
   expect(errors).toEqual([]);
 });

@@ -80,3 +80,49 @@ In the pictures of a refused text the panel's right edge is cut by about a scrol
 NOT RUN, owed on the unlocked PC, since they use the system clipboard: the same two M6b-A13 tests and V160-A6 as for U1. Also owed: the user's hand check.
 
 The run was at fd9cbf25. The branch then joined main 72a367ff (V-162 T1) at 23df929c, where the only product line of U2 that changed is the colour of the sentence under a refused link (`#b00` to `var(--vs-danger, #c4302b)`), so the coordinator took the run as covering it. In headless Chromium at 23df929c `test:v162-theme` 25 and `test:v161-text` 6 passed. NOT RUN: `test:v162-theme` on Windows with the Link row; it runs with V-162 T2.
+
+## U3 (letter spacing of a part), cloud, 2026-12-30 KST
+
+Linux container, no GPU, Node 24.22.1, on main 4db81390. Browser suites ran headless in the pinned Chromium.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/unit/v161-main-texts.test.ts`, fixture unchanged | A01 | passed: 40 texts without the key give the bytes, port requests, layouts and SVG of main 1addbae5 |
+| `tests/unit/v161-run-spacing.test.ts` | A02, A09, A14, A15, R6, R7 | 24 passed |
+| `pnpm test:v161-text`, headless project | A08 (the port), A10 | 9 passed, 1 skipped (the flowed DOM reference needs a drawn canvas) |
+| The same specs on SwiftShader, which draws the canvas (temporary config, not committed) | A08, A10 | 10 passed; against the flowed DOM the clusters differ by at most 0.02 px in x and 0.73 px in the baseline, on 4 lines |
+| `test:m6c-next-host` on SwiftShader (temporary flags): the DOM reference this unit changed | A16 | 27 passed; with the committed smoke flags the renderer does not start in this container and 23 of 27 fail |
+| `test:m6a-next-host`, `test:m6b-next-host`, `test:v70-text-formatting`, `test:v115-text-case-spacing`, `test:v152-spacing-units`, `test:v160-copy-as-css`, `test:v162-theme`, headless | A16 | 11 (2 skipped), 19, 6, 4, 6, 5 and 25 passed |
+| `test:m8-next-host`, headless | A16 | 16 of 18 passed; the other 2 (one test, two window sizes) left text edit mode through "Letter spacing", which now stays in it (R6), and passed once the test used "Line height" |
+| `test:v92-number-fields`, headless | A16 | 9 of 10 passed; the other typed `?` as a refused text into the Link field of U2, which takes it as `https://?` (K6), and passed once it typed `/?` there |
+| `pnpm run test:unit` (`vitest run`) | A16 | 12,430 passed, 20 skipped, 1 failed: a wrong fixture in the new file, corrected, after which the file passed; the whole suite then runs in CI |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A16 | passed |
+
+![The word "spaced" selected in a text and given 30 % letter spacing in the Text section; the words around it keep theirs](u3-letter-spacing-of-a-part.png)
+
+The baseline limit of A08's comparison is 1.5 px, since the browser rounds line metrics to whole px and the port does not (M6c contract, section 1.2). The black page is the software renderer's picture of a page without a colour.
+
+NOT RUN: headed Chrome and Edge.
+
+Independent code review at c2163f39: READY WITH FOLLOW-UPS, applied (contract, section 12). After the fixes, headless: `test:v161-text` 9 (1 skipped), `test:m8-next-host` 18, `test:v92-number-fields` 10, `test:v70-text-formatting` 6, `test:v115-text-case-spacing` 4 and `test:v152-spacing-units` 6 passed; the unit files of V-161, V-92, V-146, V-152 and the M8 property panel, 347 passed; `build` passed. The fixes were not reviewed again.
+
+The branch then joined main 0f0d9344 (V-162 L1). Only the unit button of the spacing field needed merging by hand (its words now come from the catalogues); U3 adds no word. After it, headless: `test:v161-text` 9 (1 skipped), `test:v152-spacing-units` 6, `test:v162-theme` 28 and `test:m8-next-host` 18 passed; the unit files of V-161, V-162, V-92, V-146, V-152 and M8, 569 passed; `format:check`, `lint`, `typecheck` and `build` passed.
+
+## U3 (letter spacing of a part), main PC, headed Chrome and Edge, 2026-12-30 KST
+
+At 405881c7, 01:53:35 to 02:18:30 KST, on a fresh clone with a frozen install, `pnpm build` and the geometry WASM, as reported by the main PC's session: 284 passed, 0 failed, first attempt. Differences from the commit: port 4196 instead of 4194 (the M6 suites keep theirs), `--trace off`, `M8_N3_BASELINE` set, `--grep-invert` for the clipboard tests below.
+
+| Check | Chrome / Edge |
+| --- | --- |
+| `pnpm test:v161-text` | 10 / 10 |
+| `pnpm test:m6a-next-host` | 13 / 13 |
+| `pnpm test:m6b-next-host` | 17 / 17 |
+| `pnpm test:m6c-next-host`, one worker, device pixel ratios 1 and 2 | 54 / 54 |
+| `pnpm test:m8-next-host` | 18 / 18 |
+| `pnpm test:v70-text-formatting` | 6 / 6 |
+| `pnpm test:v92-number-fields` | 10 / 10 |
+| `pnpm test:v115-text-case-spacing` | 4 / 4 |
+| `pnpm test:v152-spacing-units` | 6 / 6 |
+| `pnpm test:v160-copy-as-css` | 4 / 4 |
+
+NOT RUN, owed on the unlocked PC, since they use the system clipboard: the same two M6b-A13 tests and V160-A6 as for U1 and U2. Also owed: the user's hand check. The run was before the join with main 0f0d9344, which changed no product line of U3 but the source of the unit button's words.

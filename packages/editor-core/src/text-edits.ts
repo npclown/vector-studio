@@ -1,9 +1,12 @@
 import {
+  isLetterSpacing,
   isTextCase,
   isTextLink,
   isTextWeight,
+  mapRuns,
   TEXT_FLAGS,
   validateNode,
+  withoutLetterSpacing,
   type DocumentV8,
   type TextNodeV8,
   type TextListLevel,
@@ -45,6 +48,7 @@ const STYLE_KEYS: readonly string[] = [
   ...TEXT_FLAGS,
   'case',
   'link',
+  'letterSpacing',
 ];
 const PROP_KEYS = [
   'sizing',
@@ -150,6 +154,10 @@ function givenStyle(style: unknown): TextStylePatch | Failure {
     }
     // V161-K3.
     if (key === 'link' && value !== null && !isTextLink(value)) return BAD_LINK;
+    // V161-R5.
+    if (key === 'letterSpacing' && value !== null && !isLetterSpacing(value)) {
+      return fail('editor.invalid-command', '/style/letterSpacing');
+    }
   }
   // A plain copy; the model's rules judge the other values.
   return Object.fromEntries(keys.map((key) => [key, (style as Record<string, unknown>)[key]]));
@@ -183,8 +191,9 @@ export function setText(
   if (text.length === 0 && style !== undefined) {
     // V49-E1: checked against the node, and otherwise ignored.
     if (linksNothing(node, over)) return BAD_LINK;
-    const { link: _link, ...fields } = over;
-    void _link;
+    // Checked already, and a null is no value of a run.
+    const { link: _link, letterSpacing: _spacing, ...fields } = over;
+    void [_link, _spacing];
     const probe = validated({ ...node, runs: [{ ...node.runs[0]!, ...fields }] });
     if (isFailure(probe)) return probe;
   }
@@ -202,6 +211,20 @@ export function setText(
   const small = sizeFloorFailure(over);
   if (small !== null) return small;
   return written(document, next, context, finish);
+}
+
+/** `node` with `letterSpacing` for all of its text (V161-R5). */
+function withLetterSpacing(node: TextNodeV8, letterSpacing: number): TextNodeV8 {
+  return { ...node, letterSpacing, runs: mapRuns(node.runs, withoutLetterSpacing) };
+}
+
+/** V161-R5: one letter spacing that every run of `node` holds becomes the node's. */
+function sharedSpacing(node: TextNodeV8): TextNodeV8 {
+  const { letterSpacing } = node.runs[0]!;
+  return letterSpacing !== undefined &&
+    node.runs.every((run) => run.letterSpacing === letterSpacing)
+    ? withLetterSpacing(node, letterSpacing)
+    : node;
 }
 
 /** `setTextStyle` (section 6.1). */
@@ -226,10 +249,8 @@ export function setTextStyle(
     return fail('editor.invalid-text-range', '/end');
   }
   if (linksNothing(node, given)) return BAD_LINK;
-  const next = validated({
-    ...node,
-    runs: restyleText(node.runs, start, end, given),
-  });
+  const restyled = { ...node, runs: restyleText(node.runs, start, end, given) };
+  const next = validated(given.letterSpacing === undefined ? restyled : sharedSpacing(restyled));
   if (isFailure(next)) return next;
   const small = sizeFloorFailure(given);
   if (small !== null) return small;
@@ -323,7 +344,7 @@ export function setTextProps(
   const node = textNodeOf(document, raw.id, '/id');
   if (isFailure(node)) return node;
   // V115-E6: `truncate: false` removes both keys, then `maxLines` is set, or removed by null.
-  const { truncate, maxLines, ...plain } = props as { truncate?: unknown; maxLines?: unknown };
+  const { truncate, maxLines, ...plain } = props;
   const merged: Record<string, unknown> = { ...node, ...plain };
   if (truncate === false) {
     delete merged.truncate;
@@ -331,6 +352,8 @@ export function setTextProps(
   } else if (truncate !== undefined) merged.truncate = truncate;
   if (maxLines === null) delete merged.maxLines;
   else if (maxLines !== undefined) merged.maxLines = maxLines;
+  // V161-R5: the whole text takes the value, so no run keeps one of its own.
+  if (plain.letterSpacing !== undefined) merged.runs = mapRuns(node.runs, withoutLetterSpacing);
   const next = validated(withTextSizing(merged as TextNodeV8, node));
   if (isFailure(next)) return next;
   return written(document, next, context, finish);

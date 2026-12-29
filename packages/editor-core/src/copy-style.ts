@@ -9,6 +9,7 @@ import {
   isImagePaint,
   resolvedValue,
   samePaint,
+  runLetterSpacing,
   textStyleOf,
   validateNode,
   type BindingKey,
@@ -109,8 +110,9 @@ const flipped = (paint: Paint, flip: ContentFlip): Paint =>
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
-function withoutLink({ link: _link, ...run }: TextRun): TextRun {
-  void _link;
+/** `run` without its link, which a style does not carry (V161-K5), and its own letter spacing. */
+function withoutOwn({ link: _link, letterSpacing: _spacing, ...run }: TextRun): TextRun {
+  void [_link, _spacing];
   return run;
 }
 
@@ -162,10 +164,10 @@ export function copiedStyle(document: DocumentV8, node: NodeV8): CopiedStyle {
     ...(node.type === 'text'
       ? {
           text: {
-            // V161-K5: a style carries no link.
-            run: textStyleOf({ ...withoutLink(run!), color: color! }),
+            run: textStyleOf({ ...withoutOwn(run!), color: color! }),
             align: node.align,
-            letterSpacing: node.letterSpacing,
+            // V161-R4: the first run's.
+            letterSpacing: runLetterSpacing(node, run!),
             lineHeight: node.lineHeight,
             ...(node.verticalAlign === undefined ? {} : { verticalAlign: node.verticalAlign }),
             ...(node.paragraphSpacing === undefined
@@ -407,6 +409,7 @@ function styled(node: NodeV8, style: CopiedStyle): NodeV8 {
           underline: false,
           strikethrough: false,
           case: 'none',
+          letterSpacing: null,
           ...run,
           ...(color === null ? {} : { color: color.color }),
         }),
@@ -500,7 +503,7 @@ const rootFills = ({ overrides, symbol }: InstanceNodeV8): readonly Fill[] | und
 
 /** What a text's layout depends on besides its characters: not its colours or bars. */
 function typography(node: TextNodeV8): string {
-  const { runs, align, letterSpacing, lineHeight } = node;
+  const { runs, align, lineHeight } = node;
   const spans: { style: string; length: number }[] = [];
   for (const run of runs) {
     const { text, family, size, weight, italic } = run;
@@ -511,12 +514,13 @@ function typography(node: TextNodeV8): string {
       weight ?? 400,
       italic === true,
       run.case ?? 'none',
+      runLetterSpacing(node, run),
     ]);
     const last = spans.at(-1);
     if (last?.style === style) last.length += text.length;
     else spans.push({ style, length: text.length });
   }
-  return JSON.stringify([spans, align, letterSpacing, lineHeight, node.paragraphSpacing ?? 0]);
+  return JSON.stringify([spans, align, lineHeight, node.paragraphSpacing ?? 0]);
 }
 
 /** Whether two nodes are equal field by field, whatever their key order. */

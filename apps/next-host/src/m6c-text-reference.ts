@@ -400,7 +400,7 @@ export function placeReference(
       size: drawn === undefined ? node.runs[run]!.size * scale : displayedSize(drawn, dpr),
       weight: node.runs[run]!.weight as TextFaceWeight | undefined,
       italic: node.runs[run]!.italic === true,
-      letterSpacing: node.letterSpacing,
+      letterSpacing: node.runs[run]!.letterSpacing ?? node.letterSpacing,
       lineHeight: node.lineHeight,
     });
   };
@@ -546,7 +546,7 @@ export function flowedReference(editor: Editor, id: string): FlowedReference {
       size: node.runs[run]!.size * scale,
       weight: node.runs[run]!.weight as TextFaceWeight | undefined,
       italic: node.runs[run]!.italic === true,
-      letterSpacing: node.letterSpacing,
+      letterSpacing: node.runs[run]!.letterSpacing ?? node.letterSpacing,
       lineHeight: node.lineHeight,
     });
   const { host, root } = createHost(size, false, true, styleOf(0).host);

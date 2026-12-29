@@ -24,8 +24,8 @@ export const MAX_MEASURED_SIZE = 2048;
 /**
  * The largest extent, in measured px, a scaled request may reach (section 3.2): Chromium's layout
  * unit range ends at 2^25 px, so a block wider or taller than that is clamped. A request's extent
- * is bounded by `largest size × (UTF-16 units + 1) × max(lineHeight, 2 + max(0, letterSpacing))`
- * (each unit at most one line, or at most about 2 em plus letter spacing wide; the + 1 is the
+ * is bounded by `largest size × (UTF-16 units + 1) × max(lineHeight, 2 + max(0, letterSpacing))`,
+ * `letterSpacing` the greatest of any run (each unit at most one line, or at most about 2 em plus letter spacing wide; the + 1 is the
  * sentinel line), and the scale is halved until it is at most 2^24, half the range.
  */
 export const MAX_MEASURED_EXTENT = 2 ** 24;
@@ -34,7 +34,10 @@ export const MAX_MEASURED_EXTENT = 2 ** 24;
 export function extentBound(request: TextLayoutRequest): number {
   const largest = Math.max(...request.runs.map((run) => run.size));
   const units = request.runs.reduce((sum, run) => sum + run.text.length, 0) + 1;
-  const emPerUnit = Math.max(request.lineHeight, 2 + Math.max(0, request.letterSpacing));
+  const spacing = Math.max(
+    ...request.runs.map((run) => run.letterSpacing ?? request.letterSpacing),
+  );
+  const emPerUnit = Math.max(request.lineHeight, 2 + Math.max(0, spacing));
   return largest * units * emPerUnit;
 }
 

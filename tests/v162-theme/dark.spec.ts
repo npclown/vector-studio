@@ -163,6 +163,18 @@ const MORE: Readonly<Record<string, Surface>> = {
     await expect(page.getByTestId('toolbar-refusal')).toBeVisible();
     return '.vs-studio';
   },
+  'a refusal of the menu of the canvas': async (page) => {
+    await content(page);
+    await refuseNext(page, ['deleteNodes']);
+    // The polygon's middle; the click picks it.
+    await page.locator('.vs-canvas canvas').click({ button: 'right', position: { x: 300, y: 80 } });
+    await page.getByTestId('context-menu').getByRole('menuitem', { name: 'Delete' }).click();
+    const refusal = page.getByTestId('context-refusal');
+    await expect(refusal).toBeVisible();
+    // It lies on the page, whose colour a person chooses, so what is behind it does not count.
+    await expect(refusal).toHaveCSS('background-color', 'rgb(31, 31, 31)');
+    return '.vs-canvas';
+  },
   'a selected component': async (page) => {
     const { rect } = await content(page);
     const [symbol] = await ok(page, { type: 'createSymbol', ids: [rect] });

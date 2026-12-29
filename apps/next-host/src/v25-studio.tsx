@@ -560,6 +560,15 @@ const STUDIO_CSS = `
 .vs-layers li > button[data-layer-flag][data-active='true'] { opacity: 1; }
 .vs-layers li > button[data-layer-flag]:hover { color: inherit; }
 .vs-layers li > input { flex: 1; width: auto !important; }
+/* A refusal of the canvas's context menu lies on the page, whose colour is the document's: the dark
+   look's light red needs a box of its own there. */
+.vs-studio[data-theme='dark'] .vs-canvas .vs-refusal {
+  margin: 0;
+  padding: 4px 8px;
+  background: var(--vs-bg);
+  border: 1px solid var(--vs-border);
+  border-radius: 4px;
+}
 /* A hidden layer's row is half transparent in the light look; on dark that is too faint to read, so
    its name takes the muted colour instead. */
 .vs-studio[data-theme='dark'] .vs-layers li:is([data-hidden='true'], [data-inherited]):not([data-dragging]) {

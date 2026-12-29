@@ -111,7 +111,7 @@ Linux container, no GPU, headless Chromium of Playwright, geometry WASM built in
 
 | Check | Criterion | Result |
 | --- | --- | --- |
-| `tests/v162-theme/dark.spec.ts` | A06 | 37 passed: the 25 states of the light list with `?theme=dark`, and the Preferences dialog, hidden and locked rows (one selected, one hovered, one at rest), a text with a link, a disabled command, the sample Star panel with its refusal, an instance with the Components section, the outline view and a toolbar refusal, a component, a layer being renamed, and a hovered danger button and guide button; then the same check on the light studio, which finds faults there, and the marks and the artboard labels, equal in both themes |
+| `tests/v162-theme/dark.spec.ts` | A06 | 38 passed: the 25 states of the light list with `?theme=dark`, and the Preferences dialog, hidden and locked rows (one selected, one hovered, one at rest), a text with a link, a disabled command, the sample Star panel with its refusal, an instance with the Components section, the outline view and a toolbar refusal, a refusal of the canvas's context menu, a component, a layer being renamed, and a hovered danger button and guide button; then the same check on the light studio, which finds faults there, and the marks and the artboard labels, equal in both themes |
 | `tests/v162-theme/light-colours.spec.ts` | A05 | 25 passed: beside T1's refusal lines only T3's edges (colour wells, the font list, the style menu) and shadows (dialogs, the find box) differ from the list, which is as T1 left it |
 | `tests/v162-theme/preferences.spec.ts` | A04 (the theme), S1 to S4 | 6 passed, five of them with `navigator.webdriver` overridden to false |
 | `tests/unit/v162-theme.test.ts`, `tests/unit/v162-preferences.test.ts` | A04, A05, A06 (static test of next-host's files) | 36 and 13 passed |
@@ -131,8 +131,8 @@ The measurement found one fault that T4's pairs do not hold: placeholders, which
 
 ### Limits
 
-- The check composites each text over the backgrounds and opacities of its ancestors. A shape beside it is not seen: the two pairs of the ruler's numbers and the selection's shade are held by the unit test instead.
-- Not on any measured state: the menu that a layer's variant opens, a page or an artboard being renamed, a failed panel's line in the status bar, and a hidden layer's row while it is dragged, which is faint for that moment in both looks. A light background is found only as one of the three values A06 names.
+- The check composites each text over the backgrounds and opacities of its ancestors. A shape beside it is not seen: the two pairs of the ruler's numbers and the selection's shade are held by the unit test instead. Nor is the page: what lies on the canvas is judged against the pasteboard. Three things of the interface lie there: the refusal of the canvas's context menu, which has an opaque box in the dark studio, the field that renames an artboard, which has one in both looks, and the artboard labels, which T5 keeps out of the theme.
+- Not on any measured state: the menu that a layer's variant opens, a page or an artboard being renamed, a failed panel's line in the status bar, and the rows of layers, pages and component properties while they are dragged, whose half opacity makes them faint for that moment in both looks (a selected layer's name has 4.04 and its kind 2.48 in the dark one). A light background is found only as one of the three values A06 names.
 - The static test leaves out the eleven files that draw over the page as whole files.
 - Icons are not measured, only text; most take the text's colour. The icon buttons of a layer row show on hover and are read only there.
 - The dark set has no picture of every surface; a person's look at it is the hand check.
@@ -143,3 +143,5 @@ The measurement found one fault that T4's pairs do not hold: placeholders, which
 ### Review
 
 Independent review of the code and the evidence at ac4a933e: NOT READY, one blocking finding (the ruler's numbers on the selection's span, above). Applied: that value with its pair, the search for named colours in next-host's inline styles, the literals of `page.tsx`, five more measured states, a focus ring on the dialog's radio buttons, and the limits above. Not applied: `color-scheme` on the document stays as the page was opened, which nothing shows, since the studio covers the window and sets its own.
+
+Second review at f61b7e00, by a fresh reviewer who ran the 71 browser tests and the 49 unit tests: NOT READY, one blocking finding: a refusal of the canvas's context menu was the dark set's light red directly on the page, 2.21 on a white one. It has a box of its own in the dark studio now, as the other notices have in both looks, and a measured state. Also applied: the pair of the ruler's numbers in T4's list, and the limits about the page and the dragged rows.

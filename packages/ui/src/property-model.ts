@@ -553,6 +553,45 @@ export function textRunStyle(
   };
 }
 
+/**
+ * V161-R6: what the Letter spacing field works on: the text edit selection of one character or
+ * more, else, also at a caret, the whole of each text. `value` is the effective letter spacing its
+ * characters share, `size` their font size, and `range` the selection, or null for whole texts.
+ */
+export function letterSpacingScope(
+  texts: readonly TextNodeV8[],
+  textEdit: TextSelectionLike | null,
+): Readonly<{
+  value: Common<number>;
+  size: Common<number>;
+  range: Readonly<{ start: number; end: number }> | null;
+}> {
+  const selected =
+    textEdit !== null &&
+    textEdit.anchor !== textEdit.focus &&
+    texts.some((node) => node.id === textEdit.id)
+      ? textEdit
+      : null;
+  const runs = texts.flatMap((node) => {
+    const { start, end } = textRange(node, selected)!;
+    return runsIn(node, start, end).map((run) => ({
+      size: run.size,
+      letterSpacing: run.letterSpacing ?? node.letterSpacing,
+    }));
+  });
+  return {
+    value: commonOf(runs, (run) => run.letterSpacing),
+    size: commonOf(runs, (run) => run.size),
+    range:
+      selected === null
+        ? null
+        : textRange(
+            texts.find((node) => node.id === selected.id)!,
+            selected,
+          ),
+  };
+}
+
 /** V161-K6: what the Link field says of a text that is no address. */
 export const LINK_REFUSAL = 'Enter a web address or an email address.';
 
