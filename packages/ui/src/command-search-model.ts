@@ -30,6 +30,8 @@ export type CommandEntry = Readonly<{
   shortcut: string | null;
   /** Whether it would do nothing now (V98-U2); a disabled entry does not run. */
   disabled: boolean;
+  /** Other names it is found by, which are not shown (V162-L5). */
+  keywords?: readonly string[];
   /** Set for Place image, which opens a file picker in place of a command. */
   placeImage?: true;
   /** V-104: set for the "Copy as" entries, which copy the selection's export, no command. */
@@ -51,6 +53,11 @@ export type HostCommand = Readonly<{
   shortcut?: string;
   /** Whether it would do nothing now; a disabled command is greyed and does not run. */
   disabled?: boolean;
+  /**
+   * V-162: other names it is found by, such as its English one; searched like the label, after
+   * every match by the words shown, and never shown.
+   */
+  keywords?: readonly string[];
   run: () => void;
 }>;
 
@@ -300,6 +307,7 @@ export function commandEntries(
       group: command.group,
       shortcut: command.shortcut ?? null,
       disabled: command.disabled === true,
+      ...(command.keywords === undefined ? {} : { keywords: command.keywords }),
       run: () => {
         command.run();
         return null;
@@ -328,15 +336,27 @@ export function commandEntries(
 
 const wordsOf = (text: string) => text.toLowerCase().split(/\s+/u).filter(Boolean);
 
-/** The class of a match (V98-U3), lower first, or null when `entry` does not match. */
-function matchClass(entry: CommandEntry, words: readonly string[]): number | null {
-  const label = entry.label.toLowerCase();
+/** How well one name matches (V98-U3), lower first, or null. */
+function nameClass(name: string, words: readonly string[]): number | null {
+  const label = name.toLowerCase();
   if (label.startsWith(words.join(' '))) return 0;
   const labelWords = wordsOf(label);
   if (words.every((word) => labelWords.some((part) => part.startsWith(word)))) return 1;
-  if (words.every((word) => label.includes(word))) return 2;
-  const group = entry.group.toLowerCase();
-  return words.every((word) => label.includes(word) || group.includes(word)) ? 3 : null;
+  return words.every((word) => label.includes(word)) ? 2 : null;
+}
+
+/** The class of a match, lower first, or null: by the words shown, then by `keywords` (V162-L5). */
+function matchClass(entry: CommandEntry, words: readonly string[]): number | null {
+  const shown = nameClass(entry.label, words);
+  if (shown !== null) return shown;
+  /** Whether every word is in one of `names`, not all in the same. */
+  const spread = (names: readonly string[]) =>
+    words.every((word) => names.some((name) => name.toLowerCase().includes(word)));
+  if (spread([entry.label, entry.group])) return 3;
+  const { keywords = [] } = entry;
+  const classes = keywords.map((name) => nameClass(name, words)).filter((rank) => rank !== null);
+  if (classes.length > 0) return 4 + Math.min(...classes);
+  return keywords.length > 0 && spread([entry.label, entry.group, ...keywords]) ? 7 : null;
 }
 
 /** The entries that match `query`, best first (V98-U3); all of them for an empty query. */

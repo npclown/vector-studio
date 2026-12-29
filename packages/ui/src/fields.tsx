@@ -10,6 +10,7 @@ import {
 } from 'react';
 
 import { useNameDrag } from './label-drag.js';
+import { useMessages } from './locale.js';
 import { readNumberText, ruleText, stepNumber, type NumberRule } from './number-input.js';
 import { inTextEditFocus } from './text-edit-focus.js';
 
@@ -209,6 +210,7 @@ export function TextField({
    */
   onLeaveTextEdit?: () => void;
 }) {
+  const t = useMessages();
   const shown = value ?? '';
   // The typed text, or null for the document's value: an update that clears it (V-150's drag does so
   // from an animation frame) is then right whether React applies it before or after a new value.
@@ -302,7 +304,7 @@ export function TextField({
       aria-invalid={invalid}
       data-number={number === undefined || plain ? undefined : ruleText(number)}
       data-mixed={value === null && none === undefined ? 'true' : undefined}
-      placeholder={none ?? (value === null ? 'mixed' : undefined)}
+      placeholder={none ?? (value === null ? t('field.mixed') : undefined)}
       value={draft}
       disabled={disabled}
       size={8}
@@ -371,6 +373,7 @@ export function Choice<T extends string>({
   onLeaveTextEdit?: () => void;
 }) {
   const plain = useContext(PlainFields);
+  const t = useMessages();
   const text = (option: T) =>
     names !== undefined && !plain ? names[option] : format === undefined ? option : format(option);
   return (
@@ -397,7 +400,7 @@ export function Choice<T extends string>({
       >
         {value === null && (
           <option value="" disabled>
-            {none ?? 'mixed'}
+            {none ?? t('field.mixed')}
           </option>
         )}
         {options.map((option) => (

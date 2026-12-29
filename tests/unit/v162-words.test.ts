@@ -1,0 +1,398 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { createElement, type ComponentType, type ReactNode } from 'react';
+import { renderToString } from 'react-dom/server';
+import ts from 'typescript';
+import { describe, expect, it } from 'vitest';
+import type { CommandResult, Editor } from '../../packages/editor-core/src/index.js';
+import { booleanNotice } from '../../packages/ui/src/boolean-model.js';
+import { searchCommands, type CommandEntry } from '../../packages/ui/src/command-search-model.js';
+import { refusalText as menuRefusal } from '../../packages/ui/src/context-menu.js';
+import {
+  actionTitle,
+  copyAsNoticeText,
+  imageNoticeText,
+  toolTitle,
+} from '../../packages/ui/src/editor-toolbar-model.js';
+import { ZoomMenuItems } from '../../packages/ui/src/editor-toolbar.js';
+import { Choice, TextField } from '../../packages/ui/src/fields.js';
+import {
+  EN_MESSAGES,
+  EditorProvider,
+  EditorToolbar,
+  KO_MESSAGES,
+  LOCALES,
+  ToolbarPrimaryRow,
+  ToolbarSecondaryRow,
+  UiLocaleProvider,
+  ZoomMenu,
+  formatMessage,
+  importMessages,
+  useMessages,
+  type MessageKey,
+  type Messages,
+  type Translate,
+  type UiLocaleProviderProps,
+} from '../../packages/ui/src/index.js';
+import { refusalText } from '../../packages/ui/src/property-model.js';
+import { SpacingField } from '../../packages/ui/src/spacing-field.js';
+import { ok } from '../support/v78-layout-documents.js';
+import { editorOn } from '../support/v122-nested.js';
+import { base } from '../support/v122-properties.js';
+import { MARK, MARKED, heard, latinWords, placesOf, withDigits } from '../support/v162-words.js';
+
+// V-162 contract (docs/plans/viz-v162-korean-ui-dark-theme-contract.md), section 2 and V162-A02: the
+// words of `ui` in English and Korean.
+
+/**
+ * The files of `packages/ui/src` whose words are in the catalogue (V162-A02). A new or changed word in
+ * one of them needs its key in messages-en.ts and messages-ko.ts. A unit adds the files it converts.
+ */
+const CONVERTED = [
+  'component-model.ts',
+  'editor-toolbar-model.ts',
+  'editor-toolbar.tsx',
+  'fields.tsx',
+  'icons.tsx',
+  'import-model.ts',
+  'label-drag.tsx',
+  'locale.tsx',
+  'spacing-field.tsx',
+  'toolbar-model.ts',
+  'toolbar.tsx',
+];
+
+/** What holds a word (V162-A02): L3's attributes, and the fields' and tables' names. */
+const WORDED = new Set([
+  ...['aria-label', 'aria-description', 'aria-valuetext', 'title', 'placeholder', 'alt'],
+  ...['caption', 'names', 'label'],
+]);
+
+/** The bare words of a source file: JSX text and what is given to `WORDED`. */
+function bareWords(file: string, source: string): string[] {
+  const found: string[] = [];
+  // A table may give a key of the catalogue as a name; on an element it would be shown as it stands.
+  let keys = false;
+  const report = (text: string) => {
+    if (!keys || !Object.hasOwn(EN_MESSAGES, text)) found.push(...latinWords(text));
+  };
+  const texts = (node: ts.Node): void => {
+    // The key of a message: `t('…')` and `messages['…']`; the values of its places are looked at.
+    if (ts.isCallExpression(node) && node.expression.getText() === 't') {
+      node.arguments.slice(1).forEach(texts);
+    } else if (ts.isElementAccessExpression(node)) texts(node.expression);
+    else if (ts.isStringLiteralLike(node)) report(node.text);
+    else if (ts.isTemplateExpression(node)) {
+      report(node.head.text);
+      for (const span of node.templateSpans) {
+        texts(span.expression);
+        report(span.literal.text);
+      }
+      // A compared word is not shown.
+    } else if (ts.isBinaryExpression(node) && /^[!=]==?$/u.test(node.operatorToken.getText())) {
+      return;
+    } else ts.forEachChild(node, texts);
+  };
+  /** The texts a child `{…}` can show; elements in it are visited by themselves. */
+  const shown = (node: ts.Node): void => {
+    if (ts.isStringLiteralLike(node)) report(node.text);
+    else if (ts.isTemplateExpression(node)) {
+      report(node.head.text);
+      for (const span of node.templateSpans) {
+        shown(span.expression);
+        report(span.literal.text);
+      }
+    } else if (ts.isConditionalExpression(node)) {
+      shown(node.whenTrue);
+      shown(node.whenFalse);
+    } else if (ts.isBinaryExpression(node)) {
+      if (/^(?:\?\?|\|\||\+)$/u.test(node.operatorToken.getText())) shown(node.left);
+      if (/^(?:\?\?|\|\||&&|\+)$/u.test(node.operatorToken.getText())) shown(node.right);
+    } else if (
+      ts.isParenthesizedExpression(node) ||
+      ts.isAsExpression(node) ||
+      ts.isNonNullExpression(node)
+    ) {
+      shown(node.expression);
+    } else if (ts.isCallExpression(node) && node.expression.getText() === 't') texts(node);
+  };
+  const visit = (node: ts.Node): void => {
+    if (ts.isJsxText(node)) report(node.text);
+    if (ts.isJsxExpression(node) && !ts.isJsxAttribute(node.parent) && node.expression) {
+      shown(node.expression);
+    }
+    if (ts.isJsxAttribute(node) || ts.isPropertyAssignment(node)) {
+      const name = ts.isStringLiteral(node.name) ? node.name.text : node.name.getText();
+      keys = ts.isPropertyAssignment(node);
+      if (WORDED.has(name) && node.initializer !== undefined) texts(node.initializer);
+      keys = false;
+    }
+    ts.forEachChild(node, visit);
+  };
+  const kind = file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
+  visit(ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, kind));
+  return found;
+}
+
+describe('V162-A02 (1) no bare word in a converted file', () => {
+  const UI = path.resolve(import.meta.dirname, '../../packages/ui/src');
+
+  it.each(CONVERTED)('%s', (file) => {
+    expect(bareWords(file, readFileSync(path.join(UI, file), 'utf8'))).toEqual([]);
+  });
+
+  it('finds each form of one', () => {
+    const cases = [
+      ['<b>Fill</b>', ['Fill']],
+      ["<b>{'Fill'}</b>", ['Fill']],
+      ['<b title="Zoom in" />', ['Zoom', 'in']],
+      ["<b aria-label={a === 'fill' ? 'Fill' : `Stroke ${n}`} />", ['Fill', 'Stroke']],
+      ["<b>{a ? 'Fill' : 'Stroke'}</b>", ['Fill', 'Stroke']],
+      ["<b>{t('tool.select', { unit: 'percent' })}</b>", ['percent']],
+      ["<b>{a === 'fill' && (b ?? 'none')}</b>", ['none']],
+      ['<b>{`Zoom ${n}`}</b>', ['Zoom']],
+      ['<b title="tool.select">{\'tool.select\'}</b>', ['tool', 'select', 'tool', 'select']],
+      ["f({ label: 'tool.select' })", []],
+      ["<b names={{ a: 'Left' }} />", ['Left']],
+      ["f({ label: 'Left' })", ['Left']],
+      ["<b title={t(`tool.${id}`, { unit: 'percent' })} />", ['percent']],
+      ["<b title={t('tool.select')} data-testid=\"abc\">{t('tool.select')} px</b>", []],
+    ] as const;
+    for (const [source, words] of cases) expect(bareWords('a.tsx', source), source).toEqual(words);
+  });
+});
+
+const inWords = (messages: Partial<Messages> | undefined, children: ReactNode) =>
+  createElement(UiLocaleProvider, messages === undefined ? {} : { messages }, children);
+
+const drawn = (editor: Editor, element: ReactNode, messages?: Partial<Messages>) =>
+  renderToString(createElement(EditorProvider, { editor }, inWords(messages, element)));
+
+describe('V162-A02 (2) nothing bare on the screen', () => {
+  /** The components whose files are all converted. A unit adds a component with its last file. */
+  const PARTS: readonly (readonly [string, ComponentType])[] = [
+    ['the toolbar', EditorToolbar],
+    ['row 1', ToolbarPrimaryRow],
+    ['row 2', ToolbarSecondaryRow],
+    ['the zoom button', ZoomMenu],
+    ['the zoom menu', () => createElement(ZoomMenuItems, { view: true, onPick: () => undefined })],
+  ];
+  const selections = [['button'], ['chips'], ['chipL'], ['one'], ['label'], ['button', 'star'], []];
+
+  it.each(PARTS)('in %s', (_, component) => {
+    const editor = editorOn(withDigits(base()));
+    for (const tool of ['select', 'polygon'] as const) {
+      ok(editor, { type: 'setTool', tool });
+      for (const ids of selections) {
+        ok(editor, { type: 'setSelection', ids });
+        const words = heard(drawn(editor, createElement(component), MARKED));
+        expect(
+          words.filter((word) => latinWords(word).length > 0),
+          ids.join(),
+        ).toEqual([]);
+        expect(words.some((word) => word.includes(MARK))).toBe(true);
+      }
+    }
+  });
+
+  it('in the shared fields', () => {
+    const none = () => false;
+    const fields = createElement(
+      'div',
+      null,
+      createElement(TextField, { label: '1', value: null, commit: none }),
+      createElement(Choice, { label: '2', value: null, options: ['3'], onChange: none }),
+      ...[10, null].map((size, key) =>
+        createElement(SpacingField, {
+          ...{ key, kind: 'lineHeight', label: '4', stored: 1.2, size, identity: '' },
+          commit: none,
+        } as const),
+      ),
+    );
+    const editor = editorOn(withDigits(base()));
+    expect(heard(drawn(editor, fields, MARKED)).flatMap(latinWords)).toEqual([]);
+    // In English the words of before.
+    const english = drawn(editor, fields);
+    for (const part of [
+      'placeholder="mixed"',
+      '>mixed</option>',
+      '>Line height</span>',
+      'aria-label="4 unit: percent" title="Show in px"',
+      'title="The text has several font sizes"',
+    ]) {
+      expect(english).toContain(part);
+    }
+  });
+
+  const refused = (code: string) => ({ ok: false, code }) as CommandResult;
+  const CODES = [
+    ...['boolean-unsupported', 'boolean-empty', 'boolean-too-large', 'boolean-failed'],
+    ...['symbol-cycle', 'nested-symbol', 'not-a-symbol', 'effect-limit'],
+    ...['no-stroke', 'outline-too-large', 'outline-failed'],
+  ].map((code) => `editor.${code}`);
+
+  it('in a refusal that has a sentence', () => {
+    for (const code of [...CODES, 'document.symbol-cycle', 'document.invalid-symbol']) {
+      expect(refusalText(refused(code), MARKED), code).toBe(MARK);
+      expect(refusalText(refused(code), KO_MESSAGES), code).toMatch(/[가-힣]/u);
+      // The canvas menu has no words for an effect.
+      expect(menuRefusal(refused(code), MARKED), code).toBe(
+        code === 'editor.effect-limit' ? code : MARK,
+      );
+    }
+    // The others are their code in every language.
+    expect(refusalText(refused('editor.locked'), KO_MESSAGES)).toBe('editor.locked');
+    expect(booleanNotice(refused('editor.locked'), KO_MESSAGES)).toBeNull();
+  });
+
+  it('in the notices and the import lines', () => {
+    const copied = { outcome: 'copied' } as const;
+    const lines = [
+      imageNoticeText(['1'], undefined, MARKED),
+      imageNoticeText(['1'], '2', MARKED),
+      copyAsNoticeText({ format: 'png', outcome: 'empty' }, MARKED),
+      copyAsNoticeText({ format: 'css', outcome: 'empty' }, MARKED),
+      copyAsNoticeText({ format: 'png', outcome: 'failed' }, MARKED),
+      copyAsNoticeText({ format: 'svg', ...copied }, MARKED),
+      copyAsNoticeText({ format: 'svg', ...copied, omitted: 1 }, MARKED),
+      copyAsNoticeText({ format: 'svg', ...copied, omitted: 2 }, MARKED),
+      copyAsNoticeText({ format: 'css', ...copied, notes: 1 }, MARKED),
+      copyAsNoticeText({ format: 'css', ...copied, notes: 2 }, MARKED),
+      ...importMessages([], MARKED),
+    ];
+    const done = { name: '1', skipped: ['2'], result: { ok: true, ids: [] } } as const;
+    const failed = { name: '3', skipped: [], result: refused('4') } as never;
+    for (const files of [[done], [done, done], [done, failed], [failed]]) {
+      lines.push(...importMessages(files, MARKED));
+    }
+    for (const line of lines) {
+      expect(line).toContain(MARK);
+      expect(latinWords(line)).toEqual([]);
+    }
+    expect(copyAsNoticeText({ format: 'svg', ...copied, omitted: 2 }, KO_MESSAGES)).toBe(
+      'SVG 형식으로 복사했습니다. SVG에는 배경 흐림이 포함되지 않습니다(레이어 2개). 유지하려면 PNG를 사용하세요.',
+    );
+  });
+});
+
+/** A place, quotes or brackets that close after it, then a Korean particle (V162-L7). */
+const PARTICLE =
+  /\}["'”’」』)\]]*(?:은|는|이|가|을|를|과|와|로|으로|의|에|에서|에게|에는|에서는|도|만|까지|부터|보다|처럼|이나|나|이라|라|이라는|라는|으로는|로는|와의|과의|까지는|에도)(?![가-힣(])/u;
+
+describe('V162-A02 (3) the catalogues', () => {
+  const keys = Object.keys(EN_MESSAGES) as MessageKey[];
+
+  it('hold the same keys, frozen', () => {
+    expect(Object.keys(KO_MESSAGES)).toEqual(keys);
+    for (const part of [EN_MESSAGES, KO_MESSAGES, LOCALES])
+      expect(Object.isFrozen(part)).toBe(true);
+    expect(LOCALES).toEqual(['en', 'ko']);
+  });
+
+  it('are in Korean, with the places of the English and no particle after one', () => {
+    for (const key of keys) {
+      const korean = KO_MESSAGES[key];
+      expect(korean.trim(), key).not.toBe('');
+      expect(placesOf(korean), key).toEqual(placesOf(EN_MESSAGES[key]));
+      expect(latinWords(korean.replace(/\{\w+\}/gu, '')), key).toEqual([]);
+      if (korean !== EN_MESSAGES[key]) expect(korean, key).toMatch(/[가-힣]/u);
+      expect(korean, key).not.toMatch(PARTICLE);
+    }
+  });
+
+  it('have a pair for a number', () => {
+    for (const key of keys) {
+      const [, stem, end] = /^(.*)\.(one|other)$/u.exec(key) ?? [];
+      if (stem !== undefined) expect(keys).toContain(`${stem}.${end === 'one' ? 'other' : 'one'}`);
+    }
+  });
+
+  it('finds a particle', () => {
+    for (const bad of ['{name}을 지웁니다', '“{name}”은', '{a}로', '{name}이라는 이름'])
+      expect(bad).toMatch(PARTICLE);
+    for (const good of ['{name}을(를)', '{count}개', '{format} 형식으로', '{a}이름']) {
+      expect(good).not.toMatch(PARTICLE);
+    }
+  });
+});
+
+describe('V162-L1, L2 the words in use', () => {
+  it('fills the places that have a value', () => {
+    expect(formatMessage('{a} and {b}, {a}', { a: 1, b: '{a}' })).toBe('1 and {a}, 1');
+    expect(formatMessage('{a} {toString}', { b: 1 })).toBe('{a} {toString}');
+    expect(formatMessage('{a}')).toBe('{a}');
+  });
+
+  let seen: Translate[] = [];
+  const Probe = () => {
+    seen.push(useMessages());
+    return null;
+  };
+  const words = (...levels: UiLocaleProviderProps[]) => {
+    seen = [];
+    renderToString(
+      levels.reduceRight<ReactNode>(
+        (children, props) => createElement(UiLocaleProvider, props, children),
+        createElement(Probe),
+      ),
+    );
+    return seen[0]!;
+  };
+
+  it('are English without a provider, else those of the language with the host words over them', () => {
+    expect(words()('tool.select')).toBe('Select');
+    expect(words({})).toBe(words());
+    expect(words({ locale: 'en' })).toBe(words());
+    expect(words({ locale: 'ko' })('tool.select')).toBe('선택');
+    const own = words({ locale: 'ko', messages: { 'tool.select': 'Wahl' } });
+    expect(own('tool.select')).toBe('Wahl');
+    expect(own('tool.scale')).toBe('크기 조절');
+    expect(own('import.done.other', { count: 3 })).toBe('파일 3개를 가져왔습니다');
+    // The inner of two stands alone.
+    expect(words({ locale: 'ko' }, {})('tool.select')).toBe('Select');
+  });
+
+  it('ignore what is no message, and a language the package has not', () => {
+    const odd = { 'tool.nope': 'x', toString: 'y', 'tool.scale': undefined };
+    expect(words({ messages: odd as unknown as Partial<Messages> })).toBe(words());
+    expect(words({ locale: 'fr' as never })).toBe(words());
+    expect(words({ locale: 'toString' as never })).toBe(words());
+    // A key of an older version, in a host without types.
+    expect(words()('tool.nope' as never)).toBe('tool.nope');
+  });
+
+  it('give the toolbar its Korean names with the shortcuts', () => {
+    const editor = editorOn(base());
+    const keymap = editor.query({ type: 'keymap' });
+    expect(toolTitle('rectangle', keymap, KO_MESSAGES)).toBe('사각형 (R)');
+    expect(toolTitle('acme.pin', keymap, KO_MESSAGES)).toBe('acme.pin');
+    expect(actionTitle('group', keymap, KO_MESSAGES)).toBe('그룹 만들기 (Ctrl+G)');
+    const html = drawn(editor, createElement(EditorToolbar), KO_MESSAGES);
+    expect(html).toContain('aria-label="사각형 (R)"');
+    expect(html).toContain('data-testid="tool-rectangle"');
+  });
+});
+
+describe('V162-L5 a command is found by its keywords', () => {
+  const entry = (id: string, label: string, group: string, keywords?: string[]): CommandEntry => ({
+    ...{ id, label, group, shortcut: null, disabled: false, run: () => null },
+    ...(keywords === undefined ? {} : { keywords }),
+  });
+  const entries = [
+    entry('a', '새 파일', '파일', ['New file', 'File']),
+    entry('b', '파일 열기', '파일', ['Open file', 'File']),
+    entry('c', 'Renew', 'Other'),
+    entry('d', 'Plain', 'New things'),
+  ];
+  const found = (query: string) => searchCommands(entries, query).map(({ id }) => id);
+
+  it('after every match by the words shown', () => {
+    expect(found('new')).toEqual(['c', 'd', 'a']);
+    expect(found('NEW FILE')).toEqual(['a']);
+    expect(found('파일')).toEqual(['b', 'a']);
+    // Among themselves in the order of a match by name; words can stand in several names.
+    expect(found('file')).toEqual(['a', 'b']);
+    expect(found('열기 open')).toEqual(['b']);
+    expect(found('nothing')).toEqual([]);
+  });
+});

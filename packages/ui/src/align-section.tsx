@@ -12,6 +12,7 @@ import { FieldOwner, TextField } from './fields.js';
 import { Icon } from './icons.js';
 import { usePanelCommands } from './label-drag.js';
 import { NUMBERS } from './number-input.js';
+import { useMessageTable } from './locale.js';
 import { refusalText } from './property-model.js';
 
 // V-42 contract, section 2: the property panel's Align section, with V-151's second line.
@@ -155,6 +156,7 @@ function ActionButton({
 export function AlignSection() {
   const execute = usePanelCommands();
   const selection = useSelection();
+  const messages = useMessageTable();
   const document = useEditorSelector((snapshot) => snapshot.document);
   const keymap = useEditorSelector((snapshot) => snapshot.keymap);
   // A refusal lasts until the selection changes (V42-U4): cleared during render, React's
@@ -166,7 +168,7 @@ export function AlignSection() {
   const { align, distribute, tidy } = alignButtons(document, selection, keymap);
   const run: Run = (command) => {
     const result = execute(command);
-    setRefusal({ selection: key, text: refusalText(result) });
+    setRefusal({ selection: key, text: refusalText(result, messages) });
     return result.ok;
   };
   const button = (entry: AlignButton) => (

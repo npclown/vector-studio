@@ -34,7 +34,7 @@ export const ASIDE_BASIS = 300;
  * canvas origin and the layer tree's window stay (M8-N3): 21 px buttons and 37 px rows.
  */
 export const M8_LIST_CSS = `
-[data-testid='pages'] ~ button, [role='toolbar'][aria-label='arrange'] button { min-height: 21px; padding-block: 0; }
+[data-testid='pages'] ~ button, [role='toolbar'].vs-arrange button { min-height: 21px; padding-block: 0; }
 [data-testid='layers'] li { min-height: 37px; }
 `;
 

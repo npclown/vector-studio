@@ -105,3 +105,5 @@ The baseline limit of A08's comparison is 1.5 px, since the browser rounds line 
 NOT RUN: headed Chrome and Edge.
 
 Independent code review at c2163f39: READY WITH FOLLOW-UPS, applied (contract, section 12). After the fixes, headless: `test:v161-text` 9 (1 skipped), `test:m8-next-host` 18, `test:v92-number-fields` 10, `test:v70-text-formatting` 6, `test:v115-text-case-spacing` 4 and `test:v152-spacing-units` 6 passed; the unit files of V-161, V-92, V-146, V-152 and the M8 property panel, 347 passed; `build` passed. The fixes were not reviewed again.
+
+The branch then joined main 0f0d9344 (V-162 L1). Only the unit button of the spacing field needed merging by hand (its words now come from the catalogues); U3 adds no word. After it, headless: `test:v161-text` 9 (1 skipped), `test:v152-spacing-units` 6, `test:v162-theme` 28 and `test:m8-next-host` 18 passed; the unit files of V-161, V-162, V-92, V-146, V-152 and M8, 569 passed; `format:check`, `lint`, `typecheck` and `build` passed.

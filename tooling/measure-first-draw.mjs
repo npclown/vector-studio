@@ -52,6 +52,14 @@ if (against !== '' && (stored !== '' || edit || thenEmpty)) {
   throw new Error('--against opens empty documents alone.');
 }
 
+/** `address` with the look fixed (V162-S2), whatever the PC's language and theme are. */
+function inEnglish(address) {
+  const fixed = new URL(address);
+  fixed.searchParams.set('lang', 'en');
+  fixed.searchParams.set('theme', 'light');
+  return fixed.href;
+}
+
 /** Runs in the page before its scripts. */
 function instrument() {
   const log = { adapter: [], device: [], configure: [], pipelines: [], modules: 0, submit: null };
@@ -118,7 +126,7 @@ async function store(context) {
   await page.addInitScript(() =>
     Object.defineProperty(Object.getPrototypeOf(navigator), 'gpu', { value: undefined }),
   );
-  await page.goto(url);
+  await page.goto(inEnglish(url));
   await storeDocument(page, stored);
   await page.close();
 }
@@ -152,7 +160,7 @@ async function addShadow(page) {
 async function open(context, address = url) {
   const page = await context.newPage();
   await page.addInitScript(instrument);
-  await page.goto(address);
+  await page.goto(inEnglish(address));
   await page.waitForFunction(() => globalThis.__firstDraw.drawn !== undefined, undefined, {
     timeout: 120_000,
   });

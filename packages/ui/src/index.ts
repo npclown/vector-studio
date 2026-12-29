@@ -452,3 +452,15 @@ export {
   type ThemeToken,
   type ThemeValues,
 } from './themes.js';
+
+// V-162 (Korean screens): the words of the components in English and Korean, and what sets them.
+export { LOCALES, UiLocaleProvider, useMessages } from './locale.js';
+export type { Locale, UiLocaleProviderProps } from './locale.js';
+export {
+  EN_MESSAGES,
+  KO_MESSAGES,
+  formatMessage,
+  type MessageKey,
+  type Messages,
+  type Translate,
+} from './messages.js';

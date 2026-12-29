@@ -2,6 +2,7 @@ import { useEditor, type Editor } from '@vector-studio/react';
 import { useSyncExternalStore } from 'react';
 import { textEditButton } from './color-controls.js';
 import { TextField } from './fields.js';
+import { useMessages } from './locale.js';
 import {
   namedUnit,
   readSpacing,
@@ -42,9 +43,6 @@ function storeOf(editor: Editor): UnitStore {
   }
   return store;
 }
-
-const CAPTIONS = { letterSpacing: 'Letter spacing', lineHeight: 'Line height' } as const;
-const UNIT_NAMES = { '%': 'percent', px: 'px' } as const;
 
 const UNIT_BUTTON = {
   flex: 'none',
@@ -90,16 +88,18 @@ export function SpacingField({
   /** Writes a value that is within the model's limits. */
   commit: (stored: number) => boolean;
 }) {
+  const t = useMessages();
   const store = storeOf(useEditor());
   const units = useSyncExternalStore(store.subscribe, store.get, store.get);
   const unit = size === null ? '%' : units[kind];
   const other = unit === '%' ? 'px' : '%';
+  const unitName = (of: SpacingUnit) => (of === '%' ? t('spacing.percent') : of);
   const spacing: Spacing = { kind, stored, unit, size };
   return (
     <TextField
       identity={identity}
       label={label}
-      caption={CAPTIONS[kind]}
+      caption={t(`spacing.${kind}`)}
       {...(width === undefined ? {} : { width })}
       number={spacingRule(spacing)}
       value={spacingText(spacing)}
@@ -122,8 +122,12 @@ export function SpacingField({
         <button
           type="button"
           {...(onLeaveTextEdit === undefined ? {} : textEditButton(onLeaveTextEdit))}
-          aria-label={`${label} unit: ${UNIT_NAMES[unit]}`}
-          title={size === null ? 'The text has several font sizes' : `Show in ${UNIT_NAMES[other]}`}
+          aria-label={t('spacing.unitButton', { field: label, unit: unitName(unit) })}
+          title={
+            size === null
+              ? t('spacing.severalSizes')
+              : t('spacing.showIn', { unit: unitName(other) })
+          }
           // Not `disabled`: a press on such a button would take the focus from a text being edited.
           aria-disabled={size === null ? true : undefined}
           style={size === null ? DISABLED_UNIT : UNIT_BUTTON}

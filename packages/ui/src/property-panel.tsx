@@ -100,6 +100,7 @@ import { AlignSection } from './align-section.js';
 import { lockedInTree } from './layer-command-model.js';
 import { FLIP_NOTE, flipActions, keepsDirection } from './flip-model.js';
 import { Icon } from './icons.js';
+import { useMessageTable } from './locale.js';
 import { pathActions, SIMPLIFY_NOTE } from './path-model.js';
 import { CanvasSection } from './canvas-panel.js';
 import { ColorWell, textEditButton } from './color-controls.js';
@@ -2418,6 +2419,7 @@ function Sections({ appearance }: { appearance?: Appearance }) {
   const page = useActivePage();
   const focus = useInstanceFocus();
   // A refusal shows only while the selection it was made on stays selected.
+  const messages = useMessageTable();
   const [refusal, setRefusal] = useState({ selection: '', text: '' });
   const nodes = selectedNodes(document, selection);
   const key = useMemo(() => JSON.stringify(selection), [selection]);
@@ -2457,12 +2459,12 @@ function Sections({ appearance }: { appearance?: Appearance }) {
   const status = refusal.selection === key ? refusal.text : '';
   const run: Run = (command) => {
     const result = execute(command);
-    setStatus(refusalText(result));
+    setStatus(refusalText(result, messages));
     return result.ok;
   };
   const bindRun: BindRun = (command) => {
     const result = execute(command);
-    setStatus(refusalText(result));
+    setStatus(refusalText(result, messages));
     return result.ok ? { ok: true, ids: result.ids } : { ok: false, ids: [] };
   };
   // V-34 section 6: the children auto layout places take no constraints.
@@ -2480,7 +2482,7 @@ function Sections({ appearance }: { appearance?: Appearance }) {
   const tables = tablesOfDocument(document, nodes[0]);
   const binder: Binder = { tables, run: bindRun };
   const runAction = (action: PropertyAction) =>
-    setStatus(refusalText(runPropertyAction(execute, action)));
+    setStatus(refusalText(runPropertyAction(execute, action), messages));
   const parts = appearance?.parts;
   // V146-O3: after its part, and only for the selection it was made on.
   const errorOf = (part: AppearancePart) =>

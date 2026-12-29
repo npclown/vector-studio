@@ -6,6 +6,7 @@ import {
 } from '@vector-studio/react';
 import { useMemo, useState } from 'react';
 import { componentRows, insertComponentCommand } from './component-model.js';
+import { useMessageTable } from './locale.js';
 import { refusalText } from './property-model.js';
 
 /**
@@ -17,6 +18,7 @@ import { refusalText } from './property-model.js';
 export function ComponentList() {
   const editor = useEditor();
   const execute = useEditorCommands();
+  const messages = useMessageTable();
   const document = useEditorSelector((snapshot) => snapshot.document);
   const active = useActivePage();
   const rows = useMemo(() => componentRows(document, active), [document, active]);
@@ -38,7 +40,7 @@ export function ComponentList() {
                   insertComponentCommand(document, row.id, editor.getSnapshot()),
                 );
                 if (result.ok) execute({ type: 'setSelection', ids: result.ids });
-                setStatus(refusalText(result));
+                setStatus(refusalText(result, messages));
               }}
             >
               {row.label}

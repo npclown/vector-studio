@@ -12,6 +12,7 @@ import {
 } from '@vector-studio/react';
 import { useState, type ReactNode } from 'react';
 import { componentNotice } from './component-model.js';
+import { useMessageTable, useMessages } from './locale.js';
 import {
   editActions,
   runAction,
@@ -40,13 +41,15 @@ const selectedTypes = (snapshot: EditorSnapshot): readonly string[] =>
 const sameTypes = (a: readonly string[], b: readonly string[]): boolean =>
   a.length === b.length && a.every((type, index) => type === b[index]);
 
+type Refused = Extract<CommandResult, { ok: false }>;
+
 /** Shows the code of the row's last refused command until its next command succeeds. */
 function useRefusal(): [string | null, (result: CommandResult | null) => void] {
-  const [refusal, setRefusal] = useState<string | null>(null);
+  const messages = useMessageTable();
+  const [refused, setRefused] = useState<Refused | null>(null);
   return [
-    refusal,
-    (result) =>
-      setRefusal(result !== null && !result.ok ? (componentNotice(result) ?? result.code) : null),
+    refused === null ? null : (componentNotice(refused, messages) ?? refused.code),
+    (result) => setRefused(result === null || result.ok ? null : result),
   ];
 }
 
@@ -88,9 +91,11 @@ export function ToolbarPrimaryRow({ children }: ToolbarRowProps) {
   const pathOverlay = useEditorQuery(PATH_OVERLAY);
   const extensions = useEditorQuery(EXTENSIONS);
   const [refusal, show] = useRefusal();
+  const t = useMessages();
+  const messages = useMessageTable();
   return (
-    <div role="toolbar" aria-label="tools" style={ROW_1}>
-      {toolButtons(rowTools(extensions), tool).map((button) => (
+    <div role="toolbar" aria-label={t('toolbar.tools')} style={ROW_1}>
+      {toolButtons(rowTools(extensions), tool, messages).map((button) => (
         <button
           key={button.testId}
           type="button"
@@ -102,7 +107,7 @@ export function ToolbarPrimaryRow({ children }: ToolbarRowProps) {
         </button>
       ))}
       <Actions
-        buttons={editActions({ selection, history, first, pathOverlay })}
+        buttons={editActions({ selection, history, first, pathOverlay }, messages)}
         onRun={(button) => show(runAction(execute, button))}
       />
       {children}
@@ -127,17 +132,19 @@ export function ToolbarSecondaryRow({ children }: ToolbarRowProps) {
   const selection = useSelection();
   const types = useEditorSelector(selectedTypes, sameTypes);
   const [refusal, show] = useRefusal();
+  const t = useMessages();
+  const messages = useMessageTable();
   const onRun = (button: ActionButton) => show(runAction(execute, button));
   return (
-    <div role="toolbar" aria-label="view and components" style={GROUP}>
-      <span role="group" aria-label="zoom" style={GROUP}>
-        <Actions buttons={zoomActions(selection.length)} onRun={onRun} />
+    <div role="toolbar" aria-label={t('toolbar.viewAndComponents')} style={GROUP}>
+      <span role="group" aria-label={t('toolbar.zoom')} style={GROUP}>
+        <Actions buttons={zoomActions(selection.length, messages)} onRun={onRun} />
         <output data-testid="zoom" data-zoom={zoom} style={{ alignSelf: 'center' }}>
           {zoomLabel(zoom)}
         </output>
       </span>
-      <span role="group" aria-label="components" style={GROUP}>
-        <Actions buttons={symbolActions(selection, types)} onRun={onRun} />
+      <span role="group" aria-label={t('toolbar.components')} style={GROUP}>
+        <Actions buttons={symbolActions(selection, types, messages)} onRun={onRun} />
       </span>
       {children}
       {refusal === null ? null : (

@@ -8,6 +8,7 @@ import type {
   NodeV8,
 } from '@vector-studio/react';
 import { shortcutFor } from './editor-toolbar-model.js';
+import { EN_MESSAGES, type MessageKey, type Messages } from './messages.js';
 
 // The boolean actions of the toolbar, the menus and the property panel (E41 contract, section 6,
 // and V-129 contract, section 10): make a boolean of the selected shapes, change the operation of
@@ -124,16 +125,18 @@ export function booleanSign(state: BooleanState | undefined): string | null {
   return state === undefined || state === 'ok' ? null : SIGNS[state];
 }
 
-const NOTICES: Readonly<Record<string, string>> = {
-  'editor.boolean-unsupported':
-    'Boolean needs two or more visible shapes (rectangle, ellipse, path, star, boolean) with the same parent, none of them a mask',
-  'editor.boolean-empty': 'The boolean result is empty, so nothing changed',
-  'editor.boolean-too-large':
-    'Too complex for a boolean (over 4,096 segments or 16,384 intersections)',
-  'editor.boolean-failed': 'The boolean operation failed, so nothing changed',
+const NOTICES: Readonly<Record<string, MessageKey>> = {
+  'editor.boolean-unsupported': 'refusal.booleanUnsupported',
+  'editor.boolean-empty': 'refusal.booleanEmpty',
+  'editor.boolean-too-large': 'refusal.booleanTooLarge',
+  'editor.boolean-failed': 'refusal.booleanFailed',
 };
 
 /** The notice for a refused boolean, or null for any other result. */
-export function booleanNotice(result: CommandResult | null): string | null {
-  return result === null || result.ok ? null : (NOTICES[result.code] ?? null);
+export function booleanNotice(
+  result: CommandResult | null,
+  messages: Messages = EN_MESSAGES,
+): string | null {
+  const key = result === null || result.ok ? undefined : NOTICES[result.code];
+  return key === undefined ? null : messages[key];
 }
