@@ -5,6 +5,7 @@ import {
   listDocumentKeys,
   openDocumentStore,
   type DocumentStore,
+  type TakenVersions,
 } from '@vector-studio/persistence-idb';
 import {
   attachPersistence,
@@ -13,6 +14,7 @@ import {
   NEWER_FILE_STATUS,
   newerFileText,
   PERSIST_DATABASE_NAME,
+  withVersions,
   type OpenedStore,
   type PersistenceCode,
   type PersistenceOptions,
@@ -21,14 +23,19 @@ import {
 } from './m5-persistence';
 import { BLANK_ENVELOPE, isBlankDocument, ORIGIN_CAMERA } from './v51-new-document';
 import type { Camera, FileRecord, FileRecords } from './v66-file-records';
+import { createFileVersions, type FileVersions, type StorageRoom } from './v158-versions';
 
 // V-66 contract (docs/plans/viz-v66-stored-files-contract.md): several files in one browser, each
 // an entry of the page's database under its own key, with one persistence session at a time on the
 // file on screen. Free of React and the DOM; the section and its dialog are in v66-files.tsx.
 
+export { versionFailureText } from './v158-versions';
+
 export const UNTITLED = 'Untitled';
 export const MAX_NAME_LENGTH = 100;
 const VIEW_DELAY_MS = 200;
+/** V158-H8: the most UTF-16 code units of versions held in memory for Undo, 64 Mi. */
+const MAX_TAKEN_UNITS = 64 * 1024 * 1024;
 
 export type StoredFile = Readonly<{
   key: string;
@@ -40,9 +47,21 @@ export type StoredFile = Readonly<{
   stored: boolean;
 }>;
 
-type Failure = Readonly<{
+export type Failure = Readonly<{
   ok: false;
-  code: PersistenceCode | 'file.busy' | 'file.missing' | 'file.current' | 'file.name-not-saved';
+  code:
+    | PersistenceCode
+    | 'file.busy'
+    | 'file.missing'
+    | 'file.current'
+    | 'file.name-not-saved'
+    // V158-H8: the path is the store's code.
+    | 'file.versions-unlisted'
+    | 'file.versions-not-back'
+    | 'version.not-saving'
+    | 'version.blank'
+    | 'version.press'
+    | 'version.changed';
   path: string;
   /** V121-H2: the name of the stored file a newer-version code is about. */
   name?: string;
@@ -56,7 +75,9 @@ export type FileList = Readonly<{ ok: true; files: readonly StoredFile[] }> | Fa
 export type Removal =
   | Readonly<{
       ok: true;
-      /** Whether the delete can be undone: the entry could be read (V76-H3). */
+      /** V158-H8: how many versions are deleted with the file. */
+      versions: number;
+      /** Whether it can be undone: the entry could be read and the versions fit in memory. */
       undoable: boolean;
       confirm(): Promise<Removed>;
       cancel(): void;
@@ -74,6 +95,8 @@ export type StoredFiles = PersistenceSession &
     openText(text: string, fileName: string, leaving?: DocumentV8): Promise<LeaveResult>;
     rename(key: string, name: string): FileResult;
     askRemoval(key: string): Promise<Removal>;
+    /** V-158: the named versions of the file on screen. */
+    versions: FileVersions;
   }>;
 
 export type StoredFilesOptions = Pick<
@@ -84,6 +107,10 @@ export type StoredFilesOptions = Pick<
   /** The name of the file on screen, whenever it changes. */
   onName?: (name: string) => void;
   now?: () => number;
+  /** The id of a new version; random by default. */
+  newId?: () => string;
+  /** V158-H10; the browser's own estimate by default. */
+  estimate?: () => Promise<StorageRoom> | undefined;
 };
 
 const fail = (code: Failure['code'], path = '', name?: string): Failure => ({
@@ -109,7 +136,24 @@ export const failureText = (failure: Failed): string =>
         ? 'The browser did not store the name.'
         : failure.code === 'persistence.conflict'
           ? 'Another tab has saved this file since. It was not deleted.'
-          : `That did not work: ${failure.code} ${failure.path}`.trimEnd();
+          : failure.code === 'persistence.versions-changed'
+            ? "Another tab changed this file's versions. It was not deleted."
+            : failure.code === 'persistence.version-newer'
+              ? `“${failure.name ?? UNTITLED}” has a version saved by a newer version of Vector Studio, so it is kept.`
+              : failure.code === 'file.versions-unlisted'
+                ? `The versions of this file cannot be read, so it was not deleted: ${failure.path}`
+                : failure.code === 'file.versions-not-back'
+                  ? `The file is back without its versions: ${failure.path}`
+                  : `That did not work: ${failure.code} ${failure.path}`.trimEnd();
+
+/** V66-H4, V158-H8: the question before the file `name` is deleted. */
+export function removalQuestion(
+  name: string,
+  { versions, undoable }: Pick<Extract<Removal, { ok: true }>, 'versions' | 'undoable'>,
+): string {
+  const own = versions === 0 ? '' : ` and its ${versions} version${versions === 1 ? '' : 's'}`;
+  return `Delete “${name}”${own}?${undoable ? '' : ' This cannot be undone.'}`;
+}
 
 /** The file status after a change of file: empty or `opened`, the M5 `error code path`, or V-121's sentence. */
 export const fileStatusText = (
@@ -123,9 +167,9 @@ export const fileStatusText = (
       : `error ${result.code} ${result.path}`.trimEnd();
 
 /** Random, so that two tabs never pick the same key; `randomUUID` needs a secure context. */
-function randomKey(): string {
+function randomId(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return `file-${Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 /** `name`, or `name 2` and so on when that is taken. */
@@ -194,7 +238,7 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
   let disposed = false;
   /** The page load has settled on a file and restored it, or failed to. */
   let settled = false;
-  /** A change of file is running. */
+  /** A change of file or a request about versions is running (V158-H11). */
   let changing = false;
   /** The editor is being given another file's document and camera. */
   let loading = false;
@@ -340,30 +384,39 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
     return { ok: true };
   };
 
-  /** V66-H5: one change at a time, from the target's read to its display. */
-  const change = async (
-    prepare: () => Promise<Target | Failure>,
-    leaving: DocumentV8 | undefined,
-  ): Promise<LeaveResult> => {
+  /** V158-H11: runs one request, or answers `file.busy` while another runs. */
+  const exclusive = async <T>(run: () => Promise<T>): Promise<T | Failure> => {
     if (disposed || !settled || changing) return fail('file.busy');
     changing = true;
-    let target: Target | null = null;
-    let used = false;
     try {
-      const prepared = await prepare();
-      if ('ok' in prepared) return prepared;
-      target = prepared;
-      if (!disposed) await session?.flush();
-      if (disposed) return fail('file.busy');
-      if (!mayLeave(leaving)) return { ok: false, code: 'file.unsaved', document: shown() };
-      const result = show(target);
-      used = result.ok;
-      return result;
+      return await run();
     } finally {
       changing = false;
-      if (target !== null && !used) closeStore(target.opened);
     }
   };
+
+  /** V66-H5: one change at a time, from the target's read to its display. */
+  const change = (
+    prepare: () => Promise<Target | Failure>,
+    leaving: DocumentV8 | undefined,
+  ): Promise<LeaveResult> =>
+    exclusive(async () => {
+      let target: Target | null = null;
+      let used = false;
+      try {
+        const prepared = await prepare();
+        if ('ok' in prepared) return prepared;
+        target = prepared;
+        if (!disposed) await session?.flush();
+        if (disposed) return fail('file.busy');
+        if (!mayLeave(leaving)) return { ok: false, code: 'file.unsaved', document: shown() };
+        const result = show(target);
+        used = result.ok;
+        return result;
+      } finally {
+        if (target !== null && !used) closeStore(target.opened);
+      }
+    });
 
   const list = async (): Promise<FileList> => {
     const listed = await listDocumentKeys(place);
@@ -384,7 +437,7 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
   };
 
   /** V76-H3: stores a deleted file again, unless another tab has done so. */
-  const putBack = async (
+  const putEntryBack = async (
     at: string,
     envelope: PersistenceEnvelope,
     record: FileRecord,
@@ -400,16 +453,58 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
     return records.update(at, record) ? { ok: true } : fail('file.name-not-saved');
   };
 
+  /** V76-H3 and V158-H8: the file, then its versions beside whatever entry is there. */
+  const putBack = async (
+    at: string,
+    envelope: PersistenceEnvelope,
+    record: FileRecord,
+    taken: TakenVersions,
+  ): Promise<FileResult> => {
+    const entry = await putEntryBack(at, envelope, record);
+    const stored =
+      entry.ok ||
+      entry.code === 'file.name-not-saved' ||
+      entry.code === 'persistence.conflict' ||
+      isNewerCode(entry.code);
+    if (!stored || taken.length === 0) return entry;
+    const back = await withVersions({ ...place, key: at }, (store) => store.putBack(taken));
+    return back.ok ? entry : fail('file.versions-not-back', back.code);
+  };
+
   const fresh = async (envelope: PersistenceEnvelope, wanted: string): Promise<Target> => {
-    const at = randomKey();
+    const at = `file-${randomId()}`;
     const [opened, listed] = await Promise.all([openStore(at), list()]);
     const names = new Set(listed.ok ? listed.files.map((file) => file.name) : [name]);
     const free = freeName(cleanName(wanted) || UNTITLED, names);
     return { key: at, name: free, envelope, camera: ORIGIN_CAMERA, opened, fresh: true };
   };
 
+  const versions = createFileVersions(editor, {
+    place,
+    file: () => ({ key, name }),
+    session: () => session,
+    disposed: () => disposed,
+    pressed: () => options.pressed?.() ?? false,
+    exclusive,
+    openNew: (read, wanted, leaving) =>
+      change(async () => {
+        const result = await read();
+        return result.ok ? fresh(result.envelope, wanted) : result;
+      }, leaving),
+    recordPage: () => {
+      // The first save of a document that was not restored writes the whole view instead.
+      if (stored) records.update(key, { page: editor.getSnapshot().activePage });
+    },
+    cleanName,
+    downloadName,
+    now,
+    newId: options.newId ?? randomId,
+    estimate: options.estimate ?? (() => globalThis.navigator?.storage?.estimate()),
+  });
+
   return {
     ready,
+    versions,
     status: () => session?.status() ?? { state: 'restoring' },
     attached: () => session?.attached() ?? false,
     flush: () => {
@@ -494,20 +589,35 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
         store.close();
         return fail(read.code, read.path, named());
       }
-      const envelope = read.ok ? read.envelope : null;
+      const listed = await withVersions({ ...place, key: at }, (each) => each.list());
+      const newer = listed.ok && listed.versions.some(({ state }) => state === 'newer');
+      if (!listed.ok || newer) {
+        store.close();
+        return listed.ok
+          ? fail('persistence.version-newer', '', named())
+          : fail('file.versions-unlisted', listed.code);
+      }
+      const ids = listed.versions.map(({ id }) => id);
+      const units = listed.versions.reduce((sum, { bytes }) => sum + bytes, 0);
+      const envelope = read.ok && units <= MAX_TAKEN_UNITS ? read.envelope : null;
       const confirm = async (): Promise<Removed> => {
         if (at === key) return fail('file.current');
-        const cleared = await store.clear();
+        const cleared = await store.clear({ versions: envelope === null ? 'drop' : 'take', ids });
         store.close();
-        // A newer tab saved the file since the question (V121-F5): it is kept.
+        // Another tab saved the file or changed its versions since the question: all is kept.
         if (!cleared.ok) return fail(cleared.code, cleared.path, named());
         const record = records.get(at);
         records.remove(at);
-        return { ok: true, undo: envelope === null ? null : () => putBack(at, envelope, record) };
+        const taken = cleared.taken ?? [];
+        return {
+          ok: true,
+          undo: envelope === null ? null : () => putBack(at, envelope, record, taken),
+        };
       };
       let confirmed: Promise<Removed> | undefined;
       return {
         ok: true,
+        versions: ids.length,
         undoable: envelope !== null,
         // Once: a second press would find the record gone and undo without the name.
         confirm: () => (confirmed ??= confirm()),

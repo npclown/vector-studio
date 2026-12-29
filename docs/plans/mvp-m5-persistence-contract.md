@@ -115,6 +115,8 @@ Document content (the envelope's document) and the last open page. After a resto
 
 *V-121 amendment (2026-12-25, [V-121 contract](viz-v121-newer-documents-contract.md)):* an entry with a newer-version code is never offered for "Discard stored document" and is never written over or cleared (V121-F5, H1, H4).
 
+*V-158 amendment (2026-12-29, [V-158 contract](viz-v158-named-versions-contract.md), H9):* for a file with named versions "Discard stored document" writes the document on screen over the entry instead of `clear`, then autosave attaches; the bench is excepted.
+
 `restoreEnvelope(editor, text)` in next-host (shared by the IndexedDB restore and "Open file") and the IndexedDB restore stop at the first failure, in this order:
 
 1. `persistence.unavailable`, then `persistence.read-failed` (IndexedDB restore only);

@@ -9,12 +9,16 @@ import {
 import {
   createAutosave,
   openDocumentStore,
+  openVersionStore,
   type Autosave,
   type AutosaveTimers,
   type DocumentStore,
   type OpenResult,
   type PersistenceErrorCode,
   type ReadResult,
+  type StoreFailure,
+  type VersionStore,
+  type VersionStoreOptions,
   type WriteResult,
 } from '@vector-studio/persistence-idb';
 import { studioLayout } from './v25-layout';
@@ -102,6 +106,20 @@ export function restoreEnvelope(editor: Editor, text: string): RestoreResult {
   const parsed = parseEnvelope(text);
   if (!parsed.ok) return { ok: false, code: parsed.code, path: parsed.path };
   return loadEnvelope(editor, parsed.envelope);
+}
+
+/** V158-P1: runs `use` on the named versions of a file, on a connection for this request. */
+export async function withVersions<T>(
+  file: VersionStoreOptions,
+  use: (store: VersionStore) => Promise<T>,
+): Promise<T | StoreFailure> {
+  const opened = await openVersionStore(file);
+  if (!opened.ok) return opened;
+  try {
+    return await use(opened.versions);
+  } finally {
+    opened.versions.close();
+  }
 }
 
 /** Where a persistence failure happened; only a failed restore or discard offers "Discard". */
@@ -251,7 +269,10 @@ export type PersistenceSession = Readonly<{
   unsaved(): boolean;
   /** V43-H3 "Save this version": writes this document over the entry. Only after a conflict. */
   overwrite(): Promise<void>;
-  /** "Discard stored document": `clear`, then autosave attaches. Only after a failed restore. */
+  /**
+   * "Discard stored document": `clear`, or with named versions a write of this document over the
+   * entry (V158-H9); then autosave attaches. Only after a failed restore.
+   */
   discard(): Promise<void>;
   /** E26-U6a: the press ended; starts a write the press held, if any. No-op otherwise. */
   release(): void;
@@ -325,8 +346,8 @@ export function attachPersistence(
     } else failed('write', result);
   };
 
-  /** Creates the autosave and subscribes; with no record, saves edits made during the read. */
-  const attach = (target: DocumentStore, empty: boolean): void => {
+  /** Creates the autosave and subscribes; `unsaved` saves what is on screen now. */
+  const attach = (target: DocumentStore, unsaved: boolean): void => {
     const scheduler = createAutosave({
       store: target,
       envelope: () => {
@@ -344,8 +365,10 @@ export function attachPersistence(
     unsubscribe = editor.subscribe((event) => {
       if (schedulesWrite(event)) scheduler.schedule();
     });
-    if (empty && editor.query({ type: 'document' }) !== baseDocument) scheduler.schedule();
+    if (unsaved) scheduler.schedule();
   };
+  /** With no entry: whether edits were made since the page loaded, or before the discard. */
+  const edited = (): boolean => editor.query({ type: 'document' }) !== baseDocument;
 
   /** The entry could not be read, or there is none. */
   const settleWithout = (target: DocumentStore, read: ReadResult): void => {
@@ -354,7 +377,7 @@ export function attachPersistence(
       return;
     }
     report({ state: 'empty' });
-    attach(target, true);
+    attach(target, edited());
   };
 
   /** V66-H5: the caller has done the open, the read and the load. */
@@ -373,14 +396,48 @@ export function attachPersistence(
     attach(store, false);
   };
 
+  const place = {
+    ...(options.indexedDB === undefined ? {} : { indexedDB: options.indexedDB }),
+    databaseName: options.databaseName ?? PERSIST_DATABASE_NAME,
+    ...(options.key === undefined ? {} : { key: options.key }),
+  };
+  const detectConflicts = options.detectConflicts ?? true;
+
+  /** V158-H9: whether the file has named versions; true also when they cannot be listed. */
+  const hasVersions = async (): Promise<boolean> => {
+    const listed = await withVersions(place, (store) => store.list());
+    return !listed.ok || listed.versions.length > 0;
+  };
+
+  /**
+   * "Discard stored document" on the entry of `target`. V158-H9: a file with versions keeps an
+   * entry, the document on screen, since without one its versions could not be reached. Answers
+   * the envelope written, or null for a cleared entry. Once the session is disposed `target` is
+   * closed, so nothing of a file shown later goes over this entry.
+   */
+  const discardEntry = async (
+    target: DocumentStore,
+  ): Promise<Readonly<{ ok: true; written: PersistenceEnvelope | null }> | StoreFailure> => {
+    // The bench has no versions and keeps the measured M5 path.
+    if (!detectConflicts || !(await hasVersions())) {
+      const cleared = await target.clear(
+        detectConflicts ? { versions: 'drop', ids: [] } : undefined,
+      );
+      if (cleared.ok) return { ok: true, written: null };
+      // Another tab has added a version since the listing.
+      const added =
+        cleared.code === 'persistence.versions-changed' ||
+        cleared.code === 'persistence.version-newer';
+      if (!added) return cleared;
+    }
+    const envelope = persistenceEnvelope(editor);
+    const written = await target.write(envelope);
+    return written.ok ? { ok: true, written: envelope } : written;
+  };
+
   const start = async (): Promise<void> => {
     report({ state: 'restoring' });
-    const opened = await openDocumentStore({
-      ...(options.indexedDB === undefined ? {} : { indexedDB: options.indexedDB }),
-      databaseName: options.databaseName ?? PERSIST_DATABASE_NAME,
-      ...(options.key === undefined ? {} : { key: options.key }),
-      detectConflicts: options.detectConflicts ?? true,
-    });
+    const opened = await openDocumentStore({ ...place, detectConflicts });
     if (disposed) {
       if (opened.ok) opened.store.close();
       return;
@@ -461,23 +518,36 @@ export function attachPersistence(
       if (disposed || choosing || target === null || autosave !== null) return;
       if (!offersDiscard(current)) return;
       choosing = true;
-      let cleared: Awaited<ReturnType<DocumentStore['clear']>>;
+      let result: Awaited<ReturnType<typeof discardEntry>>;
       try {
-        cleared = await target.clear();
+        result = await discardEntry(target);
       } catch {
-        cleared = { ok: false, code: 'persistence.write-failed', path: '' };
+        result = { ok: false, code: 'persistence.write-failed', path: '' };
       } finally {
         choosing = false;
       }
       if (disposed) return;
-      if (!cleared.ok) {
+      if (!result.ok) {
         // V121-H4: a newer tab saved over the damaged entry meanwhile.
-        if (isNewerCode(cleared.code)) failedNewer('write', cleared);
-        else failed('discard', cleared);
+        if (isNewerCode(result.code)) failedNewer('write', result);
+        else failed('discard', result);
         return;
       }
-      report({ state: 'empty' });
-      attach(target, true);
+      const { written } = result;
+      if (written === null) {
+        report({ state: 'empty' });
+        attach(target, edited());
+        return;
+      }
+      baseline = written.document;
+      saved += 1;
+      report({ state: 'saved', count: saved });
+      // An edit or a change of page made during the write is saved next.
+      const now = persistenceEnvelope(editor);
+      attach(
+        target,
+        now.document !== written.document || now.lastOpenPageId !== written.lastOpenPageId,
+      );
     },
     release(): void {
       if (!disposed) autosave?.release();
