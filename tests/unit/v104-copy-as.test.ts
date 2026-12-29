@@ -216,10 +216,18 @@ describe('V104-A2 the menu items and the key', () => {
         disabled: false,
         format: 'svg',
       },
+      {
+        testId: 'context-copy-as-css',
+        label: 'Copy as CSS',
+        shortcut: null,
+        disabled: false,
+        format: 'css',
+      },
     ]);
     expect(layerMenuItems(target.getSnapshot(), () => {})[2]!.map(({ testId }) => testId)).toEqual([
       'context-copy-as-png',
       'context-copy-as-svg',
+      'context-copy-as-css',
     ]);
     ok(target, { type: 'setSelection', ids: [] });
     expect(groupOf(target)).toBeUndefined();
@@ -349,6 +357,7 @@ describe('V104-A2 the command search', () => {
         format: 'png',
       },
       { id: 'copyAsSvg', label: 'Copy as SVG', shortcut: null, disabled: false, format: 'svg' },
+      { id: 'copyAsCss', label: 'Copy as CSS', shortcut: null, disabled: false, format: 'css' },
     ]);
     expect(entries(target, false)[0]!.shortcut).toBeNull();
     for (const entry of entries(target)) {
@@ -359,7 +368,7 @@ describe('V104-A2 the command search', () => {
       ).toBeNull();
     }
     ok(target, { type: 'setSelection', ids: [] });
-    expect(entries(target).map(({ disabled }) => disabled)).toEqual([true, true]);
+    expect(entries(target).map(({ disabled }) => disabled)).toEqual([true, true, true]);
   });
 });
 

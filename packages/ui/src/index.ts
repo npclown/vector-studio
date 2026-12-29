@@ -119,6 +119,7 @@ export type {
   EllipseNodeV6,
   EllipseNodeV8,
   ExportNode,
+  CssExport,
   ExportOmission,
   ExportJpegOptions,
   ExportPdfOptions,

@@ -1,0 +1,309 @@
+import type { Command, Editor } from '@vector-studio/editor-core';
+import { expect, test, type Page } from '@playwright/test';
+import {
+  documentOf,
+  drawnCases,
+  IMAGES,
+  laidOutCases,
+  otherLayers,
+  PICTURE,
+  type Nodes,
+} from '../support/v160-layers.js';
+
+// V-160 contract (docs/plans/viz-v160-copy-as-css-contract.md): elements with the rules of "Copy
+// as CSS" against the studio's own exported picture (V160-A4) and its own layout (V160-A5). The
+// elements stand in a second page, nested as the layers are. No test here uses the clipboard.
+
+/** Every property the query writes. */
+const PROPERTIES = `
+  -webkit-background-clip -webkit-box-orient -webkit-line-clamp align-content align-items
+  align-self backdrop-filter background background-blend-mode background-clip
+  border-radius box-shadow box-sizing clip-path color
+  display filter flex flex-direction flex-shrink
+  flex-wrap font-family font-size font-style font-weight
+  gap height isolation justify-content left
+  letter-spacing line-height margin max-height max-width
+  min-height min-width mix-blend-mode opacity outline
+  outline-offset overflow padding position text-align
+  text-decoration text-transform top transform white-space
+  width
+`
+  .trim()
+  .split(/\s+/u);
+
+type Hook = Readonly<{ editor: Editor }>;
+
+async function studio(page: Page): Promise<void> {
+  await page.goto('/?test=1&layout=studio');
+  await page.waitForFunction(
+    () => (window as unknown as { __p5Host?: Hook }).__p5Host !== undefined,
+  );
+  await expect(page.getByTestId('export-panel')).toBeVisible();
+}
+
+async function ok(page: Page, command: Command): Promise<void> {
+  const code = await page.evaluate((text: string) => {
+    const { editor } = (window as unknown as { __p5Host: Hook }).__p5Host;
+    const value = editor.execute(JSON.parse(text) as Command);
+    return value.ok ? '' : `${value.code} ${JSON.stringify(value)}`;
+  }, JSON.stringify(command));
+  expect(code, command.type).toBe('');
+}
+
+/** What the page has of `ids`: the text, the frames in page space and the bounds of the first. */
+async function readCss(page: Page, ids: readonly string[]) {
+  return page.evaluate((list) => {
+    const { editor } = (window as unknown as { __p5Host: Hook }).__p5Host;
+    const css = editor.query({ type: 'exportCss', ids: list })!;
+    const { nodes } = editor.getSnapshot().document;
+    const at = (id: string): { x: number; y: number } => {
+      const node = nodes[id];
+      if (node === undefined) return { x: 0, y: 0 };
+      const parent = at(node.parent);
+      return { x: parent.x + node.frame.x, y: parent.y + node.frame.y };
+    };
+    return {
+      ...css,
+      bounds: editor.query({ type: 'exportScene', ids: [list[0]!] })?.bounds ?? null,
+      frames: Object.fromEntries(list.map((id) => [id, { ...nodes[id]!.frame, ...at(id) }])),
+    };
+  }, ids);
+}
+
+/** Elements for the layers of `nodes`, nested as they are, each with the class of its name. */
+function markup(nodes: Nodes, ids: readonly string[]): string {
+  const inside = new Set(ids.flatMap((id) => nodes[id]!.children ?? []));
+  const element = (id: string): string =>
+    `<div class="${id}" id="${id}">${(nodes[id]!.children ?? []).map(element).join('')}</div>`;
+  return ids
+    .filter((id) => !inside.has(id))
+    .map(element)
+    .join('');
+}
+
+/** A blank page of this origin that answers `image-1.png` with the test's picture. */
+async function blank(page: Page): Promise<Page> {
+  const other = await page.context().newPage();
+  await other.route('**/v160-blank*', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><body></body>' }),
+  );
+  await other.route('**/image-1.png', (route) =>
+    route.fulfill({ contentType: 'image/png', body: PICTURE.bytes }),
+  );
+  await other.goto('/v160-blank');
+  return other;
+}
+
+async function show(other: Page, css: string, body: string): Promise<void> {
+  await other.setContent(
+    `<!doctype html><style>body{margin:0;background:#fff}</style><style>${css}</style>${body}`,
+    { waitUntil: 'load' },
+  );
+}
+
+async function exportPng(page: Page): Promise<Buffer> {
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByTestId('export-button').click(),
+  ]);
+  const chunks: Buffer[] = [];
+  for await (const chunk of await download.createReadStream()) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks);
+}
+
+/**
+ * The greatest difference of a channel between two pictures over white, away from the edges of the
+ * first: a pixel is left out when one within 2 px of it differs from a neighbour by more than 24,
+ * or when it is within 2 px of the picture's own edge, where an edge of the layer can lie.
+ */
+async function difference(page: Page, expected: Buffer, actual: Buffer) {
+  return page.evaluate(
+    async (files) => {
+      const read = async (data: string) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${data}`;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const context = canvas.getContext('2d', { willReadFrequently: true })!;
+        context.fillStyle = '#fff';
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(image, 0, 0);
+        return context.getImageData(0, 0, canvas.width, canvas.height);
+      };
+      const [a, b] = [await read(files[0]!), await read(files[1]!)];
+      const { width, height } = a;
+      if (b.width !== width || b.height !== height) {
+        return { most: 255, share: 0, at: `${b.width} × ${b.height}, not ${width} × ${height}` };
+      }
+      const apart = (p: ImageData, i: number, q: ImageData, j: number) =>
+        Math.max(...[0, 1, 2].map((c) => Math.abs(p.data[i * 4 + c]! - q.data[j * 4 + c]!)));
+      const edge = new Uint8Array(width * height);
+      for (let y = 0; y < height; y += 1) {
+        for (let x = 0; x < width; x += 1) {
+          const i = y * width + x;
+          if (
+            (x + 1 < width && apart(a, i, a, i + 1) > 24) ||
+            (y + 1 < height && apart(a, i, a, i + width) > 24)
+          ) {
+            for (let v = Math.max(0, y - 2); v <= Math.min(height - 1, y + 3); v += 1) {
+              for (let u = Math.max(0, x - 2); u <= Math.min(width - 1, x + 3); u += 1) {
+                edge[v * width + u] = 1;
+              }
+            }
+          }
+        }
+      }
+      let most = 0;
+      let at = '';
+      let compared = 0;
+      for (let i = 0; i < edge.length; i += 1) {
+        const [x, y] = [i % width, Math.floor(i / width)];
+        if (edge[i] === 1 || Math.min(x, y, width - 1 - x, height - 1 - y) < 2) continue;
+        compared += 1;
+        const found = apart(a, i, b, i);
+        if (found > most) {
+          most = found;
+          const pixel = (p: ImageData) => [...p.data.subarray(i * 4, i * 4 + 3)].join();
+          at = `${i % width},${Math.floor(i / width)}: ${pixel(a)} and ${pixel(b)}`;
+        }
+      }
+      return { most, share: compared / edge.length, at };
+    },
+    [expected.toString('base64'), actual.toString('base64')],
+  );
+}
+
+test('V160-A3 the parser of the browser keeps every rule and declaration', async ({ page }) => {
+  test.setTimeout(120_000);
+  await studio(page);
+  const other = otherLayers();
+  const cases = [
+    ...drawnCases().map(({ nodes }) => ({ nodes, more: IMAGES })),
+    ...laidOutCases().map(({ nodes }) => ({ nodes, more: {} })),
+    { nodes: other.nodes, more: other.more },
+  ];
+  const properties = new Set<string>();
+  for (const { nodes, more } of cases) {
+    await ok(page, { type: 'loadDocument', document: documentOf(nodes, more) });
+    const { text } = await readCss(page, Object.keys(nodes));
+    const found = await page.evaluate((css: string) => {
+      const sheet = new CSSStyleSheet();
+      sheet.replaceSync(css);
+      const written = css.split('\n').flatMap((line) => {
+        const [, property, value] = /^ {2}([a-z-]+): (.*);$/u.exec(line) ?? [];
+        return property === undefined ? [] : [{ property, value: value! }];
+      });
+      const refused = written.filter(({ property, value }) => {
+        // A browser takes any value with a variable: judged is the one behind it.
+        const plain = value.replace(/var\(--[^,()\s]+, ((?:[^()]|\([^()]*\))*)\)/gu, '$1');
+        const probe = document.createElement('i').style;
+        probe.setProperty(property, plain);
+        return plain.includes('var(') || probe.length === 0;
+      });
+      return {
+        properties: written.map(({ property }) => property),
+        refused,
+        read: [...sheet.cssRules].map((rule) => (rule as CSSStyleRule).selectorText),
+        written: css.match(/^\..*(?= \{$)/gmu),
+      };
+    }, text);
+    expect(found.refused).toEqual([]);
+    expect(found.read).toEqual(found.written);
+    expect(found.read).toHaveLength(Object.keys(nodes).length);
+    for (const property of found.properties) properties.add(property);
+  }
+  // Every property the query can write was among them.
+  expect([...properties].sort()).toEqual(PROPERTIES);
+});
+
+test('V160-A4 an element with the copied rule looks like the exported layer', async ({ page }) => {
+  test.setTimeout(240_000);
+  await studio(page);
+  await page.getByLabel('Export format').selectOption('png');
+  const other = await blank(page);
+  const failures: string[] = [];
+  for (const { name, nodes, ids, within } of drawnCases()) {
+    await ok(page, { type: 'loadDocument', document: documentOf(nodes, IMAGES) });
+    await ok(page, { type: 'setSelection', ids: [ids[0]!] });
+    const { text, bounds } = await readCss(page, ids);
+    // A layer on the page has no place of its own: a line's box is put by its middle.
+    const { frame, points } = nodes[ids[0]!] as unknown as {
+      frame: { x: number; y: number; width: number; height: number };
+      points?: unknown;
+    };
+    const middle = `left:${frame.x - bounds!.x + frame.width / 2}px;top:${frame.y - bounds!.y + frame.height / 2}px;transform:translate(-50%,-50%)`;
+    const corner = `left:${frame.x - bounds!.x}px;top:${frame.y - bounds!.y}px`;
+    await show(
+      other,
+      text,
+      `<div style="position:absolute;${points === undefined ? corner : middle}">${markup(nodes, ids)}</div>`,
+    );
+    const actual = await other.screenshot({
+      clip: { x: 0, y: 0, width: bounds!.width, height: bounds!.height },
+    });
+    const { most, share, at } = await difference(page, await exportPng(page), actual);
+    if (most > within) failures.push(`${name}: ${most} at ${at}\n${text}`);
+    if (share < 0.3) failures.push(`${name}: only ${share} of the pixels compared`);
+  }
+  expect(failures.join('\n')).toBe('');
+});
+
+test('V160-A5 elements with the copied rules lie where the layers lie', async ({ page }) => {
+  test.setTimeout(120_000);
+  await studio(page);
+  const other = await blank(page);
+  const failures: string[] = [];
+  for (const { name, nodes, layouts } of laidOutCases()) {
+    await ok(page, { type: 'loadDocument', document: documentOf(nodes) });
+    // A loaded document keeps its stored places; a changed gap lays the frame out.
+    for (const [id, gap] of Object.entries(layouts)) {
+      await ok(page, { type: 'setLayout', ids: [id], autoLayout: { gap: gap + 1 } });
+      await ok(page, { type: 'setLayout', ids: [id], autoLayout: { gap } });
+    }
+    const ids = Object.keys(nodes);
+    const { text, frames } = await readCss(page, ids);
+    const { x, y } = frames.root!;
+    await show(
+      other,
+      text,
+      `<div style="position:absolute;left:${x}px;top:${y}px">${markup(nodes, ids)}</div>`,
+    );
+    const boxes = await other.evaluate(
+      (list) =>
+        Object.fromEntries(
+          list.map((id) => {
+            const { left, top, width, height } = document
+              .getElementById(id)!
+              .getBoundingClientRect();
+            return [id, { x: left, y: top, width, height }];
+          }),
+        ),
+      ids,
+    );
+    for (const id of ids) {
+      // A line's box is as high as its stroke; its middle lies on the line.
+      const thick = nodes[id]!.type === 'line' ? 4 : 0;
+      const wanted = frames[id]!;
+      const found = boxes[id]!;
+      const off = [
+        found.x - wanted.x,
+        found.y + thick / 2 - wanted.y,
+        found.width - wanted.width,
+        found.height - thick - wanted.height,
+      ];
+      if (off.some((value) => Math.abs(value) > 0.5)) {
+        failures.push(`${name} ${id}: ${JSON.stringify({ wanted, found })}\n${text}`);
+      }
+    }
+    if (nodes.t !== undefined) {
+      const over = await other.evaluate(() => {
+        const { left, top, width, height } = document.getElementById('t')!.getBoundingClientRect();
+        return document.elementFromPoint(left + width / 2, top + height / 2)?.id;
+      });
+      expect(over, 'the text is over the absolute child').toBe('t');
+    }
+  }
+  expect(failures.join('\n')).toBe('');
+});

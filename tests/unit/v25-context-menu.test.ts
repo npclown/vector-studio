@@ -86,6 +86,7 @@ describe('V-25 slice 10: the context menu items', () => {
       // V-104 contract, V104-M1.
       'context-copy-as-png',
       'context-copy-as-svg',
+      'context-copy-as-css',
       // V-54 contract, V54-U1.
       'context-copy-style',
       'context-paste-style',

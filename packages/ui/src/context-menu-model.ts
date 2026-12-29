@@ -280,6 +280,7 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
         chordLabel(`${macKeymap(keymap) ? 'Meta' : 'Ctrl'}+Shift+KeyC`, macKeymap(keymap)),
       ),
       copyAsItem('svg', 'Copy as SVG', null),
+      copyAsItem('css', 'Copy as CSS', null),
     ],
     // V-54 contract, V54-U1: without IDs, so both act as their keys do.
     [
