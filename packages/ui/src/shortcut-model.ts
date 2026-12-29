@@ -1,11 +1,6 @@
 import type { JsonValue, KeyBinding } from '@vector-studio/react';
-import {
-  ACTION_NAMES,
-  TOOL_NAMES,
-  argsMatch,
-  chordLabel,
-  macKeymap,
-} from './editor-toolbar-model.js';
+import { NAMED_TOOLS, argsMatch, chordLabel, macKeymap } from './editor-toolbar-model.js';
+import { EN_MESSAGES, formatMessage, type MessageKey, type Messages } from './messages.js';
 
 // V-94 contract, V94-U1 and U2: the shortcut list as a pure model over the live keymap.
 
@@ -15,153 +10,169 @@ export type ShortcutGroup = Readonly<{ title: string; rows: readonly ShortcutRow
 
 type Args = Readonly<Record<string, JsonValue>>;
 /** A name for the bindings of `action` whose args hold `args`; the first entry that fits wins. */
-type Entry = readonly [label: string, action: string, args?: Args];
+type Entry = readonly [name: MessageKey, action: string, args?: Args];
 
 const fits = (binding: KeyBinding, [, action, args = {}]: Entry) =>
   binding.action === action && argsMatch(binding.args, args);
 
-const nudges = (label: string, by: number): Entry[] => [
-  [label, 'nudge', { dx: -by, dy: 0 }],
-  [label, 'nudge', { dx: by, dy: 0 }],
-  [label, 'nudge', { dx: 0, dy: -by }],
-  [label, 'nudge', { dx: 0, dy: by }],
+const nudges = (name: MessageKey, by: number): Entry[] => [
+  [name, 'nudge', { dx: -by, dy: 0 }],
+  [name, 'nudge', { dx: by, dy: 0 }],
+  [name, 'nudge', { dx: 0, dy: -by }],
+  [name, 'nudge', { dx: 0, dy: by }],
 ];
 
 /**
- * Rows with one label merge. `pan`, `placeImage` and `copyAsPng` stand for keys outside the
- * keymap (U2, V104-K2).
+ * Rows with one name merge; a name that is also a menu item's or a button's has the key of that.
+ * `pan`, `placeImage` and `copyAsPng` stand for keys outside the keymap (U2, V104-K2).
  */
-const GROUPS: readonly (readonly [title: string, entries: readonly Entry[]])[] = [
-  ['Tools', Object.entries(TOOL_NAMES).map(([tool, name]): Entry => [name, 'setTool', { tool }])],
+const GROUPS: readonly (readonly [title: MessageKey, entries: readonly Entry[]])[] = [
+  ['shortcuts.tools', NAMED_TOOLS.map((tool): Entry => [`tool.${tool}`, 'setTool', { tool }])],
   [
-    'View',
+    'shortcuts.view',
     [
-      ['Hold and drag to move the view', 'pan'],
-      [ACTION_NAMES['zoom-in']!, 'zoomIn'],
-      [ACTION_NAMES['zoom-out']!, 'zoomOut'],
-      [ACTION_NAMES['zoom-fit']!, 'zoomToFit'],
-      [ACTION_NAMES['zoom-selection']!, 'zoomToSelection'],
-      [ACTION_NAMES['zoom-actual']!, 'zoomTo100'],
-      ['Show or hide rulers', 'toggleRulers'],
-      ['Show or hide layout grids', 'toggleLayoutGrids'],
-      ['Show or hide outlines', 'toggleOutlineView'],
-      ['Show or hide the pixel grid', 'togglePixelGrid'],
-      ['Keyboard shortcuts', 'showShortcuts'],
-      ['Search commands', 'showCommands'],
+      ['shortcut.pan', 'pan'],
+      ['action.zoom-in', 'zoomIn'],
+      ['action.zoom-out', 'zoomOut'],
+      ['action.zoom-fit', 'zoomToFit'],
+      ['action.zoom-selection', 'zoomToSelection'],
+      ['action.zoom-actual', 'zoomTo100'],
+      ['shortcut.rulers', 'toggleRulers'],
+      ['shortcut.layoutGrids', 'toggleLayoutGrids'],
+      ['shortcut.outlines', 'toggleOutlineView'],
+      ['shortcut.pixelGrid', 'togglePixelGrid'],
+      ['shortcut.shortcuts', 'showShortcuts'],
+      ['shortcut.commands', 'showCommands'],
     ],
   ],
   [
-    'Selection',
+    'shortcuts.selection',
     [
-      ['Select all', 'selectAll'],
-      ['Edit or enter the layer', 'enterScope'],
-      ['Leave, then clear the selection', 'exitScope'],
-      ['Select the parent', 'selectParent'],
-      ['Next layer beside it', 'selectSibling', { direction: 'next' }],
-      ['Previous layer beside it', 'selectSibling', { direction: 'previous' }],
-      ['Let Tab leave the canvas', 'releaseTab'],
+      ['menu.selectAll', 'selectAll'],
+      ['shortcut.enter', 'enterScope'],
+      ['shortcut.leave', 'exitScope'],
+      ['shortcut.selectParent', 'selectParent'],
+      ['shortcut.nextSibling', 'selectSibling', { direction: 'next' }],
+      ['shortcut.previousSibling', 'selectSibling', { direction: 'previous' }],
+      ['shortcut.releaseTab', 'releaseTab'],
     ],
   ],
   [
-    'Edit',
+    'shortcuts.edit',
     [
-      [ACTION_NAMES.undo!, 'undo'],
-      [ACTION_NAMES.redo!, 'redo'],
-      ['Copy', 'copy'],
-      ['Cut', 'cut'],
-      ['Paste', 'paste'],
-      ['Paste to replace', 'pasteReplace'],
-      ['Duplicate', 'duplicate'],
-      [ACTION_NAMES.delete!, 'delete'],
-      ['Copy as PNG', 'copyAsPng'],
-      ['Copy style', 'copyStyle'],
-      ['Paste style', 'pasteStyle'],
-      ['Rename', 'rename'],
-      ['Show or hide', 'toggleVisible'],
-      ['Lock or unlock', 'toggleLocked'],
-      ['Place image', 'placeImage'],
-      ['Find and replace text', 'showFind'],
+      ['action.undo', 'undo'],
+      ['action.redo', 'redo'],
+      ['menu.copy', 'copy'],
+      ['menu.cut', 'cut'],
+      ['shortcut.paste', 'paste'],
+      ['menu.pasteReplace', 'pasteReplace'],
+      ['menu.duplicate', 'duplicate'],
+      ['action.delete', 'delete'],
+      ['menu.copyAs', 'copyAsPng'],
+      ['menu.copyStyle', 'copyStyle'],
+      ['menu.pasteStyle', 'pasteStyle'],
+      ['menu.rename', 'rename'],
+      ['shortcut.toggleVisible', 'toggleVisible'],
+      ['shortcut.toggleLocked', 'toggleLocked'],
+      ['toolbar.placeImage', 'placeImage'],
+      ['shortcut.find', 'showFind'],
     ],
   ],
   [
-    'Arrange',
+    'shortcuts.arrange',
     [
-      ...nudges('Move by 1', 1),
-      ...nudges('Move by 10', 10),
-      ['Move by another distance', 'nudge'],
-      ['Bring to front', 'reorder', { op: 'front' }],
-      ['Bring forward', 'reorder', { op: 'forward' }],
-      ['Send backward', 'reorder', { op: 'backward' }],
-      ['Send to back', 'reorder', { op: 'back' }],
-      ['Align left', 'align', { edge: 'left' }],
-      ['Align horizontal centres', 'align', { edge: 'hcenter' }],
-      ['Align right', 'align', { edge: 'right' }],
-      ['Align top', 'align', { edge: 'top' }],
-      ['Align vertical centres', 'align', { edge: 'vcenter' }],
-      ['Align bottom', 'align', { edge: 'bottom' }],
-      ['Distribute horizontal spacing', 'distribute', { axis: 'horizontal' }],
-      ['Distribute vertical spacing', 'distribute', { axis: 'vertical' }],
-      ['Tidy up', 'tidy'],
-      ['Flip horizontal', 'flip', { axis: 'horizontal' }],
-      ['Flip vertical', 'flip', { axis: 'vertical' }],
-      ['Rotate 90° right', 'rotate90', { direction: 'right' }],
-      ['Rotate 90° left', 'rotate90', { direction: 'left' }],
-      ['Resize to fit', 'fitFrame'],
+      ...nudges('shortcut.moveBy1', 1),
+      ...nudges('shortcut.moveBy10', 10),
+      ['shortcut.moveByOther', 'nudge'],
+      ['menu.front', 'reorder', { op: 'front' }],
+      ['menu.forward', 'reorder', { op: 'forward' }],
+      ['menu.backward', 'reorder', { op: 'backward' }],
+      ['menu.back', 'reorder', { op: 'back' }],
+      ['align.left', 'align', { edge: 'left' }],
+      ['align.hcenter', 'align', { edge: 'hcenter' }],
+      ['align.right', 'align', { edge: 'right' }],
+      ['align.top', 'align', { edge: 'top' }],
+      ['align.vcenter', 'align', { edge: 'vcenter' }],
+      ['align.bottom', 'align', { edge: 'bottom' }],
+      ['align.distributeHorizontal', 'distribute', { axis: 'horizontal' }],
+      ['align.distributeVertical', 'distribute', { axis: 'vertical' }],
+      ['align.tidy', 'tidy'],
+      ['menu.flipHorizontal', 'flip', { axis: 'horizontal' }],
+      ['menu.flipVertical', 'flip', { axis: 'vertical' }],
+      ['menu.rotateRight', 'rotate90', { direction: 'right' }],
+      ['menu.rotateLeft', 'rotate90', { direction: 'left' }],
+      ['menu.fitFrame', 'fitFrame'],
     ],
   ],
   [
-    'Groups and layout',
+    'shortcuts.groupsAndLayout',
     [
-      [ACTION_NAMES.group!, 'group'],
-      [ACTION_NAMES.ungroup!, 'ungroup'],
-      ['Frame selection', 'frameSelection'],
-      [ACTION_NAMES.mask!, 'maskGroup'],
-      ['Add auto layout', 'addAutoLayout'],
-      ['Remove auto layout', 'removeAutoLayout'],
-      [ACTION_NAMES['create-symbol']!, 'createComponent'],
-      ['Go to main component', 'goToMainComponent'],
+      ['action.group', 'group'],
+      ['action.ungroup', 'ungroup'],
+      ['menu.frameSelection', 'frameSelection'],
+      ['action.mask', 'maskGroup'],
+      ['menu.addAutoLayout', 'addAutoLayout'],
+      ['menu.removeAutoLayout', 'removeAutoLayout'],
+      ['action.create-symbol', 'createComponent'],
+      ['menu.goToMain', 'goToMainComponent'],
     ],
   ],
   [
-    'Shape',
+    'shortcuts.shape',
     [
-      ['Opacity in tens, 0 for 100%', 'opacityDigit'],
-      ['Swap fill and stroke', 'swapFillStroke'],
-      ['Union', 'boolean', { op: 'union' }],
-      ['Subtract', 'boolean', { op: 'subtract' }],
-      ['Intersect', 'boolean', { op: 'intersect' }],
-      ['Exclude', 'boolean', { op: 'exclude' }],
-      ['Flatten', 'flatten'],
-      ['Outline stroke', 'outlineStroke'],
-      ['Simplify path', 'simplify'],
-      [ACTION_NAMES['toggle-closed']!, 'togglePathClosed'],
+      ['shortcut.opacity', 'opacityDigit'],
+      ['shortcut.swapFillStroke', 'swapFillStroke'],
+      ['menu.union', 'boolean', { op: 'union' }],
+      ['menu.subtract', 'boolean', { op: 'subtract' }],
+      ['menu.intersect', 'boolean', { op: 'intersect' }],
+      ['menu.exclude', 'boolean', { op: 'exclude' }],
+      ['menu.flatten', 'flatten'],
+      ['menu.outlineStroke', 'outlineStroke'],
+      ['menu.simplify', 'simplify'],
+      ['action.toggle-closed', 'togglePathClosed'],
     ],
   ],
   [
-    'Text',
+    'shortcuts.text',
     [
-      ['Bold', 'toggleTextStyle', { key: 'bold' }],
-      ['Italic', 'toggleTextStyle', { key: 'italic' }],
-      ['Underline', 'toggleTextStyle', { key: 'underline' }],
-      ['Strikethrough', 'toggleTextStyle', { key: 'strikethrough' }],
-      ['Increase text size', 'stepTextSize', { by: 1 }],
-      ['Decrease text size', 'stepTextSize', { by: -1 }],
-      ['Bullet list', 'toggleTextList', { list: 'bullet' }],
-      ['Numbered list', 'toggleTextList', { list: 'number' }],
-      ['Increase list level', 'shiftTextListLevel', { by: 1 }],
-      ['Decrease list level', 'shiftTextListLevel', { by: -1 }],
+      ['text.bold', 'toggleTextStyle', { key: 'bold' }],
+      ['text.italic', 'toggleTextStyle', { key: 'italic' }],
+      ['text.underline', 'toggleTextStyle', { key: 'underline' }],
+      ['text.strikethrough', 'toggleTextStyle', { key: 'strikethrough' }],
+      ['shortcut.textLarger', 'stepTextSize', { by: 1 }],
+      ['shortcut.textSmaller', 'stepTextSize', { by: -1 }],
+      ['text.bulletList', 'toggleTextList', { list: 'bullet' }],
+      ['text.numberedList', 'toggleTextList', { list: 'number' }],
+      ['shortcut.listDeeper', 'shiftTextListLevel', { by: 1 }],
+      ['shortcut.listShallower', 'shiftTextListLevel', { by: -1 }],
     ],
   ],
 ];
 
-/** One name of the list with its group; `pan`, `placeImage` and `copyAsPng` are keys outside the keymap. */
-export type NamedAction = Readonly<{ group: string; label: string; action: string; args?: Args }>;
+/** The words of a name: "Copy as PNG" is the one with a place. */
+const nameIn = (messages: Messages, name: MessageKey) =>
+  formatMessage(messages[name], { format: 'PNG' });
+
+/**
+ * One name of the list with its group, as keys of the catalogue and in English; `pan`, `placeImage`
+ * and `copyAsPng` are keys outside the keymap.
+ */
+export type NamedAction = Readonly<{
+  title: MessageKey;
+  name: MessageKey;
+  group: string;
+  label: string;
+  action: string;
+  args?: Args;
+}>;
 
 /** V98-U1: every name of the list, in its order. */
-export const NAMED_ACTIONS: readonly NamedAction[] = GROUPS.flatMap(([group, entries]) =>
-  entries.map(([label, action, args]) => ({
-    group,
-    label,
+export const NAMED_ACTIONS: readonly NamedAction[] = GROUPS.flatMap(([title, entries]) =>
+  entries.map(([name, action, args]) => ({
+    title,
+    name,
+    group: EN_MESSAGES[title],
+    label: nameIn(EN_MESSAGES, name),
     action,
     ...(args === undefined ? {} : { args }),
   })),
@@ -228,27 +239,41 @@ export function shortcutGroups(
   keymap: readonly KeyBinding[],
   placeImage = true,
   copyAsPng = true,
+  messages: Messages = EN_MESSAGES,
 ): readonly ShortcutGroup[] {
   const mac = macKeymap(keymap);
   const left = new Set(workingBindings(keymap, placeImage, copyAsPng));
   const allDigits = keymap.filter(plainDigit).length === 10;
-  const take = (rows: Map<string, Set<string>>, label: string, binding: KeyBinding) => {
+  // By key, so that two names that a language or a host writes alike stay two rows.
+  type Rows = Map<string, { label: string; chords: Set<string> }>;
+  const take = (rows: Rows, key: string, label: string, binding: KeyBinding) => {
     left.delete(binding);
-    const chords = rows.get(label) ?? new Set();
-    rows.set(label, chords);
-    chords.add(allDigits && plainDigit(binding) ? '0 to 9' : chordLabel(binding.chord, mac));
+    const row = rows.get(key) ?? { label, chords: new Set() };
+    rows.set(key, row);
+    row.chords.add(
+      allDigits && plainDigit(binding)
+        ? messages['shortcut.digits']
+        : chordLabel(binding.chord, mac),
+    );
   };
-  const listed = (rows: ReadonlyMap<string, ReadonlySet<string>>): ShortcutRow[] =>
-    [...rows].map(([label, chords]) => ({ label, chords: [...chords] }));
+  const listed = (rows: Rows): ShortcutRow[] =>
+    [...rows.values()].map(({ label, chords }) => ({ label, chords: [...chords] }));
   const rowsOf = (entries: readonly Entry[]): ShortcutRow[] => {
-    const rows = new Map<string, Set<string>>();
+    const rows: Rows = new Map();
     for (const entry of entries) {
-      for (const binding of left) if (fits(binding, entry)) take(rows, entry[0], binding);
+      for (const binding of left) {
+        if (fits(binding, entry)) take(rows, entry[0], nameIn(messages, entry[0]), binding);
+      }
     }
     return listed(rows);
   };
-  const groups = GROUPS.map(([title, entries]) => ({ title, rows: rowsOf(entries) }));
-  const other = new Map<string, Set<string>>();
-  for (const binding of left) take(other, ownName(binding), binding);
-  return [...groups, { title: 'Other', rows: listed(other) }].filter(({ rows }) => rows.length > 0);
+  const groups = GROUPS.map(([title, entries]) => ({
+    title: messages[title],
+    rows: rowsOf(entries),
+  }));
+  const other: Rows = new Map();
+  for (const binding of left) take(other, ownName(binding), ownName(binding), binding);
+  return [...groups, { title: messages['shortcuts.unnamed'], rows: listed(other) }].filter(
+    ({ rows }) => rows.length > 0,
+  );
 }

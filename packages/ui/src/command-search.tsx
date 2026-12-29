@@ -15,6 +15,7 @@ import {
   type HostCommand,
 } from './command-search-model.js';
 import { hasStarTool } from './editor-toolbar-model.js';
+import { useMessageTable } from './locale.js';
 
 /** Props of `CommandSearch`. */
 export type CommandSearchProps = Readonly<{
@@ -54,10 +55,12 @@ export function CommandSearch({
   const editor = useEditor();
   const snapshot = useEditorSelector(whole);
   const starTool = hasStarTool(useEditorQuery(EXTENSIONS));
+  const messages = useMessageTable();
   const [query, setQuery] = useState('');
   const entries = useMemo(
-    () => commandEntries(snapshot, placeImageShortcut, copyAsPngShortcut, commands, starTool),
-    [snapshot, placeImageShortcut, copyAsPngShortcut, commands, starTool],
+    () =>
+      commandEntries(snapshot, placeImageShortcut, copyAsPngShortcut, commands, starTool, messages),
+    [snapshot, placeImageShortcut, copyAsPngShortcut, commands, starTool, messages],
   );
   const matches = useMemo(() => searchCommands(entries, query), [entries, query]);
   const [picked, setPicked] = useState<number | null>(null);
@@ -102,12 +105,12 @@ export function CommandSearch({
       <input
         type="text"
         role="combobox"
-        aria-label="Search commands"
+        aria-label={messages['shortcut.commands']}
         aria-expanded
         aria-controls={`${id}-list`}
         aria-autocomplete="list"
         aria-activedescendant={active < 0 ? undefined : optionId(active)}
-        placeholder="Search commands"
+        placeholder={messages['shortcut.commands']}
         autoComplete="off"
         spellCheck={false}
         autoFocus
@@ -118,7 +121,7 @@ export function CommandSearch({
         }}
         onKeyDown={onKeyDown}
       />
-      <ul ref={list} id={`${id}-list`} role="listbox" aria-label="Commands">
+      <ul ref={list} id={`${id}-list`} role="listbox" aria-label={messages['command.list']}>
         {matches.map((entry, index) => (
           <li
             key={entry.id}
@@ -140,7 +143,7 @@ export function CommandSearch({
       </ul>
       {/* Always there, so that a screen reader says the text when it comes. */}
       <p className="vs-command-empty" role="status">
-        {matches.length === 0 ? 'No command matches' : ''}
+        {matches.length === 0 ? messages['command.none'] : ''}
       </p>
     </div>
   );

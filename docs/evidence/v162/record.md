@@ -137,3 +137,34 @@ Linux container, no GPU, Node 24.24.0, headless Chromium of Playwright, no geome
 ### Review
 
 Independent review of the diff at d2d9d86c: READY WITH FOLLOW-UPS, no blocking finding. The reviewer compared the English markup with main by an own script (equal) and made 15 changes to the code to see the tests fail; three words of the menus and the rows could go bare unseen. Applied: the tests read every word of the menus and every kind of layer; the two zoom terms, which could be read as resizing the layer; "이미지로 채워짐"; the terms, limits and wording of the documents. No review after these edits.
+
+## L3 (the shortcut list and the command search), cloud, 2026-12-30 KST
+
+Linux container, no GPU, Node 24.24.0, headless Chromium of Playwright, no geometry WASM built. "The base" is main 54af93f2 in a second work tree.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| Without a provider, for a document with components and an empty one with the Mac keymap, every selection of none or one layer and one of two: the shortcut groups, the command entries, the order of six searches, and the markup of `ShortcutList` and `CommandSearch`: base against branch | A01 | 1.8 MB compared, byte for byte equal. A temporary test, removed |
+| `tests/unit/v162-words.test.ts` | A02, V162-L5 | 52 passed: the four files are in the source list; both components and both models have no bare word; every new key is read; both languages have the same rows and entries, no two alike in Korean; in Korean every entry is found by its English name and by its English group |
+| `pnpm exec vitest run` | A01 | 12,522 passed, 20 skipped, 0 failed. The test files changed are V-162's own two |
+| `tests/v162-theme/words.spec.ts` | V162-L2, L5 | 5 passed: a mounted list and search follow the language, and a typed "align left" still finds its entry in Korean |
+| `pnpm test:v162-theme`, the colours | A01 | 24 passed, 1 failed (the WebGPU guide), as on main in this container (L1) |
+| Next-host suites v94, v98, v104, v106, v145 and m8, one headless project | A01 | 48 passed, 0 failed |
+| The studio with `?lang=ko` at 1280 x 720 and 1920 x 1080: the two dialogs | A03, informative | no element is cut |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | - | passed |
+| `git diff --name-only` against main | A07 | no file of `contracts`, `editor-core`, `model`, `persistence-idb` or a renderer; no `package.json` and no lock file |
+| Main PC, headed Chrome and Edge, at 45dbda9d, 2026-12-30 04:57 to 05:00 KST, fresh clone, `pnpm build`, geometry WASM built | A01, V162-L2, L5, S2 | 114 of 114 at the first attempt, per browser: `test:v162-theme` 30 with the WebGPU guide and `words.spec.ts`, v94 6, v98 10, v106 6, v145 5 (on port 4196). v104, which writes to the system clipboard: NOT RUN headed, it goes with the owed clipboard runs; headless it passes (above) |
+
+L2's test of the lists and menus could run out of its time on a slow machine: it clicked the item that opens a submenu, which the submenu, open since the pointer came, can cover. It hovers now.
+
+![The studio opened with ?lang=ko: the shortcut list is Korean, its heading is still English](l3-korean-shortcuts.png)
+
+### Limits
+
+- The headings and the Close button of the two dialogs, the buttons "Commands" and "Shortcuts", and the studio's own commands in the search are next-host's words and stay English until L7.
+- While a syllable is being typed, the search compares the unfinished one, so the list can be empty for a moment.
+- The Korean wording was not read by a second Korean reader; the user reads it after L7.
+
+### Review
+
+Independent review of the diff at b1435a33: READY WITH FOLLOW-UPS, no blocking finding. The reviewer compared the English models with main by an own script (equal) and made six changes to the code; the tests saw five, and a wrong but unique Korean word passes, as section 10 of the contract accepts. Applied: a match by the English group ranks after those by the English name, and the test compares the order of four more searches with English; two Korean names that read as if the key itself left the canvas; the wording of the contract's record and the guide. The unit test, the browser tests of the words and suites v98 and v106 were run again after these edits; no review after them.
