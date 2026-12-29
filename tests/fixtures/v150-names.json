@@ -195,6 +195,7 @@
   },
   "several": {
     "handles": {
+      "Horizontal spacing": "Horizontal",
       "X": "X",
       "Y": "Y",
       "W": "W",

@@ -146,8 +146,11 @@ export function TextField({
   suffix,
   beside,
   number,
+  testId,
 }: {
   label: string;
+  /** The input's test ID. */
+  testId?: string;
   /** V92-F1: the field holds a number: it takes calculations, and the arrow keys step it. */
   number?: NumberRule;
   /** V62-N1: the visible name above the field, a part of `label`; none without it. */
@@ -256,6 +259,7 @@ export function TextField({
     <input
       ref={input}
       type="text"
+      data-testid={testId}
       aria-label={label}
       aria-invalid={invalid}
       data-number={number === undefined || plain ? undefined : ruleText(number)}
