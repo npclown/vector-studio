@@ -257,7 +257,7 @@ describe('M2-A11 default bindings run their actions through input', () => {
     // and the bullet list, V-75 outline stroke, V-93 the parent, sibling and release-Tab keys,
     // V-94 align, rename, frame selection, swap and the shortcut list, V-108 the scale tool,
     // V-112 the numbered list, V-145 the hand tool, distribute, create component and text size,
-    // V-151 tidy up.
+    // V-151 tidy up, V-154 find and replace text.
     expect(chords).toEqual([
       '-',
       '=',
@@ -291,6 +291,7 @@ describe('M2-A11 default bindings run their actions through input', () => {
       'Ctrl+KeyB',
       'Ctrl+KeyD',
       'Ctrl+KeyE',
+      'Ctrl+KeyF',
       'Ctrl+KeyG',
       'Ctrl+KeyI',
       'Ctrl+KeyM',
@@ -1271,6 +1272,8 @@ describe('M2-A11 rest (M2-U7): every default binding through input, and host-bou
     // V-98 contract, V98-E1 (tests/unit/v98-command-search.test.ts has the rest).
     { chord: 'Mod+/', key: '/', modifiers: mods('ctrl'), check: order(['a', 'b', 'c']) },
     { chord: 'Mod+Slash', key: 'Slash', modifiers: mods('ctrl'), check: order(['a', 'b', 'c']) },
+    // V-154 contract, V154-E6 (tests/unit/v154-find-replace.test.ts has the rest).
+    { chord: 'Mod+F', key: 'f', modifiers: mods('ctrl'), check: order(['a', 'b', 'c']) },
     // V-54 contract, V54-E4 (tests/unit/v54-copy-style.test.ts has the rest).
     {
       chord: 'Mod+Alt+C',

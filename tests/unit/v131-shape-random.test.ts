@@ -421,6 +421,7 @@ function commands(next: () => number, editor: Editor): Record<Type, () => Loose>
       return { id: key, ...span(), by: pick([1, -1]) };
     },
     refitText: () => ({}),
+    replaceText: () => ({ find: 'a', with: 'bc' }),
     insertImages: () => ({ assets: [makeAsset(whole(0, 9))], at: point() }),
     setImageFill: () => ({ ids: [recipe()], asset: makeAsset(whole(0, 9)) }),
     setImagePaint: () => {

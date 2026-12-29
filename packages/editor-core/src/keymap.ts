@@ -95,6 +95,8 @@ export const BUILTIN_ACTIONS: ReadonlySet<string> = new Set([
   'showShortcuts',
   // V-98 contract, section 2.
   'showCommands',
+  // V-154 contract, V154-E6.
+  'showFind',
   // V-145 contract, section 3: `stepTextSize { by }`.
   'createComponent',
   'stepTextSize',
@@ -210,6 +212,8 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = deepFreeze([
   // V-98 contract, V98-E1 (Figma), also by its key under an input method.
   { chord: 'Mod+/', action: 'showCommands' },
   { chord: 'Mod+Slash', action: 'showCommands' },
+  // V-154 contract, V154-E6 (Figma); also in text edit mode.
+  { chord: 'Mod+F', action: 'showFind' },
   // V-54 contract, V54-E4.
   { chord: 'Mod+Alt+C', action: 'copyStyle' },
   { chord: 'Mod+Alt+V', action: 'pasteStyle' },

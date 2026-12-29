@@ -50,7 +50,7 @@ It builds on the layer tree (M8-L3, L4, V-20, V-48), the canvas's right click me
 
 ## 6. Decisions
 
-- **V96-Q1 a search shortcut.** (a) None for now (recommended): the field is one click away, and taking Ctrl+F from the browser only while the canvas has the focus would surprise in the panels. (b) Ctrl+F on the canvas.
+- **V96-Q1 a search shortcut.** (a) None for now (recommended): the field is one click away, and taking Ctrl+F from the browser only while the canvas has the focus would surprise in the panels. (b) Ctrl+F on the canvas. Since 2026-12-29 `Ctrl+F` on the canvas opens find and replace for the document's words ([V154-Q1](viz-v154-find-replace-text-contract.md#6-questions-option-a-adopted-2026-12-29-추천안-자동-채택)); the layer search still has no key.
 - **V96-Q2 the shape of the results.** (a) A flat list of matches (recommended): short, simple to scan, and the tree opens at the selection when the search ends. (b) The tree cut down to the matches and their containers, as Figma: more rows that match nothing, and expansion state of two kinds.
 - **V96-Q3 search by default.** (a) Off, on in the studio (recommended): the 240 px tree of the M8 layout keeps its height budget (M8-N3). (b) On for every host.
 - **V96-Q4 paste in the row menu.** (a) Left out (recommended). (b) Paste at the centre of the view.
