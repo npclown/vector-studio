@@ -12,6 +12,7 @@ import {
   useTool,
   useViewport,
   type BooleanOp,
+  type Command,
   type CommandResult,
   type EditorSnapshot,
 } from '@vector-studio/react';
@@ -59,6 +60,9 @@ import {
 const EXTENSIONS = { type: 'extensions' } as const;
 const PATH_OVERLAY = { type: 'pathOverlay' } as const;
 const KEYMAP = { type: 'keymap' } as const;
+
+/** The zoom menu's items, its checked ones (V155-H5) included. */
+const MENU_ITEMS = '[role="menuitem"], [role="menuitemcheckbox"]';
 
 const ROW = { display: 'flex', alignItems: 'center', gap: 2 } as const;
 
@@ -406,6 +410,75 @@ function PolygonSidesField({ onResult }: Readonly<{ onResult: (result: CommandRe
   );
 }
 
+/** The items of the zoom menu; `onPick` gets what the picked one's command answered. */
+export function ZoomMenuItems({
+  view,
+  onPick,
+}: Readonly<{ view: boolean; onPick: (result: CommandResult | null) => void }>) {
+  const execute = useEditorCommands();
+  const selection = useSelection();
+  const keymap = useEditorQuery(KEYMAP);
+  const outlines = useEditorSelector((snapshot) => snapshot.outlineView);
+  const pixelGrid = useEditorSelector((snapshot) => snapshot.pixelGridVisible);
+  const checkbox = (
+    testId: string,
+    label: string,
+    action: string,
+    checked: boolean,
+    command: Command,
+  ) => (
+    <button
+      type="button"
+      role="menuitemcheckbox"
+      aria-checked={checked}
+      className="vs-menu-item"
+      data-testid={testId}
+      tabIndex={-1}
+      onClick={() => onPick(execute(command))}
+    >
+      <span>
+        <span aria-hidden className="vs-menu-check">
+          {checked ? '✓' : ''}
+        </span>
+        {label}
+      </span>
+      <span className="vs-menu-shortcut">{shortcutFor(keymap, action) ?? ''}</span>
+    </button>
+  );
+  return (
+    <>
+      {zoomActions(selection.length).map((button) => (
+        <button
+          key={button.testId}
+          type="button"
+          role="menuitem"
+          className="vs-menu-item"
+          data-testid={button.testId}
+          tabIndex={-1}
+          disabled={button.disabled}
+          onClick={() => onPick(runAction(execute, button))}
+        >
+          <span>{actionName(button.testId)}</span>
+          <span className="vs-menu-shortcut">{actionShortcut(button.testId, keymap) ?? ''}</span>
+        </button>
+      ))}
+      {view && (
+        <>
+          <div role="separator" className="vs-menu-separator" />
+          {checkbox('view-outlines', 'Outlines', 'toggleOutlineView', outlines, {
+            type: 'setOutlineView',
+            enabled: !outlines,
+          })}
+          {checkbox('view-pixel-grid', 'Pixel grid', 'togglePixelGrid', pixelGrid, {
+            type: 'setPixelGridVisible',
+            visible: !pixelGrid,
+          })}
+        </>
+      )}
+    </>
+  );
+}
+
 /**
  * The zoom menu (V-25): a button with the zoom as a whole percentage (`zoom`, `data-zoom` the
  * exact value) that opens a menu of zoom in, zoom out, fit, selection and 100% (the M8 row 2
@@ -413,36 +486,34 @@ function PolygonSidesField({ onResult }: Readonly<{ onResult: (result: CommandRe
  * (click, or ArrowDown on the button) focuses the first enabled item, ArrowUp, ArrowDown, Home
  * and End move between enabled items, Escape or a pick closes it with focus back on the button,
  * and Tab or a press outside closes it.
+ * With `view` (V155-H5) the menu ends with two checked items, Outlines and Pixel grid, which
+ * change `outlineView` and `pixelGridVisible`; the host draws both.
  * A refused command shows its code (`zoom-refusal`) for 4 s, beside the `vs-zoom` element.
  */
-export function ZoomMenu() {
-  const execute = useEditorCommands();
+export function ZoomMenu({ view = false }: Readonly<{ view?: boolean }> = {}) {
   const zoom = useViewport().zoom;
   const selection = useSelection();
-  const keymap = useEditorQuery(KEYMAP);
   const [open, setOpen] = useState(false);
   const [refusal, show] = useRefusal();
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const buttons = zoomActions(selection.length);
+  /** Which items of the menu are enabled, in its order. */
+  const enabled = [...buttons.map((button) => !button.disabled), ...(view ? [true, true] : [])];
   /** Closes the menu; `refocus` returns focus to its button (Escape, a pick). */
   const close = (refocus: boolean) => {
     setOpen(false);
     if (refocus) trigger.current?.focus();
   };
   const focusItem = (index: number) => {
-    const items = menu.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]');
+    const items = menu.current?.querySelectorAll<HTMLButtonElement>(MENU_ITEMS);
     items?.[index]?.focus();
   };
   // On open, focus moves to the first enabled item (the WAI-ARIA menu button pattern).
   useEffect(() => {
     if (!open) return;
-    const first = nextMenuIndex(
-      buttons.map((button) => !button.disabled),
-      -1,
-      'ArrowDown',
-    );
+    const first = nextMenuIndex(enabled, -1, 'ArrowDown');
     if (first !== null) focusItem(first);
     // Only on opening; the items' enable state is read again on each key press.
   }, [open]);
@@ -460,13 +531,9 @@ export function ZoomMenu() {
       close(event.key === 'Escape');
       return;
     }
-    const items = [...(menu.current?.querySelectorAll('[role="menuitem"]') ?? [])];
+    const items = [...(menu.current?.querySelectorAll(MENU_ITEMS) ?? [])];
     const current = items.indexOf(document.activeElement as Element);
-    const next = nextMenuIndex(
-      buttons.map((button) => !button.disabled),
-      current,
-      event.key,
-    );
+    const next = nextMenuIndex(enabled, current, event.key);
     if (next === null) return;
     event.preventDefault();
     focusItem(next);
@@ -505,26 +572,13 @@ export function ZoomMenu() {
             onKeyDown={onMenuKeyDown}
             style={{ position: 'absolute', right: 0, zIndex: 10 }}
           >
-            {buttons.map((button) => (
-              <button
-                key={button.testId}
-                type="button"
-                role="menuitem"
-                className="vs-menu-item"
-                data-testid={button.testId}
-                tabIndex={-1}
-                disabled={button.disabled}
-                onClick={() => {
-                  show(runAction(execute, button));
-                  close(true);
-                }}
-              >
-                <span>{actionName(button.testId)}</span>
-                <span className="vs-menu-shortcut">
-                  {actionShortcut(button.testId, keymap) ?? ''}
-                </span>
-              </button>
-            ))}
+            <ZoomMenuItems
+              view={view}
+              onPick={(result) => {
+                show(result);
+                close(true);
+              }}
+            />
           </div>
         ) : null}
       </div>

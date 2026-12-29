@@ -23,3 +23,21 @@ Two readings of S2 follow the canvas. A truncated text in edit mode is whole als
 Independent reviewer at 57f8ddc4: READY WITH FOLLOW-UPS, no wrong content found; 27 changes to the code in a copy, of which the V-155 and V-115 tests caught 25. Applied: the same scene object after a font answer that changes no text of the page, and the same runs with more than 10,000 different texts (both were built again before, against S4); tests for an instance whose radii follow its variable mode (one of the two changes that survived), for an edited text shown by an instance, and for S3 from the export scene's side; a redundant freeze removed (the other); more exact words here. After a font answer that needs all layouts again, texts beyond the 10,000 that the layout cache holds get new runs though they look the same.
 
 For U2: a text port whose `layout` throws makes `outlineScene` throw, as `exportScene` does.
+
+## U2, cloud, 2026-12-29 KST
+
+Linux container, no GPU, Node 24.22.1, headless Chromium with SwiftShader for WebGPU, base main 4208289e.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `v155-outline-keys.test.ts` (15) | A01 (actions, chords on both platforms, names, command search, key name), A06 (the menu's items without and with `view`), H2's colours and paths, A07's lines | passed |
+| `vitest run`, the whole unit suite, `v135-paint-sets.test.ts` unchanged | A01, A08 | 11,853 passed, 20 skipped |
+| `test:v155-outline-view` (7, and the observation below) | A05, A06, A07 | passed |
+| `test:m2-next-host`, `test:m8-next-host` | A01, A08 | 6 and 18 passed |
+| `test:v46-topbar`, `test:v57-canvas-focus`, `test:v94-shortcuts`, `test:v98-command-search` | A06, A08 | 20, 21, 6 and 10 passed |
+| `test:v38-rulers` | A08 | 6 of 7 passed. The seventh reads the WebGPU canvas, which this suite's settings do not give in the cloud ("the backend is failed"); it fails there on main 4208289e too. Owed on the main PC |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | CI | passed |
+
+[The outline view](outline-view.png) with a covered rectangle, a rectangle cut off by its frame and a text; [the zoom menu](zoom-menu.png); [the pixel grid](pixel-grid.png) at 800 % over the outline view.
+
+Observation without a claim, on this container's processor: the time of `outlineScene` after a nudge, and of one drawing's own script (what the browser rasterizes later is not in it), medians of 20. 1,000 rectangles: 0.8 ms, then 1.0 ms after a nudge and 1.0 ms after a pan. 10,000: 6.3 ms, then 9.2 ms and 8.7 ms. The main PC's numbers follow with its run.

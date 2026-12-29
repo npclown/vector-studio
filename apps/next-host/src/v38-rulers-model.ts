@@ -203,6 +203,23 @@ export function pageGuides(document: DocumentV8, page: string): readonly Guide[]
 /** The smallest CSS px spacing the canvas grid draws at (V41-H1). */
 export const CANVAS_GRID_MIN_PX = 8;
 
+/** The least zoom that shows the pixel grid, whose lines are then 8 CSS px apart (V155-P1). */
+export const PIXEL_GRID_MIN_ZOOM = 8;
+
+/**
+ * V155-P1, P2: the lines of the pixel grid, at every whole page unit in view, or null below its
+ * zoom and where the canvas grid, whose step is `gridStep` (null while hidden), has the same lines.
+ */
+export function pixelGridPath(
+  camera: RenderCamera,
+  width: number,
+  height: number,
+  gridStep: number | null,
+): string | null {
+  if (camera.zoom < PIXEL_GRID_MIN_ZOOM || gridStep === 1) return null;
+  return canvasGridPath(camera, width, height, 1);
+}
+
 /** `size · 2^k` for the smallest whole `k >= 0` with a spacing of at least 8 CSS px at `zoom`. */
 export function canvasGridStep(size: number, zoom: number): number {
   let step = size;

@@ -213,6 +213,7 @@ function playwrightKey(chord: string): string {
     '{': 'BracketLeft',
     '>': 'Period',
     '<': 'Comma',
+    '"': 'Quote',
   };
   const plain: Record<string, string> = {
     ']': 'BracketRight',
@@ -738,6 +739,21 @@ test('M2-A13 section 7: every default chord reaches the editor', async ({ page }
   expect((await flags()).grids).toBe(!initial.grids);
   await step('Ctrl+Shift+$');
   expect(await flags()).toEqual(initial);
+  // V-155 (contract, V155-C3): this page draws neither, and the keys change the two flags.
+  const views = () =>
+    page.evaluate(() => {
+      const value = window.__p5Host!.editor.getSnapshot();
+      return [value.outlineView, value.pixelGridVisible];
+    });
+  expect(await views()).toEqual([false, true]);
+  await step('Shift+O');
+  await step('Shift+"');
+  expect(await views()).toEqual([true, false]);
+  await expect(page.getByTestId('outline-view')).toHaveCount(0);
+  await press(page, 'Shift+O');
+  // The same key, which an input method sends by its code.
+  await step('Shift+Quote');
+  expect(await views()).toEqual([false, true]);
 
   // Every chord of the effective keymap (the defaults; no extension or host layer binds one)
   // was pressed and consumed.
