@@ -173,6 +173,13 @@ test('V161-A10 the field changes the selected characters alone', async ({ page }
   await enter(page, '10');
   expect(await read(page, id)).toMatchObject({ node: 0.1, runs: [['HHHH', null]] });
   await run(page, { type: 'undo' });
+  // A press on the empty canvas accepts what was typed there, as before V-161.
+  await select(page, id, 2, 2);
+  await field(page).click();
+  await field(page).fill('70');
+  await page.mouse.click(600, 600);
+  expect(await read(page, id)).toMatchObject({ node: 0.7, runs: [['HHHH', null]] });
+  await run(page, { type: 'undo' });
 
   // So does the selected layer outside text edit mode.
   await run(page, { type: 'exitTextEdit' });

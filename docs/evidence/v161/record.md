@@ -103,3 +103,5 @@ Linux container, no GPU, Node 24.22.1, on main 4db81390. Browser suites ran head
 The baseline limit of A08's comparison is 1.5 px, since the browser rounds line metrics to whole px and the port does not (M6c contract, section 1.2). The black page is the software renderer's picture of a page without a colour.
 
 NOT RUN: headed Chrome and Edge.
+
+Independent code review at c2163f39: READY WITH FOLLOW-UPS, applied (contract, section 12). After the fixes, headless: `test:v161-text` 9 (1 skipped), `test:m8-next-host` 18, `test:v92-number-fields` 10, `test:v70-text-formatting` 6, `test:v115-text-case-spacing` 4 and `test:v152-spacing-units` 6 passed; the unit files of V-161, V-92, V-146, V-152 and the M8 property panel, 347 passed; `build` passed. The fixes were not reviewed again.

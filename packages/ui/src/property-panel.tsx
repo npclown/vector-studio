@@ -927,13 +927,14 @@ function TextSection({
         <SpacingField
           kind="letterSpacing"
           label="Letter spacing"
-          identity={runIdentity}
+          identity={spacing.range === null ? fieldIdentity(texts) : runIdentity}
           stored={choiceOf(spacing.value)}
           size={choiceOf(spacing.size)}
           width={NARROW_FIELD}
           disabled={only === null}
-          onLeaveTextEdit={exitTextEdit}
-          // V161-R6: the selected characters, else the whole text, whose parts then follow it.
+          // V161-R6: the selected characters, else the whole text, whose parts then follow it. For
+          // the whole text it is a field of the layer: focus on it ends text edit mode.
+          {...(spacing.range === null ? {} : { onLeaveTextEdit: exitTextEdit })}
           commit={(letterSpacing) =>
             only !== null &&
             run(

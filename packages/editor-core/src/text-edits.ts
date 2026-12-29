@@ -213,7 +213,7 @@ export function setText(
   return written(document, next, context, finish);
 }
 
-/** `node` with the letter spacing `value` for all of its text (V161-R5). */
+/** `node` with `letterSpacing` for all of its text (V161-R5). */
 function withLetterSpacing(node: TextNodeV8, letterSpacing: number): TextNodeV8 {
   return { ...node, letterSpacing, runs: mapRuns(node.runs, withoutLetterSpacing) };
 }
