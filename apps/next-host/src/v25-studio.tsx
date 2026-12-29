@@ -10,8 +10,11 @@ import {
   PropertyPanel,
   StylesPanel,
   ZoomMenu,
+  shortcutFor,
+  useEditorCommands,
   useEditorSelector,
   usePanelErrors,
+  withShortcut,
 } from '@vector-studio/ui';
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { ArtboardLabels, ArtboardList, ArtboardPresets } from './v25-artboards';
@@ -100,10 +103,12 @@ function StudioStatus({
   file,
   onShortcuts,
   onCommands,
+  onOutlineOff,
 }: StudioStatusProps &
   Readonly<{
     onShortcuts: (event: MouseEvent) => void;
     onCommands: (event: MouseEvent) => void;
+    onOutlineOff: () => void;
   }>) {
   const count = useEditorSelector(
     (snapshot) =>
@@ -115,6 +120,8 @@ function StudioStatus({
     snapshot.scope === null ? null : (snapshot.document.nodes[snapshot.scope]?.name ?? ''),
   );
   const panelErrors = usePanelErrors();
+  const outlineView = useEditorSelector((snapshot) => snapshot.outlineView);
+  const keymap = useEditorSelector((snapshot) => snapshot.keymap);
   return (
     <footer className="vs-status" data-testid="studio-status">
       <div className="vs-status-messages">
@@ -138,6 +145,20 @@ function StudioStatus({
           </span>
         ))}
       </div>
+      {/* V155-H5. */}
+      {outlineView && (
+        <button
+          type="button"
+          data-testid="outline-view-status"
+          title={withShortcut(
+            'Turn the outline view off',
+            shortcutFor(keymap, 'toggleOutlineView'),
+          )}
+          onClick={onOutlineOff}
+        >
+          Outline view
+        </button>
+      )}
       <button type="button" data-testid="commands" aria-haspopup="dialog" onClick={onCommands}>
         Commands
       </button>
@@ -198,11 +219,17 @@ export function StudioShell({
   const shortcuts = useShortcutsDialog();
   const commands = useCommandSearchDialog();
   const findReplace = useFindReplace(root);
+  const execute = useEditorCommands();
+  const focusCanvas = () =>
+    root.current?.querySelector<HTMLElement>('.vs-canvas canvas')?.focus({ preventScroll: true });
+  // The button goes away with the view, so the canvas takes its focus, also from the keyboard.
+  const outlineOff = () => {
+    focusCanvas();
+    execute({ type: 'setOutlineView', enabled: false });
+  };
   // A status bar dialog gives the focus back to where it was: after a pointer press, the canvas.
   const opens = (show: () => void) => (event: MouseEvent) => {
-    if (event.detail > 0) {
-      root.current?.querySelector<HTMLElement>('.vs-canvas canvas')?.focus({ preventScroll: true });
-    }
+    if (event.detail > 0) focusCanvas();
     show();
   };
   // V-39 U4: the Local styles panel takes the right column when nothing is selected.
@@ -227,7 +254,7 @@ export function StudioShell({
         <EditorToolbar />
         <div className="vs-topbar-end">
           <ViewToggles />
-          <ZoomMenu />
+          <ZoomMenu view />
         </div>
       </header>
       <aside className="vs-left" aria-label="pages, artboards and layers">
@@ -270,6 +297,7 @@ export function StudioShell({
         {...status}
         onShortcuts={opens(shortcuts.show)}
         onCommands={opens(commands.show)}
+        onOutlineOff={outlineOff}
       />
       {shortcuts.dialog}
       {commands.dialog}

@@ -330,9 +330,12 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'resolvePanels',
     'selectForContextMenu',
     'setInstanceFocus',
+    // V-155 (a host's own buttons with a shortcut in the tooltip).
+    'shortcutFor',
     'stepNumber',
     'useInstanceFocus',
     'usePanelErrors',
+    'withShortcut',
   ],
 };
 

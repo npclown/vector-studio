@@ -100,6 +100,7 @@ const KEY_NAMES: Readonly<Record<string, string>> = Object.freeze({
   Slash: '/',
   Period: '.',
   Comma: ',',
+  Quote: "'",
 });
 
 /**

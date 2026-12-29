@@ -144,6 +144,7 @@ The studio calls them components everywhere (since 2026-12-28; [V-145 contract](
 - Snapping to object/frame edges and centers, equal spacing, and rotation angles
 - Rulers, page guides and frame layout grids (grid, columns, rows), with snapping to guides and grid lines (since 2026-11-12, requested by the user; [V-38 contract](plans/viz-v38-rulers-guides-grids-contract.md))
 - A per-page canvas background colour and a canvas-wide grid with its colour and size, shown with the Grids toggle (since 2026-11-13, requested by the user; [V-41 contract](plans/viz-v41-canvas-background-grid-contract.md))
+- An outline view that shows every layer of the page as a thin line without fills, strokes and effects and without cutting any off, and a pixel grid at whole page units from 800 % zoom on, both in the zoom menu and by a key (since 2026-12-29, picked from the comparison with Figma under the user's request for new work; [V-155 contract](plans/viz-v155-outline-view-pixel-grid-contract.md))
 - A studio button that turns all snapping off and on (since 2026-12-23, approved by the user; [V-52 contract](plans/viz-v52-snapping-toggle-contract.md))
 - Zoom and pan; a pinch zooms, on a trackpad (reported by Chrome and Edge as Ctrl+wheel) and with two fingers on a touch screen, where the two fingers also pan and one finger alone is the tool's press (since 2026-12-25, [V-103](plans/viz-v103-pinch-zoom-contract.md))
 - Copy and paste

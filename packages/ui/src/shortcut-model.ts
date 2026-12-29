@@ -44,6 +44,8 @@ const GROUPS: readonly (readonly [title: string, entries: readonly Entry[]])[] =
       [ACTION_NAMES['zoom-actual']!, 'zoomTo100'],
       ['Show or hide rulers', 'toggleRulers'],
       ['Show or hide layout grids', 'toggleLayoutGrids'],
+      ['Show or hide outlines', 'toggleOutlineView'],
+      ['Show or hide the pixel grid', 'togglePixelGrid'],
       ['Keyboard shortcuts', 'showShortcuts'],
       ['Search commands', 'showCommands'],
     ],

@@ -70,6 +70,9 @@ export const BUILTIN_ACTIONS: ReadonlySet<string> = new Set([
   // V-38 contract, V38-C4.
   'toggleRulers',
   'toggleLayoutGrids',
+  // V-155 contract, V155-C3.
+  'toggleOutlineView',
+  'togglePixelGrid',
   // V-34 contract, section 5.
   'addAutoLayout',
   'removeAutoLayout',
@@ -175,6 +178,10 @@ export const DEFAULT_KEYMAP: readonly KeyBinding[] = deepFreeze([
   // V-38 contract, V38-C4 (US-layout key tokens; Ctrl on every platform, as Figma).
   { chord: 'Shift+R', action: 'toggleRulers' },
   { chord: 'Ctrl+Shift+$', action: 'toggleLayoutGrids' },
+  // V-155 contract, V155-C3; Shift+' by its character, and by its key under an input method.
+  { chord: 'Shift+O', action: 'toggleOutlineView' },
+  { chord: 'Shift+"', action: 'togglePixelGrid' },
+  { chord: 'Shift+Quote', action: 'togglePixelGrid' },
   // V-49 contract, V49-E3; also in text edit mode.
   { chord: 'Mod+B', action: 'toggleTextStyle', args: { key: 'bold' } },
   { chord: 'Mod+I', action: 'toggleTextStyle', args: { key: 'italic' } },

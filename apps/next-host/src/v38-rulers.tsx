@@ -20,6 +20,7 @@ import {
   type RefObject,
 } from 'react';
 import { nodePageCorners } from './m2-geometry';
+import { isLight, pageBackground } from './v155-outline-model';
 import {
   RULER_PX,
   dragStale,
@@ -30,6 +31,7 @@ import {
   canvasGridPath,
   canvasGridStep,
   pageGuides,
+  pixelGridPath,
   releaseRemoves,
   releasedGuides,
   rulerTicks,
@@ -430,6 +432,40 @@ function CanvasGrid({
   );
 }
 
+/** V155-P1, P2: a line at every whole page unit at high zoom, under the other grids. */
+function PixelGrid({
+  document,
+  page,
+  camera,
+  width,
+  height,
+  grids,
+}: {
+  document: DocumentV8;
+  page: string;
+  camera: RenderCamera;
+  width: number;
+  height: number;
+  /** Whether the canvas grid shows. */
+  grids: boolean;
+}) {
+  const { size } = document.pages.find((entry) => entry.id === page)?.grid ?? DEFAULT_PAGE_GRID;
+  const step = grids ? canvasGridStep(size, camera.zoom) : null;
+  const d = pixelGridPath(camera, width, height, step);
+  if (d === null) return null;
+  const light = isLight(pageBackground(document, page));
+  return (
+    <path
+      data-testid="pixel-grid"
+      d={d}
+      stroke={light ? 'rgba(0, 0, 0, 0.14)' : 'rgba(255, 255, 255, 0.14)'}
+      strokeWidth={1}
+      fill="none"
+      shapeRendering="crispEdges"
+    />
+  );
+}
+
 /**
  * V38-H2, H3: the layout grids and the page guides, under the selection overlay; draws only, the
  * pointer goes through. `drag` shows the dragged guide at its live value.
@@ -448,6 +484,7 @@ export function GridsAndGuides({
   const camera = useEditorSelector((snapshot) => snapshot.viewport);
   const rulers = useEditorSelector((snapshot) => snapshot.rulersVisible);
   const grids = useEditorSelector((snapshot) => snapshot.layoutGridsVisible);
+  const pixelGrid = useEditorSelector((snapshot) => snapshot.pixelGridVisible);
   const guides = pageGuides(document, page);
   const shown: { guide: Guide; index: number | 'drag' }[] = [];
   if (rulers) {
@@ -463,6 +500,16 @@ export function GridsAndGuides({
       style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
       data-testid="grids-and-guides"
     >
+      {pixelGrid ? (
+        <PixelGrid
+          document={document}
+          page={page}
+          camera={camera}
+          width={width}
+          height={height}
+          grids={grids}
+        />
+      ) : null}
       {grids ? (
         <CanvasGrid document={document} page={page} camera={camera} width={width} height={height} />
       ) : null}
