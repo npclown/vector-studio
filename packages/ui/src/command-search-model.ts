@@ -32,7 +32,7 @@ export type CommandEntry = Readonly<{
   disabled: boolean;
   /** Set for Place image, which opens a file picker in place of a command. */
   placeImage?: true;
-  /** V-104: set for the two "Copy as" entries, which copy the selection's export, no command. */
+  /** V-104: set for the "Copy as" entries, which copy the selection's export, no command. */
   copyAs?: CopyAsFormat;
   /** Runs it; null when nothing was sent. */
   run: (execute: (command: Command) => CommandResult) => CommandResult | null;
@@ -188,7 +188,7 @@ const slug = (action: string, args: Args = {}) =>
  * Every command of the search for the editor's state (V98-U1, U2), in the shortcut list's order:
  * its names, then snapping, the component commands, the host's commands (V106-U1) and the keymap's
  * bindings without a name. `placeImage` false leaves Place image without its chord, and
- * `copyAsPng` false Copy as PNG (V-104); "Copy as SVG" is listed after it. `starTool` false leaves
+ * `copyAsPng` false Copy as PNG (V-104); "Copy as SVG" and "Copy as CSS" are listed after it. `starTool` false leaves
  * the Star tool out, for an editor without it (V-110).
  */
 export function commandEntries(
@@ -223,9 +223,10 @@ export function commandEntries(
       for (const [format, name, shortcut] of [
         ['png', label, chord],
         ['svg', 'Copy as SVG', null],
+        ['css', 'Copy as CSS', null],
       ] as const) {
         entries.push({
-          id: format === 'png' ? action : 'copyAsSvg',
+          id: { png: action, svg: 'copyAsSvg', css: 'copyAsCss' }[format],
           label: name,
           group,
           shortcut,

@@ -1770,6 +1770,11 @@ export type Query =
    */
   | Readonly<{ type: 'exportSvgOmissions'; ids?: readonly string[] }>
   /**
+   * The nodes `ids` of the active page as a style sheet, one rule per node without its content, or
+   * null when none is on it (V-160 contract, section 2). Hidden nodes are written too.
+   */
+  | Readonly<{ type: 'exportCss'; ids: readonly string[] }>
+  /**
    * The colour under the page point on the active page at the current zoom, or null (V-39
    * contract, E6): the paint of the topmost painted part, a gradient evaluated at the point,
    * node and ancestor opacity not applied.
@@ -1921,6 +1926,12 @@ export type OutlineScene = Readonly<{ items: readonly OutlineItem[] }>;
 /** V72-G3: an effect that the SVG export leaves out; `id` is the export scene node's. */
 export type ExportOmission = Readonly<{ id: string; effect: 'backgroundBlur' }>;
 
+/**
+ * V160-Q: a style sheet of some nodes, and how many of its comments name something that its rules
+ * leave out or only come near (`Not in CSS`).
+ */
+export type CssExport = Readonly<{ text: string; notes: number }>;
+
 export type QueryResult<Q extends Query> = Q extends { type: 'document' | 'committedDocument' }
   ? DocumentV8
   : Q extends { type: 'node' }
@@ -2039,7 +2050,11 @@ export type QueryResult<Q extends Query> = Q extends { type: 'document' | 'commi
                                                                                       }
                                                                                     ? | readonly PagePoint[]
                                                                                       | null
-                                                                                    : number;
+                                                                                    : Q extends {
+                                                                                          type: 'exportCss';
+                                                                                        }
+                                                                                      ? CssExport | null
+                                                                                      : number;
 
 export type DocumentChangeCause =
   'command' | 'gesture-update' | 'gesture-commit' | 'gesture-cancel' | 'undo' | 'redo' | 'load';

@@ -35,7 +35,8 @@ import {
 } from './clipboard.js';
 import { copiedStyle, type CopiedStyle } from './copy-style.js';
 import { OutlineSceneReader } from './outline-scene.js';
-import { buildExportScene, exportSceneToSvg, svgOmissions } from './export.js';
+import { buildCss } from './export-css.js';
+import { buildExportScene, exportSceneToSvg, svgOmissions, type ExportSource } from './export.js';
 import { isSvgText, svgToFragment, type SvgTextRun } from './svg-import.js';
 import { ExpansionCache, expansionFailure, modeChanges } from './expansion.js';
 import {
@@ -2539,23 +2540,23 @@ class EditorCore implements Editor {
           if (typeof id !== 'string' || typeof node !== 'string') return null;
           return instanceLayerCorners(this.document, id, node, this.expansions);
         }
+        case 'exportCss':
         case 'exportScene':
         case 'exportSvg':
         case 'exportSvgOmissions': {
           const none = query.type === 'exportSvgOmissions' ? [] : null;
           const ids: unknown = query.ids;
           if (ids !== undefined && !Array.isArray(ids)) return none;
-          const scene = buildExportScene(
-            {
-              document: this.document,
-              pageId: this.activePage,
-              custom: (node) => this.extensions.geometry(node),
-              expansions: this.expansions,
-              layout: this.layout,
-              results: this.booleans,
-            },
-            ids as readonly string[] | undefined,
-          );
+          const source: ExportSource = {
+            document: this.document,
+            pageId: this.activePage,
+            custom: (node) => this.extensions.geometry(node),
+            expansions: this.expansions,
+            layout: this.layout,
+            results: this.booleans,
+          };
+          if (query.type === 'exportCss') return ids === undefined ? null : buildCss(source, ids);
+          const scene = buildExportScene(source, ids as readonly string[] | undefined);
           if (scene === null) return none;
           if (query.type === 'exportSvgOmissions') return svgOmissions(scene);
           return query.type === 'exportScene' ? scene : exportSceneToSvg(scene);

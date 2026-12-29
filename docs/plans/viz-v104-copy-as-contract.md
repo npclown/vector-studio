@@ -1,6 +1,6 @@
 # V-104 contract: copy layers as PNG or SVG
 
-Status: DONE 2026-12-25 (#675). Full tier (user-visible behavior, new exports of `@vector-studio/react`). Visualization-track item [V-104](d9-visualization-track.md#status-index), picked from the ranked gap list ("copy as PNG/SVG") under the user's instruction of 2026-12-24 to keep starting new work. Questions V104-Q1 to V104-Q6 (section 6) are adopted as recommended under the user's standing instruction of 2026-10-24 (recommended option auto-adopted).
+Status: DONE 2026-12-25 (#675). Full tier (user-visible behavior, new exports of `@vector-studio/react`). Visualization-track item [V-104](d9-visualization-track.md#status-index), picked from the ranked gap list ("copy as PNG/SVG") under the user's instruction of 2026-12-24 to keep starting new work. Questions V104-Q1 to V104-Q6 (section 6) are adopted as recommended under the user's standing instruction of 2026-10-24 (recommended option auto-adopted). [V-160](viz-v160-copy-as-css-contract.md) adds a third format, CSS.
 
 ## 1. Need
 
