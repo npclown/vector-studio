@@ -105,6 +105,6 @@ export const VS_THEMES: Readonly<Record<ThemeName, ThemeValues>> = Object.freeze
     '--vs-backdrop': 'rgba(0, 0, 0, 0.6)',
     '--vs-shadow': 'rgba(0, 0, 0, 0.6)',
     '--vs-ruler-bg': '#262626',
-    '--vs-ruler-shade': 'rgba(120, 197, 255, 0.18)',
+    '--vs-ruler-shade': 'rgba(120, 197, 255, 0.14)',
   }),
 });

@@ -1,3 +1,4 @@
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import {
   PREFERENCES_KEY,
@@ -7,6 +8,8 @@ import {
   type PreferenceWindow,
   type ShownInput,
 } from '../../apps/next-host/src/v162-preferences.js';
+import { FIRST_PAINT } from '../../apps/next-host/src/v162-first-paint.js';
+import { studioLayout } from '../../apps/next-host/src/v25-layout.js';
 
 // V-162 contract, V162-S1, S2 and V162-A04: the studio's language and theme.
 
@@ -183,5 +186,63 @@ describe('V162-S1 the store', () => {
     store.choose('theme', 'dark');
     expect(store.get()).toMatchObject({ theme: 'light', fixed: { theme: true, locale: false } });
     expect(page.state.text).toBe(stored(undefined, 'dark'));
+  });
+});
+
+describe('V162-S3 the first paint', () => {
+  /** The scheme the page's head script sets for this address, storage and browser. */
+  const painted = (
+    search: string,
+    read: () => string | null,
+    automated: boolean,
+    dark: boolean,
+  ) => {
+    const style: { colorScheme?: string } = {};
+    const getItem = (key: string) => (key === PREFERENCES_KEY ? read() : null);
+    runInNewContext(FIRST_PAINT, {
+      URLSearchParams,
+      location: { search },
+      localStorage: { getItem },
+      navigator: { webdriver: automated },
+      matchMedia: () => ({ matches: dark }),
+      document: { documentElement: { style } },
+    });
+    return style.colorScheme;
+  };
+
+  it('is dark exactly where the studio will be', () => {
+    const seen = new Set<string | undefined>();
+    const layouts = ['', '&test=1', '&test=1&layout=studio', '&bench=1', '&layout=legacy'];
+    const texts = [
+      ...[null, 'no JSON', 'null', '7', '{"version":2,"theme":"dark"}', '{"version":1}'],
+      ...['{"version":1,"theme":"dark"}', '{"version":1,"theme":"light"}'],
+      ...['{"version":1,"theme":"blue"}', '{"theme":"dark"}'],
+    ];
+    for (const layout of layouts) {
+      for (const theme of ['', '&theme=dark', '&theme=light', '&theme=blue']) {
+        for (const text of texts) {
+          for (const automated of [false, true]) {
+            for (const dark of [false, true]) {
+              const search = `?x=1${layout}${theme}`;
+              const chosen = readPreferences(text);
+              const shown = shownPreferences({ search, automated, chosen, language: 'en', dark });
+              const wanted = studioLayout(search) && shown.theme === 'dark' ? 'dark' : undefined;
+              const colour = painted(search, () => text, automated, dark);
+              expect(colour, `${search} ${text} ${automated} ${dark}`).toBe(wanted);
+              seen.add(colour);
+            }
+          }
+        }
+      }
+    }
+    expect(seen.size).toBe(2);
+  });
+
+  it('is left to the system where the storage cannot be read', () => {
+    const refuse = () => {
+      throw new Error('no storage');
+    };
+    expect(painted('', refuse, false, true)).toBe('dark');
+    expect(painted('', refuse, false, false)).toBeUndefined();
   });
 });

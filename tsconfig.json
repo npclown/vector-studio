@@ -49,6 +49,8 @@
     "apps/next-host/src/v155-outline-model.ts",
     "apps/next-host/src/v155-outline-view.tsx",
     "apps/next-host/src/v158-versions.ts",
+    "apps/next-host/src/v162-first-paint.ts",
+    "apps/next-host/src/v162-preferences-dialog.tsx",
     "apps/next-host/src/v162-preferences.ts",
     "apps/next-host/src/v106-studio-commands.ts",
     "apps/next-host/src/m8-test-panels.tsx",

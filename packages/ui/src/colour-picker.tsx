@@ -25,6 +25,7 @@ import {
   type Hsv,
   type Rgb,
 } from './colour-math.js';
+import { FieldHistoryContext, historyKey } from './field-keys.js';
 import { TextField } from './fields.js';
 import { parsePercent, percentText } from './fill-model.js';
 import { Icon } from './icons.js';
@@ -80,7 +81,7 @@ export type ColourPickerProps = Readonly<{
   }>;
   /** A click on a style or a variable of `lists`. */
   onBind?: (kind: 'style' | 'variable', id: string) => void;
-  /** Undo and redo keys pressed in the picker outside its text fields. */
+  /** Undo and redo keys pressed in the picker, except in a field that holds a typed text. */
   onUndo?: () => void;
   onRedo?: () => void;
   /** False leaves out the screen eyedropper, which shows only where the browser has one. */
@@ -251,14 +252,6 @@ const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
   ArrowDown: [0, -1],
 };
 
-/** V149-P5: what an undo or redo key asks for; null for another key. */
-export function historyKey(event: KeyboardEvent): 'undo' | 'redo' | null {
-  if (!(event.ctrlKey || event.metaKey) || event.altKey) return null;
-  const key = event.key.toLowerCase();
-  if (key === 'z') return event.shiftKey ? 'redo' : 'undo';
-  return key === 'y' && !event.shiftKey ? 'redo' : null;
-}
-
 /** What a thumb moves: saturation and brightness, the hue, or the alpha. */
 type Part = 'area' | 'hue' | 'alpha';
 /** The colour the thumbs show; the alpha is null when it is mixed or the colour has none. */
@@ -314,8 +307,16 @@ export function ColourPicker(props: ColourPickerProps) {
   return <Picker {...props} />;
 }
 
+type PickerProps = ColourPickerProps & Readonly<{ ended?: number }>;
+
 /** `ColourPicker`; a new number in `ended` ends its drag, for a drag that `value` cannot tell of. */
-export function Picker({
+export const Picker = (props: PickerProps) => (
+  <FieldHistoryContext value={{ undo: props.onUndo, redo: props.onRedo }}>
+    <PickerParts {...props} />
+  </FieldHistoryContext>
+);
+
+function PickerParts({
   value,
   alpha: withAlpha = false,
   onPreview,
@@ -328,7 +329,7 @@ export function Picker({
   screenPick = true,
   testId,
   ended = 0,
-}: ColourPickerProps & Readonly<{ ended?: number }>) {
+}: PickerProps) {
   const hex = value.hex?.toLowerCase() ?? null;
   const alpha = withAlpha && hex !== null ? (value.alpha ?? null) : null;
   // P3: the picker's own colour, which keeps the hue and saturation that a grey or black loses.
@@ -523,6 +524,7 @@ export function Picker({
       cancel();
       return;
     }
+    // A text field has read them itself (V164-K8).
     if (event.target instanceof HTMLInputElement) return;
     const key = historyKey(event);
     const run = key === 'undo' ? onUndo : key === 'redo' ? onRedo : undefined;
