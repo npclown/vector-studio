@@ -686,7 +686,8 @@ describe('V156-C5 hidden frames, absolute children and many frames', () => {
       }
     }
     expect(absolute).toBeGreaterThan(20);
-  });
+    // 150 documents: 2 s here, but 3.4 to 5 s on the Windows runner of CI (V-132).
+  }, 30_000);
 
   it('runs one layout for the frames of one row', () => {
     const count = 200;
