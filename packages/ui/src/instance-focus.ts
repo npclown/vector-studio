@@ -6,6 +6,7 @@ import {
   type NodeV8,
   type PagePoint,
 } from '@vector-studio/react';
+import { nameDragRuns } from './label-drag.js';
 import { nestedLayer } from './nested-layers.js';
 
 // V-37 contract, section 6.3 (U4): the focused layer of an instance. The focus is UI state, not
@@ -210,6 +211,8 @@ function inDialog(target: EventTarget | null): boolean {
 export function focusKeyListener(editor: Editor): (event: KeyboardEvent) => void {
   const store = storeOf(editor);
   return (event) => {
+    // The drag of a field's name takes every key, though its listener comes after this one (V-150).
+    if (nameDragRuns()) return;
     if (event.key !== 'Escape' || isField(event.target) || inDialog(event.target)) return;
     event.preventDefault();
     event.stopPropagation();

@@ -1,13 +1,14 @@
-import { useEditorCommands, useEditorSelector, useSelection } from '@vector-studio/react';
+import { useEditorSelector, useSelection } from '@vector-studio/react';
 import { useState } from 'react';
 import { NARROW_FIELD, Row, Section, TextField } from './fields.js';
+import { usePanelCommands } from './label-drag.js';
 import { NUMBERS } from './number-input.js';
 import { fieldIdentity, refusalText, selectedNodes } from './property-model.js';
 import { ARC_FIELDS, arcFieldRule, arcFieldText, shapeEdit, shapeTarget } from './shape-model.js';
 
 /** V131-L1: the sides of a polygon, or the start, sweep and ratio of an ellipse or its arc. */
 export function ShapeSection() {
-  const execute = useEditorCommands();
+  const execute = usePanelCommands();
   const selection = useSelection();
   const document = useEditorSelector((snapshot) => snapshot.document);
   // A refusal lasts until the selection changes, cleared during render as in AlignSection.

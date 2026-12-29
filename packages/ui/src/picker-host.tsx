@@ -24,8 +24,9 @@ import {
 import { PANEL_SWATCHES } from './appearance-model.js';
 import { bindableColours, bindingOf, boundEntry, pageColours } from './colour-lists.js';
 import { historyKey, Picker, type ColourChange } from './colour-picker.js';
+import { LabelDragHost } from './label-drag.js';
 import type { StyleTables } from './styles-model.js';
-import { inTextEditFocus, type TextEditFocus } from './text-edit-focus.js';
+import { focusCanvas, inTextEditFocus, type TextEditFocus } from './text-edit-focus.js';
 
 // V-149 contract (docs/plans/viz-v149-colour-picker-contract.md), P1, P1b and P6: the one open colour
 // picker of a panel. It is drawn here, above the wells, because it belongs to what a well writes
@@ -100,7 +101,8 @@ type PickerStore = ReturnType<typeof createPickerStore>;
 const PickerContext = createContext<PickerStore | null>(null);
 
 /**
- * Holds the open picker of the wells in `children`; inside another host it adds nothing. `live`: the
+ * Holds the open picker of the wells in `children`; inside another host it adds nothing. It
+ * also lets the number fields there be dragged by their names (V-150). `live`: the
  * canvas follows a drag in it (V149-L1). Not for the values of styles and variables: a gesture's
  * commit would put back one that no layer uses (V149-L2).
  */
@@ -110,7 +112,8 @@ export function PickerHost({ live = true, children }: { live?: boolean; children
   if (outer !== null) return children;
   return (
     <PickerContext value={store}>
-      {children}
+      {/* The picker below is outside it: its fields have no names to drag (V150-D1). */}
+      <LabelDragHost>{children}</LabelDragHost>
       <OpenPicker store={store} live={live} />
     </PickerContext>
   );
@@ -304,16 +307,6 @@ function createWrites(
     },
     dragging: () => drag !== null,
   };
-}
-
-/** V149-P6: gives the canvas the focus of a picker that closes with it, so the undo keys go on. */
-function focusCanvas(from: Element): void {
-  for (let at = from.parentElement; at !== null; at = at.parentElement) {
-    const canvas = at.querySelector<HTMLElement>('canvas[data-text-edit-focus]');
-    if (canvas === null) continue;
-    canvas.focus({ preventScroll: true });
-    return;
-  }
 }
 
 function PickerDialog({ well, live, close }: { well: Well; live: boolean; close: () => void }) {

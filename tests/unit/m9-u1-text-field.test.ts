@@ -35,7 +35,7 @@ describe('M9-U1: TextField follows its value without an effect', () => {
     // The previous value and identity are state, compared during render.
     expect(FIELD).toContain('const [source, setSource] = useState({ shown, identity, owner });');
     expect(FIELD).toMatch(
-      /if \(source\.shown !== shown \|\| source\.identity !== identity \|\| source\.owner !== owner\) \{\s*setSource\(\{ shown, identity, owner \}\);\s*setDraft\(shown\);\s*setInvalid\(false\);/u,
+      /if \(source\.shown !== shown \|\| source\.identity !== identity \|\| source\.owner !== owner\) \{\s*setSource\(\{ shown, identity, owner \}\);\s*setTyped\(null\);\s*setInvalid\(false\);/u,
     );
   });
 

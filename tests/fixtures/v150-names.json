@@ -1,0 +1,278 @@
+{
+  "canvas": {
+    "handles": {
+      "Canvas grid opacity": "Grid opacity",
+      "Canvas grid size": "Grid size"
+    },
+    "without": {}
+  },
+  "styles": {
+    "handles": {
+      "Canvas grid opacity": "Grid opacity",
+      "Canvas grid size": "Grid size",
+      "Text style 1 size": "Size",
+      "Text style 1 letter spacing": "Letter spacing",
+      "Text style 1 line height": "Line height",
+      "Effect style 1 effect 1 opacity": "Opacity",
+      "Effect style 1 effect 1 X": "X",
+      "Effect style 1 effect 1 Y": "Y",
+      "Effect style 1 effect 1 Blur": "Blur",
+      "Effect style 1 effect 1 Spread": "Spread",
+      "Grid style 1 grid 1 count": "Count",
+      "Grid style 1 grid 1 size": "Size",
+      "Grid style 1 grid 1 gutter": "Gutter",
+      "Grid style 1 grid 1 margin": "Margin",
+      "Grid style 1 grid 1 opacity": "Opacity"
+    },
+    "without": {
+      "Variable 1 mode 1 value": "no visible name"
+    }
+  },
+  "rectangle": {
+    "handles": {
+      "X": "X",
+      "Y": "Y",
+      "W": "W",
+      "H": "H",
+      "Rotation": "°",
+      "Corner radius top left": "",
+      "Corner radius top right": "",
+      "Corner radius bottom left": "",
+      "Corner radius bottom right": "",
+      "Opacity value": "Opacity",
+      "Fill opacity": "Opacity",
+      "Fill alpha": "Alpha",
+      "Fill 2 opacity": "Opacity",
+      "Fill 2 alpha": "Alpha",
+      "Stroke alpha": "Alpha",
+      "Stroke width": "Width",
+      "Miter limit": "Miter limit",
+      "Stroke 2 alpha": "Alpha",
+      "Stroke 2 width": "Width",
+      "Stroke 2 miter limit": "Miter limit",
+      "Stroke 2 dash phase": "Dash phase",
+      "Effect 1 opacity": "Opacity",
+      "Effect 1 X": "X",
+      "Effect 1 Y": "Y",
+      "Effect 1 Blur": "Blur",
+      "Effect 1 Spread": "Spread"
+    },
+    "without": {
+      "Dash phase": "disabled"
+    }
+  },
+  "gradients": {
+    "handles": {
+      "X": "X",
+      "Y": "Y",
+      "W": "W",
+      "H": "H",
+      "Rotation": "°",
+      "Corner radius top left": "",
+      "Corner radius top right": "",
+      "Corner radius bottom left": "",
+      "Corner radius bottom right": "",
+      "Opacity value": "Opacity",
+      "Fill opacity": "Opacity",
+      "Fill stop 1 offset": "Stop 1",
+      "Fill stop 1 alpha": "Alpha",
+      "Fill stop 2 offset": "Stop 2",
+      "Fill stop 2 alpha": "Alpha",
+      "Fill angle": "Angle",
+      "Stroke stop 1 offset": "Stop 1",
+      "Stroke stop 1 alpha": "Alpha",
+      "Stroke stop 2 offset": "Stop 2",
+      "Stroke stop 2 alpha": "Alpha",
+      "Stroke angle": "Angle",
+      "Stroke width": "Width",
+      "Miter limit": "Miter limit"
+    },
+    "without": {
+      "Dash phase": "disabled"
+    }
+  },
+  "text": {
+    "handles": {
+      "X": "X",
+      "Y": "Y",
+      "W": "W",
+      "H": "H",
+      "Rotation": "°",
+      "Opacity value": "Opacity",
+      "Letter spacing": "Letter spacing",
+      "Line height": "Line height",
+      "Paragraph spacing": "Paragraph",
+      "Max lines": "Max lines",
+      "Font size": "Size"
+    },
+    "without": {}
+  },
+  "text gradient": {
+    "handles": {
+      "X": "X",
+      "Y": "Y",
+      "W": "W",
+      "H": "H",
+      "Rotation": "°",
+      "Opacity value": "Opacity",
+      "Letter spacing": "Letter spacing",
+      "Line height": "Line height",
+      "Paragraph spacing": "Paragraph",
+      "Font size": "Size",
+      "Text stop 1 offset": "Stop 1",
+      "Text stop 1 alpha": "Alpha",
+      "Text stop 2 offset": "Stop 2",
+      "Text stop 2 alpha": "Alpha",
+      "Text angle": "Angle"
+    },
+    "without": {
+      "Max lines": "disabled"
+    }
+  },
+  "layout": {
+    "handles": {
+      "X": "X",
+      "Y": "Y",
+      "W": "W",
+      "H": "H",
+      "Rotation": "°",
+      "Corner radius top left": "",
+      "Corner radius top right": "",
+      "Corner radius bottom left": "",
+      "Corner radius bottom right": "",
+      "Gap": "Gap",
+      "Line gap": "Line gap",
+      "Padding top": "T",
+      "Padding right": "R",
+      "Padding bottom": "B",
+      "Padding left": "L",
+      "Min width": "Min width",
+      "Max width": "Max width",
+      "Min height": "Min height",
+      "Max height": "Max height",
+      "Opacity value": "Opacity",
+      "Fill opacity": "Opacity",
+      "Fill alpha": "Alpha",
+      "Layout grid 1 size": "Size",
+      "Layout grid 1 opacity": "Opacity",
+      "Layout grid 2 count": "Count",
+      "Layout grid 2 size": "Size",
+      "Layout grid 2 gutter": "Gutter",
+      "Layout grid 2 margin": "Margin",
+      "Layout grid 2 opacity": "Opacity"
+    },
+    "without": {}
+  },
+  "arc": {
+    "handles": {
+      "X": "X",
+      "Y": "Y",
+      "W": "W",
+      "H": "H",
+      "Rotation": "°",
+      "Start": "Start",
+      "Sweep": "Sweep",
+      "Ratio": "Ratio",
+      "Opacity value": "Opacity",
+      "Fill opacity": "Opacity",
+      "Fill alpha": "Alpha"
+    },
+    "without": {}
+  },
+  "polygon": {
+    "handles": {
+      "X": "X",
+      "Y": "Y",
+      "W": "W",
+      "H": "H",
+      "Rotation": "°",
+      "Sides": "Sides",
+      "Opacity value": "Opacity",
+      "Fill opacity": "Opacity",
+      "Fill alpha": "Alpha"
+    },
+    "without": {}
+  },
+  "several": {
+    "handles": {
+      "X": "X",
+      "Y": "Y",
+      "W": "W",
+      "H": "H",
+      "Rotation": "°",
+      "Corner radius top left": "",
+      "Corner radius top right": "",
+      "Corner radius bottom left": "",
+      "Corner radius bottom right": "",
+      "Opacity value": "Opacity",
+      "Fill opacity": "Opacity",
+      "Fill alpha": "Alpha"
+    },
+    "without": {}
+  },
+  "image": {
+    "handles": {
+      "X": "X",
+      "Y": "Y",
+      "W": "W",
+      "H": "H",
+      "Rotation": "°",
+      "Corner radius top left": "",
+      "Corner radius top right": "",
+      "Corner radius bottom left": "",
+      "Corner radius bottom right": "",
+      "Opacity value": "Opacity",
+      "Fill opacity": "Opacity",
+      "Image zoom": "Zoom",
+      "Image exposure": "Exposure",
+      "Image contrast": "Contrast",
+      "Image saturation": "Saturation",
+      "Image temperature": "Temperature",
+      "Image tint": "Tint",
+      "Image highlights": "Highlights",
+      "Image shadows": "Shadows"
+    },
+    "without": {}
+  },
+  "tile": {
+    "handles": {
+      "X": "X",
+      "Y": "Y",
+      "W": "W",
+      "H": "H",
+      "Rotation": "°",
+      "Corner radius top left": "",
+      "Corner radius top right": "",
+      "Corner radius bottom left": "",
+      "Corner radius bottom right": "",
+      "Opacity value": "Opacity",
+      "Fill opacity": "Opacity",
+      "Tile scale": "Tile scale",
+      "Image exposure": "Exposure",
+      "Image contrast": "Contrast",
+      "Image saturation": "Saturation",
+      "Image temperature": "Temperature",
+      "Image tint": "Tint",
+      "Image highlights": "Highlights",
+      "Image shadows": "Shadows"
+    },
+    "without": {}
+  },
+  "instance layer": {
+    "handles": {
+      "X": "X",
+      "Y": "Y",
+      "W": "W",
+      "H": "H",
+      "Rotation": "°",
+      "Opacity value": "Opacity",
+      "Layer opacity": "Opacity",
+      "Effect 1 opacity": "Opacity",
+      "Effect 1 X": "X",
+      "Effect 1 Y": "Y",
+      "Effect 1 Blur": "Blur",
+      "Effect 1 Spread": "Spread"
+    },
+    "without": {}
+  }
+}

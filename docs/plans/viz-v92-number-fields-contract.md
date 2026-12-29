@@ -84,7 +84,7 @@ The rotation and the gradient angle are then shown as the document holds them, s
 
 ## 5. Out of scope
 
-Dragging a field's name to change its value, units such as `px`, functions, a decimal comma, and Escape to take back a typed text.
+Dragging a field's name to change its value (added on 2026-12-29 by [V-150](viz-v150-label-drag-contract.md)), units such as `px`, functions, a decimal comma, and Escape to take back a typed text.
 
 ## 6. Acceptance
 

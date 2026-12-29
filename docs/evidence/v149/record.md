@@ -142,6 +142,14 @@ Tests changed besides those section 9 names: V-146's control list (384 palette l
 
 The independent review of 82fc1f90: READY WITH FOLLOW-UPS, nothing blocking. Fixed: a press on a list entry that first wrote a typed text could lose its click, because the list "On this page" was read again between press and release and the entry moved; the list now waits for the end of the press, with a test for a typed text and for a held key. Corrected: the sentence on the palette in the requirements, and the shapes of the lists in `host-api.md`. After it, headless in the cloud: `test:v39-styles` 11 passed, `test:v57-canvas-focus` 21 and `test:v77-no-colour` 3; merged with main 69d08e9 (V-151 U1), `test:v149-colour-picker` 40 passed and 1 skipped (the pictures), `test:v146-panel-layout` 28, and 653 unit tests in the 29 files on the picker, the panel, V-25, the keys and V-151; typecheck, ESLint and Prettier pass.
 
+### Headed run of U3
+
+Headed Chrome and Edge at 7a0f6c35, 2026-12-29 09:12 to 09:24 (KST), PC on its lock screen, port 4196, 4 workers, `--trace off`, `M8_N3_BASELINE` as in U1, `V149_SHOTS` set. In each browser: v149 41, with the pictures, v146-panel-layout 14, v39 11, v57 21, v62 5, v77 3, v85 3, v91 4, v92 10, v99 3, v133 4, m4 5 and m8 18. Together 284 of 284, nothing skipped or repeated.
+
+The panel is the same height in both browsers: 0.723 of the base for a rectangle, 0.738 with a stroke, 0.771 for a text and 0.799 for a frame with auto layout. In a window 900 px high the lists show about 140 px at a time and scroll; the picker's own height is at most 420 px, as the contract says.
+
+After the headed run the branch was merged with main a6e5202c (V-150), which touched the same product code only in the imports of `picker-host.tsx`. On that tree, headless in the cloud: `test:v149-colour-picker` 40 passed and 1 skipped (the pictures), `test:v150-label-drag` 26, `test:v146-panel-layout` 28, and 462 unit tests in 34 files; typecheck, build, ESLint and Prettier pass. NOT RUN headed on that tree.
+
 ### Hand checks of U3
 
 NOT RUN yet, for the user: the whole picker, with the open checks of U1 and U2.

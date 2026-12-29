@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react';
 
+import { useNameDrag } from './label-drag.js';
 import { readNumberText, ruleText, stepNumber, type NumberRule } from './number-input.js';
 import { inTextEditFocus } from './text-edit-focus.js';
 
@@ -179,7 +180,10 @@ export function TextField({
   onLeaveTextEdit?: () => void;
 }) {
   const shown = value ?? '';
-  const [draft, setDraft] = useState(shown);
+  // The typed text, or null for the document's value: an update that clears it (V-150's drag does so
+  // from an animation frame) is then right whether React applies it before or after a new value.
+  const [typed, setTyped] = useState<string | null>(null);
+  const draft = typed ?? shown;
   const [invalid, setInvalid] = useState(false);
   // A new document value replaces the draft (after a commit, an undo or a selection change). It
   // is adjusted during render (React's "previous render" state pattern), not in an effect: an
@@ -190,7 +194,7 @@ export function TextField({
   const [source, setSource] = useState({ shown, identity, owner });
   if (source.shown !== shown || source.identity !== identity || source.owner !== owner) {
     setSource({ shown, identity, owner });
-    setDraft(shown);
+    setTyped(null);
     setInvalid(false);
   }
   const send = () => {
@@ -207,7 +211,7 @@ export function TextField({
   const sendNumber = (next: number | null) => {
     const ok = next !== null && (String(next) === shown || commit(String(next)));
     setInvalid(!ok);
-    if (ok) setDraft(shown);
+    if (ok) setTyped(null);
   };
   /** V92-F4: an arrow press; `steps` is negative for ArrowDown. */
   const step = (rule: NumberRule, steps: number) => {
@@ -236,8 +240,21 @@ export function TextField({
     if (onLeaveTextEdit !== undefined && !inTextEditFocus(event.relatedTarget)) onLeaveTextEdit();
   };
   const plain = useContext(PlainFields);
+  const input = useNameDrag(
+    plain || disabled || number === undefined || current === null
+      ? null
+      : {
+          start: current,
+          rule: number,
+          edit: commit,
+          reset: () => setTyped(null),
+          mark: setInvalid,
+        },
+    caption,
+  );
   const field = (
     <input
+      ref={input}
       type="text"
       aria-label={label}
       aria-invalid={invalid}
@@ -248,7 +265,7 @@ export function TextField({
       disabled={disabled}
       size={8}
       style={inputStyle ?? (caption === undefined || plain ? undefined : FILL)}
-      onChange={(event) => setDraft(event.currentTarget.value)}
+      onChange={(event) => setTyped(event.currentTarget.value)}
       onKeyDown={onKeyDown}
       onBlur={onBlur}
       data-text-edit-focus={onLeaveTextEdit === undefined ? undefined : ''}
