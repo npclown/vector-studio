@@ -29,7 +29,7 @@ import { createFileVersions, type FileVersions, type StorageRoom } from './v158-
 // an entry of the page's database under its own key, with one persistence session at a time on the
 // file on screen. Free of React and the DOM; the section and its dialog are in v66-files.tsx.
 
-export { versionFailureText } from './v158-versions';
+export { sizeText, textRefusal, versionFailureText, versionsRoomText } from './v158-versions';
 
 export const UNTITLED = 'Untitled';
 export const MAX_NAME_LENGTH = 100;

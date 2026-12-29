@@ -52,6 +52,8 @@ An entry that is there but cannot be parsed opens as a blank canvas with M5's er
 
 **V66-H7 the question.** The V-51 dialog stays for unsaved work, for all three ways of leaving it. Its title is "Leave without saving?"; it says that the latest changes are not saved in this browser and will be lost, and in a conflict that the other saved version is kept. Its buttons are "Save file" (downloads and stays), "Cancel" and "Leave" (goes on). Focus starts on "Save file". It closes the Files dialog, which does not come back after Cancel. With persistence off, V-51's "Start a new file?" question is unchanged.
 
+*V-158 amendment (2026-12-29, [V-158 contract](viz-v158-named-versions-contract.md), H1, H5):* the section has a second button, "Version history". When its "Open as new file" asks this question, that dialog stays open under it: Cancel gives it back, "Leave" closes it on the new file, or it says why the version did not open. For the other ways of leaving nothing changes.
+
 **V66-H8 two tabs.** Two tabs may show different files without conflict. The same file in two tabs keeps V-43's rule. A file deleted in one tab while open in another gives the other a conflict at its next write, and "Save this version" stores it again under its name.
 
 ## 3. Packages
@@ -73,7 +75,7 @@ An entry that is there but cannot be parsed opens as a blank canvas with M5's er
 
 - Names, times and views are in `localStorage`. If only that is cleared, the files stay but are called "Untitled".
 - The recorded view is the canvas's top left corner and zoom, one per file. In a window of another size the same corner is shown, not the same centre. With one file in two tabs, the last camera moved is kept.
-- Browser storage is still limited and can be evicted; "Save file" stays the durable copy. The dialog does not show sizes. A write that does not fit fails with its code, as before.
+- Browser storage is still limited and can be evicted; "Save file" stays the durable copy. The dialog does not show sizes. (Since V-158 the Version history dialog shows the sizes of the file's versions and how much room the site uses.) A write that does not fit fails with its code, as before.
 - A delete can be undone only while the list stays open (V-76). A tab that shows the deleted file is told only at its next write. A blank file left behind stays in the list until deleted.
 - A rename in another tab shows on this tab's button only once the list is read.
 - An earlier build of the page (a rollback) sees only `default`; the other entries stay.

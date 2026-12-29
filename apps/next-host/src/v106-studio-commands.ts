@@ -18,6 +18,7 @@ export const STUDIO_CONTROLS: readonly Control[] = [
   { id: 'save-file', group: 'File', testId: 'save-file', label: 'Save file' },
   { id: 'open-file', group: 'File', testId: 'open-file-button', label: 'Open file…' },
   { id: 'files', group: 'File', testId: 'files', label: 'Show all files' },
+  { id: 'version-history', group: 'File', testId: 'version-history', label: 'Version history' },
   { id: 'import-svg', group: 'File', testId: 'import-button', label: 'Import SVG…' },
   { id: 'export', group: 'File', testId: 'export-button' },
   { id: 'add-page', group: 'Pages', testId: 'add-page', label: 'Add page' },

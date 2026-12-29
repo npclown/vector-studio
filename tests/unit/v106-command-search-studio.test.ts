@@ -112,7 +112,7 @@ const allControls = () =>
   Object.fromEntries(STUDIO_CONTROLS.map(({ testId }) => [testId, control('  Export\n page ')]));
 
 describe('V106-A03 the commands of the studio', () => {
-  it('lists the nine controls with their groups, and the export button by its text', () => {
+  it('lists the ten controls with their groups, and the export button by its text', () => {
     expect(
       studioCommands(rootOf(allControls())).map(({ id, label, group, disabled }) => [
         id,
@@ -125,6 +125,7 @@ describe('V106-A03 the commands of the studio', () => {
       ['save-file', 'Save file', 'File', false],
       ['open-file', 'Open file…', 'File', false],
       ['files', 'Show all files', 'File', false],
+      ['version-history', 'Version history', 'File', false],
       ['import-svg', 'Import SVG…', 'File', false],
       ['export', 'Export page', 'File', false],
       ['add-page', 'Add page', 'Pages', false],
@@ -140,7 +141,7 @@ describe('V106-A03 the commands of the studio', () => {
     const commands = studioCommands(rootOf(controls));
     expect(commands.find(({ id }) => id === 'remove-page')!.disabled).toBe(true);
     expect(commands.some(({ id }) => id === 'files')).toBe(false);
-    expect(commands).toHaveLength(8);
+    expect(commands).toHaveLength(9);
   });
 
   it('presses the control once, and not one that has gone or is disabled by then', () => {
