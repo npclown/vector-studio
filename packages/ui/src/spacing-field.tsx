@@ -50,8 +50,6 @@ const UNIT_BUTTON = {
   minWidth: 16,
   padding: 0,
   border: 'none',
-  background: 'none',
-  color: 'inherit',
   font: 'inherit',
   fontSize: 11,
   lineHeight: 1,
@@ -97,6 +95,7 @@ export function SpacingField({
       reading={{
         stored: String(stored),
         read: (text) => readSpacing(text, spacing),
+        foreign: (text) => (namedUnit(text) ?? unit) !== unit,
         accepted: (text) => {
           const named = namedUnit(text);
           if (named !== null) store.set(kind, named);
@@ -111,9 +110,12 @@ export function SpacingField({
           type="button"
           aria-label={`${label} unit: ${UNIT_NAMES[unit]}`}
           title={size === null ? 'The text has several font sizes' : `Show in ${UNIT_NAMES[other]}`}
-          disabled={size === null}
-          style={UNIT_BUTTON}
-          onClick={() => store.set(kind, other)}
+          // Not `disabled`: a press on such a button would take the focus from a text being edited.
+          aria-disabled={size === null ? true : undefined}
+          style={size === null ? { ...UNIT_BUTTON, opacity: 0.4, cursor: 'default' } : UNIT_BUTTON}
+          onClick={() => {
+            if (size !== null) store.set(kind, other);
+          }}
         >
           {unit}
         </button>

@@ -18,7 +18,7 @@ The Text section and the text styles show letter spacing in em and line height a
 
 **V152-B2 the unit.** After each of these fields stands a small button that shows its unit, `%` or `px`, and changes it for that field. It changes what is shown, never the document, and makes no undo step. Percent is the first unit of both fields. The Text section and Local styles share one unit for letter spacing and one for line height. Each editor keeps them until the page is closed, whatever is selected and whichever panel shows; nothing is saved. Where the values differ and the field shows "mixed", the button shows the unit all the same.
 
-**V152-B3 px needs one size.** Px shows only where all characters of the selected texts have one font size. Otherwise the field shows percent, the button is disabled and its tooltip says why, and a typed px value is refused; the chosen unit returns with the next text that has one size. A text style always has one size. With several texts selected the fields are disabled, as today, and the button still changes what they show.
+**V152-B3 px needs one size.** Px shows only where all characters of the selected texts have one font size. Otherwise the field shows percent, the button is greyed and disabled (`aria-disabled`, so that a press on it takes no focus either) and its tooltip says why, and a typed px value is refused; the chosen unit returns with the next text that has one size. A text style always has one size. With several texts selected the fields are disabled, as today, and the button still changes what they show.
 
 **V152-B4 typed text.** The field takes what V-92 describes, in the unit it shows, and also:
 
@@ -48,7 +48,7 @@ Shift makes ten steps. An arrow press on a typed text that names the other unit 
 ## 3. Design
 
 - A pure file `packages/ui/src/spacing-units.ts` holds the two directions between a stored value and a shown one, the reading of B4 and the rule of B6 for a unit and size. A value read from the field is divided and rounded to 12 significant digits, as V92-F2 rounds, so a limit such as 1000 % typed in px is not lost to binary noise.
-- One component draws the field and its button, used by the Text section and by `StylesPanel`. It wraps `TextField`, which gains optional properties for it: the reading of a number, and the stored value: a change of that, and not of the shown text, then drops a typed text (B7). Without them, and so in every other field, `TextField` stays as it is.
+- One component draws the field and its button, used by the Text section and by `StylesPanel`. It wraps `TextField`, which gains optional properties for it: the reading of a number, and the stored value: a change of that, and not of the shown text, then drops a typed text (B7). Without them, and so in every other field, `TextField` behaves as it does now.
 - The units are kept per editor outside the components, because the Text section and `StylesPanel` are unmounted by a change of the selection. `data-number` shows the rule of the unit shown.
 - No export of `@vector-studio/ui` is added or changed.
 
@@ -96,3 +96,5 @@ None is hard to undo: nothing new is stored and nothing public changes.
 - 2026-12-29: written from main 899fc17d. No product code and no test ran.
 - Review r1 (2026-12-29, independent reviewer): NOT READY, with the statement that the two named fixes and the disposition of the rest need no second full review. Blocking: a typed text would have been lost when the unit is pressed, and A07's list could not hold. Eight should-fix and six nits. All applied; for S-4 the unit is kept per editor and shared by both panels.
 - Review r2 (2026-12-29, independent reviewer, of the fixes): NOT READY, one blocking finding, a text-only fix that needs no further review: the list of changed assertions left out the refused `99`. Five should-fix and three nits, all applied; for S3 a press on the unit now leaves the mark of a refusal alone, so none is lost.
+- 2026-12-29, in the code: the list of changed assertions gained the source check `m9-u1-text-field`, which names the value that `TextField` compares.
+- Code review (2026-12-29, independent reviewer, a840aa63): READY WITH FOLLOW-UPS, no blocking finding. Four should-fix, applied: a value typed in the other unit was dropped when it only looked like the shown one; the disabled button took the focus from a text being edited and did not look disabled; the line above. Of five nits N1, N2, N4 and N5 applied; N3 (a button inside the field's `label`) stays, as both controls have names of their own.

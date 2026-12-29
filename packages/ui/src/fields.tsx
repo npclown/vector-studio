@@ -138,6 +138,8 @@ export type FieldReading = Readonly<{
   stored: string;
   /** The number of a typed text in the shown unit, or null. */
   read: (text: string) => number | null;
+  /** Whether the text is in another unit; its number can then look like the shown one and differ. */
+  foreign: (text: string) => boolean;
   /** Called after a typed text was accepted. */
   accepted: (text: string) => void;
 }>;
@@ -219,15 +221,15 @@ export function TextField({
       return;
     }
     if (number === undefined || draft.trim() === '') setInvalid(!commit(draft));
-    else if (sendNumber(read(draft, number))) reading?.accepted(draft);
+    else if (sendNumber(read(draft, number), reading?.foreign(draft))) reading?.accepted(draft);
   };
   // V-92: the shown value, which a percentage and a step start from.
   const current = shown.trim() === '' || !Number.isFinite(Number(shown)) ? null : Number(shown);
   const read = (text: string, rule: NumberRule) =>
     reading === undefined ? readNumberText(text, current, rule.percent) : reading.read(text);
   /** Commits a value the draft gave; the field then shows the document's value again (V92-F7). */
-  const sendNumber = (next: number | null) => {
-    const ok = next !== null && (String(next) === shown || commit(String(next)));
+  const sendNumber = (next: number | null, foreign = false) => {
+    const ok = next !== null && ((!foreign && String(next) === shown) || commit(String(next)));
     setInvalid(!ok);
     if (ok) setTyped(null);
     return ok;

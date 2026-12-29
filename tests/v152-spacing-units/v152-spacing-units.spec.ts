@@ -91,6 +91,16 @@ test('V152-A02 typed values and the unit', async ({ page }) => {
   }
   expect(await snapshot(page)).toEqual(before);
 
+  // A value that only looks like the shown one is stored: 0.1253 em and 12.53125 % both show 4.01 px at 32.
+  await ok(page, { type: 'setTextProps', id, letterSpacing: 0.1253 });
+  await shows(page, 'Letter spacing', '4.01', 'px');
+  await type(page, 'Letter spacing', '12.53125%');
+  expect(await stored(page, id, 'letterSpacing')).toBe(0.1253125);
+  await undo(page);
+  await undo(page);
+  await unit(page, 'Letter spacing').click();
+  expect(await snapshot(page)).toEqual(before);
+
   // The units outlive other selections.
   const [box] = await ok(page, { type: 'createRectangle', frame: BOX });
   await select(page, box!);
@@ -277,6 +287,16 @@ test('V152-A05 the button, a typed text and the focus', async ({ page }) => {
   await expect.poll(() => focused(page)).toBe('Text input');
   await unit(page, 'Letter spacing').click();
   await expect(unit(page, 'Letter spacing')).toHaveText('%');
+  expect((await snapshot(page)).textEdit).toEqual({ anchor: 1, focus: 3 });
+  expect(await focused(page)).toBe('Text input');
+
+  // So they do over a press on the button that a text of several sizes disables.
+  const mixed = await createText(page, [20, 40]);
+  await select(page, mixed);
+  await ok(page, { type: 'enterTextEdit', id: mixed, anchor: 1, focus: 3 });
+  await expect.poll(() => focused(page)).toBe('Text input');
+  await unit(page, 'Line height').click({ force: true });
+  await expect(unit(page, 'Line height')).toHaveText('%');
   expect((await snapshot(page)).textEdit).toEqual({ anchor: 1, focus: 3 });
   expect(await focused(page)).toBe('Text input');
   expect(errors).toEqual([]);
