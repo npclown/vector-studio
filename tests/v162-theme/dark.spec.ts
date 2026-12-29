@@ -151,6 +151,40 @@ const MORE: Readonly<Record<string, Surface>> = {
     await expect(page.getByRole('option', { disabled: true }).first()).toBeVisible();
     return '.vs-dialog[open]';
   },
+  'an instance, the Components section and a notice': async (page) => {
+    const { rect } = await content(page);
+    const [symbol] = await ok(page, { type: 'createSymbol', ids: [rect] });
+    await ok(page, { type: 'setOutlineView', enabled: true });
+    await expect(page.locator('.vs-components')).toBeVisible();
+    const [instance] = await ok(page, { type: 'createInstance', symbol: symbol! });
+    await select(page, [instance!]);
+    await refuseNext(page, ['ungroup', 'deleteNodes']);
+    await page.getByTestId('delete').click();
+    await expect(page.getByTestId('toolbar-refusal')).toBeVisible();
+    return '.vs-studio';
+  },
+  'a selected component': async (page) => {
+    const { rect } = await content(page);
+    const [symbol] = await ok(page, { type: 'createSymbol', ids: [rect] });
+    await select(page, [symbol!]);
+    return '.vs-right';
+  },
+  'a layer being renamed': async (page) => {
+    const { rect } = await content(page);
+    await page.getByTestId(`layer-name-${rect}`).dblclick();
+    await expect(page.getByRole('textbox', { name: 'layer name' })).toBeVisible();
+    return '.vs-left';
+  },
+  'a hovered danger button': async (page, look) => {
+    const scope = await SURFACES['the version history']!(page, look);
+    await page.locator('.vs-dialog[open] .vs-dialog-danger').hover();
+    return scope;
+  },
+  'a hovered button of the guide': async (page, look) => {
+    const scope = await SURFACES['the WebGPU guide']!(page, look);
+    await page.getByTestId('webgpu-guide-copy').hover();
+    return scope;
+  },
   'the Star panel with a refusal, and the path data': async (page, look) => {
     await open(page, `&debug=1${look}`);
     await rectangle(page);

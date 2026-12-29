@@ -81,6 +81,37 @@ function literals(texts: typeof strings): Record<string, string[]> {
   return found;
 }
 
+/** The inline styles and attributes in `folder` that name a colour by a word. */
+function namedColours(folder: string): string[] {
+  const PROPERTY = /^(?:.*color|background|border.*|outline|boxShadow|textShadow|fill|stroke)$/iu;
+  const WORDS =
+    /\b(?:white|black|gr[ae]y|silver|red|green|blue|yellow|navy|teal|maroon|olive|lime|aqua|cyan|magenta|fuchsia|crimson|orange|purple|pink|canvas|canvastext|buttonface|buttontext|field|fieldtext|graytext|highlight|highlighttext|mark|linktext)\b/iu;
+  const named: string[] = [];
+  for (const file of readdirSync(folder).filter((name) => /\.tsx?$/u.test(name))) {
+    const source = readFileSync(path.join(folder, file), 'utf8');
+    const visit = (node: ts.Node) => {
+      const value = ts.isPropertyAssignment(node) || ts.isJsxAttribute(node) ? node : null;
+      const text = value?.initializer?.getText();
+      if (value !== null && text !== undefined && PROPERTY.test(value.name.getText())) {
+        for (const [, words] of text.matchAll(/(['"`][^'"`]*['"`])/gu)) {
+          if (WORDS.test(words!)) named.push(`${file} ${text}`);
+        }
+      }
+      ts.forEachChild(node, visit);
+    };
+    visit(
+      ts.createSourceFile(
+        file,
+        source,
+        ts.ScriptTarget.Latest,
+        true,
+        file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+      ),
+    );
+  }
+  return named;
+}
+
 /** The `var(--vs-…)` uses of `text`, and `text` without them. A fallback may hold one function. */
 function split(text: string) {
   const uses: { token: string; fallback: string | null }[] = [];
@@ -158,7 +189,10 @@ describe('V162-A06 the dark theme', () => {
       (back) =>
         [`--vs-accent on ${back}`, contrast(on('--vs-accent', on(back)), on(back)), 4.5] as const,
     ),
-    ['--vs-accent on --vs-ruler-shade', contrast(on('--vs-accent', shade), shade), 4.5],
+    ...(['--vs-accent', '--vs-muted'] as const).map(
+      (text) =>
+        [`${text} on --vs-ruler-shade`, contrast(over(of(text), shade), shade), 4.5] as const,
+    ),
     ...(
       [
         ['--vs-on-accent', '--vs-accent'],
@@ -221,33 +255,7 @@ describe('V162-A06 the dark theme', () => {
   });
 
   it('no style of ui names a colour by a word', () => {
-    const PROPERTY = /^(?:.*color|background|border.*|outline|boxShadow|textShadow|fill|stroke)$/iu;
-    const WORDS =
-      /\b(?:white|black|gr[ae]y|silver|red|green|blue|yellow|navy|teal|maroon|olive|lime|aqua|cyan|magenta|fuchsia|crimson|orange|purple|pink|canvas|canvastext|buttonface|buttontext|field|fieldtext|graytext|highlight|highlighttext|mark|linktext)\b/iu;
-    const named: string[] = [];
-    for (const file of readdirSync(UI)) {
-      const source = readFileSync(path.join(UI, file), 'utf8');
-      const visit = (node: ts.Node) => {
-        const value = ts.isPropertyAssignment(node) || ts.isJsxAttribute(node) ? node : null;
-        const text = value?.initializer?.getText();
-        if (value !== null && text !== undefined && PROPERTY.test(value.name.getText())) {
-          for (const [, words] of text.matchAll(/(['"`][^'"`]*['"`])/gu)) {
-            if (WORDS.test(words!)) named.push(`${file} ${text}`);
-          }
-        }
-        ts.forEachChild(node, visit);
-      };
-      visit(
-        ts.createSourceFile(
-          file,
-          source,
-          ts.ScriptTarget.Latest,
-          true,
-          file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-        ),
-      );
-    }
-    expect(named).toEqual([]);
+    expect(namedColours(UI)).toEqual([]);
   });
 });
 
@@ -297,5 +305,12 @@ describe('V162-A06 the studio of next-host', () => {
         expect(split(text).rest).not.toMatch(RULE);
       }
     }
+    expect(namedColours(HOST)).toEqual([]);
+  });
+
+  it('the page adds no literal but those of the M8 layout', () => {
+    // Its error lines, and the canvas's border, which the studio removes; the last is the caret's.
+    const page = stringsOf(path.join(HOST, '../app')).filter(({ file }) => file === 'page.tsx');
+    expect(literals(page)).toEqual({ 'page.tsx': ['#b00', '#b00', '#ccc', '#000'] });
   });
 });

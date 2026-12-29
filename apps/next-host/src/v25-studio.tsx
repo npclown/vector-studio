@@ -697,6 +697,7 @@ const STUDIO_CSS = `
 .vs-preferences-dialog legend { margin-bottom: 2px; }
 .vs-preferences-dialog label { display: flex; align-items: center; gap: 6px; }
 .vs-preferences-dialog input { margin: 0; }
+.vs-studio .vs-preferences-dialog input:focus-visible { outline: 2px solid var(--vs-accent); outline-offset: 1px; }
 .vs-preferences-dialog p { margin: 12px 0 0; color: var(--vs-muted); }
 .vs-shortcuts-dialog { width: min(760px, calc(100vw - 32px)); }
 .vs-shortcuts-scroll { max-height: calc(100vh - 160px); overflow-y: auto; }

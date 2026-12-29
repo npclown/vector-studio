@@ -40,7 +40,8 @@ WCAG 2 ratios of the values in `themes.ts`. A translucent colour is laid over `-
 | `--vs-accent` on `--vs-bg` | 4.5 | 8.81 | 2.99 |
 | `--vs-accent` on `--vs-hover` | 4.5 | 7.26 | 2.63 |
 | `--vs-accent` on `--vs-accent-soft` | 4.5 | 6.91 | 2.67 |
-| `--vs-accent` on `--vs-ruler-shade` | 4.5 | 5.47 | 2.28 |
+| `--vs-accent` on `--vs-ruler-shade` (since T2) | 4.5 | 6.01 | 2.28 |
+| `--vs-muted` on `--vs-ruler-shade` (since T2) | 4.5 | 4.72 | 3.62 |
 | `--vs-on-accent` on `--vs-accent` | 4.5 | 11.23 | 2.99 |
 | `--vs-on-accent` at 0.6 on `--vs-accent` | 4.5 | 4.62 | 1.93 |
 | `--vs-menu-text` on `--vs-menu-bg` | 4.5 | 14.16 | 16.67 |
@@ -110,14 +111,14 @@ Linux container, no GPU, headless Chromium of Playwright, geometry WASM built in
 
 | Check | Criterion | Result |
 | --- | --- | --- |
-| `tests/v162-theme/dark.spec.ts` | A06 | 32 passed: the 25 states of the light list with `?theme=dark`, and the Preferences dialog, hidden and locked rows (one selected, one hovered, one at rest), a text with a link, a disabled command, and the sample Star panel with its refusal; then the same check on the light studio, which finds faults there, and the marks and the artboard labels, equal in both themes |
+| `tests/v162-theme/dark.spec.ts` | A06 | 37 passed: the 25 states of the light list with `?theme=dark`, and the Preferences dialog, hidden and locked rows (one selected, one hovered, one at rest), a text with a link, a disabled command, the sample Star panel with its refusal, an instance with the Components section, the outline view and a toolbar refusal, a component, a layer being renamed, and a hovered danger button and guide button; then the same check on the light studio, which finds faults there, and the marks and the artboard labels, equal in both themes |
 | `tests/v162-theme/light-colours.spec.ts` | A05 | 25 passed: beside T1's refusal lines only T3's edges (colour wells, the font list, the style menu) and shadows (dialogs, the find box) differ from the list, which is as T1 left it |
 | `tests/v162-theme/preferences.spec.ts` | A04 (the theme), S1 to S4 | 6 passed, five of them with `navigator.webdriver` overridden to false |
-| `tests/unit/v162-theme.test.ts`, `tests/unit/v162-preferences.test.ts` | A04, A05, A06 (static test of next-host's files) | UNITS |
-| `pnpm test:unit` | A05 | FULLUNIT |
-| Next-host suites SUITES | A05 | SUITERESULT |
+| `tests/unit/v162-theme.test.ts`, `tests/unit/v162-preferences.test.ts` | A04, A05, A06 (static test of next-host's files) | 36 and 13 passed |
+| `pnpm test:unit` | A05 | 12,453 passed, 20 skipped, 1 failed: the pinned hash of `p3-b0r-identity.test.ts`, which fails on the base in this container too, whose Node is 22.24.0 and not the pinned 24.22.1; CI runs the pinned one |
+| Next-host suites v38, v39, v43, v46, v50, v51, v57, v62, v66, v69, v94, v96, v98, v106, v110, v145, v146, v148, v149, v150, v153, v154, v155, v158, v161, m1, m2, m5 and m8, headless | A05 | passed, but for five tests that fail on the base in this container too: four heights of the Text section in v146 (other fonts), and the canvas read-back of v38, which has no GPU here. Most ran before the review's changes, which are a colour value and a focus ring; v38 and v155 ran again after them |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | - | passed |
-| `git diff --name-only` against main | A07 | no file of `packages/`, no `package.json` and no lock file |
+| `git diff --name-only` against main | A07 | in `packages/` only `ui/src/themes.ts`; no `package.json` and no lock file |
 | `pnpm test:headed --tier 2`, and `pnpm test:v162-theme` by name, on the main PC | A05, A06 | NOT RUN yet: it follows the review |
 
 ![The dark studio with the colour picker open: panels, rulers and the picker are dark, the page and its marks are as in the light look](t2-dark-studio.png)
@@ -126,13 +127,19 @@ Linux container, no GPU, headless Chromium of Playwright, geometry WASM built in
 
 ### What the screen showed (A06)
 
-No value of `VS_THEMES.dark` had to change. The measurement found one fault that T4's pairs do not hold: placeholders, which had 3.58 in the browser's own dark colour and now take `--vs-muted`. The row of a hidden layer and the link "Open" were known before ([choices](../../plans/viz-v162-korean-ui-dark-theme-contract.md#11-record)).
+The measurement found one fault that T4's pairs do not hold: placeholders, which had 3.58 in the browser's own dark colour and now take `--vs-muted`. The review found another that the measurement cannot see: the ruler's ordinary numbers (`--vs-muted`) on the span of the selection had 4.31. The dark `--vs-ruler-shade` went from an alpha of 0.18 to 0.14, which gives them 4.72, and the pair is in the unit test. The row of a hidden layer and the link "Open" were known before ([choices](../../plans/viz-v162-korean-ui-dark-theme-contract.md#11-record)).
 
 ### Limits
 
-- The check composites each text over the backgrounds and opacities of its ancestors. A shape beside it is not seen: the ruler's numbers over the selection's shade are held by the unit test of the pair.
+- The check composites each text over the backgrounds and opacities of its ancestors. A shape beside it is not seen: the two pairs of the ruler's numbers and the selection's shade are held by the unit test instead.
+- Not on any measured state: the menu that a layer's variant opens, a page or an artboard being renamed, a failed panel's line in the status bar, and a hidden layer's row while it is dragged, which is faint for that moment in both looks. A light background is found only as one of the three values A06 names.
+- The static test leaves out the eleven files that draw over the page as whole files.
 - Icons are not measured, only text; most take the text's colour. The icon buttons of a layer row show on hover and are read only there.
 - The dark set has no picture of every surface; a person's look at it is the hand check.
 - A choice made in another tab before the page's first drawing has subscribed is seen at the next change (L1's limit).
 - The older layout (`?layout=legacy`, `?test=1`) has no theme, and its colours are unchanged.
 - In the light studio "Open" beside a text's link and the placeholders keep the browser's colours.
+
+### Review
+
+Independent review of the code and the evidence at ac4a933e: NOT READY, one blocking finding (the ruler's numbers on the selection's span, above). Applied: that value with its pair, the search for named colours in next-host's inline styles, the literals of `page.tsx`, five more measured states, a focus ring on the dialog's radio buttons, and the limits above. Not applied: `color-scheme` on the document stays as the page was opened, which nothing shows, since the studio covers the window and sets its own.
