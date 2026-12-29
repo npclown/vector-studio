@@ -40,6 +40,8 @@ const OWN_VALUES = [
   'EditorToolbar',
   // V-30 (export).
   'ExportPanel',
+  // V-154 (find and replace text).
+  'FindReplace',
   // V-134 (image adjustments).
   'ImageAdjustFilter',
   // V-33 (SVG import).
@@ -82,6 +84,8 @@ const OWN_TYPES = [
   // V-98 (the command search).
   'CommandSearchProps',
   'EditorToolbarProps',
+  // V-154 (find and replace text).
+  'FindReplaceProps',
   // V-106 (the host's commands in the command search).
   'HostCommand',
   'InstanceFocus',

@@ -635,6 +635,28 @@ export function replaceText(
   );
 }
 
+/** A range of a text, in UTF-16 units. */
+export type TextRange = Readonly<{ start: number; end: number }>;
+
+/**
+ * V154-E3: each of `ranges` (not empty, in order, apart) replaced with `text` in the style of its
+ * own first character.
+ */
+export function replaceRanges(
+  runs: readonly TextRun[],
+  ranges: readonly TextRange[],
+  text: string,
+): TextRun[] {
+  const out: TextRun[] = [];
+  let from = 0;
+  for (const { start, end } of ranges) {
+    out.push(...sliceRuns(runs, from, start), { ...styleBefore(runs, start + 1), text });
+    from = end;
+  }
+  out.push(...sliceRuns(runs, from, textLength(runs)));
+  return canonicalRuns(out, styleBefore(runs, 0));
+}
+
 /** `setTextStyle`: `style` over `[start, end)`; on an empty node (0, 0) it restyles its run. */
 export function restyleText(
   runs: readonly TextRun[],
