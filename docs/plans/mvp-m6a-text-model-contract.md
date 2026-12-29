@@ -1,5 +1,7 @@
 # MVP M6a contract: text model and layout port
 
+Amended 2026-12-30 by [V-161](viz-v161-text-justify-links-spacing-contract.md) U3: the run key `letterSpacing`, which stands in place of the node's for that run and counts in run equality (M6a-S2), in a command's style, in the runs commands take (section 6.1) and, as an optional field, in the port's request (section 3); `portVersion` stays 0 (V161-R1 to R5).
+
 Amended 2026-12-30 by [V-161](viz-v161-text-justify-links-spacing-contract.md) U2: the run key `link`, which counts in run equality (M6a-S2), in a command's style and in the runs commands take (section 6.1); inserted text takes a link only inside one (V161-K1 to K4).
 
 Amended 2026-12-29 by [V-161](viz-v161-text-justify-links-spacing-contract.md) U1: a text node's `align` may be `justify` (M6a-S1); the port is asked with `left` and the editor stretches the placed layout (V161-J1 to J3).

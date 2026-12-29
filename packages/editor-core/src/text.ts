@@ -4,6 +4,7 @@ import {
   sameTextStyle,
   textStyleKeyOn,
   textStyleOf,
+  ownRunFields,
   withRunText,
   type ContentFlip,
   type Frame,
@@ -48,7 +49,7 @@ export const TEXT_LAYOUT_CACHE_SIZE = 10_000;
 /** The size a command may author (M6a-Q19); derived sizes may go below it. */
 export const MIN_AUTHORED_TEXT_SIZE = 0.5;
 
-/** V49-L1: a request run of `text` in `style`: the family, size and face. */
+/** V49-L1, V161-R3: a request run of `text` in `style`: the family, size, face and own spacing. */
 export function requestRun(
   text: string,
   style: Omit<TextRunStyle, 'color'>,
@@ -59,6 +60,7 @@ export function requestRun(
     size: style.size,
     ...(style.weight === undefined || style.weight === 400 ? {} : { weight: style.weight }),
     ...(style.italic === true ? { italic: true } : {}),
+    ...(style.letterSpacing === undefined ? {} : { letterSpacing: style.letterSpacing }),
   };
 }
 
@@ -197,7 +199,10 @@ function layoutPlan(node: TextNodeV8): LayoutPlan {
   };
 }
 
-/** V115-T2: the request that measures the ellipsis of `node` in the style of its run `run`. */
+/**
+ * V115-T2: the request that measures the ellipsis of `node` in the style of its run `run`, the run's
+ * own letter spacing included (V161-R3).
+ */
 function ellipsisPart(node: TextNodeV8, run: number): Part {
   return partOf({
     runs: [requestRun(ELLIPSIS, node.runs[run]!)],
@@ -560,12 +565,21 @@ export function scaledSpacing<T extends Pick<TextNodeV8, 'paragraphSpacing'>>(
 
 type Style = TextRunStyle;
 
-/** `run` with the fields of `patch`, whose `link` of null removes the run's (V161-K3). */
+/**
+ * `run` with the fields of `patch`, whose `link` or `letterSpacing` of null removes the run's
+ * (V161-K3, R5).
+ */
 function patched(run: TextRun, patch: TextStylePatch): TextRun {
-  const { link, ...fields } = patch;
-  const { link: held, ...rest } = run;
-  const next = link === undefined ? held : link;
-  return { ...rest, ...fields, ...(next == null ? {} : { link: next }) };
+  const { link, letterSpacing, ...fields } = patch;
+  const { link: heldLink, letterSpacing: heldSpacing, ...rest } = run;
+  return {
+    ...rest,
+    ...fields,
+    ...ownRunFields({
+      link: (link === undefined ? heldLink : link) ?? undefined,
+      letterSpacing: (letterSpacing === undefined ? heldSpacing : letterSpacing) ?? undefined,
+    }),
+  };
 }
 
 /** The link of the character at `offset`, or undefined past the end. */

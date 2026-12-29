@@ -80,3 +80,26 @@ In the pictures of a refused text the panel's right edge is cut by about a scrol
 NOT RUN, owed on the unlocked PC, since they use the system clipboard: the same two M6b-A13 tests and V160-A6 as for U1. Also owed: the user's hand check.
 
 The run was at fd9cbf25. The branch then joined main 72a367ff (V-162 T1) at 23df929c, where the only product line of U2 that changed is the colour of the sentence under a refused link (`#b00` to `var(--vs-danger, #c4302b)`), so the coordinator took the run as covering it. In headless Chromium at 23df929c `test:v162-theme` 25 and `test:v161-text` 6 passed. NOT RUN: `test:v162-theme` on Windows with the Link row; it runs with V-162 T2.
+
+## U3 (letter spacing of a part), cloud, 2026-12-30 KST
+
+Linux container, no GPU, Node 24.22.1, on main 4db81390. Browser suites ran headless in the pinned Chromium.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/unit/v161-main-texts.test.ts`, fixture unchanged | A01 | passed: 40 texts without the key give the bytes, port requests, layouts and SVG of main 1addbae5 |
+| `tests/unit/v161-run-spacing.test.ts` | A02, A09, A14, A15, R6, R7 | 24 passed |
+| `pnpm test:v161-text`, headless project | A08 (the port), A10 | 9 passed, 1 skipped (the flowed DOM reference needs a drawn canvas) |
+| The same specs on SwiftShader, which draws the canvas (temporary config, not committed) | A08, A10 | 10 passed; against the flowed DOM the clusters differ by at most 0.02 px in x and 0.73 px in the baseline, on 4 lines |
+| `test:m6c-next-host` on SwiftShader (temporary flags): the DOM reference this unit changed | A16 | 27 passed; with the committed smoke flags the renderer does not start in this container and 23 of 27 fail |
+| `test:m6a-next-host`, `test:m6b-next-host`, `test:v70-text-formatting`, `test:v115-text-case-spacing`, `test:v152-spacing-units`, `test:v160-copy-as-css`, `test:v162-theme`, headless | A16 | 11 (2 skipped), 19, 6, 4, 6, 5 and 25 passed |
+| `test:m8-next-host`, headless | A16 | 16 of 18 passed; the other 2 (one test, two window sizes) left text edit mode through "Letter spacing", which now stays in it (R6), and passed once the test used "Line height" |
+| `test:v92-number-fields`, headless | A16 | 9 of 10 passed; the other typed `?` as a refused text into the Link field of U2, which takes it as `https://?` (K6), and passed once it typed `/?` there |
+| `pnpm run test:unit` (`vitest run`) | A16 | 12,430 passed, 20 skipped, 1 failed: a wrong fixture in the new file, corrected, after which the file passed; the whole suite then runs in CI |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A16 | passed |
+
+![The word "spaced" selected in a text and given 30 % letter spacing in the Text section; the words around it keep theirs](u3-letter-spacing-of-a-part.png)
+
+The baseline limit of A08's comparison is 1.5 px, since the browser rounds line metrics to whole px and the port does not (M6c contract, section 1.2). The black page is the software renderer's picture of a page without a colour.
+
+NOT RUN: headed Chrome and Edge.

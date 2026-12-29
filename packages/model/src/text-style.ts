@@ -81,15 +81,49 @@ export function isTextLink(value: unknown): value is string {
   );
 }
 
-/** The `link` key as a stored run holds it: absent for none (V161-K2). */
-export function linkField(link: string | undefined): Readonly<{ link?: string }> {
-  return link === undefined ? {} : { link };
+/** The least and the greatest letter spacing of a text or a run, in em (M6a-S1, V161-R1). */
+export const LETTER_SPACING = [-1, 10] as const;
+
+/** Whether `value` is a letter spacing that a text or a run can hold. */
+export function isLetterSpacing(value: unknown): value is number {
+  return typeof value === 'number' && value >= LETTER_SPACING[0] && value <= LETTER_SPACING[1];
+}
+
+/** The `link` and `letterSpacing` keys as a stored run holds them: absent for none (V161-K2, R2). */
+export function ownRunFields({
+  link,
+  letterSpacing,
+}: Readonly<{
+  link?: string | undefined;
+  letterSpacing?: number | undefined;
+}>): Pick<TextRun, 'link' | 'letterSpacing'> {
+  return {
+    ...(link === undefined ? {} : { link }),
+    ...(letterSpacing === undefined ? {} : { letterSpacing }),
+  };
+}
+
+/** `run` without a letter spacing of its own, so that it has its text's (V161-R4, R5). */
+export function withoutLetterSpacing<T extends Pick<TextRun, 'letterSpacing'>>(
+  run: T,
+): Omit<T, 'letterSpacing'> {
+  const { letterSpacing: _own, ...rest } = run;
+  void _own;
+  return rest;
+}
+
+/** The effective letter spacing of `run`, a run of `node`: its own, else the node's (V-161). */
+export function runLetterSpacing(
+  node: Pick<TextNodeV8, 'letterSpacing'>,
+  run: Pick<TextRun, 'letterSpacing'>,
+): number {
+  return run.letterSpacing ?? node.letterSpacing;
 }
 
 /** V161-K1, K5: `run` with other words; without words it holds no link. */
 export function withRunText(run: TextRun, text: string): TextRun {
   const { link, ...rest } = run;
-  return { ...rest, text, ...linkField(text === '' ? undefined : link) };
+  return { ...rest, text, ...(link === undefined || text === '' ? {} : { link }) };
 }
 
 /** The style of `run`, without its text. */
@@ -99,13 +133,14 @@ export function textStyleOf(run: TextRunStyle): TextRunStyle {
     size: run.size,
     color: run.color,
     ...textTraitsOf(run),
-    ...linkField(run.link),
+    ...ownRunFields(run),
   };
 }
 
 /**
  * Whether two runs have one style (V49-S2); an absent weight is 400, an absent flag `false` and an
- * absent case `none` (V115-S1). Two links, or a link and none, differ (V161-K2).
+ * absent case `none` (V115-S1). Two links, or a link and none, differ (V161-K2), and so
+ * do two letter spacings of the runs' own (V161-R2).
  */
 export function sameTextStyle(a: TextRunStyle, b: TextRunStyle): boolean {
   return (
@@ -115,7 +150,8 @@ export function sameTextStyle(a: TextRunStyle, b: TextRunStyle): boolean {
     (a.weight ?? 400) === (b.weight ?? 400) &&
     TEXT_FLAGS.every((flag) => (a[flag] === true) === (b[flag] === true)) &&
     (a.case ?? 'none') === (b.case ?? 'none') &&
-    a.link === b.link
+    a.link === b.link &&
+    a.letterSpacing === b.letterSpacing
   );
 }
 
@@ -157,12 +193,15 @@ export function runTypography(runs: readonly TextRun[]): RunTypography | null {
   };
 }
 
-/** The typography of a text node, or null when its runs differ (V81-S2). */
+/**
+ * The typography of a text node, or null when its runs differ (V81-S2) or one has a letter spacing
+ * of its own (V161-R4).
+ */
 export function typographyOf(
   node: Pick<TextNodeV8, 'runs' | 'letterSpacing' | 'lineHeight'>,
 ): Typography | null {
   const run = runTypography(node.runs);
-  if (run === null) return null;
+  if (run === null || node.runs.some((own) => own.letterSpacing !== undefined)) return null;
   return { ...run, letterSpacing: node.letterSpacing, lineHeight: node.lineHeight };
 }
 
@@ -187,12 +226,15 @@ export function mapRuns(runs: readonly TextRun[], map: (run: TextRun) => TextRun
   return merged;
 }
 
-/** V81-E3: `runs` in `style`, keeping each one's text, colour, bars, case and link. */
+/**
+ * V81-E3: `runs` in `style`, keeping each one's text, colour, bars, case and link, and dropping its
+ * own letter spacing (V161-R4).
+ */
 export function withRunTypography(runs: readonly TextRun[], style: RunTypography): TextRun[] {
   return mapRuns(runs, (run) => ({
     text: run.text,
     ...textStyleOf({
-      ...run,
+      ...withoutLetterSpacing(run),
       family: style.family,
       size: style.size,
       weight: style.weight ?? 400,

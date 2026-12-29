@@ -454,12 +454,13 @@ const MIN_STYLE_SIZE = 0.5;
 
 /**
  * The style the Text section's Create style makes (V81-U1): the first run's typography of `node`
- * with the node's spacing, or null when that run is too small for a style.
+ * with its effective letter spacing (V161-R4) and the node's line height, or null when that run is
+ * too small for a style.
  */
 export function createTextStyleCommand(tables: StyleTables, node: TextNodeV8): Command | null {
-  const { family, size, weight, italic } = node.runs[0]!;
+  const { family, size, weight, italic, letterSpacing = node.letterSpacing } = node.runs[0]!;
   if (size < MIN_STYLE_SIZE) return null;
-  const { letterSpacing, lineHeight } = node;
+  const { lineHeight } = node;
   return newTextStyle(tables, {
     family,
     size,
@@ -490,8 +491,8 @@ export function textStyleActions(tables: StyleTables, texts: readonly TextNodeV8
   const node = texts[0]!;
   const create = createTextStyleCommand(tables, node);
   if (create === null) return { create, update: null };
-  const { family, size, weight, italic } = node.runs[0]!;
-  const { letterSpacing, lineHeight } = node;
+  const { family, size, weight, italic, letterSpacing = node.letterSpacing } = node.runs[0]!;
+  const { lineHeight } = node;
   // All six fields: a regular text makes a bold italic style regular.
   const style = {
     family,

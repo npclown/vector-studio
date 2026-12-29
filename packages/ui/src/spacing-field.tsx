@@ -1,5 +1,6 @@
 import { useEditor, type Editor } from '@vector-studio/react';
 import { useSyncExternalStore } from 'react';
+import { textEditButton } from './color-controls.js';
 import { TextField } from './fields.js';
 import {
   namedUnit,
@@ -72,17 +73,20 @@ export function SpacingField({
   identity,
   disabled = false,
   width,
+  onLeaveTextEdit,
   commit,
 }: {
   kind: SpacingKind;
   label: string;
   /** The value as the document holds it, or null when mixed. */
   stored: number | null;
-  /** The one font size of the text, or null when it has several. */
+  /** The one font size of the characters, or null when they have several. */
   size: number | null;
   identity: string;
   disabled?: boolean;
   width?: number;
+  /** V161-R6: given for a field that works on a text edit selection, as `TextField` has it. */
+  onLeaveTextEdit?: () => void;
   /** Writes a value that is within the model's limits. */
   commit: (stored: number) => boolean;
 }) {
@@ -100,6 +104,7 @@ export function SpacingField({
       number={spacingRule(spacing)}
       value={spacingText(spacing)}
       disabled={disabled}
+      {...(onLeaveTextEdit === undefined ? {} : { onLeaveTextEdit })}
       reading={{
         stored: String(stored),
         read: (text) => readSpacing(text, spacing),
@@ -116,6 +121,7 @@ export function SpacingField({
       suffix={
         <button
           type="button"
+          {...(onLeaveTextEdit === undefined ? {} : textEditButton(onLeaveTextEdit))}
           aria-label={`${label} unit: ${UNIT_NAMES[unit]}`}
           title={size === null ? 'The text has several font sizes' : `Show in ${UNIT_NAMES[other]}`}
           // Not `disabled`: a press on such a button would take the focus from a text being edited.
