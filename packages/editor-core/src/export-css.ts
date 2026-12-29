@@ -666,14 +666,22 @@ function basisOf(sheet: Sheet, parent: Layer): number {
   return basis;
 }
 
-/** How high the content of `layer` makes it on a page, children that fill its height aside. */
-function contentHeight(layer: Layer): number {
+/** How high its content makes `layer` on a page, where a child that fills counts with its own. */
+function contentHeight(sheet: Sheet, layer: Layer): number {
   const layout = autoLayoutOf(layer.root);
   const { nodes, lines } = flowOf(layer);
   if (layout === null || nodes.length === 0) return 0;
   const { direction, gap, counterGap, padding } = layout;
   const heights = (line: readonly NodeV8[]) =>
-    line.map((node) => (fillsAxis(layer, node, 'vertical') ? 0 : rotatedBounds(node).height));
+    line.map((node) => {
+      if (!fillsAxis(layer, node, 'vertical')) return rotatedBounds(node).height;
+      const { minHeight = 0, maxHeight = Infinity } =
+        ('layoutLimits' in node && node.layoutLimits) || {};
+      // The content of an instance is no part of the tree, and neither are its children's.
+      const own =
+        sheet.tree.node(node.id) === undefined ? 0 : contentHeight(sheet, layerOf(sheet, node));
+      return Math.max(minHeight, Math.min(maxHeight, own));
+    });
   const sum = (values: readonly number[], between: number) =>
     values.reduce((total, value) => total + value, Math.max(0, between) * (values.length - 1));
   const inner =
@@ -713,7 +721,11 @@ function writeSize(sheet: Sheet, layer: Layer, parent: Layer | null, rule: Rule)
     } else if (filling) {
       if ((min !== undefined || max !== undefined) && !wraps(outer!)) rule.set(side, '100%');
       else rule.set('align-self', 'stretch');
-      if (axis === 'vertical' && wraps(outer!) && contentHeight(layer) > size.height + 1e-6) {
+      if (
+        axis === 'vertical' &&
+        wraps(outer!) &&
+        Math.min(max ?? Infinity, contentHeight(sheet, layer)) > size.height + 1e-6
+      ) {
         rule.note('the height of the line, which the content of this layer raises on a page');
       }
     } else if (hug) {

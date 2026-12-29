@@ -406,16 +406,28 @@ describe('V160-A2 size, place and auto layout (P1 to P3)', () => {
   });
 
   it('notes a content that raises the line it should follow', () => {
-    const line = (height: number): Nodes => ({
+    const line = (height: number, held = {}, x = {}): Nodes => ({
       row: frameOf(box(0, 0, 300, 200), ['a', 'b'], layout({ wrap: true })),
       b: rectangle(box(0, 0, 50, 30)),
-      a: frameOf(box(60, 0, 100, 30), ['x'], { ...layout(), ...sizing('fixed', 'fill') }),
-      x: rectangle(box(0, 0, 40, height)),
+      a: frameOf(box(60, 0, 100, 30), ['x'], {
+        ...layout(),
+        ...sizing('fixed', 'fill'),
+        ...held,
+      }),
+      x: rectangle(box(0, 0, 40, height), x),
     });
     expect(rule(line(30)).notes).toEqual([]);
-    expect(rule(line(60)).notes).toEqual([
-      'the height of the line, which the content of this layer raises on a page',
-    ]);
+    const note = ['the height of the line, which the content of this layer raises on a page'];
+    expect(rule(line(60)).notes).toEqual(note);
+    expect(rule(line(60, { layoutLimits: { maxHeight: 30 } })).notes).toEqual([]);
+    const filling = { ...sizing('fixed', 'fill'), layoutLimits: { minHeight: 70 } };
+    expect(rule(line(30, {}, filling)).notes).toEqual(note);
+    const nested: Nodes = {
+      ...line(30),
+      x: frameOf(box(0, 0, 40, 30), ['y'], { ...layout(), ...sizing('fixed', 'fill') }),
+      y: rectangle(box(0, 0, 10, 60)),
+    };
+    expect(rule(nested).notes).toEqual(note);
   });
 
   it('takes the paddings of an instance in its variable mode for the basis', () => {
