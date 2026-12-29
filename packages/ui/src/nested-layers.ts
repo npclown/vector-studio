@@ -234,6 +234,11 @@ export function shownPaint(
   return { fill, stroke };
 }
 
+/** `run` with other words; without words it holds no link, as the editor shows it (V161-K5). */
+export function withWords({ link, ...run }: TextRun, text: string): TextRun {
+  return { ...run, text, ...(link === undefined || text === '' ? {} : { link }) };
+}
+
 /** The runs that the text layer `key` of instance `id` shows, or null for another layer. */
 export function nestedRuns(
   document: DocumentV8,
@@ -249,7 +254,7 @@ export function nestedRuns(
     if (override !== undefined) return override.runs;
   }
   const text = boundValue(document, instance, layer.source, ids, 'text');
-  return typeof text === 'string' ? [{ ...layer.node.runs[0]!, text }] : layer.node.runs;
+  return typeof text === 'string' ? [withWords(layer.node.runs[0]!, text)] : layer.node.runs;
 }
 
 /** The names of the layers a key goes through, for a row that stands apart from the list. */

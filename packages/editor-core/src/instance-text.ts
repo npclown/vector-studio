@@ -9,6 +9,7 @@ import {
 import { Draft, fail, type Failure } from './draft.js';
 import { layerAt, layerRuns, nodesOf, sameRuns, type Layer } from './override-paths.js';
 import { nodeOf, success, type EditContext, type EditResult } from './edit-support.js';
+import { runLinkFailure } from './text-edits.js';
 import { MIN_AUTHORED_TEXT_SIZE } from './text.js';
 import type { DocumentCommand } from './types.js';
 
@@ -89,8 +90,9 @@ function written(
 /**
  * `setInstanceText { id, node, runs }` (M7-T3): the checks in order are the shape
  * (`editor.invalid-command` at `/id` or `/node`), `editor.unknown-node`, `editor.not-an-instance`,
- * `node` a text node of the source's subtree (`editor.not-a-text-node` at `/node`), the model's
- * rules on the runs (`document.invalid-field` at `/runs...`), then the authored size floor
+ * `node` a text node of the source's subtree (`editor.not-a-text-node` at `/node`), a run's link
+ * that is no address (`editor.invalid-command` at `/runs/<k>/link`, V161-K3), the model's rules on
+ * the runs (`document.invalid-field` at `/runs...`), then the authored size floor
  * (`editor.invalid-command` at `/runs/<k>/size`). Runs equal to the source node's, both as the
  * instance shows them (V138-B-X6), remove the key; a command that changes nothing records no step.
  */
@@ -107,6 +109,8 @@ export function setInstanceText(
   if (isFailure(instance)) return instance;
   const layer = textLayer(document, instance, node);
   if (layer === null) return fail('editor.not-a-text-node', '/node');
+  const link = runLinkFailure(runs);
+  if (link !== null) return link;
   // The model's rules on the runs, as a load reads an override (M6a-S1 to S4).
   const prefix = `/textOverrides/${node.replaceAll('~', '~0').replaceAll('/', '~1')}`;
   const checked = validateNode({ ...instance, textOverrides: { [node]: { runs } } });

@@ -13,18 +13,18 @@ import { inTextEditFocus, type TextEditFocus } from './text-edit-focus.js';
 // section's run colour (slice 5): the colour well and the one-click swatches.
 
 /**
- * The attributes of a button in the canvas's text edit focus target: a press keeps the canvas's
- * focus and with it the selection, and `onLeave` runs when focus leaves the target.
+ * The attributes of a button or a link in the canvas's text edit focus target: a press keeps the
+ * canvas's focus and with it the selection, and `onLeave` runs when focus leaves the target.
  */
 export const textEditButton = (onLeave: () => void) => ({
   'data-text-edit-focus': '',
-  onMouseDown: (event: MouseEvent<HTMLButtonElement>) => {
+  onMouseDown: (event: MouseEvent<HTMLElement>) => {
     // A focused field takes the blur, which commits what was typed in it.
     if (!(event.currentTarget.ownerDocument.activeElement instanceof HTMLInputElement)) {
       event.preventDefault();
     }
   },
-  onBlur: (event: FocusEvent<HTMLButtonElement>) => {
+  onBlur: (event: FocusEvent<HTMLElement>) => {
     if (!inTextEditFocus(event.relatedTarget)) onLeave();
   },
 });

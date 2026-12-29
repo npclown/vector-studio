@@ -103,6 +103,8 @@ export {
    * V138-A-S2); undefined when it has none. Pass a document or its tables, not changed in place.
    */
   resolvedVariableValue,
+  /** Whether a run of a text can hold a value as its `link` (V-161 contract, V161-K1). */
+  isTextLink,
   /**
    * `shownArc` gives the start, sweep and ratio that an arc recipe shows after its flips, and
    * `withShownArc` the recipe that shows given values (V-131 contract, S5), for `setNodeShape`.
@@ -389,6 +391,7 @@ export type {
   TextRun,
   TextRunStyle,
   TextStyle,
+  TextStylePatch,
   TypographyInput,
   ToolApi,
   ToolGesture,

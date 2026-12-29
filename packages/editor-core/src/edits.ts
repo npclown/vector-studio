@@ -126,6 +126,7 @@ import {
 } from './text.js';
 import {
   indentTextList,
+  runLinkFailure,
   refitText,
   setText,
   setTextList,
@@ -1261,7 +1262,9 @@ function create(
       };
       break;
     }
-    case 'createText':
+    case 'createText': {
+      const link = runLinkFailure(command.runs);
+      if (link !== null) return link;
       candidate = {
         ...base,
         name: 'Text',
@@ -1281,6 +1284,7 @@ function create(
         ...(command.maxLines === undefined ? {} : { maxLines: command.maxLines }),
       };
       break;
+    }
     case 'createInstance': {
       // By default the source's size, beside its page bounds (section 5.1), on the active page.
       const bounds = boundsOf(document, [source!.id])!;

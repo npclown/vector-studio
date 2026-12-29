@@ -41,7 +41,7 @@ Clipboard fragments keep their rules: `validateFragmentTree` and paste answer `d
 
 A document uses an addition when the serializer writes it, so a default that is left out does not raise the revision. A change to the envelope itself raises `envelopeVersion`. The functions of the list also get the clipboard's holder, whose page list is empty, and are run at every save, so each is one pass at most.
 
-The list is `REVISION_RULES` in `packages/model/src/format-revision.ts`. Its latest entry is revision 16, the justified text of [V-161](viz-v161-text-justify-links-spacing-contract.md) (J6).
+The list is `REVISION_RULES` in `packages/model/src/format-revision.ts`. Its latest entry is revision 17, the text links of [V-161](viz-v161-text-justify-links-spacing-contract.md) (K8).
 
 **V121-F5 the store never replaces a newer entry** (amends V43-S1). In `persistence-idb`, with `detectConflicts` on:
 

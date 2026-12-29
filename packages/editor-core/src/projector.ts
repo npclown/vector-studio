@@ -703,10 +703,21 @@ type TextContent = Pick<
  * node has none. A list marker is a run of its own before its line's (V70-R3, V112-R1); the last markers
  * that would pass the scene's cluster bound are left out whole.
  */
-export function textContent(node: TextNodeV8, layout: TextLayoutResult): TextContent {
+export const textContent = (node: TextNodeV8, layout: TextLayoutResult): TextContent =>
+  textRuns(node, layout).content;
+
+/**
+ * `textContent`, and beside each of its runs the index of the node's run it draws; null for a list
+ * marker and an ellipsis (V161-K7).
+ */
+export function textRuns(
+  node: TextNodeV8,
+  layout: TextLayoutResult,
+): Readonly<{ content: TextContent; sources: readonly (number | null)[] }> {
   // V115-L2: the clusters hold the display text's characters, at the node text's offsets.
   const text = displayText(node.runs);
   const runs: SceneTextRun[] = [];
+  const sources: (number | null)[] = [];
   // V85-P2: one composed gradient per run of the node, for each of its scene runs.
   const colors = node.runs.map(({ color }) =>
     'kind' in color ? composeGradient(color, node.frame.width, node.frame.height) : color,
@@ -723,6 +734,7 @@ export function textContent(node: TextNodeV8, layout: TextLayoutResult): TextCon
       style.underline === true || style.strikethrough === true
         ? barOf(done.clusters, layout.lines[done.line]!)
         : null;
+    sources.push(done.run);
     runs.push({
       fontList: layout.fontLists[done.run]!,
       size: style.size,
@@ -755,6 +767,7 @@ export function textContent(node: TextNodeV8, layout: TextLayoutResult): TextCon
     ) {
       const { run, y, fontList, clusters } = markers[marked]!;
       const { size, weight, italic } = node.runs[run]!;
+      sources.push(null);
       runs.push({
         fontList,
         size,
@@ -780,7 +793,8 @@ export function textContent(node: TextNodeV8, layout: TextLayoutResult): TextCon
   }
   if (current !== null) close(current);
   mark(Infinity);
-  return { kind: 'text', generation: layout.generation, lang: layout.lang, runs };
+  const { generation, lang } = layout;
+  return { content: { kind: 'text', generation, lang, runs }, sources };
 }
 
 /**
@@ -2078,6 +2092,24 @@ function projectExpanded(
     return projected;
   };
   return walk(expansion.children, frameContentId(instance)).map((id) => expandedId(instance, id));
+}
+
+/**
+ * The text nodes that a projection through `memo` drew, by scene ID, each as it is shown: for a
+ * text inside an instance the expansion's node, with its overrides (V161-K7).
+ */
+export function projectedTexts(memo: ReadonlyMap<string, MemoEntry>): Map<string, TextNodeV8> {
+  const texts = new Map<string, TextNodeV8>();
+  const visit = (entries: ReadonlyMap<string, MemoEntry>, sceneOf: (id: string) => string) => {
+    for (const [id, { node, instance }] of entries) {
+      if (node.type === 'text') texts.set(sceneOf(id), node);
+      else if (instance !== undefined) {
+        visit(instance.expanded, (inner) => expandedId(sceneOf(id), inner));
+      }
+    }
+  };
+  visit(memo, (id) => id);
+  return texts;
 }
 
 /**

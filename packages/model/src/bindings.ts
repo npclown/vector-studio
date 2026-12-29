@@ -6,6 +6,7 @@ import {
   textOf,
   typographyOf,
   withRuns,
+  withRunText,
   withRunTypography,
 } from './text-style.js';
 import type {
@@ -659,9 +660,9 @@ export function withBoundValue(
       if (node.type !== 'text' || typeof value !== 'number') return null;
       return { ...node, runs: mapRuns(node.runs, (run) => ({ ...run, size: value })) };
     case 'characters':
-      // V147-E1: in the style of the first run.
+      // V147-E1: in the style of the first run, its link included (V161-K5).
       if (node.type !== 'text' || typeof value !== 'string') return null;
-      return withRuns(node, [{ ...node.runs[0]!, text: value }]);
+      return withRuns(node, [withRunText(node.runs[0]!, value)]);
     case 'visible':
       return typeof value === 'boolean' ? { ...node, visible: value } : null;
   }

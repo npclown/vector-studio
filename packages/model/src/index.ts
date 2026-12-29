@@ -93,6 +93,7 @@ export { MAX_DEPTH, scanJson, type ScanFinding, type ScanOptions } from './json-
 export { serializeDocument } from './serialize.js';
 export {
   isTextCase,
+  isTextLink,
   isTextWeight,
   MAX_PARAGRAPH_SPACING,
   MAX_TEXT_LINES,
@@ -113,6 +114,7 @@ export {
   textStyleOf,
   textTraitsOf,
   withRuns,
+  withRunText,
   type TextFlag,
   type TextRunStyle,
   type TextStyleKey,

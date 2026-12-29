@@ -396,6 +396,14 @@ export type TextCaret = Readonly<{ anchor: number; focus: number; affinity: Text
 export type TextStyle = Readonly<{ family: string; size: number; color: Paint }> &
   Omit<TextTraits, 'case'>;
 
+/**
+ * The fields `setText` and `setTextStyle` set on characters; a `link` of `null` removes the link
+ * (V161-K3).
+ */
+export type TextStylePatch = Readonly<
+  Partial<Omit<TextRunStyle, 'link'>> & { link?: string | null }
+>;
+
 /** A typography as a command takes it (V81-E1): `weight` 400 and `italic` `false` are dropped. */
 export type TypographyInput = Omit<Typography, 'italic'> & Readonly<{ italic?: boolean }>;
 
@@ -1104,7 +1112,8 @@ export type DocumentCommand =
       Placement)
   /**
    * Replaces `[start, end)` with `text` in the style of the character before `start`; `style`
-   * overrides fields of that style for the inserted text (V49-E1).
+   * overrides fields of that style for the inserted text (V49-E1). Without `style.link` the text
+   * takes a link only between two characters that hold the same one (V161-K4).
    */
   | Readonly<{
       type: 'setText';
@@ -1112,18 +1121,18 @@ export type DocumentCommand =
       start: number;
       end: number;
       text: string;
-      style?: Readonly<Partial<TextRunStyle>>;
+      style?: TextStylePatch;
     }>
   /**
-   * Sets `family`, `size`, `color`, `weight`, `italic`, `underline`, `strikethrough` or `case`
-   * (V115-E1) over `[start, end)` (`0, 0` on an empty node only).
+   * Sets `family`, `size`, `color`, `weight`, `italic`, `underline`, `strikethrough`, `case`
+   * (V115-E1) or `link` (V161-K3) over `[start, end)` (`0, 0` on an empty node only).
    */
   | Readonly<{
       type: 'setTextStyle';
       id: string;
       start: number;
       end: number;
-      style: Readonly<Partial<TextRunStyle>>;
+      style: TextStylePatch;
     }>
   /** Sets at least one of the node's text props; `autoWidth` drops the stored width. */
   | Readonly<{
@@ -1891,7 +1900,13 @@ export type ExportNode = Readonly<{
         fill: ScenePaint | null;
         stroke: PathStroke | null;
       }>
-    | Readonly<{ kind: 'text'; lang: string; runs: readonly SceneTextRun[] }>
+    | Readonly<{
+        kind: 'text';
+        lang: string;
+        runs: readonly SceneTextRun[];
+        /** V161-K7: the web or email address of each of `runs`, or null; absent without any. */
+        links?: readonly (string | null)[];
+      }>
   );
 
 /** What an export draws (V30-S1 to S4). */
