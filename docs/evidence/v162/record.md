@@ -82,10 +82,11 @@ Linux container, no GPU, Node 24.22.1, headless Chromium of Playwright, no geome
 | Next-host suites v33, v46, v55, v62, v96, v97, v98, v101, v104, v106, v146, v152 and m8, one headless project | A01 | 132 passed, 1 skipped, 0 failed |
 | `tests/v162-theme/words.spec.ts` | V162-L2, L4, S2 | 3 passed, after the merge with main 4db8139 and the review: a mounted toolbar, its refusal and its notice change with the language; the same words in a new object draw nothing below again; both layouts follow `?lang=ko` and are English without it |
 | `pnpm test:v162-theme`, the colours | A01 | 24 passed, 1 failed (the WebGPU guide); the same test fails in the same way on the base |
-| Suites v110 and v129, one headless project | A01 | 1 and 6 failed; the same tests fail with the same message on the base in this container, so they say nothing about this unit. They run on the main PC |
+| Suites v110 and v129, one headless project | A01 | 1 and 6 failed; the same tests fail with the same message on the base in this container, so they say nothing about this unit; on the main PC they pass (below) |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | - | passed |
 | `git diff --name-only` against main | A07 | no file of `contracts`, `editor-core`, `model`, `persistence-idb` or a renderer; no `package.json` and no lock file |
-| Headed Chrome and Edge | A01 | NOT RUN: section 7 of the contract asks for the headed run after T2 and L7, and this container has no GPU |
+| Main PC, headed Chrome and Edge, at 03f3131d, 2026-12-30 01:47 to 01:49 KST, fresh clone, `pnpm build`, geometry WASM built | A01, V162-L2, S2 | 70 of 70 at the first attempt, per browser: `test:v162-theme` 28 with the WebGPU guide and `words.spec.ts`, v110 1, v129 6 (on port 4196). The colour list recorded on Linux holds on Windows in every state; an element that is not in the list is not reported |
+| The full headed run (`--tier 2`) | A01 | NOT RUN: section 7 of the contract asks for it after T2 and L7 |
 
 ![The studio opened with ?lang=ko: the zoom menu is Korean, the panels are still English](l1-korean-parts.png)
 
