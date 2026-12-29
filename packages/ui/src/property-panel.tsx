@@ -39,7 +39,6 @@ import {
   paintKindNames,
   parseNumber,
   GRADIENT_KINDS,
-  PAINT_KIND_NAMES,
   type Common,
   type PaintKind,
 } from './appearance-model.js';
@@ -123,20 +122,16 @@ import {
   MAX_LINES_RANGE,
   maxLinesText,
   PARAGRAPH_SPACING_RANGE,
-  TEXT_CASE_NAMES,
   TEXT_CASE_OPTIONS,
   TEXT_ALIGNS,
-  TEXT_ALIGN_NAMES,
-  TEXT_FLAG_BUTTONS,
+  TEXT_FLAG_LETTERS,
   TEXT_WEIGHT_NAMES,
   TEXT_WEIGHTS,
   letterSpacingScope,
   lineHeightScope,
-  LINK_REFUSAL,
   textLength,
   typedLink,
   TEXT_SIZINGS,
-  TEXT_SIZING_NAMES,
   TRANSFORM_FIELDS,
   clipCommand,
   clipSection,
@@ -157,7 +152,6 @@ import {
   textRunStyle,
   textListState,
   TEXT_VERTICAL_ALIGNS,
-  TEXT_VERTICAL_ALIGN_NAMES,
   selectedNodes,
   symbolSection,
   textNodes,
@@ -348,9 +342,10 @@ const GAP_VARIABLE: BoundField = {
 };
 const PADDING_VARIABLES = PADDING_SIDES.map((side): BoundField => {
   const name = `${side[0]!.toUpperCase()}${side.slice(1)}` as Capitalize<typeof side>;
+  const label = `autoLayout.paddingVariable.${side}` as const;
   return {
     bindingKey: `padding${name}`,
-    label: `autoLayout.paddingVariable.${side}`,
+    label,
     testId: `bind-padding-${side}`,
     name: `autoLayout.side.${side}`,
   };
@@ -359,7 +354,7 @@ const FONT_SIZE_VARIABLE: BoundField = {
   bindingKey: 'fontSize',
   label: 'fontSize.variable',
   testId: 'bind-font-size',
-  name: 'fontSize.name',
+  name: 'styles.size',
 };
 const VISIBLE_VARIABLE: BoundField = {
   bindingKey: 'visible',
@@ -711,27 +706,28 @@ function TextStyleButtons({
   onLeaveTextEdit: () => void;
   children?: ReactNode;
 }) {
+  const t = useMessages();
   const style = textRunStyle(texts, textEdit);
   // V70-E5: the toggle leaves locked texts alone.
   const free = texts.filter((node) => !lockedInTree(document, node.id));
   return (
-    <div role="group" aria-label="Text formatting" style={{ display: 'flex', gap: 4 }}>
-      {TEXT_FLAG_BUTTONS.map(({ key, label }) => (
+    <div role="group" aria-label={t('textPanel.formatting')} style={{ display: 'flex', gap: 4 }}>
+      {TEXT_FLAG_LETTERS.map(([key, letter]) => (
         <TextToggle
           key={key}
           name={key}
-          label={label}
+          label={t(`text.${key}`)}
           value={style[key]}
           onClick={() => void execute({ type: 'toggleTextStyle', key })}
           onLeaveTextEdit={onLeaveTextEdit}
           style={TEXT_FLAG_STYLES[key]}
         >
-          {label[0]}
+          {letter}
         </TextToggle>
       ))}
       <TextToggle
         name="bullet-list"
-        label="Bullet list"
+        label={t('text.bulletList')}
         value={textListState(free, textEdit)}
         onClick={() => void execute({ type: 'toggleTextList', list: 'bullet' })}
         onLeaveTextEdit={onLeaveTextEdit}
@@ -740,7 +736,7 @@ function TextStyleButtons({
       </TextToggle>
       <TextToggle
         name="numbered-list"
-        label="Numbered list"
+        label={t('text.numberedList')}
         value={textListState(free, textEdit, 'number')}
         onClick={() => void execute({ type: 'toggleTextList', list: 'number' })}
         onLeaveTextEdit={onLeaveTextEdit}
@@ -806,13 +802,14 @@ function LinkRow({
   commit: (link: string | null) => boolean;
   onLeaveTextEdit: () => void;
 }) {
+  const t = useMessages();
   const value = choiceOf(link);
   return (
     <Row end>
       <TextField
         identity={identity}
-        label="Link"
-        caption="Link"
+        label={t('link.field')}
+        caption={t('link.field')}
         testId="text-link"
         value={value}
         {...(value === null ? {} : { none: 'https://' })}
@@ -823,18 +820,20 @@ function LinkRow({
           if (next === null) return false;
           return next === value || commit(next === '' ? null : next);
         }}
-        refusal={(text) => (text.trim() === '' || typedLink(text) !== null ? null : LINK_REFUSAL)}
+        refusal={(text) =>
+          text.trim() === '' || typedLink(text) !== null ? null : t('link.refusal')
+        }
       />
       {value !== null && value !== '' && (
         <a
           href={value}
           target="_blank"
           rel="noopener noreferrer"
-          title="Open the link in a new tab"
+          title={t('link.openTitle')}
           data-testid="text-link-open"
           {...textEditButton(onLeaveTextEdit)}
         >
-          Open
+          {t('link.open')}
         </a>
       )}
     </Row>
@@ -864,6 +863,8 @@ function TextSection({
   /** Ends text edit mode when focus leaves a run field for outside the canvas (M8-R4). */
   exitTextEdit: () => void;
 }) {
+  const t = useMessages();
+  const messages = useMessageTable();
   const only = editable ? texts[0]! : null;
   // The run fields edit the text edit selection, the whole text without one, and are disabled
   // for a collapsed caret, where they show the caret's run (M8-Q9 (a)).
@@ -940,31 +941,32 @@ function TextSection({
     picked.current =
       only !== null && range !== null ? { id: only.id, ...range, shown: color } : null;
   };
+  const paintName = t('paint.name.text');
   return (
-    <Section legend="Text">
+    <Section legend={t('textPanel.title')}>
       {/* V81-U1: the text style the whole of each selected text follows. */}
       <Row>
         <span aria-hidden="true" style={{ fontSize: 11, opacity: 0.7 }}>
-          Text style
+          {t('textPanel.style')}
         </span>
         <RowBinding
           binder={binder}
           nodes={texts}
           bindingKey="textStyle"
-          label="Text style"
+          label={t('textPanel.style')}
           testId="text-style"
-          {...textStyleActions(binder.tables, texts)}
+          {...textStyleActions(binder.tables, texts, messages)}
         />
         {/* V147-U1: the variable that gives the words, on the same line while both fit it. */}
         <span style={{ display: 'flex', alignItems: 'center', gap: 4, marginLeft: 'auto' }}>
           <span aria-hidden="true" style={{ fontSize: 11, opacity: 0.7, whiteSpace: 'nowrap' }}>
-            Text variable
+            {t('textPanel.variable')}
           </span>
           <RowBinding
             binder={binder}
             nodes={texts}
             bindingKey="characters"
-            label="Text variable"
+            label={t('textPanel.variable')}
             testId="bind-characters"
             buttonTestId="bind-characters"
           />
@@ -973,10 +975,10 @@ function TextSection({
       {/* V146-R6: one line, of uneven widths, while the chosen options fit it. */}
       <Row end>
         <Choice
-          label="Text sizing"
-          caption="Sizing"
+          label={t('textPanel.sizingName')}
+          caption={t('textPanel.sizing')}
           width="content"
-          names={TEXT_SIZING_NAMES}
+          names={optionNames(messages, 'textPanel.sizing', TEXT_SIZINGS)}
           value={choiceOf(commonOf(texts, (node) => node.sizing))}
           options={TEXT_SIZINGS}
           disabled={only === null}
@@ -985,10 +987,10 @@ function TextSection({
           }}
         />
         <Choice
-          label="Text align"
-          caption="Align"
+          label={t('textPanel.alignName')}
+          caption={t('textPanel.align')}
           width="content"
-          names={TEXT_ALIGN_NAMES}
+          names={optionNames(messages, 'textPanel.align', TEXT_ALIGNS)}
           value={choiceOf(commonOf(texts, (node) => node.align))}
           options={TEXT_ALIGNS}
           disabled={only === null}
@@ -997,10 +999,10 @@ function TextSection({
           }}
         />
         <Choice
-          label="Vertical align"
-          caption="Vertical"
+          label={t('textPanel.verticalName')}
+          caption={t('textPanel.vertical')}
           width="content"
-          names={TEXT_VERTICAL_ALIGN_NAMES}
+          names={optionNames(messages, 'textPanel.vertical', TEXT_VERTICAL_ALIGNS)}
           value={choiceOf(commonOf(texts, (node) => node.verticalAlign ?? 'top'))}
           options={TEXT_VERTICAL_ALIGNS}
           // V70-U2: it has an effect in a box of a fixed size only.
@@ -1012,7 +1014,7 @@ function TextSection({
       </Row>
       <Row end>
         <LetterSpacingField
-          label="Letter spacing"
+          label={t('spacing.letterSpacing')}
           identity={spacing.range === null ? fieldIdentity(texts) : runIdentity}
           stored={choiceOf(spacing.value)}
           size={choiceOf(spacing.size)}
@@ -1031,7 +1033,7 @@ function TextSection({
           }
         />
         <LineHeightField
-          label="Line height"
+          label={t('spacing.lineHeight')}
           identity={fieldIdentity(texts)}
           stored={choiceOf(lineHeight.value)}
           unit={lineHeight.unit}
@@ -1043,9 +1045,9 @@ function TextSection({
         {/* V115-U2: the space between paragraphs, in page units. */}
         <TextField
           identity={fieldIdentity(texts)}
-          label="Paragraph spacing"
+          label={t('textPanel.paragraphName')}
           number={NUMBERS.paragraphSpacing}
-          caption="Paragraph"
+          caption={t('textPanel.paragraph')}
           width={NARROW_FIELD}
           value={commonText(commonOf(texts, (node) => node.paragraphSpacing ?? 0))}
           disabled={only === null}
@@ -1061,7 +1063,7 @@ function TextSection({
         <label>
           <input
             type="checkbox"
-            aria-label="Truncate text"
+            aria-label={t('textPanel.truncateName')}
             data-testid="text-truncate"
             data-mixed={truncate.state === 'one' ? undefined : 'true'}
             ref={(input) => {
@@ -1074,13 +1076,13 @@ function TextSection({
               void run(textPropsCommand(only, { truncate: event.currentTarget.checked }))
             }
           />{' '}
-          Truncate
+          {t('textPanel.truncate')}
         </label>
         <TextField
           identity={fieldIdentity(texts)}
-          label="Max lines"
+          label={t('textPanel.maxLines')}
           number={NUMBERS.maxLines}
-          caption="Max lines"
+          caption={t('textPanel.maxLines')}
           value={maxLinesText(texts)}
           disabled={only === null || only.truncate !== true}
           commit={(text) => {
@@ -1131,8 +1133,8 @@ function TextSection({
       <Row end>
         <FontField
           identity={runIdentity}
-          label="Font family"
-          caption="Family"
+          label={t('textPanel.fontFamily')}
+          caption={t('styles.family')}
           value={family.state === 'one' ? family.value : null}
           disabled={runsDisabled}
           document={document}
@@ -1141,9 +1143,9 @@ function TextSection({
         />
         <TextField
           identity={runIdentity}
-          label="Font size"
+          label={t('textPanel.fontSize')}
           number={NUMBERS.fontSize}
-          caption="Size"
+          caption={t('styles.size')}
           value={commonText(size)}
           disabled={runsDisabled}
           onLeaveTextEdit={exitTextEdit}
@@ -1162,8 +1164,8 @@ function TextSection({
       <VariableChips fields={[FONT_SIZE_VARIABLE]} binder={binder} nodes={texts} />
       <Row end>
         <Choice
-          label="Font weight"
-          caption="Weight"
+          label={t('textPanel.fontWeight')}
+          caption={t('styles.weight')}
           value={weight.state === 'one' ? (`${weight.value}` as const) : null}
           options={TEXT_WEIGHTS}
           names={TEXT_WEIGHT_NAMES}
@@ -1173,19 +1175,19 @@ function TextSection({
         />
         {/* V115-U1: how the covered runs' characters are shown. */}
         <Choice
-          label="Letter case"
-          caption="Case"
+          label={t('textPanel.caseName')}
+          caption={t('textPanel.case')}
           value={choiceOf(runStyle.case)}
           options={TEXT_CASE_OPTIONS}
-          names={TEXT_CASE_NAMES}
+          names={optionNames(messages, 'textPanel.case', TEXT_CASE_OPTIONS)}
           disabled={runsDisabled}
           onLeaveTextEdit={exitTextEdit}
           onChange={(value) => void setStyle({ case: value })}
         />
         <Choice
-          label="Text type"
-          caption="Type"
-          names={PAINT_KIND_NAMES}
+          label={t('paint.typeOf', { name: paintName })}
+          caption={t('field.type')}
+          names={paintKindNames(messages)}
           value={paintType}
           options={TEXT_PAINT_KINDS}
           disabled={runsDisabled}
@@ -1199,7 +1201,7 @@ function TextSection({
           binder={binder}
           nodes={texts}
           bindingKey="text"
-          label="Text colour style"
+          label={t('textPanel.colourStyle')}
           testId="text-colour"
           paint={color.state === 'one' ? color.value : null}
           onLeaveTextEdit={exitTextEdit}
@@ -1210,8 +1212,8 @@ function TextSection({
           {!colorBound && (
             <TextField
               identity={runIdentity}
-              label="Text colour"
-              caption="Colour"
+              label={t('paint.colourOf', { name: paintName })}
+              caption={t('field.colour')}
               value={colorValue}
               disabled={runsDisabled}
               onLeaveTextEdit={exitTextEdit}
@@ -1219,8 +1221,8 @@ function TextSection({
             />
           )}
           <ColorWell
-            label="Text colour picker"
-            name="Text colour"
+            label={t('paint.pickerOf', { name: paintName })}
+            name={t('paint.colourOf', { name: paintName })}
             testId="text-colour-picker"
             target={runIdentity}
             value={colorValue}
@@ -1483,12 +1485,13 @@ function AutoLayoutSection({
   const identity = fieldIdentity(state.holders);
   const frames = state.frames.map((node) => node.id);
   if (state.holders.length === 0) {
+    const shortcut = shortcutFor(keymap, 'addAutoLayout');
     return (
       <Section legend={t('panel.autoLayout')}>
         <button
           type="button"
           data-testid="auto-layout-add"
-          title={withShortcut(t('menu.addAutoLayout'), shortcutFor(keymap, 'addAutoLayout'))}
+          title={withShortcut(t('menu.addAutoLayout'), shortcut)}
           onClick={() => void runAddAutoLayout(execute, frames)}
         >
           {t('autoLayout.add')}
@@ -1496,6 +1499,7 @@ function AutoLayoutSection({
       </Section>
     );
   }
+  const removeShortcut = shortcutFor(keymap, 'removeAutoLayout');
   const aligns = optionNames(messages, 'autoLayout.align', PRIMARY_ALIGNS);
   const select = <T extends string>(
     label: string,
@@ -1563,7 +1567,7 @@ function AutoLayoutSection({
           type="button"
           data-testid="auto-layout-remove"
           aria-label={t('menu.removeAutoLayout')}
-          title={withShortcut(t('menu.removeAutoLayout'), shortcutFor(keymap, 'removeAutoLayout'))}
+          title={withShortcut(t('menu.removeAutoLayout'), removeShortcut)}
           onClick={() =>
             void run({ type: 'removeAutoLayout', ids: state.holders.map((node) => node.id) })
           }
@@ -2576,7 +2580,7 @@ function Sections({ appearance }: { appearance?: Appearance }) {
         )}
         {/* V49-U1: a pending text node is not selected yet, but its style can already change. */}
         {textEdit !== null && textEdit.pending !== null && (
-          <Section legend="Text">
+          <Section legend={messages['textPanel.title']}>
             <Row>
               <TextStyleButtons
                 document={document}
