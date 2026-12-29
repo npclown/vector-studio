@@ -362,14 +362,15 @@ for (const { what, more, inside, least, type = 'rectangle' } of [
     what: 'texts',
     type: 'text',
     more: {
-      runs: [{ text: 'Go', family: 'Inter', size: 20, color: gradient }],
+      // V161-K9: the Link field shows for a link.
+      runs: [{ text: 'Go', family: 'Inter', size: 20, color: gradient, link: 'https://a.b' }],
       align: 'left',
       letterSpacing: 0,
       lineHeight: 1.2,
       sizing: 'fixed',
     },
     inside: false,
-    least: ['Text stop 1 offset', 'Opacity value', 'X', 'W'],
+    least: ['Link', 'Text stop 1 offset', 'Opacity value', 'X', 'W'],
   },
   {
     what: 'layers of an instance',

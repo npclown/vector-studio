@@ -18,13 +18,6 @@ export const SAME_PROPERTIES: readonly SameProperty[] = [
   'component',
 ];
 
-/** The items' English names, as the command search shows them. */
-export const SAME_LABELS = Object.freeze(
-  Object.fromEntries(
-    SAME_PROPERTIES.map((property) => [property, EN_MESSAGES[`menu.selectSame.${property}`]]),
-  ),
-) as Readonly<Record<SameProperty, string>>;
-
 /** One menu item: test ID `context-select-same-<property>`. */
 export type SelectSameAction = Readonly<{
   property: SameProperty;

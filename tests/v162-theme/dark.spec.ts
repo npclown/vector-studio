@@ -141,6 +141,19 @@ const MORE: Readonly<Record<string, Surface>> = {
   },
   'a text with a link': async (page) => {
     await select(page, [(await content(page)).text]);
+    // V163: an icon button, which the reading of the texts passes by. It has its neighbours' colours.
+    const button = page.getByTestId('text-link-button');
+    const colours = (target: typeof button) =>
+      target.evaluate((element) => {
+        const { color, backgroundColor } = getComputedStyle(element);
+        return {
+          color,
+          backgroundColor,
+          stroke: getComputedStyle(element.firstElementChild!).stroke,
+        };
+      });
+    expect(await colours(button)).toEqual(await colours(page.getByTestId('text-numbered-list')));
+    await button.click();
     await enter(page, 'Link', 'https://example.com');
     await expect(page.getByTestId('text-link-open')).toBeVisible();
     return '.vs-right';
