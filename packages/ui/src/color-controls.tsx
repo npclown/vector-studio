@@ -6,6 +6,7 @@ import { rgbOfHex } from './colour-math.js';
 import { FieldOwner, PlainFields } from './fields.js';
 import { percentText } from './fill-model.js';
 import { Icon } from './icons.js';
+import { useMessages } from './locale.js';
 import { useOpenPicker, useOpenWellKey, type WellBinding } from './picker-host.js';
 import { inTextEditFocus, type TextEditFocus } from './text-edit-focus.js';
 
@@ -31,6 +32,8 @@ export const textEditButton = (onLeave: () => void) => ({
 
 type ColorWellProps = Readonly<{
   label: string;
+  /** What the picker calls the colour, where `label` names the picker; `label` without it. */
+  name?: string;
   testId: string;
   /** `#rrggbb`, or null without a single colour (mixed, none, a gradient or an image). */
   value: string | null;
@@ -111,6 +114,7 @@ export function useOpenTarget(identity: string): string | null {
 function PickerWell(props: ColorWellProps) {
   const {
     label,
+    name = label,
     testId,
     value,
     alpha,
@@ -127,7 +131,7 @@ function PickerWell(props: ColorWellProps) {
   const owner = useContext(FieldOwner);
   const { open, toggle } = useOpenPicker({
     key: JSON.stringify([owner, identity, target]),
-    label,
+    name,
     testId,
     value,
     alpha,
@@ -140,12 +144,13 @@ function PickerWell(props: ColorWellProps) {
     relative,
     binding,
   });
-  const clear =
+  const t = useMessages();
+  const description = (colour: string) =>
     alpha === undefined || alpha === 1
-      ? ''
+      ? colour
       : alpha === null
-        ? ', mixed alpha'
-        : `, alpha ${percentText(alpha)} %`;
+        ? t('colour.withMixedAlpha', { colour })
+        : t('colour.withAlpha', { colour, alpha: percentText(alpha) });
   return (
     <button
       ref={button}
@@ -154,7 +159,7 @@ function PickerWell(props: ColorWellProps) {
       aria-label={label}
       aria-haspopup="dialog"
       aria-expanded={open}
-      aria-description={value === null ? 'No single colour' : `${value}${clear}`}
+      aria-description={value === null ? t('colour.none') : description(value)}
       title={label}
       data-testid={testId}
       disabled={disabled}
@@ -273,6 +278,7 @@ function BrowserWell(props: ColorWellProps) {
  */
 function ScreenPickButton(props: ColorWellProps) {
   const { label, testId, disabled = false, textEdit, onOpen } = props;
+  const t = useMessages();
   const pick = useScreenPick();
   const latest = useRef(props);
   useEffect(() => {
@@ -283,8 +289,8 @@ function ScreenPickButton(props: ColorWellProps) {
     <button
       type="button"
       className="vs-icon-button"
-      aria-label={`${label}: pick from screen`}
-      title="Pick from screen"
+      aria-label={t('colour.fromScreenOf', { name: label })}
+      title={t('colour.fromScreen')}
       data-testid={`${testId}-screen-pick`}
       disabled={disabled}
       onMouseDown={(event) => event.preventDefault()}
@@ -337,7 +343,7 @@ export function Swatches({
   current,
   pick,
 }: {
-  /** The group's name prefix, as "Fill" in "Fill swatches" and "Fill swatch #000000". */
+  /** What the group's names start with, as "Fill" in "Fill swatches". */
   name: string;
   /** The test ID prefix, as `fill` in `fill-swatches` and `fill-swatch-000000`. */
   testId: string;
@@ -347,11 +353,12 @@ export function Swatches({
 }) {
   // V146-R4: twelve colours fit the studio column's 239 px; the Appearance aside keeps its size.
   const plain = useContext(PlainFields);
+  const t = useMessages();
   const size = plain ? 18 : 16;
   return (
     <div
       role="group"
-      aria-label={`${name} swatches`}
+      aria-label={t('colour.swatches', { name })}
       data-testid={`${testId}-swatches`}
       style={{ display: 'flex', ...(plain ? { flexWrap: 'wrap' } : {}), gap: 4, margin: '4px 0' }}
     >
@@ -359,7 +366,7 @@ export function Swatches({
         <button
           key={hex}
           type="button"
-          aria-label={`${name} swatch ${hex}`}
+          aria-label={t('colour.swatch', { name, colour: hex })}
           aria-pressed={current === hex}
           data-testid={`${testId}-swatch-${hex.slice(1)}`}
           title={hex}

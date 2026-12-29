@@ -103,16 +103,9 @@ export function effectRows(nodes: readonly EffectHolder[]): readonly EffectRow[]
   return rows;
 }
 
-const LABELS: Readonly<Record<EffectKind, string>> = {
-  dropShadow: 'Drop shadow',
-  innerShadow: 'Inner shadow',
-  layerBlur: 'Layer blur',
-  backgroundBlur: 'Background blur',
-  mixed: 'Mixed',
-};
-
 /** A row's label as the panel shows it. */
-export const effectLabel = (kind: EffectKind): string => LABELS[kind];
+export const effectLabel = (kind: EffectKind, messages: Messages = EN_MESSAGES): string =>
+  messages[kind === 'mixed' ? 'field.mixedTitle' : (`effect.${kind}` as const)];
 
 /**
  * The kinds a row's kind select offers: the offered kinds of the row's family, or none when the

@@ -3,6 +3,7 @@ import {
   useEditorSelector,
   type Color,
   type Command,
+  type CommandResult,
   type DocumentV8,
   type Effect,
   type EffectStyle,
@@ -29,7 +30,7 @@ import { editedGrids } from './layout-grid-model.js';
 import { usePanelCommands } from './label-drag.js';
 import { NUMBERS } from './number-input.js';
 import { FontField } from './font-field.js';
-import { useMessageTable } from './locale.js';
+import { useMessages, useMessageTable } from './locale.js';
 import { parseFontSize, refusalText, TEXT_WEIGHT_NAMES, TEXT_WEIGHTS } from './property-model.js';
 import { PickerHost } from './picker-host.js';
 import { LetterSpacingField, LineHeightField } from './spacing-field.js';
@@ -76,7 +77,9 @@ function ValueCell({
   ...cell
 }: Parameters<typeof ValueField>[0] & { tables: StyleTables }) {
   const { variable, mode, modeIndex, index, run } = cell;
-  const state = linkState(tables, variable, mode);
+  const t = useMessages();
+  const messages = useMessageTable();
+  const state = linkState(tables, variable, mode, messages);
   const testId = `variable-${index}-link-${mode}`;
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -86,12 +89,12 @@ function ValueCell({
         <BindingChip testId={testId} state={state} />
       )}
       <BindMenu
-        label={`Variable ${index} mode ${modeIndex} link`}
+        label={t('variables.linkOf', { n: index, mode: modeIndex })}
         testId={testId}
         buttonTestId={testId}
-        heading="Use a variable"
-        empty="No other variables"
-        options={() => linkOptions(tables, variable, mode)}
+        heading={t('variables.use')}
+        empty={t('variables.noOther')}
+        options={() => linkOptions(tables, variable, mode, messages)}
         bound={state.state !== 'none'}
         bind={(ref) => {
           const command = linkCommand(tables, variable, mode, ref);
@@ -118,7 +121,8 @@ function ValueField({
   run: (command: Command) => boolean;
 }) {
   const value = variable.values[mode];
-  const label = `Variable ${index} mode ${modeIndex} value`;
+  const t = useMessages();
+  const label = t('variables.valueOf', { n: index, mode: modeIndex });
   const setting = (next: Color | number | string | boolean): Command => ({
     type: 'updateVariable',
     id: variable.id,
@@ -189,8 +193,10 @@ function TextStyleRow({
   /** Ends the edit mode of a text still being created, which the font field alone keeps. */
   exitTextEdit: () => void;
 }) {
+  const t = useMessages();
+  const messages = useMessageTable();
   const [editing, setEditing] = useState(false);
-  const label = `Text style ${index}`;
+  const label = t('styles.text.nameOf', { n: index });
   const testId = `text-style-${index}`;
   const set = (patch: Partial<TypographyInput>) =>
     run({ type: 'updateTextStyle', id: style.id, style: patch });
@@ -199,37 +205,41 @@ function TextStyleRow({
       <Row>
         <TextField
           identity={style.id}
-          label={`${label} name`}
+          label={t('styles.nameFieldOf', { name: label })}
           value={style.name}
           commit={(name) => run({ type: 'updateTextStyle', id: style.id, name })}
         />
         <span data-testid={`${testId}-summary`} style={{ opacity: 0.7 }}>
-          {typographyText(style)}
+          {typographyText(style, messages)}
         </span>
         <button
           type="button"
-          aria-label={`Edit text style ${index}`}
+          aria-label={t('styles.text.edit', { n: index })}
           aria-expanded={editing}
           data-testid={`${testId}-edit`}
           onClick={() => setEditing((value) => !value)}
         >
-          Edit
+          {t('styles.edit')}
         </button>
         <button
           type="button"
-          aria-label={`Delete text style ${index}`}
+          aria-label={t('styles.text.delete', { n: index })}
           onClick={() => void run({ type: 'removeTextStyle', id: style.id })}
         >
           ×
         </button>
       </Row>
       {editing && (
-        <div role="group" aria-label={`${label} fields`} data-testid={`${testId}-fields`}>
+        <div
+          role="group"
+          aria-label={t('styles.fieldsOf', { name: label })}
+          data-testid={`${testId}-fields`}
+        >
           <Row end>
             <FontField
               identity={style.id}
-              label={`${label} family`}
-              caption="Family"
+              label={t('styles.familyOf', { name: label })}
+              caption={t('styles.family')}
               value={style.family}
               disabled={false}
               document={document}
@@ -238,9 +248,9 @@ function TextStyleRow({
             />
             <TextField
               identity={style.id}
-              label={`${label} size`}
+              label={t('styles.sizeOf', { name: label })}
               number={NUMBERS.fontSize}
-              caption="Size"
+              caption={t('styles.size')}
               value={numberText(style.size)}
               commit={(text) => {
                 const size = parseFontSize(text);
@@ -250,8 +260,8 @@ function TextStyleRow({
           </Row>
           <Row end>
             <Choice
-              label={`${label} weight`}
-              caption="Weight"
+              label={t('styles.weightOf', { name: label })}
+              caption={t('styles.weight')}
               value={`${style.weight ?? 400}` as const}
               options={TEXT_WEIGHTS}
               names={TEXT_WEIGHT_NAMES}
@@ -260,23 +270,23 @@ function TextStyleRow({
             <label>
               <input
                 type="checkbox"
-                aria-label={`${label} italic`}
+                aria-label={t('styles.italicOf', { name: label })}
                 checked={style.italic === true}
                 onChange={(event) => void set({ italic: event.currentTarget.checked })}
               />
-              Italic
+              {t('text.italic')}
             </label>
           </Row>
           <Row end>
             <LetterSpacingField
-              label={`${label} letter spacing`}
+              label={t('styles.letterSpacingOf', { name: label })}
               identity={style.id}
               stored={style.letterSpacing}
               size={style.size}
               commit={(letterSpacing) => set({ letterSpacing })}
             />
             <LineHeightField
-              label={`${label} line height`}
+              label={t('styles.lineHeightOf', { name: label })}
               identity={style.id}
               stored={style.lineHeightPx ?? style.lineHeight}
               unit={style.lineHeightPx === undefined ? '%' : 'px'}
@@ -302,8 +312,10 @@ function EffectStyleRow({
   offered: readonly Effect['kind'][];
   run: (command: Command) => boolean;
 }) {
+  const t = useMessages();
+  const messages = useMessageTable();
   const [editing, setEditing] = useState(false);
-  const owner = { label: `Effect style ${index}`, testId: `effect-style-${index}` };
+  const owner = { label: t('styles.effect.nameOf', { n: index }), testId: `effect-style-${index}` };
   const holders = [style];
   const rows = effectRows(holders);
   // The rows build node-level effect commands; they become updates of the style's whole list.
@@ -316,25 +328,25 @@ function EffectStyleRow({
       <Row>
         <TextField
           identity={style.id}
-          label={`${owner.label} name`}
+          label={t('styles.nameFieldOf', { name: owner.label })}
           value={style.name}
           commit={(name) => run({ type: 'updateEffectStyle', id: style.id, name })}
         />
         <span data-testid={`${owner.testId}-summary`} style={{ opacity: 0.7 }}>
-          {effectsText(style.effects)}
+          {effectsText(style.effects, messages)}
         </span>
         <button
           type="button"
-          aria-label={`Edit effect style ${index}`}
+          aria-label={t('styles.effect.edit', { n: index })}
           aria-expanded={editing}
           data-testid={`${owner.testId}-edit`}
           onClick={() => setEditing((value) => !value)}
         >
-          Edit
+          {t('styles.edit')}
         </button>
         <button
           type="button"
-          aria-label={`Delete effect style ${index}`}
+          aria-label={t('styles.effect.delete', { n: index })}
           onClick={() => void run({ type: 'removeEffectStyle', id: style.id })}
         >
           ×
@@ -343,7 +355,7 @@ function EffectStyleRow({
       {editing && (
         <div
           role="group"
-          aria-label={`${owner.label} effects`}
+          aria-label={t('styles.effectsOf', { name: owner.label })}
           data-testid={`${owner.testId}-fields`}
         >
           {offered.length > 0 && (
@@ -376,8 +388,10 @@ function GridStyleRow({
   index: number;
   run: (command: Command) => boolean;
 }) {
+  const t = useMessages();
+  const messages = useMessageTable();
   const [editing, setEditing] = useState(false);
-  const owner = { label: `Grid style ${index}`, testId: `grid-style-${index}` };
+  const owner = { label: t('styles.grid.nameOf', { n: index }), testId: `grid-style-${index}` };
   const holder = { id: style.id, layoutGrids: style.grids };
   // The rows build a frame's commands; they become updates of the style's whole list.
   const edit = (command: Command) => {
@@ -389,25 +403,25 @@ function GridStyleRow({
       <Row>
         <TextField
           identity={style.id}
-          label={`${owner.label} name`}
+          label={t('styles.nameFieldOf', { name: owner.label })}
           value={style.name}
           commit={(name) => run({ type: 'updateGridStyle', id: style.id, name })}
         />
         <span data-testid={`${owner.testId}-summary`} style={{ opacity: 0.7 }}>
-          {gridsText(style.grids)}
+          {gridsText(style.grids, messages)}
         </span>
         <button
           type="button"
-          aria-label={`Edit grid style ${index}`}
+          aria-label={t('styles.grid.edit', { n: index })}
           aria-expanded={editing}
           data-testid={`${owner.testId}-edit`}
           onClick={() => setEditing((value) => !value)}
         >
-          Edit
+          {t('styles.edit')}
         </button>
         <button
           type="button"
-          aria-label={`Delete grid style ${index}`}
+          aria-label={t('styles.grid.delete', { n: index })}
           onClick={() => void run({ type: 'removeGridStyle', id: style.id })}
         >
           ×
@@ -416,7 +430,7 @@ function GridStyleRow({
       {editing && (
         <div
           role="group"
-          aria-label={`${owner.label} grids`}
+          aria-label={t('styles.gridsOf', { name: owner.label })}
           data-testid={`${owner.testId}-fields`}
         >
           <GridAddButtons node={holder} owner={owner} run={edit} />
@@ -465,10 +479,13 @@ function LocalStyles() {
   // The kinds the host projects (V-36 contract, section 6).
   const offered = useEditorQuery({ type: 'effectKinds' });
   const messages = useMessageTable();
-  const [status, setStatus] = useState('');
+  const t = useMessages();
+  /** The last command's result, whose words are made in the language of the drawing. */
+  const [last, setLast] = useState<CommandResult | null>(null);
+  const status = last === null ? '' : refusalText(last, messages);
   const run = (command: Command): boolean => {
     const result = execute(command);
-    setStatus(refusalText(result, messages));
+    setLast(result);
     return result.ok;
   };
   const exitTextEdit = () => {
@@ -481,13 +498,14 @@ function LocalStyles() {
   const modes = set?.modes ?? [];
   const active = modes.find((mode) => mode.id === set?.mode);
   return (
-    <section aria-label="Local styles" data-testid="styles-panel" style={{ fontSize: 13 }}>
-      <h2 style={{ fontSize: 13, margin: '8px 0 4px' }}>Local styles</h2>
+    <section aria-label={t('styles.title')} data-testid="styles-panel" style={{ fontSize: 13 }}>
+      <h2 style={{ fontSize: 13, margin: '8px 0 4px' }}>{t('styles.title')}</h2>
       <fieldset>
-        <legend>Colour styles</legend>
-        {styles.length === 0 && <p style={{ margin: 0, opacity: 0.7 }}>No styles</p>}
+        <legend>{t('colour.styles')}</legend>
+        {styles.length === 0 && <p style={{ margin: 0, opacity: 0.7 }}>{t('styles.none')}</p>}
         {styles.map((style, i) => {
           const n = i + 1;
+          const name = t('styles.colour.nameOf', { n });
           return (
             <Row key={style.id}>
               <span
@@ -497,13 +515,13 @@ function LocalStyles() {
               />
               <TextField
                 identity={style.id}
-                label={`Style ${n} name`}
+                label={t('styles.nameFieldOf', { name })}
                 value={style.name}
                 commit={(name) => run({ type: 'updateColorStyle', id: style.id, name })}
               />
               {!isGradient(style.paint) && (
                 <ColorWell
-                  label={`Style ${n} colour`}
+                  label={t('paint.colourOf', { name })}
                   testId={`style-${n}-colour`}
                   target={style.id}
                   value={colorHex(style.paint)}
@@ -519,7 +537,7 @@ function LocalStyles() {
               )}
               <button
                 type="button"
-                aria-label={`Delete style ${n}`}
+                aria-label={t('styles.colour.delete', { n })}
                 onClick={() => void run({ type: 'removeColorStyle', id: style.id })}
               >
                 ×
@@ -530,7 +548,7 @@ function LocalStyles() {
         <Row>
           <button
             type="button"
-            aria-label="Add colour style"
+            aria-label={t('styles.colour.add')}
             data-testid="add-style"
             onClick={() =>
               void run({
@@ -545,9 +563,9 @@ function LocalStyles() {
         </Row>
       </fieldset>
       <fieldset>
-        <legend>Text styles</legend>
+        <legend>{t('styles.text.title')}</legend>
         {tables.textStyles === undefined && (
-          <p style={{ margin: 0, opacity: 0.7 }}>No text styles</p>
+          <p style={{ margin: 0, opacity: 0.7 }}>{t('styles.text.none')}</p>
         )}
         {(tables.textStyles ?? []).map((style, i) => (
           <TextStyleRow
@@ -562,7 +580,7 @@ function LocalStyles() {
         <Row>
           <button
             type="button"
-            aria-label="Add text style"
+            aria-label={t('styles.text.add')}
             data-testid="add-text-style"
             onClick={() => void run(addTextStyleCommand(tables, textStyle))}
           >
@@ -571,9 +589,9 @@ function LocalStyles() {
         </Row>
       </fieldset>
       <fieldset>
-        <legend>Effect styles</legend>
+        <legend>{t('styles.effect.title')}</legend>
         {tables.effectStyles === undefined && (
-          <p style={{ margin: 0, opacity: 0.7 }}>No effect styles</p>
+          <p style={{ margin: 0, opacity: 0.7 }}>{t('styles.effect.none')}</p>
         )}
         {(tables.effectStyles ?? []).map((style, i) => (
           <EffectStyleRow key={style.id} style={style} index={i + 1} offered={offered} run={run} />
@@ -582,7 +600,7 @@ function LocalStyles() {
           <Row>
             <button
               type="button"
-              aria-label="Add effect style"
+              aria-label={t('styles.effect.add')}
               data-testid="add-effect-style"
               onClick={() => void run(addEffectStyleCommand(tables))}
             >
@@ -592,9 +610,9 @@ function LocalStyles() {
         )}
       </fieldset>
       <fieldset>
-        <legend>Grid styles</legend>
+        <legend>{t('styles.grid.title')}</legend>
         {tables.gridStyles === undefined && (
-          <p style={{ margin: 0, opacity: 0.7 }}>No grid styles</p>
+          <p style={{ margin: 0, opacity: 0.7 }}>{t('styles.grid.none')}</p>
         )}
         {(tables.gridStyles ?? []).map((style, i) => (
           <GridStyleRow key={style.id} style={style} index={i + 1} run={run} />
@@ -602,7 +620,7 @@ function LocalStyles() {
         <Row>
           <button
             type="button"
-            aria-label="Add grid style"
+            aria-label={t('styles.grid.add')}
             data-testid="add-grid-style"
             onClick={() => void run(addGridStyleCommand(tables))}
           >
@@ -611,11 +629,11 @@ function LocalStyles() {
         </Row>
       </fieldset>
       <fieldset>
-        <legend>Variables</legend>
+        <legend>{t('variables.title')}</legend>
         {/* V39-S2: without a variable set the mode controls show, disabled. */}
         <Row>
           <select
-            aria-label="Active mode"
+            aria-label={t('variables.activeMode')}
             disabled={set === undefined}
             value={set?.mode ?? ''}
             onChange={(event) =>
@@ -631,28 +649,28 @@ function LocalStyles() {
           {active !== undefined && (
             <TextField
               identity={active.id}
-              label="Mode name"
+              label={t('variables.modeName')}
               value={active.name}
               commit={(name) => run({ type: 'renameVariableMode', id: active.id, name })}
             />
           )}
           <button
             type="button"
-            aria-label="Add mode"
+            aria-label={t('variables.addMode')}
             disabled={set === undefined}
             onClick={() => void run({ type: 'addVariableMode', name: nextModeName(tables) })}
           >
-            + mode
+            {t('variables.addModeButton')}
           </button>
           <button
             type="button"
-            aria-label="Remove mode"
+            aria-label={t('variables.removeMode')}
             disabled={set === undefined || modes.length <= 1}
             onClick={() => {
               if (set !== undefined) void run({ type: 'removeVariableMode', id: set.mode });
             }}
           >
-            − mode
+            {t('variables.removeModeButton')}
           </button>
         </Row>
         {(set?.items ?? []).map((variable, i) => {
@@ -661,12 +679,12 @@ function LocalStyles() {
             <Row key={variable.id}>
               <TextField
                 identity={variable.id}
-                label={`Variable ${n} name`}
+                label={t('variables.nameOf', { n })}
                 value={variable.name}
                 commit={(name) => run({ type: 'updateVariable', id: variable.id, name })}
               />
               <span data-testid={`variable-${n}-type`} style={{ opacity: 0.7 }}>
-                {variable.type === 'string' ? 'text' : variable.type}
+                {t(`variables.type.${variable.type}`)}
               </span>
               {modes.map((mode, m) => (
                 <ValueCell
@@ -681,7 +699,7 @@ function LocalStyles() {
               ))}
               <button
                 type="button"
-                aria-label={`Delete variable ${n}`}
+                aria-label={t('variables.delete', { n })}
                 onClick={() => void run({ type: 'removeVariable', id: variable.id })}
               >
                 ×
@@ -692,7 +710,7 @@ function LocalStyles() {
         <Row>
           <button
             type="button"
-            aria-label="Add colour variable"
+            aria-label={t('variables.add.color')}
             data-testid="add-colour-variable"
             onClick={() =>
               void run({
@@ -703,11 +721,11 @@ function LocalStyles() {
               })
             }
           >
-            + colour
+            {t('variables.addButton.color')}
           </button>
           <button
             type="button"
-            aria-label="Add number variable"
+            aria-label={t('variables.add.number')}
             data-testid="add-number-variable"
             onClick={() =>
               void run({
@@ -718,11 +736,11 @@ function LocalStyles() {
               })
             }
           >
-            + number
+            {t('variables.addButton.number')}
           </button>
           <button
             type="button"
-            aria-label="Add text variable"
+            aria-label={t('variables.add.string')}
             data-testid="add-text-variable"
             onClick={() =>
               void run({
@@ -733,11 +751,11 @@ function LocalStyles() {
               })
             }
           >
-            + text
+            {t('variables.addButton.string')}
           </button>
           <button
             type="button"
-            aria-label="Add boolean variable"
+            aria-label={t('variables.add.boolean')}
             data-testid="add-boolean-variable"
             onClick={() =>
               void run({
@@ -748,7 +766,7 @@ function LocalStyles() {
               })
             }
           >
-            + boolean
+            {t('variables.addButton.boolean')}
           </button>
         </Row>
       </fieldset>

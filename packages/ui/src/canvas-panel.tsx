@@ -49,6 +49,7 @@ function CanvasFields() {
         />
         <ColorWell
           label="Canvas background picker"
+          name="Canvas background"
           testId="canvas-background-picker"
           target={page.id}
           value={fields.background}
@@ -66,6 +67,7 @@ function CanvasFields() {
         />
         <ColorWell
           label="Canvas grid colour picker"
+          name="Canvas grid colour"
           testId="canvas-grid-colour-picker"
           target={page.id}
           value={fields.gridColor}

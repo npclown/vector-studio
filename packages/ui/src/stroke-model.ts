@@ -48,10 +48,6 @@ export function strokeView(holders: readonly NodeV8[]): StrokeView {
     : { state: 'mixed' };
 }
 
-/** The label prefix of the group at display position `position`: "Stroke", "Stroke 2"... */
-export const strokePrefix = (position: number): string =>
-  position === 0 ? 'Stroke' : `Stroke ${position + 1}`;
-
 const ids = (nodes: readonly { id: string }[]): string[] => nodes.map((node) => node.id);
 
 export const addStrokeCommand = (nodes: readonly { id: string }[]): Command => ({

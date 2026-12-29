@@ -4,7 +4,13 @@ import { createElement, type ComponentType, type ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import type { Command, CommandResult, Editor } from '../../packages/editor-core/src/index.js';
+import {
+  createCounterIdSource,
+  createEditor,
+  type Command,
+  type CommandResult,
+  type Editor,
+} from '../../packages/editor-core/src/index.js';
 import type { NodeV8 } from '@vector-studio/model';
 import { booleanNotice, booleanSign } from '../../packages/ui/src/boolean-model.js';
 import {
@@ -27,7 +33,9 @@ import {
 import { ZoomMenuItems } from '../../packages/ui/src/editor-toolbar.js';
 import { Choice, TextField } from '../../packages/ui/src/fields.js';
 import {
+  AppearancePanel,
   CanvasContextMenu,
+  ColourPicker,
   CommandSearch,
   ComponentList,
   EN_MESSAGES,
@@ -38,6 +46,7 @@ import {
   LayerTree,
   PageList,
   ShortcutList,
+  StylesPanel,
   ToolbarPrimaryRow,
   ToolbarSecondaryRow,
   UiLocaleProvider,
@@ -57,8 +66,19 @@ import {
   layerTypeName,
 } from '../../packages/ui/src/layer-model.js';
 import { refusalText } from '../../packages/ui/src/property-model.js';
+import { PickerHost } from '../../packages/ui/src/picker-host.js';
+import { SelectionColours } from '../../packages/ui/src/selection-colours.js';
 import { shortcutGroups } from '../../packages/ui/src/shortcut-model.js';
 import { LetterSpacingField, LineHeightField } from '../../packages/ui/src/spacing-field.js';
+import {
+  effectStyleActions,
+  effectsText,
+  gridsText,
+  plainText,
+  tablesOfDocument,
+  typographyText,
+} from '../../packages/ui/src/styles-model.js';
+import { PANEL_CASES } from '../support/v62-panel-cases.js';
 import { autoLayout, ok } from '../support/v78-layout-documents.js';
 import { editorOn } from '../support/v122-nested.js';
 import { base } from '../support/v122-properties.js';
@@ -73,6 +93,21 @@ import { MARK, MARKED, heard, latinWords, placesOf, withDigits } from '../suppor
  * one of them needs its key in messages-en.ts and messages-ko.ts. A unit adds the files it converts.
  */
 const CONVERTED = [
+  'appearance-model.ts',
+  'appearance-panel.tsx',
+  'color-controls.tsx',
+  'colour-lists.ts',
+  'colour-picker.tsx',
+  'fill-model.ts',
+  'gradient-model.ts',
+  'image-adjust.tsx',
+  'image-choice.ts',
+  'picker-host.tsx',
+  'selection-colours.tsx',
+  'stroke-model.ts',
+  'style-controls.tsx',
+  'styles-model.ts',
+  'styles-panel.tsx',
   'command-search-model.ts',
   'command-search.tsx',
   'component-list.tsx',
@@ -116,6 +151,9 @@ function bareWords(file: string, source: string): string[] {
     // The key of a message: `t('…')` and `messages['…']`; the values of its places are looked at.
     if (ts.isCallExpression(node) && node.expression.getText() === 't') {
       node.arguments.slice(1).forEach(texts);
+    } else if (ts.isCallExpression(node) && node.expression.getText() === 'optionNames') {
+      // It answers messages; its arguments are parts of their keys.
+      return;
     } else if (ts.isElementAccessExpression(node)) texts(node.expression);
     else if (ts.isStringLiteralLike(node)) report(node.text);
     else if (ts.isTemplateExpression(node)) {
@@ -191,6 +229,7 @@ describe('V162-A02 (1) no bare word in a converted file', () => {
       ["f({ label: 'tool.select' })", []],
       ["<b names={{ a: 'Left' }} />", ['Left']],
       ["f({ label: 'Left' })", ['Left']],
+      ["<b names={optionNames(messages, 'stroke.cap', CAPS)} label={f('cap')} />", ['cap']],
       ["<b title={t(`tool.${id}`, { unit: 'percent' })} />", ['percent']],
       ["<b title={t('tool.select')} data-testid=\"abc\">{t('tool.select')} px</b>", []],
     ] as const;
@@ -203,6 +242,18 @@ const inWords = (messages: Partial<Messages> | undefined, children: ReactNode) =
 
 const drawn = (editor: Editor, element: ReactNode, messages?: Partial<Messages>) =>
   renderToString(createElement(EditorProvider, { editor }, inWords(messages, element)));
+
+/** A colour in hex, which is the same in every language. */
+const HEX = /#[0-9a-f]{6}\b/gu;
+
+/** What no language may change in `html`: the elements with their test IDs, values and styles. */
+const structure = (html: string) =>
+  [...html.matchAll(/<[a-z][^>]*>/gu)].map(([tag]) =>
+    tag.replace(
+      / (?:aria-label|aria-description|aria-valuetext|title|placeholder|alt|label)="[^"]*"/gu,
+      '',
+    ),
+  );
 
 describe('V162-A02 (2) nothing bare on the screen', () => {
   /** The components whose files are all converted. A unit adds a component with its last file. */
@@ -432,6 +483,96 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
     ]) {
       expect(english).toContain(part);
     }
+  });
+
+  it('in the appearance sections, for every selection of the panel', () => {
+    let twoFills = '';
+    for (const [name, make] of Object.entries(PANEL_CASES)) {
+      const editor = make();
+      for (const layout of ['aside', 'section'] as const) {
+        const panel = createElement(AppearancePanel, { layout });
+        const words = heard(drawn(editor, panel, MARKED));
+        // A swatch is named by its colour in hex, which latinWords would read as words.
+        const bare = words.filter((word) => latinWords(word.replace(HEX, '')).length > 0);
+        expect(bare, `${name}, ${layout}`).toEqual([]);
+        const korean = drawn(editor, panel, KO_MESSAGES);
+        if (name === 'two fills' && layout === 'section') twoFills = korean;
+        // The language changes no test ID, no value and no option's own value.
+        expect(structure(korean), name).toEqual(structure(drawn(editor, panel)));
+      }
+    }
+    expect(heard(twoFills)).toEqual(expect.arrayContaining(['채우기', '채우기 2', '혼합 모드']));
+  });
+
+  it('in the styles, the colours of a selection and the colour picker', () => {
+    const editor = createEditor({ ids: createCounterIdSource('n') });
+    const RED = { r: 1, g: 0, b: 0, a: 1 };
+    const shadow = { kind: 'dropShadow', visible: true, color: RED } as const;
+    const numbers = { offsetX: 1, offsetY: 2, radius: 3, spread: 0 };
+    const grid = { type: 'grid', visible: true, color: RED, size: 8 } as const;
+    const typography = { family: 'Inter', size: 16, letterSpacing: 0.1, lineHeight: 1.2 };
+    ok(editor, { type: 'createColorStyle', name: '1', paint: RED });
+    const effects = [{ ...shadow, ...numbers }];
+    ok(editor, { type: 'createEffectStyle', name: '2', effects });
+    ok(editor, { type: 'createTextStyle', name: '3', style: { ...typography, italic: true } });
+    ok(editor, { type: 'createGridStyle', name: '4', grids: [grid] });
+    for (const [kind, value] of [
+      ['color', RED],
+      ['number', 8],
+      ['string', '5'],
+      ['boolean', true],
+    ] as const) {
+      ok(editor, { type: 'createVariable', name: '6', kind, value });
+    }
+    const mode = editor.getSnapshot().document.variables!.mode;
+    ok(editor, { type: 'renameVariableMode', id: mode, name: '7' });
+    const ids = [0, 40].flatMap((x) =>
+      ok(editor, { type: 'createRectangle', frame: { x, y: 0, width: 9, height: 9 }, fill: RED }),
+    );
+    const tables = tablesOfDocument(editor.getSnapshot().document);
+    ok(editor, { type: 'setSelection', ids });
+    const parts: ReactNode[] = [
+      createElement(StylesPanel),
+      createElement(
+        PickerHost,
+        null,
+        createElement(SelectionColours, { selection: ids, tables, run: () => true }),
+      ),
+      createElement(ColourPicker, {
+        ...{ value: { hex: '#336699', alpha: 0.5 }, alpha: true, testId: 'x' },
+        ...{ onCommit: () => true, onBind: () => undefined },
+        lists: {
+          page: [{ ...RED, a: 0.5 }],
+          palette: ['#00ff00'],
+          styles: [{ id: 's', name: '1', paint: RED }],
+          variables: [{ id: 'v', name: '6', color: RED }],
+        },
+      }),
+    ];
+    for (const part of parts) {
+      const words = heard(drawn(editor, part, MARKED)).map((word) =>
+        // V162-L3: a font family and its weight keep their names.
+        word.replace(HEX, '').replace(/\bInter\b|\bRegular\b/gu, ''),
+      );
+      expect(words.length).toBeGreaterThan(1);
+      expect(words.filter((word) => latinWords(word).length > 0)).toEqual([]);
+      expect(structure(drawn(editor, part, KO_MESSAGES))).toEqual(structure(drawn(editor, part)));
+    }
+
+    // What a style or a variable is, in words; without messages they are the English of before.
+    expect(typographyText(tables.textStyles![0]!)).toBe('Inter 16 Italic');
+    expect(typographyText(tables.textStyles![0]!, KO_MESSAGES)).toBe('Inter 16 기울임꼴');
+    expect(effectsText(effects)).toBe('Drop shadow');
+    expect(effectsText(effects, KO_MESSAGES)).toBe('그림자');
+    expect(gridsText([grid])).toBe('Grid 8');
+    expect(gridsText([grid], KO_MESSAGES)).toBe('그리드 8');
+    expect(plainText(true)).toBe('True');
+    expect(plainText(true, KO_MESSAGES)).toBe('참');
+    const layer = { id: '8', effects } as unknown as NodeV8;
+    const heading = (count: number, messages?: Messages) =>
+      effectStyleActions(tables, Array<NodeV8>(count).fill(layer), messages).update?.heading;
+    expect(heading(1)).toBe('Update from this layer');
+    expect(heading(2, KO_MESSAGES)).toBe('첫 번째 레이어로 업데이트');
   });
 
   const refused = (code: string) => ({ ok: false, code }) as CommandResult;

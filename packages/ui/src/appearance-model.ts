@@ -16,6 +16,7 @@ import type {
   StrokePatch,
   StyleProps,
 } from '@vector-studio/react';
+import { EN_MESSAGES, formatMessage, optionNames, type Messages } from './messages.js';
 
 // MVP M8 contract, M8-R1 (M8-U5): the M4 appearance panel's pure side, moved from next-host's
 // `src/m4-appearance.ts` with its behavior unchanged (M4 contract, section 8, and M8 section 1.3).
@@ -45,42 +46,43 @@ export const GRADIENT_KINDS = [
 ] as const satisfies readonly Gradient['kind'][];
 
 /** V62-N2: the paint type menu's words. */
-export const PAINT_KIND_NAMES: Readonly<Record<PaintKind, string>> = Object.freeze({
-  none: 'None',
-  solid: 'Solid',
-  linear: 'Linear gradient',
-  radial: 'Radial gradient',
-  angular: 'Angular gradient',
-  diamond: 'Diamond gradient',
-  image: 'Image',
-});
-/** V62-N2: the gradient spread menu's words. */
-export const SPREAD_NAMES: Readonly<Record<Gradient['spread'], string>> = Object.freeze({
-  pad: 'Pad',
-  reflect: 'Reflect',
-  repeat: 'Repeat',
-});
-/** V62-N2: the stroke cap menu's words. */
-export const LINE_CAP_NAMES: Readonly<Record<Stroke['cap'], string>> = Object.freeze({
-  butt: 'Butt',
-  round: 'Round',
-  square: 'Square',
-});
-/** V62-N2: the stroke join menu's words. */
-export const LINE_JOIN_NAMES: Readonly<Record<Stroke['join'], string>> = Object.freeze({
-  miter: 'Miter',
-  round: 'Round',
-  bevel: 'Bevel',
-});
+export const paintKindNames = (messages: Messages) =>
+  optionNames(messages, 'paint.kind', ['none', 'solid', ...GRADIENT_KINDS, 'image']);
+/** Those in English, for the text and layer sections of the property panel. */
+export const PAINT_KIND_NAMES = Object.freeze(paintKindNames(EN_MESSAGES));
 
 /** V71-U1: a stroke's position as the panel shows it; `center` is a stroke without `align`. */
 export type StrokePosition = NonNullable<StrokePatch['align']>;
-/** V71-U1: the stroke position menu's words. */
-export const STROKE_POSITION_NAMES: Readonly<Record<StrokePosition, string>> = Object.freeze({
-  center: 'Centre',
-  inside: 'Inside',
-  outside: 'Outside',
-});
+
+/**
+ * What a set of paint controls edits (V162-L6): their names and test IDs start with it. A fill or a
+ * stroke has its display position, 0 on top; `layerFill` is the fill of an instance's layer.
+ */
+export type PaintOwner = Readonly<{ kind: 'fill' | 'stroke'; position: number } | { kind: 'text' }>;
+export type ImageOwner = PaintOwner | Readonly<{ kind: 'layerFill' }>;
+
+const placeOf = (owner: ImageOwner): number => ('position' in owner ? owner.position : 0);
+
+/** The name of `owner` at the start of a control's name: "Fill", "Fill 2", "Layer fill". */
+export function paintName(owner: ImageOwner, messages: Messages = EN_MESSAGES): string {
+  return 'position' in owner && owner.position > 0
+    ? formatMessage(messages[`paint.name.${owner.kind}N`], { n: owner.position + 1 })
+    : messages[`paint.name.${owner.kind}`];
+}
+
+/** The same inside a name: "fill", "fill 2". */
+export function paintInlineName(owner: PaintOwner, messages: Messages): string {
+  return 'position' in owner && owner.position > 0
+    ? formatMessage(messages[`paint.inline.${owner.kind}N`], { n: owner.position + 1 })
+    : messages[`paint.inline.${owner.kind}`];
+}
+
+/** The start of its controls' test IDs: `fill`, `fill-2`, `layer-fill`. */
+export function paintSlug(owner: ImageOwner): string {
+  const kind = owner.kind === 'layerFill' ? 'layer-fill' : owner.kind;
+  const place = placeOf(owner);
+  return place === 0 ? kind : `${kind}-${place + 1}`;
+}
 
 /** Section 8: the most stops the panel keeps, `MAX_GRADIENT_STOPS` (M4-S2). */
 export const PANEL_MAX_STOPS = 16;
@@ -449,13 +451,11 @@ export function numberText(value: number): string {
 /** The scale modes of an image fill, in the select's order (V32-M5). */
 export const IMAGE_SCALE_MODES: readonly ImageScaleMode[] = ['fill', 'fit', 'stretch', 'tile'];
 
-/** The select's text for a scale mode. */
-export const IMAGE_SCALE_MODE_LABELS: Readonly<Record<ImageScaleMode, string>> = Object.freeze({
-  fill: 'Fill',
-  fit: 'Fit',
-  stretch: 'Stretch',
-  tile: 'Tile',
-});
+/** The select's words for the scale modes. */
+export const imageScaleModeNames = (messages: Messages) =>
+  optionNames(messages, 'image.scaleMode', IMAGE_SCALE_MODES);
+/** Those in English. */
+export const IMAGE_SCALE_MODE_LABELS = Object.freeze(imageScaleModeNames(EN_MESSAGES));
 
 /** The tile scale field's range in percent (the model's scale `0.01` to `100`). */
 const TILE_PERCENT_MIN = 1;

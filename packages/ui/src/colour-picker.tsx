@@ -28,6 +28,8 @@ import {
 import { TextField } from './fields.js';
 import { parsePercent, percentText } from './fill-model.js';
 import { Icon } from './icons.js';
+import { useMessages } from './locale.js';
+import type { MessageKey } from './messages.js';
 import { NUMBERS, type NumberRule } from './number-input.js';
 import { paintCss } from './styles-model.js';
 
@@ -121,7 +123,8 @@ export function useScreenPick(): ((pick: (hex: string) => void) => void) | null 
 }
 
 type Field = Readonly<{
-  label: string;
+  label: MessageKey;
+  /** Its letter in the name of the model, the same in every language. */
   caption: string;
   number: NumberRule;
   read: (hsv: Hsv) => number;
@@ -129,9 +132,9 @@ type Field = Readonly<{
   write: (hsv: Hsv, value: number) => Hsv;
 }>;
 
-const channel = (index: 0 | 1 | 2, label: string): Field => ({
+const channel = (index: 0 | 1 | 2, label: MessageKey, caption: string): Field => ({
   label,
-  caption: label[0]!,
+  caption,
   number: NUMBERS.channel,
   read: (hsv) => rgbOfHsv(hsv)[index],
   write: (hsv, value) => {
@@ -142,7 +145,7 @@ const channel = (index: 0 | 1 | 2, label: string): Field => ({
 });
 
 const HUE: Field = {
-  label: 'Hue',
+  label: 'colour.hue',
   caption: 'H',
   number: NUMBERS.hue,
   read: (hsv) => hsv.h,
@@ -150,12 +153,13 @@ const HUE: Field = {
 };
 
 const percent = (
-  label: string,
+  label: MessageKey,
+  letter: string,
   read: (hsv: Hsv) => number,
   write: (hsv: Hsv, value: number) => Hsv,
 ): Field => ({
   label,
-  caption: `${label[0]!} %`,
+  caption: `${letter} %`,
   number: NUMBERS.opacity,
   read: (hsv) => read(hsv) * 100,
   write: (hsv, value) => write(hsv, value / 100),
@@ -166,18 +170,27 @@ type Model = 'hex' | 'rgb' | 'hsl' | 'hsb';
 /** V149-P4: the models of the menu and their number fields; "Hex" has one text field instead. */
 const MODELS: Readonly<Record<Model, Readonly<{ name: string; fields: readonly Field[] }>>> = {
   hex: { name: 'Hex', fields: [] },
-  rgb: { name: 'RGB', fields: [channel(0, 'Red'), channel(1, 'Green'), channel(2, 'Blue')] },
+  rgb: {
+    name: 'RGB',
+    fields: [
+      channel(0, 'colour.red', 'R'),
+      channel(1, 'colour.green', 'G'),
+      channel(2, 'colour.blue', 'B'),
+    ],
+  },
   hsl: {
     name: 'HSL',
     fields: [
       HUE,
       percent(
-        'Saturation',
+        'colour.saturation',
+        'S',
         (hsv) => hslOfHsv(hsv).s,
         (hsv, s) => hsvOfHsl({ ...hslOfHsv(hsv), s }),
       ),
       percent(
-        'Lightness',
+        'colour.lightness',
+        'L',
         (hsv) => hslOfHsv(hsv).l,
         (hsv, l) => hsvOfHsl({ ...hslOfHsv(hsv), l }),
       ),
@@ -188,12 +201,14 @@ const MODELS: Readonly<Record<Model, Readonly<{ name: string; fields: readonly F
     fields: [
       HUE,
       percent(
-        'Saturation',
+        'colour.saturation',
+        'S',
         (hsv) => hsv.s,
         (hsv, s) => ({ ...hsv, s }),
       ),
       percent(
-        'Brightness',
+        'colour.brightness',
+        'B',
         (hsv) => hsv.v,
         (hsv, v) => ({ ...hsv, v }),
       ),
@@ -371,6 +386,7 @@ export function Picker({
     },
     [],
   );
+  const t = useMessages();
   const [model, setModel] = useState<Model>(lastModel);
   const pickFromScreen = useScreenPick();
 
@@ -524,23 +540,26 @@ export function Picker({
   const part = (name: string) => `${testId}-dialog-${name}`;
   /** What the lists show as the current colour; without an alpha to change it is the hex alone. */
   const current = empty ? null : hexOfHsv(hsv);
-  const shownName =
+  const shownId =
     current === null || (withAlpha && shown.alpha === null)
       ? null
-      : colourName(current, shown.alpha ?? 1);
-  // By name, so colours that differ only in an alpha that cannot be changed are one (D1).
+      : colourId(current, shown.alpha ?? 1);
+  // By what they show, so colours that differ only in an alpha that cannot be changed are one (D1).
   const pageColours = new Map<string, Color>();
   for (const color of lists?.page ?? []) {
-    const name = colourName(colorHex(color), withAlpha ? color.a : 1);
-    if (!pageColours.has(name)) pageColours.set(name, color);
+    const id = colourId(colorHex(color), withAlpha ? color.a : 1);
+    if (!pageColours.has(id)) pageColours.set(id, color);
   }
-  const page = [...pageColours].map(([name, color], index): Entry => {
+  const page = [...pageColours].map(([id, color], index): Entry => {
     const to = colorHex(color);
     return {
-      key: name,
-      name,
+      key: id,
+      name:
+        withAlpha && color.a !== 1
+          ? t('colour.withAlpha', { colour: to, alpha: percentText(color.a) })
+          : to,
       paint: withAlpha ? color : { ...color, a: 1 },
-      current: name === shownName,
+      current: id === shownId,
       testId: part(`page-${index + 1}`),
       pick: () => void writeColour(hsvOfHex(to, base), withAlpha ? color.a : undefined),
     };
@@ -581,7 +600,7 @@ export function Picker({
     <label style={{ flex: model === 'hex' ? '0 1 48px' : '1 1 0', minWidth: 0 }}>
       <span aria-hidden="true">A %</span>
       <TextField
-        label="Alpha"
+        label={t('field.alpha')}
         number={NUMBERS.opacity}
         identity={testId}
         value={alphaText}
@@ -605,11 +624,13 @@ export function Picker({
         className="vs-colour-area"
         role="slider"
         tabIndex={0}
-        aria-label="Saturation and brightness"
+        aria-label={t('colour.area')}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={s}
-        aria-valuetext={empty ? 'No single colour' : `Saturation ${s} %, brightness ${v} %`}
+        aria-valuetext={
+          empty ? t('colour.none') : t('colour.areaValue', { saturation: s, brightness: v })
+        }
         data-testid={part('area')}
         {...thumbHandlers('area')}
         style={{
@@ -628,7 +649,7 @@ export function Picker({
         className="vs-colour-hue"
         role="slider"
         tabIndex={0}
-        aria-label="Hue"
+        aria-label={t('colour.hue')}
         aria-valuemin={0}
         aria-valuemax={360}
         aria-valuenow={Math.round(hsv.h)}
@@ -649,13 +670,17 @@ export function Picker({
           className="vs-colour-alpha"
           role="slider"
           tabIndex={empty ? -1 : 0}
-          aria-label="Alpha"
+          aria-label={t('field.alpha')}
           aria-disabled={empty}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round((shown.alpha ?? 1) * 100)}
           aria-valuetext={
-            empty ? 'No single colour' : shown.alpha === null ? 'Mixed' : `${alphaText} %`
+            empty
+              ? t('colour.none')
+              : shown.alpha === null
+                ? t('field.mixedTitle')
+                : `${alphaText} %`
           }
           data-testid={part('alpha')}
           {...(empty ? {} : thumbHandlers('alpha'))}
@@ -679,8 +704,8 @@ export function Picker({
         {screenPick && pickFromScreen !== null && (
           <button
             type="button"
-            aria-label="Pick from screen"
-            title="Pick from screen"
+            aria-label={t('colour.fromScreen')}
+            title={t('colour.fromScreen')}
             data-testid={part('screen-pick')}
             onClick={() => pickFromScreen((to) => void writeHex(to))}
           >
@@ -688,7 +713,7 @@ export function Picker({
           </button>
         )}
         <select
-          aria-label="Colour model"
+          aria-label={t('colour.model')}
           value={model}
           onChange={(event) => {
             lastModel = event.currentTarget.value as Model;
@@ -725,7 +750,7 @@ export function Picker({
               <label key={field.label} style={{ flex: '1 1 0', minWidth: 0 }}>
                 <span aria-hidden="true">{field.caption}</span>
                 <TextField
-                  label={field.label}
+                  label={t(field.label)}
                   number={field.number}
                   identity={testId}
                   value={empty ? null : String(Math.round(field.read(hsv)))}
@@ -747,10 +772,10 @@ export function Picker({
       </div>
       {page.length + palette.length + styles.length + variables.length > 0 && (
         <div className="vs-colour-lists" style={{ overflowY: 'auto', minHeight: 80 }}>
-          <ColourList label="On this page" entries={page} />
-          <ColourList label="Palette" entries={palette} />
-          <ColourList label="Colour styles" entries={styles} rows />
-          <ColourList label="Colour variables" entries={variables} rows />
+          <ColourList label={t('colour.onPage')} entries={page} />
+          <ColourList label={t('colour.palette')} entries={palette} />
+          <ColourList label={t('colour.styles')} entries={styles} rows />
+          <ColourList label={t('colour.variables')} entries={variables} rows />
         </div>
       )}
     </div>
@@ -768,9 +793,9 @@ type Entry = Readonly<{
   pick: () => void;
 }>;
 
-/** V149-D1: the name of a colour, with its alpha when that is not whole. */
-const colourName = (hex: string, alpha = 1) =>
-  alpha === 1 ? hex : `${hex}, alpha ${percentText(alpha)} %`;
+/** V149-D1: what tells a colour of the list from another: its hex and its alpha as shown. */
+const colourId = (hex: string, alpha: number) =>
+  alpha === 1 ? hex : `${hex} ${percentText(alpha)}`;
 
 /** A paint as a CSS background over checkers, which show through its alpha. */
 function paintOverCheckers(paint: Paint): string {

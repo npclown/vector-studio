@@ -146,6 +146,7 @@ export function EffectRowFields({
             />
             <ColorWell
               label={`${name} colour picker`}
+              name={`${name} colour`}
               testId={`${testId}-colour-picker`}
               target={place}
               value={colorValue}

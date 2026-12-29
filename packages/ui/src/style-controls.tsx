@@ -9,6 +9,7 @@ import {
   type FocusEvent,
 } from 'react';
 import { textEditButton } from './color-controls.js';
+import { useMessages, useMessageTable } from './locale.js';
 import type { WellBinding } from './picker-host.js';
 import {
   bindCommand,
@@ -90,8 +91,9 @@ export function BindingChip({
   /** False where a colour well beside it shows the colour (V153-P2). */
   swatch?: boolean;
 }) {
+  const t = useMessages();
   if (state.state === 'none') return null;
-  const text = state.state === 'mixed' ? 'Mixed' : labelText(state.label);
+  const text = state.state === 'mixed' ? t('field.mixedTitle') : labelText(state.label);
   return (
     <span
       data-testid={`${testId}-binding`}
@@ -167,7 +169,7 @@ export function BindMenu({
   disabled = false,
   onLeaveTextEdit,
   heading,
-  empty = 'No variables',
+  empty,
   bind,
   create,
   update,
@@ -188,7 +190,7 @@ export function BindMenu({
   onLeaveTextEdit?: () => void;
   /** What the menu's items do, shown above them. */
   heading?: string;
-  /** What a menu without any item says. */
+  /** What a menu without any item says; that there are no variables unless given. */
   empty?: string;
   /** Binds the row to a choice, or with null detaches it. */
   bind: (ref: BindOption['ref'] | null) => void;
@@ -197,6 +199,7 @@ export function BindMenu({
   /** Updates the chosen style from the row (text and effect style rows only). */
   update?: Readonly<{ heading: string; choose: (ref: BindOption['ref']) => void }>;
 }) {
+  const t = useMessages();
   const [open, setOpen] = useState(false);
   const [picking, setPicking] = useState(false);
   const options = typeof offered !== 'function' ? offered : open ? offered() : [];
@@ -353,7 +356,9 @@ export function BindMenu({
               {title}
             </span>
           )}
-          {nothing && <span style={{ padding: 4, opacity: 0.7 }}>{empty}</span>}
+          {nothing && (
+            <span style={{ padding: 4, opacity: 0.7 }}>{empty ?? t('bind.noVariables')}</span>
+          )}
           {options.map((option, index) => (
             <button
               key={'style' in option.ref ? `s${option.ref.style}` : `v${option.ref.variable}`}
@@ -381,7 +386,7 @@ export function BindMenu({
               onClick={() => choose(create)}
               style={{ textAlign: 'left' }}
             >
-              Create style
+              {t('bind.create')}
             </button>
           )}
           {!updating && update !== undefined && options.length > 0 && (
@@ -393,7 +398,7 @@ export function BindMenu({
               onClick={() => setPicking(true)}
               style={{ textAlign: 'left' }}
             >
-              Update a style
+              {t('bind.update')}
             </button>
           )}
           {updating && (
@@ -407,7 +412,7 @@ export function BindMenu({
               }}
               style={{ textAlign: 'left' }}
             >
-              Back
+              {t('bind.back')}
             </button>
           )}
           {!updating && bound && (
@@ -418,7 +423,7 @@ export function BindMenu({
               onClick={() => choose(() => bind(null))}
               style={{ textAlign: 'left' }}
             >
-              Detach
+              {t('bind.detach')}
             </button>
           )}
         </div>
@@ -454,11 +459,11 @@ export function wellBinding(
   };
 }
 
-/** The keys whose menu lists a table of whole styles, and what an empty menu says. */
+/** The keys whose menu lists a table of whole styles, and the message of an empty menu. */
 const STYLE_ROWS = {
-  textStyle: { options: textStyleOptions, empty: 'No text styles' },
-  effectStyle: { options: effectStyleOptions, empty: 'No effect styles' },
-  gridStyle: { options: gridStyleOptions, empty: 'No grid styles' },
+  textStyle: { options: textStyleOptions, empty: 'styles.text.none' },
+  effectStyle: { options: effectStyleOptions, empty: 'styles.effect.none' },
+  gridStyle: { options: gridStyleOptions, empty: 'styles.grid.none' },
 } as const;
 
 /**
@@ -495,18 +500,20 @@ export function RowBinding({
   /** Whether the chip stands before the button; false where the caller places it. */
   chip?: boolean;
 }) {
+  const t = useMessages();
+  const messages = useMessageTable();
   const { tables, run } = binder;
   const ids = nodes.map((node) => node.id);
-  const state = bindingState(tables, nodes, bindingKey);
+  const state = bindingState(tables, nodes, bindingKey, messages);
   const styleRow =
     bindingKey === 'textStyle' || bindingKey === 'effectStyle' || bindingKey === 'gridStyle'
       ? STYLE_ROWS[bindingKey]
       : null;
   const options = styleRow
-    ? styleRow.options(tables)
+    ? styleRow.options(tables, messages)
     : paint !== undefined
       ? paintOptions(tables)
-      : variableOptions(tables, bindingKey, nodes);
+      : variableOptions(tables, bindingKey, nodes, messages);
   const create =
     createCommand === null
       ? undefined
@@ -526,7 +533,7 @@ export function RowBinding({
         testId={testId}
         buttonTestId={buttonTestId}
         options={options}
-        {...(styleRow ? { empty: styleRow.empty } : {})}
+        {...(styleRow ? { empty: t(styleRow.empty) } : {})}
         bound={state.state !== 'none'}
         disabled={disabled || ids.length === 0}
         {...(onLeaveTextEdit === undefined ? {} : { onLeaveTextEdit })}

@@ -12,6 +12,7 @@ import { AlphaField } from './appearance-panel.js';
 import { ColorWell, useOpenTarget } from './color-controls.js';
 import { roundAlpha } from './colour-math.js';
 import { NARROW_FIELD, ROW_STYLE, Section, TextField } from './fields.js';
+import { useMessages, useMessageTable } from './locale.js';
 import { BindingChip } from './style-controls.js';
 import { refState, type StyleTables } from './styles-model.js';
 
@@ -45,6 +46,8 @@ export function SelectionColours(props: Props) {
 }
 
 function Rows({ rows, selection, tables, run }: Props & Pick<SelectionColors, 'rows'>) {
+  const t = useMessages();
+  const messages = useMessageTable();
   const editor = useEditor();
   const [all, setAll] = useState(false);
   // P5: an open picker belongs to a place, and so to the row that holds it now.
@@ -102,7 +105,7 @@ function Rows({ rows, selection, tables, run }: Props & Pick<SelectionColors, 'r
   });
 
   return (
-    <Section legend="Selection colours">
+    <Section legend={t('selectionColours.title')}>
       <div
         ref={list}
         data-testid="selection-colours"
@@ -117,13 +120,14 @@ function Rows({ rows, selection, tables, run }: Props & Pick<SelectionColors, 'r
           const shown = isOpen ? open!.color : row.color;
           const start: Start = { from: row.ref ?? row.color, color: row.color };
           const write = (to: Color | null) => to !== null && run(replace(start, to));
-          const uses = `${row.uses} ${row.uses === 1 ? 'place' : 'places'}`;
+          const count = row.uses;
+          const plural = count === 1 ? 'one' : 'other';
           return (
             <div
               key={JSON.stringify(row.first)}
               role="group"
-              aria-label={`Selection colour ${n}, used in ${uses}`}
-              title={`Used in ${uses}`}
+              aria-label={t(`selectionColours.row.${plural}`, { n, count })}
+              title={t(`selectionColours.used.${plural}`, { count })}
               data-testid={`${rowId(index)}-row`}
               data-row={index}
               style={{
@@ -133,7 +137,8 @@ function Rows({ rows, selection, tables, run }: Props & Pick<SelectionColors, 'r
               }}
             >
               <ColorWell
-                label={`Selection colour ${n} picker`}
+                label={t('selectionColours.pickerOf', { n })}
+                name={t('selectionColours.nameOf', { n })}
                 testId={`${rowId(index)}-picker`}
                 identity={WELLS}
                 target={isOpen ? target! : JSON.stringify(row.first)}
@@ -154,15 +159,15 @@ function Rows({ rows, selection, tables, run }: Props & Pick<SelectionColors, 'r
               {row.ref === undefined ? (
                 <>
                   <TextField
-                    label={`Colour ${n}`}
+                    label={t('selectionColours.colour', { n })}
                     testId={rowId(index)}
-                    caption="Colour"
+                    caption={t('field.colour')}
                     width={NARROW_FIELD}
                     value={colorHex(row.color)}
                     commit={(text) => write(parseHex(text, row.color.a))}
                   />
                   <AlphaField
-                    label={`Alpha ${n}`}
+                    label={t('selectionColours.alpha', { n })}
                     testId={`${rowId(index)}-alpha`}
                     value={roundAlpha(row.color.a)}
                     commit={(alpha) => write({ ...row.color, a: roundAlpha(alpha) })}
@@ -171,7 +176,7 @@ function Rows({ rows, selection, tables, run }: Props & Pick<SelectionColors, 'r
               ) : (
                 <BindingChip
                   testId={rowId(index)}
-                  state={refState(tables, row.ref)}
+                  state={refState(tables, row.ref, messages)}
                   swatch={false}
                 />
               )}
@@ -180,7 +185,7 @@ function Rows({ rows, selection, tables, run }: Props & Pick<SelectionColors, 'r
         })}
         {rows.length > FIRST_ROWS && (
           <button type="button" aria-expanded={all} data-testid={ALL} onClick={() => setAll(!all)}>
-            {all ? 'Show fewer' : `Show all ${rows.length} colours`}
+            {all ? t('selectionColours.fewer') : t('selectionColours.all', { count: rows.length })}
           </button>
         )}
       </div>
