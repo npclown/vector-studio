@@ -56,6 +56,8 @@ type Well = Readonly<{
   onOpen: (() => void) | undefined;
   /** The command that writes a change; null when it cannot be one. */
   command: (change: ColourChange) => Command | null;
+  /** The command is relative, so a drag's gesture takes it through `replace` (V153-C3). */
+  relative: boolean;
   /** Runs a command; false when the editor refused it. */
   run: (command: Command) => boolean;
   /** Absent for a colour that takes no binding. */
@@ -78,6 +80,7 @@ function createPickerStore() {
   };
   return {
     current,
+    key: () => open,
     show,
     subscribe: (listener: () => void) => {
       listeners.add(listener);
@@ -134,6 +137,13 @@ export function useOpenPicker(well: Well): Readonly<{ open: boolean; toggle: () 
     () => false,
   );
   return { open, toggle: () => store.show(open ? null : key) };
+}
+
+/** The key of the open picker's well, null without one; for a section whose wells can move. */
+export function useOpenWellKey(): string | null {
+  const store = useContext(PickerContext);
+  if (store === null) throw new Error('A colour well needs a PickerHost.');
+  return useSyncExternalStore(store.subscribe, store.key, never);
 }
 
 function OpenPicker({ store, live }: { store: PickerStore; live: boolean }) {
@@ -257,10 +267,12 @@ function createWrites(
     const { gesture, next } = at;
     at.next = null;
     if (next === null || gesture === null || at.lost) return;
-    const command = well().command(next);
+    const { command: commandOf, relative } = well();
     // The model refuses a command of another kind.
+    const command = commandOf(next) as DocumentCommand | null;
     const ok =
-      command !== null && call(() => gesture.update(command as DocumentCommand)).ok === true;
+      command !== null &&
+      call(() => (relative ? gesture.replace([command]) : gesture.update(command))).ok === true;
     if (!gesture.active) {
       lose(at);
     } else if (!ok) {

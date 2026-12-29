@@ -131,9 +131,16 @@ test('V146-A10 the heights of the four panels, beside those at the base', async 
   test.skip(!existsSync(file), `no base heights for ${testInfo.project.name}`);
   const base = JSON.parse(readFileSync(file, 'utf8')) as Record<string, Heights>;
   expect(Object.keys(base)).toEqual(Object.keys(found));
-  for (const [name, { panel }] of Object.entries(found)) {
-    const ratio = panel / base[name]!.panel;
-    console.log(`V146 ${testInfo.project.name} ${name}: ${panel} px, ratio ${ratio.toFixed(3)}`);
+  for (const [name, { panel, sections }] of Object.entries(found)) {
+    // V153-P6: the base had no such section, so its height is left out.
+    const extra = sections['Selection colours'] ?? 0;
+    expect(extra > 0, name).toBe(name === 'frame with auto layout');
+    const ratio = (panel - extra) / base[name]!.panel;
+    const whole = (panel / base[name]!.panel).toFixed(3);
+    console.log(
+      `V146 ${testInfo.project.name} ${name}: ${panel} px, ratio ${ratio.toFixed(3)}` +
+        (extra > 0 ? `, ${whole} with the ${extra} px of "Selection colours"` : ''),
+    );
     expect(ratio, name).toBeLessThanOrEqual(LIMITS[name]!);
     expect(ratio, `V149-A08 ${name}`).toBeLessThanOrEqual(MERGED[name]!);
   }

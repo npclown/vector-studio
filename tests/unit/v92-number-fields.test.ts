@@ -322,6 +322,8 @@ describe('V92-A3 the number fields', () => {
       'Paragraph spacing': 'value 1 0 4096',
       'Max lines': 'value 1 1 1000',
       ...names(['Fill alpha', 'Fill 2 alpha', 'Stroke alpha'], OPACITY),
+      // V-153 (P2).
+      ...names(['Alpha 1', 'Alpha 2'], OPACITY),
       ...names(['Fill stop 1 alpha', 'Fill stop 2 alpha'], OPACITY),
       ...names(['Stroke stop 1 alpha', 'Stroke stop 2 alpha'], OPACITY),
       ...names(['Fill stop 1 offset', 'Stroke stop 1 offset'], 'factor 0.01 0 0.9'),
@@ -359,6 +361,8 @@ describe('V92-A3 the number fields', () => {
     expect(others.sort()).toEqual([
       'Canvas background',
       'Canvas grid colour',
+      'Colour 1',
+      'Colour 2',
       'Dash pattern',
       'Effect 1 colour',
       'Fill 2 colour',

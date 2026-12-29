@@ -80,7 +80,16 @@ function labelText(label: BindingLabel): string {
  * The chip of a bound row (U2, U3): the shared binding's swatch and name (and a number's value),
  * or `Mixed`; nothing when the row is not bound. Test ID `<testId>-binding`.
  */
-export function BindingChip({ testId, state }: { testId: string; state: BindingState }) {
+export function BindingChip({
+  testId,
+  state,
+  swatch = true,
+}: {
+  testId: string;
+  state: BindingState;
+  /** False where a colour well beside it shows the colour (V153-P2). */
+  swatch?: boolean;
+}) {
   if (state.state === 'none') return null;
   const text = state.state === 'mixed' ? 'Mixed' : labelText(state.label);
   return (
@@ -101,7 +110,7 @@ export function BindingChip({ testId, state }: { testId: string; state: BindingS
         textOverflow: 'ellipsis',
       }}
     >
-      {state.state === 'one' && <Swatch css={state.label.swatch} />}
+      {swatch && state.state === 'one' && <Swatch css={state.label.swatch} />}
       {text}
     </span>
   );

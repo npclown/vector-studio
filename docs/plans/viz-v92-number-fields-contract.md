@@ -27,6 +27,7 @@ Today a number field takes only a plain number: `100+20` in W is refused, and th
 | Fill, stroke, text colour and stop alpha | factor | 0.01 | 0 to 1 |
 | Gradient stop offset | factor | 0.01 | the offsets of the stops before and after it in the first layer's gradient, else 0 and 1 |
 | Fill, effect, layer override, layout grid and canvas grid opacity | percent | 1 | 0 to 100 |
+| Alpha of a selection colour ([V-153](viz-v153-selection-colours-contract.md), P2) | percent | 1 | 0 to 100 |
 | Tile scale | percent | 1 | 1 to 10,000 |
 | Image zoom | percent | 1 | 100 to 10,000 |
 | Image exposure, contrast, saturation, temperature, tint, highlights and shadows ([V-134](viz-v134-image-adjustments-contract.md), P1) | percent | 1 | -100 to 100 |
