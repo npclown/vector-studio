@@ -135,7 +135,8 @@ describe('V155-A06 the zoom menu', () => {
     expect(plain.match(/role="menuitem"/gu)).toHaveLength(5);
     expect(plain).not.toMatch(/menuitemcheckbox|view-|separator/u);
     const full = markup(editor, true);
-    expect(full.startsWith(plain)).toBe(true);
+    expect(full.match(/role="menuitem"/gu)).toHaveLength(5);
+    expect(full.lastIndexOf('role="menuitem"')).toBeLessThan(full.indexOf('menuitemcheckbox'));
     const states = () =>
       [...markup(editor, true).matchAll(/aria-checked="(\w+)"[^>]*data-testid="([\w-]+)"/gu)].map(
         ([, checked, id]) => `${id} ${checked}`,

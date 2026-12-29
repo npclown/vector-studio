@@ -420,6 +420,12 @@ export function ZoomMenuItems({
   const keymap = useEditorQuery(KEYMAP);
   const outlines = useEditorSelector((snapshot) => snapshot.outlineView);
   const pixelGrid = useEditorSelector((snapshot) => snapshot.pixelGridVisible);
+  /** The column of the check marks, which every item leaves free so that the names line up. */
+  const mark = (checked: boolean) => (
+    <span aria-hidden style={{ display: 'inline-block', width: 16 }}>
+      {checked ? '✓' : ''}
+    </span>
+  );
   const checkbox = (
     testId: string,
     label: string,
@@ -437,9 +443,7 @@ export function ZoomMenuItems({
       onClick={() => onPick(execute(command))}
     >
       <span>
-        <span aria-hidden className="vs-menu-check">
-          {checked ? '✓' : ''}
-        </span>
+        {mark(checked)}
         {label}
       </span>
       <span className="vs-menu-shortcut">{shortcutFor(keymap, action) ?? ''}</span>
@@ -458,7 +462,10 @@ export function ZoomMenuItems({
           disabled={button.disabled}
           onClick={() => onPick(runAction(execute, button))}
         >
-          <span>{actionName(button.testId)}</span>
+          <span>
+            {view && mark(false)}
+            {actionName(button.testId)}
+          </span>
           <span className="vs-menu-shortcut">{actionShortcut(button.testId, keymap) ?? ''}</span>
         </button>
       ))}

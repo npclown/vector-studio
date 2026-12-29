@@ -53,6 +53,7 @@ function OutlineCanvas({ width, height }: Readonly<{ width: number; height: numb
   return (
     <canvas
       ref={element}
+      aria-hidden
       data-testid="outline-view"
       style={{ position: 'absolute', left: 0, top: 0, width, height, pointerEvents: 'none' }}
     />

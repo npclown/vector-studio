@@ -30,14 +30,19 @@ Linux container, no GPU, Node 24.22.1, headless Chromium with SwiftShader for We
 
 | Check | Criterion | Result |
 | --- | --- | --- |
-| `v155-outline-keys.test.ts` (15) | A01 (actions, chords on both platforms, names, command search, key name), A06 (the menu's items without and with `view`), H2's colours and paths, A07's lines | passed |
+| `v155-outline-keys.test.ts` (15), `v155-zoom-menu.test.ts` (2) | A01 (actions, chords on both platforms, names, command search, key name), A06 (the menu's items without and with `view`), H2's colours and paths, A07's lines | passed |
 | `vitest run`, the whole unit suite, `v135-paint-sets.test.ts` unchanged | A01, A08 | 11,853 passed, 20 skipped |
 | `test:v155-outline-view` (7, and the observation below) | A05, A06, A07 | passed |
 | `test:m2-next-host`, `test:m8-next-host` | A01, A08 | 6 and 18 passed |
 | `test:v46-topbar`, `test:v57-canvas-focus`, `test:v94-shortcuts`, `test:v98-command-search` | A06, A08 | 20, 21, 6 and 10 passed |
 | `test:v38-rulers` | A08 | 6 of 7 passed. The seventh reads the WebGPU canvas, which this suite's settings do not give in the cloud ("the backend is failed"); it fails there on main 4208289e too. Owed on the main PC |
+| `git diff --name-only` of the unit | A08 | nothing under `packages/contracts`, `model`, `renderer-core`, `renderer-webgpu`, `webgpu-host` or `geometry-*` |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | CI | passed |
 
 [The outline view](outline-view.png) with a covered rectangle, a rectangle cut off by its frame and a text; [the zoom menu](zoom-menu.png); [the pixel grid](pixel-grid.png) at 800 % over the outline view.
 
 Observation without a claim, on this container's processor: the time of `outlineScene` after a nudge, and of one drawing's own script (what the browser rasterizes later is not in it), medians of 20. 1,000 rectangles: 0.8 ms, then 1.0 ms after a nudge and 1.0 ms after a pan. 10,000: 6.3 ms, then 9.2 ms and 8.7 ms. The main PC's numbers follow with its run.
+
+## Review of the code of U2, 2026-12-29 KST
+
+Independent reviewer at 7e2cea7c: READY WITH FOLLOW-UPS, no wrong behaviour found; edges of shapes of 100,000 units were in place at zoom 1 to 256 and `devicePixelRatio` 1, 1.5 and 2. All applied: no test opened `ZoomMenu` itself without `view` (`v155-zoom-menu.test.ts` does); the check marks' column was a style of the studio's and is now the menu's own, and the names of all items line up; the outline canvas has `aria-hidden`; the row on the diff above; the two public functions are accepted in the contract's section 11.
