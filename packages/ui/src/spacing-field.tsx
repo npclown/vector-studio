@@ -55,6 +55,14 @@ const UNIT_BUTTON = {
   lineHeight: 1,
 } as const;
 
+/** As a disabled button looks, with no mark of a host's hover style. */
+const DISABLED_UNIT = {
+  ...UNIT_BUTTON,
+  opacity: 0.4,
+  cursor: 'default',
+  background: 'none',
+} as const;
+
 /** V-152: letter spacing or line height with the button of its unit. */
 export function SpacingField({
   kind,
@@ -112,7 +120,7 @@ export function SpacingField({
           title={size === null ? 'The text has several font sizes' : `Show in ${UNIT_NAMES[other]}`}
           // Not `disabled`: a press on such a button would take the focus from a text being edited.
           aria-disabled={size === null ? true : undefined}
-          style={size === null ? { ...UNIT_BUTTON, opacity: 0.4, cursor: 'default' } : UNIT_BUTTON}
+          style={size === null ? DISABLED_UNIT : UNIT_BUTTON}
           onClick={() => {
             if (size !== null) store.set(kind, other);
           }}
