@@ -182,14 +182,16 @@ Linux container, no GPU, Node 24.22.1, on main 54af93f2. Browser suites ran head
 | Check | Criterion | Result |
 | --- | --- | --- |
 | `pnpm test:v146-panel-layout`, overlay and classic scrollbar, limits and base heights unchanged | A17, V146-A9, A10, V149-A08 | 28 of 28 passed (24 of 28 on main). Text section 0.748 of its base (limit 0.82, 0.834 on main); a text's panel 811.36 px, 0.771 (limits 0.84 and 0.7905, 0.816 on main); frame with auto layout, which main's failing test never reached, 0.806 and 0.773 (limits 0.85 and 0.821); rectangle 0.722; rectangle with a stroke 0.737 |
-| `pnpm test:v161-text`, with the new `v163-link-button.spec.ts` | A17, A07 | 20 passed, 2 skipped (they need a drawn canvas) |
+| `pnpm test:v161-text`, with the new `v163-link-button.spec.ts` | A17, A07 | 21 passed, 2 skipped (they need a drawn canvas) |
 | `pnpm test:v92-number-fields`; its test of refused texts now names Link | A17 | 10 passed |
 | `test:v57-canvas-focus`, `test:v62-panel-names`, `test:v162-theme`, `test:m8-next-host` | A17 | 21, 6, 29 and 18 passed |
-| `test:m6b-next-host`, `test:v39-styles`, `test:v69-font-list`, `test:v70-text-formatting`, `test:v85-text-gradient`, `test:v115-text-case-spacing`, `test:v149-colour-picker`, `test:v150-label-drag`, `test:v152-spacing-units` | | 19, 14, 16 (1 skipped), 6, 3, 4, 40 (1 skipped), 26 and 6 passed |
-| `pnpm run check` (format, lint, typecheck, unit tests, boundaries) and `pnpm build` | A16 | passed; unit tests: 12513 passed | 20 skipped (12533) |
+| `test:m6b-next-host`, `test:v39-styles`, `test:v69-font-list`, `test:v70-text-formatting`, `test:v85-text-gradient`, `test:v115-text-case-spacing`, `test:v149-colour-picker`, `test:v150-label-drag`, `test:v152-spacing-units`, `test:v160-copy-as-css` | A16 | 19, 14, 16 (1 skipped), 6, 3, 4, 40 (1 skipped), 26, 6 and 6 passed |
+| `pnpm run check` (format, lint, typecheck, unit tests, boundaries) and `pnpm build` | A16 | passed; unit tests: 12,513 passed, 20 skipped |
 
 `tests/v162-theme/light-colours.json` is U2's renumbering undone: only paths changed, no colour.
 
+Independent code review at 58de3c5e: READY WITH FOLLOW-UPS, no blocking finding. Applied: tests of the keys in text edit mode and of a button that is off beside a row that shows, the row marked as opened only after the link is really gone, and this record's gaps. After them `test:v161-text`, `test:v146-panel-layout` and `test:v160-copy-as-css` ran again, with the unit files of V-92, V-146, V-161, V-162 and M8 (563 passed); the other rows are of 58de3c5e. The fixes were not reviewed again. Kept: when the host's own code removes a link while its field has the focus, the row goes and the focus is nowhere until the next press; Tab from a linked field that was just emptied loses the focus as since U2, because "Open" goes.
+
 ![The Text section of a text without a link: closed with the link button at the end of the style buttons, and with the field opened by it](v163-link-button.png)
 
-NOT RUN: headed Chrome and Edge.
+NOT RUN: headed Chrome and Edge, and the clipboard tests named under U4 (two M6b-A13, V160-A6).

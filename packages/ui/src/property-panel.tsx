@@ -1096,13 +1096,14 @@ function TextSection({
             identity={runIdentity}
             disabled={linkDisabled}
             commit={(link) => {
-              // The field keeps the focus when its link goes.
-              if (link === null) setLinkOpenedFor(owner);
-              return setStyle({
+              const ok = setStyle({
                 link,
                 // A first link brings an underline; removing a link leaves it.
                 ...(link !== null && !linked ? { underline: true } : {}),
               });
+              // The field keeps the focus when its link goes.
+              if (ok && link === null) setLinkOpenedFor(owner);
+              return ok;
             }}
             onLeaveTextEdit={exitTextEdit}
           />

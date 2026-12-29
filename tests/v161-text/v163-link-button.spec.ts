@@ -90,6 +90,16 @@ test('V161-A17 a range in text edit mode stays', async ({ page }) => {
   await page.keyboard.type('x');
   await expect.poll(async () => (await state(page, id)).links).toEqual([['HxH', '']]);
 
+  // By a key too, with the focus on the button after closing.
+  await run(page, { type: 'enterTextEdit', id, anchor: 1, focus: 3 });
+  await button(page).press('Enter');
+  await expect(field(page)).toBeFocused();
+  expect((await state(page, id)).range).toEqual([1, 3]);
+  await button(page).press('Enter');
+  await expectHidden(page);
+  await expect(button(page)).toBeFocused();
+  expect((await state(page, id)).range).toEqual([1, 3]);
+
   // Opened, the row stays for another range and outside text edit mode.
   await run(page, { type: 'enterTextEdit', id, anchor: 0, focus: 2 });
   await button(page).click();
@@ -212,5 +222,44 @@ test('V161-A17 the button is off where the field is', async ({ page }) => {
   await run(page, { type: 'setSelection', ids: [id] });
   await run(page, { type: 'setText', id, start: 0, end: 5, text: '' });
   await isOff();
+  expect(errors).toEqual([]);
+});
+
+test('V161-A17 the button that is off leaves a row that shows', async ({ page }) => {
+  const errors = await open(page);
+  const id = await selected(page);
+  const isOff = async (value: string) => {
+    await expect(button(page)).toHaveAttribute('aria-disabled', 'true');
+    await button(page).click({ force: true });
+    await expectShown(page);
+    await expect(field(page)).toBeDisabled();
+    await expect(field(page)).toHaveValue(value);
+  };
+  // An opened row, at a caret and on a locked text.
+  await button(page).click();
+  await expectShown(page);
+  await run(page, { type: 'enterTextEdit', id, anchor: 2 });
+  await isOff('');
+  expect((await state(page, id)).range).toEqual([2, 2]);
+  await run(page, { type: 'exitTextEdit' });
+  await run(page, { type: 'setLayerState', ids: [id], locked: true });
+  await run(page, { type: 'setSelection', ids: [id] });
+  await isOff('');
+  await run(page, { type: 'setLayerState', ids: [id], locked: false });
+
+  // Two texts with one link, and with two.
+  await run(page, { type: 'setTextStyle', id, start: 0, end: 4, style: { link: ADDRESS } });
+  const [copy] = await run(page, { type: 'duplicateNodes', ids: [id] });
+  await run(page, { type: 'setSelection', ids: [id, copy!] });
+  await isOff(ADDRESS);
+  await run(page, {
+    type: 'setTextStyle',
+    id: copy!,
+    start: 0,
+    end: 4,
+    style: { link: 'https://other.com' },
+  });
+  await isOff('');
+  await expect(field(page)).toHaveAttribute('placeholder', 'mixed');
   expect(errors).toEqual([]);
 });
