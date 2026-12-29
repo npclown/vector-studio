@@ -104,6 +104,7 @@ export function runSpan(
     italic: run.italic === true,
     letterSpacing: run.letterSpacing ?? request.letterSpacing,
     lineHeight: request.lineHeight,
+    lineHeightPx: request.lineHeightPx,
   });
   for (const [property, value] of declarations) span.style.setProperty(property, value);
   return span;

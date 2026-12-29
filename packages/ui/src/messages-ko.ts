@@ -132,6 +132,7 @@ export const KO_WORDS: Readonly<Record<keyof typeof EN_WORDS, string>> = {
   'spacing.percent': '퍼센트',
   'spacing.unitButton': '{field} 단위: {unit}',
   'spacing.showIn': '{unit} 단위로 보기',
+  'spacing.changeTo': '{unit} 단위로 바꾸기',
   'spacing.severalSizes': '텍스트의 글꼴 크기가 여러 가지입니다',
 
   // Import and export.

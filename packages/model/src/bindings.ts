@@ -387,7 +387,7 @@ export function resolvedValue(
 }
 
 function typographyFields(style: Typography): Typography {
-  const { family, size, weight, italic, letterSpacing, lineHeight } = style;
+  const { family, size, weight, italic, letterSpacing, lineHeight, lineHeightPx } = style;
   return {
     family,
     size,
@@ -395,6 +395,7 @@ function typographyFields(style: Typography): Typography {
     ...(italic === undefined ? {} : { italic }),
     letterSpacing,
     lineHeight,
+    ...(lineHeightPx === undefined ? {} : { lineHeightPx }),
   };
 }
 
@@ -603,8 +604,17 @@ export function withBoundValue(
   if (!bindingKeyAllowed(node.type, key)) return null;
   if (key === 'textStyle') {
     if (node.type !== 'text' || !isTypography(value)) return null;
-    const { letterSpacing, lineHeight } = value;
-    return { ...node, runs: withRunTypography(node.runs, value), letterSpacing, lineHeight };
+    const { letterSpacing, lineHeight, lineHeightPx } = value;
+    // V161-H2: the style's `lineHeightPx`, or none.
+    const { lineHeightPx: _own, ...rest } = node;
+    void _own;
+    return {
+      ...rest,
+      runs: withRunTypography(node.runs, value),
+      letterSpacing,
+      lineHeight,
+      ...(lineHeightPx === undefined ? {} : { lineHeightPx }),
+    };
   }
   if (key === 'effectStyle') return isEffects(value) ? { ...node, effects: value } : null;
   if (key === 'gridStyle') {

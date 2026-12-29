@@ -150,7 +150,17 @@ export type FieldReading = Readonly<{
   /** Whether the text is in another unit; its number can then look like the shown one and differ. */
   foreign: (text: string) => boolean;
   /** Called after a typed text was accepted. */
-  accepted: (text: string) => void;
+  accepted?: (text: string) => void;
+  /**
+   * V161-H5: commits a text in another unit, which changes what is stored and not only the shown
+   * number, and answers whether it was accepted; null for a text that `read` handles.
+   */
+  send?: (text: string) => boolean | null;
+  /**
+   * V161-H5: whether the change of `stored` from one value to another keeps the typed text, as that
+   * of the unit button does.
+   */
+  keeps?: (from: string, to: string) => boolean;
 }>;
 
 /** A text field that commits its text on Enter and on blur; `commit` returns false when invalid. */
@@ -226,9 +236,15 @@ export function TextField({
   const stored = reading?.stored ?? shown;
   const [source, setSource] = useState({ stored, identity, owner });
   if (source.stored !== stored || source.identity !== identity || source.owner !== owner) {
+    const kept =
+      source.identity === identity &&
+      source.owner === owner &&
+      reading?.keeps?.(source.stored, stored) === true;
     setSource({ stored, identity, owner });
-    setTyped(null);
-    setInvalid(false);
+    if (!kept) {
+      setTyped(null);
+      setInvalid(false);
+    }
   }
   const send = () => {
     // V161-K6: a mixed field that was typed in and emptied again is an empty commit.
@@ -243,7 +259,15 @@ export function TextField({
       setInvalid(!ok);
       // A refusing field shows what was stored, also where that is what it showed before.
       if (ok && refusal !== undefined) setTyped(null);
-    } else if (sendNumber(read(draft, number), reading?.foreign(draft))) reading?.accepted(draft);
+    } else {
+      const sent = reading?.send?.(draft) ?? null;
+      if (sent !== null) {
+        setInvalid(!sent);
+        if (sent) setTyped(null);
+      } else if (sendNumber(read(draft, number), reading?.foreign(draft))) {
+        reading?.accepted?.(draft);
+      }
+    }
   };
   // V-92: the shown value, which a percentage and a step start from.
   const current = shown.trim() === '' || !Number.isFinite(Number(shown)) ? null : Number(shown);

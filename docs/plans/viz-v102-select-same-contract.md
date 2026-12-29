@@ -2,6 +2,8 @@
 
 Status: DONE 2026-12-25 (#672), Full tier (user-visible behavior). Visualization-track item [V-102](d9-visualization-track.md#status-index), picked from the ranked gap list ("select same") under the user's instruction of 2026-12-24 to keep starting new work. Figma's "Select all with same ..." is the model. Questions V102-Q1 to V102-Q6 (section 5) are adopted as recommended under the user's standing instruction of 2026-10-24 (recommended option auto-adopted).
 
+Amended 2026-12-30 by [V-161](viz-v161-text-justify-links-spacing-contract.md) U4: "Select same text properties" compares `lineHeightPx` as well as `lineHeight` (P5; V161-H6).
+
 Amended 2026-12-30 by [V-161](viz-v161-text-justify-links-spacing-contract.md) U3: "Select same text properties" compares the letter spacing the characters have, their own or the text's, and a text whose characters differ in it has no such item (P5; V161-R7).
 
 ## 1. Need

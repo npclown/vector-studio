@@ -252,8 +252,13 @@ export type TextNode = NodeBaseV2 &
     align: 'left' | 'center' | 'right' | 'justify';
     /** In em of each run's size; a run may hold its own (V161-R1). */
     letterSpacing: number;
-    /** A multiple of each run's size (CSS unitless). */
+    /** A multiple of each run's size (CSS unitless); not used while the node holds `lineHeightPx`. */
     lineHeight: number;
+    /**
+     * V161-H1, read only at v8: page units, in `[0.1, 40960]`; the height of every line, whatever
+     * the sizes of the runs.
+     */
+    lineHeightPx?: number;
     /** V70-S3, read only at v8: where a `fixed` box holds its text; absent means the top. */
     verticalAlign?: 'middle' | 'bottom';
     /** V70-S4, read only at v8: one entry per paragraph; absent when none has a list. */
@@ -975,7 +980,8 @@ export type ColorStyle = Readonly<{ id: string; name: string; paint: Paint }>;
 
 /**
  * What a text style sets (V81-S1): `family`, `size`, `weight` and `italic` of every run and the
- * node's `letterSpacing` and `lineHeight`. An absent weight is 400.
+ * node's `letterSpacing`, `lineHeight` and `lineHeightPx` (V161-H2), the last removed where the style
+ * has none. An absent weight is 400.
  */
 export type Typography = Readonly<{
   family: string;
@@ -984,6 +990,7 @@ export type Typography = Readonly<{
   italic?: true;
   letterSpacing: number;
   lineHeight: number;
+  lineHeightPx?: number;
 }>;
 
 /** A named typography (V81-S1). */

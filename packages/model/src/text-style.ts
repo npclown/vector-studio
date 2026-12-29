@@ -89,6 +89,12 @@ export function isLetterSpacing(value: unknown): value is number {
   return typeof value === 'number' && value >= LETTER_SPACING[0] && value <= LETTER_SPACING[1];
 }
 
+/** V161-H1: the greatest line height in page units: ten times the greatest font size. */
+export const MAX_LINE_HEIGHT_PX = 40960;
+
+/** The least and the greatest `lineHeightPx` of a text or a text style. */
+export const LINE_HEIGHT_PX_RANGE = Object.freeze([0.1, MAX_LINE_HEIGHT_PX] as const);
+
 /** The `link` and `letterSpacing` keys as a stored run holds them: absent for none (V161-K2, R2). */
 export function ownRunFields({
   link,
@@ -156,7 +162,7 @@ export function sameTextStyle(a: TextRunStyle, b: TextRunStyle): boolean {
 }
 
 /** The part of a typography that runs hold (V81-S1). */
-export type RunTypography = Omit<Typography, 'letterSpacing' | 'lineHeight'>;
+export type RunTypography = Omit<Typography, 'letterSpacing' | 'lineHeight' | 'lineHeightPx'>;
 
 /** The fields of a typography, in key order (V81-S4). */
 export const TYPOGRAPHY_KEYS: readonly (keyof Typography)[] = Object.freeze([
@@ -166,6 +172,14 @@ export const TYPOGRAPHY_KEYS: readonly (keyof Typography)[] = Object.freeze([
   'italic',
   'letterSpacing',
   'lineHeight',
+  'lineHeightPx',
+]);
+
+/** The fields of a typography that it can lack. */
+export const OPTIONAL_TYPOGRAPHY_KEYS: ReadonlySet<keyof Typography> = new Set([
+  'weight',
+  'italic',
+  'lineHeightPx',
 ]);
 
 /** Whether two styles agree in the fields a typography sets on runs (V81-S2). */
@@ -198,16 +212,25 @@ export function runTypography(runs: readonly TextRun[]): RunTypography | null {
  * of its own (V161-R4).
  */
 export function typographyOf(
-  node: Pick<TextNodeV8, 'runs' | 'letterSpacing' | 'lineHeight'>,
+  node: Pick<TextNodeV8, 'runs' | 'letterSpacing' | 'lineHeight' | 'lineHeightPx'>,
 ): Typography | null {
   const run = runTypography(node.runs);
   if (run === null || node.runs.some((own) => own.letterSpacing !== undefined)) return null;
-  return { ...run, letterSpacing: node.letterSpacing, lineHeight: node.lineHeight };
+  const { letterSpacing, lineHeight, lineHeightPx } = node;
+  return {
+    ...run,
+    letterSpacing,
+    lineHeight,
+    ...(lineHeightPx === undefined ? {} : { lineHeightPx }),
+  };
 }
 
 export function sameTypography(a: Typography, b: Typography): boolean {
   return (
-    sameRunTypography(a, b) && a.letterSpacing === b.letterSpacing && a.lineHeight === b.lineHeight
+    sameRunTypography(a, b) &&
+    a.letterSpacing === b.letterSpacing &&
+    a.lineHeight === b.lineHeight &&
+    a.lineHeightPx === b.lineHeightPx
   );
 }
 

@@ -96,6 +96,8 @@ export {
   isTextCase,
   isTextLink,
   isTextWeight,
+  LINE_HEIGHT_PX_RANGE,
+  MAX_LINE_HEIGHT_PX,
   MAX_PARAGRAPH_SPACING,
   MAX_TEXT_LINES,
   paragraphCount,

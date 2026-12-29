@@ -53,13 +53,14 @@ const ALIGNS = new Set(['left', 'center', 'right']);
  * Throws `TypeError` for a request no valid text node builds (M6a-L2 covers only those): no runs,
  * a run that is not `{ text, family, size }` with M6a-S3's family and size, a width that is not
  * null or finite and non-negative, an unknown alignment, a non-finite letter spacing, of the
- * request or of a run, or a line height that is not finite and positive.
+ * request or of a run, or a line height, as a multiple or in page units (V161-H3), that is not finite
+ * and positive.
  */
 export function checkRequest(request: TextLayoutRequest): void {
   if (typeof request !== 'object' || request === null) {
     throw new TypeError('text-dom: the request is not an object');
   }
-  const { runs, width, align, letterSpacing, lineHeight } = request;
+  const { runs, width, align, letterSpacing, lineHeight, lineHeightPx } = request;
   if (!Array.isArray(runs) || runs.length === 0) throw new TypeError('text-dom: no runs');
   for (const run of runs as readonly unknown[]) {
     if (typeof run !== 'object' || run === null) throw new TypeError('text-dom: invalid run');
@@ -91,5 +92,8 @@ export function checkRequest(request: TextLayoutRequest): void {
   }
   if (typeof lineHeight !== 'number' || !(Number.isFinite(lineHeight) && lineHeight > 0)) {
     throw new TypeError('text-dom: invalid line height');
+  }
+  if (lineHeightPx !== undefined && !(Number.isFinite(lineHeightPx) && lineHeightPx > 0)) {
+    throw new TypeError('text-dom: invalid line height in px');
   }
 }

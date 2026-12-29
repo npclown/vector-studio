@@ -35,7 +35,7 @@ import {
   type UiLocaleProviderProps,
 } from '../../packages/ui/src/index.js';
 import { refusalText } from '../../packages/ui/src/property-model.js';
-import { SpacingField } from '../../packages/ui/src/spacing-field.js';
+import { LetterSpacingField, LineHeightField } from '../../packages/ui/src/spacing-field.js';
 import { ok } from '../support/v78-layout-documents.js';
 import { editorOn } from '../support/v122-nested.js';
 import { base } from '../support/v122-properties.js';
@@ -203,10 +203,14 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
       createElement(TextField, { label: '1', value: null, commit: none }),
       createElement(Choice, { label: '2', value: null, options: ['3'], onChange: none }),
       ...[10, null].map((size, key) =>
-        createElement(SpacingField, {
-          ...{ key, kind: 'lineHeight', label: '4', stored: 1.2, size, identity: '' },
-          commit: none,
-        } as const),
+        createElement(LetterSpacingField, {
+          ...{ key, label: '4', stored: 1.2, size, identity: '', commit: none },
+        }),
+      ),
+      ...(['%', 'px'] as const).map((unit) =>
+        createElement(LineHeightField, {
+          ...{ key: unit, label: '5', stored: 1.2, unit, size: 10, identity: '', commit: none },
+        }),
       ),
     );
     const editor = editorOn(withDigits(base()));

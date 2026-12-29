@@ -1,5 +1,6 @@
 import type { TextLayoutPort, TextLayoutRequest, TextLayoutResult } from '@vector-studio/contracts';
 import {
+  LINE_HEIGHT_PX_RANGE,
   MAX_PARAGRAPH_SPACING,
   sameTextStyle,
   textStyleKeyOn,
@@ -64,6 +65,10 @@ export function requestRun(
   };
 }
 
+/** V161-H3: the `lineHeightPx` of a node, which every request made for it carries. */
+const lineHeightPxOf = ({ lineHeightPx }: Pick<TextNodeV8, 'lineHeightPx'>) =>
+  lineHeightPx === undefined ? {} : { lineHeightPx };
+
 /** V161-J1: whether the editor stretches the node's lines; an automatic width has no room. */
 const isJustified = (node: TextNodeV8): boolean =>
   node.align === 'justify' && node.sizing !== 'autoWidth';
@@ -81,6 +86,7 @@ export function layoutRequest(node: TextNodeV8): TextLayoutRequest {
     align: node.align === 'justify' ? 'left' : node.align,
     letterSpacing: node.letterSpacing,
     lineHeight: node.lineHeight,
+    ...lineHeightPxOf(node),
   };
 }
 
@@ -210,6 +216,7 @@ function ellipsisPart(node: TextNodeV8, run: number): Part {
     align: 'left',
     letterSpacing: node.letterSpacing,
     lineHeight: node.lineHeight,
+    ...lineHeightPxOf(node),
   });
 }
 
@@ -550,15 +557,25 @@ export function scaledRuns(runs: readonly TextRun[], s: number): TextRun[] {
   return runs.map((run) => ({ ...run, size: run.size * s }));
 }
 
-/** V115-E3: `node` with its paragraph spacing times `s`, held at the greatest, dropped at 0. */
-export function scaledSpacing<T extends Pick<TextNodeV8, 'paragraphSpacing'>>(
+/**
+ * `node` with its page-unit spacings times `s`: the paragraph spacing held at the greatest and
+ * dropped at 0 (V115-E3), a `lineHeightPx` held in its range (V161-H4).
+ */
+export function scaledSpacing<T extends Pick<TextNodeV8, 'paragraphSpacing' | 'lineHeightPx'>>(
   node: T,
   s: number,
 ): T {
-  if (node.paragraphSpacing === undefined) return node;
-  const { paragraphSpacing, ...rest } = node;
-  const scaled = Math.min(MAX_PARAGRAPH_SPACING, paragraphSpacing * s);
-  return (scaled > 0 ? { ...rest, paragraphSpacing: scaled } : rest) as T;
+  const { paragraphSpacing, lineHeightPx, ...rest } = node;
+  if (paragraphSpacing === undefined && lineHeightPx === undefined) return node;
+  const scaled = Math.min(MAX_PARAGRAPH_SPACING, (paragraphSpacing ?? 0) * s);
+  const [least, greatest] = LINE_HEIGHT_PX_RANGE;
+  return {
+    ...rest,
+    ...(scaled > 0 ? { paragraphSpacing: scaled } : {}),
+    ...(lineHeightPx === undefined
+      ? {}
+      : { lineHeightPx: Math.min(greatest, Math.max(least, lineHeightPx * s)) }),
+  } as T;
 }
 
 // Run helpers of the text commands (section 6.1). Offsets are UTF-16 units into the node text.

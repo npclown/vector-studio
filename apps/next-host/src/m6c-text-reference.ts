@@ -402,6 +402,7 @@ export function placeReference(
       italic: node.runs[run]!.italic === true,
       letterSpacing: node.runs[run]!.letterSpacing ?? node.letterSpacing,
       lineHeight: node.lineHeight,
+      lineHeightPx: node.lineHeightPx === undefined ? undefined : node.lineHeightPx * scale,
     });
   };
   const style = styleOf(cluster.run);
@@ -548,6 +549,7 @@ export function flowedReference(editor: Editor, id: string): FlowedReference {
       italic: node.runs[run]!.italic === true,
       letterSpacing: node.runs[run]!.letterSpacing ?? node.letterSpacing,
       lineHeight: node.lineHeight,
+      lineHeightPx: node.lineHeightPx === undefined ? undefined : node.lineHeightPx * scale,
     });
   const { host, root } = createHost(size, false, true, styleOf(0).host);
   try {

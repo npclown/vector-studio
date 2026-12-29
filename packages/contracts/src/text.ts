@@ -93,8 +93,13 @@ export type TextLayoutRequest = Readonly<{
   align: TextLayoutAlign;
   /** Em of each run's size, for the runs without a `letterSpacing` of their own. */
   letterSpacing: number;
-  /** Multiple of each run's size (CSS unitless). */
+  /** Multiple of each run's size (CSS unitless); not used with a `lineHeightPx`. */
   lineHeight: number;
+  /**
+   * V161-H3: the height of every line in page units, in place of `lineHeight`: line `i`, from 0,
+   * has this `height` and a `top` of `i` times it. A port that ignores it lays out by `lineHeight`.
+   */
+  lineHeightPx?: number;
 }>;
 
 /**

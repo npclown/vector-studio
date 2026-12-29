@@ -116,6 +116,8 @@ export type RunStyle = Readonly<{
   letterSpacing: number;
   /** Unitless, a multiple of the size. */
   lineHeight: number;
+  /** V161-H3: in px, as laid out; declared in place of `lineHeight`. */
+  lineHeightPx?: number | undefined;
 }>;
 
 /** A run span's declarations: font list, size, face (V49-L1), letter spacing and line height. */
@@ -126,7 +128,10 @@ export function runDeclarations(style: RunStyle): StyleDeclarations {
     ...(style.weight === undefined ? [] : [['font-weight', String(style.weight)] as const]),
     ...(style.italic === true ? [['font-style', 'italic'] as const] : []),
     ['letter-spacing', `${style.letterSpacing}em`],
-    ['line-height', String(style.lineHeight)],
+    [
+      'line-height',
+      style.lineHeightPx === undefined ? String(style.lineHeight) : `${style.lineHeightPx}px`,
+    ],
   ]);
 }
 
@@ -177,6 +182,10 @@ export function referenceStyle(input: ReferenceStyleInput): ReferenceStyle {
   }
   if (!(Number.isFinite(input.lineHeight) && input.lineHeight > 0)) {
     throw new TypeError('text-dom: line height is not a positive finite number');
+  }
+  const { lineHeightPx } = input;
+  if (lineHeightPx !== undefined && !(Number.isFinite(lineHeightPx) && lineHeightPx > 0)) {
+    throw new TypeError('text-dom: line height in px is not a positive finite number');
   }
   if (!isFaceWeight(input.weight)) throw new TypeError('text-dom: invalid weight');
   if (typeof input.nodeText !== 'string')

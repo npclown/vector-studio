@@ -26,7 +26,8 @@ export const MAX_MEASURED_SIZE = 2048;
  * unit range ends at 2^25 px, so a block wider or taller than that is clamped. A request's extent
  * is bounded by `largest size × (UTF-16 units + 1) × max(lineHeight, 2 + max(0, letterSpacing))`,
  * `letterSpacing` the greatest of any run (each unit at most one line, or at most about 2 em plus letter spacing wide; the + 1 is the
- * sentinel line), and the scale is halved until it is at most 2^24, half the range.
+ * sentinel line); a `lineHeightPx` takes the place of `largest size × lineHeight`, with one largest
+ * size more, which runs of several sizes can add to a line (V161-H3). The scale is halved until it is at most 2^24, half the range.
  */
 export const MAX_MEASURED_EXTENT = 2 ** 24;
 
@@ -37,8 +38,11 @@ export function extentBound(request: TextLayoutRequest): number {
   const spacing = Math.max(
     ...request.runs.map((run) => run.letterSpacing ?? request.letterSpacing),
   );
-  const emPerUnit = Math.max(request.lineHeight, 2 + Math.max(0, spacing));
-  return largest * units * emPerUnit;
+  const width = 2 + Math.max(0, spacing);
+  if (request.lineHeightPx !== undefined) {
+    return units * Math.max(request.lineHeightPx + largest, largest * width);
+  }
+  return largest * units * Math.max(request.lineHeight, width);
 }
 
 /**
@@ -58,7 +62,9 @@ export function measurementScale(request: TextLayoutRequest): number {
   return scale;
 }
 
-/** The request as the measurement block lays it out: sizes and width times `scale`. */
+/**
+ * The request as the measurement block lays it out: sizes, width and a `lineHeightPx` times `scale`.
+ */
 export function scaleRequest(request: TextLayoutRequest, scale: number): TextLayoutRequest {
   // Letter spacing is in em and line height a multiple of the size: both follow the sizes. A
   // width above `Number.MAX_VALUE / scale` is capped there rather than overflowing to `Infinity`
@@ -66,6 +72,7 @@ export function scaleRequest(request: TextLayoutRequest, scale: number): TextLay
   return {
     ...request,
     runs: request.runs.map((run) => ({ ...run, size: run.size * scale })),
+    ...(request.lineHeightPx === undefined ? {} : { lineHeightPx: request.lineHeightPx * scale }),
     width: request.width === null ? null : Math.min(request.width * scale, Number.MAX_VALUE),
   };
 }
