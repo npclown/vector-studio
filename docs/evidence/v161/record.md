@@ -174,3 +174,22 @@ At 1aa19ca1, 03:36:09 to 04:03:38 KST, on a fresh clone with a frozen install, `
 | `pnpm test:v146-panel-layout` | 12 / 12, 2 / 2 failed: a text's panel 861.72 px, ratio 0.8161, limit 0.7905; its Text section 0.8336, limit 0.82; the same heights as main |
 
 NOT RUN, owed on the unlocked PC, since they use the system clipboard: the same two M6b-A13 tests and V160-A6 as for U1 to U3. Also owed: the user's hand check. The run was before the join with main 2c634614.
+
+## V-163 (the link button), cloud, 2026-12-30 KST
+
+Linux container, no GPU, Node 24.22.1, on main 54af93f2. Browser suites ran headless in the pinned Chromium 1243.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `pnpm test:v146-panel-layout`, overlay and classic scrollbar, limits and base heights unchanged | A17, V146-A9, A10, V149-A08 | 28 of 28 passed (24 of 28 on main). Text section 0.748 of its base (limit 0.82, 0.834 on main); a text's panel 811.36 px, 0.771 (limits 0.84 and 0.7905, 0.816 on main); frame with auto layout, which main's failing test never reached, 0.806 and 0.773 (limits 0.85 and 0.821); rectangle 0.722; rectangle with a stroke 0.737 |
+| `pnpm test:v161-text`, with the new `v163-link-button.spec.ts` | A17, A07 | 20 passed, 2 skipped (they need a drawn canvas) |
+| `pnpm test:v92-number-fields`; its test of refused texts now names Link | A17 | 10 passed |
+| `test:v57-canvas-focus`, `test:v62-panel-names`, `test:v162-theme`, `test:m8-next-host` | A17 | 21, 6, 29 and 18 passed |
+| `test:m6b-next-host`, `test:v39-styles`, `test:v69-font-list`, `test:v70-text-formatting`, `test:v85-text-gradient`, `test:v115-text-case-spacing`, `test:v149-colour-picker`, `test:v150-label-drag`, `test:v152-spacing-units` | | 19, 14, 16 (1 skipped), 6, 3, 4, 40 (1 skipped), 26 and 6 passed |
+| `pnpm run check` (format, lint, typecheck, unit tests, boundaries) and `pnpm build` | A16 | passed; unit tests: 12513 passed | 20 skipped (12533) |
+
+`tests/v162-theme/light-colours.json` is U2's renumbering undone: only paths changed, no colour.
+
+![The Text section of a text without a link: closed with the link button at the end of the style buttons, and with the field opened by it](v163-link-button.png)
+
+NOT RUN: headed Chrome and Edge.

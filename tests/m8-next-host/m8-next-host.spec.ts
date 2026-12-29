@@ -584,8 +584,9 @@ test('M8-A14: a text style over a text edit selection', async ({ page }) => {
   await style.press('Tab');
   await expect(textbox(panel, 'Text colour')).toBeFocused();
   expect(await textEditOf(), 'text edit state after a Tab to another run field').not.toBe('null');
-  // V-161 put the link over the font family; it is a run field too.
-  await textbox(panel, 'Link').focus();
+  // V-161 put the link over the font family; it is a run field too. V-163's button shows it.
+  await panel.getByRole('button', { name: 'Add or edit link', exact: true }).press('Enter');
+  await expect(textbox(panel, 'Link')).toBeFocused();
   expect(await textEditOf(), 'text edit state on the link field').not.toBe('null');
   await textbox(panel, 'Link').press('Tab');
   await expect(panel.getByLabel('Font family', { exact: true })).toBeFocused();

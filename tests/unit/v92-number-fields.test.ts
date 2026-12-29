@@ -257,7 +257,7 @@ describe('V92-A3 the number fields', () => {
         ok(target, {
           type: 'createText',
           frame: BOX,
-          runs: [{ text: 'abc', family: 'Inter', size: 16, color: RED }],
+          runs: [{ text: 'abc', family: 'Inter', size: 16, color: RED, link: 'https://a.b' }],
         }),
       ),
     );

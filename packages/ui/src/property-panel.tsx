@@ -21,7 +21,9 @@ import {
 } from '@vector-studio/react';
 import {
   Fragment,
+  useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -100,7 +102,7 @@ import { AlignSection } from './align-section.js';
 import { lockedInTree } from './layer-command-model.js';
 import { FLIP_NOTE, flipActions, keepsDirection } from './flip-model.js';
 import { Icon } from './icons.js';
-import { useMessageTable } from './locale.js';
+import { useMessages, useMessageTable } from './locale.js';
 import { pathActions, SIMPLIFY_NOTE } from './path-model.js';
 import { CanvasSection } from './canvas-panel.js';
 import { ColorWell, textEditButton } from './color-controls.js';
@@ -671,19 +673,24 @@ const TEXT_FLAG_STYLES: Readonly<Record<TextStyleKey, CSSProperties>> = {
   strikethrough: { fontWeight: 400, textDecoration: 'line-through' },
 };
 
-/** V49-U1, V70-U1, V112-U1: Bold, Italic, Underline and Strikethrough, then the two lists. */
+/**
+ * V49-U1, V70-U1, V112-U1: Bold, Italic, Underline and Strikethrough, then the two lists. `children`
+ * stand after them.
+ */
 function TextStyleButtons({
   document,
   texts,
   textEdit,
   execute,
   onLeaveTextEdit,
+  children,
 }: {
   document: DocumentV8;
   texts: readonly TextNodeV8[];
   textEdit: TextEditState | null;
   execute: (command: Command) => unknown;
   onLeaveTextEdit: () => void;
+  children?: ReactNode;
 }) {
   const style = textRunStyle(texts, textEdit);
   // V70-E5: the toggle leaves locked texts alone.
@@ -721,7 +728,44 @@ function TextStyleButtons({
       >
         <Icon name="numbered-list" />
       </TextToggle>
+      {children}
     </div>
+  );
+}
+
+const LINK_BUTTON_OFF = { opacity: 0.4, cursor: 'default', background: 'none' } as const;
+
+/** V161-K9: shows and hides the Link row, or puts the focus in its field. */
+function LinkButton({
+  shown,
+  disabled,
+  onClick,
+  onLeaveTextEdit,
+}: {
+  /** Whether the Link row shows. */
+  shown: boolean;
+  disabled: boolean;
+  onClick: () => void;
+  onLeaveTextEdit: () => void;
+}) {
+  const t = useMessages();
+  return (
+    <button
+      type="button"
+      aria-label={t('text.linkButton')}
+      title={t('text.linkButton')}
+      aria-expanded={shown}
+      data-testid="text-link-button"
+      {...textEditButton(onLeaveTextEdit)}
+      // Not `disabled`: a press on such a button would take the focus from a text being edited.
+      aria-disabled={disabled ? true : undefined}
+      onClick={() => {
+        if (!disabled) onClick();
+      }}
+      style={{ width: 28, ...(disabled ? LINK_BUTTON_OFF : {}) }}
+    >
+      <Icon name="link" />
+    </button>
   );
 }
 
@@ -820,6 +864,29 @@ function TextSection({
   const lead = leadGradient(paints);
   const runsDisabled = only === null || range === null;
   const truncate = commonOf(texts, (node) => node.truncate === true);
+  // V161-K9: the Link row shows for a link, and when its button opened it, until the selection changes.
+  const owner = useContext(FieldOwner);
+  const [linkOpenedFor, setLinkOpenedFor] = useState<string | null>(null);
+  if (linkOpenedFor !== null && linkOpenedFor !== owner) setLinkOpenedFor(null);
+  const linked = choiceOf(runStyle.link) !== '';
+  const linkShown = linked || linkOpenedFor === owner;
+  const linkDisabled = runsDisabled || textLength(only) === 0 || lockedInTree(document, only.id);
+  const linkRow = useRef<HTMLDivElement>(null);
+  const linkWantsFocus = useRef(false);
+  const focusLink = () => linkRow.current?.querySelector('input')?.focus();
+  useLayoutEffect(() => {
+    if (!linkWantsFocus.current) return;
+    linkWantsFocus.current = false;
+    focusLink();
+  }, [linkShown]);
+  const pressLinkButton = () => {
+    if (linked) focusLink();
+    else if (linkShown) setLinkOpenedFor(null);
+    else {
+      linkWantsFocus.current = true;
+      setLinkOpenedFor(owner);
+    }
+  };
   // For a caret the toggle shows disabled, as the other gradient controls do.
   const gradientEdit =
     only === null
@@ -1013,23 +1080,34 @@ function TextSection({
           textEdit={textEdit}
           execute={run}
           onLeaveTextEdit={exitTextEdit}
-        />
+        >
+          <LinkButton
+            shown={linkShown}
+            disabled={linkDisabled}
+            onClick={pressLinkButton}
+            onLeaveTextEdit={exitTextEdit}
+          />
+        </TextStyleButtons>
       </Row>
-      <LinkRow
-        link={runStyle.link}
-        identity={runIdentity}
-        disabled={runsDisabled || textLength(only) === 0 || lockedInTree(document, only.id)}
-        // A first link brings an underline; removing a link leaves it.
-        commit={(link) =>
-          setStyle({
-            link,
-            ...(link !== null && runStyle.link.state === 'one' && runStyle.link.value === ''
-              ? { underline: true }
-              : {}),
-          })
-        }
-        onLeaveTextEdit={exitTextEdit}
-      />
+      {linkShown && (
+        <div ref={linkRow}>
+          <LinkRow
+            link={runStyle.link}
+            identity={runIdentity}
+            disabled={linkDisabled}
+            commit={(link) => {
+              // The field keeps the focus when its link goes.
+              if (link === null) setLinkOpenedFor(owner);
+              return setStyle({
+                link,
+                // A first link brings an underline; removing a link leaves it.
+                ...(link !== null && !linked ? { underline: true } : {}),
+              });
+            }}
+            onLeaveTextEdit={exitTextEdit}
+          />
+        </div>
+      )}
       <Row end>
         <FontField
           identity={runIdentity}

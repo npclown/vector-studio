@@ -21,8 +21,15 @@ const field = (page: Page) => page.getByTestId('text-link');
 const opener = (page: Page) => page.getByTestId('text-link-open');
 const SENTENCE = 'Enter a web address or an email address.';
 
+/** Shows the Link row with its button where the text has no link (V161-K9). */
+async function openField(page: Page) {
+  if ((await field(page).count()) === 0) await page.getByTestId('text-link-button').click();
+  await expect(field(page)).toBeVisible();
+}
+
 /** Types over what the field holds, and commits. */
 async function enter(page: Page, typed: string) {
+  await openField(page);
   await field(page).click();
   await field(page).fill(typed);
   await field(page).press('Enter');
@@ -41,6 +48,7 @@ test('V161-A07 a typed address links the text, and an empty field takes it off',
 }) => {
   const errors = await open(page);
   const id = await selected(page);
+  await openField(page);
   await expect(field(page)).toHaveValue('');
   await expect(field(page)).toHaveAttribute('placeholder', 'https://');
   await expect(opener(page)).toHaveCount(0);
@@ -169,6 +177,8 @@ test('V161-A07 a selected part takes a link of its own', async ({ page }) => {
     ['HH', '', true],
     ['H', '', false],
   ]);
+  // Taken off with the field, the links leave it open.
+  await expect(field(page)).toBeFocused();
   await expect(field(page)).toHaveAttribute('placeholder', 'https://');
   await run(page, { type: 'undo' });
   await expect(field(page)).toHaveAttribute('placeholder', 'mixed');
