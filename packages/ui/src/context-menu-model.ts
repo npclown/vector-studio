@@ -11,6 +11,7 @@ import { booleanActions, flattenAction } from './boolean-model.js';
 import { actionShortcut, chordLabel, macKeymap, shortcutFor } from './editor-toolbar-model.js';
 import { flipActions } from './flip-model.js';
 import { isFrameNode, layerCommandsEnabled, lockedInTree } from './layer-command-model.js';
+import { EN_MESSAGES, formatMessage, type MessageKey, type Messages } from './messages.js';
 import { pathActions } from './path-model.js';
 import { selectSameActions } from './select-same-model.js';
 import { combineAction } from './variant-model.js';
@@ -92,7 +93,12 @@ function item(
  * V104-M1: a "Copy as" item. Its `run` sends nothing; `runItem` copies the selection's export.
  * Never disabled with a selection: whether the selection draws is known only by exporting it.
  */
-function copyAsItem(format: CopyAsFormat, label: string, shortcut: string | null): ContextMenuItem {
+function copyAsItem(
+  format: CopyAsFormat,
+  shortcut: string | null,
+  messages: Messages,
+): ContextMenuItem {
+  const label = formatMessage(messages['menu.copyAs'], { format: format.toUpperCase() });
   return { ...item(`copy-as-${format}`, label, shortcut, () => null), copyAs: format };
 }
 
@@ -120,19 +126,23 @@ function thenSelect(command: Command): NonNullable<ContextMenuItem['run']> {
  * there (removing every anchor deletes the path, M3-Q4), and is disabled with none selected;
  * otherwise it deletes the selected nodes.
  */
-function deleteItem(snapshot: EditorSnapshot, shortcut: string | null): ContextMenuItem {
+function deleteItem(
+  snapshot: EditorSnapshot,
+  shortcut: string | null,
+  messages: Messages,
+): ContextMenuItem {
   const edit = snapshot.pathEdit;
   if (edit === null) {
     return item(
       'delete',
-      'Delete',
+      messages['action.delete'],
       shortcut,
       single({ type: 'deleteNodes', ids: snapshot.selection }),
     );
   }
   return item(
     'delete',
-    'Delete points',
+    messages['menu.deletePoints'],
     shortcut,
     edit.anchors.length === 0
       ? null
@@ -145,10 +155,14 @@ function deleteItem(snapshot: EditorSnapshot, shortcut: string | null): ContextM
 }
 
 /** The paste item: the in-memory clipboard pasted with its bounds centred on `point`. */
-function pasteItem(keymap: readonly KeyBinding[], point: PagePoint): ContextMenuItem {
+function pasteItem(
+  keymap: readonly KeyBinding[],
+  point: PagePoint,
+  messages: Messages,
+): ContextMenuItem {
   return item(
     'paste',
-    'Paste here',
+    messages['menu.pasteHere'],
     clipboardChord(keymap, 'paste', 'V'),
     (execute) => execute({ type: 'paste', at: point, pointer: point }),
     'paste',
@@ -170,7 +184,10 @@ function pasteItem(keymap: readonly KeyBinding[], point: PagePoint): ContextMenu
  * instance and detach rules, V-37's "Combine as variants" and V-156's "Go to main component") and zoom to selection. Without one (empty canvas): paste here,
  * select all (the scope's visible unlocked children, else the page's), zoom to fit and zoom to 100%.
  */
-export function contextMenuItems({ snapshot, point }: ContextMenuInput): ContextMenuModel {
+export function contextMenuItems(
+  { snapshot, point }: ContextMenuInput,
+  messages: Messages = EN_MESSAGES,
+): ContextMenuModel {
   const { selection, keymap, document } = snapshot;
   const shortcut = (action: string, args = {}) => shortcutFor(keymap, action, args);
   if (selection.length === 0) {
@@ -185,11 +202,11 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
       return node !== undefined && node.visible && node.locked !== true;
     });
     return [
-      [pasteItem(keymap, point)],
+      [pasteItem(keymap, point, messages)],
       [
         item(
           'select-all',
-          'Select all',
+          messages['menu.selectAll'],
           shortcut('selectAll'),
           all.length === 0 ? null : single({ type: 'setSelection', ids: all }),
         ),
@@ -197,13 +214,13 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
       [
         item(
           'zoom-fit',
-          'Zoom to fit',
+          messages['action.zoom-fit'],
           shortcut('zoomToFit'),
           single({ type: 'zoomTo', target: 'fit' }),
         ),
         item(
           'zoom-actual',
-          'Zoom to 100%',
+          messages['action.zoom-actual'],
           shortcut('zoomTo100'),
           single({ type: 'zoomTo', target: 'actual' }),
         ),
@@ -214,8 +231,13 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
   const nodes = ids.map((id) => document.nodes[id]);
   const first = nodes[0];
   const types = nodes.map((node) => node?.type ?? '');
-  const reorder = (id: string, label: string, op: 'front' | 'forward' | 'backward' | 'back') =>
-    item(id, label, shortcut('reorder', { op }), single({ type: 'reorderNodes', ids, op }));
+  const reorder = (op: 'front' | 'forward' | 'backward' | 'back') =>
+    item(
+      op,
+      messages[`menu.${op}`],
+      shortcut('reorder', { op }),
+      single({ type: 'reorderNodes', ids, op }),
+    );
   const able = layerCommandsEnabled(snapshot);
   const unlocked = ids.filter((id) => !lockedInTree(document, id));
   /** An item that runs a keymap action, disabled where that does nothing. */
@@ -235,64 +257,74 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
         : null,
     );
   const rotate = (direction: 'right' | 'left') =>
-    actionItem(`rotate-${direction}`, `Rotate 90° ${direction}`, 'rotate90', able.rotate, {
-      direction,
-    });
+    actionItem(
+      `rotate-${direction}`,
+      messages[direction === 'right' ? 'menu.rotateRight' : 'menu.rotateLeft'],
+      'rotate90',
+      able.rotate,
+      { direction },
+    );
   const group =
     first !== undefined &&
     (first.type === 'group' || first.type === 'maskGroup' || first.type === 'boolean');
   const anyVisible = nodes.some((node) => node?.visible !== false);
   const anyUnlocked = nodes.some((node) => node?.locked !== true);
   const symbols = new Map(symbolActions(ids, types).map((button) => [button.testId, button]));
-  const booleans = booleanActions(document, ids, keymap);
+  const booleans = booleanActions(document, ids, keymap, messages);
   const flatten = flattenAction(document, ids, keymap);
-  const combine = combineAction(document, ids);
+  const combine = combineAction(document, ids, messages);
   const { outline, simplify } = pathActions(document, ids, keymap, snapshot.viewport.zoom);
-  const layoutAction = autoLayoutMenuAction(nodes);
-  const sames = selectSameActions(document, snapshot.activePage, ids);
-  const symbolItem = (id: string, label: string) =>
-    item(id, label, actionShortcut(id, keymap), fromButton(symbols.get(id)!));
+  const layoutAction = autoLayoutMenuAction(nodes, messages);
+  const sames = selectSameActions(document, snapshot.activePage, ids, messages);
+  const symbolItem = (id: 'create-symbol' | 'create-instance' | 'detach') =>
+    item(id, messages[`action.${id}`], actionShortcut(id, keymap), fromButton(symbols.get(id)!));
   return [
     [
       item(
         'copy',
-        'Copy',
+        messages['menu.copy'],
         clipboardChord(keymap, 'copy', 'C'),
         single({ type: 'copy', ids }),
         'copy',
       ),
-      item('cut', 'Cut', clipboardChord(keymap, 'cut', 'X'), single({ type: 'cut', ids }), 'cut'),
-      pasteItem(keymap, point),
+      item(
+        'cut',
+        messages['menu.cut'],
+        clipboardChord(keymap, 'cut', 'X'),
+        single({ type: 'cut', ids }),
+        'cut',
+      ),
+      pasteItem(keymap, point, messages),
       item(
         'duplicate',
-        'Duplicate',
+        messages['menu.duplicate'],
         shortcut('duplicate'),
         // V145-D3: as its key, it repeats the move of the last copy and selects the copies.
         single({ type: 'runAction', action: 'duplicate' }),
       ),
-      deleteItem(snapshot, shortcut('delete')),
+      deleteItem(snapshot, shortcut('delete'), messages),
     ],
     // V-104 contract, V104-M1: the chord is the canvas's own key (V104-K1), not a keymap action.
     [
       copyAsItem(
         'png',
-        'Copy as PNG',
         chordLabel(`${macKeymap(keymap) ? 'Meta' : 'Ctrl'}+Shift+KeyC`, macKeymap(keymap)),
+        messages,
       ),
-      copyAsItem('svg', 'Copy as SVG', null),
-      copyAsItem('css', 'Copy as CSS', null),
+      copyAsItem('svg', null, messages),
+      copyAsItem('css', null, messages),
     ],
     // V-54 contract, V54-U1: without IDs, so both act as their keys do.
     [
       item(
         'copy-style',
-        'Copy style',
+        messages['menu.copyStyle'],
         shortcut('copyStyle'),
         ids.length === 1 ? single({ type: 'copyStyle' }) : null,
       ),
       item(
         'paste-style',
-        'Paste style',
+        messages['menu.pasteStyle'],
         shortcut('pasteStyle'),
         snapshot.hasCopiedStyle && unlocked.length > 0 ? single({ type: 'pasteStyle' }) : null,
       ),
@@ -300,7 +332,7 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
       {
         ...item(
           'paste-replace',
-          'Paste to replace',
+          messages['menu.pasteReplace'],
           shortcut('pasteReplace'),
           able.replace ? single({ type: 'pasteReplace', ids: unlocked }) : null,
         ),
@@ -320,22 +352,17 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
             ),
           ),
         ]),
-    [
-      reorder('front', 'Bring to front', 'front'),
-      reorder('forward', 'Bring forward', 'forward'),
-      reorder('backward', 'Send backward', 'backward'),
-      reorder('back', 'Send to back', 'back'),
-    ],
+    [reorder('front'), reorder('forward'), reorder('backward'), reorder('back')],
     // V-53 contract, V53-U3.
     [
-      ...flipActions(ids, keymap).map((flip) =>
+      ...flipActions(ids, keymap, messages).map((flip) =>
         item(flip.id, flip.label, flip.shortcut, single(flip.command)),
       ),
       // V-156 contract, V156-M1.
       rotate('right'),
       rotate('left'),
       ...(ids.some((id) => isFrameNode(document, id))
-        ? [actionItem('fit-frame', 'Resize to fit', 'fitFrame', able.fit)]
+        ? [actionItem('fit-frame', messages['menu.fitFrame'], 'fitFrame', able.fit)]
         : []),
     ],
     // V-75 contract, V75-U1: each only when the selection holds a layer it takes.
@@ -348,33 +375,40 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
               : [
                   item(
                     'outline-stroke',
-                    'Outline stroke',
+                    messages['menu.outlineStroke'],
                     outline.shortcut,
                     single(outline.command),
                   ),
                 ]),
             ...(simplify === null
               ? []
-              : [item('simplify', 'Simplify path', simplify.shortcut, single(simplify.command))]),
+              : [
+                  item(
+                    'simplify',
+                    messages['menu.simplify'],
+                    simplify.shortcut,
+                    single(simplify.command),
+                  ),
+                ]),
           ],
         ]),
     [
       item(
         'group',
-        'Group selection',
+        messages['action.group'],
         shortcut('group'),
         thenSelect({ type: 'groupNodes', ids, kind: 'group' }),
       ),
       // V94-U5.
       item(
         'frame-selection',
-        'Frame selection',
+        messages['menu.frameSelection'],
         shortcut('frameSelection'),
         thenSelect({ type: 'groupNodes', ids, kind: 'frame' }),
       ),
       item(
         'ungroup',
-        'Ungroup',
+        messages['action.ungroup'],
         shortcut('ungroup'),
         ids.length === 1 && group
           ? (execute) => {
@@ -387,7 +421,7 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
       ),
       item(
         'mask',
-        'Use as mask',
+        messages['action.mask'],
         shortcut('maskGroup'),
         ids.length >= 2 ? thenSelect({ type: 'groupNodes', ids, kind: 'maskGroup' }) : null,
       ),
@@ -403,7 +437,14 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
             ),
             ...(flatten === null
               ? []
-              : [item('flatten', 'Flatten', flatten.shortcut, single(flatten.command))]),
+              : [
+                  item(
+                    'flatten',
+                    messages['menu.flatten'],
+                    flatten.shortcut,
+                    single(flatten.command),
+                  ),
+                ]),
           ],
         ]),
     // V-34 contract, section 6: add auto layout (a wrapping frame becomes the selection), or
@@ -422,36 +463,36 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
       // V31-U2: the `toggleVisible` and `toggleLocked` rules, one `setLayerState` (one step).
       item(
         'visibility',
-        anyVisible ? 'Hide' : 'Show',
+        messages[anyVisible ? 'menu.hide' : 'menu.show'],
         shortcut('toggleVisible'),
         single({ type: 'setLayerState', ids, visible: !anyVisible }),
       ),
       item(
         'lock',
-        anyUnlocked ? 'Lock' : 'Unlock',
+        messages[anyUnlocked ? 'menu.lock' : 'menu.unlock'],
         shortcut('toggleLocked'),
         single({ type: 'setLayerState', ids, locked: anyUnlocked }),
       ),
     ],
     [
-      symbolItem('create-symbol', 'Create component'),
-      symbolItem('create-instance', 'Create instance'),
-      symbolItem('detach', 'Detach instance'),
+      symbolItem('create-symbol'),
+      symbolItem('create-instance'),
+      symbolItem('detach'),
       // V-37 section 6.1: two or more symbols, none in a set, become a component set.
       item(
         'combine-variants',
-        'Combine as variants',
+        messages['menu.combineVariants'],
         null,
         combine === null ? null : thenSelect(combine.command),
       ),
       ...(types.includes('instance')
-        ? [actionItem('go-to-main', 'Go to main component', 'goToMainComponent', able.goToMain)]
+        ? [actionItem('go-to-main', messages['menu.goToMain'], 'goToMainComponent', able.goToMain)]
         : []),
     ],
     [
       item(
         'zoom-selection',
-        'Zoom to selection',
+        messages['action.zoom-selection'],
         shortcut('zoomToSelection'),
         single({ type: 'zoomTo', target: 'selection' }),
       ),
@@ -469,17 +510,18 @@ export function contextMenuItems({ snapshot, point }: ContextMenuInput): Context
 export function layerMenuItems(
   snapshot: EditorSnapshot,
   rename: (id: string) => void,
+  messages: Messages = EN_MESSAGES,
 ): ContextMenuModel {
   const { selection } = snapshot;
   if (selection.length === 0) return [];
-  const [edit, ...rest] = contextMenuItems({ snapshot, point: { x: 0, y: 0 } });
+  const [edit, ...rest] = contextMenuItems({ snapshot, point: { x: 0, y: 0 } }, messages);
   const only = selection.length === 1 ? selection[0]! : null;
   return [
     edit!.filter((entry) => entry.clipboard !== 'paste'),
     [
       item(
         'rename',
-        'Rename',
+        messages['menu.rename'],
         shortcutFor(snapshot.keymap, 'rename'),
         only === null
           ? null
@@ -494,23 +536,27 @@ export function layerMenuItems(
 }
 
 /** V117-S1: the submenus, in the order they are looked up; `match` takes an item's test ID. */
-const SUBMENUS: readonly Readonly<{ id: string; label: string; match: RegExp }>[] = [
+const SUBMENUS: readonly Readonly<{ id: string; label: MessageKey; match: RegExp }>[] = [
   {
     id: 'copy-paste-as',
-    label: 'Copy/Paste as',
+    label: 'menu.copyPasteAs',
     match: /^context-(?:copy-as-.+|copy-style|paste-style|paste-replace)$/u,
   },
-  { id: 'select-same', label: 'Select same', match: /^context-select-same-.+$/u },
+  { id: 'select-same', label: 'menu.selectSame', match: /^context-select-same-.+$/u },
   {
     id: 'arrange',
-    label: 'Arrange',
+    label: 'menu.arrange',
     match:
       /^context-(?:front|forward|backward|back|flip-horizontal|flip-vertical|rotate-right|rotate-left|fit-frame)$/u,
   },
-  { id: 'path', label: 'Path', match: /^context-(?:outline-stroke|simplify|flatten|boolean-.+)$/u },
+  {
+    id: 'path',
+    label: 'menu.path',
+    match: /^context-(?:outline-stroke|simplify|flatten|boolean-.+)$/u,
+  },
   {
     id: 'component',
-    label: 'Component',
+    label: 'menu.component',
     match: /^context-(?:create-symbol|create-instance|detach|combine-variants|go-to-main)$/u,
   },
 ];
@@ -522,7 +568,10 @@ const SUBMENUS: readonly Readonly<{ id: string; label: string; match: RegExp }>[
  * submenu takes stays where it is, so a menu without such items (the empty canvas's) is
  * unchanged. `contextMenuItems` and `layerMenuItems` keep giving the flat list.
  */
-export function withSubmenus(model: ContextMenuModel): ContextMenuModel {
+export function withSubmenus(
+  model: ContextMenuModel,
+  messages: Messages = EN_MESSAGES,
+): ContextMenuModel {
   const taken = new Map<string, ContextMenuItem[]>();
   const groups = model.map((group) =>
     group.flatMap((entry): ContextMenuItem[] => {
@@ -538,7 +587,7 @@ export function withSubmenus(model: ContextMenuModel): ContextMenuModel {
       return [
         {
           testId: `context-sub-${submenu.id}`,
-          label: submenu.label,
+          label: messages[submenu.label],
           shortcut: null,
           disabled: false,
           run: null,

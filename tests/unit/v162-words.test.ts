@@ -4,9 +4,15 @@ import { createElement, type ComponentType, type ReactNode } from 'react';
 import { renderToString } from 'react-dom/server';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
-import type { CommandResult, Editor } from '../../packages/editor-core/src/index.js';
-import { booleanNotice } from '../../packages/ui/src/boolean-model.js';
+import type { Command, CommandResult, Editor } from '../../packages/editor-core/src/index.js';
+import type { NodeV8 } from '@vector-studio/model';
+import { booleanNotice, booleanSign } from '../../packages/ui/src/boolean-model.js';
 import { searchCommands, type CommandEntry } from '../../packages/ui/src/command-search-model.js';
+import {
+  contextMenuItems,
+  layerMenuItems,
+  withSubmenus,
+} from '../../packages/ui/src/context-menu-model.js';
 import { refusalText as menuRefusal } from '../../packages/ui/src/context-menu.js';
 import {
   actionTitle,
@@ -17,11 +23,15 @@ import {
 import { ZoomMenuItems } from '../../packages/ui/src/editor-toolbar.js';
 import { Choice, TextField } from '../../packages/ui/src/fields.js';
 import {
+  CanvasContextMenu,
+  ComponentList,
   EN_MESSAGES,
   EditorProvider,
   EditorToolbar,
   KO_MESSAGES,
   LOCALES,
+  LayerTree,
+  PageList,
   ToolbarPrimaryRow,
   ToolbarSecondaryRow,
   UiLocaleProvider,
@@ -29,16 +39,23 @@ import {
   formatMessage,
   importMessages,
   useMessages,
+  type LayerTreeProps,
   type MessageKey,
   type Messages,
   type Translate,
   type UiLocaleProviderProps,
 } from '../../packages/ui/src/index.js';
+import {
+  createLayerRowCache,
+  layerRows,
+  layerTypeName,
+} from '../../packages/ui/src/layer-model.js';
 import { refusalText } from '../../packages/ui/src/property-model.js';
 import { LetterSpacingField, LineHeightField } from '../../packages/ui/src/spacing-field.js';
-import { ok } from '../support/v78-layout-documents.js';
+import { autoLayout, ok } from '../support/v78-layout-documents.js';
 import { editorOn } from '../support/v122-nested.js';
 import { base } from '../support/v122-properties.js';
+import { bool, box, documentWith, fill, pathSpec, stroke, two } from '../support/v129-documents.js';
 import { MARK, MARKED, heard, latinWords, placesOf, withDigits } from '../support/v162-words.js';
 
 // V-162 contract (docs/plans/viz-v162-korean-ui-dark-theme-contract.md), section 2 and V162-A02: the
@@ -49,14 +66,22 @@ import { MARK, MARKED, heard, latinWords, placesOf, withDigits } from '../suppor
  * one of them needs its key in messages-en.ts and messages-ko.ts. A unit adds the files it converts.
  */
 const CONVERTED = [
+  'component-list.tsx',
   'component-model.ts',
+  'context-menu-model.ts',
+  'context-menu.tsx',
   'editor-toolbar-model.ts',
   'editor-toolbar.tsx',
   'fields.tsx',
   'icons.tsx',
   'import-model.ts',
   'label-drag.tsx',
+  'layer-command-model.ts',
+  'layer-model.ts',
+  'layers.tsx',
   'locale.tsx',
+  'nested-layers.ts',
+  'select-same-model.ts',
   'spacing-field.tsx',
   'toolbar-model.ts',
   'toolbar.tsx',
@@ -176,8 +201,20 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
     ['row 2', ToolbarSecondaryRow],
     ['the zoom button', ZoomMenu],
     ['the zoom menu', () => createElement(ZoomMenuItems, { view: true, onPick: () => undefined })],
+    ['the layer list', LayerListWithAll],
+    ['the page list', PageList],
+    ['the component list', ComponentList],
+    ['the canvas menu', () => createElement(CanvasContextMenu, { at: PRESS, onClose: () => {} })],
   ];
   const selections = [['button'], ['chips'], ['chipL'], ['one'], ['label'], ['button', 'star'], []];
+
+  function LayerListWithAll() {
+    return createElement(LayerTree as ComponentType<LayerTreeProps>, {
+      search: true,
+      rowMenu: true,
+    });
+  }
+  const PRESS = { left: 0, top: 0, point: { x: 0, y: 0 } };
 
   it.each(PARTS)('in %s', (_, component) => {
     const editor = editorOn(withDigits(base()));
@@ -193,6 +230,100 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
         expect(words.some((word) => word.includes(MARK))).toBe(true);
       }
     }
+  });
+
+  /** Layers for every item of the menus and every mark of a row. */
+  const layered = () =>
+    editorOn(
+      withDigits(
+        documentWith({
+          union: two(),
+          empty: bool({ gone: { visible: false } }, box(0, 100, 10, 10)),
+          rect1: { ...box(300, 0, 40, 40), fills: [fill(1)], stroke: stroke(3), locked: true },
+          rect2: { ...box(320, 0, 40, 40), fills: [fill(1)], stroke: stroke(3), visible: false },
+          path: pathSpec(box(400, 0, 40, 40)),
+          frame: { type: 'frame', ...box(0, 400, 50, 50), children: { c: {} } },
+          auto: {
+            type: 'frame',
+            ...box(0, 500, 50, 50),
+            autoLayout: autoLayout(),
+            children: {},
+          },
+        }),
+      ),
+    );
+
+  it('in the menus, for every selection of one or two layers', () => {
+    // Each word is its key, so what a menu shows names the keys it reads.
+    const KEYS = Object.fromEntries(
+      Object.keys(EN_MESSAGES).map((key) => [key, key]),
+    ) as unknown as Messages;
+    const read = new Set<string>();
+    for (const editor of [editorOn(withDigits(base())), layered()]) {
+      const ids = Object.keys(editor.getSnapshot().document.nodes);
+      const picks = [[], ...ids.map((id) => [id]), ...ids.slice(1).map((id, at) => [ids[at]!, id])];
+      for (const pick of [...picks, 'path']) {
+        const command: Command =
+          typeof pick === 'string'
+            ? { type: 'enterPathEdit', id: pick }
+            : { type: 'setSelection', ids: pick };
+        if (!editor.execute(command).ok) continue;
+        const snapshot = editor.getSnapshot();
+        const inWord = (messages: Messages) =>
+          [
+            contextMenuItems({ snapshot, point: PRESS.point }, messages),
+            layerMenuItems(snapshot, () => undefined, messages),
+          ].flatMap((menu) => [...menu.flat(), ...withSubmenus(menu, messages).flat()]);
+        for (const { label, testId } of inWord(MARKED)) {
+          expect(label, testId).toContain(MARK);
+          expect(latinWords(label), testId).toEqual([]);
+        }
+        for (const { label } of inWord(KEYS)) read.add(label);
+        // The items, their order and what they do are the same in every language.
+        const state = ({ testId, shortcut, disabled }: ReturnType<typeof inWord>[number]) =>
+          [testId, shortcut, disabled].join();
+        expect(inWord(KO_MESSAGES).map(state)).toEqual(inWord(EN_MESSAGES).map(state));
+      }
+    }
+    // Every label is a key, none a word of its own, and every word of the menus was read. The two
+    // names of the menus themselves are in the components above.
+    expect([...read].filter((label) => !Object.hasOwn(EN_MESSAGES, label))).toEqual([]);
+    const words = Object.keys(EN_MESSAGES).filter((key) => key.startsWith('menu.'));
+    expect(words.filter((key) => !read.has(key))).toEqual(['menu.canvas', 'menu.layer']);
+  });
+
+  it('in the rows of the layer list, and why a boolean draws nothing', () => {
+    const editor = layered();
+    expect(heard(drawn(editor, createElement(LayerTree), MARKED)).flatMap(latinWords)).toEqual([]);
+    // Every kind, also those the fixture has no layer of.
+    const kind = (type: string, more: object = {}) =>
+      layerTypeName({ type, ...more } as unknown as NodeV8, MARKED);
+    for (const type of ['rectangle', 'ellipse', 'line', 'path', 'text', 'frame', 'group']) {
+      expect(kind(type), type).toBe(MARK);
+    }
+    for (const type of ['maskGroup', 'boolean', 'symbol', 'symbolSet', 'instance', 'custom']) {
+      expect(kind(type), type).toBe(MARK);
+    }
+    expect(kind('custom', { customType: 'ext.star' })).toBe(MARK);
+    expect(kind('path', { shape: { kind: 'polygon' } })).toBe(MARK);
+    expect(kind('path', { shape: { kind: 'arc' } })).toBe(MARK);
+    for (const state of ['empty', 'failed', 'too-large'] as const) {
+      expect(booleanSign(state, MARKED)).toBe(MARK);
+      expect(booleanSign(state, KO_MESSAGES)).toMatch(/[가-힣]/u);
+    }
+    // A kept row is made again when the language changes, and only then.
+    const { document, activePage } = editor.getSnapshot();
+    const cache = createLayerRowCache();
+    const rows = (messages?: Messages) =>
+      layerRows(document, activePage, new Set(), [], cache, messages);
+    const english = rows();
+    expect(rows(EN_MESSAGES)[0]).toBe(english[0]);
+    const typeOf = (list: typeof english, id: string) =>
+      list.find((row) => row.id === id)?.typeName;
+    expect(typeOf(english, 'frame')).toBe('frame');
+    expect(typeOf(rows(KO_MESSAGES), 'frame')).toBe('프레임');
+    expect(typeOf(rows(KO_MESSAGES), 'union')).toBe('부울');
+    expect(rows()).toEqual(english);
   });
 
   it('in the shared fields', () => {

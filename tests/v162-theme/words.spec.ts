@@ -8,30 +8,50 @@ import { build, type Rolldown } from 'vite';
 const ENTRY = 'virtual:v162-words';
 const SOURCE = `
 import { raiseImageNotice } from '@vector-studio/react';
-import { EditorProvider, EditorToolbar, UiLocaleProvider, useMessages } from '@vector-studio/ui';
+import {
+  CanvasContextMenu, ComponentList, EditorProvider, EditorToolbar, LayerTree, PageList,
+  UiLocaleProvider, useMessages,
+} from '@vector-studio/ui';
 import { createElement as h, memo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createEditor } from ${JSON.stringify(path.resolve('packages/editor-core/src/index.ts'))};
-// Every command is refused with a sentence.
 const editor = createEditor();
+const box = { type: 'createShape', frame: { x: 0, y: 0, width: 10, height: 10 } };
+const [component] = editor.execute({
+  type: 'createSymbol',
+  ids: editor.execute({ ...box, shape: { kind: 'polygon', sides: 5 } }).ids,
+}).ids;
+editor.execute({ type: 'setSelection', ids: [component] });
+// From here every command is refused with a sentence.
 editor.execute = () => ({ ok: false, code: 'editor.symbol-cycle' });
 window.raiseNotice = () => raiseImageNotice(editor, ['1.txt']);
 window.seen = [];
 const Probe = memo(() => { window.seen.push(useMessages()('tool.select')); return null; });
 const probe = h(Probe);
+function CanvasMenu() {
+  const [at, setAt] = useState(null);
+  window.openMenu = () => setAt({ left: 0, top: 0, point: { x: 0, y: 0 } });
+  return h(CanvasContextMenu, { at, onClose: () => setAt(null) });
+}
 function Host() {
   const [{ locale, own }, setWords] = useState({ locale: 'en' });
   window.setWords = setWords;
   // A new object in every render.
   const messages = own === undefined ? {} : { 'tool.select': own };
   return h(EditorProvider, { editor },
-    h(UiLocaleProvider, { locale, messages }, probe, h(EditorToolbar)));
+    h(UiLocaleProvider, { locale, messages }, probe, h(EditorToolbar), h(PageList),
+      h(LayerTree, { search: true, rowMenu: true }), h(ComponentList), h(CanvasMenu)));
 }
 createRoot(document.getElementById('root')).render(h(Host));
 `;
 
 type Words = Readonly<{ locale: string; own?: string }>;
-type Scope = { seen: string[]; raiseNotice: () => void; setWords: (words: Words) => void };
+type Scope = {
+  seen: string[];
+  raiseNotice: () => void;
+  openMenu: () => void;
+  setWords: (words: Words) => void;
+};
 
 let script = '';
 test.beforeAll(async () => {
@@ -89,6 +109,47 @@ test('V162-L2 a mounted toolbar and its lines follow the language', async ({ pag
   ]);
 });
 
+test('V162-L2 the lists, their menus and their refusals follow the language', async ({ page }) => {
+  await page.goto('about:blank');
+  await page.setContent('<div id="root"></div>');
+  await page.addScriptTag({ content: script });
+  const row = page.locator('[data-testid^="layer-name-"]');
+  const item = page.locator('[data-testid^="layer-"][data-depth]');
+  await expect(item).toContainText('component');
+  // A refused click on a row, on a page and on a component.
+  await row.click();
+  await page.getByTestId('add-page').click();
+  await page.locator('[data-testid="components"] button').click();
+  await page.evaluate(() => (window as unknown as Scope).openMenu());
+  await page.getByTestId('context-group').click();
+  await page.getByTestId('layer-search').fill('Comp');
+  const lines = ['layers-refusal', 'pages-refusal', 'components-refusal', 'context-refusal'];
+  for (const id of lines) {
+    await expect(page.getByTestId(id)).toHaveText('A component cannot contain itself.');
+  }
+  await expect(page.getByTestId('layer-search-count')).toHaveText('1 found');
+  await row.click({ button: 'right' });
+  const menu = page.getByTestId('layer-context-menu');
+  await page.getByTestId('context-sub-arrange').click();
+  const submenu = page.getByTestId('context-sub-arrange-menu');
+  await expect(menu.getByTestId('context-copy')).toContainText('Copy');
+  await expect(submenu).toContainText('Bring to front');
+
+  // Everything on screen is drawn again, the open menu and its submenu too.
+  await setWords(page, { locale: 'ko' });
+  for (const id of lines) await expect(page.getByTestId(id)).toHaveText(/^컴포넌트.*[가-힣]/u);
+  await expect(page.getByTestId('layer-search-count')).toHaveText('1개 찾음');
+  await expect(page.getByTestId('layer-search')).toHaveAttribute('placeholder', '레이어 검색');
+  await expect(item).toContainText('컴포넌트');
+  await expect(page.getByTestId('add-page')).toHaveAccessibleName('페이지 추가');
+  await expect(menu).toHaveAccessibleName('레이어');
+  await expect(menu.getByTestId('context-copy')).toContainText('복사');
+  await expect(submenu).toHaveAccessibleName('배치');
+  await expect(submenu).toContainText('맨 앞으로 가져오기');
+  // A name in the document is no word of the package.
+  await expect(row).toHaveText('Component');
+});
+
 for (const layout of ['studio', 'legacy'] as const) {
   test(`V162-S2 the ${layout} layout follows ?lang= and is English without it`, async ({
     page,
@@ -101,6 +162,10 @@ for (const layout of ['studio', 'legacy'] as const) {
     ] as const) {
       await page.goto(`/?layout=${layout}${lang}`);
       await expect(rectangle).toHaveAccessibleName(`${word}${name}`);
+      await expect(page.getByTestId('layers')).toHaveAttribute(
+        'aria-label',
+        lang === '' ? 'layers' : '레이어',
+      );
       if (layout === 'studio') {
         await expect(page.locator('.vs-studio')).toHaveAttribute('lang', lang === '' ? 'en' : 'ko');
       }

@@ -55,7 +55,8 @@ import {
   pageKeyStep,
   pageStepCommand,
 } from './page-drag.js';
-import { useMessageTable } from './locale.js';
+import { useMessageTable, useMessages } from './locale.js';
+import type { MessageKey } from './messages.js';
 import { countRender } from './render-probe.js';
 import { runAction, type ActionButton } from './toolbar-model.js';
 import { useLayerDrag } from './use-layer-drag.js';
@@ -103,24 +104,21 @@ function pageDragMarks(view: PageDragView | null, id: string, index: number, cou
 
 const documentOf = (snapshot: EditorSnapshot) => snapshot.document;
 
+type Refused = Readonly<{ result: Extract<CommandResult, { ok: false }>; fromMenu: boolean }>;
+
 /**
- * Shows the code of the last refused command until the next command succeeds; `notice` gives a
- * refusal other words (V96-M4), as does a component put into itself (V122-U1).
+ * Shows the code of the last refused command until the next command succeeds. A component put into
+ * itself has other words (V122-U1), and so has a refusal `fromMenu`, those of the menu (V96-M4).
  */
-function useRefusal(): [
-  string | null,
-  (result: CommandResult | null, notice?: string | null) => void,
-] {
+function useRefusal(): [string | null, (result: CommandResult | null, fromMenu?: boolean) => void] {
   const messages = useMessageTable();
-  const [refusal, setRefusal] = useState<string | null>(null);
+  const [refused, setRefused] = useState<Refused | null>(null);
+  const textOf = ({ result, fromMenu }: Refused) =>
+    fromMenu ? refusalText(result, messages) : (componentNotice(result, messages) ?? result.code);
   return [
-    refusal,
-    (result, notice) =>
-      setRefusal(
-        result !== null && !result.ok
-          ? (notice ?? componentNotice(result, messages) ?? result.code)
-          : null,
-      ),
+    refused === null ? null : textOf(refused),
+    (result, fromMenu = false) =>
+      setRefused(result === null || result.ok ? null : { result, fromMenu }),
   ];
 }
 
@@ -209,14 +207,14 @@ function NameInput({
 }
 
 /** V146-L1, L2: the tooltips of the icon buttons, by test ID. */
-const TOOLTIPS: Readonly<Record<string, string>> = {
-  'add-page': 'Add page',
-  'duplicate-page': 'Duplicate page',
-  'remove-page': 'Remove page',
-  'reorder-forward': 'Bring forward',
-  'reorder-backward': 'Send backward',
-  'reorder-front': 'Bring to front',
-  'reorder-back': 'Send to back',
+const TOOLTIPS: Readonly<Record<string, MessageKey>> = {
+  'add-page': 'pages.addTitle',
+  'duplicate-page': 'pages.duplicateTitle',
+  'remove-page': 'pages.removeTitle',
+  'reorder-forward': 'menu.forward',
+  'reorder-backward': 'menu.backward',
+  'reorder-front': 'menu.front',
+  'reorder-back': 'menu.back',
 };
 
 /** One icon button per action, named by its label (V146-L1, L2). */
@@ -227,13 +225,14 @@ function Actions({
   buttons: readonly ActionButton[];
   onRun: (button: ActionButton, event: MouseEvent) => void;
 }>) {
+  const t = useMessages();
   return buttons.map((button) => (
     <button
       key={button.testId}
       type="button"
       data-testid={button.testId}
       aria-label={button.label}
-      title={TOOLTIPS[button.testId]}
+      title={t(TOOLTIPS[button.testId]!)}
       disabled={button.disabled}
       onClick={(event) => onRun(button, event)}
     >
@@ -258,6 +257,8 @@ export function PageList() {
   const pages = usePages();
   const active = useActivePage();
   const [refusal, show] = useRefusal();
+  const t = useMessages();
+  const messages = useMessageTable();
   const rename = useRename(
     (id, value) => {
       const page = pages.find((entry) => entry.id === id);
@@ -286,13 +287,13 @@ export function PageList() {
     },
   });
   return (
-    <div role="group" aria-label="pages" style={PAGES}>
+    <div role="group" aria-label={t('pages.list')} style={PAGES}>
       <nav ref={nav} data-testid="pages" style={ROW}>
         {pageButtons(pages, active).map((button, index) =>
           draft !== null && draft.id === button.id ? (
             <NameInput
               key={button.testId}
-              label="page name"
+              label={t('pages.name')}
               draft={draft}
               onChange={rename.change}
               onCommit={rename.commit}
@@ -334,7 +335,7 @@ export function PageList() {
         )}
       </nav>
       <Actions
-        buttons={pageActions(pages, active)}
+        buttons={pageActions(pages, active, messages)}
         onRun={(button, event) => {
           // A press on an action starts or continues a series of its own (V97-D3).
           fresh.current = false;
@@ -412,6 +413,7 @@ const LayerRowItem = memo(function LayerRowItem({
   actions,
 }: RowProps) {
   countRender('layer-row');
+  const t = useMessages();
   const placed =
     height === null
       ? null
@@ -444,7 +446,7 @@ const LayerRowItem = memo(function LayerRowItem({
           type="button"
           data-testid={`layer-toggle-${row.id}`}
           aria-expanded={row.expanded}
-          aria-label={row.expanded ? 'collapse' : 'expand'}
+          aria-label={t(row.expanded ? 'layers.collapse' : 'layers.expand')}
           onClick={() => actions.toggle(row.id)}
         >
           {row.expanded ? '▾' : '▸'}
@@ -453,7 +455,7 @@ const LayerRowItem = memo(function LayerRowItem({
       {draft !== null ? (
         <NameInput
           key={draft.opening}
-          label="layer name"
+          label={t('layers.name')}
           draft={draft}
           onChange={actions.renameChange}
           onCommit={actions.renameCommit}
@@ -471,7 +473,11 @@ const LayerRowItem = memo(function LayerRowItem({
         </button>
       )}
       {row.image ? (
-        <span data-testid={`layer-image-${row.id}`} title="Image fill" aria-label="image fill">
+        <span
+          data-testid={`layer-image-${row.id}`}
+          title={t('layers.imageFillTitle')}
+          aria-label={t('layers.imageFill')}
+        >
           <Icon name="image" />
         </span>
       ) : null}
@@ -492,8 +498,8 @@ const LayerRowItem = memo(function LayerRowItem({
         data-layer-flag=""
         data-active={row.locked}
         aria-pressed={row.locked}
-        aria-label={row.locked ? 'unlock' : 'lock'}
-        title={row.locked ? 'Unlock' : 'Lock'}
+        aria-label={t(row.locked ? 'layers.unlock' : 'layers.lock')}
+        title={t(row.locked ? 'menu.unlock' : 'menu.lock')}
         onClick={() => actions.toggleLocked(row)}
       >
         <Icon name={row.locked ? 'lock' : 'unlock'} />
@@ -503,8 +509,8 @@ const LayerRowItem = memo(function LayerRowItem({
         data-testid={`layer-visible-${row.id}`}
         data-layer-flag=""
         data-active={!row.visible}
-        aria-label={row.visible ? 'hide' : 'show'}
-        title={row.visible ? 'Hide' : 'Show'}
+        aria-label={t(row.visible ? 'layers.hide' : 'layers.show')}
+        title={t(row.visible ? 'menu.hide' : 'menu.show')}
         onClick={() => actions.toggleVisible(row)}
       >
         <Icon name={row.visible ? 'eye' : 'eye-off'} />
@@ -532,16 +538,22 @@ function LayerRowMenu({
   onClose: () => void;
   onDone: (renamed: boolean) => void;
   onRename: (id: string) => void;
-  report: (result: CommandResult | null, notice: string | null) => void;
+  report: (result: CommandResult | null, fromMenu: boolean) => void;
 }>) {
   const editor = useEditor();
   const execute = useEditorCommands();
   const snapshot = useEditorSelector((value) => value);
+  const t = useMessages();
+  const messages = useMessageTable();
   const renamed = useRef(false);
-  const groups = layerMenuItems(snapshot, (id) => {
-    renamed.current = true;
-    onRename(id);
-  });
+  const groups = layerMenuItems(
+    snapshot,
+    (id) => {
+      renamed.current = true;
+      onRename(id);
+    },
+    messages,
+  );
   // Stable while the menu is open: the view listens for outside presses with it.
   const latest = useRef({ onClose, onDone });
   useLayoutEffect(() => {
@@ -556,7 +568,6 @@ function LayerRowMenu({
   useEffect(() => {
     if (empty) latest.current.onClose();
   }, [empty]);
-  const messages = useMessageTable();
   const pick = (entry: ContextMenuItem) => {
     onClose();
     // Whether the row still had the focus when the command ran: only of use to "Paste to replace",
@@ -576,14 +587,14 @@ function LayerRowMenu({
     onDone(renamed.current);
     void running.then((result) => {
       if (onRow) onDone(false);
-      if (!renamed.current) report(result, refusalText(result, messages));
+      if (!renamed.current) report(result, true);
     });
   };
   return (
     <ContextMenuView
       at={at}
       fixed
-      label="layer"
+      label={t('menu.layer')}
       testId="layer-context-menu"
       groups={groups}
       onClose={close}
@@ -646,6 +657,8 @@ export function LayerTree({
   const selection = useSelection();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const [refusal, show] = useRefusal();
+  const t = useMessages();
+  const messages = useMessageTable();
   const [cache] = useState(createLayerRowCache);
   // V96-S2: the search text (React state, as the expansions) and its query; '' shows the tree.
   const [text, setText] = useState('');
@@ -653,9 +666,9 @@ export function LayerTree({
   const rows = useMemo(
     () =>
       query === ''
-        ? layerRows(document, active, expanded, selection, cache)
-        : searchLayerRows(document, active, query, selection, cache),
-    [document, active, expanded, selection, cache, query],
+        ? layerRows(document, active, expanded, selection, cache, messages)
+        : searchLayerRows(document, active, query, selection, cache, messages),
+    [document, active, expanded, selection, cache, query, messages],
   );
   const rename = useRename(
     (id, value) => {
@@ -848,13 +861,13 @@ export function LayerTree({
 
   return (
     <section
-      aria-label="layers"
+      aria-label={t('layers.panel')}
       data-testid="layers"
       style={{ display: 'flex', flexDirection: 'column', height, boxSizing: 'border-box' }}
     >
-      <div role="toolbar" aria-label="arrange" className="vs-arrange" style={ROW}>
+      <div role="toolbar" aria-label={t('layers.arrange')} className="vs-arrange" style={ROW}>
         <Actions
-          buttons={reorderActions(selection)}
+          buttons={reorderActions(selection, messages)}
           onRun={(button) => show(runAction(execute, button))}
         />
       </div>
@@ -864,8 +877,8 @@ export function LayerTree({
             ref={searchField}
             type="text"
             data-testid="layer-search"
-            aria-label="Search layers"
-            placeholder="Search layers"
+            aria-label={t('layers.search')}
+            placeholder={t('layers.search')}
             autoComplete="off"
             spellCheck={false}
             value={text}
@@ -882,8 +895,8 @@ export function LayerTree({
             <button
               type="button"
               data-testid="layer-search-clear"
-              aria-label="Clear search"
-              title="Clear search"
+              aria-label={t('layers.clearSearch')}
+              title={t('layers.clearSearch')}
               onClick={() => {
                 changeSearch('');
                 searchField.current?.focus();
@@ -896,7 +909,11 @@ export function LayerTree({
       ) : null}
       {query === '' ? null : (
         <output role="status" data-testid="layer-search-count">
-          {rows.length === 0 ? 'No layers found' : `${rows.length} found`}
+          {rows.length === 0
+            ? t('layers.foundNone')
+            : t(rows.length === 1 ? 'layers.found.one' : 'layers.found.other', {
+                count: rows.length,
+              })}
         </output>
       )}
       {refusal === null ? null : (
@@ -906,7 +923,7 @@ export function LayerTree({
       )}
       <div ref={list} data-testid="layer-list-viewport" style={LIST} onScroll={onScroll}>
         <ul
-          aria-label="layer list"
+          aria-label={t('layers.list')}
           style={
             rowHeight === null
               ? LIST_ROWS
@@ -934,7 +951,7 @@ export function LayerTree({
                 height={rowHeight}
                 draft={draft !== null && draft.id === row.id ? draft : null}
                 dragging={drag !== null && insideAny(document, drag.moved, row.id)}
-                sign={booleanSign(editor.booleanState(row.id))}
+                sign={booleanSign(editor.booleanState(row.id), messages)}
                 dropInside={drop !== null && drop.kind === 'inside' && drop.parent === row.id}
                 actions={actions}
               />

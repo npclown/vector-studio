@@ -1,5 +1,6 @@
 import type { Command, DocumentV8, KeyBinding } from '@vector-studio/react';
 import { shortcutFor } from './editor-toolbar-model.js';
+import { EN_MESSAGES, type Messages } from './messages.js';
 
 // V-53 contract, section 4: the flip actions of the property panel and the context menu.
 
@@ -15,10 +16,11 @@ export type FlipAction = Readonly<{
 export function flipActions(
   selection: readonly string[],
   keymap: readonly KeyBinding[],
+  messages: Messages = EN_MESSAGES,
 ): readonly FlipAction[] {
   return (['horizontal', 'vertical'] as const).map((axis) => ({
     id: `flip-${axis}`,
-    label: `Flip ${axis}`,
+    label: messages[axis === 'horizontal' ? 'menu.flipHorizontal' : 'menu.flipVertical'],
     shortcut: shortcutFor(keymap, 'flip', { axis }),
     command: { type: 'flipNodes', ids: selection, axis },
   }));
