@@ -20,7 +20,7 @@ import {
   SCENE_TEXT_UNDERLINE_OFFSET,
   SCENE_TEXT_UNDERLINE_THICKNESS,
 } from '@vector-studio/contracts';
-import type { DocumentV8, Frame, ImageAsset } from '@vector-studio/model';
+import type { DocumentV8, Frame, ImageAsset, TextNodeV8 } from '@vector-studio/model';
 import { BooleanResults } from './boolean-result.js';
 import type { ExpansionCache } from './expansion.js';
 import {
@@ -42,9 +42,12 @@ import { apply, boundsOfPoints, invertRigid, multiply } from './geometry.js';
 import {
   clampedRadii,
   ellipseOutline,
+  projectedTexts,
   projectPage,
+  textRuns,
   rectangleOutline,
   type CustomProjection,
+  type ProjectionMemo,
 } from './projector.js';
 import {
   angularSectors,
@@ -172,6 +175,17 @@ function exportNode(node: RenderNodeSnapshot, transform: SceneAffine): ExportNod
   return null;
 }
 
+/** V161-K7: the `links` of a text whose shown node is `text`; nothing when no run has a link. */
+function textLinks(
+  text: TextNodeV8 | undefined,
+  layout: TextLayouter | undefined,
+): Readonly<{ links?: readonly (string | null)[] }> {
+  if (text === undefined || layout === undefined) return {};
+  if (text.runs.every(({ link }) => link === undefined)) return {};
+  const { sources } = textRuns(text, layout(text));
+  return { links: sources.map((run) => (run === null ? null : (text.runs[run]!.link ?? null))) };
+}
+
 /** Whether a container draws as a layer, inside which a background blur does not draw (V45-S2). */
 function isLayer(node: RenderNodeSnapshot): boolean {
   return (
@@ -193,12 +207,13 @@ export function buildExportScene(
   const tree = documentTree(document);
   const page = tree.page(pageId);
   if (page === undefined) return null;
+  const memo: ProjectionMemo = new Map();
   const projection = projectPage(
     document,
     pageId,
     source.custom,
     new Set(),
-    undefined,
+    memo,
     source.expansions,
     undefined,
     source.layout,
@@ -230,6 +245,7 @@ export function buildExportScene(
     .sort((a, b) => order.get(a)! - order.get(b)!);
   if (roots.length === 0) return null;
 
+  const texts = projectedTexts(memo);
   const nodes = new Map<string, ExportNode>();
   // A mask source is kept whatever its visibility (P4-Q3): it is never painted, only clips.
   const add = (id: string, transform: SceneAffine, nested = false, maskSource = false): void => {
@@ -237,6 +253,7 @@ export function buildExportScene(
     if (snapshot === undefined || (!snapshot.visible && !maskSource) || nodes.has(id)) return;
     let node = exportNode(snapshot, transform);
     if (node === null) return;
+    if (node.kind === 'text') node = { ...node, ...textLinks(texts.get(id), source.layout) };
     if (nested && node.effects !== undefined) {
       // V45-S2: the canvas draws a background blur over the main pass only.
       node = { ...node, effects: node.effects.filter(({ kind }) => kind !== 'backgroundBlur') };
@@ -829,7 +846,7 @@ class SvgWriter {
     return `<path d="${d}" fill="none"${drawn}${cut}/>`;
   }
 
-  private text({ id, runs }: Extract<ExportNode, { kind: 'text' }>): string {
+  private text({ id, runs, links }: Extract<ExportNode, { kind: 'text' }>): string {
     // V85-E4: the runs and bars of one composed gradient share its element.
     const fills = new Map<ScenePaint, string>();
     const fillOf = (paint: ScenePaint) => {
@@ -841,7 +858,7 @@ class SvgWriter {
       return fill;
     };
     return runs
-      .map((run) => {
+      .map((run, index) => {
         const spans = run.clusters
           .map(
             (cluster) =>
@@ -859,7 +876,12 @@ class SvgWriter {
             ? ''
             : `<rect x="${svgNumber(bar.x)}" y="${svgNumber(bar.y)}" width="${svgNumber(bar.width)}" height="${svgNumber(bar.height)}"${fill}/>`;
         };
-        return `${rect('underline')}<text font-family="${escapeXml(run.fontList)}" font-size="${svgNumber(run.size)}"${face}${fill}>${spans}</text>${rect('strikethrough')}`;
+        const drawn = `${rect('underline')}<text font-family="${escapeXml(run.fontList)}" font-size="${svgNumber(run.size)}"${face}${fill}>${spans}</text>${rect('strikethrough')}`;
+        // V161-K7.
+        const link = links?.[index] ?? null;
+        return link === null
+          ? drawn
+          : `<a href="${escapeXml(link)}" target="_blank" rel="noopener noreferrer">${drawn}</a>`;
       })
       .join('');
   }

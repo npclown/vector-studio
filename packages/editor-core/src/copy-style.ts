@@ -31,6 +31,7 @@ import {
   type Stroke,
   type SymbolNodeV8,
   type TextNodeV8,
+  type TextRun,
   type TextRunStyle,
   cornerRadiiOf,
   takesCorners,
@@ -108,6 +109,11 @@ const flipped = (paint: Paint, flip: ContentFlip): Paint =>
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+function withoutLink({ link: _link, ...run }: TextRun): TextRun {
+  void _link;
+  return run;
+}
+
 /** The style of `node` in `document` (V54-S1, S5 to S7), frozen. */
 export function copiedStyle(document: DocumentV8, node: NodeV8): CopiedStyle {
   // V138-B-X2: the component as the instance shows its root.
@@ -156,7 +162,8 @@ export function copiedStyle(document: DocumentV8, node: NodeV8): CopiedStyle {
     ...(node.type === 'text'
       ? {
           text: {
-            run: { ...textStyleOf(run!), color: color! },
+            // V161-K5: a style carries no link.
+            run: textStyleOf({ ...withoutLink(run!), color: color! }),
             align: node.align,
             letterSpacing: node.letterSpacing,
             lineHeight: node.lineHeight,

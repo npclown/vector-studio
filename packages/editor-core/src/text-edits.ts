@@ -1,5 +1,6 @@
 import {
   isTextCase,
+  isTextLink,
   isTextWeight,
   TEXT_FLAGS,
   validateNode,
@@ -7,7 +8,6 @@ import {
   type TextNodeV8,
   type TextListLevel,
   type TextParagraph,
-  type TextRunStyle,
 } from '@vector-studio/model';
 import { layoutSizingOf } from './auto-layout.js';
 import { Draft, fail, withSizing, type Failure } from './draft.js';
@@ -25,7 +25,7 @@ import {
   nodeText,
 } from './text.js';
 import { nodePath } from './tree.js';
-import type { DocumentCommand } from './types.js';
+import type { DocumentCommand, TextStylePatch } from './types.js';
 
 // The text commands of the MVP M6a contract, section 6.1, except `createText`, which creation
 // owns (`edits.ts`). Checks run in the section 6.1 order: the command's shape
@@ -37,7 +37,15 @@ import type { DocumentCommand } from './types.js';
 type Finish = (draft: Draft) => DocumentV8 | Failure;
 type TextCommand<T extends DocumentCommand['type']> = Extract<DocumentCommand, { type: T }>;
 
-const STYLE_KEYS: readonly string[] = ['family', 'size', 'color', 'weight', ...TEXT_FLAGS, 'case'];
+const STYLE_KEYS: readonly string[] = [
+  'family',
+  'size',
+  'color',
+  'weight',
+  ...TEXT_FLAGS,
+  'case',
+  'link',
+];
 const PROP_KEYS = [
   'sizing',
   'align',
@@ -97,8 +105,30 @@ function isFailure(value: object): value is Failure {
   return 'ok' in value;
 }
 
+const BAD_LINK = fail('editor.invalid-command', '/style/link');
+
+/**
+ * V161-K3: the failure of a command whose `runs`, not yet checked, hold a link that is no address,
+ * or null.
+ */
+export function runLinkFailure(runs: unknown): Failure | null {
+  if (!Array.isArray(runs)) return null;
+  const index = (runs as readonly unknown[]).findIndex(
+    (run) =>
+      typeof run === 'object' &&
+      run !== null &&
+      Object.hasOwn(run, 'link') &&
+      !isTextLink((run as { link: unknown }).link),
+  );
+  return index < 0 ? null : fail('editor.invalid-command', `/runs/${index}/link`);
+}
+
+/** V161-K3: whether `style` gives a link to a text without characters. */
+const linksNothing = (node: TextNodeV8, style: TextStylePatch): boolean =>
+  typeof style.link === 'string' && nodeText(node.runs) === '';
+
 /** The given fields of a partial run style: a non-empty object of known keys (section 6.1). */
-function givenStyle(style: unknown): Partial<TextRunStyle> | Failure {
+function givenStyle(style: unknown): TextStylePatch | Failure {
   if (typeof style !== 'object' || style === null || Array.isArray(style)) {
     return fail('editor.invalid-command', '/style');
   }
@@ -118,13 +148,15 @@ function givenStyle(style: unknown): Partial<TextRunStyle> | Failure {
     if (key === 'case' && !isTextCase(value)) {
       return fail('editor.invalid-command', '/style/case');
     }
+    // V161-K3.
+    if (key === 'link' && value !== null && !isTextLink(value)) return BAD_LINK;
   }
   // A plain copy; the model's rules judge the other values.
   return Object.fromEntries(keys.map((key) => [key, (style as Record<string, unknown>)[key]]));
 }
 
 /** The authored size floor (M6a-Q19), after the model's rules. */
-function sizeFloorFailure(style: Partial<TextRunStyle>): Failure | null {
+function sizeFloorFailure(style: TextStylePatch): Failure | null {
   return style.size !== undefined && style.size < MIN_AUTHORED_TEXT_SIZE
     ? fail('editor.invalid-command', '/style/size')
     : null;
@@ -150,7 +182,10 @@ export function setText(
   if (range !== null) return range;
   if (text.length === 0 && style !== undefined) {
     // V49-E1: checked against the node, and otherwise ignored.
-    const probe = validated({ ...node, runs: [{ ...node.runs[0]!, ...over }] });
+    if (linksNothing(node, over)) return BAD_LINK;
+    const { link: _link, ...fields } = over;
+    void _link;
+    const probe = validated({ ...node, runs: [{ ...node.runs[0]!, ...fields }] });
     if (isFailure(probe)) return probe;
   }
   const next = validated({
@@ -190,6 +225,7 @@ export function setTextStyle(
   if (start === end && nodeText(node.runs).length > 0) {
     return fail('editor.invalid-text-range', '/end');
   }
+  if (linksNothing(node, given)) return BAD_LINK;
   const next = validated({
     ...node,
     runs: restyleText(node.runs, start, end, given),

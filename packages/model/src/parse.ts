@@ -26,11 +26,13 @@ import {
 } from './bindings.js';
 import {
   isTextCase,
+  isTextLink,
   isTextWeight,
   MAX_PARAGRAPH_SPACING,
   MAX_TEXT_LINES,
   paragraphCount,
   paragraphsField,
+  linkField,
   sameTextStyle,
   TEXT_FLAGS,
   textTraitsOf,
@@ -1490,14 +1492,14 @@ function readFamily(value: unknown, path: Path): string {
 }
 
 /**
- * `styles`: whether the schema reads V-49's and V-70's optional keys (V49-S3) and a gradient as the
- * colour (V85-S1, S2); a default is dropped. `bold`, which `weight` replaced before any release,
- * still reads (V70-S2).
+ * `styles`: whether the schema reads the optional keys of V-49, V-70, V-115 and V-161 (V49-S3) and
+ * a gradient as the colour (V85-S1, S2); a default is dropped. `bold`, which `weight` replaced
+ * before any release, still reads (V70-S2).
  */
 function readRun(value: unknown, path: Path, styles: boolean): TextRun {
   const present =
     styles && isPlainObject(value)
-      ? ['weight', 'bold', ...TEXT_FLAGS, 'case'].filter((key) => Object.hasOwn(value, key))
+      ? ['weight', 'bold', ...TEXT_FLAGS, 'case', 'link'].filter((key) => Object.hasOwn(value, key))
       : [];
   const record = readRecord(value, ['text', 'family', 'size', 'color', ...present], path);
   const text = readString(record.text, [...path, 'text']);
@@ -1507,6 +1509,7 @@ function readRun(value: unknown, path: Path, styles: boolean): TextRun {
   const gradient = styles && isPlainObject(record.color) && Object.hasOwn(record.color, 'kind');
   const color = (gradient ? readPaint : readColor)(record.color, [...path, 'color']);
   const traits: Record<string, unknown> = {};
+  let link: string | undefined;
   for (const key of present) {
     if (key === 'weight') {
       if (!isTextWeight(record.weight)) invalid([...path, 'weight']);
@@ -1519,11 +1522,16 @@ function readRun(value: unknown, path: Path, styles: boolean): TextRun {
       // V115-S1.
       if (!isTextCase(record.case)) invalid([...path, 'case']);
       traits.case = record.case;
+    } else if (key === 'link') {
+      // V161-K1. Read once, so that what is checked is what is stored, whatever the object does.
+      const { link: value } = record;
+      if (!isTextLink(value)) invalid([...path, 'link']);
+      link = value;
     } else {
       traits[key] = readBoolean(record[key], [...path, key]);
     }
   }
-  return { text, family, size, color, ...textTraitsOf(traits) };
+  return { text, family, size, color, ...textTraitsOf(traits), ...linkField(link) };
 }
 
 const VERTICAL_ALIGNS = ['top', 'middle', 'bottom'] as const;
@@ -1604,6 +1612,7 @@ function readRuns(value: unknown, path: Path, styles: boolean): TextRun[] {
   });
   runs.forEach((run, index) => {
     if (run.text.length === 0 && runs.length > 1) invalid([...path, index]);
+    if (run.text.length === 0 && run.link !== undefined) invalid([...path, index, 'link']);
     if (index > 0 && sameTextStyle(runs[index - 1]!, run)) invalid([...path, index]);
   });
   return runs;

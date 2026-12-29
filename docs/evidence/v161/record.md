@@ -38,3 +38,45 @@ At 48dfbbc4, 23:20:12 to 23:29:21 KST, on a fresh clone, as reported by the main
 V161-A04 compared both the canvas and the exported picture in these runs. Its loop passes over a missing picture, but `canvasPixels` (`tests/support/text-style-page.ts`) gives none only in the headless project named `smoke`; in the projects `chrome` and `edge` a canvas that cannot be read throws, and the export always gives a picture or throws.
 
 NOT RUN, owed on the unlocked PC, since they use the system clipboard: "M6b-A13: real keys follow rules 1 to 6, Tab keeps focus, the clipboard chords run", "M6b-A13: a DOM paste of text/plain with HTML reads the plain text, in and outside edit mode" and "V160-A6 the canvas menu, a layer row and the search copy layers as CSS". Also owed: the user's hand check.
+
+## U2 (links), cloud, 2026-12-30 KST
+
+Linux container, no GPU, Node 24.22.1, on main 74dde1c3. Browser suites ran headless in the pinned Chromium.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/unit/v161-main-texts.test.ts`, fixture unchanged | A01 | passed: 40 texts without a link give the bytes, port requests, layouts and SVG of main 1addbae5 |
+| `tests/unit/v161-links.test.ts` | A02, A06, A14, A15, K1, K6, K7 | 28 passed; the address rule against 7 valid and 51 other values, in the reader, in an instance override and in the four commands |
+| `pnpm test:v161-text`, headless project | A07 | 5 passed (and A04, 1 passed) |
+| The same specs on SwiftShader, which draws the canvas (temporary config, not committed) | A04, A07 | 6 passed; the picture below |
+| `pnpm test:m8-next-host` (its Tab walk now has the Link field), `test:m6b-next-host`, `test:v70-text-formatting`, `test:v115-text-case-spacing`, `test:v152-spacing-units`, `test:v160-copy-as-css`, headless | A16 | 18, 19, 6, 4, 6 and 5 passed |
+| `pnpm run test:unit` (`vitest run`) | A16 | 12,373 passed, 20 skipped, 0 failed |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A16 | passed |
+
+![The Link field of the Text section: left, a linked text with its Open link; right, the sentence under a refused text](u2-link-field.png)
+
+The field shows "mixed" in lower case for characters with different links, the word every panel field uses; K6 writes "Mixed". `svgToFragment` reads the words of our own exported links, and of other files' `<a>`, and drops the address (section 7).
+
+NOT RUN: headed Chrome and Edge, and following a link from "Open" (the spec reads its attributes; the user's hand check opens one).
+
+Independent code review at 55c2e0ef: READY WITH FOLLOW-UPS, applied (contract, section 12). After the fixes: `tests/unit` files of V-161, V-152, V-92, V-146, V-122 (nested), V-49, V-70, V-115, M8 and M6a, 1,260 passed; `test:v161-text` 6 and `test:v152-spacing-units` 6 passed; `lint`, `format:check`, `typecheck`, `build` passed. The whole unit suite then ran in CI only.
+
+## U2 (links), main PC, headed Chrome and Edge, 2026-12-30 KST
+
+At fd9cbf25, 00:29:33 to 00:38:46 KST, on a fresh clone with a frozen install and `pnpm build`, as reported by the main PC's session: 122 passed, 0 failed, first attempt. Differences from the commit: port 4196 instead of 4194 (m6b keeps 4189), `--trace off`, `M8_N3_BASELINE` set, `--grep-invert` for the clipboard tests below.
+
+| Check | Chrome / Edge |
+| --- | --- |
+| `pnpm test:v161-text` | 6 / 6 |
+| `pnpm test:m6b-next-host` | 17 / 17 |
+| `pnpm test:m8-next-host` | 18 / 18 |
+| `pnpm test:v70-text-formatting` | 6 / 6 |
+| `pnpm test:v115-text-case-spacing` | 4 / 4 |
+| `pnpm test:v152-spacing-units` | 6 / 6 |
+| `pnpm test:v160-copy-as-css` | 4 / 4 |
+
+In the pictures of a refused text the panel's right edge is cut by about a scrollbar's width. That is the picture, not the page: measured with visible scrollbars in headless Chromium, the panel has no overflow and the field and "Open" keep their places when the sentence appears.
+
+NOT RUN, owed on the unlocked PC, since they use the system clipboard: the same two M6b-A13 tests and V160-A6 as for U1. Also owed: the user's hand check.
+
+The run was at fd9cbf25. The branch then joined main 72a367ff (V-162 T1) at 23df929c, where the only product line of U2 that changed is the colour of the sentence under a refused link (`#b00` to `var(--vs-danger, #c4302b)`), so the coordinator took the run as covering it. In headless Chromium at 23df929c `test:v162-theme` 25 and `test:v161-text` 6 passed. NOT RUN: `test:v162-theme` on Windows with the Link row; it runs with V-162 T2.

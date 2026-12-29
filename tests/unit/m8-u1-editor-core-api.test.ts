@@ -43,9 +43,9 @@ describe('M8-A01 editor-core re-exports its model and contracts reach', () => {
   const reached = reach.names.filter((name) => name.owner === MODEL || name.owner === CONTRACTS);
   const reachedTypes = reached.filter((name) => name.viaType);
   const typeofOnly = reached.filter((name) => !name.viaType);
-  // V-122 (V122-U6) and V-138 (A-S2): the override keys and the value of a variable are the only
-  // values among them, pinned below.
-  const keys = ['overridePath', 'resolvedVariableValue', 'splitOverridePath'];
+  // V-122 (V122-U6), V-138 (A-S2) and V-161 (K1): the override keys, the value of a variable and
+  // the check of a link are the only values among them, pinned below.
+  const keys = ['isTextLink', 'overridePath', 'resolvedVariableValue', 'splitOverridePath'];
   const reExports = reach.exports.filter(
     (entry) => (entry.owner === MODEL || entry.owner === CONTRACTS) && !keys.includes(entry.name),
   );
@@ -126,6 +126,8 @@ describe('M8-A01 editor-core re-exports its model and contracts reach', () => {
       'extensionCommand',
       // V-33 (SVG import contract, section 2).
       'isSvgText',
+      // V-161 (text links, K1).
+      'isTextLink',
       'joinedDashes',
       'layoutGridLines',
       // V-122 (nested instances, V122-U6): the keys the override commands take.

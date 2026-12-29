@@ -4,6 +4,7 @@ import {
   sameTextStyle,
   textStyleKeyOn,
   textStyleOf,
+  withRunText,
   type ContentFlip,
   type Frame,
   type TextParagraph,
@@ -27,6 +28,7 @@ import {
   type Placed,
   verticalShift,
 } from './text-lists.js';
+import type { TextStylePatch } from './types.js';
 import { probeNow, type RelayoutSplit } from './text-probe.js';
 
 // Text layout in the editor (MVP M6a contract, sections 5 and 6.2): the request built from a
@@ -558,6 +560,19 @@ export function scaledSpacing<T extends Pick<TextNodeV8, 'paragraphSpacing'>>(
 
 type Style = TextRunStyle;
 
+/** `run` with the fields of `patch`, whose `link` of null removes the run's (V161-K3). */
+function patched(run: TextRun, patch: TextStylePatch): TextRun {
+  const { link, ...fields } = patch;
+  const { link: held, ...rest } = run;
+  const next = link === undefined ? held : link;
+  return { ...rest, ...fields, ...(next == null ? {} : { link: next }) };
+}
+
+/** The link of the character at `offset`, or undefined past the end. */
+function linkAt(runs: readonly TextRun[], offset: number): string | undefined {
+  return sliceRuns(runs, offset, offset + 1)[0]?.link;
+}
+
 export function textLength(runs: readonly TextRun[]): number {
   return runs.reduce((total, run) => total + run.text.length, 0);
 }
@@ -610,7 +625,7 @@ function sliceRuns(runs: readonly TextRun[], start: number, end: number): TextRu
 
 /**
  * Canonical runs (M6a-S2): empty runs dropped and adjacent runs of equal style merged; with no
- * text left, one empty run in `fallback`.
+ * text left, one empty run in `fallback`, without its link (V161-K3).
  */
 export function canonicalRuns(runs: readonly TextRun[], fallback: Style): TextRun[] {
   const out: TextRun[] = [];
@@ -623,24 +638,27 @@ export function canonicalRuns(runs: readonly TextRun[], fallback: Style): TextRu
       out.push(run);
     }
   }
-  return out.length === 0 ? [{ text: '', ...fallback }] : out;
+  return out.length === 0 ? [withRunText({ text: '', ...fallback }, '')] : out;
 }
 
 /**
  * `setText`: `[start, end)` replaced with `text` in the style of the character before `start`,
- * with `over` applied to the inserted text only (V49-E1).
+ * with `over` applied to the inserted text only (V49-E1). It takes a link only between two
+ * characters that hold the same one (V161-K4).
  */
 export function replaceText(
   runs: readonly TextRun[],
   start: number,
   end: number,
   text: string,
-  over: Partial<Style> = {},
+  over: TextStylePatch = {},
 ): TextRun[] {
   const style = styleBefore(runs, start);
   const length = textLength(runs);
+  const inside = start > 0 && linkAt(runs, start - 1) === linkAt(runs, end);
+  const inserted = patched({ text, ...style }, { ...(inside ? {} : { link: null }), ...over });
   return canonicalRuns(
-    [...sliceRuns(runs, 0, start), { text, ...style, ...over }, ...sliceRuns(runs, end, length)],
+    [...sliceRuns(runs, 0, start), inserted, ...sliceRuns(runs, end, length)],
     style,
   );
 }
@@ -672,14 +690,11 @@ export function restyleText(
   runs: readonly TextRun[],
   start: number,
   end: number,
-  style: Partial<Style>,
+  style: TextStylePatch,
 ): TextRun[] {
-  if (textLength(runs) === 0) {
-    const run = { ...runs[0]!, ...style };
-    return [run];
-  }
+  if (textLength(runs) === 0) return [patched(runs[0]!, style)];
   const length = textLength(runs);
-  const middle = sliceRuns(runs, start, end).map((run) => ({ ...run, ...style }));
+  const middle = sliceRuns(runs, start, end).map((run) => patched(run, style));
   return canonicalRuns(
     [...sliceRuns(runs, 0, start), ...middle, ...sliceRuns(runs, end, length)],
     textStyleOf(runs[0]!),

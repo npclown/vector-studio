@@ -63,14 +63,49 @@ export function textTraitsOf(value: TextTraits): TextTraits {
   };
 }
 
+/** The most UTF-16 units of a link. */
+const MAX_LINK_LENGTH = 2048;
+
+/**
+ * V161-K1: whether a run can hold `value` as its link: an `http://`, `https://` or `mailto:`
+ * address of at most 2,048 UTF-16 units with something after that start, and without a space, a C0
+ * control, U+007F, U+FFFE, U+FFFF or a lone surrogate.
+ */
+export function isTextLink(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length <= MAX_LINK_LENGTH &&
+    /^(?:https?:\/\/|mailto:)[^]/i.test(value) &&
+    // With the `u` flag a paired surrogate is one character, so \p{Cs} is a lone one.
+    !/[\0-\x20\x7f\ufffe\uffff\p{Cs}]/u.test(value)
+  );
+}
+
+/** The `link` key as a stored run holds it: absent for none (V161-K2). */
+export function linkField(link: string | undefined): Readonly<{ link?: string }> {
+  return link === undefined ? {} : { link };
+}
+
+/** V161-K1, K5: `run` with other words; without words it holds no link. */
+export function withRunText(run: TextRun, text: string): TextRun {
+  const { link, ...rest } = run;
+  return { ...rest, text, ...linkField(text === '' ? undefined : link) };
+}
+
 /** The style of `run`, without its text. */
 export function textStyleOf(run: TextRunStyle): TextRunStyle {
-  return { family: run.family, size: run.size, color: run.color, ...textTraitsOf(run) };
+  return {
+    family: run.family,
+    size: run.size,
+    color: run.color,
+    ...textTraitsOf(run),
+    ...linkField(run.link),
+  };
 }
 
 /**
  * Whether two runs have one style (V49-S2); an absent weight is 400, an absent flag `false` and an
- * absent case `none` (V115-S1).
+ * absent case `none` (V115-S1). Two links, or a link and none, differ (V161-K2).
  */
 export function sameTextStyle(a: TextRunStyle, b: TextRunStyle): boolean {
   return (
@@ -79,7 +114,8 @@ export function sameTextStyle(a: TextRunStyle, b: TextRunStyle): boolean {
     samePaint(a.color, b.color) &&
     (a.weight ?? 400) === (b.weight ?? 400) &&
     TEXT_FLAGS.every((flag) => (a[flag] === true) === (b[flag] === true)) &&
-    (a.case ?? 'none') === (b.case ?? 'none')
+    (a.case ?? 'none') === (b.case ?? 'none') &&
+    a.link === b.link
   );
 }
 
@@ -151,7 +187,7 @@ export function mapRuns(runs: readonly TextRun[], map: (run: TextRun) => TextRun
   return merged;
 }
 
-/** V81-E3: `runs` in `style`, keeping each one's text, colour, underline, strikethrough and case. */
+/** V81-E3: `runs` in `style`, keeping each one's text, colour, bars, case and link. */
 export function withRunTypography(runs: readonly TextRun[], style: RunTypography): TextRun[] {
   return mapRuns(runs, (run) => ({
     text: run.text,

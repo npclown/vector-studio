@@ -133,6 +133,14 @@ export function Captioned({
   );
 }
 
+/** A field's refusal takes the line under its row. */
+const REFUSAL_STYLE = {
+  order: 1,
+  flex: '1 0 100%',
+  margin: 0,
+  color: 'var(--vs-danger, #c4302b)',
+} as const;
+
 /** V-152: how a field with several units reads its text. */
 export type FieldReading = Readonly<{
   /** The document's value: a change of it, and not of the shown text, drops a typed text. */
@@ -162,8 +170,11 @@ export function TextField({
   number,
   testId,
   reading,
+  refusal,
 }: {
   label: string;
+  /** V161-K6: a sentence under the field for a refused text, or null for none. */
+  refusal?: (text: string) => string | null;
   /** The input's test ID. */
   testId?: string;
   /** V92-F1: the field holds a number: it takes calculations, and the arrow keys step it. */
@@ -220,13 +231,19 @@ export function TextField({
     setInvalid(false);
   }
   const send = () => {
-    if (draft === shown) {
+    // V161-K6: a mixed field that was typed in and emptied again is an empty commit.
+    const emptied = refusal !== undefined && value === null && typed === '';
+    if (draft === shown && !emptied) {
       setTyped(null);
       setInvalid(false);
       return;
     }
-    if (number === undefined || draft.trim() === '') setInvalid(!commit(draft));
-    else if (sendNumber(read(draft, number), reading?.foreign(draft))) reading?.accepted(draft);
+    if (number === undefined || draft.trim() === '') {
+      const ok = commit(draft);
+      setInvalid(!ok);
+      // A refusing field shows what was stored, also where that is what it showed before.
+      if (ok && refusal !== undefined) setTyped(null);
+    } else if (sendNumber(read(draft, number), reading?.foreign(draft))) reading?.accepted(draft);
   };
   // V-92: the shown value, which a percentage and a step start from.
   const current = shown.trim() === '' || !Number.isFinite(Number(shown)) ? null : Number(shown);
@@ -298,7 +315,7 @@ export function TextField({
       data-text-edit-focus={onLeaveTextEdit === undefined ? undefined : ''}
     />
   );
-  return (
+  const captioned = (
     <Captioned
       caption={caption}
       {...(width === undefined ? {} : { width })}
@@ -307,6 +324,16 @@ export function TextField({
     >
       {field}
     </Captioned>
+  );
+  const sentence = invalid ? (refusal?.(draft) ?? null) : null;
+  if (sentence === null) return captioned;
+  return (
+    <>
+      {captioned}
+      <p role="status" style={REFUSAL_STYLE}>
+        {sentence}
+      </p>
+    </>
   );
 }
 

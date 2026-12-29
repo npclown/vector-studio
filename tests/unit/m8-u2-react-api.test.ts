@@ -169,6 +169,8 @@ describe('M8-A02 react re-exports the editor-core types and few values (M8-T2, T
       'importSvgFiles',
       'isImageFile',
       'isSvgFile',
+      // V-161 (text links, K1).
+      'isTextLink',
       // V-122 (nested instances, V122-U6).
       'overridePath',
       'pickImageFiles',
@@ -202,6 +204,7 @@ describe('M8-A02 react re-exports the editor-core types and few values (M8-T2, T
     expect(values.filter((entry) => entry.owner !== REACT).map((entry) => entry.name)).toEqual([
       'extensionCommand',
       'imageAdjustCoefficients',
+      'isTextLink',
       'overridePath',
       'resolvedVariableValue',
       'shownArc',

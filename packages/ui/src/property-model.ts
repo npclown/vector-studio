@@ -1,3 +1,4 @@
+import { isTextLink } from '@vector-studio/react';
 import type {
   Arrow,
   Color,
@@ -18,7 +19,7 @@ import type {
   TextListKind,
   TextNodeV8,
   TextRun,
-  TextRunStyle,
+  TextStylePatch,
 } from '@vector-studio/react';
 import { EN_MESSAGES, type Messages } from './messages.js';
 import { outlineNotice } from './path-model.js';
@@ -508,6 +509,8 @@ export type RunStyle = Readonly<{
   strikethrough: Common<boolean>;
   /** V115-U1: the case of the covered runs, `none` for as typed. */
   case: Common<TextCase>;
+  /** V161-K6: the link of the covered runs, the empty text for none. */
+  link: Common<string>;
 }>;
 
 /**
@@ -546,7 +549,34 @@ export function textRunStyle(
     underline: flag('underline'),
     strikethrough: flag('strikethrough'),
     case: commonOf(runs, (run) => run.case ?? 'none'),
+    link: commonOf(runs, (run) => run.link ?? ''),
   };
+}
+
+/** V161-K6: what the Link field says of a text that is no address. */
+export const LINK_REFUSAL = 'Enter a web address or an email address.';
+
+/**
+ * V161-K6: the address that a text typed in the Link field stands for, or null for none. An address
+ * of one of the three kinds is taken as typed; any other scheme is refused, where `name:8080` is a
+ * host with a port and no scheme; the rest is an email address with an `@` in it, else a web one.
+ */
+export function typedLink(typed: string): string | null {
+  const text = typed.trim();
+  let link = text;
+  if (!/^(?:https?:\/\/|mailto:)/i.test(text)) {
+    if (text === '' || text.startsWith('/')) return null;
+    const scheme = /^([a-z][a-z0-9+-]*):(.*)$/is.exec(text);
+    if (
+      scheme !== null &&
+      (/^(?:tel|sms)$/i.test(scheme[1]!) || !/^\d{1,5}(?:$|[/?#])/.test(scheme[2]!))
+    ) {
+      return null;
+    }
+    const [before] = text.split(/[?#]/, 1) as [string];
+    link = `${before.includes('@') && !before.includes('/') ? 'mailto:' : 'https://'}${text}`;
+  }
+  return isTextLink(link) ? link : null;
 }
 
 /**
@@ -614,7 +644,7 @@ export const TEXT_WEIGHTS = Object.keys(TEXT_WEIGHT_NAMES) as (keyof typeof TEXT
 export function textStyleCommand(
   node: TextNodeV8,
   range: Readonly<{ start: number; end: number }>,
-  style: Readonly<Partial<TextRunStyle>>,
+  style: TextStylePatch,
 ): Command {
   return { type: 'setTextStyle', id: node.id, start: range.start, end: range.end, style };
 }

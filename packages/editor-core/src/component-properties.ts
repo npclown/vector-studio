@@ -1,5 +1,6 @@
 import {
   propertyRefFits,
+  withRunText,
   type ComponentProperty,
   type ComponentPropertyType,
   type NodeOverride,
@@ -99,7 +100,7 @@ export function boundFields(
   if (text === undefined && visible === undefined && symbol === undefined) return null;
   return {
     ...(typeof text === 'string' && node.type === 'text'
-      ? { text: { runs: [{ ...node.runs[0]!, text }] } }
+      ? { text: { runs: [withRunText(node.runs[0]!, text)] } }
       : {}),
     props: {
       ...(typeof visible === 'boolean' ? { visible } : {}),
