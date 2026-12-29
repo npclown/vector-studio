@@ -416,10 +416,12 @@ for (const { what, more, inside, least, type = 'rectangle' } of [
       const value = await edited.inputValue();
       await select('one');
       const steps = await depth(page);
-      await edited.fill('?');
+      // V161-K6 puts `https://` before a `?`, so the link needs another refused text.
+      const bad = name === 'Link' ? '/?' : '?';
+      await edited.fill(bad);
       await edited.press('Enter');
       await expect(edited, name).toHaveAttribute('aria-invalid', 'true');
-      await expect(edited, name).toHaveValue('?');
+      await expect(edited, name).toHaveValue(bad);
       expect(await depth(page), name).toBe(steps);
       refused.push(name);
       await select('two');

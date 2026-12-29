@@ -112,7 +112,7 @@ Linux container, no GPU, Node 24.24.0, headless Chromium of Playwright, no geome
 | --- | --- | --- |
 | Without a provider, for three documents, every page and every selection of none, one or two neighbouring layers: the flat and folded canvas and row menus, the command search entries, the rows of the layer list, and the markup of `LayerTree`, `PageList`, `ComponentList`, `CanvasContextMenu` and `PropertyPanel`: base against branch | A01 | 27 MB compared, byte for byte equal. A temporary test, removed |
 | `tests/unit/v162-words.test.ts` | A02 | 43 passed: the eight files are in the source list; the layer, page and component lists, the canvas menu and the menu models of both menus have no bare word, and the menus have the same items in both languages |
-| `pnpm exec vitest run` | A01 | 12,460 passed, 20 skipped, 1 failed: `p3-b0r-identity`, run on Node 22 by mistake; it passes on Node 24. No existing test file changed but `v162-words.test.ts` |
+| `pnpm exec vitest run` | A01 | 12,460 passed, 20 skipped, 1 failed: `p3-b0r-identity`, run on Node 22 by mistake; it passes on Node 24. After the merge with main 36fccc14 (V-161 U3), on Node 24: 12,485 passed, 20 skipped, 0 failed. No existing test file changed but `v162-words.test.ts` |
 | `tests/v162-theme/words.spec.ts` | V162-L2 | 4 passed: the lists, an open menu with its submenu, the number found and the four refusal lines change with the language while mounted |
 | `pnpm test:v162-theme`, the colours | A01 | 24 passed, 1 failed (the WebGPU guide), as on main in this container (L1) |
 | Next-host suites v37, v46, v48, v54, v55, v58, v96, v97, v98, v101, v102, v104, v106, v145, v160 and m8, one headless project | A01 | 110 passed, 2 skipped, 0 failed |

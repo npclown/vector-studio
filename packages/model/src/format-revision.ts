@@ -13,7 +13,7 @@ import type { BindingKey, DocumentV8, Fill, FillPaint, NodeOverride, TextRun } f
  * before it would refuse (a new key, a new value, a wider range, a new node type) raises this by
  * one and adds its entry to `REVISION_RULES`, in the same change (V121-F4).
  */
-export const FORMAT_REVISION = 17;
+export const FORMAT_REVISION = 18;
 
 /** One addition to the format: its revision, its plan item, and whether a document uses it. */
 export type RevisionRule = Readonly<{
@@ -215,15 +215,15 @@ function holdsJustify({ nodes }: DocumentV8): boolean {
   return false;
 }
 
-/** V161-K8: whether a run of a text, or of an instance's text override, holds a link. */
-function holdsLink({ nodes }: DocumentV8): boolean {
-  const linked = (runs: readonly TextRun[]) => runs.some(({ link }) => link !== undefined);
+/** V161-K8, R8: whether a run of a text, or of an instance's text override, holds `key`. */
+function holdsRunKey({ nodes }: DocumentV8, key: 'link' | 'letterSpacing'): boolean {
+  const holds = (runs: readonly TextRun[]) => runs.some((run) => run[key] !== undefined);
   for (const id in nodes) {
     if (!Object.hasOwn(nodes, id)) continue;
     const node = nodes[id]!;
-    if (node.type === 'text' && linked(node.runs)) return true;
+    if (node.type === 'text' && holds(node.runs)) return true;
     if (node.type !== 'instance') continue;
-    if (Object.values(node.textOverrides).some(({ runs }) => linked(runs))) return true;
+    if (Object.values(node.textOverrides).some(({ runs }) => holds(runs))) return true;
   }
   return false;
 }
@@ -249,7 +249,12 @@ export const REVISION_RULES: readonly RevisionRule[] = [
   },
   { revision: 15, item: 'V-147 string and boolean variables', uses: holdsWordsOrFlag },
   { revision: 16, item: 'V-161 justified text', uses: holdsJustify },
-  { revision: 17, item: 'V-161 text links', uses: holdsLink },
+  { revision: 17, item: 'V-161 text links', uses: (document) => holdsRunKey(document, 'link') },
+  {
+    revision: 18,
+    item: 'V-161 letter spacing of a run',
+    uses: (document) => holdsRunKey(document, 'letterSpacing'),
+  },
 ];
 
 /** V121-F2: the lowest revision a reader needs for `document`; 1 when it uses no addition. */

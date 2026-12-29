@@ -231,11 +231,12 @@ export type TextParagraph = Readonly<{ list?: TextListKind; level?: TextListLeve
  * A style run (M6a-S1 to S3): `size` in page units in `(0, 4096]`; `color` straight alpha, or since
  * v8 a gradient in the unit box of the node's frame (V85-S1). The node text is the concatenation of
  * its runs' `text`. `link`, read only at v8, is a web or email address as `isTextLink` says; the run
- * of an empty text holds none (V161-K1).
+ * of an empty text holds none (V161-K1). `letterSpacing`, read only at v8, is in em of the run's
+ * size in `[-1, 10]` and takes the place of the node's for this run (V161-R1).
  */
 export type TextRun = Readonly<{ text: string; family: string; size: number; color: Paint }> &
   TextTraits &
-  Readonly<{ link?: string }>;
+  Readonly<{ link?: string; letterSpacing?: number }>;
 
 /**
  * A text leaf (M6a-S1 to S5): canonical runs (at least one; adjacent runs differ in style), at
@@ -249,7 +250,7 @@ export type TextNode = NodeBaseV2 &
     sizing: 'autoWidth' | 'autoHeight' | 'fixed';
     /** V161-J1: `justify` stretches the spaces of each wrapped line; the editor lays it out. */
     align: 'left' | 'center' | 'right' | 'justify';
-    /** In em of each run's size. */
+    /** In em of each run's size; a run may hold its own (V161-R1). */
     letterSpacing: number;
     /** A multiple of each run's size (CSS unitless). */
     lineHeight: number;

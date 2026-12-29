@@ -1,5 +1,5 @@
 import type { TextLayoutRequest, TextLayoutResult } from '@vector-studio/contracts';
-import type { TextNodeV8, TextParagraph } from '@vector-studio/model';
+import { withoutLetterSpacing, type TextNodeV8, type TextParagraph } from '@vector-studio/model';
 import { deepFreeze } from './freeze.js';
 
 // Placed text layout (V-70 contract, docs/plans/viz-v70-text-formatting-contract.md, V70-L2 to
@@ -217,7 +217,8 @@ export function listSegments(node: TextNodeV8, whole: TextLayoutRequest): readon
               slot: marker.slot * first.size,
               gap: marker.number ? LIST_NUMBER_GAP * first.size : null,
               request: {
-                runs: [{ ...first, text: marker.text }],
+                // V161-R3: a marker is spaced by 0, whatever its run holds.
+                runs: [{ ...withoutLetterSpacing(first), text: marker.text }],
                 width: null,
                 align: 'left',
                 letterSpacing: 0,

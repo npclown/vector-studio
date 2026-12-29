@@ -92,6 +92,7 @@ export {
 export { MAX_DEPTH, scanJson, type ScanFinding, type ScanOptions } from './json-scan.js';
 export { serializeDocument } from './serialize.js';
 export {
+  isLetterSpacing,
   isTextCase,
   isTextLink,
   isTextWeight,
@@ -113,6 +114,10 @@ export {
   textStyleKeyPatch,
   textStyleOf,
   textTraitsOf,
+  mapRuns,
+  ownRunFields,
+  runLetterSpacing,
+  withoutLetterSpacing,
   withRuns,
   withRunText,
   type TextFlag,

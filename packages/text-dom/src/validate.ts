@@ -52,8 +52,8 @@ const ALIGNS = new Set(['left', 'center', 'right']);
 /**
  * Throws `TypeError` for a request no valid text node builds (M6a-L2 covers only those): no runs,
  * a run that is not `{ text, family, size }` with M6a-S3's family and size, a width that is not
- * null or finite and non-negative, an unknown alignment, a non-finite letter spacing or a line
- * height that is not finite and positive.
+ * null or finite and non-negative, an unknown alignment, a non-finite letter spacing, of the
+ * request or of a run, or a line height that is not finite and positive.
  */
 export function checkRequest(request: TextLayoutRequest): void {
   if (typeof request !== 'object' || request === null) {
@@ -63,7 +63,14 @@ export function checkRequest(request: TextLayoutRequest): void {
   if (!Array.isArray(runs) || runs.length === 0) throw new TypeError('text-dom: no runs');
   for (const run of runs as readonly unknown[]) {
     if (typeof run !== 'object' || run === null) throw new TypeError('text-dom: invalid run');
-    const { text, family, size, weight, italic } = run as Record<string, unknown>;
+    const {
+      text,
+      family,
+      size,
+      weight,
+      italic,
+      letterSpacing: own,
+    } = run as Record<string, unknown>;
     if (typeof text !== 'string') throw new TypeError('text-dom: invalid run text');
     if (!isValidFamily(family)) throw new TypeError('text-dom: invalid run family');
     if (typeof size !== 'number' || !(size > 0 && size <= SCENE_TEXT_MAX_SIZE)) {
@@ -71,6 +78,9 @@ export function checkRequest(request: TextLayoutRequest): void {
     }
     if (!isFaceWeight(weight)) throw new TypeError('text-dom: invalid run weight');
     if (!isFlag(italic)) throw new TypeError('text-dom: invalid run italic');
+    if (own !== undefined && !Number.isFinite(own)) {
+      throw new TypeError('text-dom: invalid run letter spacing');
+    }
   }
   if (width !== null && !(typeof width === 'number' && Number.isFinite(width) && width >= 0)) {
     throw new TypeError('text-dom: invalid width');

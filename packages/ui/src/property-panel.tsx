@@ -138,6 +138,7 @@ import {
   TEXT_FLAG_BUTTONS,
   TEXT_WEIGHT_NAMES,
   TEXT_WEIGHTS,
+  letterSpacingScope,
   LINK_REFUSAL,
   textLength,
   typedLink,
@@ -811,7 +812,8 @@ function TextSection({
   const range = only === null ? null : textRange(only, runSelection);
   const runStyle = textRunStyle(texts, runSelection);
   const { family, size, color, paints, weight } = runStyle;
-  // V152-B3: the one size of all characters, which a spacing in px needs.
+  const spacing = letterSpacingScope(texts, runSelection);
+  // V152-B3: the one size of all characters, which a line height in px needs.
   const wholeSize = choiceOf(textRunStyle(texts, null).size);
   // V85-U1: the runs' common paint kind, null when mixed.
   const paintType = choiceOf(commonOf(paints, paintKind));
@@ -926,13 +928,21 @@ function TextSection({
         <SpacingField
           kind="letterSpacing"
           label="Letter spacing"
-          identity={fieldIdentity(texts)}
-          stored={choiceOf(commonOf(texts, (node) => node.letterSpacing))}
-          size={wholeSize}
+          identity={spacing.range === null ? fieldIdentity(texts) : runIdentity}
+          stored={choiceOf(spacing.value)}
+          size={choiceOf(spacing.size)}
           width={NARROW_FIELD}
           disabled={only === null}
+          // V161-R6: the selected characters, else the whole text, whose parts then follow it. For
+          // the whole text it is a field of the layer: focus on it ends text edit mode.
+          {...(spacing.range === null ? {} : { onLeaveTextEdit: exitTextEdit })}
           commit={(letterSpacing) =>
-            only !== null && run(textPropsCommand(only, { letterSpacing }))
+            only !== null &&
+            run(
+              spacing.range === null
+                ? textPropsCommand(only, { letterSpacing })
+                : textStyleCommand(only, spacing.range, { letterSpacing }),
+            )
           }
         />
         <SpacingField
