@@ -4,7 +4,7 @@ Contract: [V-161](../../plans/viz-v161-text-justify-links-spacing-contract.md).
 
 ## U1 (justify), cloud, 2026-12-29 KST
 
-Linux container, no GPU, Node 24.22.1, on main 1addbae5.
+Linux container, no GPU, on main 1addbae5. The browser suites were run with Node 22.24.0; the unit suite and the last run of `test:v161-text` with the pinned 24.22.1, after main cf7130ca was merged.
 
 | Check | Criterion | Result |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ Linux container, no GPU, Node 24.22.1, on main 1addbae5.
 | The same spec on SwiftShader, which draws the canvas (temporary config, not committed) | A04 with the canvas | 1 passed; the picture below |
 | `pnpm test:v160-copy-as-css v160-drawn`, headless | A14 (the words in Chromium), V160-A3 to A5 | 4 passed |
 | `pnpm test:v115-text-case-spacing`, `test:v70-text-formatting`, `test:v152-spacing-units`, headless | A16 | 4, 6 and 6 passed |
-| `pnpm run test:unit` | A16 | 12,329 passed, 20 skipped, 1 failed: `p3-b0r-identity.test.ts` (a pinned SHA-256 of a random corpus), which fails the same way in this container without the change |
+| `pnpm run test:unit` (`vitest run`) | A16 | 12,348 passed, 20 skipped, 0 failed (with Node 22 one pinned hash, `p3-b0r-identity.test.ts`, differs, on main too) |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A16 | passed |
 
 ![Three justified paragraphs in the studio: the wrapped lines reach both edges of the box, the last line of each paragraph does not](u1-justified.png)
