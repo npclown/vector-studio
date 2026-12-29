@@ -83,7 +83,12 @@ export type CopiedStyle = Readonly<{
   text?: Readonly<{ run: TextRunStyle }> &
     Pick<
       TextNodeV8,
-      'align' | 'letterSpacing' | 'lineHeight' | 'verticalAlign' | 'paragraphSpacing'
+      | 'align'
+      | 'letterSpacing'
+      | 'lineHeight'
+      | 'lineHeightPx'
+      | 'verticalAlign'
+      | 'paragraphSpacing'
     >;
   bindings: Bindings;
   /** The image table entries the fills name (V54-S7). */
@@ -169,6 +174,7 @@ export function copiedStyle(document: DocumentV8, node: NodeV8): CopiedStyle {
             // V161-R4: the first run's.
             letterSpacing: runLetterSpacing(node, run!),
             lineHeight: node.lineHeight,
+            ...(node.lineHeightPx === undefined ? {} : { lineHeightPx: node.lineHeightPx }),
             ...(node.verticalAlign === undefined ? {} : { verticalAlign: node.verticalAlign }),
             ...(node.paragraphSpacing === undefined
               ? {}
@@ -281,7 +287,8 @@ function withValue(style: CopiedStyle, key: BindingKey, value: BindingValue): Co
         : { ...style, text: { ...style.text, run: { ...style.text.run, color: value as Paint } } };
     case 'textStyle': {
       if (style.text === undefined) return style;
-      const { family, size, weight, italic, letterSpacing, lineHeight } = value as Typography;
+      const { family, size, weight, italic, letterSpacing, lineHeight, lineHeightPx } =
+        value as Typography;
       const { color, underline, strikethrough, case: letterCase } = style.text.run;
       const run = {
         family,
@@ -293,7 +300,19 @@ function withValue(style: CopiedStyle, key: BindingKey, value: BindingValue): Co
         ...(strikethrough === undefined ? {} : { strikethrough }),
         ...(letterCase === undefined ? {} : { case: letterCase }),
       };
-      return { ...style, text: { ...style.text, run, letterSpacing, lineHeight } };
+      // V161-H2: the style's `lineHeightPx`, or none.
+      const { lineHeightPx: _copied, ...text } = style.text;
+      void _copied;
+      return {
+        ...style,
+        text: {
+          ...text,
+          run,
+          letterSpacing,
+          lineHeight,
+          ...(lineHeightPx === undefined ? {} : { lineHeightPx }),
+        },
+      };
     }
   }
 }
@@ -402,6 +421,8 @@ function styled(node: NodeV8, style: CopiedStyle): NodeV8 {
       delete next.verticalAlign;
       // V115-E4: so does a copied spacing of 0.
       delete next.paragraphSpacing;
+      // V161-H6: and a copied line height without one in page units.
+      delete next.lineHeightPx;
       Object.assign(next, props, {
         runs: restyleText(node.runs, 0, textLength(node.runs), {
           weight: 400,
@@ -503,7 +524,7 @@ const rootFills = ({ overrides, symbol }: InstanceNodeV8): readonly Fill[] | und
 
 /** What a text's layout depends on besides its characters: not its colours or bars. */
 function typography(node: TextNodeV8): string {
-  const { runs, align, lineHeight } = node;
+  const { runs, align, lineHeight, lineHeightPx } = node;
   const spans: { style: string; length: number }[] = [];
   for (const run of runs) {
     const { text, family, size, weight, italic } = run;
@@ -520,7 +541,13 @@ function typography(node: TextNodeV8): string {
     if (last?.style === style) last.length += text.length;
     else spans.push({ style, length: text.length });
   }
-  return JSON.stringify([spans, align, lineHeight, node.paragraphSpacing ?? 0]);
+  return JSON.stringify([
+    spans,
+    align,
+    lineHeight,
+    lineHeightPx ?? null,
+    node.paragraphSpacing ?? 0,
+  ]);
 }
 
 /** Whether two nodes are equal field by field, whatever their key order. */

@@ -552,9 +552,14 @@ function textStyleKeyIn(node: Record<string, unknown>): string | null {
     return null;
   };
   if (node.type === 'text') {
-    const key = ['verticalAlign', 'paragraphs', 'paragraphSpacing', 'truncate', 'maxLines'].find(
-      (field) => Object.hasOwn(node, field),
-    );
+    const key = [
+      'lineHeightPx',
+      'verticalAlign',
+      'paragraphs',
+      'paragraphSpacing',
+      'truncate',
+      'maxLines',
+    ].find((field) => Object.hasOwn(node, field));
     return inRuns(node.runs, '') ?? (key === undefined ? null : `/${key}`);
   }
   if (node.type !== 'instance' || !isRecord(node.textOverrides)) return null;

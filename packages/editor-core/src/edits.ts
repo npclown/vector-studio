@@ -1275,6 +1275,7 @@ function create(
         align: command.align ?? 'left',
         letterSpacing: command.letterSpacing ?? 0,
         lineHeight: command.lineHeight ?? TEXT_LINE_HEIGHT,
+        ...(command.lineHeightPx === undefined ? {} : { lineHeightPx: command.lineHeightPx }),
         ...(command.verticalAlign === undefined ? {} : { verticalAlign: command.verticalAlign }),
         ...(command.paragraphs === undefined ? {} : { paragraphs: command.paragraphs }),
         ...(command.paragraphSpacing === undefined

@@ -29,7 +29,7 @@ import {
 import { nextMenuIndex } from './editor-toolbar-model.js';
 import { booleanNotice } from './boolean-model.js';
 import { componentNotice } from './component-model.js';
-import { useMessageTable } from './locale.js';
+import { useMessageTable, useMessages } from './locale.js';
 import { EN_MESSAGES, type Messages } from './messages.js';
 import { outlineNotice } from './path-model.js';
 
@@ -238,7 +238,7 @@ export function ContextMenuView({
   // The open submenu: its item's test ID, and whether its first item takes focus once placed.
   const [open, setOpen] = useState<Readonly<{ testId: string; focus: boolean }> | null>(null);
   const [subOffset, setSubOffset] = useState<Placing | null>(null);
-  const groups = withSubmenus(flat);
+  const groups = withSubmenus(flat, useMessageTable());
   const items = groups.flat();
   const enabled = items.map((entry) => !entry.disabled);
   const parent = open === null ? undefined : items.find((entry) => entry.testId === open.testId);
@@ -630,27 +630,27 @@ export function CanvasContextMenu({ at, onClose }: CanvasContextMenuProps) {
   const editor = useEditor();
   const execute = useEditorCommands();
   const snapshot = useEditorSelector((value) => value);
+  const t = useMessages();
   const messages = useMessageTable();
-  const [refusal, setRefusal] = useState<string | null>(null);
-  const groups = at === null ? [] : contextMenuItems({ snapshot, point: at.point });
+  const [result, setResult] = useState<CommandResult | null>(null);
+  const refusal = refusalText(result, messages);
+  const groups = at === null ? [] : contextMenuItems({ snapshot, point: at.point }, messages);
   // A new opening clears the last refusal.
   useEffect(() => {
-    if (at !== null) setRefusal(null);
+    if (at !== null) setResult(null);
   }, [at]);
   const pick = (entry: ContextMenuItem) => {
     if (at === null) return;
     const point = at.point;
     onClose(true);
-    void runItem(editor, execute, entry, point).then((result) =>
-      setRefusal(refusalText(result, messages)),
-    );
+    void runItem(editor, execute, entry, point).then(setResult);
   };
   return (
     <>
       <ContextMenuView
         at={at}
         fixed={false}
-        label="canvas"
+        label={t('menu.canvas')}
         testId="context-menu"
         groups={groups}
         onClose={onClose}

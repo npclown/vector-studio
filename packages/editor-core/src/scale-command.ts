@@ -138,10 +138,11 @@ export function scaleFields(node: NodeV8, k: number): NodeV8 {
   if (node.effects.length > 0) next.effects = node.effects.map((effect) => scaledEffect(effect, k));
   if (node.type === 'text') {
     next.runs = scaledRuns(node.runs, k);
-    // V115-E3.
-    const { paragraphSpacing } = scaledSpacing(node, k);
+    // V115-E3, V161-H4.
+    const { paragraphSpacing, lineHeightPx } = scaledSpacing(node, k);
     if (paragraphSpacing === undefined) delete next.paragraphSpacing;
     else next.paragraphSpacing = paragraphSpacing;
+    if (lineHeightPx !== undefined) next.lineHeightPx = lineHeightPx;
   }
   if ('autoLayout' in node && node.autoLayout !== undefined) {
     next.autoLayout = scaledLayout(node.autoLayout, k);

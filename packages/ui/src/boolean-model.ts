@@ -24,12 +24,15 @@ export type BooleanAction = Readonly<{
   current: boolean;
 }>;
 
-export const BOOLEAN_OPS: readonly (readonly [BooleanOp, string])[] = [
-  ['union', 'Union'],
-  ['subtract', 'Subtract'],
-  ['intersect', 'Intersect'],
-  ['exclude', 'Exclude'],
-];
+/** The operations with their names. */
+const booleanOps = (messages: Messages): readonly (readonly [BooleanOp, string])[] =>
+  (['union', 'subtract', 'intersect', 'exclude'] as const).map((op) => [
+    op,
+    messages[`menu.${op}`],
+  ]);
+
+/** The operations with their English names. */
+export const BOOLEAN_OPS = booleanOps(EN_MESSAGES);
 
 const SOURCE_TYPES: ReadonlySet<NodeV8['type']> = new Set([
   'rectangle',
@@ -90,10 +93,11 @@ export function booleanActions(
   document: DocumentV8,
   selection: readonly string[],
   keymap: readonly KeyBinding[],
+  messages: Messages = EN_MESSAGES,
 ): readonly BooleanAction[] {
   const target = booleanTarget(document, selection);
   if (target === null) return [];
-  return BOOLEAN_OPS.map(([op, label]) => ({
+  return booleanOps(messages).map(([op, label]) => ({
     op,
     label,
     shortcut: shortcutFor(keymap, 'boolean', { op }),
@@ -114,15 +118,18 @@ export function flattenAction(
     : { shortcut: shortcutFor(keymap, 'flatten'), command: { type: 'flattenNodes', ids } };
 }
 
-const SIGNS: Readonly<Record<Exclude<BooleanState, 'ok'>, string>> = {
-  empty: 'The shapes leave nothing to draw',
-  failed: 'These shapes cannot be combined as they are; move or reshape one',
-  'too-large': 'Too many curves to combine',
+const SIGNS: Readonly<Record<Exclude<BooleanState, 'ok'>, MessageKey>> = {
+  empty: 'boolean.empty',
+  failed: 'boolean.failed',
+  'too-large': 'boolean.tooLarge',
 };
 
 /** V129-F2: why a boolean draws nothing, from the editor's `booleanState`; null when it draws. */
-export function booleanSign(state: BooleanState | undefined): string | null {
-  return state === undefined || state === 'ok' ? null : SIGNS[state];
+export function booleanSign(
+  state: BooleanState | undefined,
+  messages: Messages = EN_MESSAGES,
+): string | null {
+  return state === undefined || state === 'ok' ? null : messages[SIGNS[state]];
 }
 
 const NOTICES: Readonly<Record<string, MessageKey>> = {

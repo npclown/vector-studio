@@ -32,7 +32,7 @@ import { FontField } from './font-field.js';
 import { useMessageTable } from './locale.js';
 import { parseFontSize, refusalText, TEXT_WEIGHT_NAMES, TEXT_WEIGHTS } from './property-model.js';
 import { PickerHost } from './picker-host.js';
-import { SpacingField } from './spacing-field.js';
+import { LetterSpacingField, LineHeightField } from './spacing-field.js';
 import { BindingChip, BindMenu } from './style-controls.js';
 import {
   addEffectStyleCommand,
@@ -268,21 +268,20 @@ function TextStyleRow({
             </label>
           </Row>
           <Row end>
-            <SpacingField
-              kind="letterSpacing"
+            <LetterSpacingField
               label={`${label} letter spacing`}
               identity={style.id}
               stored={style.letterSpacing}
               size={style.size}
               commit={(letterSpacing) => set({ letterSpacing })}
             />
-            <SpacingField
-              kind="lineHeight"
+            <LineHeightField
               label={`${label} line height`}
               identity={style.id}
-              stored={style.lineHeight}
+              stored={style.lineHeightPx ?? style.lineHeight}
+              unit={style.lineHeightPx === undefined ? '%' : 'px'}
               size={style.size}
-              commit={(lineHeight) => set({ lineHeight })}
+              commit={set}
             />
           </Row>
         </div>

@@ -27,6 +27,7 @@ import {
 import { editedEffects } from './effects-model.js';
 import { chooseImageAsset } from './image-choice.js';
 import { sourceOf } from './instance-focus.js';
+import { EN_MESSAGES, type Messages } from './messages.js';
 import { MAX_KEY_IDS, nestedLayer, nestedRuns, withWords } from './nested-layers.js';
 import type { PropertyAction } from './property-model.js';
 
@@ -50,6 +51,7 @@ const symbolsOf = (document: DocumentV8, set: SymbolSetNode): readonly SymbolNod
 export function combineAction(
   document: DocumentV8,
   selection: readonly string[],
+  messages: Messages = EN_MESSAGES,
 ): PropertyAction | null {
   if (selection.length < 2) return null;
   const free = selection.every((id) => {
@@ -58,7 +60,7 @@ export function combineAction(
   });
   if (!free) return null;
   return {
-    label: 'Combine as variants',
+    label: messages['menu.combineVariants'],
     command: { type: 'combineAsVariants', ids: [...selection] },
     selectResult: true,
   };

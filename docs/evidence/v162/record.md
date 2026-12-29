@@ -107,7 +107,7 @@ Independent review of the code and the evidence at de98dae2: READY WITH FOLLOW-U
 
 ## T2 (the dark studio), cloud, 2026-12-29 KST
 
-Linux container, no GPU, headless Chromium of Playwright, geometry WASM built in the container; main 0f0d9344 is "the base". The pictures are drawn with SwiftShader. After the merge with main 36fccc11 (V-161 U3) and the second review's fix, the build, `typecheck`, `format:check`, the lint of the changed code, the 72 browser tests of `pnpm test:v162-theme` and the 78 unit tests of V-162 ran again and passed; the full unit suite of the merged code is CI's, and the next-host suites are the headed run's.
+Linux container, no GPU, headless Chromium of Playwright, geometry WASM built in the container; main 0f0d9344 is "the base". The pictures are drawn with SwiftShader. After the merge with main 36fccc11 (V-161 U3) and the second review's fix, the build, `typecheck`, `format:check`, the lint of the changed code, the 72 browser tests of `pnpm test:v162-theme` and the 78 unit tests of V-162 ran again and passed; the full unit suite of the merged code is CI's, and the next-host suites are the headed run's. After the later merge with main 54af93f2 (V-162 L2 and V-161 U4), whose conflicts were in four documents only, the build, `typecheck`, the format check and lint of the changed files, the 73 browser tests of `pnpm test:v162-theme` and the 92 unit tests of V-162 passed.
 
 | Check | Criterion | Result |
 | --- | --- | --- |
@@ -148,3 +148,37 @@ Independent review of the code and the evidence at ac4a933e: NOT READY, one bloc
 Second review at f61b7e00, by a fresh reviewer who ran the 71 browser tests and the 49 unit tests: NOT READY, one blocking finding: a refusal of the canvas's context menu was the dark set's light red directly on the page, 2.21 on a white one. It has a box of its own in the dark studio now, as the other notices have in both looks, and a measured state. Also applied: the pair of the ruler's numbers in T4's list, and the limits about the page and the dragged rows.
 
 Third review at 1f4278db, by another fresh reviewer: READY WITH FOLLOW-UPS, no blocking finding. Applied: the two sentences of this record. Not applied: in a narrow window a long refusal of the canvas's context menu is cut at the canvas's edge, as before this unit. No review after these edits, which are in this record only.
+
+## L2 (the lists and the context menus), cloud, 2026-12-30 KST
+
+Linux container, no GPU, Node 24.24.0, headless Chromium of Playwright, no geometry WASM built. "The base" is main 0f0d9344 in a second work tree.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| Without a provider, for three documents, every page and every selection of none, one or two neighbouring layers: the flat and folded canvas and row menus, the command search entries, the rows of the layer list, and the markup of `LayerTree`, `PageList`, `ComponentList`, `CanvasContextMenu` and `PropertyPanel`: base against branch | A01 | 27 MB compared, byte for byte equal. A temporary test, removed |
+| `tests/unit/v162-words.test.ts` | A02 | 43 passed: the eight files are in the source list; the layer, page and component lists, the canvas menu and the menu models of both menus have no bare word, every word of the menus and every kind of layer is read by a test, and the menus have the same items in both languages |
+| `pnpm exec vitest run` | A01 | 12,460 passed, 20 skipped, 1 failed: `p3-b0r-identity`, run on Node 22 by mistake; it passes on Node 24. After the merge with main 36fccc11 (V-161 U3), on Node 24: 12,485 passed, 20 skipped, 0 failed. The existing test files changed are V-162's own two, `v162-words.test.ts` and `words.spec.ts` |
+| `tests/v162-theme/words.spec.ts` | V162-L2 | 4 passed: the lists, an open menu with its submenu, the number found and the four refusal lines change with the language while mounted |
+| `pnpm test:v162-theme`, the colours | A01 | 24 passed, 1 failed (the WebGPU guide), as on main in this container (L1) |
+| Next-host suites v37, v46, v48, v54, v55, v58, v96, v97, v98, v101, v102, v104, v106, v145, v160 and m8, one headless project | A01 | 110 passed, 2 skipped, 0 failed |
+| Suites v156 and v146, headless | A01 | v156: 3 passed, 4 failed; v146: 24 passed, 4 failed; the same tests fail on the base in this container |
+| Suite v129 | A01 | NOT RUN to an end: it ran out of its time, and six of its tests fail here on main too (L1) |
+| `playwright.v20-count.config.ts` (how often the rows are drawn) | A01 | 5 passed, with the same counts as the base |
+| The studio with `?lang=ko` at 1280 x 720 and 1920 x 1080: the lists, the row menu and four of its submenus | A03, informative | no element is cut |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | - | passed |
+| `git diff --name-only` against main | A07 | no file of `contracts`, `editor-core`, `model`, `persistence-idb` or a renderer; no `package.json` and no lock file |
+| Main PC, headed Chrome and Edge, at 3d67fe8f, 2026-12-30 03:26 to 03:32 KST, fresh clone, `pnpm build` | A01, V162-L2, S2 | 122 passed, 2 failed. Per browser: `test:v162-theme` 29 with `words.spec.ts`, v96 9, v97 9, v101 3, v129 6, v156 5 and 1 failed; one clipboard test of v156 ("puts the copied ellipse") was left out and is owed |
+| The failed test of v156, "both menus and their submenus with all items lie in the window" | A01 | It fails on main 36fccc11 too: it expected five items in "Copy/Paste as", and #795 added "Copy as CSS" as the sixth. Commit c1bce045 corrects the count, a test-only change; the test then passes in headless Chromium in the cloud. Headed with the new count: NOT RUN before the merge, it is run again on the merged main |
+
+![The studio opened with ?lang=ko: the menu of a layer row and its Arrange submenu are Korean](l2-korean-menu.png)
+
+### Limits
+
+- The headings "Layers", "Pages" and "Components" above the lists are the studio's own words and stay English until L7.
+- The command search shows the names of the menu's items in English until L3, and the panel's buttons that share a word with the menus (flip, booleans, "Combine as variants") until L4.
+- The Korean wording was not read by a second Korean reader; the user reads it after L7.
+- A menu that is open while the language changes is not placed again, so one at the edge of the window could reach over it until it is next opened.
+
+### Review
+
+Independent review of the diff at d2d9d86c: READY WITH FOLLOW-UPS, no blocking finding. The reviewer compared the English markup with main by an own script (equal) and made 15 changes to the code to see the tests fail; three words of the menus and the rows could go bare unseen. Applied: the tests read every word of the menus and every kind of layer; the two zoom terms, which could be read as resizing the layer; "이미지로 채워짐"; the terms, limits and wording of the documents. No review after these edits.

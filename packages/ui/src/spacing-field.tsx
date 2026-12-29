@@ -1,34 +1,33 @@
 import { useEditor, type Editor } from '@vector-studio/react';
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { textEditButton } from './color-controls.js';
-import { TextField } from './fields.js';
+import { TextField, type FieldReading } from './fields.js';
 import { useMessages } from './locale.js';
 import {
+  convertedLineHeight,
   namedUnit,
   readSpacing,
   sameSpacing,
   spacingRule,
   spacingText,
   storedSpacing,
+  typedLineHeight,
   type Spacing,
-  type SpacingKind,
   type SpacingUnit,
 } from './spacing-units.js';
 
-type Units = Readonly<Record<SpacingKind, SpacingUnit>>;
-
-/** V152-B2: the units one editor's panels show; the panels come and go with the selection. */
+/** V152-B2: the unit one editor's panels show letter spacing in; the panels come and go with the selection. */
 class UnitStore {
-  private units: Units = { letterSpacing: '%', lineHeight: '%' };
+  private unit: SpacingUnit = '%';
   private readonly listeners = new Set<() => void>();
-  readonly get = () => this.units;
+  readonly get = () => this.unit;
   readonly subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => void this.listeners.delete(listener);
   };
-  set(kind: SpacingKind, unit: SpacingUnit): void {
-    if (this.units[kind] === unit) return;
-    this.units = { ...this.units, [kind]: unit };
+  set(unit: SpacingUnit): void {
+    if (this.unit === unit) return;
+    this.unit = unit;
     for (const listener of [...this.listeners]) listener();
   }
 }
@@ -62,39 +61,40 @@ const DISABLED_UNIT = {
   background: 'none',
 } as const;
 
+type FieldProps = Readonly<{
+  label: string;
+  identity: string;
+  disabled?: boolean;
+  width?: number;
+}>;
+
+const otherUnit = (unit: SpacingUnit): SpacingUnit => (unit === '%' ? 'px' : '%');
+
 /** V-152: letter spacing or line height with the button of its unit. */
-export function SpacingField({
-  kind,
+function UnitField({
+  spacing,
   label,
-  stored,
-  size,
   identity,
   disabled = false,
   width,
   onLeaveTextEdit,
+  reading,
+  title,
+  onUnit,
   commit,
-}: {
-  kind: SpacingKind;
-  label: string;
-  /** The value as the document holds it, or null when mixed. */
-  stored: number | null;
-  /** The one font size of the characters, or null when they have several. */
-  size: number | null;
-  identity: string;
-  disabled?: boolean;
-  width?: number;
-  /** V161-R6: given for a field that works on a text edit selection, as `TextField` has it. */
-  onLeaveTextEdit?: () => void;
-  /** Writes a value that is within the model's limits. */
+}: FieldProps & {
+  spacing: Spacing;
+  onLeaveTextEdit?: (() => void) | undefined;
+  reading: Partial<FieldReading>;
+  /** The button's tooltip. */
+  title: string | undefined;
+  /** Changes the unit; null disables the button. */
+  onUnit: (() => void) | null;
+  /** Writes a value that is within the model's limits, as `spacing` stores it. */
   commit: (stored: number) => boolean;
 }) {
   const t = useMessages();
-  const store = storeOf(useEditor());
-  const units = useSyncExternalStore(store.subscribe, store.get, store.get);
-  const unit = size === null ? '%' : units[kind];
-  const other = unit === '%' ? 'px' : '%';
-  const unitName = (of: SpacingUnit) => (of === '%' ? t('spacing.percent') : of);
-  const spacing: Spacing = { kind, stored, unit, size };
+  const { kind, stored, unit } = spacing;
   return (
     <TextField
       identity={identity}
@@ -109,10 +109,7 @@ export function SpacingField({
         stored: String(stored),
         read: (text) => readSpacing(text, spacing),
         foreign: (text) => (namedUnit(text) ?? unit) !== unit,
-        accepted: (text) => {
-          const named = namedUnit(text);
-          if (named !== null) store.set(kind, named);
-        },
+        ...reading,
       }}
       commit={(text) => {
         const next = text.trim() === '' ? null : storedSpacing(Number(text), spacing);
@@ -122,22 +119,118 @@ export function SpacingField({
         <button
           type="button"
           {...(onLeaveTextEdit === undefined ? {} : textEditButton(onLeaveTextEdit))}
-          aria-label={t('spacing.unitButton', { field: label, unit: unitName(unit) })}
-          title={
-            size === null
-              ? t('spacing.severalSizes')
-              : t('spacing.showIn', { unit: unitName(other) })
-          }
+          aria-label={t('spacing.unitButton', {
+            field: label,
+            unit: unit === '%' ? t('spacing.percent') : unit,
+          })}
+          title={title}
           // Not `disabled`: a press on such a button would take the focus from a text being edited.
-          aria-disabled={size === null ? true : undefined}
-          style={size === null ? DISABLED_UNIT : UNIT_BUTTON}
-          onClick={() => {
-            if (size !== null) store.set(kind, other);
-          }}
+          aria-disabled={onUnit === null ? true : undefined}
+          style={onUnit === null ? DISABLED_UNIT : UNIT_BUTTON}
+          onClick={() => onUnit?.()}
         >
           {unit}
         </button>
       }
+    />
+  );
+}
+
+/** V-152: letter spacing, whose unit is only how it is shown. */
+export function LetterSpacingField({
+  stored,
+  size,
+  onLeaveTextEdit,
+  commit,
+  ...field
+}: FieldProps & {
+  /** In em, or null when mixed. */
+  stored: number | null;
+  /** The one font size of the characters, or null when they have several. */
+  size: number | null;
+  /** V161-R6: given for a field that works on a text edit selection, as `TextField` has it. */
+  onLeaveTextEdit?: () => void;
+  commit: (letterSpacing: number) => boolean;
+}) {
+  const t = useMessages();
+  const store = storeOf(useEditor());
+  const chosen = useSyncExternalStore(store.subscribe, store.get, store.get);
+  const unit = size === null ? '%' : chosen;
+  const other = otherUnit(unit);
+  return (
+    <UnitField
+      {...field}
+      spacing={{ kind: 'letterSpacing', stored, unit, size }}
+      onLeaveTextEdit={onLeaveTextEdit}
+      reading={{
+        accepted: (text) => {
+          const named = namedUnit(text);
+          if (named !== null) store.set(named);
+        },
+      }}
+      title={
+        size === null
+          ? t('spacing.severalSizes')
+          : t('spacing.showIn', { unit: other === '%' ? t('spacing.percent') : other })
+      }
+      onUnit={size === null ? null : () => store.set(other)}
+      commit={commit}
+    />
+  );
+}
+
+/** V161-H5: line height, stored in the unit it shows, which the button and a typed unit change. */
+export function LineHeightField({
+  stored,
+  unit,
+  size,
+  commit,
+  ...field
+}: FieldProps & {
+  /** `lineHeightPx` for px, else `lineHeight`; null when mixed. */
+  stored: number | null;
+  unit: SpacingUnit;
+  /** The font size by which the button converts: the first run's. */
+  size: number;
+  /** `lineHeight` alone removes a `lineHeightPx` (V161-H4). */
+  commit: (patch: Readonly<{ lineHeight: number } | { lineHeightPx: number }>) => boolean;
+}) {
+  const t = useMessages();
+  const spacing: Spacing = { kind: 'lineHeight', stored, unit, size };
+  const write = (next: Spacing | null) =>
+    next !== null &&
+    next.stored !== null &&
+    commit(next.unit === 'px' ? { lineHeightPx: next.stored } : { lineHeight: next.stored });
+  // The change that the last press of the button made: a typed text stays over it (V152-B7).
+  const [pressed, setPressed] = useState<Readonly<{ from: string; to: string }> | null>(null);
+  const key = ({ stored: value, unit: of }: Spacing) => `${value}${of}`;
+  if (pressed !== null && pressed.to !== key(spacing)) setPressed(null);
+  const fixed = field.disabled === true || stored === null;
+  const other = otherUnit(unit);
+  return (
+    <UnitField
+      {...field}
+      spacing={spacing}
+      reading={{
+        stored: key(spacing),
+        send: (text) =>
+          (namedUnit(text) ?? unit) === unit ? null : write(typedLineHeight(text, spacing)),
+        keeps: (from, to) => pressed !== null && pressed.from === from && pressed.to === to,
+      }}
+      title={
+        fixed
+          ? undefined
+          : t('spacing.changeTo', { unit: other === '%' ? t('spacing.percent') : other })
+      }
+      onUnit={
+        fixed
+          ? null
+          : () => {
+              const next = convertedLineHeight(spacing);
+              if (write(next)) setPressed({ from: key(spacing), to: key(next) });
+            }
+      }
+      commit={(value) => write({ ...spacing, stored: value })}
     />
   );
 }

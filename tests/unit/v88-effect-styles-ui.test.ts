@@ -184,7 +184,10 @@ describe('V88-A7 updating a style from the selection', () => {
     expect(actions.update!.command('t')).toEqual({
       type: 'updateTextStyle',
       id: 't',
-      style: { family: 'Inter', size: 16, weight: 400, italic: false, letterSpacing, lineHeight },
+      style: {
+        ...{ family: 'Inter', size: 16, weight: 400, italic: false, letterSpacing, lineHeight },
+        lineHeightPx: null,
+      },
       ids: [text],
     });
     expect(textStyleActions({}, [node, node]).update!.heading).toBe('Update from the first text');

@@ -305,6 +305,7 @@ function retypeset(before: TextNodeV8, after: TextNodeV8): boolean {
   return (
     before.letterSpacing !== after.letterSpacing ||
     before.lineHeight !== after.lineHeight ||
+    before.lineHeightPx !== after.lineHeightPx ||
     // V161-R4: the runs of `after` hold none.
     before.runs.some((run) => run.letterSpacing !== undefined) ||
     !before.runs.every((run) => sameRunTypography(run, after.runs[0]!))

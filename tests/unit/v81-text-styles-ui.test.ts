@@ -126,6 +126,7 @@ describe('V81-A7 the text style model', () => {
         italic: true,
         letterSpacing: 0.2,
         lineHeight: first.lineHeight,
+        lineHeightPx: null,
       },
     });
     const sized = (size: number) => ({ ...first, runs: [{ ...first.runs[0]!, size }] });

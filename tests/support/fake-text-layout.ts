@@ -217,7 +217,7 @@ export function fakeLayout(request: TextLayoutRequest, generation: number): Text
       placed.items.length > 0
         ? Math.max(...placed.items.map(({ item }) => request.runs[item.run]!.size))
         : request.runs[runAt(runEnds, placed.start)]!.size;
-    const height = request.lineHeight * m;
+    const height = request.lineHeightPx ?? request.lineHeight * m;
     const baseline = top + (height - m) / 2 + 0.8 * m;
     // A line wider than the box starts at 0, as CSS start-aligns overflowing lines.
     const left = Math.max(0, (boxWidth - placed.width) * factor);

@@ -223,6 +223,7 @@ export function listSegments(node: TextNodeV8, whole: TextLayoutRequest): readon
                 align: 'left',
                 letterSpacing: 0,
                 lineHeight: whole.lineHeight,
+                ...(whole.lineHeightPx === undefined ? {} : { lineHeightPx: whole.lineHeightPx }),
               },
             },
     });
