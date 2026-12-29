@@ -409,6 +409,35 @@ export function laidOutCases(): LaidOutCase[] {
       },
     ),
     one('hug', root(400, 100, layout(pad), sizing('hug', 'hug')), three),
+    ...['horizontal', 'vertical'].map((direction) =>
+      one(
+        `space between that hugs, ${direction}`,
+        root(
+          400,
+          400,
+          layout({ ...pad, direction, primaryAlign: 'spaceBetween' }),
+          sizing('hug', 'hug'),
+        ),
+        three,
+      ),
+    ),
+    one('more fills than room', root(156, 60, layout({ padding: [0, 15, 0, 2] })), {
+      a: item(20, 20, sizing('fill')),
+      b: item(20, 20, sizing('fill')),
+      c: item(100, 20),
+      d: item(30, 20),
+    }),
+    one(
+      'a wrapping row with small shares',
+      root(156, 90, layout({ padding: [0, 15, 0, 2], wrap: true })),
+      {
+        a: item(20, 20, sizing('fill')),
+        b: item(20, 20, sizing('fill')),
+        c: item(79, 20),
+        d: item(20, 20, sizing('fill')),
+        e: item(20, 20),
+      },
+    ),
     one(
       'a wrapping row that hugs',
       root(200, 200, layout({ wrap: true }), sizing('hug', 'hug'), {

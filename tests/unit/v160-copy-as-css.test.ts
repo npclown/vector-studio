@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createCounterIdSource,
@@ -30,6 +31,7 @@ import {
   layout,
   line,
   path,
+  PICTURE,
   picture,
   rectangle,
   RED,
@@ -374,6 +376,42 @@ describe('V160-A2 size, place and auto layout (P1 to P3)', () => {
     ]);
   });
 
+  it('keeps the gap of space between in a frame that hugs', () => {
+    const between = { primaryAlign: 'spaceBetween' };
+    const hugging = rule(row(between, { ...sizing('hug'), frame: box(0, 0, 70, 50) }));
+    expect(hugging.css).toMatchObject({ width: 'fit-content', gap: '10px' });
+    expect(hugging.notes).toEqual([]);
+    // Two children of 30 and a gap of 10, held to 65.
+    const held = { layoutLimits: { maxWidth: 65 }, frame: box(0, 0, 65, 50) };
+    expect(rule(row(between, { ...sizing('hug'), ...held })).notes).toEqual([
+      'children nearer than the gap, since the maximum size leaves less room',
+    ]);
+  });
+
+  it('takes the paddings of an instance in its variable mode for the basis', () => {
+    const variables = {
+      modes: [
+        { id: 'l', name: 'L' },
+        { id: 'd', name: 'D' },
+      ],
+      mode: 'l',
+      items: [{ id: 'pad', name: 'Pad', type: 'number', values: { l: 4, d: 40 } }],
+    };
+    const nodes: Nodes = {
+      source: container('symbol', box(0, 0, 100, 50), ['x'], {
+        ...layout({ padding: [0, 4, 0, 4] }),
+        bindings: { paddingLeft: { variable: 'pad' }, paddingRight: { variable: 'pad' } },
+      }),
+      x: rectangle(box(4, 0, 10, 10)),
+      row: frameOf(box(0, 100, 300, 50), ['a', 'b'], layout({ gap: 0 })),
+      a: instance(box(0, 0, 150, 50), 'source', { variableMode: 'd', ...sizing('fill') }),
+      b: rectangle(box(150, 0, 150, 50), sizing('fill')),
+    };
+    const found = rule(nodes, { variables }).css;
+    expect(found).toMatchObject({ flex: '1 1 80px', padding: '0 var(--pad, 40px)' });
+    expect(rule(nodes, { variables }, 'b').css.flex).toBe('1 1 80px');
+  });
+
   it('notes a negative gap that has an effect', () => {
     const negative = rule(row({ gap: -5 }));
     expect(negative.css).not.toHaveProperty('gap');
@@ -398,7 +436,7 @@ describe('V160-A2 size, place and auto layout (P1 to P3)', () => {
       'align-self': 'stretch',
       position: 'relative',
     });
-    expect(rule(filling, {}, 'c1').css).toMatchObject({ flex: '1 1 0', 'min-width': '0' });
+    expect(rule(filling, {}, 'c1').css).toMatchObject({ flex: '1 1 0', 'min-width': '1px' });
     const across = row({ direction: 'vertical' }, {}, [{ ...sizing('fill'), ...limits }]);
     expect(rule(across, {}, 'c0').css).toMatchObject({ width: '100%', 'max-width': '60px' });
     // In a frame that hugs, a fill is without effect.
@@ -518,6 +556,30 @@ describe('V160-A2 the box (P4 to P8)', () => {
     expect(css(target, ['a', 'b']).text).not.toContain('image-2');
   });
 
+  it('names a picture by its type, and takes a JPEG that covers the box as opaque', () => {
+    const { data: _data, ...size } = PICTURE.asset;
+    void _data;
+    const heads = {
+      'image/jpeg': [0xff, 0xd8, 0xff, 0xe0],
+      'image/webp': [...Buffer.from('RIFF\0\0\0\0WEBP')],
+      'image/gif': [...Buffer.from('GIF89a')],
+    };
+    const lit = (mimeType: keyof typeof heads, mode: string, opacity = 1) => {
+      const data = Buffer.from([...heads[mimeType], ...Array<number>(20).fill(0)]);
+      const key = createHash('sha256').update(data).digest('hex');
+      const images = { [key]: { ...size, mimeType, data: data.toString('base64') } };
+      const fills = [fill({ ...picture(mode), image: key }, { opacity })];
+      return one(rectangle(BOX, { fills, effects: [shadow()] }), { images }).css;
+    };
+    expect(lit('image/jpeg', 'fill')).toHaveProperty('box-shadow');
+    expect(lit('image/jpeg', 'fill').background).toContain('image-1.jpg');
+    expect(lit('image/jpeg', 'fit')).toHaveProperty('filter');
+    expect(lit('image/jpeg', 'fill', 0.5)).toHaveProperty('filter');
+    expect(lit('image/webp', 'fill').background).toContain('image-1.webp');
+    expect(lit('image/webp', 'fill')).toHaveProperty('filter');
+    expect(lit('image/gif', 'fill').background).toContain('image-1.gif');
+  });
+
   const stroked = (width: number, more: Values, own: Values = {}) =>
     one(rectangle(BOX, { ...own, stroke: stroke(width, more) }));
 
@@ -631,6 +693,8 @@ describe('V160-A2 text (P9)', () => {
       'font-weight': '400',
       'line-height': '1.5',
       'white-space': 'pre-wrap',
+      'word-break': 'keep-all',
+      'overflow-wrap': 'anywhere',
       color: '#000000',
     });
     const styled = { weight: 700, italic: true, underline: true, strikethrough: true };
@@ -670,6 +734,7 @@ describe('V160-A2 text (P9)', () => {
     const auto = words([run('Hi')], { sizing: 'autoWidth' }).css;
     expect(auto).toMatchObject({ width: 'fit-content', 'white-space': 'pre' });
     expect(auto).not.toHaveProperty('height');
+    expect(auto).not.toHaveProperty('word-break');
     const high = words([run('Hi')], { sizing: 'autoHeight' }).css;
     expect(high.width).toBe('100px');
     expect(high).not.toHaveProperty('height');

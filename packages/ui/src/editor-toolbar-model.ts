@@ -294,8 +294,8 @@ export function imageNoticeText(files: readonly string[], reason?: string): stri
 }
 
 /**
- * V104-N1: the toolbar's line for the outcome of a copy as PNG, SVG or CSS (V160-U), with the SVG export's note
- * on a background blur it leaves out.
+ * V104-N1: the toolbar's line for the outcome of a copy as PNG, SVG or CSS (V160-U), with the
+ * SVG export's note on a background blur it leaves out.
  */
 export function copyAsNoticeText({
   format,

@@ -25,6 +25,7 @@ import {
   isAbsolute,
   layoutSizingOf,
   linesOf,
+  MIN_FILL_SIZE,
   participantsOf,
   takesFill,
   takesLimits,
@@ -585,7 +586,32 @@ const nodesView = (layer: Layer) => {
   const byId = new Map(layer.children.map((child) => [child.id, child]));
   return { tree: { node: (id: string) => byId.get(id) } };
 };
-const flowOf = (layer: Layer): readonly NodeV8[] => participantsOf(nodesView(layer), layer.root);
+
+/** The children of an auto layout that it lays out, and those of its lines; read once a layer. */
+type Flow = Readonly<{ nodes: readonly NodeV8[]; lines: readonly (readonly NodeV8[])[] }>;
+const flows = new WeakMap<Layer, Flow>();
+
+function flowOf(layer: Layer): Flow {
+  let flow = flows.get(layer);
+  if (flow === undefined) {
+    const layout = autoLayoutOf(layer.root);
+    const nodes = layout === null ? [] : participantsOf(nodesView(layer), layer.root);
+    flow = {
+      nodes,
+      lines: layout !== null && wraps(layout) ? linesOf(layer.root, nodes) : [nodes],
+    };
+    flows.set(layer, flow);
+  }
+  return flow;
+}
+
+/** Which axes of `layer` hug in effect: an auto layout with a participant. */
+function hugsOf(layer: Layer): Readonly<Record<Axis, boolean>> {
+  const { node, root } = layer;
+  if (node.type === 'instance') return hugsInEffect(node, root);
+  const { horizontal, vertical } = layoutSizingOf(node);
+  return { horizontal: horizontal === 'hug', vertical: vertical === 'hug' };
+}
 
 /** Whether `child` fills `axis` of `parent` with an effect there (V160-P3). */
 function fillsAxis(parent: Layer, child: NodeV8, axis: Axis): boolean {
@@ -595,7 +621,7 @@ function fillsAxis(parent: Layer, child: NodeV8, axis: Axis): boolean {
     if (axis === 'horizontal' || !wraps(autoLayoutOf(parent.root)!)) return false;
   }
   if (axis === 'vertical' && wraps(autoLayoutOf(parent.root)!)) {
-    const line = linesOf(parent.root, flowOf(parent)).find((one) => one.includes(child));
+    const line = flowOf(parent).lines.find((one) => one.includes(child));
     return line === undefined || !line.every((one) => takesFill(one, axis));
   }
   return true;
@@ -613,25 +639,38 @@ function parentLayout(sheet: Sheet, { node }: Layer): Layer | null {
   return layer;
 }
 
-/** The paddings of `node` along `axis`, an instance's those of its component. */
-function paddingOn({ tree }: Sheet, node: NodeV8, axis: Axis): number {
-  const layout = autoLayoutOf(node.type === 'instance' ? tree.node(node.symbol) : node);
+/** The paddings of `node` along `axis`, an instance's those of its component as drawn. */
+function paddingOn(sheet: Sheet, node: NodeV8, axis: Axis): number {
+  const layout = autoLayoutOf(node.type === 'instance' ? layerOf(sheet, node).root : node);
   if (layout === null) return 0;
   const [top, right, bottom, left] = layout.padding;
   return axis === 'horizontal' ? left + right : top + bottom;
 }
 
+const bases = new WeakMap<Layer, number>();
+
+/** V160-P3: the basis that the children of `parent` which fill its main axis have in common. */
+function basisOf(sheet: Sheet, parent: Layer): number {
+  const { direction } = autoLayoutOf(parent.root)!;
+  let basis = bases.get(parent);
+  if (basis === undefined) {
+    basis = 0;
+    if (!wraps(autoLayoutOf(parent.root)!)) {
+      for (const child of flowOf(parent).nodes) {
+        if (!fillsAxis(parent, child, direction)) continue;
+        basis = Math.max(basis, paddingOn(sheet, child, direction));
+      }
+    }
+    bases.set(parent, basis);
+  }
+  return basis;
+}
+
 function writeSize(sheet: Sheet, layer: Layer, parent: Layer | null, rule: Rule): void {
   const { node, root, size } = layer;
   const layout = autoLayoutOf(root);
-  const hugs =
-    node.type === 'instance'
-      ? hugsInEffect(node, root)
-      : {
-          horizontal: layoutSizingOf(node).horizontal === 'hug',
-          vertical: layoutSizingOf(node).vertical === 'hug',
-        };
-  const flow = layout === null ? 0 : flowOf(layer).length;
+  const hugs = hugsOf(layer);
+  const flow = flowOf(layer).nodes.length;
   const outer = parent === null ? null : autoLayoutOf(parent.root)!;
   for (const axis of AXES) {
     const side = SIDE[axis];
@@ -650,11 +689,7 @@ function writeSize(sheet: Sheet, layer: Layer, parent: Layer | null, rule: Rule)
         : [limits.minHeight, limits.maxHeight];
     const main = outer?.direction === axis;
     if (filling && main) {
-      const others = wraps(outer)
-        ? []
-        : flowOf(parent).filter((one) => fillsAxis(parent, one, axis));
-      const basis = Math.max(0, ...others.map((one) => paddingOn(sheet, one, axis)));
-      rule.set('flex', `1 1 ${px(basis)}`);
+      rule.set('flex', `1 1 ${px(basisOf(sheet, parent))}`);
     } else if (filling) {
       if (max !== undefined && !wraps(outer!)) rule.set(side, '100%');
       else rule.set('align-self', 'stretch');
@@ -662,7 +697,7 @@ function writeSize(sheet: Sheet, layer: Layer, parent: Layer | null, rule: Rule)
       if (axis === 'horizontal') rule.set('width', 'fit-content');
     } else rule.set(side, bound(sheet, layer, side, size[side], px(size[side])));
     if (min !== undefined) rule.set(`min-${side}`, px(min));
-    else if (filling && main) rule.set(`min-${side}`, '0');
+    else if (filling && main) rule.set(`min-${side}`, px(MIN_FILL_SIZE));
     if (max !== undefined) rule.set(`max-${side}`, px(max));
     if (main && !filling) rule.set('flex-shrink', '0');
   }
@@ -692,7 +727,7 @@ function writeLayout(sheet: Sheet, layer: Layer, rule: Rule): void {
   const layout = autoLayoutOf(layer.root);
   if (layout === null) return;
   const { direction, gap, primaryAlign, counterAlign, padding } = layout;
-  const flow = flowOf(layer);
+  const { nodes: flow, lines } = flowOf(layer);
   const wrapped = wraps(layout);
   const column = direction === 'vertical';
   rule.set('display', 'flex');
@@ -711,16 +746,20 @@ function writeLayout(sheet: Sheet, layer: Layer, rule: Rule): void {
     !wrapped &&
     !flow.some((child) => fillsAxis(layer, child, direction));
   const [top, right, bottom, left] = padding;
-  if (between) {
+  // The gaps count in a size that hugs, so they stay there; a maximum can leave less for them.
+  const hugged = hugsOf(layer)[direction];
+  if (between && flow.length > 1) {
     const used = flow.reduce((sum, child) => sum + rotatedBounds(child)[SIDE[direction]], 0);
     const room = layer.size[SIDE[direction]] - (column ? top + bottom : left + right);
-    if (flow.length > 1 && used > room + 1e-6) {
+    if (used > room + 1e-6) {
       rule.note('children that overlap, since they are longer than the room');
+    } else if (hugged && used + gap * (flow.length - 1) > room + 1e-6) {
+      rule.note('children nearer than the gap, since the maximum size leaves less room');
     }
-  } else {
-    const lines = wrapped ? linesOf(layer.root, flow).length : 1;
+  }
+  if (!between || hugged) {
     const lineGap = layout.counterGap ?? gap;
-    if ((gap < 0 && flow.length > lines) || (wrapped && lineGap < 0 && lines > 1)) {
+    if ((gap < 0 && flow.length > lines.length) || (wrapped && lineGap < 0 && lines.length > 1)) {
       rule.note('the negative gap');
     }
     const gapText = gap < 0 ? '0' : bound(sheet, layer, 'gap', gap, px(gap));
@@ -786,6 +825,11 @@ function writeText(sheet: Sheet, layer: Layer, node: TextNodeV8, rule: Rule): vo
     rule.set('text-transform', cases[run.case]);
   }
   rule.set('white-space', node.sizing === 'autoWidth' ? 'pre' : 'pre-wrap');
+  if (node.sizing !== 'autoWidth') {
+    // As the canvas breaks lines: Korean between words, a word longer than the box anywhere.
+    rule.set('word-break', 'keep-all');
+    rule.set('overflow-wrap', 'anywhere');
+  }
   const { color } = run;
   if ('stops' in color) {
     rule.set(

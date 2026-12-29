@@ -24,9 +24,9 @@ const PROPERTIES = `
   gap height isolation justify-content left
   letter-spacing line-height margin max-height max-width
   min-height min-width mix-blend-mode opacity outline
-  outline-offset overflow padding position text-align
-  text-decoration text-transform top transform white-space
-  width
+  outline-offset overflow overflow-wrap padding position
+  text-align text-decoration text-transform top transform
+  white-space width word-break
 `
   .trim()
   .split(/\s+/u);
