@@ -37,7 +37,7 @@ Not checked: Chrome and Edge headed, Firefox and Safari, and very large values.
 
 ## U2, cloud, 2026-12-29 KST
 
-The host model: `apps/next-host/src/v158-versions.ts` (H2 to H7, H10, H11), a file's delete and its Undo in `v66-stored-files.ts` (H8) and the discard in `m5-persistence.ts` (H9). Linux container, no GPU, Node 24.22.1, branched from main 436f930b. A person sees no change until a file has versions, which only U3's dialog can add.
+The host model: `apps/next-host/src/v158-versions.ts` (H2 to H7, H10, H11), a file's delete and its Undo in `v66-stored-files.ts` (H8) and the discard in `m5-persistence.ts` (H9). Linux container, no GPU, Node 24.22.1, branched from main 436f930b. A person sees no change until a file has versions, which only U3's dialog can add, or its versions cannot be listed.
 
 The [case table of the restore](u2-restore-cases.md) was written first and read against the contract by an independent reviewer: NOT READY with one blocking finding, applied before the code. A version deleted in the same tab while a restore runs could have been the only one that held the canvas; the delete is now one of H11's requests. Its should-fix findings (a disposed session looked for after every wait, three ways the restored document's own save can end, a press that has not changed the document yet, the page of D) are in the table.
 
@@ -60,4 +60,20 @@ Choices where the contract leaves room:
 - The sentences the contract does not give: a press ("Finish what you are drawing or typing, then restore again."), a changed canvas ("The canvas changed in the meantime, so the version was not restored."), busy, versions that cannot be listed before a delete, and versions Undo could not store. One version is "its 1 version".
 - The Files dialog already asks H8's question from the model's text; U3 has the rest of the dialogs.
 
-Not checked: Chrome and Edge headed, a real full disk with the studio, and an estimate that never answers (the request would wait for it, and with it every change of file until a reload).
+Not checked: Chrome and Edge headed, and a real full disk with the studio.
+
+### Review, U2, 2026-12-29 KST
+
+Independent reviewer at 02e5b746 (main 32a97213, V-159, merged in): READY WITH FOLLOW-UPS, no blocking finding. It ran the whole unit suite there (12,264 passed, 20 skipped), tried "Save this version" at 40 moments of a restore and two tabs that discard one entry together, and took 21 rules out of a copy, of which 17 failed a test. Applied:
+
+- A file could be deleted while the same tab was opening it, and was then on screen with nothing stored and no warning. The gap is older than this item, but it now cost the versions too. A file's delete is one of H11's requests; the test tries every moment and failed before.
+- The browser's estimate is waited for one second at most; one that never answered held up every change of file.
+- H4 says in place that the canvas is taken at the press.
+- Tests (105 in the two files now) for the bench's plain discard, for texts above 64 MiB not being read, and for a session disposed during a discard.
+- The sentence after an Undo that could not store the versions is now true for another tab's copy too: "The file is there again, without its versions: ...".
+
+An earlier commit of this record gave 36 changes for the rules taken out; that count was wrong (it counted some twice), and 30 is the number of different ones.
+
+After these, 562 unit tests of the versions, the stored files, autosave, the newer documents and M5 pass, and the five browser suites that touch files pass again in headless Chromium (34).
+
+Left as it is: the cut at 100 characters can split an emoji in the name of an automatic version.

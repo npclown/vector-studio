@@ -136,15 +136,17 @@ export const failureText = (failure: Failed): string =>
         ? 'The browser did not store the name.'
         : failure.code === 'persistence.conflict'
           ? 'Another tab has saved this file since. It was not deleted.'
-          : failure.code === 'persistence.versions-changed'
-            ? "Another tab changed this file's versions. It was not deleted."
-            : failure.code === 'persistence.version-newer'
-              ? `“${failure.name ?? UNTITLED}” has a version saved by a newer version of Vector Studio, so it is kept.`
-              : failure.code === 'file.versions-unlisted'
-                ? `The versions of this file cannot be read, so it was not deleted: ${failure.path}`
-                : failure.code === 'file.versions-not-back'
-                  ? `The file is back without its versions: ${failure.path}`
-                  : `That did not work: ${failure.code} ${failure.path}`.trimEnd();
+          : failure.code === 'file.busy'
+            ? 'Something else is still running, so nothing was deleted. Try again in a moment.'
+            : failure.code === 'persistence.versions-changed'
+              ? "Another tab changed this file's versions. It was not deleted."
+              : failure.code === 'persistence.version-newer'
+                ? `“${failure.name ?? UNTITLED}” has a version saved by a newer version of Vector Studio, so it is kept.`
+                : failure.code === 'file.versions-unlisted'
+                  ? `The versions of this file cannot be read, so it was not deleted: ${failure.path}`
+                  : failure.code === 'file.versions-not-back'
+                    ? `The file is there again, without its versions: ${failure.path}`
+                    : `That did not work: ${failure.code} ${failure.path}`.trimEnd();
 
 /** V66-H4, V158-H8: the question before the file `name` is deleted. */
 export function removalQuestion(
@@ -499,6 +501,7 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
     downloadName,
     now,
     newId: options.newId ?? randomId,
+    timers,
     estimate: options.estimate ?? (() => globalThis.navigator?.storage?.estimate()),
   });
 
@@ -600,10 +603,10 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
       const ids = listed.versions.map(({ id }) => id);
       const units = listed.versions.reduce((sum, { bytes }) => sum + bytes, 0);
       const envelope = read.ok && units <= MAX_TAKEN_UNITS ? read.envelope : null;
-      const confirm = async (): Promise<Removed> => {
+      // One of V158-H11's requests: a file being opened would be shown with nothing stored.
+      const remove = async (): Promise<Removed> => {
         if (at === key) return fail('file.current');
         const cleared = await store.clear({ versions: envelope === null ? 'drop' : 'take', ids });
-        store.close();
         // Another tab saved the file or changed its versions since the question: all is kept.
         if (!cleared.ok) return fail(cleared.code, cleared.path, named());
         const record = records.get(at);
@@ -613,6 +616,13 @@ export function attachStoredFiles(editor: Editor, options: StoredFilesOptions): 
           ok: true,
           undo: envelope === null ? null : () => putBack(at, envelope, record, taken),
         };
+      };
+      const confirm = async (): Promise<Removed> => {
+        try {
+          return await exclusive(remove);
+        } finally {
+          store.close();
+        }
       };
       let confirmed: Promise<Removed> | undefined;
       return {

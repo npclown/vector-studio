@@ -243,6 +243,16 @@ describe('V158-A05 adding a version', () => {
     });
   });
 
+  it('waits for the estimate a moment only, so nothing else stays locked', async () => {
+    const { tab } = await withFile(1, { estimate: () => new Promise(() => undefined) });
+    const added = tab.files.versions.add('Room');
+    for (let turn = 0; turn < 20; turn += 1) await tick();
+    expect(await tab.files.create()).toEqual(failed('file.busy'));
+    await tab.timers.run();
+    expect(await added).toEqual({ ok: true });
+    expect(await tab.files.create()).toEqual({ ok: true });
+  });
+
   it('stores at most the version when the session is disposed at any moment', async () => {
     let stored = 0;
     for (let at = 0; at < 40; at += 1) {

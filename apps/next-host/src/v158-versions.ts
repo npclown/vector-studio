@@ -2,6 +2,7 @@ import type { Editor } from '@vector-studio/editor-core';
 import { serializeEnvelope, type PersistenceEnvelope } from '@vector-studio/model';
 import {
   MAX_VERSION_NAME_LENGTH,
+  type AutosaveTimers,
   type VersionInfo,
   type VersionStore,
   type VersionStoreOptions,
@@ -21,6 +22,8 @@ import type { Failure, FileResult, LeaveResult } from './v66-stored-files';
 // the canvas; its cases are listed in docs/evidence/v158/u2-restore-cases.md.
 
 const UNTITLED_VERSION = 'Untitled version';
+/** How long a request waits for the browser's estimate, since it holds up every change of file. */
+const ESTIMATE_WAIT_MS = 1000;
 
 /** What the browser says about its storage, as `navigator.storage.estimate` does. */
 export type StorageRoom = Readonly<{ usage?: number; quota?: number }>;
@@ -74,6 +77,7 @@ export type FileVersionsHost = Readonly<{
   downloadName(name: string): string;
   now(): number;
   newId(): string;
+  timers: AutosaveTimers;
   estimate(): Promise<StorageRoom> | undefined;
 }>;
 
@@ -92,11 +96,24 @@ export function createFileVersions(editor: Editor, host: FileVersionsHost): File
         ? null
         : fail('version.not-saving');
 
+  /** The browser's estimate, or nothing when it does not come in time. */
+  const estimated = async (): Promise<StorageRoom | undefined> => {
+    let timer: unknown;
+    const late = new Promise<undefined>((resolve) => {
+      timer = host.timers.set(() => resolve(undefined), ESTIMATE_WAIT_MS);
+    });
+    try {
+      return await Promise.race([host.estimate(), late]);
+    } finally {
+      host.timers.clear(timer);
+    }
+  };
+
   /** V158-H10: whether the version and the next autosave would fit, as far as the browser says. */
   const checkRoom = async (envelope: PersistenceEnvelope): Promise<FileResult> => {
     let fits = true;
     try {
-      const { usage, quota } = (await host.estimate()) ?? {};
+      const { usage, quota } = (await estimated()) ?? {};
       if (usage !== undefined && quota !== undefined) {
         fits = usage + 4 * serializeEnvelope(envelope).length <= quota;
       }

@@ -27,7 +27,7 @@ The steps, in order. `awaits` marks the places where anything else may run. Afte
 | D is blank | goes on to 3 | | | | no automatic one | |
 | A readable version holds exactly D's text | goes on to 3 | | | | no automatic one, also with 50 versions or no room | |
 | `same` fails | 2b | kept | kept | D | same | its code |
-| The estimate leaves no room (absent or throwing: the add is tried) | 2c | kept | kept | D | same | `persistence.no-room` |
+| The estimate leaves no room (absent, throwing or later than a second: the add is tried) | 2c | kept | kept | D | same | `persistence.no-room` |
 | 50 versions | 2c | kept | kept | D | same | `persistence.version-limit` |
 | The file has no entry (deleted by another tab) | 2c | kept | kept | none | same | `persistence.no-entry` |
 | The disk is full, or the write fails | 2c | kept | kept | D | same | `persistence.no-room`, `persistence.write-failed` |

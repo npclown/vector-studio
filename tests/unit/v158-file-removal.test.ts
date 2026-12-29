@@ -172,6 +172,38 @@ describe('V158-A09 deleting a file with versions (H8)', () => {
     },
   );
 
+  it('never deletes a file that is being opened, at any moment', async () => {
+    const outcomes = new Set<string>();
+    for (let at = 0; at < 40; at += 1) {
+      const { page, tab } = await withLogo();
+      const removal = await ask(tab);
+      draw(tab.editor, 100);
+      const opening = tab.files.open(LOGO);
+      for (let turn = 0; turn < at; turn += 1) await tick();
+      const [opened, removed] = await Promise.all([opening, removal.confirm()]);
+      expect(opened).toEqual({ ok: true });
+      if (removed.ok) throw new Error('deleted');
+      outcomes.add(removed.code);
+      expect(await page.get(LOGO)).toBeDefined();
+      expect(await versionsOf(tab)).toHaveLength(3);
+      disposeAll();
+    }
+    expect(outcomes).toEqual(new Set(['file.busy', 'file.current']));
+    expect(sentence({ ok: false, code: 'file.busy', path: '' } as { ok: boolean })).toBe(
+      'Something else is still running, so nothing was deleted. Try again in a moment.',
+    );
+  });
+
+  it('opens nothing while the delete runs, and finds the file gone after it', async () => {
+    const { tab } = await withLogo();
+    const removal = await ask(tab);
+    const removing = removal.confirm();
+    expect(await tab.files.open(LOGO)).toEqual(failed('file.busy'));
+    expect((await removing).ok).toBe(true);
+    expect(await tab.files.open(LOGO)).toEqual(failed('file.missing'));
+    expect(shapes(tab.editor)).toBe(3);
+  });
+
   it('drops versions above 64 MiB without Undo, by what their infos say', async () => {
     const { page, tab } = await withLogo();
     const limit = 64 * 1024 * 1024;
@@ -183,7 +215,10 @@ describe('V158-A09 deleting a file with versions (H8)', () => {
     expect(removalQuestion('Logo', removal)).toBe(
       'Delete “Logo” and its 3 versions? This cannot be undone.',
     );
+    // Their texts are not even read.
+    const get = vi.spyOn(IDBObjectStore.prototype, 'get');
     expect(await removal.confirm()).toEqual({ ok: true, undo: null });
+    expect(get.mock.calls.filter(([key]) => Array.isArray(key) && key[2] === 'text')).toEqual([]);
     expect(await keysOf(page)).toEqual([]);
   });
 
@@ -234,7 +269,9 @@ describe('V158-A09 deleting a file with versions (H8)', () => {
     restores.push(abortPut('QuotaExceededError', 1));
     const result = await undo();
     expect(result).toEqual(failed('file.versions-not-back'));
-    expect(sentence(result)).toBe('The file is back without its versions: persistence.no-room');
+    expect(sentence(result)).toBe(
+      'The file is there again, without its versions: persistence.no-room',
+    );
     expect(await keysOf(page)).toEqual([JSON.stringify(LOGO)]);
     expect(await undo()).toEqual({ ok: true });
     expect(await page.dump()).toEqual(before);
@@ -372,6 +409,47 @@ describe('V158-A09 discarding a damaged entry with versions (H9)', () => {
     expect(host.offersDiscard(session.status())).toBe(true);
     await session.discard();
     expect(await page.get('default')).toBe(textOf(editor));
+  });
+
+  it('leaves the bench its plain clear, with no look at versions', async () => {
+    const page = browser();
+    await page.put('default', DAMAGED);
+    await page.putVersion('a', drawnText());
+    const clears: unknown[][] = [];
+    const { session } = await page.plain({
+      detectConflicts: false,
+      wrapStore: (store) => ({
+        ...store,
+        clear: (...args) => {
+          clears.push(args);
+          return store.clear(...args);
+        },
+      }),
+    });
+    const listing = vi.spyOn(IDBObjectStore.prototype, 'getAllKeys');
+    await session.discard();
+    expect(clears).toEqual([[undefined]]);
+    expect(listing).not.toHaveBeenCalled();
+    listing.mockRestore();
+    expect(await page.get('default')).toBeUndefined();
+    expect(await page.get(infoKey('a'))).toBeDefined();
+  });
+
+  it('attaches nothing to a session disposed during the discard', async () => {
+    const { page, editor, session } = await damaged(M8);
+    const { put } = IDBObjectStore.prototype as unknown as {
+      put: (this: IDBObjectStore, ...args: unknown[]) => IDBRequest<IDBValidKey>;
+    };
+    vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(function (
+      this: IDBObjectStore,
+      ...args: unknown[]
+    ) {
+      this.transaction.addEventListener('complete', () => disposeAll());
+      return put.apply(this, args);
+    });
+    await session.discard();
+    expect(await page.get('default')).toBe(textOf(editor));
+    expect(session.attached()).toBe(false);
   });
 
   it('saves an edit made at any moment of the discard', async () => {
