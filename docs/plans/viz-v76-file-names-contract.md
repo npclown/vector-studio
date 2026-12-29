@@ -16,6 +16,8 @@ It applies where the browser stores files (V66-H1). Elsewhere (`?persist=0`, the
 
 *V-121 amendment (2026-12-25, [V-121 contract](viz-v121-newer-documents-contract.md)):* an entry that became a newer version's before Undo is kept, and Undo ends as for a conflict (V121-H3).
 
+*V-158 amendment (2026-12-29, [V-158 contract](viz-v158-named-versions-contract.md), H8):* Undo also puts the file's named versions back, whenever the file has an entry afterwards, an entry of another tab or a newer build included. If only the versions fail, Undo stays. Versions of more than 64 MiB together are dropped, and such a delete has no Undo.
+
 **V76-H3 undo a delete** (amends V66-H4). The question is "Delete “name”?". After the delete the dialog says "Deleted “name”." with an **Undo** button, which has focus. Undo stores the document again under its own key with its name, last use and view, and lists it again.
 
 - It is offered for the last delete only, until the dialog closes. A rename, another question or a second delete that fails leaves it in place. A delete that ends after the dialog closed offers no Undo; an undo already started completes.

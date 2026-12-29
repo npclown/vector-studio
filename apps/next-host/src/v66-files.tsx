@@ -8,6 +8,7 @@ import {
   failureText,
   fileStatusText,
   MAX_NAME_LENGTH,
+  removalQuestion,
   UNTITLED,
   type FileResult,
   type LeaveResult,
@@ -355,9 +356,7 @@ export function FileSection({
                 <RenameField file={file} onDone={(wanted) => void rename(file, wanted)} />
               ) : mode?.key === file.key && mode.kind === 'delete' ? (
                 <>
-                  <span className="vs-file-name">
-                    Delete “{file.name}”?{mode.removal.undoable ? '' : ' This cannot be undone.'}
-                  </span>
+                  <span className="vs-file-name">{removalQuestion(file.name, mode.removal)}</span>
                   <button
                     type="button"
                     className="vs-dialog-danger"
