@@ -418,25 +418,9 @@ export const TEXT_ALIGNS: readonly TextNodeV8['align'][] = Object.freeze([
   'right',
   'justify',
 ]);
-/** V62-N2: the text sizing menu's words. */
-export const TEXT_SIZING_NAMES: Readonly<Record<TextNodeV8['sizing'], string>> = Object.freeze({
-  autoWidth: 'Auto width',
-  autoHeight: 'Auto height',
-  fixed: 'Fixed size',
-});
-/** V62-N2: the text alignment menu's words. */
-export const TEXT_ALIGN_NAMES: Readonly<Record<TextNodeV8['align'], string>> = Object.freeze({
-  left: 'Left',
-  center: 'Centre',
-  right: 'Right',
-  justify: 'Justify',
-});
-/** V70-U2: the vertical alignments, top being the absent field, and their menu's words. */
+/** V70-U2: the vertical alignments, top being the absent field. */
 export const TEXT_VERTICAL_ALIGNS = ['top', 'middle', 'bottom'] as const;
 export type TextVerticalAlign = (typeof TEXT_VERTICAL_ALIGNS)[number];
-export const TEXT_VERTICAL_ALIGN_NAMES: Readonly<Record<TextVerticalAlign, string>> = Object.freeze(
-  { top: 'Top', middle: 'Middle', bottom: 'Bottom' },
-);
 /** `letterSpacing` in em, `[-1, 10]`, and `lineHeight` as a multiple, `[0.1, 10]` (M6a-S1). */
 export const LETTER_SPACING_RANGE = Object.freeze([-1, 10] as const);
 export const LINE_HEIGHT_RANGE = Object.freeze([0.1, 10] as const);
@@ -614,9 +598,6 @@ export function lineHeightScope(
   };
 }
 
-/** V161-K6: what the Link field says of a text that is no address. */
-export const LINK_REFUSAL = 'Enter a web address or an email address.';
-
 /**
  * V161-K6: the address that a text typed in the Link field stands for, or null for none. An address
  * of one of the three kinds is taken as typed; any other scheme is refused, where `name:8080` is a
@@ -668,12 +649,12 @@ export function textListState(
   return commonOf(entries, (entry) => entry);
 }
 
-/** V49-U1: the toggle buttons, in panel order. */
-export const TEXT_FLAG_BUTTONS: readonly Readonly<{ key: TextStyleKey; label: string }>[] = [
-  { key: 'bold', label: 'Bold' },
-  { key: 'italic', label: 'Italic' },
-  { key: 'underline', label: 'Underline' },
-  { key: 'strikethrough', label: 'Strikethrough' },
+/** V49-U1: the letter on the button of each run flag, the same in every language, in their order. */
+export const TEXT_FLAG_LETTERS: readonly (readonly [TextStyleKey, string])[] = [
+  ['bold', 'B'],
+  ['italic', 'I'],
+  ['underline', 'U'],
+  ['strikethrough', 'S'],
 ];
 
 /** V70-U2: the weight menu's names, lightest first. */
@@ -689,14 +670,8 @@ export const TEXT_WEIGHT_NAMES: Readonly<Record<`${TextWeight}`, string>> = Obje
   900: 'Black 900',
 });
 
-/** V115-U1: the letter cases and their menu's words, as typed being the absent field. */
+/** V115-U1: the letter cases, as typed being the absent field. */
 export const TEXT_CASE_OPTIONS: readonly TextCase[] = ['none', 'upper', 'lower', 'title'];
-export const TEXT_CASE_NAMES: Readonly<Record<TextCase, string>> = Object.freeze({
-  none: 'As typed',
-  upper: 'UPPERCASE',
-  lower: 'lowercase',
-  title: 'Title Case',
-});
 
 /** The weights a menu offers, from 100 to 900. */
 export const TEXT_WEIGHTS = Object.keys(TEXT_WEIGHT_NAMES) as (keyof typeof TEXT_WEIGHT_NAMES)[];
