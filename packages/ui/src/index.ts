@@ -124,6 +124,8 @@ export type {
   ExportPdfOptions,
   ExportPngOptions,
   ExportScene,
+  OutlineItem,
+  OutlineScene,
   Extension,
   ExtensionApi,
   ExtensionCommand,

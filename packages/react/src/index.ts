@@ -188,6 +188,8 @@ export type {
   ExportNode,
   ExportOmission,
   ExportScene,
+  OutlineItem,
+  OutlineScene,
   Extension,
   ExtensionApi,
   ExtensionCommand,
