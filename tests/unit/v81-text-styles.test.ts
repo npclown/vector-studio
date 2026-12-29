@@ -837,7 +837,7 @@ describe('V81-A5 instance texts', () => {
 });
 
 describe('V81-A6 copies', () => {
-  it('duplicate and paste keep the binding, a paste into another document drops it', () => {
+  it('duplicate and paste keep the binding, a paste into another document brings the style (V-157)', () => {
     const { target, id, styleId } = bound();
     const twin = ok(target, { type: 'duplicateNodes', ids: [id] })[0]!;
     expect(refOf(target, twin)).toEqual({ style: styleId });
@@ -847,7 +847,7 @@ describe('V81-A6 copies', () => {
     const clipboard = target.query({ type: 'clipboard' })!;
     const other = editor();
     const moved = ok(other, { type: 'paste', text: clipboard })[0]!;
-    expect(refOf(other, moved)).toBeUndefined();
+    expect(refOf(other, moved)).toEqual({ style: doc(other).textStyles![0]!.id });
     expect(text(other, moved).runs).toEqual(text(target, id).runs);
     ok(target, { type: 'updateTextStyle', id: styleId, style: { size: 33 } });
     for (const copy of [twin, pasted]) expect(text(target, copy).runs[0]!.size).toBe(33);

@@ -18,10 +18,16 @@ import {
   unhug,
   type Hugs,
 } from './auto-layout.js';
+import {
+  drawPasteIds,
+  NO_STYLES,
+  standInIds,
+  styleRefs,
+  type StylePlan,
+} from './carried-styles.js';
 import { filteredRefs, withRefs } from './component-properties.js';
 import { Draft, fail, type Failure } from './draft.js';
 import {
-  drawIds,
   nodeOf,
   placeholderIds,
   reportAt,
@@ -106,6 +112,17 @@ export function detachedOriginals(planned: Detachment): string[] {
     out.push(id);
     const inner = planned.nested.get(id);
     if (inner !== undefined) for (const key of detachedOriginals(inner)) out.push(key);
+  }
+  return out;
+}
+
+/** The IDs of the styles that the frame and the copies of `planned` name (V157-R2). */
+export function detachedStyleRefs(planned: Detachment): string[] {
+  const { instance, source, expansion, nested } = planned;
+  const out = styleRefs(detachedBindings(source, instance).bindings);
+  for (const [id, node] of expansion.nodes) {
+    const inner = nested.get(id);
+    out.push(...(inner === undefined ? styleRefs(node.bindings) : detachedStyleRefs(inner)));
   }
   return out;
 }
@@ -321,7 +338,9 @@ function detachedBindings(
  * failure of the edit without the detach, so the section 5.5 order holds), then the whole command
  * is built with placeholder IDs, and only then are IDs drawn (`editor.duplicate-id` last). `edit`
  * gets an ID for each of the `made` slots, drawn first; a failure inside such a copy is reported at
- * its slot's path, and `made.invalid` is what fails the command after its other checks.
+ * its slot's path, and `made.invalid` is what fails the command after its other checks. `edit` also
+ * gets an ID for each style that `made.styles` adds, once for the command: they are drawn last
+ * (V157-R6), after those of the detached layers.
  */
 export function withDetach(
   document: DocumentV8,
@@ -329,16 +348,22 @@ export function withDetach(
   gone: ReadonlySet<string>,
   ids: IdSource,
   cache: ExpansionCache,
-  edit: (draft: Draft, made: readonly string[]) => void,
+  edit: (draft: Draft, made: readonly string[], styles: readonly string[]) => void,
   complete: (draft: Draft) => EditResult,
-  made: Readonly<{ slots: readonly string[]; invalid: Failure | null }> = {
+  made: Readonly<{ slots: readonly string[]; invalid: Failure | null; styles: StylePlan }> = {
     slots: [],
     invalid: null,
+    styles: NO_STYLES,
   },
 ): EditResult {
   const nodeAt = nodesOf(document);
   const count = made.slots.length;
-  const build = (planned: readonly Detachment[], drawn: readonly string[]) => {
+  const standIns = standInIds(document, made.styles);
+  const build = (
+    planned: readonly Detachment[],
+    drawn: readonly string[],
+    styles: readonly string[],
+  ) => {
     const draft = new Draft(document);
     let at = count;
     for (const each of planned) {
@@ -358,26 +383,26 @@ export function withDetach(
         if (next !== node) draft.setChecked(next, true);
       }
     }
-    edit(draft, drawn.slice(0, count));
+    edit(draft, drawn.slice(0, count), styles);
     return complete(draft);
   };
-  if (instances.length === 0 && count === 0) return build([], []);
+  if (instances.length === 0 && count === 0) return build([], [], standIns);
   const planned = plan(document, instances, gone, cache);
   if ('ok' in planned) {
     const placeholders = placeholderIds(document, count);
-    const alone = build([], placeholders);
+    const alone = build([], placeholders, standIns);
     return alone.ok ? planned : reportAt(alone, placeholders, made.slots);
   }
   // A failure in a copy is reported at its source node, as `duplicateNodes` reports originals.
   const originals = planned.flatMap(detachedOriginals);
   const paths = [...made.slots, ...originals.map((id) => nodePath(id))];
   const placeholders = placeholderIds(document, paths.length);
-  const trial = build(planned, placeholders);
+  const trial = build(planned, placeholders, standIns);
   if (!trial.ok) return reportAt(trial, placeholders, paths);
   if (made.invalid !== null) return made.invalid;
-  const drawn = drawIds(document, ids, paths.length);
-  if (drawn === null) return fail('editor.duplicate-id');
-  return build(planned, drawn);
+  const drawn = drawPasteIds(document, ids, paths.length, made.styles, standIns, trial.document);
+  if ('ok' in drawn) return drawn;
+  return build(planned, drawn.nodes, drawn.styles);
 }
 
 /** The sources among the nodes of `removed`. */

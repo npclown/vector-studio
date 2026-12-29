@@ -512,7 +512,7 @@ describe('V138-A11 detaching', () => {
 });
 
 describe('V138-A11 copies', () => {
-  it('duplicate and paste keep the binding, another document drops it', () => {
+  it('duplicate and paste keep the binding, a paste into another document brings the style (V-157)', () => {
     const { target, id, styleId } = bound();
     const twin = ok(target, { type: 'duplicateNodes', ids: [id] })[0]!;
     ok(target, { type: 'copy', ids: [id] });
@@ -522,14 +522,15 @@ describe('V138-A11 copies', () => {
       expect(refOf(target, copy)).toEqual({ style: styleId });
       expect(grids(target, copy)).toEqual(LOOK);
     }
-    // The style changed since the copy: the look stays and the binding goes.
+    // The style changed since the copy: the look stays and the binding goes. The text is the
+    // editor's own clipboard, so the paste is in place.
     ok(target, { type: 'updateGridStyle', id: styleId, grids: [ROWS] });
     const late = ok(target, { type: 'paste', text })[0]!;
     expect(refOf(target, late)).toBeUndefined();
     expect(grids(target, late)).toEqual(LOOK);
     const other = editor();
     const moved = ok(other, { type: 'paste', text })[0]!;
-    expect(refOf(other, moved)).toBeUndefined();
+    expect(refOf(other, moved)).toEqual({ style: doc(other).gridStyles![0]!.id });
     expect(grids(other, moved)).toEqual(LOOK);
   });
 

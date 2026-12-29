@@ -2320,6 +2320,8 @@ class EditorCore implements Editor {
       copiedStyle: this.copiedStyle,
       clipboardLinks:
         this.clipboardCopiedIn === this.clipboardGenerationValue ? this.clipboardLinks : NO_LINKS,
+      clipboardInPlace:
+        this.clipboardCopiedIn === this.clipboardGenerationValue && !this.clipboardPlain,
       scope: this.scope,
       selection: this.selection,
       expansions: this.expansions,

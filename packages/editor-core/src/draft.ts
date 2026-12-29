@@ -803,6 +803,30 @@ export class Draft implements WritableTree {
     }
   }
 
+  /**
+   * V157-R6: the style bindings of `ids` under the names `nameOf` gives; undefined keeps one. Like
+   * `detachBindings`, it changes nothing else that the draft knows of a node.
+   */
+  renameStyles(ids: Iterable<string>, nameOf: (style: string) => string | undefined): void {
+    for (const id of ids) {
+      const node = this.nodes.get(id);
+      if (node?.bindings === undefined) continue;
+      const bindings = Object.fromEntries(
+        Object.entries(node.bindings).map(([key, ref]) => {
+          const style = 'style' in ref ? nameOf(ref.style) : undefined;
+          return [key, style === undefined ? ref : { style }];
+        }),
+      ) as Bindings;
+      this.nodes.set(id, { ...node, bindings });
+    }
+  }
+
+  /** The finished document with other tables. */
+  withTables(tables: BindingTables): DocumentV8 {
+    this.setTables(tables);
+    return this.document();
+  }
+
   /** The current state as a frozen document, without the `finish` rules. */
   document(): DocumentV8 {
     const nodes = this.nodes.toRecord();

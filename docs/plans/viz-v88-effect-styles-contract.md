@@ -21,7 +21,7 @@ An effect style is a fourth table beside colour styles, text styles and variable
 
 **V88-S3 validation.** As V81-S3 with the new table: its shape is checked after `textStyles`; IDs are claimed in the order colour styles, text styles, effect styles, variables, modes. A `{ style }` that names no style of any table is `document.dangling-reference`. Only `effectStyle` takes an effect style, and it takes nothing else; another existing target, or a value that differs, is `document.invalid-field` at the binding.
 
-**V88-S4 serialization.** `effectStyles` follows `textStyles` and precedes `variables`. An entry's keys are `id`, `name`, `effects`, each effect as on a node. Documents without the field do not change bytes. It is read only at v8, and fragments carry no table (V39-S8).
+**V88-S4 serialization.** `effectStyles` follows `textStyles` and precedes `variables`. An entry's keys are `id`, `name`, `effects`, each effect as on a node. Documents without the field do not change bytes. It is read only at v8, and fragments carry no `effectStyles` key of their own (V39-S8); since [V-157](viz-v157-paste-styles-across-files-contract.md) the used styles are in their `tables` key.
 
 ## 3. Editor (`editor-core`)
 
@@ -83,7 +83,7 @@ Labels and captions follow V-62, and test IDs follow V-81's: `effect-style-<n>-â
 - `ids` counts a listed text as a user of the style before the update: words of its instances that have the style's old look change with it, even if that text never used the style.
 - In a host without a text layout port, `updateTextStyle` with an auto-sized text in `ids` is refused with `editor.no-text-layout`, also when that text already has the new look.
 - `Create style` stays two undo steps, as in V-39.
-- Styles cannot be reordered or grouped, and a style's field cannot be bound to a variable. A layer copied into another document loses the binding (V39-Q6).
+- Styles cannot be reordered or grouped, and a style's field cannot be bound to a variable. A layer copied into another document lost the binding (V39-Q6) until 2026-12-29; since then the effect style comes along ([V-157](viz-v157-paste-styles-across-files-contract.md)).
 - A build from before this change rejects documents with the new keys. No build has been released.
 
 ## 7. Questions (adopted as recommended, 2026-12-24)
