@@ -80,6 +80,18 @@ export async function restoreClipboard(page: Page): Promise<void> {
 }
 
 /**
+ * How the system clipboard's text compares with `expected`, judged in `page`: what it holds can be
+ * its owner's, so it does not come back to the test process, whose failures are printed.
+ */
+export function clipboardText(page: Page, expected: string): Promise<'same' | 'empty' | 'other'> {
+  return page.evaluate(async (wanted) => {
+    const text = await navigator.clipboard.readText();
+    if (text === wanted) return 'same';
+    return text === '' ? 'empty' : 'other';
+  }, expected);
+}
+
+/**
  * `test` with clipboard permissions for the base URL and the system clipboard kept: a second
  * page of the context reads it before the test and writes it back after it. Before the restore
  * every other page of the context is closed, so no copy still pending in the page under test

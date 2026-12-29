@@ -40,5 +40,7 @@ export default defineConfig({
   retries: 0,
   reporter: 'line',
   timeout: 30_000,
+  // The page's origin: `clipboard-keeper` opens its page there.
+  use: { baseURL: 'https://m2-clipboard-probe.test' },
   projects: chromium === undefined ? headed : smoke,
 });

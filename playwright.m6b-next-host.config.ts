@@ -71,7 +71,8 @@ export default defineConfig({
   timeout: 120_000,
   use: {
     baseURL: 'http://127.0.0.1:4189',
-    trace: 'retain-on-failure',
+    // No trace: it would record what a test reads from the machine owner's clipboard.
+    trace: 'off',
   },
   projects: chromium === undefined ? headed : smoke,
   webServer: {
