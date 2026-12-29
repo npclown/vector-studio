@@ -1,10 +1,10 @@
-import type { DocumentV8, Frame, NodeV8 } from '@vector-studio/model';
+import type { DocumentV8, Frame, LayoutSizing, NodeV8 } from '@vector-studio/model';
 import { arranged, preorder, unchangedResult, type Finish } from './arrange.js';
 import { autoLayoutOf, isAbsolute, layoutSizingOf, takesLimits } from './auto-layout.js';
-import { Draft, withSizing, type GestureOrigin } from './draft.js';
+import { Draft, withSizing, type AbsoluteStart } from './draft.js';
 import { success, type EditContext, type EditResult } from './edit-support.js';
 import { boundsOfChildren, refitContainer } from './resize.js';
-import { isFrameLike, treeDepth } from './tree.js';
+import { documentTree, isFrameLike, subtree, treeDepth } from './tree.js';
 import type { DocumentCommand } from './types.js';
 
 // Resize to fit (V-156 contract, C4 to C6): a frame's box becomes the box of its children.
@@ -56,17 +56,70 @@ function steps(document: DocumentV8, frames: readonly string[]): readonly string
   return all;
 }
 
+/** `node` without the bindings that `now`, its later state, has lost. */
+function withoutDetached(node: NodeV8, now: NodeV8): NodeV8 {
+  const all = Object.entries(node.bindings ?? {});
+  const kept = all.filter(
+    ([key]) => now.bindings !== undefined && Object.hasOwn(now.bindings, key),
+  );
+  if (kept.length === all.length) return node;
+  const { bindings: _bindings, ...rest } = node;
+  void _bindings;
+  return kept.length === 0 ? rest : { ...rest, bindings: Object.fromEntries(kept) };
+}
+
+/**
+ * What a gesture keeps of the absolute children that the layouts mapped from `before` to `after`
+ * (V78-P2), so that its next update maps them from here and not from a squashed state. One that
+ * holds a fitted frame, or an instance whose size followed its component, starts from `after`.
+ */
+function absoluteStarts(
+  before: DocumentV8,
+  after: DocumentV8,
+  touched: ReadonlySet<string>,
+  fitted: ReadonlySet<string>,
+  earlier: ReadonlyMap<string, AbsoluteStart> | undefined,
+): ReadonlyMap<string, AbsoluteStart> {
+  const starts = new Map<string, AbsoluteStart>();
+  for (const id of touched) {
+    const node = before.nodes[id]!;
+    const owner = before.nodes[node.parent];
+    if (owner === undefined || autoLayoutOf(owner) === null || !isAbsolute(node)) continue;
+    const members = subtree(documentTree(before), id);
+    const changed = (member: string) => before.nodes[member] !== after.nodes[member];
+    if (!members.some(changed)) continue;
+    const hugs = ({ type, layoutSizing }: NodeV8 & { layoutSizing?: LayoutSizing }) =>
+      type === 'instance' &&
+      (layoutSizing?.horizontal === 'hug' || layoutSizing?.vertical === 'hug');
+    if (members.some((m) => fitted.has(m) || (changed(m) && hugs(before.nodes[m]!)))) continue;
+    const result = members.map((member) => after.nodes[member]!);
+    // An earlier update of the gesture mapped it already, and nothing changed it since.
+    const last = earlier?.get(id);
+    const same =
+      last !== undefined &&
+      last.result.length === members.length &&
+      last.result.every((held, at) => held === before.nodes[members[at]!]);
+    const { width, height } = owner.frame;
+    const from = same ? last.nodes : members.map((member) => before.nodes[member]!);
+    starts.set(id, {
+      size: same ? last.size : { width, height },
+      nodes: from.map((held, at) => withoutDetached(held, result[at]!)),
+      result,
+    });
+  }
+  return starts;
+}
+
 /**
  * `fitFrames` (V156-C5): each listed frame that fits and flows stops filling, then each takes its
  * children's box, deepest first. Every step runs its whole `finish` before the next one measures;
- * `finish` refits groups also inside a gesture. The steps share an origin as the updates of a
- * gesture do, so an absolute child follows the last size of its frame and not each one between.
+ * `finish` refits groups also inside a gesture.
  */
 export function fitFrames(
   document: DocumentV8,
   command: Extract<DocumentCommand, { type: 'fitFrames' }>,
   context: EditContext,
-  finish: (draft: Draft, origin: GestureOrigin) => ReturnType<Finish>,
+  finish: Finish,
 ): EditResult {
   const checked = arranged(document, command.ids, context, () => null);
   if ('ok' in checked) return checked;
@@ -80,22 +133,17 @@ export function fitFrames(
   const touched = new Set<string>();
   const placed = new Set<string>();
   const indexed = new Map<string, boolean>();
-  const starts = new Map(context.gestureOrigin?.starts);
-  const sizes = new Map(context.gestureOrigin?.sizes);
-  const origin = { document: context.gestureOrigin?.document ?? document, starts, sizes };
   /** Applies `edit` to the document as it is now; a result only when it fails. */
   const step = (edit: (draft: Draft) => void): EditResult | null => {
     const draft = new Draft(current);
     edit(draft);
     if (draft.touched.size === 0) return null;
-    const result = success(finish(draft, origin), draft, []);
+    const result = success(finish(draft), draft, []);
     if (!result.ok) return result;
     current = result.document;
     result.touched.forEach((id) => touched.add(id));
     result.placed?.forEach((id) => placed.add(id));
     result.indexed?.forEach(([id, keep]) => indexed.set(id, keep));
-    result.starts?.forEach((start, id) => starts.set(id, start));
-    result.sizes?.forEach((start, id) => sizes.set(id, start));
     return null;
   };
   const fit = (draft: Draft, id: string) => {
@@ -119,13 +167,17 @@ export function fitFrames(
     if (result !== null) return result;
   }
   if (touched.size === 0) return unchangedResult(document);
+  const { gestureOrigin } = context;
+  const starts =
+    gestureOrigin === undefined
+      ? new Map()
+      : absoluteStarts(document, current, touched, new Set(frames), gestureOrigin.starts);
   return {
     ok: true,
     document: current,
     touched: [...touched],
     created: [],
     ...(starts.size === 0 ? {} : { starts }),
-    ...(sizes.size === 0 ? {} : { sizes }),
     ...(placed.size === 0 && indexed.size === 0
       ? {}
       : { placed: [...placed], indexed: [...indexed] }),

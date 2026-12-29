@@ -1,4 +1,4 @@
-import type { DocumentV8 } from '@vector-studio/model';
+import type { DocumentV8, LayoutSizing } from '@vector-studio/model';
 import { describe, expect, it, vi } from 'vitest';
 import { Draft } from '../../packages/editor-core/src/draft.js';
 import { isFittingFrame as isFitting } from '../../packages/editor-core/src/fit-command.js';
@@ -29,7 +29,7 @@ import {
   symbol,
 } from '../support/v122-nested.js';
 import { close, corners, documentWith, valid } from '../support/v129-documents.js';
-import { raw, refsOf } from '../support/v147-numbers.js';
+import { instance as copyOf, raw, refsOf } from '../support/v147-numbers.js';
 import { outlineEditor, randomDocument } from '../support/v155-random-documents.js';
 
 // V-156 contract (docs/plans/viz-v156-layer-commands-contract.md), V156-A04: `fitFrames`.
@@ -408,6 +408,63 @@ describe('V156-A04 in an auto layout parent', () => {
   });
 });
 
+/**
+ * A row on the page, four levels deep at most, of auto layouts, plain frames, rectangles and
+ * hugging instances of the component `s`, with absolute children; `ids` are the frames to fit.
+ */
+function randomLayout(next: () => number): { nodes: Loose[]; ids: string[] } {
+  const pick = <T>(of: readonly T[]): T => of[Math.floor(next() * of.length)]!;
+  const size = () => 5 + Math.floor(next() * 200);
+  const side = () => pick(['start', 'end', 'center', 'scale', 'startEnd']);
+  const nodes: Loose[] = [];
+  const ids: string[] = [];
+  let count = 0;
+  const layer = (parent: string, depth: number, inLayout: boolean): string => {
+    count += 1;
+    const id = `n${count}`;
+    const more = {
+      constraints: { horizontal: side(), vertical: side() },
+      ...(inLayout && next() < 0.3 ? { layoutPosition: 'absolute' } : {}),
+    };
+    const flows = inLayout && !('layoutPosition' in more);
+    const at = box(size() - 50, size() - 50, size(), size());
+    const kind = depth > 3 ? 1 : next();
+    if (kind > 0.75) {
+      nodes.push(
+        next() < 0.7
+          ? rect(id, parent, at, more)
+          : copyOf(id, parent, 's', at, { ...more, layoutSizing: sizing('hug', 'hug') }),
+      );
+      return id;
+    }
+    const auto = kind < 0.35;
+    const spot = nodes.push(frame(id, parent, at, [])) - 1;
+    const children = Array.from({ length: 1 + Math.floor(next() * 3) }, () =>
+      layer(id, depth + 1, auto),
+    );
+    const own = () => (flows && next() < 0.5 ? 'fill' : 'fixed');
+    const axis = (): LayoutSizing['horizontal'] => (auto && next() < 0.6 ? 'hug' : own());
+    nodes[spot] = frame(id, parent, at, children, {
+      ...more,
+      ...(auto
+        ? { autoLayout: autoLayout({ direction: pick(['horizontal', 'vertical']), gap: 3 }) }
+        : {}),
+      ...(auto || flows ? { layoutSizing: sizing(axis(), axis()) } : {}),
+    });
+    if (!auto) ids.push(id);
+    return id;
+  };
+  const top = Array.from({ length: 4 }, () => layer('row', 0, true));
+  const hug = { autoLayout: autoLayout(), layoutSizing: sizing('hug', 'hug') };
+  nodes.push(
+    frame('row', 'p1', box(0, 0, 500, 200), top, hug),
+    { ...frame('s', 'p1', box(0, 900, 120, 90), ['sf'], hug), type: 'symbol' },
+    frame('sf', 's', box(0, 0, 120, 90), ['sr']),
+    rect('sr', 'sf', box(10, 10, 30, 20)),
+  );
+  return { nodes, ids: [...ids, 'sf'].filter((id) => id === 'sf' || next() < 0.6) };
+}
+
 describe('V156-C5 hidden frames, absolute children and many frames', () => {
   const HIDDEN = { visible: false };
 
@@ -485,6 +542,90 @@ describe('V156-C5 hidden frames, absolute children and many frames', () => {
       expect(documentIn(target).nodes).toEqual(documentIn(plain).nodes);
       valid(documentIn(plain));
     }
+  });
+
+  const HUG = { autoLayout: autoLayout(), layoutSizing: sizing('hug', 'hug') };
+  /** Runs `fitFrames` directly and in a gesture, which give the same. */
+  const both = (nodes: readonly Loose[], ids: string[]): Editor => {
+    const target = editorOf(nodes);
+    ok(target, fit(...ids));
+    const held = editorOf(nodes);
+    const gesture = held.beginGesture()!;
+    expect(gesture.replace([{ type: 'fitFrames', ids }]).ok).toBe(true);
+    gesture.commit();
+    expect(documentIn(held).nodes).toEqual(documentIn(target).nodes);
+    return target;
+  };
+
+  it('maps a fitted frame in an absolute child once for each new size of the row', () => {
+    for (const [horizontal, x, width] of [
+      ['start', 70, 100],
+      ['scale', 98 / 3, 140 / 3],
+      ['end', -90, 100],
+      ['startEnd', 55, 15],
+    ] as const) {
+      const only = (side: string) => ({ constraints: { horizontal: side, vertical: 'start' } });
+      const target = both(
+        [
+          frame('R', 'p1', box(0, 0, 300, 50), ['W1', 'X', 'W2'], HUG),
+          frame('W1', 'R', box(0, 0, 200, 50), ['d'], HUG),
+          frame('d', 'W1', box(0, 0, 200, 50), ['d1']),
+          rect('d1', 'd', box(0, 0, 50, 50)),
+          frame('X', 'R', box(0, 0, 300, 50), ['B'], {
+            layoutPosition: 'absolute',
+            ...only('scale'),
+          }),
+          frame('B', 'X', box(50, 0, 200, 50), ['k'], only(horizontal)),
+          rect('k', 'B', box(20, 0, 100, 50), only('scale')),
+          frame('W2', 'R', box(200, 0, 100, 50), ['e'], HUG),
+          frame('e', 'W2', box(0, 0, 100, 50), ['e1']),
+          rect('e1', 'e', box(0, 0, 90, 50)),
+        ],
+        ['d', 'B', 'e'],
+      );
+      expect(frameIn(target, 'R').width).toBe(140);
+      expect(frameIn(target, 'B').x).toBeCloseTo(x, 9);
+      expect(frameIn(target, 'B').width).toBeCloseTo(width, 9);
+    }
+  });
+
+  it('keeps an instance in an absolute child at the size of its fitted component', () => {
+    const target = both(
+      [
+        { ...frame('s', 'p1', box(0, 200, 200, 50), ['m'], HUG), type: 'symbol' },
+        frame('m', 's', box(0, 0, 200, 50), ['f']),
+        frame('f', 'm', box(0, 0, 150, 40), ['f1']),
+        rect('f1', 'f', box(0, 0, 50, 30)),
+        frame('R', 'p1', box(0, 0, 300, 50), ['i1', 'a', 'X'], HUG),
+        copyOf('i1', 'R', 's', box(0, 0, 200, 50), { layoutSizing: sizing('hug', 'hug') }),
+        frame('a', 'R', box(200, 0, 100, 50), ['a1']),
+        rect('a1', 'a', box(0, 0, 90, 50)),
+        frame('X', 'R', box(0, 0, 300, 60), ['i2'], { layoutPosition: 'absolute' }),
+        copyOf('i2', 'X', 's', box(0, 0, 200, 50), { layoutSizing: sizing('hug', 'hug') }),
+      ],
+      ['m', 'f', 'a'],
+    );
+    for (const id of ['s', 'i1', 'i2']) {
+      expect(edges(frameIn(target, id)).slice(2), id).toEqual([50, 30]);
+    }
+  });
+
+  it('is the same in a gesture for random auto layouts, and keeps their instances right', () => {
+    let absolute = 0;
+    for (let seed = 1; seed <= 150; seed += 1) {
+      const { nodes, ids } = randomLayout(mulberry32(15600 + seed));
+      const target = both(nodes, ids);
+      valid(documentIn(target));
+      const { width, height } = frameIn(target, 's');
+      for (const node of Object.values(documentIn(target).nodes)) {
+        if (node.type !== 'instance') continue;
+        expect(edges(node.frame).slice(2), `seed ${seed} ${node.id}`).toEqual([width, height]);
+      }
+      if (ids.some((id) => nodes.some((node) => node.id === id && 'layoutPosition' in node))) {
+        absolute += 1;
+      }
+    }
+    expect(absolute).toBeGreaterThan(20);
   });
 
   it('runs one layout for the frames of one row', () => {

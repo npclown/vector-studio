@@ -8,7 +8,7 @@ Quarter turns, "Resize to fit" and "Go to main component". Linux container, no G
 
 | Check | Criterion | Result |
 | --- | --- | --- |
-| `v156-fit-frames.test.ts` (26) | A04; also 120 random documents of `v155-random-documents.ts` with every fitting frame listed (descendants keep their page corners, a second fit changes nothing), and that the menus' rule for a fitting frame is the command's | passed |
+| `v156-fit-frames.test.ts` (29) | A04; also 120 random documents of `v155-random-documents.ts` with every fitting frame listed (descendants keep their page corners, a second fit changes nothing), and that the menus' rule for a fitting frame is the command's | passed |
 | `v156-layer-actions.test.ts` (23) | A05, the unit part of A07 | passed |
 | `pnpm test:unit`, whole suite | CI | 11,914 passed, 20 skipped |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | CI | passed |
@@ -25,8 +25,11 @@ Choice the contract leaves open: a frame counts as fitting already when its box 
 
 Independent reviewer at f90b5649: READY WITH FOLLOW-UPS, no blocking finding. On 1,478 random documents of its own generator (nested auto layout, absolute children, size limits, rotation, hugging instances) no command failed, no document was invalid, the change event and the caches were right, undo was exact, and the menus' rule agreed with the command's. Applied:
 
-- In a gesture of a host that mixes `fitFrames` with other commands, an absolute child with stretching constraints could stay squashed, because the command dropped what the gesture keeps about such children. It now takes and returns it; the reviewer's case is a test.
-- 300 frames in one auto layout row took 951 ms in the reviewer's run, one pass each. Frames of one parent now share a pass; a test counts one pass for 200 frames. Frames with a parent each still take one pass each (contract, section 8).
+- In a gesture of a host that mixes `fitFrames` with other commands, an absolute child with stretching constraints could stay squashed, because the command dropped what the gesture keeps about such children. It now returns it; the reviewer's case is a test.
+- 300 frames in one auto layout row took 951 ms in the reviewer's run, one pass each. Consecutive frames of one parent now share a pass; a test counts one pass for 200 frames. Other frames still take a pass each (contract, C5 and section 8).
 - A broken link in the M2 contract; tests for hidden frames in auto layout and for the code of a layer on another page.
 
-Not applied: a test for "no change at all when a stage fails", which the reviewer confirmed by reading; and a commit of a gesture can move a coordinate by its last binary digit, because the commit lays out again. The reviewer did not see the change made for these findings. After it these ran again: the V-156 unit files (49), those of V-34, V-78, V-131, V-147, M2 and M8 (1,896 passed, 8 skipped), `lint`, `typecheck`, `build`, `test:v156-layer-commands` (5) and `test:m2-next-host` (6); CI runs the whole unit suite.
+Not applied: a test for "no change at all when a stage fails", which the reviewer confirmed by reading; and a commit of a gesture can move a coordinate by its last binary digit, because the commit lays out again. 
+A second review of that fix at c664f07e: NOT READY. The shared pass held up (about 3,700 random cases), but the first fix also gave the passes a gesture's origin outside a gesture, which mapped a listed frame inside an absolute child twice and put a hugging instance there back to its component's old size. The passes now run without an origin, as in the first version, and what a gesture keeps is worked out from the document before and after; an absolute child that holds a listed frame or an instance that followed its component keeps nothing, so a later change in the same gesture starts from its fitted state. Both reproductions are tests, with 150 random auto layouts (nested, absolute children, hugging instances) in which a gesture gives what the direct command gives and every instance has its component's size. In 1,500 such layouts a pass per parent and a pass per frame gave the same frames (a comparison run once, not kept).
+
+No review ran after this last fix. After it these ran: LATER.
