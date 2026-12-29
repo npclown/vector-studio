@@ -89,7 +89,9 @@
         "textbox \"X\" = \"0\"",
         "textbox \"Y\" = \"0\"",
         "textbox \"W\" = \"60\"",
+        "button \"Width variable\" #bind-width",
         "textbox \"H\" = \"40\"",
+        "button \"Height variable\" #bind-height",
         "textbox \"Rotation\" = \"0\"",
         "button \"Flip horizontal\" #flip-horizontal",
         "button \"Flip vertical\" #flip-vertical"
@@ -97,7 +99,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Rectangle\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Rectangle\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Effects",
@@ -183,7 +189,9 @@
         "textbox \"X\" = \"0\"",
         "textbox \"Y\" = \"0\"",
         "textbox \"W\" = \"60\"",
+        "button \"Width variable\" #bind-width",
         "textbox \"H\" = \"40\"",
+        "button \"Height variable\" #bind-height",
         "textbox \"Rotation\" = \"0\"",
         "button \"Flip horizontal\" #flip-horizontal",
         "button \"Flip vertical\" #flip-vertical"
@@ -191,7 +199,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Rectangle\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Rectangle\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Effects",
@@ -258,7 +270,9 @@
         "textbox \"X\" = \"0\"",
         "textbox \"Y\" = \"0\"",
         "textbox \"W\" = \"60\"",
+        "button \"Width variable\" #bind-width",
         "textbox \"H\" = \"40\"",
+        "button \"Height variable\" #bind-height",
         "textbox \"Rotation\" = \"0\"",
         "button \"Flip horizontal\" #flip-horizontal",
         "button \"Flip vertical\" #flip-vertical"
@@ -268,7 +282,8 @@
       "legend": "Name and visibility",
       "controls": [
         "textbox \"Name\" disabled = \"Rectangle\"",
-        "checkbox \"Visible\" disabled = true"
+        "checkbox \"Visible\" disabled = true",
+        "button \"Visible variable\" #bind-visible"
       ]
     },
     {
@@ -370,7 +385,9 @@
         "textbox \"X\" = \"0\"",
         "textbox \"Y\" = \"0\"",
         "textbox \"W\" = \"60\"",
+        "button \"Width variable\" #bind-width",
         "textbox \"H\" = \"40\"",
+        "button \"Height variable\" #bind-height",
         "textbox \"Rotation\" = \"0\"",
         "button \"Flip horizontal\" #flip-horizontal",
         "button \"Flip vertical\" #flip-vertical"
@@ -378,7 +395,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Rectangle\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Rectangle\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Effects",
@@ -487,7 +508,9 @@
         "textbox \"X\" = \"0\"",
         "textbox \"Y\" = \"0\"",
         "textbox \"W\" = \"60\"",
+        "button \"Width variable\" #bind-width",
         "textbox \"H\" = \"40\"",
+        "button \"Height variable\" #bind-height",
         "textbox \"Rotation\" = \"0\"",
         "button \"Flip horizontal\" #flip-horizontal",
         "button \"Flip vertical\" #flip-vertical"
@@ -495,7 +518,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Rectangle\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Rectangle\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Effects",
@@ -566,7 +593,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Line\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Line\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Line",
@@ -661,7 +692,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Path\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Path\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Effects",
@@ -713,12 +748,17 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Text\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Text\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Text",
       "controls": [
         "button \"Text style\" #text-style-bind",
+        "button \"Text variable\" #bind-characters",
         "combobox \"Text sizing\" = \"autoWidth\"",
         "combobox \"Text align\" = \"left\"",
         "combobox \"Vertical align\" disabled = \"top\"",
@@ -736,6 +776,7 @@
         "textbox \"Font family\" = \"Inter\"",
         "button \"Show fonts\" #font-list-button",
         "textbox \"Font size\" = \"16\"",
+        "button \"Font size variable\" #bind-font-size",
         "combobox \"Font weight\" = \"400\"",
         "combobox \"Letter case\" = \"none\"",
         "combobox \"Text type\" = \"solid\"",
@@ -814,7 +855,9 @@
         "textbox \"X\" = \"0\"",
         "textbox \"Y\" = \"0\"",
         "textbox \"W\" = \"200\"",
+        "button \"Width variable\" #bind-width",
         "textbox \"H\" = \"200\"",
+        "button \"Height variable\" #bind-height",
         "textbox \"Rotation\" = \"0\"",
         "button \"Flip horizontal\" #flip-horizontal",
         "button \"Flip vertical\" #flip-vertical",
@@ -823,7 +866,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Frame\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Frame\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Auto layout",
@@ -831,11 +878,16 @@
         "button \"→\" #auto-layout-horizontal pressed=false",
         "button \"↓\" #auto-layout-vertical pressed=true",
         "textbox \"Gap\" = \"0\"",
+        "button \"Gap variable\" #bind-gap",
         "button \"Remove auto layout\" #auto-layout-remove",
         "textbox \"Padding top\" = \"0\"",
+        "button \"Padding top variable\" #bind-padding-top",
         "textbox \"Padding right\" = \"140\"",
+        "button \"Padding right variable\" #bind-padding-right",
         "textbox \"Padding bottom\" = \"160\"",
+        "button \"Padding bottom variable\" #bind-padding-bottom",
         "textbox \"Padding left\" = \"0\"",
+        "button \"Padding left variable\" #bind-padding-left",
         "combobox \"Main alignment\" #auto-layout-primary = \"start\"",
         "combobox \"Cross alignment\" #auto-layout-counter = \"start\""
       ]
@@ -957,7 +1009,9 @@
         "textbox \"X\" = \"0\"",
         "textbox \"Y\" = \"0\"",
         "textbox \"W\" = \"200\"",
+        "button \"Width variable\" #bind-width",
         "textbox \"H\" = \"200\"",
+        "button \"Height variable\" #bind-height",
         "textbox \"Rotation\" = \"0\"",
         "button \"Flip horizontal\" #flip-horizontal",
         "button \"Flip vertical\" #flip-vertical",
@@ -966,7 +1020,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Frame\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Frame\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Auto layout",
@@ -974,13 +1032,18 @@
         "button \"→\" #auto-layout-horizontal pressed=true",
         "button \"↓\" #auto-layout-vertical pressed=false",
         "textbox \"Gap\" = \"0\"",
+        "button \"Gap variable\" #bind-gap",
         "button \"Remove auto layout\" #auto-layout-remove",
         "checkbox \"Wrap\" #auto-layout-wrap = true",
         "textbox \"Line gap\" = \"0\"",
         "textbox \"Padding top\" = \"0\"",
+        "button \"Padding top variable\" #bind-padding-top",
         "textbox \"Padding right\" = \"140\"",
+        "button \"Padding right variable\" #bind-padding-right",
         "textbox \"Padding bottom\" = \"160\"",
+        "button \"Padding bottom variable\" #bind-padding-bottom",
         "textbox \"Padding left\" = \"0\"",
+        "button \"Padding left variable\" #bind-padding-left",
         "combobox \"Main alignment\" #auto-layout-primary = \"start\"",
         "combobox \"Cross alignment\" #auto-layout-counter = \"start\""
       ]
@@ -1084,7 +1147,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Frame\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Frame\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Auto layout",
@@ -1092,11 +1159,16 @@
         "button \"→\" #auto-layout-horizontal pressed=false",
         "button \"↓\" #auto-layout-vertical pressed=true",
         "textbox \"Gap\" = \"0\"",
+        "button \"Gap variable\" #bind-gap",
         "button \"Remove auto layout\" #auto-layout-remove",
         "textbox \"Padding top\" = \"0\"",
+        "button \"Padding top variable\" #bind-padding-top",
         "textbox \"Padding right\" = \"140\"",
+        "button \"Padding right variable\" #bind-padding-right",
         "textbox \"Padding bottom\" = \"160\"",
+        "button \"Padding bottom variable\" #bind-padding-bottom",
         "textbox \"Padding left\" = \"0\"",
+        "button \"Padding left variable\" #bind-padding-left",
         "combobox \"Main alignment\" #auto-layout-primary = \"start\"",
         "combobox \"Cross alignment\" #auto-layout-counter = \"start\""
       ]
@@ -1199,7 +1271,9 @@
         "textbox \"X\" disabled = \"0\"",
         "textbox \"Y\" disabled = \"40\"",
         "textbox \"W\" = \"60\"",
+        "button \"Width variable\" #bind-width",
         "textbox \"H\" = \"40\"",
+        "button \"Height variable\" #bind-height",
         "textbox \"Rotation\" = \"0\"",
         "button \"Flip horizontal\" #flip-horizontal",
         "button \"Flip vertical\" #flip-vertical"
@@ -1207,7 +1281,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Rectangle\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Rectangle\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Position in layout",
@@ -1294,7 +1372,9 @@
         "textbox \"X\" = \"0\"",
         "textbox \"Y\" = \"0\"",
         "textbox \"W\" = \"60\"",
+        "button \"Width variable\" #bind-width",
         "textbox \"H\" = \"40\"",
+        "button \"Height variable\" #bind-height",
         "textbox \"Rotation\" = \"0\"",
         "button \"Flip horizontal\" #flip-horizontal",
         "button \"Flip vertical\" #flip-vertical"
@@ -1302,7 +1382,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Rectangle\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Rectangle\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Constraints",
@@ -1381,7 +1465,9 @@
         "textbox \"X\" = \"0\"",
         "textbox \"Y\" = \"0\"",
         "textbox \"W\" = \"60\"",
+        "button \"Width variable\" #bind-width",
         "textbox \"H\" = \"40\"",
+        "button \"Height variable\" #bind-height",
         "textbox \"Rotation\" = \"0\"",
         "button \"Flip horizontal\" #flip-horizontal",
         "button \"Flip vertical\" #flip-vertical"
@@ -1389,7 +1475,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Rectangle\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Rectangle\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Effects",
@@ -1471,7 +1561,9 @@
         "textbox \"X\" = \"0\"",
         "textbox \"Y\" = \"0\"",
         "textbox \"W\" = \"60\"",
+        "button \"Width variable\" #bind-width",
         "textbox \"H\" = \"40\"",
+        "button \"Height variable\" #bind-height",
         "textbox \"Rotation\" = \"0\"",
         "button \"Flip horizontal\" #flip-horizontal",
         "button \"Flip vertical\" #flip-vertical"
@@ -1479,7 +1571,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Rectangle\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Rectangle\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Effects",
@@ -1561,7 +1657,9 @@
         "textbox \"X\" = \"0\"",
         "textbox \"Y\" = \"0\"",
         "textbox \"W\" = \"60\"",
+        "button \"Width variable\" #bind-width",
         "textbox \"H\" = \"40\"",
+        "button \"Height variable\" #bind-height",
         "textbox \"Rotation\" = \"0\"",
         "button \"Flip horizontal\" #flip-horizontal",
         "button \"Flip vertical\" #flip-vertical"
@@ -1569,7 +1667,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Rectangle\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Rectangle\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Effects",
@@ -1645,7 +1747,9 @@
         "textbox \"X\" = \"0\"",
         "textbox \"Y\" = \"0\"",
         "textbox \"W\" = \"60\"",
+        "button \"Width variable\" #bind-width",
         "textbox \"H\" = \"40\"",
+        "button \"Height variable\" #bind-height",
         "textbox \"Rotation\" = \"0\"",
         "button \"Flip horizontal\" #flip-horizontal",
         "button \"Flip vertical\" #flip-vertical"
@@ -1653,7 +1757,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Rectangle\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Rectangle\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Effects",
@@ -1705,7 +1813,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Component\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Component\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Effects",
@@ -1839,7 +1951,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Component set\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Component set\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Effects",
@@ -1935,7 +2051,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Default\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Default\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Auto layout",
@@ -2011,7 +2131,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Button\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Button\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Effects",
@@ -2149,7 +2273,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"button\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"button\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Auto layout",
@@ -2250,7 +2378,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"chips\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"chips\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Effects",
@@ -2315,7 +2447,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"ico\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"ico\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Constraints",
@@ -2392,7 +2528,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"label\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"label\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Constraints",
@@ -2405,6 +2545,7 @@
       "legend": "Text",
       "controls": [
         "button \"Text style\" #text-style-bind",
+        "button \"Text variable\" #bind-characters",
         "combobox \"Text sizing\" = \"fixed\"",
         "combobox \"Text align\" = \"left\"",
         "combobox \"Vertical align\" = \"top\"",
@@ -2422,6 +2563,7 @@
         "textbox \"Font family\" = \"Inter\"",
         "button \"Show fonts\" #font-list-button",
         "textbox \"Font size\" mixed = \"\"",
+        "button \"Font size variable\" #bind-font-size",
         "combobox \"Font weight\" = \"400\"",
         "combobox \"Letter case\" = \"none\"",
         "combobox \"Text type\" = \"solid\"",
@@ -2483,7 +2625,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"one\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"one\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Effects",
@@ -2559,7 +2705,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"big\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"big\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Effects",
@@ -2679,7 +2829,9 @@
         "textbox \"X\" = \"0\"",
         "textbox \"Y\" = \"0\"",
         "textbox \"W\" = \"60\"",
+        "button \"Width variable\" #bind-width",
         "textbox \"H\" = \"40\"",
+        "button \"Height variable\" #bind-height",
         "textbox \"Rotation\" = \"0\"",
         "button \"Flip horizontal\" #flip-horizontal",
         "button \"Flip vertical\" #flip-vertical"
@@ -2687,7 +2839,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Rectangle\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Rectangle\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Effects",
@@ -2760,7 +2916,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Polygon\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Polygon\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Effects",
@@ -2833,7 +2993,9 @@
         "textbox \"X\" = \"0\"",
         "textbox \"Y\" = \"0\"",
         "textbox \"W\" = \"60\"",
+        "button \"Width variable\" #bind-width",
         "textbox \"H\" = \"40\"",
+        "button \"Height variable\" #bind-height",
         "textbox \"Rotation\" = \"0\"",
         "button \"Flip horizontal\" #flip-horizontal",
         "button \"Flip vertical\" #flip-vertical"
@@ -2841,7 +3003,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Ellipse\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Ellipse\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Effects",
@@ -2910,7 +3076,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Union\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Union\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Effects",
@@ -2965,7 +3135,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Group\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Group\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Effects",
@@ -3046,12 +3220,17 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" disabled mixed = \"\"", "checkbox \"Visible\" disabled = true"]
+      "controls": [
+        "textbox \"Name\" disabled mixed = \"\"",
+        "checkbox \"Visible\" disabled = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Text",
       "controls": [
         "button \"Text style\" #text-style-bind",
+        "button \"Text variable\" #bind-characters",
         "combobox \"Text sizing\" disabled = \"autoWidth\"",
         "combobox \"Text align\" disabled = \"left\"",
         "combobox \"Vertical align\" disabled = \"top\"",
@@ -3069,6 +3248,7 @@
         "textbox \"Font family\" disabled = \"Inter\"",
         "button \"Show fonts\" #font-list-button disabled",
         "textbox \"Font size\" disabled = \"16\"",
+        "button \"Font size variable\" #bind-font-size",
         "combobox \"Font weight\" disabled = \"400\"",
         "combobox \"Letter case\" disabled = \"none\"",
         "combobox \"Text type\" disabled = \"solid\"",
@@ -3179,7 +3359,9 @@
         "textbox \"X\" = \"0\"",
         "textbox \"Y\" = \"0\"",
         "textbox \"W\" = \"60\"",
+        "button \"Width variable\" #bind-width",
         "textbox \"H\" = \"40\"",
+        "button \"Height variable\" #bind-height",
         "textbox \"Rotation\" = \"0\"",
         "button \"Flip horizontal\" #flip-horizontal",
         "button \"Flip vertical\" #flip-vertical"
@@ -3187,7 +3369,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Rectangle\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Rectangle\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Effects",
@@ -3277,7 +3463,9 @@
         "textbox \"X\" = \"0\"",
         "textbox \"Y\" = \"0\"",
         "textbox \"W\" = \"60\"",
+        "button \"Width variable\" #bind-width",
         "textbox \"H\" = \"40\"",
+        "button \"Height variable\" #bind-height",
         "textbox \"Rotation\" = \"0\"",
         "button \"Flip horizontal\" #flip-horizontal",
         "button \"Flip vertical\" #flip-vertical"
@@ -3285,7 +3473,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Rectangle\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Rectangle\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Effects",
@@ -3361,7 +3553,9 @@
         "textbox \"X\" = \"0\"",
         "textbox \"Y\" = \"0\"",
         "textbox \"W\" = \"60\"",
+        "button \"Width variable\" #bind-width",
         "textbox \"H\" = \"40\"",
+        "button \"Height variable\" #bind-height",
         "textbox \"Rotation\" = \"0\"",
         "button \"Flip horizontal\" #flip-horizontal",
         "button \"Flip vertical\" #flip-vertical",
@@ -3370,7 +3564,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Frame\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Frame\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Mode",
@@ -3435,7 +3633,11 @@
     },
     {
       "legend": "Name and visibility",
-      "controls": ["textbox \"Name\" = \"Component\"", "checkbox \"Visible\" = true"]
+      "controls": [
+        "textbox \"Name\" = \"Component\"",
+        "checkbox \"Visible\" = true",
+        "button \"Visible variable\" #bind-visible"
+      ]
     },
     {
       "legend": "Effects",

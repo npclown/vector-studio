@@ -16,7 +16,7 @@ Amended 2026-12-28 by [V-138](viz-v138-variable-aliases-frame-modes-grid-styles-
 
 Amended 2026-12-28 by [V-147](viz-v147-variables-sizes-text-contract.md), unit U1: eight more number keys after `cornerRadius`: `gap`, `paddingTop` to `paddingLeft`, `width`, `height` and `fontSize` (S4, S7). Their range can depend on the node and their binding on its state (S5), each value is written as the direct command writes it, with a layout in the same step (E1, E2), and the values of another mode are written before the layout, while E4 stays after it.
 
-Amended 2026-12-28 by [V-147](viz-v147-variables-sizes-text-contract.md), unit U2: a variable can also be a `string` or a `boolean` (S2), bound by the keys `characters` and `visible` after `fontSize` (S4, S7). `createVariable` and `updateVariable` take their values, and the panel shows them read-only (U4).
+Amended 2026-12-28 by [V-147](viz-v147-variables-sizes-text-contract.md), unit U2: a variable can also be a `string` or a `boolean` (S2), bound by the keys `characters` and `visible` after `fontSize` (S4, S7). `createVariable` and `updateVariable` take their values, and since V-147's U4 the panel makes, edits and binds them (U3, U4).
 
 It changes `model` (optional document and node fields of schema v8), `editor-core` (commands, two queries, one tool, the binding rules), `react` (re-exports), `ui` (panels and controls) and `apps/next-host` (the studio mounts the panel, the overlay draws the eyedropper). It changes no scene contract, renderer, projector output or export: a bound property always holds its concrete value (V39-Q1), so every reader of the document reads it as today.
 

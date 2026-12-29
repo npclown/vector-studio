@@ -140,7 +140,7 @@ test('V49-A7 a caret takes a typing style, in the panel and in the next text', a
 test('V49-A7 a button pressed from a panel field commits the field first', async ({ page }) => {
   const errors = await open(page);
   const id = await setup(page);
-  await page.getByLabel('Font size').fill('30');
+  await page.getByLabel('Font size', { exact: true }).fill('30');
   await button(page, 'bold').click();
   expect(await runs(page, id)).toEqual([['HHHH', 'bold']]);
   const size = await page.evaluate((nodeId: string) => {

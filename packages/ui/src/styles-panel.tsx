@@ -52,7 +52,6 @@ import {
   nextModeName,
   nextStyleName,
   nextVariableName,
-  plainText,
   paintCss,
   tablesOfDocument,
   typographyText,
@@ -74,7 +73,7 @@ const SWATCH = {
 } as const;
 
 /**
- * One variable's value in one mode (U4): a colour well or a number field, or the chip of the
+ * One variable's value in one mode (U4, V147-U2): its field, or the chip of the
  * variable it uses, then the button that links it to another variable (V138-A-U1).
  */
 function ValueCell({
@@ -84,14 +83,6 @@ function ValueCell({
   const { variable, mode, modeIndex, index, run } = cell;
   const state = linkState(tables, variable, mode);
   const testId = `variable-${index}-link-${mode}`;
-  // Read-only until V-147's U4.
-  if (variable.type === 'string' || variable.type === 'boolean') {
-    return state.state === 'none' ? (
-      <ValueField {...cell} />
-    ) : (
-      <BindingChip testId={testId} state={state} />
-    );
-  }
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
       {state.state === 'none' ? (
@@ -116,7 +107,7 @@ function ValueCell({
   );
 }
 
-/** The value of one variable in one mode: a colour well, a number field or plain text. */
+/** The value of one variable in one mode: a colour well, a number or text field, or a checkbox. */
 function ValueField({
   variable,
   mode,
@@ -133,7 +124,7 @@ function ValueField({
 }) {
   const value = variable.values[mode];
   const label = `Variable ${index} mode ${modeIndex} value`;
-  const setting = (next: Color | number): Command => ({
+  const setting = (next: Color | number | string | boolean): Command => ({
     type: 'updateVariable',
     id: variable.id,
     values: { [mode]: next },
@@ -155,11 +146,24 @@ function ValueField({
       />
     );
   }
-  if (variable.type !== 'number') {
+  if (variable.type === 'boolean') {
     return (
-      <span data-testid={`variable-${index}-value-${mode}`} style={{ overflowWrap: 'anywhere' }}>
-        {plainText(value as string | boolean)}
-      </span>
+      <input
+        type="checkbox"
+        aria-label={label}
+        checked={value as boolean}
+        onChange={(event) => void run(setting(event.currentTarget.checked))}
+      />
+    );
+  }
+  if (variable.type === 'string') {
+    return (
+      <TextField
+        identity={variable.id}
+        label={label}
+        value={value as string}
+        commit={(text) => run(setting(text))}
+      />
     );
   }
   return (
@@ -453,7 +457,7 @@ function GridStyleRow({
  * (V88-U2: the same, with the Effects section's controls) and `+` (a drop shadow); the grid styles
  * (V138-C-U2: with the Layout grid section's controls) and `+` (a uniform grid); the variables with
  * an active-mode selector, add, rename and remove mode, a row per variable (name, type, one value
- * per mode, delete), and add colour or number variable. next-host's studio mounts it in its right
+ * per mode, delete), and add colour, number, text or boolean variable. next-host's studio mounts it in its right
  * column when nothing is selected.
  */
 export function StylesPanel() {
@@ -673,7 +677,7 @@ function LocalStyles() {
                 commit={(name) => run({ type: 'updateVariable', id: variable.id, name })}
               />
               <span data-testid={`variable-${n}-type`} style={{ opacity: 0.7 }}>
-                {variable.type}
+                {variable.type === 'string' ? 'text' : variable.type}
               </span>
               {modes.map((mode, m) => (
                 <ValueCell
@@ -726,6 +730,36 @@ function LocalStyles() {
             }
           >
             + number
+          </button>
+          <button
+            type="button"
+            aria-label="Add text variable"
+            data-testid="add-text-variable"
+            onClick={() =>
+              void run({
+                type: 'createVariable',
+                name: nextVariableName(tables, 'string'),
+                kind: 'string',
+                value: 'Text',
+              })
+            }
+          >
+            + text
+          </button>
+          <button
+            type="button"
+            aria-label="Add boolean variable"
+            data-testid="add-boolean-variable"
+            onClick={() =>
+              void run({
+                type: 'createVariable',
+                name: nextVariableName(tables, 'boolean'),
+                kind: 'boolean',
+                value: true,
+              })
+            }
+          >
+            + boolean
           </button>
         </Row>
       </fieldset>
