@@ -132,12 +132,16 @@ describe('V162-A06 the dark theme', () => {
     ...(['--vs-text', '--vs-muted'] as const).flatMap((text) =>
       (
         ['--vs-bg', '--vs-hover', '--vs-accent-soft', '--vs-selected', '--vs-ruler-bg'] as const
-      ).map((back) => [`${text} on ${back}`, contrast(of(text), on(back)), 4.5] as const),
+      ).map(
+        (back) =>
+          [`${text} on ${back}`, contrast(over(of(text), on(back)), on(back)), 4.5] as const,
+      ),
     ),
     ...(['--vs-bg', '--vs-hover', '--vs-accent-soft'] as const).map(
-      (back) => [`--vs-accent on ${back}`, contrast(of('--vs-accent'), on(back)), 4.5] as const,
+      (back) =>
+        [`--vs-accent on ${back}`, contrast(on('--vs-accent', on(back)), on(back)), 4.5] as const,
     ),
-    ['--vs-accent on --vs-ruler-shade', contrast(of('--vs-accent'), shade), 4.5],
+    ['--vs-accent on --vs-ruler-shade', contrast(on('--vs-accent', shade), shade), 4.5],
     ...(
       [
         ['--vs-on-accent', '--vs-accent'],
@@ -148,7 +152,7 @@ describe('V162-A06 the dark theme', () => {
         (opacity) =>
           [
             `${text} at ${opacity} on ${back}`,
-            contrast(over(of(text), of(back), opacity), of(back)),
+            contrast(over(of(text), on(back), opacity), on(back)),
             4.5,
           ] as const,
       ),
@@ -165,7 +169,8 @@ describe('V162-A06 the dark theme', () => {
         ['--vs-menu-muted', '--vs-menu-bg', 2],
       ] as const
     ).map(
-      ([text, back, least]) => [`${text} on ${back}`, contrast(of(text), of(back)), least] as const,
+      ([text, back, least]) =>
+        [`${text} on ${back}`, contrast(on(text, on(back)), on(back)), least] as const,
     ),
   ];
 
@@ -207,9 +212,9 @@ describe('V162-A06 the dark theme', () => {
   it('no style of ui names a colour by a word', () => {
     const PROPERTY = /^(?:.*color|background|border.*|outline|boxShadow|textShadow|fill|stroke)$/iu;
     const WORDS =
-      /\b(?:white|black|gr[ae]y|silver|red|green|blue|yellow|orange|purple|pink|canvas|canvastext|buttonface|buttontext|field|fieldtext|graytext|highlight|highlighttext|mark|linktext)\b/iu;
+      /\b(?:white|black|gr[ae]y|silver|red|green|blue|yellow|navy|teal|maroon|olive|lime|aqua|cyan|magenta|fuchsia|crimson|orange|purple|pink|canvas|canvastext|buttonface|buttontext|field|fieldtext|graytext|highlight|highlighttext|mark|linktext)\b/iu;
     const named: string[] = [];
-    for (const file of readdirSync(UI).filter((name) => name.endsWith('.tsx'))) {
+    for (const file of readdirSync(UI)) {
       const source = readFileSync(path.join(UI, file), 'utf8');
       const visit = (node: ts.Node) => {
         const value = ts.isPropertyAssignment(node) || ts.isJsxAttribute(node) ? node : null;
@@ -221,7 +226,15 @@ describe('V162-A06 the dark theme', () => {
         }
         ts.forEachChild(node, visit);
       };
-      visit(ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX));
+      visit(
+        ts.createSourceFile(
+          file,
+          source,
+          ts.ScriptTarget.Latest,
+          true,
+          file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+        ),
+      );
     }
     expect(named).toEqual([]);
   });

@@ -8,8 +8,8 @@ Linux container, no GPU, Node 24.22.1, headless Chromium of Playwright. The colo
 
 | Check | Criterion | Result |
 | --- | --- | --- |
-| `pnpm test:v162-theme` before the change, `V162_RECORD=1` | A05 | 24 states recorded; a second run against the same build passed for 19 and failed for the five refusal lines, whose new colour the spec expects |
-| `pnpm test:v162-theme` after the change | A05 | 24 passed: only the five refusal lines changed, from `#b00` to `#c4302b` (V162-T3) |
+| `pnpm test:v162-theme` before the change, `V162_RECORD=1` | A05 | 24 states recorded; a second run against the same build passed for 19 and failed for the five refusal lines, whose new colour the spec expects. After the review one state was added (an image fill, with the inline swatches) and the font list was cut to its box, whose rows depend on the machine's fonts; both were recorded on a build with the `ui` source of main 74dde1c3 |
+| `pnpm test:v162-theme` after the change | A05 | 25 passed: only the five refusal lines changed, from `#b00` to `#c4302b` (V162-T3) |
 | `tests/unit/v162-theme.test.ts` | A05 (fallbacks, light values), A06 (ratios, static test of `ui`) | 31 passed |
 | `pnpm test:unit` | A05 | 12,379 passed, 20 skipped, 0 failed |
 | Next-host suites v39, v42, v62, v69, v131, v146, v149, v150, v151, v153, v161, m4, m5 and m8, one headless project | A05 | 193 passed, 2 skipped, 0 failed |
@@ -56,10 +56,15 @@ WCAG 2 ratios of the values in `themes.ts`. A translucent colour is laid over `-
 
 ### What the colour list covers
 
-`tests/v162-theme/light-colours.json` holds the computed colours of the elements of 24 states of the light studio: the empty studio, seven selections and tool states, the zoom, context and style menus, the font list, the colour picker, the shortcut, command, file and version history dialogs, the find panel, the WebGPU guide, and each of the five refusal lines of the panels. An element that is new since the list was written is left out; one that is gone fails. A later unit that changes the light look on purpose adds the change to `CHANGES` in the spec; a change of the panels' structure writes the list again from the commit before it (`V162_RECORD=1`).
+`tests/v162-theme/light-colours.json` holds the computed colours of the elements of 25 states of the light studio: the empty studio, eight selections and tool states, the zoom, context and style menus, the font list, the colour picker, the shortcut, command, file and version history dialogs, the find panel, the WebGPU guide, and each of the five refusal lines of the panels. An element that is new since the list was written is left out; one that is gone fails. A later unit that changes the light look on purpose adds the change to `CHANGES` in the spec; a change of the panels' structure writes the list again from the commit before it (`V162_RECORD=1`).
 
 ### Limits
 
-- The dark values are measured pair by pair, not on the screen; T2 measures the screen (A06) and may change a value.
-- Of the light changes of V162-T3, only the refusal lines change with T1. The edges and the shadows follow when T2 sets `--vs-edge` and `--vs-shadow` in the studio.
+- The dark values are measured pair by pair, not on the screen; T2 measures the screen (A06) and may change a value. Text that `ui` dims by opacity is not among the pairs: in the row of a hidden layer (opacity 0.5) `--vs-text` has about 4.1 on `--vs-hover` and 3.9 on `--vs-accent-soft`, and `--vs-muted` about 2.8 on `--vs-bg`, so T2 has to settle that row.
+- Of the light changes of V162-T3, only the refusal lines change with T1. The edges and the shadows follow when T2 sets `--vs-edge` and `--vs-shadow` in the studio, as does the refusal line of the sample Star panel, which is next-host's.
+- The colour list was recorded in headless Chromium on Linux. Chrome and Edge on Windows may give the browser's own controls other colours; the first headed run shows whether the list needs one per system. `pnpm test:headed --tier 2` does not include `pnpm test:v162-theme`, so T2 runs it by name.
 - `VS_THEMES` is a value of a client module: a Server Component gets a reference, not the object.
+
+### Review
+
+Independent review of the code and the evidence at 71408264: READY WITH FOLLOW-UPS, no blocking finding. Applied: the guide says which seven properties the components read, what `VS_THEMES.light` changes and which pairs the contrast covers; the limits above; the image fill state, the font list and stricter unit tests. No review after these edits.

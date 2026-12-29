@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Command, Editor } from '@vector-studio/editor-core';
@@ -19,6 +20,9 @@ type Recorded = Readonly<{
 const LIST = path.resolve(import.meta.dirname, 'light-colours.json');
 const RECORD = process.env.V162_RECORD === '1';
 const BOX = { x: 40, y: 40, width: 120, height: 80 };
+/** A PNG of one pixel. */
+const DOT =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
 const RED = { r: 1, g: 0, b: 0, a: 1 };
 
 /** V162-T3's changes: the test IDs whose colours change, with the old and the new colour. */
@@ -75,9 +79,8 @@ const coloursIn = (page: Page, scope: string): Promise<Colours> =>
     for (const root of roots) {
       for (const element of [root, ...root.querySelectorAll('*')]) {
         if (element.localName === 'style') continue;
-        // The list of fonts is the machine's: two rows stand for all of them.
-        const row = element.closest('[data-testid="font-option"]');
-        if (row !== null && Number(/#(\d+)$/u.exec(nameOf(row) ?? '')?.[1] ?? 1) > 2) continue;
+        // The rows of the font list are the machine's.
+        if (element.parentElement?.closest('[data-testid="font-list"]') != null) continue;
         const style = getComputedStyle(element);
         const read = [
           style.color,
@@ -221,6 +224,17 @@ const SURFACES: Readonly<Record<string, (page: Page) => Promise<string>>> = {
     const ids = [(await content(page)).rect];
     await ok(page, { type: 'addFill', ids });
     await select(page, ids);
+    return RIGHT;
+  },
+  'an image fill, with the swatches': async (page) => {
+    const key = createHash('sha256').update(Buffer.from(DOT, 'base64')).digest('hex');
+    const [image] = await ok(page, {
+      type: 'insertImages',
+      assets: [{ key, mimeType: 'image/png', data: DOT, width: 1, height: 1 }],
+      at: { x: 80, y: 80 },
+    });
+    await select(page, [image!]);
+    await expect(page.getByTestId('fill-swatches')).toBeVisible();
     return RIGHT;
   },
   'a selected text': async (page) => {

@@ -1,7 +1,8 @@
 // V-162 contract (docs/plans/viz-v162-korean-ui-dark-theme-contract.md), section 4: the custom
-// properties that colour the package's components, with a light and a dark set of values. The
-// package sets none of them and ships no stylesheet: a component reads
-// `var(--vs-<name>, <light colour>)`, so a host that sets nothing sees the light look.
+// properties that name the colours of an editor's interface, with a light and a dark set of values.
+// The package sets none of them and ships no stylesheet: a component that has a colour reads
+// `var(--vs-<name>, <light colour>)`, so a host that sets nothing sees the light look, and the
+// other names are for the host's own rules.
 
 /** The custom properties of a theme (V162-T1). A host sets them on any ancestor. */
 export const VS_THEME_TOKENS = Object.freeze([
