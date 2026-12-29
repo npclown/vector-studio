@@ -120,7 +120,8 @@ Linux container, no GPU, headless Chromium of Playwright, geometry WASM built in
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | - | passed |
 | `git diff --name-only` against main | A07 | in `packages/` only `ui/src/themes.ts`; no `package.json` and no lock file |
 | Main PC, headed Chrome and Edge, at 866fd9d6, 2026-12-30 03:01 to 03:21 KST: `test:v162-theme` and 16 next-host suites (v38, v46, v50, v57, v62, v66, v94, v96, v98, v106, v146, v149, v154, v155, v158, v161) | A05, A06 | 564 passed, 4 failed. v162-theme 72 of 72 in each browser, so the light list recorded on Linux holds. The four are V146-A9 and V146-A10 in both browsers, which fail on main 36fccc11 on that PC with the same heights: the Link row of #801, not this unit. V50-A03 and V50-A04 use the system clipboard and were NOT RUN. Windows was in light mode: nothing ran with Windows itself in dark mode |
-| `pnpm test:headed --tier 2` and the other next-host suites, on the main PC | A05 | NOT RUN yet |
+| `pnpm test:headed --tier 2` on the main PC, the gpu stage, at 866fd9d6, Chrome only, 4 workers, 2026-12-30 04:06 to 04:29 KST | A05 | 150 passed, 1 failed of 151: `webgpu-recovery.spec.ts:13`. Its recovery assertions had passed; the canvas screenshot at its end reached the test's limit of 30 s. Repeated alone on one worker it passed 3 of 3. The load of the parallel windows is the likely cause, which is not proved, and the stage was not run on main |
+| The next-host stages of tier 2 and the other next-host suites, on the main PC | A05 | NOT RUN yet |
 
 ![The dark studio with the colour picker open: panels, rulers and the picker are dark, the page and its marks are as in the light look](t2-dark-studio.png)
 
