@@ -2,6 +2,7 @@ import { overridePath, type DocumentV8, type TextNodeV8 } from '@vector-studio/m
 import { describe, expect, it } from 'vitest';
 import {
   createEditor,
+  eventChord,
   type Command,
   type Editor,
   type EditorEvent,
@@ -9,10 +10,12 @@ import {
 } from '../../packages/editor-core/src/index.js';
 import { commandEntries } from '../../packages/ui/src/command-search-model.js';
 import {
+  chordOf,
   countText,
   currentIndex,
   endText,
-  isChord,
+  fieldWords,
+  firstReplaceable,
   matchBehind,
   matchMarks,
   replacedText,
@@ -60,6 +63,12 @@ const replace = (find: string, replacement: string, more: object = {}): Command 
 });
 const textNode = (editor: Editor, id: string) => nodeOf(editor, id) as TextNodeV8;
 const words = (editor: Editor, id: string) => textNode(editor, id).runs.map(({ text: t }) => t);
+/** The variables of a document with the text variable `v`. */
+const variables = (value: string) => ({
+  modes: [{ id: 'm', name: 'M' }],
+  mode: 'm',
+  items: [{ id: 'v', name: 'V', type: 'string', values: { m: value } }],
+});
 const one = (...runs: object[]) => editorOn(build({ t: text(runs) }));
 
 describe('V154-A01 findText', () => {
@@ -72,6 +81,8 @@ describe('V154-A01 findText', () => {
       ['가격 가격표', '가격', 2],
       ['Straße STRASSE', 'straße', 1],
       ['İi', 'i', 1],
+      // Simple folding, which the older rule of a pattern does not know.
+      ['ẞ', 'ß', 1],
       ['a😀b😀', '😀', 2],
       ['1+1 (a.b) [x] $^\\ {2}|-/', '1+1 (a.b) [x] $^\\ {2}|-/', 1],
       ['a.b axb', 'a.b', 1],
@@ -114,6 +125,11 @@ describe('V154-A01 findText', () => {
     ]);
   });
 
+  it('does not take the ID of a swapped component for words', () => {
+    const editor = editorOn(base({ one: { properties: { s: 'icon', t: 'an icon' } } }));
+    expect(places(found(editor, 'icon'))).toEqual(['one/t 3-7']);
+  });
+
   it('orders pages, containers and layers, and marks hidden, locked and bound ones', () => {
     const say = (more: object = {}) => text([run('word')], more);
     const document = {
@@ -132,11 +148,7 @@ describe('V154-A01 findText', () => {
           veil: { type: 'group', visible: false, children: { under: say() } },
         },
       ),
-      variables: {
-        modes: [{ id: 'm', name: 'M' }],
-        mode: 'm',
-        items: [{ id: 'v', name: 'V', type: 'string', values: { m: 'word' } }],
-      },
+      variables: variables('word'),
     };
     const editor = editorOn(document as unknown as DocumentV8);
     const all = found(editor, 'word');
@@ -219,6 +231,13 @@ describe('V154-A02 replaceText', () => {
       overrides: { btn: { visible: true, properties: { t: 'Stop' } } },
     });
     expect(words(editor, 'label')).toEqual(['Stop', '!']);
+  });
+
+  it('takes the new words as typed text is taken', () => {
+    const editor = one(run('q'));
+    ok(editor, replace('q', 'x\ty\r\nz\u0007'));
+    expect(words(editor, 't')).toEqual(['x y\nz']);
+    expect(editor.execute(replace('x y', 'x\ty'))).toEqual({ ok: true, ids: [] });
   });
 
   it('fits a text that sizes itself, and an instance that hugs it', () => {
@@ -393,15 +412,22 @@ describe('V154-A03 one match, no step and failures', () => {
   });
 
   it('records no step when nothing changes', () => {
-    const editor = editorOn(
-      build({ t: text([run('Pro')]), u: text([run('Pro')], { locked: true }) }),
-    );
+    const editor = editorOn({
+      ...build({
+        w: text([run('Pro')], { bindings: { characters: { variable: 'v' } } }),
+        t: text([run('Pro')]),
+        u: text([run('Pro')], { locked: true }),
+      }),
+      variables: variables('Pro'),
+    } as unknown as DocumentV8);
     const before = documentOf(editor);
-    const [locked] = found(editor, 'pro');
+    const [locked, , bound] = found(editor, 'pro');
+    expect([locked!.blocked, bound!.blocked]).toEqual(['locked', 'variable']);
     for (const command of [
       replace('none', 'x'),
       replace('Pro', 'Pro'),
       replace('Pro', 'x', { match: locked }),
+      replace('Pro', 'x', { match: bound }),
     ]) {
       expect(editor.execute(command)).toEqual({ ok: true, ids: [] });
       expect(documentOf(editor)).toBe(before);
@@ -444,7 +470,8 @@ describe('V154-A03 one match, no step and failures', () => {
     });
     expect(documentOf(long)).toBe(before);
 
-    const auto = build({ t: text([run('a')], { sizing: 'autoWidth' }) });
+    // The fixed text comes after the one that sizes itself.
+    const auto = build({ u: text([run('a')]), t: text([run('a')], { sizing: 'autoWidth' }) });
     expect(createEditor({ document: plain(auto) }).execute(replace('a', 'b'))).toEqual({
       ok: false,
       code: 'editor.no-text-layout',
@@ -675,11 +702,50 @@ describe('V154-A05 the panel', () => {
     expect(matchMarks({ ...match, blocked: 'variable' })).toEqual(['From a variable']);
   });
 
-  it('knows a chord of the keymap by its key or its place', () => {
-    const event = { key: 'ㄹ', code: 'KeyF', altKey: false, shiftKey: false, metaKey: false };
-    expect(isChord({ ...event, ctrlKey: true }, 'Ctrl+KeyF')).toBe(true);
-    expect(isChord({ ...event, ctrlKey: false }, 'Ctrl+KeyF')).toBe(false);
-    expect(isChord({ ...event, ctrlKey: true, shiftKey: true }, 'Ctrl+KeyF')).toBe(false);
-    expect(isChord({ ...event, key: 'F3', code: 'F3', ctrlKey: false }, 'F3')).toBe(true);
+  it('names the first match that can be replaced', () => {
+    const say = (more: object = {}) => text([run('x')], more);
+    const mixed = editorOn(build({ c: say(), b: say(), a: say({ locked: true }) }));
+    expect(firstReplaceable(matchesOf(mixed, 'x'))).toBe(1);
+    const locked = editorOn(build({ a: say({ locked: true }) }));
+    expect(firstReplaceable(matchesOf(locked, 'x'))).toBe(-1);
+    expect(firstReplaceable([])).toBe(-1);
+  });
+
+  it('takes the words of a field as the editor does', () => {
+    for (const value of ['a\tb', 'a\u0007b\u200e', '가 😀']) {
+      const editor = one(run('q'));
+      ok(editor, replace('q', value));
+      expect(words(editor, 't')).toEqual([fieldWords(value)]);
+    }
+  });
+
+  it('reads a key as the editor does, on every layout', () => {
+    const none = { altKey: false, shiftKey: false, metaKey: false, ctrlKey: false };
+    const cases = [
+      // key, code, composing; German, Dvorak, French, Korean and input method keys.
+      ['z', 'KeyY', false, 'KeyZ'],
+      ['y', 'KeyZ', false, 'KeyY'],
+      ['f', 'KeyY', false, 'KeyF'],
+      ['u', 'KeyF', false, 'KeyU'],
+      ['Z', 'KeyW', false, 'KeyZ'],
+      ['ㄹ', 'KeyF', false, 'KeyF'],
+      ['Process', 'KeyF', false, 'KeyF'],
+      ['f', 'KeyF', true, 'KeyF'],
+      ['é', 'Digit2', false, 'Digit2'],
+      ['5', 'Numpad5', false, 'Digit5'],
+      [' ', 'Space', false, 'Space'],
+      ['F3', 'F3', false, 'F3'],
+      ['+', 'Equal', false, '+'],
+    ] as const;
+    for (const [key, code, composing, token] of cases) {
+      const event = { ...none, key, code };
+      const modifiers = { ctrl: true, meta: false, alt: false, shift: true };
+      const same = eventChord({ kind: 'keydown', key, code, modifiers, composing }, modifiers);
+      expect(chordOf(event, composing)).toBe(token);
+      expect(chordOf({ ...event, ctrlKey: true, shiftKey: true }, composing)).toBe(same);
+    }
+    expect(chordOf({ key: 'f', code: 'KeyF', ...none, altKey: true, metaKey: true })).toBe(
+      'Meta+Alt+KeyF',
+    );
   });
 });

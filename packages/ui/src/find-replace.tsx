@@ -15,11 +15,12 @@ import {
   type MouseEvent,
 } from 'react';
 import {
+  chordOf,
   countText,
   currentIndex,
   endText,
+  fieldWords,
   firstReplaceable,
-  isChord,
   matchBehind,
   matchMarks,
   replacedText,
@@ -57,6 +58,8 @@ export function FindReplace({ onClose }: FindReplaceProps) {
   /** The place in the list of the last current match. */
   const [last, setLast] = useState(0);
   const [notice, setNotice] = useState(NO_NOTICE);
+  // Gone for good once the document changes: a redo brings the same document back.
+  if (notice !== null && notice.document !== document) setNotice(null);
   const query = { type: 'findText', find, matchCase, ...(everywhere ? {} : { page }) } as const;
   const matches = useEditorQuery(query);
   const index = currentIndex(matches, current);
@@ -78,10 +81,10 @@ export function FindReplace({ onClose }: FindReplaceProps) {
 
   const goTo = (list: readonly TextMatch[], to: number) => {
     const match = list[to];
+    setNotice(null);
     if (match === undefined) return;
     setCurrent(match);
     setLast(to);
-    setNotice(null);
     if (editor.getSnapshot().activePage !== match.page) {
       editor.execute({ type: 'setActivePage', id: match.page });
     }
@@ -140,27 +143,29 @@ export function FindReplace({ onClose }: FindReplaceProps) {
 
   const typed = (set: (value: string) => void) => (event: ChangeEvent<HTMLInputElement>) => {
     steps.current = [];
-    set(event.target.value);
+    set(fieldWords(event.target.value));
   };
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     pointer.current = false;
-    // A key that an input method takes, to choose a candidate or to confirm, is not ours.
-    if (event.nativeEvent.isComposing) return;
+    const composing = event.nativeEvent.isComposing;
+    const pressed = chordOf(event, composing);
+    const again = keymap.some(({ action, chord }) => action === 'showFind' && chord === pressed);
+    // A key that an input method takes, to choose a candidate or to confirm, is not ours; but the
+    // browser's own search never opens over the panel.
+    if (composing) {
+      if (again) event.preventDefault();
+      return;
+    }
     const { target } = event;
     if (event.key === 'Escape') {
       event.preventDefault();
       if (!event.repeat) onClose();
-    } else if (keymap.some(({ action, chord }) => action === 'showFind' && isChord(event, chord))) {
+    } else if (again) {
       event.preventDefault();
       if (event.repeat) return;
       field.current?.focus();
       field.current?.select();
-    } else if (
-      event.code === 'KeyZ' &&
-      event.ctrlKey !== event.metaKey &&
-      !event.altKey &&
-      !event.shiftKey
-    ) {
+    } else if (pressed === 'Ctrl+KeyZ' || pressed === 'Meta+KeyZ') {
       const done = steps.current.at(-1);
       if (done?.after !== editor.getSnapshot().document) return;
       event.preventDefault();
@@ -193,10 +198,7 @@ export function FindReplace({ onClose }: FindReplaceProps) {
     if (event.detail > 0 && !isField(event.target)) field.current?.focus();
   };
 
-  const status =
-    notice !== null && notice.document === document
-      ? notice.text
-      : countText(find, matches.length, index);
+  const status = notice?.text ?? countText(find, matches.length, index);
   const around = shown === null ? null : wordsAround(shown);
   return (
     <div

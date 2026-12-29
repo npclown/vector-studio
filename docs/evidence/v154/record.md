@@ -19,4 +19,15 @@ Linux container, no GPU, Node 24.22.1, headless Chromium with SwiftShader for We
 
 Found on the way and left alone: `setText` with an empty `text` and a `style`, on a text of several pieces that has a paragraph list, is refused with `document.invalid-field` at `/paragraphs`, on main too. The comparison of A02 gives no style there. `replaceText` does not go that way.
 
+## Review of the code, 2026-12-29 KST
+
+Independent reviewer at 558498f5: READY WITH FOLLOW-UPS, no blocking finding. All applied, but for one that became a limit in section 7 of the contract (a pass over words that a replacement joins to a new match).
+
+- The panel read `Ctrl+Z` and `Ctrl+F` by the place of the key. On a German keyboard `Ctrl+Y` took a replacement back and `Ctrl+Z` did not. It now reads a key as the editor does; a unit test compares both over 13 keys.
+- "Replaced 1 match" came back after an undo and a redo, stayed after a press on a disabled "Next match", and counted a pasted tab that changes nothing. `Ctrl+F` during a composition in the panel reached the browser.
+- Tests that could not fail: a locked first match, both buttons disabled with only locked matches left, the normalization of `with`, simple case folding (`ẞ`), a self-sizing text followed by a fixed one without a text layout, and a named match that a variable blocks. All are covered now. The check that a property is a text one has a test too; the one that a stored key names a text layer can still be weakened without a failing test.
+- The track row and M6b section 5.1.
+
+After these changes `v154-find-replace.test.ts` (26), `test:v154-find-replace` (18, two new), `format:check`, `lint`, `typecheck` and `pnpm build` passed in the cloud. The other suites did not run again there, since the changes are inside the new panel; CI runs the unit suite.
+
 Headed Chrome and Edge on the main PC: NOT RUN yet.

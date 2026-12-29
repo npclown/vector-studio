@@ -280,6 +280,82 @@ test('Match case, locked and hidden layers, and a refused command', async ({ pag
   expect(await words(page, long)).toHaveLength(9000);
 });
 
+test('Replace passes over a locked first match, and stops when only locked ones are left', async ({
+  page,
+}) => {
+  await openStudio(page);
+  const free = await text(page, 'Free', 'pro', 0, 100);
+  const locked = await text(page, 'Kept', 'pro', 0, 0);
+  await ok(page, { type: 'setNodeProps', id: locked, props: { locked: true } });
+  await openByKey(page);
+  await page.keyboard.type('pro');
+  await replacement(page).fill('Max');
+  await button(page, 'Replace').click();
+  await expect(status(page)).toHaveText('2 of 2');
+  expect((await state(page)).selection).toEqual([free]);
+  await button(page, 'Replace').click();
+  await expect(status(page)).toHaveText('Reached the end, 1 match left');
+  expect([await words(page, free), await words(page, locked)]).toEqual(['Max', 'pro']);
+  await expect(button(page, 'Replace')).toHaveAttribute('aria-disabled', 'true');
+  await expect(button(page, 'Replace all')).toHaveAttribute('aria-disabled', 'true');
+});
+
+test('a result line does not come back, and layouts keep their own keys', async ({ page }) => {
+  await openStudio(page);
+  const only = await text(page, 'Only', 'a b', 0, 0);
+  await openByKey(page);
+  await page.keyboard.type('a b');
+  // A pasted tab is a space, as in the document.
+  await replacement(page).fill('a\tb');
+  await expect(replacement(page)).toHaveValue('a b');
+  await button(page, 'Replace all').click();
+  await expect(status(page)).toHaveText('Nothing to change');
+  await replacement(page).fill('c');
+  await button(page, 'Replace all').click();
+  await expect(status(page)).toHaveText('Replaced 1 match');
+  await canvas(page).focus();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(status(page)).toHaveText('1 match');
+  await page.keyboard.press('ControlOrMeta+Shift+z');
+  expect(await words(page, only)).toBe('c');
+  await expect(status(page)).toHaveText('No matches');
+
+  // Playwright types on a US layout; these are the events of other ones and of an input method.
+  const press = (key: string, code: string, isComposing = false) =>
+    replacement(page).evaluate(
+      (input, init) => {
+        const event = new KeyboardEvent('keydown', {
+          ...init,
+          ctrlKey: true,
+          bubbles: true,
+          cancelable: true,
+        });
+        input.dispatchEvent(event);
+        return event.defaultPrevented;
+      },
+      { key, code, isComposing },
+    );
+  await canvas(page).focus();
+  await page.keyboard.press('ControlOrMeta+z');
+  await replacement(page).fill('d');
+  await button(page, 'Replace all').click();
+  expect(await words(page, only)).toBe('d');
+  // German: Y is where Z is on a US layout, and Z where Y is.
+  expect(await press('y', 'KeyZ')).toBe(false);
+  expect(await words(page, only)).toBe('d');
+  expect(await press('z', 'KeyY')).toBe(true);
+  expect(await words(page, only)).toBe('a b');
+  // Dvorak: F is on another key, and U where F is.
+  await replacement(page).focus();
+  expect(await press('u', 'KeyF')).toBe(false);
+  await expect(replacement(page)).toBeFocused();
+  // In a composition the browser's search stays closed and the composition goes on.
+  expect(await press('Process', 'KeyF', true)).toBe(true);
+  await expect(replacement(page)).toBeFocused();
+  expect(await press('f', 'KeyY')).toBe(true);
+  await expect(find(page)).toBeFocused();
+});
+
 test('the words an instance stores are found and replaced', async ({ page }) => {
   await openStudio(page);
   const label = await text(page, 'Label', 'Buy', 0, 0);

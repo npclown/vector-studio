@@ -103,6 +103,10 @@ export const matchMarks = ({ hidden, blocked }: TextMatch): readonly string[] =>
   ...(blocked === 'locked' ? ['Locked'] : blocked === 'variable' ? ['From a variable'] : []),
 ];
 
+/** V154-S2: the words of a field as the editor takes them: a pasted tab is a space. */
+export const fieldWords = (value: string): string =>
+  value.replaceAll('\t', ' ').replace(/[\p{Cc}\p{Bidi_Control}]/gu, '');
+
 type KeyLike = Readonly<{
   key: string;
   code: string;
@@ -112,15 +116,27 @@ type KeyLike = Readonly<{
   shiftKey: boolean;
 }>;
 
-/** Whether `event` is `chord`, in the form of the `keymap` query. */
-export function isChord(event: KeyLike, chord: string): boolean {
-  const parts = chord.split('+');
-  const key = parts.pop()!;
-  return (
-    (key === event.code || key === event.key) &&
-    event.ctrlKey === parts.includes('Ctrl') &&
-    event.metaKey === parts.includes('Meta') &&
-    event.altKey === parts.includes('Alt') &&
-    event.shiftKey === parts.includes('Shift')
-  );
+/**
+ * The chord of a key event in the form of the `keymap` query (M2 contract, section 7): by `key`, so
+ * the layout is respected, and by `code` only for a key of an input method or another script.
+ */
+export function chordOf(event: KeyLike, composing = false): string {
+  const { key, code } = event;
+  const place = composing || /^(?:Process|Unidentified|[^\0-\x7f])$/u.test(key);
+  const token = place
+    ? code
+    : /^[a-z]$/iu.test(key)
+      ? `Key${key.toUpperCase()}`
+      : /^\d$/u.test(key)
+        ? `Digit${key}`
+        : key === ' '
+          ? 'Space'
+          : key;
+  return [
+    ...(event.ctrlKey ? ['Ctrl'] : []),
+    ...(event.metaKey ? ['Meta'] : []),
+    ...(event.altKey ? ['Alt'] : []),
+    ...(event.shiftKey ? ['Shift'] : []),
+    token,
+  ].join('+');
 }
