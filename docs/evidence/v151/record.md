@@ -43,7 +43,7 @@ The button "Tidy up" and the fields "Horizontal" and "Vertical" of the property 
 | `test:v42-align`, `test:v146-panel-layout` (base heights untouched), `test:v92-number-fields`, `test:v94-shortcuts`, `test:v98-command-search`, `test:v62-panel-names`, `test:v150-label-drag`, `test:m8-next-host` | A08 | 2, 28, 10, 6, 10, 6, 26 and 18 passed |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | A08 | passed |
 
-[The studio after a tidy](tidied.png), looked at: the line stands under the align buttons, on one row. The software renderer draws the empty canvas black.
+A screenshot of the studio after a tidy was looked at: the line stands under the align buttons, on one row. The picture kept is the one of the headed run below.
 
 The fields can also be dragged by their names (V-150), which the contract did not foresee: a test drags past the place where the layers become one column, where the field goes away, and back. `tests/fixtures/v150-names.json` has the new field for its selection of two layers.
 
@@ -56,3 +56,13 @@ Independent reviewer at 02eb8621: NOT READY, one blocking defect, fixed: when a 
 Also applied: the focus is matched by the element and not by its test ID, and four corrections of documents. After the fix `test:v151-tidy-up`, the unit files of v42, v62, v92, v146 and v151 (297), `lint`, `typecheck` and `build` passed; the other browser suites did not run again in the cloud, since the change is inside the new line.
 
 A second review of the fix at 4990a69e: READY WITH FOLLOW-UPS. Outside the studio, whose host stops repeated keys itself, a held Enter still pressed "Tidy up" by its repeats. Fixed: the line cancels repeated Enters too, and a third case of the new test runs in the page without the studio layout, where it failed before. Three nits on wording applied. No review ran after these last edits.
+
+### Main PC, headed, U2, 2026-12-29 10:46 to 10:53 KST
+
+At e870e003 (main 51b3dce9 with V-147 U4 merged in), a fresh clone, reported by the session that ran it: 202 of 202 passed the first time in headed Chrome and Edge, nothing skipped or repeated. Port 4196, 4 workers, `--trace off`, the PC on the Windows lock screen.
+
+Each browser: `v151-tidy-up` 10, `v42-align` 2, `v146-panel-layout` 14, `v92-number-fields` 10, `v94-shortcuts` 6, `v98-command-search` 10, `v62-panel-names` 5, `v150-label-drag` 26, `m8-next-host` 18. The panel's ratios to V-146's base are the same in both: rectangle 0.723, rectangle with a stroke 0.738, text 0.771, frame with auto layout 0.806.
+
+[The studio after a tidy](tidied.png) in Chrome; it and Edge's were looked at. There the column's scrollbar takes its own width, so the line was measured beside a real one; an overlay scrollbar was measured in the cloud only. With this A07 and A08 are met.
+
+Open: the user's hand check of all of V-151, and U1's owed `m2` clipboard rerun on the unlocked PC.
