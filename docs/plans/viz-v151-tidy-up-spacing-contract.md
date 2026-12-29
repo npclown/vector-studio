@@ -90,7 +90,7 @@ One thread and one pull request each, in order. No format revision is taken.
 - A space above 10,000 that the layers already have is shown, and an arrow key in its field then steps from the limit, so the layers jump to 10,000; a tidy brings such a space to 10,000 too.
 - The boxes are page-aligned: a rotated layer counts with the box around it, as for align and distribute.
 - Above 500 roots the fields are absent. No cost bound is claimed for the commands on very many layers.
-- A value is not bound to a variable, and no field is scrubbed by its name (gap audit item 8).
+- A value is not bound to a variable. The fields can be dragged by their names since [V-150](viz-v150-label-drag-contract.md), as every number field, except while they say "mixed".
 - The chord is the one Figma uses on Windows as far as recalled, not checked; a browser or system that takes `Ctrl+Alt+Shift+T` first leaves the button and the command search. A Mac was not considered beyond `Mod`.
 - Figma was not compared side by side. Its help page names the tidy button and the fields "horizontal space between" and "vertical space between"; how it picks rows, columns, the alignment in a cell and the space is not documented there, so R1, C2 and Q2 to Q4 are this project's own rules.
 

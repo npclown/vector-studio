@@ -29,3 +29,22 @@ After the review the branch took main e5124d22 (V-149 U2). There 29 unit files (
 `test:m2-next-host` at 4982dfb5, reported by the session that ran it: 5 of 6 in Chrome and 5 of 6 in Edge, the same when repeated once. The PC was on the Windows lock screen. The suite's own port 4178, 4 workers, `--trace off`.
 
 "M2-A13 section 7: every default chord reaches the editor", which presses `Ctrl+Alt+Shift+T`, passed in both browsers both times, so A06 is met. The failure in each browser is "M2-A13: copy, cut and paste through the system clipboard", which needs an unlocked PC; it passes headless in the cloud. **Owed:** that test headed at main on the unlocked PC.
+
+## U2, cloud, 2026-12-29 KST
+
+The button "Tidy up" and the fields "Horizontal" and "Vertical" of the property panel. Linux container, no GPU: Node 24.22.1, headless Chromium, SwiftShader for WebGPU, base main 899fc17d.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `v151-panel.test.ts` (16) | A07, markup and commands | passed |
+| `v42-align-buttons`, `v129-boolean-ui`, `v92-number-fields`, `v146-panel-order`, `v62-panel-names`, with their lists changed as section 9 says | A07 | passed |
+| `pnpm test:unit`, whole suite | CI | 11,653 passed, 20 skipped |
+| `pnpm test:v151-tidy-up` | A07 (edits, refusals, focus), A08 | 7 passed |
+| `test:v42-align`, `test:v146-panel-layout` (base heights untouched), `test:v92-number-fields`, `test:v94-shortcuts`, `test:v98-command-search`, `test:v62-panel-names`, `test:v150-label-drag`, `test:m8-next-host` | A08 | 2, 28, 10, 6, 10, 6, 26 and 18 passed |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | A08 | passed |
+
+[The studio after a tidy](tidied.png), looked at: the line stands under the align buttons, on one row. The software renderer draws the empty canvas black.
+
+The fields can also be dragged by their names (V-150), which the contract did not foresee: a test drags past the place where the layers become one column, where the field goes away, and back. `tests/fixtures/v150-names.json` has the new field for its selection of two layers.
+
+Every step of the user's hand check was run once by a script in the headless studio, with the results the text names.

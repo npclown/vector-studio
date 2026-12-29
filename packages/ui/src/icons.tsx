@@ -193,6 +193,10 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
   'flip-horizontal': <path d="M8 1.5 V14.5 M6 4 V12 H1.5 Z M10 4 V12 H14.5 Z" />,
   'flip-vertical': <path d="M1.5 8 H14.5 M4 6 H12 V1.5 Z M4 10 H12 V14.5 Z" />,
   'distribute-vertical': <path d="M2 2.5 H14 M2 13.5 H14 M4.5 6.5 H11.5 V9.5 H4.5 Z" />,
+  // V-151: four layers in two even columns and rows.
+  'tidy-up': (
+    <path d="M2.5 2.5 H6.5 V6.5 H2.5 Z M9.5 2.5 H13.5 V6.5 H9.5 Z M2.5 9.5 H6.5 V13.5 H2.5 Z M9.5 9.5 H13.5 V13.5 H9.5 Z" />
+  ),
 };
 
 /** Whether `name` has an icon. */

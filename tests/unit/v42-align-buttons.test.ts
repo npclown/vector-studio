@@ -39,9 +39,12 @@ const group = (target: Editor, ids: readonly string[]): string =>
 const enabled = (target: Editor, ids: readonly string[]) =>
   alignEnabled(target.getSnapshot().document, ids);
 
-const NONE = { align: false, distribute: false };
-const ALIGN = { align: true, distribute: false };
-const BOTH = { align: true, distribute: true };
+const NONE = { align: false, distribute: false, tidy: false };
+/** One layer. */
+const ALIGN = { align: true, distribute: false, tidy: false };
+/** Two layers: V-151's second line shows. */
+const TWO = { ...ALIGN, tidy: true };
+const BOTH = { align: true, distribute: true, tidy: true };
 
 function panel(target: Editor): string {
   return renderToString(
@@ -89,12 +92,12 @@ describe('V42-A01 enabling', () => {
     const [a, b, c] = [rect(target, 0, 0, 10), rect(target, 20, 0, 10), rect(target, 50, 0, 10)];
     expect(enabled(target, [])).toEqual(NONE);
     expect(enabled(target, [a])).toEqual(NONE);
-    expect(enabled(target, [a, b])).toEqual(ALIGN);
+    expect(enabled(target, [a, b])).toEqual(TWO);
     expect(enabled(target, [a, b, c])).toEqual(BOTH);
     const f = frame(target, 300);
     const child = rect(target, 10, 10, 10, f);
     expect(enabled(target, [f, child])).toEqual(NONE);
-    expect(enabled(target, [child, f, a])).toEqual(ALIGN);
+    expect(enabled(target, [child, f, a])).toEqual(TWO);
   });
 
   it('aligns one layer to its frame, directly or through a group', () => {
@@ -127,7 +130,7 @@ describe('V42-A01 enabling', () => {
     expect(enabled(target, [nested])).toEqual(NONE);
     expect(enabled(target, [direct[0]!, ...free])).toEqual(NONE);
     expect(enabled(target, [inside[0]!, ...free])).toEqual(NONE);
-    expect(enabled(target, inside.slice(0, 2))).toEqual(ALIGN);
+    expect(enabled(target, inside.slice(0, 2))).toEqual(TWO);
     expect(enabled(target, inside)).toEqual(BOTH);
     // The group's layers do line up with each other under the layout.
     ok(target, { type: 'alignNodes', ids: inside, edge: 'left' });
@@ -178,7 +181,7 @@ describe('V42-A01 enabling', () => {
     const target = editor();
     const ids = [rect(target, 0, 0, 10), rect(target, 20, 0, 10)];
     ok(target, { type: 'setLayerState', ids, locked: true });
-    expect(enabled(target, ids)).toEqual(ALIGN);
+    expect(enabled(target, ids)).toEqual(TWO);
   });
 });
 

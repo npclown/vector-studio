@@ -213,7 +213,8 @@
         "button \"Align vertical centres\" #align-vcenter",
         "button \"Align bottom\" #align-bottom",
         "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
-        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled",
+        "button \"Tidy up\" #tidy-up"
       ]
     },
     {
@@ -2986,7 +2987,8 @@
         "button \"Align vertical centres\" #align-vcenter",
         "button \"Align bottom\" #align-bottom",
         "button \"Distribute horizontal spacing\" #distribute-horizontal disabled",
-        "button \"Distribute vertical spacing\" #distribute-vertical disabled"
+        "button \"Distribute vertical spacing\" #distribute-vertical disabled",
+        "button \"Tidy up\" #tidy-up"
       ]
     },
     {

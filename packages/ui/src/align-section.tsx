@@ -1,10 +1,20 @@
-import { useEditorCommands, useEditorSelector, useSelection } from '@vector-studio/react';
-import { useState } from 'react';
-import { alignButtons, type AlignButton } from './align-model.js';
+import {
+  useEditorQuery,
+  useEditorSelector,
+  useSelection,
+  type Command,
+  type DistributeAxis,
+} from '@vector-studio/react';
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { alignButtons, spacingCommand, type AlignButton } from './align-model.js';
+import { numberText } from './appearance-model.js';
+import { FieldOwner, TextField } from './fields.js';
 import { Icon } from './icons.js';
+import { usePanelCommands } from './label-drag.js';
+import { NUMBERS } from './number-input.js';
 import { refusalText } from './property-model.js';
 
-// V-42 contract, section 2: the property panel's Align section.
+// V-42 contract, section 2: the property panel's Align section, with V-151's second line.
 
 // One line in the studio's 280 px column, scroll bar included (V42-U1).
 const BUTTON = {
@@ -26,9 +36,116 @@ const HIDDEN_LEGEND = {
   whiteSpace: 'nowrap',
 } as const;
 
-/** The align and distribute buttons for the selection; nothing without one. */
+/** Runs one command; false when the editor refused it. */
+type Run = (command: Command) => boolean;
+
+/** The least width of a spacing field, that of Transform's (V146-F2). */
+const SPACING_WIDTH = 72;
+
+const SPACINGS = {
+  horizontal: { caption: 'Horizontal', label: 'Horizontal spacing' },
+  vertical: { caption: 'Vertical', label: 'Vertical spacing' },
+} as const;
+
+/** V151-P2: the space between the columns or the rows; null shows "mixed". */
+function SpacingField({
+  axis,
+  value,
+  selection,
+  run,
+  tidy,
+}: {
+  axis: DistributeAxis;
+  value: number | null;
+  selection: readonly string[];
+  run: Run;
+  tidy: RefObject<HTMLButtonElement | null>;
+}) {
+  const { caption, label } = SPACINGS[axis];
+  const testId = `spacing-${axis}`;
+  // V151-P1: an edit can make the columns or rows one, which takes this field away. A held arrow key
+  // must not go on to the canvas then, so the focus goes to "Tidy up" while the input still has it.
+  useLayoutEffect(
+    () => () => {
+      const button = tidy.current;
+      const focused = button?.ownerDocument.activeElement;
+      if (focused?.getAttribute('data-testid') === testId) button?.focus();
+    },
+    [tidy, testId],
+  );
+  return (
+    <TextField
+      label={label}
+      caption={caption}
+      width={SPACING_WIDTH}
+      testId={testId}
+      number={NUMBERS.gap}
+      value={value === null ? null : numberText(value)}
+      commit={(text) => {
+        const command = spacingCommand(selection, axis, text);
+        return command !== null && run(command);
+      }}
+    />
+  );
+}
+
+/** V151-P1: "Tidy up", then the space between the columns and between the rows where there are any. */
+function TidyLine({
+  button,
+  selection,
+  run,
+}: {
+  button: AlignButton;
+  selection: readonly string[];
+  run: Run;
+}) {
+  const spacing = useEditorQuery({ type: 'selectionSpacing' });
+  const tidy = useRef<HTMLButtonElement>(null);
+  const field = (axis: DistributeAxis, value: number | null) => (
+    <SpacingField axis={axis} value={value} selection={selection} run={run} tidy={tidy} />
+  );
+  return (
+    <div
+      data-testid="tidy-row"
+      style={{ display: 'flex', gap: 4, alignItems: 'flex-end', marginTop: 6 }}
+    >
+      <ActionButton button={button} run={run} ref={tidy} />
+      {spacing !== null && spacing.columns > 1 && field('horizontal', spacing.horizontal)}
+      {spacing !== null && spacing.rows > 1 && field('vertical', spacing.vertical)}
+    </div>
+  );
+}
+
+function ActionButton({
+  button: { testId, label, title, command },
+  run,
+  ref,
+}: {
+  button: AlignButton;
+  run: Run;
+  ref?: RefObject<HTMLButtonElement | null>;
+}) {
+  return (
+    <button
+      ref={ref}
+      type="button"
+      data-testid={testId}
+      aria-label={label}
+      title={title}
+      disabled={command === null}
+      style={BUTTON}
+      onClick={() => {
+        if (command !== null) run(command);
+      }}
+    >
+      <Icon name={testId} />
+    </button>
+  );
+}
+
+/** The align and distribute buttons for the selection, and V-151's line; nothing without one. */
 export function AlignSection() {
-  const execute = useEditorCommands();
+  const execute = usePanelCommands();
   const selection = useSelection();
   const document = useEditorSelector((snapshot) => snapshot.document);
   const keymap = useEditorSelector((snapshot) => snapshot.keymap);
@@ -38,24 +155,14 @@ export function AlignSection() {
   const [refusal, setRefusal] = useState({ selection: key, text: '' });
   if (refusal.selection !== key) setRefusal({ selection: key, text: '' });
   if (selection.length === 0) return null;
-  const { align, distribute } = alignButtons(document, selection, keymap);
-  const button = ({ testId, label, title, command }: AlignButton) => (
-    <button
-      key={testId}
-      type="button"
-      data-testid={testId}
-      aria-label={label}
-      title={title}
-      disabled={command === null}
-      style={BUTTON}
-      onClick={() => {
-        if (command !== null) {
-          setRefusal({ selection: key, text: refusalText(execute(command)) });
-        }
-      }}
-    >
-      <Icon name={testId} />
-    </button>
+  const { align, distribute, tidy } = alignButtons(document, selection, keymap);
+  const run: Run = (command) => {
+    const result = execute(command);
+    setRefusal({ selection: key, text: refusalText(result) });
+    return result.ok;
+  };
+  const button = (entry: AlignButton) => (
+    <ActionButton key={entry.testId} button={entry} run={run} />
   );
   return (
     <fieldset style={{ fontSize: 13, position: 'relative' }}>
@@ -74,6 +181,11 @@ export function AlignSection() {
         />
         {distribute.map(button)}
       </div>
+      {tidy !== null && (
+        <FieldOwner value={key}>
+          <TidyLine button={tidy} selection={selection} run={run} />
+        </FieldOwner>
+      )}
       {refusal.text !== '' && (
         <p data-testid="align-refusal" role="status" style={{ color: '#b00' }}>
           {refusal.text}

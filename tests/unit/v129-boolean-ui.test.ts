@@ -202,7 +202,8 @@ describe('V129-L3 the panel', () => {
     const editor = editorOn(PAGE);
     const document = documentOf(editor);
     const node = nodeOf(editor, 'inRow');
-    expect(alignEnabled(document, ['k5a'])).toEqual({ align: false, distribute: false });
+    const none = { align: false, distribute: false, tidy: false };
+    expect(alignEnabled(document, ['k5a'])).toEqual(none);
     expect(limitFields(document, [node])).toBeNull();
     const fills = JSON.stringify(resizingSection(document, [node]));
     expect(fills).toContain('{"value":"fill","enabled":false}');
