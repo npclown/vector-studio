@@ -698,6 +698,7 @@ describe('V94-A06 the list', () => {
       align: { edge: 'left' },
       distribute: { axis: 'vertical' },
       flip: { axis: 'vertical' },
+      rotate90: { direction: 'right' },
       boolean: { op: 'union' },
       toggleTextStyle: { key: 'bold' },
       toggleTextList: { list: 'bullet' },

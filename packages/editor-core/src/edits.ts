@@ -72,6 +72,7 @@ import {
   type Failure,
   type GestureOrigin,
 } from './draft.js';
+import { fitFrames } from './fit-command.js';
 import { flattenNodes } from './flatten-command.js';
 import { outlineStrokes } from './outline-command.js';
 import { convertToPath, setNodeShape } from './shape-command.js';
@@ -728,6 +729,15 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
       return flipNodes(document, command, context, finish);
     case 'scaleNodes':
       return scaleNodes(document, command, context, finish);
+    case 'fitFrames':
+      // V156-C5: groups refit also inside a gesture, and each step starts from the one before it.
+      return fitFrames(document, command, context, (draft) =>
+        draft.finish((node) => custom.check(node), {
+          refit: true,
+          expansions,
+          layout: context.layout,
+        }),
+      );
     case 'reorderNodes':
       return reorderNodes(document, command, context, finish);
     case 'nudgeNodes':

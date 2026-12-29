@@ -987,6 +987,12 @@ export type DocumentCommand =
    * point `origin`, by default the centre of their boxes (V-108). A relative command.
    */
   | Readonly<{ type: 'scaleNodes'; ids: readonly string[]; factor: number; origin?: PagePoint }>
+  /**
+   * Gives each listed frame, component and component set the box of its children, which stay where
+   * they are on the page (V156-C4). One without children, with auto layout, or with size limits
+   * that its auto-layout parent applies is skipped, as is every other node. A relative command.
+   */
+  | Readonly<{ type: 'fitFrames'; ids: readonly string[] }>
   /** Moves the nodes within their own parents; the last child is on top. */
   | Readonly<{ type: 'reorderNodes'; ids: readonly string[]; op: ReorderOp }>
   /** Moves the nodes by the page vector `(dx, dy)`. */

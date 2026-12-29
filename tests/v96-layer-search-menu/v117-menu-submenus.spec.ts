@@ -113,6 +113,8 @@ test('V117-A03 the layer menu fits a 720 px window and its submenus work by poin
     /^Send to back/u,
     /^Flip horizontal/u,
     /^Flip vertical/u,
+    /^Rotate 90° right/u,
+    /^Rotate 90° left/u,
   ]);
   await page.screenshot({ path: test.info().outputPath('layer-submenu.png') });
 

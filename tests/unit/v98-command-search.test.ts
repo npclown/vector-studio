@@ -725,6 +725,7 @@ describe('V98-A06 search', () => {
     expect(labels('component')).toEqual([
       'Select same component',
       'Create component',
+      'Go to main component',
       'Create instance',
       'Detach instance',
     ]);

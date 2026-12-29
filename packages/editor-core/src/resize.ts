@@ -24,7 +24,7 @@ import {
 import { plainPath } from './shape-recipe.js';
 import type { StrokeFields } from './strokes.js';
 import { frameRule, scaledRuns, scaledSpacing } from './text.js';
-import { ancestors, isFrameLike, isGroup, type TreeView } from './tree.js';
+import { ancestors, isContainer, isFrameLike, isGroup, type TreeView } from './tree.js';
 import type { PagePoint } from './types.js';
 
 // Resize rules (M1 contract, section 4.4) and the group refit (section 4.2), as functions over a
@@ -650,33 +650,42 @@ export function mapNodeInPageSpace(tree: WritableTree, id: string, map: ScaleMap
   mapNode(tree, id, local);
 }
 
+/** The bounds of the rotated frames of the children of `id` in its local space; null without any. */
+export function boundsOfChildren(tree: TreeView, id: string): Frame | null {
+  const node = tree.node(id);
+  if (!isContainer(node)) return null;
+  const children = node.children.map((child) => tree.node(child)!);
+  return boundsOfPoints(children.flatMap((child) => corners(child.frame, child.rotation)));
+}
+
 /**
  * Refits a group or mask group to its children (section 4.2): the new frame is the bounds of the
  * children's rotated frames in its local space, placed so that no descendant moves on the page,
  * and the children shift by the bounds' origin. Returns whether anything changed.
  */
 export function refitGroup(tree: WritableTree, id: string): boolean {
-  const group = tree.node(id);
-  if (!isGroup(group)) return false;
-  const children = group.children.map((child) => tree.node(child)!);
-  const b = boundsOfPoints(children.flatMap((child) => corners(child.frame, child.rotation)));
-  if (b === null) return false;
-  const { x, y, width, height } = group.frame;
+  if (!isGroup(tree.node(id))) return false;
+  const bounds = boundsOfChildren(tree, id);
+  return bounds !== null && refitContainer(tree, id, bounds);
+}
+
+/** `refitGroup` for a container of any type (V156-C5), with the bounds of its children. */
+export function refitContainer(tree: WritableTree, id: string, b: Frame): boolean {
+  const node = tree.node(id);
+  if (!isContainer(node)) return false;
+  const { x, y, width, height } = node.frame;
   if (b.x === 0 && b.y === 0 && b.width === width && b.height === height) return false;
   let origin: PagePoint;
-  if (group.rotation === 0) origin = { x: x + b.x, y: y + b.y };
+  if (node.rotation === 0) origin = { x: x + b.x, y: y + b.y };
   else {
     // p + c − R·c + R·(bx, by) + R·c' − c', with c the old and c' the new half size.
-    const v = rotate(
-      group.rotation,
-      b.x + b.width / 2 - width / 2,
-      b.y + b.height / 2 - height / 2,
-    );
+    const v = rotate(node.rotation, b.x + b.width / 2 - width / 2, b.y + b.height / 2 - height / 2);
     origin = { x: x + width / 2 - b.width / 2 + v.x, y: y + height / 2 - b.height / 2 + v.y };
   }
-  tree.set({ ...group, frame: { ...origin, width: b.width, height: b.height } });
+  tree.set({ ...node, frame: { ...origin, width: b.width, height: b.height } });
   if (b.x !== 0 || b.y !== 0) {
-    for (const child of children) {
+    for (const id of node.children) {
+      const child = tree.node(id)!;
       tree.set({
         ...child,
         frame: { ...child.frame, x: child.frame.x - b.x, y: child.frame.y - b.y },

@@ -98,6 +98,9 @@ describe('V-25 slice 10: the context menu items', () => {
       // V-53 contract, V53-U3.
       'context-flip-horizontal',
       'context-flip-vertical',
+      // V-156 contract, V156-M1: a rectangle has nothing to fit.
+      'context-rotate-right',
+      'context-rotate-left',
       'context-group',
       // V-94 contract, V94-U5.
       'context-frame-selection',

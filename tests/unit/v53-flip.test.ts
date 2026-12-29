@@ -466,6 +466,9 @@ describe('V53-A05 controls', () => {
     expect(group.map(({ testId, label, shortcut }) => [testId, label, shortcut])).toEqual([
       ['context-flip-horizontal', 'Flip horizontal', 'Shift+H'],
       ['context-flip-vertical', 'Flip vertical', 'Shift+V'],
+      // V-156 contract, V156-M1.
+      ['context-rotate-right', 'Rotate 90° right', null],
+      ['context-rotate-left', 'Rotate 90° left', null],
     ]);
     group[0]!.run!((command) => target.execute(command));
     expect(node(target, id, 'path').path.points).toEqual([1, 0, 0, 0, 0, 1]);

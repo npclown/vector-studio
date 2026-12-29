@@ -80,6 +80,7 @@ import { boundsOf, instanceLayerAt, instanceLayerCorners, isLocked } from './hit
 import { stateBooleans } from './boolean-path.js';
 import { BooleanResults } from './boolean-result.js';
 import { distanceOverlay, distanceTarget } from './distances.js';
+import { isFittingFrame } from './fit-command.js';
 import { createEyedropperTool, sampleColor } from './eyedropper.js';
 import { createCounterIdSource } from './ids.js';
 import {
@@ -560,6 +561,7 @@ const DOCUMENT_COMMANDS = new Set([
   'spaceNodes',
   'flipNodes',
   'scaleNodes',
+  'fitFrames',
   'reorderNodes',
   'nudgeNodes',
   'duplicateNodes',
@@ -621,6 +623,7 @@ const RELATIVE_COMMANDS: ReadonlySet<string> = new Set([
   'spaceNodes',
   'flipNodes',
   'scaleNodes',
+  'fitFrames',
   'reorderNodes',
   'simplifyPaths',
   // V153-C3.
@@ -645,6 +648,10 @@ const LAYER_ACTIONS: ReadonlySet<string> = new Set([
   'createComponent',
   // V151-K1.
   'tidy',
+  // V156-K1.
+  'rotate90',
+  'fitFrame',
+  'goToMainComponent',
 ]);
 
 /** The actions a key repeat does not run again; it is consumed. */
@@ -671,6 +678,10 @@ const ONCE_PER_PRESS: ReadonlySet<string> = new Set([
   'enterScope',
   // V151-K1.
   'tidy',
+  // V156-K1.
+  'rotate90',
+  'fitFrame',
+  'goToMainComponent',
 ]);
 
 /**
@@ -3079,7 +3090,7 @@ class EditorCore implements Editor {
       }
       case 'nudge': {
         // V31-E2b: locked nodes stay put; with none left the nudge is a consumed no-op.
-        const free = selection.filter((id) => !isLocked(this.document, id));
+        const free = this.unlockedSelection();
         if (free.length === 0) return nothing;
         const { dx, dy } = binding.args as { dx: number; dy: number };
         return this.run({ type: 'nudgeNodes', ids: free, dx, dy });
@@ -3150,6 +3161,22 @@ class EditorCore implements Editor {
         const { axis } = binding.args as { axis: 'horizontal' | 'vertical' };
         return this.run({ type: 'flipNodes', ids: selection, axis });
       }
+      case 'rotate90': {
+        // V156-K1, and `fitFrame` below: locked layers stay as they are.
+        const ids = this.unlockedSelection();
+        if (ids.length === 0) return nothing;
+        const { direction } = binding.args as { direction: 'right' | 'left' };
+        const angle = direction === 'right' ? Math.PI / 2 : -Math.PI / 2;
+        return this.run({ type: 'rotateNodes', ids, angle });
+      }
+      case 'fitFrame': {
+        const ids = this.unlockedSelection();
+        return ids.some((id) => isFittingFrame(this.document, this.document.nodes[id]))
+          ? this.run({ type: 'fitFrames', ids })
+          : nothing;
+      }
+      case 'goToMainComponent':
+        return this.goToMainComponent();
       case 'zoomIn':
         return this.run({ type: 'zoomBy', factor: 2 });
       case 'zoomOut':
@@ -3186,6 +3213,27 @@ class EditorCore implements Editor {
         return this.run(binding.args === undefined ? command : { ...command, args: binding.args });
       }
     }
+  }
+
+  /** The selected layers that are not locked, by themselves or by a layer around them. */
+  private unlockedSelection(): readonly string[] {
+    return this.selection.filter((id) => !isLocked(this.document, id));
+  }
+
+  /** V156-K2: selects the component of the one selected instance, on its page and in view. */
+  private goToMainComponent(): CommandResult {
+    const node = this.selection.length === 1 ? this.document.nodes[this.selection[0]!] : undefined;
+    const component = node?.type === 'instance' ? node.symbol : undefined;
+    const page =
+      component === undefined ? undefined : pageOf(documentTree(this.document), component);
+    if (component === undefined || page === undefined) return { ok: true, ids: [] };
+    if (page !== this.activePage) {
+      const shown = this.run({ type: 'setActivePage', id: page });
+      if (!shown.ok) return shown;
+    }
+    const selected = this.selectWithScope([component]);
+    if (!selected.ok || this.viewportCentre() === null) return selected;
+    return this.run({ type: 'zoomTo', target: 'reveal' });
   }
 
   /** Whether the selection is exactly the copies that `lastCopy` holds. */
