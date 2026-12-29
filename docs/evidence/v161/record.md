@@ -107,3 +107,22 @@ NOT RUN: headed Chrome and Edge.
 Independent code review at c2163f39: READY WITH FOLLOW-UPS, applied (contract, section 12). After the fixes, headless: `test:v161-text` 9 (1 skipped), `test:m8-next-host` 18, `test:v92-number-fields` 10, `test:v70-text-formatting` 6, `test:v115-text-case-spacing` 4 and `test:v152-spacing-units` 6 passed; the unit files of V-161, V-92, V-146, V-152 and the M8 property panel, 347 passed; `build` passed. The fixes were not reviewed again.
 
 The branch then joined main 0f0d9344 (V-162 L1). Only the unit button of the spacing field needed merging by hand (its words now come from the catalogues); U3 adds no word. After it, headless: `test:v161-text` 9 (1 skipped), `test:v152-spacing-units` 6, `test:v162-theme` 28 and `test:m8-next-host` 18 passed; the unit files of V-161, V-162, V-92, V-146, V-152 and M8, 569 passed; `format:check`, `lint`, `typecheck` and `build` passed.
+
+## U3 (letter spacing of a part), main PC, headed Chrome and Edge, 2026-12-30 KST
+
+At 405881c7, 01:53:35 to 02:18:30 KST, on a fresh clone with a frozen install, `pnpm build` and the geometry WASM, as reported by the main PC's session: 284 passed, 0 failed, first attempt. Differences from the commit: port 4196 instead of 4194 (the M6 suites keep theirs), `--trace off`, `M8_N3_BASELINE` set, `--grep-invert` for the clipboard tests below.
+
+| Check | Chrome / Edge |
+| --- | --- |
+| `pnpm test:v161-text` | 10 / 10 |
+| `pnpm test:m6a-next-host` | 13 / 13 |
+| `pnpm test:m6b-next-host` | 17 / 17 |
+| `pnpm test:m6c-next-host`, one worker, device pixel ratios 1 and 2 | 54 / 54 |
+| `pnpm test:m8-next-host` | 18 / 18 |
+| `pnpm test:v70-text-formatting` | 6 / 6 |
+| `pnpm test:v92-number-fields` | 10 / 10 |
+| `pnpm test:v115-text-case-spacing` | 4 / 4 |
+| `pnpm test:v152-spacing-units` | 6 / 6 |
+| `pnpm test:v160-copy-as-css` | 4 / 4 |
+
+NOT RUN, owed on the unlocked PC, since they use the system clipboard: the same two M6b-A13 tests and V160-A6 as for U1 and U2. Also owed: the user's hand check. The run was before the join with main 0f0d9344, which changed no product line of U3 but the source of the unit button's words.
