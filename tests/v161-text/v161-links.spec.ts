@@ -157,8 +157,23 @@ test('V161-A07 a selected part takes a link of its own', async ({ page }) => {
   await expect(field(page)).toHaveValue('');
   await expect(field(page)).toHaveAttribute('placeholder', 'mixed');
   await expect(opener(page)).toHaveCount(0);
+  // Left as it was, the mixed field changes nothing; typed in and emptied, it takes the links off.
+  const mixed = await read(page, id);
+  await field(page).click();
+  await field(page).press('Enter');
+  expect(await read(page, id)).toEqual(mixed);
+  await field(page).fill('x');
+  await enter(page, '');
+  expect((await read(page, id)).runs).toEqual([
+    ['H', '', false],
+    ['HH', '', true],
+    ['H', '', false],
+  ]);
+  await expect(field(page)).toHaveAttribute('placeholder', 'https://');
+  await run(page, { type: 'undo' });
+  await expect(field(page)).toHaveAttribute('placeholder', 'mixed');
   await enter(page, 'other.com');
-  // One character held a link before, so no underline is added.
+  // Some characters held a link before, so no underline is added.
   expect((await read(page, id)).runs).toEqual([
     ['H', 'https://other.com', false],
     ['HH', 'https://other.com', true],

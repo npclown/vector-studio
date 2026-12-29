@@ -46,7 +46,7 @@ Linux container, no GPU, Node 24.22.1, on main 74dde1c3. Browser suites ran head
 | Check | Criterion | Result |
 | --- | --- | --- |
 | `tests/unit/v161-main-texts.test.ts`, fixture unchanged | A01 | passed: 40 texts without a link give the bytes, port requests, layouts and SVG of main 1addbae5 |
-| `tests/unit/v161-links.test.ts` | A02, A06, A14, A15, K1, K6, K7 | 25 passed; the address rule against 7 valid and 51 other values, in the reader, in an instance override and in the four commands |
+| `tests/unit/v161-links.test.ts` | A02, A06, A14, A15, K1, K6, K7 | 28 passed; the address rule against 7 valid and 51 other values, in the reader, in an instance override and in the four commands |
 | `pnpm test:v161-text`, headless project | A07 | 5 passed (and A04, 1 passed) |
 | The same specs on SwiftShader, which draws the canvas (temporary config, not committed) | A04, A07 | 6 passed; the picture below |
 | `pnpm test:m8-next-host` (its Tab walk now has the Link field), `test:m6b-next-host`, `test:v70-text-formatting`, `test:v115-text-case-spacing`, `test:v152-spacing-units`, `test:v160-copy-as-css`, headless | A16 | 18, 19, 6, 4, 6 and 5 passed |
@@ -58,3 +58,5 @@ Linux container, no GPU, Node 24.22.1, on main 74dde1c3. Browser suites ran head
 The field shows "mixed" in lower case for characters with different links, the word every panel field uses; K6 writes "Mixed". `svgToFragment` reads the words of our own exported links, and of other files' `<a>`, and drops the address (section 7).
 
 NOT RUN: headed Chrome and Edge, and following a link from "Open" (the spec reads its attributes; the user's hand check opens one).
+
+Independent code review at 55c2e0ef: READY WITH FOLLOW-UPS, applied (contract, section 12). After the fixes: `tests/unit` files of V-161, V-152, V-92, V-146, V-122 (nested), V-49, V-70, V-115, M8 and M6a, 1,260 passed; `test:v161-text` 6 and `test:v152-spacing-units` 6 passed; `lint`, `format:check`, `typecheck`, `build` passed. The whole unit suite then ran in CI only.

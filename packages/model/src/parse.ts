@@ -1523,9 +1523,10 @@ function readRun(value: unknown, path: Path, styles: boolean): TextRun {
       if (!isTextCase(record.case)) invalid([...path, 'case']);
       traits.case = record.case;
     } else if (key === 'link') {
-      // V161-K1.
-      if (!isTextLink(record.link)) invalid([...path, 'link']);
-      link = record.link;
+      // V161-K1. Read once, so that what is checked is what is stored, whatever the object does.
+      const { link: value } = record;
+      if (!isTextLink(value)) invalid([...path, 'link']);
+      link = value;
     } else {
       traits[key] = readBoolean(record[key], [...path, key]);
     }

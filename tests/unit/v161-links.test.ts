@@ -18,6 +18,7 @@ import {
 } from '../../packages/editor-core/src/index.js';
 import { REVISION_RULES, requiredRevision } from '../../packages/model/src/format-revision.js';
 import { textRunStyle, typedLink } from '../../packages/ui/src/property-model.js';
+import { layerTextCommand } from '../../packages/ui/src/variant-model.js';
 import { createFakeTextLayout } from '../support/fake-text-layout.js';
 import { parseSvg } from '../support/svg-parse.js';
 import {
@@ -169,6 +170,26 @@ describe('V161-A02 the key `link`', () => {
     });
   });
 
+  it('is refused in a document and a copied layer of an older schema', () => {
+    const { nodes, pages } = docOf(linked('ab'));
+    const { fills: _fills, blendMode: _mode, ...t } = nodes.t as unknown as Record<string, unknown>;
+    void [_fills, _mode];
+    const old = JSON.stringify({ schemaVersion: 7, id: 'old', pages, nodes: { t } });
+    const code = 'document.invalid-field';
+    expect(parseDocument(old)).toMatchObject({ ok: false, code, path: '/nodes/t/runs/0/link' });
+    expect(parseDocument(old.replace(`,"link":"${A}"`, ''))).toMatchObject({ ok: true });
+    const source = one(linked('ab'));
+    ok(source, { type: 'copy', ids: ['t'] });
+    const written = source.query({ type: 'clipboard' })!;
+    const at = written.indexOf('{');
+    const body = JSON.parse(written.slice(at)) as object;
+    const target = editorOn(build({ x: {} }));
+    const paste = written.slice(0, at) + JSON.stringify({ ...body, schemaVersion: 7 });
+    const refused = target.execute({ type: 'paste', text: paste });
+    expect(!refused.ok && [refused.code, refused.path?.slice(-12)]).toEqual([code, '/runs/0/link']);
+    expect(Object.keys(documentOf(target).nodes)).toEqual(['x']);
+  });
+
   it('keeps runs apart by their link, and refuses two alike', () => {
     for (const runs of [
       [linked('a'), linked('b', B)],
@@ -244,6 +265,23 @@ describe('V161-A06 the commands', () => {
     expect((nodeOf(editor, 'i') as InstanceNodeV8).textOverrides.u!.runs[1]!.link).toBe(A);
   });
 
+  it('stores the address it checked, whatever the object answers next', () => {
+    for (let good = 1; good <= 8; good += 1) {
+      let reads = 0;
+      const sly = Object.defineProperty(run('ab'), 'link', {
+        enumerable: true,
+        get: () => ((reads += 1) <= good ? A : 'javascript:alert(1)'),
+      });
+      const frame = box(0, 0, 40, 20);
+      const editor = one(run('x'));
+      editor.execute({ type: 'createText', frame, runs: [sly] as never, sizing: 'fixed' });
+      reads = 0;
+      const typed = { type: 'setText', id: 't', start: 0, end: 0, text: 'y', style: sly };
+      editor.execute(typed as unknown as Command);
+      expect(JSON.stringify(documentOf(editor)), String(good)).not.toContain('javascript');
+    }
+  });
+
   it('gives an empty text none', () => {
     const editor = one(run(''));
     const code = 'editor.invalid-command';
@@ -262,7 +300,7 @@ describe('V161-A06 the commands', () => {
     ok(editor, { type: 'enterTextEdit', id: 't', anchor: 1 });
     const typing = { type: 'setTextToolStyle', style: { link: A } } as unknown as Command;
     expect(editor.execute(typing)).toMatchObject({ ok: false, code: 'editor.invalid-command' });
-    const toggle = { type: 'toggleTextStyle', style: 'link' } as unknown as Command;
+    const toggle = { type: 'toggleTextStyle', key: 'link' } as unknown as Command;
     expect(editor.execute(toggle)).toMatchObject({ ok: false, code: 'editor.invalid-command' });
     expect(textNode(editor).runs).toEqual([run('ab')]);
   });
@@ -602,6 +640,18 @@ describe('V161-A15 section 7, copies and imports', () => {
       expect(json).toContain(drawn);
       expect(json).not.toMatch(/\\?"link\\?"|javascript|a\.example/);
     }
+  });
+});
+
+describe('section 10, the words typed for a text of an instance', () => {
+  it('are whole in the first run, its link included', () => {
+    const typed = (...runs: object[]) => {
+      const source = editorOn(build({ s: symbol({ u: text(runs) }), i: instance('s') }));
+      ok(source, layerTextCommand(documentOf(source), 'i', 'u', 'New')!);
+      return (nodeOf(source, 'i') as InstanceNodeV8).textOverrides.u!.runs;
+    };
+    expect(typed(linked('Read'), run(' more'))).toEqual([linked('New')]);
+    expect(typed(run('See '), linked('guide'))).toEqual([run('New')]);
   });
 });
 

@@ -224,7 +224,9 @@ export function TextField({
     setInvalid(false);
   }
   const send = () => {
-    if (draft === shown) {
+    // V161-K6: a mixed field that was typed in and emptied again is an empty commit.
+    const emptied = refusal !== undefined && value === null && typed === '';
+    if (draft === shown && !emptied) {
       setTyped(null);
       setInvalid(false);
       return;
