@@ -248,8 +248,8 @@ test('V92-A3 the fields of a text style', async ({ page }) => {
     );
   expect(rules).toEqual([
     ['Text style 1 size', 'value 1 >0 4096'],
-    ['Text style 1 letter spacing', 'factor 0.01 -1 10'],
-    ['Text style 1 line height', 'factor 0.1 0.1 10'],
+    ['Text style 1 letter spacing', 'percent 1 -100 1000'],
+    ['Text style 1 line height', 'percent 1 10 1000'],
   ]);
   expect(errors).toEqual([]);
 });

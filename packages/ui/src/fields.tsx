@@ -5,6 +5,7 @@ import {
   type CSSProperties,
   type FocusEvent,
   type KeyboardEvent,
+  type ReactElement,
   type ReactNode,
 } from 'react';
 
@@ -87,8 +88,8 @@ export function Captioned({
   /** The least width in px, or `content` for the width of the name and the control. */
   width?: number | 'content';
   beside?: boolean;
-  /** A unit after the control, such as `%`. */
-  suffix?: string;
+  /** A unit after the control, such as `%`, or the button that shows and changes it (V-152). */
+  suffix?: string | ReactElement;
   children: ReactNode;
 }) {
   const plain = useContext(PlainFields);
@@ -124,12 +125,24 @@ export function Captioned({
           }}
         >
           {children}
-          <span aria-hidden="true">{suffix}</span>
+          {typeof suffix === 'string' ? <span aria-hidden="true">{suffix}</span> : suffix}
         </span>
       )}
     </label>
   );
 }
+
+/** V-152: how a field with several units reads its text. */
+export type FieldReading = Readonly<{
+  /** The document's value: a change of it, and not of the shown text, drops a typed text. */
+  stored: string;
+  /** The number of a typed text in the shown unit, or null. */
+  read: (text: string) => number | null;
+  /** Whether the text is in another unit; its number can then look like the shown one and differ. */
+  foreign: (text: string) => boolean;
+  /** Called after a typed text was accepted. */
+  accepted: (text: string) => void;
+}>;
 
 /** A text field that commits its text on Enter and on blur; `commit` returns false when invalid. */
 export function TextField({
@@ -147,18 +160,21 @@ export function TextField({
   beside,
   number,
   testId,
+  reading,
 }: {
   label: string;
   /** The input's test ID. */
   testId?: string;
   /** V92-F1: the field holds a number: it takes calculations, and the arrow keys step it. */
   number?: NumberRule;
+  /** With `number`: replaces V-92's reading of the text. */
+  reading?: FieldReading;
   /** V62-N1: the visible name above the field, a part of `label`; none without it. */
   caption?: string;
   /** The least width of a captioned field, in px. */
   width?: number;
-  /** The unit after a captioned field. */
-  suffix?: string;
+  /** The unit after a captioned field, or its button. */
+  suffix?: string | ReactElement;
   /** Whether the visible name stands beside the field instead of above it. */
   beside?: boolean;
   /** The input's own style (V-25 slice 9: the transform grid's fields fill their cells). */
@@ -194,32 +210,37 @@ export function TextField({
   // every move, so with moves queued behind a busy main thread each input-driven commit left that
   // update pending and React stopped the chain with error #185 (M9-U1 pre-run).
   const owner = useContext(FieldOwner);
-  const [source, setSource] = useState({ shown, identity, owner });
-  if (source.shown !== shown || source.identity !== identity || source.owner !== owner) {
-    setSource({ shown, identity, owner });
+  const stored = reading?.stored ?? shown;
+  const [source, setSource] = useState({ stored, identity, owner });
+  if (source.stored !== stored || source.identity !== identity || source.owner !== owner) {
+    setSource({ stored, identity, owner });
     setTyped(null);
     setInvalid(false);
   }
   const send = () => {
     if (draft === shown) {
+      setTyped(null);
       setInvalid(false);
       return;
     }
     if (number === undefined || draft.trim() === '') setInvalid(!commit(draft));
-    else sendNumber(readNumberText(draft, current, number.percent));
+    else if (sendNumber(read(draft, number), reading?.foreign(draft))) reading?.accepted(draft);
   };
   // V-92: the shown value, which a percentage and a step start from.
   const current = shown.trim() === '' || !Number.isFinite(Number(shown)) ? null : Number(shown);
+  const read = (text: string, rule: NumberRule) =>
+    reading === undefined ? readNumberText(text, current, rule.percent) : reading.read(text);
   /** Commits a value the draft gave; the field then shows the document's value again (V92-F7). */
-  const sendNumber = (next: number | null) => {
-    const ok = next !== null && (String(next) === shown || commit(String(next)));
+  const sendNumber = (next: number | null, foreign = false) => {
+    const ok = next !== null && ((!foreign && String(next) === shown) || commit(String(next)));
     setInvalid(!ok);
     if (ok) setTyped(null);
+    return ok;
   };
   /** V92-F4: an arrow press; `steps` is negative for ArrowDown. */
   const step = (rule: NumberRule, steps: number) => {
     if (draft.trim() === '') return;
-    const start = draft === shown ? current : readNumberText(draft, current, rule.percent);
+    const start = draft === shown ? current : read(draft, rule);
     if (start === null) {
       setInvalid(true);
       return;

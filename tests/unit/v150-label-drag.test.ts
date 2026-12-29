@@ -75,7 +75,7 @@ describe('V150-A01 the number of a drag', () => {
     expect(after(NUMBERS.gridCount, 6, [[6.9]])).toBe(6);
     expect(after(NUMBERS.gridCount, 6, [[7]])).toBe(7);
     expect(after(NUMBERS.gridCount, 6, [[4, true]])).toBe(8);
-    expect(after(NUMBERS.lineHeight, 1.2, [[4, true]])).toBe(1.4);
+    expect(after({ ...NUMBERS.any, step: 0.1, dragPixels: 4 }, 1.2, [[4, true]])).toBe(1.4);
   });
 
   it('changes its speed with Shift and does not jump', () => {
@@ -86,7 +86,7 @@ describe('V150-A01 the number of a drag', () => {
   });
 
   it('keeps the rule text that `data-number` carries', () => {
-    expect(ruleText(NUMBERS.lineHeight)).toBe('factor 0.1 0.1 10');
+    expect(ruleText(NUMBERS.gridCount)).toBe('value 1 1 1000');
   });
 });
 
