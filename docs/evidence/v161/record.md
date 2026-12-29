@@ -21,4 +21,20 @@ Linux container, no GPU, on main 1addbae5. The browser suites were run with Node
 
 Independent code review at 5b431454: READY WITH FOLLOW-UPS, applied.
 
-NOT RUN here: the headed Chrome and Edge suites of A16 (main PC). Owed: the user's hand check.
+## U1 (justify), main PC, headed Chrome and Edge, 2026-12-29 KST
+
+At 48dfbbc4, 23:20:12 to 23:29:21 KST, on a fresh clone, as reported by the main PC's session: 112 passed, 0 failed, no repeats. The PC was locked. Differences from the commit: port 4196 instead of 4194 (m6b keeps 4189), `--trace off`, `--grep-invert` for the clipboard tests below.
+
+| Check | Chrome / Edge |
+| --- | --- |
+| `pnpm test:v161-text` | 1 / 1 |
+| `pnpm test:m6b-next-host` | 17 / 17 |
+| `pnpm test:m8-next-host`, with `M8_N3_BASELINE` | 18 / 18 |
+| `pnpm test:v70-text-formatting` | 6 / 6 |
+| `pnpm test:v115-text-case-spacing` | 4 / 4 |
+| `pnpm test:v152-spacing-units` | 6 / 6 |
+| `pnpm test:v160-copy-as-css` | 4 / 4 |
+
+V161-A04 compared both the canvas and the exported picture in these runs. Its loop passes over a missing picture, but `canvasPixels` (`tests/support/text-style-page.ts`) gives none only in the headless project named `smoke`; in the projects `chrome` and `edge` a canvas that cannot be read throws, and the export always gives a picture or throws.
+
+NOT RUN, owed on the unlocked PC, since they use the system clipboard: "M6b-A13: real keys follow rules 1 to 6, Tab keeps focus, the clipboard chords run", "M6b-A13: a DOM paste of text/plain with HTML reads the plain text, in and outside edit mode" and "V160-A6 the canvas menu, a layer row and the search copy layers as CSS". Also owed: the user's hand check.
