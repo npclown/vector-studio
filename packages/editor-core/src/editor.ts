@@ -72,6 +72,7 @@ import {
 import { arcHandles, arcTarget } from './arc-handles.js';
 import { cornerHandles, cornerTarget } from './corner-handles.js';
 import { spacingHandles, spacingTarget } from './spacing-handles.js';
+import { readSelectionColors, selectionColorAt, type ColorsRead } from './selection-colors.js';
 import { selectionSpacing } from './tidy.js';
 import { boundsOf, instanceLayerAt, instanceLayerCorners, isLocked } from './hit-test.js';
 import { stateBooleans } from './boolean-path.js';
@@ -513,6 +514,7 @@ const DOCUMENT_COMMANDS = new Set([
   'removeEffect',
   'addFill',
   'setFill',
+  'replaceColor',
   'removeFill',
   'moveFill',
   'addStroke',
@@ -616,6 +618,8 @@ const RELATIVE_COMMANDS: ReadonlySet<string> = new Set([
   'scaleNodes',
   'reorderNodes',
   'simplifyPaths',
+  // V153-C3.
+  'replaceColor',
   // MVP M3 contract, section 3 (M3-Q10).
   'movePathAnchors',
   'setPathHandle',
@@ -1058,6 +1062,12 @@ class EditorCore implements Editor {
     document: DocumentV8;
     selection: readonly string[];
     value: SelectionSpacing | null;
+  }> | null = null;
+  /** The last `selectionColors` result with what it was read from. */
+  private colorsRead: Readonly<{
+    document: DocumentV8;
+    selection: readonly string[];
+    value: ColorsRead | null;
   }> | null = null;
   /** V-38 contract, V38-C3: the host's rulers and guides, and layout grids. */
   private rulersVisible = false;
@@ -2263,6 +2273,16 @@ class EditorCore implements Editor {
     return this.spacingRead.value;
   }
 
+  /** V153-Q0, kept while the document and the selection stay the same. */
+  private selectionColors(): ColorsRead | null {
+    const { document, selection } = this;
+    const held = this.colorsRead;
+    if (held?.document === document && held.selection === selection) return held.value;
+    const value = readSelectionColors(document, this.activePage, selection);
+    this.colorsRead = { document, selection, value };
+    return value;
+  }
+
   query<Q extends Query>(query: Q): QueryResult<Q> {
     const value = ((): unknown => {
       switch (query.type) {
@@ -2345,6 +2365,10 @@ class EditorCore implements Editor {
         }
         case 'selectionSpacing':
           return this.selectionSpacing();
+        case 'selectionColors':
+          return this.selectionColors()?.value ?? null;
+        case 'selectionColorAt':
+          return selectionColorAt(this.document, this.selectionColors(), query.place);
         case 'arcHandles': {
           const { zoom } = this.viewport;
           const target =

@@ -45,6 +45,7 @@ import { paste } from './clipboard.js';
 import { pasteStyle } from './copy-style.js';
 import { addEffect, removeEffect, setEffect } from './effect-commands.js';
 import { addFill, moveFill, removeFill, setFill } from './fill-commands.js';
+import { replaceColor } from './selection-colors.js';
 import { swapFillStroke } from './swap-command.js';
 import { addStroke, moveStroke, removeStroke, setStroke } from './stroke-commands.js';
 import { insertImages, setImageFill, setImagePaint } from './image-commands.js';
@@ -598,6 +599,8 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
       return removeEffect(document, command, context, custom, finish);
     case 'addFill':
       return addFill(document, command, context, custom, finish);
+    case 'replaceColor':
+      return replaceColor(document, command, context, custom, finish);
     case 'setFill':
       return setFill(document, command, context, custom, finish);
     case 'removeFill':
