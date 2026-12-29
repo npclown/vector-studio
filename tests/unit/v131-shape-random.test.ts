@@ -254,6 +254,12 @@ function commands(next: () => number, editor: Editor): Record<Type, () => Loose>
     removeEffect: () => ({ ids: [pick(all((n) => n.effects.length > 0)) ?? 'none'], index: 0 }),
     addFill: () => ({ ids: ids() }),
     setFill: () => ({ ids: [recipe()], index: 0, patch: { paint: gradient() } }),
+    replaceColor: () => {
+      const key = recipe();
+      const from = paint();
+      first({ type: 'setStyle', ids: [key], style: { fill: from } });
+      return { ids: chance(0.5) ? [key] : ids(() => key), from, to: paint() };
+    },
     removeFill: () => ({ ids: [recipe()], index: 0 }),
     moveFill: () => {
       const key = recipe();

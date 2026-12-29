@@ -338,6 +338,27 @@ export type SelectionSpacing = Readonly<{
   vertical: number | null;
 }>;
 
+/**
+ * One colour of a layer (V153-T1): of the fill at an index (bottom first), of the stroke at an
+ * index (0 is `stroke`, then `moreStrokes`) or of the text run that holds a UTF-16 offset; `stop`
+ * is the index of a stop when the paint there is a gradient.
+ */
+export type ColorPlace = Readonly<{
+  node: string;
+  slot: Readonly<{ fill: number }> | Readonly<{ stroke: number }> | Readonly<{ text: number }>;
+  stop?: number;
+}>;
+
+/**
+ * The `selectionColors` query (V153-Q0): the colours that the selected layers and their content
+ * use, in the order of their first places, and the number of layers that hold one. A row with
+ * `ref` holds the places bound to that style or variable; `color` is the one at `first`.
+ */
+export type SelectionColors = Readonly<{
+  rows: readonly Readonly<{ color: Color; uses: number; first: ColorPlace; ref?: BindingRef }>[];
+  layers: number;
+}>;
+
 /** Which line a caret at a soft wrap is drawn on (MVP M6b contract, section 2). */
 export type TextAffinity = 'downstream' | 'upstream';
 
@@ -695,6 +716,18 @@ export type DocumentCommand =
    * listed node that takes fills (one step); at 16 fills it refuses with `editor.fill-limit`.
    */
   | Readonly<{ type: 'addFill'; ids: readonly string[] }>
+  /**
+   * Gives `to` to every place with the colour `from` in the listed layers and their content:
+   * fills, strokes, text and gradient stops (V153-C1, C2). A colour `from` leaves places bound to
+   * a style or variable alone; a reference `from` changes the places bound to it, which loses the
+   * binding where the value changed. Relative: inside a gesture it goes through `replace`.
+   */
+  | Readonly<{
+      type: 'replaceColor';
+      ids: readonly string[];
+      from: Color | BindingRef;
+      to: Color;
+    }>
   /** Patches the fill at `index` (bottom first) of each listed node that has one. */
   | Readonly<{
       type: 'setFill';
@@ -1614,6 +1647,16 @@ export type Query =
    */
   | Readonly<{ type: 'selectionSpacing' }>
   /**
+   * The colours of the selected layers and of what is inside them (V-153 contract, V153-Q0), or
+   * null: without a selection, without a colour in it, and above 5,000 visited layers.
+   */
+  | Readonly<{ type: 'selectionColors' }>
+  /**
+   * The row of `selectionColors` that holds a place, by its index, and the colour stored there
+   * (V153-Q0b); null when no row holds it.
+   */
+  | Readonly<{ type: 'selectionColorAt'; place: ColorPlace }>
+  /**
    * The arc handles of the selection (V-131 contract, V131-H1), or null: with another tool than
    * `select`, without exactly one ellipse or arc selected, for one that is locked or hidden, itself
    * or by a layer around it, or under 64 screen pixels on a side, and in path edit, text edit, crop
@@ -1839,50 +1882,54 @@ export type QueryResult<Q extends Query> = Q extends { type: 'document' | 'commi
                                               ? SpacingHandles | null
                                               : Q extends { type: 'selectionSpacing' }
                                                 ? SelectionSpacing | null
-                                                : Q extends { type: 'arcHandles' }
-                                                  ? ArcHandles | null
-                                                  : Q extends { type: 'pathOverlay' }
-                                                    ? PathEditOverlay | null
-                                                    : Q extends { type: 'textLayout' }
-                                                      ? TextLayoutResult | null
-                                                      : Q extends { type: 'textEdit' }
-                                                        ? TextEditState | null
-                                                        : Q extends { type: 'textEditOverlay' }
-                                                          ? TextEditOverlay | null
-                                                          : Q extends { type: 'extensions' }
-                                                            ? readonly ExtensionSummary[]
-                                                            : Q extends { type: 'exportScene' }
-                                                              ? ExportScene | null
-                                                              : Q extends { type: 'exportSvg' }
-                                                                ? string | null
-                                                                : Q extends {
-                                                                      type: 'exportSvgOmissions';
-                                                                    }
-                                                                  ? readonly ExportOmission[]
-                                                                  : Q extends {
-                                                                        type:
-                                                                          | 'sampleColor'
-                                                                          | 'pickedColor';
-                                                                      }
-                                                                    ? Color | null
+                                                : Q extends { type: 'selectionColors' }
+                                                  ? SelectionColors | null
+                                                  : Q extends { type: 'selectionColorAt' }
+                                                    ? Readonly<{ row: number; color: Color }> | null
+                                                    : Q extends { type: 'arcHandles' }
+                                                      ? ArcHandles | null
+                                                      : Q extends { type: 'pathOverlay' }
+                                                        ? PathEditOverlay | null
+                                                        : Q extends { type: 'textLayout' }
+                                                          ? TextLayoutResult | null
+                                                          : Q extends { type: 'textEdit' }
+                                                            ? TextEditState | null
+                                                            : Q extends { type: 'textEditOverlay' }
+                                                              ? TextEditOverlay | null
+                                                              : Q extends { type: 'extensions' }
+                                                                ? readonly ExtensionSummary[]
+                                                                : Q extends { type: 'exportScene' }
+                                                                  ? ExportScene | null
+                                                                  : Q extends { type: 'exportSvg' }
+                                                                    ? string | null
                                                                     : Q extends {
-                                                                          type: 'distances';
+                                                                          type: 'exportSvgOmissions';
                                                                         }
-                                                                      ? DistanceOverlay | null
+                                                                      ? readonly ExportOmission[]
                                                                       : Q extends {
-                                                                            type: 'effectKinds';
+                                                                            type:
+                                                                              | 'sampleColor'
+                                                                              | 'pickedColor';
                                                                           }
-                                                                        ? readonly Effect['kind'][]
+                                                                        ? Color | null
                                                                         : Q extends {
-                                                                              type: 'instanceLayerAt';
+                                                                              type: 'distances';
                                                                             }
-                                                                          ? string | null
+                                                                          ? DistanceOverlay | null
                                                                           : Q extends {
-                                                                                type: 'instanceLayerCorners';
+                                                                                type: 'effectKinds';
                                                                               }
-                                                                            ? | readonly PagePoint[]
-                                                                              | null
-                                                                            : number;
+                                                                            ? readonly Effect['kind'][]
+                                                                            : Q extends {
+                                                                                  type: 'instanceLayerAt';
+                                                                                }
+                                                                              ? string | null
+                                                                              : Q extends {
+                                                                                    type: 'instanceLayerCorners';
+                                                                                  }
+                                                                                ? | readonly PagePoint[]
+                                                                                  | null
+                                                                                : number;
 
 export type DocumentChangeCause =
   'command' | 'gesture-update' | 'gesture-commit' | 'gesture-cancel' | 'undo' | 'redo' | 'load';

@@ -144,6 +144,8 @@ export type {
   SpacingHandle,
   SpacingHandles,
   SelectionSpacing,
+  ColorPlace,
+  SelectionColors,
   ArcHandles,
   GradientSlot,
   GradientSpread,
