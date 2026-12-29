@@ -1,12 +1,15 @@
 import type { Command, Editor } from '@vector-studio/editor-core';
 import { expect, test, type Page } from '@playwright/test';
 import {
+  box,
   documentOf,
   drawnCases,
   IMAGES,
   laidOutCases,
   otherLayers,
   PICTURE,
+  run,
+  text,
   type Nodes,
 } from '../support/v160-layers.js';
 
@@ -306,4 +309,48 @@ test('V160-A5 elements with the copied rules lie where the layers lie', async ({
     }
   }
   expect(failures.join('\n')).toBe('');
+});
+
+test('V161-A14 a justified text has its words where the editor has them', async ({ page }) => {
+  await studio(page);
+  const other = await blank(page);
+  const words =
+    'The quick brown fox jumps over the lazy dog while a slow cat sleeps in the warm sun';
+  const nodes = {
+    t: text(box(20, 30, 230, 160), [run(words, { family: 'Arial', size: 20 })], {
+      align: 'justify',
+    }),
+  };
+  await ok(page, { type: 'loadDocument', document: documentOf(nodes) });
+  const { text: css } = await readCss(page, ['t']);
+  const { lines, clusters } = await page.evaluate(() => {
+    const { editor } = (window as unknown as { __p5Host: Hook }).__p5Host;
+    return editor.query({ type: 'textLayout', id: 't' })!;
+  });
+  expect(lines).toHaveLength(4);
+  const starts = [...words.matchAll(/\S+/gu)].map(({ index, 0: word }) => [
+    index,
+    index + word.length,
+  ]);
+  const wanted = starts.map(([start]) => {
+    const { x, line } = clusters.find((cluster) => cluster.start === start)!;
+    return { x, line };
+  });
+  await show(other, css, `<div class="t" id="t">${words}</div>`);
+  const found = await other.evaluate((ranges) => {
+    const element = document.getElementById('t')!;
+    const { left } = element.getBoundingClientRect();
+    return ranges.map(([start, end]) => {
+      const range = document.createRange();
+      range.setStart(element.firstChild!, start!);
+      range.setEnd(element.firstChild!, end!);
+      const rect = range.getBoundingClientRect();
+      return { x: rect.left - left, top: rect.top };
+    });
+  }, starts);
+  const tops = [...new Set(found.map(({ top }) => top))];
+  found.forEach(({ x, top }, k) => {
+    expect(tops.indexOf(top), `line of word ${k}`).toBe(wanted[k]!.line);
+    expect(Math.abs(x - wanted[k]!.x), `word ${k}`).toBeLessThanOrEqual(1);
+  });
 });

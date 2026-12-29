@@ -13,7 +13,7 @@ import type { BindingKey, DocumentV8, Fill, FillPaint, NodeOverride, TextRun } f
  * before it would refuse (a new key, a new value, a wider range, a new node type) raises this by
  * one and adds its entry to `REVISION_RULES`, in the same change (V121-F4).
  */
-export const FORMAT_REVISION = 15;
+export const FORMAT_REVISION = 16;
 
 /** One addition to the format: its revision, its plan item, and whether a document uses it. */
 export type RevisionRule = Readonly<{
@@ -205,6 +205,16 @@ function holdsNumberKey({ nodes }: DocumentV8): boolean {
 const holdsWordsOrFlag = ({ variables }: DocumentV8): boolean =>
   variables?.items.some(({ type }) => type === 'string' || type === 'boolean') === true;
 
+/** V161-J6: whether a text is justified. */
+function holdsJustify({ nodes }: DocumentV8): boolean {
+  for (const id in nodes) {
+    if (!Object.hasOwn(nodes, id)) continue;
+    const node = nodes[id]!;
+    if (node.type === 'text' && node.align === 'justify') return true;
+  }
+  return false;
+}
+
 /** V121-F4: one entry per revision above 1, in order. */
 export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 2, item: 'V-122 nested instance', uses: holdsNestedInstance },
@@ -225,6 +235,7 @@ export const REVISION_RULES: readonly RevisionRule[] = [
     uses: holdsNumberKey,
   },
   { revision: 15, item: 'V-147 string and boolean variables', uses: holdsWordsOrFlag },
+  { revision: 16, item: 'V-161 justified text', uses: holdsJustify },
 ];
 
 /** V121-F2: the lowest revision a reader needs for `document`; 1 when it uses no addition. */

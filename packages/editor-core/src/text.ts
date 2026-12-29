@@ -16,8 +16,10 @@ import { deepFreeze } from './freeze.js';
 import { rotate } from './geometry.js';
 import { displayRuns } from './text-case.js';
 import {
+  ANCHOR,
   composeLists,
   finishPlaced,
+  justifiedLines,
   listSegments,
   spacedParagraphs,
   cutLines,
@@ -58,16 +60,21 @@ export function requestRun(
   };
 }
 
+/** V161-J1: whether the editor stretches the node's lines; an automatic width has no room. */
+const isJustified = (node: TextNodeV8): boolean =>
+  node.align === 'justify' && node.sizing !== 'autoWidth';
+
 /**
  * The request of a node (section 5): its runs, holding the display text (V115-L1), without colour,
  * underline and strikethrough, `width` null for `autoWidth`, else the stored frame width, and its
- * alignment, letter spacing and line height.
+ * alignment (`left` for `justify`, which the editor adds itself: V161-J1), letter spacing and line
+ * height.
  */
 export function layoutRequest(node: TextNodeV8): TextLayoutRequest {
   return {
     runs: displayRuns(node.runs).map((run) => requestRun(run.text, run)),
     width: node.sizing === 'autoWidth' ? null : node.frame.width,
-    align: node.align,
+    align: node.align === 'justify' ? 'left' : node.align,
     letterSpacing: node.letterSpacing,
     lineHeight: node.lineHeight,
   };
@@ -161,14 +168,16 @@ function layoutPlan(node: TextNodeV8): LayoutPlan {
   const at = align === undefined ? null : [align, node.frame.height];
   // V115-L3: a spaced text has a placed layout of its own; without spacing the keys are as before.
   const spacing = node.paragraphSpacing ?? 0;
-  const spaced = spacing > 0 ? [spacing] : [];
+  // V161-J1: a justified text asks for the layout of a left one, so its keys name the alignment.
+  const spaced = [...(spacing > 0 ? [spacing] : []), ...(isJustified(node) ? ['justify'] : [])];
   // V115-T3a: a truncated text has a cut layout beside the whole one, which keeps stage 1's key.
   const cut =
     node.truncate === true
       ? { cut: [node.maxLines ?? 0, node.sizing === 'fixed' ? node.frame.height : null] }
       : null;
   if (node.paragraphs === undefined) {
-    const key = at === null && spacing === 0 ? null : JSON.stringify([whole.key, at, ...spaced]);
+    const key =
+      at === null && spaced.length === 0 ? null : JSON.stringify([whole.key, at, ...spaced]);
     if (cut === null) return { parts: [whole], segments: null, key };
     const cutKey = JSON.stringify([whole.key, at, ...spaced, cut]);
     return { parts: [whole], segments: null, key: cutKey, wholeKey: key };
@@ -407,7 +416,7 @@ export class TextLayoutCache {
   }
 }
 
-/** V70-L3 and L4, V115-L3: a node's layout from the results of its plan's parts. */
+/** V70-L3 and L4, V115-L3, V161-J2: a node's layout from the results of its plan's parts. */
 function placedLayout(
   node: TextNodeV8,
   segments: LayoutPlan['segments'],
@@ -416,9 +425,12 @@ function placedLayout(
 ): TextLayoutResult {
   const text = nodeText(node.runs);
   const spacing = node.paragraphSpacing ?? 0;
-  // V115-T1: the cut comes after the paragraph spacing and before the vertical alignment.
-  const cut = (placed: Placed): Placed =>
-    measure === null ? placed : cutLines(placed, node, text, measure);
+  // V115-T1, V161-J2: the cut comes after the paragraph spacing, then the stretch, then the
+  // vertical alignment.
+  const cut = (placed: Placed): Placed => {
+    const kept = measure === null ? placed : cutLines(placed, node, text, measure);
+    return isJustified(node) ? justifiedLines(kept, text) : kept;
+  };
   if (segments === null) {
     const spaced = spacedParagraphs({ layout: results[0]!, markers: [] }, text, spacing);
     const placed = cut(spaced);
@@ -465,8 +477,6 @@ function frozenCopy(result: TextLayoutResult): TextLayoutResult {
 export function isAuto(node: TextNodeV8): boolean {
   return node.sizing !== 'fixed';
 }
-
-const ANCHOR = { left: 0, center: 0.5, right: 1 } as const;
 
 /**
  * The frame of a box resized from `frame` to `width` by `height` with the growth anchor of

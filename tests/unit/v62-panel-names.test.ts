@@ -171,6 +171,7 @@ describe('V62-A2 option words', () => {
         ['left', 'Left'],
         ['center', 'Centre'],
         ['right', 'Right'],
+        ['justify', 'Justify'],
       ],
     ],
     [

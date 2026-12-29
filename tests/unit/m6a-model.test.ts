@@ -548,7 +548,7 @@ describe('M6a-A01 M6a-S2 runs, M6a-S3 fields and M6a-S4 bounds', () => {
 
   it.each<[string, Record<string, unknown>, string]>([
     ['an unknown sizing', { sizing: 'auto' }, '/nodes/t/sizing'],
-    ['an unknown align', { align: 'justify' }, '/nodes/t/align'],
+    ['an unknown align', { align: 'justified' }, '/nodes/t/align'],
     ['a non-finite letter spacing', { letterSpacing: Infinity }, '/nodes/t/letterSpacing'],
     ['a string line height', { lineHeight: '1.2' }, '/nodes/t/lineHeight'],
     ['a fill', { fill: null }, '/nodes/t/fill'],

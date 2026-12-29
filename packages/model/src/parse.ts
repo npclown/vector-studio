@@ -1434,7 +1434,7 @@ export function isBooleanSource(type: string): boolean {
 }
 
 const SIZINGS: readonly TextNode['sizing'][] = ['autoWidth', 'autoHeight', 'fixed'];
-const ALIGNS: readonly TextNode['align'][] = ['left', 'center', 'right'];
+const ALIGNS: readonly TextNode['align'][] = ['left', 'center', 'right', 'justify'];
 
 /** A C0 or C1 control (DEL, U+007F, is neither). */
 function isControl(unit: number): boolean {

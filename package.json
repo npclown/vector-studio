@@ -112,6 +112,7 @@
     "test:v156-layer-commands": "playwright test --config playwright.v156-layer-commands.config.ts",
     "test:v159-reorder-properties": "playwright test --config playwright.v159-reorder-properties.config.ts",
     "test:v160-copy-as-css": "playwright test --config playwright.v160-copy-as-css.config.ts",
+    "test:v161-text": "playwright test --config playwright.v161-text.config.ts",
     "test:v157-paste-tables": "playwright test --config playwright.v157-paste-tables.config.ts",
     "test:v98-command-search": "playwright test --config playwright.v98-command-search.config.ts",
     "test:v106-command-search-studio": "playwright test --config playwright.v106-command-search-studio.config.ts",

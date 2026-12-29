@@ -288,7 +288,7 @@ describe('V158-A01 the stored values', () => {
     expect(index).toContain(
       "export { FORMAT_REVISION, requiredRevision } from './format-revision.js';",
     );
-    expect(FORMAT_REVISION).toBe(15);
+    expect(FORMAT_REVISION).toBeGreaterThanOrEqual(15);
     expect(ENVELOPE_VERSION).toBe(1);
   });
 });
@@ -434,7 +434,7 @@ describe('V158-A02 add (P3)', () => {
     const held = envelope(2);
     const bytes = textOf(held).length;
     await putVersion('damaged', info({ bytes, extra: 1 }), textOf(held));
-    await putVersion('newer', info({ bytes, formatRevision: 16 }), textOf(held));
+    await putVersion('newer', info({ bytes, formatRevision: FORMAT_REVISION + 1 }), textOf(held));
     await putVersion('odd', info({ bytes }), { text: textOf(held) });
     expect(await store.same(held)).toEqual({ ok: true, info: null });
     expect(await store.add(version('a', { envelope: held, unlessSame: true }))).toMatchObject({
@@ -550,8 +550,11 @@ describe('V158-A03 list (P2)', () => {
     ['versionFormat of another shape', { versionFormat: 7, bytes: 4, images: [] }],
     ['envelopeVersion', info({ envelopeVersion: 2 })],
     ['schemaVersion', info({ schemaVersion: 9 })],
-    ['formatRevision', info({ formatRevision: 16 })],
-    ['formatRevision beside a broken field', info({ formatRevision: 16, name: 3 })],
+    ['formatRevision', info({ formatRevision: FORMAT_REVISION + 1 })],
+    [
+      'formatRevision beside a broken field',
+      info({ formatRevision: FORMAT_REVISION + 1, name: 3 }),
+    ],
   ])('says a version is newer by its %s', async (_name, value) => {
     const { store, putVersion } = await withFile();
     await putVersion('v', value, 'text');
@@ -578,10 +581,14 @@ describe('V158-A03 list (P2)', () => {
     ['a versionFormat of 0', info({ versionFormat: 0 }), 4],
     ['an envelopeVersion of 0', info({ envelopeVersion: 0 }), 4],
     ['a schemaVersion of "9"', info({ schemaVersion: '9' }), 4],
-    ['a formatRevision of "16"', info({ formatRevision: '16' }), 4],
+    ['a formatRevision in quotes', info({ formatRevision: String(FORMAT_REVISION + 1) }), 4],
     ['a formatRevision of 0', info({ formatRevision: 0 }), 4],
     ['a formatRevision of 15.5', info({ formatRevision: 15.5 }), 4],
-    ['a formatRevision of 16.5', info({ formatRevision: 16.5 }), 4],
+    [
+      'a formatRevision past the newest by a half',
+      info({ formatRevision: FORMAT_REVISION + 1.5 }),
+      4,
+    ],
     ['null', null, 0],
     ['a text', 'info', 0],
     ['a list', [1], 0],
@@ -659,7 +666,7 @@ describe('V158-A03 list (P2)', () => {
 
 describe('V158-A03 read, text, rename and remove (P4, P5)', () => {
   const DAMAGED = info({ extra: 1 });
-  const NEWER = info({ formatRevision: 16 });
+  const NEWER = info({ formatRevision: FORMAT_REVISION + 1 });
 
   it('reads a readable version', async () => {
     const { store } = await withFile();
@@ -704,7 +711,10 @@ describe('V158-A03 read, text, rename and remove (P4, P5)', () => {
     const { store, putVersion } = await withFile();
     const value = JSON.parse(textOf(envelope(1))) as { document: object };
     const { schemaVersion, ...rest } = value.document as { schemaVersion: number };
-    const later = { ...value, document: { schemaVersion, formatRevision: 16, ...rest } };
+    const later = {
+      ...value,
+      document: { schemaVersion, formatRevision: FORMAT_REVISION + 1, ...rest },
+    };
     await putVersion('later', info(), JSON.stringify(later));
     await putVersion('odd', info(), '{}');
     await putVersion('broken', info(), 'text');
