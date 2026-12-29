@@ -152,3 +152,25 @@ The limit of section 10 on close lines is confirmed with the real port: a 48 px 
 NOT RUN: headed Chrome and Edge.
 
 Independent code review at 3a4175cc: READY WITH FOLLOW-UPS, nits only, applied (contract, section 12). They changed one test and documents, no product code; `v161-line-height-px` 24 passed after them. The fixes were not reviewed again.
+
+The branch then joined main 2c634614 (V-162 L2). Two conflicts, both by hand: the import lines of `tests/unit/v162-words.test.ts` and the neighbouring rows of the track table; no product line of U4 changed, and L2 changes only where words come from. After it, headless: `test:v161-text` 14 (2 skipped), `test:v152-spacing-units` 6 and `test:m8-next-host` 18 passed. `test:v162-theme` passed 29 of 29 run alone; beside two other suites one test of L2 (words.spec.ts, the lists and their menus) timed out, because the submenu opened by hover over the item it was about to press. The unit files of V-161, V-162, V-92, V-102, V-146, V-152 and M8, 625 passed; `format:check`, `lint`, `typecheck` and `build` passed.
+
+## U4 (line height in px), main PC, headed Chrome and Edge, 2026-12-30 KST
+
+At 1aa19ca1, 03:36:09 to 04:03:38 KST, on a fresh clone with a frozen install, `pnpm build` and the geometry WASM, as reported by the main PC's session: 322 passed, 4 failed. The four are V146-A9 and V146-A10 in both browsers, the known failure on main named above. Differences from the commit: port 4196 instead of 4194 (the M6 suites keep theirs), `--trace off`, `M8_N3_BASELINE` set, `--grep-invert` for the clipboard tests below.
+
+| Check | Chrome / Edge |
+| --- | --- |
+| `pnpm test:v161-text` | 16 / 16 |
+| `pnpm test:m6a-next-host` | 13 / 13 |
+| `pnpm test:m6b-next-host` | 17 / 17 |
+| `pnpm test:m6c-next-host`, one worker, device pixel ratios 1 and 2 | 54 / 54 |
+| `pnpm test:m8-next-host` | 18 / 18 |
+| `pnpm test:v70-text-formatting` | 6 / 6 |
+| `pnpm test:v92-number-fields` | 10 / 10 |
+| `pnpm test:v115-text-case-spacing` | 4 / 4 |
+| `pnpm test:v152-spacing-units` | 6 / 6 |
+| `pnpm test:v160-copy-as-css` | 5 / 5 |
+| `pnpm test:v146-panel-layout` | 12 / 12, 2 / 2 failed: a text's panel 861.72 px, ratio 0.8161, limit 0.7905; its Text section 0.8336, limit 0.82; the same heights as main |
+
+NOT RUN, owed on the unlocked PC, since they use the system clipboard: the same two M6b-A13 tests and V160-A6 as for U1 to U3. Also owed: the user's hand check. The run was before the join with main 2c634614.
