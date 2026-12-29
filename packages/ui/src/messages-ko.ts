@@ -134,7 +134,7 @@ export const KO_WORDS: Readonly<Record<keyof typeof EN_WORDS, string>> = {
   'spacing.showIn': '{unit} 단위로 보기',
   'spacing.changeTo': '{unit} 단위로 바꾸기',
   'spacing.severalSizes': '텍스트의 글꼴 크기가 여러 가지입니다',
-  'text.linkButton': '링크 추가 또는 편집',
+  'link.button': '링크 추가 또는 편집',
 
   // Import and export.
   'import.noFile': 'SVG 파일이 없습니다',

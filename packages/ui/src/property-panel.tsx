@@ -752,8 +752,8 @@ function LinkButton({
   return (
     <button
       type="button"
-      aria-label={t('text.linkButton')}
-      title={t('text.linkButton')}
+      aria-label={t('link.button')}
+      title={t('link.button')}
       aria-expanded={shown}
       data-testid="text-link-button"
       {...textEditButton(onLeaveTextEdit)}

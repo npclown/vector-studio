@@ -129,7 +129,7 @@ export const EN_WORDS = {
   'spacing.showIn': 'Show in {unit}',
   'spacing.changeTo': 'Change to {unit}',
   'spacing.severalSizes': 'The text has several font sizes',
-  'text.linkButton': 'Add or edit link',
+  'link.button': 'Add or edit link',
 
   // Import and export.
   'import.noFile': 'No SVG file',

@@ -194,4 +194,29 @@ Independent code review at 58de3c5e: READY WITH FOLLOW-UPS, no blocking finding.
 
 ![The Text section of a text without a link: closed with the link button at the end of the style buttons, and with the field opened by it](v163-link-button.png)
 
-NOT RUN: headed Chrome and Edge, and the clipboard tests named under U4 (two M6b-A13, V160-A6).
+NOT RUN here: headed Chrome and Edge (next section), and the clipboard tests named under U4 (two M6b-A13, V160-A6).
+
+The branch then joined main 31e58b01 (V-162 L3). One conflict, neighbouring rows of the track table. L3's test keeps the prefix `text.` for the words of the shortcut list, so the button's message key became `link.button`; its words did not change. After it: 12,522 unit tests passed (20 skipped), `test:v161-text` 21 (2 skipped) and `test:v162-theme` 30 passed, with `format:check`, `lint`, `typecheck` and `build`; `test:v162-theme` ran before the key's change.
+
+## V-163 (the link button), main PC, headed Chrome and Edge, 2026-12-30 KST
+
+At 6ae7eeee, 05:02:34 to 05:18:19 KST, on a fresh clone with a frozen install, `pnpm build` and the geometry WASM, as reported by the main PC's session: 316 of 316 passed at the first attempt. Differences from the commit: port 4196 instead of 4194, `--trace off`, `M8_N3_BASELINE` set, `--grep-invert` for the clipboard tests below. The run was before the join with main 31e58b01.
+
+| Check | Chrome / Edge |
+| --- | --- |
+| `pnpm test:v146-panel-layout` | 14 / 14 |
+| `pnpm test:v161-text` | 23 / 23 |
+| `pnpm test:v92-number-fields` | 10 / 10 |
+| `pnpm test:v57-canvas-focus` | 21 / 21 |
+| `pnpm test:v62-panel-names` | 5 / 5 |
+| `pnpm test:v162-theme` | 29 / 29 |
+| `pnpm test:m8-next-host` | 18 / 18 |
+| `pnpm test:m6b-next-host` | 17 / 17 |
+| `pnpm test:v70-text-formatting` | 6 / 6 |
+| `pnpm test:v115-text-case-spacing` | 4 / 4 |
+| `pnpm test:v152-spacing-units` | 6 / 6 |
+| `pnpm test:v160-copy-as-css` | 5 / 5 |
+
+Heights, the same in both browsers: Text section 0.748 (limit 0.82); a text's panel 814.14 px, 0.771 (0.7905); frame with auto layout 1,222.78 px, 0.806 without "Selection colours" (0.821); rectangle 706.19 px, 0.723 (0.743); rectangle with a stroke 1,010.89 px, 0.738 (0.7695).
+
+NOT RUN, owed on the unlocked PC, since they use the system clipboard: two M6b-A13 tests and V160-A6. Also owed: the user's hand check.
