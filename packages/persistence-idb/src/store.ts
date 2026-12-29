@@ -4,7 +4,8 @@ import {
   serializeEnvelope,
   type PersistenceEnvelope,
 } from '@vector-studio/model';
-import type { PersistenceErrorCode, StoreFailure } from './codes.js';
+import { fail, type PersistenceErrorCode, type StoreFailure } from './codes.js';
+import { clearWithVersions, type ClearOptions, type TakenVersions } from './version-layout.js';
 
 // MVP M5 contract, section 4.2 (M5-Q10 (a)): one database at IndexedDB version 1, one object
 // store `envelopes`, one record under the host's key holding the envelope text of
@@ -33,12 +34,17 @@ export type DocumentStoreOptions = {
 export type ReadResult =
   Readonly<{ ok: true; envelope: PersistenceEnvelope | null }> | StoreFailure;
 export type WriteResult = Readonly<{ ok: true; written: boolean }> | StoreFailure;
-export type ClearResult = Readonly<{ ok: true }> | StoreFailure;
+/** V158-P6: `taken` is there when the versions were asked for with `'take'`. */
+export type ClearResult = Readonly<{ ok: true; taken?: TakenVersions }> | StoreFailure;
 
 export interface DocumentStore {
   read(): Promise<ReadResult>;
   write(envelope: PersistenceEnvelope): Promise<WriteResult>;
-  clear(): Promise<ClearResult>;
+  /**
+   * Deletes the entry. The file's named versions stay unless `options` says what becomes of them;
+   * then the entry and the versions are deleted together or not at all (V158-P6).
+   */
+  clear(options?: ClearOptions): Promise<ClearResult>;
   close(): void;
 }
 
@@ -46,10 +52,6 @@ export interface DocumentStore {
 export type KeysResult = Readonly<{ ok: true; keys: readonly string[] }> | StoreFailure;
 
 export type OpenResult = Readonly<{ ok: true; store: DocumentStore }> | StoreFailure;
-
-function fail(code: PersistenceErrorCode): StoreFailure {
-  return { ok: false, code, path: '' };
-}
 
 /**
  * Opens the store. The injected factory is used when given; only when none is injected is
@@ -93,7 +95,7 @@ export async function listDocumentKeys(
 }
 
 /** Opens the database and creates its object store; null when it is unavailable. */
-function openDatabase(
+export function openDatabase(
   options: Pick<DocumentStoreOptions, 'indexedDB' | 'databaseName'>,
 ): Promise<IDBDatabase | null> {
   const factory =
@@ -290,27 +292,33 @@ function createStore(database: IDBDatabase, key: string, detectConflicts: boolea
       });
     },
 
-    clear(): Promise<ClearResult> {
+    clear(options?: ClearOptions): Promise<ClearResult> {
       if (closed) return Promise.resolve(fail('persistence.unavailable'));
       lastText = null;
       return new Promise<ClearResult>((resolve) => {
         let tx: IDBTransaction;
         let conflict = false;
         let found: string | null | undefined;
+        let refusal: PersistenceErrorCode | null = null;
+        const taken: { key: IDBValidKey; value: unknown }[] = [];
         try {
           tx = transaction('readwrite');
           const entries = tx.objectStore(OBJECT_STORE_NAME);
+          const remove = (): void => {
+            if (options === undefined) entries.delete(key);
+            else clearWithVersions(entries, key, options, taken, (code) => (refusal = code));
+          };
           if (detectConflicts) {
             const current = entries.get(key);
             current.onsuccess = () => {
               const entry = comparable(current.result);
-              if (entry === known) entries.delete(key);
+              if (entry === known) remove();
               else {
                 conflict = true;
                 found = entry;
               }
             };
-          } else entries.delete(key);
+          } else remove();
         } catch {
           resolve(fail('persistence.write-failed'));
           return;
@@ -331,8 +339,12 @@ function createStore(database: IDBDatabase, key: string, detectConflicts: boolea
             end(refused(found));
             return;
           }
+          if (refusal !== null) {
+            end(fail(refusal));
+            return;
+          }
           known = undefined;
-          end({ ok: true });
+          end(options?.versions === 'take' ? { ok: true, taken } : { ok: true });
         };
       });
     },

@@ -122,6 +122,14 @@ describe('M5-A04 store layout and codes', () => {
       'persistence.read-failed',
       'persistence.write-failed',
       'persistence.conflict',
+      // V-158: named versions.
+      'persistence.no-entry',
+      'persistence.no-room',
+      'persistence.version-limit',
+      'persistence.version-missing',
+      'persistence.version-newer',
+      'persistence.version-damaged',
+      'persistence.versions-changed',
     ]);
     expect([DEFAULT_DATABASE_NAME, DATABASE_VERSION, OBJECT_STORE_NAME, DEFAULT_KEY]).toEqual([
       'vector-studio',
