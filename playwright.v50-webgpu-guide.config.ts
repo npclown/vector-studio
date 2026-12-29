@@ -49,13 +49,15 @@ export default defineConfig({
   outputDir: './test-results/v50-webgpu-guide',
   globalSetup: './tests/support/headed-wasm-setup.ts',
   fullyParallel: false,
-  workers: headedWorkers(),
+  // One worker: Chrome and Edge share the one system clipboard that two tests keep and restore.
+  workers: headedWorkers({ serial: true }),
   retries: 0,
   reporter: headedReporter,
   timeout: 90_000,
   use: {
     baseURL: 'http://127.0.0.1:4194',
-    trace: 'retain-on-failure',
+    // No trace: it would record what a test reads from the machine owner's clipboard.
+    trace: 'off',
   },
   projects: chromium === undefined ? headed : smoke,
   webServer: {

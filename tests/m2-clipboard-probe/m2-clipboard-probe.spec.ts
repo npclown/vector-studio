@@ -1,16 +1,19 @@
 import { writeFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../support/clipboard-keeper.js';
 
 // M2-U6 (MVP M2 contract, section 6 and M2-Q4): a headed probe, not an acceptance test. It
 // focuses each candidate clipboard target in turn, presses Ctrl+C, Ctrl+X and Ctrl+V (Meta on
 // macOS) and records which DOM `copy`, `cut` and `paste` events reach the document while that
-// target has focus, the event target, and the text the paste read back through the system
-// clipboard (so a line feed rewritten to CR LF shows). The candidates are a focused,
+// target has focus, the event target, and which of the probe's own texts the paste read back through
+// the system clipboard, with its line end (so a line feed rewritten to CR LF shows). The page names
+// the text; any other is `other`, since it can be the machine owner's. The candidates are a focused,
 // non-editable `<canvas tabindex=0>` (the design if the events fire there), the visually hidden
 // read-only `<textarea>` sink of the fallback design, empty and with its text selected, and an
 // editable `<textarea>` control. Only the control is asserted, so a broken harness fails while
 // either answer for the canvas passes; the observations are the record (`probe.json` in the
-// test output, attached to the report, and one console line per target).
+// test output, attached to the report, and one console line per target). It writes the system
+// clipboard, which `clipboard-keeper` puts back (V104-T1).
 
 const ORIGIN = 'https://m2-clipboard-probe.test';
 /** A payload with the fragment's line feed, so a CR LF rewrite on the way back is visible. */
@@ -30,6 +33,17 @@ const PAGE = `<!doctype html>
 <textarea id="control">control text</textarea>
 <script>
   window.probe = [];
+  // Which of the probe's texts it is: a seed, or the payload of a copy or cut and its line end.
+  window.nameOf = (text) => {
+    if (text === '' || /^seed-[a-z-]+$/.test(text)) return text;
+    const payload = ${JSON.stringify(PAYLOAD)};
+    for (const type of ['copy', 'cut']) {
+      const whole = payload + JSON.stringify(type) + '}';
+      if (text === whole) return type + ' LF';
+      if (text === whole.replace('\\n', '\\r\\n')) return type + ' CRLF';
+    }
+    return 'other';
+  };
   for (const type of ['copy', 'cut', 'paste']) {
     document.addEventListener(type, (event) => {
       const record = {
@@ -39,7 +53,7 @@ const PAGE = `<!doctype html>
         text: null,
       };
       if (type === 'paste') {
-        record.text = event.clipboardData ? event.clipboardData.getData('text/plain') : null;
+        record.text = event.clipboardData ? nameOf(event.clipboardData.getData('text/plain')) : null;
       } else if (event.clipboardData) {
         event.clipboardData.setData('text/plain', ${JSON.stringify(PAYLOAD)} + JSON.stringify(type) + '}');
       }
@@ -67,11 +81,9 @@ async function focus(page: Page, target: Target) {
 
 test('clipboard events on a focused canvas, the textarea sink and a control', async ({
   page,
-  context,
   browserName,
 }, testInfo) => {
   expect(browserName).toBe('chromium');
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: ORIGIN });
   await page.route(`${ORIGIN}/**`, (route) =>
     route.fulfill({ status: 200, contentType: 'text/html', body: PAGE }),
   );
@@ -97,7 +109,11 @@ test('clipboard events on a focused canvas, the textarea sink and a control', as
     const events = await page.evaluate(() => (window as unknown as { probe: Observation[] }).probe);
     const fired = (type: Observation['type']) => events.some((event) => event.type === type);
     const pasted = events.find((event) => event.type === 'paste')?.text ?? null;
-    const system = await page.evaluate(() => navigator.clipboard.readText());
+    const system = await page.evaluate(async () =>
+      (window as unknown as { nameOf(text: string): string }).nameOf(
+        await navigator.clipboard.readText(),
+      ),
+    );
     results[target] = {
       focused,
       copy: fired('copy'),
@@ -107,7 +123,7 @@ test('clipboard events on a focused canvas, the textarea sink and a control', as
       seed,
       pasted,
       /** True when the paste read back the cut or copy payload with its line feed intact. */
-      lineFeedKept: pasted === null ? null : pasted.startsWith(PAYLOAD),
+      lineFeedKept: pasted === null ? null : pasted.endsWith(' LF'),
       systemClipboard: system,
     };
     console.log(

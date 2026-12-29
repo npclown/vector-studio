@@ -1,6 +1,7 @@
 import type { Command, Editor, EditorEvent } from '@vector-studio/editor-core';
 import type { DocumentV8, Frame } from '@vector-studio/model';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { clipboardText, test as clipboardTest } from '../support/clipboard-keeper.js';
 import { expectLayoutBudget } from '../support/m8-n3-budget.js';
 
 // M2-U8 (MVP M2 contract, section 8): M2-A13, the next-host page's M2 interactions through
@@ -970,90 +971,88 @@ test('V44-A5: a drag goes on through a blur or a lost capture; a missed release 
   await expectClean(page, errors);
 });
 
-test('M2-A13: copy, cut and paste through the system clipboard, also in a second tab', async ({
-  page,
-  context,
-  baseURL,
-}) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL! });
-  const { errors, screen } = await open(page);
-  const ids = await build(page);
-  const systemClipboard = (target: Page) => target.evaluate(() => navigator.clipboard.readText());
-  await page.evaluate(() => navigator.clipboard.writeText('seed'));
+// The system clipboard of the machine is read before it and put back after it (V104-T1).
+clipboardTest(
+  'M2-A13: copy, cut and paste through the system clipboard, also in a second tab',
+  async ({ page, context }) => {
+    const { errors, screen } = await open(page);
+    const ids = await build(page);
+    await page.evaluate(() => navigator.clipboard.writeText('seed'));
 
-  // Ctrl+C is unbound: the browser's copy fires on the canvas and writes the fragment.
-  await click(page, await screen(AT.a));
-  const copyKey = await press(page, 'Mod+C');
-  expect(copyKey).toMatchObject({ target: 'CANVAS', prevented: false });
-  // Polled: the Windows clipboard can be briefly locked by another reader.
-  const copied = (await snapshotOf(page)).clipboard!;
-  expect(copied.startsWith(MARKER)).toBe(true);
-  await expect.poll(() => systemClipboard(page)).toBe(copied);
-  expect(JSON.parse(copied.slice(MARKER.length))).toMatchObject({ roots: [ids.a] });
+    // Ctrl+C is unbound: the browser's copy fires on the canvas and writes the fragment.
+    await click(page, await screen(AT.a));
+    const copyKey = await press(page, 'Mod+C');
+    expect(copyKey).toMatchObject({ target: 'CANVAS', prevented: false });
+    // Polled: the Windows clipboard can be briefly locked by another reader.
+    const copied = (await snapshotOf(page)).clipboard!;
+    expect(copied.startsWith(MARKER)).toBe(true);
+    await expect.poll(() => clipboardText(page, copied)).toBe('same');
+    expect(JSON.parse(copied.slice(MARKER.length))).toMatchObject({ roots: [ids.a] });
 
-  // Ctrl+V pastes it with a fresh ID at the same page placement and selects it.
-  const beforePaste = await pageChildren(page);
-  await press(page, 'Mod+V');
-  const [pasted] = (await snapshotOf(page)).selection;
-  expect(beforePaste).not.toContain(pasted);
-  expect(await pageChildren(page)).toEqual([...beforePaste, pasted]);
-  const document = await readDocument(page);
-  expect(document.nodes[pasted!]).toMatchObject({
-    type: 'rectangle',
-    frame: { x: 100, y: 100, width: 80, height: 60 },
-    fills: [solid(RED)],
-  });
+    // Ctrl+V pastes it with a fresh ID at the same page placement and selects it.
+    const beforePaste = await pageChildren(page);
+    await press(page, 'Mod+V');
+    const [pasted] = (await snapshotOf(page)).selection;
+    expect(beforePaste).not.toContain(pasted);
+    expect(await pageChildren(page)).toEqual([...beforePaste, pasted]);
+    const document = await readDocument(page);
+    expect(document.nodes[pasted!]).toMatchObject({
+      type: 'rectangle',
+      frame: { x: 100, y: 100, width: 80, height: 60 },
+      fills: [solid(RED)],
+    });
 
-  // Ctrl+X cuts `b` into the system clipboard in one undo step.
-  await click(page, await screen(AT.b));
-  const depth = (await snapshotOf(page)).history.undoDepth;
-  await press(page, 'Mod+X');
-  expect(await frameOf(page, ids.b)).toBeNull();
-  expect((await snapshotOf(page)).history.undoDepth).toBe(depth + 1);
-  const cut = (await snapshotOf(page)).clipboard!;
-  await expect.poll(() => systemClipboard(page)).toBe(cut);
-  expect(JSON.parse(cut.slice(MARKER.length))).toMatchObject({ roots: [ids.b] });
+    // Ctrl+X cuts `b` into the system clipboard in one undo step.
+    await click(page, await screen(AT.b));
+    const depth = (await snapshotOf(page)).history.undoDepth;
+    await press(page, 'Mod+X');
+    expect(await frameOf(page, ids.b)).toBeNull();
+    expect((await snapshotOf(page)).history.undoDepth).toBe(depth + 1);
+    const cut = (await snapshotOf(page)).clipboard!;
+    await expect.poll(() => clipboardText(page, cut)).toBe('same');
+    expect(JSON.parse(cut.slice(MARKER.length))).toMatchObject({ roots: [ids.b] });
 
-  // A second tab of the same context pastes it from the system clipboard: its own editor's
-  // in-memory clipboard stays empty, so the text came through the DOM paste event.
-  const other = await context.newPage();
-  const second = await open(other);
-  await click(other, await second.screen(AT.empty));
-  expect((await snapshotOf(other)).clipboard).toBeNull();
-  const pasteKey = await press(other, 'Mod+V');
-  expect(pasteKey).toMatchObject({ target: 'CANVAS', prevented: false });
-  const otherChildren = await pageChildren(other);
-  expect(otherChildren).toHaveLength(1);
-  expect((await readDocument(other)).nodes[otherChildren[0]!]).toMatchObject({
-    type: 'rectangle',
-    frame: { x: 240, y: 100, width: 80, height: 60 },
-    fills: [solid(BLUE)],
-  });
-  expect((await snapshotOf(other)).clipboard).toBeNull();
-  // And back: the second tab moves its node to a new frame and copies it, which replaces the
-  // first tab's cut in the system clipboard, and the first tab pastes that frame.
-  const moved = otherChildren[0]!;
-  expect((await snapshotOf(other)).selection).toEqual([moved]);
-  await pressConsumed(other, 'Shift+ArrowRight');
-  await pressConsumed(other, 'Shift+ArrowDown');
-  expect(await frameOf(other, moved)).toEqual({ x: 250, y: 110, width: 80, height: 60 });
-  const otherCopyKey = await press(other, 'Mod+C');
-  expect(otherCopyKey).toMatchObject({ target: 'CANVAS', prevented: false });
-  const otherCopied = (await snapshotOf(other)).clipboard!;
-  await expect.poll(() => systemClipboard(other)).toBe(otherCopied);
-  expect(otherCopied).not.toBe(cut);
-  expect(JSON.parse(otherCopied.slice(MARKER.length))).toMatchObject({ roots: [moved] });
-  await expectClean(other, second.errors);
-  await other.close();
-  await page.bringToFront();
-  await click(page, await screen(AT.empty));
-  const beforeBack = await pageChildren(page);
-  await press(page, 'Mod+V');
-  const back = (await pageChildren(page)).filter((id) => !beforeBack.includes(id));
-  expect(back).toHaveLength(1);
-  expect(await frameOf(page, back[0]!)).toEqual({ x: 250, y: 110, width: 80, height: 60 });
-  await expectClean(page, errors);
-});
+    // A second tab of the same context pastes it from the system clipboard: its own editor's
+    // in-memory clipboard stays empty, so the text came through the DOM paste event.
+    const other = await context.newPage();
+    const second = await open(other);
+    await click(other, await second.screen(AT.empty));
+    expect((await snapshotOf(other)).clipboard).toBeNull();
+    const pasteKey = await press(other, 'Mod+V');
+    expect(pasteKey).toMatchObject({ target: 'CANVAS', prevented: false });
+    const otherChildren = await pageChildren(other);
+    expect(otherChildren).toHaveLength(1);
+    expect((await readDocument(other)).nodes[otherChildren[0]!]).toMatchObject({
+      type: 'rectangle',
+      frame: { x: 240, y: 100, width: 80, height: 60 },
+      fills: [solid(BLUE)],
+    });
+    expect((await snapshotOf(other)).clipboard).toBeNull();
+    // And back: the second tab moves its node to a new frame and copies it, which replaces the
+    // first tab's cut in the system clipboard, and the first tab pastes that frame.
+    const moved = otherChildren[0]!;
+    expect((await snapshotOf(other)).selection).toEqual([moved]);
+    await pressConsumed(other, 'Shift+ArrowRight');
+    await pressConsumed(other, 'Shift+ArrowDown');
+    expect(await frameOf(other, moved)).toEqual({ x: 250, y: 110, width: 80, height: 60 });
+    const otherCopyKey = await press(other, 'Mod+C');
+    expect(otherCopyKey).toMatchObject({ target: 'CANVAS', prevented: false });
+    const otherCopied = (await snapshotOf(other)).clipboard!;
+    await expect.poll(() => clipboardText(other, otherCopied)).toBe('same');
+    expect(otherCopied).not.toBe(cut);
+    expect(JSON.parse(otherCopied.slice(MARKER.length))).toMatchObject({ roots: [moved] });
+    await expectClean(other, second.errors);
+    await other.close();
+    await page.bringToFront();
+    await click(page, await screen(AT.empty));
+    const beforeBack = await pageChildren(page);
+    await press(page, 'Mod+V');
+    const back = (await pageChildren(page)).filter((id) => !beforeBack.includes(id));
+    expect(back).toHaveLength(1);
+    expect(await frameOf(page, back[0]!)).toEqual({ x: 250, y: 110, width: 80, height: 60 });
+    await expectClean(page, errors);
+  },
+);
 
 test('M2-A13 host: zoom controls, snap overlay and the rotate cursor', async ({ page }) => {
   const { errors, screen } = await open(page);

@@ -23,6 +23,7 @@ import {
   type Placement,
   type Point,
 } from './m6b-geometry';
+import { clipboardText, test as clipboardTest } from '../support/clipboard-keeper.js';
 import { expectLayoutBudget } from '../support/m8-n3-budget.js';
 
 // M6b-U9 (MVP M6b contract, sections 4 to 7, 9 and 16, appendix A): M6b-A12 and M6b-A13 on the
@@ -486,183 +487,183 @@ function processKey(cdp: CDPSession, code: string, type: 'rawKeyDown' | 'keyUp' 
   });
 }
 
-test('M6b-A13: real keys follow rules 1 to 6, Tab keeps focus, the clipboard chords run', async ({
-  page,
-  context,
-  baseURL,
-}, testInfo) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL! });
-  const { errors } = await open(page);
-  const cdp = await context.newCDPSession(page);
-  const steps: Record<string, unknown>[] = [];
-  const text = async () => (await state(page)).texts.t;
-  /** Presses `key`, returns the keydown's log entry and the state after it. */
-  const press = async (key: string) => {
+// The system clipboard of the machine is read before this test and the next, and put back after
+// each (V104-T1).
+clipboardTest(
+  'M6b-A13: real keys follow rules 1 to 6, Tab keeps focus, the clipboard chords run',
+  async ({ page, context }, testInfo) => {
+    const { errors } = await open(page);
+    const cdp = await context.newCDPSession(page);
+    const steps: Record<string, unknown>[] = [];
+    const text = async () => (await state(page)).texts.t;
+    /** Presses `key`, returns the keydown's log entry and the state after it. */
+    const press = async (key: string) => {
+      await clearLog(page);
+      await page.keyboard.press(key);
+      await settle(page);
+      const entries = await log(page);
+      // The chord's own keydown, after those of its modifiers.
+      const down = entries
+        .filter((e) => e.type === 'keydown' && !MODIFIERS.has(e.key ?? ''))
+        .at(-1);
+      const input = entries.find((e) => e.type === 'beforeinput');
+      const after = await state(page);
+      steps.push({
+        key,
+        keydownPrevented: down?.prevented ?? null,
+        beforeinput:
+          input === undefined
+            ? null
+            : `${input.inputType} ${JSON.stringify(input.data)} prevented=${input.prevented}`,
+        text: after.texts.t,
+        textEdit: after.textEdit === null ? null : [after.textEdit.anchor, after.textEdit.focus],
+        focused: after.focused,
+      });
+      return { down, input, after };
+    };
+    await enter(page, 't', 5);
+    const { camera } = await state(page);
+    const children = (await state(page)).children;
+
+    // Rule 2: characters pass through to `beforeinput` `insertText`, which the host prevents and
+    // maps; `r` (bound to the rectangle tool) and Space (navigation) type too.
+    for (const key of ['x', 'y', 'r', 'Space']) {
+      const { down, input, after } = await press(key);
+      expect(down?.prevented, key).toBe(false);
+      expect(input).toMatchObject({ inputType: 'insertText', prevented: true });
+      expect(after.tool).toBe('select');
+    }
+    expect(await text()).toBe('ab cdxyr ');
+    expect((await state(page)).camera).toEqual(camera);
+    // Rule 3: edit actions, consumed.
+    expect((await press('Enter')).down?.prevented).toBe(true);
+    expect(await text()).toBe('ab cdxyr \n');
+    expect((await press('Backspace')).down?.prevented).toBe(true);
+    expect(await text()).toBe('ab cdxyr ');
+    expect((await press('Delete')).down?.prevented).toBe(true);
+    expect(await text()).toBe('ab cdxyr ');
+    expect((await press('Control+Backspace')).down?.prevented).toBe(true);
+    expect(await text()).toBe('ab ');
+    // Rule 4: movement, Mod+A, undo, redo, Escape.
+    expect((await press('ArrowLeft')).after.textEdit).toMatchObject({ anchor: 2, focus: 2 });
+    expect((await press('Shift+ArrowLeft')).after.textEdit).toMatchObject({ anchor: 2, focus: 1 });
+    expect((await press('ControlOrMeta+A')).after.textEdit).toMatchObject({ anchor: 0, focus: 3 });
+    await press('ControlOrMeta+Z');
+    expect(await text()).toBe('ab cdxyr ');
+    await press('ControlOrMeta+Y');
+    expect(await text()).toBe('ab ');
+    // Rule 5: Tab and Shift+Tab are consumed no-ops; focus stays on the textarea.
+    for (const key of ['Tab', 'Shift+Tab']) {
+      const { down, after } = await press(key);
+      expect(down?.prevented, key).toBe(true);
+      expect(after.focused, key).toBe('textarea');
+      expect(after.texts.t).toBe('ab ');
+    }
+    // Rule 6: a bound chord is a consumed no-op; an unbound key is left alone.
+    for (const key of ['ControlOrMeta+D', 'ControlOrMeta+G']) {
+      const { down, after } = await press(key);
+      expect(down?.prevented, key).toBe(true);
+      expect(after.children, key).toEqual(children);
+      expect(after.textEdit, key).not.toBeNull();
+    }
+    // F9: F2 is bound since V-94 (rename), which left this line stale until V-112 found it.
+    expect((await press('F9')).down?.prevented).toBe(false);
+    // Rule 1: a `Process` keydown (keyCode 229) passes through, not prevented, changing nothing.
     await clearLog(page);
-    await page.keyboard.press(key);
+    await processKey(cdp, 'KeyG');
+    await processKey(cdp, 'KeyG', 'keyUp');
     await settle(page);
-    const entries = await log(page);
-    // The chord's own keydown, after those of its modifiers.
-    const down = entries.filter((e) => e.type === 'keydown' && !MODIFIERS.has(e.key ?? '')).at(-1);
-    const input = entries.find((e) => e.type === 'beforeinput');
-    const after = await state(page);
-    steps.push({
-      key,
-      keydownPrevented: down?.prevented ?? null,
-      beforeinput:
-        input === undefined
-          ? null
-          : `${input.inputType} ${JSON.stringify(input.data)} prevented=${input.prevented}`,
-      text: after.texts.t,
-      textEdit: after.textEdit === null ? null : [after.textEdit.anchor, after.textEdit.focus],
-      focused: after.focused,
+    const process = (await log(page)).find((e) => e.type === 'keydown');
+    expect(process).toMatchObject({ key: 'Process', keyCode: 229, prevented: false });
+    expect(await text()).toBe('ab ');
+    steps.push({ key: 'Process (CDP)', keydownPrevented: process?.prevented ?? null });
+    // Ctrl+C, X and V: not prevented as keys, the DOM clipboard events carry plain text.
+    await ok(page, { type: 'setTextSelection', anchor: 0, focus: 2 });
+    await clearLog(page);
+    await page.keyboard.press('ControlOrMeta+C');
+    await settle(page);
+    const copy = await log(page);
+    expect(copy.find((e) => e.type === 'keydown')?.prevented).toBe(false);
+    expect(copy.find((e) => e.type === 'copy')).toMatchObject({
+      target: 'textarea',
+      prevented: true,
     });
-    return { down, input, after };
-  };
-  await enter(page, 't', 5);
-  const { camera } = await state(page);
-  const children = (await state(page)).children;
+    await expect.poll(() => clipboardText(page, 'ab')).toBe('same');
+    await page.keyboard.press('ControlOrMeta+X');
+    await settle(page);
+    expect(await text()).toBe(' ');
+    await page.keyboard.press('ControlOrMeta+V');
+    await settle(page);
+    expect(await text()).toBe('ab ');
+    // Escape exits with the node selected and focus back on the canvas.
+    const escape = await press('Escape');
+    expect(escape.down?.prevented).toBe(true);
+    expect(escape.after.textEdit).toBeNull();
+    expect(escape.after.selection).toEqual(['t']);
+    expect(escape.after.focused).toBe('canvas');
+    await report(testInfo, 'm6b-a13-keys.json', { steps });
+    expect(errors).toEqual([]);
+  },
+);
 
-  // Rule 2: characters pass through to `beforeinput` `insertText`, which the host prevents and
-  // maps; `r` (bound to the rectangle tool) and Space (navigation) type too.
-  for (const key of ['x', 'y', 'r', 'Space']) {
-    const { down, input, after } = await press(key);
-    expect(down?.prevented, key).toBe(false);
-    expect(input).toMatchObject({ inputType: 'insertText', prevented: true });
-    expect(after.tool).toBe('select');
-  }
-  expect(await text()).toBe('ab cdxyr ');
-  expect((await state(page)).camera).toEqual(camera);
-  // Rule 3: edit actions, consumed.
-  expect((await press('Enter')).down?.prevented).toBe(true);
-  expect(await text()).toBe('ab cdxyr \n');
-  expect((await press('Backspace')).down?.prevented).toBe(true);
-  expect(await text()).toBe('ab cdxyr ');
-  expect((await press('Delete')).down?.prevented).toBe(true);
-  expect(await text()).toBe('ab cdxyr ');
-  expect((await press('Control+Backspace')).down?.prevented).toBe(true);
-  expect(await text()).toBe('ab ');
-  // Rule 4: movement, Mod+A, undo, redo, Escape.
-  expect((await press('ArrowLeft')).after.textEdit).toMatchObject({ anchor: 2, focus: 2 });
-  expect((await press('Shift+ArrowLeft')).after.textEdit).toMatchObject({ anchor: 2, focus: 1 });
-  expect((await press('ControlOrMeta+A')).after.textEdit).toMatchObject({ anchor: 0, focus: 3 });
-  await press('ControlOrMeta+Z');
-  expect(await text()).toBe('ab cdxyr ');
-  await press('ControlOrMeta+Y');
-  expect(await text()).toBe('ab ');
-  // Rule 5: Tab and Shift+Tab are consumed no-ops; focus stays on the textarea.
-  for (const key of ['Tab', 'Shift+Tab']) {
-    const { down, after } = await press(key);
-    expect(down?.prevented, key).toBe(true);
-    expect(after.focused, key).toBe('textarea');
-    expect(after.texts.t).toBe('ab ');
-  }
-  // Rule 6: a bound chord is a consumed no-op; an unbound key is left alone.
-  for (const key of ['ControlOrMeta+D', 'ControlOrMeta+G']) {
-    const { down, after } = await press(key);
-    expect(down?.prevented, key).toBe(true);
-    expect(after.children, key).toEqual(children);
-    expect(after.textEdit, key).not.toBeNull();
-  }
-  // F9: F2 is bound since V-94 (rename), which left this line stale until V-112 found it.
-  expect((await press('F9')).down?.prevented).toBe(false);
-  // Rule 1: a `Process` keydown (keyCode 229) passes through, not prevented, changing nothing.
-  await clearLog(page);
-  await processKey(cdp, 'KeyG');
-  await processKey(cdp, 'KeyG', 'keyUp');
-  await settle(page);
-  const process = (await log(page)).find((e) => e.type === 'keydown');
-  expect(process).toMatchObject({ key: 'Process', keyCode: 229, prevented: false });
-  expect(await text()).toBe('ab ');
-  steps.push({ key: 'Process (CDP)', keydownPrevented: process?.prevented ?? null });
-  // Ctrl+C, X and V: not prevented as keys, the DOM clipboard events carry plain text.
-  await ok(page, { type: 'setTextSelection', anchor: 0, focus: 2 });
-  await clearLog(page);
-  await page.keyboard.press('ControlOrMeta+C');
-  await settle(page);
-  const copy = await log(page);
-  expect(copy.find((e) => e.type === 'keydown')?.prevented).toBe(false);
-  expect(copy.find((e) => e.type === 'copy')).toMatchObject({
-    target: 'textarea',
-    prevented: true,
-  });
-  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('ab');
-  await page.keyboard.press('ControlOrMeta+X');
-  await settle(page);
-  expect(await text()).toBe(' ');
-  await page.keyboard.press('ControlOrMeta+V');
-  await settle(page);
-  expect(await text()).toBe('ab ');
-  // Escape exits with the node selected and focus back on the canvas.
-  const escape = await press('Escape');
-  expect(escape.down?.prevented).toBe(true);
-  expect(escape.after.textEdit).toBeNull();
-  expect(escape.after.selection).toEqual(['t']);
-  expect(escape.after.focused).toBe('canvas');
-  await report(testInfo, 'm6b-a13-keys.json', { steps });
-  expect(errors).toEqual([]);
-});
-
-test('M6b-A13: a DOM paste of text/plain with HTML reads the plain text, in and outside edit mode', async ({
-  page,
-  context,
-  baseURL,
-}, testInfo) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: baseURL! });
-  const { errors } = await open(page);
-  const plain = 'one\r\ntwo\tthree';
-  const write = () =>
-    page.evaluate(async (text) => {
-      await navigator.clipboard.write([
-        new ClipboardItem({
-          'text/plain': new Blob([text], { type: 'text/plain' }),
-          'text/html': new Blob(['<b>html</b> <i>only</i>'], { type: 'text/html' }),
-        }),
-      ]);
-    }, plain);
-  await write();
-  await enter(page, 't', 5);
-  await clearLog(page);
-  await page.keyboard.press('ControlOrMeta+V');
-  await settle(page);
-  const inside = (await log(page)).find((e) => e.type === 'paste');
-  const edited = await state(page);
-  // Section 9.1: CR LF becomes LF and a tab one space; the HTML is never read.
-  expect(edited.texts.t).toBe('ab cdone\ntwo three');
-  expect(edited.textEdit).toMatchObject({ id: 't', anchor: 18, focus: 18 });
-  expect(inside).toMatchObject({ target: 'textarea', prevented: true });
-  expect(inside?.types).toEqual(expect.arrayContaining(['text/plain', 'text/html']));
-  // Outside edit mode: a new text node centred on the pointer over the canvas (section 9.3).
-  await page.keyboard.press('Escape');
-  await settle(page);
-  expect((await state(page)).focused).toBe('canvas');
-  const v = await view(page);
-  const hover = toClient(v, EMPTY);
-  await page.mouse.move(hover.x, hover.y);
-  await write();
-  const before = (await state(page)).children;
-  await clearLog(page);
-  await page.keyboard.press('ControlOrMeta+V');
-  await settle(page);
-  const outside = (await log(page)).find((e) => e.type === 'paste');
-  const after = await state(page);
-  expect(outside).toMatchObject({ target: 'canvas', prevented: true });
-  expect(after.children.slice(0, -1)).toEqual(before);
-  const created = after.children.at(-1)!;
-  expect(after.texts[created]).toBe('one\ntwo three');
-  expect(after.selection).toEqual([created]);
-  expect(after.textEdit).toBeNull();
-  const frame = await page.evaluate(
-    (id) => window.__p5Host!.editor.getSnapshot().document.nodes[id]!.frame,
-    created,
-  );
-  // The pointer the page mapped is the received client point, so allow a CSS px of rounding.
-  const centre = { x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 };
-  expect(Math.abs(centre.x - EMPTY.x)).toBeLessThanOrEqual(1 / v.zoom);
-  expect(Math.abs(centre.y - EMPTY.y)).toBeLessThanOrEqual(1 / v.zoom);
-  await report(testInfo, 'm6b-a13-paste.json', { inside, outside, frame, centre });
-  expect(errors).toEqual([]);
-});
+clipboardTest(
+  'M6b-A13: a DOM paste of text/plain with HTML reads the plain text, in and outside edit mode',
+  async ({ page }, testInfo) => {
+    const { errors } = await open(page);
+    const plain = 'one\r\ntwo\tthree';
+    const write = () =>
+      page.evaluate(async (text) => {
+        await navigator.clipboard.write([
+          new ClipboardItem({
+            'text/plain': new Blob([text], { type: 'text/plain' }),
+            'text/html': new Blob(['<b>html</b> <i>only</i>'], { type: 'text/html' }),
+          }),
+        ]);
+      }, plain);
+    await write();
+    await enter(page, 't', 5);
+    await clearLog(page);
+    await page.keyboard.press('ControlOrMeta+V');
+    await settle(page);
+    const inside = (await log(page)).find((e) => e.type === 'paste');
+    const edited = await state(page);
+    // Section 9.1: CR LF becomes LF and a tab one space; the HTML is never read.
+    expect(edited.texts.t).toBe('ab cdone\ntwo three');
+    expect(edited.textEdit).toMatchObject({ id: 't', anchor: 18, focus: 18 });
+    expect(inside).toMatchObject({ target: 'textarea', prevented: true });
+    expect(inside?.types).toEqual(expect.arrayContaining(['text/plain', 'text/html']));
+    // Outside edit mode: a new text node centred on the pointer over the canvas (section 9.3).
+    await page.keyboard.press('Escape');
+    await settle(page);
+    expect((await state(page)).focused).toBe('canvas');
+    const v = await view(page);
+    const hover = toClient(v, EMPTY);
+    await page.mouse.move(hover.x, hover.y);
+    await write();
+    const before = (await state(page)).children;
+    await clearLog(page);
+    await page.keyboard.press('ControlOrMeta+V');
+    await settle(page);
+    const outside = (await log(page)).find((e) => e.type === 'paste');
+    const after = await state(page);
+    expect(outside).toMatchObject({ target: 'canvas', prevented: true });
+    expect(after.children.slice(0, -1)).toEqual(before);
+    const created = after.children.at(-1)!;
+    expect(after.texts[created]).toBe('one\ntwo three');
+    expect(after.selection).toEqual([created]);
+    expect(after.textEdit).toBeNull();
+    const frame = await page.evaluate(
+      (id) => window.__p5Host!.editor.getSnapshot().document.nodes[id]!.frame,
+      created,
+    );
+    // The pointer the page mapped is the received client point, so allow a CSS px of rounding.
+    const centre = { x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 };
+    expect(Math.abs(centre.x - EMPTY.x)).toBeLessThanOrEqual(1 / v.zoom);
+    expect(Math.abs(centre.y - EMPTY.y)).toBeLessThanOrEqual(1 / v.zoom);
+    await report(testInfo, 'm6b-a13-paste.json', { inside, outside, frame, centre });
+    expect(errors).toEqual([]);
+  },
+);
 
 test('M6b-A13: presses in edit mode keep focus on the textarea, which sits at the caret', async ({
   page,
