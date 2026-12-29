@@ -388,11 +388,13 @@ describe('V160-A2 size, place and auto layout (P1 to P3)', () => {
 
   it('starts at the edge beside a child that fills, as the canvas does', () => {
     const between = { primaryAlign: 'spaceBetween' };
-    const held = { ...sizing('fill'), layoutLimits: { maxWidth: 40 } };
+    const held = { ...sizing('fill'), layoutLimits: { maxWidth: 30 } };
     expect(rule(row(between, {}, [{}, held])).css['justify-content']).toBe('flex-start');
     const wrapped = rule(row({ ...between, wrap: true }, {}, [{}, held]));
     expect(wrapped.css['justify-content']).toBe('space-between');
     expect(wrapped.notes).toEqual(['the gap beside a child that its maximum width holds']);
+    const free = { ...held, layoutLimits: { maxWidth: 90 } };
+    expect(rule(row({ ...between, wrap: true }, {}, [{}, free])).notes).toEqual([]);
   });
 
   it('gives a negative gap of space between one note, and none where a minimum holds', () => {

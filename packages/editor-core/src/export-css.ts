@@ -770,7 +770,14 @@ function writeLayout(sheet: Sheet, layer: Layer, rule: Rule): void {
   const between = spaced && !wrapped;
   if (
     spaced &&
-    fillers.some((child) => 'layoutLimits' in child && child.layoutLimits?.maxWidth !== undefined)
+    lines.some(
+      (line) =>
+        line.length > 1 &&
+        line.some((child) => {
+          const { maxWidth = Infinity } = ('layoutLimits' in child && child.layoutLimits) || {};
+          return fillers.includes(child) && child.frame.width > maxWidth - 1e-6;
+        }),
+    )
   ) {
     rule.note('the gap beside a child that its maximum width holds');
   }
