@@ -1,6 +1,6 @@
 # V-164 contract: undo keys and Escape in a panel field after Enter
 
-Status: implemented, 2026-12-30 (KST); headed runs and the merge open ([record](../evidence/v164/record.md)). Full tier (user-visible behaviour). Visualization-track item [V-164](d9-visualization-track.md#status-index). The design (option A of section 3) and the answers of section 6 were adopted as the recommended options on 2026-12-30 under the user's standing rule of 2026-10-24; the user is told of them when the item is done. One unit.
+Status: DONE 2026-12-30 (KST), [#810](https://github.com/npclown/vector-studio/pull/810) ([record](../evidence/v164/record.md)). Full tier (user-visible behaviour). Visualization-track item [V-164](d9-visualization-track.md#status-index). The design (option A of section 3) and the answers of section 6 were adopted as the recommended options on 2026-12-30 under the user's standing rule of 2026-10-24; the user is told of them when the item is done. One unit.
 
 ## 1. Cause
 

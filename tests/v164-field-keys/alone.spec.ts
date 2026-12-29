@@ -11,14 +11,15 @@ const SOURCE = `
 import { ColourPicker } from '@vector-studio/ui';
 import { createElement as h, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { flushSync } from 'react-dom';
 window.calls = [];
 function Host() {
   const [hex, setHex] = useState('#ff0000');
   const [keys, setKeys] = useState({});
-  window.withKeys = () => setKeys({
-    onUndo: () => { window.calls.push('undo'); setHex('#ff0000'); },
+  window.withKeys = () => flushSync(() => setKeys({
+    onUndo: () => { window.calls.push('undo'); setHex('#123456'); },
     onRedo: () => { window.calls.push('redo'); },
-  });
+  }));
   return h(ColourPicker, {
     value: { hex }, testId: 'own', ...keys, onCommit: (change) => setHex(change.hex),
   });
@@ -74,9 +75,11 @@ test('V164-A9 the picker alone', async ({ page }) => {
   await expect(hex).toHaveValue('#00ff00');
   await expect(hex).toBeFocused();
 
+  // Drawn by the end of the call, so the next key finds the picker with its new props.
   await page.evaluate(() => (window as unknown as { withKeys: () => void }).withKeys());
   await page.keyboard.press('Control+z');
-  await expect(hex).toHaveValue('#ff0000');
+  // The host's answer, which the browser's own undo cannot give.
+  await expect(hex).toHaveValue('#123456');
   await expect(hex).toBeFocused();
   await page.keyboard.press('Control+y');
   expect(await page.evaluate(() => (window as unknown as { calls: string[] }).calls)).toEqual([

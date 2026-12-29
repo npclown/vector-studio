@@ -21,3 +21,22 @@ Linux container without a GPU, Node 24.22.1, headless Chromium 1243 (the `smoke`
 After the evidence review ([contract, section 8](../../plans/viz-v164-field-keys-contract.md#8-record)) the suite has 22 tests: a held letter that becomes the undo key (failed at aa9e8f2e, passes with the correction), a host that moves the focus when an undo takes its field away, and the undo of a font on its own, which fails on 2336f7dc. All 22 passed on the corrected build, and so did the unit tests of the panel fields, the picker and V-164.
 
 NOT RUN here: headed Chrome and Edge, a real input method, and real keys of a person.
+
+## Main PC, headed Chrome and Edge, 2026-12-30 KST
+
+At fdc78197, 07:05:52 to 07:33:30 KST, on a fresh clone with the geometry WASM, as reported by the main PC's session: 613 of 614 passed. Differences from the commit: port 4196 instead of 4194, `--trace off`, `M8_N3_BASELINE` set, `--grep-invert` for the clipboard tests below.
+
+| Suites | Chrome / Edge |
+| --- | --- |
+| `v164-field-keys` | 21 of 22 / 22 |
+| `v122-component-properties`, `v131-shapes`, `v134-image-adjust`, not judged in the cloud | 2 / 2, 5 / 5, 7 / 7 |
+| `v149-colour-picker`, `v150-label-drag`, `v151-tidy-up`, `v153-selection-colours` | 41 / 41, 26 / 26, 10 / 10, 17 / 17 |
+| `m4-next-host`, `m6b-next-host`, `m8-next-host` | 5 / 5, 17 / 17, 18 / 18 |
+| `v146-panel-layout`, `v161-text`, `v69-font-list`, `v92-number-fields`, `v99-opacity-percent` | 14 / 14, 23 / 23, 17 / 17, 10 / 10, 3 / 3 |
+| `v152-spacing-units`, `v39-styles`, `v57-canvas-focus`, `v58-rename-pages`, `v62-panel-names`, `v154-find-replace` | 6 / 6, 14 / 14, 21 / 21, 6 / 6, 5 / 5, 18 / 18 |
+
+The failure was in the test and not in the picker: "V164-A9 the picker alone" gave the picker `onUndo` by a state change and pressed Ctrl+Z before React had drawn it, so the key was still the browser's. Repeated there it failed 4 of up to 25 times in Chrome and 16 of about 20 in Edge. A key sent in the same task as the state change shows the cause every time in the cloud: the browser's without `flushSync`, the picker's with it. The test now draws the change first, and its undo answers with a colour that the browser's own undo cannot give; 120 of 120 runs passed in the cloud. The headed run of the repaired suite is in [#810](https://github.com/npclown/vector-studio/pull/810).
+
+Main 0e56654e (V-162 T2) was merged into the branch after this run, without a change of this item's product code.
+
+NOT RUN, owed on the unlocked PC, since they use the system clipboard: the two "M6b-A13" tests of `m6b-next-host`. Also owed: the user's hand check.
