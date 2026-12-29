@@ -1,5 +1,6 @@
 import type { DocumentV8 } from '@vector-studio/model';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { Draft } from '../../packages/editor-core/src/draft.js';
 import { isFittingFrame as isFitting } from '../../packages/editor-core/src/fit-command.js';
 import { createEditor, type Command, type Editor } from '../../packages/editor-core/src/index.js';
 import { isFittingFrame } from '../../packages/ui/src/layer-command-model.js';
@@ -235,7 +236,7 @@ describe('V156-A04 what is skipped', () => {
     }
     const at = target.execute(fit('a', 'nope'));
     expect(at).toMatchObject({ ok: false, code: 'editor.unknown-node' });
-    expect(target.execute(fit('z'))).toMatchObject({ ok: false });
+    expect(target.execute(fit('z'))).toMatchObject({ ok: false, code: 'editor.unknown-node' });
   });
 });
 
@@ -404,6 +405,106 @@ describe('V156-A04 in an auto layout parent', () => {
       expect(edges(frameIn(target, 'a'))).toEqual([order[0] === 'a' ? 0 : 30, 0, 50, 20]);
       expect(edges(frameIn(target, 'c'))).toEqual([order[0] === 'c' ? 0 : 50, 0, 30, 90]);
     }
+  });
+});
+
+describe('V156-C5 hidden frames, absolute children and many frames', () => {
+  const HIDDEN = { visible: false };
+
+  it('counts a hidden frame as flowing', () => {
+    const nodes = (more: object): Loose[] => [
+      frame('row', 'p1', box(0, 0, 400, 200), ['a'], { autoLayout: autoLayout() }),
+      frame('a', 'row', box(0, 0, 100, 100), ['b'], { ...HIDDEN, ...more }),
+      rect('b', 'a', box(0, 0, 100, 100)),
+    ];
+    const filling = editorOf(nodes({ layoutSizing: sizing('fill', 'fill') }));
+    ok(filling, fit('a'));
+    expect(nodeIn(filling, 'a').layoutSizing ?? sizing('fixed', 'fixed')).toEqual(
+      sizing('fixed', 'fixed'),
+    );
+    unchanged(editorOf(nodes({ layoutLimits: { minWidth: 80 } })), 'a');
+  });
+
+  /** A hugging row 220 wide: `b` 200 around 10 of content, `c` 20, and `x` stretched over it. */
+  const stretched = (): Loose[] => [
+    frame('row', 'p1', box(0, 0, 220, 50), ['b', 'c', 'x'], {
+      autoLayout: autoLayout(),
+      layoutSizing: sizing('hug', 'hug'),
+    }),
+    frame('b', 'row', box(0, 0, 200, 50), ['k']),
+    rect('k', 'b', box(0, 0, 10, 50)),
+    rect('c', 'row', box(200, 0, 20, 50)),
+    rect('x', 'row', box(50, 0, 100, 50), {
+      layoutPosition: 'absolute',
+      constraints: { horizontal: 'startEnd', vertical: 'start' },
+    }),
+  ];
+  const wider = { id: 'c', frame: box(10, 0, 210, 50) };
+
+  it('keeps what an absolute child started from, for the next change of the gesture', () => {
+    for (const mixed of [false, true]) {
+      const target = editorOf(stretched());
+      const gesture = target.beginGesture()!;
+      const grow = { type: 'setFrames', frames: [wider] } as const;
+      if (mixed) {
+        expect(gesture.replace([{ type: 'fitFrames', ids: ['b'] }, grow]).ok).toBe(true);
+      } else {
+        expect(gesture.replace([{ type: 'fitFrames', ids: ['b'] }]).ok).toBe(true);
+        expect(frameIn(target, 'row').width).toBe(30);
+        expect(frameIn(target, 'x').width).toBe(0);
+        expect(gesture.update(grow).ok).toBe(true);
+      }
+      gesture.commit();
+      expect(frameIn(target, 'row').width).toBe(220);
+      expect(edges(frameIn(target, 'x'))).toEqual([50, 0, 100, 50]);
+    }
+  });
+
+  it('gives the same in a gesture, also after an earlier replace, as outside one', () => {
+    for (const ids of [['b'], ['b', 'y'], ['b', 'y', 'z']]) {
+      const nodes = [
+        ...stretched().map((node) =>
+          node.id === 'row' ? { ...node, children: ['b', 'c', 'x', 'y', 'z'] } : node,
+        ),
+        frame('y', 'row', box(20, 0, 60, 50), ['ky'], {
+          layoutPosition: 'absolute',
+          constraints: { horizontal: 'scale', vertical: 'start' },
+        }),
+        rect('ky', 'y', box(5, 0, 90, 20)),
+        frame('z', 'row', box(220, 0, 10, 50), ['kz']),
+        rect('kz', 'z', box(0, 0, 400, 50)),
+      ];
+      const plain = editorOf(nodes);
+      const target = editorOf(nodes);
+      ok(plain, fit(...ids));
+      const gesture = target.beginGesture()!;
+      const command = { type: 'fitFrames', ids } as const;
+      gesture.replace([{ type: 'fitFrames', ids: ['b'] }]);
+      expect(gesture.replace([command]).ok).toBe(true);
+      gesture.commit();
+      expect(documentIn(target).nodes).toEqual(documentIn(plain).nodes);
+      valid(documentIn(plain));
+    }
+  });
+
+  it('runs one layout for the frames of one row', () => {
+    const count = 200;
+    const ids = Array.from({ length: count }, (_, i) => `f${i}`);
+    const target = editorOf([
+      frame('row', 'p1', box(0, 0, count * 20, 20), ids, { autoLayout: autoLayout() }),
+      ...ids.flatMap((id, i) => [
+        frame(id, 'row', box(i * 20, 0, 20, 20), [`${id}k`]),
+        rect(`${id}k`, id, box(5, 5, 7, 7)),
+      ]),
+    ]);
+    const passes = vi.spyOn(Draft.prototype, 'finish');
+    try {
+      ok(target, fit(...ids));
+      expect(passes).toHaveBeenCalledTimes(1);
+    } finally {
+      passes.mockRestore();
+    }
+    expect(edges(frameIn(target, 'f199'))).toEqual([199 * 7, 0, 7, 7]);
   });
 });
 

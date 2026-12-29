@@ -1,7 +1,7 @@
 import type { DocumentV8, Frame, NodeV8 } from '@vector-studio/model';
 import { arranged, preorder, unchangedResult, type Finish } from './arrange.js';
 import { autoLayoutOf, isAbsolute, layoutSizingOf, takesLimits } from './auto-layout.js';
-import { Draft, withSizing } from './draft.js';
+import { Draft, withSizing, type GestureOrigin } from './draft.js';
 import { success, type EditContext, type EditResult } from './edit-support.js';
 import { boundsOfChildren, refitContainer } from './resize.js';
 import { isFrameLike, treeDepth } from './tree.js';
@@ -36,15 +36,37 @@ function fits(frame: Frame, bounds: Frame): boolean {
 }
 
 /**
+ * The frames, deepest first and in paint order within a depth, in the steps that fit them: frames
+ * of one parent go together, since none of them can change another or its children. An absolute
+ * child of an auto-layout frame goes alone, because its siblings' sizes move its constraints.
+ */
+function steps(document: DocumentV8, frames: readonly string[]): readonly string[][] {
+  const parted = (id: string) => {
+    const node = document.nodes[id]!;
+    return autoLayoutOf(document.nodes[node.parent]) !== null && isAbsolute(node);
+  };
+  const all: string[][] = [];
+  let open: string | null = null;
+  for (const id of frames) {
+    const parent = parted(id) ? null : document.nodes[id]!.parent;
+    if (parent !== null && parent === open) all.at(-1)!.push(id);
+    else all.push([id]);
+    open = parent;
+  }
+  return all;
+}
+
+/**
  * `fitFrames` (V156-C5): each listed frame that fits and flows stops filling, then each takes its
  * children's box, deepest first. Every step runs its whole `finish` before the next one measures;
- * `finish` refits groups also inside a gesture.
+ * `finish` refits groups also inside a gesture. The steps share an origin as the updates of a
+ * gesture do, so an absolute child follows the last size of its frame and not each one between.
  */
 export function fitFrames(
   document: DocumentV8,
   command: Extract<DocumentCommand, { type: 'fitFrames' }>,
   context: EditContext,
-  finish: Finish,
+  finish: (draft: Draft, origin: GestureOrigin) => ReturnType<Finish>,
 ): EditResult {
   const checked = arranged(document, command.ids, context, () => null);
   if ('ok' in checked) return checked;
@@ -58,17 +80,22 @@ export function fitFrames(
   const touched = new Set<string>();
   const placed = new Set<string>();
   const indexed = new Map<string, boolean>();
+  const starts = new Map(context.gestureOrigin?.starts);
+  const sizes = new Map(context.gestureOrigin?.sizes);
+  const origin = { document: context.gestureOrigin?.document ?? document, starts, sizes };
   /** Applies `edit` to the document as it is now; a result only when it fails. */
   const step = (edit: (draft: Draft) => void): EditResult | null => {
     const draft = new Draft(current);
     edit(draft);
     if (draft.touched.size === 0) return null;
-    const result = success(finish(draft), draft, []);
+    const result = success(finish(draft, origin), draft, []);
     if (!result.ok) return result;
     current = result.document;
     result.touched.forEach((id) => touched.add(id));
     result.placed?.forEach((id) => placed.add(id));
     result.indexed?.forEach(([id, keep]) => indexed.set(id, keep));
+    result.starts?.forEach((start, id) => starts.set(id, start));
+    result.sizes?.forEach((start, id) => sizes.set(id, start));
     return null;
   };
   const fit = (draft: Draft, id: string) => {
@@ -87,20 +114,18 @@ export function fitFrames(
     }
   });
   if (failed !== null) return failed;
-  // The frames that stand on the page come last and do not reach each other, so one step does all.
-  const onPage = (id: string) => tree.page(document.nodes[id]!.parent) !== undefined;
-  for (const id of frames.filter((frame) => !onPage(frame))) {
-    const result = step((draft) => fit(draft, id));
+  for (const ids of steps(document, frames)) {
+    const result = step((draft) => ids.forEach((id) => fit(draft, id)));
     if (result !== null) return result;
   }
-  const result = step((draft) => frames.filter(onPage).forEach((id) => fit(draft, id)));
-  if (result !== null) return result;
   if (touched.size === 0) return unchangedResult(document);
   return {
     ok: true,
     document: current,
     touched: [...touched],
     created: [],
+    ...(starts.size === 0 ? {} : { starts }),
+    ...(sizes.size === 0 ? {} : { sizes }),
     ...(placed.size === 0 && indexed.size === 0
       ? {}
       : { placed: [...placed], indexed: [...indexed] }),

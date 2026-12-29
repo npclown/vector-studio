@@ -730,12 +730,13 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
     case 'scaleNodes':
       return scaleNodes(document, command, context, finish);
     case 'fitFrames':
-      // V156-C5: groups refit also inside a gesture, and each step starts from the one before it.
-      return fitFrames(document, command, context, (draft) =>
+      // V156-C5: groups refit also inside a gesture, and the command gives each step its origin.
+      return fitFrames(document, command, context, (draft, origin) =>
         draft.finish((node) => custom.check(node), {
           refit: true,
           expansions,
           layout: context.layout,
+          origin,
         }),
       );
     case 'reorderNodes':
