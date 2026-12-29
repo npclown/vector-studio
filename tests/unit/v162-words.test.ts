@@ -71,9 +71,10 @@ const WORDED = new Set([
 /** The bare words of a source file: JSX text and what is given to `WORDED`. */
 function bareWords(file: string, source: string): string[] {
   const found: string[] = [];
+  // A table may give a key of the catalogue as a name; on an element it would be shown as it stands.
+  let keys = false;
   const report = (text: string) => {
-    // A key of the catalogue is what a converted file gives.
-    if (!Object.hasOwn(EN_MESSAGES, text)) found.push(...latinWords(text));
+    if (!keys || !Object.hasOwn(EN_MESSAGES, text)) found.push(...latinWords(text));
   };
   const texts = (node: ts.Node): void => {
     // The key of a message: `t('…')` and `messages['…']`; the values of its places are looked at.
@@ -92,15 +93,39 @@ function bareWords(file: string, source: string): string[] {
       return;
     } else ts.forEachChild(node, texts);
   };
+  /** The texts a child `{…}` can show; elements in it are visited by themselves. */
+  const shown = (node: ts.Node): void => {
+    if (ts.isStringLiteralLike(node)) report(node.text);
+    else if (ts.isTemplateExpression(node)) {
+      report(node.head.text);
+      for (const span of node.templateSpans) {
+        shown(span.expression);
+        report(span.literal.text);
+      }
+    } else if (ts.isConditionalExpression(node)) {
+      shown(node.whenTrue);
+      shown(node.whenFalse);
+    } else if (ts.isBinaryExpression(node)) {
+      if (/^(?:\?\?|\|\||\+)$/u.test(node.operatorToken.getText())) shown(node.left);
+      if (/^(?:\?\?|\|\||&&|\+)$/u.test(node.operatorToken.getText())) shown(node.right);
+    } else if (
+      ts.isParenthesizedExpression(node) ||
+      ts.isAsExpression(node) ||
+      ts.isNonNullExpression(node)
+    ) {
+      shown(node.expression);
+    } else if (ts.isCallExpression(node) && node.expression.getText() === 't') texts(node);
+  };
   const visit = (node: ts.Node): void => {
     if (ts.isJsxText(node)) report(node.text);
-    // `{'word'}` as a child.
     if (ts.isJsxExpression(node) && !ts.isJsxAttribute(node.parent) && node.expression) {
-      if (ts.isStringLiteralLike(node.expression)) texts(node.expression);
+      shown(node.expression);
     }
     if (ts.isJsxAttribute(node) || ts.isPropertyAssignment(node)) {
       const name = ts.isStringLiteral(node.name) ? node.name.text : node.name.getText();
+      keys = ts.isPropertyAssignment(node);
       if (WORDED.has(name) && node.initializer !== undefined) texts(node.initializer);
+      keys = false;
     }
     ts.forEachChild(node, visit);
   };
@@ -122,6 +147,12 @@ describe('V162-A02 (1) no bare word in a converted file', () => {
       ["<b>{'Fill'}</b>", ['Fill']],
       ['<b title="Zoom in" />', ['Zoom', 'in']],
       ["<b aria-label={a === 'fill' ? 'Fill' : `Stroke ${n}`} />", ['Fill', 'Stroke']],
+      ["<b>{a ? 'Fill' : 'Stroke'}</b>", ['Fill', 'Stroke']],
+      ["<b>{t('tool.select', { unit: 'percent' })}</b>", ['percent']],
+      ["<b>{a === 'fill' && (b ?? 'none')}</b>", ['none']],
+      ['<b>{`Zoom ${n}`}</b>', ['Zoom']],
+      ['<b title="tool.select">{\'tool.select\'}</b>', ['tool', 'select', 'tool', 'select']],
+      ["f({ label: 'tool.select' })", []],
       ["<b names={{ a: 'Left' }} />", ['Left']],
       ["f({ label: 'Left' })", ['Left']],
       ["<b title={t(`tool.${id}`, { unit: 'percent' })} />", ['percent']],
@@ -246,7 +277,7 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
 
 /** A place, quotes or brackets that close after it, then a Korean particle (V162-L7). */
 const PARTICLE =
-  /\}["'”’」』)\]]*(?:은|는|이|가|을|를|과|와|로|으로|의|에|에서|에게|에는|에서는|도|만|까지|부터|보다|처럼|이나|나|이라|라)(?![가-힣(])/u;
+  /\}["'”’」』)\]]*(?:은|는|이|가|을|를|과|와|로|으로|의|에|에서|에게|에는|에서는|도|만|까지|부터|보다|처럼|이나|나|이라|라|이라는|라는|으로는|로는|와의|과의|까지는|에도)(?![가-힣(])/u;
 
 describe('V162-A02 (3) the catalogues', () => {
   const keys = Object.keys(EN_MESSAGES) as MessageKey[];
@@ -277,7 +308,8 @@ describe('V162-A02 (3) the catalogues', () => {
   });
 
   it('finds a particle', () => {
-    for (const bad of ['{name}을 지웁니다', '“{name}”은', '{a}로']) expect(bad).toMatch(PARTICLE);
+    for (const bad of ['{name}을 지웁니다', '“{name}”은', '{a}로', '{name}이라는 이름'])
+      expect(bad).toMatch(PARTICLE);
     for (const good of ['{name}을(를)', '{count}개', '{format} 형식으로', '{a}이름']) {
       expect(good).not.toMatch(PARTICLE);
     }
@@ -325,6 +357,8 @@ describe('V162-L1, L2 the words in use', () => {
     expect(words({ messages: odd as unknown as Partial<Messages> })).toBe(words());
     expect(words({ locale: 'fr' as never })).toBe(words());
     expect(words({ locale: 'toString' as never })).toBe(words());
+    // A key of an older version, in a host without types.
+    expect(words()('tool.nope' as never)).toBe('tool.nope');
   });
 
   it('give the toolbar its Korean names with the shortcuts', () => {

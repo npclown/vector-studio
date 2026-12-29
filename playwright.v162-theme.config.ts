@@ -3,7 +3,8 @@ import { headedReporter, headedWorkers } from './tooling/headed-run.mjs';
 
 // V-162 contract (docs/plans/viz-v162-korean-ui-dark-theme-contract.md), V162-A05: the computed colours
 // of the light studio, in headed Chrome and Edge. Needs `pnpm build`. The spec reads styles, not
-// pixels, and touches no clipboard.
+// pixels, and touches no clipboard. words.spec.ts beside it changes the language of a mounted toolbar
+// and opens the studio with `?lang=`.
 // M8_NEXT_HOST_CHROMIUM names a Chromium executable for one headless smoke project. V162_RECORD=1
 // writes the list again (tests/v162-theme/light-colours.json); only a deliberate change of the look
 // does that.

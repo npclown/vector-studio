@@ -71,16 +71,17 @@ Independent review of the code and the evidence at 71408264: READY WITH FOLLOW-U
 
 ## L1 (the words mechanism of `ui`), cloud, 2026-12-29 KST
 
-Linux container, no GPU, Node 24.22.1, headless Chromium of Playwright, no geometry WASM built. "The base" is main 72a367ff in a second work tree.
+Linux container, no GPU, Node 24.22.1, headless Chromium of Playwright, no geometry WASM built. "The base" is main 72a367ff in a second work tree. The markup comparison, the build and the browser suites ran before the merge with main 4db8139 (V-161 U2) unless a row says otherwise.
 
 | Check | Criterion | Result |
 | --- | --- | --- |
 | Rendered markup of 17 components of `ui` without a provider (every node selection of the fixture, two tools), the menu, command and shortcut models, the notices, refusals and import lines: base against branch | A01 | about 5.1 MB compared, equal but for the new class name `vs-arrange`. A temporary test, removed from both trees |
-| `tests/unit/v162-words.test.ts` | A02 | passed: no bare word in a converted file, no English in the converted parts drawn in Korean, both catalogues complete with the same places |
+| `tests/unit/v162-words.test.ts` | A02 | passed: no bare word in a converted file, no bare word in the converted parts drawn with a catalogue of marks, both catalogues complete with the same places |
 | `tests/unit/v162-preferences.test.ts` | A04 (the module) | passed |
-| `pnpm vitest run` | A01 | 12,417 passed, 20 skipped, 2 failed; both read next-host's source as text (the import list of `page.tsx`, the opening tag of the pages group). The code was changed to keep those texts, not the tests; then their files and the related ones (380 tests) passed. The whole suite was not run again here: CI runs it |
+| `pnpm vitest run` | A01 | 12,417 passed, 20 skipped, 2 failed; both read next-host's source as text (the import list of `page.tsx`, the opening tag of the pages group). The code was changed to keep those texts, not the tests; then their files and the related ones (380 tests) passed. After the merge with main 4db8139 the whole suite: 12,447 passed, 20 skipped, 0 failed |
 | Next-host suites v33, v46, v55, v62, v96, v97, v98, v101, v104, v106, v146, v152 and m8, one headless project | A01 | 132 passed, 1 skipped, 0 failed |
-| `pnpm test:v162-theme` | A01 | 24 passed, 1 failed (the WebGPU guide); the same test fails in the same way on the base |
+| `tests/v162-theme/words.spec.ts` | V162-L2, L4, S2 | 3 passed, after the merge with main 4db8139 and the review: a mounted toolbar, its refusal and its notice change with the language; the same words in a new object draw nothing below again; both layouts follow `?lang=ko` and are English without it |
+| `pnpm test:v162-theme`, the colours | A01 | 24 passed, 1 failed (the WebGPU guide); the same test fails in the same way on the base |
 | Suites v110 and v129, one headless project | A01 | 1 and 6 failed; the same tests fail with the same message on the base in this container, so they say nothing about this unit. They run on the main PC |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | - | passed |
 | `git diff --name-only` against main | A07 | no file of `contracts`, `editor-core`, `model`, `persistence-idb` or a renderer; no `package.json` and no lock file |
@@ -92,6 +93,12 @@ The picture is the studio at `?lang=ko`. Without that parameter a browser in Kor
 
 ### Limits
 
+- A refusal that is on screen when the language changes follows it in the toolbars only. The context menu, the layer and component lists and the panels keep the text until the next command (`context-menu.tsx`, `layers.tsx`, `component-list.tsx`: L2; `property-panel.tsx`, `align-section.tsx`, `shape-section.tsx`: L4; `styles-panel.tsx`: L5): the unit that converts the file keeps the result in the state and makes the text when it draws, as `toolbar.tsx` does.
+- The lines of `import-panel.tsx` and the note of `export-panel.tsx` stay English until L4 passes the messages.
 - Until L7 `?lang=ko` shows a mix: the toolbars, the zoom menu, the shared fields and the refusals are Korean, the rest is English.
 - In the older layout (`?layout=legacy`) the narrow toolbar breaks Korean words inside a word ("선/택"). A03 is judged in L7, which may set `word-break: keep-all` there.
 - The Korean wording was not read by a second Korean reader; the user reads it after L7.
+
+### Review
+
+Independent review of the code and the evidence at de98dae2: READY WITH FOLLOW-UPS, no blocking finding. The reviewer compared 14 components with the base by an own script: equal but for the new class name and the Link field that came with main. Applied: the wording of the A02 row; a source test that also finds words in conditions, templates and fallbacks, and a raw key on an element; the browser test of a language that changes; the limits above; a key that is not in the package answers itself; more compound particles. Not applied: a change of the stored choice between the first drawing and the subscription is seen at the next change only (L7 may read again). No review after these edits.

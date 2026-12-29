@@ -39,11 +39,11 @@ export function formatMessage(
   );
 }
 
-/** `Translate` over a table of messages. */
+/** `Translate` over a table of messages; a key it has not, from a host without types, is its text. */
 export const translateWith =
   (messages: Messages): Translate =>
   (key: MessageKey, values?: Values) =>
-    formatMessage(messages[key], values);
+    formatMessage(Object.hasOwn(messages, key) ? messages[key] : key, values);
 
 /** The name of a tool or action: the message `<group>.<id>`, or `id` when there is none. */
 export function nameOf(
