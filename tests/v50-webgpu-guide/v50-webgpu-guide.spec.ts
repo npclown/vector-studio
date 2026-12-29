@@ -1,7 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
+import { clipboardText, test as clipboardTest } from '../support/clipboard-keeper.js';
 
 // V-50 contract (docs/plans/viz-v50-webgpu-guide-contract.md), A03 to A07: the studio's guide when
-// WebGPU is unavailable. Runs in playwright.v50-webgpu-guide.config.ts.
+// WebGPU is unavailable. The two tests that write the system clipboard put it back (V104-T1). Runs in playwright.v50-webgpu-guide.config.ts.
 
 const STUDIO = '/?test=1&layout=studio';
 const ERROR = 'WebGpuUnavailableError';
@@ -20,47 +21,45 @@ const address = (page: Page) => page.getByTestId('webgpu-guide-address');
 const copy = (page: Page) => page.getByTestId('webgpu-guide-copy');
 const selected = (page: Page) => page.evaluate(() => String(window.getSelection()));
 
-test('V50-A03: a missing adapter shows the steps and copies the address', async ({
-  page,
-  context,
-}, info) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-  await withoutAdapter(page);
-  await page.goto(STUDIO);
-  await expect(guide(page)).toContainText('Turn on graphics acceleration');
-  await expect(guide(page)).toHaveText(/capability\.adapter-unavailable: [^:]+$/);
-  await expect(page.getByTestId('studio-status')).not.toContainText(ERROR);
-  expect(await guide(page).boundingBox()).toEqual(
-    await page.getByTestId('studio-canvas').boundingBox(),
-  );
-  const expected =
-    info.project.name === 'edge'
-      ? 'edge://settings/system/manageSystem'
-      : 'chrome://settings/system';
-  await expect(address(page)).toHaveText(expected);
-  await copy(page).click();
-  await expect(copy(page)).toHaveText('Copied');
-  await expect(guide(page).getByRole('status')).toHaveText('Copied');
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(expected);
-  await expect(copy(page)).toHaveText('Copy address');
-  // Presses on the panel stay the browser's own.
-  await address(page).click();
-  expect((await selected(page)).trim()).toBe(expected);
-  const prevented = page.evaluate(
-    () =>
-      new Promise<boolean>((resolve) => {
-        window.addEventListener('contextmenu', (event) => resolve(event.defaultPrevented), {
-          once: true,
-        });
-      }),
-  );
-  await address(page).click({ button: 'right' });
-  expect(await prevented).toBe(false);
-  await expect(page.getByRole('menu')).toHaveCount(0);
-});
+clipboardTest(
+  'V50-A03: a missing adapter shows the steps and copies the address',
+  async ({ page }, info) => {
+    await withoutAdapter(page);
+    await page.goto(STUDIO);
+    await expect(guide(page)).toContainText('Turn on graphics acceleration');
+    await expect(guide(page)).toHaveText(/capability\.adapter-unavailable: [^:]+$/);
+    await expect(page.getByTestId('studio-status')).not.toContainText(ERROR);
+    expect(await guide(page).boundingBox()).toEqual(
+      await page.getByTestId('studio-canvas').boundingBox(),
+    );
+    const expected =
+      info.project.name === 'edge'
+        ? 'edge://settings/system/manageSystem'
+        : 'chrome://settings/system';
+    await expect(address(page)).toHaveText(expected);
+    await copy(page).click();
+    await expect(copy(page)).toHaveText('Copied');
+    await expect(guide(page).getByRole('status')).toHaveText('Copied');
+    expect(await clipboardText(page, expected)).toBe('same');
+    await expect(copy(page)).toHaveText('Copy address');
+    // Presses on the panel stay the browser's own.
+    await address(page).click();
+    expect((await selected(page)).trim()).toBe(expected);
+    const prevented = page.evaluate(
+      () =>
+        new Promise<boolean>((resolve) => {
+          window.addEventListener('contextmenu', (event) => resolve(event.defaultPrevented), {
+            once: true,
+          });
+        }),
+    );
+    await address(page).click({ button: 'right' });
+    expect(await prevented).toBe(false);
+    await expect(page.getByRole('menu')).toHaveCount(0);
+  },
+);
 
-test('V50-A04: a refused clipboard selects the address for Ctrl+C', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+clipboardTest('V50-A04: a refused clipboard selects the address for Ctrl+C', async ({ page }) => {
   await withoutAdapter(page);
   await page.addInitScript(() => {
     Clipboard.prototype.writeText = () => Promise.reject(new Error('refused'));
@@ -84,8 +83,13 @@ test('V50-A04: a refused clipboard selects the address for Ctrl+C', async ({ pag
   expect((await selected(page)).trim()).toBe(expected);
   await page.keyboard.press('ControlOrMeta+c');
   await expect
-    .poll(async () => (await page.evaluate(() => navigator.clipboard.readText())).trim())
-    .toBe(expected);
+    .poll(() =>
+      page.evaluate(
+        async (wanted) => (await navigator.clipboard.readText()).trim() === wanted,
+        expected,
+      ),
+    )
+    .toBe(true);
 });
 
 for (const [name, text, prepare] of [

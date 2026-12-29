@@ -1,5 +1,6 @@
 import { writeFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from '../support/clipboard-keeper.js';
 
 // M2-U6 (MVP M2 contract, section 6 and M2-Q4): a headed probe, not an acceptance test. It
 // focuses each candidate clipboard target in turn, presses Ctrl+C, Ctrl+X and Ctrl+V (Meta on
@@ -10,7 +11,8 @@ import { expect, test, type Page } from '@playwright/test';
 // read-only `<textarea>` sink of the fallback design, empty and with its text selected, and an
 // editable `<textarea>` control. Only the control is asserted, so a broken harness fails while
 // either answer for the canvas passes; the observations are the record (`probe.json` in the
-// test output, attached to the report, and one console line per target).
+// test output, attached to the report, and one console line per target). It writes the system
+// clipboard, which `clipboard-keeper` puts back (V104-T1).
 
 const ORIGIN = 'https://m2-clipboard-probe.test';
 /** A payload with the fragment's line feed, so a CR LF rewrite on the way back is visible. */
@@ -67,11 +69,9 @@ async function focus(page: Page, target: Target) {
 
 test('clipboard events on a focused canvas, the textarea sink and a control', async ({
   page,
-  context,
   browserName,
 }, testInfo) => {
   expect(browserName).toBe('chromium');
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: ORIGIN });
   await page.route(`${ORIGIN}/**`, (route) =>
     route.fulfill({ status: 200, contentType: 'text/html', body: PAGE }),
   );
