@@ -41,9 +41,9 @@ import {
   fillPaintOf,
   idsTaking,
   IMAGE_ADJUST_VALUES,
-  IMAGE_SCALE_MODE_LABELS,
   IMAGE_SCALE_MODES,
   imageModeCommand,
+  imageScaleModeNames,
   imageThumbnailBlob,
   isGradient,
   isImagePaint,
@@ -56,7 +56,11 @@ import {
   offersCrop,
   PANEL_MAX_STOPS,
   paintForKind,
+  paintInlineName,
   paintKind,
+  paintKindNames,
+  paintName,
+  paintSlug,
   parseDash,
   parseHex,
   parseNumber,
@@ -65,7 +69,6 @@ import {
   removeStop,
   solidFromHex,
   strokeOf,
-  STROKE_POSITION_NAMES,
   styleCommand,
   takesStrokeAlign,
   tileScaleCommand,
@@ -74,13 +77,11 @@ import {
   toRadians,
   withSpread,
   withStop,
-  LINE_CAP_NAMES,
-  LINE_JOIN_NAMES,
   GRADIENT_KINDS,
-  PAINT_KIND_NAMES,
-  SPREAD_NAMES,
   type Common,
+  type ImageOwner,
   type PaintKind,
+  type PaintOwner,
 } from './appearance-model.js';
 import type { ColourChange } from './colour-picker.js';
 import { ColorWell, Swatches, textEditButton } from './color-controls.js';
@@ -109,7 +110,6 @@ import {
   BLEND_GROUPS,
   blendCommand,
   blendCommon,
-  blendLabel,
   fillHolders,
   fillView,
   modelIndex,
@@ -120,12 +120,13 @@ import {
   percentText,
   removeFillCommand,
   replaceFillsCommand,
-  rowPrefix,
   setFillCommand,
   singleFillCommand,
 } from './fill-model.js';
 import { editsGradient, gradientEditTarget } from './gradient-model.js';
 import { Icon } from './icons.js';
+import { useMessages, useMessageTable } from './locale.js';
+import { optionNames } from './messages.js';
 import { PickerHost } from './picker-host.js';
 import { countRender } from './render-probe.js';
 import {
@@ -136,7 +137,6 @@ import {
   replaceStrokesCommand,
   setStrokeCommand,
   strokeHolders,
-  strokePrefix,
   strokeView,
 } from './stroke-model.js';
 import {
@@ -177,7 +177,7 @@ const UNBOUND = { display: 'contents' } as const;
  * or the stops, the linear angle and the spread of a gradient.
  */
 function PaintControls({
-  prefix,
+  owner,
   paints,
   kinds,
   command,
@@ -189,8 +189,7 @@ function PaintControls({
   editGradient,
   actions,
 }: {
-  /** 'Fill', 'Stroke', or a fill row's 'Fill 2' and so on (labels use it, test IDs its slug). */
-  prefix: string;
+  owner: PaintOwner;
   /** The paints of the nodes the controls write (V-32: a fill may be an image paint). */
   paints: readonly (FillPaint | null)[];
   kinds: readonly PaintKind[];
@@ -214,6 +213,9 @@ function PaintControls({
   /** V146-R4: the buttons after the style button. */
   actions?: ReactNode;
 }) {
+  const messages = useMessageTable();
+  const t = useMessages();
+  const name = paintName(owner, messages);
   const write = (paint: Paint | null) => run(command(paint));
   const kindValue = useMemo(() => {
     const values = new Set(paints.map(paintKind));
@@ -223,13 +225,13 @@ function PaintControls({
     const values = new Set(paints.map(read));
     return values.size === 1 ? [...values][0]! : null;
   };
-  const lower = prefix.toLowerCase().replaceAll(' ', '-');
+  const slug = paintSlug(owner);
   const lead = leadGradient(paints);
   const kind = kindValue;
   const hexValue = sameText((paint) => (isSolid(paint) ? colorHex(paint) : null));
   const solids = new Set(paints.map((paint) => (isSolid(paint) ? paint.a : null)));
   const sameAlpha = solids.size === 1 ? [...solids][0]! : null;
-  const bindingKey = prefix.startsWith('Fill') ? 'fill' : 'stroke';
+  const bindingKey = owner.kind === 'fill' ? 'fill' : 'stroke';
   // U2: a row bound to one style or variable shows it in place of the hex and alpha fields.
   const plain = useContext(PlainFields);
   const binding =
@@ -242,8 +244,8 @@ function PaintControls({
           binder={binder}
           nodes={nodes}
           bindingKey={bindingKey}
-          label={`${prefix} style`}
-          testId={lower}
+          label={t('paint.styleOf', { name })}
+          testId={slug}
           paint={
             paints.find((paint): paint is Paint => paint !== null && !isImagePaint(paint)) ?? null
           }
@@ -256,13 +258,13 @@ function PaintControls({
     <>
       <Row end>
         <Choice
-          label={`${prefix} type`}
-          caption="Type"
-          names={PAINT_KIND_NAMES}
+          label={t('paint.typeOf', { name })}
+          caption={t('field.type')}
+          names={paintKindNames(messages)}
           {...(lead === null ? {} : { width: GRADIENT_TYPE })}
           value={kind}
           options={kinds}
-          format={(option) => (option === 'image' ? 'Image' : option)}
+          format={(option) => t(`aside.${option}`)}
           onChange={(next) => {
             // An image needs a file: the chooser opens, and the choice writes the fill.
             if (next === 'image') {
@@ -278,8 +280,9 @@ function PaintControls({
       {kind === 'solid' && (
         <Row end>
           <ColorWell
-            label={`${prefix} colour picker`}
-            testId={`${lower}-colour-picker`}
+            label={t('paint.pickerOf', { name })}
+            name={t('paint.colourOf', { name })}
+            testId={`${slug}-colour-picker`}
             target={place}
             value={hexValue}
             alpha={sameAlpha}
@@ -294,8 +297,8 @@ function PaintControls({
           {!bound && (
             <>
               <TextField
-                label={`${prefix} colour`}
-                caption="Colour"
+                label={t('paint.colourOf', { name })}
+                caption={t('field.colour')}
                 width={NARROW_FIELD}
                 value={hexValue}
                 commit={(text) => {
@@ -307,7 +310,7 @@ function PaintControls({
                 }}
               />
               <AlphaField
-                label={`${prefix} alpha`}
+                label={t('paint.alphaOf', { name })}
                 value={sameAlpha}
                 commit={(alpha) => {
                   const color = changedColour({ alpha }, paints.find(isSolid));
@@ -321,8 +324,8 @@ function PaintControls({
       {/* V149-D5: beside a well the palette is in its picker. */}
       {(plain || kind !== 'solid') && !paints.some(isGradient) && (
         <Swatches
-          name={prefix}
-          testId={lower}
+          name={name}
+          testId={slug}
           current={kind === 'solid' ? hexValue : null}
           pick={(hex) => {
             const color = solidFromHex(hex, paints);
@@ -330,11 +333,12 @@ function PaintControls({
           }}
         />
       )}
-      {kind === 'image' && image !== undefined && <ImageControls paints={paints} image={image} />}
+      {kind === 'image' && image !== undefined && (
+        <ImageControls owner={owner} paints={paints} image={image} />
+      )}
       {lead !== null && kind === lead.kind && (
         <GradientControls
-          prefix={prefix}
-          lower={prefix.toLowerCase()}
+          owner={owner}
           lead={lead}
           paints={paints}
           command={command}
@@ -367,11 +371,12 @@ export function AlphaField({
   onLeaveTextEdit?: () => void;
 }) {
   const plain = useContext(PlainFields);
+  const t = useMessages();
   return (
     <TextField
       {...field}
       number={plain ? NUMBERS.alpha : NUMBERS.opacity}
-      caption="Alpha"
+      caption={t('field.alpha')}
       suffix="%"
       width={NARROW_FIELD}
       value={value === null ? null : plain ? numberText(value) : percentText(value)}
@@ -483,6 +488,9 @@ function Thumbnail({
   );
 }
 
+/** The top fill's image controls have names without "Fill". */
+const isFirstFill = (owner: ImageOwner) => owner.kind === 'fill' && owner.position === 0;
+
 /**
  * The image fill's controls (V32-H3): a thumbnail of the first selected image, "Choose image…",
  * the scale mode and, for Tile, the scale in percent (100 is the image's own size). For Fill
@@ -490,17 +498,20 @@ function Thumbnail({
  * (V134-P1), except in the aside.
  */
 export function ImageControls({
+  owner,
   paints,
   image,
-  prefix = 'Fill',
 }: {
+  owner: ImageOwner;
   paints: readonly (FillPaint | null)[];
   image: ImageSupport;
-  /** Starts the labels; its slug starts the test IDs. */
-  prefix?: string;
 }) {
   const plain = useContext(PlainFields);
-  const slug = prefix.toLowerCase().replaceAll(' ', '-');
+  const messages = useMessageTable();
+  const t = useMessages();
+  const name = paintName(owner, messages);
+  const slug = paintSlug(owner);
+  const modeNames = imageScaleModeNames(messages);
   const lead = leadImage(paints);
   const modes = new Set(paints.map((paint) => (isImagePaint(paint) ? paint.scaleMode : null)));
   const scales = new Set(paints.map((paint) => (isImagePaint(paint) ? paint.scale : null)));
@@ -514,29 +525,29 @@ export function ImageControls({
         {lead !== null && Object.hasOwn(image.images ?? {}, lead.image) && (
           <Thumbnail
             testId={`${slug}-image-thumbnail`}
-            alt={`${prefix} image`}
+            alt={t('image.of', { name })}
             src={src}
             adjust={lead.adjust}
           />
         )}
         <button type="button" data-testid={`${slug}-image-choose`} onClick={() => image.choose()}>
-          Choose image…
+          {t('image.choose')}
         </button>
       </Row>
       <Row end>
         <Choice
-          label={`${prefix} scale mode`}
-          caption="Scale mode"
+          label={t('image.scaleModeOf', { name })}
+          caption={t('image.scaleMode')}
           value={mode}
           options={IMAGE_SCALE_MODES}
-          format={(option) => IMAGE_SCALE_MODE_LABELS[option]}
+          format={(option) => modeNames[option]}
           onChange={(next) => void image.run(imageModeCommand(image.ids, next))}
         />
         {mode === 'tile' && (
           <TextField
-            label={prefix === 'Fill' ? 'Tile scale' : `${prefix} tile scale`}
+            label={isFirstFill(owner) ? t('image.tileScale') : t('image.tileScaleOf', { name })}
             number={NUMBERS.tileScale}
-            caption="Tile scale"
+            caption={t('image.tileScale')}
             suffix="%"
             value={scales.size === 1 ? tileScaleText([...scales][0]!) : null}
             commit={(text) => {
@@ -547,9 +558,9 @@ export function ImageControls({
         )}
         {mode === 'fill' && (
           <TextField
-            label={prefix === 'Fill' ? 'Image zoom' : `${prefix} image zoom`}
+            label={isFirstFill(owner) ? t('image.zoomName') : t('image.zoomOf', { name })}
             number={NUMBERS.imageZoom}
-            caption="Zoom"
+            caption={t('image.zoom')}
             suffix="%"
             value={zooms.size === 1 ? tileScaleText([...zooms][0]!) : null}
             commit={(text) => {
@@ -570,7 +581,7 @@ export function ImageControls({
                 aria-pressed={image.crop.active}
                 onClick={image.crop.toggle}
               >
-                {image.crop.active ? 'Done' : 'Crop image'}
+                {image.crop.active ? t('paint.done') : t('image.crop')}
               </button>
             )}
             {crops.some((crop) => crop !== undefined) && (
@@ -581,12 +592,12 @@ export function ImageControls({
                   void image.run({ type: 'setImagePaint', ids: [...image.ids], crop: null })
                 }
               >
-                Reset crop
+                {t('image.resetCrop')}
               </button>
             )}
           </Row>
         )}
-      {!plain && <AdjustControls paints={paints} image={image} prefix={prefix} />}
+      {!plain && <AdjustControls owner={owner} paints={paints} image={image} />}
     </>
   );
 }
@@ -596,28 +607,39 @@ export function ImageControls({
  * "Reset adjustments".
  */
 function AdjustControls({
+  owner,
   paints,
   image,
-  prefix,
 }: {
+  owner: ImageOwner;
   paints: readonly (FillPaint | null)[];
   image: ImageSupport;
-  prefix: string;
 }) {
-  const start = prefix === 'Fill' ? 'Image' : `${prefix} image`;
+  const t = useMessages();
+  const name = paintName(owner, useMessageTable());
+  const first = isFirstFill(owner);
   const adjusts = paints.map((paint) => (isImagePaint(paint) ? paint.adjust : undefined));
   return (
-    <div role="group" aria-label={`${start} adjustments`} style={{ marginTop: 8 }}>
-      <span aria-hidden="true">Adjust</span>
+    <div
+      role="group"
+      aria-label={first ? t('image.adjustments') : t('image.adjustmentsOf', { name })}
+      style={{ marginTop: 8 }}
+    >
+      <span aria-hidden="true">{t('image.adjust')}</span>
       <Row end>
         {IMAGE_ADJUST_VALUES.map((key) => {
           const values = new Set(adjusts.map((adjust) => adjust?.[key] ?? 0));
+          const value = t(`image.inline.${key}`);
           return (
             <TextField
               key={key}
-              label={`${start} ${key}`}
+              label={
+                first
+                  ? t('image.adjustValue', { value })
+                  : t('image.adjustValueOf', { name, value })
+              }
               number={NUMBERS.imageAdjust}
-              caption={key[0]!.toUpperCase() + key.slice(1)}
+              caption={t(`image.value.${key}`)}
               suffix="%"
               value={values.size === 1 ? adjustText([...values][0]!) : null}
               commit={(text) => {
@@ -631,13 +653,13 @@ function AdjustControls({
       <Row>
         <button
           type="button"
-          data-testid={`${prefix.toLowerCase().replaceAll(' ', '-')}-image-adjust-reset`}
+          data-testid={`${paintSlug(owner)}-image-adjust-reset`}
           disabled={adjusts.every((adjust) => adjust === undefined)}
           onClick={() =>
             void image.run({ type: 'setImagePaint', ids: [...image.ids], adjust: null })
           }
         >
-          Reset adjustments
+          {t('image.resetAdjustments')}
         </button>
       </Row>
     </div>
@@ -649,8 +671,7 @@ function AdjustControls({
  * gradients. For a text's runs (V85-U2) the fields belong to the text edit focus target, as `TextField`'s.
  */
 export function GradientControls({
-  prefix,
-  lower,
+  owner,
   lead,
   paints,
   command,
@@ -661,8 +682,7 @@ export function GradientControls({
   onLeaveTextEdit,
   edit,
 }: {
-  prefix: string;
-  lower: string;
+  owner: PaintOwner;
   lead: Gradient;
   paints: readonly (FillPaint | null)[];
   /** As those of the paint controls. */
@@ -677,6 +697,10 @@ export function GradientControls({
   edit?: GradientToggle | undefined;
 }) {
   const plain = useContext(PlainFields);
+  const messages = useMessageTable();
+  const t = useMessages();
+  const name = paintName(owner, messages);
+  const inline = paintInlineName(owner, messages);
   const write = (paint: Paint) => run(command(paint));
   // V91-U3: the stop a key has just removed. The focus moves before the browser sees it lost.
   const removed = useRef<number | null>(null);
@@ -720,9 +744,9 @@ export function GradientControls({
             <Row key={index} end>
               <TextField
                 {...field}
-                label={`${prefix} stop ${n} offset`}
+                label={t('paint.stopOffsetOf', { name, n })}
                 number={stopOffsetRule(lead.stops, index)}
-                caption={`Stop ${n}`}
+                caption={t('paint.stop', { n })}
                 width={STOP_OFFSET}
                 value={same((gradient) => numberText(gradient.stops[index]!.offset))}
                 commit={(text) => {
@@ -734,8 +758,9 @@ export function GradientControls({
               {/* V149-W2: the picker has the screen eyedropper, so the row stays on one line. */}
               {!plain && (
                 <ColorWell
-                  label={`${prefix} stop ${n} colour picker`}
-                  testId={`${lower.replaceAll(' ', '-')}-stop-${n}-colour-picker`}
+                  label={t('paint.stopPickerOf', { name, n })}
+                  name={t('paint.stopColourOf', { name, n })}
+                  testId={`${paintSlug(owner)}-stop-${n}-colour-picker`}
                   target={`${place} ${lead.stops.length}`}
                   value={same((gradient) => colorHex(gradient.stops[index]!.color))}
                   alpha={alphaOf(index)}
@@ -753,8 +778,8 @@ export function GradientControls({
               )}
               <TextField
                 {...field}
-                label={`${prefix} stop ${n} colour`}
-                caption="Colour"
+                label={t('paint.stopColourOf', { name, n })}
+                caption={t('field.colour')}
                 width={STOP_COLOUR}
                 value={same((gradient) => colorHex(gradient.stops[index]!.color))}
                 commit={(text) => {
@@ -765,7 +790,7 @@ export function GradientControls({
               />
               <AlphaField
                 {...field}
-                label={`${prefix} stop ${n} alpha`}
+                label={t('paint.stopAlphaOf', { name, n })}
                 value={alphaOf(index)}
                 commit={(a) => write(withStop(lead, index, { color: { ...stop.color, a } }))}
               />
@@ -775,7 +800,7 @@ export function GradientControls({
                 ref={(element) => {
                   removeButtons.current[index] = element;
                 }}
-                aria-label={`Remove ${lower} stop ${n}`}
+                aria-label={t('paint.removeStop', { name: inline, n })}
                 disabled={disabled || lead.stops.length <= 1}
                 onKeyDown={onKeyDown}
                 onClick={(event) => {
@@ -794,33 +819,33 @@ export function GradientControls({
           type="button"
           {...button}
           ref={addButton}
-          aria-label={`Add ${lower} stop`}
+          aria-label={t('paint.addStopTo', { name: inline })}
           disabled={disabled || lead.stops.length >= PANEL_MAX_STOPS}
           onKeyDown={onKeyDown}
           onClick={() => void write(addStop(lead))}
         >
-          add stop
+          {t('paint.addStop')}
         </button>
         {edit !== undefined && (
           <button
             type="button"
             {...button}
-            aria-label={`${edit.active ? 'Done' : 'Edit on canvas'}: ${lower}`}
+            aria-label={t(edit.active ? 'paint.doneOf' : 'paint.editOnCanvasOf', { name: inline })}
             aria-pressed={edit.active}
-            data-testid={`${lower.replaceAll(' ', '-')}-gradient-edit`}
+            data-testid={`${paintSlug(owner)}-gradient-edit`}
             disabled={disabled}
             onKeyDown={onKeyDown}
             onClick={edit.toggle}
           >
-            {edit.active ? 'Done' : 'Edit on canvas'}
+            {t(edit.active ? 'paint.done' : 'paint.editOnCanvas')}
           </button>
         )}
         {lead.kind === 'linear' && (
           <TextField
             {...field}
-            label={`${prefix} angle`}
+            label={t('paint.angleOf', { name })}
             number={NUMBERS.any}
-            caption="Angle"
+            caption={t('paint.angle')}
             width={NARROW_FIELD}
             value={same((gradient) =>
               gradient.kind === 'linear'
@@ -839,12 +864,13 @@ export function GradientControls({
           <Choice
             {...(onLeaveTextEdit === undefined ? {} : { onLeaveTextEdit })}
             disabled={disabled}
-            label={`${prefix} spread`}
-            caption="Spread"
-            names={SPREAD_NAMES}
+            label={t('paint.spreadOf', { name })}
+            caption={t('paint.spread')}
+            names={optionNames(messages, 'paint.spread', SPREADS)}
+            format={(option) => t(`aside.${option}`)}
             width={NARROW_FIELD}
             value={same((gradient) => gradient.spread) as Gradient['spread'] | null}
-            options={['pad', 'reflect', 'repeat'] as const}
+            options={SPREADS}
             onChange={(spread) => void write(withSpread(lead, spread))}
           />
         )}
@@ -886,7 +912,11 @@ function StrokeFields({
     return values.size === 1 ? [...values][0]! : null;
   };
   const plain = useContext(PlainFields);
-  const prefix = strokePrefix(position);
+  const messages = useMessageTable();
+  const t = useMessages();
+  const owner: PaintOwner = { kind: 'stroke', position };
+  const name = paintName(owner, messages);
+  const aside = (option: StrokeOption) => t(`aside.${option}`);
   const lead = strokes[0]!;
   const bound: BindingState =
     binder === undefined ? { state: 'none' } : bindingState(binder.tables, nodes, 'strokeWidth');
@@ -897,9 +927,9 @@ function StrokeFields({
   );
   const width = (
     <TextField
-      label={`${prefix} width`}
+      label={t('stroke.widthOf', { name })}
       number={NUMBERS.length}
-      caption="Width"
+      caption={t('stroke.width')}
       value={same((stroke) => numberText(stroke.width))}
       commit={(text) => {
         const width = parseNumber(text, 0);
@@ -913,46 +943,49 @@ function StrokeFields({
       binder={binder}
       nodes={nodes}
       bindingKey="strokeWidth"
-      label={`${prefix} width variable`}
+      label={t('stroke.widthVariableOf', { name })}
       testId="stroke-width"
       chip={plain}
     />
   );
   const side = placed.length > 0 && (
     <Choice
-      label={`${prefix} position`}
-      caption="Position"
-      names={STROKE_POSITION_NAMES}
+      label={t('stroke.positionOf', { name })}
+      caption={t('stroke.position')}
+      names={optionNames(messages, 'stroke.position', POSITIONS)}
+      format={aside}
       value={positions.size === 1 ? [...positions][0]! : null}
-      options={['center', 'inside', 'outside'] as const}
+      options={POSITIONS}
       onChange={(align) => patch({ align }, placed)}
     />
   );
   const ends = (
     <>
       <Choice
-        label={`${prefix} cap`}
-        caption="Cap"
-        names={LINE_CAP_NAMES}
+        label={t('stroke.capOf', { name })}
+        caption={t('stroke.cap')}
+        names={optionNames(messages, 'stroke.cap', CAPS)}
+        format={aside}
         value={same((stroke) => stroke.cap) as Stroke['cap'] | null}
-        options={['butt', 'round', 'square'] as const}
+        options={CAPS}
         onChange={(cap) => patch({ cap })}
       />
       <Choice
-        label={`${prefix} join`}
-        caption="Join"
-        names={LINE_JOIN_NAMES}
+        label={t('stroke.joinOf', { name })}
+        caption={t('stroke.join')}
+        names={optionNames(messages, 'stroke.join', JOINS)}
+        format={aside}
         value={same((stroke) => stroke.join) as Stroke['join'] | null}
-        options={['miter', 'round', 'bevel'] as const}
+        options={JOINS}
         onChange={(join) => patch({ join })}
       />
     </>
   );
   const miter = (
     <TextField
-      label={position === 0 ? 'Miter limit' : `${prefix} miter limit`}
+      label={position === 0 ? t('stroke.miterLimit') : t('stroke.miterLimitOf', { name })}
       number={NUMBERS.miterLimit}
-      caption="Miter limit"
+      caption={t('stroke.miterLimit')}
       width={NARROW_FIELD}
       value={same((stroke) => numberText(stroke.miterLimit))}
       commit={(text) => {
@@ -965,8 +998,8 @@ function StrokeFields({
   const dash = (
     <>
       <TextField
-        label={position === 0 ? 'Dash pattern' : `${prefix} dash pattern`}
-        caption="Dash pattern"
+        label={position === 0 ? t('stroke.dashPattern') : t('stroke.dashPatternOf', { name })}
+        caption={t('stroke.dashPattern')}
         width={NARROW_FIELD}
         value={same((stroke) => dashText(stroke.dash?.pattern ?? null))}
         commit={(text) => {
@@ -976,9 +1009,9 @@ function StrokeFields({
         }}
       />
       <TextField
-        label={position === 0 ? 'Dash phase' : `${prefix} dash phase`}
+        label={position === 0 ? t('stroke.dashPhase') : t('stroke.dashPhaseOf', { name })}
         number={NUMBERS.any}
-        caption="Dash phase"
+        caption={t('stroke.dashPhase')}
         width={NARROW_FIELD}
         value={same((stroke) => (stroke.dash === null ? '' : numberText(stroke.dash.phase)))}
         disabled={lead.dash === null}
@@ -993,7 +1026,7 @@ function StrokeFields({
   return (
     <>
       <PaintControls
-        prefix={prefix}
+        owner={owner}
         paints={strokes.map((stroke) => stroke.color)}
         kinds={['solid', ...GRADIENT_KINDS]}
         command={(paint) => (paint === null ? null : command({ color: paint }))}
@@ -1037,6 +1070,12 @@ function StrokeFields({
   );
 }
 
+const SPREADS = ['pad', 'reflect', 'repeat'] as const;
+const POSITIONS = ['center', 'inside', 'outside'] as const;
+const CAPS = ['butt', 'round', 'square'] as const;
+const JOINS = ['miter', 'round', 'bevel'] as const;
+type StrokeOption = (typeof POSITIONS | typeof CAPS | typeof JOINS)[number];
+
 /** One of several strokes (V86-U1): its order buttons, then its fields. */
 function StrokeRow({
   nodes,
@@ -1054,15 +1093,22 @@ function StrokeRow({
   toggles: GradientToggles;
 }) {
   const index = modelIndex(strokes.length, position);
-  const lower = strokePrefix(position).toLowerCase();
+  const messages = useMessageTable();
+  const t = useMessages();
+  const owner: PaintOwner = { kind: 'stroke', position };
+  const name = paintInlineName(owner, messages);
   return (
-    <div role="group" aria-label={`Stroke ${position + 1}`} data-testid={`stroke-row-${position}`}>
+    <div
+      role="group"
+      aria-label={t('paint.name.strokeN', { n: position + 1 })}
+      data-testid={`stroke-row-${position}`}
+    >
       <Row end>
-        <span>{strokePrefix(position)}</span>
+        <span>{paintName(owner, messages)}</span>
         <ButtonGroup>
           <button
             type="button"
-            aria-label={`Move ${lower} up`}
+            aria-label={t('paint.moveUp', { name })}
             data-testid={`stroke-${position}-up`}
             disabled={position === 0}
             onClick={() => void run(moveStrokeCommand(nodes, strokes.length, position, 'up'))}
@@ -1071,7 +1117,7 @@ function StrokeRow({
           </button>
           <button
             type="button"
-            aria-label={`Move ${lower} down`}
+            aria-label={t('paint.moveDown', { name })}
             data-testid={`stroke-${position}-down`}
             disabled={position === strokes.length - 1}
             onClick={() => void run(moveStrokeCommand(nodes, strokes.length, position, 'down'))}
@@ -1080,7 +1126,7 @@ function StrokeRow({
           </button>
           <button
             type="button"
-            aria-label={`Remove ${lower}`}
+            aria-label={t('paint.remove', { name })}
             data-testid={`stroke-${position}-remove`}
             onClick={() => void run(removeStrokeCommand(nodes, index))}
           >
@@ -1120,6 +1166,7 @@ function StrokeSection({
   binder: Binder;
   toggles: GradientToggles;
 }) {
+  const t = useMessages();
   const holders = strokeHolders(nodes);
   const view = strokeView(holders);
   const full = view.state === 'list' && view.strokes.length >= PANEL_MAX_STROKES;
@@ -1133,27 +1180,25 @@ function StrokeSection({
   const Heading = useContext(PlainFields) ? Row : HeadingLine;
   return (
     <fieldset>
-      <legend>Stroke</legend>
+      <legend>{t('paint.name.stroke')}</legend>
       <Heading>
         {view.state === 'single' && (
           <label>
             <input
               ref={box}
               type="checkbox"
-              aria-label="Stroke"
+              aria-label={t('paint.name.stroke')}
               checked={on === true}
               onChange={() => void commit({ stroke: on === true ? null : {} })}
             />{' '}
-            stroke
+            {t('paint.inline.stroke')}
           </label>
         )}
         <button
           type="button"
-          aria-label="Add stroke"
-          title={mixed ? 'Replace the strokes by one stroke' : 'Add a stroke'}
-          aria-description={
-            mixed ? "Replaces every selected layer's strokes by one stroke" : undefined
-          }
+          aria-label={t('stroke.add')}
+          title={t(mixed ? 'stroke.replaceTitle' : 'stroke.addTitle')}
+          aria-description={mixed ? t('stroke.replaceDescription') : undefined}
           data-testid="stroke-add"
           disabled={full}
           onClick={() =>
@@ -1165,7 +1210,7 @@ function StrokeSection({
       </Heading>
       {view.state === 'mixed' ? (
         <p data-testid="stroke-mixed" style={{ margin: '4px 0' }}>
-          Mixed <small>(+ replaces the strokes by one stroke)</small>
+          {t('field.mixedTitle')} <small>{t('stroke.replaceNote')}</small>
         </p>
       ) : view.state === 'list' ? (
         view.strokes.map((_, position) => (
@@ -1224,8 +1269,13 @@ function BlendSelect({
   onChange: (mode: ContainerBlendMode) => void;
 }) {
   const plain = useContext(PlainFields);
+  const t = useMessages();
   return (
-    <Captioned caption="Blend mode" beside={beside} {...(width === undefined ? {} : { width })}>
+    <Captioned
+      caption={t('field.blendMode')}
+      beside={beside}
+      {...(width === undefined ? {} : { width })}
+    >
       <select
         style={plain ? undefined : { width: '100%', minWidth: 0 }}
         aria-label={label}
@@ -1236,20 +1286,20 @@ function BlendSelect({
       >
         {value === null && (
           <option value="" disabled>
-            mixed
+            {t('field.mixed')}
           </option>
         )}
-        {passThrough && <option value="passThrough">{blendLabel('passThrough')}</option>}
+        {passThrough && <option value="passThrough">{t('blend.passThrough')}</option>}
         {BLEND_GROUPS.map((group) =>
-          group.label === 'Normal' ? (
-            <option key={group.label} value="normal">
-              {blendLabel('normal')}
+          group.id === 'normal' ? (
+            <option key={group.id} value="normal">
+              {t('blend.normal')}
             </option>
           ) : (
-            <optgroup key={group.label} label={group.label}>
+            <optgroup key={group.id} label={t(`blend.group.${group.id}`)}>
               {group.modes.map((mode) => (
                 <option key={mode} value={mode}>
-                  {blendLabel(mode)}
+                  {t(`blend.${mode}`)}
                 </option>
               ))}
             </optgroup>
@@ -1285,15 +1335,18 @@ function FillRow({
   const plain = useContext(PlainFields);
   const index = modelIndex(fills.length, position);
   const fill = fills[index]!;
-  const prefix = rowPrefix(position);
-  const lower = prefix.toLowerCase();
+  const messages = useMessageTable();
+  const t = useMessages();
+  const owner: PaintOwner = { kind: 'fill', position };
+  const label = paintName(owner, messages);
+  const name = paintInlineName(owner, messages);
   const actions = (
     <ButtonGroup>
       {(plain || fills.length > 1) && (
         <>
           <button
             type="button"
-            aria-label={`Move ${lower} up`}
+            aria-label={t('paint.moveUp', { name })}
             data-testid={`fill-${position}-up`}
             disabled={position === 0}
             onClick={() => void run(moveFillCommand(nodes, fills.length, position, 'up'))}
@@ -1302,7 +1355,7 @@ function FillRow({
           </button>
           <button
             type="button"
-            aria-label={`Move ${lower} down`}
+            aria-label={t('paint.moveDown', { name })}
             data-testid={`fill-${position}-down`}
             disabled={position === fills.length - 1}
             onClick={() => void run(moveFillCommand(nodes, fills.length, position, 'down'))}
@@ -1313,7 +1366,7 @@ function FillRow({
       )}
       <button
         type="button"
-        aria-label={`Remove ${lower}`}
+        aria-label={t('paint.remove', { name })}
         data-testid={`fill-${position}-remove`}
         onClick={() => void run(removeFillCommand(nodes, index))}
       >
@@ -1322,22 +1375,26 @@ function FillRow({
     </ButtonGroup>
   );
   return (
-    <div role="group" aria-label={`Fill ${position + 1}`} data-testid={`fill-row-${position}`}>
+    <div
+      role="group"
+      aria-label={t('paint.name.fillN', { n: position + 1 })}
+      data-testid={`fill-row-${position}`}
+    >
       <Row end>
         <label>
           <input
             type="checkbox"
-            aria-label={`${prefix} visible`}
+            aria-label={t('paint.visibleOf', { name: label })}
             data-testid={`fill-${position}-visible`}
             checked={fill.visible}
             onChange={() => void run(setFillCommand(nodes, index, { visible: !fill.visible }))}
           />{' '}
-          visible
+          {t('field.visible')}
         </label>
         <TextField
-          label={`${prefix} opacity`}
+          label={t('paint.opacityOf', { name: label })}
           number={NUMBERS.opacity}
-          caption="Opacity"
+          caption={t('field.opacity')}
           suffix="%"
           width={NARROW_FIELD}
           value={percentText(fill.opacity)}
@@ -1348,7 +1405,7 @@ function FillRow({
         />
         {plain && <span>%</span>}
         <BlendSelect
-          label={`${prefix} blend mode`}
+          label={t('paint.blendModeOf', { name: label })}
           testId={`fill-${position}-blend`}
           value={fill.blendMode}
           passThrough={false}
@@ -1359,7 +1416,7 @@ function FillRow({
         {plain && actions}
       </Row>
       <PaintControls
-        prefix={prefix}
+        owner={owner}
         paints={[fill.paint]}
         kinds={
           image !== undefined || isImagePaint(fill.paint)
@@ -1382,6 +1439,8 @@ function FillRow({
   );
 }
 
+const TOP_FILL: PaintOwner = { kind: 'fill', position: 0 };
+
 /**
  * The Fill section (V35-C2): the fills top first, with `+` to add and a row each; "Mixed" when
  * the selected nodes' fills differ, where `+` replaces every selected node's fills by one fill.
@@ -1401,21 +1460,20 @@ function FillSection({
   image: ImageSupport;
   toggles: GradientToggles;
 }) {
+  const t = useMessages();
   const holders = fillHolders(nodes);
   const view = fillView(holders);
   const full = view.state === 'list' && view.fills.length >= PANEL_MAX_FILLS;
   const Heading = useContext(PlainFields) ? Row : HeadingLine;
   return (
     <fieldset>
-      <legend>Fill</legend>
+      <legend>{t('paint.name.fill')}</legend>
       <Heading>
         <button
           type="button"
-          aria-label="Add fill"
-          title={view.state === 'mixed' ? 'Replace the fills by one fill' : 'Add a fill'}
-          aria-description={
-            view.state === 'mixed' ? "Replaces every selected node's fills by one fill" : undefined
-          }
+          aria-label={t('fill.add')}
+          title={t(view.state === 'mixed' ? 'fill.replaceTitle' : 'fill.addTitle')}
+          aria-description={view.state === 'mixed' ? t('fill.replaceDescription') : undefined}
           data-testid="fill-add"
           disabled={full}
           onClick={() =>
@@ -1429,11 +1487,11 @@ function FillSection({
       </Heading>
       {view.state === 'mixed' ? (
         <p data-testid="fill-mixed" style={{ margin: '4px 0' }}>
-          Mixed <small>(+ replaces the fills by one fill)</small>
+          {t('field.mixedTitle')} <small>{t('fill.replaceNote')}</small>
         </p>
       ) : view.state === 'single' ? (
         <PaintControls
-          prefix="Fill"
+          owner={TOP_FILL}
           paints={holders.map((node) => node.fills.at(-1)?.paint ?? null)}
           kinds={['none', 'solid', ...GRADIENT_KINDS, 'image']}
           command={(paint) => singleFillCommand(holders, paint)}
@@ -1445,7 +1503,7 @@ function FillSection({
         />
       ) : view.fills.length === 0 ? (
         <PaintControls
-          prefix="Fill"
+          owner={TOP_FILL}
           paints={[null]}
           kinds={['none', 'solid', ...GRADIENT_KINDS, 'image']}
           command={(fill) =>
@@ -1498,6 +1556,7 @@ function OpacitySlider({
   nodes: readonly NodeV8[];
 }) {
   const plain = useContext(PlainFields);
+  const t = useMessages();
   const slider = useRef<HTMLInputElement>(null);
   const mixed = value.state === 'mixed';
   const shown = value.state === 'one' ? value.value : 1;
@@ -1521,9 +1580,9 @@ function OpacitySlider({
     <Row beside>
       {!plain && (
         <TextField
-          label="Opacity value"
+          label={t('opacity.value')}
           number={NUMBERS.opacity}
-          caption="Opacity"
+          caption={t('field.opacity')}
           suffix="%"
           beside
           width={OPACITY_FIELD}
@@ -1537,8 +1596,10 @@ function OpacitySlider({
       <input
         ref={slider}
         type="range"
-        aria-label="Opacity"
-        aria-valuetext={mixed ? 'mixed' : plain ? numberText(shown) : `${percentText(shown)}%`}
+        aria-label={t('field.opacity')}
+        aria-valuetext={
+          mixed ? t('field.mixed') : plain ? numberText(shown) : `${percentText(shown)}%`
+        }
         data-mixed={mixed ? 'true' : undefined}
         min={0}
         max={1}
@@ -1546,13 +1607,17 @@ function OpacitySlider({
         defaultValue={shown}
         style={plain ? undefined : { flex: '1 1 48px', minWidth: 0 }}
       />
-      {plain && <output aria-label="Opacity value">{mixed ? 'mixed' : numberText(shown)}</output>}
+      {plain && (
+        <output aria-label={t('opacity.value')}>
+          {mixed ? t('field.mixed') : numberText(shown)}
+        </output>
+      )}
       <ButtonGroup>
         <RowBinding
           binder={binder}
           nodes={nodes}
           bindingKey="opacity"
-          label="Opacity variable"
+          label={t('opacity.variable')}
           testId="opacity"
         />
       </ButtonGroup>
@@ -1560,9 +1625,9 @@ function OpacitySlider({
   );
 }
 
-const CORNERS = ['top left', 'top right', 'bottom right', 'bottom left'] as const;
+const CORNERS = ['top-left', 'top-right', 'bottom-right', 'bottom-left'] as const;
 /** V146-R2: the corners as they stand in the panel, two to a line. */
-const CORNER_LINES = ['top left', 'top right', 'bottom left', 'bottom right'] as const;
+const CORNER_LINES = ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as const;
 
 /**
  * V146-R2: the four radii with a corner mark each. The variable button stands on the heading's line,
@@ -1579,6 +1644,7 @@ function RadiiControls({
   binder: Binder;
 }) {
   const plain = useContext(PlainFields);
+  const t = useMessages();
   const [linked, setLinked] = useState(true);
   const takers = nodes.filter((node) => radiiOf(node) !== null);
   const radii = takers.map((node) => radiiOf(node)!);
@@ -1600,11 +1666,11 @@ function RadiiControls({
   const link = (
     <button
       type="button"
-      aria-label="Link corner radii"
+      aria-label={t('radii.linkName')}
       aria-pressed={linked}
       onClick={() => setLinked((value) => !value)}
     >
-      link
+      {t('radii.link')}
     </button>
   );
   const field = (corner: (typeof CORNERS)[number], inputStyle?: CSSProperties) => {
@@ -1613,7 +1679,7 @@ function RadiiControls({
     return (
       <TextField
         key={corner}
-        label={`Corner radius ${corner}`}
+        label={t(`radii.radius.${corner}`)}
         number={NUMBERS.length}
         {...(inputStyle === undefined ? {} : { inputStyle })}
         value={values.size === 1 ? numberText([...values][0]!) : null}
@@ -1630,13 +1696,13 @@ function RadiiControls({
       binder={binder}
       nodes={takers}
       bindingKey="cornerRadius"
-      label="Corner radius variable"
+      label={t('radii.variable')}
       testId="corner-radius"
     />
   );
   if (plain) {
     return (
-      <Section legend="Corner radii">
+      <Section legend={t('radii.title')}>
         <Row>
           {link}
           {CORNERS.map((corner) => field(corner))}
@@ -1656,16 +1722,16 @@ function RadiiControls({
     </span>
   );
   return (
-    <Section legend="Corner radii">
+    <Section legend={t('radii.title')}>
       <HeadingLine>
         {link}
         {!below && binding}
       </HeadingLine>
       <div data-testid="corner-grid" style={GRID_STYLE}>
         {CORNER_LINES.map((corner) => (
-          <label key={corner} style={GRID_CELL} title={corner[0]!.toUpperCase() + corner.slice(1)}>
+          <label key={corner} style={GRID_CELL} title={t(`radii.corner.${corner}`)}>
             <span aria-hidden="true" style={{ opacity: 0.6, flex: 'none' }}>
-              <Icon name={`corner-${corner.replace(' ', '-')}`} size={12} />
+              <Icon name={`corner-${corner}`} size={12} />
             </span>
             {field(corner, GRID_INPUT)}
           </label>
@@ -1716,15 +1782,19 @@ export const AppearanceError = ({ text }: { text: string }) => (
 );
 
 /** The "Appearance" landmark as a section of the right column (M8-R1). */
-export const AppearanceLandmark = ({ children }: { children: ReactNode }) => (
-  <aside aria-label="Appearance" data-testid="appearance-panel" style={SECTION_STYLE}>
-    {children}
-  </aside>
-);
+export function AppearanceLandmark({ children }: { children: ReactNode }) {
+  const t = useMessages();
+  return (
+    <aside aria-label={t('panel.appearance')} data-testid="appearance-panel" style={SECTION_STYLE}>
+      {children}
+    </aside>
+  );
+}
 
 /** The appearance of the selection for `AppearancePanel` and, part by part, `PropertyPanel`. */
 export function useAppearance(layout: 'aside' | 'section'): Appearance {
   countRender(layout === 'aside' ? 'aside' : 'appearance');
+  const t = useMessages();
   const editor = useEditor();
   const execute = usePanelCommands();
   const selection = useEditorSelector((snapshot) => snapshot.selection);
@@ -1840,7 +1910,7 @@ export function useAppearance(layout: 'aside' | 'section'): Appearance {
           <Row beside>
             <BlendSelect
               beside
-              label="Blend mode"
+              label={t('field.blendMode')}
               testId="layer-blend"
               value={blend.state === 'one' ? blend.value : null}
               passThrough={offersPassThrough(nodes)}
@@ -1878,20 +1948,21 @@ export function AppearancePanel({ layout = 'aside' }: AppearancePanelProps) {
 /** The panel within its `PickerHost`, through which its commands go (V-150). */
 function AppearanceAside({ layout }: { layout: 'aside' | 'section' }) {
   const { owner, empty, parts, error } = useAppearance(layout);
+  const t = useMessages();
   return (
     <FieldOwner value={owner}>
       <aside
-        aria-label="Appearance"
+        aria-label={t('panel.appearance')}
         data-testid="appearance-panel"
         style={layout === 'aside' ? ASIDE_STYLE : SECTION_STYLE}
       >
         {empty ? (
-          <p>no selection</p>
+          <p>{t('panel.noSelection')}</p>
         ) : (
           <>
             {parts.fill}
             {parts.stroke}
-            <Section legend="Layer">{parts.layer}</Section>
+            <Section legend={t('panel.layer')}>{parts.layer}</Section>
             {parts.radii}
           </>
         )}

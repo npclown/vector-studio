@@ -1201,6 +1201,7 @@ function TextSection({
           )}
           <ColorWell
             label="Text colour picker"
+            name="Text colour"
             testId="text-colour-picker"
             target={runIdentity}
             value={colorValue}
@@ -1225,8 +1226,7 @@ function TextSection({
       )}
       {lead !== null && paintType === lead.kind && !colorBound && (
         <GradientControls
-          prefix="Text"
-          lower="text"
+          owner={{ kind: 'text' }}
           lead={lead}
           paints={paints}
           identity={runIdentity}
@@ -2147,6 +2147,7 @@ function LayerControlsSection({
               />
               <ColorWell
                 label="Layer fill colour picker"
+                name="Layer fill colour"
                 testId="layer-fill-picker"
                 value={fill === null || fill === '' ? null : fill}
                 command={fillCommand}
@@ -2157,7 +2158,7 @@ function LayerControlsSection({
           {singleFill &&
             (isImagePaint(fillShown) ? (
               <>
-                <ImageControls paints={[fillShown]} image={image} prefix="Layer fill" />
+                <ImageControls owner={{ kind: 'layerFill' }} paints={[fillShown]} image={image} />
                 <Row>
                   <button
                     type="button"
@@ -2195,6 +2196,7 @@ function LayerControlsSection({
               />
               <ColorWell
                 label="Layer stroke colour picker"
+                name="Layer stroke colour"
                 testId="layer-stroke-picker"
                 value={strokeText === '' ? null : strokeText}
                 command={strokeCommand}

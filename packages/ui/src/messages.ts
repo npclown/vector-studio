@@ -54,3 +54,14 @@ export function nameOf(
   const key = `${group}.${id}`;
   return Object.hasOwn(messages, key) ? messages[key as MessageKey] : id;
 }
+
+/** The messages `<group>.<id>` of `ids`, as the names of a menu's options. */
+export const optionNames = <G extends string, I extends string>(
+  messages: NoInfer<Readonly<Record<`${G}.${I}`, string>>>,
+  group: G,
+  ids: readonly I[],
+): Readonly<Record<I, string>> =>
+  Object.fromEntries(ids.map((id) => [id, messages[`${group}.${id}` as const]])) as Record<
+    I,
+    string
+  >;

@@ -22,6 +22,7 @@ import {
 } from '@vector-studio/react';
 import { colorHex, isGradient, numberText } from './appearance-model.js';
 import { DEFAULT_EFFECTS, effectLabel } from './effects-model.js';
+import { EN_MESSAGES, formatMessage, type Messages } from './messages.js';
 import { newLayoutGrid, type GridList } from './layout-grid-model.js';
 import { modeOf } from './mode-model.js';
 import { TEXT_WEIGHT_NAMES } from './property-model.js';
@@ -47,7 +48,10 @@ export type BindingLabel = Readonly<{
   name: string;
   /** A CSS background for a paint target, or null for a number. */
   swatch: string | null;
-  /** The resolved value as text: `#rrggbb`, `Gradient`, a number, `"words"`, `True`, or '' for a text, effect or grid style. */
+  /**
+   * The resolved value as text: a number, `"words"`, `True`, or '' for a text, effect or grid style.
+   * With a swatch it is not shown: `#rrggbb`, or `Gradient` in every language.
+   */
   value: string;
   /** What such a style sets, after its name in the menu (V81-U1, V88-U1): `Inter 16`. */
   detail?: string;
@@ -157,9 +161,12 @@ function styleLabel(style: ColorStyle): BindingLabel {
 const MAX_SHOWN_WORDS = 24;
 
 /** A variable's value that is no colour, as text: a string in quotes, cut when it is long. */
-export function plainText(value: number | string | boolean): string {
+export function plainText(
+  value: number | string | boolean,
+  messages: Messages = EN_MESSAGES,
+): string {
   if (typeof value === 'number') return numberText(value);
-  if (typeof value === 'boolean') return value ? 'True' : 'False';
+  if (typeof value === 'boolean') return messages[value ? 'variables.true' : 'variables.false'];
   const letters = Array.from(value);
   const cut = letters.length > MAX_SHOWN_WORDS;
   return `"${cut ? `${letters.slice(0, MAX_SHOWN_WORDS).join('')}…` : value}"`;
@@ -169,12 +176,13 @@ export function plainText(value: number | string | boolean): string {
 function variableLabel(
   tables: StyleTables,
   variable: Variable,
+  messages: Messages,
   mode = tables.mode ?? tables.variables?.mode,
 ): BindingLabel {
   const value = mode === undefined ? undefined : resolvedVariableValue(tables, variable.id, mode);
   if (value === undefined) return { name: variable.name, swatch: null, value: '' };
   if (typeof value !== 'object') {
-    return { name: variable.name, swatch: null, value: plainText(value) };
+    return { name: variable.name, swatch: null, value: plainText(value, messages) };
   }
   return { name: variable.name, swatch: paintCss(value), value: colorHex(value) };
 }
@@ -183,57 +191,68 @@ function variableLabel(
  * A typography in a few words (V81-U2): the family and size, then the weight unless it is
  * regular, and `Italic`: `Inter 16 Bold Italic`.
  */
-export function typographyText(style: Typography): string {
+export function typographyText(style: Typography, messages: Messages = EN_MESSAGES): string {
   const weight = style.weight ?? 400;
   return [
     style.family,
     numberText(style.size),
     ...(weight === 400 ? [] : [TEXT_WEIGHT_NAMES[weight].replace(/ \d+$/u, '')]),
-    ...(style.italic === true ? ['Italic'] : []),
+    ...(style.italic === true ? [messages['text.italic']] : []),
   ].join(' ');
 }
 
-function textStyleLabel(style: NamedTextStyle): BindingLabel {
-  return { name: style.name, swatch: null, value: '', detail: typographyText(style) };
+function textStyleLabel(style: NamedTextStyle, messages: Messages): BindingLabel {
+  return { name: style.name, swatch: null, value: '', detail: typographyText(style, messages) };
 }
 
 /** An effect list in a few words (V88-U1): `Drop shadow, Layer blur`. */
-export const effectsText = (effects: readonly Effect[]): string =>
-  effects.map((effect) => effectLabel(effect.kind)).join(', ');
+export const effectsText = (effects: readonly Effect[], messages: Messages = EN_MESSAGES): string =>
+  effects.map((effect) => effectLabel(effect.kind, messages)).join(', ');
 
-function effectStyleLabel(style: EffectStyle): BindingLabel {
-  return { name: style.name, swatch: null, value: '', detail: effectsText(style.effects) };
+function effectStyleLabel(style: EffectStyle, messages: Messages): BindingLabel {
+  return {
+    name: style.name,
+    swatch: null,
+    value: '',
+    detail: effectsText(style.effects, messages),
+  };
 }
 
 /** A list of layout grids in a few words (V138-C-U1): `Grid 10, 5 columns`. */
-export const gridsText = (grids: readonly LayoutGrid[]): string =>
+export const gridsText = (grids: readonly LayoutGrid[], messages: Messages = EN_MESSAGES): string =>
   grids
     .map((grid) => {
-      if (grid.type === 'grid') return `Grid ${numberText(grid.size)}`;
-      const band = grid.type === 'columns' ? 'column' : 'row';
-      return `${numberText(grid.count)} ${band}${grid.count === 1 ? '' : 's'}`;
+      if (grid.type === 'grid') {
+        return formatMessage(messages['grids.grid'], { size: numberText(grid.size) });
+      }
+      const key = `grids.${grid.type}.${grid.count === 1 ? 'one' : 'other'}` as const;
+      return formatMessage(messages[key], { count: numberText(grid.count) });
     })
     .join(', ');
 
-function gridStyleLabel(style: GridStyle): BindingLabel {
-  return { name: style.name, swatch: null, value: '', detail: gridsText(style.grids) };
+function gridStyleLabel(style: GridStyle, messages: Messages): BindingLabel {
+  return { name: style.name, swatch: null, value: '', detail: gridsText(style.grids, messages) };
 }
 
 /** The label of what `ref` names, or null when it names nothing. */
-export function bindingLabel(tables: StyleTables, ref: BindingRef): BindingLabel | null {
+export function bindingLabel(
+  tables: StyleTables,
+  ref: BindingRef,
+  messages: Messages = EN_MESSAGES,
+): BindingLabel | null {
   if ('style' in ref) {
     const style = tables.colorStyles?.find((entry) => entry.id === ref.style);
     if (style !== undefined) return styleLabel(style);
     // IDs are unique across the tables (V81-S1).
     const text = tables.textStyles?.find((entry) => entry.id === ref.style);
-    if (text !== undefined) return textStyleLabel(text);
+    if (text !== undefined) return textStyleLabel(text, messages);
     const effect = tables.effectStyles?.find((entry) => entry.id === ref.style);
-    if (effect !== undefined) return effectStyleLabel(effect);
+    if (effect !== undefined) return effectStyleLabel(effect, messages);
     const grid = tables.gridStyles?.find((entry) => entry.id === ref.style);
-    return grid === undefined ? null : gridStyleLabel(grid);
+    return grid === undefined ? null : gridStyleLabel(grid, messages);
   }
   const variable = tables.variables?.items.find((entry) => entry.id === ref.variable);
-  return variable === undefined ? null : variableLabel(tables, variable);
+  return variable === undefined ? null : variableLabel(tables, variable, messages);
 }
 
 const sameRef = (a: BindingRef, b: BindingRef) =>
@@ -247,6 +266,7 @@ export function bindingState(
   tables: StyleTables,
   nodes: readonly NodeV8[],
   key: BindingKey,
+  messages: Messages = EN_MESSAGES,
 ): BindingState {
   const refs = nodes.map((node) => node.bindings?.[key] ?? null);
   if (refs.every((ref) => ref === null)) return { state: 'none' };
@@ -254,12 +274,16 @@ export function bindingState(
   if (first === null || refs.some((ref) => ref === null || !sameRef(ref, first))) {
     return { state: 'mixed' };
   }
-  return refState(tables, first);
+  return refState(tables, first, messages);
 }
 
 /** The state of a row whose every place is bound to `ref`. */
-export function refState(tables: StyleTables, ref: BindingRef): BindingState {
-  const label = bindingLabel(tables, ref);
+export function refState(
+  tables: StyleTables,
+  ref: BindingRef,
+  messages: Messages = EN_MESSAGES,
+): BindingState {
+  const label = bindingLabel(tables, ref, messages);
   return label === null ? { state: 'mixed' } : { state: 'one', ref, label };
 }
 
@@ -275,38 +299,48 @@ export function paintOptions(tables: StyleTables): BindOption[] {
   }));
   const variables = (tables.variables?.items ?? [])
     .filter((variable) => variable.type === 'color')
+    // A colour's label has no word.
     .map((variable) => ({
       ref: { variable: variable.id },
       kind: 'variable' as const,
-      label: variableLabel(tables, variable),
+      label: variableLabel(tables, variable, EN_MESSAGES),
     }));
   return [...styles, ...variables];
 }
 
 /** The text style menu's choices (V81-U1), in table order. */
-export function textStyleOptions(tables: StyleTables): BindOption[] {
+export function textStyleOptions(
+  tables: StyleTables,
+  messages: Messages = EN_MESSAGES,
+): BindOption[] {
   return (tables.textStyles ?? []).map((style) => ({
     ref: { style: style.id },
     kind: 'style' as const,
-    label: textStyleLabel(style),
+    label: textStyleLabel(style, messages),
   }));
 }
 
 /** The effect style menu's choices (V88-U1), in table order. */
-export function effectStyleOptions(tables: StyleTables): BindOption[] {
+export function effectStyleOptions(
+  tables: StyleTables,
+  messages: Messages = EN_MESSAGES,
+): BindOption[] {
   return (tables.effectStyles ?? []).map((style) => ({
     ref: { style: style.id },
     kind: 'style' as const,
-    label: effectStyleLabel(style),
+    label: effectStyleLabel(style, messages),
   }));
 }
 
 /** The grid style menu's choices (V138-C-U1), in table order. */
-export function gridStyleOptions(tables: StyleTables): BindOption[] {
+export function gridStyleOptions(
+  tables: StyleTables,
+  messages: Messages = EN_MESSAGES,
+): BindOption[] {
   return (tables.gridStyles ?? []).map((style) => ({
     ref: { style: style.id },
     kind: 'style' as const,
-    label: gridStyleLabel(style),
+    label: gridStyleLabel(style, messages),
   }));
 }
 
@@ -319,6 +353,7 @@ export function variableOptions(
   tables: StyleTables,
   key: BindingKey,
   nodes: readonly NodeV8[] = [],
+  messages: Messages = EN_MESSAGES,
 ): BindOption[] {
   const [min, max] = bindingRangeOf(key);
   const type = key === 'characters' ? 'string' : key === 'visible' ? 'boolean' : 'number';
@@ -337,7 +372,7 @@ export function variableOptions(
     .map((variable) => ({
       ref: { variable: variable.id },
       kind: 'variable' as const,
-      label: variableLabel(tables, variable),
+      label: variableLabel(tables, variable, messages),
     }));
 }
 
@@ -351,7 +386,12 @@ function linkedId(variable: Variable, mode: string): string | null {
  * The variable that `variable` uses in `mode`, for the chip in place of the value's control
  * (V138-A-U1), or none for a value of its own.
  */
-export function linkState(tables: StyleTables, variable: Variable, mode: string): BindingState {
+export function linkState(
+  tables: StyleTables,
+  variable: Variable,
+  mode: string,
+  messages: Messages = EN_MESSAGES,
+): BindingState {
   const id = linkedId(variable, mode);
   if (id === null) return { state: 'none' };
   const target = tables.variables?.items.find((entry) => entry.id === id);
@@ -360,7 +400,7 @@ export function linkState(tables: StyleTables, variable: Variable, mode: string)
     : {
         state: 'one',
         ref: { variable: target.id },
-        label: variableLabel(tables, target, mode),
+        label: variableLabel(tables, target, messages, mode),
       };
 }
 
@@ -368,7 +408,12 @@ export function linkState(tables: StyleTables, variable: Variable, mode: string)
  * The link menu's choices for the value of `variable` in `mode` (V138-A-U1): the other variables
  * of its type, without those that lead to it in that mode, which would close a loop.
  */
-export function linkOptions(tables: StyleTables, variable: Variable, mode: string): BindOption[] {
+export function linkOptions(
+  tables: StyleTables,
+  variable: Variable,
+  mode: string,
+  messages: Messages = EN_MESSAGES,
+): BindOption[] {
   const items = tables.variables?.items ?? [];
   const followers = new Map<string, string[]>();
   for (const entry of items) {
@@ -383,7 +428,7 @@ export function linkOptions(tables: StyleTables, variable: Variable, mode: strin
     .map((entry) => ({
       ref: { variable: entry.id },
       kind: 'variable' as const,
-      label: variableLabel(tables, entry, mode),
+      label: variableLabel(tables, entry, messages, mode),
     }));
 }
 
@@ -484,11 +529,12 @@ export type StyleActions = Readonly<{
 /** V88-U3: `Update a style`, its list's heading and the one command for the picked style. */
 export type StyleUpdate = Readonly<{ heading: string; command: (id: string) => Command }>;
 
-const updateHeading = (nodes: readonly NodeV8[], noun: 'text' | 'layer') =>
-  `Update from ${nodes.length > 1 ? 'the first' : 'this'} ${noun}`;
-
 /** The Text section's style actions for the selected texts, at least one. */
-export function textStyleActions(tables: StyleTables, texts: readonly TextNodeV8[]): StyleActions {
+export function textStyleActions(
+  tables: StyleTables,
+  texts: readonly TextNodeV8[],
+  messages: Messages = EN_MESSAGES,
+): StyleActions {
   const node = texts[0]!;
   const create = createTextStyleCommand(tables, node);
   if (create === null) return { create, update: null };
@@ -508,21 +554,25 @@ export function textStyleActions(tables: StyleTables, texts: readonly TextNodeV8
   return {
     create,
     update: {
-      heading: updateHeading(texts, 'text'),
+      heading: messages[texts.length > 1 ? 'bind.updateFrom.firstText' : 'bind.updateFrom.text'],
       command: (id) => ({ type: 'updateTextStyle', id, style, ids }),
     },
   };
 }
 
 /** The Effects section's style actions (V88-U1) for the selected nodes, at least one. */
-export function effectStyleActions(tables: StyleTables, nodes: readonly NodeV8[]): StyleActions {
+export function effectStyleActions(
+  tables: StyleTables,
+  nodes: readonly NodeV8[],
+  messages: Messages = EN_MESSAGES,
+): StyleActions {
   const { effects } = nodes[0]!;
   if (effects.length === 0) return { create: null, update: null };
   const ids = nodes.map((node) => node.id);
   return {
     create: { type: 'createEffectStyle', name: nextEffectStyleName(tables), effects },
     update: {
-      heading: updateHeading(nodes, 'layer'),
+      heading: messages[nodes.length > 1 ? 'bind.updateFrom.firstLayer' : 'bind.updateFrom.layer'],
       command: (id) => ({ type: 'updateEffectStyle', id, effects, ids }),
     },
   };
@@ -582,6 +632,7 @@ export function nextModeName(tables: StyleTables): string {
   return `Mode ${n}`;
 }
 
+/** They become names in the document, so they are the same in every language. */
 const VARIABLE_NAMES = { color: 'Color', number: 'Number', string: 'Text', boolean: 'Boolean' };
 
 /** A new variable's name (U4, V147-U2), such as `Color <n>` or `Text <n>`, as `nextStyleName`. */

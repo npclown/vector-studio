@@ -26,6 +26,7 @@ import { bindableColours, bindingOf, boundEntry, pageColours } from './colour-li
 import { Picker, type ColourChange } from './colour-picker.js';
 import { historyKey } from './field-keys.js';
 import { LabelDragHost } from './label-drag.js';
+import { useMessages } from './locale.js';
 import type { StyleTables } from './styles-model.js';
 import { focusCanvas, inTextEditFocus, type TextEditFocus } from './text-edit-focus.js';
 
@@ -45,7 +46,8 @@ export type WellBinding = Readonly<{
 type Well = Readonly<{
   /** What it writes to. */
   key: string;
-  label: string;
+  /** What the picker calls the colour. */
+  name: string;
   testId: string;
   value: string | null;
   /** As `ColorWell`'s. */
@@ -323,6 +325,7 @@ function createWrites(
 }
 
 function PickerDialog({ well, live, close }: { well: Well; live: boolean; close: () => void }) {
+  const t = useMessages();
   const editor = useEditor();
   const execute = useEditorCommands();
   const dialog = useRef<HTMLDivElement>(null);
@@ -481,7 +484,7 @@ function PickerDialog({ well, live, close }: { well: Well; live: boolean; close:
       className="vs-colour-dialog"
       role="dialog"
       tabIndex={-1}
-      aria-label={`Colour picker: ${well.label.replace(/ picker$/u, '')}`}
+      aria-label={t('colour.dialog', { name: well.name })}
       data-testid={`${well.testId}-dialog`}
       data-text-edit-focus={textEdit === undefined ? undefined : ''}
       onKeyDown={onKeyDown}

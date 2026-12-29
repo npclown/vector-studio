@@ -9,19 +9,20 @@ const ENTRY = 'virtual:v162-words';
 const SOURCE = `
 import { raiseImageNotice } from '@vector-studio/react';
 import {
-  CanvasContextMenu, CommandSearch, ComponentList, EditorProvider, EditorToolbar, LayerTree,
-  PageList, ShortcutList, UiLocaleProvider, useMessages,
+  AppearancePanel, CanvasContextMenu, CommandSearch, ComponentList, EditorProvider, EditorToolbar,
+  LayerTree, PageList, ShortcutList, StylesPanel, UiLocaleProvider, useMessages,
 } from '@vector-studio/ui';
 import { createElement as h, memo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createEditor } from ${JSON.stringify(path.resolve('packages/editor-core/src/index.ts'))};
 const editor = createEditor();
 const box = { type: 'createShape', frame: { x: 0, y: 0, width: 10, height: 10 } };
-const [component] = editor.execute({
-  type: 'createSymbol',
-  ids: editor.execute({ ...box, shape: { kind: 'polygon', sides: 5 } }).ids,
-}).ids;
+const { ids } = editor.execute({ ...box, shape: { kind: 'polygon', sides: 5 } });
+const [component] = editor.execute({ type: 'createSymbol', ids }).ids;
 editor.execute({ type: 'setSelection', ids: [component] });
+editor.execute({ type: 'createColorStyle', name: '1', paint: { r: 1, g: 0, b: 0, a: 1 } });
+const execute = editor.execute;
+window.selectShape = () => execute.call(editor, { type: 'setSelection', ids });
 // From here every command is refused with a sentence.
 editor.execute = () => ({ ok: false, code: 'editor.symbol-cycle' });
 window.raiseNotice = () => raiseImageNotice(editor, ['1.txt']);
@@ -41,7 +42,8 @@ function Host() {
   return h(EditorProvider, { editor },
     h(UiLocaleProvider, { locale, messages }, probe, h(EditorToolbar), h(PageList),
       h(LayerTree, { search: true, rowMenu: true }), h(ComponentList), h(CanvasMenu),
-      h(ShortcutList), h(CommandSearch, { onRun: () => undefined })));
+      h(ShortcutList), h(CommandSearch, { onRun: () => undefined }),
+      h(AppearancePanel, { layout: 'section' }), h(StylesPanel)));
 }
 createRoot(document.getElementById('root')).render(h(Host));
 `;
@@ -51,6 +53,7 @@ type Scope = {
   seen: string[];
   raiseNotice: () => void;
   openMenu: () => void;
+  selectShape: () => void;
   setWords: (words: Words) => void;
 };
 
@@ -185,6 +188,47 @@ test('V162-L2, L5 the shortcut list and the command search follow the language',
   await expect(search.getByRole('status')).toHaveText('일치하는 명령이 없습니다');
   await setWords(page, { locale: 'en' });
   await expect(search.getByRole('status')).toHaveText('No command matches');
+});
+
+test('V162-L2 the appearance sections, the colour picker and the styles follow the language', async ({
+  page,
+}) => {
+  await page.goto('about:blank');
+  await page.setContent('<div id="root"></div>');
+  await page.addScriptTag({ content: script });
+  await page.evaluate(() => (window as unknown as Scope).selectShape());
+  const panel = page.getByTestId('appearance-panel');
+  const styles = page.getByTestId('styles-panel');
+  const refusal = page.getByTestId('styles-error');
+  await page.getByTestId('add-style').click();
+  await expect(refusal).toHaveText('A component cannot contain itself.');
+  await expect(panel).toHaveAccessibleName('Appearance');
+
+  // The open picker is drawn again, and stays open.
+  await page.getByTestId('fill-colour-picker').click();
+  const picker = page.getByTestId('fill-colour-picker-dialog');
+  await expect(picker).toHaveAccessibleName('Colour picker: Fill colour');
+  await expect(picker).toContainText('Palette');
+  await setWords(page, { locale: 'ko' });
+  await expect(picker).toHaveAccessibleName('색상 선택기: 채우기 색상');
+  await expect(picker).toContainText('팔레트');
+  await expect(panel).toHaveAccessibleName('모양');
+  await expect(panel.locator('legend').first()).toHaveText('채우기');
+  await expect(styles).toHaveAccessibleName('로컬 스타일');
+  await expect(refusal).toHaveText(/^컴포넌트.*[가-힣]/u);
+
+  // So is an open list of styles; the name of a style is the document's.
+  await page.keyboard.press('Escape');
+  await expect(picker).toHaveCount(0);
+  await page.getByTestId('fill-bind').click();
+  const menu = page.getByTestId('fill-menu');
+  await expect(menu).toHaveAccessibleName('채우기 스타일');
+  await expect(menu).toContainText('스타일 만들기');
+  await setWords(page, { locale: 'en' });
+  await expect(menu).toHaveAccessibleName('Fill style');
+  await expect(menu).toContainText('Create style');
+  await expect(menu.getByTestId('fill-option-1')).toContainText('1');
+  await expect(refusal).toHaveText('A component cannot contain itself.');
 });
 
 for (const layout of ['studio', 'legacy'] as const) {

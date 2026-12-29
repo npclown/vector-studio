@@ -6,7 +6,8 @@ import type {
   NodeV8,
   Paint,
 } from '@vector-studio/react';
-import { parseNumber, type Common } from './appearance-model.js';
+import { paintName, parseNumber, type Common } from './appearance-model.js';
+import { EN_MESSAGES } from './messages.js';
 
 // V-35 contract (docs/plans/viz-v35-fills-blend-contract.md), V35-C2 and V35-C3: the pure side of
 // the appearance panel's Fill list and Layer blend menu, unit tested without a DOM. The model
@@ -63,9 +64,8 @@ export function fillView(
 /** Display position `position` (0 is the top row) as the model index of `count` fills. */
 export const modelIndex = (count: number, position: number): number => count - 1 - position;
 
-/** The label prefix of the row at display position `position`: "Fill", "Fill 2", "Fill 3"... */
-export const rowPrefix = (position: number): string =>
-  position === 0 ? 'Fill' : `Fill ${position + 1}`;
+/** The English name of the row at display position `position`: "Fill", "Fill 2", "Fill 3"... */
+export const rowPrefix = (position: number): string => paintName({ kind: 'fill', position });
 
 const ids = (nodes: readonly { id: string }[]): string[] => nodes.map((node) => node.id);
 
@@ -140,38 +140,42 @@ export function parsePercent(text: string): number | null {
 // Figma's groups: darken, lighten, contrast, inversion, component.
 
 export const BLEND_GROUPS: readonly Readonly<{
+  /** Names the group's words, `blend.group.<id>`. */
+  id: 'normal' | 'darken' | 'lighten' | 'contrast' | 'inversion' | 'component';
+  /** Those in English. */
   label: string;
   modes: readonly BlendMode[];
 }>[] = Object.freeze([
-  { label: 'Normal', modes: ['normal'] },
-  { label: 'Darken', modes: ['darken', 'multiply', 'colorBurn'] },
-  { label: 'Lighten', modes: ['lighten', 'screen', 'colorDodge'] },
-  { label: 'Contrast', modes: ['overlay', 'softLight', 'hardLight'] },
-  { label: 'Inversion', modes: ['difference', 'exclusion'] },
-  { label: 'Component', modes: ['hue', 'saturation', 'color', 'luminosity'] },
+  { id: 'normal', label: EN_MESSAGES['blend.group.normal'], modes: ['normal'] },
+  {
+    id: 'darken',
+    label: EN_MESSAGES['blend.group.darken'],
+    modes: ['darken', 'multiply', 'colorBurn'],
+  },
+  {
+    id: 'lighten',
+    label: EN_MESSAGES['blend.group.lighten'],
+    modes: ['lighten', 'screen', 'colorDodge'],
+  },
+  {
+    id: 'contrast',
+    label: EN_MESSAGES['blend.group.contrast'],
+    modes: ['overlay', 'softLight', 'hardLight'],
+  },
+  {
+    id: 'inversion',
+    label: EN_MESSAGES['blend.group.inversion'],
+    modes: ['difference', 'exclusion'],
+  },
+  {
+    id: 'component',
+    label: EN_MESSAGES['blend.group.component'],
+    modes: ['hue', 'saturation', 'color', 'luminosity'],
+  },
 ]);
 
-const BLEND_LABELS: Readonly<Record<ContainerBlendMode, string>> = {
-  passThrough: 'Pass through',
-  normal: 'Normal',
-  darken: 'Darken',
-  multiply: 'Multiply',
-  colorBurn: 'Color burn',
-  lighten: 'Lighten',
-  screen: 'Screen',
-  colorDodge: 'Color dodge',
-  overlay: 'Overlay',
-  softLight: 'Soft light',
-  hardLight: 'Hard light',
-  difference: 'Difference',
-  exclusion: 'Exclusion',
-  hue: 'Hue',
-  saturation: 'Saturation',
-  color: 'Color',
-  luminosity: 'Luminosity',
-};
-
-export const blendLabel = (mode: ContainerBlendMode): string => BLEND_LABELS[mode];
+/** The English name of a mode; the menu shows `blend.<mode>` of the language. */
+export const blendLabel = (mode: ContainerBlendMode): string => EN_MESSAGES[`blend.${mode}`];
 
 /** Every mode the menu can show, in menu order, with `passThrough` first. */
 export const BLEND_MENU: readonly ContainerBlendMode[] = Object.freeze([

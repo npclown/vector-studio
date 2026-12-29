@@ -217,3 +217,39 @@ L2's test of the lists and menus could run out of its time on a slow machine: it
 ### Review
 
 Independent review of the diff at b1435a33: READY WITH FOLLOW-UPS, no blocking finding. The reviewer compared the English models with main by an own script (equal) and made six changes to the code; the tests saw five, and a wrong but unique Korean word passes, as section 10 of the contract accepts. Applied: a match by the English group ranks after those by the English name, and the test compares the order of four more searches with English; two Korean names that read as if the key itself left the canvas; the wording of the contract's record and the guide. The unit test, the browser tests of the words and suites v98 and v106 were run again after these edits; no review after them.
+
+## L5 (the appearance sections, the colour picker and the styles), cloud, 2026-12-30 KST
+
+Linux container, no GPU, Node 24.24.0, headless Chromium of Playwright, no geometry WASM built. "The base" is main 2336f7dc in a second work tree.
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| Without a provider, the markup of `PropertyPanel`, `PropertySections`, `StylesPanel`, `AppearancePanel` (aside and section), `CanvasSection` and `ColourPicker` for seven documents, the selections of V-62 and a document with every kind of style and variable, 2,310 renders: base against branch | A01 | equal but for React's own empty comments between two texts, which nobody sees. A temporary test, removed |
+| The same panels mounted in a browser, with each of 326 pickers, menus and fold-out fields opened: base against branch | A01 | 16,527 lines compared, equal. A temporary script, removed |
+| `tests/unit/v162-words.test.ts` | A02 | 69 passed: the 15 files are in the source list, which now also looks at the names `heading`, `empty` and `legend`; the appearance sections for every selection of V-62, the styles, the colours of a selection and the picker have no bare word, and keep their test IDs and values in Korean |
+| `pnpm exec vitest run` | A01 | 12,539 passed, 20 skipped, 0 failed. The test files changed are V-162's own two |
+| `tests/v162-theme/words.spec.ts` | V162-L2 | 6 passed: an open picker, an open list of styles, the sections and the refusal of the styles panel follow the language |
+| Next-host suites, one headless project | A01 | 35 suites run to an end: 240 passed, 51 failed. Passed whole: v35, v39, v62, v70, v77, v85, v92, v99, v101, v112, v115, v146, v152, v155 and v161. The others (m4, p5, v68, v71, v83, v86, v87, v91, v107, v122 nested instances, v125, v129, v131, v133, v134, v148, v149, v150, v153, v162) fail where they wait for the drawn canvas or the geometry kernel. The base was run on the same 20 suites: 46 of the 51 tests fail there too; the other five (four of v87, one of v129) were not reached in the base's time limit. v109: stopped, its tests compare drawn pixels |
+| The studio with `?lang=ko` at 1280 x 720 and 1920 x 1080: the sections with a solid and a gradient fill, the picker and the styles | A03, informative | no text is cut |
+| `format:check`, `lint` (of `packages/ui`, `apps/next-host` and the changed tests; CI runs all), `typecheck`, `check:boundaries`, `build` | - | passed |
+| `git diff --name-only` against main | A07 | no file of `contracts`, `editor-core`, `model`, `persistence-idb` or a renderer; no `package.json` and no lock file |
+| After the merge with main 1524bbac (T2, V-164), on the merged head 2867a514 in the cloud | A01 | `vitest run`: 12,564 passed, 20 skipped, 0 failed. v164 22 passed, v146 28 passed, v149 39 passed and 1 failed (it reads the canvas), v162 72 passed and 3 failed (the WebGPU guide) |
+| Main PC, headed Chrome and Edge, at 727c326d, 2026-12-30 07:41 to 08:08 KST, fresh clone, `pnpm build`, geometry WASM built, port 4196, `--trace off` | A01, V162-L2 | 434 of 434 at the first attempt, per browser: v39 14, v62 5, v68 1, v71 1, v77 3, v83 1, v85 3, v86 1, v87 8, v91 4, v99 3, v109 28, v133 4, v134 7, v146 14, v149 41, v150 26, v153 17, v162 31, m4 5 |
+
+![The studio opened with ?lang=ko: the fill, stroke and corner sections and the colour picker are Korean](l5-korean-fill.png)
+
+![The studio opened with ?lang=ko and nothing selected: the styles panel is Korean](l5-korean-styles.png)
+
+The headed head was on main 2336f7dc, so without T2 and V-164; the dark theme with these words is covered headed after L7. The clipboard suite `v122-nested-instances` was left out and goes with the owed clipboard runs: NOT RUN headed.
+
+The red line in the status bar and the shape without its fill are this container's: it has no geometry kernel.
+
+### Limits
+
+- The transform and layer sections, effects, the fields of a layout grid and the canvas section stay English until L4, the text section and the font list until L6. So the opened fields of an effect, grid or text style are still partly English.
+- The name of the picker's dialog holds the English name of a colour that L4's or L6's sections give it.
+- The Korean wording was not read by a second Korean reader; the user reads it after L7.
+
+### Review
+
+Independent review of the diff at dba7e298: READY WITH FOLLOW-UPS, no blocking finding. The reviewer compared the English markup with the base by an own script (equal). Applied: the names of the buttons that move a row ("위로 이동: 채우기 2", which had read as moving above it), "모드 삭제", the three names the source test did not look at, five menus instead of three in the contract's record, more terms there, and the exact reach of the styles panel in the guide. The unit test of the words was run again after these edits; no review after them.

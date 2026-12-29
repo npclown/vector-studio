@@ -144,6 +144,7 @@ export function GridRowFields({
         />
         <ColorWell
           label={`${name} colour picker`}
+          name={`${name} colour`}
           testId={`${testId}-colour-picker`}
           target={`${node.id} ${node.layoutGrids?.length}`}
           value={colour}
