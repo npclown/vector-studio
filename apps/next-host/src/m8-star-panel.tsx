@@ -214,7 +214,11 @@ function StarFields({
         </div>
       )}
       {refusal !== '' && (
-        <p role="status" data-testid="star-refusal" style={{ margin: 0, color: '#b00' }}>
+        <p
+          role="status"
+          data-testid="star-refusal"
+          style={{ margin: 0, color: 'var(--vs-danger, #b00)' }}
+        >
           {refusal}
         </p>
       )}

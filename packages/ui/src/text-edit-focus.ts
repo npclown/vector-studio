@@ -15,16 +15,21 @@ export function inTextEditFocus(node: EventTarget | null): boolean {
   );
 }
 
+/** The canvas nearest to `from`, or null. */
+export function canvasNear(from: Element): HTMLElement | null {
+  for (let at = from.parentElement; at !== null; at = at.parentElement) {
+    const canvas = at.querySelector<HTMLElement>('canvas[data-text-edit-focus]');
+    if (canvas !== null) return canvas;
+  }
+  return null;
+}
+
 /**
  * Gives the focus to the canvas nearest to `from`, so the undo keys go on after a control of a panel
  * lost it (V149-P6, V150-D2); false when there is none.
  */
 export function focusCanvas(from: Element): boolean {
-  for (let at = from.parentElement; at !== null; at = at.parentElement) {
-    const canvas = at.querySelector<HTMLElement>('canvas[data-text-edit-focus]');
-    if (canvas === null) continue;
-    canvas.focus({ preventScroll: true });
-    return true;
-  }
-  return false;
+  const canvas = canvasNear(from);
+  canvas?.focus({ preventScroll: true });
+  return canvas !== null;
 }

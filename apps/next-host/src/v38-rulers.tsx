@@ -591,10 +591,12 @@ function useWheelForward(
   }, [ruler, host, visible]);
 }
 
-const RULER_BG = '#f5f5f5';
-const RULER_TEXT = '#737373';
-const RULER_LINE = '#c4c4c4';
-const RULER_SHADE = 'rgba(13, 153, 255, 0.18)';
+// V162-T1: the bands follow the studio's theme; the M8 layout has none and keeps the light values.
+const RULER_BG = 'var(--vs-ruler-bg, #f5f5f5)';
+const RULER_TEXT = 'var(--vs-muted, #737373)';
+const RULER_LINE = 'var(--vs-border-strong, #c4c4c4)';
+const RULER_SHADE = 'var(--vs-ruler-shade, rgba(13, 153, 255, 0.18))';
+const RULER_EXTENT = 'var(--vs-accent, #0d99ff)';
 
 /** V38-H1: the top and left rulers and their corner, over the canvas, while rulers are on. */
 export function Rulers({
@@ -684,7 +686,7 @@ export function Rulers({
                   x={sx(value) + 2}
                   y={RULER_PX - 2}
                   {...font}
-                  fill="#0d99ff"
+                  fill={RULER_EXTENT}
                 >
                   {tickLabel(value)}
                 </text>
@@ -748,7 +750,7 @@ export function Rulers({
                   data-testid="ruler-left-extent"
                   transform={`translate(${RULER_PX - 2} ${sy(value) - 2}) rotate(-90)`}
                   {...font}
-                  fill="#0d99ff"
+                  fill={RULER_EXTENT}
                 >
                   {tickLabel(value)}
                 </text>

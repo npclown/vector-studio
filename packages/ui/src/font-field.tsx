@@ -11,6 +11,7 @@ import {
   type FocusEvent,
   type KeyboardEvent,
 } from 'react';
+import { useFieldKeys } from './field-keys.js';
 import { Captioned, FieldOwner } from './fields.js';
 import { useMessages } from './locale.js';
 import {
@@ -50,6 +51,9 @@ type Group = Readonly<{ kind: 'used' | 'all' | 'rows'; options: readonly Option[
 
 const fonts = (entries: readonly FontEntry[]): Option[] =>
   entries.map((entry) => ({ kind: 'font', entry }));
+
+/** Letters drawn in a font to show how it looks, the same in every language. */
+const FONT_SAMPLE = 'Aa가';
 
 const ROW_STYLE: CSSProperties = {
   display: 'flex',
@@ -103,7 +107,9 @@ export function FontField({
 }) {
   const t = useMessages();
   const shown = value ?? '';
-  const [draft, setDraft] = useState(shown);
+  // The typed text, or null for the document's value, as `TextField`'s.
+  const [own, setOwn] = useState<string | null>(null);
+  const draft = own ?? shown;
   const [invalid, setInvalid] = useState(false);
   const [offer, setOffer] = useState<Offer | null>(null);
   /**
@@ -129,7 +135,7 @@ export function FontField({
   const retargeted = source.identity !== identity || source.owner !== owner;
   if (source.shown !== shown || retargeted) {
     setSource({ shown, identity, owner });
-    setDraft(shown);
+    setOwn(null);
     setInvalid(false);
     setMoved(null);
     if (retargeted) setOffer(null);
@@ -271,8 +277,10 @@ export function FontField({
 
   const send = (family: string) => {
     close();
-    setDraft(family);
-    setInvalid(family !== shown && !commit(family));
+    const ok = family === shown || commit(family);
+    // V164-U2: an accepted name leaves the document's value.
+    setOwn(ok ? null : family);
+    setInvalid(!ok);
   };
   /** Takes a row, by pointer or by Enter. */
   const choose = (option: Option, byPointer: boolean) => {
@@ -293,9 +301,19 @@ export function FontField({
     }
   };
 
+  const drop = () => {
+    close();
+    setOwn(null);
+    setInvalid(false);
+  };
+  // As `TextField`'s (V164-U1).
+  const mixed = value === null;
+  const unaccepted = draft !== shown || invalid || (mixed && own === '');
+  const fieldKeys = useFieldKeys();
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     // Safari ends a composition with an Enter that only its key code (229) tells apart.
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (fieldKeys.keyDown(event, { unaccepted, droppable: unaccepted || open, drop })) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       if (!open) {
@@ -307,10 +325,9 @@ export function FontField({
         setMoved(keys[(from + step + options.length) % options.length]!);
       }
     } else if (event.key === 'Escape' && (open || draft !== shown)) {
+      // In a dialog, whose own Escape comes after the list's (V164-K8).
       event.stopPropagation();
-      close();
-      setDraft(shown);
-      setInvalid(false);
+      drop();
     } else if (event.key === 'Enter') {
       if (open && moved !== null) {
         if (movedTo >= 0) choose(options[movedTo]!, false);
@@ -325,6 +342,7 @@ export function FontField({
       }
       if (draft === shown) {
         close();
+        setOwn(null);
         setInvalid(false);
         return;
       }
@@ -339,9 +357,11 @@ export function FontField({
   const onBlur = (event: FocusEvent<HTMLInputElement>) => {
     // The window lost focus (another window, the permission prompt): the field still has it here.
     if (event.currentTarget.ownerDocument.activeElement === event.currentTarget) return;
+    fieldKeys.blur();
     if (choosing.current) return;
     if (draft === shown) {
       close();
+      setOwn(null);
       setInvalid(false);
     } else {
       const { list, canDraw } = offer ?? read()!;
@@ -349,7 +369,7 @@ export function FontField({
       if (typed.kind === 'name') send(typed.family);
       else {
         close();
-        if (typed.kind === 'search') setDraft(shown);
+        if (typed.kind === 'search') setOwn(null);
         setInvalid(typed.kind === 'empty');
       }
     }
@@ -372,14 +392,17 @@ export function FontField({
           aria-invalid={invalid}
           autoComplete="off"
           spellCheck={false}
-          data-mixed={value === null ? 'true' : undefined}
-          placeholder={value === null ? t('field.mixed') : undefined}
+          data-mixed={mixed ? 'true' : undefined}
+          placeholder={mixed ? t('field.mixed') : undefined}
           value={draft}
           disabled={disabled}
           size={8}
           style={{ flex: '1 1 0', minWidth: 0, boxSizing: 'border-box' }}
           onChange={(event) => {
-            setDraft(event.currentTarget.value);
+            const text = event.currentTarget.value;
+            const back = text === shown;
+            setOwn(back && !mixed ? null : text);
+            if (back) setInvalid(false);
             setMoved(null);
             if (!open) openList();
           }}
@@ -526,7 +549,7 @@ function OptionText({ option }: { option: Option }) {
             fontWeight: 400,
           }}
         >
-          Aa가
+          {FONT_SAMPLE}
         </span>
       )}
     </>

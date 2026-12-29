@@ -2,6 +2,7 @@ import { useEditor } from '@vector-studio/react';
 import { CommandSearch, clearInstanceFocus, type HostCommand } from '@vector-studio/ui';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { studioCommands } from './v106-studio-commands';
+import { themeCommands } from './v162-preferences-dialog';
 
 /**
  * V-98 contract, V98-U5: the studio's command search. Returns its dialog and what opens it; the
@@ -17,7 +18,7 @@ export function useCommandSearchDialog() {
     // A focused instance layer would take the dialog's first Escape.
     clearInstanceFocus(editor);
     const studio = dialog.current?.closest('.vs-studio');
-    setCommands(studio == null ? [] : studioCommands(studio));
+    setCommands([...(studio == null ? [] : studioCommands(studio)), ...themeCommands()]);
     dialog.current?.showModal();
   }, [editor]);
   useEffect(

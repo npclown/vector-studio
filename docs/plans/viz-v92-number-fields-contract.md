@@ -71,7 +71,7 @@ The rotation and the gradient angle are then shown as the document holds them, s
 
 **V92-F6 mixed values.** Several layers with different values show an empty field with the word "mixed". Where such a field takes a plain number for all of them today, it now also takes a calculation that needs no current value (`10+5`), in one step. One that needs a value (`50%` at the start, in a field of the value kind) is refused. The arrow keys do nothing until something has been typed, because there is no one value to start from. X, Y, W and H of several layers show their common box and are therefore not mixed. Fields that are disabled or refuse an edit for several layers today (text numbers, a padding whose other sides differ) still do. A field that is empty for another reason, such as a size limit that is not set, behaves like a mixed one.
 
-**V92-F7 shown text.** After a successful edit the field shows the document's value. A calculation whose result is the shown value (`50*2` where 100 stands) sends nothing, and the field shows that value. Fields that hold names, colours or lists do not change.
+**V92-F7 shown text.** After a successful edit the field shows the document's value. A calculation whose result is the shown value (`50*2` where 100 stands) sends nothing, and the field shows that value. Fields that hold names, colours or lists do so too since 2026-12-30 ([V-164](viz-v164-field-keys-contract.md), U2).
 
 ## 3. Design
 
@@ -86,7 +86,7 @@ The rotation and the gradient angle are then shown as the document holds them, s
 
 ## 5. Out of scope
 
-Dragging a field's name to change its value (added on 2026-12-29 by [V-150](viz-v150-label-drag-contract.md)), units such as `px` (since [V-152](viz-v152-text-spacing-units-contract.md) taken by letter spacing and line height, where a lone `120%` is also of the font size), functions, a decimal comma, and Escape to take back a typed text.
+Dragging a field's name to change its value (added on 2026-12-29 by [V-150](viz-v150-label-drag-contract.md)), units such as `px` (since [V-152](viz-v152-text-spacing-units-contract.md) taken by letter spacing and line height, where a lone `120%` is also of the font size), functions, a decimal comma, and Escape to take back a typed text (added on 2026-12-30 by [V-164](viz-v164-field-keys-contract.md), K4).
 
 ## 6. Acceptance
 

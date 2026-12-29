@@ -12,11 +12,13 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
   type RefObject,
 } from 'react';
+import { FieldHistoryContext } from './field-keys.js';
 import { dragNumber, type NumberRule } from './number-input.js';
 import { focusCanvas } from './text-edit-focus.js';
 
@@ -349,12 +351,26 @@ export function usePanelCommands(): (command: Command) => CommandResult {
   return useContext(LabelDragContext)?.execute ?? execute;
 }
 
-/** Lets the number fields in `children` be dragged by their names. */
+/**
+ * Lets the number fields in `children` be dragged by their names, and the undo keys in its fields run
+ * the editor's undo and redo (V164-K1).
+ */
 export function LabelDragHost({ children }: { children: ReactNode }) {
   const editor = useEditor();
   const [held, setHeld] = useState(() => ({ editor, drag: createLabelDrag(editor) }));
   if (held.editor !== editor) setHeld({ editor, drag: createLabelDrag(editor) });
   const { drag } = held;
   useEffect(() => () => drag.cancel(), [drag]);
-  return <LabelDragContext value={drag}>{children}</LabelDragContext>;
+  const history = useMemo(
+    () => ({
+      undo: () => void editor.execute({ type: 'undo' }),
+      redo: () => void editor.execute({ type: 'redo' }),
+    }),
+    [editor],
+  );
+  return (
+    <FieldHistoryContext value={history}>
+      <LabelDragContext value={drag}>{children}</LabelDragContext>
+    </FieldHistoryContext>
+  );
 }
