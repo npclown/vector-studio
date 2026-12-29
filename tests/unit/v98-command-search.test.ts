@@ -709,6 +709,7 @@ describe('V98-A06 search', () => {
       'Text',
       // V-106: a name that holds the word comes before the matches by group.
       'Select same text properties',
+      'Find and replace text',
       'Increase text size',
       'Decrease text size',
       'Bold',

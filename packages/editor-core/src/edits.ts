@@ -131,6 +131,7 @@ import {
 } from './text-edits.js';
 import { boundsOf } from './hit-test.js';
 import { clearInstanceText, setInstanceText } from './instance-text.js';
+import { replaceTextCommand } from './text-search.js';
 import {
   combineAsVariants,
   resetInstanceOverrides,
@@ -401,6 +402,8 @@ function runEdit(document: DocumentV8, command: DocumentCommand, context: EditCo
       return create(document, command, context, custom, finish);
     case 'setText':
       return setText(document, command, context, finish);
+    case 'replaceText':
+      return replaceTextCommand(document, command, context, finish);
     case 'setTextStyle':
       return setTextStyle(document, command, context, finish);
     case 'setTextList':

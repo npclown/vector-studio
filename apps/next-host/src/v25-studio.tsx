@@ -24,6 +24,7 @@ import { useCanvasFocusOnOpen, useCanvasFocusReturn } from './v57-canvas-focus';
 import { useShortcutsDialog } from './v94-shortcuts';
 import { useCommandSearchDialog } from './v98-command-search';
 import { COLOUR_PICKER_CSS } from './v149-colour-picker-css';
+import { useFindReplace } from './v154-find-replace';
 
 export { studioLayout } from './v25-layout';
 
@@ -196,6 +197,7 @@ export function StudioShell({
   useCanvasFocusOnOpen(root, size !== null && !opening);
   const shortcuts = useShortcutsDialog();
   const commands = useCommandSearchDialog();
+  const findReplace = useFindReplace(root);
   // A status bar dialog gives the focus back to where it was: after a pointer press, the canvas.
   const opens = (show: () => void) => (event: MouseEvent) => {
     if (event.detail > 0) {
@@ -254,6 +256,7 @@ export function StudioShell({
         {size === null ? null : <ArtboardLabels />}
         {webGpuError === null ? null : <WebGpuGuidePanel error={webGpuError} />}
       </div>
+      {findReplace}
       <aside className="vs-right" aria-label="design">
         <ArtboardPresets />
         <PropertyPanel />
@@ -600,6 +603,19 @@ const STUDIO_CSS = `
 .vs-command-search kbd { padding: 1px 5px; border: 1px solid var(--vs-border); border-radius: 4px; background: var(--vs-hover); font: inherit; font-size: 11px; white-space: nowrap; }
 .vs-command-empty { margin: 8px 10px 4px; color: var(--vs-muted); }
 .vs-command-empty:empty { margin: 0; }
+/* V-154: over the canvas and its labels, at its top right. */
+.vs-find-box { grid-area: canvas; justify-self: end; align-self: start; z-index: 4; box-sizing: border-box; width: 340px; max-width: calc(100% - 16px); margin: 8px; padding: 8px; background: var(--vs-bg); border: 1px solid var(--vs-border); border-radius: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16); }
+.vs-find-row { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
+.vs-find-row input[type='text'] { flex: 1; padding: 4px 6px; }
+.vs-find-row button { flex: none; padding: 4px 6px; }
+.vs-find-row button > svg { display: block; }
+.vs-studio .vs-find button[aria-disabled='true'] { color: #c4c4c4; cursor: default; background: transparent; }
+.vs-find-row label { flex: 1; display: flex; align-items: center; gap: 4px; }
+.vs-find-status { margin: 0; min-height: 17px; color: var(--vs-muted); }
+.vs-find-current { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 4px 0 0; overflow-wrap: anywhere; }
+.vs-find-layer { color: var(--vs-muted); }
+.vs-find-current mark { background: var(--vs-accent-soft); color: inherit; font-weight: 600; }
+.vs-find-mark { padding: 0 4px; border: 1px solid var(--vs-border); border-radius: 4px; color: var(--vs-muted); font-size: 11px; }
 .vs-shortcuts-dialog { width: min(760px, calc(100vw - 32px)); }
 .vs-shortcuts-scroll { max-height: calc(100vh - 160px); overflow-y: auto; }
 .vs-shortcuts-scroll:focus-visible { outline: 2px solid var(--vs-accent); outline-offset: 2px; }

@@ -72,6 +72,7 @@ import {
 import { arcHandles, arcTarget } from './arc-handles.js';
 import { cornerHandles, cornerTarget } from './corner-handles.js';
 import { spacingHandles, spacingTarget } from './spacing-handles.js';
+import { findText } from './text-search.js';
 import { selectionSpacing } from './tidy.js';
 import { boundsOf, instanceLayerAt, instanceLayerCorners, isLocked } from './hit-test.js';
 import { stateBooleans } from './boolean-path.js';
@@ -195,6 +196,7 @@ import type {
   ReorderOp,
   SnapOverlay,
   SelectionSpacing,
+  TextMatch,
   SpacingDrag,
   TextCaret,
   TextEditPending,
@@ -572,6 +574,8 @@ const DOCUMENT_COMMANDS = new Set([
   'indentTextList',
   'setTextProps',
   'refitText',
+  // V-154 contract, V154-E2.
+  'replaceText',
   // V-32 contract, V32-E2.
   'insertImages',
   'setImageFill',
@@ -655,6 +659,8 @@ const ONCE_PER_PRESS: ReadonlySet<string> = new Set([
   'showShortcuts',
   // V98-E1.
   'showCommands',
+  // V154-E6.
+  'showFind',
   // V145-K1; a held Enter would open and close a shape's points in turn (P4).
   'createComponent',
   'enterScope',
@@ -1058,6 +1064,14 @@ class EditorCore implements Editor {
     document: DocumentV8;
     selection: readonly string[];
     value: SelectionSpacing | null;
+  }> | null = null;
+  /** The last `findText` result with what it was read from. */
+  private found: Readonly<{
+    document: DocumentV8;
+    find: string;
+    matchCase: boolean | undefined;
+    page: string | undefined;
+    value: readonly TextMatch[];
   }> | null = null;
   /** V-38 contract, V38-C3: the host's rulers and guides, and layout grids. */
   private rulersVisible = false;
@@ -1926,12 +1940,13 @@ class EditorCore implements Editor {
       }
       case 'zoomTo': {
         const { target } = command;
-        if (target !== 'fit' && target !== 'selection' && target !== 'actual') {
+        if (!['fit', 'selection', 'actual', 'reveal'].includes(target)) {
           return failure('editor.invalid-command', '/target');
         }
         const centre = this.viewportCentre();
         if (centre === null) return failure('editor.no-viewport-size');
         if (target === 'actual') return this.zoomAbout(centre, 1);
+        if (target === 'reveal') return this.revealSelection();
         return this.zoomToBounds(target);
       }
       case 'setKeymap': {
@@ -2263,6 +2278,24 @@ class EditorCore implements Editor {
     return this.spacingRead.value;
   }
 
+  /** V154-E1, kept while the document and the arguments stay the same. */
+  private findText(query: Extract<Query, { type: 'findText' }>): readonly TextMatch[] {
+    const { document } = this;
+    const { find, matchCase, page } = query;
+    const held = this.found;
+    if (
+      held?.document === document &&
+      held.find === find &&
+      held.matchCase === matchCase &&
+      held.page === page
+    ) {
+      return held.value;
+    }
+    const value = deepFreeze(findText(document, query));
+    this.found = { document, find, matchCase, page, value };
+    return value;
+  }
+
   query<Q extends Query>(query: Q): QueryResult<Q> {
     const value = ((): unknown => {
       switch (query.type) {
@@ -2345,6 +2378,8 @@ class EditorCore implements Editor {
         }
         case 'selectionSpacing':
           return this.selectionSpacing();
+        case 'findText':
+          return this.findText(query);
         case 'arcHandles': {
           const { zoom } = this.viewport;
           const target =
@@ -2897,6 +2932,10 @@ class EditorCore implements Editor {
         // V98-E1.
         this.emit({ type: 'request', request: 'showCommands' });
         return nothing;
+      case 'showFind':
+        // V154-E6.
+        this.emit({ type: 'request', request: 'showFind' });
+        return nothing;
       case 'swapFillStroke':
         // V94-K4.
         return selection.some((id) => takesSwap(this.document.nodes[id]))
@@ -3268,6 +3307,27 @@ class EditorCore implements Editor {
     return this.setCamera(
       { x: b.x + b.width / 2 - W / (2 * z), y: b.y + b.height / 2 - H / (2 * z) },
       z,
+    );
+  }
+
+  /** V154-E7: the view centred on the selection's box, unless it is wholly in the view. */
+  private revealSelection(): CommandResult {
+    const { position, zoom } = this.viewport;
+    const width = this.viewportSize!.width / zoom;
+    const height = this.viewportSize!.height / zoom;
+    const box = boundsOf(this.document, this.selection, this.booleans);
+    if (
+      box === null ||
+      (box.x >= position.x &&
+        box.y >= position.y &&
+        box.x + box.width <= position.x + width &&
+        box.y + box.height <= position.y + height)
+    ) {
+      return { ok: true, ids: [] };
+    }
+    return this.setCamera(
+      { x: box.x + (box.width - width) / 2, y: box.y + (box.height - height) / 2 },
+      zoom,
     );
   }
 

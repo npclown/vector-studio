@@ -374,6 +374,7 @@ export type {
   TextFlags,
   TextCase,
   TextListKind,
+  TextMatch,
   TextListLevel,
   TextParagraph,
   TextStyleKey,

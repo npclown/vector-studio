@@ -327,6 +327,7 @@ export type {
   TextFlags,
   TextCase,
   TextListKind,
+  TextMatch,
   TextListLevel,
   TextParagraph,
   TextStyleKey,
@@ -400,6 +401,8 @@ export { readNumberText, stepNumber, type NumberRule, type PercentKind } from '.
 // V-98: a field that finds an editor command by name and runs it.
 export { CommandSearch, type CommandSearchProps } from './command-search.js';
 export type { HostCommand } from './command-search-model.js';
+// V-154 (find and replace text): the panel that finds and replaces words in the document.
+export { FindReplace, type FindReplaceProps } from './find-replace.js';
 
 // V-25 slice 10: the canvas's right click menu.
 export {
