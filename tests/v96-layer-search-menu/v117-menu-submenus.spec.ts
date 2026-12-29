@@ -365,7 +365,7 @@ test('V117-A04 the submenus work by keyboard, in the layer menu and the canvas m
   const submenu = page.getByTestId('context-sub-arrange-menu');
   await expect(submenu.getByTestId('context-front')).toBeFocused();
   await page.keyboard.press('End');
-  await expect(submenu.getByTestId('context-flip-vertical')).toBeFocused();
+  await expect(submenu.getByTestId('context-rotate-left')).toBeFocused();
   await page.keyboard.press('ArrowDown');
   await expect(submenu.getByTestId('context-front')).toBeFocused();
 
