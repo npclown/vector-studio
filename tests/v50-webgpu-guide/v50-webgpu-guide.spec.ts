@@ -2,7 +2,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { clipboardText, test as clipboardTest } from '../support/clipboard-keeper.js';
 
 // V-50 contract (docs/plans/viz-v50-webgpu-guide-contract.md), A03 to A07: the studio's guide when
-// WebGPU is unavailable. The two tests that write the system clipboard put it back (V104-T1). Runs in playwright.v50-webgpu-guide.config.ts.
+// WebGPU is unavailable. The two tests that write
+// the system clipboard put it back (V104-T1). Runs in playwright.v50-webgpu-guide.config.ts.
 
 const STUDIO = '/?test=1&layout=studio';
 const ERROR = 'WebGpuUnavailableError';
