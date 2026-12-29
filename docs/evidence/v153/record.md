@@ -51,7 +51,7 @@ The section was looked at in pictures of the studio: with six rows and the butto
 
 A script went once through the steps of the user's hand check in the headless studio, before the review's fixes, and is not kept. Each gave what the text says.
 
-**Owed for A08:** the suites of A08 in headed Chrome and Edge on the main PC. NOT RUN so far.
+The suites of A08 in headed Chrome and Edge are in the main PC section below.
 
 ### Review of U2, 2026-12-29 KST
 
@@ -62,3 +62,26 @@ Also applied: when the picker of a row past the sixth closes, the row goes and i
 A second review of the fix at a58c429e: READY. Its own probes with real input (bound rows, rows that join on the press, held keys, the eyedropper, undo) found no further defect. Of its nits applied: a test with a bound row that moves on the press, two limits in section 10 of the contract, and this record's wording. No review ran after these last edits.
 
 The other browser suites of the table ran before the review's fixes, which are inside the new section. After them the branch took main 2a436056 (V-154, V-155's contract); there `test:v153-selection-colours` (17), `test:v146-panel-layout` (28), the unit files of v62, v92, v146 and v153, `format:check`, `lint`, `typecheck`, `check:boundaries` and `pnpm build` passed.
+
+After the headed run below the branch took main 4208289e (V-155 U1, engine only) without conflicts. There, in the cloud, `test:v153-selection-colours` (17), the unit files of v62, v92, v146, v153, v155, m8-u2 and m8-u6 (434 tests), `format:check`, `typecheck`, `check:boundaries` and `pnpm build` passed.
+
+## U2, headed on the main PC, 2026-12-29 KST
+
+Commit 20809e52f863f5f9b60116b57a78baca160955d9 in a fresh clone, after `pnpm install --frozen-lockfile` and `pnpm build`, 13:06:55 to 13:17:57, the PC locked. Port 4196 instead of 4194, 4 workers, `--trace off`, `M8_N3_BASELINE` set, `V146_RECORD` not set, the variables for the pictures set. 298 of 298 passed at the first try, none skipped or repeated. The numbers are as the PC's session reported them.
+
+| Suite | Chrome | Edge |
+| --- | --- | --- |
+| `test:v153-selection-colours` | 17 | 17 |
+| `test:v146-panel-layout` | 14 | 14 |
+| `test:v149-colour-picker` | 41 | 41 |
+| `test:v150-label-drag` | 26 | 26 |
+| `test:v92-number-fields` | 10 | 10 |
+| `test:m4-next-host` | 5 | 5 |
+| `test:m8-next-host` | 18 | 18 |
+| `test:v62-panel-names` | 5 | 5 |
+| `test:v151-tidy-up` | 10 | 10 |
+| `test:v77-no-colour` | 3 | 3 |
+
+The frame panel's ratio there is 0.806 without the section and 0.907 with its 135.34 px, in both browsers, as in the cloud.
+
+Seen in the pictures: a long name of a style or variable is cut at the edge of its chip without an ellipsis. Every chip of the panel does this and its tooltip has the whole name, so it is left for the backlog.
