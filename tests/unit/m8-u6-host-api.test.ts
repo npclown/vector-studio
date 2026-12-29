@@ -142,6 +142,9 @@ const ADDED: Readonly<Record<keyof typeof AT_17A2B0A, readonly string[]>> = {
     'SpacingHandles',
     // V-151 adds the result of the `selectionSpacing` query.
     'SelectionSpacing',
+    // V-153 adds the result of the `selectionColors` query and the name of one colour of a layer.
+    'ColorPlace',
+    'SelectionColors',
     // V-154 adds the matches of the `findText` query.
     'TextMatch',
     // V-30 (export) adds the export scene types of the `exportScene` query.
