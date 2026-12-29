@@ -18,6 +18,7 @@ import {
   type SymbolNodeV8,
   type TextNodeV8,
   type TextRun,
+  runLetterSpacing,
 } from '@vector-studio/model';
 import {
   autoLayoutOf,
@@ -843,20 +844,24 @@ function shorthand(sides: readonly string[]): string {
 
 // --- Text (V160-P9) ---
 
-/** V-161 contract, section 8: two runs that differ only in their link are one style. */
-const styleKey = ({ text: _text, link: _link, ...style }: TextRun): string => {
-  void [_text, _link];
-  return JSON.stringify(style);
+/**
+ * V-161 contract, section 8: two runs of `node` that differ only in their link, or of which one
+ * states the node's own letter spacing, are one style.
+ */
+const styleKey = (node: TextNodeV8, run: TextRun): string => {
+  const { text: _text, link: _link, letterSpacing: _spacing, ...style } = run;
+  void [_text, _link, _spacing];
+  return JSON.stringify([style, runLetterSpacing(node, run)]);
 };
 
 function writeText(sheet: Sheet, layer: Layer, node: TextNodeV8, rule: Rule): void {
   const lengths = new Map<string, number>();
   for (const run of node.runs) {
-    const key = styleKey(run);
+    const key = styleKey(node, run);
     lengths.set(key, (lengths.get(key) ?? 0) + run.text.length);
   }
   const most = Math.max(...lengths.values());
-  const run = node.runs.find((one) => lengths.get(styleKey(one)) === most)!;
+  const run = node.runs.find((one) => lengths.get(styleKey(node, one)) === most)!;
   if (lengths.size > 1) rule.note('some of the text has another style');
   if (node.runs.some(({ link }) => link !== undefined)) rule.note('links');
   const generic = GENERIC_FAMILIES.has(run.family.toLowerCase());
@@ -866,7 +871,8 @@ function writeText(sheet: Sheet, layer: Layer, node: TextNodeV8, rule: Rule): vo
   rule.set('font-weight', String(run.weight ?? 400));
   if (run.italic === true) rule.set('font-style', 'italic');
   rule.set('line-height', number(node.lineHeight));
-  if (node.letterSpacing !== 0) rule.set('letter-spacing', `${number(node.letterSpacing)}em`);
+  const letterSpacing = runLetterSpacing(node, run);
+  if (letterSpacing !== 0) rule.set('letter-spacing', `${number(letterSpacing)}em`);
   if (node.align !== 'left') rule.set('text-align', node.align);
   const lines = [
     ...(run.underline === true ? ['underline'] : []),

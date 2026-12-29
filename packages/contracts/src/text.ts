@@ -73,6 +73,11 @@ export type TextLayoutRun = Readonly<{
   /** V49-L1, V70-L1: the face, only when not regular or upright; a port may ignore them. */
   weight?: TextFaceWeight;
   italic?: true;
+  /**
+   * V161-R3: em of this run's size, in place of the request's `letterSpacing`; absent for the
+   * request's. A port that ignores it lays the run out with the request's.
+   */
+  letterSpacing?: number;
 }>;
 
 export type TextLayoutAlign = 'left' | 'center' | 'right';
@@ -86,7 +91,7 @@ export type TextLayoutRequest = Readonly<{
   /** `null`: no wrapping (`autoWidth`); otherwise the wrapping width in page units. */
   width: number | null;
   align: TextLayoutAlign;
-  /** Em of each run's size. */
+  /** Em of each run's size, for the runs without a `letterSpacing` of their own. */
   letterSpacing: number;
   /** Multiple of each run's size (CSS unitless). */
   lineHeight: number;

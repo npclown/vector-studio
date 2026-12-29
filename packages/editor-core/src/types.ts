@@ -397,11 +397,14 @@ export type TextStyle = Readonly<{ family: string; size: number; color: Paint }>
   Omit<TextTraits, 'case'>;
 
 /**
- * The fields `setText` and `setTextStyle` set on characters; a `link` of `null` removes the link
- * (V161-K3).
+ * The fields `setText` and `setTextStyle` set on characters. A `link` of `null` removes the link
+ * (V161-K3), a `letterSpacing` of `null` gives the characters the text's own again (V161-R5).
  */
 export type TextStylePatch = Readonly<
-  Partial<Omit<TextRunStyle, 'link'>> & { link?: string | null }
+  Partial<Omit<TextRunStyle, 'link' | 'letterSpacing'>> & {
+    link?: string | null;
+    letterSpacing?: number | null;
+  }
 >;
 
 /** A typography as a command takes it (V81-E1): `weight` 400 and `italic` `false` are dropped. */
@@ -1125,7 +1128,8 @@ export type DocumentCommand =
     }>
   /**
    * Sets `family`, `size`, `color`, `weight`, `italic`, `underline`, `strikethrough`, `case`
-   * (V115-E1) or `link` (V161-K3) over `[start, end)` (`0, 0` on an empty node only).
+   * (V115-E1), `link` (V161-K3) or `letterSpacing` over `[start, end)` (`0, 0` on an empty node
+   * only). One letter spacing that then all characters hold becomes the node's (V161-R5).
    */
   | Readonly<{
       type: 'setTextStyle';
@@ -1134,7 +1138,10 @@ export type DocumentCommand =
       end: number;
       style: TextStylePatch;
     }>
-  /** Sets at least one of the node's text props; `autoWidth` drops the stored width. */
+  /**
+   * Sets at least one of the node's text props; `autoWidth` drops the stored width, and
+   * `letterSpacing` takes away the values that parts of the text hold (V161-R5).
+   */
   | Readonly<{
       type: 'setTextProps';
       id: string;

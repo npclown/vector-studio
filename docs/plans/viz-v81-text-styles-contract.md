@@ -6,6 +6,8 @@ Amended 2026-12-24 by [V-88](viz-v88-effect-styles-contract.md): `updateTextStyl
 
 Amended 2026-12-28 by [V-147](viz-v147-variables-sizes-text-contract.md), unit U1: a text has a `textStyle` or a `fontSize` binding, not both; whatever binds a text style removes the other (S3, E1, E3).
 
+Amended 2026-12-30 by [V-161](viz-v161-text-justify-links-spacing-contract.md) U3: a text with a run that has a letter spacing of its own equals no text style, and applying or following a style removes such values (S2, E1, E3; V161-R4).
+
 A text style is a third table beside colour styles and variables, and applying one is a V-39 binding. Every V-39 rule holds for it unless this contract says otherwise. As there, a styled text keeps its concrete values, so the projector, layout, renderer and exports do not change.
 
 ## 1. What a user can do

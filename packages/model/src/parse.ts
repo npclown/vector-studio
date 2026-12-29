@@ -25,14 +25,16 @@ import {
   variableModes,
 } from './bindings.js';
 import {
+  isLetterSpacing,
   isTextCase,
   isTextLink,
   isTextWeight,
+  LETTER_SPACING,
   MAX_PARAGRAPH_SPACING,
   MAX_TEXT_LINES,
+  ownRunFields,
   paragraphCount,
   paragraphsField,
-  linkField,
   sameTextStyle,
   TEXT_FLAGS,
   textTraitsOf,
@@ -1418,7 +1420,6 @@ function isContainerType(type: string): boolean {
 }
 
 /** The ranges of a text's or a text style's letter spacing and line height, in em. */
-const LETTER_SPACING = [-1, 10] as const;
 const LINE_HEIGHT = [0.1, 10] as const;
 /** V129-S1. */
 const BOOLEAN_OPS: readonly BooleanOp[] = ['union', 'subtract', 'intersect', 'exclude'];
@@ -1499,7 +1500,9 @@ function readFamily(value: unknown, path: Path): string {
 function readRun(value: unknown, path: Path, styles: boolean): TextRun {
   const present =
     styles && isPlainObject(value)
-      ? ['weight', 'bold', ...TEXT_FLAGS, 'case', 'link'].filter((key) => Object.hasOwn(value, key))
+      ? ['weight', 'bold', ...TEXT_FLAGS, 'case', 'link', 'letterSpacing'].filter((key) =>
+          Object.hasOwn(value, key),
+        )
       : [];
   const record = readRecord(value, ['text', 'family', 'size', 'color', ...present], path);
   const text = readString(record.text, [...path, 'text']);
@@ -1509,7 +1512,7 @@ function readRun(value: unknown, path: Path, styles: boolean): TextRun {
   const gradient = styles && isPlainObject(record.color) && Object.hasOwn(record.color, 'kind');
   const color = (gradient ? readPaint : readColor)(record.color, [...path, 'color']);
   const traits: Record<string, unknown> = {};
-  let link: string | undefined;
+  let own: Pick<TextRun, 'link' | 'letterSpacing'> = {};
   for (const key of present) {
     if (key === 'weight') {
       if (!isTextWeight(record.weight)) invalid([...path, 'weight']);
@@ -1526,12 +1529,17 @@ function readRun(value: unknown, path: Path, styles: boolean): TextRun {
       // V161-K1. Read once, so that what is checked is what is stored, whatever the object does.
       const { link: value } = record;
       if (!isTextLink(value)) invalid([...path, 'link']);
-      link = value;
+      own = { ...own, link: value };
+    } else if (key === 'letterSpacing') {
+      // V161-R1, read once as well.
+      const { letterSpacing } = record;
+      if (!isLetterSpacing(letterSpacing)) invalid([...path, 'letterSpacing']);
+      own = { ...own, letterSpacing };
     } else {
       traits[key] = readBoolean(record[key], [...path, key]);
     }
   }
-  return { text, family, size, color, ...textTraitsOf(traits), ...linkField(link) };
+  return { text, family, size, color, ...textTraitsOf(traits), ...ownRunFields(own) };
 }
 
 const VERTICAL_ALIGNS = ['top', 'middle', 'bottom'] as const;

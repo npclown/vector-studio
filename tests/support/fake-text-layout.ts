@@ -116,7 +116,7 @@ function paragraphs(request: TextLayoutRequest): Paragraph[] {
       }
       let em = 0;
       for (const codePoint of segment) em += fakeCodePointAdvance(codePoint);
-      const advance = em * run.size + request.letterSpacing * run.size;
+      const advance = em * run.size + (run.letterSpacing ?? request.letterSpacing) * run.size;
       items.push({ start, end, run: runIndex, advance, space: segment === ' ' });
     }
     offset += run.text.length;

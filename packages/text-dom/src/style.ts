@@ -104,7 +104,7 @@ export function needsBidiOverride(runs: readonly Readonly<{ text: string }>[]): 
   return false;
 }
 
-/** One run's measured style: its font list (M6-F2) at a size in px, and the node's spacing. */
+/** One run's measured style: its font list (M6-F2) at a size in px, and its spacing. */
 export type RunStyle = Readonly<{
   fontList: string;
   /** In px, as laid out. */
@@ -112,7 +112,7 @@ export type RunStyle = Readonly<{
   /** V49-L1, V70-L1: the face; declared only when not regular or upright. */
   weight?: TextFaceWeight | undefined;
   italic?: boolean;
-  /** In em (M6a-S2). */
+  /** In em (M6a-S2): the run's own, else the node's (V161-R3). */
   letterSpacing: number;
   /** Unitless, a multiple of the size. */
   lineHeight: number;
