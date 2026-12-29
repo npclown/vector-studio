@@ -38,6 +38,8 @@ export type VersionDownload = Readonly<{ ok: true; text: string; fileName: strin
  * another of them or a change of file runs (V158-H11).
  */
 export type FileVersions = Readonly<{
+  /** The key of the file on screen, whose versions these are. */
+  file(): string;
   /** V158-H2: whether versions can be added and restored: the file is being saved here. */
   available(): boolean;
   /** Newest first. */
@@ -137,6 +139,8 @@ export function createFileVersions(editor: Editor, host: FileVersionsHost): File
   });
 
   return {
+    file: () => host.file().key,
+
     available: () => stopped() === null,
 
     list: () => withStore(host.file().key, (store) => store.list()),

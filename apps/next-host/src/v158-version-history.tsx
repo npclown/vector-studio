@@ -70,13 +70,16 @@ export function VersionHistory({
   const closed = useRef(0);
   const running = useRef(false);
 
-  const refresh = async () => {
+  /** Reads the list again; `told` keeps the message shown if that fails. */
+  const refresh = async (told = false) => {
     const visit = closed.current;
-    void versions.room().then(setRoom);
+    void versions.room().then((now) => {
+      if (visit === closed.current) setRoom(now);
+    });
     const listed = await versions.list();
     if (visit !== closed.current) return;
     if (listed.ok) setList(listed.versions);
-    else setMessage(`The versions of this file cannot be read: ${listed.code}`);
+    else if (!told) setMessage(`The versions of this file cannot be read: ${listed.code}`);
   };
   const show = () => {
     clearInstanceFocus(editor);
@@ -97,7 +100,7 @@ export function VersionHistory({
     const state = textRefusal(failure.code);
     if (id !== undefined && state !== null) setRefused((all) => new Map(all).set(id, state));
     setMessage(text);
-    await refresh();
+    await refresh(true);
   };
 
   /** V158-H11: runs one request at a time; null for a second one, which changes nothing. */
@@ -112,7 +115,18 @@ export function VersionHistory({
       return await run();
     } finally {
       running.current = false;
+      // What a second press was told is over.
+      setMessage('');
     }
+  };
+  /** What a press does unless a request runs, whose row and question stay as they are. */
+  const unlessRunning = (act: () => void) => () => {
+    if (running.current) {
+      setMessage(sentence('file.busy'));
+      return;
+    }
+    setMessage('');
+    act();
   };
   const add = async () => {
     const result = await request(() => versions.add(newName));
@@ -121,7 +135,8 @@ export function VersionHistory({
       await report(result);
       return;
     }
-    setNewName('');
+    // What was typed meanwhile stays.
+    setNewName((typed) => (typed === newName ? '' : typed));
     await refresh();
   };
   /** Runs what a row's question asked about. */
@@ -160,8 +175,8 @@ export function VersionHistory({
     if (read.ok) downloadText(read.text, read.fileName);
     else await report(read, version.id);
   };
-  const rename = async ({ id }: VersionInfo, wanted: string | null) => {
-    focusNext.current = rowControl(id, 'rename');
+  const rename = async ({ id }: VersionInfo, wanted: string | null, moved: boolean) => {
+    if (!moved) focusNext.current = rowControl(id, 'rename');
     setMode(null);
     if (wanted === null) return;
     const result = await versions.rename(id, wanted);
@@ -187,11 +202,11 @@ export function VersionHistory({
         {text}
       </button>
     );
-    const ask = (kind: 'restore' | 'delete') => () => {
-      setMessage('');
-      focusNext.current = rowControl(id, 'back');
-      setMode({ kind, id });
-    };
+    const ask = (kind: 'restore' | 'delete') =>
+      unlessRunning(() => {
+        focusNext.current = rowControl(id, 'back');
+        setMode({ kind, id });
+      });
     const asked = mode?.id === id && mode.kind !== 'rename' ? mode.kind : null;
     return (
       <li key={id} data-version={id} data-state={state}>
@@ -206,21 +221,23 @@ export function VersionHistory({
               <button
                 type="button"
                 {...(asked === 'delete' ? { className: 'vs-dialog-danger' } : {})}
-                onClick={() =>
+                onClick={(event) => {
+                  // The second press of a double click on the row's button, which was here.
+                  if (event.detail > 1) return;
                   void (asked === 'restore'
                     ? confirm(id, () => versions.restore(version), `Restored ${called}.`)
-                    : confirm(id, () => versions.remove(id), ''))
-                }
+                    : confirm(id, () => versions.remove(id), ''));
+                }}
               >
                 {asked === 'restore' ? 'Restore' : 'Delete'}
               </button>
               <button
                 type="button"
                 data-control="back"
-                onClick={() => {
+                onClick={unlessRunning(() => {
                   focusNext.current = rowControl(id, asked);
                   setMode(null);
-                }}
+                })}
               >
                 {asked === 'restore' ? 'Cancel' : 'Keep'}
               </button>
@@ -231,9 +248,9 @@ export function VersionHistory({
             <div className="vs-version-head">
               {mode?.id === id ? (
                 <RenameField
-                  label="version name"
+                  label={`new name for ${name}`}
                   name={name}
-                  onDone={(wanted) => void rename(version, wanted)}
+                  onDone={(wanted, moved) => void rename(version, wanted, moved)}
                 />
               ) : (
                 <span className="vs-file-name" title={name}>
@@ -260,10 +277,11 @@ export function VersionHistory({
               )}
               {hasText && control('save', 'Save as file', () => void save(version))}
               {state === 'readable' &&
-                control('rename', 'Rename', () => {
-                  setMessage('');
-                  setMode({ kind: 'rename', id });
-                })}
+                control(
+                  'rename',
+                  'Rename',
+                  unlessRunning(() => setMode({ kind: 'rename', id })),
+                )}
               {state !== 'newer' && control('delete', 'Delete', ask('delete'))}
             </div>
           </>
@@ -312,7 +330,14 @@ export function VersionHistory({
             value={newName}
             onChange={(event) => setNewName(event.currentTarget.value)}
           />
-          <button type="submit" disabled={!available}>
+          <button
+            type="submit"
+            disabled={!available}
+            onClick={(event) => {
+              // A double click adds one version.
+              if (event.detail > 1) event.preventDefault();
+            }}
+          >
             Add version
           </button>
         </form>

@@ -166,13 +166,14 @@ export function RenameField({
 }: {
   label: string;
   name: string;
-  onDone: (name: string | null) => void;
+  /** `moved`: another control has taken the focus. */
+  onDone: (name: string | null, moved: boolean) => void;
 }) {
   const done = useRef(false);
-  const finish = (name: string | null) => {
+  const finish = (name: string | null, moved = false) => {
     if (done.current) return;
     done.current = true;
-    onDone(name);
+    onDone(name, moved);
   };
   return (
     <input
@@ -181,7 +182,7 @@ export function RenameField({
       defaultValue={name}
       maxLength={MAX_NAME_LENGTH}
       onFocus={(event) => event.currentTarget.select()}
-      onBlur={(event) => finish(event.currentTarget.value)}
+      onBlur={(event) => finish(event.currentTarget.value, event.relatedTarget !== null)}
       onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
         if (event.nativeEvent.isComposing) return;
         if (event.key !== 'Enter' && event.key !== 'Escape') return;

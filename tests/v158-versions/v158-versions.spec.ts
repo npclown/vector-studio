@@ -297,7 +297,7 @@ test('V158-A10: a version saved as a file opens to the same layers', async ({ pa
 
 test('V158-A10: rename and delete, with the focus of each', async ({ page }) => {
   await withFirst(page);
-  const name = dialog(page).getByRole('textbox', { name: 'version name', exact: true });
+  const name = dialog(page).getByRole('textbox', { name: /^new name for/u });
   await button(page, 'Rename First').click();
   await expect(name).toBeFocused();
   await name.fill('Wrong');
@@ -538,7 +538,8 @@ test('V158-A11: a newer and a damaged version', async ({ page }, testInfo) => {
   await close(page);
   await openHistory(page);
   await expect(row('torn').getByRole('button')).toHaveText(ALL);
-  await row('lost').getByRole('button', { name: 'Delete' }).click();
+  // The question's own Delete comes up under the pointer; a double click does not press it.
+  await row('lost').getByRole('button', { name: 'Delete' }).dblclick();
   await expect(row('lost')).toContainText('Delete this version? This cannot be undone.');
   await button(page, 'Delete').click();
   await expect(rows(page)).toHaveCount(3);
@@ -587,4 +588,128 @@ test('V158-A11: a file whose entry is damaged keeps its versions', async ({ page
   await openHistory(page);
   await restore(page, 'First');
   await expectLayers(page, ['Rectangle']);
+});
+
+test('H1: a double click asks once and adds once', async ({ page }) => {
+  await withFirst(page);
+  await field(page).fill('Second');
+  await button(page, 'Add version').dblclick();
+  await expectVersions(page, ['Second', 'First']);
+  await expect(status(page)).toHaveText('');
+  await button(page, 'Restore First').dblclick();
+  await expect(rows(page).last()).toContainText('Undo history starts again.');
+  await expect(button(page, 'Cancel')).toBeVisible();
+  await button(page, 'Cancel').click();
+  await expectVersions(page, ['Second', 'First']);
+  await close(page);
+  await expect(undo(page)).toBeEnabled();
+});
+
+test('H7: a rename left for the name of a new version leaves the focus there', async ({ page }) => {
+  await withFirst(page);
+  await button(page, 'Rename First').click();
+  await page.keyboard.type('Draft');
+  await field(page).click();
+  await page.keyboard.type('a b');
+  await expect(field(page)).toHaveValue('a b');
+  await expectVersions(page, ['Draft']);
+});
+
+/** Keeps every later transaction on the page's database waiting until `release`. */
+const hold = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        const opening = indexedDB.open('vector-studio-next-host');
+        opening.onsuccess = () => {
+          const envelopes = opening.result
+            .transaction('envelopes', 'readwrite')
+            .objectStore('envelopes');
+          let held = true;
+          (window as unknown as { release: () => void }).release = () => (held = false);
+          const spin = () => {
+            if (held) envelopes.get('none').onsuccess = spin;
+            else opening.result.close();
+          };
+          spin();
+          resolve();
+        };
+      }),
+  );
+const release = (page: Page) =>
+  page.evaluate(() => (window as unknown as { release: () => void }).release());
+const BUSY = 'Something else is still running. Try again in a moment.';
+
+test('H11: presses while a request runs change nothing', async ({ page }) => {
+  await withFirst(page);
+  await close(page);
+  await draw(page, 'o', 100);
+  await expectStored(page, 2);
+  await openHistory(page);
+  await hold(page);
+  await field(page).fill('Second');
+  await field(page).press('Enter');
+  await field(page).fill('Third');
+  await field(page).press('Enter');
+  await expect(status(page)).toHaveText(BUSY);
+  await button(page, 'Rename First').click();
+  await expect(rows(page).getByRole('textbox')).toHaveCount(0);
+  await release(page);
+  await expectVersions(page, ['Second', 'First']);
+  await expect(status(page)).toHaveText('');
+  await expect(field(page)).toHaveValue('Third');
+
+  await button(page, 'Restore First').click();
+  await hold(page);
+  await button(page, 'Restore').click();
+  await button(page, 'Cancel').click();
+  await expect(status(page)).toHaveText(BUSY);
+  await expect(button(page, 'Cancel')).toBeVisible();
+  // Closed and opened again meanwhile, the dialog shows how it ended.
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toBeHidden();
+  await history(page).click();
+  await release(page);
+  await expect(status(page)).toHaveText('Restored “First”.');
+  await expectVersions(page, ['Second', 'First']);
+  await close(page);
+  await expectLayers(page, ['Rectangle']);
+});
+
+test('H4: a restore that stops after the dialog closed is said in the status bar', async ({
+  page,
+}) => {
+  await withFirst(page);
+  await button(page, 'Restore First').click();
+  await hold(page);
+  await button(page, 'Restore').click();
+  await page.keyboard.press('Escape');
+  await expect(dialog(page)).toBeHidden();
+  await draw(page, 'o', 100);
+  await release(page);
+  await expect(page.getByTestId('studio-file-status')).toHaveText(
+    'The canvas changed in the meantime, so the version was not restored.',
+  );
+  await expectLayers(page, ['Ellipse', 'Rectangle']);
+});
+
+test('H1: a file that opens under the dialog closes it', async ({ page }) => {
+  await withFirst(page);
+  const downloading = page.waitForEvent('download');
+  await button(page, 'Save as file First').click();
+  const buffer = await readFile(await (await downloading).path());
+  await close(page);
+  await hold(page);
+  await page.getByTestId('open-file').setInputFiles({
+    name: 'Late.vstudio.json',
+    mimeType: 'application/json',
+    buffer,
+  });
+  await history(page).click();
+  await expect(dialog(page)).toBeVisible();
+  await release(page);
+  await expect(current(page)).toHaveText('Late');
+  await expect(dialog(page)).toBeHidden();
+  await openHistory(page);
+  await expect(dialog(page)).toContainText('No versions yet.');
 });

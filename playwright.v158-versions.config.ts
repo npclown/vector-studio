@@ -2,9 +2,9 @@ import { defineConfig, devices, type Project } from '@playwright/test';
 import { headedReporter, headedWorkers } from './tooling/headed-run.mjs';
 
 // V-158 contract (docs/plans/viz-v158-named-versions-contract.md), V158-A10 and A11: the named
-// versions of a file in the studio, in headed Chrome and Edge. Needs `pnpm build`. Each test gets a fresh browser context, so
-// it starts from an empty IndexedDB. The spec needs no renderer: M8_NEXT_HOST_CHROMIUM names a
-// Chromium executable for one headless smoke project, as in the M8 config.
+// versions of a file in the studio, in headed Chrome and Edge. Needs `pnpm build`. Each test gets a
+// fresh browser context, so it starts from an empty IndexedDB. The spec needs no renderer:
+// M8_NEXT_HOST_CHROMIUM names a Chromium executable for one headless smoke project.
 const viewport = { width: 1280, height: 900 };
 const chromium = process.env.M8_NEXT_HOST_CHROMIUM;
 const webGpuArguments = ['--enable-unsafe-webgpu'];

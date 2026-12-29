@@ -1066,7 +1066,9 @@ function Surface({
                 changes={fileChanges}
                 onFileStatus={setFile}
               >
+                {/* Keyed, so that a file opened meanwhile never shows this one's versions. */}
                 <VersionHistory
+                  key={files.stored.versions.file()}
                   versions={files.stored.versions}
                   fileName={files.name}
                   opening={opening}

@@ -88,7 +88,7 @@ The dialog `apps/next-host/src/v158-version-history.tsx`, its button in the "Fil
 
 | Check | Criterion | Result |
 | --- | --- | --- |
-| `test:v158-versions` (13), headless Chromium | A10, A11 | passed |
+| `test:v158-versions` (18; 13 before the review), headless Chromium | A10, A11 | passed |
 | `test:v43-autosave` 5, `test:v51-new-document` 6, `test:v66-stored-files` 14, `test:v121-newer-documents` 4, `test:m5-next-host` 5, `test:v106-command-search-studio` 6, headless Chromium | A12 | 40 passed |
 | Whole unit suite, three shards at once | A12 | 12,287 passed, 20 skipped |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | CI | passed |
@@ -105,3 +105,20 @@ Choices where the contract leaves room:
 - A version whose text the parser refuses keeps its name in the row, beside "This version cannot be read", until the dialog closes. A document the editor itself refuses (an extension it does not have) stays a readable version, and only the code is shown.
 - Something that fails after the dialog was closed is said in the status bar.
 - The versions' list failure reads "The versions of this file cannot be read: `code`".
+
+### Review, U3, 2026-12-29 KST
+
+Independent reviewer at 92d90990, in headless Chromium with probes of its own: READY WITH FOLLOW-UPS, no blocking finding and no path that loses canvas work. Applied:
+
+- A double click on a row's "Restore", or on the only button of a damaged version, pressed the question's button that came up under the pointer. The second press of a double click no longer answers a question, and it adds no second version.
+- A rename left by a click into "Version name" took the focus back to the row, so the typing went to the wrong place. The focus now stays where the person put it.
+- A file that finished opening under the dialog left the dialog on the earlier file's versions. The dialog closes with its file.
+- The "still running" message goes when the request ends. While a request runs, a press on "Rename", "Cancel" or "Keep" says so and changes nothing, instead of dropping an edit or looking like a cancel. A name typed during an add stays, and a failed list no longer hides why a request failed.
+- The rename field is called "new name for ..." for screen readers, and the V-106 criterion and H1 and H5 say what was built.
+- Five tests for these and for the dialog closed during a request. Four fail without the changes; the fifth, a failure said in the status bar, held before.
+
+After these the seven browser suites (58) and the 590 unit tests of the versions, stored files, autosave, newer documents, command search and M5 pass again, with `lint`, `typecheck`, `format:check` and the build. The changes were not reviewed again.
+
+Not checked: IME input in the two name fields, a screen reader, a list of 50 rows and very large versions in the dialog, Firefox and Safari.
+
+Owed: the headed run in Chrome and Edge on the main PC, and after the merge the user's hand check.
