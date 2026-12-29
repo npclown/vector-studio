@@ -104,10 +104,10 @@ export const BUILTIN_ACTIONS: ReadonlySet<string> = new Set([
   'createComponent',
   'stepTextSize',
   // V-156 contract, V156-K1: `rotate90 { direction }`.
-  'pasteReplace',
   'rotate90',
   'fitFrame',
   'goToMainComponent',
+  'pasteReplace',
 ]);
 
 /**

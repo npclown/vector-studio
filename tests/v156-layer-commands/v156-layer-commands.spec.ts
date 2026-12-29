@@ -301,6 +301,18 @@ clipboardTest(
     await pick(page, 160, 110, 'copy-paste-as', 'paste-replace');
     await expect.poll(async () => (await state(page)).undo).toBe(undo + 1);
     await expectReplaced(page, made, undo);
+
+    // By keyboard from the menu of the layer's row: the row goes, and the focus is on the copy's
+    // (V96-M4). After the mouse it is on the canvas (V57-F1).
+    await page.getByTestId(`layer-name-${made.blue}`).focus();
+    await page.keyboard.press('Shift+F10');
+    await page.getByTestId('layer-context-menu').getByTestId('context-sub-copy-paste-as').focus();
+    await page.keyboard.press('ArrowRight');
+    await page.getByTestId('context-paste-replace').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId(`layer-name-${made.blue}`)).toHaveCount(0);
+    const [copy] = (await state(page)).selection;
+    await expect(page.getByTestId(`layer-name-${copy!}`)).toBeFocused();
     expect(errors).toEqual([]);
   },
 );

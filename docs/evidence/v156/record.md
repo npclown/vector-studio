@@ -50,7 +50,7 @@ Each browser: `v156-layer-commands` 5, `v96-layer-search-menu` 9, `v98-command-s
 
 | Check | Criterion | Result |
 | --- | --- | --- |
-| `v156-paste-replace.test.ts` (26) | A01, A02, A03 (300 random documents) | passed; failed before the command existed (27 of 27 then, one meaningless case dropped since) |
+| `v156-paste-replace.test.ts` (30) | A01, A02, A03 (300 random documents) | passed; failed before the command existed (27 of 27 then, one meaningless case dropped since) |
 | `v156-layer-actions.test.ts` (35, 12 of them new) | A06, the unit part of A08 | passed |
 | `pnpm test:unit`, whole suite | CI | 11,961 passed, 20 skipped |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `pnpm build` | CI | passed |
@@ -64,3 +64,13 @@ Each browser: `v156-layer-commands` 5, `v96-layer-search-menu` 9, `v98-command-s
 - A03's generator makes groups whose stored frames do not fit their children. Any edit under such a group refits it, so the test refits them first and compares from there.
 - One browser test (`"Paste to replace" puts the copied ellipse in the place of a rectangle`) writes the system clipboard, by `Ctrl+C`, so it runs with `clipboard-keeper` and the suite has one worker and no trace. The others copy with the command and leave the system clipboard alone. On a locked PC the system clipboard stays empty and the menu item falls back to the editor's own, so the reading of the system clipboard counts as checked headed only on the unlocked PC.
 - Lists that hold the new entry: the tests of V-25, V-54, V-96, V-102, V-117 and V-131, and the browser spec of V-117 ("Copy/Paste as" has five items).
+
+### Review, U2, 2026-12-29 KST
+
+Independent reviewer at 15265d80: READY WITH FOLLOW-UPS, no blocking finding. On its own random documents (nested auto layout, absolute children, masks, booleans, variant sets, hugging and nested instances, bindings) `paste` and `deleteNodes` gave the same results, IDs and failures before and after the change in about 11,000 operations, and about 4,900 successful and 1,700 refused `pasteReplace` runs broke no rule. Applied:
+
+- From the menu of a layer's row the focus was lost, because the item waits for the system clipboard and then takes the focused row away. Picked by keyboard, the focus now goes to the row of the copy, as V96-M4 says, and after the mouse to the canvas (V57-F1); the browser test covers the keyboard and fails without the fix.
+- Four rules of C2 and C3 had no test that failed without them: the limit over all targets, instances of the target inside other components and in overrides, images from another file, an invalid expansion. Each has one now, seen to fail with its line of code taken out.
+- The contract's words on how the limits count and on the selection inside a gesture, one limit in its section 8, a doubled "and" in host-api.md, a comment in the keymap.
+
+No review ran after these last edits. After them these ran in the cloud: the unit files of V-156, V-94, V-96, V-98 and the M2 keymap (453), `lint`, `format:check`, `typecheck`, `check:boundaries`, `build`, `test:v156-layer-commands` (7) and `test:v96-layer-search-menu` (9). The other browser suites ran at 15265d80; CI runs the whole unit suite on the final code.

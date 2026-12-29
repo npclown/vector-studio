@@ -17,6 +17,7 @@ import {
   symbol,
   textOf,
 } from '../support/v122-nested.js';
+import { makeAsset } from '../support/v32-images.js';
 import { bool, close, pathSpec, valid } from '../support/v129-documents.js';
 import { documentWith, run, text } from '../support/v153-colours.js';
 import { outlineEditor, randomDocument } from '../support/v155-random-documents.js';
@@ -433,6 +434,36 @@ describe('V156-A01 components and instances', () => {
   });
 });
 
+describe('V156-A01 what comes with the copies and what the targets leave', () => {
+  it('detaches an instance of the target inside another component, and one an override shows', () => {
+    const target = editor({
+      m: symbol({ c: r(3, 3, 5, 5) }, { frame: box(0, 0, 50, 50) }),
+      n: symbol({ d: r(1, 1, 5, 5) }, { frame: box(100, 0, 50, 50) }),
+      o: symbol({ i: instance('m') }, { frame: box(200, 0, 50, 50) }),
+      p: symbol({ j: instance('n') }, { frame: box(300, 0, 50, 50) }),
+      u: instance('o', { frame: box(400, 0, 50, 50) }),
+      v: instance('p', { frame: box(500, 0, 50, 50), overrides: { j: { symbol: 'm' } } }),
+      k: r(600, 0, 10, 10),
+    });
+    copy(target, 'k');
+    oneStep(target, replace('m'));
+    expect(nodeOf(target, 'i').type).toBe('frame');
+    expect(textOf(target)).not.toContain('"m"');
+    expect(validateDocument(documentOf(target))).toMatchObject({ ok: true });
+  });
+
+  it('brings the images of a copy from another file', () => {
+    const other = editor({ a: r(0, 0, 10, 10) });
+    ok(other, { type: 'setImageFill', ids: ['a'], asset: makeAsset(1) });
+    copy(other, 'a');
+    const target = editor({ k: r(0, 0, 10, 10) });
+    const text = other.query({ type: 'clipboard' })!;
+    oneStep(target, { type: 'pasteReplace', ids: ['k'], text });
+    expect(documentOf(target).images).toEqual(documentOf(other).images);
+    expect(Object.keys(documentOf(target).images ?? {})).toHaveLength(1);
+  });
+});
+
 describe('V156-A01 the modes', () => {
   it('ends the scope and the text edit mode of a target', () => {
     const target = editor({
@@ -452,6 +483,45 @@ describe('V156-A01 the modes', () => {
 });
 
 describe('V156-A02 what is refused', () => {
+  /** The text of a copied instance of a component with `children` rectangles. */
+  function instanceOf(children: number): string {
+    const inner = Array.from({ length: children }, (_, at) => [`c${at}`, r(0, 0, 1, 1)] as const);
+    const other = editor({
+      m: symbol(Object.fromEntries(inner), { frame: box(0, 0, 40, 20) }),
+      i: instance('m', { frame: box(100, 0, 40, 20) }),
+    });
+    copy(other, 'i');
+    return other.query({ type: 'clipboard' })!;
+  }
+
+  it('detached copies past the expansion limit for all targets together', () => {
+    const ids = Array.from({ length: 101 }, (_, at) => `k${at}`);
+    const target = editor(Object.fromEntries(ids.map((id, at) => [id, r(at * 20, 0, 10, 10)])));
+    const text = instanceOf(999);
+    const command = (count: number): Command => ({
+      ...{ type: 'pasteReplace', ids: ids.slice(0, count), text },
+    });
+    refused(target, command(101), 'editor.expansion-limit', '/nodes/i');
+    expect(ok(target, command(2))).toHaveLength(2);
+  });
+
+  it('a detached copy that cannot be expanded', () => {
+    const text = instanceOf(1);
+    const body = JSON.parse(text.slice(FRAGMENT_MARKER.length)) as {
+      nodes: Record<string, object>;
+      sourceNodes: Record<string, object>;
+    };
+    body.nodes.i = { ...body.nodes.i, frame: box(0, 0, 1e308, 40) };
+    body.sourceNodes.m = { ...body.sourceNodes.m, frame: box(0, 0, 1e-300, 20) };
+    const target = editor({ k: r(0, 0, 10, 10) });
+    const broken = `${FRAGMENT_MARKER}\n${JSON.stringify(body)}`;
+    refused(
+      target,
+      { type: 'pasteReplace', ids: ['k'], text: broken },
+      ...(['editor.invalid-expansion', '/nodes/i'] as const),
+    );
+  });
+
   /** Runs the command, which fails so and changes nothing. */
   function refused(target: ReturnType<typeof editor>, command: Command, code: string, at?: string) {
     const [before, drawn] = [target.getSnapshot(), target.drawn()];
