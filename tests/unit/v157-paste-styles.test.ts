@@ -119,17 +119,9 @@ describe('V157-A01 what a copy writes', () => {
     expect(fragment.tables!.colorStyles!.map(({ id }) => id)).toEqual(['brand']);
   });
 
-  it('is as before without a style, and with a variable alone', () => {
-    const document = styled(TABLES as Tables, {
-      a: rect(RED),
-      t: text([run('Hi', BLUE)]),
-      v: frame(
-        { i: rect(RED, { bindings: { fill: { variable: 'ink' } } }) },
-        { variableMode: 'light' },
-      ),
-    });
+  it('is as before without a style or a variable', () => {
+    const document = styled(TABLES as Tables, { a: rect(RED), t: text([run('Hi', BLUE)]) });
     expect(copied(document, 'a', 't')).toBe(fixture('plain.txt'));
-    expect(copied(document, 'v')).toBe(fixture('variable.txt'));
   });
 
   it('is the same for a cut', () => {
@@ -157,8 +149,6 @@ describe('V157-A02 what a paste refuses', () => {
       refused((f) => void ((f as Json).tables = value), CLIPBOARD, '/tables');
     }
     refused((f) => void (f.tables!.other = []), CLIPBOARD, '/tables/other');
-    const { variables } = TABLES;
-    refused((f) => void ((f.tables as Json).variables = variables), CLIPBOARD, '/tables/variables');
   });
 
   it('the key in fragment version 1, and an unsupported schema version', () => {
@@ -443,17 +433,17 @@ describe('V157-A03 instances', () => {
     const page = component({ overrides: { in: { fills: [{ ...fill(0), paint: BLUE }] } } });
     const source = copied(styled(STYLES, page), 'i');
     // Four layers, then the effect style and the grid style.
-    const drawn = ['n1', 'n2', 'n3', 'n4', 'pending-style-1', 'n6'];
+    const drawn = ['n1', 'n2', 'n3', 'n4', 'pending-entry-1', 'n6'];
     const target = createEditor({ document: EMPTY(), ids: () => drawn.shift()! });
     paste(target, source);
     const { colorStyles, effectStyles } = documentOf(target);
     expect(colorStyles).toBeUndefined();
-    expect(effectStyles).toEqual([{ id: 'pending-style-1', name: 'Glow', effects: [GLOW] }]);
+    expect(effectStyles).toEqual([{ id: 'pending-entry-1', name: 'Glow', effects: [GLOW] }]);
   });
 
   it('draws no ID for a left-out style where the target has the ID of the trial', () => {
     const page = component({ overrides: { in: { fills: [{ ...fill(0), paint: BLUE }] } } });
-    const mine = brand(BLUE, 'Mine', 'pending-style-1');
+    const mine = brand(BLUE, 'Mine', 'pending-entry-1');
     const target = editorOn(EMPTY(mine));
     paste(target, copied(styled(STYLES, page), 'i'));
     expect(documentOf(target).colorStyles).toEqual(mine.colorStyles);
@@ -481,7 +471,7 @@ describe('V157-A03 a binding that does not fit its entry', () => {
       copied(styled(STYLES, { r: bound('brand'), u: bound('brand') }), 'r', 'u'),
     );
     (fragment.nodes.r!.fills as Json[])[0]!.paint = GREEN;
-    fragment.nodes.u!.bindings = { fill: { style: 'pending-style-1' } };
+    fragment.nodes.u!.bindings = { fill: { style: 'pending-entry-1' } };
     const target = editorOn(EMPTY());
     const ids = paste(target, write(fragment));
     for (const id of ids) expect(nodeOf(target, id).bindings).toBeUndefined();

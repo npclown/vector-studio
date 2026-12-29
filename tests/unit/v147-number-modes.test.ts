@@ -954,7 +954,7 @@ describe('V147-A03 copies (E6)', () => {
     expect(boxOf(target, nodeOf(target, pasted!).children![1]!)).toEqual([70, 0, 10, 10]);
   });
 
-  it.each(NUMBER_KEYS)('%s: another document takes the value alone', (key) => {
+  it.each(NUMBER_KEYS)('%s: another document takes the variable too (V-157)', (key) => {
     const target = editorOf(rows(key));
     ok(target, { type: 'setNodeVariableMode', ids: ['f'], mode: 'comfy' });
     const data = target.execute({ type: 'copy', ids: ['n'] });
@@ -963,7 +963,8 @@ describe('V147-A03 copies (E6)', () => {
     const other = editorOf([rect('z', 'p1', box(0, 0, 10, 10))], null);
     const source = typeof fragment === 'string' ? fragment : JSON.stringify(fragment);
     const [pasted] = ok(other, { type: 'paste', text: source });
-    expect(valueOf(other, pasted!, key)).toBe(COMFY[variableOf(key)]);
-    expect(refsOf(other, pasted!)).toEqual([]);
+    // The copy leaves its comfy frame, so it shows the active mode, which came along.
+    expect(valueOf(other, pasted!, key)).toBe(COMPACT[variableOf(key)]);
+    expect(refsOf(other, pasted!)).toEqual([key]);
   });
 });
