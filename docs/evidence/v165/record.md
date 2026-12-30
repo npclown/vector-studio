@@ -82,6 +82,6 @@ The user's hand check for U1 to U3 (P8) is outside the repository, in the projec
 
 `pnpm check` and the whole of `pnpm test:unit`: NOT RUN here as one, CI runs them on the committed revision. Format, lint, types, boundaries and `pnpm build` passed here, with the V-30, V-72, V-146, V-162, V-165 and M8 unit files.
 
-Independent code review at e0796a4a: READY WITH FOLLOW-UPS, no blocking finding. Applied: an export by rows during which the page changes stops with a sentence, where it gave a download without the missing files; the contract's words on the result line; `test:v165-export-settings`, `test:m8-next-host`, `test:v146-panel-layout`, `test:v106-command-search-studio`, `test:v104-copy-as`, `words.spec.ts` and the 50 tests of `v30-export.spec.ts` and `v72-formats.spec.ts` again on the final code, all passed. Left as it is: the batch of the quick export (V-72) still leaves out such a file.
+Independent code review at e0796a4a: READY WITH FOLLOW-UPS, no blocking finding. Applied: an export by rows stops with a sentence when a file no longer comes out because the page or a layer changed meanwhile, where it gave a download without that file; the contract's words on the result line; every browser suite of the table again on the final code, whose results the table gives. A second review of those changes at 48110eef: READY WITH FOLLOW-UPS, no blocking finding; applied, with that whole run. Left as it is: the batch of the quick export (V-72) still leaves out such a file.
 
 Main PC, headed Chrome and Edge: NOT RUN yet.

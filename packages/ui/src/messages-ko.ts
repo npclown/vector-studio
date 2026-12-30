@@ -868,7 +868,7 @@ export const KO_WORDS: Readonly<Record<keyof typeof EN_WORDS, string>> = {
   'export.saved': '저장된 설정으로 모두 내보내기',
   'export.noneSaved': '이 페이지에 내보내기 설정이 있는 레이어가 없습니다',
   'export.nothing': '내보낼 내용이 없습니다',
-  'export.changed': '내보내기 중단: 페이지가 바뀌었습니다',
+  'export.changed': '내보내기 중단: 페이지나 레이어가 바뀌었습니다',
   'export.failed': '내보내기 실패: {reason}',
   'export.pdfTooLarge': 'PDF로 만들기에는 너무 큽니다',
   'export.imageTooLarge': '{scale}x 배율에서는 이미지가 너무 큽니다',

@@ -38,7 +38,6 @@ import {
   sharedSettings,
   svgOmissionNote,
   type ExportFormat,
-  type SettingFile,
 } from './export-model.js';
 import { ExportSettingRows } from './export-settings.js';
 import { FieldOwner, Row } from './fields.js';
@@ -197,7 +196,6 @@ async function exportBySettings(editor: Editor, ids?: readonly string[]): Promis
     ids === undefined ? (document.pages.find(({ id }) => id === page)?.name ?? 'page') : undefined;
   const layers = settingLayers(document, page, ids);
   const out: { name: string; blob: Blob }[] = [];
-  const written: SettingFile[] = [];
   const omitted = new Set<string>();
   const files = settingFiles(
     placed(editor, layers).map(({ id, name }) => {
@@ -205,8 +203,7 @@ async function exportBySettings(editor: Editor, ids?: readonly string[]): Promis
       return { id, name, settings };
     }),
   );
-  for (const file of files) {
-    const { id, name, format, scale } = file;
+  for (const { id, name, format, scale } of files) {
     try {
       const result = await exportOne(editor, format, scale, [id]);
       // `placed` found something to draw, so the layer or the active page has changed since.
@@ -214,7 +211,6 @@ async function exportBySettings(editor: Editor, ids?: readonly string[]): Promis
         throw new ExportFailure((messages) => `${messages['export.changed']}: ${name}`);
       }
       out.push({ name, blob: result.blob });
-      written.push(file);
       for (const layer of result.omitted) omitted.add(layer);
     } catch (error) {
       if (error instanceof ExportFailure) throw error;
@@ -225,7 +221,7 @@ async function exportBySettings(editor: Editor, ids?: readonly string[]): Promis
   }
   if (out.length === 0) return null;
   const blob = out.length === 1 ? out[0]!.blob : await zipOf(out);
-  return { blob, name: settingDownloadName(written, pageName), omitted: [...omitted] };
+  return { blob, name: settingDownloadName(files, pageName), omitted: [...omitted] };
 }
 
 /**

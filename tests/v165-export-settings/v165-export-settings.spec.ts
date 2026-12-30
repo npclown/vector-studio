@@ -447,7 +447,7 @@ test('V165-A09 a page that changes during the export gives no part of it', async
   let downloads = 0;
   page.on('download', () => (downloads += 1));
   await page.getByTestId('export-saved').click();
-  await expect(message(page)).toHaveText('Export stopped: the page changed: Two.svg');
+  await expect(message(page)).toHaveText('Export stopped: the page or a layer changed: Two.svg');
   expect(downloads).toBe(0);
 });
 
