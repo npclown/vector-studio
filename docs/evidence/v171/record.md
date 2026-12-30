@@ -131,4 +131,21 @@ The steps are in Korean in the project's files (`v171/hand-checks-preferred-ko.m
 
 ### Main PC
 
-NOT RUN yet: headed Chrome and Edge need the main PC. `test:v122-nested-instances` uses the system clipboard and waits for the user's yes.
+Headed Chrome and Edge at 947bfaa9 (this unit with main at e8770460, V-172 U1; the head merged with main at 61158d12 differs from it under `docs` only), fresh clone, 2026-12-31 08:29 to 08:45 KST: 366 of 366 passed, with no failure and no repeat.
+
+| Suite | Chrome | Edge |
+| --- | --- | --- |
+| `test:v171-exposed-preferred` | 9 | 9 |
+| `test:v159-reorder-properties` | 5 | 5 |
+| `test:v146-panel-layout` | 14 | 14 |
+| `test:v162-theme`, "Korean fits" among them | 122 | 122 |
+| `test:v62-panel-names` | 5 | 5 |
+| `test:v122-component-properties` | 2 | 2 |
+| `test:v101-component-list` | 3 | 3 |
+| `test:v37-next-host` | 1 | 1 |
+| `test:v121-newer-documents` | 4 | 4 |
+| `test:m8-next-host`, with the baseline | 18 | 18 |
+
+Differences from the committed setup: port 4196 (V-162, V-37 and V-121 on their own ports), `--trace off`, and the geometry WASM copied from the main checkout (570,676 bytes). The PC was locked.
+
+NOT RUN: `test:v122-nested-instances`, which uses the system clipboard and waits for the user's yes.
