@@ -543,6 +543,10 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
         ...{ type: 'frame', ...box(20, 300, 9, 9), children: {} },
         exportSettings: [{ format: 'png', scale: 2, suffix: '2' }, { format: 'svg' }],
       },
+      sided: {
+        ...box(20, 200, 9, 9),
+        stroke: { ...stroke(4), sides: { top: 8, right: 7, bottom: 6, left: 5 } },
+      },
       polygon: pathSpec({
         ...{ ...box(0, 200, 9, 9), shape: { kind: 'polygon', sides: 5 }, aspectLock: true },
       }),

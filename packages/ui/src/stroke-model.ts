@@ -1,4 +1,12 @@
-import type { Command, NodeV8, Stroke, StrokePatch } from '@vector-studio/react';
+import {
+  strokeSideWidths,
+  type Command,
+  type NodeV8,
+  type Stroke,
+  type StrokePatch,
+  type StrokeSide,
+} from '@vector-studio/react';
+import { numberText } from './appearance-model.js';
 import { modelIndex } from './fill-model.js';
 
 // V-86 contract (docs/plans/viz-v86-multiple-strokes-contract.md), section 5: the pure side of the
@@ -90,3 +98,96 @@ export function moveStrokeCommand(
     to: modelIndex(count, to),
   };
 }
+
+// V-167 contract (docs/plans/viz-v167-stroke-sides-contract.md), section 8: the "Sides" menu and the
+// width of each side.
+
+/** The sides in the order of their fields. */
+export const SIDES = ['top', 'right', 'bottom', 'left'] as const;
+/** The options of "Sides" (V167-P1). */
+export const SIDE_CHOICES = ['all', ...SIDES, 'custom'] as const;
+export type SideChoice = (typeof SIDE_CHOICES)[number];
+
+const BOX_TYPES: ReadonlySet<NodeV8['type']> = new Set([
+  'rectangle',
+  'frame',
+  'symbol',
+  'symbolSet',
+]);
+
+/** Whether the sides of a stroke have an effect on `node` (V167-S3). */
+export const takesStrokeSides = ({ type }: NodeV8): boolean => BOX_TYPES.has(type);
+
+/** Whether one side of `stroke` on `node` is wider than 0 (V167-S3). */
+export const strokeHasWidth = (node: NodeV8, stroke: Stroke): boolean =>
+  takesStrokeSides(node)
+    ? Object.values(strokeSideWidths(stroke)).some((width) => width > 0)
+    : stroke.width > 0;
+
+/** What "Sides" shows for one stroke of a box layer (V167-P1). */
+export function sideChoice({ sides }: Stroke): SideChoice {
+  if (sides === undefined) return 'all';
+  const only = SIDES.find((side) =>
+    SIDES.every((other) => sides[other] === (other === side ? undefined : 0)),
+  );
+  return only ?? 'custom';
+}
+
+/** The value whose text all of `values` share, or null. */
+const shared = (values: readonly (number | null)[]): number | null =>
+  values.every((value) => value !== null) && new Set(values.map(numberText)).size === 1
+    ? values[0]!
+    : null;
+
+/** What the width and side controls of one stroke group show; null numbers are mixed. */
+export type SidesView = Readonly<{
+  /** The layers that take sides; the controls show when there is one. */
+  boxes: readonly NodeV8[];
+  /** The choice the box layers share, or null. */
+  choice: SideChoice | null;
+  /** Whether a box layer is on "Custom", whose sides a typed "Width" ends (V167-P3). */
+  custom: boolean;
+  width: number | null;
+  sides: Readonly<Record<StrokeSide, number | null>>;
+  /** Whether a layer's stroke can follow a width variable (V167-E2). */
+  bindable: boolean;
+}>;
+
+/** The view of `strokes`, one of each of `nodes`. */
+export function sidesView(nodes: readonly NodeV8[], strokes: readonly Stroke[]): SidesView {
+  const boxes = nodes.filter(takesStrokeSides);
+  const held = strokes.filter((_, i) => takesStrokeSides(nodes[i]!));
+  const choices = new Set(held.map(sideChoice));
+  const widths = held.map(strokeSideWidths);
+  const isCustom = (stroke: Stroke, i: number) =>
+    takesStrokeSides(nodes[i]!) && sideChoice(stroke) === 'custom';
+  const side = (key: StrokeSide) => shared(widths.map((width) => width[key]));
+  return {
+    boxes,
+    choice: choices.size === 1 ? [...choices][0]! : null,
+    custom: choices.has('custom'),
+    width: shared(
+      strokes.map((stroke, i) =>
+        isCustom(stroke, i) ? shared(Object.values(strokeSideWidths(stroke))) : stroke.width,
+      ),
+    ),
+    sides: { top: side('top'), right: side('right'), bottom: side('bottom'), left: side('left') },
+    bindable: strokes.some(
+      ({ sides }, i) =>
+        !takesStrokeSides(nodes[i]!) || SIDES.some((key) => sides?.[key] === undefined),
+    ),
+  };
+}
+
+/** V167-P2: the patch of a choice; leaving "Custom" keeps the one width that "Width" shows. */
+export function sideChoicePatch(view: SidesView, choice: SideChoice): StrokePatch {
+  if (choice === 'custom') return { sides: 'own' };
+  const width = view.choice === 'custom' && view.width !== null ? { width: view.width } : {};
+  if (choice === 'all') return { ...width, sides: null };
+  const sides = Object.fromEntries(SIDES.map((side) => [side, side === choice ? null : 0]));
+  return { ...width, sides };
+}
+
+/** V167-P3: the patch of a typed "Width", one width for the whole stroke. */
+export const strokeWidthPatch = (view: SidesView, width: number): StrokePatch =>
+  view.custom ? { width, sides: null } : { width };
