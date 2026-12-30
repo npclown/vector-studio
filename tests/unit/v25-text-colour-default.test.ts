@@ -56,8 +56,7 @@ describe('V-25 readable default text colour', () => {
         ...{ type: 'createRectangle', parent: frame, index, frame: at0(index * 40), fill },
       });
     }
-    const put = (autoLayout: object) =>
-      ok(target, { type: 'setLayout', ids: [frame], autoLayout });
+    const put = (autoLayout: object) => ok(target, { type: 'setLayout', ids: [frame], autoLayout });
     ok(target, { type: 'addAutoLayout', ids: [frame] });
     put({ direction: 'horizontal', gap: -20, padding: [0, 0, 0, 0] });
     expect(at(target, 50, 30)).toEqual({ ...white, g: 0 });
