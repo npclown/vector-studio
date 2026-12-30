@@ -14,6 +14,7 @@ import {
   type GradientEditState,
   type Stroke,
   type StrokePatch,
+  type StrokeSide,
   type StyleProps,
 } from '@vector-studio/react';
 import {
@@ -136,8 +137,12 @@ import {
   removeStrokeCommand,
   replaceStrokesCommand,
   setStrokeCommand,
+  SIDE_CHOICES,
+  sideChoicePatch,
+  sidesView,
   strokeHolders,
   strokeView,
+  strokeWidthPatch,
 } from './stroke-model.js';
 import {
   BindingChip,
@@ -879,9 +884,12 @@ export function GradientControls({
   );
 }
 
+/** A field's text for a number, null for a mixed one. */
+const shownNumber = (value: number | null) => (value === null ? null : numberText(value));
+
 /**
- * The fields of one stroke of each of `nodes` (section 8): paint, width, position, cap, join, miter
- * limit and dash, two or three to a line (V146-R5). `position` is its display position, 0 on top.
+ * The fields of one stroke of each of `nodes` (section 8): paint, width, position, sides, cap, join,
+ * miter limit and dash, two or three to a line (V146-R5, V167-P1). `position` is its display position, 0 on top.
  */
 function StrokeFields({
   nodes,
@@ -918,8 +926,13 @@ function StrokeFields({
   const name = paintName(owner, messages);
   const aside = (option: StrokeOption) => t(`aside.${option}`);
   const lead = strokes[0]!;
+  const sides = sidesView(nodes, strokes);
+  // V167-P3: no variable where every side of every layer has a width of its own.
+  const widthBinder = sides.bindable ? binder : undefined;
   const bound: BindingState =
-    binder === undefined ? { state: 'none' } : bindingState(binder.tables, nodes, 'strokeWidth');
+    widthBinder === undefined
+      ? { state: 'none' }
+      : bindingState(widthBinder.tables, nodes, 'strokeWidth');
   // V71-U1: the layers whose stroke can lie on one side of the edge.
   const placed = nodes.filter(takesStrokeAlign);
   const positions = new Set(
@@ -930,17 +943,17 @@ function StrokeFields({
       label={t('stroke.widthOf', { name })}
       number={NUMBERS.length}
       caption={t('stroke.width')}
-      value={same((stroke) => numberText(stroke.width))}
+      value={shownNumber(sides.width)}
       commit={(text) => {
         const width = parseNumber(text, 0);
         if (width === null) return false;
-        return patch({ width });
+        return patch(strokeWidthPatch(sides, width));
       }}
     />
   );
-  const variable = binder !== undefined && (
+  const variable = widthBinder !== undefined && (
     <RowBinding
-      binder={binder}
+      binder={widthBinder}
       nodes={nodes}
       bindingKey="strokeWidth"
       label={t('stroke.widthVariableOf', { name })}
@@ -948,7 +961,7 @@ function StrokeFields({
       chip={plain}
     />
   );
-  const side = placed.length > 0 && (
+  const place = placed.length > 0 && (
     <Choice
       label={t('stroke.positionOf', { name })}
       caption={t('stroke.position')}
@@ -957,6 +970,36 @@ function StrokeFields({
       value={positions.size === 1 ? [...positions][0]! : null}
       options={POSITIONS}
       onChange={(align) => patch({ align }, placed)}
+    />
+  );
+  // V167-P1: one side alone, or a width for each, of the layers that are boxes.
+  const slug = paintSlug(owner);
+  const sideNames = optionNames(messages, 'stroke.sides', SIDE_CHOICES);
+  const sidesMenu =
+    sides.boxes.length === 0 ? null : (
+      <Choice
+        label={t('stroke.sidesOf', { name })}
+        caption={t('stroke.sides')}
+        testId={`${slug}-sides`}
+        names={sideNames}
+        format={(choice) => sideNames[choice]}
+        value={sides.choice}
+        options={SIDE_CHOICES}
+        onChange={(choice) => patch(sideChoicePatch(sides, choice), sides.boxes)}
+      />
+    );
+  const custom = sides.choice === 'custom';
+  const sideField = (side: StrokeSide) => (
+    <TextField
+      label={t(`stroke.sideWidth.${side}`, { name })}
+      number={NUMBERS.length}
+      caption={sideNames[side]}
+      testId={`${slug}-side-${side}`}
+      value={shownNumber(sides.sides[side])}
+      commit={(text) => {
+        const width = parseNumber(text, 0);
+        return width !== null && patch({ sides: { [side]: width } }, sides.boxes);
+      }}
     />
   );
   const ends = (
@@ -1041,10 +1084,19 @@ function StrokeFields({
           <Row end>
             {width}
             {variable}
-            {side}
+            {place}
+            {sidesMenu}
             {ends}
             {miter}
           </Row>
+          {custom && (
+            <Row>
+              {sideField('top')}
+              {sideField('right')}
+              {sideField('bottom')}
+              {sideField('left')}
+            </Row>
+          )}
           <Row>{dash}</Row>
         </>
       ) : (
@@ -1052,12 +1104,25 @@ function StrokeFields({
           <Row end>
             {width}
             {variable}
-            {side}
+            {place}
           </Row>
           {bound.state !== 'none' && (
             <Row>
               <BindingChip testId="stroke-width" state={bound} />
             </Row>
+          )}
+          {sidesMenu !== null && <Row end>{sidesMenu}</Row>}
+          {custom && (
+            <>
+              <Row end>
+                {sideField('top')}
+                {sideField('right')}
+              </Row>
+              <Row end>
+                {sideField('bottom')}
+                {sideField('left')}
+              </Row>
+            </>
           )}
           <Row end>{ends}</Row>
           <Row end>

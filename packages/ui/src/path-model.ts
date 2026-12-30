@@ -1,7 +1,7 @@
 import type { Command, CommandResult, DocumentV8, KeyBinding } from '@vector-studio/react';
 import { shortcutFor } from './editor-toolbar-model.js';
 import { EN_MESSAGES, type MessageKey, type Messages } from './messages.js';
-import { strokesOf } from './stroke-model.js';
+import { strokeHasWidth, strokesOf } from './stroke-model.js';
 
 // V-75 contract (docs/plans/viz-v75-outline-simplify-contract.md), section 4: "Outline stroke" and
 // "Simplify path" of the context menu and of the property panel's "Path" section.
@@ -63,7 +63,7 @@ export function pathActions(
     if (node === undefined || seen.has(id)) continue;
     seen.add(id);
     if (node.type === 'path') points = (points ?? 0) + pointCount(node.path);
-    if (STROKED.has(node.type) && strokesOf(node).some((stroke) => stroke.width > 0)) {
+    if (STROKED.has(node.type) && strokesOf(node).some((stroke) => strokeHasWidth(node, stroke))) {
       const parent = document.nodes[node.parent];
       strokes ||=
         parent?.type !== 'boolean' && !(parent?.type === 'maskGroup' && parent.children[0] === id);

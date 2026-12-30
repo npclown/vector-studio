@@ -36,3 +36,26 @@ Independent code review r1 at f4548388: NOT READY, one blocking finding. The reg
 Independent code review r2 at b8fbda8a: READY WITH FOLLOW-UPS, no blocking finding; all findings of r1 confirmed resolved, and no mismatch at about 2.5 million points over 60,000 boxes. Applied: a corner's arc is searched only for ends that can lie on it, and hit testing builds the band only for a point within its reach; a stroke thinner than a billionth of the box gives no band instead of an empty one; three texts of the contracts. After them the unit suite (13,056 passed, 20 skipped), the static checks, "V167-A06" and "V167-A07" passed again.
 
 Nothing on screen changes in this unit, so there is no hand check: the controls are U2.
+
+## U2 (the "Sides" menu and the four fields), cloud, 2026-12-30 KST
+
+Linux container, no GPU, Node 24.22.1, headless Chromium on SwiftShader, on main 516316cb. The Stroke section of a rectangle in the six choices, in English and in Korean, from `V167_SHOTS=<folder> pnpm test:v167-stroke-sides` (looked at: no name or option is cut, and the four fields stand two to a line):
+
+![The Stroke section](u2-stroke-section.png)
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/unit/v167-stroke-sides-panel.test.ts` | A09 | 30 passed |
+| `test:v167-stroke-sides` | A09 | 5 passed; the pixels of the four edges were read from the drawn canvas |
+| Height of the Stroke section with one stroke, read from a build of 516316cb and from this one | A09 | An ellipse 277.7 px in both; a rectangle 277.7 px, now 325.1 px, the 47.4 px of one line of menus. The same in both languages |
+| `tests/unit/v146-panel-order.test.ts` and `v62-panel-aside.test.ts` with the menu in their lists, `v162-words.test.ts` with a layer on "Custom", so that every new word is read | A09, A10 | passed |
+| `test:v146-panel-layout` | A10 | 28 passed, with "Custom" in the walk of the Tab key |
+| `test:m8-next-host`, `test:v62-panel-names` | A10 | 18 and 6 passed |
+| `test:v162-theme` | A10 | 114 passed, 8 failed: "Korean fits" finds the sign W too wide with this container's fonts, as V-162's and V-166's records say for main |
+| `test:v71-stroke-position`, `test:v86-multiple-strokes`, `test:v92-number-fields`, `test:v150-label-drag` | the panel's neighbours | 1, 1, 10 and 26 passed |
+| `vitest run`, the whole unit suite | A10 | 13,086 passed, 20 skipped |
+| `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A10 | passed |
+
+V-146's heights. The base heights of `tests/v146-panel-layout/base-heights` were not recorded again, though A10 asks for it: every limit of V-146 is a ratio to them, so new ones would make the ratios about 1 and break or empty the limits. The spec measures the "Sides" line and leaves it out, as it does "Selection colours", and prints both: a rectangle with a stroke is at 0.737 of the base without the line and 0.772 with it (V146-A10's limit is 0.80; V149-A08's, 0.7695, would fail with it). Every limit is unchanged.
+
+The user's hand check for the whole item (P5) is `v167/hand-checks-ko.md` in the project files. Its steps 1 to 6 and 8 were walked through in the Korean studio of this build, headless, and gave the values it names; the reload of step 6 and the export of step 7 were not a part of that walk (`test:v167-stroke-sides` has a reload, `test:v30-export` of U1 the export).

@@ -391,8 +391,11 @@ export function Choice<T extends string>({
   width,
   onChange,
   onLeaveTextEdit,
+  testId,
 }: {
   label: string;
+  /** The menu's test ID. */
+  testId?: string;
   value: T | null;
   /** What no value stands for, as a disabled option in place of "mixed". */
   none?: string;
@@ -421,6 +424,7 @@ export function Choice<T extends string>({
     <Captioned caption={caption} {...(width === undefined ? {} : { width })}>
       <select
         aria-label={label}
+        data-testid={testId}
         data-mixed={value === null && none === undefined ? 'true' : undefined}
         value={value ?? ''}
         disabled={disabled}
