@@ -92,4 +92,19 @@ The user's hand check for the whole item (P3) is `v168/hand-checks-ko.md` in the
 
 Independent code review at 2ab0053e: READY WITH FOLLOW-UPS, no blocking finding. It broke ten rules one at a time in a scratch copy: seven fail unit tests; the wiring of a menu and of the button to its command and the width of the menus are held by the studio spec alone. It walked every numbered step of the hand check. Applied: the section's heights and the picture of the two-line menus in this record, V146-R7's text, and in the hand check the step that keeps the open document now comes first. After them the studio spec passed again, 7 of 7; no product code changed.
 
-Main PC, headed Chrome and Edge: NOT RUN yet.
+Main PC, headed Chrome and Edge at 6d569faa, 2026-12-31 00:42 to 01:02 KST:
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `test:v168-arrowheads` | A10 | 6 passed in each browser, the picture skipped |
+| `test:v146-panel-layout`, `test:v62-panel-names`, `test:m8-next-host` (with `M8_N3_BASELINE`) | A10 | 14, 5 and 18 passed in each browser; the ratios are those of V-167 |
+| `test:v162-theme`, two whole runs of both browsers | A10 | 243 of 244 passed in each run, with a different failure each time; all "Korean fits" tests passed in both |
+
+The two failures of `test:v162-theme`:
+
+- First run, Chrome, "V162-L2 a mounted toolbar and its lines follow the language": the refusal line of the toolbar was gone before its Korean text was read. It shows for 4 s and that test took 9.6 s; that this is the cause is likely, not measured.
+- Second run, Edge, "V162-A05 the light colours of the file list": the row of the file was not on the page yet, since the spec waits for the dialog and not for its row.
+
+Each passed in the other run, and both passed alone, five times in each browser. They read the toolbar and the file list, which this unit does not touch, so they are taken as timing of the tests. The parent commit was not run that day; it had 244 of 244 in V-167's run. The repair of the two tests is left to a later item.
+
+The run differed from the committed setup in the port (4196), `--trace off` and a geometry WASM copied from the main checkout. The branch was then synced with main 88c31d0c (V-169 U1), which leaves the code of this section as it was; `test:v168-arrowheads` passed again there headless, 6 of 6, and so did the six unit files of the panel and its words (315 tests).
