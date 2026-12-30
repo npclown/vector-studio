@@ -382,6 +382,15 @@ export type Fixture = Readonly<{
   seamLimit?: number;
   /** Records the seam instead of checking it. */
   recorded?: true;
+  /** Its canvas is drawn and its largest difference recorded, without a limit (V168-A08). */
+  unlimited?: true;
+  /**
+   * The most pixels of a picture that may miss one of their four samples (V168-A08): the cracks of
+   * the renderer's fill meshes (A01 of `docs/evidence/p3-exit`), which any filled shape with
+   * sloped edges shows now and then. Such a pixel is three quarters of its colour and one quarter
+   * of what shows without one of its layers. None by default.
+   */
+  cracks?: number;
   /** The middle of the view at zoom 3; `CLOSE` by default. */
   close?: Point;
 }>;
@@ -561,6 +570,8 @@ export type Outcome = Readonly<{
   worst: number;
   /** The pixel of `worst` and its colour, or '' when every settled pixel is exact. */
   worstAt: string;
+  /** The pixels that `cracks` lets pass. */
+  cracks: number;
   failures: string[];
 }>;
 
@@ -577,7 +588,10 @@ export type Drawing = Readonly<{
 
 /** Compares `drawing` with the oracle, a pixel within one region to `tolerance` / 255. */
 export function check(
-  fixture: Pick<Fixture, 'shapes' | 'seams' | 'margin' | 'recorded' | 'corners' | 'seamLimit'>,
+  fixture: Pick<
+    Fixture,
+    'shapes' | 'seams' | 'margin' | 'recorded' | 'corners' | 'seamLimit' | 'cracks'
+  >,
   drawing: Drawing,
   tolerance = 2,
 ): Outcome {
@@ -593,6 +607,7 @@ export function check(
   let seamWorst: number | null = null;
   let worst = 0;
   let worstAt = '';
+  let cracks = 0;
   const samplesAt = (x: number, y: number) => {
     const wx = x / scale + origin.x;
     const wy = y / scale + origin.y;
@@ -609,9 +624,25 @@ export function check(
       const keyOf = (samples: readonly Sample[]) => samples.map(({ key }) => key).join();
       const key = keyOf(centre);
       if (around.every((samples) => keyOf(samples) === key)) {
-        const colour = centre.reduce<Rgba>((below, { paint }) => over(paint, below), [0, 0, 0, 1]);
+        const composite = (samples: readonly Sample[]) =>
+          samples.reduce<Rgba>((below, { paint }) => over(paint, below), [0, 0, 0, 1]);
+        const colour = composite(centre);
         settled += 1;
         if (colour.some((channel, i) => i < 3 && channel > 0)) painted += 1;
+        const matches = (expected: Rgba) =>
+          observed.every((value, i) => Math.abs(value - 255 * expected[i]!) <= tolerance);
+        const cracked = () =>
+          centre.some(({ paint }, layer) => {
+            if (paint[3] === 0) return false;
+            const without = composite(centre.filter((_, i) => i !== layer));
+            return matches(
+              colour.map((value, i) => (3 * value + without[i]!) / 4) as unknown as Rgba,
+            );
+          });
+        if (cracks < (fixture.cracks ?? 0) && !matches(colour) && cracked()) {
+          cracks += 1;
+          continue;
+        }
         observed.forEach((value, i) => {
           const difference = Math.abs(value - 255 * colour[i]!);
           if (difference > worst) {
@@ -655,5 +686,5 @@ export function check(
   }
   if (painted === 0) fail('no settled painted pixel');
   if (fixture.seams !== undefined && seamPixels === 0) fail('no seam pixel');
-  return { painted, settled, seamPixels, seamWorst, worst, worstAt, failures };
+  return { painted, settled, seamPixels, seamWorst, worst, worstAt, cracks, failures };
 }

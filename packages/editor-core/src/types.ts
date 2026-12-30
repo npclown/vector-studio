@@ -525,7 +525,7 @@ export type NodeProps = Readonly<{
   data?: JsonValue;
   /** Rectangles, frames and symbols; four zeros remove them from the latter two (V87-C1). */
   cornerRadii?: CornerRadii;
-  /** Lines only. */
+  /** Lines and paths only; `none` removes the key from a path (V168-E1). */
   startArrow?: Arrow;
   endArrow?: Arrow;
   constraints?: Constraints;
@@ -682,6 +682,9 @@ export type DocumentCommand =
       fill?: FillPaint | null;
       fills?: readonly Fill[];
       stroke?: Stroke | null;
+      /** The ends of every open subpath (V168-S3). */
+      startArrow?: Arrow;
+      endArrow?: Arrow;
     }> &
       Placement)
   | (Readonly<{

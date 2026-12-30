@@ -163,8 +163,10 @@ export function copiedStyle(document: DocumentV8, node: NodeV8): CopiedStyle {
     ...(fills === undefined ? {} : { fills }),
     ...('stroke' in drawn ? { strokes: nodeStrokes(drawn) } : {}),
     ...(radii === null ? {} : { cornerRadii: radii }),
-    ...(node.type === 'line'
-      ? { arrows: { startArrow: node.startArrow, endArrow: node.endArrow } }
+    // V168-E2: a line's, and a path's when it has one.
+    ...(node.type === 'line' ||
+    (node.type === 'path' && (node.startArrow !== undefined || node.endArrow !== undefined))
+      ? { arrows: { startArrow: node.startArrow ?? 'none', endArrow: node.endArrow ?? 'none' } }
       : {}),
     ...(node.type === 'text'
       ? {
@@ -401,7 +403,14 @@ function styled(node: NodeV8, style: CopiedStyle): NodeV8 {
     else next.cornerRadii = cornerRadii;
     written.set('cornerRadius', style.bindings.cornerRadius);
   }
-  if (node.type === 'line' && style.arrows !== undefined) Object.assign(next, style.arrows);
+  if ((node.type === 'line' || node.type === 'path') && style.arrows !== undefined) {
+    for (const key of ['startArrow', 'endArrow'] as const) {
+      const kind = style.arrows[key];
+      // V168-S2: a path does not hold `none`.
+      if (node.type === 'path' && kind === 'none') delete next[key];
+      else next[key] = kind;
+    }
+  }
   if (node.type === 'text') {
     const part = colorPart(style);
     // V85-E2: a flipped text that already draws the gradient keeps its colours, which mirroring

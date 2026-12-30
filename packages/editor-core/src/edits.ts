@@ -292,7 +292,8 @@ const PROPS: Readonly<Record<NodeV8['type'], readonly string[]>> = {
   rectangle: [...COMMON_PROPS, 'fill', 'fills', 'stroke', 'moreStrokes', 'cornerRadii'],
   ellipse: [...COMMON_PROPS, 'fill', 'fills', 'stroke', 'moreStrokes'],
   line: [...COMMON_PROPS, 'stroke', 'moreStrokes', 'startArrow', 'endArrow'],
-  path: [...COMMON_PROPS, 'fill', 'fills', 'stroke', 'moreStrokes'],
+  // V168-E1: and a path's line ends.
+  path: [...COMMON_PROPS, 'fill', 'fills', 'stroke', 'moreStrokes', 'startArrow', 'endArrow'],
   custom: [...COMMON_PROPS, 'fill', 'fills', 'stroke', 'moreStrokes', 'data'],
   // V129-S1, E2: a boolean has a path's props and its operation.
   boolean: [...COMMON_PROPS, 'fill', 'fills', 'stroke', 'moreStrokes', 'op'],
@@ -1254,6 +1255,8 @@ function create(
         },
         fills: createdFills(command, null),
         stroke: command.stroke === undefined ? DEFAULT_PATH_STROKE : command.stroke,
+        startArrow: command.startArrow ?? 'none',
+        endArrow: command.endArrow ?? 'none',
       };
       break;
     case 'createCustomNode': {

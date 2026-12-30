@@ -1,5 +1,7 @@
 # V-86 contract: several strokes on one layer
 
+Amended 2026-12-30 by [V-168](viz-v168-arrowheads-contract.md): a path that shows an arrowhead has one leaf for each stroke also when it has one stroke only (R1, R3), and every stroke draws the heads at its own width (V168-S3, K2).
+
 Amended 2026-12-30 by [V-167](viz-v167-stroke-sides-contract.md): each stroke of a rectangle, frame, component or component set may have a width for each side; such a stroke is a filled path in its place of R1 and R2, also when it is the only one (R3), and the stroke patches of E1 and E2 take `sides`. Hits, bounds and outlines (E3, E5) follow V167-E4 to E6.
 
 Amended 2026-12-30 by [V-169](viz-v169-layout-baseline-strokes-stacking-contract.md), unit U1: the children of a frame or component whose auto layout has `firstOnTop` are drawn in the order of V169-Z1, and every stroke of one with `strokesInLayout` counts for its layout (K1).

@@ -1,5 +1,7 @@
 # V-160 contract: copy layers as CSS
 
+Amended 2026-12-30 by [V-168](viz-v168-arrowheads-contract.md): the note "the arrowheads" also stands on a path that shows one (V168-X2).
+
 Amended 2026-12-30 by [V-167](viz-v167-stroke-sides-contract.md): a stroke whose sides differ in width is written as a border, which lies inside the box and gives a `box-shadow` no reach (V160-P6, P7; V167-X2).
 
 Amended 2026-12-30 by [V-169](viz-v169-layout-baseline-strokes-stacking-contract.md), unit U1: a baseline row, the room of the strokes and the first layer on top are written by V169-C2 to C4 (V160-P3).

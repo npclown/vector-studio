@@ -52,6 +52,7 @@ import { fillDraws } from './fills.js';
 import { apply, localTransform, rotatedBounds } from './geometry.js';
 import { cropPlacement } from './image-placement.js';
 import { paintOrder } from './paint-order.js';
+import { showsHeads } from './path-ends.js';
 import { composePaint, fillOutline } from './projector.js';
 import { fillCoverage, layerOutline, showsSpread, spreadOf } from './shadow-spread.js';
 import { documentModes, rootMode, shownRoot } from './shown-modes.js';
@@ -260,6 +261,8 @@ function instanceLayer(
   const appearance = sourceAppearance(node, root);
   const override = node.overrides?.[root.id];
   const own = node.effects.length > 0;
+  // With the strokes the instance shows, whose room its lines are broken in (V169-C3).
+  const shown: SymbolNodeV8 = withStrokes(root, nodeStrokes(overriddenStrokes(root, override)));
   return {
     node,
     shape: 'box',
@@ -269,8 +272,8 @@ function instanceLayer(
     radii: appearance.cornerRadii ?? SQUARE,
     effects: own ? node.effects : root.effects,
     opacity: node.opacity * root.opacity,
-    root,
-    room: strokeRoom(withStrokes(root, nodeStrokes(overriddenStrokes(root, override)))),
+    root: shown,
+    room: strokeRoom(shown),
     children: expansion?.children.flatMap((id) => expansion.nodes.get(id) ?? []) ?? [],
     clips: !isOpen(root),
     bound: (key) => {
@@ -1126,7 +1129,12 @@ function writeText(sheet: Sheet, layer: Layer, node: TextNodeV8, rule: Rule): vo
 
 function writeOutline(sheet: Sheet, layer: Layer, rule: Rule): void {
   const { node } = layer;
-  if (visibleStrokes(layer).length > 0) rule.note(`the stroke (${SVG_KEEPS})`);
+  const strokes = visibleStrokes(layer);
+  if (strokes.length > 0) rule.note(`the stroke (${SVG_KEEPS})`);
+  // V168-X2.
+  if (strokes.some((stroke) => showsHeads(node, stroke))) {
+    rule.note(`the arrowheads (${SVG_KEEPS_ALL})`);
+  }
   let shape = node;
   if (node.type === 'boolean') {
     const equal = equalPath(

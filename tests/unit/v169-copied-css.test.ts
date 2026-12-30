@@ -179,6 +179,32 @@ describe('V169-A08 a baseline outside a box that clips (C2)', () => {
   });
 });
 
+describe('V169-A08 the lines of an instance (C3)', () => {
+  it('are broken in the room of the stroke that it shows', () => {
+    const NOTE = 'the height of the line, which the content of this layer raises on a page';
+    const notes = (more: Values) => {
+      const nodes: Nodes = {
+        ...holder(
+          { wrap: true },
+          {
+            i: instance(box(0, 0, 100, 45), 'c', { ...sizing('fixed', 'fill'), ...more }),
+            z: rectangle(box(0, 0, 30, 45)),
+          },
+        ),
+        c: container('symbol', box(300, 0, 100, 60), ['p', 'q', 'r'], {
+          ...layout({ ...room, wrap: true, gap: 0 }),
+          stroke: inside(1),
+        }),
+        ...{ p: item(), q: item(), r: item() },
+      };
+      return rule(nodes, 'i').notes;
+    };
+    // Three layers 30 wide in 98, and in 84.
+    expect(notes({})).not.toContain(NOTE);
+    expect(notes({ overrides: { c: { stroke: inside(8) } } })).toContain(NOTE);
+  });
+});
+
 describe('V169-A08 the room of the strokes (C3)', () => {
   const FOLLOWS =
     'the room of the stroke in the padding is a number and does not follow the variable';

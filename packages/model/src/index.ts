@@ -94,6 +94,7 @@ export {
 export { MAX_DEPTH, scanJson, type ScanFinding, type ScanOptions } from './json-scan.js';
 export { serializeDocument } from './serialize.js';
 export { crossAlignOf } from './cross-align.js';
+export { ARROWS, OLDER_ARROWS } from './arrows.js';
 export {
   ownsEverySide,
   plainStroke,

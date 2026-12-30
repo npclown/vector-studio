@@ -1,5 +1,6 @@
 import { imageKeys } from './fills.js';
 import {
+  OLDER_ARROWS,
   MAX_TREE_DEPTH,
   cyclicReference,
   isBooleanSource,
@@ -443,7 +444,7 @@ function readFields(
     // both are unknown keys there, and absent means no auto layout and fixed sizing. So are a
     // text's and an instance's flips (V67-S2), a frame's `clipContent` (V84-S1), a
     // `variableMode` (V138-B-S1), `exportSettings` (V165-S1), an `aspectLock` (V166-S1)
-    // and a frame's `cornerRadii`, which a rectangle had before (V87-S1), `moreStrokes` (V86-S2), a path's `shape` (V131-S1), and the component property fields (V122-P1 to P3).
+    // and a frame's `cornerRadii`, which a rectangle had before (V87-S1), `moreStrokes` (V86-S2), a path's `shape` (V131-S1) and line ends (V168-S2), and the component property fields (V122-P1 to P3).
     const layoutWritten =
       schemaVersion < 8 && isRecord(raw)
         ? (
@@ -461,6 +462,7 @@ function readFields(
               'flipY',
               'moreStrokes',
               'shape',
+              ...(raw.type === 'line' ? [] : (['startArrow', 'endArrow'] as const)),
               'propertyRefs',
               'properties',
             ] as const
@@ -515,6 +517,16 @@ function readFields(
     }
     if (strokeWritten !== undefined) {
       return fail('document.invalid-field', mapPath(name, key, `/stroke/${strokeWritten}`));
+    }
+    // So are the kinds of line end V-168 adds (V168-S1).
+    if (schemaVersion < 8 && result.node.type === 'line') {
+      const { node: line } = result;
+      const newer = (['startArrow', 'endArrow'] as const).find(
+        (field) => !OLDER_ARROWS.includes(line[field]),
+      );
+      if (newer !== undefined) {
+        return fail('document.invalid-field', mapPath(name, key, `/${newer}`));
+      }
     }
     // So is a shadow's `spread` (V109-S2), read from what was written: the model drops a 0.
     if (schemaVersion < 8 && isRecord(raw) && Array.isArray(raw.effects)) {

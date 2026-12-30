@@ -553,6 +553,8 @@ describe('M5-A03 model stays unchanged and import-free', () => {
     const sources = (await readdir(dir)).filter((file) => file.endsWith('.ts')).sort();
     expect(sources).toEqual([
       // V-39: the binding rules, type imports only.
+      // V-168: the kinds of line end, a type import only.
+      'arrows.ts',
       'bindings.ts',
       // V-87: the corner radii of a node, type imports only.
       'corners.ts',

@@ -150,6 +150,8 @@ describe('M8-A02 react re-exports the editor-core types and few values (M8-T2, T
 
   it('has the P5 runtime exports, the section 3 hooks, extensionCommand and the pure helpers', async () => {
     expect(await runtimeKeys(REACT)).toEqual([
+      // V-168 (arrowheads on open paths, S1), with `pathEnds` (E3).
+      'ARROWS',
       'EditorCanvas',
       'EditorProvider',
       // V-33 (SVG import contract, V33-P3).
@@ -175,6 +177,7 @@ describe('M8-A02 react re-exports the editor-core types and few values (M8-T2, T
       'overridePath',
       // V-169 (first on top, Z1): the order in which children are drawn.
       'paintOrder',
+      'pathEnds',
       'pickImageFiles',
       'placeImageFiles',
       'placeImagesFromPicker',
@@ -208,11 +211,13 @@ describe('M8-A02 react re-exports the editor-core types and few values (M8-T2, T
     ]);
     const values = reach.exports.filter((entry) => entry.isValue);
     expect(values.filter((entry) => entry.owner !== REACT).map((entry) => entry.name)).toEqual([
+      'ARROWS',
       'extensionCommand',
       'imageAdjustCoefficients',
       'isTextLink',
       'overridePath',
       'paintOrder',
+      'pathEnds',
       'plainStroke',
       'resolvedVariableValue',
       'shownArc',

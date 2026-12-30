@@ -4,7 +4,7 @@ Contract: [V-169](../../plans/viz-v169-layout-baseline-strokes-stacking-contract
 
 ## U1 (format, layout, drawing, instances, copied CSS), cloud, 2026-12-30 KST
 
-Linux container, 4 cores, no GPU, Node 24.22.1, on main e35eca20.
+Linux container, 4 cores, no GPU, Node 24.22.1, on main e35eca20; after the sync with main 24152066 (V-168 U1) the unit suite, the static checks, the build and the headless browser test ran again. Timing is from before the sync.
 
 | Check | Criterion | Result |
 | --- | --- | --- |
@@ -13,16 +13,18 @@ Linux container, 4 cores, no GPU, Node 24.22.1, on main e35eca20.
 | `tests/unit/v169-stroke-room.test.ts` | A04 | 16 passed |
 | `tests/unit/v169-paint-order.test.ts` | A05 | 12 passed |
 | `tests/unit/v169-instances.test.ts`, with `tests/fixtures/v169/sources.json` | A06 | 21 passed |
-| `tests/unit/v169-copied-css.test.ts`; the CSS of a holder without the three has the hash it has at e35eca20 | A08 | 16 passed |
+| `tests/unit/v169-copied-css.test.ts`; the CSS of a holder without the three has the hash it has at e35eca20 | A08 | 17 passed |
 | `test:v160-copy-as-css`, headless: 243 of 400 seeded holders (those whose CSS has no note) lie within 0.5 px of the editor's layout, 149 with a baseline row, 125 with stroke room, 132 with first on top, each setting alone in at least 40; 599 overlapping pairs stack in the editor's paint order | A08 | 7 passed |
-| `vitest run`, the whole unit suite | A09 | 13,198 passed, 20 skipped, none failed |
+| `vitest run`, the whole unit suite | A09 | 13,428 passed, 20 skipped, none failed |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A09 | passed |
 
 With either seed of B5 taken out of the draft, the random sequences of A03 fail. Two in five of their edits run as a gesture, checked after its update (where it changes no component) and after its commit.
 
-### Review r1
+### Reviews
 
 The independent review at 0d7d730f was NOT READY; the findings and what was done are in section 15 of the contract. Each new test was run against the code without its fix and failed: the row around a participant that loses its auto layout, the row around a dragged layer, the row inside an instance, the gap of "space between" with stroke room.
+
+The second review at 837ed479 was READY WITH FOLLOW-UPS, with four nits. Its random probe of about 45 commands found no stale layout in 2,500 sequences of the document and in 37,128 expansions of instances.
 
 ### Cost (A09)
 

@@ -1,3 +1,4 @@
+import { OLDER_ARROWS } from './arrows.js';
 import { isLayoutKey, isModeHolder, isVariableAlias } from './bindings.js';
 import { storedAdjust } from './image-adjust.js';
 import { isOverridePath } from './override-path.js';
@@ -271,6 +272,19 @@ function holdsStrokeSides({ nodes }: DocumentV8): boolean {
   return false;
 }
 
+/** V168-S4: whether a path has a line end, or a line one of a kind V-168 added. */
+function holdsArrowheads({ nodes }: DocumentV8): boolean {
+  for (const id in nodes) {
+    if (!Object.hasOwn(nodes, id)) continue;
+    const node = nodes[id]!;
+    if (node.type !== 'path' && node.type !== 'line') continue;
+    const { type, startArrow = 'none', endArrow = 'none' } = node;
+    if (type === 'path' && (startArrow !== 'none' || endArrow !== 'none')) return true;
+    if (!OLDER_ARROWS.includes(startArrow) || !OLDER_ARROWS.includes(endArrow)) return true;
+  }
+  return false;
+}
+
 /** V169-S4: whether an auto layout aligns by baseline, makes room for strokes or stacks in reverse. */
 function holdsLayoutOptions({ nodes }: DocumentV8): boolean {
   for (const id in nodes) {
@@ -316,6 +330,7 @@ export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 20, item: 'V-165 export settings', uses: holdsExportSettings },
   { revision: 21, item: 'V-166 aspect lock', uses: holdsAspectLock },
   { revision: 22, item: 'V-167 stroke sides', uses: holdsStrokeSides },
+  { revision: 23, item: 'V-168 arrowheads', uses: holdsArrowheads },
   { revision: 24, item: 'V-169 baseline, stroke room, first on top', uses: holdsLayoutOptions },
 ];
 

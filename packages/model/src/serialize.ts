@@ -224,6 +224,13 @@ function nodeV8(value: NodeV8): Ordered {
     if (key === 'stroke' && 'moreStrokes' in value && (value.moreStrokes?.length ?? 0) > 0) {
       ordered.moreStrokes = value.moreStrokes.map(stroke);
     }
+    // V168-S2: a path's line ends after its strokes; `none` is not written.
+    if (key === 'stroke' && value.type === 'path') {
+      for (const field of ['startArrow', 'endArrow'] as const) {
+        const kind = value[field];
+        if (kind !== undefined && kind !== 'none') ordered[field] = kind;
+      }
+    }
   }
   // V38-S2: `layoutGrids` after `stroke`, before `effects`; an empty list is not written.
   const grids =

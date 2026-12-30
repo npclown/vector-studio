@@ -1,5 +1,7 @@
 # V-35 contract: multiple fills and blend modes
 
+Amended 2026-12-30 by [V-168](viz-v168-arrowheads-contract.md): a path that shows an arrowhead expands into leaves whatever its fills (V35-P2; V168-K2).
+
 Amended 2026-12-30 by [V-167](viz-v167-stroke-sides-contract.md): a rectangle with a stroke whose sides differ in width expands into leaves whatever its fills (V35-P2; V167-K2).
 
 Amended 2026-12-30 by [V-169](viz-v169-layout-baseline-strokes-stacking-contract.md), unit U1: the children of a frame or component whose auto layout has `firstOnTop` are drawn in the order of V169-Z1.

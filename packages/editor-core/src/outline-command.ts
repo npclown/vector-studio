@@ -27,8 +27,10 @@ import { fillDraws, paintFill } from './fills.js';
 import type { Matrix } from './geometry.js';
 import { localOf, localPoint, renormalize } from './paths.js';
 import { clampedRadii, ellipseOutline, lineContent, rectangleOutline } from './projector.js';
+import { endKinds, pathSource, showsHeads } from './path-ends.js';
 import {
   fillOutline,
+  headedOutline,
   OUTLINE_MAX_SEGMENTS,
   strokeOutline,
   type Contour,
@@ -125,15 +127,10 @@ function strokeRegion(node: Stroked, stroke: Stroke, custom: CustomRules): Outli
         : strokeOutline(geometry, stroke);
     }
     case 'path':
-      return strokeOutline(
-        {
-          verbs: node.path.verbs,
-          points: node.path.points.map((value, i) => value * (i % 2 === 0 ? width : height)),
-          fillRule: node.path.fillRule,
-        },
-        stroke,
-        effectiveStrokeAlign(stroke, node.path.verbs),
-      );
+      // V168-E5: with its heads, when it shows any.
+      return showsHeads(node, stroke)
+        ? headedOutline(pathSource(node), stroke, endKinds(node))
+        : strokeOutline(pathSource(node), stroke, effectiveStrokeAlign(stroke, node.path.verbs));
     case 'custom': {
       const geometry = custom.geometry?.(node) ?? null;
       if (geometry === null) return nothing;

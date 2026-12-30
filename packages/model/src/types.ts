@@ -84,7 +84,8 @@ export type DocumentV1 = Readonly<{
 
 export type Constraint = 'start' | 'end' | 'startEnd' | 'center' | 'scale';
 export type Constraints = Readonly<{ horizontal: Constraint; vertical: Constraint }>;
-export type Arrow = 'none' | 'line' | 'triangle';
+/** V-168 (V168-S1): `reversedTriangle`, `circle` and `diamond` in schema v8 only. */
+export type Arrow = 'none' | 'line' | 'triangle' | 'reversedTriangle' | 'circle' | 'diamond';
 /** Top-left, top-right, bottom-right, bottom-left; each at least 0. */
 export type CornerRadii = readonly [number, number, number, number];
 
@@ -783,8 +784,13 @@ export type ShapeRecipe = (
 ) &
   Readonly<{ flipX?: true; flipY?: true }>;
 
+/**
+ * `startArrow` and `endArrow` (V-168 contract, docs/plans/viz-v168-arrowheads-contract.md,
+ * V168-S2): the kinds at the start and the end of every open subpath. Absent is `none`, which a
+ * path never holds.
+ */
 export type PathNodeV8 = Omit<PathNodeV6, 'fill'> &
-  Readonly<{ shape?: ShapeRecipe }> &
+  Readonly<{ shape?: ShapeRecipe; startArrow?: Arrow; endArrow?: Arrow }> &
   NodeFills &
   NodeStrokes &
   LeafBlend &

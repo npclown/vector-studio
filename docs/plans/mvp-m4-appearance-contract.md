@@ -1,5 +1,7 @@
 # MVP M4 contract: appearance
 
+Amended 2026-12-30 by [V-168](viz-v168-arrowheads-contract.md): a line with a reversed triangle, a circle or a diamond at an end is in fill mode, as with a triangle (M4-P5; V168-K1, G5).
+
 Amended 2026-12-24 by [V-85](viz-v85-text-gradient-contract.md): a text run's colour may be a gradient (M4-S1 and the notes that keep run colours `Color`).
 
 Amended 2026-12-30 by [V-167](viz-v167-stroke-sides-contract.md): a v8 stroke may hold `sides`, its last key (M4-S3), and a rectangle or frame whose sides differ in width draws that stroke as a filled path, not as a primitive or a stroked path (M4-P3; V167-K1).

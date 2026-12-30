@@ -29,6 +29,9 @@ export { resolvedVariableValue } from '@vector-studio/model';
 // V-167 contract, V167-S3 and G4: a stroke with a width for each side of a box, and its region.
 export { plainStroke, sidedStroke, strokeSideWidths } from '@vector-studio/model';
 export { strokeBand } from './stroke-band.js';
+// V-168 contract, V168-S1 and G4: the kinds of line end, and how many ends a path has.
+export { ARROWS } from '@vector-studio/model';
+export { pathEnds } from './path-ends.js';
 // V-169 contract, V169-K1 and Z1: the room the strokes of an auto-layout frame take, and the order
 // in which its children are drawn.
 export { strokeRoom } from './stroke-room.js';

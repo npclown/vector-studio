@@ -932,6 +932,24 @@ describe('V160-A2 text (P9)', () => {
 describe('V160-A2 shapes, lines, instances and groups (P10 to P13)', () => {
   const TRIANGLE = [0, 0, 1, 0, 0, 1];
 
+  it('notes the arrowheads of a path that shows one (V168-X2)', () => {
+    const open = (more: Values) => one(path(BOX, 'MLL', TRIANGLE, { ...red, ...more }));
+    const line = stroke(4);
+    const plain = open({ stroke: line });
+    const strokes = 'the stroke (Copy as SVG keeps it)';
+    const heads = 'the arrowheads (Copy as SVG keeps them)';
+    expect(plain.notes).toEqual([strokes]);
+    for (const endArrow of ['line', 'triangle', 'circle']) {
+      const headed = open({ stroke: line, endArrow });
+      expect(headed.notes).toEqual([strokes, heads]);
+      expect(headed.css).toEqual(plain.css);
+      expect(open({ stroke: null, endArrow })).toEqual(open({ stroke: null }));
+    }
+    const closed = (more: Values) =>
+      one(path(BOX, 'MLLZ', TRIANGLE, { ...red, stroke: line, ...more }));
+    expect(closed({ startArrow: 'circle' })).toEqual(closed({}));
+  });
+
   it('clips a shape by its path', () => {
     expect(one(path(BOX, 'MLLZ', TRIANGLE, red)).css).toEqual({
       width: '100px',

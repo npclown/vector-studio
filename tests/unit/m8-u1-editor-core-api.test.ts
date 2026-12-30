@@ -43,10 +43,11 @@ describe('M8-A01 editor-core re-exports its model and contracts reach', () => {
   const reached = reach.names.filter((name) => name.owner === MODEL || name.owner === CONTRACTS);
   const reachedTypes = reached.filter((name) => name.viaType);
   const typeofOnly = reached.filter((name) => !name.viaType);
-  // V-122 (V122-U6), V-138 (A-S2), V-161 (K1) and V-167 (S3): the override keys, the value of a
-  // variable, the check of a link and the sides of a stroke are the only values among them, pinned
-  // below.
+  // V-122 (V122-U6), V-138 (A-S2), V-161 (K1), V-167 (S3) and V-168 (S1): the override keys, the value of a
+  // variable, the check of a link and the sides of a stroke and the
+  // kinds of line end are the only values among them, pinned below.
   const keys = [
+    'ARROWS',
     'isTextLink',
     'overridePath',
     'plainStroke',
@@ -121,6 +122,8 @@ describe('M8-A01 editor-core re-exports its model and contracts reach', () => {
   it('re-exports no model or contracts value at run time but the override keys', async () => {
     const own = await runtimeKeys(EDITOR_CORE);
     expect(own).toEqual([
+      // V-168 (arrowheads on open paths, S1), with `pathEnds` (E3).
+      'ARROWS',
       'DEFAULT_FRAME_FILL',
       'DEFAULT_KEYMAP',
       'DEFAULT_PATH_STROKE',
@@ -143,6 +146,7 @@ describe('M8-A01 editor-core re-exports its model and contracts reach', () => {
       'overridePath',
       // V-169 (first on top, Z1): the order in which children are drawn.
       'paintOrder',
+      'pathEnds',
       // V-167 (strokes for each side, S3), with `sidedStroke` and `strokeSideWidths`.
       'plainStroke',
       // V-138 (variable aliases, A-S2).
