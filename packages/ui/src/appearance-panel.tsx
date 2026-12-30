@@ -68,6 +68,7 @@ import {
   radiiFor,
   radiiOf,
   removeStop,
+  smoothingOf,
   solidFromHex,
   strokeOf,
   styleCommand,
@@ -1696,8 +1697,9 @@ const CORNER_LINES = ['top-left', 'top-right', 'bottom-left', 'bottom-right'] as
 
 /**
  * V146-R2: the four radii with a corner mark each. The variable button stands on the heading's line,
- * and once a radius is bound on a line of its own after the fields, with the variable's chip. The
- * Appearance aside keeps its one row of controls, clockwise (V146-O6).
+ * and once a radius is bound on a line of its own after the fields, with the variable's chip. A button
+ * beside it opens a line with the corner smoothing (V170-C1). The Appearance aside keeps its one row
+ * of controls, clockwise (V146-O6), the smoothing after the radii.
  */
 function RadiiControls({
   nodes,
@@ -1723,6 +1725,15 @@ function RadiiControls({
     return () => clearTimeout(timer);
   }, [bound]);
   const below = bound || lingers;
+  // V170-C1: the smoothing's line opens by its button, and by itself for a layer that is smoothed; it
+  // then stays until the selection changes, also when an edit in it takes the smoothing away.
+  const owner = useContext(FieldOwner);
+  const smoothing = common(nodes, 'cornerSmoothing', smoothingOf);
+  const smoothed = takers.some((node) => smoothingOf(node) > 0);
+  const [openedFor, setOpenedFor] = useState<string | null>(null);
+  if (smoothed && openedFor !== owner) setOpenedFor(owner);
+  else if (openedFor !== null && openedFor !== owner) setOpenedFor(null);
+  const open = smoothed || openedFor === owner;
   const button = useRef<HTMLSpanElement>(null);
   const focused = useRef(false);
   useLayoutEffect(() => {
@@ -1756,6 +1767,22 @@ function RadiiControls({
       />
     );
   };
+  const smooth = (
+    <TextField
+      label={t('radii.smoothing')}
+      caption={t('radii.smoothing')}
+      testId="corner-smoothing"
+      number={NUMBERS.opacity}
+      suffix="%"
+      beside
+      value={smoothing.state === 'one' ? percentText(smoothing.value) : null}
+      commit={(text) => {
+        const share = parsePercent(text);
+        const ids = takers.map((node) => node.id);
+        return share !== null && commit({ cornerSmoothing: share }, ids);
+      }}
+    />
+  );
   const variable = (
     <RowBinding
       binder={binder}
@@ -1771,6 +1798,7 @@ function RadiiControls({
         <Row>
           {link}
           {CORNERS.map((corner) => field(corner))}
+          {smooth}
           {variable}
         </Row>
       </Section>
@@ -1790,6 +1818,17 @@ function RadiiControls({
     <Section legend={t('radii.title')}>
       <HeadingLine>
         {link}
+        <button
+          type="button"
+          aria-label={t('radii.smoothingToggle')}
+          title={t('radii.smoothingToggle')}
+          aria-expanded={open}
+          data-testid="corner-smoothing-toggle"
+          // A line that shows a smoothed layer's value does not close.
+          onClick={() => !smoothed && setOpenedFor(open ? null : owner)}
+        >
+          <Icon name="corner-smoothing" />
+        </button>
         {!below && binding}
       </HeadingLine>
       <div data-testid="corner-grid" style={GRID_STYLE}>
@@ -1802,6 +1841,7 @@ function RadiiControls({
           </label>
         ))}
       </div>
+      {open && <Row beside>{smooth}</Row>}
       {below && binding}
     </Section>
   );

@@ -514,6 +514,8 @@ export const KO_WORDS: Readonly<Record<keyof typeof EN_WORDS, string>> = {
   'radii.link': '연결',
   'radii.linkName': '모서리 반경 연결',
   'radii.variable': '모서리 반경 변수',
+  'radii.smoothingToggle': '모서리 스무딩',
+  'radii.smoothing': '스무딩',
   'radii.corner.top-left': '왼쪽 위',
   'radii.corner.top-right': '오른쪽 위',
   'radii.corner.bottom-right': '오른쪽 아래',
@@ -709,6 +711,7 @@ export const KO_WORDS: Readonly<Record<keyof typeof EN_WORDS, string>> = {
   'mode.auto': '자동({name})',
 
   // Shapes, lines, constraints, booleans and paths.
+  'shape.cornerRadius': '모서리 반경',
   'arc.start': '시작',
   'arc.sweep': '범위',
   'arc.ratio': '비율',
