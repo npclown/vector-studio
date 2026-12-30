@@ -301,7 +301,7 @@ Linux container, no GPU, Node 24.24.0, headless Chromium of Playwright, no geome
 | The studio with `?lang=ko` at 1280 x 720 and 1920 x 1080, 70 selections | A03, informative | no chosen option is cut and nothing leaves the panel. The signs 상 우 하 좌 are 1 px wider than their 12 px, as W is in English. 간격 broke in two lines, repaired |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | - | passed |
 | `git diff --name-only` against main | A07 | no file of `contracts`, `editor-core`, `model`, `persistence-idb` or a renderer; no `package.json` and no lock file |
-| Main PC, headed Chrome and Edge | A01, V162-L2 | requested in the pull request |
+| Main PC, headed Chrome and Edge, at ade28ff6 (the later commits change documents only), a fresh clone, 2026-12-30 09:00 to 09:44 KST | A01, V162-L2 | 786 of 786 at the first attempt, 393 in each browser: `test:v162-theme` 77, v146 14, v62 5, m8 18, v30 125, v33 3, v34 1, v37 1, v39 14, v42 2, v53 5, v75 5, v78 3, v84 5, v87 8, v92 10, v99 3, v101 3, v109 28, v122 component properties 2, v122 nested instances 1, v125 3, v129 6, v131 5, v148 4, v151 10, v152 6, v159 4, v164 22. V122-A16, which writes to the system clipboard: NOT RUN, it goes with the owed clipboard runs |
 
 ![The panel of a frame with auto layout and layout grids in Korean](l4-korean-layout.png)
 
