@@ -84,6 +84,20 @@ The independent code review at c574583 was READY WITH FOLLOW-UPS, with no blocki
 
 ### Main PC
 
-The six browser suites above and `test:v30-export` run in headed Chrome and Edge at 9fc49ed9 before the merge; later heads change documents only. Their counts are in the description of [#835](https://github.com/npclown/vector-studio/pull/835). None of them touches the system clipboard.
+Headed Chrome and Edge at 9fc49ed9, in a fresh clone, 2026-12-31 05:06 to 05:33 KST: 330 of 330 passed, no test repeated. Later heads change documents only.
+
+| Suite | Chrome + Edge |
+| --- | --- |
+| `test:v170-corners` | 4 + 4 |
+| `test:v131-shapes` | 5 + 5 |
+| `test:v110-star-tool` | 1 + 1 |
+| `test:v108-scale-tool` | 2 + 2 |
+| `test:v121-newer-documents` | 4 + 4 |
+| `test:m8-next-host` with the baseline | 18 + 18 |
+| `test:v30-export` | 131 + 131 |
+
+It ran on port 4196 (V-110 on 4233, V-121 on 4241), with `--trace off` and the geometry WASM of the main checkout, while the PC was locked. No suite touches the system clipboard. An earlier version of this section and the track's row named this run while it was still going, before its counts were in.
+
+No browser test covers the radius of a polygon or a star yet: these suites show that nothing else moved, and A10 to A13 rest on the unit and geometry tests above. A browser case is left to U3.
 
 Nothing on screen changes in this unit, so there is no hand check: the controls are U3.
