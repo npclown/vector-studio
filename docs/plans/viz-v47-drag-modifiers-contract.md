@@ -28,6 +28,8 @@ It changes only the tools and the input dispatch of `editor-core`. No public typ
 
 **V47-R4 snapping.** With Shift a resize does not snap and shows no guide. With Alt alone the dragged edges snap as usual, and guides are drawn against the box whose opposite edges moved the other way.
 
+**Layers locked in ratio.** Since 2026-12-30 a resize of a selection that holds a layer with `aspectLock` runs as R2 to R4 say for Shift, whether the key is held or not ([V-166](viz-v166-aspect-lock-contract.md), G1).
+
 **V47-R5 press.** A press that starts a resize without modifiers also starts one with Shift, Alt or both held, as today. The small-box rule (a press inside a box under 24 CSS px acts on the node), the V-29 edge click and the rotate zone are unchanged.
 
 ## 4. Keys during a drag

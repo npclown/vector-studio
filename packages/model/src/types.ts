@@ -687,6 +687,13 @@ export type ExportSetting = Readonly<{
 /** V165-S1: a layer's export settings, 1 to MAX_EXPORT_SETTINGS; absent when it has none. */
 export type NodeExportSettings = Readonly<{ exportSettings?: readonly ExportSetting[] }>;
 
+/**
+ * V-166 contract (docs/plans/viz-v166-aspect-lock-contract.md), V166-S1: `aspectLock` is `true` when
+ * the layer keeps its ratio of width to height in a resize by hand; absent when it is free. No
+ * command that sets a size reads it, and no ratio is stored.
+ */
+export type NodeAspectLock = Readonly<{ aspectLock?: true }>;
+
 /** What a component property sets (V122-P1): a text, a visibility or the component of an instance. */
 export type ComponentPropertyType = 'text' | 'boolean' | 'instanceSwap';
 
@@ -724,6 +731,7 @@ export type RectangleNodeV8 = Omit<RectangleNodeV6, 'fill'> &
   LeafBlend &
   NodeEffects &
   NodeLock &
+  NodeAspectLock &
   NodeExportSettings &
   NodePropertyRefs &
   NodeBindings &
@@ -734,6 +742,7 @@ export type EllipseNodeV8 = Omit<EllipseNodeV6, 'fill'> &
   LeafBlend &
   NodeEffects &
   NodeLock &
+  NodeAspectLock &
   NodeExportSettings &
   NodePropertyRefs &
   NodeBindings &
@@ -743,6 +752,7 @@ export type LineNodeV8 = LineNodeV6 &
   LeafBlend &
   NodeEffects &
   NodeLock &
+  NodeAspectLock &
   NodeExportSettings &
   NodePropertyRefs &
   NodeBindings &
@@ -766,6 +776,7 @@ export type PathNodeV8 = Omit<PathNodeV6, 'fill'> &
   LeafBlend &
   NodeEffects &
   NodeLock &
+  NodeAspectLock &
   NodeExportSettings &
   NodePropertyRefs &
   NodeBindings &
@@ -776,6 +787,7 @@ export type CustomNodeV8 = Omit<CustomNodeV6, 'fill'> &
   LeafBlend &
   NodeEffects &
   NodeLock &
+  NodeAspectLock &
   NodeExportSettings &
   NodePropertyRefs &
   NodeBindings &
@@ -784,6 +796,7 @@ export type TextNodeV8 = TextNode &
   LeafBlend &
   NodeEffects &
   NodeLock &
+  NodeAspectLock &
   NodeExportSettings &
   NodePropertyRefs &
   ContentFlip &
@@ -793,6 +806,7 @@ export type GroupNodeV8 = GroupNode &
   ContainerBlend &
   NodeEffects &
   NodeLock &
+  NodeAspectLock &
   NodeExportSettings &
   NodePropertyRefs &
   NodeBindings &
@@ -803,6 +817,7 @@ export type FrameNodeV8 = Omit<FrameNodeV6, 'fill'> &
   ContainerBlend &
   NodeEffects &
   NodeLock &
+  NodeAspectLock &
   NodeExportSettings &
   NodePropertyRefs &
   NodeLayoutGrids &
@@ -842,6 +857,7 @@ export type InstanceNodeV8 = InstanceNodeV5 &
   ContainerBlend &
   NodeEffects &
   NodeLock &
+  NodeAspectLock &
   NodeExportSettings &
   NodePropertyRefs &
   ContentFlip &
@@ -863,6 +879,7 @@ export type SymbolNodeV8 = Omit<SymbolNodeV6, 'fill'> &
   ContainerBlend &
   NodeEffects &
   NodeLock &
+  NodeAspectLock &
   NodeExportSettings &
   ComponentProperties &
   NodeLayoutGrids &
@@ -893,6 +910,7 @@ export type SymbolSetNode = NodeBaseV2 &
   ContainerBlend &
   NodeEffects &
   NodeLock &
+  NodeAspectLock &
   NodeExportSettings &
   ComponentProperties &
   NodeBindings &
@@ -926,6 +944,7 @@ export type BooleanNode = NodeBaseV2 &
   LeafBlend &
   NodeEffects &
   NodeLock &
+  NodeAspectLock &
   NodeExportSettings &
   NodePropertyRefs &
   NodeBindings &
