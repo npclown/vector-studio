@@ -860,6 +860,8 @@ export const EN_WORDS = {
   'export.remove': 'Remove export setting, row {n}',
   'export.mixed': 'Mixed export settings. Adding one replaces them.',
   'export.files': 'Export {count} files',
+  'export.saved': 'Export all saved settings',
+  'export.noneSaved': 'No layer on this page has export settings',
   'export.nothing': 'Nothing to export',
   'export.failed': 'Export failed: {reason}',
   'export.pdfTooLarge': 'Too large for a PDF',

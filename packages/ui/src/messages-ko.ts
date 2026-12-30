@@ -865,6 +865,8 @@ export const KO_WORDS: Readonly<Record<keyof typeof EN_WORDS, string>> = {
   'export.remove': '내보내기 설정 제거, {n}행',
   'export.mixed': '내보내기 설정이 서로 다릅니다. 추가하면 새 설정으로 바뀝니다.',
   'export.files': '파일 {count}개 내보내기',
+  'export.saved': '저장된 설정으로 모두 내보내기',
+  'export.noneSaved': '이 페이지에 내보내기 설정이 있는 레이어가 없습니다',
   'export.nothing': '내보낼 내용이 없습니다',
   'export.failed': '내보내기 실패: {reason}',
   'export.pdfTooLarge': 'PDF로 만들기에는 너무 큽니다',

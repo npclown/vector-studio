@@ -61,3 +61,23 @@ Main PC, headed Chrome and Edge at f6b2eb9f, 2026-12-30 14:41 to 15:09 KST, firs
 The commits after a9e9334c change only the Export section, its tests and documents, and merge main 8cf5ada4 (V-166 U1).
 
 Independent code review at a9e9334c: READY WITH FOLLOW-UPS, no blocking finding. Applied: a refused suffix stays with its row when the row's scale or format changes, a row is added or another row is removed; a change of the rows clears the result line for different lists too; the focus after the sixteenth row and after a removal by keyboard. Left as it is: while the selection has rows, each document change walks the page's visible layers once to count the files (the reviewer timed a copy of the walk at about 1.2 ms for 20,000 layers; not a benchmark).
+
+## U3 (the page button), cloud, 2026-12-30 KST
+
+Linux container, no GPU, Node 24.22.1, headless Chromium, on main 811dd920. The section with nothing selected, after a press on a page without export settings, in English and Korean:
+
+![The Export section with nothing selected](u3-page-button.png)
+
+| Check | Criterion | Result |
+| --- | --- | --- |
+| `tests/unit/v165-export-settings-ui.test.ts`, `tests/unit/v162-words.test.ts` | A09, the layers and the names; P7 | passed |
+| `test:v165-export-settings` | A09, and U2's tests | 10 passed |
+| `test:v30-export`, unchanged tests | A08 | 119 of 125 passed; the 6 are the blur tests of `v45-effects.spec.ts` that fail on main in this container too (U1 above) |
+| `test:m8-next-host`, `test:v104-copy-as`, `test:v146-panel-layout`, `test:v106-command-search-studio`, `test:v57-canvas-focus`, `test:v62-panel-names` | A08 | 18, 3, 28, 6, 21 and 6 passed |
+| `test:v162-theme` | A08 | 114 of 122 passed; the 8 are "Korean fits", which fail with this container's fonts (U2 above) |
+
+The suites of A08 but `test:v146-panel-layout` and `test:v162-theme` ran before the result line was scrolled into view. The first form of that change broke the section in the container's Chromium, where `scrollIntoView` returns a promise and React took it for a cleanup; `test:v165-export-settings`, `v72-formats.spec.ts` and `words.spec.ts` found it, and the failed tests of all three pass with the repaired form.
+
+The user's hand check for U1 to U3 (P8) is outside the repository, in the project's files. Its steps were pressed once in the Korean studio of this build by a script, with real mouse and key events of the page: the files and the words were those it names.
+
+Main PC, headed Chrome and Edge: NOT RUN yet.

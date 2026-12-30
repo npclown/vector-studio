@@ -4,8 +4,9 @@ import { readZip } from '../support/v72-zip.js';
 import { exportFile, ok, pixels, type Hook } from '../v30-export/support.js';
 
 // V-165 contract (docs/plans/viz-v165-export-settings-contract.md) in the studio: the rows of the
-// Export section and what their controls store (V165-A06), and the export by them (A07). Every key
-// goes to the page and never to the system. Runs in playwright.v165-export-settings.config.ts.
+// Export section and what their controls store (V165-A06), the export by them (A07), and that of the
+// whole page (A09). Every key goes to the page and never to the system. Runs in
+// playwright.v165-export-settings.config.ts.
 // V165_SHOTS names a folder for the screenshots.
 
 const SHOTS = process.env.V165_SHOTS;
@@ -57,9 +58,9 @@ const stored = (page: Page, id: string) =>
 const holds = (page: Page, id: string, rows: readonly ExportSetting[], steps: number) =>
   expect.poll(() => stored(page, id)).toEqual({ rows, steps });
 
-/** Presses the Export button and returns the download. */
-async function press(page: Page): Promise<{ name: string; data: Buffer }> {
-  const [download] = await Promise.all([page.waitForEvent('download'), button(page).click()]);
+/** Presses the Export button, or `target`, and returns the download. */
+async function press(page: Page, target = button(page)): Promise<{ name: string; data: Buffer }> {
+  const [download] = await Promise.all([page.waitForEvent('download'), target.click()]);
   const chunks: Buffer[] = [];
   for await (const chunk of await download.createReadStream()) chunks.push(chunk as Buffer);
   return { name: download.suggestedFilename(), data: Buffer.concat(chunks) };
@@ -346,12 +347,109 @@ test('V165-A06 a layer that draws nothing, a failure, and the note on blurs', as
   await expect(message(page)).toHaveText('Nothing to export');
 });
 
+test('V165-A09 the page button exports every layer with rows', async ({ page }) => {
+  const saved = page.getByTestId('export-saved');
+  let downloads = 0;
+  page.on('download', () => (downloads += 1));
+  await expect(saved).toBeDisabled();
+  const layers = {
+    bare: await rectangle(page, 'Bare', 600),
+    // Made in another order than they stand in.
+    part: await rectangle(page, 'Part', 400),
+    inner: await rectangle(page, 'Inner', 200),
+    top: await rectangle(page, 'Top', 0),
+    hidden: await rectangle(page, 'Hidden', 800),
+    within: await rectangle(page, 'Within', 1000),
+  };
+  await select(page, layers.part);
+  await ok(page, { type: 'createSymbol', ids: [layers.part] });
+  await select(page, layers.inner);
+  await ok(page, { type: 'groupNodes', kind: 'group', ids: [layers.inner] });
+  const group = await ok(page, { type: 'groupNodes', kind: 'group', ids: [layers.within] });
+  await ok(page, { type: 'setNodeProps', id: group, props: { visible: false } });
+  await select(page);
+
+  await expect(saved).toHaveText('Export all saved settings');
+  await saved.click();
+  await expect(message(page)).toHaveText('No layer on this page has export settings');
+  await expect(message(page)).toBeInViewport({ ratio: 1 });
+  await expect(saved).toBeEnabled();
+
+  // Rows that are all hidden give no file.
+  await store(page, layers.within, PNG);
+  await store(page, layers.hidden, PNG);
+  await ok(page, { type: 'setNodeProps', id: layers.hidden, props: { visible: false } });
+  await select(page);
+  await saved.click();
+  await expect(message(page)).toHaveText('Nothing to export');
+  expect(downloads).toBe(0);
+
+  // One file comes as itself.
+  await store(page, layers.part, SVG);
+  await select(page);
+  expect((await press(page, saved)).name).toBe('Part.svg');
+  await expect(message(page)).toHaveCount(0);
+
+  await store(page, layers.inner, PNG);
+  await store(page, layers.top, PNG, PNG2);
+  await select(page);
+  const zip = await press(page, saved);
+  const pageName = await page.evaluate(() => {
+    const { editor } = (window as unknown as { __p5Host: { editor: Editor } }).__p5Host;
+    return editor.getSnapshot().document.pages[0]!.name;
+  });
+  expect(zip.name).toBe(`${pageName}.zip`);
+  const entries = readZip(zip.data);
+  expect(entries.map(({ name }) => name)).toEqual([
+    ...['Top.png', 'Top@2x.png', 'Inner.png'],
+    'Part.svg',
+  ]);
+  // The files are those of the layer's own export.
+  await select(page, layers.top);
+  await expect(saved).toHaveCount(0);
+  const own = readZip((await press(page)).data);
+  expect(own.map(({ name }) => name)).toEqual(['Top.png', 'Top@2x.png']);
+  own.forEach(({ data }, index) => expect(data.equals(entries[index]!.data)).toBe(true));
+
+  // Another page has none of them, and its line goes with it.
+  const second = await ok(page, { type: 'addPage' });
+  await ok(page, { type: 'setActivePage', id: second });
+  await expect(saved).toBeDisabled();
+  await rectangle(page, 'Alone');
+  await select(page);
+  await saved.click();
+  await expect(message(page)).toHaveText('No layer on this page has export settings');
+  const first = await page.evaluate(() => {
+    const { editor } = (window as unknown as { __p5Host: { editor: Editor } }).__p5Host;
+    return editor.getSnapshot().document.pages[0]!.id;
+  });
+  await ok(page, { type: 'setActivePage', id: first });
+  await expect(message(page)).toHaveCount(0);
+  expect(downloads).toBe(3);
+});
+
 for (const language of ['en', 'ko'] as const) {
   test(`V165-A06, A10 how the section looks, ${language}`, async ({ page }) => {
     await page.goto(`${ADDRESS}&lang=${language}`);
     await ready(page);
     const height = () => panel(page).evaluate((box) => box.getBoundingClientRect().height);
     const id = await rectangle(page, 'Icon');
+    await select(page);
+    await page.getByTestId('export-saved').click();
+    await expect(message(page)).toBeVisible();
+    // Under the page's Export button, inside the panel.
+    const places = await panel(page).evaluate((box) =>
+      ['export-button', 'export-saved', 'export-message'].map((id) => {
+        const { top, bottom, right } = box
+          .querySelector(`[data-testid="${id}"]`)!
+          .getBoundingClientRect();
+        return { top, bottom, inside: right <= box.getBoundingClientRect().right };
+      }),
+    );
+    expect(places.map(({ inside }) => inside)).toEqual([true, true, true]);
+    expect(places[1]!.top).toBeGreaterThanOrEqual(places[0]!.bottom);
+    expect(places[2]!.top).toBeGreaterThanOrEqual(places[1]!.bottom);
+    await shot(page, `${language}-0-page`);
     await select(page, id);
     // Without rows the section is as high as without the button (P1).
     const plus = page.getByTestId('export-add');

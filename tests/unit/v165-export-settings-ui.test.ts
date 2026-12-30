@@ -4,6 +4,7 @@ import type { Editor, ExportSetting } from '../../packages/editor-core/src/index
 import {
   isExportSuffix,
   newExportSetting,
+  pageHasSettings,
   PANEL_MAX_EXPORT_SETTINGS,
   settingButtonLabel,
   settingDownloadName,
@@ -129,6 +130,59 @@ describe('V165-A05 the files', () => {
   });
 });
 
+describe('V165-A09 the page', () => {
+  const rows = { exportSettings: [PNG] };
+  const document = documentWith({
+    top: { ...box(0, 0, 9, 9), ...rows },
+    hidden: { ...box(0, 0, 9, 9), ...rows, visible: false },
+    closed: {
+      ...{ type: 'frame', ...box(0, 0, 50, 50), visible: false },
+      children: { within: { ...box(0, 0, 9, 9), ...rows } },
+    },
+    open: {
+      ...{ type: 'frame', ...box(0, 0, 50, 50) },
+      children: { inner: { ...box(0, 0, 9, 9), ...rows } },
+    },
+    card: {
+      ...{ type: 'symbol', ...box(0, 0, 50, 50) },
+      children: { part: { ...box(0, 0, 9, 9), ...rows } },
+    },
+  });
+  const page = document.pages[0]!;
+  /** The document with `children` as its page, beside another page that has the rest. */
+  const showing = (...children: string[]) => ({
+    ...document,
+    pages: [
+      { ...page, id: 'shown', children },
+      { ...page, children: page.children.filter((id) => !children.includes(id)) },
+    ],
+  });
+
+  it('is of every layer that shows and has rows, at any depth, and of no other page', () => {
+    expect(settingLayers(document, page.id)).toEqual(['top', 'inner', 'part']);
+    expect(settingLayers(showing('open'), 'shown')).toEqual(['inner']);
+    expect(settingLayers(showing(), 'shown')).toEqual([]);
+  });
+
+  it('tells a page without rows from one whose rows are hidden (P6, X5)', () => {
+    for (const id of ['top', 'hidden', 'closed', 'open', 'card']) {
+      expect(pageHasSettings(showing(id), 'shown'), id).toBe(true);
+    }
+    expect(settingLayers(showing('hidden', 'closed'), 'shown')).toEqual([]);
+    expect(pageHasSettings(showing(), 'shown')).toBe(false);
+    expect(pageHasSettings(document, 'gone')).toBe(false);
+    const bare = documentWith({ bare: box(0, 0, 9, 9) });
+    expect(pageHasSettings(bare, bare.pages[0]!.id)).toBe(false);
+  });
+
+  it('names the ZIP file after the page, and one file by itself (X4)', () => {
+    const files = settingFiles([layer('Icon', PNG, SVG)]);
+    expect(settingDownloadName(files, 'Home / 1')).toBe('Home _ 1.zip');
+    expect(settingDownloadName(files, '')).toBe('export.zip');
+    expect(settingDownloadName(files.slice(0, 1), 'Home')).toBe('Icon.png');
+  });
+});
+
 describe('V165-A06 the rules of the rows', () => {
   it.each<readonly [string, ExportSetting[], ExportSetting]>([
     ['none', [], PNG],
@@ -225,7 +279,13 @@ describe('V165-A06 the section', () => {
       expect.stringContaining('#export-separate'),
       'button "Export 2 layers" #export-button',
     ]);
-    expect(controls()).toEqual([...QUICK, expect.stringContaining('#export-button')]);
+    expect(controls()).toEqual([
+      ...QUICK,
+      expect.stringContaining('#export-button'),
+      'button "Export all saved settings" #export-saved',
+    ]);
+    const empty = editorOn(documentWith({}));
+    expect(sectionsOf(html(empty))[0]!.controls.at(-1)).toMatch(/#export-saved disabled$/u);
   });
 
   it('with rows shows them in place of the choices (P3, P6)', () => {
