@@ -162,6 +162,19 @@ const PATHS: Readonly<Record<string, ReactNode>> = {
       <path d="M5.5 7 V5 A2.5 2.5 0 0 1 10.5 4" />
     </>
   ),
+  // V-169: a thick edge around an inner box, and two overlapping squares, the first on top.
+  'strokes-in-layout': (
+    <>
+      <path d="M1.5 1.5 H14.5 V14.5 H1.5 Z M4 4 V12 H12 V4 Z" fill="currentColor" stroke="none" />
+      <rect x="6" y="6" width="4" height="4" />
+    </>
+  ),
+  'first-on-top': (
+    <>
+      <rect x="2" y="2" width="8" height="8" fill="currentColor" fillOpacity={0.35} />
+      <path d="M10 6 H14 V14 H6 V10" />
+    </>
+  ),
   // V146-R2: which corner a radius field sets.
   'corner-top-left': <path d="M3 14 V9 A6 6 0 0 1 9 3 H14" />,
   'corner-top-right': <path d="M2 3 H7 A6 6 0 0 1 13 9 V14" />,

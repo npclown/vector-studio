@@ -57,13 +57,14 @@ import { shortcutFor, withShortcut } from './editor-toolbar-model.js';
 import { GridAddButtons, GridRowFields } from './layout-grid-fields.js';
 import { layoutGridTarget, type GridHolder } from './layout-grid-model.js';
 import {
-  COUNTER_ALIGNS,
   PADDING_SIDES,
   PRIMARY_ALIGNS,
+  ROW_COUNTER_ALIGNS,
   autoLayoutSection,
   gapCommand,
   inAutoLayout,
   layoutPatchCommand,
+  layoutSwitchCommand,
   limitCommand,
   limitFields,
   lineGapCommand,
@@ -106,6 +107,7 @@ import {
   GRID_CELL,
   GRID_INPUT,
   GRID_STYLE,
+  HeadingLine,
   MENU_STYLE,
   NARROW_FIELD,
   Row,
@@ -1493,10 +1495,17 @@ function Toggle<T extends string>({
   );
 }
 
+/** V169-P2: the buttons on the heading's line of "Auto layout". */
+const LAYOUT_SWITCHES = [
+  { key: 'strokesInLayout', testId: 'auto-layout-strokes', icon: 'strokes-in-layout' },
+  { key: 'firstOnTop', testId: 'auto-layout-first-on-top', icon: 'first-on-top' },
+] as const;
+
 /**
  * V-34 section 6, V-78 section 5 (wrap and line gap): the "Auto layout" section for a selection
  * with frames or components (V125-C1): "+" when none has auto layout; otherwise direction, gap,
- * padding, main and cross alignment and "−", "mixed" where they differ. Each edit is one `setLayout`.
+ * padding, main and cross alignment and "−", "mixed" where they differ. V169-P2: two buttons on the
+ * heading's line. Each edit is one `setLayout`.
  */
 function AutoLayoutSection({
   state,
@@ -1531,7 +1540,10 @@ function AutoLayoutSection({
     );
   }
   const removeShortcut = shortcutFor(keymap, 'removeAutoLayout');
-  const aligns = optionNames(messages, 'autoLayout.align', PRIMARY_ALIGNS);
+  const aligns = optionNames(messages, 'autoLayout.align', [
+    ...PRIMARY_ALIGNS,
+    ...ROW_COUNTER_ALIGNS,
+  ]);
   const select = <T extends string>(
     label: string,
     testId: string,
@@ -1556,10 +1568,6 @@ function AutoLayoutSection({
             {t('field.mixed')}
           </option>
         )}
-        {/* V169-E1: a stored value without an option shows none. */}
-        {value.state === 'one' && !options.some((option) => option === value.value) && (
-          <option value={value.value} disabled hidden />
-        )}
         {options.map((option) => (
           <option key={option} value={option}>
             {names[option]}
@@ -1570,6 +1578,26 @@ function AutoLayoutSection({
   );
   return (
     <Section legend={t('panel.autoLayout')}>
+      <HeadingLine testId="auto-layout-heading">
+        {LAYOUT_SWITCHES.map(({ key, testId, icon }) => {
+          const label = t(`autoLayout.${key}`);
+          const value = state[key];
+          return (
+            <button
+              key={key}
+              type="button"
+              data-testid={testId}
+              aria-label={label}
+              title={label}
+              aria-pressed={value.state === 'one' ? value.value : 'mixed'}
+              style={{ ...FLIP_BUTTON, height: 22 }}
+              onClick={() => void run(layoutSwitchCommand(state, key))}
+            >
+              <Icon name={icon} />
+            </button>
+          );
+        })}
+      </HeadingLine>
       <Row>
         <Toggle
           label={t('autoLayout.direction')}
@@ -1701,7 +1729,7 @@ function AutoLayoutSection({
           t('autoLayout.crossAlign'),
           'auto-layout-counter',
           state.counterAlign,
-          COUNTER_ALIGNS,
+          state.counterAligns,
           aligns,
           (counterAlign) => ({ counterAlign }),
         )}

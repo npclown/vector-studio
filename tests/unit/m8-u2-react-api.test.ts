@@ -160,6 +160,8 @@ describe('M8-A02 react re-exports the editor-core types and few values (M8-T2, T
       'copyAs',
       // V-32 (image contract, V32-H1 to H3).
       'createImageSource',
+      // V-169 (baseline, S1): the alignment in effect.
+      'crossAlignOf',
       // V-30 (export contract, section 3).
       'exportJpeg',
       'exportPdf',
@@ -212,6 +214,7 @@ describe('M8-A02 react re-exports the editor-core types and few values (M8-T2, T
     const values = reach.exports.filter((entry) => entry.isValue);
     expect(values.filter((entry) => entry.owner !== REACT).map((entry) => entry.name)).toEqual([
       'ARROWS',
+      'crossAlignOf',
       'extensionCommand',
       'imageAdjustCoefficients',
       'isTextLink',

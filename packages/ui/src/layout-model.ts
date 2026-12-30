@@ -1,13 +1,14 @@
-import type {
-  AutoLayout,
-  AutoLayoutPatch,
-  AxisSizing,
-  Command,
-  CommandResult,
-  DocumentV8,
-  LayoutLimits,
-  LayoutSizing,
-  NodeV8,
+import {
+  crossAlignOf,
+  type AutoLayout,
+  type AutoLayoutPatch,
+  type AxisSizing,
+  type Command,
+  type CommandResult,
+  type DocumentV8,
+  type LayoutLimits,
+  type LayoutSizing,
+  type NodeV8,
 } from '@vector-studio/react';
 import { parseNumber, type Common } from './appearance-model.js';
 import { EN_MESSAGES, type MessageKey, type Messages } from './messages.js';
@@ -75,7 +76,13 @@ export type AutoLayoutSection = Readonly<{
   gap: Common<number>;
   padding: readonly Common<number>[];
   primaryAlign: Common<AutoLayout['primaryAlign']>;
+  /** The alignment in effect (V169-S1): `start` for a column that stores `baseline`. */
   counterAlign: Common<AutoLayout['counterAlign']>;
+  /** V169-P1: the cross alignments to choose from, `baseline` only when every holder is a row. */
+  counterAligns: readonly AutoLayout['counterAlign'][];
+  /** V169-P2: whether the holders' own strokes take room, and whether the first layer is on top. */
+  strokesInLayout: Common<boolean>;
+  firstOnTop: Common<boolean>;
   /** V-78, section 5: whether the rows wrap, or null unless every holder is a row. */
   wrap: Common<boolean> | null;
   /** The space between lines, `gap` while unset, or null unless every holder wraps. */
@@ -95,7 +102,10 @@ export function autoLayoutSection(nodes: readonly NodeV8[]): AutoLayoutSection |
     gap: commonOf(layouts, (l) => l.gap),
     padding: [0, 1, 2, 3].map((i) => commonOf(layouts, (l) => l.padding[i]!)),
     primaryAlign: commonOf(layouts, (l) => l.primaryAlign),
-    counterAlign: commonOf(layouts, (l) => l.counterAlign),
+    counterAlign: commonOf(layouts, crossAlignOf),
+    counterAligns: rows ? ROW_COUNTER_ALIGNS : COUNTER_ALIGNS,
+    strokesInLayout: commonOf(layouts, (l) => l.strokesInLayout === true),
+    firstOnTop: commonOf(layouts, (l) => l.firstOnTop === true),
     wrap: rows ? commonOf(layouts, (l) => l.wrap === true) : null,
     lineGap:
       rows && layouts.every((l) => l.wrap === true)
@@ -110,13 +120,28 @@ export const PRIMARY_ALIGNS: readonly AutoLayout['primaryAlign'][] = Object.free
   'end',
   'spaceBetween',
 ]);
-/** The cross alignments the panel offers; `baseline` has no option yet (V169-E1). */
-export type CounterAlign = Exclude<AutoLayout['counterAlign'], 'baseline'>;
-export const COUNTER_ALIGNS: readonly CounterAlign[] = Object.freeze(['start', 'center', 'end']);
+const COUNTER_ALIGNS: readonly AutoLayout['counterAlign'][] = Object.freeze([
+  'start',
+  'center',
+  'end',
+]);
+export const ROW_COUNTER_ALIGNS: readonly AutoLayout['counterAlign'][] = Object.freeze([
+  ...COUNTER_ALIGNS,
+  'baseline',
+]);
 export const PADDING_SIDES = Object.freeze(['top', 'right', 'bottom', 'left'] as const);
 /** `setLayout` of an auto layout patch on the frames that have it. */
 export function layoutPatchCommand(section: AutoLayoutSection, patch: AutoLayoutPatch): Command {
   return { type: 'setLayout', ids: section.holders.map((n) => n.id), autoLayout: patch };
+}
+
+/** A press of one of the two buttons (V169-P2): off when it is on for every holder, else on. */
+export function layoutSwitchCommand(
+  section: AutoLayoutSection,
+  key: 'strokesInLayout' | 'firstOnTop',
+): Command {
+  const value = section[key];
+  return layoutPatchCommand(section, { [key]: !(value.state === 'one' && value.value) });
 }
 
 /** A gap edit, or null when the text is not a number (the model checks the range). */

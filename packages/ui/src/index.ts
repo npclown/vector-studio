@@ -16,6 +16,7 @@ export {
   EditorProvider,
   copyAs,
   createImageSource,
+  crossAlignOf,
   exportJpeg,
   exportPdf,
   exportPng,
