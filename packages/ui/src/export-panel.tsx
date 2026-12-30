@@ -108,7 +108,7 @@ type Line = (messages: Messages) => string | null;
 class ExportFailure extends Error {
   constructor(
     readonly line: Line,
-    options: ErrorOptions,
+    options?: ErrorOptions,
   ) {
     super('export failed', options);
   }
@@ -209,11 +209,15 @@ async function exportBySettings(editor: Editor, ids?: readonly string[]): Promis
     const { id, name, format, scale } = file;
     try {
       const result = await exportOne(editor, format, scale, [id]);
-      if (result === null) continue;
+      // `placed` found something to draw, so the layer or the active page has changed since.
+      if (result === null) {
+        throw new ExportFailure((messages) => `${messages['export.changed']}: ${name}`);
+      }
       out.push({ name, blob: result.blob });
       written.push(file);
       for (const layer of result.omitted) omitted.add(layer);
     } catch (error) {
+      if (error instanceof ExportFailure) throw error;
       throw new ExportFailure((messages) => exportErrorText(error, format, scale, name, messages), {
         cause: error,
       });
@@ -295,8 +299,8 @@ function ExportFields() {
   const [busy, setBusy] = useState(false);
   const [shown, setShown] = useState<Readonly<{ line: Line }> | null>(null);
 
-  // A message belongs to the export that showed it: a new selection, another page or a changed row
-  // clears it.
+  // A message belongs to what it was shown for: a new selection, another page or a changed row
+  // clears it. That of an export still running then comes when the export ends.
   const rows = settings ?? files.map((file) => `${file.name} ${file.scale}`).join('\n');
   const [shownFor, setShownFor] = useState({ selection, activePage, rows });
   if (

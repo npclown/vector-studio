@@ -863,6 +863,7 @@ export const EN_WORDS = {
   'export.saved': 'Export all saved settings',
   'export.noneSaved': 'No layer on this page has export settings',
   'export.nothing': 'Nothing to export',
+  'export.changed': 'Export stopped: the page changed',
   'export.failed': 'Export failed: {reason}',
   'export.pdfTooLarge': 'Too large for a PDF',
   'export.imageTooLarge': 'Image too large at {scale}x',

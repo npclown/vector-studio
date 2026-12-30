@@ -428,6 +428,29 @@ test('V165-A09 the page button exports every layer with rows', async ({ page }) 
   expect(downloads).toBe(3);
 });
 
+test('V165-A09 a page that changes during the export gives no part of it', async ({ page }) => {
+  for (const [index, name] of ['One', 'Two'].entries()) {
+    await store(page, await rectangle(page, name, index * 100), SVG);
+  }
+  await select(page);
+  const second = await ok(page, { type: 'addPage' });
+  await page.evaluate((id) => {
+    const { editor } = (window as unknown as { __p5Host: { editor: Editor } }).__p5Host;
+    const query = editor.query.bind(editor) as (asked: { type: string }) => unknown;
+    (editor as { query: unknown }).query = (asked: { type: string }) => {
+      const answer = query(asked);
+      // After the first file.
+      if (asked.type === 'exportSvgOmissions') editor.execute({ type: 'setActivePage', id });
+      return answer;
+    };
+  }, second);
+  let downloads = 0;
+  page.on('download', () => (downloads += 1));
+  await page.getByTestId('export-saved').click();
+  await expect(message(page)).toHaveText('Export stopped: the page changed: Two.svg');
+  expect(downloads).toBe(0);
+});
+
 for (const language of ['en', 'ko'] as const) {
   test(`V165-A06, A10 how the section looks, ${language}`, async ({ page }) => {
     await page.goto(`${ADDRESS}&lang=${language}`);

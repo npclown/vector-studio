@@ -71,13 +71,17 @@ Linux container, no GPU, Node 24.22.1, headless Chromium, on main 811dd920. The 
 | Check | Criterion | Result |
 | --- | --- | --- |
 | `tests/unit/v165-export-settings-ui.test.ts`, `tests/unit/v162-words.test.ts` | A09, the layers and the names; P7 | passed |
-| `test:v165-export-settings` | A09, and U2's tests | 10 passed |
+| `test:v165-export-settings` | A09, and U2's tests | 11 passed |
 | `test:v30-export`, unchanged tests | A08 | 119 of 125 passed; the 6 are the blur tests of `v45-effects.spec.ts` that fail on main in this container too (U1 above) |
 | `test:m8-next-host`, `test:v104-copy-as`, `test:v146-panel-layout`, `test:v106-command-search-studio`, `test:v57-canvas-focus`, `test:v62-panel-names` | A08 | 18, 3, 28, 6, 21 and 6 passed |
 | `test:v162-theme` | A08 | 114 of 122 passed; the 8 are "Korean fits", which fail with this container's fonts (U2 above) |
 
-The suites of A08 but `test:v146-panel-layout` and `test:v162-theme` ran before the result line was scrolled into view. The first form of that change broke the section in the container's Chromium, where `scrollIntoView` returns a promise and React took it for a cleanup; `test:v165-export-settings`, `v72-formats.spec.ts` and `words.spec.ts` found it, and the failed tests of all three pass with the repaired form.
+The first form of that change broke the section in the container's Chromium, where `scrollIntoView` returns a promise and React took it for a cleanup; `test:v165-export-settings`, `v72-formats.spec.ts` and `words.spec.ts` found it, and the failed tests of all three pass with the repaired form.
 
 The user's hand check for U1 to U3 (P8) is outside the repository, in the project's files. Its steps were pressed once in the Korean studio of this build by a script, with real mouse and key events of the page: the files and the words were those it names.
+
+`pnpm check` and the whole of `pnpm test:unit`: NOT RUN here as one, CI runs them on the committed revision. Format, lint, types, boundaries and `pnpm build` passed here, with the V-30, V-72, V-146, V-162, V-165 and M8 unit files.
+
+Independent code review at e0796a4a: READY WITH FOLLOW-UPS, no blocking finding. Applied: an export by rows during which the page changes stops with a sentence, where it gave a download without the missing files; the contract's words on the result line; `test:v165-export-settings`, `test:m8-next-host`, `test:v146-panel-layout`, `test:v106-command-search-studio`, `test:v104-copy-as`, `words.spec.ts` and the 50 tests of `v30-export.spec.ts` and `v72-formats.spec.ts` again on the final code, all passed. Left as it is: the batch of the quick export (V-72) still leaves out such a file.
 
 Main PC, headed Chrome and Edge: NOT RUN yet.
