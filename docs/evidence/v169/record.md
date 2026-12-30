@@ -47,7 +47,7 @@ The command of [V78-A09](../v78/a09-layout-cost.md) with `V78_COST=1`, fourteen 
 | V78-A09, nest (1 ms) | 0.60 to 1.04 ms | 0.73 to 1.14 ms |
 | Runs with a bound passed | 6 of 14 | 8 of 14 |
 
-So the bounds are not shown to hold in this container, for the parent commit either. These tests take the median of the first five passes, before the engine has optimized the code. The row with limits, timed for 340 passes in ten runs of each commit in turn, took 1.53 to 2.34 ms at the parent (median 2.2) and 1.58 to 2.27 ms here (median 2.0) after the first 40 passes, and its first five had medians from 3.0 to 6.4 ms and from 2.7 to 9.2 ms. No slowdown shows beyond the spread of the runs.
+So the bounds are not shown to hold in this container, for the parent commit either; on the main PC they hold (below). These tests take the median of the first five passes, before the engine has optimized the code. The row with limits, timed for 340 passes in ten runs of each commit in turn, took 1.53 to 2.34 ms at the parent (median 2.2) and 1.58 to 2.27 ms here (median 2.0) after the first 40 passes, and its first five had medians from 3.0 to 6.4 ms and from 2.7 to 9.2 ms. No slowdown of that row shows beyond the spread of the runs.
 
 ### Not in CSS
 
@@ -55,6 +55,33 @@ A page holds the baseline of a box with `overflow: hidden` within its edges. The
 
 ### Main PC
 
-NOT RUN yet: headed Chrome and Edge, `test:v34-next-host`, `test:v78-auto-layout`, `test:v124-instance-layout`, `test:v125-layout-components`, `test:v148-spacing-handles`, `test:v160-copy-as-css`, `test:v30-export`, `test:v167-stroke-sides` and `test:m8-next-host`.
+Reported by the PC session: headed Chrome and Edge at ab7edd0c, fresh clone, 2026-12-31 00:08 to 00:41 KST, 348 of 348 passed, no failure and no repeat. Different from the committed setup: port 4196, `--trace off`, the geometry WASM copied from the main checkout. The commits after ab7edd0c change documents only.
+
+| Suite | Chrome + Edge |
+| --- | --- |
+| `test:v34-next-host` | 1 + 1 |
+| `test:v78-auto-layout` | 3 + 3 |
+| `test:v124-instance-layout` | 2 + 2 |
+| `test:v125-layout-components` | 3 + 3 |
+| `test:v148-spacing-handles` | 4 + 4 |
+| `test:v167-stroke-sides` | 6 + 6 |
+| `test:v160-copy-as-css`, without V160-A6 | 6 + 6 |
+| `test:v30-export` | 131 + 131 |
+| `test:m8-next-host`, with the committed baseline | 18 + 18 |
+
+NOT RUN: V160-A6, which uses the PC's clipboard; owed.
+
+The timing command of V78-A09 there (Ryzen 7 3700X, Node 24.22.1), before the headed run, three runs of each commit in turn, every one within the bounds, in ms:
+
+| Row (bound) | Parent 24152066 | U1 at ab7edd0c |
+| --- | --- | --- |
+| 1,000 in lines (5) | 2.591, 2.602, 2.552 | 2.574, 2.978, 2.595 |
+| 1,000 limited in lines (5) | 3.977, 3.928, 4.458 | 3.650, 3.443, 3.520 |
+| The same, all held (5) | 4.049, 3.755, 4.222 | 3.797, 3.933, 4.237 |
+| 10-deep limited nest (1) | 0.670, 0.685, 0.713 | 0.858, 0.777, 0.814 |
+| V34-A08 row | 1.899, 1.321, 1.330 | 1.340, 1.291, 1.758 |
+| V34-A08 nest | 0.388, 0.442, 0.326 | 0.350, 0.351, 0.349 |
+
+The limited nest was slower in each of the three runs of U1, by about 19% between the medians (0.814 against 0.685), and stays within its bound of 1 ms. Three runs cannot size the difference exactly. The other rows show none beyond their spread. Finding the cause is in the backlog of the contract.
 
 Nothing on screen changes in this unit, so there is no hand check: the controls are U2.
