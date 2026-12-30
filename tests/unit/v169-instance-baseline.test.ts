@@ -271,6 +271,49 @@ describe('V169-A07 inside an instance (X4)', () => {
       variables: variables([numberOf('type', 10, 30)]),
     });
 
+  it.each([
+    ['a fixed button', { layoutSizing: undefined, frame: box(0, 0, 60, 50) }, 3],
+    ['a button that hugs', {}, 3],
+  ])('%s of a component whose own place has another mode', (_, size, top) => {
+    // With and without a value of the card itself that the mode changes.
+    for (const own of [{}, { bindings: { gap: { variable: 'type' } } }]) {
+      const document = loaded({
+        ...laidOut({
+          button: button(10, {
+            children: { label: words('Go', 10, { bindings: { fontSize: { variable: 'type' } } }) },
+          }),
+          card: symbol(
+            {
+              line: row(
+                { ...BASELINE, gap: 10 },
+                { ct: words('Card', 20), cb: go(size) },
+                { frame: box(0, 0, 200, 90), ...own },
+              ),
+            },
+            { frame: box(700, 0, 200, 90) },
+          ),
+          c: instance('card', { frame: box(0, 200, 200, 90) }),
+        }),
+        variables: variables([numberOf('type', 10, 30)]),
+      });
+      const editor = editorOf(document);
+      const stage = onStage(editor);
+      const read = () => ['ct', 'cb'].map((id) => inside(documentOf(editor), 'c', id).y);
+      expect(read()).toEqual([0, top]);
+      // The component is laid out with the other line, and its instance keeps the one it had.
+      ok(editor, { type: 'setNodeVariableMode', ids: ['card'], mode: 'comfy' });
+      ok(editor, { type: 'setNodeVariableMode', ids: ['c'], mode: 'compact' });
+      expect(topOf(documentOf(editor), 'ct')).toBe(13);
+      expect(read()).toEqual([0, top]);
+      oracleHolds(stage, 'the component in another mode');
+      ok(editor, { type: 'setNodeVariableMode', ids: ['c'], mode: null });
+      expect(read()).toEqual([13, 0]);
+      ok(editor, { type: 'setNodeVariableMode', ids: ['card'], mode: null });
+      expect(read()).toEqual([0, top]);
+      oracleHolds(stage, 'back');
+    }
+  });
+
   it('a fixed button whose text follows the mode of the place', () => {
     const editor = editorOf(cards());
     const stage = onStage(editor);
@@ -528,14 +571,14 @@ describe('V169-A07 the fixed point of A03 with instances', () => {
     for (let seed = 1; seed <= 100; seed += 1) {
       const next = random(9000 + seed);
       const editor = editorOf(page());
-      const stage = seed % 5 === 0 ? onStage(editor) : null;
+      const stage = onStage(editor);
       const steps: string[] = [];
       for (let i = 0; i < 6; i += 1) {
         steps.push(edit(editor, next));
         if (steps.at(-1)!.endsWith(' ')) done += 1;
         const what = `seed ${seed}\n${steps.join('\n')}`;
         settled(documentOf(editor), what);
-        if (stage !== null) fresh(stage, what);
+        fresh(stage, what);
       }
     }
     expect(done).toBeGreaterThan(400);

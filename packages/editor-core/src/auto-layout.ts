@@ -404,6 +404,7 @@ function baselineOf(env: ReadEnv, node: NodeV8): number {
     if (env.valid?.(node) === false) return height;
     return env.measure(node).lines[0]?.baseline ?? height;
   }
+  if (node.type !== 'instance' && autoLayoutOf(node) === null) return height;
   // The participants that take part all stand on the line's baseline, so the first one gives it.
   const [inner, holder] = contentOf(env, node);
   const [first] = baselineParts(inner, holder);

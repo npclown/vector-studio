@@ -1674,6 +1674,10 @@ export class ExpansionCache {
     const standing = (id: string) => reachesBaselineRow(tree, id, () => true);
     const hugging = new Set<string>();
     const levels = new Map<string, Level>();
+    // Those that the source, laid out in the mode of its own place, can hold as they are not here:
+    // that mode is another one, or they do not show their component's stored values.
+    const other = new Set<string>();
+    const home = documentModes(document);
     let failed = false;
     for (const node of source.children.flatMap((child) => child.instances)) {
       const inner = source.nested.get(node.symbol);
@@ -1685,9 +1689,11 @@ export class ExpansionCache {
       const at = rootMode(node, inner.node, modes.get(node.id)) ?? null;
       const level = this.level(document, last?.levels.get(node.id), node, inner, 1, null, at, true);
       levels.set(node.id, level);
+      const elsewhere = inner.bound && rootMode(node, inner.node, home(node.id)) !== at;
+      if (elsewhere || level.differs) other.add(node.id);
       failed ||= sized && 'failed' in level.expansion;
     }
-    const values = JSON.stringify([...writes]);
+    const values = JSON.stringify([[...writes], [...other]]);
     if (
       last?.values === values &&
       this.holds(last) &&
@@ -1698,7 +1704,7 @@ export class ExpansionCache {
     }
     const measuredBelow = generationOf([...levels.values()]);
     const made = { values, levels, generation: measuredBelow };
-    if (writes.size === 0 && ![...levels.values()].some(({ differs }) => differs)) {
+    if (writes.size === 0 && other.size === 0) {
       return { ...made, state: source };
     }
     if (failed) return { ...made, state: null };
@@ -1729,8 +1735,7 @@ export class ExpansionCache {
         () => (measured = true),
         () => (unmeasured = true),
       ),
-      marked: () =>
-        new Set([...levels].flatMap(([id, l]) => (hugging.has(id) || l.differs ? [id] : []))),
+      marked: () => new Set([...hugging, ...other]),
       steps: (ids) => [[...ids]],
       measure: (ids) =>
         ids

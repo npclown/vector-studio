@@ -231,9 +231,8 @@ export class InstanceSizes {
   /**
    * The instances to measure (H3), or whose baseline rows to lay out again (V169-X4): those the
    * edit changed against `before`, and with `reaching` those that reach a component in which a node
-   * differs from it. Also those whose content has a
-   * layout key bound and is shown in another mode than before or, with `reaching`, with other
-   * values than those of `variables` (V147-X2).
+   * differs from it. Also those whose content has a layout key bound and is shown in another mode
+   * than before or, with `reaching`, with other values than those of `variables` (V147-X2).
    */
   marked(
     before: (id: string) => NodeV8 | undefined,
