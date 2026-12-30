@@ -122,7 +122,10 @@ const setWords = (page: Page, words: Words) =>
   page.evaluate((next) => (window as unknown as Scope).setWords(next), words);
 
 test('V162-L2 a mounted toolbar and its lines follow the language', async ({ page }) => {
+  // The refusal and the notice show for 4 s, so the page's time stands still.
+  await page.clock.install({ time: 0 });
   await page.goto('about:blank');
+  await page.clock.pauseAt(1000);
   await page.setContent('<div id="root"></div>');
   await page.addScriptTag({ content: script });
   const select = page.getByTestId('tool-select');
@@ -140,8 +143,8 @@ test('V162-L2 a mounted toolbar and its lines follow the language', async ({ pag
   await expect(refusal).toHaveText('A component cannot contain itself.');
   await expect(notices).toContainText('Skipped: 1.txt');
   await setWords(page, { locale: 'ko' });
-  await expect(notices).toContainText('건너뜀: 1.txt', { timeout: 1000 });
-  await expect(refusal).toHaveText(/^컴포넌트.*[가-힣]/u, { timeout: 1000 });
+  await expect(notices).toContainText('건너뜀: 1.txt');
+  await expect(refusal).toHaveText(/^컴포넌트.*[가-힣]/u);
   await expect(select).toHaveAttribute('aria-label', '선택 (V)');
   expect(await page.evaluate(() => (window as unknown as Scope).seen)).toEqual([
     'Select',

@@ -471,8 +471,8 @@ export const Section = ({ legend, children }: { legend: string; children: ReactN
  * It directly follows the legend, so the group's name stays; its background covers the section's
  * top rule, as the legend interrupts it.
  */
-export const HeadingLine = ({ children }: { children: ReactNode }) => (
-  <div style={{ position: 'relative' }}>
+export const HeadingLine = ({ children, testId }: { children: ReactNode; testId?: string }) => (
+  <div style={{ position: 'relative' }} data-testid={testId}>
     <div
       data-heading-line=""
       style={{

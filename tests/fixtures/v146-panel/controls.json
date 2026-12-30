@@ -912,6 +912,8 @@
     {
       "legend": "Auto layout",
       "controls": [
+        "button \"Strokes take up space\" #auto-layout-strokes pressed=false",
+        "button \"First on top\" #auto-layout-first-on-top pressed=false",
         "button \"→\" #auto-layout-horizontal pressed=false",
         "button \"↓\" #auto-layout-vertical pressed=true",
         "textbox \"Gap\" = \"0\"",
@@ -1078,6 +1080,8 @@
     {
       "legend": "Auto layout",
       "controls": [
+        "button \"Strokes take up space\" #auto-layout-strokes pressed=false",
+        "button \"First on top\" #auto-layout-first-on-top pressed=false",
         "button \"→\" #auto-layout-horizontal pressed=true",
         "button \"↓\" #auto-layout-vertical pressed=false",
         "textbox \"Gap\" = \"0\"",
@@ -1217,6 +1221,8 @@
     {
       "legend": "Auto layout",
       "controls": [
+        "button \"Strokes take up space\" #auto-layout-strokes pressed=false",
+        "button \"First on top\" #auto-layout-first-on-top pressed=false",
         "button \"→\" #auto-layout-horizontal pressed=false",
         "button \"↓\" #auto-layout-vertical pressed=true",
         "textbox \"Gap\" = \"0\"",

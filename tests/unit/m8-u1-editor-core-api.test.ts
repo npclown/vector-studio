@@ -43,11 +43,12 @@ describe('M8-A01 editor-core re-exports its model and contracts reach', () => {
   const reached = reach.names.filter((name) => name.owner === MODEL || name.owner === CONTRACTS);
   const reachedTypes = reached.filter((name) => name.viaType);
   const typeofOnly = reached.filter((name) => !name.viaType);
-  // V-122 (V122-U6), V-138 (A-S2), V-161 (K1), V-167 (S3) and V-168 (S1): the override keys, the value of a
+  // V-122 (V122-U6), V-138 (A-S2), V-161 (K1), V-167 (S3), V-168 (S1) and V-169 (S1): the override keys, the value of a
   // variable, the check of a link and the sides of a stroke and the
-  // kinds of line end are the only values among them, pinned below.
+  // kinds of line end and the cross alignment in effect are the only values among them, pinned below.
   const keys = [
     'ARROWS',
+    'crossAlignOf',
     'isTextLink',
     'overridePath',
     'plainStroke',
@@ -134,6 +135,8 @@ describe('M8-A01 editor-core re-exports its model and contracts reach', () => {
       'ZOOM_MIN',
       'createCounterIdSource',
       'createEditor',
+      // V-169 (baseline, S1): the alignment in effect.
+      'crossAlignOf',
       'eventChord',
       'extensionCommand',
       // V-33 (SVG import contract, section 2).
