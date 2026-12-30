@@ -193,6 +193,43 @@ test('V167-A09 "Width" ends "Custom", by typing and by a drag of its name', asyn
   await expect(menu(page)).toHaveValue('all');
 });
 
+test('V167-A09 with an ellipse selected too, the sides are the rectangle’s alone', async ({
+  page,
+}) => {
+  await open(page);
+  const add = async (type: 'createRectangle' | 'createEllipse', x: number) => {
+    const ids = await ok(page, { type, frame: { x, y: 200, width: 100, height: 80 } });
+    await ok(page, { type: 'setStyle', ids, style: { stroke: { width: 10 } } });
+    return ids[0]!;
+  };
+  const ids = [await add('createRectangle', 100), await add('createEllipse', 300)];
+  await ok(page, { type: 'setSelection', ids });
+  const strokes = () =>
+    page.evaluate((all) => {
+      const { editor } = (window as unknown as { __p5Host: Hook }).__p5Host;
+      const { nodes } = editor.getSnapshot().document;
+      return all.map((id) => {
+        const { width, sides } = (nodes[id] as unknown as { stroke: Stroke }).stroke;
+        return { width, sides: sides ?? null };
+      });
+    }, ids);
+  const ellipse = { width: 10, sides: null };
+  await menu(page).selectOption('bottom');
+  expect(await strokes()).toEqual([{ width: 10, sides: BOTTOM }, ellipse]);
+  await menu(page).selectOption('custom');
+  await enter(side(page, 'top'), '4');
+  expect(await strokes()).toEqual([
+    { width: 10, sides: { ...BOTTOM, top: 4, bottom: 10 } },
+    ellipse,
+  ]);
+  // "Width" is for both.
+  await enter(width(page), '6');
+  expect(await strokes()).toEqual([
+    { width: 6, sides: null },
+    { width: 6, sides: null },
+  ]);
+});
+
 test('V167-A09 a reload keeps the choice', async ({ page }) => {
   await open(page);
   await draw(page, 'r');
@@ -243,6 +280,9 @@ for (const [language, name, options, fields] of [
     const line = async (control: ReturnType<typeof caps.first>) => (await control.boundingBox())!.y;
     const step = (await line(caps)) - (await line(menu(page)));
     expect((await height()) - ellipse).toBeCloseTo(step, 0);
+    // The line is as tall as that of "Cap" and "Join".
+    const miter = page.getByRole('textbox', { name: /^(Miter limit|마이터 제한)$/u });
+    expect(Math.abs(step - ((await line(miter)) - (await line(caps))))).toBeLessThan(3);
     console.log(`V167 ${language}: ellipse ${ellipse} px, rectangle ${await height()} px`);
 
     for (const choice of ['all', 'top', 'right', 'bottom', 'left', 'custom']) {

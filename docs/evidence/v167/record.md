@@ -46,7 +46,7 @@ Linux container, no GPU, Node 24.22.1, headless Chromium on SwiftShader, on main
 | Check | Criterion | Result |
 | --- | --- | --- |
 | `tests/unit/v167-stroke-sides-panel.test.ts` | A09 | 30 passed |
-| `test:v167-stroke-sides` | A09 | 5 passed; the pixels of the four edges were read from the drawn canvas |
+| `test:v167-stroke-sides` | A09 | 6 passed; the pixels of the four edges were read from the drawn canvas |
 | Height of the Stroke section with one stroke, read from a build of 516316cb and from this one | A09 | An ellipse 277.7 px in both; a rectangle 277.7 px, now 325.1 px, the 47.4 px of one line of menus. The same in both languages |
 | `tests/unit/v146-panel-order.test.ts` and `v62-panel-aside.test.ts` with the menu in their lists, `v162-words.test.ts` with a layer on "Custom", so that every new word is read | A09, A10 | passed |
 | `test:v146-panel-layout` | A10 | 28 passed, with "Custom" in the walk of the Tab key |
@@ -58,4 +58,8 @@ Linux container, no GPU, Node 24.22.1, headless Chromium on SwiftShader, on main
 
 V-146's heights. The base heights of `tests/v146-panel-layout/base-heights` were not recorded again, though A10 asks for it: every limit of V-146 is a ratio to them, so new ones would make the ratios about 1 and break or empty the limits. The spec measures the "Sides" line and leaves it out, as it does "Selection colours", and prints both: a rectangle with a stroke is at 0.737 of the base without the line and 0.772 with it (V146-A10's limit is 0.80; V149-A08's, 0.7695, would fail with it). Every limit is unchanged.
 
-The user's hand check for the whole item (P5) is `v167/hand-checks-ko.md` in the project files. Its steps 1 to 6 and 8 were walked through in the Korean studio of this build, headless, and gave the values it names; the reload of step 6 and the export of step 7 were not a part of that walk (`test:v167-stroke-sides` has a reload, `test:v30-export` of U1 the export).
+The user's hand check for the whole item (P5) is `v167/hand-checks-ko.md` in the project files. Its steps 1 to 5 and 8 were walked through in the Korean studio of this build, headless, and gave the values it names. Step 6 was wrong at first: after step 5 the focus is in the width field, where Ctrl+D is the browser's; it now begins with a press on the rectangle, and steps 6 and 7 were then walked through too (the content of the exported file was not looked at).
+
+Main PC, headed Chrome and Edge (A09, A10: `test:v167-stroke-sides`, `test:m8-next-host`, `test:v146-panel-layout`, `test:v62-panel-names`, `test:v162-theme`): NOT RUN yet, they wait for the PC's turn.
+
+Independent code review at f6985642: READY WITH FOLLOW-UPS, no blocking finding. It broke 18 rules one at a time in a scratch copy, and dragged "Width" out of "Custom" with a rectangle and an ellipse selected. Applied: a browser case with a rectangle and an ellipse, since nothing noticed a menu or a field that writes to the wrong layers; the height of the "Sides" line is held to that of "Cap" and "Join"; step 6 of the hand check; texts of the V-146, V-149 and V-167 contracts and of this record.
