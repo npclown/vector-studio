@@ -118,6 +118,7 @@ import { DefinitionsSection, ReferencesSection, ValuesSection } from './componen
 import { FontField } from './font-field.js';
 import {
   ARROWS,
+  aspectLockButton,
   CONSTRAINTS,
   MAX_LINES_RANGE,
   maxLinesText,
@@ -393,6 +394,8 @@ function TransformSection({
   if (note.selection !== key) setNote({ selection: key, shown: false });
   const clip = clipSection(nodes);
   const sized = nodes.every(takesSizeVariable);
+  const ratio = aspectLockButton(nodes);
+  const ratioLabel = t(ratio.pressed ? 'transform.unlockRatio' : 'transform.lockRatio');
   return (
     <Section legend={t('panel.transform')}>
       <div data-testid="transform-grid" style={GRID_STYLE}>
@@ -446,6 +449,17 @@ function TransformSection({
           );
         })}
         <div data-testid="flip-buttons" style={{ display: 'flex', gap: 2 }}>
+          <button
+            type="button"
+            data-testid="aspect-lock"
+            aria-pressed={ratio.pressed}
+            aria-label={ratioLabel}
+            title={ratioLabel}
+            style={FLIP_BUTTON}
+            onClick={() => void run(ratio.command)}
+          >
+            <Icon name={ratio.pressed ? 'lock' : 'unlock'} />
+          </button>
           {flipActions(selection, keymap, messages).map(({ id, label, shortcut, command }) => (
             <button
               key={id}
