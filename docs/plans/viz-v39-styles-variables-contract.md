@@ -20,6 +20,8 @@ Amended 2026-12-28 by [V-147](viz-v147-variables-sizes-text-contract.md), unit U
 
 Amended 2026-12-28 by [V-147](viz-v147-variables-sizes-text-contract.md), unit U2: a variable can also be a `string` or a `boolean` (S2), bound by the keys `characters` and `visible` after `fontSize` (S4, S7). `createVariable` and `updateVariable` take their values, and since V-147's U4 the panel makes, edits and binds them (U3, U4).
 
+Amended 2026-12-31 by [V-172](viz-v172-instance-text-style-overrides-contract.md), unit U1: the pass of E4 is followed by one that frees each `typography` of a touched instance that no longer equals the text style it names (V172-K5).
+
 It changes `model` (optional document and node fields of schema v8), `editor-core` (commands, two queries, one tool, the binding rules), `react` (re-exports), `ui` (panels and controls) and `apps/next-host` (the studio mounts the panel, the overlay draws the eyedropper). It changes no scene contract, renderer, projector output or export: a bound property always holds its concrete value (V39-Q1), so every reader of the document reads it as today.
 
 ## 1. What a user can do

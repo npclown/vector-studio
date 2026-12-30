@@ -61,6 +61,7 @@ import {
 } from '@vector-studio/model';
 import { autoLayoutOf, layoutSizingOf } from './auto-layout.js';
 import { Draft, fail, withSizing, type Failure } from './draft.js';
+import { followStyle } from './instance-typography.js';
 import { addWrite, dropWrite, isLayoutValue } from './layout-values.js';
 import {
   drawIds,
@@ -343,6 +344,18 @@ export function followTypography(draft: Draft, texts: readonly NodeV8[]): void {
       return [key, { runs: withRunTypography(override.runs, runTypography(runs)!) }] as const;
     });
     if (changed) draft.set({ ...instance, textOverrides: Object.fromEntries(overrides) });
+  }
+}
+
+/**
+ * V172-K2: gives every instance of the document whose typography names text style `id` the values
+ * of `style`, or without one frees it; whether or not a text is bound to the style.
+ */
+function followTextStyle(draft: Draft, id: string, style: NamedTextStyle | undefined): void {
+  for (const at of draft.nodeIds()) {
+    const node = draft.node(at)!;
+    const next = followStyle(node, id, style);
+    if (next !== node) draft.set(next);
   }
 }
 
@@ -633,6 +646,7 @@ export function tableCommand(
         textStyles: textStyles.map((entry, i) => (i === index ? next : entry)),
       });
       resync(draft, defaultStroke, context);
+      followTextStyle(draft, id, next);
       return done(document, draft, finish, changedIds(draft, bound));
     }
     case 'removeTextStyle': {
@@ -642,6 +656,7 @@ export function tableCommand(
       void _old;
       draft.setTables(remaining.length === 0 ? rest : { ...rest, textStyles: remaining });
       resync(draft, defaultStroke, context);
+      followTextStyle(draft, command.id, undefined);
       return done(document, draft, finish);
     }
     case 'createEffectStyle': {

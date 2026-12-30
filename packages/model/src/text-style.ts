@@ -1,5 +1,7 @@
 import { samePaint } from './paint.js';
 import type {
+  NamedTextStyle,
+  OverrideTypography,
   TextCase,
   TextFlags,
   TextNodeV8,
@@ -232,6 +234,23 @@ export function sameTypography(a: Typography, b: Typography): boolean {
     a.lineHeight === b.lineHeight &&
     a.lineHeightPx === b.lineHeightPx
   );
+}
+
+/** V172-S2: the record that binds a text of an instance to `style`: its ID and its values. */
+export function boundTypography(style: NamedTextStyle): OverrideTypography {
+  const { id, family, size, weight = 400, italic = false } = style;
+  const { letterSpacing, lineHeight, lineHeightPx } = style;
+  return {
+    style: id,
+    ...{ family, size, weight, italic, letterSpacing, lineHeight },
+    ...(lineHeightPx === undefined ? {} : { lineHeightPx }),
+  };
+}
+
+/** Whether a record that names `style` holds exactly its values (V172-S2). */
+export function followsTextStyle(record: OverrideTypography, style: NamedTextStyle): boolean {
+  const values = boundTypography(style);
+  return TYPOGRAPHY_KEYS.every((key) => record[key] === values[key]);
 }
 
 /** `runs` with each run's style mapped, adjacent runs of one style merged (M6a-S1). */

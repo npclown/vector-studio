@@ -14,6 +14,8 @@ export {
   type LayoutGridGeometry,
   type LayoutGridLine,
 } from './layout-grid.js';
+// V172-X1, X5: the look of a text layer of an instance, which the panel reads.
+export { layerTypography, type LayerTypography } from './override-paths.js';
 export { joinedDashes } from './joined-dashes.js';
 // V-131 contract, S5: the values of an arc as a person sees them, and back.
 export { shownArc, withShownArc, type ArcRecipe, type ArcValues } from './shape-recipe.js';
@@ -141,6 +143,7 @@ export type {
   NodeLock,
   NodeLayoutGrids,
   NodeOverride,
+  OverrideTypography,
   NodePropertyRefs,
   NodeSizing,
   NodeV8,

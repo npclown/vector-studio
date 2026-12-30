@@ -14,7 +14,7 @@ import type { BindingKey, DocumentV8, Fill, FillPaint, NodeOverride, TextRun } f
  * before it would refuse (a new key, a new value, a wider range, a new node type) raises this by
  * one and adds its entry to `REVISION_RULES`, in the same change (V121-F4).
  */
-export const FORMAT_REVISION = 27;
+export const FORMAT_REVISION = 28;
 
 /** One addition to the format: its revision, its plan item, and whether a document uses it. */
 export type RevisionRule = Readonly<{
@@ -342,6 +342,17 @@ function holdsExposedOrPreferred({ nodes }: DocumentV8): boolean {
   return false;
 }
 
+/** V172-S1: whether an instance gives a text a typography. */
+function holdsTypography({ nodes }: DocumentV8): boolean {
+  for (const id in nodes) {
+    if (!Object.hasOwn(nodes, id)) continue;
+    const node = nodes[id]!;
+    if (node.type !== 'instance' || node.overrides === undefined) continue;
+    if (Object.values(node.overrides).some((own) => own.typography !== undefined)) return true;
+  }
+  return false;
+}
+
 /** V121-F4: one entry per revision above 1, in order. */
 export const REVISION_RULES: readonly RevisionRule[] = [
   { revision: 2, item: 'V-122 nested instance', uses: holdsNestedInstance },
@@ -382,6 +393,7 @@ export const REVISION_RULES: readonly RevisionRule[] = [
     item: 'V-171 exposed instances and preferred values',
     uses: holdsExposedOrPreferred,
   },
+  { revision: 28, item: 'V-172 text style of an instance text', uses: holdsTypography },
 ];
 
 /** V121-F2: the lowest revision a reader needs for `document`; 1 when it uses no addition. */

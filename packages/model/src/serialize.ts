@@ -3,7 +3,7 @@ import { cornerSmoothingOf } from './corners.js';
 import { REVISION_RULES, requiredRevision, type RevisionRule } from './format-revision.js';
 import { storedAdjust } from './image-adjust.js';
 import { LIMIT_KEYS } from './layout-limits.js';
-import { ownRunFields, textTraitsOf } from './text-style.js';
+import { ownRunFields, textTraitsOf, TYPOGRAPHY_KEYS } from './text-style.js';
 import { STROKE_SIDES } from './stroke-sides.js';
 import type {
   BooleanNodeV6,
@@ -21,6 +21,7 @@ import type {
   LayoutFields,
   NodeV6,
   NodeOverride,
+  OverrideTypography,
   PropertyValues,
   NodeV8,
   Paint,
@@ -435,7 +436,7 @@ function propertyValues(values: PropertyValues | undefined): Ordered {
 
 /**
  * V37-S3 and V86-S3 field order: `fills, stroke, moreStrokes, opacity, visible, effects`, then
- * K2's `symbol` and `properties`.
+ * K2's `symbol` and `properties`, then V172-S1's `typography`.
  */
 function override(value: NodeOverride): Ordered {
   return {
@@ -447,7 +448,17 @@ function override(value: NodeOverride): Ordered {
     ...(value.effects !== undefined && { effects: value.effects.map(effect) }),
     ...(value.symbol !== undefined && { symbol: value.symbol }),
     ...propertyValues(value.properties),
+    ...(value.typography !== undefined && { typography: overrideTypography(value.typography) }),
   };
+}
+
+/** V172-S1's key order: `style`, then the keys of a typography. */
+function overrideTypography(value: OverrideTypography): Ordered {
+  return Object.fromEntries(
+    (['style', ...TYPOGRAPHY_KEYS] as const)
+      .filter((key) => value[key] !== undefined)
+      .map((key) => [key, value[key]!]),
+  );
 }
 
 function nodeV6(value: NodeV6 | SymbolSetNodeV6 | BooleanNodeV6): Ordered {

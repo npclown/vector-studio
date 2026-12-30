@@ -26,6 +26,7 @@ import {
   variableModes,
 } from './bindings.js';
 import {
+  followsTextStyle,
   isLetterSpacing,
   isTextCase,
   isTextLink,
@@ -117,6 +118,7 @@ import type {
   SymbolSetNodeV6,
   ComponentProperty,
   NodeOverride,
+  OverrideTypography,
   TextNode,
   TextListKind,
   TextListLevel,
@@ -1935,9 +1937,11 @@ function readOverrideTargets(
       const fits =
         field === 'symbol' || field === 'properties'
           ? target.type === 'instance'
-          : own
-            ? needed in target
-            : !isSource;
+          : field === 'typography'
+            ? target.type === 'text'
+            : own
+              ? needed in target
+              : !isSource;
       if (!fits) {
         throw new Failure('document.invalid-field', ['nodes', key, 'overrides', name, field]);
       }
@@ -2260,6 +2264,7 @@ const OVERRIDE_FIELDS = [
   'effects',
   'symbol',
   'properties',
+  'typography',
 ] as const;
 
 /**
@@ -2313,6 +2318,9 @@ function readNodeOverrides(value: unknown, path: Path): Record<string, NodeOverr
         if (Object.hasOwn(entry, 'properties')) {
           const values = readPropertyValues(entry.properties, [...at, 'properties']);
           if (Object.keys(values).length > 0) result.properties = values;
+        }
+        if (Object.hasOwn(entry, 'typography')) {
+          result.typography = readOverrideTypography(entry.typography, [...at, 'typography']);
         }
         return [key, result] as const;
       })
@@ -2611,6 +2619,33 @@ function readTypographyField(key: keyof Typography, value: unknown, path: Path):
     case 'lineHeightPx':
       return readNumber(value, path, ...LINE_HEIGHT_PX_RANGE);
   }
+}
+
+/**
+ * V172-S1, S2: a non-empty record of `style` and the keys of a typography; one with `style` holds
+ * every key that a style always gives. The style it names is judged with the tables.
+ */
+function readOverrideTypography(value: unknown, path: Path): OverrideTypography {
+  if (!isPlainObject(value)) invalid(path);
+  const keys = Object.keys(value);
+  if (keys.length === 0) invalid(path);
+  for (const key of keys) {
+    if (key !== 'style' && !(TYPOGRAPHY_KEYS as readonly string[]).includes(key)) {
+      invalid([...path, key]);
+    }
+  }
+  const fields: Record<string, unknown> = {};
+  if (Object.hasOwn(value, 'style')) {
+    fields.style = readBindingId(value.style, [...path, 'style']);
+  }
+  for (const key of TYPOGRAPHY_KEYS) {
+    if (Object.hasOwn(value, key)) {
+      fields[key] = readTypographyField(key, value[key], [...path, key]);
+    } else if (fields.style !== undefined && key !== 'lineHeightPx') {
+      invalid([...path, 'style']);
+    }
+  }
+  return fields;
 }
 
 /** The fields of a typography with `weight` 400 and `italic` false dropped, in key order. */
@@ -3785,7 +3820,8 @@ export function validateTables(
  * uniqueness across the document, pages, nodes and tables; (3) the active mode, then the aliases of
  * the variables (V138-A-S1), then the modes that nodes name (V138-B-S1); (4) each node's
  * bindings in code-unit ID order and S4 key order: a missing target, then the kind, type, null
- * field, value and range (V39-S5), the value in the node's effective mode (V138-B-S3).
+ * field, value and range (V39-S5), the value in the node's effective mode (V138-B-S3); (5) the
+ * text style that an override of an instance names, and its values (V172-S2).
  */
 function readTables(
   record: Record<string, unknown>,
@@ -3823,6 +3859,18 @@ function readTables(
         throw new Failure('document.dangling-reference', path);
       }
       if (!bindingHolds(node, name, ref, tables, modeOf(key))) invalid(path);
+    }
+  }
+  const styles = new Map(tables.textStyles?.map((style) => [style.id, style]));
+  for (const key of keys) {
+    const node = nodes[key]!;
+    if (node.type !== 'instance' || node.overrides === undefined) continue;
+    for (const [name, { typography }] of Object.entries(node.overrides)) {
+      if (typography?.style === undefined) continue;
+      const path = ['nodes', key, 'overrides', name, 'typography', 'style'];
+      const style = styles.get(typography.style);
+      if (style === undefined) throw new Failure('document.dangling-reference', path);
+      if (!followsTextStyle(typography, style)) invalid(path);
     }
   }
   return tables;
