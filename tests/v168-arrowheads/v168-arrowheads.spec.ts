@@ -304,6 +304,11 @@ for (const [language, legends, options, button] of [
         expect(below!.y).toBeGreaterThanOrEqual(end!.y + end!.height);
       };
       await inside();
+      const height = async () => (await places())[3]!.height;
+      const long = await height();
+      if (SHOTS !== undefined) {
+        await section(page).screenshot({ path: `${SHOTS}/${language}-${file}-long.png` });
+      }
       // With shorter words the two menus stand on one line.
       await menu(page, 'start').selectOption('none');
       await menu(page, 'end').selectOption('triangle');
@@ -311,6 +316,9 @@ for (const [language, legends, options, button] of [
       const [start, end] = await places();
       expect(start!.y).toBe(end!.y);
       expect(end!.x).toBeGreaterThanOrEqual(start!.x + start!.width);
+      console.log(
+        `V168 ${language} ${file}: ${await height()} px, ${long} px with the longest words`,
+      );
       if (SHOTS === undefined) return;
       await section(page).screenshot({ path: `${SHOTS}/${language}-${file}.png` });
     };

@@ -86,8 +86,10 @@ Linux container, no GPU, Node 24.22.1, headless Chromium on SwiftShader, on main
 
 The first run of `test:v168-arrowheads` found "Reversed triangle" cut in the English menus (125.5 px of the 137.3 it needs), so a menu now takes a line of its own when its chosen word does not fit.
 
-V-146's base heights were not recorded again: none of its four selections has this section.
+V-146's base heights were not recorded again: none of its four selections has this section. The section is 111.8 px high in the cloud, for a line and for a path in both languages, and 159.2 px with "Reversed triangle" at both ends in English.
 
 The user's hand check for the whole item (P3) is `v168/hand-checks-ko.md` in the project files. Its steps were walked through in the Korean studio of this build, headless, with `?lang=ko`, and gave what it names; the exported PNG was looked at. The walk corrected two steps: after Enter in "Width" the focus stays in the field, so L and R are pressed after a press on the empty canvas.
+
+Independent code review at 2ab0053e: READY WITH FOLLOW-UPS, no blocking finding. It broke ten rules one at a time in a scratch copy: seven fail unit tests; the wiring of a menu and of the button to its command and the width of the menus are held by the studio spec alone. It walked every numbered step of the hand check. Applied: the section's heights and the picture of the two-line menus in this record, V146-R7's text, and in the hand check the step that keeps the open document now comes first. After them the studio spec passed again, 7 of 7; no product code changed.
 
 Main PC, headed Chrome and Edge: NOT RUN yet.
