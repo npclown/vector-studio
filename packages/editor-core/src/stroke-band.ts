@@ -183,8 +183,10 @@ class Arc {
   /** The parameter of the arc's point at `x`: 0 on the vertical side, 1 above the centre. */
   private parameter(x: number): number {
     const target = Math.min(1, Math.max(0, ((x - this.cx) * this.sx) / this.rx));
-    if (target === 1) return 0;
-    if (target === 0) return 1;
+    // An end of the arc, also where its place was rounded: beside an end the abscissa hardly moves,
+    // so the search below would stop well short of it.
+    if (target > 1 - 1e-12) return 0;
+    if (target < 1e-12) return 1;
     let low = 0;
     let high = 1;
     // The unit arc's abscissa falls from 1 to 0.
@@ -269,7 +271,9 @@ function innerContour(
   const room = (x: number) => lower(x) - upper(x);
   let start = left;
   let end = right;
-  if (room(left) < 0 || room(right) < 0) {
+  // Two arcs that fill a side meet at its end, but for rounding.
+  const crossed = (x: number) => room(x) < -near;
+  if (crossed(left) || crossed(right)) {
     // `room` is concave: its largest value by a ternary search, then the ends of its positive part.
     let low = left;
     let high = right;
@@ -281,7 +285,7 @@ function innerContour(
     const widest = (low + high) / 2;
     if (!(room(widest) > near)) return null;
     const edge = (outside: number): number => {
-      if (room(outside) >= 0) return outside;
+      if (!crossed(outside)) return outside;
       let out = outside;
       let within = widest;
       for (let i = 0; i < 60; i += 1) {
@@ -307,6 +311,43 @@ function innerContour(
   return contour.closed();
 }
 
+/** The point of the cubic from `a` to `d` at `t`, by de Casteljau, and the cubics on either side. */
+function splitCubic({ from, to, handles }: Segment, t: number): readonly [Segment, Segment] {
+  const mix = (a: Vec, b: Vec): Vec => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+  const [b, c] = handles!;
+  const [ab, bc, cd] = [mix(from, b), mix(b, c), mix(c, to)];
+  const [left, right] = [mix(ab, bc), mix(bc, cd)];
+  const at = mix(left, right);
+  return [
+    { from, to: at, handles: [ab, left] },
+    { from: at, to, handles: [right, cd] },
+  ];
+}
+
+/** The quarter arc `arc` cut at those of `points` that lie on it and at neither of its ends. */
+function cutArc(
+  arc: Segment,
+  points: readonly Vec[],
+  meet: (a: Vec, b: Vec) => boolean,
+): readonly Segment[] {
+  const [dx, dy] = [arc.to.x - arc.from.x, arc.to.y - arc.from.y];
+  // Along its chord a quarter arc only moves forward.
+  const along = ({ x, y }: Vec) => x * dx + y * dy;
+  for (const point of points) {
+    if (meet(point, arc.from) || meet(point, arc.to)) continue;
+    let low = 0;
+    let high = 1;
+    for (let i = 0; i < 60; i += 1) {
+      const middle = (low + high) / 2;
+      if (along(splitCubic(arc, middle)[0].to) < along(point)) low = middle;
+      else high = middle;
+    }
+    const parts = splitCubic(arc, (low + high) / 2);
+    if (meet(parts[0].to, point)) return parts.flatMap((part) => cutArc(part, points, meet));
+  }
+  return [arc];
+}
+
 /** The segments of the closed `contour` after the one at `from` and before the one at `to`. */
 function between(contour: readonly Segment[], from: number, to: number): readonly Segment[] {
   const found: Segment[] = [];
@@ -323,7 +364,7 @@ function between(contour: readonly Segment[], from: number, to: number): readonl
  * one side the size of the whole box.
  */
 function bandContours(
-  outer: readonly Segment[],
+  outline: readonly Segment[],
   inner: readonly Segment[],
   near: number,
 ): readonly (readonly Segment[])[] {
@@ -346,11 +387,16 @@ function bandContours(
       [b.from, b.to].every(({ x, y }) => amid(x, a.from.x, a.to.x) && amid(y, a.from.y, a.to.y))
     );
   };
+  // An inner arc can end before the outer one does, at the inset of the far side.
+  const ends = inner.flatMap(({ from, to, handles }) => (handles === undefined ? [] : [from, to]));
+  const outer = outline.flatMap((segment) =>
+    segment.handles === undefined ? [segment] : cutArc(segment, ends, meet),
+  );
   const shared = outer.flatMap((segment, out) => {
     const within = inner.findIndex((other) => lies(other, segment));
     return within < 0 ? [] : [{ out, within }];
   });
-  if (shared.length === 0) return [outer, reversed(inner)];
+  if (shared.length === 0) return [outline, reversed(inner)];
   return shared.flatMap((piece, i) => {
     const next = shared[(i + 1) % shared.length]!;
     const start = inner[piece.within]!.to;

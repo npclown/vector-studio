@@ -3,6 +3,7 @@ import {
   plainStroke,
   sidedStroke,
   strokeSideWidths,
+  STROKE_SIDES,
   type CornerRadii,
   type NodeV8,
   type Stroke,
@@ -150,6 +151,50 @@ describe('V167-A02 the band', () => {
       [0, 0, 100, 10],
     ]);
   });
+
+  it('ends where an arc of the far corner is cut short by the inset', () => {
+    const band = strokeBand(size, [60, 0, 0, 0], sided(four(0, 0, 2, 0), { align: 'inside' }))!;
+    const ys = band.points.filter((_, i) => i % 2 === 1);
+    expect(contours(band)).toBe(1);
+    expect(Math.min(...ys)).toBeCloseTo(58, 9);
+  });
+
+  it.each(['even', 'uneven'] as const)(
+    'of one side stays at that side, for sizes with fractions and %s radii',
+    (kind) => {
+      const next = random(kind === 'even' ? 41 : 42);
+      const tenths = (from: number, to: number) =>
+        Math.round((from + next() * (to - from)) * 10) / 10;
+      for (let seed = 0; seed < 4000; seed += 1) {
+        const box = { width: tenths(20, 160), height: tenths(20, 160) };
+        const radius = tenths(2, 9);
+        const drawn = clampedRadii(
+          kind === 'even'
+            ? [radius, radius, radius, radius]
+            : [tenths(0, 90), tenths(0, 90), tenths(0, 90), tenths(0, 90)],
+          box.width,
+          box.height,
+        );
+        const [tl, tr, br, bl] = drawn;
+        const side = STROKE_SIDES[seed % 4]!;
+        const width = tenths(1, 12);
+        const stroke = sided(
+          { ...four(0, 0, 0, 0), [side]: width },
+          place(ALIGNS[Math.floor(next() * 3)]),
+        );
+        const { points: list } = strokeBand(box, drawn, stroke)!;
+        const across = side === 'left' || side === 'right';
+        const own = list.filter((_, i) => i % 2 === (across ? 0 : 1));
+        // How far the band reaches from its side into the box: its inset, or up its corners.
+        const depth = own.map((at) =>
+          side === 'top' || side === 'left' ? at : (across ? box.width : box.height) - at,
+        );
+        const corners = { top: [tl, tr], right: [tr, br], bottom: [br, bl], left: [bl, tl] }[side];
+        const most = Math.max(width, ...corners) + 1e-6;
+        expect(Math.max(...depth), JSON.stringify({ box, drawn, stroke })).toBeLessThan(most);
+      }
+    },
+  );
 
   it('is null for an empty box or a stroke without a width, and has no hole when none is left', () => {
     const stroke = sided(four(8, 2, 0, 4));

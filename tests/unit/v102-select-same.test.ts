@@ -136,7 +136,25 @@ describe('V102-A01 fills (V102-P1)', () => {
   });
 });
 
+const NO_SIDES = { top: 0, right: 0, bottom: 0, left: 0 };
+const SAME_SIDES = { top: 4, right: 4, bottom: 4, left: 4 };
+
 describe('V102-A01 strokes and effects (V102-P2, P3)', () => {
+  it('matches the widths of the sides that a box draws (V167-S5)', () => {
+    const target = editor();
+    const stroke = { color: BLUE, width: 4 };
+    const plain = rect(target, [], { stroke });
+    const even = rect(target, [], { stroke: { ...stroke, width: 1, sides: SAME_SIDES } });
+    const bottom = rect(target, [], { stroke: { ...stroke, sides: { ...NO_SIDES, bottom: 4 } } });
+    const other = rect(target, [], {
+      stroke: { ...stroke, width: 9, sides: { ...NO_SIDES, bottom: 4 } },
+    });
+    const top = rect(target, [], { stroke: { ...stroke, sides: { ...NO_SIDES, top: 4 } } });
+    expect(same(target, plain, 'stroke')).toEqual([plain, even]);
+    expect(same(target, bottom, 'stroke')).toEqual([bottom, other]);
+    expect(same(target, top, 'stroke')).toBeNull();
+  });
+
   it('matches every stroke by paint, width, position and dashes, not by caps and joins', () => {
     const target = editor();
     const stroke = { color: BLUE, width: 2 };

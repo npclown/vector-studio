@@ -110,7 +110,12 @@ export function leafSceneCount(node: NodeV8): number {
     node.type === 'rectangle' || node.type === 'ellipse'
       ? spreadSceneBound('leaf', node.effects)
       : 0;
-  const plain = strokes.length <= 1 && strokes[0]?.sides === undefined;
+  // A bound width can make the sides uneven in a mode that an instance shows (V167-E2).
+  const varies =
+    node.type === 'rectangle' &&
+    node.bindings?.strokeWidth !== undefined &&
+    node.stroke?.sides !== undefined;
+  const plain = strokes.length <= 1 && strokes[0]?.sides === undefined && !varies;
   if (shadows === 0 && drawing <= 1 && !blended && plain) return 1;
   return 1 + drawing + strokes.length + shadows;
 }

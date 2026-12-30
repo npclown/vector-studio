@@ -154,6 +154,14 @@ describe('V167-A03 a rectangle (K1 to K3)', () => {
       expect(leafSceneCount(document.nodes.r!)).toBe(scene(document).size);
     }
   });
+
+  it('is counted as expanding when a variable can make its even sides uneven', () => {
+    const stroke = sided({ top: 4, right: 4, bottom: 4 });
+    const { r } = docOf({ r: { frame: FRAME, fills: solid(1, 0, 0), stroke } }).nodes;
+    const counted = (more: object) => leafSceneCount({ ...r!, ...more });
+    expect(counted({})).toBe(1);
+    expect(counted({ bindings: { strokeWidth: { variable: 'w' } } })).toBe(3);
+  });
 });
 
 describe('V167-A03 a frame, a component, a set and an instance (K1, K5, K6)', () => {

@@ -8,9 +8,9 @@ Linux container, no GPU, Node 24.22.1, on main cc7beec8.
 
 | Check | Criterion | Result |
 | --- | --- | --- |
-| `tests/unit/v167-stroke-sides.test.ts`, `v167-stroke-band.test.ts`, `v167-stroke-sides-scene.test.ts`, `v167-stroke-sides-shape.test.ts` | A01 to A05 | 180 passed |
+| `tests/unit/v167-stroke-sides.test.ts`, `v167-stroke-band.test.ts`, `v167-stroke-sides-scene.test.ts`, `v167-stroke-sides-shape.test.ts` | A01 to A05 | 184 passed |
 | `tests/unit/v160-copy-as-css.test.ts`, with the cases of V167-A08 | A08 | 50 passed |
-| `vitest run`, the whole unit suite | A10 | 13,050 passed, 20 skipped, 1 failed: `m5-envelope` lists the files of the model package and did not know `stroke-sides.ts`. The file was added to its list and the test file then passed by itself (59) |
+| `vitest run`, the whole unit suite, with the fixes of the first review | A10 | 13,056 passed, 20 skipped |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | A10 | passed |
 | `test:v71-swiftshader`, "V167-A06", 26 fixtures at two zooms | A06 | passed, every settled pixel within 2/255 ([pictures](u1-swiftshader.png)); "V71-K3c" passed beside it |
 | `test:v30-export v71-stroke`, "V167-A07", PNG and SVG at 1x and 2x, and the SVG of a stroke on the bottom only | A07 | passed; worst settled difference 0.9/255 |
@@ -19,5 +19,9 @@ Linux container, no GPU, Node 24.22.1, on main cc7beec8.
 | `test:v86-multiple-strokes`, `test:v87-frame-corners`, `test:v75-outline-simplify`, `test:v53-flip`, `test:v54-copy-style`, `test:v109-shadow-spread`, `test:v39-styles`, `test:v37-next-host`, `test:m8-next-host`, headless | A10 | 1, 8, 5, 5, 1, 28, 14, 1 and 18 passed |
 
 The first run of "V167-A07" failed on the turned box with radii of 12 and a stroke on the bottom only: pixels at the two ends of the crescent held 3 to 14 % of the stroke where the oracle expected none. The oracle calls a pixel settled when its middle and 16 points around it lie in one region, and the crescent's ends are thinner than the gaps between those points. A06 and A07 ask only for pixels more than 1 px from an edge of a region. So the oracle now tells the outside of the outer region from the hole at a corner where the band thins out to nothing, and no longer counts such a pixel as settled. The limits are unchanged, and the straight sides of width 0 are still checked for faint lines.
+
+Headed Chrome and Edge on the main PC (A06, A10): NOT RUN yet; they follow the independent review.
+
+Independent code review r1 at f4548388: NOT READY, one blocking finding. The region of the band was right (896,076 points over 5,998 boxes against the reviewer's own test of G1), but on about 30 % of boxes with fractional sizes and round corners the shared edges were not cut out, so "Outline stroke" of a stroke on one side had the size of the whole box: an arc's end was missed by a rounding of 1e-16. Applied: the end of an arc is found within 1e-12; an arc that the far side's inset cuts short is matched as a part of the outer one; two arcs that fill a side meet but for rounding; 8,000 seeded boxes with fractional sizes hold a stroke on one side to its side. "Select same stroke" compares the widths of the sides, and a box whose width is bound counts as expanding, since a mode of an instance can make its sides uneven. After these changes the unit suite, the static checks, "V167-A06", "V167-A07", scene `sided-strokes` and V160-A4 passed again; the other browser rows above are from before them.
 
 Nothing on screen changes in this unit, so there is no hand check: the controls are U2.
