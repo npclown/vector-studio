@@ -79,6 +79,8 @@ import {
   exportButtonLabel,
   exportErrorText,
   separateLabel,
+  settingButtonLabel,
+  settingFiles,
 } from '../../packages/ui/src/export-model.js';
 import { EffectAddButtons, EffectRowFields } from '../../packages/ui/src/effect-fields.js';
 import { effectRows } from '../../packages/ui/src/effects-model.js';
@@ -153,6 +155,7 @@ const CONVERTED = [
   'effects-model.ts',
   'export-model.ts',
   'export-panel.tsx',
+  'export-settings.tsx',
   'fields.tsx',
   'fill-model.ts',
   'find-model.ts',
@@ -532,8 +535,14 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
           nested: { type: 'instance', symbol: 'small', ...box(0, 20, 20, 20) },
         },
       },
-      frame1: { type: 'frame', ...box(0, 300, 9, 9), children: {} },
-      frame2: { type: 'frame', ...box(20, 300, 9, 9), children: {} },
+      frame1: {
+        ...{ type: 'frame', ...box(0, 300, 9, 9), children: {} },
+        exportSettings: [{ format: 'png' }],
+      },
+      frame2: {
+        ...{ type: 'frame', ...box(20, 300, 9, 9), children: {} },
+        exportSettings: [{ format: 'png', scale: 2, suffix: '2' }, { format: 'svg' }],
+      },
       polygon: pathSpec({ ...box(0, 200, 9, 9), shape: { kind: 'polygon', sides: 5 } }),
       use: { type: 'instance', symbol: 'card', ...box(200, 100, 50, 50) },
     });
@@ -647,7 +656,11 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
   }, 30_000);
 
   it('in what Export says', () => {
+    const rows = (count: number) =>
+      settingFiles([{ id: 'a', name: '1', settings: Array(count).fill({ format: 'png' }) }]);
     const say = (messages: Messages) => [
+      settingButtonLabel(rows(1), messages),
+      settingButtonLabel(rows(3), messages),
       exportButtonLabel([], '1', messages),
       exportButtonLabel(['a'], '1', messages),
       exportButtonLabel(['a', 'b'], '1', messages),
@@ -664,6 +677,8 @@ describe('V162-A02 (2) nothing bare on the screen', () => {
       expect(latinWords(line)).toEqual([]);
     }
     expect(say(KO_MESSAGES)).toEqual([
+      '내보내기: 1',
+      '파일 3개 내보내기',
       '페이지 내보내기: 1',
       '내보내기: 1',
       '레이어 2개 내보내기',

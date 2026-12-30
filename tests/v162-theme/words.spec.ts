@@ -307,7 +307,7 @@ test('V162-L2 the property panel, Export and Import follow the language', async 
   const refusals = panel.getByText(REFUSED);
   await expect(refusals).toHaveCount(3);
   await exporter.getByLabel('Export format').selectOption('svg');
-  await exporter.getByRole('button').click();
+  await exporter.getByTestId('export-button').click();
   const said = exporter.getByRole('status');
   await expect(said).toHaveText('Export failed: 1');
   const imported = page.getByTestId('import-message').first();
@@ -333,13 +333,13 @@ test('V162-L2 the property panel, Export and Import follow the language', async 
   });
   await panel.getByTestId('path-simplify').click();
   await expect(note).toHaveText('No points to remove at this zoom');
-  await exporter.getByRole('button').click();
+  await exporter.getByTestId('export-button').click();
   await expect(said).toHaveText('Nothing to export');
   await setWords(page, { locale: 'ko' });
   await expect(note).toHaveText('이 확대 비율에서는 제거할 점이 없습니다');
   await expect(said).toHaveText('내보낼 내용이 없습니다');
   await page.evaluate(() => ((window as unknown as Scope).svg = '<svg/>'));
-  await exporter.getByRole('button').click();
+  await exporter.getByTestId('export-button').click();
   await expect(said).toHaveText(/^SVG에는 배경 흐림이 포함되지 않습니다/u);
   await setWords(page, { locale: 'en' });
   await expect(said).not.toHaveText(/[가-힣]/u);

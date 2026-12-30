@@ -1,7 +1,9 @@
+import type { DocumentV8, ExportSetting } from '@vector-studio/react';
 import { EN_MESSAGES, formatMessage, type Messages } from './messages.js';
 
 // V-30 export contract (docs/plans/viz-v30-export-contract.md), sections 1 and 4: the export
-// panel's choices and file names, without React.
+// panel's choices and file names, without React. V-165 contract
+// (docs/plans/viz-v165-export-settings-contract.md), sections 4 and 5: the export settings of layers.
 
 export type ExportFormat = 'png' | 'jpg' | 'svg' | 'pdf';
 
@@ -13,13 +15,33 @@ export function hasScale(format: ExportFormat): boolean {
 /** V30-U1: the PNG scales the panel offers. */
 export const EXPORT_SCALES = [0.5, 1, 2, 3, 4] as const;
 
+/** The names of the formats, the same in every language. */
+export const FORMAT_LABELS: Readonly<Record<ExportFormat, string>> = {
+  png: 'PNG',
+  jpg: 'JPEG',
+  svg: 'SVG',
+  pdf: 'PDF',
+};
+
+/** A scale choice's option text: `0.5x`, `1x`, … */
+export function scaleLabel(scale: number): string {
+  return `${scale}x`;
+}
+
 /** The first `length` units of `text`, without the first half of a character of two units. */
 const cut = (text: string, length: number) => text.slice(0, length).replace(/[\uD800-\uDBFF]$/, '');
 
+/** `text` with `_` for each path or reserved character. */
+const withoutReserved = (text: string) =>
+  // eslint-disable-next-line no-control-regex
+  text.replace(/[\u0000-\u001F\u007F/\\:*?"<>|]/g, '_');
+
+/** What two names of one file share: one name in two Unicode forms is one file on macOS. */
+const fileKey = (file: string) => file.normalize('NFC').toLowerCase();
+
 /** A name safe as a download file name: no path or reserved characters, at most 100 units. */
 export function safeFileName(name: string): string {
-  // eslint-disable-next-line no-control-regex
-  const cleaned = cut(name.replace(/[\u0000-\u001F\u007F/\\:*?"<>|]/g, '_').trim(), 100);
+  const cleaned = cut(withoutReserved(name).trim(), 100);
   const stripped = cleaned.replace(/^\.+/, '').trim();
   return stripped === '' ? 'export' : stripped;
 }
@@ -72,16 +94,14 @@ export function batchFileNames(
   scale: number,
 ): string[] {
   const taken = new Set<string>();
-  // One name in two Unicode forms is one file on macOS.
-  const key = (file: string) => file.normalize('NFC').toLowerCase();
   return names.map((name) => {
     const base = safeFileName(name);
     let file = exportFileName(base, format, scale);
-    for (let count = 2; taken.has(key(file)); count += 1) {
+    for (let count = 2; taken.has(fileKey(file)); count += 1) {
       const suffix = ` ${count}`;
       file = exportFileName(`${cut(base, 100 - suffix.length)}${suffix}`, format, scale);
     }
-    taken.add(key(file));
+    taken.add(fileKey(file));
     return file;
   });
 }
@@ -166,4 +186,131 @@ export function exportErrorText(
     else if (hasScale(format)) text = formatMessage(messages['export.imageTooLarge'], { scale });
   }
   return target === undefined ? text : `${text}: ${target}`;
+}
+
+/** V165-S1: the most export settings of a layer. */
+export const PANEL_MAX_EXPORT_SETTINGS = 16;
+
+const NO_SETTINGS: readonly ExportSetting[] = [];
+
+const sameSettings = (a: readonly ExportSetting[], b: readonly ExportSetting[]) =>
+  a === b ||
+  (a.length === b.length &&
+    a.every((row, index) => {
+      const other = b[index]!;
+      return (
+        row.format === other.format && row.scale === other.scale && row.suffix === other.suffix
+      );
+    }));
+
+/**
+ * The export settings that all of `ids` hold: an empty list when none has any, null when their
+ * lists differ (V165-P5). The list is the first layer's own, so it stays the same object while that
+ * layer keeps it.
+ */
+export function sharedSettings(
+  nodes: DocumentV8['nodes'],
+  ids: readonly string[],
+): readonly ExportSetting[] | null {
+  const settingsOf = (id: string | undefined) =>
+    (id === undefined ? undefined : nodes[id]?.exportSettings) ?? NO_SETTINGS;
+  const first = settingsOf(ids[0]);
+  return ids.every((id) => sameSettings(settingsOf(id), first)) ? first : null;
+}
+
+/** V165-P2: the row that "Add export setting" adds to `rows`. */
+export function newExportSetting(rows: readonly ExportSetting[]): ExportSetting {
+  const taken = (scale: number) =>
+    rows.some((row) => row.format === 'png' && (row.scale ?? 1) === scale);
+  const scale = [1, 2, 3, 4].find((value) => !taken(value)) ?? 1;
+  return scale === 1 ? { format: 'png' } : { format: 'png', scale, suffix: `@${scale}x` };
+}
+
+/** Whether a layer can hold `text` as a suffix (V165-S1). */
+export function isExportSuffix(text: string): boolean {
+  // eslint-disable-next-line no-control-regex -- with the `u` flag a surrogate matches only without its pair.
+  return text.length <= 64 && !/[\u0000-\u001F\u007F\p{Surrogate}]/u.test(text);
+}
+
+/** The scale choices of a row: the quick export's, and the stored one when it is another (V165-P3). */
+export function settingScales(scale: number): readonly number[] {
+  return (EXPORT_SCALES as readonly number[]).includes(scale)
+    ? EXPORT_SCALES
+    : [...EXPORT_SCALES, scale].sort((a, b) => a - b);
+}
+
+/**
+ * V165-X2: those of `ids` on `page` that an export by rows writes: with export settings, visible, and
+ * in no hidden layer. In paint order.
+ */
+export function settingLayers(
+  { nodes, pages }: Pick<DocumentV8, 'nodes' | 'pages'>,
+  page: string,
+  ids: readonly string[],
+): string[] {
+  const wanted = ids.filter((id) => {
+    const node = nodes[id];
+    return node?.exportSettings !== undefined && node.visible;
+  });
+  if (wanted.length === 0) return wanted;
+  return paintOrder(
+    pages.find(({ id }) => id === page)?.children ?? [],
+    (id) => {
+      const node = nodes[id];
+      return node?.visible === true && 'children' in node ? node.children : [];
+    },
+    wanted,
+  );
+}
+
+/** One file of an export by rows. */
+export type SettingFile = Readonly<{
+  /** The layer, and its name. */
+  id: string;
+  layer: string;
+  format: ExportFormat;
+  scale: number;
+  /** The file's name in the download, no two alike. */
+  name: string;
+}>;
+
+/** V165-X3: a file per row of each of `layers`, in order. */
+export function settingFiles(
+  layers: readonly Readonly<{
+    id: string;
+    name: string;
+    settings: readonly ExportSetting[];
+  }>[],
+): SettingFile[] {
+  const taken = new Set<string>();
+  return layers.flatMap(({ id, name: layer, settings }) => {
+    const base = safeFileName(layer);
+    return settings.map(({ format, scale = 1, suffix = '' }) => {
+      const end = withoutReserved(suffix);
+      const named = (counter: string) =>
+        `${cut(base, 100 - end.length - counter.length)}${counter}${end}.${format}`;
+      let name = named('');
+      for (let count = 2; taken.has(fileKey(name)); count += 1) name = named(` ${count}`);
+      taken.add(fileKey(name));
+      return { id, layer, format, scale, name };
+    });
+  });
+}
+
+/** V165-X4: the name of the download of `files`: the one file's own, else a ZIP file's. */
+export function settingDownloadName(files: readonly SettingFile[]): string {
+  const [first] = files;
+  if (files.length === 1) return first!.name;
+  const oneLayer = files.every(({ id }) => id === first?.id);
+  return `${first !== undefined && oneLayer ? safeFileName(first.layer) : 'export'}.zip`;
+}
+
+/** V165-P6: the button text of an export of one file or more by rows. */
+export function settingButtonLabel(
+  files: readonly SettingFile[],
+  messages: Messages = EN_MESSAGES,
+): string {
+  return files.length === 1
+    ? formatMessage(messages['export.layer'], { name: files[0]!.layer })
+    : formatMessage(messages['export.files'], { count: files.length });
 }
