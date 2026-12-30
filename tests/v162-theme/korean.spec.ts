@@ -223,7 +223,7 @@ const heardIn = (page: Page, scope: string) =>
 const NOT_WORDS = new RegExp(
   [
     String.raw`\b(?:editor|capability|file|persistence)\.[\w.-]+|No WebGPU adapter is available\.`,
-    String.raw`#[0-9a-f]{6}\b|\w*\.png\b|chrome:\/\/[\w/]+|\b(?:kB|MB|GB)\b`,
+    String.raw`#[0-9a-f]{6}\b|\w*\.png\b|(?:chrome|edge):\/\/[\w/]+|\b(?:kB|MB|GB)\b`,
     String.raw`\b(?:Thin|(?:Extra )?[Ll]ight|Regular|Medium|Semibold|(?:Extra )?[Bb]old|Black) \d00\b`,
     String.raw`\b(?:Untitled|First|abc|def|Chrome|Edge|English)\b`,
     '“Use graphics acceleration when available”',

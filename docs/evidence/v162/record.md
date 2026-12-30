@@ -329,12 +329,12 @@ Linux container, no GPU, Node 24.24.0, headless Chromium of Playwright, the geom
 | `tests/unit/v162-preferences.test.ts` | A04 | every step of S2 and every case of S1, for both preferences. The test "until unit L7 only the address gives Korean" is gone, since this unit ends that |
 | `tests/v162-theme/preferences.spec.ts` | A04, S1 to S4 | 10 passed: a person picks 한국어 and Dark and finds both after a reload; a browser set to Korean opens in Korean, and a choice of English stays; another tab follows; the command search finds a language by either name; `/`, `/?test=1` and `/?test=1&layout=studio` are English with Korean stored, and in a Korean browser |
 | `tests/v162-theme/korean.spec.ts`, the words | S5 | 27 passed: in the 27 states of the dark studio no text, name, tooltip or placeholder holds an English word outside the kinds of V162-L3 and the limits below |
-| `tests/v162-theme/korean.spec.ts`, the fit | A03, informative | the bar keeps its heights at the eleven widths, all menus fit, a long file name without spaces stays in its dialog, the right panel does not scroll sideways, and nothing in the bars and sidebars is cut at 1280 x 720 and 1920 x 1080 but the signs W, 상, 우, 하 and 좌, 13 px wide in a box of 12 px with this container's fonts. W is the same in English and nothing hides the overhang. The main PC judges it |
+| `tests/v162-theme/korean.spec.ts`, the fit | A03, informative | the bar keeps its heights at the eleven widths, all menus fit, a long file name without spaces stays in its dialog, the right panel does not scroll sideways, and nothing in the bars and sidebars is cut at 1280 x 720 and 1920 x 1080 but the sign W, 13 px wide in a box of 12 px with this container's fonts; it is the same in English and fits on the main PC |
 | `tests/v162-theme/words.spec.ts`, `dark.spec.ts`, `light-colours.spec.ts` | L2, A05, A06 | 8, 38 and 25 passed; the list of light colours is unchanged |
 | 46 next-host suites, one headless project | A01 | 44 passed whole: m8, v39, v42, v43, v46, v50, v51, v55, v57, v58, v62, v66, v69, v73, v77, v92 to v99, v101, v102, v106, v108, v110, v121, v145, v146, v149 to v154, v156 to v161, v164. One test of v38 reads the drawn canvas back and fails on the base too, for want of a GPU. The cost observation of v155 ran out of time among the parallel suites and passes alone, on the base and here. No existing suite was changed. The suites that wait for the drawn canvas (v30, v35, e41 and others) are left to the main PC |
 | `pnpm test:unit` | A01 | 12,663 passed, 20 skipped, 0 failed. The test files changed are V-162's own |
 | `format:check`, `lint`, `typecheck`, `check:boundaries`, `build` | - | passed. Three files join the list of `tsconfig.json`, since tests import them |
-| `git diff --name-only` against main | A07 | no file of `contracts`, `editor-core`, `model`, `persistence-idb`, `ui` or a renderer; no `package.json` and no lock file |
+| `git diff --name-only` against main | A07 | no file of `contracts`, `editor-core`, `model`, `persistence-idb` or a renderer; no `package.json` and no lock file |
 | Main PC, headed Chrome and Edge | A01, A03 to A06 | NOT RUN yet; it follows the review, with `pnpm test:headed --tier 2` and the v* suites. The result goes to the pull request |
 
 ![The Korean studio with a frame selected, light](l7-korean-light.png)
@@ -346,6 +346,7 @@ Linux container, no GPU, Node 24.24.0, headless Chromium of Playwright, the geom
 ### What the screen showed
 
 - The older layout's toolbar broke Korean names inside a word at 1280 px; its buttons now break between words, which changes nothing in English.
+- The first headed run (v162-theme at f2af9779, Chrome and Edge: 239 of 244) found the padding signs 상, 우, 하 and 좌 1 px wider than their box with the fonts of Windows. In `property-panel.tsx` the box now has 12 px as its `flex-basis` in place of its `width`, so it grows with a wider sign; the box of every element of the English panel is as before. The fifth failure was the test's own: it did not know the address `edge://`.
 - The note under Language touched the title of Theme; the second group has a margin.
 
 ### Limits
